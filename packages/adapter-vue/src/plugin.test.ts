@@ -71,6 +71,7 @@ interface Module {
   __cssModulesHash: string
   __cssModules: Record<string, Record<string, string>>
   __styleCount: number
+  __compileId?: string
   __dependencies(): unknown[]
   __scopeId?: string
   render?: unknown
@@ -112,6 +113,7 @@ const hashes = (contents: string): Module => ({
   __styleCount: Number(contents.match(/_sfc_main\.__styleCount = (\d+);/)![1]),
   __dependencies: () => [],
   ...(field(contents, "__scopeId") ? { __scopeId: field(contents, "__scopeId") } : {}),
+  ...(field(contents, "__compileId") ? { __compileId: field(contents, "__compileId") } : {}),
 })
 
 describe("vuePlugin dev client HMR footer", () => {
@@ -127,6 +129,7 @@ describe("vuePlugin dev client HMR footer", () => {
       "__VUE_HMR_RUNTIME__",
       "import.meta.hot",
       "hamur-vue-hash",
+      "__compileId",
     ])
       expect(off).not.toContain(marker)
   })
@@ -188,6 +191,23 @@ describe("vuePlugin dev client HMR footer", () => {
     expect(await load(target)).toBe(one!)
     await writeFile(join(dir, "format.ts"), "export const a = 2")
     expect(await load(target)).not.toBe(one!)
+  })
+
+  test("a component with an import only another plugin resolves reloads on a re-run of the same compile; one with a virtual module keeps the instance", async () => {
+    const alias = (template: string) => page(template).replace(`from "./format";`, `from "@/format";`)
+    const aliased = await devClient(alias("one"))
+    expect(aliased).toContain("_sfc_main.__dependencies = () => [];")
+    expect(hashes(aliased).__compileId).toBeString()
+    expect(accept(aliased, hashes(aliased))).toEqual(["reload"])
+    expect(accept(aliased, hashes(await devClient(alias("two"))))).toEqual(["rerender"])
+    const virtual = await devClient(
+      page("one").replace(
+        `from "./format";`,
+        `from "./format";\nimport made from "virtual:made";\nimport { ref } from "vue";`,
+      ),
+    )
+    expect(hashes(virtual).__compileId).toBeUndefined()
+    expect(accept(virtual, hashes(virtual))).toEqual([])
   })
 
   test("without hot updates the plugin resolves and loads no module of the hash namespace", () => {

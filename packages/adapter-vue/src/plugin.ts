@@ -16,13 +16,16 @@ const HASH_NAMESPACE = "hamur-vue-hash"
  * removed loads the document again, since Bun 1.4.4 does not link a CSS import added to a self-accepting module.
  * One update can hold the component and a module it imports. Bun runs the component first, so what it imports is compared
  * once the update is done. Bun can also run the same compile again in an update that changed nothing it imports, so that
- * comparison alone decides whether such a run reloads.
+ * comparison alone decides whether such a run reloads, unless the component imports a module that cannot be compared: given
+ * `compileId`, every run of the same compile reloads.
  */
 function hmrFooter(
   id: string,
   hashes: { script: string; template: string; cssModules: string },
   styleCount: number,
+  compileId: string | undefined,
 ): string {
+  const compile = compileId === undefined ? undefined : JSON.stringify(compileId)
   const hmrId = JSON.stringify(id)
   const script = JSON.stringify(hashes.script)
   const template = JSON.stringify(hashes.template)
@@ -32,7 +35,7 @@ _sfc_main.__hmrId = ${hmrId};
 _sfc_main.__scriptHash = ${script};
 _sfc_main.__templateHash = ${template};
 _sfc_main.__cssModulesHash = ${cssModules};
-_sfc_main.__styleCount = ${styleCount};
+_sfc_main.__styleCount = ${styleCount};${compile === undefined ? "" : `\n_sfc_main.__compileId = ${compile};`}
 globalThis.__VUE_HMR_RUNTIME__?.createRecord(${hmrId}, _sfc_main);
 import.meta.hot.accept((mod) => {
   const hmr = globalThis.__VUE_HMR_RUNTIME__;
@@ -42,7 +45,7 @@ import.meta.hot.accept((mod) => {
   const maps = _sfc_main.__cssModules;
   for (const name of Object.keys(maps)) delete maps[name];
   next.__cssModules = Object.assign(maps, next.__cssModules);
-  if (next.__scriptHash !== ${script} || (next.__scopeId && !_sfc_main.__scopeId)) hmr.reload(${hmrId}, next);
+  if (${compile === undefined ? "" : `next.__compileId === ${compile} || `}next.__scriptHash !== ${script} || (next.__scopeId && !_sfc_main.__scopeId)) hmr.reload(${hmrId}, next);
   else {
     if (next.__templateHash !== ${template} || next.__cssModulesHash !== ${cssModules}) hmr.rerender(${hmrId}, next.render);
     const before = _sfc_main.__dependencies();
@@ -62,40 +65,43 @@ const NOT_A_MODULE =
  * means that module ran again. Bun runs an import that a plugin's `onResolve` matched again on every update, as it does each `#`
  * import, and can run the component again without compiling it, so any other import that resolves to an app file gives the
  * hash of that file, read when the update runs by a module of `HASH_NAMESPACE`. A package or a plugin's virtual module gives
- * nothing.
+ * nothing. `untracked`: an import neither a relative path nor Bun resolves, such as an alias only another plugin's resolver
+ * knows, so no value changes with it.
  */
 function dependencyLines(
   script: string,
   loader: "ts" | "js",
   file: string,
   appModule: (path: string) => string | undefined,
-): string {
+): { text: string; untracked: boolean } {
   const paths = new Bun.Transpiler({ loader })
     .scanImports(script)
     .filter(({ kind, path }) => kind === "import-statement" && !NOT_A_MODULE.test(path))
     .map(({ path }) => path)
   const imports: string[] = []
+  let untracked = false
   for (const path of new Set(paths)) {
     const name = `__hamurDep${imports.length}`
-    if (/^[./]/.test(path)) imports.push(`import * as ${name} from ${JSON.stringify(path)};`)
-    else {
-      const target = appFile(path, file, appModule)
-      if (target !== undefined)
-        imports.push(`import { hash as ${name} } from ${JSON.stringify(`${HASH_NAMESPACE}:${target}`)};`)
+    if (/^[./]/.test(path)) {
+      imports.push(`import * as ${name} from ${JSON.stringify(path)};`)
+      continue
     }
+    const target = resolved(path, file)
+    if (target === undefined) untracked ||= !VIRTUAL.test(path)
+    else if (appModule(target) !== undefined)
+      imports.push(`import { hash as ${name} } from ${JSON.stringify(`${HASH_NAMESPACE}:${target}`)};`)
   }
   const values = imports.map((_, index) => `__hamurDep${index}`)
-  return [...imports, `_sfc_main.__dependencies = () => [${values.join(", ")}];`].join("\n")
+  const text = [...imports, `_sfc_main.__dependencies = () => [${values.join(", ")}];`].join("\n")
+  return { text, untracked }
 }
 
-function appFile(
-  specifier: string,
-  importer: string,
-  appModule: (path: string) => string | undefined,
-): string | undefined {
+/** A specifier with a scheme, such as `virtual:made`: a plugin's virtual module, not a file of the app. */
+const VIRTUAL = /^[a-z][a-z\d+.-]*:/i
+
+function resolved(specifier: string, importer: string): string | undefined {
   try {
-    const path = Bun.resolveSync(specifier, dirname(importer))
-    return appModule(path) === undefined ? undefined : path
+    return Bun.resolveSync(specifier, dirname(importer))
   } catch {
     return undefined
   }
@@ -132,6 +138,9 @@ function resolveSrc(src: string, dir: string): string {
 
 const scopeIdOf = (path: string) => `data-v-${Bun.hash(path).toString(16).slice(0, 8)}`
 const moduleIdOf = (path: string, index: number) => Bun.hash(`${path}?${index}`).toString(36).slice(0, 6)
+
+const SESSION = Date.now().toString(36)
+let compiles = 0
 
 interface TemplateNode {
   type: number
@@ -362,8 +371,11 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
             template: hash(templateCode),
             cssModules: hash(JSON.stringify(cssModules)),
           }
-          parts.push({ text: dependencyLines(script.content, loader, path, appModule) })
-          parts.push({ text: hmrFooter(id, hashes, descriptor.styles.length) })
+          const { text, untracked } = dependencyLines(script.content, loader, path, appModule)
+          parts.push({ text })
+          parts.push({
+            text: hmrFooter(id, hashes, descriptor.styles.length, untracked ? `${SESSION}.${++compiles}` : undefined),
+          })
         }
 
         parts.push({ text: "export default _sfc_main;" })
