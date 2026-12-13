@@ -11,16 +11,15 @@ declare global {
 /** `hamur.docsURL` of the core's package.json, written out so client code imports neither package.json nor the table; a test keeps the two equal. */
 export const DOCS_URL = "https://server.hamur.dev"
 
-// Folded in the production client, so a chunk that imports these only from code the build dropped carries no docs URL.
-const linked = (): boolean => !(import.meta.client && !import.meta.dev)
-
+// The production client test is written in place so the minifier folds it, and a chunk that imports these only from code the
+// build dropped carries no docs URL.
 export function diagnosticURL(code: DiagnosticCode): string {
-  return `${linked() ? DOCS_URL : ""}/errors/${code}`
+  return `${import.meta.client && !import.meta.dev ? "" : DOCS_URL}/errors/${code}`
 }
 
 /** `<code> <text>; see <url>`: the message of a coded error or warning; a production client leaves the link out. */
 export function diagnostic(code: DiagnosticCode, text: string): string {
-  return linked() ? `${code} ${text}; see ${diagnosticURL(code)}` : `${code} ${text}`
+  return import.meta.client && !import.meta.dev ? `${code} ${text}` : `${code} ${text}; see ${diagnosticURL(code)}`
 }
 
 /**
