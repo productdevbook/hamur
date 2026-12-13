@@ -4,6 +4,7 @@ import { createOwner } from "solid-js/internal"
 import { escape, resolveSSRNode } from "@solidjs/web"
 import { AppContext } from "../context.ts"
 import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E4304 } from "hamur/diagnostics/adapter-solid/HAMUR_E4304"
 
 /** Where the server `Portal` writes: one entry per target selector (`#teleports`, `body`), in render order. */
 export type TeleportSink = Record<string, string>
@@ -55,11 +56,7 @@ export function Portal(props: { mount?: unknown; children?: SolidElement }): str
         }),
       ),
     ) as { t: string[]; h: unknown[] }
-    if (node.h.length)
-      throw new DiagnosticError(
-        "HAMUR_E4304",
-        "A Portal's children render synchronously on the server: put what they wait for in a Loading boundary inside the Portal's own component",
-      )
+    if (node.h.length) throw new DiagnosticError(HAMUR_E4304, {})
     sink[target] = `${sink[target] ?? ""}<div data-hamur-portal>${node.t[0]}</div>`
     return ""
   })

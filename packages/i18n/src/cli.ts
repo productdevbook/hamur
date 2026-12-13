@@ -1,7 +1,7 @@
 import type { HamurContext } from "hamur/kit"
 import { extract } from "./build/extract.ts"
 import { resolvedOptions } from "./module.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 export interface I18nCommand {
   command: "extract"
@@ -16,10 +16,6 @@ export interface I18nCommand {
  */
 export async function runI18nCommand(args: I18nCommand, hamur: HamurContext): Promise<number> {
   const options = resolvedOptions.get(hamur)
-  if (!options)
-    throw new DiagnosticError(
-      "HAMUR_E5801",
-      "hamur i18n needs @hamur/i18n (bun add @hamur/i18n, then add it to modules)",
-    )
+  if (!options) throw new DiagnosticError("HAMUR_E5801", diagnostic("HAMUR_E5801", {}))
   return extract(hamur, options, { check: args.check === true, prune: args.prune === true }, args.out)
 }

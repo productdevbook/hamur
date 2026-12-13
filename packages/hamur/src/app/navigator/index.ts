@@ -9,6 +9,7 @@ import type { AppErrorSource } from "../../shared/client-reports.ts"
 import { redirectHold, statusNote } from "../client-loader.ts"
 import type { HeadInput } from "../head.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E3043 } from "../../shared/diagnostics/client/HAMUR_E3043.ts"
 import { createPageProbe, emptyClientPaths, nativeReason, type PageProbe } from "../client-paths.ts"
 import { createHref, locationHref, withBase, type RouteLocation } from "../location.ts"
 import { getReroute, rerouteInput, rerouteOrigin, rerouteOutput } from "../../shared/reroute.ts"
@@ -1371,10 +1372,11 @@ export function createNavigator({
     options.mask === undefined ? options : { ...options, mask: checkedTarget(options.mask) }
   function checkedViewTransition(value: unknown): void {
     if (!isViewTransitionCall(value))
-      throw new DiagnosticError(
-        "HAMUR_E3043",
-        `navigate viewTransition must be a boolean or { types } of non-empty strings without whitespace, not "false" (got ${JSON.stringify(value)})`,
-      )
+      throw new DiagnosticError(HAMUR_E3043, {
+        name: "navigate viewTransition",
+        forms: "a boolean or { types } of non-empty strings without whitespace",
+        value: JSON.stringify(value),
+      })
   }
   async function startNavigation(
     to: string | RouteLocation,

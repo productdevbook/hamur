@@ -1089,8 +1089,7 @@ async function pluginsDts(hamur: HamurContext): Promise<string> {
     names.add(declaredPluginName(text) ?? pluginName(src))
     if (!readable) continue
     for (const key of providedKeys(text)) {
-      if (APP_CONTEXT_KEYS.has(key))
-        throw new Error(`App plugin "${pluginName(src)}" provides "${key}", which the app context already has`)
+      if (APP_CONTEXT_KEYS.has(key)) throw new Error(diagnostic("HAMUR_E3053", { name: pluginName(src), key }))
     }
     imports.push(`import type plugin_${provides.length} from ${q(typeImportPath(dir, src))};`)
     provides.push(`ProvidesOf<typeof plugin_${provides.length}>`)
@@ -1485,7 +1484,12 @@ async function warnIslandReferences(hamur: HamurContext, written: string[]): Pro
     buildLogger("hamur").warn(
       diagnostic(
         "HAMUR_W1358",
-        `tsconfig.json does not reference ${path.slice(2)}; add { "path": ${JSON.stringify(path)} } to its references, so the editor checks ${relative(rootDir, join(hamur.options.srcDir, "islands", library)).replace(/\\/g, "/")}/ as ${LIBRARY_TITLES[library] ?? library}`,
+        diagnostic("HAMUR_W1358", {
+          file: path.slice(2),
+          path: JSON.stringify(path),
+          directory: relative(rootDir, join(hamur.options.srcDir, "islands", library)).replace(/\\/g, "/"),
+          title: LIBRARY_TITLES[library] ?? library,
+        }),
       ),
     )
   }

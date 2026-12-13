@@ -141,7 +141,10 @@ export function checkIslandRules(hamur: HamurContext): void {
     if (file && hydrate === "islands" && hamur.options.ssr !== true)
       throw new ScanError(
         "HAMUR_E1059",
-        `meta.hydrate: "islands" in ${relative(hamur.options.rootDir, file)} needs ssr, but ssr is ${JSON.stringify(hamur.options.ssr)}`,
+        diagnostic("HAMUR_E1059", {
+          file: relative(hamur.options.rootDir, file),
+          reason: `ssr is ${JSON.stringify(hamur.options.ssr)}`,
+        }),
       )
   const rules = createRouteRules(hamur.routeRules)
   for (const route of records(hamur.routes)) {
@@ -150,13 +153,16 @@ export function checkIslandRules(hamur: HamurContext): void {
     if (hamur.options.ssr !== true)
       throw new ScanError(
         "HAMUR_E1059",
-        `meta.hydrate: "islands" in ${shown} needs ssr, but ssr is ${JSON.stringify(hamur.options.ssr)}`,
+        diagnostic("HAMUR_E1059", { file: shown, reason: `ssr is ${JSON.stringify(hamur.options.ssr)}` }),
       )
     const ssr = rules.match(route.path).rule.ssr
     if (ssr === false || ssr === "data-only")
       throw new ScanError(
         "HAMUR_E1059",
-        `meta.hydrate: "islands" in ${shown} needs ssr, but a route rule sets ssr: ${JSON.stringify(ssr)} on ${route.path}`,
+        diagnostic("HAMUR_E1059", {
+          file: shown,
+          reason: `a route rule sets ssr: ${JSON.stringify(ssr)} on ${route.path}`,
+        }),
       )
   }
 }

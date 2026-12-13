@@ -143,16 +143,12 @@ async function queueCommand(
   const { rootDir, mode, debug, config, out } = context
   const hamur = await createContext({ rootDir, dev: false, mode, debug, ...config })
   try {
-    if (!dbQueue(hamur))
-      throw new CliError("HAMUR_E0228", `hamur task ${command} needs tasks.queue: { driver: "db" } in hamur.config.ts`)
+    if (!dbQueue(hamur)) throw new CliError("HAMUR_E0228", diagnostic("HAMUR_E0228", { command }))
     let entry: string
     try {
       entry = Bun.resolveSync("@hamur/db/cli", hamur.options.rootDir)
     } catch {
-      throw new CliError(
-        "HAMUR_E0102",
-        `hamur task ${command} needs @hamur/db (bun add @hamur/db, then add it to modules)`,
-      )
+      throw new CliError("HAMUR_E0102", diagnostic("HAMUR_E0102", { command: `task ${command}`, package: "@hamur/db" }))
     }
     const { runQueueCommand } = (await import(entry)) as { runQueueCommand: RunQueueCommand }
     return await runQueueCommand({ command, ...(id === undefined ? {} : { id }), out: out.line }, hamur)
@@ -182,13 +178,17 @@ export const task = defineCommand({
     if (!SUBCOMMANDS.includes(command))
       throw new CliError(
         "HAMUR_E0073",
-        `Unknown command "hamur task${command ? ` ${command}` : ""}"; use list, run, failed or retry`,
+        diagnostic("HAMUR_E0073", {
+          group: "task",
+          sub: command ? ` ${command}` : "",
+          commands: "list, run, failed or retry",
+        }),
       )
     const name = command === "run" ? rest.shift() : undefined
     if (command === "run" && name === undefined) throw new CliError("HAMUR_E0142", diagnostic("HAMUR_E0142", {}))
     const id = command === "retry" ? rest.shift() : undefined
     if (command === "retry" && id === undefined) throw new CliError("HAMUR_E0229", diagnostic("HAMUR_E0229", {}))
-    if (rest.length > 1) throw new CliError("HAMUR_E0068", `Unexpected argument: ${rest[1]}`)
+    if (rest.length > 1) throw new CliError("HAMUR_E0068", diagnostic("HAMUR_E0068", { argument: rest[1]! }))
     const rootDir = rest[0] ?? "."
     const mode = values.mode
     const prod = values.prod === true

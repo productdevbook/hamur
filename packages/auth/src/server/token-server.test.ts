@@ -122,7 +122,7 @@ test(
     )
     expect(await buildError(`preset: "vercel"`)).toBe(
       diagnostic(
-        "HAMUR_E5103",
+        "HAMUR_E5122",
         "@hamur/auth: consumeAuthToken needs the session storage mount for single-use tokens; set storage.session",
       ),
     )

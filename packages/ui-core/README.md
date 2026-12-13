@@ -956,6 +956,20 @@ for the opening transition from the Trigger's thumbnail), `getLightboxKeyAction`
 `+`, `-`, `0` and the pan steps while zoomed) and the swipe (`getLightboxSwipeRelease`,
 `shouldLightboxSwipeClose`, `getLightboxDismissProgress`). `test/lightbox.test.ts` covers them.
 
+## Calendar Heatmap
+
+`calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:
+the data and value types, `CALENDAR_HEATMAP_DEFAULTS`, the texts (`DEFAULT_CALENDAR_HEATMAP_LABELS`,
+`getCalendarHeatmapLabels`, `getCalendarHeatmapDayText`, `getCalendarHeatmapGridLabel`), the
+warnings, the range (`getCalendarHeatmapRange`: the year that ends on `end`, else on `today`), the
+levels (`getCalendarHeatmapStats`, `getDefaultCalendarHeatmapLevel`, `getCalendarHeatmapLevel` with
+`getLevel` rounded and clamped, `getCalendarHeatmapLegend` for the values each level covers),
+`resolveCalendarHeatmapModel` over Calendar's model (its key map, selection and status texts), the
+layout (`getCalendarHeatmapLayout`: weeks, months with their span, weekdays and the body's rows in
+either orientation), the tab stop, the cell, header and grid attributes and
+`getCalendarHeatmapCalendarKey`, which transposes the arrow keys for the horizontal grid.
+`test/calendar-heatmap.test.ts` covers them.
+
 ## Search Field
 
 `search-field.ts` holds the decisions of Search Field, a component upstream does not have

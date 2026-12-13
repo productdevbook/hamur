@@ -51,7 +51,7 @@ function fileOf(path: string, rootDir: string): string {
     if (!props)
       throw new DiagnosticError(
         "HAMUR_E5320",
-        `fromComponent: ${path} is not importable at build; export propsSchema from ${path.slice(0, -sfc.length)}.props.ts`,
+        diagnostic("HAMUR_E5320", { file: path, props: path.slice(0, -sfc.length) }),
       )
     return props
   }
@@ -67,10 +67,7 @@ function fileOf(path: string, rootDir: string): string {
   }
   const sibling = SFC.find((extension) => fileAt(`${base}${extension}`, rootDir))
   if (sibling)
-    throw new DiagnosticError(
-      "HAMUR_E5320",
-      `fromComponent: ${path}${sibling} is not importable at build; export propsSchema from ${path}.props.ts`,
-    )
+    throw new DiagnosticError("HAMUR_E5320", diagnostic("HAMUR_E5320", { file: `${path}${sibling}`, props: path }))
   throw new DiagnosticError("HAMUR_E5321", diagnostic("HAMUR_E5321", { path }))
 }
 

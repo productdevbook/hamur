@@ -594,7 +594,7 @@ async function resolveConfig(options: CreateContextOptions, trace = createTrace(
       if (mounts.length)
         throw new ConfigError(
           "HAMUR_E0018",
-          `Invalid config (modules):\n${mounts.map((line) => `  ${line}`).join("\n")}`,
+          diagnostic("HAMUR_E0018", { file: "modules", problems: mounts.map((line) => `  ${line}`).join("\n") }),
         )
       moduleKeys = installed.keys
       moduleHooks = installed.hooks
@@ -693,7 +693,10 @@ export async function createContext(options: CreateContextOptions = {}): Promise
     if (ruleProblems.length)
       throw new ConfigError(
         "HAMUR_E0018",
-        `Invalid config (${resolved.configFile ? basename(resolved.configFile) : "overrides"}):\n${ruleProblems.map((line) => `  ${line}`).join("\n")}`,
+        diagnostic("HAMUR_E0018", {
+          file: resolved.configFile ? basename(resolved.configFile) : "overrides",
+          problems: ruleProblems.map((line) => `  ${line}`).join("\n"),
+        }),
       )
     for (const line of unknownRuleKeyLines(hamur.options.routeRules, ruleKeys.keys()))
       buildLogger("hamur").warn(diagnostic("HAMUR_W0259", line))

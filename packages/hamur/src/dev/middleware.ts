@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { rm } from "node:fs/promises"
 import { join, relative, resolve, sep } from "node:path"
 import { loadedFromDotenv } from "../config/dotenv.ts"
@@ -79,9 +79,7 @@ export async function createDevMiddleware(options: DevMiddlewareOptions = {}): P
   if (!(await startedWithDevConfig(file, changed, cwd, define))) {
     throw new DiagnosticError(
       "HAMUR_E1314",
-      "createDevMiddleware needs Bun to start with the generated config: run bun --config=" +
-        relative(cwd, file).split(sep).join("/") +
-        " <file>",
+      diagnostic("HAMUR_E1314", { file: relative(cwd, file).split(sep).join("/") }),
     )
   }
   process.env[DEV_KEY_ENV] ??= createAppKey()

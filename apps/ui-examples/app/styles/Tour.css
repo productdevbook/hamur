@@ -1,0 +1,303 @@
+
+
+.backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: rgb(0 0 0 / 0.62);
+  transition: opacity 0.2s;
+}
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+  opacity: 0;
+}
+
+.popover,
+.tooltip {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.popover {
+  width: 240px;
+  padding: 14px 16px;
+  border-radius: 0;
+}
+.popover[data-starting-style],
+.popover[data-ending-style],
+.tooltip[data-starting-style],
+.tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.arrow {
+  width: 10px;
+  height: 10px;
+  border: inherit;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.arrow[data-side='bottom'] {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.arrow[data-side='top'] {
+  bottom: -6px;
+  border-top: 0;
+  border-left: 0;
+}
+.arrow[data-side='left'] {
+  right: -6px;
+  border-bottom: 0;
+  border-left: 0;
+}
+.arrow[data-side='right'] {
+  left: -6px;
+  border-top: 0;
+  border-right: 0;
+}
+
+.checkbox,
+.radio {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-on-accent);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.checkbox[data-checked],
+.checkbox[data-indeterminate],
+.radio[data-checked] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+}
+.checkbox[data-disabled],
+.radio[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.checkbox:focus-visible,
+.radio:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}/* The stack at the top center (Toast Position). */
+.toast-stack-viewport.top {
+  top: 16px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  max-width: 360px;
+}
+.toast-stack.top {
+  --offset-y: calc(
+    var(--toast-offset-y) + (var(--toast-index) * var(--gap)) + var(--toast-swipe-movement-y)
+  );
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  margin: 0 auto;
+  transform-origin: top center;
+  transform: translateX(var(--toast-swipe-movement-x))
+    translateY(
+      calc(
+        var(--toast-swipe-movement-y) + (var(--toast-index) * var(--peek)) +
+          (var(--shrink) * var(--height))
+      )
+    )
+    scale(var(--scale));
+}
+.toast-stack.top[data-expanded] {
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
+}
+.toast-stack.top[data-starting-style],
+.toast-stack.top[data-ending-style] {
+  transform: translateY(-150%);
+}
+.toast-stack.top[data-ending-style][data-swipe-direction='up'] {
+  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
+}
+.toast-stack.top::after {
+  top: auto;
+  bottom: 100%;
+}
+.popup-morph .arrow {
+  transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup-morph .arrow[data-instant] {
+  transition: none;
+}
+.backdrop.contained,
+.sheet-viewport.contained,
+.drawer-viewport.contained {
+  position: absolute;
+  z-index: 2;
+}
+.nav-card-list.narrow {
+  width: min(320px, calc(100vw - 48px));
+}/* Tour: a small page (a toolbar, a search field, a settings panel) and the tour's popup over it;
+the Backdrop takes .backdrop, the Spotlight draws a ring at the hole, the close button is 28px. */
+.tour-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(420px, 100%);
+}
+.tour-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tour-search {
+  flex: 1;
+  min-width: 0;
+}
+.tour-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+.tour-spotlight {
+  z-index: 50;
+  box-shadow: 0 0 0 2px var(--demo-accent);
+  transition:
+    left 0.2s,
+    top 0.2s,
+    width 0.2s,
+    height 0.2s;
+}
+.tour-spotlight[data-instant] {
+  transition: none;
+}
+.tour-positioner {
+  z-index: 50;
+}
+.tour-popup {
+  width: min(320px, calc(100vw - 32px));
+}
+.tour-popup[data-resolving] {
+  opacity: 0.6;
+}
+.tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -6px -8px 4px 0;
+}
+.tour-progress {
+  color: var(--demo-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tour-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  cursor: pointer;
+}
+.tour-close:hover {
+  color: var(--demo-text);
+}
+.tour-close:focus-visible,
+.tour-skip:focus-visible,
+.tour-step:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.tour-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.tour-skip {
+  margin-inline-end: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tour-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tour-step {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--demo-border-strong);
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.tour-step[aria-current='step'] {
+  border-color: var(--demo-accent);
+  background: var(--demo-hover);
+  font-weight: 600;
+}
+.tour-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 72px;
+  padding: 12px 16px;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+.tour-bar {
+  flex: 1;
+  background: var(--demo-muted);
+}

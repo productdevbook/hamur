@@ -261,12 +261,10 @@ describe("handleCors: exposed headers, RegExp origins, preflight status", () => 
       expect(JSON.parse(String(warn.mock.calls[0]![0]))).toMatchObject({
         level: "warn",
         name: "hamur",
-        msg:
-          "handleCors: " +
-          diagnostic(
-            "HAMUR_W2005",
-            "origin /^.*\\.example\\.com$/ with credentials also matches http: origins; start it with ^https:",
-          ),
+        msg: diagnostic(
+          "HAMUR_W2005",
+          "handleCors: origin /^.*\\.example\\.com$/ with credentials also matches http: origins; start it with ^https:",
+        ),
       })
     } finally {
       warn.mockRestore()

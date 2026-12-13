@@ -1,5 +1,7 @@
 /// <reference path="../env.d.ts" />
 import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E5534 } from "hamur/diagnostics/db/HAMUR_E5534"
+import { HAMUR_E5535 } from "hamur/diagnostics/db/HAMUR_E5535"
 import { outsideWorker } from "hamur/server"
 import {
   insertId,
@@ -26,9 +28,6 @@ export interface D1Database {
   prepare(query: string): D1PreparedStatement
   batch(statements: D1PreparedStatement[]): Promise<D1Result[]>
 }
-
-const TRANSACTION =
-  "transaction is not available on the d1 connector: D1 has no interactive transactions; use batch([...])"
 
 /** `env` of `cloudflare:workers`, imported at first use through a specifier the bundler leaves alone; on Bun outside `hamur dev` (`hamur task run --prod`) the error names the binding and, in a task, `tasks.http`. */
 async function workersEnv(name: string, binding: string | undefined): Promise<Record<string, unknown>> {
@@ -144,13 +143,10 @@ export default async function openD1(
       )
     },
     async transaction() {
-      throw new DiagnosticError("HAMUR_E5535", TRANSACTION)
+      throw new DiagnosticError(HAMUR_E5535, {})
     },
     async reserve() {
-      throw new DiagnosticError(
-        "HAMUR_E5534",
-        `db.connections.${name} uses d1; run wrangler d1 migrations apply or list`,
-      )
+      throw new DiagnosticError(HAMUR_E5534, { name })
     },
     async close() {},
   }

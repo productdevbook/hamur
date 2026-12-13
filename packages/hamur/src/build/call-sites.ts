@@ -2,6 +2,7 @@ import type { BunPlugin } from "bun"
 import { readFileSync } from "node:fs"
 import { dirname, join, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { isLoadFile } from "../scan/page-modules.ts"
 import { middlewareFileCheck } from "./functions.ts"
 import { removeBuildExports } from "./load-exports.ts"
@@ -31,8 +32,8 @@ const APP_ENTRY = "hamur/app"
 const SERVER_ENTRY = "hamur/server"
 
 const THROWS = {
-  serverOnly: "HAMUR_E3055 serverOnly() function called in the browser",
-  clientOnly: "HAMUR_E3055 clientOnly() function called on the server",
+  serverOnly: `HAMUR_E3055 ${diagnostic("HAMUR_E3055", { name: "serverOnly()", side: "in the browser" })}`,
+  clientOnly: `HAMUR_E3055 ${diagnostic("HAMUR_E3055", { name: "clientOnly()", side: "on the server" })}`,
 }
 
 function throwing(name: "serverOnly" | "clientOnly"): string {

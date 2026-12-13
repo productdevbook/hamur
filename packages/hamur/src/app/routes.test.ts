@@ -258,7 +258,10 @@ describe("slots", () => {
     const match = createRouteTable([dash(team)]).match("/dash/settings")!
     expect(slotEntryNames(match)).toEqual([])
     expect(emptySlots(match)).toEqual([
-      "slot @team of app/pages/dash.tsx has no page for /dash/settings and no default.<ext>; it renders nothing",
+      diagnostic(
+        "HAMUR_W2014",
+        "slot @team of app/pages/dash.tsx has no page for /dash/settings and no default.<ext>; it renders nothing",
+      ),
     ])
     const { components } = await tree([dash(team)], "/dash/settings")
     expect(components[0]!.outlets).toEqual({ team: { components: [] } })
@@ -1377,7 +1380,7 @@ describe("meta.params and meta.validate", () => {
     )
     const text = await run([page("v", "/v", { validate: () => "yes" })], "/v").catch((raised) => raised)
     expect(text.code).toBe("HAMUR_E3063")
-    expect(text.message).toContain("must return a boolean or a HamurError (got string)")
+    expect(text.message).toContain("must be a function that returns a boolean or a HamurError (got string)")
   })
 
   test("a page with neither key is untouched", async () => {

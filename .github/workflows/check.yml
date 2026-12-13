@@ -201,7 +201,7 @@ jobs:
     runs-on:
       - nscloud-macos-tahoe-arm64-6x14
     timeout-minutes: 30
-    # `bun run check` in two halves: the first runs everything but the tests, and each half a share of the tests.
+    # The tests in two halves; the other steps of `bun run check` do not depend on the platform and run in `static`.
     strategy:
       fail-fast: false
       matrix:
@@ -218,11 +218,6 @@ jobs:
           node-version: 24
       - run: bun install --frozen-lockfile
       - run: bun run typegen
-      - name: Everything of `bun run check` but the tests
-        if: matrix.shard == 1
-        run: |
-          checks=$(bun -e 'const { check } = (await Bun.file("package.json").json()).scripts; if (!check.includes(" && bun run test && ")) throw new Error("bun run check no longer runs bun run test between other steps"); console.log(check.replace(" && bun run test && ", " && "))')
-          eval "$checks"
       - name: The tests of this half
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
@@ -632,7 +627,12 @@ jobs:
       - name: Measure
         env:
           HAMUR_MEASURE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: bun scripts/measure.ts run --out "$RUNNER_TEMP/metrics.json"
+          EVENT: ${{ github.event_name }}
+        # Requests per second take over half of the step and only a run on main records them; a pull request reports sizes, build time, start time and RSS.
+        run: |
+          args=(--out "$RUNNER_TEMP/metrics.json")
+          if [ "$EVENT" = pull_request ]; then args+=(--skip rps); fi
+          bun scripts/measure.ts run "${args[@]}"
       - name: Upload the metrics
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

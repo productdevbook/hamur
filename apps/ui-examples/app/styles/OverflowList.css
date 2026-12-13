@@ -1,0 +1,199 @@
+
+
+.menu {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  min-width: 190px;
+  padding: 5px;
+  border: 1px solid var(--demo-border);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+}
+.menu[data-starting-style],
+.menu[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.menu-item {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 0;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.menu-item[data-highlighted],
+.menu-item[data-popup-open] {
+  background: var(--demo-hover);
+}
+.menu-item[aria-haspopup] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.menu-item[aria-haspopup]::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-top: 1.5px solid currentcolor;
+  border-right: 1.5px solid currentcolor;
+  transform: rotate(45deg);
+}
+.menu-item[data-checked]::before {
+  content: '\2713\00a0';
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.toolbar-button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  color: var(--demo-text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.toolbar-button:hover {
+  background: var(--demo-hover);
+}
+.toolbar-button[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.toolbar-button:focus-visible,
+.toolbar-link:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.breadcrumb-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--demo-muted);
+  text-decoration: none;
+}
+.breadcrumb-link:hover {
+  color: var(--demo-text);
+  text-decoration: underline;
+}
+.breadcrumb-link:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.breadcrumb-link[data-active],
+.breadcrumb-page {
+  color: var(--demo-text);
+  font-weight: 500;
+}
+.breadcrumb-ellipsis-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.breadcrumb-ellipsis-trigger:hover,
+.breadcrumb-ellipsis-trigger[data-popup-open] {
+  background: var(--demo-hover);
+  color: var(--demo-text);
+}
+.breadcrumb-ellipsis-trigger:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.focus-trap-panel .actions,
+.focus-trap-region .actions {
+  margin-top: 4px;
+}
+
+.overflow-list-frame {
+  box-sizing: border-box;
+  width: min(360px, 100%);
+  min-width: 120px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  overflow: hidden;
+  resize: horizontal;
+}
+.overflow-list-wide {
+  width: min(520px, 100%);
+}
+.overflow-list-frame [hidden] {
+  display: none !important;
+}
+.overflow-list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.overflow-list > *,
+.overflow-list-toolbar > * {
+  flex: none;
+}
+.overflow-list-toolbar {
+  flex-wrap: nowrap;
+  padding: 0;
+  border: 0;
+}
+.overflow-list-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--demo-border-strong);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.overflow-list-crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.overflow-list-crumb::after {
+  content: '/';
+  color: var(--demo-muted);
+}
+.overflow-list-crumb:last-child::after {
+  content: none;
+}
+.overflow-list-controls {
+  display: flex;
+  gap: 8px;
+}
+.la-dialog .actions {
+  margin-top: 16px;
+}

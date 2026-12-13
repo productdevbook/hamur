@@ -53,7 +53,7 @@ function checkName(name: string): void {
   if (segments.some((segment) => !NAME_SEGMENT.test(segment) || segment.includes(".."))) {
     throw new CliError(
       "HAMUR_E0172",
-      `Invalid name "${name}"; use letters, digits and _ - . [ ] ( ) @ separated by "/"`,
+      diagnostic("HAMUR_E0172", { name, rule: 'use letters, digits and _ - . [ ] ( ) @ separated by "/"' }),
     )
   }
 }
@@ -121,10 +121,7 @@ async function assertNoLinks(root: string, path: string): Promise<void> {
     const stats = await lstat(at).catch(() => undefined)
     if (!stats) return
     if (stats.isSymbolicLink())
-      throw new CliError(
-        "HAMUR_E0159",
-        `${posix(relative(root, at))} is a symbolic link; hamur add does not write through links`,
-      )
+      throw new CliError("HAMUR_E0159", diagnostic("HAMUR_E0159", { path: posix(relative(root, at)), command: "add" }))
   }
 }
 
@@ -147,21 +144,27 @@ export const add = defineCommand({
       if (findFirstPartyModule(template))
         throw new CliError(
           "HAMUR_E0178",
-          `Unknown template "${template}"; to add a module run hamur module add ${template}`,
+          diagnostic("HAMUR_E0178", { template, hint: `to add a module run hamur module add ${template}` }),
         )
-      throw new CliError("HAMUR_E0178", `Unknown template "${template}"; use one of: ${TEMPLATES.join(", ")}`)
+      throw new CliError(
+        "HAMUR_E0178",
+        diagnostic("HAMUR_E0178", { template, hint: `use one of: ${TEMPLATES.join(", ")}` }),
+      )
     }
     const takesName = !NO_NAME.includes(template)
     const name = takesName ? rest.shift() : undefined
     if (takesName && name === undefined) throw new CliError("HAMUR_E0179", diagnostic("HAMUR_E0179", { template }))
-    if (rest.length > 1) throw new CliError("HAMUR_E0068", `Unexpected argument: ${rest[1]}`)
+    if (rest.length > 1) throw new CliError("HAMUR_E0068", diagnostic("HAMUR_E0068", { argument: rest[1]! }))
     if (name !== undefined) checkName(name)
     checkFlags(template, values)
 
     const root = resolve(rest[0] ?? ".")
     const config = await loadConfig({ rootDir: root })
     if (template === "tool" && !config.experimental.webmcp)
-      throw new CliError("HAMUR_E0178", 'Unknown template "tool"; set experimental.webmcp to add tools')
+      throw new CliError(
+        "HAMUR_E0178",
+        diagnostic("HAMUR_E0178", { template: "tool", hint: "set experimental.webmcp to add tools" }),
+      )
     const library = config.framework as Library
     const extension = EXTENSIONS[library]
     if (!extension) throw new CliError("HAMUR_E0180", diagnostic("HAMUR_E0180", { config: String(config.framework) }))
@@ -224,7 +227,10 @@ export const add = defineCommand({
         if (exportName === "" || isReserved(exportName))
           throw new CliError(
             "HAMUR_E0172",
-            `Invalid name "${name}"; the last segment must make an export name that starts with a letter and is not a reserved word`,
+            diagnostic("HAMUR_E0172", {
+              name: name!,
+              rule: "the last segment must make an export name that starts with a letter and is not a reserved word",
+            }),
           )
         const method = values.method
         file(join(config.serverDir, `${name}.ts`), handlerSource(exportName, values.route, method?.toUpperCase()))
@@ -270,9 +276,12 @@ export const add = defineCommand({
       if (!configFile)
         throw new CliError(
           "HAMUR_E0184",
-          listEdit.key === "modules"
-            ? `No hamur.config.ts; import ${importName(listEdit.entry)} from ${JSON.stringify(listEdit.entry)} and list it in modules yourself`
-            : `No hamur.config.ts; add ${JSON.stringify(listEdit.entry)} to ${listEdit.key} yourself`,
+          diagnostic("HAMUR_E0184", {
+            action:
+              listEdit.key === "modules"
+                ? `import ${importName(listEdit.entry)} from ${JSON.stringify(listEdit.entry)} and list it in modules`
+                : `add ${JSON.stringify(listEdit.entry)} to ${listEdit.key}`,
+          }),
         )
       await assertNoLinks(root, configFile)
       const source = await Bun.file(configFile).text()

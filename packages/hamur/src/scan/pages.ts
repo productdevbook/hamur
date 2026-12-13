@@ -714,7 +714,10 @@ async function checkPageFiles(
       const extension = LOAD_EXTENSIONS.includes(named[3]!) ? named[3]! : ".ts"
       throw new ScanError(
         "HAMUR_E1030",
-        `Page file ${shown(rel)} looks like a misspelled ${shown(`${named[1]}.load${extension}`)}: rename it`,
+        diagnostic("HAMUR_E1030", {
+          subject: `Page file ${shown(rel)}`,
+          correct: shown(`${named[1]}.load${extension}`),
+        }),
       )
     }
 
@@ -815,7 +818,12 @@ function routeBoundaries(
       if (other)
         throw new ScanError(
           "HAMUR_E1034",
-          `Two ${BOUNDARY_KINDS[suffix]} for ${shown(page)}: ${shown(other)} and ${shown(rel)}`,
+          diagnostic("HAMUR_E1034", {
+            kind: BOUNDARY_KINDS[suffix],
+            place: shown(page),
+            first: shown(other),
+            second: shown(rel),
+          }),
         )
       found[suffix].suffix.set(page, rel)
       continue
@@ -827,7 +835,7 @@ function routeBoundaries(
     if (near && pageAt(page))
       throw new ScanError(
         "HAMUR_E1030",
-        `${shown(rel)} looks like a misspelled ${shown(`${page}.${near}${extension}`)}: rename it`,
+        diagnostic("HAMUR_E1030", { subject: shown(rel), correct: shown(`${page}.${near}${extension}`) }),
       )
   }
 
@@ -843,7 +851,12 @@ function routeBoundaries(
       if (other)
         throw new ScanError(
           "HAMUR_E1034",
-          `Two ${BOUNDARY_KINDS[kind]} for the folder ${shown(folder)}: ${shown(other)} and ${shown(rel)}`,
+          diagnostic("HAMUR_E1034", {
+            kind: BOUNDARY_KINDS[kind],
+            place: `the folder ${shown(folder)}`,
+            first: shown(other),
+            second: shown(rel),
+          }),
         )
       found[kind].folder.set(folder, rel)
       continue
@@ -904,7 +917,10 @@ function routeBoundaries(
     if (near)
       throw new ScanError(
         "HAMUR_E1030",
-        `${shown(rel)} looks like a misspelled ${shown(`${rel.slice(0, slash + 1)}_${near}${extension}`)}: rename it`,
+        diagnostic("HAMUR_E1030", {
+          subject: shown(rel),
+          correct: shown(`${rel.slice(0, slash + 1)}_${near}${extension}`),
+        }),
       )
   }
   return found

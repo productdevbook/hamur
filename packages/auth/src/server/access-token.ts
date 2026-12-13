@@ -12,6 +12,9 @@ import {
   withIdentity,
   DiagnosticError,
 } from "hamur/server/internal"
+import { HAMUR_E5115 } from "hamur/diagnostics/auth/HAMUR_E5115"
+import { HAMUR_E5116 } from "hamur/diagnostics/auth/HAMUR_E5116"
+import { HAMUR_E5117 } from "hamur/diagnostics/auth/HAMUR_E5117"
 import type { AccessToken, User } from "../index.ts"
 import { requireUserSession } from "./session.ts"
 import { noteTokenRequest } from "./token-requests.ts"
@@ -50,11 +53,7 @@ const iso = (time: number): string => new Date(time).toISOString()
 const isText = (value: unknown): value is string => typeof value === "string" && value !== ""
 
 function configured(): NonNullable<typeof accessTokens> {
-  if (!accessTokens)
-    throw new DiagnosticError(
-      "HAMUR_E5115",
-      "@hamur/auth: access tokens need auth.accessTokens.user in hamur.config.ts",
-    )
+  if (!accessTokens) throw new DiagnosticError(HAMUR_E5115, {})
   return accessTokens
 }
 
@@ -63,10 +62,7 @@ const database = async () => (await configured().loadDb()).useDatabase()
 async function sessionUserId(event: HamurEvent): Promise<string> {
   const { id } = (await requireUserSession(event)).user as { id?: unknown }
   if (isText(id) || typeof id === "number") return String(id)
-  throw new DiagnosticError(
-    "HAMUR_E5116",
-    "@hamur/auth: access tokens need the session user's id, a non-empty string or a number",
-  )
+  throw new DiagnosticError(HAMUR_E5116, {})
 }
 
 /** A token for the session's user, returned here once; only the SHA-256 of its secret part is stored. */
@@ -139,11 +135,7 @@ async function authenticate(event: HamurEvent): Promise<RequiredAccessToken> {
  */
 export const accessTokenGuard: NonNullable<FunctionMiddleware<{}, RequiredAccessToken>["server"]> = perCaller(
   async ({ event, context, next }) => {
-    if (isCacheFork(event))
-      throw new DiagnosticError(
-        "HAMUR_E5117",
-        "@hamur/auth: requireAccessToken cannot be used with cache or prerender: a stored answer is not checked",
-      )
+    if (isCacheFork(event)) throw new DiagnosticError(HAMUR_E5117, {})
     const required = await authenticate(event)
     noteTokenRequest(event)
     return withIdentity(event, { ...required }, () =>

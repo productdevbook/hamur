@@ -1,0 +1,262 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.sheet-actions.end {
+  justify-content: flex-end;
+}/*
+ * Calendar and RangeCalendar. The cell (td) is the focus holder and a 36 by 36 px target
+ * (WCAG 2.5.8 asks for 24); the Day inside draws the state. Every state has a shape of its own,
+ * not only a colour: selected is filled, today has a bar under the number, unavailable is struck
+ * through, an outside-month day is smaller and dimmed, the committed range has a solid band and
+ * the pending preview a dashed one.
+ */
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  max-width: 100%;
+  color: var(--demo-text);
+  font-size: 14px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.calendar-label {
+  font-size: 14px;
+  font-weight: 500;
+  cursor: default;
+}
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.calendar-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+.calendar-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.calendar-nav:hover {
+  background: var(--demo-hover);
+}
+.calendar-nav:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}/* At the min or max bound: still focusable (aria-disabled), dashed and dimmed. */
+.calendar-nav[data-disabled] {
+  border-style: dashed;
+  color: var(--demo-muted);
+  cursor: not-allowed;
+}
+.calendar-nav[data-disabled]:hover {
+  background: transparent;
+}/* The arrows point the way the months move in right to left. */
+.calendar[dir='rtl'] .calendar-nav {
+  transform: scaleX(-1);
+}
+.calendar-grid {
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.calendar-weekday {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  color: var(--demo-muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+}
+.calendar-cell {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 1px;
+  text-align: center;
+  cursor: pointer;
+  outline: 0;
+}
+.calendar-cell:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -1px;
+}
+.calendar-cell[data-disabled],
+.calendar-cell[data-unavailable] {
+  cursor: not-allowed;
+}
+.calendar-day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}/* A date another visible month shows: the Day is hidden. */
+.calendar-day[hidden] {
+  display: none;
+}
+.calendar-cell:hover .calendar-day:not([data-disabled], [data-selected]) {
+  background: var(--demo-hover);
+}
+.calendar-day[data-outside-month] {
+  color: var(--demo-muted);
+  font-size: 12px;
+}
+.calendar-day[data-today]::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 12px;
+  height: 2px;
+  margin-left: -6px;
+  background: currentColor;
+}
+.calendar-day[data-unavailable] {
+  color: var(--demo-muted);
+  text-decoration: line-through;
+}
+.calendar-day[data-disabled] {
+  opacity: 0.35;
+}/* Range: a band across the days strictly between the ends, dashed while it is a preview. */
+.calendar-day[data-in-range] {
+  border-block-color: var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.calendar-day[data-preview] {
+  border-block: 1px dashed var(--demo-thumb);
+}
+.calendar-day[data-preview-start],
+.calendar-day[data-preview-end] {
+  border: 1px dashed var(--demo-accent);
+}
+.calendar-day[data-selected] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+  font-weight: 600;
+}
+.calendar-locales {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.calendar-chip {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: 12px var(--demo-mono);
+  cursor: pointer;
+}
+.calendar-chip[aria-pressed='true'] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.calendar-chip:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.calendar-cell:hover .calendar-period:not([data-disabled], [data-selected]) {
+  background: var(--demo-hover);
+}/*
+ * WeekCalendar and WeekPicker: Calendar's header, weekdays and day faces, with the week row as
+ * the focus holder. Each row is a flex box, so its outline draws in every engine; a day cell and
+ * the week number are 36 by 36 px (WCAG 2.5.8 asks for 24). Every state has a shape of its own:
+ * a selected week is one filled band with a bold number, the current week has a bar under its
+ * number and today one under its day, an unavailable week is struck through and a disabled one
+ * is dimmed.
+ */
+.week-calendar-grid tr {
+  display: flex;
+}
+.week-calendar-row {
+  cursor: pointer;
+  outline: 0;
+}
+.week-calendar-row:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.week-calendar-row[data-disabled],
+.week-calendar-row[data-unavailable] {
+  cursor: not-allowed;
+}
+.week-calendar-number {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: var(--demo-muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.week-calendar-number[data-current]::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 12px;
+  height: 2px;
+  margin-left: -6px;
+  background: currentColor;
+}
+.week-calendar-number[data-selected] {
+  color: var(--demo-text);
+  font-weight: 700;
+}
+.week-calendar-number[data-disabled] {
+  opacity: 0.35;
+}
+.week-calendar-cell {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 1px 0;
+  text-align: center;
+}
+.week-calendar-row:hover .calendar-day:not([data-disabled], [data-selected]) {
+  background: var(--demo-hover);
+}

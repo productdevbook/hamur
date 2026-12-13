@@ -4,6 +4,7 @@ import { createError, type HamurError } from "./error.ts"
 import { locationHref, withBase, type CheckedTarget, type RouteLocation } from "./location.ts"
 import type { Navigator } from "./navigator/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W3013 } from "../shared/diagnostics/client/HAMUR_W3013.ts"
 import { appGlobal } from "../shared/app-id.ts"
 
 const BRAND = Symbol.for("hamur.redirect")
@@ -266,8 +267,7 @@ export function navigateTo<T extends string = string, E extends boolean = false>
 export function navigateTo(to: string | RouteLocation, options: NavigateToOptions = {}): Promise<void> {
   const { replace = false, external = false, document, redirectCode = 302, open } = options
   if (open && navigateTarget) return openWindow(to, open, external, navigateTarget)
-  if (open && (import.meta as { dev?: boolean }).dev)
-    logClient("warn", `[hamur] ${diagnostic("HAMUR_W3013", "navigateTo() open is ignored on the server")}`)
+  if (open && (import.meta as { dev?: boolean }).dev) logClient("warn", `[hamur] ${diagnostic(HAMUR_W3013, {})}`)
   const starting = triggeredStart()
   if (starting) return starting.then(() => afterStart(() => navigateTo(to, options)))
   if (middlewareRuns > 0 || !navigateTarget) throw redirect(to, { status: redirectCode, external })

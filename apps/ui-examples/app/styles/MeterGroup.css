@@ -1,0 +1,90 @@
+
+
+.range {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 320px;
+}
+.range-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 500;
+}
+.range-track {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 0;
+  background: var(--demo-border-strong);
+}
+
+.range-group-track {
+  display: flex;
+}
+.range-group-fill {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  height: 100%;
+  background: color-mix(in oklab, var(--demo-accent) 30%, var(--demo-surface));
+  transition: width 0.2s;
+}
+.range-group-fill:not(:last-child):not([data-empty]) {
+  border-inline-end: 2px solid var(--demo-surface);
+}
+.range-group-fill[data-index='0'],
+.range-group-item[data-index='0']::before {
+  background: var(--demo-accent);
+}
+.range-group-fill[data-index='1'],
+.range-group-item[data-index='1']::before {
+  background: color-mix(in oklab, var(--demo-accent) 60%, var(--demo-surface));
+}
+.range-group-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 14px;
+}
+.range-group-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.range-group-item::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--demo-accent) 30%, var(--demo-surface));
+  content: '';
+}
+.range-group-value[data-overflow] {
+  color: var(--demo-error);
+}
+.range-group-track[data-indeterminate] {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--demo-border-strong) 0 8px,
+    color-mix(in oklab, var(--demo-accent) 40%, var(--demo-surface)) 8px 16px
+  );
+  background-size: 200% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .range-group-track[data-indeterminate] {
+    animation: range-group-stripes 1.2s linear infinite;
+  }
+}
+@keyframes range-group-stripes {
+  to {
+    background-position: -45px 0;
+  }
+}
+@media (forced-colors: active) {
+  .range-group-fill:not([data-empty]),
+  .range-group-item::before {
+    border: 1px solid CanvasText;
+  }
+}

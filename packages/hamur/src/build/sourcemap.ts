@@ -1,6 +1,6 @@
 import type { ResolvedConfig, SourcemapMode } from "../config/types.ts"
 import { getPreset, resolveServerSourcemap } from "../presets/index.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export interface ResolvedSourcemap {
   client: SourcemapMode
@@ -68,6 +68,6 @@ export function sourcemapWarning(
   if (!refused) return undefined
   return diagnostic(
     "HAMUR_W2124",
-    `${refused.setting} is ${refused.value}, but ${deployer} deploys no server source maps; none are written`,
+    diagnostic("HAMUR_W2124", { setting: refused.setting, value: refused.value, deployer }),
   )
 }

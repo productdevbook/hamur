@@ -7,6 +7,7 @@ import { prefetchAttribute, type PrefetchOn, type PrefetchProps, type PrefetchRe
 import { viewTransitionAttribute, type ViewTransitionCall } from "./view-transition-option.ts"
 import type { NavigateOptions } from "./navigator/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W3010 } from "../shared/diagnostics/client/HAMUR_W3010.ts"
 import { warnOnce } from "../shared/deprecate.ts"
 import { noteIslandLink } from "./island-link.ts"
 
@@ -225,11 +226,11 @@ export function linkFlag(element: LinkOptionCarrier, name: string): boolean {
 export function warnRemovedLinkProps(props: object): void {
   if (import.meta.deprecations !== false) {
     const { href, noPrefetch, prefetch } = props as Record<string, unknown>
-    const warn = (name: string, text: string) => warnOnce(`link:${name}`, `[hamur] ${diagnostic("HAMUR_W3010", text)}`)
-    if (href !== undefined) warn("href", "Link received href; write to")
-    if (noPrefetch !== undefined) warn("noPrefetch", "Link received noPrefetch; write prefetch={false}")
-    if (typeof prefetch === "string")
-      warn("prefetch", `Link received prefetch="${prefetch}"; write prefetch={false} or prefetchOn`)
+    const warn = (name: string, prop: string, replacement: string) =>
+      warnOnce(`link:${name}`, `[hamur] ${diagnostic(HAMUR_W3010, { prop, replacement })}`)
+    if (href !== undefined) warn("href", "href", "to")
+    if (noPrefetch !== undefined) warn("noPrefetch", "noPrefetch", "prefetch={false}")
+    if (typeof prefetch === "string") warn("prefetch", `prefetch="${prefetch}"`, "prefetch={false} or prefetchOn")
   }
 }
 

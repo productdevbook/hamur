@@ -1823,10 +1823,7 @@ export async function writePlan(
 ): Promise<void> {
   let written = 0
   const changed = (path: string) =>
-    new CliError(
-      "HAMUR_E0207",
-      `${path} changed while hamur ${command} ran; stopped after ${written} of ${plan.changes.length} files, run it again`,
-    )
+    new CliError("HAMUR_E0207", diagnostic("HAMUR_E0207", { file: path, command, written, total: plan.changes.length }))
   for (const change of plan.changes) {
     const file = join(real, change.path)
     const target = join(real, change.to)

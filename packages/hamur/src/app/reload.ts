@@ -9,6 +9,7 @@ import { payloadTypesOf } from "./payload.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { sessionKey } from "../shared/app-id.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3054 } from "../shared/diagnostics/client/HAMUR_E3054.ts"
 
 /** The `sessionStorage` item that carries the app state over a reload. */
 export const RELOAD_STATE_KEY = sessionKey("state")
@@ -90,7 +91,7 @@ export function reloadApp({
   force = false,
   persistState = restoreByDefault,
 }: ReloadAppOptions = {}): boolean {
-  if (typeof location === "undefined") throw new DiagnosticError("HAMUR_E3054", "reloadApp() runs in the browser only")
+  if (typeof location === "undefined") throw new DiagnosticError(HAMUR_E3054, { name: "reloadApp()" })
   const href = resolve(path)
   if (!reserveChunkReload(href, { ttl, force })) return false
   loadReserved(href, ttl, persistState)

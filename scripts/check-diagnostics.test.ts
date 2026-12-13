@@ -288,7 +288,129 @@ test("a brace in a row's message outside a {name} placeholder fails", () => {
     "packages/hamur/src/config/a.ts": USES_BOTH,
   })
   expect(report(root)).toEqual([
-    `${TABLE}:2 "HAMUR_E0001" has a "{" or "}" in its message outside a {name} placeholder`,
+    `${TABLE}:2 "HAMUR_E0001" has a "{" or "}" in its message outside a {name} placeholder; write a literal one as {{ or }}`,
+  ])
+})
+
+test("a literal brace in a message is {{ or }}, and a literal repeating it matches one brace", () => {
+  const root = tree({
+    [TABLE]: table([
+      'HAMUR_E0001: { title: "One", message: "expected {{ key: {name} }}", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_E0002: { title: "Two", message: "No adapter found", cause: "The cause.", fix: "The fix." }',
+    ]),
+    "packages/hamur/src/config/a.ts": `${USES_BOTH}const shown = \`expected { key: \${name} }\`\n`,
+  })
+  expect(report(root)).toEqual([
+    'packages/hamur/src/config/a.ts:6 repeats the text of HAMUR_E0001; call diagnostic("HAMUR_E0001", { … })',
+  ])
+})
+
+const CLIENT = `${DIR}/client.ts`
+const constant = (code: string, message: string) =>
+  `export const ${code} = {\n  code: "${code}",\n  message: ${JSON.stringify(message)},\n} as const\n`
+
+test("a row's message may name the constant of its code, whose text the check reads", () => {
+  const root = tree({
+    [CLIENT]: [
+      constant("HAMUR_E3001", "No route named {name}"),
+      constant("HAMUR_W3002", "payload type {name} has no reviver"),
+      table([
+        'HAMUR_E3001: { title: "One", message: HAMUR_E3001, cause: "The cause.", fix: "The fix." }',
+        'HAMUR_W3002: { title: "Two", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
+      ]),
+    ].join("\n"),
+    "packages/hamur/src/app/a.ts": [
+      'import { HAMUR_E3001, HAMUR_W3002 } from "../shared/diagnostics/client.ts"',
+      "throw new DiagnosticError(HAMUR_E3001, { name })",
+      "warn(diagnostic(HAMUR_W3002, { name }))",
+      "const text = `No route named ${name}`",
+      "",
+    ].join("\n"),
+  })
+  expect(report(root)).toEqual([
+    'packages/hamur/src/app/a.ts:4 repeats the text of HAMUR_E3001; call diagnostic("HAMUR_E3001", { … })',
+  ])
+})
+
+test("a block file may import each constant from a module of its own, whose text and code the check reads", () => {
+  const root = tree({
+    [`${DIR}/client/HAMUR_E3001.ts`]: constant("HAMUR_E3001", "No route named {name}"),
+    [`${DIR}/client/HAMUR_W3002.ts`]:
+      'export const HAMUR_W3002 = {\n  code: "HAMUR_W3009",\n  message: "Two",\n} as const\n',
+    [CLIENT]: [
+      'import { HAMUR_E3001 } from "./client/HAMUR_E3001.ts"',
+      'import { HAMUR_W3002 } from "./client/HAMUR_W3002.ts"',
+      "",
+      table([
+        'HAMUR_E3001: { title: "One", message: HAMUR_E3001, cause: "The cause.", fix: "The fix." }',
+        'HAMUR_W3002: { title: "Two", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
+      ]),
+    ].join("\n"),
+    "packages/hamur/src/app/a.ts": [
+      'import { HAMUR_E3001 } from "../shared/diagnostics/client/HAMUR_E3001.ts"',
+      'import { HAMUR_W3002 } from "../shared/diagnostics/client/HAMUR_W3002.ts"',
+      "throw new DiagnosticError(HAMUR_E3001, { name })",
+      "warn(diagnostic(HAMUR_W3002, {}))",
+      "const text = `No route named ${name}`",
+      "",
+    ].join("\n"),
+  })
+  expect(report(root)).toEqual([
+    `${DIR}/client/HAMUR_W3002.ts:1 the constant HAMUR_W3002 has code "HAMUR_W3009"; a constant has the code it is named by`,
+    'packages/hamur/src/app/a.ts:5 repeats the text of HAMUR_E3001; call diagnostic("HAMUR_E3001", { … })',
+  ])
+})
+
+test("a constant that is not its row's, has another code or is the message of no row fails, and so does messages beside message", () => {
+  const root = tree({
+    [CLIENT]: [
+      constant("HAMUR_E3001", "One {name}"),
+      'export const HAMUR_W3002 = {\n  code: "HAMUR_W3009",\n  message: "Two",\n} as const\n',
+      constant("HAMUR_E3004", "Four"),
+      table([
+        'HAMUR_E3001: { title: "One", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
+        'HAMUR_W3002: { title: "Two", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
+        'HAMUR_E3003: { title: "Three", message: "Three", messages: ["Three"], cause: "The cause.", fix: "The fix." }',
+      ]),
+    ].join("\n"),
+    "packages/hamur/src/app/a.ts": 'use(HAMUR_E3001, HAMUR_W3002, "HAMUR_E3003")\n',
+  })
+  expect(report(root)).toEqual([
+    `${CLIENT}:17 "HAMUR_E3001" has message: HAMUR_W3002; a row's message is a string or the constant named by its code`,
+    `${CLIENT}:19 "HAMUR_E3003" has message and messages; drop messages`,
+    `${CLIENT}:1 the constant HAMUR_E3001 is the message of no row`,
+    `${CLIENT}:6 the constant HAMUR_W3002 has code "HAMUR_W3009"; a constant has the code it is named by`,
+    `${CLIENT}:11 the constant HAMUR_E3004 is the message of no row`,
+  ])
+})
+
+test("a constant is a use; an error constant written as a warning, a warning thrown and a text for a constant's row fail", () => {
+  const root = tree({
+    [CLIENT]: [
+      constant("HAMUR_E3001", "One {name}"),
+      constant("HAMUR_W3002", "Two"),
+      table([
+        'HAMUR_E3001: { title: "One", message: HAMUR_E3001, cause: "The cause.", fix: "The fix." }',
+        'HAMUR_W3002: { title: "Two", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
+        'HAMUR_E3003: { title: "Three", messages: ["Three"], cause: "The cause.", fix: "The fix." }',
+      ]),
+    ].join("\n"),
+    "packages/hamur/src/app/a.ts": [
+      "warn(diagnostic(HAMUR_E3001, { name }))",
+      "throw new DiagnosticError(HAMUR_W3002, {})",
+      'throw new DiagnosticError("HAMUR_E3001", `One ${name}!`)',
+      'warn(diagnostic("HAMUR_W3002", text))',
+      'throw new DiagnosticError("HAMUR_E3003", "Three")',
+      'requireApp("useA", HAMUR_E3009)',
+      "",
+    ].join("\n"),
+  })
+  expect(report(root)).toEqual([
+    'packages/hamur/src/app/a.ts:2 "HAMUR_W3002" is a warning code; an error takes a HAMUR_E code',
+    "packages/hamur/src/app/a.ts:3 HAMUR_E3001 has its message in packages/hamur/src/shared/diagnostics/client.ts; pass its values, not a text",
+    "packages/hamur/src/app/a.ts:1 diagnostic(HAMUR_E3001, …) writes a warning; give it a HAMUR_W code, or throw new DiagnosticError(HAMUR_E3001, { … })",
+    "packages/hamur/src/app/a.ts:4 HAMUR_W3002 has its message in packages/hamur/src/shared/diagnostics/client.ts; pass its values, not a text",
+    `packages/hamur/src/app/a.ts:6 "HAMUR_E3009" is not in ${DIR}/`,
   ])
 })
 

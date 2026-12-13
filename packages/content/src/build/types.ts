@@ -64,7 +64,7 @@ export function schemaFiles(config: ContentConfig, buildFolder: string, warn: (m
     if (collection.schema === undefined) continue
     const converter = (collection.schema as unknown as Partial<StandardJSONSchemaV1>)["~standard"]?.jsonSchema
     if (typeof converter?.input !== "function") {
-      warn(diagnostic("HAMUR_W5369", `${name}: schema has no JSON Schema; no editor schema written`))
+      warn(diagnostic("HAMUR_W5369", diagnostic("HAMUR_W5369", { name, reason: "" })))
       continue
     }
     let schema: Record<string, unknown>
@@ -74,7 +74,10 @@ export function schemaFiles(config: ContentConfig, buildFolder: string, warn: (m
       warn(
         diagnostic(
           "HAMUR_W5369",
-          `${name}: schema has no JSON Schema (${error instanceof Error ? error.message : String(error)}); no editor schema written`,
+          diagnostic("HAMUR_W5369", {
+            name,
+            reason: ` (${error instanceof Error ? error.message : String(error)})`,
+          }),
         ),
       )
       continue

@@ -5,6 +5,7 @@ import type { OtlpOptions } from "./otlp.ts"
 import { renderPrometheus } from "./prometheus.ts"
 import type { SpanAttributes } from "./trace.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W2040 } from "../../shared/diagnostics/server/HAMUR_W2040.ts"
 
 export type MetricAttributes = Record<string, string | number | boolean>
 export type MetricType = "counter" | "gauge" | "histogram"
@@ -454,12 +455,7 @@ export function createServerMetrics(
   const envToken = env.HAMUR_METRICS_TOKEN?.trim() || undefined
   const token = prometheus ? (prometheus.token === undefined ? envToken : prometheus.token) : undefined
   if (prometheus && token === undefined) {
-    log.warn(
-      diagnostic(
-        "HAMUR_W2040",
-        `metrics: the Prometheus endpoint ${path} answers 404 until it has a token; set server.metrics.prometheus.token or HAMUR_METRICS_TOKEN, or token: false to make it public`,
-      ),
-    )
+    log.warn(diagnostic(HAMUR_W2040, { path: path! }))
   }
 
   const exporters = new Set<MetricExporter>()

@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import type { RoutesManifest } from "../build/routes-manifest.ts"
 import { createRouter } from "../router/index.ts"
-import type { DiagnosticCode } from "../shared/diagnostics/index.ts"
+import { diagnostic, type DiagnosticCode } from "../shared/diagnostics/index.ts"
 
 export interface AuditFinding {
   rule: string
@@ -171,23 +171,22 @@ export async function auditSite(root: string): Promise<AuditReport | undefined> 
     findings.push({ rule, code: CODES[rule]!, path, message })
   for (const page of pages) {
     const { path } = page
-    if (page.title === "") add("title-missing", path, `${path} has no <title>`)
-    if (!page.description) add("description-missing", path, `${path} has no meta description`)
+    if (page.title === "") add("title-missing", path, diagnostic("HAMUR_W0240", { path }))
+    if (!page.description) add("description-missing", path, diagnostic("HAMUR_W0241", { path }))
     else {
       const length = [...page.description].length
-      if (length < 50 || length > 160)
-        add("description-length", path, `${path} description is ${length} characters; keep it between 50 and 160`)
+      if (length < 50 || length > 160) add("description-length", path, diagnostic("HAMUR_W0244", { path, n: length }))
     }
-    if (!page.lang) add("lang-missing", path, `${path} has no <html lang>`)
-    if (!page.canonical) add("canonical-missing", path, `${path} has no canonical link`)
-    for (const src of new Set(page.missingAlt)) add("img-alt-missing", path, `${path}: <img src="${src}"> has no alt`)
-    if (page.h1 !== 1) add("h1-count", path, `${path} has ${page.h1} <h1> elements; a page has one`)
+    if (!page.lang) add("lang-missing", path, diagnostic("HAMUR_W0245", { path }))
+    if (!page.canonical) add("canonical-missing", path, diagnostic("HAMUR_W0246", { path }))
+    for (const src of new Set(page.missingAlt)) add("img-alt-missing", path, diagnostic("HAMUR_W0247", { path, src }))
+    if (page.h1 !== 1) add("h1-count", path, diagnostic("HAMUR_W0248", { path, n: page.h1 }))
     if (page.noindex && listed.has(normalize(path)))
-      add("noindex-in-sitemap", path, `${path} is noindex and listed in sitemap.xml`)
+      add("noindex-in-sitemap", path, diagnostic("HAMUR_W0249", { path }))
   }
-  for (const [rule, label, read] of [
-    ["title-duplicate", "title", (page: Page) => page.title],
-    ["description-duplicate", "description", (page: Page) => page.description ?? ""],
+  for (const [rule, read] of [
+    ["title-duplicate", (page: Page) => page.title],
+    ["description-duplicate", (page: Page) => page.description ?? ""],
   ] as const) {
     const groups = new Map<string, string[]>()
     for (const page of pages) {
@@ -195,7 +194,14 @@ export async function auditSite(root: string): Promise<AuditReport | undefined> 
       if (value !== "") groups.set(value, [...(groups.get(value) ?? []), page.path])
     }
     for (const [value, paths] of groups)
-      if (paths.length > 1) add(rule, paths[0]!, `duplicate ${label} "${value}" on ${paths.join(", ")}`)
+      if (paths.length > 1)
+        add(
+          rule,
+          paths[0]!,
+          rule === "title-duplicate"
+            ? diagnostic("HAMUR_W0242", { title: value, paths: paths.join(", ") })
+            : diagnostic("HAMUR_W0243", { description: value, paths: paths.join(", ") }),
+        )
   }
   const order = (finding: AuditFinding) =>
     pages.findIndex((page) => page.path === finding.path) * RULES.length + RULES.indexOf(finding.rule)

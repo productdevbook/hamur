@@ -445,6 +445,9 @@ const components = [
   'Lightbox',
   'LightboxVideo',
   'LightboxControlled',
+  'CalendarHeatmap',
+  'CalendarHeatmapRange',
+  'CalendarHeatmapControlled',
   'Splitter',
   'Sidebar',
   'SidebarRight',
@@ -3895,6 +3898,20 @@ async function sidebarDrawer(
   await dialog.waitFor({ state: 'hidden', timeout: 3000 })
   if (!(await trigger.evaluate((el) => el === el.ownerDocument.activeElement)))
     throw new Error('Escape did not return focus to the Trigger')
+}
+/** A CalendarHeatmap's day cell, padding included. */
+const heatmapCell = (page: Page, date: string) =>
+  page.locator(`.host [role=grid] [role=gridcell][data-date="${date}"]`)
+/** Focuses `from`, presses `key` and checks focus moved to `to`. */
+async function heatmapKey(page: Page, from: string, key: string, to: string) {
+  await heatmapCell(page, from).focus()
+  await page.keyboard.press(key)
+  await until(
+    page,
+    () => isFocused(heatmapCell(page, to)),
+    true,
+    () => `${key} from ${from} did not focus ${to}`,
+  )
 }
 /** The open Lightbox: the modal dialog its Popup is, and its parts. */
 const lightboxOf = (page: Page) => {
@@ -11944,6 +11961,84 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await focusedStarIs(page, 'Upload avatar', 'Remove two.png')
     return 'a Trigger alone, no Dropzone button; a second pick replaces one.png with two.png, a text file is rejected and the value kept; Remove two.png empties it and moves focus to the Trigger'
   },
+  async CalendarHeatmap(page) {
+    const grid = page.locator('.host [role=grid]')
+    const name = await grid.evaluate((node) => {
+      const id = node.getAttribute('aria-labelledby')
+      return id ? node.ownerDocument.getElementById(id)?.textContent?.trim() : node.getAttribute('aria-label')
+    })
+    if (name !== 'Contributions in the last year') throw new Error(`the grid is named "${name}"`)
+    const today = heatmapCell(page, '2026-03-10')
+    await attributeIs(today, 'tabindex', '0', 'on mount')
+    await attributeIs(today, 'aria-current', 'date', 'on mount')
+    const stops = await grid.locator('[role=gridcell][tabindex="0"]').count()
+    if (stops !== 1) throw new Error(`${stops} cells are tab stops, not 1`)
+    const label = await today.getAttribute('aria-label')
+    if (!/^(\d+ contributions?|No data) on Tuesday, March 10, 2026/.test(label ?? ''))
+      throw new Error(`today is named "${label}"`)
+    const described = await today.evaluate((node) =>
+      node.ownerDocument.getElementById(node.getAttribute('aria-describedby') ?? '')?.textContent?.trim(),
+    )
+    if (!described) throw new Error('today is not described by a LegendItem')
+    await heatmapKey(page, '2026-03-10', 'ArrowUp', '2026-03-09')
+    await heatmapKey(page, '2026-03-09', 'ArrowLeft', '2026-03-02')
+    await heatmapKey(page, '2026-03-02', 'End', '2026-03-07')
+    await heatmapKey(page, '2026-03-07', 'PageUp', '2026-02-07')
+    const active = page.locator('.host .heatmap-active')
+    const focusedName = await heatmapCell(page, '2026-02-07').getAttribute('aria-label')
+    await textIs(active, focusedName ?? '', 'the ActiveDay after PageUp')
+    await page.keyboard.press('Control+End')
+    await until(page, () => isFocused(today), true, () => 'Ctrl+End did not focus the range end')
+    if (!isHtml) {
+      await heatmapCell(page, '2026-03-03').hover()
+      const tip = page.locator('.tooltip')
+      await tip.waitFor({ timeout: 3000 })
+      await textIs(tip, (await heatmapCell(page, '2026-03-03').getAttribute('aria-label')) ?? '', 'the Tooltip on hover')
+      await page.mouse.move(5, 5)
+      await tip.waitFor({ state: 'detached', timeout: 3000 })
+    }
+    return 'one tab stop on today, named by its value and date and described by its level; the arrows move a day and a week, End the week end, PageUp a month and Ctrl+End the range end; ActiveDay and the Tooltip show the cell\'s name'
+  },
+  async CalendarHeatmapRange(page) {
+    const grid = page.locator('.host [role=grid]')
+    await attributeIs(grid, 'data-orientation', 'vertical', 'on mount')
+    const first = page.locator('.host thead [role=columnheader], .host thead th[scope=col]').first()
+    await attributeIs(first, 'aria-label', 'Monday', 'firstDayOfWeek 1')
+    const today = heatmapCell(page, '2026-03-10')
+    await attributeIs(today, 'tabindex', '0', 'on mount')
+    const size = (await today.boundingBox())!
+    if (size.width < 24 || size.height < 24) throw new Error(`a cell is ${size.width} by ${size.height}`)
+    await heatmapKey(page, '2026-03-10', 'ArrowDown', '2026-03-17')
+    await heatmapKey(page, '2026-03-17', 'ArrowRight', '2026-03-18')
+    await heatmapKey(page, '2026-03-18', 'Control+Home', '2026-01-01')
+    await heatmapKey(page, '2026-01-01', 'ArrowUp', '2026-01-01')
+    const legend = await page.locator('.host .heatmap-legend-label').allTextContents()
+    if (legend.join('|') !== 'No run|Under 7 km|7 to 11 km|12 km or more')
+      throw new Error(`the Legend reads ${legend.join(', ')}`)
+    return 'the vertical grid from Monday with 24 px cells: Down moves a week, Right a day, Ctrl+Home the range start, which Up does not leave; the Legend names the four levels'
+  },
+  async CalendarHeatmapControlled(page) {
+    const summary = page.locator('.host p.muted').last()
+    const before = (await summary.textContent())?.trim() ?? ''
+    if (!/deploys from Mar 2 to Mar 6$/.test(before)) throw new Error(`on mount the page reads "${before}"`)
+    await attributeIs(heatmapCell(page, '2026-03-02'), 'aria-selected', 'true', 'the controlled value')
+    await heatmapCell(page, '2026-02-02').click()
+    await heatmapCell(page, '2026-02-06').click()
+    await until(
+      page,
+      async () => /deploys from Feb 2 to Feb 6$/.test((await summary.textContent())?.trim() ?? ''),
+      true,
+      () => 'two clicks did not choose Feb 2 to Feb 6',
+    )
+    await attributeIs(heatmapCell(page, '2026-03-02'), 'aria-selected', 'false', 'after the new range')
+    await heatmapCell(page, '2026-01-12').focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Escape')
+    await textIs(page.locator('.host [role=status]'), 'Range selection canceled', 'Escape')
+    await page.locator('.host').getByRole('button', { name: 'Clear' }).click()
+    await textIs(summary, 'No days selected', 'Clear')
+    return 'the page holds the range: two clicks choose Feb 2 to Feb 6 and the sum follows, Enter then Escape cancels with a status, Clear empties it'
+  },
   async Lightbox(page) {
     const box = await lightboxOpen(page, 'Sand dunes under a clear sky', '2 of 5')
     await page.keyboard.press('ArrowRight')
@@ -16399,6 +16494,13 @@ const HARNESS_CSS =
 const INTERACTIVE = 'button, input, select, textarea, a[href], [role=button], [tabindex]'
 
 /**
+ * Web examples whose only controls are the cells their Grid renders in the browser: the HTML parser
+ * moves custom elements out of a `<table>`, so no server HTML can hold the rows (as with the
+ * calendars' grids), and the first control appears when the Grid upgrades.
+ */
+const CLIENT_ROWS = new Set(['html/CalendarHeatmap', 'html/CalendarHeatmapRange'])
+
+/**
  * Marks the page's island `.host`, which the interactions find the example in, and, before any
  * script of the page runs (the document is parsed, its module scripts are not run yet), keeps
  * every element the server rendered in it, with its parent. A hydrated island keeps those elements;
@@ -16482,7 +16584,8 @@ async function loaded(
   }, INTERACTIVE)
   if (!state.rendered) throw new Error('the server rendered nothing')
   if (!state.visible) throw new Error('the island shows no element after it hydrated')
-  if (state.serverControl !== state.control)
+  const clientRows = CLIENT_ROWS.has(url.split('/').slice(-2).join('/')) && state.control
+  if (state.serverControl !== state.control && !clientRows)
     throw new Error(
       `the first control is ${state.serverControl ? 'on the server only' : 'in the browser only'}`,
     )

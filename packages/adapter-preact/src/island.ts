@@ -12,6 +12,7 @@ import {
   type IslandComponent,
   type IslandOn,
 } from "hamur/adapter"
+import { HAMUR_E4401 } from "hamur/diagnostics/adapter-preact/HAMUR_E4401"
 import { AppContextContext } from "./context.ts"
 import { settledIsland } from "./island-html.ts"
 
@@ -48,7 +49,7 @@ export function Island<P extends object>({
   persistProps,
 }: IslandProps<P>): ComponentChild {
   const app = useContext(AppContextContext)
-  if (!app) throw new DiagnosticError("HAMUR_E4401", "Island must be rendered inside a Hamur app")
+  if (!app) throw new DiagnosticError(HAMUR_E4401, { name: "Island" })
   const id = useId()
   const foreign = isIslandReference(component)
   useEffect(() => {

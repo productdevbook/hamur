@@ -115,10 +115,7 @@ export function chooseFormat(
   let warning: string | undefined
   if (fromEnv !== undefined && fromEnv !== "") {
     if (isOutputFormat(fromEnv)) return { format: fromEnv }
-    warning = diagnostic(
-      "HAMUR_W0237",
-      `HAMUR_FORMAT ${JSON.stringify(fromEnv)} is not a format; use text, agent, json, jsonl or github`,
-    )
+    warning = diagnostic("HAMUR_W0237", diagnostic("HAMUR_W0237", { value: JSON.stringify(fromEnv) }))
   }
   const format: OutputFormat =
     detection.reader === "agent"

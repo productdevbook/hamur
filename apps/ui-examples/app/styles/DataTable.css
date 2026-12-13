@@ -1,0 +1,361 @@
+
+.keys {
+  margin: 0;
+  padding: 4px 0 4px 20px;
+  line-height: 1.8;
+}/* The stack at the top center (Toast Position). */
+.toast-stack-viewport.top {
+  top: 16px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  max-width: 360px;
+}
+.toast-stack.top {
+  --offset-y: calc(
+    var(--toast-offset-y) + (var(--toast-index) * var(--gap)) + var(--toast-swipe-movement-y)
+  );
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  margin: 0 auto;
+  transform-origin: top center;
+  transform: translateX(var(--toast-swipe-movement-x))
+    translateY(
+      calc(
+        var(--toast-swipe-movement-y) + (var(--toast-index) * var(--peek)) +
+          (var(--shrink) * var(--height))
+      )
+    )
+    scale(var(--scale));
+}
+.toast-stack.top[data-expanded] {
+  transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
+}
+.toast-stack.top[data-starting-style],
+.toast-stack.top[data-ending-style] {
+  transform: translateY(-150%);
+}
+.toast-stack.top[data-ending-style][data-swipe-direction='up'] {
+  transform: translateY(calc(var(--toast-swipe-movement-y) - 150%));
+}
+.toast-stack.top::after {
+  top: auto;
+  bottom: 100%;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}/*
+ * Pagination. Every control is at least 40 by 40 px (WCAG 2.5.8 asks for 24). The current page is
+ * filled and bold, and a control at its bound is dashed and dimmed, so neither state is only a
+ * colour. The list wraps on a narrow screen; the compact row keeps its controls on one line.
+ */
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.pagination-control,
+.pagination-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.pagination-control:hover,
+.pagination-item:hover {
+  background: var(--demo-hover);
+}
+.pagination-control:focus-visible,
+.pagination-item:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.pagination-control[data-disabled],
+.pagination-item[data-disabled] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--demo-muted);
+  cursor: not-allowed;
+}
+.pagination-compact {
+  flex-wrap: nowrap;
+}
+.pagination-value {
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .pagination-compact {
+    flex-wrap: wrap;
+  }
+}/*
+ * Data Table. A plain table: the rows draw a line under each other, the header row a stronger one.
+ * In grid mode the focused cell (or row) takes the ring, drawn inside it so the table's edge does
+ * not clip it.
+ */
+.data-table {
+  box-sizing: border-box;
+  width: 440px;
+  max-width: 100%;
+  border-collapse: collapse;
+  color: var(--demo-text);
+  font-size: 14px;
+}
+.data-table-caption {
+  padding-bottom: 8px;
+  font-weight: 500;
+  text-align: left;
+}
+.data-table-head {
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--demo-border-strong);
+  color: var(--demo-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+.data-table-row {
+  border-bottom: 1px solid var(--demo-border);
+  outline: 0;
+}
+.data-table-row:hover:not([data-disabled]),
+.data-table-row[data-highlighted] {
+  background: var(--demo-hover);
+}
+.data-table-row[data-selected] {
+  background: var(--demo-surface);
+}
+.data-table-row[data-disabled] {
+  color: var(--demo-muted);
+}
+.data-table-cell {
+  height: 40px;
+  padding: 0 10px;
+  font-weight: 400;
+  text-align: left;
+  outline: 0;
+}
+.data-table-row:focus-visible,
+.data-table-cell:focus-visible,
+.data-table-head:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.data-table-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.data-table-link {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.data-table-link:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}/* The header's button fills its cell, so the whole header is the target. */
+.data-table-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.data-table-sort:hover {
+  color: var(--demo-text);
+}
+.data-table-sort:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 0;
+}
+.data-table-sort-indicator {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  opacity: 0.35;
+  transform: translateY(-2px) rotate(45deg);
+}
+.data-table-sort-indicator[data-sort-direction] {
+  opacity: 1;
+}
+.data-table-sort-indicator[data-sort-direction='ascending'] {
+  transform: translateY(2px) rotate(-135deg);
+}
+.data-table-check-column {
+  width: 36px;
+  padding-right: 0;
+}/* A 16px box with a 24px target, the 24px of WCAG 2.5.8. */
+.data-table-checkbox {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-on-accent);
+  vertical-align: middle;
+  outline: 0;
+  cursor: pointer;
+}
+.data-table-checkbox::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.data-table-checkbox[data-checked],
+.data-table-checkbox[data-indeterminate] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+}
+.data-table-checkbox[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.data-table-checkbox:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.data-table-check {
+  display: inline-flex;
+}
+.data-table-check svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.data-table-check-dash,
+.data-table-check[data-indeterminate] .data-table-check-mark {
+  display: none;
+}
+.data-table-check[data-indeterminate] .data-table-check-dash {
+  display: inline;
+}/* A control in a cell: 28px high, past the 24px of WCAG 2.5.8. */
+.data-table-action {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.data-table-action:hover {
+  background: var(--demo-surface);
+}
+.data-table-action:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.data-table-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+.data-table-empty {
+  height: 64px;
+  color: var(--demo-muted);
+  text-align: center;
+}/* Virtualized: the body is as tall as every row; each mounted row is placed at its offset. */
+.data-table-scroller {
+  box-sizing: border-box;
+  width: 440px;
+  max-width: 100%;
+  height: 288px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.data-table-virtual {
+  display: block;
+  width: 100%;
+}
+.data-table-virtual-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: block;
+  background: var(--demo-surface);
+}
+.data-table-virtual-body {
+  position: relative;
+  display: block;
+}
+.data-table-virtual-row {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 0.8fr;
+  align-items: center;
+  width: 100%;
+  height: 36px;
+}
+.data-table-virtual-body .data-table-virtual-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.data-table-virtual .data-table-head,
+.data-table-virtual .data-table-cell {
+  display: flex;
+  align-items: center;
+  height: 36px;
+}
+.data-table-virtual .data-table-number {
+  justify-content: flex-end;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .data-table-check {
+    transition: opacity 0.1s;
+  }
+  .data-table-check[data-starting-style],
+  .data-table-check[data-ending-style] {
+    opacity: 0;
+  }
+}
+.focus-trap-panel .actions,
+.focus-trap-region .actions {
+  margin-top: 4px;
+}
+.la-dialog .actions {
+  margin-top: 16px;
+}

@@ -29,7 +29,7 @@ the date fields `date-field`, `date-time-field`, `time-field`, `month-field` and
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list` and `data-table`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -43,7 +43,7 @@ npm install @hamur/ui-web
 It has no peer dependency: a page that uses it pays no framework runtime.
 
 ```json
-{ "dependencies": { "@hamur/ui-web": "^0.3.0" } }
+{ "dependencies": { "@hamur/ui-web": "^0.4.0" } }
 ```
 
 The docs site shows the package beside the five frameworks (BN-658): a component's page has a Web
@@ -733,6 +733,11 @@ what the input would.
   `playingchange` report the changes. The Viewport renders its `<template>` once per index it keeps
   rendered and gives each Slide, Image and Caption in a copy its `index`; an empty Caption shows
   the item's caption and an empty Value "2 of 5".
+- **Calendar Heatmap.** `<hamur-calendar-heatmap>` and its parts. A Grid wrapping an empty
+  `<table>` renders its own header and body from the layout, in either orientation; `data`,
+  `getLevel`, `getAriaValueText` and `labels` are properties; `valuechange` and `highlightchange`
+  report the changes. A LegendItem's `level` is its key. A Caption cannot be written inside the
+  `<table>` in HTML (the parser moves it out), so `labels.grid` names the grid.
 - **TransferList.** `items` is a property of the Root. Each side's List renders its `<template>`
   once per item the side shows and gives every `<hamur-transfer-list-item>` in a copy the item as
   its `value`; an ItemText with no children shows the item's label, and a server template's copies

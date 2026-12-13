@@ -33,10 +33,7 @@ export async function setupConfig(rootDir: string): Promise<LoadedContentConfig>
 export function checkConfig(value: unknown): LoadedContentConfig {
   const collections = (value as { collections?: unknown } | null | undefined)?.collections
   if (collections === null || typeof collections !== "object" || Array.isArray(collections)) {
-    throw new DiagnosticError(
-      "HAMUR_E5302",
-      "content.config.ts must default-export defineContentConfig({ collections: { … } })",
-    )
+    throw new DiagnosticError("HAMUR_E5302", diagnostic("HAMUR_E5302", {}))
   }
   const built: Record<string, CollectionDefinition> = {}
   const live: Record<string, LiveCollectionDefinition> = {}
@@ -54,10 +51,7 @@ export function checkConfig(value: unknown): LoadedContentConfig {
     if (loader) {
       const { name: loaderName, load } = collection.loader as Partial<ContentLoader>
       if (typeof loaderName !== "string" || loaderName === "" || typeof load !== "function") {
-        throw new DiagnosticError(
-          "HAMUR_E5306",
-          `content.config.ts: collection "${name}": loader must be { name: string, load(ctx) }`,
-        )
+        throw new DiagnosticError("HAMUR_E5306", diagnostic("HAMUR_E5306", { name }))
       }
     }
     if (collection.type !== "page" && collection.type !== "data") {
@@ -79,10 +73,7 @@ function checkLive(name: string, collection: LiveCollectionDefinition): LiveColl
     typeof loader.loadEntry !== "function" ||
     (loader.name !== undefined && typeof loader.name !== "string")
   ) {
-    throw new DiagnosticError(
-      "HAMUR_E5308",
-      `content.config.ts: live collection "${name}": loader must be { name?: string, loadCollection(filter), loadEntry(filter) }`,
-    )
+    throw new DiagnosticError("HAMUR_E5308", diagnostic("HAMUR_E5308", { name }))
   }
   if (componentPathOf(collection.schema) !== undefined)
     throw new DiagnosticError("HAMUR_E5309", diagnostic("HAMUR_E5309", { name }))
@@ -96,11 +87,7 @@ const BUILT_IN = new Set(["md", "yml", "yaml", "json", "json5", "toml", "csv"])
 
 function checkTransformers(value: unknown): void {
   if (value === undefined) return
-  if (!Array.isArray(value))
-    throw new DiagnosticError(
-      "HAMUR_E5311",
-      "content.config.ts: transformers must be an array of defineTransformer({ … })",
-    )
+  if (!Array.isArray(value)) throw new DiagnosticError("HAMUR_E5311", diagnostic("HAMUR_E5311", {}))
   const names = new Set<string>()
   const extensions = new Map<string, string>()
   for (const [index, raw] of value.entries()) {

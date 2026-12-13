@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createSqlFragment } from "hamur/server/internal"
+import { HAMUR_E5535 } from "hamur/diagnostics/db/HAMUR_E5535"
 import { createDatabase } from "../runtime/database.ts"
 import type { Connector } from "../runtime/connector.ts"
 import type { Database, Dialect } from "../types.ts"
@@ -14,8 +15,6 @@ const FLAG: Record<Dialect, string> = { sqlite: "integer", postgres: "boolean", 
 const TIME: Record<Dialect, string> = { sqlite: "text", postgres: "timestamptz", mysql: "datetime(3)" }
 const INJECTION = "'; DROP TABLE hamur_suite; --"
 
-const TRANSACTION_REFUSED =
-  "transaction is not available on the d1 connector: D1 has no interactive transactions; use batch([...])"
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 export interface SuiteOptions {
@@ -345,7 +344,7 @@ insert into hamur_exec (v) values ('a; -- not a comment');
       })
     } else {
       test("transaction is refused: the connector has no interactive transactions", async () => {
-        await expect(db.transaction(async () => 1)).rejects.toThrow(`HAMUR_E5535 ${TRANSACTION_REFUSED}; see `)
+        await expect(db.transaction(async () => 1)).rejects.toThrow(`HAMUR_E5535 ${HAMUR_E5535.message}; see `)
         expect(await db.first<{ one: number }>`select 1 as one`).toEqual({ one: 1 })
       })
     }

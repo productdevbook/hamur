@@ -1,6 +1,8 @@
 import { lstatSync, readFileSync, unlinkSync } from "node:fs"
 import { connect } from "node:net"
 import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { HAMUR_E2084 } from "../shared/diagnostics/server/HAMUR_E2084.ts"
+import { HAMUR_E2085 } from "../shared/diagnostics/server/HAMUR_E2085.ts"
 import type { RenderedPage, RenderPageOptions } from "../runtime/handler.ts"
 
 /** `server.https`: each of `key`, `cert` and `ca` is PEM text, or a path when it does not start with `-----BEGIN`. */
@@ -105,13 +107,8 @@ export function resolveProtocols(
 ): Protocols {
   const http2 = flag(env, "HAMUR_HTTP2", config?.http2)
   const http3 = flag(env, "HAMUR_HTTP3", config?.http3)
-  if (http3 && listening.unix)
-    throw new DiagnosticError(
-      "HAMUR_E2085",
-      "HTTP/3 listens on UDP and cannot serve a Unix socket; remove HAMUR_UNIX_SOCKET and server.unix, or turn HTTP/3 off",
-    )
-  if (http3 && !listening.tls)
-    throw new DiagnosticError("HAMUR_E2084", "HTTP/3 needs TLS; set server.https, or HAMUR_SSL_KEY and HAMUR_SSL_CERT")
+  if (http3 && listening.unix) throw new DiagnosticError(HAMUR_E2085, {})
+  if (http3 && !listening.tls) throw new DiagnosticError(HAMUR_E2084, {})
   return { http2, http3 }
 }
 

@@ -18,6 +18,8 @@ import { isEnvRef, type EnvRef } from "../shared/env-ref.ts"
 import { isHydrationMismatchMode, type HydrationMismatchMode } from "../shared/hydration.ts"
 import type { WebAppManifest } from "../shared/manifest.ts"
 import { cdnURLError, cdnURLOf, originError } from "../shared/public-url.ts"
+import { fill } from "../shared/diagnostics/row.ts"
+import { HAMUR_E2119 } from "../shared/diagnostics/server/HAMUR_E2119.ts"
 import {
   patternParams,
   routeRulePatternProblem,
@@ -250,7 +252,7 @@ export const APP_CONFIG = {
     default: "/",
     check(value, path, problems) {
       if (typeof value !== "string" || /^[a-z][a-z\d+.-]*:|^\/\/|[?#]/i.test(value))
-        problems.push(`${path} must be a path such as "/docs/" (got ${show(value)})`)
+        problems.push(fill(HAMUR_E2119.code, HAMUR_E2119.message, { name: path, value: show(value) }))
     },
   }),
   buildAssetsDir: /* @__PURE__ */ key<string>({

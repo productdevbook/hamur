@@ -112,6 +112,7 @@ export default function ComparePage() {
         content: `${info.label} live in React, Vue, Svelte, Solid and Angular, side by side.`,
       },
     ],
+    link: info.styles ? [{ rel: 'stylesheet', href: info.styles }] : [],
   })
   const [fw, setFramework] = useFrameworkParam()
   const shown = isWeb(fw) ? frameworks[0] : fw
@@ -531,7 +532,7 @@ function Compare({ info }: { info: CompareData }) {
                 >
                   <div data-host="" className="u-row cx-hostbox">
                     <div className="host cx-host">
-                      <Example file={fileOf(info)} library={f.id} />
+                      <Example page={info.id} file={fileOf(info)} library={f.id} />
                     </div>
                   </div>
                 </div>

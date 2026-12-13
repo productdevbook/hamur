@@ -1,0 +1,245 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.popover,
+.tooltip {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.popover {
+  width: 240px;
+  padding: 14px 16px;
+  border-radius: 0;
+}
+.popover[data-starting-style],
+.popover[data-ending-style],
+.tooltip[data-starting-style],
+.tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.toggle-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}/* Color Picker, Color Swatch and Color Swatch Picker. Surfaces draw the gradients their parts
+   give (`--area-background`, `--channel-gradient`, `--wheel-gradient`); transparency shows over a
+   checkerboard. Thumbs are white rings with a dark edge, so they read on any color; a thumb outside
+   the gamut is dashed and a checked swatch has a ring, so neither state is colour alone. */
+.color-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 256px);
+}
+.color-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.color-picker-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 256px;
+}
+.color-picker-trigger {
+  gap: 10px;
+  padding: 0 8px;
+}
+.color-picker-trigger[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.color-picker-area {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--area-background);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  cursor: crosshair;
+}
+.color-picker-slider {
+  width: 100%;
+  height: 20px;
+  background: var(--channel-gradient);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+  cursor: pointer;
+}
+.color-picker-alpha {
+  background:
+    var(--channel-gradient),
+    repeating-conic-gradient(#8a8a90 0 25%, #f2f2ee 0 50%) 0 0 / 8px 8px;
+}
+.color-picker-area[data-disabled],
+.color-picker-slider[data-disabled],
+.color-picker-wheel[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.color-picker-thumb {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.55),
+    inset 0 0 0 1px rgb(0 0 0 / 0.55);
+}
+.color-picker-thumb[data-focused] {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 3px;
+}
+.color-picker-thumb[data-out-of-gamut] {
+  border-style: dashed;
+}
+.color-picker-wheel {
+  width: 168px;
+  height: 168px;
+  margin: 14px auto;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.color-picker-wheel::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  background: var(--wheel-gradient);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 28px), #000 calc(100% - 27px));
+}
+.color-picker-wheel-thumb {
+  background: hsl(var(--wheel-angle) 100% 50%);
+}
+.color-picker-input {
+  min-width: 0;
+  font-family: var(--demo-mono);
+}
+.color-picker-row .color-picker-input {
+  flex: 1;
+}
+.color-picker-input[data-invalid] {
+  border-style: dashed;
+}
+.color-picker-eye-dropper {
+  flex: none;
+  width: 40px;
+  padding: 0;
+}
+.color-picker-eye-dropper svg,
+.color-picker-trigger svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.color-picker-eye-dropper[data-unsupported],
+.color-picker-eye-dropper[data-disabled] {
+  border-style: dashed;
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.color-picker-eye-dropper[data-active] {
+  background: var(--demo-hover);
+}
+.color-picker-value {
+  font: 13px/1.4 var(--demo-mono);
+  overflow-wrap: anywhere;
+}
+.color-picker-values {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.color-picker-values dt {
+  color: var(--demo-muted);
+  font-size: 13px;
+}
+.color-picker-values dd {
+  margin: 0;
+}
+.color-picker-channels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.color-swatch {
+  flex: none;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  background:
+    linear-gradient(var(--color), var(--color)),
+    repeating-conic-gradient(#8a8a90 0 25%, #f2f2ee 0 50%) 0 0 / 8px 8px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+}
+.color-swatch[data-empty] {
+  background:
+    linear-gradient(
+      to top right,
+      transparent calc(50% - 1px),
+      var(--demo-error) calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    ),
+    var(--demo-surface);
+  box-shadow: inset 0 0 0 1px var(--demo-border-strong);
+}
+.color-swatch-picker-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+.color-swatch-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.color-swatch-picker-item {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  background:
+    linear-gradient(var(--color), var(--color)),
+    repeating-conic-gradient(#8a8a90 0 25%, #f2f2ee 0 50%) 0 0 / 8px 8px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.2);
+  cursor: pointer;
+  outline: 0;
+}
+.color-swatch-picker-item[data-checked] {
+  box-shadow:
+    0 0 0 2px var(--demo-surface),
+    0 0 0 4px var(--demo-accent);
+}
+.color-swatch-picker-item:focus-visible {
+  outline: 2px dashed var(--demo-ring);
+  outline-offset: 6px;
+}
+.color-swatch-picker-item[data-disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.color-swatch-picker[data-readonly] .color-swatch-picker-item {
+  cursor: default;
+}

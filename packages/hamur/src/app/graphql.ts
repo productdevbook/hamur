@@ -1,6 +1,7 @@
 import { $fetch, readingFetch } from "./fetch.ts"
 import { FetchError, type FetchOptions } from "../shared/fetch.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3025 } from "../shared/diagnostics/client/HAMUR_E3025.ts"
 
 /** An operation of `app/graphql/`, as `#hamur/graphql-operations` exports it: its ID, never its text. */
 export interface TypedDocument<Data = unknown, Variables = Record<string, unknown>> {
@@ -55,10 +56,7 @@ export async function $graphql<Data, Variables>(
 ): Promise<GraphQLResponse<Data>> {
   const method = options.method ?? "POST"
   if (method === "GET" && document.kind !== "query")
-    throw new DiagnosticError(
-      "HAMUR_E3025",
-      `$graphql: the ${document.kind} ${document.operationName} cannot be sent with GET`,
-    )
+    throw new DiagnosticError(HAMUR_E3025, { kind: document.kind, operation: document.operationName })
   const headers = new Headers(options.headers)
   if (!headers.has("accept")) headers.set("accept", "application/graphql-response+json")
   const request: FetchOptions = { method, headers, signal: options.signal, responseType: "json" }

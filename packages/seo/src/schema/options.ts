@@ -16,22 +16,29 @@ export function resolveSchemaOrg(value: unknown): ResolvedSchemaOrg {
   if (value === undefined || value === true) return { enabled: true }
   if (value === false) return { enabled: false }
   if (!isObject(value))
-    throw new DiagnosticError("HAMUR_E6405", `seo.schemaOrg must be a boolean or an object (got ${show(value)})`)
+    throw new DiagnosticError(
+      "HAMUR_E6405",
+      diagnostic("HAMUR_E6405", { field: "", shape: "a boolean or an object", shown: show(value) }),
+    )
   for (const key of Object.keys(value))
-    if (key !== "identity") throw new DiagnosticError("HAMUR_E6405", `seo.schemaOrg.${key} is not an option`)
+    if (key !== "identity") throw new DiagnosticError("HAMUR_E6413", diagnostic("HAMUR_E6413", { key }))
   const identity = value.identity
   if (identity === undefined) return { enabled: true }
   const type = isObject(identity) ? identity["@type"] : undefined
   if (!isObject(identity) || typeof type !== "string" || !IDENTITY_TYPES.includes(type)) {
     throw new DiagnosticError(
       "HAMUR_E6405",
-      `seo.schemaOrg.identity must be an object whose @type is Organization, Person or LocalBusiness (got ${show(isObject(identity) ? type : identity)})`,
+      diagnostic("HAMUR_E6405", {
+        field: ".identity",
+        shape: "an object whose @type is Organization, Person or LocalBusiness",
+        shown: show(isObject(identity) ? type : identity),
+      }),
     )
   }
   if (typeof identity.name !== "string" || identity.name === "")
     throw new DiagnosticError(
       "HAMUR_E6405",
-      `seo.schemaOrg.identity.name must be a non-empty string (got ${show(identity.name)})`,
+      diagnostic("HAMUR_E6405", { field: ".identity.name", shape: "a non-empty string", shown: show(identity.name) }),
     )
   if ("@id" in identity) throw new DiagnosticError("HAMUR_E6406", diagnostic("HAMUR_E6406", {}))
   return { enabled: true, identity: identity as IdentityNode }

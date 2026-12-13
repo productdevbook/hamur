@@ -9,6 +9,8 @@ import {
   type HamurEvent,
 } from "hamur/server"
 import { readSecret, DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E5118 } from "hamur/diagnostics/auth/HAMUR_E5118"
+import { HAMUR_E5119 } from "hamur/diagnostics/auth/HAMUR_E5119"
 import type { User, UserSessionData } from "../index.ts"
 import { serverHooks } from "./hooks.ts"
 import { isTokenRequest } from "./token-requests.ts"
@@ -97,13 +99,8 @@ function write(
 
 /** After the upgrade, socket hooks reach only the upgrade event, whose answer is gone, so a write there would reach no cookie. An access token never becomes a session. */
 function assertWritable(event: HamurEvent): void {
-  if (isTokenRequest(event))
-    throw new DiagnosticError("HAMUR_E5118", "@hamur/auth: a request with an access token has no user session to write")
-  if (isSocketEvent(event))
-    throw new DiagnosticError(
-      "HAMUR_E5119",
-      "@hamur/auth: the user session is read-only in WebSocket hooks; write it in an HTTP request",
-    )
+  if (isTokenRequest(event)) throw new DiagnosticError(HAMUR_E5118, {})
+  if (isSocketEvent(event)) throw new DiagnosticError(HAMUR_E5119, {})
 }
 
 function checkData(name: string, data: unknown): asserts data is Record<string, unknown> {

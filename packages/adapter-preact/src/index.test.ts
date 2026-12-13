@@ -221,7 +221,7 @@ describe("render", () => {
 
   test("useRoute outside a Hamur app throws", () => {
     const Bare = () => h("p", null, useRoute().path)
-    expect(() => renderToString(h(Bare, null))).toThrow("HAMUR_E4401 useRoute() must be called inside a Hamur app")
+    expect(() => renderToString(h(Bare, null))).toThrow("HAMUR_E4401 useRoute() must be used inside a Hamur app")
   })
 })
 
@@ -575,11 +575,13 @@ describe("Form", () => {
       method: "GET",
       label: "todos.ts#list",
     })
-    await expect(form({ action: read })).rejects.toThrow("Form action takes a POST handler; todos.ts#list is GET")
+    await expect(form({ action: read })).rejects.toThrow(
+      "Form posts through a POST handler in action={fn}, not the GET handler todos.ts#list",
+    )
   })
 
   test("a post with a string action, or with none, is a TypeError that names the handler form", async () => {
-    const message = "Form posts through a handler: Form action={fn}; use a plain <form> for another URL"
+    const message = 'Form posts through a POST handler in action={fn}, not method "post" without a handler'
     await expect(form({ method: "post" } as never)).rejects.toThrow(message)
     await expect(form({ action: "/elsewhere", method: "post" } as never)).rejects.toThrow(message)
     // @ts-expect-error a string action takes no method but get
@@ -1028,7 +1030,7 @@ describe("useForm", () => {
 
   test("outside a Hamur app useForm throws", () => {
     const Bare = () => (useForm(signup), null)
-    expect(() => renderToString(h(Bare, null))).toThrow("HAMUR_E4401 useForm() must be called inside a Hamur app")
+    expect(() => renderToString(h(Bare, null))).toThrow("HAMUR_E4401 useForm() must be used inside a Hamur app")
   })
 })
 

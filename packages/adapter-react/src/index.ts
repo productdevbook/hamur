@@ -213,6 +213,7 @@ import {
   signalOf,
   valueOf,
 } from "hamur/adapter"
+import { HAMUR_E4001 } from "hamur/diagnostics/adapter-react/HAMUR_E4001"
 import { mountHead, nextRank } from "./head.ts"
 export { ClientFallback, ErrorBoundary } from "./error-boundary.ts"
 export type { ClientFallbackProps, ErrorBoundaryProps } from "./error-boundary.ts"
@@ -635,7 +636,7 @@ export function useFormStatus(): FormStatus {
 
 export function useForm<I, O>(fn: Handler<I, O>): HandlerForm<I, O> {
   const app = useContext(AppContextContext)
-  if (!app) requireApp("useForm", "HAMUR_E4001")
+  if (!app) requireApp("useForm", HAMUR_E4001)
   const current = useContext(SubmittedContext)
   const submitted = useRef(current)
   submitted.current = current
@@ -696,7 +697,7 @@ export function useRoute<N extends RouteName = never>(): RouteFor<N>
 export function useRoute(): RouteValue
 export function useRoute(name?: string): RouteValue {
   const route = useContext(RouteContext)
-  if (!route) requireApp("useRoute", "HAMUR_E4001")
+  if (!route) requireApp("useRoute", HAMUR_E4001)
   return route
 }
 
@@ -706,28 +707,28 @@ export function useResolvedPath(to: string, { relative }: { relative?: "route" }
 
 export function useRouter(): RouterApi {
   const router = useContext(RouterContext)
-  if (!router) requireApp("useRouter", "HAMUR_E4001")
+  if (!router) requireApp("useRouter", HAMUR_E4001)
   return router
 }
 
 export function useData<T = unknown>(...unknownRoute: UseDataArgs<T>): RouteLoaderData<T> {
   const data = useContext(DataContext)
   const key = useContext(EntryContext)
-  if (key === null) requireApp("useData", "HAMUR_E4001")
+  if (key === null) requireApp("useData", HAMUR_E4001)
   return (data[key] ?? null) as RouteLoaderData<T>
 }
 
 export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N> {
   const route = useContext(RouteContext)
   const data = useContext(DataContext)
-  if (!route) requireApp("useRouteData", "HAMUR_E4001")
+  if (!route) requireApp("useRouteData", HAMUR_E4001)
   return routeDataOf(route, data, name) as RouteDataOf<N>
 }
 
 export function useMatches(): MatchedRoute[] {
   const route = useContext(RouteContext)
   const data = useContext(DataContext)
-  if (!route) requireApp("useMatches", "HAMUR_E4001")
+  if (!route) requireApp("useMatches", HAMUR_E4001)
   return useMemo(() => matchesOf(route, data), [route, data])
 }
 
@@ -758,7 +759,7 @@ export function useOutletContext<T = unknown>(): T {
 export function useLayoutSegments(): string[] {
   const route = useContext(RouteContext)
   const entry = useContext(EntryContext)
-  if (!route) requireApp("useLayoutSegments", "HAMUR_E4001")
+  if (!route) requireApp("useLayoutSegments", HAMUR_E4001)
   return useMemo(() => layoutSegments(route, entry), [route, entry])
 }
 
@@ -768,7 +769,7 @@ export function useLayoutSegment(): string | null {
 
 export function useLayout(): { name: string | false; props: Record<string, unknown> } {
   const layout = useContext(LayoutContext)
-  if (!layout) requireApp("useLayout", "HAMUR_E4001")
+  if (!layout) requireApp("useLayout", HAMUR_E4001)
   return layout
 }
 
@@ -776,7 +777,7 @@ const noopSubscribe = () => () => {}
 
 export function useMarkdownPage(): RenderEntry["markdownPage"] {
   const page = useContext(MarkdownPageContext)
-  if (page === null) requireApp("useMarkdownPage", "HAMUR_E4001")
+  if (page === null) requireApp("useMarkdownPage", HAMUR_E4001)
   return page
 }
 
@@ -992,7 +993,7 @@ export function Announcer(): ReactNode {
 
 export function useApp(): AppContext {
   const app = useContext(AppContextContext)
-  if (!app) requireApp("useApp", "HAMUR_E4001")
+  if (!app) requireApp("useApp", HAMUR_E4001)
   return app
 }
 
@@ -1207,7 +1208,7 @@ export function useSearch<S>(select?: (search: RouteValue["search"]) => S): {
   set: SetSearch
 } {
   const store = useContext(SearchContext)
-  if (!store) requireApp("useSearch", "HAMUR_E4001")
+  if (!store) requireApp("useSearch", HAMUR_E4001)
   const cache = useRef<{ search: unknown; select: unknown; value: unknown } | undefined>(undefined)
   const snapshot = () => {
     const search = store.get()
@@ -1338,7 +1339,7 @@ function useClientHead(head: Head, input: HeadInput): void {
 
 export function useHead(input: HeadInput): void {
   const head = useContext(HeadContext)
-  if (!head) requireApp("useHead", "HAMUR_E4001")
+  if (!head) requireApp("useHead", HAMUR_E4001)
   if (isServer) useHeadOnServer(head, input)
   else useClientHead(head, input)
 }
@@ -1397,7 +1398,7 @@ export function BodyAttrs(props: HeadAttrsProps): null {
 /** The client build leaves the call without its arguments; it still calls `useId`, as the server does. */
 export function useServerHead(input: ServerHeadInput): void {
   const head = useContext(HeadContext)
-  if (!head) requireApp("useServerHead", "HAMUR_E4001")
+  if (!head) requireApp("useServerHead", HAMUR_E4001)
   if (isServer) useHeadOnServer(head, input, { server: true })
   else useId()
 }
@@ -1411,7 +1412,7 @@ export function useState<T>(key: string, init?: T | (() => T)): [T, (value: T | 
 export function useState<T>(...args: unknown[]): [T, (value: T | ((previous: T) => T)) => void] {
   const { key, init } = stateArguments(args) as { key: string; init: T | (() => T) | undefined }
   const state = useContext(StateContext)
-  if (!state) requireApp("useState", "HAMUR_E4001")
+  if (!state) requireApp("useState", HAMUR_E4001)
   state.use(key, init)
   const subscribe = useCallback((listener: () => void) => state.subscribe(key, listener), [state, key])
   const value = useSyncExternalStore(

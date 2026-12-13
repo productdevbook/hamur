@@ -97,8 +97,12 @@ export function setupSingleUse(hamur: HamurContext): void {
     if (name === undefined) return
     const mount = sessionMount(hamur)
     if (mount === null) return
-    const problem = singleUseProblem(mount, { name, preset: hamur.options.preset, dev: hamur.options.dev })
-    if (problem) throw new DiagnosticError("HAMUR_E5103", problem)
+    const problem = singleUseProblem(DiagnosticError, mount, {
+      name,
+      preset: hamur.options.preset,
+      dev: hamur.options.dev,
+    })
+    if (problem) throw problem
     inProcess = inProcessDriver(mount)
   })
 }

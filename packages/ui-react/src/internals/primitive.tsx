@@ -122,7 +122,7 @@ const reactNames = () =>
     for: 'htmlFor',
     'shape-rendering': 'shapeRendering',
     ...Object.fromEntries(
-      'tabIndex readOnly autoComplete autoFocus contentEditable inputMode enterKeyHint maxLength minLength spellCheck autoCorrect autoCapitalize dateTime fetchPriority srcSet'
+      'tabIndex readOnly autoComplete autoFocus contentEditable inputMode enterKeyHint maxLength minLength spellCheck autoCorrect autoCapitalize dateTime fetchPriority srcSet colSpan rowSpan'
         .split(' ')
         .map((name) => [name.toLowerCase(), name]),
     ),

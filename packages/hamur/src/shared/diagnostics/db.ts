@@ -1,18 +1,22 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E5528 } from "./db/HAMUR_E5528.ts"
+import { HAMUR_E5529 } from "./db/HAMUR_E5529.ts"
+import { HAMUR_E5534 } from "./db/HAMUR_E5534.ts"
+import { HAMUR_E5535 } from "./db/HAMUR_E5535.ts"
+import { HAMUR_E5537 } from "./db/HAMUR_E5537.ts"
+
+export { HAMUR_E5528, HAMUR_E5529, HAMUR_E5534, HAMUR_E5535, HAMUR_E5537 }
 
 export const DIAGNOSTICS = {
   HAMUR_E5501: {
     title: "hamur db runs in an app without @hamur/db in modules",
-    messages: ["hamur db needs @hamur/db (bun add @hamur/db, then add it to modules)"],
+    message: "hamur db needs @hamur/db: bun add @hamur/db, then add it to modules",
     cause: "`hamur db` is run, and `@hamur/db` is not in the app's `modules`.",
     fix: "Install `@hamur/db` and add it to `modules`.",
   },
   HAMUR_E5502: {
     title: "hamur db names a connection the config does not set",
-    messages: [
-      'No database "<connection>": set db.connections.<connection> in hamur.config.ts',
-      'No database "<target>": set db.connections.<target> in hamur.config.ts',
-    ],
+    message: 'No database "{name}": set db.connections.{name} in hamur.config.ts',
     cause: "A `hamur db` command names a connection that is not in `db.connections`.",
     fix: "Set `db.connections.<name>` in `hamur.config.ts`, or use a name that is.",
   },
@@ -75,7 +79,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5512: {
     title: "The wrangler config cannot be parsed",
-    messages: ["Cannot parse <name>: <error>"],
+    message: "@hamur/db cannot parse {name}: {error}",
     cause:
       "`@hamur/db` reads the D1 bindings from `wrangler.json` or `wrangler.jsonc`, and the file has a syntax error.",
     fix: "Fix the file.",
@@ -89,7 +93,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5514: {
     title: "cloudflare.env is not an environment of wrangler.json",
-    messages: ['cloudflare.env "<env>" is not in wrangler.json (envs: <Object>)'],
+    message: "@hamur/db: cloudflare.env {env} is not in wrangler.json (envs: {envs})",
     cause: "`cloudflare.env` names an environment that the wrangler config does not have.",
     fix: "Fix the name, or add the environment.",
   },
@@ -137,7 +141,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5522: {
     title: "The db queue is set without @hamur/db",
-    messages: ['tasks.queue.driver "db" needs @hamur/db in modules'],
+    message: 'tasks.queue.driver "db" is set, and @hamur/db is not in modules',
     cause: '`tasks.queue: { driver: "db" }` keeps its rows through `@hamur/db`, which is not in the app\'s `modules`.',
     fix: "Add `@hamur/db` to `modules`.",
   },
@@ -156,12 +160,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5525: {
     title: "A db factory file does not fit the migrations",
-    messages: [
-      '<file>: db "<connection>" has no table "<table>" (did you mean "<known>"?)',
-      '<file>: db "<connection>" has no table "<table>"',
-      '<file>: db.connections has no connection "<connection>"',
-      '<first> and <second> both write the factory of "<table>"',
-    ],
+    message: "The db factories do not fit the migrations:\n{problems}",
     cause:
       "A file of `server/db/factories` is named for a table that the connection's migrations do not create, sits in a folder that is not a connection, or has the same name as another file of its folder. Each line is one problem.",
     fix: "Rename the file to the table, move it to the folder of its connection, or add the migration that creates the table.",
@@ -179,13 +178,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5528: {
     title: "A db connection url reads an env variable that is not set",
-    messages: ['db.connections.<name>.url reads env "<NAME>", which is not set'],
+    message: HAMUR_E5528,
     cause: '`db.connections.<name>.url` is `env("NAME")`, and the run has no `NAME`.',
     fix: "Set the variable in the environment.",
   },
   HAMUR_E5529: {
     title: "The app names a database that db.connections does not have",
-    messages: ['No database "<name>": set db.connections.<name> in hamur.config.ts'],
+    message: HAMUR_E5529,
     cause: "A call asks for a database by a name that is not a key of `db.connections`.",
     fix: "Set `db.connections.<name>` in `hamur.config.ts`, or use a name it has.",
   },
@@ -212,15 +211,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5534: {
     title: "Migrations of a d1 connection are run by the app",
-    messages: ["db.connections.<name> uses d1; run wrangler d1 migrations apply or list"],
+    message: HAMUR_E5534,
     cause: "D1 migrations are applied by wrangler, so the app does not run them.",
     fix: "Run `wrangler d1 migrations apply`.",
   },
   HAMUR_E5535: {
     title: "db.transaction is used on d1",
-    messages: [
-      "transaction is not available on the d1 connector: D1 has no interactive transactions; use batch([...])",
-    ],
+    message: HAMUR_E5535,
     cause: "D1 has no interactive transactions.",
     fix: "Use `batch([...])`.",
   },
@@ -232,7 +229,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5537: {
     title: "A database is used after it was closed",
-    messages: ['Database "<name>" is closed'],
+    message: HAMUR_E5537,
     cause: "A call reached a `Database` whose `close()` already ran.",
     fix: "Do not use the database after `close()`.",
   },

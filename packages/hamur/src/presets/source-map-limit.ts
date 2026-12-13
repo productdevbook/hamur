@@ -1,7 +1,7 @@
 import { readdir, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { gzipBytes } from "../build/gzip.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { formatMiB } from "./output-limit.ts"
 
 const MIB = 1024 * 1024
@@ -49,14 +49,11 @@ export async function sourceMapLimitWarning(
         ? `${formatMiB(zipped)} gzipped, over the ${formatMiB(SOURCE_MAP_LIMITS.gzipBytes)}`
         : undefined
   if (!size) return undefined
-  return diagnostic(
-    "HAMUR_W2123",
-    `The server source maps are ${size} Cloudflare takes (${SOURCE_MAP_LIMITS.source}); wrangler.json sets upload_source_maps to false so the deploy is not refused. ${
-      serverSources && asString
-        ? 'The maps hold the sources of your files, which the string form of build.sourcemap writes: use the object form, { server: "linked" }, to write them without, or { server: "none" } to stop writing them, or set upload_source_maps in your wrangler config to decide yourself'
-        : serverSources
-          ? 'The maps hold the sources of your files: set build.sourcemap.serverSources to false (the default) to write them without, set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself'
-          : 'Set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself'
-    }`,
-  )
+  const advice =
+    serverSources && asString
+      ? 'The maps hold the sources of your files, which the string form of build.sourcemap writes: use the object form, { server: "linked" }, to write them without, or { server: "none" } to stop writing them, or set upload_source_maps in your wrangler config to decide yourself'
+      : serverSources
+        ? 'The maps hold the sources of your files: set build.sourcemap.serverSources to false (the default) to write them without, set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself'
+        : 'Set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself'
+  return diagnostic("HAMUR_W2123", diagnostic("HAMUR_W2123", { size, source: SOURCE_MAP_LIMITS.source, advice }))
 }

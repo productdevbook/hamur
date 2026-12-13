@@ -646,7 +646,7 @@ describe("the routing inject functions", () => {
   test("inside an injection context but outside a Hamur app they throw", async () => {
     const bare = Injector.create({ providers: [] })
     expect(() => runInInjectionContext(bare, () => routing.injectRoute())).toThrow(
-      "HAMUR_E4610 injectRoute() must be called inside a Hamur app",
+      "HAMUR_E4610 injectRoute() must be used inside a Hamur app",
     )
   })
 
@@ -1046,7 +1046,7 @@ describe("route boundaries, @boundary, not-found and pending entries", () => {
     expect(() => errorApi.injectError()).toThrow("NG0203: injectError() can only be used within an injection context")
     const bare = Injector.create({ providers: [] })
     expect(() => runInInjectionContext(bare, () => errorApi.injectError())).toThrow(
-      "HAMUR_E4610 injectError() must be called inside a Hamur app",
+      "HAMUR_E4610 injectError() must be used inside a Hamur app",
     )
   })
 
@@ -1209,7 +1209,7 @@ describe("forms and handler calls", () => {
     const error = await failure("form-post")
     expect(error).toMatchObject({ code: "HAMUR_E3067" })
     expect((error as Error).message).toContain(
-      "Form posts through a handler: Form action={fn}; use a plain <form> for another URL",
+      'Form posts through a POST handler in action={fn}, not method "post" without a handler',
     )
   })
 

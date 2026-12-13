@@ -27,18 +27,17 @@ export function resolveLlms(
   siteUrl: string | undefined,
 ): LlmsOptions | undefined {
   if (value === undefined || value === false) return undefined
-  const shape =
-    "content.llms must be { title: string, description?: string, sections: Array<{ title, collection, where? }> }"
-  if (!isRecord(value) || typeof value.title !== "string" || value.title === "")
-    throw new DiagnosticError("HAMUR_E5328", shape)
-  if (value.description !== undefined && typeof value.description !== "string")
-    throw new DiagnosticError("HAMUR_E5328", shape)
-  if (!Array.isArray(value.sections)) throw new DiagnosticError("HAMUR_E5328", shape)
+  const llms = (at: string, shape: string) =>
+    new DiagnosticError("HAMUR_E5328", diagnostic("HAMUR_E5328", { at, shape }))
+  const shape = "{ title: string, description?: string, sections: Array<{ title, collection, where? }> }"
+  if (!isRecord(value) || typeof value.title !== "string" || value.title === "") throw llms("content.llms", shape)
+  if (value.description !== undefined && typeof value.description !== "string") throw llms("content.llms", shape)
+  if (!Array.isArray(value.sections)) throw llms("content.llms", shape)
   if (siteUrl === undefined) throw new DiagnosticError("HAMUR_E5329", diagnostic("HAMUR_E5329", {}))
   value.sections.forEach((section: unknown, index) => {
     const at = `content.llms.sections[${index}]`
     if (!isRecord(section) || typeof section.title !== "string" || typeof section.collection !== "string")
-      throw new DiagnosticError("HAMUR_E5328", `${at} must be { title: string, collection: string, where? }`)
+      throw llms(at, "{ title: string, collection: string, where? }")
     const collection = Object.hasOwn(config.collections, section.collection)
       ? config.collections[section.collection]
       : undefined
@@ -48,10 +47,7 @@ export function resolveLlms(
       throw new DiagnosticError("HAMUR_E5331", diagnostic("HAMUR_E5331", { at, collection: shown(section.collection) }))
     const where = section.where
     if (where !== undefined && !(isRecord(where) || (Array.isArray(where) && where.every(isRecord))))
-      throw new DiagnosticError(
-        "HAMUR_E5328",
-        `${at}.where must be a condition { field, operator, value? } or an array of them`,
-      )
+      throw llms(`${at}.where`, "a condition { field, operator, value? } or an array of them")
   })
   return value as unknown as LlmsOptions
 }

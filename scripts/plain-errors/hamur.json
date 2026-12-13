@@ -727,7 +727,7 @@
   ],
   "packages/hamur/src/build/typegen.ts": [
     {
-      "message": "`App plugin \"${pluginName(src)}\" provides \"${key}\", which the app context already has`",
+      "message": "diagnostic(\"HAMUR_E3053\", { name: pluginName(src), key })",
       "reason": "unreviewed"
     }
   ],
@@ -1927,7 +1927,7 @@
   ],
   "packages/hamur/src/server/maintenance.ts": [
     {
-      "message": "problem",
+      "message": "downText(problem)",
       "reason": "unreviewed"
     }
   ],
@@ -2088,10 +2088,6 @@
     },
     {
       "message": "`server.openapi.prerender must be a boolean (got ${JSON.stringify(config.prerender)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${route.file ?? route.path} is not defined with defineHandler`",
       "reason": "unreviewed"
     }
   ],

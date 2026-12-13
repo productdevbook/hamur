@@ -21,6 +21,8 @@ export function slashForm(pathname: string, baseURL: string): string | undefined
 }
 
 import { codedError, type HamurError } from "../app/error.ts"
+import { HAMUR_E3015 } from "./diagnostics/client/HAMUR_E3015.ts"
+import { fill } from "./diagnostics/row.ts"
 
 const SCHEME = /^[A-Za-z][A-Za-z\d+.-]*:/
 
@@ -46,10 +48,6 @@ export function blockedScheme(to: string): string | undefined {
   return scheme !== undefined && !linkProtocols.has(scheme) ? scheme : undefined
 }
 
-export function blockedTargetMessage(scheme: string): string {
-  return `Link target "${scheme}:…" blocked by app.linkProtocols`
-}
-
 /** Throws `HamurError` 400 for a target whose scheme `app.linkProtocols` does not list. */
 export function assertLinkProtocol(to: string): void {
   const scheme = blockedScheme(to)
@@ -64,7 +62,7 @@ export function rejectBlockedTarget(to: unknown): Promise<never> | undefined {
 }
 
 function blockedTargetError(scheme: string): HamurError {
-  return codedError("HAMUR_E3015", { status: 400, message: blockedTargetMessage(scheme) })
+  return codedError(HAMUR_E3015.code, { status: 400, message: fill(HAMUR_E3015.code, HAMUR_E3015.message, { scheme }) })
 }
 
 /**

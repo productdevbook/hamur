@@ -21,6 +21,7 @@ import {
   type Ground,
 } from '../lib/brand'
 import { pages } from '../lib/pages'
+import paperMono from '../assets/paper-mono.woff2'
 import '../lib/info-pages.css'
 
 const DESCRIPTION =
@@ -294,7 +295,7 @@ export default function Brand() {
               </p>
               <p className="u-note">
                 Licensed under the SIL Open Font License.{' '}
-                <a href="/fonts/paper-mono.woff2" download>
+                <a href={paperMono} download="paper-mono.woff2">
                   Download the font
                 </a>{' '}
                 · <a href="/fonts/PaperMono-OFL.txt">License</a>

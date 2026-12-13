@@ -1,4 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3043 } from "../shared/diagnostics/client/HAMUR_E3043.ts"
 /** `app.viewTransition` and `meta.viewTransition`; `{ enabled }` unset means on. */
 export type ViewTransitionOption = boolean | "always" | { enabled?: boolean | "always"; types?: readonly string[] }
 
@@ -53,10 +54,11 @@ export function viewTransitionAttribute(value: ViewTransitionCall | undefined): 
   if (value === undefined) return undefined
   if (typeof value === "boolean") return value ? "" : "false"
   if (!isTypes(value.types))
-    throw new DiagnosticError(
-      "HAMUR_E3043",
-      `viewTransition types must be non-empty strings without whitespace, not "false" (got ${JSON.stringify(value.types)})`,
-    )
+    throw new DiagnosticError(HAMUR_E3043, {
+      name: "viewTransition types",
+      forms: "non-empty strings without whitespace",
+      value: JSON.stringify(value.types),
+    })
   return value.types.join(" ")
 }
 

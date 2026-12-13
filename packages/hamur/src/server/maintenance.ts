@@ -1,4 +1,7 @@
 import { createError, type HamurError } from "../app/error.ts"
+import { HAMUR_E0224 } from "../shared/diagnostics/config/HAMUR_E0224.ts"
+import { HAMUR_E0226 } from "../shared/diagnostics/config/HAMUR_E0226.ts"
+import { fill } from "../shared/diagnostics/row.ts"
 import { getCookie, setCookie } from "./cookie.ts"
 import { sealFor, unsealFor } from "./crypto/seal.ts"
 import { timingSafeEqual } from "./crypto/timing-safe-equal.ts"
@@ -72,30 +75,41 @@ function current(): Promise<MaintenanceState | undefined> | MaintenanceState | u
   return refreshing
 }
 
-/** The first problem of a `hamur:down` payload, as the command words it. */
-export function downProblem(payload: MaintenancePayload): string | undefined {
+/** The first problem of a `hamur:down` payload: a bad secret, or the option and what it must be. */
+export type DownProblem = { secret: true } | { option: string; expected: string; got: string }
+
+export function downProblem(payload: MaintenancePayload): DownProblem | undefined {
   const { secret, retryAfter, allow, message } = payload
-  if (secret !== undefined && !(typeof secret === "string" && SECRET.test(secret)))
-    return "hamur down --secret must be 16 to 128 characters of A-Z, a-z, 0-9, - and _"
+  if (secret !== undefined && !(typeof secret === "string" && SECRET.test(secret))) return { secret: true }
   if (retryAfter !== undefined && !(Number.isSafeInteger(retryAfter) && retryAfter > 0))
-    return "hamur down --retry-after must be a positive whole number of seconds"
+    return { option: "--retry-after", expected: "a positive whole number of seconds", got: "" }
   for (const range of allow === undefined ? [] : Array.isArray(allow) ? allow : [allow]) {
     try {
       isIPInRange("0.0.0.0", range)
     } catch {
-      return `hamur down --allow must be an IP address or a CIDR range (got ${JSON.stringify(range)})`
+      return {
+        option: "--allow",
+        expected: "an IP address or a CIDR range",
+        got: ` (got ${JSON.stringify(range)})`,
+      }
     }
   }
-  if (allow !== undefined && !Array.isArray(allow)) return "hamur down --allow must be a list of addresses"
-  if (message !== undefined && typeof message !== "string") return "hamur down --message must be text"
+  if (allow !== undefined && !Array.isArray(allow))
+    return { option: "--allow", expected: "a list of addresses", got: "" }
+  if (message !== undefined && typeof message !== "string") return { option: "--message", expected: "text", got: "" }
   return undefined
 }
+
+const downText = (problem: DownProblem): string =>
+  "secret" in problem
+    ? fill(HAMUR_E0224.code, HAMUR_E0224.message, {})
+    : fill(HAMUR_E0226.code, HAMUR_E0226.message, problem)
 
 export const down = defineTask<MaintenancePayload | undefined>({
   async run(payload) {
     const given = payload ?? {}
     const problem = downProblem(given)
-    if (problem) throw new TypeError(problem)
+    if (problem) throw new TypeError(downText(problem))
     const state: MaintenanceState = {
       since: new Date().toISOString(),
       ...(given.secret === undefined ? {} : { secretHash: await sha256Hex(given.secret) }),

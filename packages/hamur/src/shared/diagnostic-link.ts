@@ -1,4 +1,5 @@
 import type { DiagnosticCode } from "./diagnostics/index.ts"
+import { fill, type DiagnosticText, type DiagnosticValues } from "./diagnostics/row.ts"
 
 declare global {
   interface ImportMeta {
@@ -17,8 +18,23 @@ export function diagnosticURL(code: DiagnosticCode): string {
   return `${import.meta.client && !import.meta.dev ? "" : DOCS_URL}/errors/${code}`
 }
 
-/** `<code> <text>; see <url>`: the message of a coded error or warning; a production client leaves the link out. */
-export function diagnostic(code: DiagnosticCode, text: string): string {
+type Values = Readonly<Record<string, string | number>>
+
+const codeOf = (first: DiagnosticCode | DiagnosticText): DiagnosticCode =>
+  (typeof first === "string" ? first : first.code) as DiagnosticCode
+
+const textOf = (first: DiagnosticCode | DiagnosticText, second: string | Values): string =>
+  typeof first === "string" ? (second as string) : fill(first.code, first.message, second as Values)
+
+/**
+ * `<code> <text>; see <url>`: the message of a coded error or warning, its text the constant's message filled in with
+ * `values`, or the text given; a production client leaves the link out.
+ */
+export function diagnostic<Text extends DiagnosticText>(text: Text, values: DiagnosticValues<Text>): string
+export function diagnostic(code: DiagnosticCode, text: string): string
+export function diagnostic(first: DiagnosticCode | DiagnosticText, second: string | Values): string {
+  const code = codeOf(first)
+  const text = textOf(first, second)
   return import.meta.client && !import.meta.dev ? `${code} ${text}` : `${code} ${text}; see ${diagnosticURL(code)}`
 }
 
@@ -26,12 +42,16 @@ export function diagnostic(code: DiagnosticCode, text: string): string {
  * An error the app's config, files or code can cause; its message is `[<at>: ]<code> <text>; see <url>`. A production
  * client holds no docs URL, so there it is `[<at>: ]<code> <text>`.
  */
-export class DiagnosticError extends Error {
+export class DiagnosticError<Text extends DiagnosticText = DiagnosticText> extends Error {
   readonly code: DiagnosticCode
   readonly text: string
   readonly at?: string
-  constructor(code: DiagnosticCode, text: string, options?: ErrorOptions & { at?: string }) {
+  constructor(text: Text, values: DiagnosticValues<Text>, options?: ErrorOptions & { at?: string })
+  constructor(code: DiagnosticCode, text: string, options?: ErrorOptions & { at?: string })
+  constructor(first: DiagnosticCode | Text, second: string | Values, options?: ErrorOptions & { at?: string }) {
     const { at, ...rest } = options ?? {}
+    const code = codeOf(first)
+    const text = textOf(first, second)
     const line = import.meta.client && !import.meta.dev ? `${code} ${text}` : diagnostic(code, text)
     super(at ? `${at}: ${line}` : line, rest)
     this.code = code

@@ -1,6 +1,7 @@
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { decodeEntries } from "./form.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3018 } from "../shared/diagnostics/client/HAMUR_E3018.ts"
 
 export interface FormDataOptions {
   /** Bytes; above it the body fails with 413. Defaults to `server.maxBodySize` (1 MiB). */
@@ -49,8 +50,7 @@ export interface ActionFailure<D = unknown> {
 }
 
 export function fail<D = undefined>(status: number, data?: D): ActionFailure<D> {
-  if (!Number.isInteger(status) || status < 400 || status > 499)
-    throw new DiagnosticError("HAMUR_E3018", `fail() status must be 400–499 (got ${status})`)
+  if (!Number.isInteger(status) || status < 400 || status > 499) throw new DiagnosticError(HAMUR_E3018, { status })
   return { status, data: data as D, [FAILURE]: true }
 }
 

@@ -1,0 +1,238 @@
+
+.arrow {
+  width: 10px;
+  height: 10px;
+  border: inherit;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.arrow[data-side='bottom'] {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.arrow[data-side='top'] {
+  bottom: -6px;
+  border-top: 0;
+  border-left: 0;
+}
+.arrow[data-side='left'] {
+  right: -6px;
+  border-bottom: 0;
+  border-left: 0;
+}
+.arrow[data-side='right'] {
+  left: -6px;
+  border-top: 0;
+  border-right: 0;
+}
+
+.collapsible {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 320px;
+}
+.keys {
+  margin: 0;
+  padding: 4px 0 4px 20px;
+  line-height: 1.8;
+}
+.popup-morph .arrow {
+  transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup-morph .arrow[data-instant] {
+  transition: none;
+}
+.code {
+  font-family: var(--demo-mono);
+  color: var(--demo-text);
+}/* Splitter: the Root is a flex row (a column when vertical) and sets each Panel's flex inline. The
+   Separator is a 1px line; its ::before widens the hit area to 9px, 25px on a coarse pointer, and
+   its ::after draws the grip. */
+.splitter {
+  box-sizing: border-box;
+  width: 360px;
+  max-width: 100%;
+  height: 200px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.splitter-tall {
+  height: 260px;
+}
+.splitter-example {
+  width: 360px;
+  max-width: 100%;
+}
+.splitter-inner {
+  height: 100%;
+}
+.splitter-panel {
+  overflow: hidden;
+}
+.splitter-pane {
+  height: 100%;
+  padding: 12px;
+}
+.splitter-pane-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.splitter-separator {
+  position: relative;
+  flex: 0 0 1px;
+  background: var(--demo-border-strong);
+  outline: 0;
+  cursor: col-resize;
+}
+.splitter-separator[data-orientation='horizontal'] {
+  cursor: row-resize;
+}
+.splitter-separator::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 -4px;
+}
+.splitter-separator[data-orientation='horizontal']::before {
+  inset: -4px 0;
+}
+@media (pointer: coarse) {
+  .splitter-separator::before {
+    inset: 0 -12px;
+  }
+  .splitter-separator[data-orientation='horizontal']::before {
+    inset: -12px 0;
+  }
+}
+.splitter-separator::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  box-sizing: border-box;
+  width: 7px;
+  height: 24px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 4px;
+  background: var(--demo-surface);
+  transform: translate(-50%, -50%);
+}
+.splitter-separator[data-orientation='horizontal']::after {
+  width: 24px;
+  height: 7px;
+}
+.splitter-separator:hover,
+.splitter-separator[data-dragging] {
+  background: var(--demo-muted);
+}
+.splitter-separator:focus-visible {
+  background: var(--demo-ring);
+}
+.splitter-separator:focus-visible::after {
+  border-color: var(--demo-ring);
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.splitter[data-dragging] {
+  cursor: col-resize;
+}
+.splitter[data-dragging][data-orientation='vertical'] {
+  cursor: row-resize;
+}
+.splitter[data-dragging] iframe {
+  pointer-events: none;
+}
+.splitter-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}/* The box can be resized from its corner, to show a preserve-pixel-size panel keep its width. */
+.splitter-resizable {
+  min-width: 260px;
+  overflow: hidden;
+  resize: horizontal;
+}
+.splitter-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+}
+.splitter-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--demo-text);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+  outline: 0;
+}
+.splitter-nav-item:hover {
+  background: var(--demo-hover);
+}
+.splitter-nav-item:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.splitter-nav-icon {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}/* On the rail the labels are hidden from sight only, so each link keeps its name. */
+.splitter-panel[data-collapsed] .splitter-nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .splitter-collapsible > .splitter-panel {
+    transition: flex-grow 0.2s;
+  }
+  .splitter-collapsible[data-dragging] > .splitter-panel {
+    transition: none;
+  }
+}
+.focus-trap-panel .actions,
+.focus-trap-region .actions {
+  margin-top: 4px;
+}
+.la-dialog .actions {
+  margin-top: 16px;
+}/* Sidebar: an app shell whose panel collapses to a rail, resizes, and is a drawer on narrow screens. */
+.sidebar {
+  --sidebar-rail-width: 52px;
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  width: 720px;
+  max-width: 100%;
+  height: 440px;
+  overflow: hidden;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-on-accent);
+  color: var(--demo-text);
+  font-family: var(--demo-font);
+  font-size: 14px;
+}
+.sidebar[data-side='end'] {
+  flex-direction: row-reverse;
+}/* Under the drawer query the panel waits for the drawer, so the first paint matches it. */
+@media (max-width: 767px) {
+  .sidebar:not(.sidebar-inline) > :is(.sidebar-panel:not([data-drawer]), .sidebar-handle) {
+    display: none;
+  }
+}

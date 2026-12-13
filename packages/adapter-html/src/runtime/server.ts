@@ -1,5 +1,7 @@
 import { DiagnosticError, renderInPasses, serverComponentProps, setAdapterInstance } from "hamur/adapter"
 import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/adapter"
+import { HAMUR_E4502 } from "hamur/diagnostics/adapter-html/HAMUR_E4502"
+import { HAMUR_E4503 } from "hamur/diagnostics/adapter-html/HAMUR_E4503"
 import { renderTree, type DeferredPart } from "../context.ts"
 import { inIslandRoot } from "../island.ts"
 import { collectingIslands, islandsSettled, renderSettled } from "../island-html.ts"
@@ -29,18 +31,11 @@ export async function renderComponent(
   ctx?: ComponentRenderContext,
 ): Promise<{ html: string }> {
   const render = typeof component === "function" ? component : (component as { render?: unknown } | null)?.render
-  if (typeof render !== "function")
-    throw new DiagnosticError(
-      "HAMUR_E4503",
-      "renderComponent of the html adapter takes a function returning a string, or an object with a render function",
-    )
+  if (typeof render !== "function") throw new DiagnosticError(HAMUR_E4503, {})
   const html = await renderSettled(() => {
     const out: unknown = inIslandRoot(ctx, () => render.call(component, props))
     if (typeof out !== "string")
-      throw new DiagnosticError(
-        "HAMUR_E4502",
-        "renderComponent of the html adapter: the component must return a string",
-      )
+      throw new DiagnosticError(HAMUR_E4502, { name: "renderComponent of the html adapter: the component" })
     return out
   })
   return { html }
@@ -54,7 +49,7 @@ export function serverComponent(
   return (props = {}) => {
     const text = isPage(name) ? "" : serverComponentProps(name, props)
     const output = component(props)
-    if (typeof output !== "string") throw new DiagnosticError("HAMUR_E4502", `"${name}" must return a string`)
+    if (typeof output !== "string") throw new DiagnosticError(HAMUR_E4502, { name: `"${name}"` })
     return serverComponentHTML(name, serverComponentId(name, text), output)
   }
 }

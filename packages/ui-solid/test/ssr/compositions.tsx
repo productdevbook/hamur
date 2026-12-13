@@ -8,6 +8,7 @@ import { Avatar } from '../../src/avatar'
 import { Breadcrumb } from '../../src/breadcrumb'
 import { Sidebar } from '../../src/sidebar'
 import { Lightbox } from '../../src/lightbox'
+import { CalendarHeatmap } from '../../src/calendar-heatmap'
 import { Button } from '../../src/button'
 import { Calendar } from '../../src/calendar'
 import { Carousel } from '../../src/carousel'
@@ -1968,6 +1969,54 @@ export const compositions: Record<string, Composition> = {
           </Lightbox.Popup>
         </Lightbox.Portal>
       </Lightbox.Root>
+    ),
+  },
+  CalendarHeatmap: {
+    covers: ['calendar-heatmap'],
+    render: () => (
+      <CalendarHeatmap.Root
+        start="2026-01-01"
+        end="2026-03-31"
+        today="2026-03-10"
+        selectionMode="range"
+        data={{ '2026-01-05': 3, '2026-02-10': 9, '2026-03-10': 6 }}
+      >
+        <CalendarHeatmap.Viewport>
+          <CalendarHeatmap.Grid>
+            {(layout) => (
+              <>
+                <CalendarHeatmap.Caption>Activity</CalendarHeatmap.Caption>
+                <CalendarHeatmap.GridHeader>
+                  <CalendarHeatmap.GridRow>
+                    <CalendarHeatmap.CornerCell />
+                    <For each={layout.months}>
+                      {(month) => <CalendarHeatmap.MonthHeader month={month.month} />}
+                    </For>
+                  </CalendarHeatmap.GridRow>
+                </CalendarHeatmap.GridHeader>
+                <CalendarHeatmap.GridBody>
+                  <For each={layout.rows}>
+                    {(row) => (
+                      <CalendarHeatmap.GridRow>
+                        <CalendarHeatmap.WeekdayHeader weekday={row.weekday!.weekday} />
+                        <For each={row.days}>
+                          {(day) => <CalendarHeatmap.Cell date={day.date} />}
+                        </For>
+                      </CalendarHeatmap.GridRow>
+                    )}
+                  </For>
+                </CalendarHeatmap.GridBody>
+              </>
+            )}
+          </CalendarHeatmap.Grid>
+        </CalendarHeatmap.Viewport>
+        <CalendarHeatmap.Legend>
+          <For each={[0, 1, 2, 3, 4]}>
+            {(level) => <CalendarHeatmap.LegendItem level={level} />}
+          </For>
+        </CalendarHeatmap.Legend>
+        <CalendarHeatmap.ActiveDay />
+      </CalendarHeatmap.Root>
     ),
   },
   Sidebar: {

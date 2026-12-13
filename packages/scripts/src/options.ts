@@ -143,7 +143,7 @@ function resolveGlobals(value: unknown, registry: Record<string, ConfiguredScrip
     if (first !== undefined)
       throw new DiagnosticError(
         "HAMUR_E6302",
-        `scripts.globals.${name} loads ${JSON.stringify(key)}, as scripts.globals.${first} does; a script is loaded once, under one name`,
+        diagnostic("HAMUR_E6302", { name, key: JSON.stringify(key), other: `scripts.globals.${first}` }),
       )
     seen.set(key, name)
   }
@@ -315,7 +315,11 @@ export function checkRegistry(
     if (global)
       throw new DiagnosticError(
         "HAMUR_E6302",
-        `scripts.globals.${global[0]} loads ${JSON.stringify(src)}, as scripts.registry.${name} does; a script is loaded once, under one name`,
+        diagnostic("HAMUR_E6302", {
+          name: global[0],
+          key: JSON.stringify(src),
+          other: `scripts.registry.${name}`,
+        }),
       )
   }
 }

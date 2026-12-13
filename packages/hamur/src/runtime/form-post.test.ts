@@ -213,7 +213,7 @@ test("functionFormAction gives <page>?_fn=<id>, :<key> for an instance, keeps th
   expect(functionFormAction(fn, "/todos?page=2#end", "row 1")).toBe(`/todos?page=2&_fn=${ADD}:row%201`)
   const read = serverFunctionStub(ADD, { method: "GET", url: `/_hamur/fn/${ADD}`, label: "todo.ts#list" })
   expect(() => functionFormAction(read, "/todos")).toThrow(
-    diagnostic("HAMUR_E3067", "Form action takes a POST handler; todo.ts#list is GET"),
+    diagnostic("HAMUR_E3067", "Form posts through a POST handler in action={fn}, not the GET handler todo.ts#list"),
   )
 })
 

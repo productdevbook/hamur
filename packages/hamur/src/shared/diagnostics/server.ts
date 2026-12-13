@@ -1,9 +1,166 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E2004 } from "./server/HAMUR_E2004.ts"
+import { HAMUR_W2005 } from "./server/HAMUR_W2005.ts"
+import { HAMUR_W2007 } from "./server/HAMUR_W2007.ts"
+import { HAMUR_W2008 } from "./server/HAMUR_W2008.ts"
+import { HAMUR_W2009 } from "./server/HAMUR_W2009.ts"
+import { HAMUR_W2011 } from "./server/HAMUR_W2011.ts"
+import { HAMUR_W2012 } from "./server/HAMUR_W2012.ts"
+import { HAMUR_W2013 } from "./server/HAMUR_W2013.ts"
+import { HAMUR_W2014 } from "./server/HAMUR_W2014.ts"
+import { HAMUR_W2016 } from "./server/HAMUR_W2016.ts"
+import { HAMUR_W2018 } from "./server/HAMUR_W2018.ts"
+import { HAMUR_W2019 } from "./server/HAMUR_W2019.ts"
+import { HAMUR_W2020 } from "./server/HAMUR_W2020.ts"
+import { HAMUR_W2022 } from "./server/HAMUR_W2022.ts"
+import { HAMUR_W2023 } from "./server/HAMUR_W2023.ts"
+import { HAMUR_W2024 } from "./server/HAMUR_W2024.ts"
+import { HAMUR_W2025 } from "./server/HAMUR_W2025.ts"
+import { HAMUR_W2026 } from "./server/HAMUR_W2026.ts"
+import { HAMUR_W2027 } from "./server/HAMUR_W2027.ts"
+import { HAMUR_W2029 } from "./server/HAMUR_W2029.ts"
+import { HAMUR_W2030 } from "./server/HAMUR_W2030.ts"
+import { HAMUR_W2031 } from "./server/HAMUR_W2031.ts"
+import { HAMUR_W2032 } from "./server/HAMUR_W2032.ts"
+import { HAMUR_W2033 } from "./server/HAMUR_W2033.ts"
+import { HAMUR_W2034 } from "./server/HAMUR_W2034.ts"
+import { HAMUR_W2035 } from "./server/HAMUR_W2035.ts"
+import { HAMUR_W2036 } from "./server/HAMUR_W2036.ts"
+import { HAMUR_W2037 } from "./server/HAMUR_W2037.ts"
+import { HAMUR_W2038 } from "./server/HAMUR_W2038.ts"
+import { HAMUR_W2039 } from "./server/HAMUR_W2039.ts"
+import { HAMUR_W2040 } from "./server/HAMUR_W2040.ts"
+import { HAMUR_W2041 } from "./server/HAMUR_W2041.ts"
+import { HAMUR_W2042 } from "./server/HAMUR_W2042.ts"
+import { HAMUR_W2043 } from "./server/HAMUR_W2043.ts"
+import { HAMUR_E2084 } from "./server/HAMUR_E2084.ts"
+import { HAMUR_E2085 } from "./server/HAMUR_E2085.ts"
+import { HAMUR_E2086 } from "./server/HAMUR_E2086.ts"
+import { HAMUR_W2088 } from "./server/HAMUR_W2088.ts"
+import { HAMUR_E2089 } from "./server/HAMUR_E2089.ts"
+import { HAMUR_E2090 } from "./server/HAMUR_E2090.ts"
+import { HAMUR_E2091 } from "./server/HAMUR_E2091.ts"
+import { HAMUR_E2092 } from "./server/HAMUR_E2092.ts"
+import { HAMUR_E2093 } from "./server/HAMUR_E2093.ts"
+import { HAMUR_E2094 } from "./server/HAMUR_E2094.ts"
+import { HAMUR_E2095 } from "./server/HAMUR_E2095.ts"
+import { HAMUR_E2096 } from "./server/HAMUR_E2096.ts"
+import { HAMUR_E2097 } from "./server/HAMUR_E2097.ts"
+import { HAMUR_E2098 } from "./server/HAMUR_E2098.ts"
+import { HAMUR_E2099 } from "./server/HAMUR_E2099.ts"
+import { HAMUR_E2100 } from "./server/HAMUR_E2100.ts"
+import { HAMUR_E2101 } from "./server/HAMUR_E2101.ts"
+import { HAMUR_E2102 } from "./server/HAMUR_E2102.ts"
+import { HAMUR_E2103 } from "./server/HAMUR_E2103.ts"
+import { HAMUR_E2104 } from "./server/HAMUR_E2104.ts"
+import { HAMUR_E2105 } from "./server/HAMUR_E2105.ts"
+import { HAMUR_E2106 } from "./server/HAMUR_E2106.ts"
+import { HAMUR_E2107 } from "./server/HAMUR_E2107.ts"
+import { HAMUR_E2108 } from "./server/HAMUR_E2108.ts"
+import { HAMUR_E2109 } from "./server/HAMUR_E2109.ts"
+import { HAMUR_E2110 } from "./server/HAMUR_E2110.ts"
+import { HAMUR_E2111 } from "./server/HAMUR_E2111.ts"
+import { HAMUR_E2112 } from "./server/HAMUR_E2112.ts"
+import { HAMUR_E2113 } from "./server/HAMUR_E2113.ts"
+import { HAMUR_E2114 } from "./server/HAMUR_E2114.ts"
+import { HAMUR_E2115 } from "./server/HAMUR_E2115.ts"
+import { HAMUR_E2116 } from "./server/HAMUR_E2116.ts"
+import { HAMUR_E2117 } from "./server/HAMUR_E2117.ts"
+import { HAMUR_E2118 } from "./server/HAMUR_E2118.ts"
+import { HAMUR_E2119 } from "./server/HAMUR_E2119.ts"
+import { HAMUR_E2120 } from "./server/HAMUR_E2120.ts"
+import { HAMUR_E2121 } from "./server/HAMUR_E2121.ts"
+import { HAMUR_E2122 } from "./server/HAMUR_E2122.ts"
+import { HAMUR_E2125 } from "./server/HAMUR_E2125.ts"
+import { HAMUR_E2126 } from "./server/HAMUR_E2126.ts"
+import { HAMUR_E2127 } from "./server/HAMUR_E2127.ts"
+import { HAMUR_E2128 } from "./server/HAMUR_E2128.ts"
+import { HAMUR_E2129 } from "./server/HAMUR_E2129.ts"
+
+export {
+  HAMUR_E2004,
+  HAMUR_W2005,
+  HAMUR_W2007,
+  HAMUR_W2008,
+  HAMUR_W2009,
+  HAMUR_W2011,
+  HAMUR_W2012,
+  HAMUR_W2013,
+  HAMUR_W2014,
+  HAMUR_W2016,
+  HAMUR_W2018,
+  HAMUR_W2019,
+  HAMUR_W2020,
+  HAMUR_W2022,
+  HAMUR_W2023,
+  HAMUR_W2024,
+  HAMUR_W2025,
+  HAMUR_W2026,
+  HAMUR_W2027,
+  HAMUR_W2029,
+  HAMUR_W2030,
+  HAMUR_W2031,
+  HAMUR_W2032,
+  HAMUR_W2033,
+  HAMUR_W2034,
+  HAMUR_W2035,
+  HAMUR_W2036,
+  HAMUR_W2037,
+  HAMUR_W2038,
+  HAMUR_W2039,
+  HAMUR_W2040,
+  HAMUR_W2041,
+  HAMUR_W2042,
+  HAMUR_W2043,
+  HAMUR_E2084,
+  HAMUR_E2085,
+  HAMUR_E2086,
+  HAMUR_W2088,
+  HAMUR_E2089,
+  HAMUR_E2090,
+  HAMUR_E2091,
+  HAMUR_E2092,
+  HAMUR_E2093,
+  HAMUR_E2094,
+  HAMUR_E2095,
+  HAMUR_E2096,
+  HAMUR_E2097,
+  HAMUR_E2098,
+  HAMUR_E2099,
+  HAMUR_E2100,
+  HAMUR_E2101,
+  HAMUR_E2102,
+  HAMUR_E2103,
+  HAMUR_E2104,
+  HAMUR_E2105,
+  HAMUR_E2106,
+  HAMUR_E2107,
+  HAMUR_E2108,
+  HAMUR_E2109,
+  HAMUR_E2110,
+  HAMUR_E2111,
+  HAMUR_E2112,
+  HAMUR_E2113,
+  HAMUR_E2114,
+  HAMUR_E2115,
+  HAMUR_E2116,
+  HAMUR_E2117,
+  HAMUR_E2118,
+  HAMUR_E2119,
+  HAMUR_E2120,
+  HAMUR_E2121,
+  HAMUR_E2122,
+  HAMUR_E2125,
+  HAMUR_E2126,
+  HAMUR_E2127,
+  HAMUR_E2128,
+  HAMUR_E2129,
+}
 
 export const DIAGNOSTICS = {
   HAMUR_E2001: {
     title: "A preset breaks the preset contract",
-    messages: ['Preset "<name>" <the problem found>'],
+    message: "Preset{label} {problem}",
     cause:
       "A preset (`definePreset`, or a preset module named in `preset`) lacks a field the preset contract needs, or a field has the wrong type. The message names the problem, for example that it has no entry.",
     fix: "Fix the preset as the message says.",
@@ -23,44 +180,41 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E2004: {
     title: "Environment variables fail app/env.ts validation",
-    messages: ["Invalid environment variables:\n<one line for each variable: its name and what is wrong>"],
+    message: HAMUR_E2004,
     cause:
       "An environment variable is missing or invalid against the schema of `app/env.ts`, at the start of the server, in the build or while it prerenders. Each line names a variable and the reason.",
     fix: "Set or fix the variables the message lists.",
   },
   HAMUR_W2005: {
     title: "A CORS origin pattern with credentials also matches http origins",
-    messages: ['routeRules["<pattern>"].cors: <looseOriginWarning>'],
+    message: HAMUR_W2005,
     cause: "A `routeRules` entry has `cors` with credentials and an origin pattern that also matches `http:` origins.",
     fix: "Write the origins with `https://`, or match fewer origins.",
   },
   HAMUR_W2006: {
     title: "A runtimeConfig value names an environment variable that is not set",
-    messages: ["<path> uses ${<name>}, which is not set"],
+    message: "{path} uses ${{{name}}}, which is not set",
     cause: "A `runtimeConfig` value uses `${NAME}`, and the environment variable `NAME` is not set.",
     fix: "Set the variable, or remove the reference.",
     retired: true,
   },
   HAMUR_W2007: {
     title: "HAMUR_LOG_LEVEL or HAMUR_LOG_FORMAT has an invalid value",
-    messages: [
-      'HAMUR_LOG_LEVEL "<env>" is not a level; use <LEVEL_NAMES>',
-      'HAMUR_LOG_FORMAT "<env>" is not a format; use json, pretty or false',
-    ],
+    message: HAMUR_W2007,
     cause:
       "`HAMUR_LOG_LEVEL` is not a log level, or `HAMUR_LOG_FORMAT` is not `json`, `pretty` or `false`. Hamur ignores it.",
     fix: "Set the variable to one of the values the message lists.",
   },
   HAMUR_W2008: {
     title: "The server makes an app key for this process",
-    messages: ["HAMUR_KEY is not set; using a key for this process: sealed values do not survive a restart"],
+    message: HAMUR_W2008,
     cause:
       "`HAMUR_KEY` is not set, so Hamur makes a key for this process. Sealed values (sessions, signed cookies) do not survive a restart.",
     fix: "Set `HAMUR_KEY` to a secret of your own.",
   },
   HAMUR_W2009: {
     title: "A set-cookie arrives after the response was sent",
-    messages: ["set-cookie from <method> <url> arrived after the response was sent; it was dropped"],
+    message: HAMUR_W2009,
     cause:
       "A server-side request made while the page rendered returned a `set-cookie` after the response was sent. The cookie is dropped.",
     fix: "Set the cookie before the response starts, or in a request of the browser.",
@@ -72,29 +226,27 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2011: {
     title: "The payload holds a private runtime config value",
-    messages: ["the payload of <path> holds the value of <key>: load returns what the browser may see"],
+    message: HAMUR_W2011,
     cause: "In dev, the payload of a page holds the value of a private `runtimeConfig` key. The browser can see it.",
     fix: "Do not return the value from `load`. Keep secrets in the private part of `runtimeConfig`.",
   },
   HAMUR_W2012: {
     title: "A signed cookie is read after the response started streaming",
-    messages: [
-      'useCookie("<name>", { signed: true }) was read after the response started streaming on <url>; its value is not in the payload, so the client reads it as absent',
-    ],
+    message: HAMUR_W2012,
     cause:
       "`useCookie(name, { signed: true })` was read after the response started to stream. Its value is not in the payload, so the client reads it as absent.",
     fix: "Read the cookie before the first chunk, in the loader or a plugin.",
   },
   HAMUR_W2013: {
     title: "A status or header is set after the response headers are final",
-    messages: ["<message> on <url>; ignored"],
+    message: HAMUR_W2013,
     cause:
       "In dev, a component set the response status or a response header after the document's headers were final. It is ignored.",
     fix: "Set the status or header in the loader or in middleware.",
   },
   HAMUR_W2014: {
     title: "A parallel route slot has no page for the path and no default",
-    messages: ["slot @<name> of <page> has no page for <path> and no default.<ext>; it renders nothing"],
+    message: HAMUR_W2014,
     cause: "In dev, a slot has no page for the URL and no `default` file, so it renders nothing.",
     fix: "Add a page for the slot, or a `default.<ext>` file.",
   },
@@ -106,9 +258,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2016: {
     title: "A data-only page sits on a page without scripts",
-    messages: [
-      '<pageNameOf> is "data-only" on the script-free page <url>, where no client renders it; it renders in full',
-    ],
+    message: HAMUR_W2016,
     cause: 'A page is `"data-only"` and its page has no scripts. No client renders it, so it renders in full.',
     fix: "Remove the data-only mode from the page, or turn scripts on for it.",
   },
@@ -119,22 +269,20 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2018: {
     title: "useAsyncData redirects after the response started streaming",
-    messages: [
-      'redirect("<redirected>") from useAsyncData after the response started streaming on <url>; the browser follows it after hydration',
-    ],
+    message: HAMUR_W2018,
     cause:
       "A `useAsyncData` handler redirected after the response had started streaming. The browser follows the redirect after hydration.",
     fix: "Redirect before the response starts, in `load` or in middleware.",
   },
   HAMUR_W2019: {
     title: "Island pages do not hydrate under hamur dev",
-    messages: ["island pages do not hydrate under hamur dev yet; <url> shows its islands' server HTML"],
+    message: HAMUR_W2019,
     cause: "Under `hamur dev`, an island page does not hydrate, and shows the islands' server HTML.",
     fix: "Use `hamur build` and `hamur preview` to test the islands.",
   },
   HAMUR_W2020: {
     title: "A load with blocking = false redirects or sets the status",
-    messages: ["load of <loadFileOf> has blocking = false and cannot redirect or set the status"],
+    message: HAMUR_W2020,
     cause: "A load with `blocking = false` redirected or set the status. The response was already sent.",
     fix: "Use a blocking load for a redirect or a status.",
   },
@@ -146,47 +294,40 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2022: {
     title: "A page has an inline script that the hash policy does not allow",
-    messages: [
-      "<policy> has an inline <script> that the hash policy does not allow (Hamur and the adapter did not write it); move it to a file or into useHead",
-    ],
+    message: HAMUR_W2022,
     cause:
       "A page has an inline `<script>` that the hash policy of `server.csp` does not allow. Hamur and the adapter did not write it.",
     fix: "Move the script to a file, or into `useHead`.",
   },
   HAMUR_W2023: {
     title: "defineServer fetch never calls a stage the app configures",
-    messages: ["defineServer fetch never calls <stage>(); <what the stage does is ignored>"],
+    message: HAMUR_W2023,
     cause:
       "`defineServer`'s `fetch` takes control of the app and does not call a stage the app configures, such as `routeRules()` or `pages()`, so the stage does nothing.",
     fix: "Call the stage from `fetch`, or remove what configures it.",
   },
   HAMUR_W2024: {
     title: "Cache tags pass the platform's limit",
-    messages: ["Cache tags of <appPath> pass the <runtime> limit of <limit>; the last <cut> are not sent"],
+    message: HAMUR_W2024,
     cause: "The cache tags of a page pass the limit of the platform. The last ones are not sent.",
     fix: "Use fewer tags.",
   },
   HAMUR_W2025: {
     title: "A route rule's cache-control is ignored on a page with a CSP nonce",
-    messages: [
-      "Route rule headers.cache-control is ignored on <pathname>: the page carries a CSP nonce and answers cache-control: no-store",
-    ],
+    message: HAMUR_W2025,
     cause:
       "A route rule sets `headers.cache-control` for a page that carries a CSP nonce. The page answers `cache-control: no-store` and the rule is ignored.",
     fix: "Remove the header from the rule, or serve the page without a nonce.",
   },
   HAMUR_W2026: {
     title: "rateLimit sees a request without a client address",
-    messages: ['rateLimit: a request has no client address; counting it under "unknown" (set server.requestIP)'],
+    message: HAMUR_W2026,
     cause: '`rateLimit` got a request with no client address, and counts it under `"unknown"`.',
     fix: "Set `server.requestIP`, as the message says.",
   },
   HAMUR_W2027: {
     title: "ipRestriction cannot read a request's client address",
-    messages: [
-      "ipRestriction: a request has no readable client address; refusing it (set server.requestIP)",
-      'ipRestriction: the client address "<address>" does not parse; refusing it',
-    ],
+    message: HAMUR_W2027,
     cause:
       "`ipRestriction` could not read the client address of the request, or could not parse it, so it refuses the request.",
     fix: "Set `server.requestIP` so the client address is read.",
@@ -198,105 +339,95 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2029: {
     title: "A schema gives the OpenAPI document no JSON Schema",
-    messages: [
-      "<label> <part> schema has no ~standard.jsonSchema; documented as {}",
-      "<label> <part> schema ~standard.jsonSchema.<direction> returned no object; documented as {}",
-      "<label> <part> schema ~standard.jsonSchema.<direction> threw (<error>); documented as {}",
-    ],
+    message: HAMUR_W2029,
     cause:
       "The OpenAPI document needs a JSON Schema for a schema of a handler, and the schema library gives none (`~standard.jsonSchema` is missing, returns no object, or throws). The part is documented as `{}`.",
     fix: "Use a schema library that supports `~standard.jsonSchema`.",
   },
   HAMUR_W2030: {
     title: "An operationId is used more than once",
-    messages: ['operationId "<id>" is used more than once; <method> <variant> gets "<id>_<count>"'],
+    message: HAMUR_W2030,
     cause: "Two operations have the same `operationId`. The later ones get a number.",
     fix: "Give each operation its own `operationId`.",
   },
   HAMUR_W2031: {
     title: "A route documented in OpenAPI answers every method",
-    messages: ["<documentPath> answers every method; documented as get, give it a method"],
+    message: HAMUR_W2031,
     cause: "A route in the OpenAPI document answers every method, and the document lists it as `get`.",
     fix: "Give the route a `method`.",
   },
   HAMUR_W2032: {
     title: "A storage driver's increment is not atomic across instances",
-    messages: ["increment on <names> is not atomic across instances"],
+    message: HAMUR_W2032,
     cause:
       "The driver has no atomic increment, so Hamur reads, adds and writes the value in this process; two server instances can lose a count between them.",
     fix: "Use a driver that is atomic, or accept the limit.",
   },
   HAMUR_W2033: {
     title: "A storage mount is in memory on a preset that does not keep it",
-    messages: ['storage "<name>" is in memory on <preset>; configure storage.<name>'],
+    message: HAMUR_W2033,
     cause: "A storage mount is in memory on a preset that does not keep memory between requests.",
     fix: "Configure the mount in `storage.<name>`.",
   },
   HAMUR_W2034: {
     title: "event.context.nonce is not a valid nonce",
-    messages: ["event.context.nonce is not a base64 string of at least 22 characters; no nonce is written"],
+    message: HAMUR_W2034,
     cause: "`event.context.nonce` is not a base64 string of at least 22 characters, so no nonce is written.",
     fix: "Set a longer base64 nonce, or leave the nonce to Hamur.",
   },
   HAMUR_W2035: {
     title: "CSRF protection runs on plain http",
-    messages: ["CSRF protection on plain http: a sibling subdomain can plant the cookie; use https"],
+    message: HAMUR_W2035,
     cause: "CSRF protection runs on plain `http`, where a sibling subdomain can plant the cookie.",
     fix: "Use `https`.",
   },
   HAMUR_W2036: {
     title: "server.syncedState has no syncedState:access hook",
-    messages: ["server.syncedState has no syncedState:access hook: every client may read and write every room"],
+    message: HAMUR_W2036,
     cause:
       "`server.syncedState` is on and no `syncedState:access` hook is registered, so every client may read and write every room.",
     fix: "Add a hook for `syncedState:access`.",
   },
   HAMUR_W2037: {
     title: "server.logOtlp has no endpoint",
-    messages: ["server.logOtlp has no endpoint; set server.logOtlp.endpoint or OTEL_EXPORTER_OTLP_LOGS_ENDPOINT"],
+    message: HAMUR_W2037,
     cause: "`server.logOtlp` is on, and no endpoint is set.",
     fix: "Set `server.logOtlp.endpoint` or `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`.",
   },
   HAMUR_W2038: {
     title: "An OTLP protocol other than http/json is set",
-    messages: ['<signal>: OTLP protocol "<protocol>" is not supported; Hamur sends http/json'],
+    message: HAMUR_W2038,
     cause: "An OTLP protocol other than `http/json` is set. Hamur sends `http/json`.",
     fix: "Use `http/json`.",
   },
   HAMUR_W2039: {
     title: "An OTLP header is not valid",
-    messages: ['<signal>: OTLP header "<name>" is not valid and was left out'],
+    message: HAMUR_W2039,
     cause: "An OTLP header name or value is not valid and is left out.",
     fix: "Fix the header.",
   },
   HAMUR_W2040: {
     title: "The Prometheus metrics endpoint has no token",
-    messages: [
-      "metrics: the Prometheus endpoint <path> answers 404 until it has a token; set server.metrics.prometheus.token or HAMUR_METRICS_TOKEN, or token: false to make it public",
-    ],
+    message: HAMUR_W2040,
     cause: "The Prometheus metrics endpoint has no token, so it answers 404.",
     fix: "Set `server.metrics.prometheus.token` or `HAMUR_METRICS_TOKEN`, or set `token: false` to make it public.",
   },
   HAMUR_W2041: {
     title: "A WebSocket peer context is above Cloudflare's attachment size",
-    messages: [
-      "peer context of <whole> is above Cloudflare's 2048-byte socket attachment; it is not kept across hibernation",
-    ],
+    message: HAMUR_W2041,
     cause:
       "A WebSocket peer's context is larger than Cloudflare's 2048-byte socket attachment, so it is not kept across hibernation.",
     fix: "Keep less data in the peer's context.",
   },
   HAMUR_W2042: {
     title: "Vercel Deployment Protection blocks the ISR revalidation",
-    messages: [
-      "the ISR revalidation of <url> answered 401: Vercel Deployment Protection blocks VERCEL_URL; enable Protection Bypass for Automation so Vercel sets VERCEL_AUTOMATION_BYPASS_SECRET",
-    ],
+    message: HAMUR_W2042,
     cause: "The ISR revalidation request answered 401 because Vercel Deployment Protection blocks `VERCEL_URL`.",
     fix: "Enable Protection Bypass for Automation, so Vercel sets `VERCEL_AUTOMATION_BYPASS_SECRET`.",
   },
   HAMUR_W2043: {
     title: "revalidatePath needs server.cdnPurge.vercel to reach Vercel's ISR cache",
-    messages: ['revalidatePath("<target>", "<target>") reaches Vercel\'s ISR cache only with server.cdnPurge.vercel'],
+    message: HAMUR_W2043,
     cause:
       "`revalidatePath` is called on the Vercel preset and `server.cdnPurge.vercel` is not set, so it does not reach Vercel's ISR cache.",
     fix: "Set `server.cdnPurge.vercel`.",
@@ -310,7 +441,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2045: {
     title: "A route rule does not protect files the platform serves itself",
-    messages: ['Route rule "<pattern>" <key> does not protect files the <platform> platform serves itself'],
+    message: "Route rule {pattern} {key} does not protect files the {platform} platform serves itself",
     cause: "A route rule with `basicAuth` or `ipRestriction` does not protect the files the platform serves itself.",
     fix: "Serve the files through the app, or protect them on the platform.",
   },
@@ -322,7 +453,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2047: {
     title: "A route rule's function is ignored on the preset",
-    messages: ['Route rule "<pattern>" function is ignored on the <preset> preset'],
+    message: "Route rule {pattern} function is ignored on the {preset} preset{detail}",
     cause: "A route rule sets `function` and the preset does not read it.",
     fix: "Remove it, or use a preset that reads it.",
   },
@@ -356,7 +487,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2052: {
     title: "websocket options are ignored on the cloudflare preset",
-    messages: ["websocket <set> of <path> (<label>) <set> ignored on the cloudflare preset: workerd decides <set>"],
+    message: "websocket {options} of {path} ({label}) {are} ignored on the cloudflare preset: workerd decides {them}",
     cause: "Options of `websocket` are ignored on the `cloudflare` preset, where workerd decides them.",
     fix: "Remove the options.",
   },
@@ -407,10 +538,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2060: {
     title: "The cloudflare preset replaces assets keys of the app's wrangler config",
-    messages: [
-      'assets.not_found_handling "<handling>" is replaced by "none": Hamur answers a miss itself',
-      'assets.base_path "<path>" is left out: the public files are already below app.baseURL "<base>"',
-    ],
+    message: "assets.{key} {value} {outcome}",
     cause:
       "The app's wrangler config sets an `assets` key that the `cloudflare` preset replaces, for example `assets.not_found_handling`. Hamur answers a miss itself.",
     fix: "Remove the key from the wrangler config.",
@@ -498,18 +626,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2075: {
     title: "Azure Static Web Apps runs the API on Node 22",
-    messages: [
+    message:
       "Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24; the build targets Node 22 APIs only",
-    ],
     cause: "Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24.",
     fix: "Use Node 22 APIs only.",
   },
   HAMUR_W2076: {
     title: "tasks.queue is set on a preset that does not read it",
-    messages: [
-      "tasks.queue is used on the cloudflare and vercel presets only",
-      "tasks.queue.binding is read on the cloudflare preset only",
-    ],
+    message: "{option} is {verb} on the {presets} only",
     cause:
       "`tasks.queue` is set on a preset that does not read it. Only `cloudflare` and `vercel` do, and `binding` is read on `cloudflare` only.",
     fix: "Use one of those presets, or remove the option.",
@@ -536,11 +660,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2080: {
     title: "A server or node option is set on a preset that does not read it",
-    messages: [
-      "server.<key> is read by the bun and node presets only",
-      "server.http2 is read by the bun preset only",
-      "node.cluster is read by the node preset only",
-    ],
+    message: "{option} is read by the {presets} only",
     cause:
       "Options such as `server.port`, `server.http3` and `node.cluster` configure the server that the `bun` and `node` presets start; other presets run on a platform that starts its own.",
     fix: "Use the preset that reads it (`bun` or `node`), or remove the option.",
@@ -566,22 +686,20 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E2084: {
     title: "HTTP/3 is on and the server has no TLS",
-    messages: ["HTTP/3 needs TLS; set server.https, or HAMUR_SSL_KEY and HAMUR_SSL_CERT"],
+    message: HAMUR_E2084,
     cause:
       "`server.http3` or `HAMUR_HTTP3` turns HTTP/3 on for the `bun` or `bun-compile` server, which serves QUIC only over TLS, and neither `server.https` nor the `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT` pair is set.",
     fix: "Set `server.https`, or `HAMUR_SSL_KEY` and `HAMUR_SSL_CERT`, or turn HTTP/3 off.",
   },
   HAMUR_E2085: {
     title: "HTTP/3 is on and the server listens on a Unix socket",
-    messages: [
-      "HTTP/3 listens on UDP and cannot serve a Unix socket; remove HAMUR_UNIX_SOCKET and server.unix, or turn HTTP/3 off",
-    ],
+    message: HAMUR_E2085,
     cause: "`server.http3` or `HAMUR_HTTP3` turns HTTP/3 on and `HAMUR_UNIX_SOCKET` is set; HTTP/3 needs a UDP port.",
     fix: "Remove `HAMUR_UNIX_SOCKET`, or turn HTTP/3 off.",
   },
   HAMUR_E2086: {
     title: "Node is older than the server supports",
-    messages: ["This server needs Node <major> or newer; this is Node <version>"],
+    message: HAMUR_E2086,
     cause:
       "The server a node build wrote runs under a Node older than the minimum. The server exits before it listens.",
     fix: "Run the server with Node 24 or newer, or build with a preset for the platform the server runs on.",
@@ -595,353 +713,280 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2088: {
     title: "A cached render reads what the cache fork drops",
-    messages: [
-      '<route> read <what> in a cached render, which drops it; list it in routeRules["<pattern>"].cache.varies or read it outside the cached render',
-    ],
+    message: HAMUR_W2088,
     cause:
       "A route rule that caches its answers (`cache`, `swr` or `isr`) renders on a fork of the request that carries only the headers `cache.varies` lists, so a read of the cookie, another header, the session, the client address, the user agent or the geolocation answers nothing and every visitor gets the same answer.",
     fix: "List the header in `cache.varies`, or read it outside the cached render.",
   },
   HAMUR_E2089: {
     title: "A middleware list holds something defineMiddleware did not make",
-    messages: [
-      "middleware[<index>] of a server function must be defineMiddleware(…)",
-      "middleware[<index>] of <file> must be defineMiddleware(…) or { route, handler }",
-      "handlerMiddleware[<index>] of <file> must be defineMiddleware(…)",
-      "handlerMiddleware must hold only defineMiddleware(…)",
-    ],
+    message: HAMUR_E2089,
     cause:
       "An entry of `middleware` of a handler or of `defineServer`, or of a `handlerMiddleware` list, is not the value `defineMiddleware` returns.",
     fix: "Make each entry with `defineMiddleware`, or with `{ route, handler }` in the `middleware` of `defineServer`.",
   },
   HAMUR_E2090: {
     title: "An option that takes a schema is given something that is not a Standard Schema",
-    messages: [
-      "output must be a Standard Schema",
-      "errors[<status>] must be a Standard Schema",
-      "propsSchema of <component> must be a Standard Schema",
-    ],
+    message: HAMUR_E2090,
     cause:
       "`output` or an entry of `errors` of `defineHandler`, or the `propsSchema` of a server component, has no `~standard.validate` function.",
     fix: "Pass a schema from a library that implements Standard Schema, such as Valibot, Zod or ArkType.",
   },
   HAMUR_E2091: {
     title: "A handler option needs a method the handler does not have",
-    messages: [
-      'cache needs method "GET"',
-      'prerender needs method "GET"',
-      'batch needs method "POST"',
-      'jsonRpc needs method "POST"',
-      'live needs method "GET"',
-      'websocket needs method "GET"',
-    ],
+    message: HAMUR_E2091,
     cause:
       "`cache`, `prerender`, `batch`, `jsonRpc`, `live` or `websocket` is set on a handler whose `method` is not the one that option answers.",
     fix: "Set `method` to the one the message names, or remove the option.",
   },
   HAMUR_E2092: {
     title: "Two options of a handler cannot be used together",
-    messages: [
-      "authorize cannot be used with cache or prerender: a stored answer is not checked",
-      "raw cannot be used with cache: a raw answer is not stored",
-      "route cannot be used with batch: a route answers one call",
-      "events cannot be used with output: a route has one success body",
-      "jsonRpc cannot be used with handler, input, output, raw, status, events, cache, prerender, batch or live: its methods answer",
-      "jsonRpc method <name> cannot have route, raw, websocket, batch, live or jsonRpc",
-      "websocket message cannot be used with jsonRpc: the methods answer each message",
-      "websocket cannot be used with input, output, events, raw or status: a socket has hooks, not an answer",
-      "websocket cannot be used with handler: a socket has hooks, not an answer",
-      "live cannot be used with route, raw, websocket, jsonRpc, batch, cache, prerender, output or form: a live handler answers its own stream",
-    ],
+    message: HAMUR_E2092,
     cause:
       "A `defineHandler` call sets two options that exclude each other, because one of them stores, checks or answers what the other would produce. The message names the pair and why.",
     fix: "Remove one of the two options.",
   },
   HAMUR_E2093: {
     title: "A handler option needs a route",
-    messages: ["status needs route", "events needs route", "jsonRpc needs a route", "websocket needs a route"],
+    message: HAMUR_E2093,
     cause: "`status`, `events`, `jsonRpc` or `websocket` is set on a handler that has no `route`.",
     fix: "Give the handler a `route`, or remove the option.",
   },
   HAMUR_E2094: {
     title: "A handler's timeout is not a number of seconds",
-    messages: ["timeout must be a number of seconds above 0 and at most 86400"],
+    message: HAMUR_E2094,
     cause: "The `timeout` of a handler is not a number above 0 and at most 86400 (one day).",
     fix: "Set `timeout` to a number of seconds from just above 0 to 86400.",
   },
   HAMUR_E2095: {
     title: "A handler's status is not a success status",
-    messages: ["status must be an integer from 200 to 299"],
+    message: HAMUR_E2095,
     cause: "The `status` of a handler with a `route` is not an integer from 200 to 299.",
     fix: "Set `status` to a 2xx status. A handler answers an error by throwing `createError`.",
   },
   HAMUR_E2096: {
     title: "A handler's errors option is not an object of statuses to schemas",
-    messages: [
-      "errors must be an object of statuses to Standard Schemas",
-      "errors key <key> must be a status from 400 to 599",
-    ],
+    message: HAMUR_E2096,
     cause:
       "`errors` of a handler is not an object, or a key of it is not an integer status from 400 to 599 written without a sign, a leading zero or an exponent.",
     fix: "Write `errors` as an object whose keys are error statuses and whose values are Standard Schemas.",
   },
   HAMUR_E2097: {
     title: "A handler is called outside a request",
-    messages: [
-      "<handler> was called in task <task>, which runs outside a request; move the shared code into a function both import",
-      "<handler> called on the server outside a request; pass { event }",
-    ],
+    message: HAMUR_E2097,
     cause:
       "Code on the server called a handler where no request is running, such as module scope, a timer or a task, and passed no `event`.",
     fix: "Call the handler inside a request, or pass `{ event }`. In a task, move the shared code into a function both import.",
   },
   HAMUR_E2098: {
     title: "The methods of jsonRpc are not handlers",
-    messages: [
-      "jsonRpc needs methods: an object of handlers made with defineHandler",
-      "jsonRpc method <name> must be a handler made with defineHandler",
-    ],
+    message: HAMUR_E2098,
     cause: "`jsonRpc.methods` is not an object, or one of its values is not a handler made with `defineHandler`.",
     fix: "Make `jsonRpc.methods` an object whose values are made with `defineHandler`.",
   },
   HAMUR_E2099: {
     title: "The maxBatchSize of jsonRpc is not a positive integer",
-    messages: ["jsonRpc maxBatchSize must be a positive integer (got <value>)"],
+    message: HAMUR_E2099,
     cause: "`jsonRpc.maxBatchSize` is set to something other than a positive integer.",
     fix: "Set `maxBatchSize` to a positive integer, or remove it for the default.",
   },
   HAMUR_E2100: {
     title: "A live handler is not an async generator function",
-    messages: ["live needs handler to be an async generator function (async function*)"],
+    message: HAMUR_E2100,
     cause: "A handler with `live` has a `handler` that is not an `async function*`.",
     fix: "Write the handler as `async function*` and `yield` each value.",
   },
   HAMUR_E2101: {
     title: "A handler has no endpoint to give",
-    messages: [
-      "<handler> has no endpoint: nothing in the client build reaches it. Import it from client code or give it a route",
-    ],
+    message: HAMUR_E2101,
     cause:
       "Code reads the `url` of a handler that no client code imports and that has no `route`, so the build wrote no endpoint for it.",
     fix: "Import the handler from client code, or give it a `route`.",
   },
   HAMUR_E2102: {
     title: "A handler returned a value its output schema refuses",
-    messages: ["<handler> returned a value its output schema refuses: <issue> at <path>"],
+    message: HAMUR_E2102,
     cause:
       "The value a handler returned does not pass its `output` schema. The caller sees a plain 500 and the log has the message.",
     fix: "Return a value the `output` schema accepts, or change the schema.",
   },
   HAMUR_E2103: {
     title: "A middleware calls next() more than once",
-    messages: ["next() called more than once"],
+    message: HAMUR_E2103,
     cause: "A middleware of a handler or of `defineServer` called `next()` a second time for one request.",
     fix: "Call `next()` once, and return or await its answer.",
   },
   HAMUR_E2104: {
     title: "A batch handler returned the wrong number of results",
-    messages: ["Batch function <handler> returned <count> results for <count> inputs"],
+    message: HAMUR_E2104,
     cause: "A handler with `batch` returned something other than an array with one result for each input it was given.",
     fix: "Return an array of the same length as its inputs, in the same order.",
   },
   HAMUR_E2105: {
     title: "A server handler file does not export a defineHandler value",
-    messages: ["<handler> is not defined with defineHandler", "<file> is not defined with defineHandler"],
+    message: HAMUR_E2105,
     cause:
       "The server loaded the module of a handler or server route and what it exports is not a value made with `defineHandler`.",
     fix: "Export the handler as `export const name = defineHandler({ … })`, or as the default export of a route file.",
   },
   HAMUR_E2106: {
     title: "The adapter cannot render an island",
-    messages: [
-      "The <adapter> adapter exports no renderComponent from its server entry, which island pages need",
-      "The app's adapter exports no renderComponent from its server entry, which an island's children need",
-    ],
+    message: HAMUR_E2106,
     cause:
       "The app has an island page, or a foreign island with children, and its adapter's server entry does not export `renderComponent`.",
     fix: "Use an adapter that renders islands, or make the page without islands.",
   },
   HAMUR_E2107: {
     title: "A headers function sets a cookie",
-    messages: ["headers() of <file> returned set-cookie; set a cookie with setCookie in the handler"],
+    message: HAMUR_E2107,
     cause: "The `headers` export of a page, layout or error page returned a `set-cookie` header.",
     fix: "Remove `set-cookie` from `headers`; set the cookie with `setCookie` in a handler or a load.",
   },
   HAMUR_E2108: {
     title: "A static page reads the request and the prerender fails",
-    messages: ["<file> reads <what>; a static page cannot read the request (at <function> <file>:<line>)"],
+    message: HAMUR_E2108,
     cause:
       "A page with `ensureStatic` reads a cookie, a header, the session or the client address while the prerender runs its load, where no visitor's request exists.",
     fix: "Move the read to a page that is rendered per request, or remove `ensureStatic` from the route rule.",
   },
   HAMUR_E2109: {
     title: "A rewrite points outside the app's base URL",
-    messages: ["rewrite target <path> resolves outside app.baseURL <baseURL>"],
+    message: HAMUR_E2109,
     cause:
       "The `rewrite` of a route rule, or the path a rewrite hands to the server, resolves to another origin or to a path outside `app.baseURL`.",
     fix: "Rewrite to a path under `app.baseURL`; to send the visitor elsewhere, use a redirect.",
   },
   HAMUR_E2110: {
     title: "A stage of the pipeline ran twice for one request",
-    messages: ["<stage>() ran twice for one request"],
+    message: HAMUR_E2110,
     cause: "The `fetch` of `defineServer` called one stage of the default pipeline a second time for one request.",
     fix: "Call each stage at most once.",
   },
   HAMUR_E2111: {
     title: "The fetch of defineServer did not answer a Response",
-    messages: ["defineServer fetch must answer a Response (got <type>)"],
+    message: HAMUR_E2111,
     cause: "The `fetch` function of `defineServer` returned something other than a `Response`.",
     fix: "Return a `Response`, or the answer of a stage of the pipeline.",
   },
   HAMUR_E2112: {
     title: "A plugins entry of defineServer is not a plugin",
-    messages: ["plugins[<index>] of <file> must be a function from definePlugin (got <type>)"],
+    message: HAMUR_E2112,
     cause: "An entry of `plugins` of `defineServer` is not the function `definePlugin` returns.",
     fix: "Make each entry with `definePlugin`.",
   },
   HAMUR_E2113: {
     title: "A middleware with a client part is listed in middleware of defineServer",
-    messages: [
-      "<file>: middleware[<index>] has a client part, which a request list never runs; list it in handlerMiddleware",
-    ],
+    message: HAMUR_E2113,
     cause:
       "An entry of `middleware` of `defineServer` was made with a `client` part, which only a handler's call from the browser runs.",
     fix: "List the middleware in `handlerMiddleware`, or remove its `client` part.",
   },
   HAMUR_E2114: {
     title: "The error, render or fetch of defineServer is not a function",
-    messages: [
-      "error of <file> must be a function from defineErrorHandler (got <type>)",
-      "render of <file> must be a function from defineRenderHandler (got <type>)",
-      "fetch of <file> must be a function of (request, ctx) such as pipeline(…) (got <type>)",
-    ],
+    message: HAMUR_E2114,
     cause: "`error`, `render` or `fetch` of `defineServer` is set to a value that is not a function.",
     fix: "Make `error` with `defineErrorHandler`, `render` with `defineRenderHandler`, and `fetch` with `pipeline(…)` or a function of `(request, ctx)`.",
   },
   HAMUR_E2115: {
     title: "A new URL() asset has no file for its name",
-    messages: ["Unknown asset for new URL(): <key>"],
+    message: HAMUR_E2115,
     cause:
       "A `new URL()` whose path is built from a variable is given a name that no file the path can match has, so the build wrote no asset for it.",
     fix: "Use a name of a file the pattern matches, or add the file.",
   },
   HAMUR_E2116: {
     title: "The page has no root element for the app",
-    messages: ["Hamur root element #<id> not found; check app.rootId"],
+    message: HAMUR_E2116,
     cause:
       "The HTML the client runs on has no element with the id `app.rootId`, because a custom document, a proxy or a script removed or renamed it.",
     fix: "Keep an element with the id `app.rootId` in the document, or set `app.rootId` to the id it has.",
   },
   HAMUR_E2117: {
     title: "refresh() is called with a handler that is not a GET",
-    messages: ["refresh() takes a GET handler; <handler> is <method>"],
+    message: HAMUR_E2117,
     cause: "`refresh` primes the answer of a read, and the handler it was given has another method.",
     fix: "Pass a handler whose `method` is `GET`.",
   },
   HAMUR_E2118: {
     title: "A page's meta.ssr is not a rendering mode",
-    messages: [
-      'meta.ssr of <page> must be true, false, "data-only" or a function (got <value>)',
-      'meta.ssr of <page> must return true, false or "data-only" (got <value>)',
-    ],
+    message: HAMUR_E2118,
     cause:
       '`meta.ssr` of a page is a value other than `true`, `false`, `"data-only"` or a function, or the function returned one of those other values or a promise.',
     fix: 'Set `meta.ssr` to `true`, `false` or `"data-only"`, or to a function that returns one of them synchronously.',
   },
   HAMUR_E2119: {
     title: "HAMUR_APP_BASE_URL is not a path",
-    messages: ['HAMUR_APP_BASE_URL must be a path such as "/docs/" (got <value>)'],
+    message: HAMUR_E2119,
     cause:
       "`HAMUR_APP_BASE_URL` is set when `experimental.runtimeBaseURL` is on and is not an absolute path: it has no leading `/`, starts with `//`, or holds `?`, `#` or `\\`.",
     fix: 'Set it to a path such as `"/docs/"`, or unset it to use `app.baseURL`.',
   },
   HAMUR_E2120: {
     title: "HAMUR_ORIGIN is not an origin",
-    messages: ['HAMUR_ORIGIN must be an origin such as "https://example.com" (got <value>)'],
+    message: HAMUR_E2120,
     cause:
       "`HAMUR_ORIGIN` is set to something that is not a scheme and host, such as a path or a value without `https://`.",
     fix: 'Set it to an origin such as `"https://example.com"`, or unset it to use `app.origin`.',
   },
   HAMUR_E2121: {
     title: "HAMUR_APP_CDN_URL is not an absolute URL",
-    messages: ['HAMUR_APP_CDN_URL must be an absolute URL such as "https://cdn.example.com/" (got <value>)'],
+    message: HAMUR_E2121,
     cause: "`HAMUR_APP_CDN_URL` is set to something that is not an absolute `http` or `https` URL.",
     fix: 'Set it to a URL such as `"https://cdn.example.com/"`, set it to an empty string for no CDN, or unset it to use `app.cdnURL`.',
   },
   HAMUR_E2122: {
     title: "A prerendered page's file is missing beside a server bundle that left the page out",
-    messages: [
-      "<path> is a prerendered page whose file this server could not read; its code is not in this server bundle. Deploy .output/public with .output/server",
-    ],
+    message: HAMUR_E2122,
     cause:
       "The build served this page as its prerendered file only, so the server bundle holds no code to render it, and the server found no file for its URL: `.output/public` and `.output/server` come from different builds, or the public files were not deployed.",
     fix: "Deploy `.output/public` and `.output/server` of the same build together.",
   },
   HAMUR_W2123: {
     title: "The server's source maps are larger than Cloudflare takes",
-    messages: [
-      'The server source maps are <size>, over the <limit> Cloudflare takes (<source>); wrangler.json sets upload_source_maps to false so the deploy is not refused. The maps hold the sources of your files: set build.sourcemap.serverSources to false (the default) to write them without, set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself',
-      'The server source maps are <size>, over the <limit> Cloudflare takes (<source>); wrangler.json sets upload_source_maps to false so the deploy is not refused. The maps hold the sources of your files, which the string form of build.sourcemap writes: use the object form, { server: "linked" }, to write them without, or { server: "none" } to stop writing them, or set upload_source_maps in your wrangler config to decide yourself',
-      'The server source maps are <size>, over the <limit> Cloudflare takes (<source>); wrangler.json sets upload_source_maps to false so the deploy is not refused. Set build.sourcemap.server to "none" to stop writing them, or set upload_source_maps in your wrangler config to decide yourself',
-    ],
+    message:
+      "The server source maps are {size} Cloudflare takes ({source}); wrangler.json sets upload_source_maps to false so the deploy is not refused. {advice}",
     cause:
       "Wrangler uploads the source maps of the Worker beside it, and Cloudflare refuses a version whose maps are over 60 MiB encoded or 15 MiB gzipped. The server build wrote maps past that, so the cloudflare preset writes `upload_source_maps: false` into `.output/wrangler.json`; the Worker deploys and an uncaught exception names the bundle instead of the source. Maps written with `build.sourcemap.serverSources` set to `true` hold the full text of every source file, about three quarters of their size.",
     fix: 'Set `build.sourcemap.serverSources` to `false` (the default) to write the maps without the sources, set `build.sourcemap.server` to `"none"`, make the server bundle smaller, or set `upload_source_maps` in your own wrangler config, which the build keeps as written.',
   },
   HAMUR_W2124: {
     title: "Server source maps are asked for on a preset that deploys none",
-    messages: [
-      "<setting> is <value>, but the <preset> preset deploys no server source maps; none are written",
-      'build.sourcemap.server is "linked", but the Edge Function of a routeRules function: { runtime: "edge" } rule deploys no server source maps; none are written',
-    ],
+    message: "{setting} is {value}, but {deployer} deploys no server source maps; none are written",
     cause:
       "`build.sourcemap.server` (or `serverSources`, or a `build.sourcemap` string) asks for server source maps, and the preset's deployed output cannot hold them: its copy of the server leaves them out, or it deploys no server. The build writes none.",
     fix: 'Remove `build.sourcemap.server` for this preset, or set it to `"none"`. To publish the client maps alone, set `build.sourcemap` to `{ client: "linked" }`.',
   },
   HAMUR_E2125: {
     title: "A length or limit of a std schema is not a number it takes",
-    messages: [
-      "std.<builder> <option> must be a whole number of 0 or more (got <value>)",
-      "std.<builder> <option> must be a finite number (got <value>)",
-    ],
+    message: HAMUR_E2125,
     cause:
       "The `min` or `max` of `std.string` or `std.array` is not a whole number of 0 or more, or the `min` or `max` of `std.number` or `std.integer` is not a finite number.",
     fix: "Give a whole number of 0 or more for a length or an item count, and a finite number for `std.number` and `std.integer`.",
   },
   HAMUR_E2126: {
     title: "The pattern of std.string cannot be used",
-    messages: ["std.string pattern must be a RegExp", "std.string pattern must not use the g or y flag"],
+    message: HAMUR_E2126,
     cause:
       "The `pattern` of `std.string` is not a `RegExp`, or it has the `g` or `y` flag: a stateful `RegExp` would answer differently on each call.",
     fix: "Give a `RegExp` without the `g` and `y` flags.",
   },
   HAMUR_E2127: {
     title: "std.literal or std.enum is given a value it does not take",
-    messages: [
-      "std.literal takes a string, number, boolean or null",
-      "std.enum needs at least one value",
-      "std.enum takes strings or numbers",
-    ],
+    message: HAMUR_E2127,
     cause:
       "`std.literal` takes a string, a finite number, a boolean or `null`; `std.enum` takes a non-empty list of strings or finite numbers.",
     fix: "Give `std.literal` one of those values and `std.enum` a list of strings or numbers with at least one value.",
   },
   HAMUR_E2128: {
     title: "std.object, std.array, std.optional or std.nullable is given something that is not a Standard Schema",
-    messages: [
-      "std.object takes an object of Standard Schemas",
-      'std.object member "<key>" is not a Standard Schema',
-      "std.array item is not a Standard Schema",
-      "std.optional takes a Standard Schema",
-      "std.nullable takes a Standard Schema",
-    ],
+    message: HAMUR_E2128,
     cause:
       "The shape of `std.object` is not an object, a member of it is not a Standard Schema, or the schema given to `std.array`, `std.optional` or `std.nullable` is not one.",
     fix: "Pass an object of schemas to `std.object`, and a schema built by `std` or by another Standard Schema library to the others.",
   },
   HAMUR_E2129: {
     title: "A std schema is asked for a JSON Schema target it does not write",
-    messages: ['std: JSON Schema target "<target>" is not supported; use "draft-2020-12"'],
+    message: HAMUR_E2129,
     cause:
       "`jsonSchema.input` or `jsonSchema.output` of a `std` schema was called with a target other than `draft-2020-12`.",
     fix: 'Call it with `{ target: "draft-2020-12" }`.',

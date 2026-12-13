@@ -282,7 +282,7 @@ test("any other meta.middleware is a 500 naming the page before anything runs", 
 test("a module middleware without a default function fails with its file", async () => {
   const records: MiddlewareRecord[] = [{ name: "@acme/mod/src/guard.ts", load: async () => ({}) }]
   await expect(runMiddleware(records, [], to, undefined, context())).rejects.toThrow(
-    diagnostic("HAMUR_E3041", "Middleware @acme/mod/src/guard.ts does not export a default function"),
+    diagnostic("HAMUR_E3041", "The default export of @acme/mod/src/guard.ts is not a middleware function"),
   )
 })
 
@@ -413,10 +413,10 @@ test("a request's additions never reach another request's app, and one may be a 
 test("the errors of addRouteMiddleware", () => {
   const ctx = context()
   expect(() => addRouteMiddleware(() => {})).toThrow(
-    diagnostic("HAMUR_E3019", "addRouteMiddleware() needs { app } on the server; pass the plugin's app"),
+    diagnostic("HAMUR_E3019", "addRouteMiddleware() needs the app context on the server"),
   )
   expect(() => addRouteMiddleware("track" as never, { app: ctx.app })).toThrow(
-    diagnostic("HAMUR_E3041", "addRouteMiddleware() takes the middleware function"),
+    diagnostic("HAMUR_E3041", "The argument of addRouteMiddleware() is not a middleware function"),
   )
 })
 

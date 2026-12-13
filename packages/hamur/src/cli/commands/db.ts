@@ -1,8 +1,9 @@
 import { createContext } from "../../build/context.ts"
 import { CliError, defineCommand } from "../types.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const SUBCOMMANDS = ["migrate", "status", "new"]
-const NEEDS = "hamur db needs @hamur/db (bun add @hamur/db, then add it to modules)"
+const NEEDS = () => diagnostic("HAMUR_E0102", { command: "db", package: "@hamur/db" })
 
 type RunDbCommand = (
   args: { command: string; name?: string; connection?: string; out(line: string): void },
@@ -25,10 +26,14 @@ export const db = defineCommand({
     if (!SUBCOMMANDS.includes(command))
       throw new CliError(
         "HAMUR_E0073",
-        `Unknown command "hamur db${command ? ` ${command}` : ""}"; use migrate, status or new`,
+        diagnostic("HAMUR_E0073", {
+          group: "db",
+          sub: command ? ` ${command}` : "",
+          commands: "migrate, status or new",
+        }),
       )
     const name = command === "new" ? rest.shift() : undefined
-    if (rest.length > 1) throw new CliError("HAMUR_E0068", `Unexpected argument: ${rest[1]}`)
+    if (rest.length > 1) throw new CliError("HAMUR_E0068", diagnostic("HAMUR_E0068", { argument: rest[1]! }))
     const prod = values.prod === true
     const hamur = await createContext({
       rootDir: rest[0] ?? ".",
@@ -42,7 +47,7 @@ export const db = defineCommand({
       try {
         entry = Bun.resolveSync("@hamur/db/cli", hamur.options.rootDir)
       } catch {
-        throw new CliError("HAMUR_E0102", NEEDS)
+        throw new CliError("HAMUR_E0102", NEEDS())
       }
       const { runDbCommand } = (await import(entry)) as { runDbCommand: RunDbCommand }
       return await runDbCommand(

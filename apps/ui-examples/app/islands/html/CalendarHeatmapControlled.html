@@ -1,0 +1,83 @@
+<div class="heatmap-stack">
+  <hamur-calendar-heatmap
+    id="heatmap-controlled"
+    class="heatmap"
+    start="2026-01-01"
+    end="2026-03-31"
+    today="2026-03-10"
+    selection-mode="range"
+  >
+    <hamur-calendar-heatmap-viewport class="heatmap-viewport">
+      <hamur-calendar-heatmap-grid><table class="heatmap-grid"></table></hamur-calendar-heatmap-grid>
+    </hamur-calendar-heatmap-viewport>
+  </hamur-calendar-heatmap>
+  <p class="muted" id="heatmap-summary"></p>
+  <button type="button" class="button" id="heatmap-clear">Clear</button>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/calendar-heatmap'
+
+  // Deploys in the first quarter of 2026, the same on every render.
+  function deploys() {
+    const data = {}
+    const day = new Date('2026-01-01T00:00:00Z')
+    let seed = 3
+    while (day.getUTCMonth() < 3) {
+      seed = (seed * 16807) % 2147483647
+      if (day.getUTCDay() % 6 !== 0 && seed % 10 < 7) {
+        data[day.toISOString().slice(0, 10)] = 1 + (seed % 6)
+      }
+      day.setUTCDate(day.getUTCDate() + 1)
+    }
+    return data
+  }
+
+  const short = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+  const shortDate = (date) => short.format(new Date(`${date}T00:00:00Z`))
+  const root = document.querySelector('#heatmap-controlled')
+  const data = deploys()
+  root.data = data
+  root.labels = { grid: 'Deploys, {range}' }
+
+  // Written as a property, value is controlled: each change event writes it back.
+  const show = () => {
+    const range = root.value
+    let total = 0
+    for (const [date, count] of Object.entries(data)) {
+      if (range && date >= range.start && date <= range.end) total += count
+    }
+    document.querySelector('#heatmap-summary').textContent = range
+      ? `${total} deploys from ${shortDate(range.start)} to ${shortDate(range.end)}`
+      : 'No days selected'
+  }
+  root.value = { start: '2026-03-02', end: '2026-03-06' }
+  show()
+  root.addEventListener('valuechange', (event) => {
+    root.value = event.detail.value
+    show()
+  })
+  document.querySelector('#heatmap-clear').addEventListener('click', () => {
+    root.value = null
+    show()
+  })
+
+  // The grid renders its own rows; the example's classes go on the elements it renders.
+  const CLASSES = {
+    'calendar-heatmap-month-header': 'heatmap-month',
+    'calendar-heatmap-weekday-header': 'heatmap-weekday',
+    'calendar-heatmap-corner-cell': 'heatmap-corner',
+    'calendar-heatmap-cell': 'heatmap-cell',
+  }
+  const style = () => {
+    for (const [slot, names] of Object.entries(CLASSES))
+      for (const part of root.querySelectorAll(`[data-slot="${slot}"]`))
+        part.classList.add(...names.split(' '))
+  }
+  new MutationObserver(style).observe(root, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ['data-slot'],
+  })
+  style()
+</script>

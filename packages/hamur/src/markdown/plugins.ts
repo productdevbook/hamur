@@ -1,4 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E1321 } from "../shared/diagnostics/build/HAMUR_E1321.ts"
 import { childrenOf, textOf, type MdElement, type MdNode, type MdProps, type MdRoot } from "./ast.ts"
 import { atOf } from "./frontmatter.ts"
 import { fenceMeta, preProps } from "./walk.ts"
@@ -108,11 +109,7 @@ export async function runMarkdownPlugins(
       result = kind === "remark" ? fromMdast(tree) : fromHast(tree)
     } catch (error) {
       if (!(error instanceof UnknownNode)) throw error
-      throw new DiagnosticError(
-        "HAMUR_E1321",
-        `${name} left a ${JSON.stringify(error.nodeType)} node, which the Markdown AST has no form for`,
-        atOf(prefix),
-      )
+      throw new DiagnosticError(HAMUR_E1321, { plugin: name, type: JSON.stringify(error.nodeType) }, atOf(prefix))
     }
   }
   return result

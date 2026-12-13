@@ -1,0 +1,173 @@
+
+
+.popover,
+.tooltip {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.tooltip {
+  padding: 5px 9px;
+  border-radius: 0;
+  font-size: 13px;
+}
+.popover[data-starting-style],
+.popover[data-ending-style],
+.tooltip[data-starting-style],
+.tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.tooltip[data-instant] {
+  transition: none;
+}
+.arrow {
+  width: 10px;
+  height: 10px;
+  border: inherit;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.arrow[data-side='bottom'] {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.arrow[data-side='top'] {
+  bottom: -6px;
+  border-top: 0;
+  border-left: 0;
+}
+.arrow[data-side='left'] {
+  right: -6px;
+  border-bottom: 0;
+  border-left: 0;
+}
+.arrow[data-side='right'] {
+  left: -6px;
+  border-top: 0;
+  border-right: 0;
+}/* Icon buttons (Toast Anchored, the Tooltip demos): 32px squares, a group shares its borders. */
+.icon-square {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.icon-square:hover:not([data-disabled]),
+.icon-square[data-popup-open] {
+  background: var(--demo-hover);
+}
+.icon-square[data-disabled] {
+  color: var(--demo-muted);
+  cursor: default;
+}
+.icon-square:focus-visible {
+  position: relative;
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -1px;
+}
+.icon-square-group {
+  display: flex;
+}
+.icon-square-group > .icon-square:not(:first-child) {
+  border-left: none;
+}/* A popup that moves and resizes between detached triggers (the `detached-triggers-full` demos). */
+.popup-morph-positioner {
+  width: var(--positioner-width);
+  height: var(--positioner-height);
+  max-width: var(--available-width);
+  transition-property: top, left, right, bottom, transform;
+  transition-duration: 0.35s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup-morph-positioner[data-instant] {
+  transition: none;
+}
+.popup-morph {
+  width: var(--popup-width, auto);
+  height: var(--popup-height, auto);
+  max-width: 500px;
+  padding: 0;
+  transition-property: width, height, opacity, transform;
+  transition-duration: 0.35s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup-morph[data-instant] {
+  transition: none;
+}
+.popup-morph .arrow {
+  transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup-morph .arrow[data-instant] {
+  transition: none;
+}
+.popup-morph-viewport {
+  --viewport-inline-padding: 16px;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 14px var(--viewport-inline-padding);
+  overflow: clip;
+}
+.tooltip .popup-morph-viewport {
+  --viewport-inline-padding: 9px;
+  padding: 5px var(--viewport-inline-padding);
+}
+.popup-morph-viewport [data-previous],
+.popup-morph-viewport [data-current] {
+  width: calc(var(--popup-width) - 2 * var(--viewport-inline-padding) - 2px);
+  translate: 0;
+  opacity: 1;
+  transition:
+    translate 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.175s cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-instant] .popup-morph-viewport [data-previous],
+[data-instant] .popup-morph-viewport [data-current] {
+  transition: none;
+}
+.popup-morph-viewport[data-activation-direction~='right'] [data-current][data-starting-style] {
+  translate: 50% 0;
+  opacity: 0;
+}
+.popup-morph-viewport[data-activation-direction~='right'] [data-previous][data-ending-style] {
+  translate: -50% 0;
+  opacity: 0;
+}
+.popup-morph-viewport[data-activation-direction~='left'] [data-current][data-starting-style] {
+  translate: -50% 0;
+  opacity: 0;
+}
+.popup-morph-viewport[data-activation-direction~='left'] [data-previous][data-ending-style] {
+  translate: 50% 0;
+  opacity: 0;
+}
+
+.timer {
+  display: inline-grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 200px;
+}

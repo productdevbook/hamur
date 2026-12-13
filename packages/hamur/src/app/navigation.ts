@@ -2,6 +2,7 @@ import type { ResolvedRoute } from "../adapter/types.ts"
 import { logClient } from "./client-log.ts"
 import type { NavigationGuard } from "./router-api.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { HAMUR_W3012 } from "../shared/diagnostics/client/HAMUR_W3012.ts"
 
 export type NavigationType = "enter" | "link" | "goto" | "popstate" | "form" | "leave"
 
@@ -97,8 +98,7 @@ const noop = () => {}
  */
 export function disableScrollHandling(): void {
   if (!current?.disableScrollHandling || current.disableScrollHandling()) return
-  if ((import.meta as { dev?: boolean }).dev)
-    logClient("warn", `[hamur] ${diagnostic("HAMUR_W3012", "disableScrollHandling() was called outside a navigation")}`)
+  if ((import.meta as { dev?: boolean }).dev) logClient("warn", `[hamur] ${diagnostic(HAMUR_W3012, {})}`)
 }
 
 /** Registers `fn` on the page's navigator and returns its remover; on the server it does nothing. Adapters call it from their `onBeforeNavigate`, `onNavigate` and `onAfterNavigate`. */

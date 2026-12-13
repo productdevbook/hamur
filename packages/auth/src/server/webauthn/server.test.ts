@@ -210,7 +210,7 @@ test(
     )
     expect(await buildError(`preset: "vercel"`)).toBe(
       diagnostic(
-        "HAMUR_E5103",
+        "HAMUR_E5122",
         "@hamur/auth: webAuthnRegister needs the session storage mount for single-use challenges; set storage.session",
       ),
     )

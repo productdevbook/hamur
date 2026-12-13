@@ -6,11 +6,15 @@ import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import pkg from "../../package.json" with { type: "json" }
 import { DOCS_URL, DiagnosticError, diagnostic, diagnosticURL } from "./diagnostic-link.ts"
+import { HAMUR_E3040 } from "./diagnostics/client/HAMUR_E3040.ts"
+import { HAMUR_W3008 } from "./diagnostics/client/HAMUR_W3008.ts"
 import {
   DIAGNOSTICS,
   DiagnosticError as TableDiagnosticError,
   diagnostic as tableDiagnostic,
+  type DiagnosticRow,
 } from "./diagnostics/index.ts"
+import { fill } from "./diagnostics/row.ts"
 
 test("DOCS_URL is hamur.docsURL of the core's package.json", () => {
   expect(DOCS_URL).toBe(pkg.hamur.docsURL)
@@ -31,12 +35,15 @@ test("the table's diagnostic fills a row's message from its values, and writes t
 
 test("the table's diagnostic names a value its row's message needs and was not given", () => {
   expect(() => tableDiagnostic("HAMUR_E5001", {} as never)).toThrow('diagnostic HAMUR_E5001 needs "show"')
-  expect(() => tableDiagnostic("HAMUR_E0016", {} as never)).toThrow("diagnostic HAMUR_E0016 has no message")
+  expect(() => fill("HAMUR_E0016", undefined, {})).toThrow("diagnostic HAMUR_E0016 has no message")
 })
 
 test("the client's formatter imports neither the table nor package.json at run time", async () => {
   const text = await Bun.file(new URL("./diagnostic-link.ts", import.meta.url)).text()
-  expect(text.match(/^import .*$/gm)).toEqual(['import type { DiagnosticCode } from "./diagnostics/index.ts"'])
+  expect(text.match(/^import .*$/gm)).toEqual([
+    'import type { DiagnosticCode } from "./diagnostics/index.ts"',
+    'import { fill, type DiagnosticText, type DiagnosticValues } from "./diagnostics/row.ts"',
+  ])
 })
 
 const TABLE_BYTES = readdirSync(new URL("./diagnostics/", import.meta.url))
@@ -75,6 +82,40 @@ describe("a client bundle that throws a DiagnosticError holds none of the table"
       const text = await bundle(from, {}, false, name)
       expect(ROWS.filter((row) => text.includes(row.title) || text.includes(row.cause))).toEqual([])
     })
+
+  test("a constant's error and warning carry those two messages and no other row's message, title or cause", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "hamur-diagnostic-text-"))
+    try {
+      const entry = join(dir, "entry.ts")
+      const from = (path: string) => JSON.stringify(fileURLToPath(new URL(path, import.meta.url)))
+      await writeFile(
+        entry,
+        [
+          `import { DiagnosticError, diagnostic } from ${from("./diagnostic-link.ts")}`,
+          `import { HAMUR_E3040 } from ${from("./diagnostics/client/HAMUR_E3040.ts")}`,
+          `import { HAMUR_W3008 } from ${from("./diagnostics/client/HAMUR_W3008.ts")}`,
+          'export const error = () => new DiagnosticError(HAMUR_E3040, { name: "x" })',
+          'export const warning = () => diagnostic(HAMUR_W3008, { name: "x" })',
+          "",
+        ].join("\n"),
+      )
+      const result = await Bun.build({ entrypoints: [entry], target: "browser", format: "esm" })
+      expect(result.success).toBe(true)
+      const text = await result.outputs[0]!.text()
+      const own: string[] = [HAMUR_E3040.message, HAMUR_W3008.message]
+      expect(own.filter((message) => !text.includes(message))).toEqual([])
+      const others = Object.entries(DIAGNOSTICS as Record<string, DiagnosticRow>)
+        .filter(([code]) => code !== HAMUR_E3040.code && code !== HAMUR_W3008.code)
+        .flatMap(([code, row]) =>
+          [typeof row.message === "object" ? row.message.message : row.message, row.title, row.cause]
+            .filter((part): part is string => part !== undefined && !own.includes(part) && text.includes(part))
+            .map((part) => `${code}: ${part}`),
+        )
+      expect(others).toEqual([])
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
 
   test("the class alone is under 2 KB unminified, where the table is over 100 KB", async () => {
     expect(TABLE_BYTES).toBeGreaterThan(100_000)

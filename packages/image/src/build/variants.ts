@@ -132,7 +132,12 @@ export function setupVariants(options: ImageBuildOptions, hamur: HamurContext): 
       if (found)
         throw new DiagnosticError(
           "HAMUR_E6008",
-          `Route rule ${JSON.stringify(found.pattern)} ${found.key} does not protect the variants of ${source} (in ${where.get(url)}), which are public files; use the "none" provider for this image`,
+          diagnostic("HAMUR_E6008", {
+            pattern: JSON.stringify(found.pattern),
+            key: found.key,
+            source,
+            where: where.get(url)!,
+          }),
         )
     }
 

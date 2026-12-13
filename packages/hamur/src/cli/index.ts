@@ -146,7 +146,11 @@ function parseError(error: unknown, argv: string[], command: Command): unknown {
   if (code === "ERR_PARSE_ARGS_UNKNOWN_OPTION")
     return new CliError(
       "HAMUR_E0234",
-      `Unknown option ${flag} for hamur ${command.name}; run hamur ${command.name} --help for its flags`,
+      diagnostic("HAMUR_E0234", {
+        flag,
+        scope: ` for hamur ${command.name}`,
+        help: `${command.name} --help for its flags`,
+      }),
     )
   if (code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") {
     const name = flag.replace(/^-+/, "")
@@ -155,11 +159,14 @@ function parseError(error: unknown, argv: string[], command: Command): unknown {
     const given = argv.find((arg) => arg.startsWith(`${flag}=`))
     return new CliError(
       "HAMUR_E0235",
-      `${flag} takes no value (got ${JSON.stringify(given === undefined ? "" : given.slice(flag.length + 1))})`,
+      diagnostic("HAMUR_E0235", {
+        flag,
+        value: JSON.stringify(given === undefined ? "" : given.slice(flag.length + 1)),
+      }),
     )
   }
   if (code === "ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL")
-    return new CliError("HAMUR_E0068", `Unexpected argument: ${quoted || message}`)
+    return new CliError("HAMUR_E0068", diagnostic("HAMUR_E0068", { argument: quoted || message }))
   return error
 }
 
@@ -201,7 +208,8 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
       positionals[0] !== undefined && command.subcommands?.includes(positionals[0]) ? positionals[0] : undefined
     out.found(sub === undefined ? command.name : `${command.name} ${sub}`, commandRoot(command, positionals))
     const most = command.positionals ?? 1
-    if (positionals.length > most) throw new CliError("HAMUR_E0068", `Unexpected argument: ${positionals[most]}`)
+    if (positionals.length > most)
+      throw new CliError("HAMUR_E0068", diagnostic("HAMUR_E0068", { argument: positionals[most]! }))
     const root = positionals[0] ?? "."
     const named = values as Record<string, unknown>
     const logLevel = named["log-level"] as string | undefined
@@ -266,14 +274,16 @@ async function dispatch(
       diagnostic("HAMUR_E0236", { formats: OUTPUT_FORMATS.join(", "), value: JSON.stringify(format.value) }),
     )
   if (!command) {
-    if (first?.startsWith("-")) throw new CliError("HAMUR_E0234", `Unknown option ${first}; run hamur --help`)
+    if (first?.startsWith("-"))
+      throw new CliError("HAMUR_E0234", diagnostic("HAMUR_E0234", { flag: first, scope: "", help: "--help" }))
     throw new CliError("HAMUR_E0233", diagnostic("HAMUR_E0233", { name: JSON.stringify(first) }))
   }
   if (beforeDashes(rest).some((arg) => arg === "--json" || arg.startsWith("--json=")))
     throw new CliError(
       "HAMUR_E0238",
-      "--json is replaced by --format json" +
-        (REPORT_NOTE.has(command.name) ? "; every build writes .output/report.json" : ""),
+      diagnostic("HAMUR_E0238", {
+        note: REPORT_NOTE.has(command.name) ? "; every build writes .output/report.json" : "",
+      }),
     )
   return runCommand(command, rest, out)
 }

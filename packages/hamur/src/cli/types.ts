@@ -3,6 +3,7 @@ import type { CpuProf } from "./cpu-prof.ts"
 import type { ConfigFlags } from "../config/load.ts"
 import type { Output } from "./output.ts"
 import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import type { DiagnosticText } from "../shared/diagnostics/row.ts"
 
 export type CommandOptions = NonNullable<ParseArgsConfig["options"]>
 
@@ -41,4 +42,4 @@ export interface Command<O extends CommandOptions = CommandOptions> {
 
 export const defineCommand = <O extends CommandOptions>(command: Command<O>): Command<O> => command
 
-export class CliError extends DiagnosticError {}
+export class CliError<Text extends DiagnosticText = DiagnosticText> extends DiagnosticError<Text> {}

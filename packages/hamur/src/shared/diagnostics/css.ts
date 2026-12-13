@@ -9,7 +9,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5402: {
     title: "A cssCompilers language entry is not an object",
-    messages: ["cssCompilers.<name> must be { additionalData?, loadPaths? } (got <shown>)"],
+    message: "cssCompilers.{name} must be {{ additionalData?, loadPaths? }} (got {shown})",
     cause: "A language entry of `cssCompilers` is not an object.",
     fix: "Write `{ additionalData?, loadPaths? }`.",
   },
@@ -27,7 +27,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5405: {
     title: "cssCompilers.postcss is not a boolean or an object",
-    messages: ["cssCompilers.postcss must be a boolean or { config?, plugins? } (got <shown>)"],
+    message: "cssCompilers.postcss must be a boolean or {{ config?, plugins? }} (got {shown})",
     cause: "`cssCompilers.postcss` is not a boolean or `{ config?, plugins? }`.",
     fix: "Write one of those forms.",
   },
@@ -51,7 +51,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5409: {
     title: "A style compiler is not installed in the app",
-    messages: ['@hamur/css needs "sass" or "sass-embedded" installed in the app'],
+    message: "@hamur/css needs {packages} installed in the app",
     cause:
       "A stylesheet needs a compiler (`sass`, `less`, `stylus`, `postcss`) and the app does not have it installed. The message names the package.",
     fix: "Install the package in the app.",

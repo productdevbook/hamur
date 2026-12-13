@@ -352,7 +352,11 @@ export function functionRules(hamur: HamurContext): {
     if (!given) continue
     if (method !== undefined || hasConstraint(pattern)) {
       skipped.push(
-        `Route rule ${JSON.stringify(key)} function is ignored on the ${hamur.options.preset} preset (${method !== undefined ? "method key" : "regex constraint"})`,
+        diagnostic("HAMUR_W2047", {
+          pattern: JSON.stringify(key),
+          preset: hamur.options.preset,
+          detail: ` (${method !== undefined ? "method key" : "regex constraint"})`,
+        }),
       )
       continue
     }

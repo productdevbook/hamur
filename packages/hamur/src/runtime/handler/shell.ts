@@ -11,6 +11,8 @@ import { slotInput, slotLoads } from "../../app/routes.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { markStreamBody } from "../../server/telemetry/trace.ts"
 import { deferredEntries, settledOf } from "../../shared/deferred.ts"
+import { HAMUR_E3069 } from "../../shared/diagnostics/client/HAMUR_E3069.ts"
+import { fill } from "../../shared/diagnostics/row.ts"
 import { formatPath } from "../../shared/serialize.ts"
 import { shellKey, type Shell, type ShellHole, type ShellTable } from "../../shared/shells.ts"
 import { stripBase } from "../../shared/url.ts"
@@ -284,7 +286,8 @@ async function islandHoleHtml(
   hole: { name: string; p?: string },
 ): Promise<string> {
   const load = serverIslands.get(hole.name)
-  if (!load) throw createError({ status: 404, message: `Unknown server island ${hole.name}` })
+  if (!load)
+    throw createError({ status: 404, message: fill(HAMUR_E3069.code, HAMUR_E3069.message, { name: hole.name }) })
   const module = await load()
   const props = await sealedServerIslandProps(hole.name, module, await buildId, hole.p, dev)
   return (await renderIsolated(event, `island:${hole.name}`, module, props)).html

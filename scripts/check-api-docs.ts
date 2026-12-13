@@ -44,6 +44,22 @@ export function entryPoints(root: string): EntryPoint[] {
     { name: "hamur/server", indexes: ["packages/hamur/src/server/index.ts"], page: `${API_DIR}/server.md` },
     { name: "hamur/server/http", indexes: ["packages/hamur/src/server/http/index.ts"], page: `${API_DIR}/server.md` },
     { name: "hamur/server/internal", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/auth/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/db/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/icon/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/mail/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/notifications/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/seo/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/server/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/adapter-angular/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/adapter-html/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/adapter-preact/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/adapter-qwik/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/adapter-react/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/adapter-solid/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/adapter-svelte/*", indexes: [], page: `${API_DIR}/server.md` },
+    { name: "hamur/diagnostics/adapter-vue/*", indexes: [], page: `${API_DIR}/server.md` },
     { name: "hamur/pipeline", indexes: ["packages/hamur/src/pipeline/index.ts"], page: `${API_DIR}/server.md` },
     { name: "hamur/kit", indexes: ["packages/hamur/src/kit/index.ts"], page: `${API_DIR}/kit.md` },
     { name: "hamur/storage", indexes: ["packages/hamur/src/storage/index.ts"], page: `${API_DIR}/hamur.md` },
@@ -166,8 +182,8 @@ function checkExports(root: string): Violation[] {
     if (!exportsMap) continue
     const adapter = ADAPTER_DIRS.has(dir)
     const base = adapter ? "@hamur/adapter-<library>" : (name ?? "hamur")
-    for (const key of Object.keys(exportsMap)) {
-      if (key === "./package.json") continue
+    for (const [key, value] of Object.entries(exportsMap)) {
+      if (key === "./package.json" || value === null) continue
       const specifier = `${base}${key === "." ? "" : key.slice(1)}`
       if (seen.has(specifier)) continue
       seen.add(specifier)

@@ -1,5 +1,6 @@
 import { toHamurError } from "../app/error.ts"
 import { DiagnosticError } from "./diagnostic-link.ts"
+import { HAMUR_E3076 } from "./diagnostics/client/HAMUR_E3076.ts"
 import { EventStreamParser } from "./sse.ts"
 
 export type ResponseType = "json" | "text" | "blob" | "arrayBuffer" | "stream"
@@ -318,12 +319,12 @@ function isJsonBody(body: unknown): boolean {
 const isJsonType = (type: string | null) => !!type && /^application\/(?:[\w.+-]+\+)?json\b/i.test(type)
 
 function overLimit(method: string, url: string, maxBytes: number, declared?: number): DiagnosticError {
-  return new DiagnosticError(
-    "HAMUR_E3076",
-    declared === undefined
-      ? `$fetch ${method} ${url}: the response is over maxBytes (${maxBytes} bytes)`
-      : `$fetch ${method} ${url}: Content-Length ${declared} is over maxBytes (${maxBytes} bytes)`,
-  )
+  return new DiagnosticError(HAMUR_E3076, {
+    method,
+    url,
+    size: declared === undefined ? "the response" : `Content-Length ${declared}`,
+    limit: maxBytes,
+  })
 }
 
 /** `response` whose body errors once it passes `maxBytes`; a `Content-Length` above it throws before a byte is read. */

@@ -1,0 +1,502 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.popover,
+.tooltip {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  border: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+.popover {
+  width: 240px;
+  padding: 14px 16px;
+  border-radius: 0;
+}
+.popover[data-starting-style],
+.popover[data-ending-style],
+.tooltip[data-starting-style],
+.tooltip[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}/*
+ * Calendar and RangeCalendar. The cell (td) is the focus holder and a 36 by 36 px target
+ * (WCAG 2.5.8 asks for 24); the Day inside draws the state. Every state has a shape of its own,
+ * not only a colour: selected is filled, today has a bar under the number, unavailable is struck
+ * through, an outside-month day is smaller and dimmed, the committed range has a solid band and
+ * the pending preview a dashed one.
+ */
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  max-width: 100%;
+  color: var(--demo-text);
+  font-size: 14px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.calendar-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+.calendar-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.calendar-nav:hover {
+  background: var(--demo-hover);
+}
+.calendar-nav:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}/* At the min or max bound: still focusable (aria-disabled), dashed and dimmed. */
+.calendar-nav[data-disabled] {
+  border-style: dashed;
+  color: var(--demo-muted);
+  cursor: not-allowed;
+}
+.calendar-nav[data-disabled]:hover {
+  background: transparent;
+}/* The arrows point the way the months move in right to left. */
+.calendar[dir='rtl'] .calendar-nav {
+  transform: scaleX(-1);
+}
+.calendar-grid {
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.calendar-weekday {
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  color: var(--demo-muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+}
+.calendar-cell {
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  padding: 1px;
+  text-align: center;
+  cursor: pointer;
+  outline: 0;
+}
+.calendar-cell:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -1px;
+}
+.calendar-cell[data-disabled],
+.calendar-cell[data-unavailable] {
+  cursor: not-allowed;
+}
+.calendar-day {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}/* A date another visible month shows: the Day is hidden. */
+.calendar-day[hidden] {
+  display: none;
+}
+.calendar-cell:hover .calendar-day:not([data-disabled], [data-selected]) {
+  background: var(--demo-hover);
+}
+.calendar-day[data-outside-month] {
+  color: var(--demo-muted);
+  font-size: 12px;
+}
+.calendar-day[data-today]::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 12px;
+  height: 2px;
+  margin-left: -6px;
+  background: currentColor;
+}
+.calendar-day[data-unavailable] {
+  color: var(--demo-muted);
+  text-decoration: line-through;
+}
+.calendar-day[data-disabled] {
+  opacity: 0.35;
+}/* Range: a band across the days strictly between the ends, dashed while it is a preview. */
+.calendar-day[data-in-range] {
+  border-block-color: var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.calendar-day[data-preview] {
+  border-block: 1px dashed var(--demo-thumb);
+}
+.calendar-day[data-preview-start],
+.calendar-day[data-preview-end] {
+  border: 1px dashed var(--demo-accent);
+}
+.calendar-day[data-selected] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+  font-weight: 600;
+}/*
+ * DateField, TimeField and DateTimeField. Each editable segment is a real input of at least 32 px
+ * high and 2ch + padding wide (WCAG 2.5.8 asks for 24 by 24) at 16 px, so iOS Safari does not zoom
+ * on focus. Every state has a cue that is not only a colour: the focused segment is filled and
+ * ringed, an empty one shows its dimmed placeholder (mm, dd, yyyy), an invalid field has a dashed
+ * border and a dashed line under each segment. Logical properties keep the layout right in RTL.
+ */
+.date-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  min-height: 44px;
+  padding-block: 4px;
+  padding-inline: 6px 4px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+}
+.date-field[data-focused] {
+  border-color: var(--demo-accent);
+}
+.date-field[data-invalid] {
+  border-style: dashed;
+  border-color: var(--demo-error);
+}
+.date-field[data-disabled] {
+  opacity: 0.5;
+}
+.date-field-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.date-field-input input {
+  box-sizing: border-box;
+  width: calc(2ch + 10px);
+  min-width: 24px;
+  min-height: 32px;
+  margin: 0;
+  padding-block: 0;
+  padding-inline: 4px;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: 16px var(--demo-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  caret-color: transparent;
+  outline: 0;
+}
+.date-field-input input[data-type='year'] {
+  width: calc(4ch + 10px);
+}
+.date-field-input input[data-type='millisecond'] {
+  width: calc(3ch + 10px);
+}
+.date-field-input input[data-type='dayPeriod'] {
+  width: calc(3ch + 10px);
+}
+.date-field-input input::placeholder {
+  color: var(--demo-muted);
+  opacity: 1;
+}
+.date-field-input input[data-placeholder] {
+  color: var(--demo-muted);
+}
+.date-field-input input::selection {
+  background: transparent;
+}
+.date-field-input input:focus-visible,
+.date-field-input input[data-focused] {
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.date-field-input input:focus-visible::placeholder,
+.date-field-input input[data-focused]::placeholder {
+  color: var(--demo-on-accent);
+}
+.date-field-input input[data-invalid] {
+  border-block-end: 2px dashed var(--demo-error);
+}
+.date-field-input [data-type='literal'] {
+  padding-inline: 1px;
+  color: var(--demo-muted);
+  font: 16px var(--demo-mono);
+  white-space: pre;
+}
+.date-field-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.date-field-clear:hover {
+  background: var(--demo-hover);
+  color: var(--demo-text);
+}
+.date-field-clear[data-empty] {
+  visibility: hidden;
+}/*
+ * DatePicker and DateRangePicker. The Control is the DateField box (.date-field) and the inputs
+ * hold DateField segments (.date-field-input); the range keeps its two inputs and the separator
+ * on one line and wraps before the trigger on a narrow screen. The trigger is a 32 by 32 px
+ * button (WCAG 2.5.8 asks for 24) that is filled while the popup is open; the popup is a Popover
+ * (.popover) as wide as its calendar. A preset that equals the value is filled and carries a check
+ * mark, so the state is not only a colour.
+ */
+.date-picker-control {
+  flex-wrap: wrap;
+}
+.date-picker-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: 4px;
+  padding: 0;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  cursor: pointer;
+}
+.date-picker-trigger svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+.date-picker-trigger:hover {
+  background: var(--demo-hover);
+}
+.date-picker-trigger:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.date-picker-trigger[data-popup-open] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.date-picker-trigger[data-disabled] {
+  border-style: dashed;
+  color: var(--demo-muted);
+  cursor: not-allowed;
+}
+.date-picker-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+.date-picker-close {
+  align-self: flex-end;
+  height: 32px;
+}
+@media (max-width: 480px) {
+  .date-picker-popup .calendar-months {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+}/* Editable: the preview has the input's box with a transparent border, so starting an edit moves
+no text; hover shows the border, focus rings it, and an empty preview keeps a 24px target. */
+.editable {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  font-size: 14px;
+}
+.editable:has(textarea) {
+  align-items: flex-start;
+}
+.editable:has(textarea) .editable-trigger {
+  margin-top: 8px;
+}/*
+ * Month and year views: MonthCalendar, YearCalendar, their ranges and pickers, and Calendar's
+ * views. The cell is the focus holder and a 64 by 40 px target (WCAG 2.5.8 asks for 24); the Month
+ * or Year inside draws the state with the day's shapes: selected is filled, the current month or
+ * year has a bar under the text, unavailable is struck through, a month or year that holds the
+ * selection has a dot, and the range has the day's solid and dashed bands. The ViewTrigger beside
+ * the Heading is a 32 by 32 px button whose chevron turns while the years are shown.
+ */
+.calendar-caption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.calendar-view-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  cursor: pointer;
+}
+.calendar-view-trigger svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  transition: transform 0.15s;
+}
+.calendar-view-trigger:hover {
+  background: var(--demo-hover);
+}
+.calendar-view-trigger:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.calendar-view-trigger[data-view='year'] svg {
+  transform: rotate(180deg);
+}
+.calendar-view-trigger[data-disabled] {
+  color: var(--demo-muted);
+  cursor: not-allowed;
+}
+.calendar-period-cell {
+  width: 64px;
+  height: 40px;
+}
+.calendar-period {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-cell:hover .calendar-period:not([data-disabled], [data-selected]) {
+  background: var(--demo-hover);
+}
+.calendar-period[data-current]::after {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  margin-left: -8px;
+  background: currentColor;
+}
+.calendar-period[data-has-selection]::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.calendar-period[data-unavailable] {
+  color: var(--demo-muted);
+  text-decoration: line-through;
+}
+.calendar-period[data-disabled] {
+  opacity: 0.35;
+}
+.calendar-period[data-in-range] {
+  border-block-color: var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.calendar-period[data-preview] {
+  border-block: 1px dashed var(--demo-thumb);
+}
+.calendar-period[data-preview-start],
+.calendar-period[data-preview-end] {
+  border: 1px dashed var(--demo-accent);
+}
+.calendar-period[data-selected] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+  font-weight: 600;
+}
+.week-calendar-row:hover .calendar-day:not([data-disabled], [data-selected]) {
+  background: var(--demo-hover);
+}

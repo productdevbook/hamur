@@ -182,7 +182,7 @@ test("an export search that is not a Standard Schema is a plain error naming the
   expect(error.message).toBe(
     diagnostic(
       "HAMUR_E3061",
-      "The page module exports search, which is not a Standard Schema: ~standard.validate must be a function",
+      "The page module has the export search, which is not a Standard Schema: ~standard.validate must be a function",
     ),
   )
 })

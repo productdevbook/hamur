@@ -1,4 +1,8 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E6713 } from "./mail/HAMUR_E6713.ts"
+import { HAMUR_E6715 } from "./mail/HAMUR_E6715.ts"
+
+export { HAMUR_E6713, HAMUR_E6715 }
 
 export const DIAGNOSTICS = {
   HAMUR_E6701: {
@@ -52,9 +56,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6709: {
     title: "A mail binding the wrangler config does not declare",
-    messages: [
-      'mail.transport.binding "<name>" is not a send_email binding of the app\'s wrangler config; add send_email: [{ name: "<name>" }]',
-    ],
+    message:
+      "mail.transport.binding {binding} is not a send_email binding of the app's wrangler config; add send_email: [{{ name: {binding} }}]",
     cause: "`mail.transport.binding` names a binding that the app's wrangler config has no `send_email` entry for.",
     fix: 'Add `send_email: [{ "name": "<name>" }]` to the wrangler config, or set `mail.transport.binding` to a declared one.',
   },
@@ -77,7 +80,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6713: {
     title: "@hamur/mail has no transport in this run",
-    messages: ["@hamur/mail has no mail.transport in this run"],
+    message: HAMUR_E6713,
     cause: "The run has no `mail.transport` and is not one that falls back to `outbox`.",
     fix: "Set `mail.transport`.",
   },
@@ -88,7 +91,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6715: {
     title: "mail.dkim.privateKey is not a PKCS #8 RSA key",
-    messages: ["mail.dkim.privateKey must be a PKCS #8 RSA private key in PEM"],
+    message: HAMUR_E6715,
     cause: "The key of `mail.dkim` is not a PEM that holds a PKCS #8 RSA private key.",
     fix: "Give a PKCS #8 RSA private key in PEM.",
   },

@@ -57,7 +57,7 @@ async function declaredD1Bindings(rootDir: string, env: string | undefined): Pro
     } catch (error) {
       throw new DiagnosticError(
         "HAMUR_E5512",
-        `Cannot parse ${name}: ${error instanceof Error ? error.message : String(error)}`,
+        diagnostic("HAMUR_E5512", { name, error: error instanceof Error ? error.message : String(error) }),
       )
     }
     if (!isObject(parsed)) throw new DiagnosticError("HAMUR_E5513", diagnostic("HAMUR_E5513", { name }))
@@ -68,7 +68,10 @@ async function declaredD1Bindings(rootDir: string, env: string | undefined): Pro
   if (env !== undefined && !(Object.hasOwn(envs, env) && isObject(envs[env]))) {
     throw new DiagnosticError(
       "HAMUR_E5514",
-      `cloudflare.env ${JSON.stringify(env)} is not in wrangler.json (envs: ${Object.keys(envs).sort().join(", ") || "none"})`,
+      diagnostic("HAMUR_E5514", {
+        env: JSON.stringify(env),
+        envs: Object.keys(envs).sort().join(", ") || "none",
+      }),
     )
   }
   const chosen = env !== undefined ? { ...config, ...(envs[env] as Record<string, unknown>) } : config

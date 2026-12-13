@@ -204,6 +204,7 @@ const NEW_COMPONENTS = [
   'segment-group',
   'sidebar',
   'lightbox',
+  'calendar-heatmap',
   'signature-pad',
   'sortable-list',
   'splitter',

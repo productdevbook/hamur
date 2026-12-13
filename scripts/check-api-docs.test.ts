@@ -109,7 +109,7 @@ test("headings list whole specifiers from level 1 to 4", () => {
   ).toEqual(["@hamur/adapter-<library>/adapter", "hamur/kit", "useHead"])
 })
 
-const manifest = (entries: Record<string, string>) => JSON.stringify({ name: "hamur", exports: entries })
+const manifest = (entries: Record<string, string | null>) => JSON.stringify({ name: "hamur", exports: entries })
 
 test("an exports entry with no heading is named, and a documented one passes", () => {
   const root = tree({
@@ -126,6 +126,14 @@ test("an exports entry with no heading is named, and a documented one passes", (
   expect(problems.map((v) => v.detail)).toEqual([
     'exports "./extra" of hamur has no docs page: add "hamur/extra" to entryPoints in scripts/check-api-docs.ts',
   ])
+})
+
+test("an exports key set to null is not exported and needs no docs page", () => {
+  const root = tree({
+    "packages/hamur/package.json": manifest({ ".": "./src/index.ts", "./hidden": null }),
+    "apps/web/content/14-api-reference/hamur.md": "# `hamur`\n",
+  })
+  expect(checkApiDocs(root).filter((v) => v.file === "packages/hamur/package.json")).toEqual([])
 })
 
 test("an exports entry whose page exists but has no heading for it is named", () => {

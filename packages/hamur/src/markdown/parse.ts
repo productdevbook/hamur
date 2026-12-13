@@ -1,4 +1,6 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E1320 } from "../shared/diagnostics/build/HAMUR_E1320.ts"
+import { HAMUR_E1300 } from "../shared/diagnostics/build/HAMUR_E1300.ts"
 import {
   childrenOf,
   headingDepth,
@@ -82,8 +84,7 @@ export async function parseMarkdownWith(
   highlightLanguages?: HighlightContext["languages"],
 ): Promise<MarkdownDocument> {
   const bun = (globalThis as { Bun?: BunMarkdown }).Bun
-  if (!bun?.markdown || !bun.YAML)
-    throw new DiagnosticError("HAMUR_E1320", "parseMarkdown runs at build or on the bun preset")
+  if (!bun?.markdown || !bun.YAML) throw new DiagnosticError(HAMUR_E1320, {})
   const yaml = bun.YAML
   const markdown = bun.markdown
   const parseYaml = (text: string): unknown => yaml.parse(text)
@@ -225,11 +226,7 @@ function checkNesting(tree: unknown, file: string | undefined): void {
     }
     if (typeof node !== "object" || node === null || !("props" in node)) continue
     if (depth > MAX_NESTING)
-      throw new DiagnosticError(
-        "HAMUR_E1300",
-        `Markdown nests more than ${MAX_NESTING} elements deep`,
-        file ? { at: file } : undefined,
-      )
+      throw new DiagnosticError(HAMUR_E1300, { depth: MAX_NESTING }, file ? { at: file } : undefined)
     stack.push([(node as { props?: { children?: unknown } }).props?.children, depth + 1])
   }
 }
