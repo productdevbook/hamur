@@ -14,7 +14,8 @@ The rules, limits and messages behind the [Errors](/errors) guide. The signature
 
 - A `status` or `statusCode` on another library's error, or on a `FetchError` from another server, does not count: a payment service's 401 says nothing about your visitor. To answer with it, catch the error and throw `createError({ status })`, or do it for all of them in [`defineErrorHandler`](/errors#changing-the-error-answer).
 - The same holds for the HTML and for the payload. In development the real message and the stack are shown.
-- At a handler's URL and at a URL that nothing matches, a request that prefers `text/html` gets the HTML error page. Any other gets JSON.
+- At a handler's URL, a request that prefers `text/html` gets the HTML error page. Any other gets JSON.
+- At a URL that nothing matches, a request gets the HTML error page unless its `Accept` ranks another type above HTML, or as high as HTML while it names HTML only through `*/*`; then it gets JSON. No `Accept` and `*/*` get the page, except under a first path segment that only server routes use (`/api`), where they get JSON.
 - An error after the first part of a streamed page was sent cannot change the status.
 - `createError` with a `status` outside 400 to 599 makes a 500.
 - Nuxt's `statusCode` and `statusMessage` are not options ([HAMUR_W3017](/errors/HAMUR_W3017)). `hamur migrate nuxt` rewrites them.

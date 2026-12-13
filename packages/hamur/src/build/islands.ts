@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 import type { ResolvedConfig } from "../config/types.ts"
 import type { Adapter } from "../adapter/types.ts"
-import { cssImportsOf } from "../scan/page-meta.ts"
+import { cssImportsOf, metaLiteralsOf } from "../scan/page-meta.ts"
 import { ignoreOf } from "../scan/ignore.ts"
 import { scanIslands, type IslandEntry } from "../scan/islands.ts"
 import { BUILT_IN_DIRECTIVES, DIRECTIVE_CHUNKS, LIBRARY_CHUNKS } from "../app/island.ts"
@@ -104,9 +104,34 @@ export function checkIslandPages(routes: RouteRecord[], adapter: Adapter, option
   }
 }
 
+/** `meta.hydrate` of the root not-found component, checked as a page's is. */
+export async function scanNotFoundHydrate(
+  file: string | undefined,
+  adapter: Adapter,
+  options: ResolvedConfig,
+): Promise<"full" | "islands" | undefined> {
+  if (!file) return undefined
+  const shown = relative(options.rootDir, file)
+  const { hydrate } = metaLiteralsOf(file, await Bun.file(file).text(), shown)
+  if (hydrate === undefined) return undefined
+  if (!options.experimental.islands)
+    throw new ScanError("HAMUR_E1127", `meta.hydrate in ${shown} needs experimental.islands`)
+  if (hydrate === "islands" && !adapter.islandEntry)
+    throw new ScanError(
+      "HAMUR_E1128",
+      `meta.hydrate: "islands" in ${shown} needs islands, which the ${adapter.name} adapter does not render yet`,
+    )
+  return hydrate
+}
+
 /** An island page is its server render, so neither the config nor a route rule may turn its ssr off. */
 export function checkIslandRules(hamur: HamurContext): void {
   if (!hamur.options.experimental.islands) return
+  if (hamur.notFound && hamur.notFoundHydrate === "islands" && hamur.options.ssr !== true)
+    throw new ScanError(
+      "HAMUR_E1059",
+      `meta.hydrate: "islands" in ${relative(hamur.options.rootDir, hamur.notFound)} needs ssr, but ssr is ${JSON.stringify(hamur.options.ssr)}`,
+    )
   const rules = createRouteRules(hamur.routeRules)
   for (const route of records(hamur.routes)) {
     if (route.hydrate !== "islands") continue
@@ -132,10 +157,17 @@ export function isIslandPage(hamur: HamurContext, route: RouteRecord): boolean {
   )
 }
 
+/** Whether the root not-found component renders as an island page. */
+export const isIslandNotFound = (hamur: HamurContext): boolean =>
+  hamur.notFound !== undefined &&
+  hamur.notFoundHydrate === "islands" &&
+  !!hamur.options?.experimental?.islands &&
+  hamur.adapter?.islandEntry !== undefined
+
 /** Whether the client build holds an island page. */
 export const buildsIslandPages = (hamur: HamurContext): boolean =>
   ((hamur.islands?.length ?? 0) > 0 || (hamur.serverIslands?.length ?? 0) > 0) &&
-  records(hamur.routes).some((route) => isIslandPage(hamur, route))
+  (records(hamur.routes).some((route) => isIslandPage(hamur, route)) || isIslandNotFound(hamur))
 
 /** Whether the client build holds the islands runtime and the island chunks: an island page and an island or a server island exist, or an island of a library folder. */
 export function buildsIslands(hamur: HamurContext): boolean {

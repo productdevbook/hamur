@@ -42,6 +42,7 @@ const adapter = {
   },
 }
 const html = { headers: { accept: "text/html" } }
+const json = { headers: { accept: "application/json" } }
 
 function app(
   doors: Array<{ kind?: ServerRootEntry["kind"]; door?: string; error?: ErrorHandler; render?: RenderHandler }>,
@@ -148,7 +149,7 @@ test("a handler that throws keeps Hamur's answer and logs once with phase hook; 
       },
     },
   ])
-  const answer = await thrower.get("/api/missing")
+  const answer = await thrower.get("/api/missing", json)
   expect(answer.status).toBe(404)
   expect(answer.headers.get("content-type")).toContain("application/json")
   expect(await answer.json()).toEqual({ status: 404, message: "Not Found" })
@@ -178,7 +179,7 @@ test("the doors chain the app first, then the layers by priority, then the modul
     { kind: "layer", door: "layers/high/server/index.ts", error: link("layer high") },
     { kind: "app", error: link("app") },
   ])
-  const response = await get("/api/missing")
+  const response = await get("/api/missing", json)
   expect(order).toEqual(["app", "layer high", "layer low", "module a", "module b"])
   expect(response.headers.get("x-chain")).toBe("module b, module a, layer low, layer high, app")
   expect(await response.json()).toEqual({ status: 404, message: "Not Found" })

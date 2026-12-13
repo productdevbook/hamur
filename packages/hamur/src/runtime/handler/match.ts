@@ -5,7 +5,7 @@ import type { getCallContext, ServerFunctionEntry } from "../function.ts"
 import { createError } from "../../app/error.ts"
 import { FORM_KEY } from "../../app/form.ts"
 import { MalformedPathError } from "../../router/index.ts"
-import { acceptsHtml } from "../../server/handler.ts"
+import { acceptsHtml, acceptsPage, prefersHtml } from "../../server/handler.ts"
 import { sameShape } from "../../server/routes.ts"
 import { redirectTarget, slashForm, stripBase } from "../../shared/url.ts"
 import { serverComponentNameOf } from "../server-components.ts"
@@ -20,6 +20,44 @@ export interface MatchContext {
   baseURL: string
   serverRouter: ServerRouter
   serverFunctions: Map<string, ServerFunctionEntry>
+  /** The static first segments of the server route paths that no page path starts with (`api` of `/api/users/:id`). */
+  serverPrefixes: ReadonlySet<string>
+}
+
+const firstSegment = (path: string): string | undefined => {
+  const first = path.split("/")[1]
+  return first && !first.includes(":") && !first.includes("*") ? first : undefined
+}
+
+/** The static first segment of each server route path, less those a page path also starts with. */
+export function serverPrefixesOf(serverPaths: Iterable<string>, pages: readonly LazyRoute[]): Set<string> {
+  const prefixes = new Set<string>()
+  for (const path of serverPaths) {
+    const first = firstSegment(path)
+    if (first) prefixes.add(first)
+  }
+  const visit = (routes: readonly LazyRoute[]) => {
+    for (const page of routes) {
+      for (const path of [page.path, ...(page.aliases ?? [])]) {
+        const first = firstSegment(path)
+        if (first) prefixes.delete(first)
+      }
+      visit(page.children)
+    }
+  }
+  visit(pages)
+  return prefixes
+}
+
+/**
+ * Whether a page or the not-found page may answer `url` when no concrete page matches: under a server route prefix
+ * (`/api/...`) only for a request that prefers HTML, as a server route's error does; elsewhere unless `Accept` puts
+ * another type before HTML.
+ */
+export function pageMayAnswer(context: MatchContext, request: Request, url: URL): boolean {
+  const below = stripBase(url.pathname, context.baseURL)
+  const first = below?.split("/")[1]
+  return first !== undefined && context.serverPrefixes.has(first) ? prefersHtml(request) : acceptsPage(request)
 }
 
 export function findRoute(context: MatchContext, url: URL): TableMatch | undefined {

@@ -46,6 +46,7 @@ import {
   loadTemplates,
   metaHeads,
   type NotFoundMatch,
+  notFoundMeta,
   notFoundTree,
   pageNameOf,
   refuseUnlisted,
@@ -535,6 +536,11 @@ export async function pageResponse(
     }
   }
   const resolved = lost && !leaf ? errorRoute(url) : toResolvedRoute(url, match, modules)
+  if (lost && !leaf) {
+    const own = await notFoundMeta(lost).catch(() => undefined)
+    if (own?.scripts === false) resolved.meta.scripts = false
+    if (own?.hydrate === "islands") resolved.meta.hydrate = "islands"
+  }
   if (!scripts) resolved.meta.scripts = false
   const chosen = chainSsr(rule.ssr ?? (ssr || isFullRender(event.request)), modules, resolved)
   if (dev) {
@@ -553,7 +559,14 @@ export async function pageResponse(
   const rewritten = rewriteOf(event)
   if (rewritten) route.mask = rewritten.from
   const meta = route.meta
-  const islandPage = serverRendered ? chain.findLast((entry) => entry.islands) : undefined
+  const islandRecord = chain.findLast((entry) => entry.islands)
+  const islandPage = !serverRendered
+    ? undefined
+    : islandRecord
+      ? { file: typeof islandRecord.file === "string" ? islandRecord.file : islandRecord.name }
+      : lost && !leaf && meta.hydrate === "islands"
+        ? { file: "" }
+        : undefined
   const building = shellBuildOf(event.request)
   if (building && (!scripts || meta.scripts === false)) {
     building.refused = `${url.pathname} is script-free, and the holes of a shell are filled by scripts`
@@ -908,7 +921,7 @@ export async function pageResponse(
             "HAMUR_E2106",
             `The ${adapterName ?? "app's"} adapter exports no renderComponent from its server entry, which island pages need`,
           )
-        const file = typeof islandPage.file === "string" ? islandPage.file : islandPage.name
+        const { file } = islandPage
         beginIslandPage(app, {
           file: file.slice(file.lastIndexOf("/app/") + 1),
           library: adapterName ?? "",

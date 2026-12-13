@@ -46,7 +46,7 @@ Create `app/pages/_not-found.tsx` to design the 404 page:
 
 @include samples/routing/_not-found.tsx
 
-It also shows when a page calls `notFound()`. A request that asks for HTML gets the page. One with no `Accept` header or with `Accept: */*`, such as `curl` or `fetch`, gets a JSON 404 `{ status, message }`, because `*/*` does not rank HTML above JSON; Next always sent HTML. To keep more of the page around it, see [`app.notFoundMode`](/api-reference/errors-details#notfoundmode).
+It also shows when a page calls `notFound()`. A request gets the page when it asks for HTML, sends `Accept: */*` (`curl`, `fetch`, most crawlers) or sends no `Accept` at all: for a page URL HTML is the default. One whose `Accept` ranks another type above HTML, or as high as HTML while it names HTML only through `*/*` (`application/json`, an image request's `image/webp,*/*`), gets a JSON 404 `{ status, message }`. Under a first path segment that only server routes use, such as `/api` when no page path starts with it, a request gets the page only when it prefers HTML, as a server route's error does. The page's own `meta.hydrate: "islands"` and `meta.scripts: false` hold for a URL no page matches, and for the static `404.html`: with `"islands"` it is an [island page](/rendering-modes#island-pages) that loads no app entry. To keep more of the page around it, see [`app.notFoundMode`](/api-reference/errors-details#notfoundmode).
 
 ## Catch an error in one component
 
