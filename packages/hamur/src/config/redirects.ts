@@ -5,6 +5,7 @@ import { keepsQuery } from "../shared/route-rules.ts"
 import { redirectTarget } from "../shared/url.ts"
 import { ConfigError, shownPath } from "./errors.ts"
 import type { ResolvedConfig } from "./types.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 /** One entry of the redirects file, `to` as `redirectTarget` cleans it. */
 export interface RedirectEntry {
@@ -42,7 +43,7 @@ export async function loadRedirects(options: RedirectOptions): Promise<RedirectE
   } catch (error) {
     throw new ConfigError(
       "HAMUR_E0038",
-      `redirects: cannot read ${shown} (${(error as NodeJS.ErrnoException).code ?? (error as Error).message})`,
+      diagnostic("HAMUR_E0038", { shown, as: (error as NodeJS.ErrnoException).code ?? (error as Error).message }),
     )
   }
   const rows = file.endsWith(".csv") ? csvRows(text, shown) : jsonRows(text, shown)
@@ -194,7 +195,7 @@ function csvRows(text: string, shown: string): Row[] {
   const header = csvFields(lines[0]?.trim() ?? "")?.map((field) => field.trim())
   const columns = header?.join(",")
   if (columns !== "from,to" && columns !== "from,to,status")
-    throw new ConfigError("HAMUR_E0051", "the header must be from,to or from,to,status", { at: `${shown} line 1` })
+    throw new ConfigError("HAMUR_E0051", diagnostic("HAMUR_E0051", {}), { at: `${shown} line 1` })
   const rows: Row[] = []
   for (const [index, raw] of lines.entries()) {
     if (index === 0 || raw.trim() === "") continue
@@ -202,7 +203,7 @@ function csvRows(text: string, shown: string): Row[] {
     const place = `${shown} line ${number}`
     const fields = csvFields(raw.trim())
     if (!fields || fields.length < 2 || fields.length > header!.length)
-      throw new ConfigError("HAMUR_E0052", `${place} must hold ${header!.join(",")}`)
+      throw new ConfigError("HAMUR_E0052", diagnostic("HAMUR_E0052", { place, header: header!.join(",") }))
     const [from, to, written = ""] = fields.map((field) => field.trim())
     const status = written === "" ? 307 : /^\d+$/.test(written) ? Number(written) : Number.NaN
     if (Number.isNaN(status))

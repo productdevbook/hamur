@@ -5,6 +5,7 @@ import { fromRealPath, realPath, shownPath } from "../build/paths.ts"
 import { codedDiagnostic, type Diagnostic } from "./diagnostic.ts"
 import type { Output } from "./output.ts"
 import { CliError } from "./types.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 interface Checker {
   package: string
@@ -106,15 +107,16 @@ async function binPath(root: string, checker: Checker): Promise<string> {
   const directory = await findPackage(root, checker.package)
   if (!directory) {
     if (await exists(join(root, ".pnp.cjs")))
-      throw new CliError(
-        "HAMUR_E0084",
-        `Yarn Plug'n'Play is not supported by hamur typecheck (it looks for node_modules/${checker.package}); set nodeLinker: node-modules`,
-      )
+      throw new CliError("HAMUR_E0084", diagnostic("HAMUR_E0084", { checker: checker.package }))
     throw new CliError("HAMUR_E0085", checker.install)
   }
   const manifest = (await Bun.file(join(directory, "package.json")).json()) as { bin?: string | Record<string, string> }
   const bin = typeof manifest.bin === "string" ? manifest.bin : manifest.bin?.[checker.bin]
-  if (!bin) throw new CliError("HAMUR_E0086", `${checker.package} in ${directory} has no ${checker.bin} binary`)
+  if (!bin)
+    throw new CliError(
+      "HAMUR_E0086",
+      diagnostic("HAMUR_E0086", { package: checker.package, directory, bin: checker.bin }),
+    )
   return join(directory, bin)
 }
 
@@ -165,11 +167,7 @@ async function realNode(): Promise<string | undefined> {
 
 async function nodeFor(checker: Checker): Promise<string> {
   const node = await realNode()
-  if (!node)
-    throw new CliError(
-      "HAMUR_E0087",
-      `${checker.package} needs Node ≥ 24 on PATH (the only node found is Bun's, under which it checks nothing)`,
-    )
+  if (!node) throw new CliError("HAMUR_E0087", diagnostic("HAMUR_E0087", { checker: checker.package }))
   return node
 }
 
@@ -325,11 +323,7 @@ export async function typecheck(hamur: HamurContext): Promise<TypecheckResult> {
     for (let at = others.length - 1; at >= 0; at--) if (!(await exists(others[at]!))) others.splice(at, 1)
     await tsLike(TSC, await runtimeFor(TSC), ["-b", ...others, "--noEmit"])
   } else {
-    if (!(await exists(tsconfig)))
-      throw new CliError(
-        "HAMUR_E0088",
-        `${tsconfig} does not exist; hamur typecheck checks the project it describes (hamur init writes one)`,
-      )
+    if (!(await exists(tsconfig))) throw new CliError("HAMUR_E0088", diagnostic("HAMUR_E0088", { tsconfig }))
     const checker = framework === "vue" ? VUE_TSC : TSC
     if (checker === VUE_TSC) await assertTypescriptSupported(root, VUE_TSC)
     const runtime = await runtimeFor(checker)

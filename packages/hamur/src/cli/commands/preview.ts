@@ -18,6 +18,7 @@ import { ArchiveError, readArchiveFiles } from "../../shared/archive-fetch.ts"
 import { servePublic, type StaticFile } from "../../shared/static.ts"
 import { CliError, defineCommand, type OptionValues } from "../types.ts"
 import type { Output } from "../output.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const localURL = (hostname: string | undefined, port: number, secure = false) =>
   `${secure ? "https" : "http"}://${!hostname || isWildcardHost(hostname) ? "localhost" : hostname}:${port}/`
@@ -209,7 +210,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
   if (built !== undefined && options.mode !== undefined && options.mode !== built) {
     throw new CliError(
       "HAMUR_E0089",
-      `${config.outputDir} was built with --mode ${built}; run \`hamur preview --mode ${built}\` or rebuild with --mode ${options.mode}`,
+      diagnostic("HAMUR_E0089", { config: config.outputDir, built, options: options.mode }),
     )
   }
   if (built !== undefined && options.mode === undefined && built !== "production")
@@ -238,17 +239,14 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
   if (check && !preset.prerender && (run === undefined || run === "executable") && !preset.serveStatic) {
     throw new CliError(
       "HAMUR_E0090",
-      `hamur preview --check has no local runner for the "${preset.alias ?? preset.name}" preset; its preview command is: ${preset.preview ?? "(none)"}`,
+      diagnostic("HAMUR_E0090", { preset: preset.alias ?? preset.name, command: preset.preview ?? "(none)" }),
     )
   }
 
   if (preset.prerender) {
     const publicDir = builtPublicDir(preset.name, config)
     if (!(await Bun.file(join(publicDir, "index.html")).exists()))
-      throw new CliError(
-        "HAMUR_E0091",
-        `Nothing to preview: ${publicDir} has no index.html. Run \`hamur generate\` first`,
-      )
+      throw new CliError("HAMUR_E0091", diagnostic("HAMUR_E0091", { publicDir }))
     const fetch = staticPreviewHandler(
       publicDir,
       config.app.baseURL,
@@ -275,8 +273,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
 
   if (run === "default" || run === "namespace") {
     const entry = join(config.outputDir, "server/index.mjs")
-    if (!(await Bun.file(entry).exists()))
-      throw new CliError("HAMUR_E0092", `Nothing to preview: ${entry} does not exist. Run \`hamur build\` first`)
+    if (!(await Bun.file(entry).exists())) throw new CliError("HAMUR_E0092", diagnostic("HAMUR_E0092", { entry }))
     const loaded = await import(entry)
     const app = (run === "default" ? loaded.default : loaded) as {
       fetch(request: Request, ctx?: { waitUntil(promise: Promise<unknown>): void }): Promise<Response>
@@ -310,8 +307,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
   const entry = compiled
     ? join(config.outputDir, executableName(config.bunCompile))
     : join(config.outputDir, "server/index.mjs")
-  if (!(await Bun.file(entry).exists()))
-    throw new CliError("HAMUR_E0092", `Nothing to preview: ${entry} does not exist. Run \`hamur build\` first`)
+  if (!(await Bun.file(entry).exists())) throw new CliError("HAMUR_E0092", diagnostic("HAMUR_E0092", { entry }))
   const probe = serveOnPort(
     (port) => Bun.serve({ port, hostname, reusePort: false, fetch: () => new Response() }),
     listen,
@@ -385,9 +381,8 @@ function archiveFailure(file: string, error: unknown): CliError {
       "HAMUR_E0096",
       `Archive "${file}" has an entry that is not a file or a folder ${JSON.stringify(value)}`,
     )
-  if (problem === "unpacked")
-    return new CliError("HAMUR_E0097", `Archive "${file}" is larger than ${value} bytes unpacked`)
-  if (problem === "files") return new CliError("HAMUR_E0098", `Archive "${file}" has more than ${value} files`)
+  if (problem === "unpacked") return new CliError("HAMUR_E0097", diagnostic("HAMUR_E0097", { file, value }))
+  if (problem === "files") return new CliError("HAMUR_E0098", diagnostic("HAMUR_E0098", { file, value }))
   return new CliError("HAMUR_E0093", `Cannot read archive "${file}": ${value}`)
 }
 
@@ -395,14 +390,14 @@ function archiveFailure(file: string, error: unknown): CliError {
 async function extractArchive(file: string): Promise<string> {
   const path = resolve(file)
   const source = Bun.file(path)
-  if (!(await source.exists())) throw new CliError("HAMUR_E0099", `Archive not found: ${path}`)
+  if (!(await source.exists())) throw new CliError("HAMUR_E0099", diagnostic("HAMUR_E0099", { path }))
   let files
   try {
     files = await readArchiveFiles(await source.bytes())
   } catch (error) {
     throw archiveFailure(file, error)
   }
-  if (!files.has("hamur.json")) throw new CliError("HAMUR_E0100", `Archive "${file}" has no hamur.json at its root`)
+  if (!files.has("hamur.json")) throw new CliError("HAMUR_E0100", diagnostic("HAMUR_E0100", { file }))
   const dir = await mkdtemp(join(tmpdir(), PREVIEW_DIR))
   try {
     for (const [name, { body, mode }] of files) {

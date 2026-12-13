@@ -13,6 +13,7 @@ import { jsonHolds } from "../../server/task.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
 import { CliError, defineCommand } from "../types.ts"
 import type { Output } from "../output.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const q = JSON.stringify
 const SUBCOMMANDS = ["list", "run", "failed", "retry"]
@@ -20,7 +21,7 @@ const SUBCOMMANDS = ["list", "run", "failed", "retry"]
 const PROBE_MS = 60_000
 
 const notFound = (name: string, names: string[]) =>
-  new CliError("HAMUR_E0139", `Task ${q(name)} not found (tasks: ${[...names].sort().join(", ") || "none"})`)
+  new CliError("HAMUR_E0139", diagnostic("HAMUR_E0139", { q: q(name), names: [...names].sort().join(", ") || "none" }))
 
 function listLines(hamur: HamurContext): string[] {
   if (!hamur.tasks.length) return ["No tasks"]
@@ -48,7 +49,7 @@ export async function printAnswer(
     try {
       message = (JSON.parse(text) as { message?: string }).message ?? text
     } catch {}
-    throw new CliError("HAMUR_E0140", `Task ${q(name)} failed: ${message}`)
+    throw new CliError("HAMUR_E0140", diagnostic("HAMUR_E0140", { q: q(name), message }))
   }
   const { result } = parse(text) as { result: unknown }
   if (result !== undefined) {
@@ -87,7 +88,7 @@ async function viaDevServer(
     if (!(error instanceof DOMException && error.name === "TimeoutError")) return undefined
     throw new CliError(
       "HAMUR_E0141",
-      `The server on ${origin} did not answer GET ${new URL(base).pathname} within ${PROBE_MS / 1000} s; stop it, or pass --port for the hamur dev of this root`,
+      diagnostic("HAMUR_E0141", { origin, URL: new URL(base).pathname, PROBE_MS: PROBE_MS / 1000 }),
     )
   }
   if (!list.ok || list.headers.get("x-hamur-root") !== taskRootId(config.rootDir)) return undefined
@@ -184,8 +185,7 @@ export const task = defineCommand({
         `Unknown command "hamur task${command ? ` ${command}` : ""}"; use list, run, failed or retry`,
       )
     const name = command === "run" ? rest.shift() : undefined
-    if (command === "run" && name === undefined)
-      throw new CliError("HAMUR_E0142", "hamur task run needs a task name (hamur task run db:seed)")
+    if (command === "run" && name === undefined) throw new CliError("HAMUR_E0142", diagnostic("HAMUR_E0142", {}))
     const id = command === "retry" ? rest.shift() : undefined
     if (command === "retry" && id === undefined)
       throw new CliError("HAMUR_E0229", "hamur task retry needs the id of a failed run (hamur task failed lists them)")
@@ -212,7 +212,7 @@ export const task = defineCommand({
       try {
         payload = JSON.parse(values.payload)
       } catch (error) {
-        throw new CliError("HAMUR_E0143", `--payload is not JSON: ${(error as Error).message}`)
+        throw new CliError("HAMUR_E0143", diagnostic("HAMUR_E0143", { as: (error as Error).message }))
       }
     }
     if (!prod) {

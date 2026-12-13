@@ -1,13 +1,14 @@
 import { join } from "node:path"
 import { getPreset } from "../presets/index.ts"
 import { CliError } from "./types.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export type DockerRuntime = "bun" | "node"
 
 /** `bun` and `node` with its host aliases take `--docker`; any other preset fails. */
 export function dockerRuntime(preset: string): DockerRuntime {
   const name = getPreset(preset).name
-  if (name !== "bun" && name !== "node") throw new CliError("HAMUR_E0071", "--docker needs the bun or node preset")
+  if (name !== "bun" && name !== "node") throw new CliError("HAMUR_E0071", diagnostic("HAMUR_E0071", {}))
   return name
 }
 
