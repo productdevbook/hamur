@@ -646,7 +646,7 @@ describe("the routing inject functions", () => {
   test("inside an injection context but outside a Hamur app they throw", async () => {
     const bare = Injector.create({ providers: [] })
     expect(() => runInInjectionContext(bare, () => routing.injectRoute())).toThrow(
-      "HAMUR_E4610 injectRoute() must be called inside a Hamur app",
+      "HAMUR_E4610 injectRoute() must be used inside a Hamur app",
     )
   })
 
@@ -1046,7 +1046,7 @@ describe("route boundaries, @boundary, not-found and pending entries", () => {
     expect(() => errorApi.injectError()).toThrow("NG0203: injectError() can only be used within an injection context")
     const bare = Injector.create({ providers: [] })
     expect(() => runInInjectionContext(bare, () => errorApi.injectError())).toThrow(
-      "HAMUR_E4610 injectError() must be called inside a Hamur app",
+      "HAMUR_E4610 injectError() must be used inside a Hamur app",
     )
   })
 

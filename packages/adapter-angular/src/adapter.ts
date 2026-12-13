@@ -3,7 +3,7 @@ import { dirname } from "node:path"
 import type { BunPlugin } from "bun"
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
 import type { ClientComponentSource, ServerComponentSource } from "hamur/adapter"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 import { compileStep, hydrationStep, linkStep } from "./compile.ts"
 import { angularHooks } from "./hmr.ts"
 import { angularIslandUses } from "./island-only.ts"
@@ -35,15 +35,16 @@ export function assertAngular(rootDir: string): void {
   if (core.split(".")[0] !== "22")
     throw new DiagnosticError(
       "HAMUR_E4601",
-      `@hamur/adapter-angular supports Angular 22: @angular/core ${core} is installed in ${rootDir}. Install it with: bun add ${ANGULAR.map((name) => `${name}@^22.3.0`).join(" ")}`,
+      diagnostic("HAMUR_E4601", {
+        version: core,
+        rootDir,
+        packages: ANGULAR.map((name) => `${name}@^22.3.0`).join(" "),
+      }),
     )
   for (const name of ANGULAR.slice(1)) {
     const { version } = manifestOf(name, rootDir).manifest
     if (version !== core)
-      throw new DiagnosticError(
-        "HAMUR_E4602",
-        `@hamur/adapter-angular needs every @angular package at one version; found @angular/core ${core} and ${name} ${version} in ${rootDir}`,
-      )
+      throw new DiagnosticError("HAMUR_E4602", diagnostic("HAMUR_E4602", { core, name, version, rootDir }))
   }
   const cli = manifestOf("@angular/compiler-cli", rootDir)
   const range = cli.manifest.peerDependencies?.typescript ?? ">=6.0 <6.1"
@@ -54,10 +55,7 @@ export function assertAngular(rootDir: string): void {
     typescript = manifestOf("typescript", rootDir).manifest.version
   }
   if (!Bun.semver.satisfies(typescript, range))
-    throw new DiagnosticError(
-      "HAMUR_E4603",
-      `@hamur/adapter-angular needs typescript 6.0 for the Angular compiler (its range is "${range}"); typescript ${typescript} is installed in ${rootDir}. Install it with: bun add -d typescript@~6.0.3`,
-    )
+    throw new DiagnosticError("HAMUR_E4603", diagnostic("HAMUR_E4603", { range, version: typescript, rootDir }))
 }
 
 /** A build drops Angular's dev-mode and JIT branches; `hamur dev` sets none, Bun.serve's dev bundler ignores them. */

@@ -26,6 +26,8 @@ import { routeStateOf, setServerHTML, emptyServerHTML, SLOT_ELEMENT } from "hamu
 import { markdownPageOf, withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
 import type { RenderEntry } from "hamur/adapter"
+import { HAMUR_E4001 } from "hamur/diagnostics/adapter-react/HAMUR_E4001"
+import { HAMUR_E4002 } from "hamur/diagnostics/adapter-react/HAMUR_E4002"
 import type { KeptOutlet } from "./keepalive.ts"
 
 export const RouteContext: Context<RouteValue | null> = createContext<RouteValue | null>(null)
@@ -86,8 +88,7 @@ function SearchCommit({ commit }: { commit(): void }): null {
 }
 export const BaseURLContext = createContext("/")
 export const HrefContext = createContext<RenderContext["href"]>((to) => {
-  if (typeof to !== "string")
-    throw new DiagnosticError("HAMUR_E4001", `Link to the route "${to.name}" must be rendered inside a Hamur app`)
+  if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4001, { name: `Link to the route "${to.name}"` })
   return withBase(to, "/")
 })
 export const DataContext = createContext<Record<string, unknown>>({})
@@ -357,11 +358,7 @@ export function islandElement(
   ctx: { app: AppContext; route: ResolvedRoute; baseURL: string; idPrefix: string; slots?: { default?: string } },
 ): ReactElement {
   const href = (to: string | RouteLocation) => {
-    if (typeof to !== "string")
-      throw new DiagnosticError(
-        "HAMUR_E4002",
-        `Link to the route "${to.name}" cannot render in an island; give it a path`,
-      )
+    if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4002, { name: to.name })
     return withBase(to, ctx.baseURL)
   }
   const slot = ctx.slots?.default

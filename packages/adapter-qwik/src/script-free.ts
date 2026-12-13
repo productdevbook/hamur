@@ -1,4 +1,5 @@
 import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E4711 } from "hamur/diagnostics/adapter-qwik/HAMUR_E4711"
 
 /**
  * A render that sends no `<script>` (`meta.scripts: false`, a component rendered alone): Qwik's `Catch` and `Pending` show their
@@ -10,6 +11,12 @@ interface ScriptFreeRender {
   caught: Map<string, unknown>
   /** Boundaries this pass recorded. */
   recorded: Map<string, unknown>
+}
+
+/** The parts of the refusal that differ between a page and a component rendered alone. */
+export interface Refusal {
+  where: string
+  output: string
 }
 
 const renders = new WeakMap<object, ScriptFreeRender>()
@@ -37,7 +44,7 @@ export function recordCaught(ctx: object, key: string, error: unknown): void {
  * Renders with `once` until a pass records no boundary it had not seen, then removes every `<script>` Qwik wrote. A swap form
  * left in the HTML (Qwik's own `Catch` that caught, Qwik's own `Pending`) cannot work without its script: `refusal` is thrown.
  */
-export async function renderScriptFree(ctx: object, once: () => Promise<string>, refusal: string): Promise<string> {
+export async function renderScriptFree(ctx: object, once: () => Promise<string>, refusal: Refusal): Promise<string> {
   const render: ScriptFreeRender = { caught: new Map(), recorded: new Map() }
   renders.set(ctx, render)
   try {
@@ -49,7 +56,7 @@ export async function renderScriptFree(ctx: object, once: () => Promise<string>,
         for (const [key, error] of fresh) render.caught.set(key, error)
         continue
       }
-      if (ERROR_SWAP.test(html) || PENDING_SWAP.test(html)) throw new DiagnosticError("HAMUR_E4711", refusal)
+      if (ERROR_SWAP.test(html) || PENDING_SWAP.test(html)) throw new DiagnosticError(HAMUR_E4711, refusal)
       return html.replace(SCRIPT, "")
     }
   } finally {
@@ -57,8 +64,9 @@ export async function renderScriptFree(ctx: object, once: () => Promise<string>,
   }
 }
 
-export const pageRefusal = (path: string): string =>
-  `Qwik's Catch or Pending on the script-free page ${path} needs its inline script, which the page does not send; use ErrorBoundary or Await of @hamur/adapter-qwik`
+export const pageRefusal = (path: string): Refusal => ({
+  where: `on the script-free page ${path}`,
+  output: "the page",
+})
 
-export const COMPONENT_REFUSAL =
-  "Qwik's Catch or Pending in a component rendered alone needs its inline script, which such output does not send; use ErrorBoundary or Await of @hamur/adapter-qwik"
+export const COMPONENT_REFUSAL: Refusal = { where: "in a component rendered alone", output: "such output" }

@@ -60,6 +60,8 @@ import type {
 } from "hamur/adapter"
 import { navigateTo, redirect, withBase, withoutBase } from "hamur/app"
 import type { HamurLinkProps, RouteLocation } from "hamur/app"
+import { HAMUR_E4707 } from "hamur/diagnostics/adapter-qwik/HAMUR_E4707"
+import { HAMUR_E4708 } from "hamur/diagnostics/adapter-qwik/HAMUR_E4708"
 import { clientContext, startedClientContext } from "./client-context.ts"
 import { HAMUR_LEVEL, HAMUR_LINK, HAMUR_OUTLET_CONTEXT, HAMUR_QWIK, HAMUR_ROUTER } from "./context.ts"
 import type { QwikRouter } from "./router-api.tsx"
@@ -76,7 +78,7 @@ export const contextOf = (served: Context | undefined): Context | undefined => s
 
 export function appOf(name: string): HamurQwikStore {
   const app = useContext(HAMUR_QWIK, null)
-  if (!app) requireApp(name, "HAMUR_E4707")
+  if (!app) requireApp(name, HAMUR_E4707)
   return app
 }
 
@@ -163,11 +165,7 @@ const classText = (value: ClassList): string =>
 
 /** The based href of `to` in a context that has no route table (an island's): an app path under `baseURL`; a named route cannot be built there. */
 function detachedHref(to: string | RouteLocation, baseURL: string): string {
-  if (typeof to !== "string")
-    throw new DiagnosticError(
-      "HAMUR_E4708",
-      `@hamur/adapter-qwik: the route "${to.name}" cannot be linked to where the app has no route table`,
-    )
+  if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4708, { name: to.name })
   return withBase(to, baseURL)
 }
 
