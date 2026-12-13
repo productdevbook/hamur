@@ -1,4 +1,5 @@
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic as linkDiagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { HAMUR_W2005 } from "../shared/diagnostics/server/HAMUR_W2005.ts"
 import { suggest } from "../shared/suggest.ts"
 import type { HamurHooks } from "../build/context.ts"
@@ -348,7 +349,7 @@ export function stringModuleProblem(modules: unknown): string | undefined {
   for (const [index, entry] of modules.entries()) {
     const [at, value] = Array.isArray(entry) ? [`modules[${index}][0]`, entry[0]] : [`modules[${index}]`, entry]
     if (typeof value === "string")
-      return `${at} is ${JSON.stringify(value)}, a string; import the module and list it: import ${importName(value)} from ${JSON.stringify(value)}`
+      return diagnostic("HAMUR_E0220", { at, value: JSON.stringify(value), name: importName(value) })
   }
   return undefined
 }
@@ -856,7 +857,9 @@ export function unknownKeyWarnings(userKeys: Iterable<string>, moduleKeys: Itera
   for (const key of new Set(userKeys)) {
     if (known.has(key)) continue
     const hint = suggest(key, CONFIG_KEYS)
-    warnings.push(diagnostic("HAMUR_W0196", `Unknown config key "${key}"${hint ? ` (did you mean "${hint}"?)` : ""}`))
+    warnings.push(
+      diagnostic("HAMUR_W0196", diagnostic("HAMUR_W0196", { key, hint: hint ? ` (did you mean "${hint}"?)` : "" })),
+    )
   }
   return warnings
 }
@@ -891,14 +894,21 @@ export function moduleRuleProblems(rules: unknown, rows: ReadonlyMap<string, Rou
 }
 
 /** One line per rule key that is neither Hamur's nor a module rule key, for a warning. */
-export function unknownRuleKeyLines(rules: unknown, moduleKeys: Iterable<string>): string[] {
+export function unknownRuleKeyLines(rules: unknown, moduleKeys: Iterable<string>, from = ""): string[] {
   const known = [...Object.keys(ROUTE_RULE_KEYS), ...moduleKeys]
   const lines: string[] = []
   for (const { at, rule, entry } of listedRules(rules)) {
     for (const name of Object.keys(rule)) {
       if (known.includes(name) || name === "appMiddleware" || (entry && name === "when")) continue
       const hint = suggest(name, known)
-      lines.push(`Unknown route rule key "${name}" in ${at}${hint ? ` (did you mean "${hint}"?)` : ""}`)
+      lines.push(
+        diagnostic("HAMUR_W0259", {
+          key: name,
+          rule: at,
+          hint: hint ? ` (did you mean "${hint}"?)` : "",
+          from,
+        }),
+      )
     }
   }
   return lines
@@ -924,7 +934,15 @@ export function configWarnings(config: HamurConfig): string[] {
       warnings.push(
         diagnostic(
           "HAMUR_W0191",
-          `Unknown ${name} key "${key}"${listKnown ? `; known keys: ${known.length ? known.join(", ") : "none"}` : hint ? ` (did you mean "${hint}"?)` : ""}`,
+          diagnostic("HAMUR_W0191", {
+            name,
+            key,
+            hint: listKnown
+              ? `; known keys: ${known.length ? known.join(", ") : "none"}`
+              : hint
+                ? ` (did you mean "${hint}"?)`
+                : "",
+          }),
         ),
       )
     }
@@ -933,33 +951,30 @@ export function configWarnings(config: HamurConfig): string[] {
   if (isObject(directives)) {
     for (const name of Object.keys(directives))
       if (CSP_DIRECTIVE_NAME.test(name) && !CSP_DIRECTIVES.has(name))
-        warnings.push(
-          diagnostic(
-            "HAMUR_W0192",
-            `server.csp.directives[${JSON.stringify(name)}] is not a CSP directive; it is sent as written`,
-          ),
-        )
+        warnings.push(diagnostic("HAMUR_W0192", diagnostic("HAMUR_W0192", { name: JSON.stringify(name) })))
   }
   const cdn = cdnURLOf(at("app.cdnURL"))
   const connect = isObject(directives) ? directives["connect-src"] : undefined
   if (cdn && at("server.csp") && Array.isArray(connect) && !sourcesAllow(connect, new URL(cdn).origin))
-    warnings.push(
-      diagnostic(
-        "HAMUR_W0260",
-        `server.csp.directives["connect-src"] does not allow ${new URL(cdn).origin}, the origin of app.cdnURL: the client reads the chunk graph from there with fetch, and a blocked read reloads the page`,
-      ),
-    )
+    warnings.push(diagnostic("HAMUR_W0261", diagnostic("HAMUR_W0261", { origin: new URL(cdn).origin })))
   warnings.push(...routeRuleWarnings(at("routeRules")))
   return warnings
 }
 
 /** A rule that sets `stream: true` beside a key that buffers its paths anyway. */
-export function streamRuleWarning(pattern: string, rule: Record<string, unknown>): string | undefined {
+export function streamRuleWarning(pattern: string, rule: Record<string, unknown>, from = ""): string | undefined {
   if (rule.stream !== true) return undefined
-  const at = `routeRules[${JSON.stringify(pattern)}].stream: true has no effect`
-  if (rule.prerender === true) return `${at}: the path is prerendered, and a prerendered page is written whole`
+  const values = (reason: string) => ({ pattern: JSON.stringify(pattern), reason, from })
+  if (rule.prerender === true)
+    return diagnostic("HAMUR_W0194", values("the path is prerendered, and a prerendered page is written whole"))
   if (!cachesAnswers(rule)) return undefined
-  return `${at}: the path is cached by ${rule.isr !== undefined && rule.isr !== false ? "isr" : rule.swr !== undefined && rule.swr !== false ? "swr" : "cache"}, and a cached answer is buffered`
+  const by =
+    rule.isr !== undefined && rule.isr !== false
+      ? "isr"
+      : rule.swr !== undefined && rule.swr !== false
+        ? "swr"
+        : "cache"
+  return diagnostic("HAMUR_W0194", values(`the path is cached by ${by}, and a cached answer is buffered`))
 }
 
 /** The warnings of `routeRules`, for the config and for `addRouteRules`. */
@@ -975,7 +990,7 @@ export function routeRuleWarnings(rules: unknown): string[] {
         continue
       for (const loose of corsPlan(rule.cors as CorsOptions).loose)
         warnings.push(
-          diagnostic(HAMUR_W2005, {
+          linkDiagnostic(HAMUR_W2005, {
             place: `routeRules[${JSON.stringify(pattern)}].cors`,
             pattern: String(loose),
           }),
@@ -992,7 +1007,9 @@ export function unknownHookWarnings(names: Iterable<string>, moduleHooks: Iterab
   for (const name of names) {
     if (known.includes(name)) continue
     const hint = suggest(name, known)
-    warnings.push(diagnostic("HAMUR_W0195", `Unknown hook "${name}"${hint ? ` (did you mean "${hint}"?)` : ""}`))
+    warnings.push(
+      diagnostic("HAMUR_W0195", diagnostic("HAMUR_W0195", { name, hint: hint ? ` (did you mean "${hint}"?)` : "" })),
+    )
   }
   return warnings
 }

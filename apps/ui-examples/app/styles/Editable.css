@@ -1,0 +1,135 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 88px;
+  padding: 8px 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  outline: 0;
+  resize: vertical;
+}
+.textarea::placeholder {
+  color: var(--demo-muted);
+}
+.textarea:focus-visible {
+  border-color: var(--demo-accent);
+}/* Editable: the preview has the input's box with a transparent border, so starting an edit moves
+no text; hover shows the border, focus rings it, and an empty preview keeps a 24px target. */
+.editable {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  font-size: 14px;
+}
+.editable:has(textarea) {
+  align-items: flex-start;
+}
+.editable-preview,
+.editable-input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 24px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+.editable-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.editable-preview[role='button']:not([aria-disabled='true']) {
+  cursor: text;
+}
+.editable-preview[role='button']:not([aria-disabled='true']):hover {
+  border-color: var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.editable-preview:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.editable-preview[data-empty] {
+  color: var(--demo-muted);
+}
+.editable-preview[data-invalid] {
+  border-color: var(--demo-error);
+}
+.editable-input {
+  width: 100%;
+  border-color: var(--demo-border-strong);
+  background: var(--demo-surface);
+  outline: 0;
+}
+textarea.editable-input {
+  min-height: 64px;
+  resize: vertical;
+}
+textarea.editable-input[data-autoresize] {
+  resize: none;
+}
+.editable-input::placeholder {
+  color: var(--demo-muted);
+}
+.editable-input:focus-visible {
+  border-color: var(--demo-accent);
+}
+.editable-input[aria-invalid='true'] {
+  border-color: var(--demo-error);
+}/* The triggers are 24 by 24 CSS px, the minimum of WCAG 2.5.8. */
+.editable-trigger {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.editable:has(textarea) .editable-trigger {
+  margin-top: 8px;
+}
+.editable-trigger:hover {
+  background: var(--demo-surface);
+  color: var(--demo-text);
+}
+.editable-trigger:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.editable-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

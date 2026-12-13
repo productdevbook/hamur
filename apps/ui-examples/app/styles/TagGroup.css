@@ -1,0 +1,112 @@
+
+.tags-input-tag,
+.tag-group-tag {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  outline: 0;
+  cursor: default;
+}/* A tag is a 28px chip; a disabled one is dashed and unfilled, so it differs by its shape too. */
+.tags-input-chip,
+.tag-group-chip {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  background: var(--demo-hover);
+  color: var(--demo-text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tags-input-chip[data-removable],
+.tag-group-chip[data-removable] {
+  padding-inline-end: 1px;
+}
+.tags-input-chip[data-disabled],
+.tag-group-chip[data-disabled] {
+  border: 1px dashed var(--demo-border-strong);
+  background: transparent;
+  color: var(--demo-muted);
+}
+.tags-input-tag:focus-visible > .tags-input-chip,
+.tag-group-tag:focus-visible > .tag-group-chip {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.tags-input-text,
+.tag-group-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}/* The remove button is 24 by 24 CSS px, the minimum of WCAG 2.5.8. */
+.tags-input-remove,
+.tag-group-remove,
+.tags-input-clear {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.tags-input-remove:hover,
+.tag-group-remove:hover,
+.tags-input-clear:hover {
+  background: var(--demo-surface);
+  color: var(--demo-text);
+}
+.tags-input-remove:focus-visible,
+.tag-group-remove:focus-visible,
+.tags-input-clear:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.tags-input-remove[aria-disabled='true'],
+.tag-group-remove[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.tags-input-icon {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}/* Tag Group: a selected tag is outlined in the accent and checked, so it differs by more than
+color; the check is silent, as aria-selected already says it. */
+.tag-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.tag-group-tag[aria-selected] {
+  cursor: pointer;
+}
+.tag-group-chip[data-selected] {
+  border-color: var(--demo-accent);
+  background: var(--demo-surface);
+}
+.tag-group-chip[data-selected]::before {
+  content: '✓' / '';
+  margin-inline-end: 2px;
+  color: var(--demo-accent);
+}
+.tag-group-empty {
+  color: var(--demo-muted);
+  font-size: 14px;
+}

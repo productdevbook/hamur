@@ -32,7 +32,7 @@ async function directoryData(
           if (!(await file.exists())) continue
           const shown = relative(rootDir, join(key, name)).split(sep).join("/")
           const value = parseDataText(await file.text(), "yml", shown)
-          if (!isObject(value)) throw new ContentError("HAMUR_E5357", `${shown}: a ${name} file holds an object`)
+          if (!isObject(value)) throw new ContentError("HAMUR_E5357", diagnostic("HAMUR_E5357", { shown, kind: name }))
           return value
         }
         return undefined
@@ -73,7 +73,7 @@ async function parseWith(
   if (!isObject(value))
     throw new ContentError(
       "HAMUR_E5348",
-      `${shown}: transformer "${transformer.name}" must return an object from parse`,
+      diagnostic("HAMUR_E5348", { shown, transformer: transformer.name, hook: "parse" }),
     )
   return value
 }
@@ -97,7 +97,12 @@ export function sourceLoader(source: CollectionSource, cacheDir?: string): Conte
         if (!FORMATS.has(file.extension) && !transformed)
           throw new ContentError(
             "HAMUR_E5355",
-            `${shown}: .${file.extension} is not a content format (md, yml, yaml, json, json5, toml, csv)`,
+            diagnostic("HAMUR_E5355", {
+              shown,
+              extension: file.extension,
+              kind: "a content format",
+              formats: "md, yml, yaml, json, json5, toml, csv",
+            }),
           )
         const text = await ctx.beforeParse({
           id: file.stem,
@@ -130,7 +135,8 @@ export function sourceLoader(source: CollectionSource, cacheDir?: string): Conte
         const options = file.extension === "csv" ? `\0${ctx.csv.delimiter}${ctx.csv.header}` : ""
         if (ctx.type === "page") {
           if (Array.isArray(value)) throw new ContentError("HAMUR_E5356", diagnostic("HAMUR_E5356", { shown }))
-          if (!isObject(value)) throw new ContentError("HAMUR_E5357", `${shown}: a page file holds an object`)
+          if (!isObject(value))
+            throw new ContentError("HAMUR_E5357", diagnostic("HAMUR_E5357", { shown, kind: "page" }))
           const { body, ...data } = value
           const markdown = transformed && typeof body === "string"
           ctx.store.set({
@@ -147,7 +153,7 @@ export function sourceLoader(source: CollectionSource, cacheDir?: string): Conte
           if (!isObject(item))
             throw new ContentError(
               "HAMUR_E5350",
-              `${shown}: ${label === undefined ? "" : `${label}: `}a data entry is an object`,
+              diagnostic("HAMUR_E5350", { place: label === undefined ? shown : `${shown}: ${label}` }),
             )
           ctx.store.set({
             ...entry,

@@ -1,4 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E1319 } from "../../shared/diagnostics/build/HAMUR_E1319.ts"
 import type { TokenKind } from "./tokens.ts"
 
 /** `markdown.highlight.theme`: the shipped theme for light schemes and, optionally, for dark ones. */
@@ -129,10 +130,7 @@ export function highlightThemeCss(theme: HighlightTheme = DEFAULT_THEME): string
   const light = THEMES[theme.light]
   const dark = theme.dark === undefined ? undefined : THEMES[theme.dark]
   if (!light || (theme.dark !== undefined && !dark))
-    throw new DiagnosticError(
-      "HAMUR_E1319",
-      `markdown.highlight.theme: ${!light ? theme.light : theme.dark} is not a theme (have: ${THEME_NAMES.join(", ")})`,
-    )
+    throw new DiagnosticError(HAMUR_E1319, { name: !light ? theme.light : theme.dark!, names: THEME_NAMES.join(", ") })
   const rules = [
     ...KINDS.map((kind) => `.tok-${kind} { color: var(--tok-${kind}); }`),
     ".tok-comment { font-style: italic; }",

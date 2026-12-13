@@ -152,9 +152,10 @@ async function assertModules(root: string, targets: Target[], installedNow: bool
     if (target.kind !== "module" || target.firstParty || !(await lacksDefaultExport(root, target.package))) continue
     throw new CliError(
       "HAMUR_E0258",
-      target.package +
-        " has no default export, so it is not a module and hamur.config.ts is unchanged" +
-        (installedNow ? "; it is installed, remove it with your package manager if you do not need it" : ""),
+      diagnostic("HAMUR_E0258", {
+        package: target.package,
+        removal: installedNow ? "; it is installed, remove it with your package manager if you do not need it" : "",
+      }),
     )
   }
 }
@@ -180,14 +181,17 @@ async function add(names: string[], values: OptionValues<typeof moduleOptions>, 
   const manifestSource = await Bun.file(manifestFile)
     .text()
     .catch(() => undefined)
-  if (manifestSource === undefined) throw new CliError("HAMUR_E0126", "No package.json in " + root)
+  if (manifestSource === undefined) throw new CliError("HAMUR_E0126", diagnostic("HAMUR_E0126", { root }))
   let nextManifest: string
   try {
     nextManifest = addDependencies(manifestSource, targets)
   } catch (error) {
     throw new CliError(
       "HAMUR_E0127",
-      manifestFile + " is not valid JSON: " + (error instanceof Error ? error.message : String(error)),
+      diagnostic("HAMUR_E0127", {
+        file: manifestFile,
+        error: error instanceof Error ? error.message : String(error),
+      }),
     )
   }
 
@@ -220,7 +224,7 @@ async function add(names: string[], values: OptionValues<typeof moduleOptions>, 
       ]
       const command = argv.join(" ")
       const bin = Bun.which(manager)
-      if (!bin) throw new CliError("HAMUR_E0128", "Install failed: " + manager + " is not on PATH; run " + command)
+      if (!bin) throw new CliError("HAMUR_E0128", diagnostic("HAMUR_E0128", { manager, state: "", command }))
       const child = Bun.spawn([bin, ...argv.slice(1)], {
         cwd: root,
         stdin: "inherit",
@@ -228,7 +232,7 @@ async function add(names: string[], values: OptionValues<typeof moduleOptions>, 
         stderr: "inherit",
       })
       const code = await child.exited
-      if (code !== 0) throw new CliError("HAMUR_E0129", "Install failed: " + command + " exited with " + code)
+      if (code !== 0) throw new CliError("HAMUR_E0129", diagnostic("HAMUR_E0129", { command, code, then: "" }))
     }
     await assertModules(root, targets, true)
   }
@@ -306,7 +310,7 @@ async function search(query: string, out: Output): Promise<number> {
     )
   for (const item of registry ?? []) out.line(item.name + "  " + item.version + "  " + item.description)
   if (reason !== undefined) {
-    const message = "npm search unavailable: " + reason
+    const message = diagnostic("HAMUR_W0250", { reason })
     out.diagnostic(codedDiagnostic("HAMUR_W0250", message, undefined, resolve(".")))
     out.detail(message)
   }
@@ -328,9 +332,12 @@ export const moduleCommand = defineCommand({
     if (sub === "search") {
       if (values["dry-run"] === true || values["no-install"] === true)
         throw new CliError("HAMUR_E0131", diagnostic("HAMUR_E0131", {}))
-      if (rest.length > 1) throw new CliError("HAMUR_E0068", "Unexpected argument: " + rest[1])
+      if (rest.length > 1) throw new CliError("HAMUR_E0068", diagnostic("HAMUR_E0068", { argument: rest[1]! }))
       return search(rest[0] ?? "", out)
     }
-    throw new CliError("HAMUR_E0073", 'Unknown command "hamur module' + (sub ? " " + sub : "") + '"; use add or search')
+    throw new CliError(
+      "HAMUR_E0073",
+      diagnostic("HAMUR_E0073", { group: "module", sub: sub ? " " + sub : "", commands: "add or search" }),
+    )
   },
 })

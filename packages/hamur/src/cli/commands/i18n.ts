@@ -1,8 +1,9 @@
 import { createContext } from "../../build/context.ts"
 import { CliError, defineCommand } from "../types.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const SUBCOMMANDS = ["extract"]
-const NEEDS = "hamur i18n needs @hamur/i18n (bun add @hamur/i18n, then add it to modules)"
+const NEEDS = () => diagnostic("HAMUR_E0102", { command: "i18n", package: "@hamur/i18n" })
 
 type RunI18nCommand = (
   args: { command: string; check?: boolean; prune?: boolean; out(line: string): void },
@@ -23,7 +24,10 @@ export const i18n = defineCommand({
   async run({ positionals, values, debug, config, out }) {
     const [command = "", ...rest] = positionals
     if (!SUBCOMMANDS.includes(command))
-      throw new CliError("HAMUR_E0073", `Unknown command "hamur i18n${command ? ` ${command}` : ""}"; use extract`)
+      throw new CliError(
+        "HAMUR_E0073",
+        diagnostic("HAMUR_E0073", { group: "i18n", sub: command ? ` ${command}` : "", commands: "extract" }),
+      )
     const hamur = await createContext({
       rootDir: rest[0] ?? ".",
       dev: true,
@@ -36,7 +40,7 @@ export const i18n = defineCommand({
       try {
         entry = Bun.resolveSync("@hamur/i18n/cli", hamur.options.rootDir)
       } catch {
-        throw new CliError("HAMUR_E0102", NEEDS)
+        throw new CliError("HAMUR_E0102", NEEDS())
       }
       const { runI18nCommand } = (await import(entry)) as { runI18nCommand: RunI18nCommand }
       return await runI18nCommand(

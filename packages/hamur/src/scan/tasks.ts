@@ -59,7 +59,7 @@ export function readTaskDescription(code: string, shown: string): string | undef
   const call =
     defaulted &&
     findCalls(masked, ["defineTask"]).find((found) => found.start === defaulted.index + defaulted[0].length)
-  if (!call) throw new ScanError("HAMUR_E1090", `${shown} must default-export defineTask({ ... })`)
+  if (!call) throw new ScanError("HAMUR_E1090", diagnostic("HAMUR_E1090", { file: shown }))
   const at = masked.slice(call.open + 1, call.close).search(/\S/)
   const open = call.open + 1 + at
   const close = at === -1 || masked[open] !== "{" ? -1 : closing(masked, open)

@@ -1,7 +1,7 @@
 import css from '@hamur/css'
 import { fromVite } from '@hamur/vite-compat'
 import { defineConfig } from 'hamur'
-import { docsCodePaths, docsHosts } from './app/lib/docs-vite.ts'
+import { docsCodePaths, docsExamples, docsHosts } from './app/lib/docs-vite.ts'
 import { THEME_SCRIPT } from './app/lib/theme.ts'
 import { uiPreview } from './app/lib/ui-gate.ts'
 import { uiPostcss, uiSection } from './app/lib/ui-vite.ts'
@@ -17,7 +17,7 @@ export default defineConfig({
   framework: 'react',
   preset: 'cloudflare',
   extends: ['../ui-examples'],
-  modules: [css, fromVite(uiSection(uiPreview())), fromVite(docsHosts()), siteImages],
+  modules: [css, fromVite(uiSection(uiPreview())), fromVite(docsHosts()), fromVite(docsExamples()), siteImages],
   cssCompilers: { postcss: { plugins: uiPostcss() } },
   site: { url: 'https://hamur.dev', name: 'hamur' },
   experimental: { islandLibraries: ['vue', 'svelte', 'solid', 'angular', 'html'], mcp: true },
@@ -30,6 +30,7 @@ export default defineConfig({
       '/components',
       '/compare',
       '/llms.txt',
+      '/nuxt',
       '/ui',
       '/ui/cli',
       '/ui/components',
@@ -60,7 +61,6 @@ export default defineConfig({
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         { rel: 'manifest', href: '/site.webmanifest' },
         { rel: 'alternate', type: 'application/rss+xml', title: 'hamur blog', href: 'https://hamur.dev/blog/rss.xml' },
-        { rel: 'preload', href: '/fonts/paper-mono.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
       ],
       script: [
         { innerHTML: THEME_SCRIPT, key: 'theme' },

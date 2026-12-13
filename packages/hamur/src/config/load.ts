@@ -222,7 +222,7 @@ function resolveOpenAPI(value: boolean | OpenAPIConfig | undefined): ResolvedCon
 export async function loadConfig(options: LoadConfigOptions = {}): Promise<ResolvedConfig> {
   const rootDir = resolve(options.rootDir ?? process.cwd())
   const rootInfo = await stat(rootDir).catch(() => undefined)
-  if (!rootInfo) throw new ConfigError("HAMUR_E0016", `Root directory not found: ${rootDir}`)
+  if (!rootInfo) throw new ConfigError("HAMUR_E0016", diagnostic("HAMUR_E0016", { rootDir }))
   if (!rootInfo.isDirectory()) throw new ConfigError("HAMUR_E0017", diagnostic("HAMUR_E0017", { rootDir }))
   resetDotenv()
   if (options.mode !== undefined) {
@@ -279,7 +279,10 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   if (problems.length)
     throw new ConfigError(
       "HAMUR_E0018",
-      `Invalid config (${file ? basename(file) : "overrides"}):\n${problems.map((line) => `  ${line}`).join("\n")}`,
+      diagnostic("HAMUR_E0018", {
+        file: file ? basename(file) : "overrides",
+        problems: problems.map((line) => `  ${line}`).join("\n"),
+      }),
     )
   const keyLevel =
     !options.debug &&
@@ -332,27 +335,45 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
     merged.app.head = { ...merged.app.head, meta: [...(defaults.app?.head?.meta ?? []), ...configuredMeta] }
   }
   if (typeof merged.app?.head?.titleTemplate === "function") {
-    throw new ConfigError(
-      "HAMUR_E0019",
-      "app.head.titleTemplate must be a string in hamur.config.ts; use useHead({ titleTemplate }) for a function",
-    )
+    throw new ConfigError("HAMUR_E0019", diagnostic("HAMUR_E0019", {}))
   }
   for (const platform of ["vercel", "netlify"] as const) {
     const section = (merged as Record<string, unknown>)[platform]
     if (!isPlainObject(section) || !isPlainObject(section.functions))
-      throw new ConfigError("HAMUR_E0020", `${platform}.functions must be an object`)
-    if (!isPlainObject(section.config)) throw new ConfigError("HAMUR_E0020", `${platform}.config must be an object`)
+      throw new ConfigError(
+        "HAMUR_E0020",
+        diagnostic("HAMUR_E0020", { option: `${platform}.functions`, expected: "an object", got: "" }),
+      )
+    if (!isPlainObject(section.config))
+      throw new ConfigError(
+        "HAMUR_E0020",
+        diagnostic("HAMUR_E0020", { option: `${platform}.config`, expected: "an object", got: "" }),
+      )
     if (section.config.images !== undefined && !isPlainObject(section.config.images))
-      throw new ConfigError("HAMUR_E0020", `${platform}.config.images must be an object`)
+      throw new ConfigError(
+        "HAMUR_E0020",
+        diagnostic("HAMUR_E0020", { option: `${platform}.config.images`, expected: "an object", got: "" }),
+      )
   }
   const runtime = merged.vercel!.runtime
   if (runtime !== "node" && runtime !== "bun" && runtime !== "edge")
     throw new ConfigError(
       "HAMUR_E0020",
-      `vercel.runtime must be "node", "bun" or "edge" (got ${JSON.stringify(runtime)})`,
+      diagnostic("HAMUR_E0020", {
+        option: "vercel.runtime",
+        expected: '"node", "bun" or "edge"',
+        got: ` (got ${JSON.stringify(runtime)})`,
+      }),
     )
   if (merged.netlify!.edge !== undefined && typeof merged.netlify!.edge !== "boolean")
-    throw new ConfigError("HAMUR_E0020", `netlify.edge must be a boolean (got ${JSON.stringify(merged.netlify!.edge)})`)
+    throw new ConfigError(
+      "HAMUR_E0020",
+      diagnostic("HAMUR_E0020", {
+        option: "netlify.edge",
+        expected: "a boolean",
+        got: ` (got ${JSON.stringify(merged.netlify!.edge)})`,
+      }),
+    )
   const layers = loaded.map((entry) => entry.layer)
   const layerModules = layers.toReversed().flatMap((layer) => layer.modules)
   const absolute = (value: string | undefined, fallback: string) => resolve(root, value ?? fallback)
@@ -367,8 +388,7 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
     throw new ConfigError("HAMUR_E0022", diagnostic("HAMUR_E0022", { framework }))
   if (merge<HamurConfig>(...sources).react !== undefined && framework !== "react")
     throw new ConfigError("HAMUR_E0023", diagnostic("HAMUR_E0023", { framework }))
-  if (framework === "html" && merged.app?.keepalive)
-    log.warn(diagnostic("HAMUR_W0197", "app.keepalive has no effect in html apps (no component state)"))
+  if (framework === "html" && merged.app?.keepalive) log.warn(diagnostic("HAMUR_W0197", diagnostic("HAMUR_W0197", {})))
 
   const clientReports = resolveClientReports(merged.server?.clientReports)
   if (clientReports && clientReports.traces && !resolveTracing(merged.server?.tracing))

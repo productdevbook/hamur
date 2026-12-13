@@ -67,14 +67,14 @@ function only<T>(record: Record<string, Record<string, T>>, id: string) {
 /** The page an extra showcase entry (`filterable-menu`) redirects to, or null. */
 export const redirectOf = (id: string) => hosts[id] ?? null
 
-const readSource = async (fw: { id: string }, file: string) =>
-  fw.id !== 'web' ? readExample(fw.id as Library, file) : hasWebExample(file) ? readWebExample(file) : ''
+const readSource = async (page: string, fw: { id: string }, file: string) =>
+  fw.id !== 'web' ? readExample(page, fw.id as Library, file) : hasWebExample(file) ? readWebExample(file) : ''
 
 export async function loadPage(id: string): Promise<PageData | null> {
   const comp = pageOf(id)
   if (!comp) return null
   const file = comp.file
-  const sourceOf = (name: string) => Promise.all(frameworks.map((f) => readSource(f, name)))
+  const sourceOf = (name: string) => Promise.all(frameworks.map((f) => readSource(id, f, name)))
   const hosted = extraEntries.filter((entry) => hosts[entry.id] === id)
   const [index, data, content, history, perf, perfMachine, sizes, tbc, own, web, ...extraSources] =
     await Promise.all([
@@ -88,7 +88,7 @@ export async function loadPage(id: string): Promise<PageData | null> {
       loadTestsByComponent(),
       file ? sourceOf(file) : null,
       // Web's example, where the showcase has one (lib/web.ts); the page shows the Web entry then.
-      file ? readSource(webFramework, file) : '',
+      file ? readSource(id, webFramework, file) : '',
       ...hosted.map((entry) => sourceOf(fileOf(entry))),
     ])
   const name = data?.component ?? comp.label.replace(/\s+/g, '')

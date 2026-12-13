@@ -3,6 +3,7 @@ import { email as configured, loadMail, siteUrl, templates } from "#hamur/auth/e
 import { baseURL } from "#hamur/auth/guards"
 import { useSiteConfig, type HamurEvent } from "hamur/server"
 import { absoluteUrl, escapeXml, DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E5107 } from "hamur/diagnostics/auth/HAMUR_E5107"
 import { isAppPath } from "../runtime/targets.ts"
 import type { AuthLinkPurpose } from "../types.ts"
 import { createAuthToken } from "./token.ts"
@@ -73,7 +74,7 @@ export async function sendAuthLink(
       "HAMUR_E5110",
       `sendAuthLink next must be an app path such as "/account" (got ${JSON.stringify(next)})`,
     )
-  if (!loadMail) throw new DiagnosticError("HAMUR_E5107", "@hamur/auth: sendAuthLink needs @hamur/mail in modules")
+  if (!loadMail) throw new DiagnosticError(HAMUR_E5107, {})
   const site = useSiteConfig(event)
   const origin = site.url ?? siteUrl
   if (!origin) throw new Error("@hamur/auth: sendAuthLink needs site.url: a mail holds absolute links")

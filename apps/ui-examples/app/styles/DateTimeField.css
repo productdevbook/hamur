@@ -1,0 +1,143 @@
+
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}/*
+ * DateField, TimeField and DateTimeField. Each editable segment is a real input of at least 32 px
+ * high and 2ch + padding wide (WCAG 2.5.8 asks for 24 by 24) at 16 px, so iOS Safari does not zoom
+ * on focus. Every state has a cue that is not only a colour: the focused segment is filled and
+ * ringed, an empty one shows its dimmed placeholder (mm, dd, yyyy), an invalid field has a dashed
+ * border and a dashed line under each segment. Logical properties keep the layout right in RTL.
+ */
+.date-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  min-height: 44px;
+  padding-block: 4px;
+  padding-inline: 6px 4px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+}
+.date-field[data-focused] {
+  border-color: var(--demo-accent);
+}
+.date-field[data-invalid] {
+  border-style: dashed;
+  border-color: var(--demo-error);
+}
+.date-field[data-disabled] {
+  opacity: 0.5;
+}
+.date-field-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.date-field-input input {
+  box-sizing: border-box;
+  width: calc(2ch + 10px);
+  min-width: 24px;
+  min-height: 32px;
+  margin: 0;
+  padding-block: 0;
+  padding-inline: 4px;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: 16px var(--demo-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  caret-color: transparent;
+  outline: 0;
+}
+.date-field-input input[data-type='year'] {
+  width: calc(4ch + 10px);
+}
+.date-field-input input[data-type='millisecond'] {
+  width: calc(3ch + 10px);
+}
+.date-field-input input[data-type='dayPeriod'] {
+  width: calc(3ch + 10px);
+}
+.date-field-input input::placeholder {
+  color: var(--demo-muted);
+  opacity: 1;
+}
+.date-field-input input[data-placeholder] {
+  color: var(--demo-muted);
+}
+.date-field-input input::selection {
+  background: transparent;
+}
+.date-field-input input:focus-visible,
+.date-field-input input[data-focused] {
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.date-field-input input:focus-visible::placeholder,
+.date-field-input input[data-focused]::placeholder {
+  color: var(--demo-on-accent);
+}
+.date-field-input input[data-invalid] {
+  border-block-end: 2px dashed var(--demo-error);
+}
+.date-field-input [data-type='literal'] {
+  padding-inline: 1px;
+  color: var(--demo-muted);
+  font: 16px var(--demo-mono);
+  white-space: pre;
+}
+.date-field-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.date-field-clear:hover {
+  background: var(--demo-hover);
+  color: var(--demo-text);
+}
+.date-field-clear[data-empty] {
+  visibility: hidden;
+}/* Editable: the preview has the input's box with a transparent border, so starting an edit moves
+no text; hover shows the border, focus rings it, and an empty preview keeps a 24px target. */
+.editable {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  font-size: 14px;
+}
+.editable:has(textarea) {
+  align-items: flex-start;
+}
+.editable:has(textarea) .editable-trigger {
+  margin-top: 8px;
+}

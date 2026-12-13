@@ -324,7 +324,7 @@ function rootFile(hamur: HamurContext, specifier: string, door: string, searched
     return file
   } catch {
     if (!local) return path
-    throw new ScanError("HAMUR_E1149", `import from ${q(specifier)}: no such file`, {
+    throw new ScanError("HAMUR_E1149", diagnostic("HAMUR_E1149", { direction: "import", specifier: q(specifier) }), {
       at: shownPath(hamur.options.rootDir, door),
     })
   }

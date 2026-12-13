@@ -20,10 +20,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6104: {
     title: "An og-image template file exports no template",
-    messages: [
-      "og-image: <path> must export default defineOgTemplate(…)",
-      "og-image: <path> must export a default component",
-    ],
+    message: "og-image: {path} must export {what}",
     cause:
       "A template file does not have a default export: `defineOgTemplate(…)` in a `.ts` file, a component in the other files.",
     fix: "Export the template as default.",
@@ -36,7 +33,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6106: {
     title: "A runtimeConfig key reads the og-image signing secret",
-    messages: ["runtimeConfig.<key> reads <SECRET_NAME>, which signs the og-image URLs; rename the key"],
+    message: "runtimeConfig.{key} reads {secret}, which signs the og-image URLs; rename the key",
     cause: "A `runtimeConfig` key reads the environment variable that holds the secret signing og-image URLs.",
     fix: "Rename the key.",
     retired: true,

@@ -1,6 +1,6 @@
 import type { HamurContext } from "hamur/kit"
 import type { IconifyJSON } from "./types.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 declare module "hamur" {
   interface HamurHooks {
@@ -20,10 +20,7 @@ export async function callCollectionsHook(
   await hamur.hooks.callHook("icon:collections", collections)
   for (const [prefix, collection] of Object.entries(collections)) {
     if (!isObject(collection) || !isObject(collection.icons))
-      throw new DiagnosticError(
-        "HAMUR_E5902",
-        `icon:collections: collections[${JSON.stringify(prefix)}] must be Iconify JSON, { prefix, icons }`,
-      )
+      throw new DiagnosticError("HAMUR_E5902", diagnostic("HAMUR_E5902", { prefix: JSON.stringify(prefix) }))
   }
   return collections
 }

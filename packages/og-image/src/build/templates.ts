@@ -106,9 +106,10 @@ function scanFolder(
     if (scanner && !scanner.scan(bytes).exports.includes("default")) {
       throw new DiagnosticError(
         "HAMUR_E6104",
-        kind === "html"
-          ? `og-image: ${path} must export default defineOgTemplate(…)`
-          : `og-image: ${path} must export a default component`,
+        diagnostic("HAMUR_E6104", {
+          path,
+          what: kind === "html" ? "default defineOgTemplate(…)" : "a default component",
+        }),
       )
     }
     found.set(name, {

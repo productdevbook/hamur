@@ -1,4 +1,6 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E0224 } from "./config/HAMUR_E0224.ts"
+import { HAMUR_E0226 } from "./config/HAMUR_E0226.ts"
 
 export const DIAGNOSTICS = {
   HAMUR_E0001: {
@@ -25,7 +27,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0004: {
     title: "An extends entry has the wrong shape",
-    messages: ["extends[<index>] must be a string or [string, { auth?: string; install?: boolean }]"],
+    message: "extends[{index}] must be a string or [string, {{ auth?: string; install?: boolean }}]",
     cause: "An entry of `extends` is neither a string nor a `[string, options]` pair.",
     fix: 'Write each layer as a string, or as `["github:owner/repo", { auth, install }]` for a remote layer.',
     retired: true,
@@ -110,7 +112,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0016: {
     title: "The root directory does not exist",
-    messages: ["Root directory not found: <rootDir>", "Root directory not found: <given>"],
+    message: "Root directory not found: {rootDir}",
     cause: "The root directory given to `hamur upgrade` or `hamur cleanup` does not exist.",
     fix: "Pass a directory that exists, or run the command from the app's folder.",
   },
@@ -122,26 +124,21 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0018: {
     title: "The config holds invalid values",
-    messages: ["Invalid config (<file>):\n<problems>", "Invalid config (<file>):\n<listProblems>"],
+    message: "Invalid config ({file}):\n{problems}",
     cause: "The merged config has one or more values the schema refuses. Each problem is a line under the first.",
     fix: "Fix every line the message lists. Each line names the key and what it expects.",
   },
   HAMUR_E0019: {
     title: "app.head.titleTemplate is a function in the config",
-    messages: [
-      "app.head.titleTemplate must be a string in hamur.config.ts; use useHead({ titleTemplate }) for a function",
-    ],
+    message:
+      "app.head.titleTemplate must be a string in hamur.config.ts; use useHead({{ titleTemplate }}) for a function",
     cause:
       "`app.head.titleTemplate` is a function in `hamur.config.ts`. A function cannot be written to the build's data.",
     fix: 'Use a string in the config, such as `"%s - My app"`. Use `useHead({ titleTemplate })` in a page or plugin for a function.',
   },
   HAMUR_E0020: {
     title: "A vercel or netlify option has the wrong type",
-    messages: [
-      "<platform>.functions must be an object",
-      "<platform>.config must be an object",
-      "<platform>.config.images must be an object",
-    ],
+    message: "{option} must be {expected}{got}",
     cause: "`vercel.functions`, `vercel.config`, `netlify.functions` or `netlify.config` is not an object.",
     fix: "Make the option an object, or remove it.",
   },
@@ -298,10 +295,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0043: {
     title: "A redirect's status is not a redirect status",
-    messages: [
-      "status <status> is not a redirect status; use 301, 302, 307 or 308",
-      "status <written> is not a redirect status; use 301, 302, 307 or 308",
-    ],
+    message: "status {status} is not a redirect status; use 301, 302, 307 or 308",
     cause: "A redirect's `status` is not one of 301, 302, 307 and 308.",
     fix: "Use one of those four, or leave `status` out.",
   },
@@ -336,13 +330,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0049: {
     title: "The redirects JSON file holds no array",
-    messages: ["<shown> must hold an array of { from, to, status? }"],
+    message: "{shown} must hold an array of {{ from, to, status? }}",
     cause: "The redirects JSON file holds something other than an array.",
     fix: "Make the file one array of `{ from, to, status? }` objects.",
   },
   HAMUR_E0050: {
     title: "A redirects JSON entry has the wrong shape",
-    messages: ["<place> must be { from: string, to: string, status?: 301 | 302 | 307 | 308 }"],
+    message: "{place} must be {{ from: string, to: string, status?: 301 | 302 | 307 | 308 }}",
     cause: "An entry of the redirects JSON file is not `{ from: string, to: string, status? }`.",
     fix: "Fix the entry named in the message.",
   },
@@ -409,10 +403,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0060: {
     title: "A remote layer archive holds an unsafe path",
-    messages: [
-      'Layer archive "<display>" has an unsafe path "<value>"',
-      'Layer archive "<display>" has an unsafe path "<path>"',
-    ],
+    message: 'Layer archive "{display}" has an unsafe path "{value}"',
     cause: "A path in a remote layer's archive is absolute or leaves the layer with `..`. The archive is refused.",
     fix: "Use a layer whose archive holds only paths below its folder.",
     retired: true,
@@ -469,7 +460,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0068: {
     title: "A command gets an argument it does not take",
-    messages: ["Unexpected argument: <positionals>", "Unexpected argument: <rest>"],
+    message: "Unexpected argument: {argument}",
     usage: true,
     cause: "A command got a positional argument it does not take.",
     fix: "Remove the argument.",
@@ -483,10 +474,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0070: {
     title: "The CLI cannot edit the config file",
-    messages: [
-      '<reason>; add "<entry>" to <key> in hamur.config.ts yourself',
-      '<reason>; add <name> (import <name> from "<specifier>") to modules in hamur.config.ts yourself',
-    ],
+    message: "{reason}; add {entry} to {key} in hamur.config.ts yourself",
     cause:
       "`hamur module add` could not edit `hamur.config.ts` itself, because the config is not a plain object literal the command can read. The message gives the reason first.",
     fix: "Add the entry to the list named in the message by hand.",
@@ -507,12 +495,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0073: {
     title: "A command has no such subcommand",
-    messages: [
-      'Unknown command "hamur seo<command>"; use audit',
-      'Unknown command "hamur module<sub>"; use add or search',
-      'Unknown command "hamur i18n<command>"; use extract',
-      'Unknown command "hamur task<command>"; use list, run, failed or retry',
-    ],
+    message: 'Unknown command "hamur {group}{sub}"; use {commands}',
     usage: true,
     cause: "A command that has subcommands got one it does not know.",
     fix: "Use a subcommand the message lists.",
@@ -641,13 +624,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0093: {
     title: "The preview archive cannot be read",
-    messages: ['Cannot read archive "<file>": <error>', 'Cannot read archive "<file>": <value>'],
+    message: 'Cannot read archive "{file}": {reason}',
     cause: "The archive given to `hamur preview` cannot be opened or unpacked. The message ends with the reason.",
     fix: "Check that the file is a `.tar.gz` made with `hamur build --archive`.",
   },
   HAMUR_E0094: {
     title: "The preview archive holds an unsafe path",
-    messages: ['Archive "<file>" has an unsafe path "<value>"', 'Archive "<file>" has an unsafe path "<name>"'],
+    message: 'Archive "{file}" has an unsafe path {value}',
     cause: "A path in the preview archive is absolute or leaves the folder with `..`. The archive is refused.",
     fix: "Build the archive again with `hamur build --archive`.",
   },
@@ -689,14 +672,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0101: {
     title: "--port is not a port number",
-    messages: ["Invalid port: <values>", "Invalid --port: <values>"],
+    message: "Invalid {flag}: {value}",
     usage: true,
     cause: "The value of `--port` is not an integer from 0 to 65535.",
     fix: "Pass a port number.",
   },
   HAMUR_E0102: {
     title: "The command needs a module that is not installed",
-    messages: ["hamur i18n needs @hamur/i18n (bun add @hamur/i18n, then add it to modules)"],
+    message: "hamur {command} needs {package} (bun add {package}, then add it to modules)",
     cause: "`hamur i18n` runs code of `@hamur/i18n`, which cannot be resolved from the app.",
     fix: "Install `@hamur/i18n` and add it to `modules`.",
   },
@@ -729,10 +712,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0107: {
     title: "hamur warm has no valid origin",
-    messages: [
-      "hamur warm needs an origin such as https://example.com (got <value>)",
-      "hamur warm needs an origin such as https://example.com",
-    ],
+    message: "hamur warm needs an origin such as https://example.com{got}",
     usage: true,
     cause: "`hamur warm` is run without an origin, or the origin is not a URL.",
     fix: "Pass an origin such as `https://example.com`.",
@@ -796,7 +776,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0117: {
     title: "hamur has no such version",
-    messages: ['hamur has no version "<version>"', 'hamur has no version "<wanted>"'],
+    message: 'hamur has no version "{version}"',
     cause: "The version given to `hamur upgrade --to` is not published.",
     fix: "Use a version the registry has.",
   },
@@ -853,34 +833,26 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0126: {
     title: "The root has no package.json",
-    messages: ["No package.json in <root>", "No package.json in <rootDir>"],
+    message: "No package.json in {root}",
     cause: "The root has no `package.json`. `hamur module add` and `hamur upgrade` change it.",
     fix: "Run the command in the app's folder, or pass the folder.",
   },
   HAMUR_E0127: {
     title: "The app's package.json is not valid JSON",
-    messages: ["<manifestFile> is not valid JSON: <error>", "<file> is not valid JSON: <error>"],
+    message: "{file} holds invalid JSON: {error}",
     cause: "The `package.json` of the app is not valid JSON. The message ends with the parser's reason.",
     fix: "Fix the file.",
   },
   HAMUR_E0128: {
     title: "The package manager is not on PATH",
-    messages: [
-      "Install failed: <manager> is not on PATH; run <command>",
-      "Install failed: <manager> is not on PATH; the app was written, run <manager> install",
-      "Install failed: <manager> is not on PATH; package.json was changed, run <command>",
-    ],
+    message: "Install failed: {manager} is not on PATH; {state}run {command}",
     cause:
       "The package manager the command runs to install packages (`bun`, `npm`, `pnpm` or `yarn`) is not on `PATH`. The files were already written.",
     fix: "Install the package manager, or run the install command the message names.",
   },
   HAMUR_E0129: {
     title: "The package install exits with an error",
-    messages: [
-      "Install failed: <command> exited with <code>",
-      "Install failed: <manager> install exited with <code>; the app was written, run it yourself",
-      "Install failed: <command> exited with <code>; package.json was changed, run it again",
-    ],
+    message: "Install failed: {command} exited with {code}{then}",
     cause: "The package manager exited with an error. The files were already written.",
     fix: "Run the install command yourself and read its error.",
   },
@@ -919,10 +891,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0135: {
     title: "The registry answers with no package document",
-    messages: [
-      "<registry> did not answer with a package for hamur",
-      "<registry> did not answer with a package for <name>",
-    ],
+    message: "{registry} did not answer with a package for {name}",
     cause: "The registry answered, but not with a package document for the package.",
     fix: "Check the registry URL (`npm_config_registry`).",
   },
@@ -991,7 +960,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0145: {
     title: "A template cannot be downloaded",
-    messages: ["<download>: <value>", "Cannot download <release>: <value>"],
+    message: "Cannot download {what}: {detail}",
     cause: "`hamur init` could not download a template or the starter release. The message ends with the reason.",
     fix: "Check the network, the spec and the token, then run the command again.",
   },
@@ -1079,10 +1048,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0159: {
     title: "The CLI would write through a symbolic link",
-    messages: [
-      "<at> in <dir> is a symbolic link; hamur init does not write through links",
-      "<posix> is a symbolic link; hamur add does not write through links",
-    ],
+    message: "{path} is a symbolic link; hamur {command} does not write through links",
     cause: "A path the command would write is a symbolic link, and the command does not write through links.",
     fix: "Remove the link, or write the file in another place.",
   },
@@ -1167,10 +1133,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0172: {
     title: "hamur add is given an invalid name",
-    messages: [
-      'Invalid name "<name>"; use letters, digits and _ - . [ ] ( ) @ separated by "/"',
-      'Invalid name "<name>"; the last segment must make an export name that starts with a letter and is not a reserved word',
-    ],
+    message: 'Invalid name "{name}"; {rule}',
     usage: true,
     cause:
       "The name given to `hamur add` has a character other than letters, digits and `_ - . [ ] ( ) @`, separated by `/`, or its last segment does not make an export name that starts with a letter.",
@@ -1214,11 +1177,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0178: {
     title: "hamur add has no such template",
-    messages: [
-      'Unknown template "<template>"; to add a module run hamur module add <template>',
-      'Unknown template "<template>"; use one of: <TEMPLATES>',
-      'Unknown template "tool"; set experimental.webmcp to add tools',
-    ],
+    message: 'Unknown template "{template}"; {hint}',
     usage: true,
     cause:
       "The template name given to `hamur add` is not one of its templates. The message names the templates, or says to use `hamur module add`.",
@@ -1257,10 +1216,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0184: {
     title: "hamur add finds no config file to edit",
-    messages: [
-      'No hamur.config.ts; add "<listEdit>" to <listEdit> yourself',
-      'No hamur.config.ts; import <name> from "<file>" and list it in modules yourself',
-    ],
+    message: "No hamur.config.ts; {action} yourself",
     cause: "`hamur add` would add the new file to a list in `hamur.config.ts`, and there is no config file.",
     fix: "Create `hamur.config.ts`, or add the entry yourself.",
   },
@@ -1273,12 +1229,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0186: {
     title: "hamur cleanup refuses to remove a folder",
-    messages: [
-      "Refusing to remove <dir>: it is the root directory",
-      "Refusing to remove <dir>: it is outside <rootDir>",
-      "Refusing to remove <shown>: it holds <shown>",
-      "Refusing to remove <shown>: hamur dev runs there (pid <pid>); run hamur dev stop",
-    ],
+    message: "Refusing to remove {dir}: {reason}",
     cause:
       "`hamur cleanup` refuses to remove a folder that is the root, is outside the root, holds a file the app keeps, or is the build directory of a `hamur dev` that runs.",
     fix: "Do not set a folder of the config (output, build, cache) to such a path; stop the dev server with `hamur dev stop` first.",
@@ -1311,23 +1262,20 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W0191: {
     title: "The config sets an unknown experimental or future flag",
-    messages: ['Unknown <name> key "<key>"<listKnown>'],
+    message: 'Unknown {name} key "{key}"{hint}',
     cause: "`experimental` or `future` has a key Hamur does not know. It has no effect.",
     fix: "Fix the spelling, or remove the key. The message names the closest known key.",
   },
   HAMUR_W0192: {
     title: "server.csp.directives names no CSP directive",
-    messages: ['server.csp.directives["<name>"] is not a CSP directive; it is sent as written'],
+    message: "server.csp.directives[{name}] is not a CSP directive; it is sent as written",
     cause:
       "A name under `server.csp.directives` looks like a CSP directive, but is not one Hamur knows. It is sent as written.",
     fix: "Fix the name, or leave it if you mean a directive of a newer standard.",
   },
   HAMUR_W0193: {
     title: "A runtimeConfig key shares the env name of a Hamur setting",
-    messages: [
-      "runtimeConfig.<key> shares HAMUR_<envName> with <owner>; rename it",
-      "runtimeConfig.app.<key> shares HAMUR_APP_<envName> with app.<key>; rename it",
-    ],
+    message: "runtimeConfig.{key} shares HAMUR_{envName} with {owner}; rename it",
     cause:
       "A `runtimeConfig` key has a name that the environment variable of a Hamur setting is also named after, so `HAMUR_<KEY>` would set both.",
     fix: "Rename the `runtimeConfig` key.",
@@ -1335,41 +1283,38 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W0194: {
     title: "A route rule's stream: true has no effect",
-    messages: [
-      'routeRules["<pattern>"].stream: true has no effect: the path is prerendered, and a prerendered page is written whole',
-      'routeRules["<pattern>"].stream: true has no effect: the path is cached by isr, swr or cache, and a cached answer is buffered',
-    ],
+    message: "routeRules[{pattern}].stream: true has no effect: {reason}{from}",
     cause:
       "A route rule sets `stream: true` for a path that is prerendered or cached by `isr`, `swr` or `cache`. Such an answer is written or stored whole.",
     fix: "Remove `stream: true`, or remove the rule key that buffers the path.",
   },
   HAMUR_W0195: {
     title: "The config's hooks name an unknown hook",
-    messages: ['Unknown hook "<name>"<hint>'],
+    message: 'Unknown hook "{name}"{hint}',
     cause: "A name under `hooks` is not a hook of the core or of a loaded module. It never runs.",
     fix: "Fix the name. The message names the closest known hook.",
   },
   HAMUR_W0196: {
     title: "The config has an unknown key",
-    messages: ['Unknown config key "<key>"<hint>'],
+    message: 'Unknown config key "{key}"{hint}',
     cause: "A key of the config is not one Hamur or a loaded module knows.",
     fix: "Fix the spelling or remove the key. The message names the closest known key.",
   },
   HAMUR_W0197: {
     title: "app.keepalive is set in an html app",
-    messages: ["app.keepalive has no effect in html apps (no component state)"],
+    message: "app.keepalive has no effect in html apps (no component state)",
     cause: "`app.keepalive` is set in an app that uses the `html` adapter, which has no component state to keep.",
     fix: "Remove `app.keepalive`.",
   },
   HAMUR_W0198: {
     title: "hamur cleanup cannot load the config and cleans the default directories",
-    messages: ["Config not loaded (<error>); cleaning the default directories"],
+    message: "Config not loaded ({error}); cleaning the default directories",
     cause: "`hamur cleanup` could not load the config, so it cleans the default folders. The message holds the error.",
     fix: "Fix the config error, then run the command again, if you use a non-default output folder.",
   },
   HAMUR_E0199: {
     title: "hamur migrate has no source it reads",
-    messages: ["hamur migrate needs a source: <sources>", 'Unknown source "<from>"; hamur migrate reads <sources>'],
+    message: "hamur migrate needs a source it reads{given}: {sources}",
     usage: true,
     cause:
       "`hamur migrate` takes the framework the app comes from as its first argument, and it was missing or is not one the command reads.",
@@ -1383,20 +1328,15 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0201: {
     title: "hamur migrate does not recognise the app",
-    messages: [
-      '<dir> has no <config>.* and no "<package>" in package.json; is it a <name> app?',
-      '<dir> has no "@qwik.dev/router" in package.json; is it a Qwik Router app?',
-      "<dir> is a Qwik 1 app (@builder.io/qwik-city); move it to Qwik 2 first with bunx @qwik.dev/core@2.0.0-rc.6 migrate-v2, then run hamur migrate qwik-city again",
-    ],
+    message: "{dir} has no {missing} in package.json; is it {article} {name} app?",
     cause:
-      "The folder has neither the source framework's config file nor its package in `dependencies` or `devDependencies`, so it is not taken for an app of that framework; for `qwik-city` it has no `@qwik.dev/router`, or it has `@builder.io/qwik-city`, which is Qwik 1.",
-    fix: "Point `dir` at the app's root, the folder that holds `nuxt.config.ts`, `next.config.ts` or `package.json`; a Qwik 1 app runs `bunx @qwik.dev/core@2.0.0-rc.6 migrate-v2` first.",
+      "The folder has neither the source framework's config file nor its package in `dependencies` or `devDependencies`, so it is not taken for an app of that framework; for `qwik-city` it has no `@qwik.dev/router`.",
+    fix: "Point `dir` at the app's root, the folder that holds `nuxt.config.ts`, `next.config.ts` or `package.json`.",
   },
   HAMUR_E0202: {
     title: "vue-tsc or svelte-check meets TypeScript 7",
-    messages: [
-      'hamur typecheck: <checker> cannot run with typescript <version> (it loads typescript/lib/tsc.js, which TypeScript 7 does not ship); set "typescript": "~6.0.3" in devDependencies and run bun install',
-    ],
+    message:
+      'hamur typecheck: {checker} cannot run with typescript {version} ({reason}); set "typescript": "~6.0.3" in devDependencies and run bun install',
     cause:
       "The app's `typescript` is version 7 or later, and `vue-tsc` and `svelte-check` load `typescript/lib/tsc.js`, which TypeScript 7 does not ship.",
     fix: 'Set `"typescript": "~6.0.3"` in `devDependencies` and run `bun install`.',
@@ -1432,10 +1372,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0207: {
     title: "A file changed while hamur migrate wrote",
-    messages: [
-      "<file> changed while hamur migrate ran; stopped after <n> of <m> files, run it again",
-      "<file> changed while hamur upgrade ran; stopped after <n> of <m> files, run it again",
-    ],
+    message: "{file} changed while hamur {command} ran; stopped after {written} of {total} files, run it again",
     cause:
       "A file `--write` read was changed, or a file it was to create appeared, before the command wrote it. The files before it are written, the rest are not.",
     fix: "Run the command again; it reads the files as they are now.",
@@ -1490,7 +1427,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W0215: {
     title: "hamur upgrade --fix cannot load the config and reads the default directories",
-    messages: ["Config not loaded (<error>); fixing app, server, shared and modules"],
+    message: "Config not loaded ({error}); fixing app, server, shared and modules",
     cause:
       "The config does not load, so `srcDir` and `serverDir` are not known; `hamur upgrade --fix` reads `app`, `server`, `shared` and `modules` of the app's folder.",
     fix: "Fix the config error the message shows; a moved `srcDir` or `serverDir` is read only once the config loads.",
@@ -1525,9 +1462,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0220: {
     title: "A modules entry is a string",
-    messages: [
-      'modules[<index>] is "<specifier>", a string; import the module and list it: import <name> from "<specifier>"',
-    ],
+    message: "{at} is {value}, a string; import the module and list it: import {name} from {value}",
     cause:
       "An entry of `modules`, or the first item of a `[module, options]` pair, is a module specifier written as a string. `modules` takes the imported module, so TypeScript checks it in the editor and types its options.",
     fix: 'Import the module at the top of `hamur.config.ts` with the line the message shows, and list the imported name in `modules` in place of the string, as in `modules: [db, [sitemap, { hostname: "https://example.com" }]]`.',
@@ -1542,49 +1477,36 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0222: {
     title: "An extends entry is not a string",
-    messages: [
-      "extends[<index>] takes a path or a package name; [entry, options] was removed",
-      "extends[<index>] takes a path or a package name",
-    ],
+    message: "extends[{index}] takes a path or a package name{removed}",
     cause:
       "An entry of `extends` is not a string. An entry is a folder relative to the config or an installed package's name; the `[entry, { auth, install }]` form of remote layers was removed.",
     fix: "Write the entry as a string. For a layer from git or a tarball, add it as a dependency and list its package name.",
   },
   HAMUR_E0223: {
     title: "hamur down or hamur up without server.maintenance",
-    messages: [
-      "hamur down needs server.maintenance in hamur.config.ts; the built server does not read the flag otherwise",
-      "hamur up needs server.maintenance in hamur.config.ts; the built server does not read the flag otherwise",
-    ],
+    message:
+      "hamur {command} needs server.maintenance in hamur.config.ts; the built server does not read the flag otherwise",
     cause:
       "`hamur down` or `hamur up` runs for an app whose config does not set `server.maintenance`. The built server does not read the flag then, so it would change nothing.",
     fix: "Set `server.maintenance: true` in `hamur.config.ts` and deploy before running the command.",
   },
   HAMUR_E0224: {
     title: "hamur down --secret is not a valid secret",
-    messages: ["hamur down --secret must be 16 to 128 characters of A-Z, a-z, 0-9, - and _"],
+    message: HAMUR_E0224,
     usage: true,
     cause: "The secret of `--secret` is shorter than 16 or longer than 128 characters, or holds another character.",
     fix: "Pass a secret of 16 to 128 characters of `A-Z a-z 0-9 - _`.",
   },
   HAMUR_E0225: {
     title: "hamur down or hamur up --url cannot call the task endpoint",
-    messages: [
-      'hamur down --url needs the token: tasks.http.token reads env "<name>", which is not set here',
-      "hamur down --url needs tasks.http in hamur.config.ts; the deployed server serves the task endpoint only with it",
-    ],
+    message: "hamur {command} --url needs {need}",
     cause:
       "`--url` runs the task through `tasks.http` of the deployed app, which needs the bearer token. The config has no `tasks.http`, or the env variable its token reads is not set in this shell.",
     fix: 'Set `tasks.http.token` to `env("NAME")` in the config, and export the same variable here.',
   },
   HAMUR_E0226: {
     title: "A hamur down option is invalid",
-    messages: [
-      "hamur down --retry-after must be a positive whole number of seconds",
-      'hamur down --allow must be an IP address or a CIDR range (got "<value>")',
-      "hamur down --allow must be a list of addresses",
-      "hamur down --message must be text",
-    ],
+    message: HAMUR_E0226,
     usage: true,
     cause:
       "`--retry-after` is not a positive whole number, or an `--allow` value is not an IP address or a CIDR range.",
@@ -1600,7 +1522,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0228: {
     title: "hamur task failed or retry runs without the db queue",
-    messages: ['hamur task <command> needs tasks.queue: { driver: "db" } in hamur.config.ts'],
+    message: 'hamur task {command} needs tasks.queue: {{ driver: "db" }} in hamur.config.ts',
     cause:
       '`hamur task failed` and `hamur task retry` read the table of the durable queue, and `tasks.queue` is not `{ driver: "db" }`.',
     fix: 'Set `tasks: { queue: { driver: "db" } }` in `hamur.config.ts`, with `@hamur/db` in `modules`.',
@@ -1643,17 +1565,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0234: {
     title: "A command does not take a flag",
-    messages: [
-      "Unknown option <flag> for hamur <command>; run hamur <command> --help for its flags",
-      "Unknown option <flag>; run hamur --help",
-    ],
+    message: "Unknown option {flag}{scope}; run hamur {help}",
     usage: true,
     cause: "A flag is not one the command takes.",
     fix: "Remove the flag, or use the one `--help` lists.",
   },
   HAMUR_E0235: {
     title: "A flag that takes no value is given one",
-    messages: ['<flag> takes no value (got "<value>")'],
+    message: "Option {flag} takes no value (got {value})",
     usage: true,
     cause: "A switch such as `--force` is written `--force=yes`.",
     fix: "Write the flag alone.",
@@ -1667,16 +1586,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W0237: {
     title: "HAMUR_FORMAT names no output format",
-    messages: ['HAMUR_FORMAT "<value>" is not a format; use text, agent, json, jsonl or github'],
+    message: "HAMUR_FORMAT {value} is not a format; use text, agent, json, jsonl or github",
     cause: "The environment sets `HAMUR_FORMAT` to a value Hamur does not print, so the reader decides the format.",
     fix: "Set it to one of the five formats, or unset it.",
   },
   HAMUR_E0238: {
     title: "--json is replaced by --format json",
-    messages: [
-      "--json is replaced by --format json",
-      "--json is replaced by --format json; every build writes .output/report.json",
-    ],
+    message: "--json is replaced by --format json{note}",
     usage: true,
     cause: "A script or an old guide passes `--json`, which Hamur no longer has.",
     fix: "Pass `--format json`; for the route report, read `.output/report.json`.",
@@ -1690,67 +1606,67 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W0240: {
     title: "A prerendered page has no title",
-    messages: ["<path> has no <title>"],
+    message: "{path} has no <title>",
     cause: "The page's HTML has no `<title>`, or an empty one.",
     fix: "Give the page a title with `useHead({ title })`, or a default with `app.head.title` in `hamur.config.ts`.",
   },
   HAMUR_W0241: {
     title: "A prerendered page has no meta description",
-    messages: ["<path> has no meta description"],
+    message: "{path} has no meta description",
     cause: 'The page\'s HTML has no `<meta name="description">` with content.',
     fix: 'Add one with `useHead({ meta: [{ name: "description", content }] })`.',
   },
   HAMUR_W0242: {
     title: "Two prerendered pages share a title",
-    messages: ['duplicate title "<title>" on <paths>'],
+    message: 'duplicate title "{title}" on {paths}',
     cause: "Search results cannot tell the pages apart when their titles are the same.",
     fix: "Give each page its own title.",
   },
   HAMUR_W0243: {
     title: "Two prerendered pages share a description",
-    messages: ['duplicate description "<description>" on <paths>'],
+    message: 'duplicate description "{description}" on {paths}',
     cause: "The pages show the same text under their titles in search results.",
     fix: "Write a description for each page.",
   },
   HAMUR_W0244: {
     title: "A meta description is too short or too long",
-    messages: ["<path> description is <n> characters; keep it between 50 and 160"],
+    message: "{path} description is {n} characters; keep it between 50 and 160",
     cause: "Search engines cut a description over 160 characters and may replace one under 50.",
     fix: "Write a description of 50 to 160 characters.",
   },
   HAMUR_W0245: {
     title: "A prerendered page has no html lang",
-    messages: ["<path> has no <html lang>"],
+    message: "{path} has no <html lang>",
     cause: "The `<html>` element has no `lang`, so screen readers and translators guess the language.",
     fix: "Set it with `useHead({ htmlAttrs: { lang } })`, or `app.head.htmlAttrs.lang` in `hamur.config.ts`.",
   },
   HAMUR_W0246: {
     title: "A prerendered page has no canonical link",
-    messages: ["<path> has no canonical link"],
+    message: "{path} has no canonical link",
     cause: 'Without `<link rel="canonical">` a page reached by several URLs is indexed more than once.',
     fix: "Set `site.url` in `hamur.config.ts`; every page then gets its canonical link.",
   },
   HAMUR_W0247: {
     title: "An image has no alt text",
-    messages: ['<path>: <img src="<src>"> has no alt'],
+    message: '{path}: <img src="{src}"> has no alt',
     cause: "An `<img>` has no `alt` attribute, so a screen reader reads its file name.",
     fix: 'Give the image an `alt` that says what it shows, or `alt=""` when it is decoration.',
   },
   HAMUR_W0248: {
     title: "A page does not have one h1",
-    messages: ["<path> has <n> <h1> elements; a page has one"],
+    message: "{path} has {n} <h1> elements; a page has one",
     cause: "The page has no `<h1>`, or more than one, so its main heading is not clear.",
     fix: "Keep one `<h1>` per page and use `<h2>` and lower for the rest.",
   },
   HAMUR_W0249: {
     title: "A noindex page is listed in the sitemap",
-    messages: ["<path> is noindex and listed in sitemap.xml"],
+    message: "{path} is noindex and listed in sitemap.xml",
     cause: "The robots meta says `noindex` and `sitemap.xml` asks search engines to index the page.",
     fix: "Remove the page from the sitemap, or remove `noindex`.",
   },
   HAMUR_W0250: {
     title: "npm search is unavailable",
-    messages: ["npm search unavailable: <reason>"],
+    message: "npm search unavailable: {reason}",
     cause: "`hamur module search` could not read the registry's search; the first-party list is still printed.",
     fix: "Check the network and the registry in `.npmrc`, then run it again.",
   },
@@ -1763,13 +1679,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0252: {
     title: "An option of server.graphql has the wrong type",
-    messages: [
-      "server.graphql must be true, false or an object",
-      "server.graphql.<option> must be a boolean",
-      "server.graphql.limits must be an object",
-      "server.graphql.cost must be an object of schema coordinate to cost",
-      "server.graphql.cache must be an object",
-    ],
+    message: "{path} must be {expected}",
     cause: "`server.graphql`, or one of its options, is not the type the option takes.",
     fix: "Give the option the type the message names in `hamur.config.ts`.",
   },
@@ -1787,14 +1697,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0255: {
     title: "A value of server.graphql is out of range",
-    messages: [
-      'server.graphql.documents must be "any" or "trusted"; got <value>',
-      "server.graphql.limits.<limit> must be a positive integer or false; got <value>",
-      "server.graphql.limits.<limit> must be a positive integer; got <value>",
-      "server.graphql.cost[<coordinate>] must be a number of 0 or more; got <value>",
-      "server.graphql.cache.documents must be an integer of 0 or more; got <value>",
-      "server.graphql.heartbeat must be false or an integer from 0 to 2147483647 milliseconds; got <value>",
-    ],
+    message: "{path} must be {expected}; got {value}",
     cause:
       "The type is right but the value is not one the option takes: an unknown `documents` mode, a limit that is not a positive integer, a negative cost, a bad cache size or heartbeat.",
     fix: "Change the value to one the message allows.",
@@ -1814,29 +1717,30 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0258: {
     title: "A package added with hamur module add has no default export",
-    messages: [
-      "<package> has no default export, so it is not a module and hamur.config.ts is unchanged",
-      "<package> has no default export, so it is not a module and hamur.config.ts is unchanged; it is installed, remove it with your package manager if you do not need it",
-    ],
+    message: "{package} has no default export, so it is not a module and hamur.config.ts is unchanged{removal}",
     cause:
       "`hamur module add` lists a package in `modules` as its default export, and this package has none. It has only named exports or subpath exports.",
     fix: "Import what the package exports where you use it. Add a local file or a package that has a default module export to `modules`.",
   },
   HAMUR_W0259: {
     title: "A route rule has an unknown key",
-    messages: [
-      'Unknown route rule key "<key>" in <rule><hint>',
-      'Unknown route rule key "<key>" in <rule><hint> (from meta.rules of <file>)',
-    ],
+    message: 'Unknown route rule key "{key}" in {rule}{hint}{from}',
     cause:
       "A key of a route rule in `routeRules`, `addRouteRules` or a page's `meta.rules` is neither one of Hamur's rule keys nor a key an installed module declares in its `routeRuleKeys`. The rule keeps it, and `getRouteRules` returns it, but nothing in Hamur reads it.",
     fix: "Fix the spelling, install the module that declares the key, or remove it. The message names the closest known key.",
   },
-  HAMUR_W0260: {
+  HAMUR_E0260: {
+    title: "hamur migrate refuses a Qwik 1 app",
+    message:
+      "{dir} is a Qwik 1 app (@builder.io/qwik-city); move it to Qwik 2 first with {command}, then run hamur migrate qwik-city again",
+    cause:
+      "The folder has `@builder.io/qwik-city` in `dependencies` or `devDependencies`, which is Qwik 1; `hamur migrate qwik-city` reads Qwik 2.",
+    fix: "Run `bunx @qwik.dev/core@2.0.0-rc.6 migrate-v2` in the app, then run `hamur migrate qwik-city` again.",
+  },
+  HAMUR_W0261: {
     title: "server.csp.directives connect-src does not allow the CDN",
-    messages: [
-      'server.csp.directives["connect-src"] does not allow <origin>, the origin of app.cdnURL: the client reads the chunk graph from there with fetch, and a blocked read reloads the page',
-    ],
+    message:
+      'server.csp.directives["connect-src"] does not allow {origin}, the origin of app.cdnURL: the client reads the chunk graph from there with fetch, and a blocked read reloads the page',
     cause:
       "`app.cdnURL` serves the client files, and the client reads the chunk graph's JSON file from there with `fetch`, which `connect-src` governs. Hamur adds the CDN's origin to a `connect-src` it makes, never to one the app writes.",
     fix: 'Add the origin of `app.cdnURL` to `server.csp.directives["connect-src"]`.',

@@ -17,7 +17,7 @@ export function outDir(): string {
 const require = createRequire(import.meta.url)
 
 export const FONTS = [
-  { name: 'Paper Mono', data: readFileSync(join(ROOT, 'public/fonts/paper-mono.woff2')) },
+  { name: 'Paper Mono', data: readFileSync(join(ROOT, 'app/assets/paper-mono.woff2')) },
   {
     name: 'Inter Variable',
     data: readFileSync(

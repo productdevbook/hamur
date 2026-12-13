@@ -19,6 +19,8 @@ import { activation, detach, setHidden } from "hamur/adapter"
 import type { KeepAliveBase } from "./keepalive.ts"
 import { withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
+import { HAMUR_E4202 } from "hamur/diagnostics/adapter-svelte/HAMUR_E4202"
+import { HAMUR_E4203 } from "hamur/diagnostics/adapter-svelte/HAMUR_E4203"
 
 export interface NavigationSource {
   get(): NavigationState
@@ -75,8 +77,7 @@ export function nextId(ids: Ids): string {
 }
 
 export function detachedHref(to: string | RouteLocation): string {
-  if (typeof to !== "string")
-    throw new DiagnosticError("HAMUR_E4202", `Link to the route "${to.name}" must be rendered inside a Hamur app`)
+  if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4202, { name: `Link to the route "${to.name}"` })
   return withBase(to, "/")
 }
 
@@ -203,11 +204,7 @@ export function islandSource(
   kept: { slot?: ReturnType<typeof slotSnippet> } = {},
 ): Source<AppState> {
   const href = (to: string | RouteLocation) => {
-    if (typeof to !== "string")
-      throw new DiagnosticError(
-        "HAMUR_E4203",
-        `Link to the route "${to.name}" cannot render in an island; give it a path`,
-      )
+    if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4203, { name: to.name })
     return withBase(to, ctx.baseURL)
   }
   const slot = ctx.slots?.default
@@ -233,6 +230,6 @@ export function islandSource(
 
 export function useAppState(name: string): () => AppState {
   const source = getContext<Source<AppState> | undefined>(APP_KEY)
-  if (!source) requireApp(name, "HAMUR_E4202")
+  if (!source) requireApp(name, HAMUR_E4202)
   return track(source)
 }

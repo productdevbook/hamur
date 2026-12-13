@@ -326,7 +326,7 @@ function orderOf(roots: Loaded[], skip: (loaded: Loaded) => boolean): Loaded[] {
     if (at >= 0)
       throw new DiagnosticError(
         "HAMUR_E1293",
-        `Modules depend on each other: ${[...stack.slice(at), loaded].map((m) => m.label).join(" → ")}`,
+        diagnostic("HAMUR_E1293", { cycle: [...stack.slice(at), loaded].map((m) => m.label).join(" → ") }),
       )
     stack.push(loaded)
     for (const link of loaded.links ?? []) visit(link.target)
@@ -371,12 +371,25 @@ function checkVersions(loaded: Loaded): void {
       log.warn(
         diagnostic(
           "HAMUR_W1234",
-          `Module "${loaded.label}" needs "${key}" ${dep.version}; "${key}" has no meta.version or package version`,
+          diagnostic("HAMUR_W1234", {
+            module: loaded.label,
+            key,
+            range: dep.version,
+            state: `"${key}" has no meta.version or package version`,
+          }),
         ),
       )
     else if (!Bun.semver.satisfies(target.version, dep.version))
       log.warn(
-        diagnostic("HAMUR_W1234", `Module "${loaded.label}" needs "${key}" ${dep.version}; found ${target.version}`),
+        diagnostic(
+          "HAMUR_W1234",
+          diagnostic("HAMUR_W1234", {
+            module: loaded.label,
+            key,
+            range: dep.version,
+            state: `found ${target.version}`,
+          }),
+        ),
       )
   }
 }

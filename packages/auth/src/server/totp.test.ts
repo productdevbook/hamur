@@ -28,7 +28,7 @@ describe("the session mount is checked at the first call", () => {
     const error = await failure(verifyTotp(event("/2fa"), SEED, "000000"))
     expect((error as Error).message).toBe(
       diagnostic(
-        "HAMUR_E5103",
+        "HAMUR_E5122",
         "@hamur/auth: verifyTotp needs the session storage mount for single-use TOTP codes; set storage.session",
       ),
     )

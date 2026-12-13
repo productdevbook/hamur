@@ -12,11 +12,12 @@ each kind of thing moves, what has moved, and how the rest splits into parts tha
     (`app/web-examples.ts`);
   - the play store `app/play.ts` and each library's `app/islands/<library>/_play.ts`, and `app/play-marks.ts`, which finds
     the marks in an example's source;
-  - `app/examples.ts`: every example by library and file name, each loaded when a page renders it, and its source (`?raw`);
   - `app/all-examples.ts`: every example as an island, imported up front, for the html showcase, whose pages render in one
     synchronous call;
   - files whose name starts with `_` (`_play.ts`, Svelte's `_ToastList.svelte`) are helpers, not islands and not examples;
-  - `app/examples.css`, made global by `app/plugins/examples-css.ts`;
+  - `app/styles/`: the examples' CSS. `base.css` holds what most examples share; each other file, `<File>.css`, is the CSS of the
+    docs page whose example file is `<File>` (its own examples and the ones hosted on it) and of no other page. A rule that the
+    examples of more than forty pages use is in `base.css`. `app/examples.css` imports them all, for the showcase (`ui-showcase/app/plugins/examples-css.ts`);
   - the API in `server/` (its door is `server/index.ts`) and the D1 migrations in `migrations/`.
 - `apps/ui` is the site: framework `react`, preset `cloudflare`, `experimental.islandLibraries: ["vue", "svelte", "solid", "angular", "html"]`, `experimental.mcp`.
   It takes the API with `export { … } from "#server/ui-examples"` in `server/index.ts`. Its `wrangler.jsonc` keeps the name, the
@@ -24,9 +25,13 @@ each kind of thing moves, what has moved, and how the rest splits into parts tha
 - `apps/ui-showcase` is an html app on the same layer with every library as islands, web included: `/` shows every example, `/<library>/<File>`
   one alone. It has no deploy; its `wrangler.jsonc` is for a local preview.
 
-React examples are plain components of the site (React is its framework); the other four are islands. `app/lib/examples.ts` loads
-each with `React.lazy`, so the server renders it in place and the browser loads only the island references a page shows. `components/Stage.tsx` renders one example in all five libraries on the server and shows the one of the
-framework tab; a hidden library hydrates when its tab shows it (`on="visible"`).
+React examples are plain components of the site (React is its framework); the other four are islands. `virtual:docs/examples`
+(`app/lib/docs-vite.ts`) gives each docs page a module of its own examples and their stylesheet, and `virtual:docs/sources/<page>` holds
+their source as written, so a page loads its own examples only. `app/lib/examples.ts` loads each example with `React.lazy`, so the server
+renders it in place and the browser loads only the island references a page shows. `components/Stage.tsx` renders one example, in the
+library of the framework tab: the server renders React's (a prerendered page cannot know the address's `?framework=`), and choosing
+another tab mounts that library's example in its place (an island hydrates when it shows, `on="visible"`). The site loads
+`styles/base.css` with every page; a docs, Compare or home page links its examples' stylesheet itself (`useHead`).
 
 ## How each thing moves
 
@@ -62,7 +67,8 @@ that takes its container as a prop (`CompareDialog`) takes the element's `id` (`
 `document.getElementById` when it opens; the page gives its tile's popup box an id. The site's Compare page passes the element
 through the play store instead, which no serializer sees.
 
-**A style.** The examples' stylesheet is the layer's `app/examples.css` (global through the layer plugin); the site's own CSS stays
+**A style.** An example's CSS goes in `app/styles/<File>.css` of the page that shows it (or `base.css` when most pages need it), and
+`app/examples.css` lists the file; `scripts/ui/examples-css.test.ts` fails when a page's examples miss a rule. The site's own CSS stays
 in `apps/ui/app` and is imported by the page or `app/app.tsx` as before.
 
 **An endpoint.** One `route()` branch of `apps/ui-showcase/worker/index.ts` becomes a handler in `apps/ui-examples/server/<topic>.ts`:

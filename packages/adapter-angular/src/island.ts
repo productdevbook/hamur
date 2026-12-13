@@ -24,6 +24,7 @@ import {
   renderIsland,
 } from "hamur/adapter"
 import type { IslandComponent, IslandOn } from "hamur/adapter"
+import { HAMUR_E4610 } from "hamur/diagnostics/adapter-angular/HAMUR_E4610"
 import { injectId } from "./client-parts.ts"
 import { HAMUR_APP, HAMUR_FAIL, onServer } from "./context.ts"
 
@@ -76,7 +77,7 @@ export class Island extends HostWriter implements OnChanges, OnInit {
 
   constructor() {
     super()
-    if (!this.app) throw new DiagnosticError("HAMUR_E4610", "Island must be rendered inside a Hamur app")
+    if (!this.app) throw new DiagnosticError(HAMUR_E4610, { name: "Island" })
   }
 
   ngOnChanges(): void {

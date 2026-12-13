@@ -305,7 +305,7 @@ test("an own connect-src that does not allow the origin of app.cdnURL warns, sin
     configWarnings({ app: { cdnURL }, server: { csp: { directives: { "connect-src": connect } } } } as never)
   expect(warned(["'self'", "https://api.test"])).toEqual([
     diagnostic(
-      "HAMUR_W0260",
+      "HAMUR_W0261",
       `server.csp.directives["connect-src"] does not allow https://cdn.test, the origin of app.cdnURL: the client reads the chunk graph from there with fetch, and a blocked read reloads the page`,
     ),
   ])

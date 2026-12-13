@@ -1,0 +1,105 @@
+
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--demo-thumb);
+  transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.6, 1);
+}
+.thumb[data-checked] {
+  background: var(--demo-on-accent);
+  transform: translateX(18px);
+}
+.slider-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--demo-text);
+  box-shadow: 0 0 0 1px var(--demo-border-strong);
+}
+.slider-thumb:has(:focus-visible) {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.slider-thumb[data-disabled] {
+  opacity: 0.5;
+}/* Angle Slider: a dial whose rim is the slider track, filled to the value; the thumb is Slider's. */
+.angle-slider {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.angle-slider-control {
+  width: 144px;
+  height: 144px;
+  margin: 9px;
+  border-radius: 50%;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.angle-slider-control::before {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(var(--demo-accent) var(--angle-slider-angle), var(--demo-track) 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 6px));
+  content: '';
+}
+.angle-slider-control[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.angle-slider-marker {
+  width: 2px;
+  height: 8px;
+  background: var(--demo-border-strong);
+  rotate: var(--angle-slider-marker-angle);
+  transform: translateY(18px);
+}
+.angle-slider-marker[data-filled] {
+  background: var(--demo-muted);
+}
+.angle-slider-indicator::before {
+  position: absolute;
+  top: 30px;
+  left: 50%;
+  width: 2px;
+  height: 14px;
+  translate: -50% 0;
+  background: var(--demo-accent);
+  content: '';
+}
+.angle-slider-value {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.angle-slider-thumb {
+  z-index: 1;
+}
+.angle-slider-field {
+  align-items: flex-start;
+}
+@media (forced-colors: active) {
+  .angle-slider-control::before,
+  .angle-slider-marker,
+  .angle-slider-indicator::before {
+    border: 1px solid CanvasText;
+  }
+}

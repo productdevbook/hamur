@@ -281,7 +281,10 @@ async function findEntities(
         const hint = suggest(type, [...schema.entityTypes.keys()])
         return new ScanError(
           "HAMUR_E1261",
-          `${sourceOf(type)} is not an entity type of the schema${hint ? ` (did you mean ${JSON.stringify(hint)}?)` : ""}`,
+          diagnostic("HAMUR_E1261", {
+            source: sourceOf(type),
+            hint: hint ? ` (did you mean ${JSON.stringify(hint)}?)` : "",
+          }),
           { at: shown },
         )
       })
@@ -299,11 +302,7 @@ async function findEntities(
     )
     return file
   }
-  if (hasPolicies)
-    throw new ScanError(
-      "HAMUR_E1263",
-      "server/policies has policies and no entities.ts; write server/policies/entities.ts with defineEntities({ principal, sources })",
-    )
+  if (hasPolicies) throw new ScanError("HAMUR_E1263", diagnostic("HAMUR_E1263", {}))
   return undefined
 }
 

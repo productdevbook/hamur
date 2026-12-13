@@ -1,0 +1,64 @@
+
+.clipboard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.clipboard-command {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  font-family: var(--demo-mono);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.clipboard-command::before {
+  margin-right: 8px;
+  color: var(--demo-muted);
+  content: '$';
+}
+.clipboard-label {
+  flex-basis: 100%;
+  font-size: 14px;
+  font-weight: 500;
+}
+.clipboard-input {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.clipboard-indicator {
+  display: inline-flex;
+}
+.clipboard-indicator-start {
+  margin-right: 8px;
+}
+.clipboard-indicator svg {
+  display: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.clipboard-indicator:not([data-copied], [data-failed]) .clipboard-icon-copy,
+.clipboard-indicator[data-copied] .clipboard-icon-copied,
+.clipboard-indicator[data-failed] .clipboard-icon-failed {
+  display: block;
+}
+.clipboard-indicator[data-failed] {
+  color: var(--demo-danger);
+}
+.scheduler-toolbar .button-square {
+  width: 32px;
+  padding: 0;
+}

@@ -195,7 +195,7 @@ for (const library of LIBRARIES) {
     if (library === "html") {
       test("useRoute() throws: the html adapter renders a component outside its page tree", async () => {
         expect(await (await app.fetch("/mail/task?template=Route")).text()).toBe(
-          diagnostic("HAMUR_E4501", "useRoute() must be called inside a Hamur app"),
+          diagnostic("HAMUR_E4501", "useRoute() must be used inside a Hamur app"),
         )
       })
     } else {

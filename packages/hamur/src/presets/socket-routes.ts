@@ -114,7 +114,13 @@ export function logIgnoredSocketOptions(routes: SocketRoute[]): void {
       buildLogger("hamur").warn(
         diagnostic(
           "HAMUR_W2052",
-          `websocket ${set.join(", ")} of ${path} (${label}) ${set.length === 1 ? "is" : "are"} ignored on the cloudflare preset: workerd decides ${set.length === 1 ? "it" : "them"}`,
+          diagnostic("HAMUR_W2052", {
+            options: set.join(", "),
+            path,
+            label,
+            are: set.length === 1 ? "is" : "are",
+            them: set.length === 1 ? "it" : "them",
+          }),
         ),
       )
   }

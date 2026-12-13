@@ -174,7 +174,7 @@ return <section data-hamur-p={mark}>…</section>
 
 ### `useId`
 
-`useId()` returns a string that is the same on the server and in hydration, for a `<label for>`/`<input id>` pair or an `aria-*` reference. Two calls give two ids. React and Preact re-export the library's `useId`, Vue re-exports `useId` of `vue`, Solid wraps `createUniqueId`; Svelte and html give `s-<n>`, counted in render order, and a lazy part in Svelte counts under one id of its parent (`s-<n>-<m>`). Call it where the component renders, not in an event handler. Svelte and html throw `useId() must be called inside a Hamur app` outside a render.
+`useId()` returns a string that is the same on the server and in hydration, for a `<label for>`/`<input id>` pair or an `aria-*` reference. Two calls give two ids. React and Preact re-export the library's `useId`, Vue re-exports `useId` of `vue`, Solid wraps `createUniqueId`; Svelte and html give `s-<n>`, counted in render order, and a lazy part in Svelte counts under one id of its parent (`s-<n>-<m>`). Call it where the component renders, not in an event handler. Svelte and html throw `useId() must be used inside a Hamur app` outside a render.
 
 |         | React    | Preact   | Vue      | Solid    | Svelte   | html     |
 | ------- | -------- | -------- | -------- | -------- | -------- | -------- |
@@ -1004,7 +1004,7 @@ function useLayout(): { name: string | false; props: Record<string, unknown> }
 
 ### `useMarkdownPage`
 
-`useMarkdownPage()` is the `markdownPage` of the Markdown or MDX page on screen, `{ frontmatter, headings, toc }`, for a layout or template that renders a table of contents. `headings` lists each heading as `{ depth, id, text }`, and `toc` nests those the `markdown.toc` depth keeps as `{ id, text, depth, children }`. It is `undefined` when the page is neither, and follows client navigations (html: the value at render). Outside an app it throws `useMarkdownPage() must be called inside a Hamur app`. A Markdown or MDX page sets it for the layout above it as for any component below; [Markdown](/markdown#mdx-imports) has a layout that renders it.
+`useMarkdownPage()` is the `markdownPage` of the Markdown or MDX page on screen, `{ frontmatter, headings, toc }`, for a layout or template that renders a table of contents. `headings` lists each heading as `{ depth, id, text }`, and `toc` nests those the `markdown.toc` depth keeps as `{ id, text, depth, children }`. It is `undefined` when the page is neither, and follows client navigations (html: the value at render). Outside an app it throws `useMarkdownPage() must be used inside a Hamur app`. A Markdown or MDX page sets it for the layout above it as for any component below; [Markdown](/markdown#mdx-imports) has a layout that renders it.
 
 ```ts
 function useMarkdownPage(): { frontmatter: Record<string, unknown>; headings: MdHeading[]; toc: TocLink[] } | undefined

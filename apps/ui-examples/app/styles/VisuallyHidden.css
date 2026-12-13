@@ -1,0 +1,56 @@
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--demo-text);
+  cursor: pointer;
+}
+.icon-button:hover {
+  background: var(--demo-hover);
+}
+.icon-button:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -1px;
+}
+
+.vh-frame {
+  position: relative;
+}
+.vh-row {
+  display: flex;
+  gap: 8px;
+}
+.vh-row .icon-button {
+  border: 1px solid var(--demo-border-strong);
+}
+.vh-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vh-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.vh-table th,
+.vh-table td {
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--demo-border);
+  text-align: start;
+}
+.vh-table th {
+  color: var(--demo-muted);
+  font-weight: 500;
+}

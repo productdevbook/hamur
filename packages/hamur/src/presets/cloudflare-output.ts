@@ -617,7 +617,11 @@ function keptHtmlHandling(hamur: HamurContext, given: unknown): string | undefin
   }
   const effect = Object.hasOwn(effects, given) ? effects[given] : undefined
   if (effect === undefined) return undefined
-  return `assets.html_handling ${JSON.stringify(given)} in the app's wrangler config makes Cloudflare ${effect}, while app.trailingSlash ${JSON.stringify(trailingSlash)} links to ${always ? "/about/" : "/about"}; the preset would write ${JSON.stringify(derived)}, so remove the key to get it`
+  return diagnostic("HAMUR_W2060", {
+    key: "html_handling",
+    value: JSON.stringify(given),
+    outcome: `in the app's wrangler config makes Cloudflare ${effect}, while app.trailingSlash ${JSON.stringify(trailingSlash)} links to ${always ? "/about/" : "/about"}; the preset would write ${JSON.stringify(derived)}, so remove the key to get it`,
+  })
 }
 
 /** Takes `assets.base_path` out of `given` when the output already has the files below `app.baseURL`, and says so. */
@@ -627,7 +631,11 @@ function dropBasePath(hamur: HamurContext, given: Record<string, unknown>): stri
   const path = JSON.stringify(given.base_path)
   delete given.base_path
   return [
-    `assets.base_path ${path} is left out: the public files are already below app.baseURL ${JSON.stringify(baseURL)}`,
+    diagnostic("HAMUR_W2060", {
+      key: "base_path",
+      value: path,
+      outcome: `is left out: the public files are already below app.baseURL ${JSON.stringify(baseURL)}`,
+    }),
   ]
 }
 
@@ -644,7 +652,11 @@ export function cloudflareStaticAssets(
   if (handling) warnings.push(handling)
   if (given.directory !== undefined && given.directory !== "public")
     warnings.push(
-      `assets.directory ${JSON.stringify(given.directory)} in the app's wrangler config is replaced by "public"`,
+      diagnostic("HAMUR_W2060", {
+        key: "directory",
+        value: JSON.stringify(given.directory),
+        outcome: `in the app's wrangler config is replaced by "public"`,
+      }),
     )
   return {
     assets: {
@@ -673,7 +685,11 @@ function cloudflareAssets(
     warnings.push(
       diagnostic(
         "HAMUR_W2060",
-        `assets.not_found_handling ${JSON.stringify(handling)} is replaced by "none": Hamur answers a miss itself`,
+        diagnostic("HAMUR_W2060", {
+          key: "not_found_handling",
+          value: JSON.stringify(handling),
+          outcome: 'is replaced by "none": Hamur answers a miss itself',
+        }),
       ),
     )
   return {

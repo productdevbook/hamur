@@ -1,0 +1,148 @@
+
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.tabs {
+  display: flex;
+  flex-direction: column;
+  width: 320px;
+  max-width: 100%;
+  border: 1px solid var(--demo-border-strong);
+}
+.tabs-list {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  gap: 2px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--demo-border-strong);
+}
+.tab {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 10px;
+  color: var(--demo-muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tab:hover,
+.tab[data-active] {
+  color: var(--demo-text);
+}
+.tab[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.tab:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -6px;
+}
+.tabs-indicator {
+  position: absolute;
+  bottom: -1px;
+  left: var(--active-tab-left);
+  z-index: -1;
+  width: var(--active-tab-width);
+  height: 2px;
+  background: var(--demo-accent);
+  transition:
+    left 0.2s,
+    width 0.2s;
+}
+.tabs-panel {
+  padding: 20px 16px;
+  font-size: 14px;
+  outline: 0;
+}
+.tabs-panel:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.nav-card-list.wide {
+  grid-template-columns: 1fr 1fr;
+  width: min(480px, calc(100vw - 48px));
+}
+
+.signature-pad {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+.signature-pad-control {
+  box-sizing: border-box;
+  width: 100%;
+  height: 180px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  outline: 0;
+  overflow: hidden;
+  cursor: crosshair;
+  transition: border-color 0.15s;
+}
+.signature-pad-control:focus-visible {
+  border-color: var(--demo-accent);
+  box-shadow: 0 0 0 1px var(--demo-accent);
+}
+.signature-pad-control[data-invalid] {
+  border-color: var(--demo-error);
+}
+.signature-pad-control[data-readonly] {
+  cursor: default;
+}
+.signature-pad-control[data-disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.signature-pad-guide {
+  position: absolute;
+  right: 24px;
+  bottom: 40px;
+  left: 24px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--demo-muted);
+  color: var(--demo-muted);
+  font-size: 16px;
+  line-height: 1;
+  pointer-events: none;
+}
+.signature-pad-button {
+  height: 32px;
+  padding: 0 12px;
+}
+.signature-pad-image {
+  align-self: flex-start;
+  max-width: 100%;
+  max-height: 120px;
+  border: 1px dashed var(--demo-border);
+}
+.signature-pad-svg {
+  max-height: 160px;
+  overflow: auto;
+}
+.focus-trap-panel .actions,
+.focus-trap-region .actions {
+  margin-top: 4px;
+}
+.la-dialog .actions {
+  margin-top: 16px;
+}

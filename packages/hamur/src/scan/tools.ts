@@ -84,7 +84,7 @@ function readName(label: string, source: string, loader: "ts" | "js"): string | 
       isPunct(tokens[i + 3], "(") &&
       isPunct(tokens[i + 4], "{"),
   )
-  if (start === -1) throw new ScanError("HAMUR_E1080", `${label} must export default defineTool({ … })`)
+  if (start === -1) throw new ScanError("HAMUR_E1080", diagnostic("HAMUR_E1080", { label }))
   let depth = 0
   let name: string | null = null
   for (let i = start + 4; i < tokens.length; i++) {

@@ -4,7 +4,7 @@
  * code bar with the example's files), each example's block (its own live demo and its code
  * clamped to 148px), the highlighted code and copy feedback (our Toast).
  *
- * Every example renders on the server in each library (`Stage`) and hydrates in the browser, as
+ * Every example renders on the server (`Stage`, in the page's library) and hydrates in the browser, as
  * it is. Nothing is transformed or contained: popups portal into the document, as upstream's do, and a modal's backdrop covers the
  * page.
  */
@@ -27,7 +27,7 @@ import { frameworks } from '../../../ui-showcase/src/site'
 import { codeKey, exampleCode, previewFiles } from '../lib/code-blocks'
 import { highlightThemed } from '../lib/highlight'
 import { byBoardOrder, rootOf, rootPlan, showValue, statePairs, stateValue } from '../lib/live'
-import { hasExample, setPlay, type Library } from '../lib/examples'
+import { setPlay, type Library } from '../lib/examples'
 import { runtimeVersion } from '../lib/runtimes'
 import { useMountedMs } from './mounted'
 import type { Ctx, ExampleTab } from '../lib/sections'
@@ -125,9 +125,7 @@ export function Preview({
   const web = isWeb(fw)
   const data = web ? null : ctx.data
   const file =
-    ctx.comp.file && (web ? hasWebExample(ctx.comp.file) : hasExample(fw.id as Library, ctx.comp.file))
-      ? ctx.comp.file
-      : null
+    ctx.comp.file && (web ? hasWebExample(ctx.comp.file) : raw !== '') ? ctx.comp.file : null
   const root = data ? rootOf(data, ctx.tree) : ''
   const pairs = useMemo(
     () => (data && root ? statePairs(data, root, ctx.fwId) : []),
@@ -193,7 +191,9 @@ export function Preview({
           {web ? (
             <div className="cp-mount">{Web && <Web />}</div>
           ) : (
-            ctx.comp.file && <Stage file={ctx.comp.file} library={fw.id} className="cp-mount" />
+            ctx.comp.file && (
+              <Stage page={ctx.comp.id} file={ctx.comp.file} library={fw.id} className="cp-mount" />
+            )
           )}
           {!file && (
             <p className="cp-stage-note">
@@ -312,7 +312,9 @@ export function ExampleBlock({ ctx, tab }: { ctx: Ctx; tab: ExampleTab }) {
   return (
     <div className="u-card cp-example" data-example={tab.key}>
       <div ref={hostRef} className="u-stage cp-stage cp-stage-example" data-ex-stage={tab.key}>
-        {tab.extra && <Stage file={tab.extra.file} library={fw.id} className="cp-mount" />}
+        {tab.extra && (
+          <Stage page={ctx.comp.id} file={tab.extra.file} library={fw.id} className="cp-mount" />
+        )}
         {!file && <p className="cp-stage-note">Not built yet for {fw.label}</p>}
         {file && open != null && (
           <code className="cp-chip" data-state="">

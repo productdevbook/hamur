@@ -49,7 +49,7 @@ export function stringLiteral(code: string, masked: string, start: number, end: 
 /** The keys of `export default defineAppEvents({ … })`, read from the file's text. */
 export function readEventNames(code: string, shown: string): string[] {
   const object = defaultCall(code, "defineAppEvents", jsxOf(shown))
-  if (!object) throw new ScanError("HAMUR_E1248", `${shown} must default-export defineAppEvents({ ... })`)
+  if (!object) throw new ScanError("HAMUR_E1248", diagnostic("HAMUR_E1248", { file: shown }))
   const { masked, open, close } = object
   const names: string[] = []
   for (const part of members(masked, open, close)) {
@@ -79,21 +79,24 @@ export function readListener(code: string, shown: string): { on: string; queue: 
     if (masked[colon] !== ":") {
       throw new ScanError(
         "HAMUR_E1252",
-        `the ${name} of defineListener must be ${name === "on" ? "a string literal" : "true or false"}`,
-        {
-          at: shown,
-        },
+        diagnostic("HAMUR_E1252", { name, form: name === "on" ? "a string literal" : "true or false" }),
+        { at: shown },
       )
     }
     if (name === "on") on = stringLiteral(code, masked, colon + 1, part.end)
     else {
       const value = text.slice(colon + 1 - part.start).trim()
       if (value !== "true" && value !== "false")
-        throw new ScanError("HAMUR_E1252", "the queue of defineListener must be true or false", { at: shown })
+        throw new ScanError("HAMUR_E1252", diagnostic("HAMUR_E1252", { name: "queue", form: "true or false" }), {
+          at: shown,
+        })
       queue = value === "true"
     }
   }
-  if (on === undefined) throw new ScanError("HAMUR_E1252", "on must be a string literal", { at: shown })
+  if (on === undefined)
+    throw new ScanError("HAMUR_E1252", diagnostic("HAMUR_E1252", { name: "on", form: "a string literal" }), {
+      at: shown,
+    })
   return { on, queue }
 }
 
@@ -136,7 +139,10 @@ export async function scanAppEvents({
         const hint = suggest(on, [...known])
         throw new ScanError(
           "HAMUR_E1251",
-          `on ${JSON.stringify(on)} is not an app event${hint ? ` (did you mean ${JSON.stringify(hint)}?)` : ""}`,
+          diagnostic("HAMUR_E1251", {
+            name: JSON.stringify(on),
+            hint: hint ? ` (did you mean ${JSON.stringify(hint)}?)` : "",
+          }),
           { at: shown },
         )
       }

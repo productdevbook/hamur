@@ -279,7 +279,7 @@ export default component$(() => {
   ).toBe(
     diagnostic(
       "HAMUR_E4703",
-      "app/pages/bad.tsx: error C02: Reference to identifier 'local' can not be used inside a Qrl($) scope because it's a function",
+      "The Qwik optimizer reports errors:\napp/pages/bad.tsx: error C02: Reference to identifier 'local' can not be used inside a Qrl($) scope because it's a function",
     ),
   )
 })

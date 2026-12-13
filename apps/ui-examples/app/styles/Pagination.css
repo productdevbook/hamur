@@ -1,0 +1,200 @@
+
+.arrow {
+  width: 10px;
+  height: 10px;
+  border: inherit;
+  background: inherit;
+  transform: rotate(45deg);
+}
+.arrow[data-side='bottom'] {
+  top: -6px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.arrow[data-side='top'] {
+  bottom: -6px;
+  border-top: 0;
+  border-left: 0;
+}
+.arrow[data-side='left'] {
+  right: -6px;
+  border-bottom: 0;
+  border-left: 0;
+}
+.arrow[data-side='right'] {
+  left: -6px;
+  border-top: 0;
+  border-right: 0;
+}
+
+.range {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 320px;
+}
+.keys {
+  margin: 0;
+  padding: 4px 0 4px 20px;
+  line-height: 1.8;
+}
+.select {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 180px;
+  height: 40px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.select:hover,
+.select[data-popup-open] {
+  background: var(--demo-hover);
+}
+.select:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.popup-morph .arrow {
+  transition: left 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.popup-morph .arrow[data-instant] {
+  transition: none;
+}
+.sheet-actions.end {
+  justify-content: flex-end;
+}/*
+ * Pagination. Every control is at least 40 by 40 px (WCAG 2.5.8 asks for 24). The current page is
+ * filled and bold, and a control at its bound is dashed and dimmed, so neither state is only a
+ * colour. The list wraps on a narrow screen; the compact row keeps its controls on one line.
+ */
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.pagination-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pagination-control,
+.pagination-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.pagination-control:hover,
+.pagination-item:hover {
+  background: var(--demo-hover);
+}
+.pagination-control:focus-visible,
+.pagination-item:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.pagination-item[data-active] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+  font-weight: 600;
+}
+.pagination-control[data-disabled],
+.pagination-item[data-disabled] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--demo-muted);
+  cursor: not-allowed;
+}
+.pagination-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 40px;
+  color: var(--demo-muted);
+}
+.pagination-compact {
+  flex-wrap: nowrap;
+}
+.pagination-value {
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pagination-page-size-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--demo-muted);
+  white-space: nowrap;
+}
+.pagination-page-size {
+  box-sizing: border-box;
+  min-width: 64px;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 16px;
+}
+.pagination-page-size:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.pagination-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.pagination-table th,
+.pagination-table td {
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--demo-border);
+  text-align: start;
+}
+.pagination-table th {
+  color: var(--demo-muted);
+  font-weight: 500;
+}
+@media (max-width: 480px) {
+  .pagination-compact {
+    flex-wrap: wrap;
+  }
+}

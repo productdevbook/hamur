@@ -1,4 +1,5 @@
 import { DiagnosticError, addTemplate, hasModule, type HamurContext } from "hamur/kit"
+import { HAMUR_E5107 } from "hamur/diagnostics/auth/HAMUR_E5107"
 import type { ResolvedAuthOptions } from "../types.ts"
 import { moduleEntry } from "./module-entry.ts"
 import { serverImports } from "./single-use.ts"
@@ -26,7 +27,6 @@ export function setupEmail(options: ResolvedAuthOptions, hamur: HamurContext): v
       ].join("\n"),
   })
   hamur.hooks.hook("build:before", () => {
-    if (mail === undefined && serverImports(hamur)("sendAuthLink"))
-      throw new DiagnosticError("HAMUR_E5107", "@hamur/auth: sendAuthLink needs @hamur/mail in modules")
+    if (mail === undefined && serverImports(hamur)("sendAuthLink")) throw new DiagnosticError(HAMUR_E5107, {})
   })
 }

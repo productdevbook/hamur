@@ -278,7 +278,7 @@ describe("render", () => {
   test("useRoute outside a Hamur app throws", async () => {
     const Bare = { setup: () => () => h("p", useRoute().path) }
     await expect(renderToString(createSSRApp(Bare))).rejects.toThrow(
-      "HAMUR_E4104 useRoute() must be called inside a Hamur app",
+      "HAMUR_E4104 useRoute() must be used inside a Hamur app",
     )
   })
 })

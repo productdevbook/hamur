@@ -192,7 +192,7 @@ test("a switch given a value exits 2 with HAMUR_E0235; a value flag without one 
   const flagged = await hamur("info", root, "--copy=yes")
   expect([flagged.code, flagged.stderr]).toEqual([
     2,
-    failureText("HAMUR_E0235", '--copy takes no value (got "yes")') + "\n",
+    failureText("HAMUR_E0235", 'Option --copy takes no value (got "yes")') + "\n",
   ])
   const bare = await hamur("warm", "https://example.com", root, "--concurrency")
   expect([bare.code, bare.stderr]).toEqual([2, failureText("HAMUR_E0067", "--concurrency needs a value") + "\n"])

@@ -71,7 +71,7 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
   }
   const given = resolve(root)
   if (!(await stat(given).catch(() => undefined))?.isDirectory())
-    throw new CliError("HAMUR_E0016", "Root directory not found: " + given)
+    throw new CliError("HAMUR_E0016", diagnostic("HAMUR_E0016", { rootDir: given }))
   let rootDir = given
   let dirs = ["app", "server", "shared", "modules"].map((name) => join(given, name))
   let skipped = [".hamur", ".output"]
@@ -87,14 +87,12 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
     buildLogger("hamur").warn(
       diagnostic(
         "HAMUR_W0215",
-        "Config not loaded (" +
-          (error instanceof Error ? error.message : String(error)) +
-          "); fixing app, server, shared and modules",
+        diagnostic("HAMUR_W0215", { error: error instanceof Error ? error.message : String(error) }),
       ),
     )
   }
   const real = await realpath(rootDir).catch(() => undefined)
-  if (!real) throw new CliError("HAMUR_E0016", "Root directory not found: " + rootDir)
+  if (!real) throw new CliError("HAMUR_E0016", diagnostic("HAMUR_E0016", { rootDir }))
   const inside = (path: string): string | undefined => {
     const found = relative(rootDir, path)
     return found === ".." || found.startsWith(".." + sep) || isAbsolute(found) ? undefined : posix(found)
@@ -133,12 +131,12 @@ export const upgrade = defineCommand({
     if (values.fix === true) return fix(context)
     const rootDir = resolve(root)
     if (!(await stat(rootDir).catch(() => undefined))?.isDirectory())
-      throw new CliError("HAMUR_E0016", "Root directory not found: " + rootDir)
+      throw new CliError("HAMUR_E0016", diagnostic("HAMUR_E0016", { rootDir }))
     const file = join(rootDir, "package.json")
     const source = await Bun.file(file)
       .text()
       .catch(() => undefined)
-    if (source === undefined) throw new CliError("HAMUR_E0126", "No package.json in " + rootDir)
+    if (source === undefined) throw new CliError("HAMUR_E0126", diagnostic("HAMUR_E0126", { root: rootDir }))
     let manifest: unknown
     let spans: DependencySpan[]
     try {
@@ -147,7 +145,7 @@ export const upgrade = defineCommand({
     } catch (error) {
       throw new CliError(
         "HAMUR_E0127",
-        file + " is not valid JSON: " + (error instanceof Error ? error.message : String(error)),
+        diagnostic("HAMUR_E0127", { file, error: error instanceof Error ? error.message : String(error) }),
       )
     }
     const own = spans.filter((span) => isFrameworkPackage(span.name) && span.section !== "peerDependencies")
@@ -172,7 +170,7 @@ export const upgrade = defineCommand({
     const registry = registryURL()
     const doc = await registryJson(registry, "hamur", { accept: ABBREVIATED })
     if (!isPackument(doc, "hamur"))
-      throw new CliError("HAMUR_E0135", registry.shown + " did not answer with a package for hamur")
+      throw new CliError("HAMUR_E0135", diagnostic("HAMUR_E0135", { registry: registry.shown, name: "hamur" }))
     const target = pickTarget(doc, typeof values.to === "string" ? values.to : undefined, registry.shown)
     const changelog = pkg.hamur.docsURL + "/changelog"
     const major = values.major === true
@@ -212,7 +210,7 @@ export const upgrade = defineCommand({
       const none = new CliError("HAMUR_E0231", diagnostic("HAMUR_E0231", { name, target }))
       const answer = await registryJson(registry, name.replace("/", "%2F"), { accept: ABBREVIATED, missing: none })
       if (!isPackument(answer, name))
-        throw new CliError("HAMUR_E0135", registry.shown + " did not answer with a package for " + name)
+        throw new CliError("HAMUR_E0135", diagnostic("HAMUR_E0135", { registry: registry.shown, name }))
       const pick = pickVersion(answer, name, target)
       if (!pick) throw none
       docs.set(name, answer)
@@ -303,7 +301,7 @@ export const upgrade = defineCommand({
       if (!bin)
         throw new CliError(
           "HAMUR_E0128",
-          "Install failed: " + manager + " is not on PATH; package.json was changed, run " + command,
+          diagnostic("HAMUR_E0128", { manager, state: "package.json was changed, ", command }),
         )
       const child = Bun.spawn([bin, "install"], {
         cwd: rootDir,
@@ -315,7 +313,7 @@ export const upgrade = defineCommand({
       if (code !== 0)
         throw new CliError(
           "HAMUR_E0129",
-          "Install failed: " + command + " exited with " + code + "; package.json was changed, run it again",
+          diagnostic("HAMUR_E0129", { command, code, then: "; package.json was changed, run it again" }),
         )
     }
     const running = await liveDevLock(join(rootDir, ".hamur"))

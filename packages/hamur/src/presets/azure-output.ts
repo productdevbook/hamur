@@ -7,7 +7,7 @@ import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/
 import { hasConstraint, ruleSegments, sortRouteRules } from "../shared/route-rules.ts"
 import { checkPlatformServed, rateLimitInMemory } from "./access-rules.ts"
 import { IMMUTABLE, redirectOf, removedHeaderWarnings, ruleHeaders } from "./vercel-output.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const SWA_FILE = "staticwebapp.config.json"
 const SWA_LIMIT = 20 * 1024
@@ -185,10 +185,5 @@ export async function finalizeAzureSwa(hamur: HamurContext): Promise<void> {
   const log = buildLogger("hamur")
   for (const warning of warnings) log.warn(diagnostic("HAMUR_W2081", warning))
   for (const warning of removedHeaderWarnings(hamur, "azure-swa")) log.warn(diagnostic("HAMUR_W2067", warning))
-  log.warn(
-    diagnostic(
-      "HAMUR_W2075",
-      "Azure Static Web Apps runs the API on Node 22, below Hamur's Node 24; the build targets Node 22 APIs only",
-    ),
-  )
+  log.warn(diagnostic("HAMUR_W2075", diagnostic("HAMUR_W2075", {})))
 }

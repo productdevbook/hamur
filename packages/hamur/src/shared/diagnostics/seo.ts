@@ -1,4 +1,7 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_W6412 } from "./seo/HAMUR_W6412.ts"
+
+export { HAMUR_W6412 }
 
 export const DIAGNOSTICS = {
   HAMUR_E6401: {
@@ -23,13 +26,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6405: {
     title: "A seo.schemaOrg option has an invalid value",
-    messages: [
-      "seo.schemaOrg must be a boolean or an object (got <show>)",
-      "seo.schemaOrg.<key> is not an option",
-      "seo.schemaOrg.identity must be an object whose @type is Organization, Person or LocalBusiness (got <show>)",
-    ],
+    message: "seo.schemaOrg{field} must be {shape} (got {shown})",
     cause:
-      "`seo.schemaOrg` is not a boolean or an object, has an unknown key, or has an `identity` that is not an object with `@type` `Organization`, `Person` or `LocalBusiness`.",
+      "`seo.schemaOrg` is not a boolean or an object, or has an `identity` that is not an object with `@type` `Organization`, `Person` or `LocalBusiness` and a name.",
     fix: "Fix the option as the message says.",
   },
   HAMUR_E6406: {
@@ -70,8 +69,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W6412: {
     title: "/llms.txt renders many pages per refresh",
-    messages: ["/llms.txt renders <pages> pages per refresh; seo.llms.exclude narrows the list"],
+    message: HAMUR_W6412,
     cause: "`/llms.txt` renders many pages each time it refreshes.",
     fix: "Narrow the list with `seo.llms.exclude`.",
+  },
+  HAMUR_E6413: {
+    title: "A seo.schemaOrg key is not an option",
+    message: "seo.schemaOrg.{key} is not an option",
+    cause: "`seo.schemaOrg` has a key other than `identity`.",
+    fix: "Remove the key, or use `identity`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

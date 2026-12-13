@@ -111,11 +111,7 @@ const FOREIGN = /^#server\/[^/]+$/
 const q = JSON.stringify
 
 const notDefined = (shown: string, name: string, local = name) =>
-  new ScanError(
-    "HAMUR_E1147",
-    `export "${name}" is not defined with ${DEFINE}: the build reads \`const ${local} = ${DEFINE}({ … })\` at its definition and runs nothing`,
-    { at: shown },
-  )
+  new ScanError("HAMUR_E1147", diagnostic("HAMUR_E1147", { name, define: DEFINE, local }), { at: shown })
 
 function topLevel(masked: string): boolean[] {
   const flags: boolean[] = []
@@ -251,7 +247,9 @@ function resolveFrom(reader: DoorReader, importer: string, specifier: string): s
   folders.add(dirname(base))
   for (const candidate of [base, `${base}.ts`, join(base, "index.ts")])
     if (existsSync(candidate) && statSync(candidate).isFile()) return candidate
-  throw new ScanError("HAMUR_E1149", `export from ${q(specifier)}: no such file`, { at: shown })
+  throw new ScanError("HAMUR_E1149", diagnostic("HAMUR_E1149", { direction: "export", specifier: q(specifier) }), {
+    at: shown,
+  })
 }
 
 function foreignEntry(reader: DoorReader, importer: string, specifier: string, name: string): DoorEntry {
@@ -422,7 +420,13 @@ function names(reader: DoorReader, file: string, seen: Set<string>): Map<string,
       if (other && !sameBinding(other.definition, definition))
         throw new ScanError(
           "HAMUR_E1155",
-          `export ${q(name)} comes from both ${other.via} and ${specifier}; JavaScript would drop it. Name one: export { ${name} } from ${q(other.via)}`,
+          diagnostic("HAMUR_E1155", {
+            quoted: q(name),
+            other: other.via,
+            specifier,
+            name,
+            via: q(other.via),
+          }),
           { at: shown },
         )
       if (!other) starred.set(name, { definition, via: specifier })
@@ -439,12 +443,7 @@ function defaultCall(parsed: ParsedModule, shown: string): CallSite | undefined 
   const call =
     head &&
     findCalls(parsed.masked, ["defineServer"]).find((found) => found.start === parsed.defaultAt + head[0].length)
-  if (!call)
-    throw new ScanError(
-      "HAMUR_E1156",
-      `export default must be defineServer({ … }); the named exports are the functions`,
-      { at: shown },
-    )
+  if (!call) throw new ScanError("HAMUR_E1156", diagnostic("HAMUR_E1156", {}), { at: shown })
   return call
 }
 

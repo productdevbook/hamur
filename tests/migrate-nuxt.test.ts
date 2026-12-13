@@ -77,11 +77,11 @@ test("a missing or unknown source, a missing directory and an app that is not Nu
   const empty = await mkdtemp(join(tmpdir(), "hamur-migrate-empty-"))
   made.push(empty)
   const cases: Array<[string[], number, string]> = [
-    [["migrate"], 2, "HAMUR_E0199 hamur migrate needs a source: nuxt, next, sveltekit, astro or qwik-city"],
+    [["migrate"], 2, "HAMUR_E0199 hamur migrate needs a source it reads: nuxt, next, sveltekit, astro or qwik-city"],
     [
       ["migrate", "remix"],
       2,
-      'HAMUR_E0199 Unknown source "remix"; hamur migrate reads nuxt, next, sveltekit, astro or qwik-city',
+      'HAMUR_E0199 hamur migrate needs a source it reads (got "remix"): nuxt, next, sveltekit, astro or qwik-city',
     ],
     [["migrate", "nuxt", join(empty, "missing")], 1, `HAMUR_E0200 Directory not found: ${join(empty, "missing")}`],
     [

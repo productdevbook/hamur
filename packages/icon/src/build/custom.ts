@@ -6,6 +6,7 @@ import type { ResolvedIconOptions } from "../options.ts"
 import { svgMarkup } from "../render.ts"
 import type { IconifyIcon, IconifyJSON } from "../types.ts"
 import { DiagnosticError, diagnostic } from "hamur/kit"
+import { HAMUR_E5906 } from "hamur/diagnostics/icon/HAMUR_E5906"
 
 type CustomCollection = ResolvedIconOptions["customCollections"][number]
 
@@ -98,9 +99,11 @@ export function readCustomCollection(rootDir: string, entry: CustomCollection): 
     const shown = relative(rootDir, file).split(sep).join("/")
     const name = segments.join("-")
     if (!NAME_PATTERN.test(name))
-      throw new DiagnosticError("HAMUR_E5906", `icon name ${JSON.stringify(name)} must match ${NAME_PATTERN}`, {
-        at: shown,
-      })
+      throw new DiagnosticError(
+        HAMUR_E5906,
+        { name: JSON.stringify(name), pattern: String(NAME_PATTERN) },
+        { at: shown },
+      )
     if (Object.hasOwn(icons, name))
       throw new DiagnosticError(
         "HAMUR_E5907",

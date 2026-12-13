@@ -39,6 +39,6 @@ export function setupAccessTokens({ accessTokens }: ResolvedAuthOptions, hamur: 
   hamur.hooks.hook("build:before", async () => {
     const { tableProblem } = (await import(cli)) as { tableProblem: TableProblem }
     const problem = await tableProblem(hamur, TABLE)
-    if (problem) throw new DiagnosticError("HAMUR_E5109", `@hamur/auth: ${problem}`)
+    if (problem) throw new DiagnosticError("HAMUR_E5109", diagnostic("HAMUR_E5109", { problem }))
   })
 }

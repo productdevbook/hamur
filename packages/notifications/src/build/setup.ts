@@ -5,6 +5,7 @@ import {
   addTemplate,
   addTypeTemplate,
   createResolver,
+  diagnostic,
   DiagnosticError,
   hasModule,
   useInstalledModules,
@@ -65,7 +66,7 @@ export function setupNotifications(options: ResolvedNotificationsOptions, hamur:
     const { tableProblem } = (await import(Bun.resolveSync("@hamur/db/cli", dbDir))) as { tableProblem: TableProblem }
     if (await tableProblem(hamur, { connection, table, columns: [] })) read({ ...support, db: false })
     const problem = await tableProblem(hamur, { connection, table, columns: COLUMNS })
-    if (problem) throw new DiagnosticError("HAMUR_E6809", `@hamur/notifications: ${problem}`)
+    if (problem) throw new DiagnosticError("HAMUR_E6809", diagnostic("HAMUR_E6809", { problem }))
   })
   hamur.hooks.hook("dev:change", (change) => {
     if (serverDirs.some((dir) => !relative(join(dir, "notifications"), change.file).startsWith("..")))

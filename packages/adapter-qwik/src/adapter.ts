@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
 import type { ClientComponentSource } from "hamur/adapter"
 import { serverComponentModule } from "hamur/adapter/build"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 import { markdownComponent } from "./markdown-page.ts"
 import { mdx } from "./mdx-page.ts"
 import { optimizeStep } from "./optimize.ts"
@@ -26,10 +26,7 @@ export function assertQwik(rootDir: string): void {
   }
   const version = String(readJson(manifest).version)
   if (!Bun.semver.satisfies(version, QWIK_RANGE))
-    throw new DiagnosticError(
-      "HAMUR_E4701",
-      `@hamur/adapter-qwik supports @qwik.dev/core ${QWIK_RANGE}: ${version} is installed in ${rootDir}. Install it with: bun add @qwik.dev/core@${QWIK_RANGE}`,
-    )
+    throw new DiagnosticError("HAMUR_E4701", diagnostic("HAMUR_E4701", { range: QWIK_RANGE, version, rootDir }))
   let app: Record<string, unknown> = {}
   try {
     app = readJson(join(rootDir, "package.json"))
@@ -37,11 +34,7 @@ export function assertQwik(rootDir: string): void {
   const listed = [app.dependencies, app.devDependencies].some(
     (deps) => typeof deps === "object" && deps !== null && "@builder.io/qwik" in deps,
   )
-  if (listed)
-    throw new DiagnosticError(
-      "HAMUR_E4702",
-      `@hamur/adapter-qwik supports Qwik 2 (@qwik.dev/core); @builder.io/qwik is Qwik 1. Move the components with bunx @qwik.dev/core@${QWIK_RANGE} migrate-v2 and remove @builder.io/qwik`,
-    )
+  if (listed) throw new DiagnosticError("HAMUR_E4702", diagnostic("HAMUR_E4702", { range: QWIK_RANGE }))
 }
 
 const RUNTIME = "@hamur/adapter-qwik/component"

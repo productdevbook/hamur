@@ -16,7 +16,10 @@ export const seo = defineCommand({
   async run({ positionals, values, out }) {
     const [command = "", ...rest] = positionals
     if (command !== "audit")
-      throw new CliError("HAMUR_E0073", `Unknown command "hamur seo${command ? ` ${command}` : ""}"; use audit`)
+      throw new CliError(
+        "HAMUR_E0073",
+        diagnostic("HAMUR_E0073", { group: "seo", sub: command ? ` ${command}` : "", commands: "audit" }),
+      )
     const root = rest[0] ?? "."
     const report = await auditSite(root)
     if (!report) throw new CliError("HAMUR_E0074", diagnostic("HAMUR_E0074", {}))

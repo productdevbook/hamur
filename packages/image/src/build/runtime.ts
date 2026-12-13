@@ -29,7 +29,7 @@ export async function readSources(dirs: string[], warn: (message: string) => voi
       if (Object.hasOwn(sources, key)) continue
       if (key.includes(":")) {
         warn(
-          `[image] ${diagnostic("HAMUR_W6007", `${key} is not an image source: a path with ":" cannot be a storage key`)}`,
+          `[image] ${diagnostic("HAMUR_W6007", diagnostic("HAMUR_W6007", { key, reason: 'a path with ":" cannot be a storage key' }))}`,
         )
         continue
       }
@@ -39,7 +39,7 @@ export async function readSources(dirs: string[], warn: (message: string) => voi
         meta = readImageMeta(bytes, entry.name.slice(entry.name.lastIndexOf(".") + 1), key)
       } catch (error) {
         warn(
-          `[image] ${diagnostic("HAMUR_W6007", `${key} is not an image source: ${error instanceof Error ? error.message.replace(`${key}: `, "") : String(error)}`)}`,
+          `[image] ${diagnostic("HAMUR_W6007", diagnostic("HAMUR_W6007", { key, reason: error instanceof Error ? error.message.replace(`${key}: `, "") : String(error) }))}`,
         )
         continue
       }
