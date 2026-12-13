@@ -23,6 +23,7 @@ import {
   type UpdateDetail,
   inRoot,
   keepSlotRoutes,
+  refreshLinks,
   storeOf,
   storeValue,
   writeInto,
@@ -52,6 +53,7 @@ export const HamurQwikApp = component$(() => {
         Object.assign(store, rest)
         writeInto(store.route, route)
         writeInto(store.link, link)
+        refreshLinks(store)
         await _waitUntilRendered(_getDomContainer(ctx.root.querySelector("hamur-app") ?? ctx.root))
         done()
       } catch (error) {

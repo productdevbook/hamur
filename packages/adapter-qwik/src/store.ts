@@ -1,4 +1,4 @@
-import { routeStateOf } from "hamur/adapter"
+import { linkState, routeStateOf } from "hamur/adapter"
 import type { AppContext } from "hamur/app"
 import type {
   ClientContext,
@@ -54,6 +54,8 @@ export interface HamurQwikStore {
   baseURL: string
   /** `app.link` of the config, which every `Link` reads its defaults from. */
   link: LinkDefaults
+  /** The match of each app path a `Link` of the page's route renders, as `linkMatch` gives it; a navigation writes only those that change. */
+  links: Record<string, number>
 }
 
 /** The detail of the `hamur-update` event `update` dispatches; `done` takes the error when the store could not be written. */
@@ -164,8 +166,8 @@ function entryValue(
   }
 }
 
-/** The store's tree, route and data for a render or an update; `navigation` is written by its own event. */
-export function storeValue(ctx: StoreSource): Omit<HamurQwikStore, "navigation"> {
+/** The store's tree, route and data for a render or an update; `navigation` is written by its own event, `links` by the links. */
+export function storeValue(ctx: StoreSource): Omit<HamurQwikStore, "navigation" | "links"> {
   const { data = {} } = ctx.payload as { data?: Record<string, unknown> }
   return {
     tree: treeValue(ctx.tree, ctx).components,
@@ -243,5 +245,19 @@ export function keepSlotRoutes(previous: readonly StoreEntry[] | undefined, next
 
 export function storeOf(ctx: RenderContext | ClientContext): HamurQwikStore {
   const navigator = (ctx as Partial<ClientContext>).navigator as { get?(): Partial<StoreNavigation> } | undefined
-  return { ...storeValue(ctx), navigation: navigationOf(navigator?.get?.()) }
+  return { ...storeValue(ctx), navigation: navigationOf(navigator?.get?.()), links: {} }
+}
+
+/** `linkState` of `path` on `route` as one number: 2 exact, 1 active, 0 neither. */
+export function linkMatch(path: string, route: RouteValue): number {
+  const { active, exact } = linkState(path, route)
+  return exact ? 2 : active ? 1 : 0
+}
+
+/** Writes the match of each path of `store.links` on the store's route where it changed. */
+export function refreshLinks(store: Pick<HamurQwikStore, "links" | "route">): void {
+  for (const path of Object.keys(store.links)) {
+    const match = linkMatch(path, store.route)
+    if (store.links[path] !== match) store.links[path] = match
+  }
 }
