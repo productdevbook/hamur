@@ -138,7 +138,7 @@ export const setupConnections: DbSetup = (options, hamur) => {
 
   for (const [name, connection] of Object.entries(connections)) {
     if (typeof connection.url === "string" && hasPassword(connection.url))
-      useLogger("hamur").warn(diagnostic("HAMUR_W5520", { name }))
+      useLogger("hamur").warn(diagnostic("HAMUR_W5520", diagnostic("HAMUR_W5520", { name })))
   }
 
   const protection = hamur.options.build.importProtection

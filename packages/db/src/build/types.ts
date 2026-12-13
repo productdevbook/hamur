@@ -24,7 +24,8 @@ export function setupTypes(
       for (const [name, connection] of Object.entries(options.connections)) {
         const dialect = dialects[name] ?? connection.dialect
         const schema = readSchema(dialect, all[name] ?? [])
-        for (const warning of warningsOf(schema)) log.warn(diagnostic("HAMUR_W5519", { name, warning }))
+        for (const warning of warningsOf(schema))
+          log.warn(diagnostic("HAMUR_W5519", diagnostic("HAMUR_W5519", { name, warning })))
         const tables = [...schema.tables.values()]
           .sort((a, b) => a.name.localeCompare(b.name))
           .map(
