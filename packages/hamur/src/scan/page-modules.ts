@@ -80,7 +80,10 @@ export function unknownLoadExports(source: string, exports: readonly string[], s
       const hint = suggest(name, LOAD_EXPORTS)
       return formatPosition(
         "",
-        diagnostic("HAMUR_W1242", { name, file: shown, hint: hint ? ` (did you mean "${hint}"?)` : "" }),
+        diagnostic(
+          "HAMUR_W1242",
+          diagnostic("HAMUR_W1242", { name, file: shown, hint: hint ? ` (did you mean "${hint}"?)` : "" }),
+        ),
         { file: shown, line, column, lineText: lines[line - 1] },
       )
     })

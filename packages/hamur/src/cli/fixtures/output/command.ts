@@ -23,7 +23,10 @@ try {
   out.detail("checked 2 pages in 0.1 s")
   buildLogger("hamur").warn(
     "app/pages/x.load.ts:3:14: " +
-      diagnostic("HAMUR_W1242", { name: "laod", file: "app/pages/x.load.ts", hint: ' (did you mean "load"?)' }),
+      diagnostic(
+        "HAMUR_W1242",
+        diagnostic("HAMUR_W1242", { name: "laod", file: "app/pages/x.load.ts", hint: ' (did you mean "load"?)' }),
+      ),
   )
   buildLogger("seo").warn("sitemap.xml lists 3 pages that were not prerendered")
   out.result({ pages: 2 })

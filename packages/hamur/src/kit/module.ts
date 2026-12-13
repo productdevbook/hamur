@@ -369,21 +369,27 @@ function checkVersions(loaded: Loaded): void {
     const log = buildLogger("hamur")
     if (target.version === undefined)
       log.warn(
-        diagnostic("HAMUR_W1234", {
-          module: loaded.label,
-          key,
-          range: dep.version,
-          state: `"${key}" has no meta.version or package version`,
-        }),
+        diagnostic(
+          "HAMUR_W1234",
+          diagnostic("HAMUR_W1234", {
+            module: loaded.label,
+            key,
+            range: dep.version,
+            state: `"${key}" has no meta.version or package version`,
+          }),
+        ),
       )
     else if (!Bun.semver.satisfies(target.version, dep.version))
       log.warn(
-        diagnostic("HAMUR_W1234", {
-          module: loaded.label,
-          key,
-          range: dep.version,
-          state: `found ${target.version}`,
-        }),
+        diagnostic(
+          "HAMUR_W1234",
+          diagnostic("HAMUR_W1234", {
+            module: loaded.label,
+            key,
+            range: dep.version,
+            state: `found ${target.version}`,
+          }),
+        ),
       )
   }
 }

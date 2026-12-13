@@ -422,7 +422,7 @@ export function serverPageOf(
       throw new ScanError(
         "HAMUR_E1064",
         diagnostic("HAMUR_E1064", {
-          key: path.length ? `meta.${path.join(".")}` : "meta",
+          key: path[0] === "middleware" ? "meta.middleware" : path.length ? `meta.${path.join(".")}` : "meta",
           file: shown,
           form: path.length ? "literal" : "literal object",
           held:
