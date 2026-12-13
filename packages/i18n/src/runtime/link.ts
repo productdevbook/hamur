@@ -35,7 +35,7 @@ export function i18nLinkResolver(i18n: I18nRuntime, server: Matcher): LinkResolv
       const code = typeof locale === "string" && locale !== "" ? locale : undefined
       if (code === undefined && namesLocale(i18n, to)) return to
       const target = code === undefined ? i18n.locale : i18n.locales.find((info) => info.code === code)
-      if (!target) throw new DiagnosticError(HAMUR_E5842, { code })
+      if (!target) throw new DiagnosticError(HAMUR_E5842, { code: String(code) })
       return i18n.localePath(to, target.code)
     },
   }

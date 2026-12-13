@@ -14,6 +14,8 @@ import { createStatus, type StatusStore } from "./status.ts"
 import { DiagnosticError } from "hamur/adapter"
 import { HAMUR_E6320 } from "hamur/diagnostics/scripts/HAMUR_E6320"
 import { HAMUR_E6321 } from "hamur/diagnostics/scripts/HAMUR_E6321"
+import { HAMUR_E6317 } from "hamur/diagnostics/scripts/HAMUR_E6317"
+import { HAMUR_E6328 } from "hamur/diagnostics/scripts/HAMUR_E6328"
 
 export interface ResolvedScript {
   key: string
@@ -57,12 +59,8 @@ export function resolveScript(
   const given: Partial<ScriptInput> = typeof input === "string" ? { src: input } : (input ?? {})
   const src = given.src
   if (typeof src !== "string" || src === "")
-    throw new DiagnosticError("HAMUR_E6317", `scripts: src must be a non-empty string (got ${shown(src)})`)
-  const invalid = () =>
-    new DiagnosticError(
-      "HAMUR_E6317",
-      `scripts: ${JSON.stringify(src)} must be an absolute http or https URL, or start with "/"`,
-    )
+    throw new DiagnosticError(HAMUR_E6317, { subject: "src", shown: shown(src) })
+  const invalid = () => new DiagnosticError(HAMUR_E6328, { subject: JSON.stringify(src) })
   if (!/^https?:\/\/./i.test(src) && !src.startsWith("/")) throw invalid()
   let origin: string
   try {

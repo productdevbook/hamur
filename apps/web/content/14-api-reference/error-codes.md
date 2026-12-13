@@ -1322,7 +1322,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6314](/errors/HAMUR_E6314) | A script facade prop is not valid |  |
 | [HAMUR_E6315](/errors/HAMUR_E6315) | A script facade trigger is not valid |  |
 | [HAMUR_E6316](/errors/HAMUR_E6316) | scripts.globals is not valid |  |
-| [HAMUR_E6317](/errors/HAMUR_E6317) | A script src is not valid |  |
+| [HAMUR_E6317](/errors/HAMUR_E6317) | A script src is empty or not a string |  |
 | [HAMUR_E6318](/errors/HAMUR_E6318) | The schema of a registry entry is asynchronous |  |
 | [HAMUR_E6319](/errors/HAMUR_E6319) | A script input does not match the schema of its registry entry |  |
 | [HAMUR_E6320](/errors/HAMUR_E6320) | A script has integrity and crossorigin false |  |
@@ -1332,6 +1332,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6324](/errors/HAMUR_E6324) | postConsentTrigger is not valid |  |
 | [HAMUR_E6325](/errors/HAMUR_E6325) | A consent object is not the one useScriptTriggerConsent returns |  |
 | [HAMUR_E6326](/errors/HAMUR_E6326) | The npm source has no version or file for cdnjs |  |
+| [HAMUR_E6327](/errors/HAMUR_E6327) | The YouTubePlayer host is not a URL |  |
+| [HAMUR_E6328](/errors/HAMUR_E6328) | A script src is not an absolute URL or a path |  |
 
 ## @hamur/seo (6401 – 6500)
 

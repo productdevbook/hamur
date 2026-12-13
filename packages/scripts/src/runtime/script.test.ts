@@ -208,7 +208,7 @@ test("the src, trigger and key-clash errors say what is wrong", () => {
   expect(() => scriptOf(app, "/s.js", { trigger: "later" as never })).toThrow(
     expect.objectContaining({ code: "HAMUR_E6321" }),
   )
-  expect(() => scriptOf(app, "a.js")).toThrow(expect.objectContaining({ code: "HAMUR_E6317" }))
+  expect(() => scriptOf(app, "a.js")).toThrow(expect.objectContaining({ code: "HAMUR_E6328" }))
   scriptOf(app, { src: "https://a.test/a.js", key: "chat" })
   expect(() => scriptOf(app, { src: "https://b.test/b.js", key: "chat" })).toThrow(
     'scripts: key "chat" is used for "https://a.test/a.js" and "https://b.test/b.js"; a key names one script',

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import type { StandardSchemaV1 } from "hamur/server"
 import type { LiveCollectionDefinition, LiveLoader, LiveLoaderEntry } from "../types.ts"
 import { createLiveContent, liveKey, mergeHints, type LiveStorage } from "./live.ts"
-import { parseRefreshBody } from "./refresh-body.ts"
+import { isRefreshRefusal, parseRefreshBody } from "./refresh-body.ts"
 
 function memoryStorage() {
   const items = new Map<string, unknown>()
@@ -257,6 +257,11 @@ test("unknown names throw: a live read of a name that is no live collection, a r
   await expect(content.getLiveCollection("blog")).rejects.toMatchObject({ code: "HAMUR_E5379" })
   await expect(content.refreshContent({ collections: ["nope"] })).rejects.toMatchObject({ code: "HAMUR_E5381" })
   await expect(content.refreshContent({ collections: "posts" as never })).rejects.toMatchObject({ code: "HAMUR_E5380" })
+  for (const run of [
+    () => content.refreshContent({ collections: "posts" as never }),
+    () => content.refreshContent({ collections: ["nope"] }),
+  ])
+    expect(isRefreshRefusal(await run().catch((error: unknown) => error))).toBe(true)
 })
 
 test("the refresh body is empty or { collections?: string[] }", () => {
@@ -268,6 +273,17 @@ test("the refresh body is empty or { collections?: string[] }", () => {
       "POST /_hamur/content/refresh: the body must be JSON { collections?: string[] }",
     )
     expect(() => parseRefreshBody(text)).toThrow(expect.objectContaining({ code: "HAMUR_E5383" }))
+    expect(
+      isRefreshRefusal(
+        (() => {
+          try {
+            parseRefreshBody(text)
+          } catch (error) {
+            return error
+          }
+        })(),
+      ),
+    ).toBe(true)
   }
 })
 

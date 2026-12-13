@@ -1,6 +1,6 @@
 import { renderMarkdownAst, type MdHeading, type MdRoot } from "hamur/markdown"
 import type { ContentEntry, PageEntry } from "./types.ts"
-import { DiagnosticError } from "hamur/server/internal"
+import { DiagnosticError } from "hamur/adapter"
 import { HAMUR_E5377 } from "hamur/diagnostics/content/HAMUR_E5377"
 
 export interface RenderedEntry {

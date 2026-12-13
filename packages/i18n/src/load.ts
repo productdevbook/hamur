@@ -10,7 +10,7 @@ import {
   routeBaseName,
   routeLoadOf,
 } from "./runtime/locale.ts"
-import { DiagnosticError } from "hamur/server/internal"
+import { DiagnosticError } from "hamur/adapter"
 import { HAMUR_E5837 } from "hamur/diagnostics/i18n/HAMUR_E5837"
 
 /**

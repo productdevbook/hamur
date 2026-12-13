@@ -1123,6 +1123,8 @@
 /errors/HAMUR_E6324
 /errors/HAMUR_E6325
 /errors/HAMUR_E6326
+/errors/HAMUR_E6327
+/errors/HAMUR_E6328
 /errors/HAMUR_E6401
 /errors/HAMUR_E6402
 /errors/HAMUR_E6403

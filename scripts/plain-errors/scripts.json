@@ -1,8 +1,1 @@
-{
-  "packages/scripts/src/runtime/facades.ts": [
-    {
-      "message": "(error as Error).message.replace(`${component}.${key} `, `${component} ${prop} `)",
-      "reason": "rethrow"
-    }
-  ]
-}
+{}

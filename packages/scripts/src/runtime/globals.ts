@@ -1,6 +1,9 @@
 import type { ScriptInput } from "../types.ts"
 import { shown } from "./input-schema.ts"
 import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6316 } from "hamur/diagnostics/scripts/HAMUR_E6316"
+import { HAMUR_E6317 } from "hamur/diagnostics/scripts/HAMUR_E6317"
+import { HAMUR_E6328 } from "hamur/diagnostics/scripts/HAMUR_E6328"
 
 /** `src` is an absolute http(s) URL or a path starting with "/". */
 export const isScriptSrc = (src: string): boolean => /^https?:\/\/./i.test(src) || src.startsWith("/")
@@ -13,18 +16,12 @@ export function globalInput(name: string, value: unknown): ScriptInput | undefin
   if (value === false || value === undefined) return undefined
   const input = typeof value === "string" ? { src: value } : value
   if (typeof input !== "object" || input === null || Array.isArray(input))
-    throw new DiagnosticError("HAMUR_E6316", `scripts: globals.${name} must be { src } or false (got ${shown(value)})`)
+    throw new DiagnosticError(HAMUR_E6316, { path: `globals.${name}`, expected: "{ src }", shown: shown(value) })
   const src = (input as { src?: unknown }).src
   if (typeof src !== "string" || src === "")
-    throw new DiagnosticError(
-      "HAMUR_E6317",
-      `scripts: globals.${name}.src must be a non-empty string (got ${shown(src)})`,
-    )
+    throw new DiagnosticError(HAMUR_E6317, { subject: `globals.${name}.src`, shown: shown(src) })
   if (!isScriptSrc(src))
-    throw new DiagnosticError(
-      "HAMUR_E6317",
-      `scripts: globals.${name}.src ${JSON.stringify(src)} must be an absolute http or https URL, or start with "/"`,
-    )
+    throw new DiagnosticError(HAMUR_E6328, { subject: `globals.${name}.src ${JSON.stringify(src)}` })
   return input as ScriptInput
 }
 
@@ -33,6 +30,6 @@ export function checkGlobals(scripts: unknown): void {
   const globals = (scripts as { globals?: unknown } | undefined)?.globals
   if (globals === false || globals === undefined) return
   if (typeof globals !== "object" || globals === null || Array.isArray(globals))
-    throw new DiagnosticError("HAMUR_E6316", `scripts: globals must be an object or false (got ${shown(globals)})`)
+    throw new DiagnosticError(HAMUR_E6316, { path: "globals", expected: "an object", shown: shown(globals) })
   for (const [name, value] of Object.entries(globals)) globalInput(name, value)
 }

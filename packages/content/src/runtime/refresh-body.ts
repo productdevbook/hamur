@@ -23,3 +23,9 @@ export function parseRefreshBody(text: string): { collections?: string[] } {
   }
   return collections === undefined ? {} : { collections: collections as string[] }
 }
+
+const REFUSALS = new Set<string>(["HAMUR_E5380", "HAMUR_E5381", "HAMUR_E5383"])
+
+/** A refresh the client asked wrongly: the route answers it with 400. */
+export const isRefreshRefusal = (error: unknown): boolean =>
+  error instanceof TypeError || (error instanceof DiagnosticError && REFUSALS.has(error.code))

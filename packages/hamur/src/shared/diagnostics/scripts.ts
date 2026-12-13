@@ -1,4 +1,10 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E6314 } from "./scripts/HAMUR_E6314.ts"
+import { HAMUR_E6315 } from "./scripts/HAMUR_E6315.ts"
+import { HAMUR_E6316 } from "./scripts/HAMUR_E6316.ts"
+import { HAMUR_E6317 } from "./scripts/HAMUR_E6317.ts"
+import { HAMUR_E6327 } from "./scripts/HAMUR_E6327.ts"
+import { HAMUR_E6328 } from "./scripts/HAMUR_E6328.ts"
 import { HAMUR_E6326 } from "./scripts/HAMUR_E6326.ts"
 import { HAMUR_E6325 } from "./scripts/HAMUR_E6325.ts"
 import { HAMUR_E6324 } from "./scripts/HAMUR_E6324.ts"
@@ -8,7 +14,22 @@ import { HAMUR_E6321 } from "./scripts/HAMUR_E6321.ts"
 import { HAMUR_E6320 } from "./scripts/HAMUR_E6320.ts"
 import { HAMUR_E6318 } from "./scripts/HAMUR_E6318.ts"
 
-export { HAMUR_E6318, HAMUR_E6320, HAMUR_E6321, HAMUR_E6322, HAMUR_E6323, HAMUR_E6324, HAMUR_E6325, HAMUR_E6326 }
+export {
+  HAMUR_E6314,
+  HAMUR_E6315,
+  HAMUR_E6316,
+  HAMUR_E6317,
+  HAMUR_E6327,
+  HAMUR_E6328,
+  HAMUR_E6318,
+  HAMUR_E6320,
+  HAMUR_E6321,
+  HAMUR_E6322,
+  HAMUR_E6323,
+  HAMUR_E6324,
+  HAMUR_E6325,
+  HAMUR_E6326,
+}
 
 export const DIAGNOSTICS = {
   HAMUR_E6301: {
@@ -94,27 +115,30 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6314: {
     title: "A script facade prop is not valid",
+    message: HAMUR_E6314,
     cause:
       "A prop of `YouTubePlayer`, `VimeoPlayer`, `GoogleMaps`, `Intercom` or `Crisp` has a value the facade cannot use. The message names the prop.",
     fix: "Fix the prop as the message says.",
   },
   HAMUR_E6315: {
     title: "A script facade trigger is not valid",
+    message: HAMUR_E6315,
     cause:
       "The `trigger` of a script facade is not `click`, `visible`, `mouseover` or a Promise, or is a Promise in the html adapter.",
     fix: "Use one of the names the message lists.",
   },
   HAMUR_E6316: {
     title: "scripts.globals is not valid",
+    message: HAMUR_E6316,
     cause:
       "`scripts.globals` is not an object or `false`, or an entry is not `{ src }` or `false`. The message names the entry.",
     fix: "Write `{ name: { src } }`, or `false`.",
   },
   HAMUR_E6317: {
-    title: "A script src is not valid",
-    cause:
-      "The `src` of a script is not a non-empty string, or is not an absolute http or https URL or a path that starts with `/`.",
-    fix: "Use an absolute URL or a path that starts with `/`.",
+    title: "A script src is empty or not a string",
+    message: HAMUR_E6317,
+    cause: "The `src` of a script is not a non-empty string.",
+    fix: "Pass a non-empty string.",
   },
   HAMUR_E6318: {
     title: "The schema of a registry entry is asynchronous",
@@ -169,5 +193,17 @@ export const DIAGNOSTICS = {
     message: HAMUR_E6326,
     cause: "A script of the `npm` source uses the `cdnjs` registry without `version` or `file`.",
     fix: "Pass both `version` and `file`.",
+  },
+  HAMUR_E6327: {
+    title: "The YouTubePlayer host is not a URL",
+    message: HAMUR_E6327,
+    cause: "The `host` of `YouTubePlayer` is not an absolute http or https URL.",
+    fix: "Pass an absolute http or https URL.",
+  },
+  HAMUR_E6328: {
+    title: "A script src is not an absolute URL or a path",
+    message: HAMUR_E6328,
+    cause: "The `src` of a script is not an absolute http or https URL and does not start with `/`.",
+    fix: "Use an absolute http or https URL, or a path that starts with `/`.",
   },
 } as const satisfies Record<string, DiagnosticRow>
