@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { join, resolve } from "node:path"
 import type { BuildOutputs, HamurContext } from "../build/context.ts"
 import type { HamurConfig, ResolvedConfig } from "../config/types.ts"
@@ -42,7 +42,14 @@ export interface HamurServer {
 
 function checkPort(fn: string, port: number | undefined): void {
   if (port !== undefined && !(Number.isInteger(port) && port >= 0 && port < 65536))
-    throw new DiagnosticError("HAMUR_E1279", `hamur/kit: ${fn}() port must be an integer from 0 to 65535 (got ${port})`)
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", {
+        fn: `${fn}()`,
+        subject: "port",
+        problem: `must be an integer from 0 to 65535 (got ${port})`,
+      }),
+    )
 }
 
 /** The merged, validated, frozen config with its layers, as the loader returns it; no module runs. */
@@ -78,7 +85,11 @@ export async function buildHamur(hamur: HamurContext, options: BuildHamurOptions
     if (analyze !== undefined && analyze !== "text" && analyze !== "html" && analyze !== "json")
       throw new DiagnosticError(
         "HAMUR_E1279",
-        `hamur/kit: buildHamur() analyze must be "text", "html" or "json" (got ${JSON.stringify(analyze)})`,
+        diagnostic("HAMUR_E1279", {
+          fn: "buildHamur()",
+          subject: "analyze",
+          problem: `must be "text", "html" or "json" (got ${JSON.stringify(analyze)})`,
+        }),
       )
     return build(hamur, {
       force: options.force === true,

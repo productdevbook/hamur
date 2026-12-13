@@ -50,7 +50,7 @@ test("two files with one name fail the scan naming both", async () => {
   const root = await tree(["BaseButton.tsx", "base/Button.tsx"])
   const scan = scanComponents({ componentsDir: root, extensions: [".tsx"] })
   expect(scan).rejects.toThrow(ScanError)
-  expect(scan).rejects.toThrow('Two components named "BaseButton": BaseButton.tsx and base/Button.tsx')
+  expect(scan).rejects.toThrow(`Component BaseButton is defined twice: BaseButton.tsx and base/Button.tsx in ${root}`)
 })
 
 test("a missing directory has no components", async () => {

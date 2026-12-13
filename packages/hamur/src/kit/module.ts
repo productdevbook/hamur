@@ -1,4 +1,5 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
+import { HAMUR_E1297 } from "../shared/diagnostics/build/HAMUR_E1297.ts"
 import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
@@ -191,7 +192,10 @@ function toModule(value: unknown, label: string): HamurModule {
   }
   if (value !== null && typeof value === "object" && (!("setup" in value) || typeof value.setup === "function"))
     return value as HamurModule
-  throw new DiagnosticError("HAMUR_E1290", `Module ${label} must be defineModule({ ... }) or a setup function`)
+  throw new DiagnosticError(
+    "HAMUR_E1290",
+    diagnostic("HAMUR_E1290", { label, problem: "must be defineModule({ ... }) or a setup function" }),
+  )
 }
 
 interface Loaded {
@@ -251,12 +255,18 @@ async function loadEntry(hamur: HamurContext, raw: unknown): Promise<{ loaded: L
   if (typeof value === "string")
     throw new DiagnosticError(
       "HAMUR_E1290",
-      `Module ${JSON.stringify(value)} is a string; import the module and pass it`,
+      diagnostic("HAMUR_E1290", {
+        label: JSON.stringify(value),
+        problem: "is a string; import the module and pass it",
+      }),
     )
   const source = importSource(value)
   const module = toModule(value, source?.specifier ?? "(inline module)")
   if ((module.meta?.configKey ?? module.meta?.name) === "authz")
-    throw new DiagnosticError("HAMUR_E1273", 'module name "authz" is reserved by the core')
+    throw new DiagnosticError(
+      "HAMUR_E1273",
+      diagnostic("HAMUR_E1273", { fn: "module", name: '"authz"', owner: "the core" }),
+    )
   const install = installOf(hamur)
   const known = install.byId.get(idOf(module))
   if (known) return { loaded: known, listed: true }
@@ -401,12 +411,22 @@ function checkCompatibility(hamur: HamurContext, loaded: Loaded): void {
   if (wants.frameworks && !wants.frameworks.includes(framework))
     throw new DiagnosticError(
       "HAMUR_E1294",
-      `Module "${loaded.label}" supports ${wants.frameworks.join(", ")}; this app uses ${framework}`,
+      diagnostic("HAMUR_E1294", {
+        label: loaded.label,
+        wants: wants.frameworks.join(", "),
+        scope: "app",
+        actual: framework,
+      }),
     )
   if (wants.presets && !dev && !wants.presets.includes(preset))
     throw new DiagnosticError(
       "HAMUR_E1294",
-      `Module "${loaded.label}" supports the ${wants.presets.join(", ")} preset${wants.presets.length > 1 ? "s" : ""}; this build uses ${preset}`,
+      diagnostic("HAMUR_E1294", {
+        label: loaded.label,
+        wants: `the ${wants.presets.join(", ")} preset${wants.presets.length > 1 ? "s" : ""}`,
+        scope: "build",
+        actual: preset,
+      }),
     )
   if (wants.hamur && !Bun.semver.satisfies(pkg.version, wants.hamur))
     buildLogger("hamur").warn(
@@ -447,7 +467,11 @@ async function lifecycle(hamur: HamurContext, loaded: Loaded, options: Record<st
   } catch (error) {
     throw new DiagnosticError(
       "HAMUR_E1295",
-      `Module "${loaded.label}" ${kind} failed: ${error instanceof Error ? error.message : String(error)}`,
+      diagnostic("HAMUR_E1295", {
+        label: loaded.label,
+        kind,
+        reason: error instanceof Error ? error.message : String(error),
+      }),
       { cause: error },
     )
   }
@@ -585,13 +609,13 @@ async function applyLogSink(hamur: HamurContext): Promise<void> {
     factory = (await import(Bun.resolveSync(added.src, hamur.options.rootDir))).default
   } catch (error) {
     throw new DiagnosticError(
-      "HAMUR_E1297",
-      `hamur/kit: setLogSink: cannot load ${added.shown}: ${error instanceof Error ? error.message : String(error)}`,
+      HAMUR_E1297,
+      { file: added.shown, reason: error instanceof Error ? error.message : String(error) },
       { cause: error },
     )
   }
   if (typeof factory !== "function")
-    throw new DiagnosticError("HAMUR_E1297", `${added.shown} must default-export defineLogSink(…)`)
+    throw new DiagnosticError(HAMUR_E1297, { file: added.shown, reason: "it must default-export defineLogSink(…)" })
   setBuildLogSink(factory as LogSinkFactory)
 }
 

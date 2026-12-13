@@ -135,7 +135,7 @@ test("a layer's task of the app's name is replaced by the app's; a module's task
     ["db:vacuum", "module"],
   ])
   await expect(createContext({ rootDir: app.root, overrides: { modules: [module("db:migrate")] } })).rejects.toThrow(
-    'Task "db:migrate" of module @hamur/db conflicts with layers/base/server/tasks/db/migrate.ts',
+    'Task "db:migrate" is defined twice: module @hamur/db and layers/base/server/tasks/db/migrate.ts',
   )
   await app.write("server/tasks/report.ts", task())
   await rescanSources(hamur)
@@ -147,7 +147,7 @@ test("addTask checks the name and the file", async () => {
   const add = (input: { name: string; file: string }) =>
     createContext({ rootDir: app.root, overrides: { modules: [() => kit.addTask(input)] } })
   await expect(add({ name: "db:My Task", file: join(app.root, "t.ts") })).rejects.toThrow(
-    'hamur/kit: addTask name "db:My Task": a task name segment holds A-Z, a-z, 0-9, _ and - (got "My Task")',
+    'hamur/kit: addTask name "db:My Task" must have segments of A-Z, a-z, 0-9, _ and - only (got "My Task")',
   )
   await expect(add({ name: "db:seed", file: "tasks/seed.ts" })).rejects.toThrow(
     'hamur/kit: addTask file "tasks/seed.ts" must be an absolute .ts path',

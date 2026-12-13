@@ -107,13 +107,14 @@ function archiveMessage(error: unknown, label: string, what: string): unknown {
   if (!(error instanceof ArchiveError)) return error
   const { problem, value } = error
   if (problem === "download") return new CliError("HAMUR_E0145", diagnostic("HAMUR_E0145", { what, detail: value }))
-  if (problem === "too-large") return new CliError("HAMUR_E0146", label + " is larger than " + value + " bytes")
-  if (problem === "unpacked") return new CliError("HAMUR_E0147", label + " is larger than " + value + " bytes unpacked")
-  if (problem === "files") return new CliError("HAMUR_E0148", label + " has more than " + value + " files")
-  if (problem === "unsafe") return new CliError("HAMUR_E0149", label + " has an unsafe path " + JSON.stringify(value))
+  if (problem === "too-large") return new CliError("HAMUR_E0146", diagnostic("HAMUR_E0146", { label, value }))
+  if (problem === "unpacked") return new CliError("HAMUR_E0147", diagnostic("HAMUR_E0147", { label, value }))
+  if (problem === "files") return new CliError("HAMUR_E0148", diagnostic("HAMUR_E0148", { label, value }))
+  if (problem === "unsafe")
+    return new CliError("HAMUR_E0149", diagnostic("HAMUR_E0149", { label, value: JSON.stringify(value) }))
   if (problem === "link")
-    return new CliError("HAMUR_E0150", label + " has a symbolic or hard link " + JSON.stringify(value))
-  return new CliError("HAMUR_E0151", label + " has " + JSON.stringify(value) + ", which is not a file or a folder")
+    return new CliError("HAMUR_E0150", diagnostic("HAMUR_E0150", { label, value: JSON.stringify(value) }))
+  return new CliError("HAMUR_E0151", diagnostic("HAMUR_E0151", { label, value: JSON.stringify(value) }))
 }
 
 function templateSource(spec: string, display: string): ArchiveSource {
@@ -122,13 +123,10 @@ function templateSource(spec: string, display: string): ArchiveSource {
   } catch (error) {
     if (!(error instanceof ArchiveError)) throw error
     if (error.problem === "spec")
-      throw new CliError(
-        "HAMUR_E0152",
-        "Template " + JSON.stringify(spec) + " must be " + error.value + ":<owner>/<repo>[/<path>][#<ref>]",
-      )
+      throw new CliError("HAMUR_E0152", diagnostic("HAMUR_E0152", { spec: JSON.stringify(spec), value: error.value }))
     if (error.problem === "credentials")
-      throw new CliError("HAMUR_E0153", "Template " + JSON.stringify(display) + " has credentials in its URL")
-    throw new CliError("HAMUR_E0154", "Template " + JSON.stringify(display) + " is not a valid https: URL")
+      throw new CliError("HAMUR_E0153", diagnostic("HAMUR_E0153", { display: JSON.stringify(display) }))
+    throw new CliError("HAMUR_E0154", diagnostic("HAMUR_E0154", { display: JSON.stringify(display) }))
   }
 }
 
@@ -144,10 +142,7 @@ function assertManifest(files: Map<string, Uint8Array>, label: string): void {
   } catch (error) {
     throw new CliError(
       "HAMUR_E0155",
-      label +
-        " has a package.json that is not valid JSON (" +
-        (error instanceof Error ? error.message : String(error)) +
-        ")",
+      diagnostic("HAMUR_E0155", { label, error: error instanceof Error ? error.message : String(error) }),
     )
   }
 }
@@ -173,7 +168,7 @@ async function starterFiles(starter: Starter, framework: string): Promise<Map<st
     throw archiveMessage(error, "The " + release + " archive", release)
   }
   if (!hasRoot(files))
-    throw new CliError("HAMUR_E0156", release + " has no " + starter.name + "/" + framework + "/package.json")
+    throw new CliError("HAMUR_E0156", diagnostic("HAMUR_E0156", { release, starter: starter.name, framework }))
   assertManifest(files, "The " + release + " archive")
   return files
 }
@@ -186,7 +181,7 @@ async function remoteTemplateFiles(source: ArchiveSource, display: string): Prom
   } catch (error) {
     throw archiveMessage(error, label, "the template " + JSON.stringify(display))
   }
-  if (!hasRoot(files)) throw new CliError("HAMUR_E0157", label + " has no package.json or hamur.config.ts at its root")
+  if (!hasRoot(files)) throw new CliError("HAMUR_E0157", diagnostic("HAMUR_E0157", { label }))
   assertManifest(files, label)
   return files
 }
@@ -204,7 +199,7 @@ async function assertWritable(dir: string, paths: string[]): Promise<void> {
       if (listed.has(at))
         throw new CliError(
           "HAMUR_E0158",
-          "The template has a file " + JSON.stringify(at) + " and a file inside it, " + JSON.stringify(path),
+          diagnostic("HAMUR_E0158", { at: JSON.stringify(at), path: JSON.stringify(path) }),
         )
     }
     for (let depth = 1; depth <= parts.length; depth++) {
@@ -214,12 +209,9 @@ async function assertWritable(dir: string, paths: string[]): Promise<void> {
       if (stats.isSymbolicLink())
         throw new CliError("HAMUR_E0159", diagnostic("HAMUR_E0159", { path: `${at} in ${dir}`, command: "init" }))
       if (depth < parts.length && !stats.isDirectory())
-        throw new CliError(
-          "HAMUR_E0160",
-          at + " in " + dir + " is a file; hamur init would write " + path + " inside it",
-        )
+        throw new CliError("HAMUR_E0160", diagnostic("HAMUR_E0160", { at, dir, path }))
       if (depth === parts.length && stats.isDirectory())
-        throw new CliError("HAMUR_E0161", path + " in " + dir + " is a folder; hamur init would write a file there")
+        throw new CliError("HAMUR_E0161", diagnostic("HAMUR_E0161", { path, dir }))
     }
   }
 }
@@ -244,7 +236,7 @@ async function writeApp(dir: string, files: Map<string, Uint8Array>, name: strin
   const root = resolve(dir)
   for (const path of written.keys()) {
     if (!resolve(root, path).startsWith(root + sep))
-      throw new CliError("HAMUR_E0162", path + " is outside " + dir + "; hamur init writes only inside the app")
+      throw new CliError("HAMUR_E0162", diagnostic("HAMUR_E0162", { path, dir }))
   }
   for (const [path, bytes] of written) {
     const target = resolve(root, path)
@@ -358,7 +350,7 @@ async function gitInit(dir: string, out: Output): Promise<void> {
     stdout: out.childStdout,
     stderr: "inherit",
   }).exited
-  if (code !== 0) throw new CliError("HAMUR_E0163", "git init exited with " + code + "; the app was written")
+  if (code !== 0) throw new CliError("HAMUR_E0163", diagnostic("HAMUR_E0163", { code }))
 }
 
 async function installDependencies(dir: string, manager: string, out: Output): Promise<void> {
@@ -390,7 +382,10 @@ function findStarter(template: string): Starter {
   if (!starter)
     throw new CliError(
       "HAMUR_E0164",
-      "Unknown starter " + JSON.stringify(template) + "; use one of: " + starters.map((entry) => entry.name).join(", "),
+      diagnostic("HAMUR_E0164", {
+        template: JSON.stringify(template),
+        starters: starters.map((entry) => entry.name).join(", "),
+      }),
     )
   return starter
 }
@@ -408,11 +403,10 @@ function moduleTargets(list: string): Target[] {
     if (!first && (!name.startsWith("@") || name.startsWith("@hamur/"))) {
       throw new CliError(
         "HAMUR_E0166",
-        "Unknown module " +
-          JSON.stringify(name) +
-          "; first-party modules: " +
-          FIRST_PARTY_MODULES.map((item) => item.name).join(", ") +
-          "; pass a package name for another",
+        diagnostic("HAMUR_E0166", {
+          name: JSON.stringify(name),
+          FIRST_PARTY_MODULES: FIRST_PARTY_MODULES.map((item) => item.name).join(", "),
+        }),
       )
     }
     const target = resolveTarget(name)
@@ -469,7 +463,7 @@ async function askQuestions(out: Output, known: Known): Promise<Settings> {
       message: "Library",
       flag: "--framework",
       missing: "HAMUR_E0168",
-      missingText: "Missing --framework <id> (one of: " + supported.join(", ") + ")",
+      missingText: diagnostic("HAMUR_E0168", { ids: supported.join(", ") }),
       choices: supported.map((id) => ({ value: id })),
     })
   }
@@ -539,10 +533,7 @@ export async function initWith({ root, values, out }: CommandContext<typeof init
   }
   const chosen = values["package-manager"]
   if (chosen !== undefined && (typeof chosen !== "string" || !PACKAGE_MANAGERS.includes(chosen))) {
-    throw new CliError(
-      "HAMUR_E0167",
-      '--package-manager must be one of "bun", "npm", "pnpm", "yarn" (got ' + JSON.stringify(chosen) + ")",
-    )
+    throw new CliError("HAMUR_E0167", diagnostic("HAMUR_E0167", { chosen: JSON.stringify(chosen) }))
   }
   let moduleList = typeof values.modules === "string" ? moduleTargets(values.modules) : undefined
 
@@ -581,23 +572,22 @@ export async function initWith({ root, values, out }: CommandContext<typeof init
   let starter: Starter | undefined
   if (!remote) {
     if (typeof framework !== "string")
-      throw new CliError("HAMUR_E0168", "Missing --framework <id> (one of: " + ids.join(", ") + ")")
+      throw new CliError("HAMUR_E0168", diagnostic("HAMUR_E0168", { ids: ids.join(", ") }))
     library = LIBRARIES[framework]
     if (!library)
       throw new CliError(
         "HAMUR_E0169",
-        "Unknown framework " + JSON.stringify(framework) + " (one of: " + ids.join(", ") + ")",
+        diagnostic("HAMUR_E0169", { framework: JSON.stringify(framework), ids: ids.join(", ") }),
       )
     starter = findStarter(chosenTemplate)
     if (!starter.libraries.includes(framework))
       throw new CliError(
         "HAMUR_E0170",
-        "Starter " +
-          JSON.stringify(chosenTemplate) +
-          " has no " +
-          framework +
-          " version; it supports " +
-          starter.libraries.join(", "),
+        diagnostic("HAMUR_E0170", {
+          chosenTemplate: JSON.stringify(chosenTemplate),
+          framework,
+          starter: starter.libraries.join(", "),
+        }),
       )
   }
   if (moduleList && typeof framework === "string") assertSupports(moduleList, framework)

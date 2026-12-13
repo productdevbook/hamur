@@ -485,15 +485,15 @@ test(
       [`export const y = () => 1;`, `HAMUR_E1147 export "y" is not defined with defineHandler`],
       [
         `import { defineHandler } from "hamur/server";\nexport const y = defineHandler({ handler: () => 1 }) && { not: "fn" };`,
-        `HAMUR_E1170 export "y" is not defined with defineHandler`,
+        `HAMUR_E1170 export "y": it is not defined with defineHandler`,
       ],
       [
         `import { defineHandler } from "hamur/server";\nexport const y = defineHandler({ handler: () => 1 }).bind(null);`,
-        `HAMUR_E1170 export "y" is not defined with defineHandler`,
+        `HAMUR_E1170 export "y": it is not defined with defineHandler`,
       ],
       [
         `import { defineHandler } from "hamur/server";\nexport const y = defineHandler({ handler: () => 1 })\n  || { handler: () => 2 };`,
-        `HAMUR_E1170 export "y" is not defined with defineHandler`,
+        `HAMUR_E1170 export "y": it is not defined with defineHandler`,
       ],
       [
         `import { defineHandler } from "hamur/server";\nconst options = { handler: () => 1 };\nexport const y = defineHandler(options);`,

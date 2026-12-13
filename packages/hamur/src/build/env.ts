@@ -104,7 +104,7 @@ export function readEnvDeclarations(source: string, file: string, shown: string)
     const key = memberKey(source, masked, part)
     if (!key) {
       const bare = /^\s*([\w$]+)\s*$/.exec(masked.slice(part.start, part.end))
-      if (bare) throw new ConfigError("HAMUR_E1137", `${bare[1]} must be an object literal`, { at: shown })
+      if (bare) throw new ConfigError("HAMUR_E1137", diagnostic("HAMUR_E1137", { name: bare[1]! }), { at: shown })
       throw literal
     }
     const { name } = key
@@ -122,7 +122,7 @@ export function readEnvDeclarations(source: string, file: string, shown: string)
     const entryOpen = key.value + brace
     const entryClose = brace === -1 || value[brace] !== "{" ? -1 : closing(masked, entryOpen)
     if (entryClose === -1 || masked.slice(entryClose + 1, part.end).trim() !== "")
-      throw new ConfigError("HAMUR_E1137", `${name} must be an object literal`, { at: shown })
+      throw new ConfigError("HAMUR_E1137", diagnostic("HAMUR_E1137", { name }), { at: shown })
     const declaration: EnvDeclaration = { name, public: false, static: false, file }
     for (const field of members(masked, entryOpen, entryClose)) {
       const fieldKey = memberKey(source, masked, field)
@@ -186,7 +186,7 @@ async function importEnv(file: string, shown: string): Promise<Record<string, En
   } catch (error) {
     throw new ConfigError(
       "HAMUR_E1144",
-      `Cannot load ${shown}: ${error instanceof Error ? error.message : String(error)}`,
+      diagnostic("HAMUR_E1144", { shown, error: error instanceof Error ? error.message : String(error) }),
     )
   }
 }

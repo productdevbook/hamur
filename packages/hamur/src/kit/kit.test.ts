@@ -159,7 +159,7 @@ test("setStylePreprocessor gives the adapters preprocessStyle, which is absent w
       ],
     },
   })
-  await expect(twice).rejects.toThrow('hamur/kit: a style preprocessor is already set by "@hamur/css"')
+  await expect(twice).rejects.toThrow('hamur/kit: a style preprocessor is set twice, by "@hamur/css" and "other"')
 })
 
 test("setLogSink switches the build logger when the setup returns, and the sink may forward to the default one", async () => {
@@ -218,16 +218,14 @@ test("a second setLogSink names both modules, and a file without a defineLogSink
         },
       }),
     ).rejects.toThrow(
-      'hamur/kit: setLogSink: the log sink is set twice, by module "both" (logs/a.ts) and module "both" (logs/b.ts)',
+      'hamur/kit: the log sink is set twice, by module "both" (logs/a.ts) and module "both" (logs/b.ts)',
     )
     await expect(
       createContext({ rootDir: app.root, overrides: { modules: [use("a", "logs/a.ts"), use("b", "logs/b.ts")] } }),
-    ).rejects.toThrow(
-      'hamur/kit: setLogSink: the log sink is set twice, by module "a" (logs/a.ts) and module "b" (logs/b.ts)',
-    )
+    ).rejects.toThrow('hamur/kit: the log sink is set twice, by module "a" (logs/a.ts) and module "b" (logs/b.ts)')
     await expect(
       createContext({ rootDir: app.root, overrides: { modules: [use("bad", "logs/bad.ts")] } }),
-    ).rejects.toThrow("logs/bad.ts must default-export defineLogSink(…)")
+    ).rejects.toThrow("logs/bad.ts cannot be the log sink: it must default-export defineLogSink(…)")
     await expect(
       createContext({
         rootDir: app.root,
@@ -330,7 +328,7 @@ test("addAdapter refuses a call after setup, a first-party name, a name two modu
     kit.defineModule({ meta: { name }, setup: () => kit.addAdapter({ name: "lit", from: join(app.root, file) }) })
   await expect(
     createContext({ rootDir: app.root, overrides: { modules: [add("a", "lit/none.js"), add("b", "lit/two.js")] } }),
-  ).rejects.toThrow('hamur/kit: addAdapter "lit" is added by two modules (a, b)')
+  ).rejects.toThrow('hamur/kit: addAdapter "lit" is already registered by module "a", and module "b" adds it again')
   const twice = kit.defineModule({
     meta: { name: "a" },
     setup: () => (
@@ -339,7 +337,7 @@ test("addAdapter refuses a call after setup, a first-party name, a name two modu
     ),
   })
   await expect(createContext({ rootDir: app.root, overrides: { modules: [twice] } })).rejects.toThrow(
-    'hamur/kit: addAdapter "lit" is added twice by module "a"',
+    'hamur/kit: addAdapter "lit" is already registered by module "a"',
   )
   const none = join(app.root, "lit/none.js")
   await expect(createContext({ rootDir: app.root, overrides: { modules: [add("a", "lit/none.js")] } })).rejects.toThrow(
@@ -347,7 +345,7 @@ test("addAdapter refuses a call after setup, a first-party name, a name two modu
   )
   const two = join(app.root, "lit/two.js")
   await expect(createContext({ rootDir: app.root, overrides: { modules: [add("a", "lit/two.js")] } })).rejects.toThrow(
-    'Adapter "lit" (' + two + ") implements contract 2; this hamur supports 1",
+    'Adapter "lit" (' + two + ") implements contract 2; this hamur supports adapter contract 1",
   )
 })
 
@@ -804,7 +802,9 @@ test("addTransform keeps the transforms in call order and refuses a bad name, a 
     expect(() => kit.addTransform({ name: "hamur:x", transform })).toThrow(
       'hamur/kit: addTransform name "hamur:x" is reserved',
     )
-    expect(() => kit.addTransform({ name: "md", transform })).toThrow('hamur/kit: addTransform "md" is added twice')
+    expect(() => kit.addTransform({ name: "md", transform })).toThrow(
+      'hamur/kit: addTransform "md" is already registered by an earlier call',
+    )
     expect(() => kit.addTransform({ name: "a", filter: { id: "src" as unknown as RegExp }, transform })).toThrow(
       'hamur/kit: addTransform filter.id must be a RegExp (got "src")',
     )
@@ -831,10 +831,10 @@ test("addServerAssets keeps absolute dirs and refuses a bad name, the app's name
   const hamur = await withModule(() => {
     kit.addServerAssets({ name: "icons", dir: "." })
     expect(() => kit.addServerAssets({ name: "icons", dir: "." })).toThrow(
-      'hamur/kit: addServerAssets name "icons" is added twice',
+      'hamur/kit: addServerAssets name "icons" is already registered by an earlier call',
     )
     expect(() => kit.addServerAssets({ name: "server", dir: "." })).toThrow(
-      `hamur/kit: addServerAssets name "server" is the app's server/assets`,
+      `hamur/kit: addServerAssets name "server" is reserved by the app's server/assets`,
     )
     expect(() => kit.addServerAssets({ name: "Bad_Name", dir: "." })).toThrow(
       'hamur/kit: addServerAssets name "Bad_Name" must match',
@@ -850,7 +850,7 @@ test("addServerGraphQL keeps absolute paths with the module's name and refuses a
   const hamur = await withModule(() => {
     kit.addServerGraphQL({ schema: "/m/schema.graphql", resolvers: "/m/resolvers.ts" })
     expect(() => kit.addServerGraphQL({ schema: "/m/schema.graphql", resolvers: "/m/other.ts" })).toThrow(
-      'hamur/kit: addServerGraphQL schema "/m/schema.graphql" is added twice',
+      'hamur/kit: addServerGraphQL schema "/m/schema.graphql" is already registered by an earlier call',
     )
     expect(() => kit.addServerGraphQL({ schema: "schema.graphql", resolvers: "/m/r.ts" })).toThrow(
       'hamur/kit: addServerGraphQL schema "schema.graphql" must be an absolute .graphql path',
@@ -1011,11 +1011,11 @@ test("a page's meta.rules with stream: true beside swr logs the build warning na
 test("addRouteRules checks each rule as the config's are checked, and throws from build:before on", async () => {
   const hamur = await withModule(() => {
     expect(() => kit.addRouteRules({ "/auth/apple": { originCheck: true as never } })).toThrow(
-      'hamur/kit: addRouteRules: routeRules["/auth/apple"].originCheck must be { allow: string[] } (got true)',
+      'routeRules["/auth/apple"].originCheck must be { allow: string[] } (got true) (from addRouteRules)',
     )
     expect(() =>
       kit.addRouteRules({ "auth/apple": { originCheck: { allow: ["https://appleid.apple.com"] } } }),
-    ).toThrow('hamur/kit: addRouteRules: Route rule pattern "auth/apple" must start with "/"')
+    ).toThrow('Route rule pattern "auth/apple" must start with "/" (from addRouteRules)')
   })
   expect(hamur.routeRules).toEqual({ "/_version.json": { headers: { "cache-control": "no-cache" } } })
   hamur.hooks.hook("build:before", () => kit.addRouteRules({ "/late": { noindex: true } }))
@@ -1030,7 +1030,7 @@ test("addRouteRules refuses a map or a rule that is not an object, with its pref
       "hamur/kit: addRouteRules: rules must be an object of patterns to rules (got undefined)",
     )
     expect(() => kit.addRouteRules({ "/x": true as never })).toThrow(
-      'hamur/kit: addRouteRules: routeRules["/x"] must be an object (got true)',
+      'routeRules["/x"] must be an object (got true) (from addRouteRules)',
     )
   })
 })
@@ -1106,15 +1106,17 @@ test("addIslandDirective keeps the directive, types its options in islands.d.ts 
   const hamur = await withModule(() => {
     kit.addIslandDirective({ name: "hover", entry: "/hover.ts" })
     for (const name of ["load", "idle", "visible", "interaction", "media", "time", "only", "never"])
-      expect(() => kit.addIslandDirective({ name, entry: "/x.ts" })).toThrow(`Island directive "${name}" is built in`)
+      expect(() => kit.addIslandDirective({ name, entry: "/x.ts" })).toThrow(
+        `hamur/kit: addIslandDirective name "${name}" is reserved by the built-in directives`,
+      )
     expect(() => kit.addIslandDirective({ name: "Hover", entry: "/x.ts" })).toThrow(
-      'Island directive "Hover" must match /^[a-z][a-z0-9-]*$/',
+      'hamur/kit: addIslandDirective name "Hover" must match /^[a-z][a-z0-9-]*$/',
     )
     expect(() => kit.addIslandDirective({ name: "swipe", entry: "./swipe.ts" })).toThrow(
-      'Island directive "swipe": entry must be an absolute path or a package specifier',
+      'hamur/kit: addIslandDirective entry "./swipe.ts" of "swipe" must be an absolute path or a package specifier',
     )
     expect(() => kit.addIslandDirective({ name: "swipe", entry: "no-such-package-602" })).toThrow(
-      'Island directive "swipe": entry "no-such-package-602" does not resolve from ',
+      'hamur/kit: addIslandDirective entry "no-such-package-602" of "swipe" cannot be resolved from ',
     )
   })
   expect(kitState(hamur).islandDirectives).toEqual([{ name: "hover", entry: "/hover.ts", module: "test" }])
@@ -1133,7 +1135,9 @@ test("two modules adding one island directive fail, naming both", async () => {
     kit.defineModule({ meta: { name }, setup: () => kit.addIslandDirective({ name: "hover", entry: "/hover.ts" }) })
   await expect(
     createContext({ rootDir: app.root, overrides: { modules: [adding("@acme/a"), adding("@acme/b")] } }),
-  ).rejects.toThrow('Island directive "hover" is added by @acme/a and @acme/b')
+  ).rejects.toThrow(
+    'hamur/kit: addIslandDirective name "hover" is already registered by @acme/a, and @acme/b adds it again',
+  )
 })
 
 test("without a module directive no islands.d.ts is written", async () => {
@@ -1294,9 +1298,9 @@ test("the devtools kit calls check their arguments with their messages", async (
     'hamur/kit: addDevtoolsTab icon of "x" must be SVG markup or at most 2 characters',
     'hamur/kit: addDevtoolsTab view of tab "x" must be { type: "iframe", src } or { type: "module", entry }',
     'hamur/kit: addDevtoolsTab view of tab "x" must be { type: "iframe", src } or { type: "module", entry }',
-    `hamur/kit: addDevtoolsApp entry "./x.ts" of "x" cannot be resolved from ${app.root}`,
+    expect.stringContaining(`hamur/kit: addDevtoolsApp entry "./x.ts" of "x" cannot be resolved from ${app.root}: `),
     'hamur/kit: extendDevtoolsRpc name "ping" must be named "<module>:<function>"',
-    'hamur/kit: extendDevtoolsRpc name "hamur:ping" is reserved',
+    'hamur/kit: extendDevtoolsRpc name "hamur:ping" is reserved by Hamur\'s dev prefixes',
     'hamur/kit: extendDevtoolsRpc "my-module:ping" needs a function',
   ])
 })
@@ -1726,7 +1730,7 @@ test("createResolver().resolvePath applies package.json imports first and names 
     },
   })
   expect(found).toEqual([join(app.root, "app/lib/util.ts")])
-  expect(errors[0]).toStartWith('hamur/kit: resolvePath("#app/lib/missing") from ' + app.root + ": ")
+  expect(errors[0]).toStartWith('hamur/kit: resolvePath "#app/lib/missing" cannot be resolved from ' + app.root + ": ")
 })
 
 test("tryUseHamur returns undefined outside a module and the context inside one", async () => {

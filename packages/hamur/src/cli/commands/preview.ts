@@ -375,12 +375,9 @@ function archiveFailure(file: string, error: unknown): CliError {
   if (problem === "unsafe")
     return new CliError("HAMUR_E0094", diagnostic("HAMUR_E0094", { file, value: JSON.stringify(value) }))
   if (problem === "link")
-    return new CliError("HAMUR_E0095", `Archive "${file}" has a symbolic or hard link ${JSON.stringify(value)}`)
+    return new CliError("HAMUR_E0095", diagnostic("HAMUR_E0095", { file, value: JSON.stringify(value) }))
   if (problem === "special")
-    return new CliError(
-      "HAMUR_E0096",
-      `Archive "${file}" has an entry that is not a file or a folder ${JSON.stringify(value)}`,
-    )
+    return new CliError("HAMUR_E0096", diagnostic("HAMUR_E0096", { file, value: JSON.stringify(value) }))
   if (problem === "unpacked") return new CliError("HAMUR_E0097", diagnostic("HAMUR_E0097", { file, value }))
   if (problem === "files") return new CliError("HAMUR_E0098", diagnostic("HAMUR_E0098", { file, value }))
   return new CliError("HAMUR_E0093", diagnostic("HAMUR_E0093", { file, reason: value }))

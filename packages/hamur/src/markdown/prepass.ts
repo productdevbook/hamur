@@ -1,5 +1,7 @@
 import type { MdProps } from "./ast.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E1322 } from "../shared/diagnostics/build/HAMUR_E1322.ts"
+import { HAMUR_E1323 } from "../shared/diagnostics/build/HAMUR_E1323.ts"
 import { HAMUR_E1348 } from "../shared/diagnostics/build/HAMUR_E1348.ts"
 import { at, atOf } from "./frontmatter.ts"
 import { FENCE_MARK, INLINE_CLOSE, INLINE_OPEN, MARKDOWN_TAGS, fenceMeta, type FenceMeta } from "./walk.ts"
@@ -48,7 +50,7 @@ interface Line {
   block?: BlockLine
 }
 
-type Fail = (position: number, message: string) => never
+type Fail = (position: number, subject: string, problem: string) => never
 
 interface Frame {
   markdoc: boolean
@@ -61,7 +63,6 @@ interface Frame {
 
 const RESERVED = /[\uFDD0-\uFDD2]/
 const MAX_DEPTH = 64
-const TOO_DEEP = `components and spans nest more than ${MAX_DEPTH} levels deep`
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const MDC_OPEN = /^(:{2,})([A-Za-z][A-Za-z0-9-]*)(.*)$/
 const MDC_CLOSE = /^(:{2,})[ \t]*$/
@@ -314,15 +315,16 @@ function build(lines: Line[], options: PrepassOptions, scanner: InlineScanner): 
   const closed = closedOpens(lines)
   const nextRule = nextWhere(lines, (line) => line.text.trimEnd() === "---")
   const nextBlock = nextWhere(lines, (line) => line.block !== undefined)
-  const fail = (index: number, message: string): never => {
-    throw new DiagnosticError("HAMUR_E1322", message, atOf(at(options.file, index + 1)))
+  const fail = (index: number, subject: string, problem: string): never => {
+    throw new DiagnosticError(HAMUR_E1322, { subject, problem }, atOf(at(options.file, index + 1)))
   }
   const shown = (frame: Frame): string =>
     frame.markdoc ? `{% ${frame.name} %}` : `${":".repeat(frame.colons)}${frame.name}`
   const notClosed = (frame: Frame): never =>
     fail(
       frame.line,
-      `${shown(frame)} is not closed; add a line ${frame.markdoc ? `{% /${frame.name} %}` : ":".repeat(frame.colons)} after its body`,
+      shown(frame),
+      `is not closed; add a line ${frame.markdoc ? `{% /${frame.name} %}` : ":".repeat(frame.colons)} after its body`,
     )
   const flush = (): void => {
     const segment = scanner.segment(lines, buffer)
@@ -331,14 +333,14 @@ function build(lines: Line[], options: PrepassOptions, scanner: InlineScanner): 
   }
   const reserved = (index: number, written: string, name: string): void => {
     if (MARKDOWN_TAGS.has(name))
-      fail(index, `${written}: "${name}" is a Markdown element; give the component another name`)
+      fail(index, `${written}: "${name}"`, "is a Markdown element; give the component another name")
   }
   const open = (index: number, markdoc: boolean, colons: number, name: string, props: MdProps, body: boolean): void => {
     flush()
     const node: PrepassBlock = { name, props, children: [], slots: [] }
     ;(stack.at(-1)?.target ?? root).push(node)
     if (!body) return
-    if (stack.length >= MAX_DEPTH) fail(index, TOO_DEEP)
+    if (stack.length >= MAX_DEPTH) fail(index, "components and spans", `nest more than ${MAX_DEPTH} levels deep`)
     stack.push({ markdoc, colons, name, line: index, node, target: node.children })
   }
   const close = (): void => {
@@ -363,9 +365,9 @@ function build(lines: Line[], options: PrepassOptions, scanner: InlineScanner): 
         let props: MdProps = {}
         if (attrs !== "") {
           const end = braceEnd(attrs, 0)
-          if (end === -1) fail(index, `${attrs} is not closed by }`)
+          if (end === -1) fail(index, attrs, "is not closed by }")
           if (attrs.slice(end + 1).trim() !== "") break
-          const parsed = attributeList(attrs.slice(1, end), (message) => fail(index, message))
+          const parsed = attributeList(attrs.slice(1, end), (subject, problem) => fail(index, subject, problem))
           if (!parsed) break
           props = parsed
         }
@@ -404,7 +406,7 @@ function build(lines: Line[], options: PrepassOptions, scanner: InlineScanner): 
       case "close": {
         if (stack.length === 0) break
         const frame = stack.findLast((candidate) => !candidate.markdoc && candidate.colons === block.colons)
-        if (!frame) fail(index, `${":".repeat(block.colons)} closes no component`)
+        if (!frame) fail(index, ":".repeat(block.colons), "closes no component")
         if (frame !== stack.at(-1)) notClosed(stack.at(-1)!)
         close()
         continue
@@ -413,22 +415,22 @@ function build(lines: Line[], options: PrepassOptions, scanner: InlineScanner): 
         const name = kebab(block.name)
         if (name === undefined) break
         reserved(index, `{% ${block.name} %}`, name)
-        const props = attributeList(block.attrs, (message) => fail(index, message))
+        const props = attributeList(block.attrs, (subject, problem) => fail(index, subject, problem))
         if (!props) break
         open(index, true, 0, name, props, true)
         continue
       }
       case "markdoc-close": {
         const top = stack.at(-1)
-        if (!top) fail(index, `{% /${block.name} %} closes no component`)
+        if (!top) fail(index, `{% /${block.name} %}`, "closes no component")
         if (!top!.markdoc) notClosed(top!)
-        if (kebab(block.name) !== top!.name) fail(index, `{% /${block.name} %} closes {% ${top!.name} %}`)
+        if (kebab(block.name) !== top!.name) fail(index, `{% /${block.name} %}`, `closes {% ${top!.name} %}`)
         close()
         continue
       }
       case "slot": {
         const top = stack.at(-1)
-        if (!top) fail(index, `#${block.name} is a slot and needs an enclosing component`)
+        if (!top) fail(index, `#${block.name}`, "is a slot and needs an enclosing component")
         flush()
         if (block.name === "default") {
           top!.target = top!.node.children
@@ -479,16 +481,16 @@ function yamlProps(text: string, index: number, shown: string, options: PrepassO
     value = options.parseYaml(text)
   } catch (error) {
     throw new DiagnosticError(
-      "HAMUR_E1323",
-      `${shown} props: ${(error as Error).message}`,
+      HAMUR_E1323,
+      { component: shown, problem: `cannot be read: ${(error as Error).message}` },
       atOf(at(options.file, index + 1)),
     )
   }
   if (value === null || value === undefined) return {}
   if (typeof value !== "object" || Array.isArray(value)) {
     throw new DiagnosticError(
-      "HAMUR_E1323",
-      `${shown} props must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})`,
+      HAMUR_E1323,
+      { component: shown, problem: `must be a mapping (got ${Array.isArray(value) ? "array" : typeof value})` },
       atOf(at(options.file, index + 1)),
     )
   }
@@ -513,7 +515,7 @@ function braceEnd(text: string, start: number): number {
 }
 
 /** The attribute forms; `undefined` when the text is not an attribute list, so the form stays text. */
-function attributeList(text: string, fail: (message: string) => never): MdProps | undefined {
+function attributeList(text: string, fail: (subject: string, problem: string) => never): MdProps | undefined {
   const props: MdProps = {}
   const classes: string[] = []
   let rest = text.trim()
@@ -541,7 +543,7 @@ function attributeList(text: string, fail: (message: string) => never): MdProps 
           try {
             props[name] = JSON.parse(written) as MdProps[string]
           } catch {
-            fail(`:${name}${value[0]}: not JSON`)
+            fail(`:${name}${value[0]}:`, "not JSON")
           }
         } else {
           props[name] = written
@@ -591,10 +593,10 @@ class InlineScanner {
 
   private scan(text: string, firstLine: number, depth: number): string {
     const source = new ScanText(text, firstLine)
-    const fail = (position: number, message: string): never => {
-      throw new DiagnosticError("HAMUR_E1322", message, atOf(at(this.options.file, source.lineAt(position))))
+    const fail = (position: number, subject: string, problem: string): never => {
+      throw new DiagnosticError(HAMUR_E1322, { subject, problem }, atOf(at(this.options.file, source.lineAt(position))))
     }
-    if (depth > MAX_DEPTH) fail(0, TOO_DEEP)
+    if (depth > MAX_DEPTH) fail(0, "components and spans", `nest more than ${MAX_DEPTH} levels deep`)
     let out = ""
     let index = 0
     while (index < text.length) {
@@ -672,7 +674,7 @@ class InlineScanner {
       return undefined
     }
     if (MARKDOWN_TAGS.has(name))
-      fail(start, `:${written}: "${name}" is a Markdown element; give the component another name`)
+      fail(start, `:${written}: "${name}"`, "is a Markdown element; give the component another name")
     const label = close === -1 ? undefined : this.scan(text.slice(open + 1, close), source.lineAt(open), depth + 1)
     return { text: this.placeholder({ tag: name, props, label }), end: index }
   }
@@ -689,8 +691,8 @@ class InlineScanner {
 
   private attributes(text: string, start: number, fail: Fail): { props: MdProps; end: number } | undefined {
     const end = braceEnd(text, start)
-    if (end === -1) fail(start, `${text.slice(start).split("\n")[0]!.trimEnd()} is not closed by }`)
-    const props = attributeList(text.slice(start + 1, end), (message) => fail(start, message))
+    if (end === -1) fail(start, text.slice(start).split("\n")[0]!.trimEnd(), "is not closed by }")
+    const props = attributeList(text.slice(start + 1, end), (subject, problem) => fail(start, subject, problem))
     return props && { props, end: end + 1 }
   }
 

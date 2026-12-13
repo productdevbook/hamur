@@ -61,7 +61,7 @@ test("startDevBindings calls getPlatformProxy with remoteBindings false and the 
     remoteBindings: false,
   })
   await expect(startDevBindings({ wrangler: module, environment: "boom" })).rejects.toThrow(
-    "HAMUR_E1309 wrangler's getPlatformProxy failed under Bun: no workerd",
+    /^HAMUR_E1309 \S+ cannot give a platform proxy: getPlatformProxy failed under Bun: no workerd/,
   )
   const bare = join(dir, "bare-wrangler.mjs")
   writeFileSync(bare, "export {};")

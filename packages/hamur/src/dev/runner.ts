@@ -65,6 +65,8 @@ import {
 } from "../log/index.ts"
 import { metaLiteralsChanged } from "../scan/page-meta.ts"
 import { unusedLayouts } from "../scan/layouts.ts"
+import { diagnostic as link } from "../shared/diagnostic-link.ts"
+import { HAMUR_W1228 } from "../shared/diagnostics/build/HAMUR_W1228.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { servePublic, type StaticFile } from "../shared/static.ts"
@@ -110,7 +112,6 @@ import { CLEAR_TERMINAL, openTarget, readShortcuts, shortcutsEnabled } from "./s
 import {
   bare,
   blockedHost,
-  blockedHostMessage,
   blockedHostResponse,
   crossSiteResponse,
   isCrossSite,
@@ -724,7 +725,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     const blocked = blockedHost(incoming, hosts)
     if (blocked !== undefined) {
       if (!owned) return null
-      if (!blockedHosts.has(blocked)) buildLogger("hamur").warn(diagnostic("HAMUR_W1228", blockedHostMessage(blocked)))
+      if (!blockedHosts.has(blocked)) buildLogger("hamur").warn(link(HAMUR_W1228, { host: JSON.stringify(blocked) }))
       blockedHosts.add(blocked)
       return blockedHostResponse(blocked)
     }

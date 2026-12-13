@@ -1,4 +1,4 @@
-import { DiagnosticError } from "../shared/diagnostics/index.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { isActionFailure } from "../app/action.ts"
 import { createError, isHamurError, type HamurError } from "../app/error.ts"
 import { isRedirect } from "../app/redirect.ts"
@@ -64,19 +64,28 @@ export function mockEvent(input: string | Request, options: MockEventOptions = {
     if (!input.startsWith("/") || input.startsWith("//"))
       throw new DiagnosticError(
         "HAMUR_E1340",
-        `hamur/test: mockEvent needs a path such as "/api/x" or a Request (got ${shown(input)})`,
+        diagnostic("HAMUR_E1340", {
+          function: "mockEvent",
+          problem: `needs a path such as "/api/x" or a Request (got ${shown(input)})`,
+        }),
       )
   } else if (!(input instanceof Request)) {
     throw new DiagnosticError(
       "HAMUR_E1340",
-      `hamur/test: mockEvent needs a path such as "/api/x" or a Request (got ${shown(input)})`,
+      diagnostic("HAMUR_E1340", {
+        function: "mockEvent",
+        problem: `needs a path such as "/api/x" or a Request (got ${shown(input)})`,
+      }),
     )
   }
   const method = (
     options.method ?? (body === undefined ? (typeof input === "string" ? "GET" : input.method) : "POST")
   ).toUpperCase()
   if (body !== undefined && BODILESS.has(method))
-    throw new DiagnosticError("HAMUR_E1340", "hamur/test: mockEvent cannot send a body with GET")
+    throw new DiagnosticError(
+      "HAMUR_E1340",
+      diagnostic("HAMUR_E1340", { function: "mockEvent", problem: "cannot send a body with GET" }),
+    )
   const sent = new Headers(typeof input === "string" ? undefined : input.headers)
   for (const [name, value] of new Headers(headers)) sent.set(name, value)
   let payload: BodyInit | undefined
@@ -133,13 +142,19 @@ function functionOptions(fn: Handler<unknown, unknown>): HandlerOptions<unknown,
   if (!state)
     throw new DiagnosticError(
       "HAMUR_E1340",
-      "hamur/test: callHandler needs a handler made by defineHandler (got a server function stub with no definition here)",
+      diagnostic("HAMUR_E1340", {
+        function: "callHandler",
+        problem: "needs a handler made by defineHandler (got a server function stub with no definition here)",
+      }),
     )
   const options = state.options as HandlerOptions<unknown, unknown> & { websocket?: unknown }
   if (options.websocket)
     throw new DiagnosticError(
       "HAMUR_E1340",
-      `hamur/test: callHandler cannot call the websocket handler ${options.route ?? "of this file"}; test it against setup with a WebSocket`,
+      diagnostic("HAMUR_E1340", {
+        function: "callHandler",
+        problem: `cannot call the websocket handler ${options.route ?? "of this file"}; test it against setup with a WebSocket`,
+      }),
     )
   return options
 }
@@ -181,7 +196,10 @@ export async function callHandler(
   if (!object && typeof given !== "function")
     throw new DiagnosticError(
       "HAMUR_E1340",
-      `hamur/test: callHandler needs a handler of defineHandler or a function of the event (got ${shown(given)})`,
+      diagnostic("HAMUR_E1340", {
+        function: "callHandler",
+        problem: `needs a handler of defineHandler or a function of the event (got ${shown(given)})`,
+      }),
     )
   const target = isServerFunction(given) ? await loadedFunction(given) : undefined
   const options = target ? functionOptions(target) : undefined

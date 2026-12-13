@@ -35,7 +35,7 @@ const TWO_ROWS = table([
   'HAMUR_E0001: { title: "More than one adapter is installed", cause: "The cause.", fix: "The fix." }',
   'HAMUR_E0002: { title: "No adapter is installed", cause: "The cause.", fix: "The fix." }',
 ])
-const USES_BOTH = `throw new ConfigError("HAMUR_E0001", "a");\nthrow new ConfigError(\n  "HAMUR_E0002",\n  "b",\n);\n`
+const USES_BOTH = `throw new ConfigError("HAMUR_E0001", diagnostic("HAMUR_E0001", {}));\nthrow new ConfigError(\n  "HAMUR_E0002",\n  diagnostic("HAMUR_E0002", {}),\n);\n`
 
 test("a table whose rows are all used, in order and with distinct titles, passes", () => {
   const root = tree({ [TABLE]: TWO_ROWS, "packages/hamur/src/config/a.ts": USES_BOTH })
@@ -243,7 +243,7 @@ test("a row over several lines is read by its fields, whatever its strings hold"
     "export const DIAGNOSTICS = {",
     "  HAMUR_E0001: {",
     '    title: "One",',
-    '    messages: ["a { b: 1 }, title: \\"x\\"", "c"],',
+    '    message: "a {{ b: 1 }}, title: \\"x\\"",',
     '    cause: "Set `{ fix: 1 }` or `retired: true` here.",',
     '    fix: "Write { title: \\"Two\\" }.",',
     "  },",
@@ -276,6 +276,8 @@ test("a string or template literal that repeats a row's message fails; diagnosti
   expect(report(root)).toEqual([
     'packages/hamur/src/config/a.ts:2 repeats the text of HAMUR_E0001; call diagnostic("HAMUR_E0001", { … })',
     'packages/hamur/src/config/a.ts:3 repeats the text of HAMUR_E0002; call diagnostic("HAMUR_E0002", { … })',
+    "packages/hamur/src/config/a.ts:2 HAMUR_E0001 has its message in packages/hamur/src/shared/diagnostics/config.ts; pass its values, not a text",
+    "packages/hamur/src/config/a.ts:3 HAMUR_E0002 has its message in packages/hamur/src/shared/diagnostics/config.ts; pass its values, not a text",
   ])
 })
 
@@ -361,7 +363,7 @@ test("a block file may import each constant from a module of its own, whose text
   ])
 })
 
-test("a constant that is not its row's, has another code or is the message of no row fails, and so does messages beside message", () => {
+test("a constant that is not its row's, has another code or is the message of no row fails", () => {
   const root = tree({
     [CLIENT]: [
       constant("HAMUR_E3001", "One {name}"),
@@ -370,14 +372,13 @@ test("a constant that is not its row's, has another code or is the message of no
       table([
         'HAMUR_E3001: { title: "One", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
         'HAMUR_W3002: { title: "Two", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
-        'HAMUR_E3003: { title: "Three", message: "Three", messages: ["Three"], cause: "The cause.", fix: "The fix." }',
+        'HAMUR_E3003: { title: "Three", message: "Three", cause: "The cause.", fix: "The fix." }',
       ]),
     ].join("\n"),
     "packages/hamur/src/app/a.ts": 'use(HAMUR_E3001, HAMUR_W3002, "HAMUR_E3003")\n',
   })
   expect(report(root)).toEqual([
     `${CLIENT}:17 "HAMUR_E3001" has message: HAMUR_W3002; a row's message is a string or the constant named by its code`,
-    `${CLIENT}:19 "HAMUR_E3003" has message and messages; drop messages`,
     `${CLIENT}:1 the constant HAMUR_E3001 is the message of no row`,
     `${CLIENT}:6 the constant HAMUR_W3002 has code "HAMUR_W3009"; a constant has the code it is named by`,
     `${CLIENT}:11 the constant HAMUR_E3004 is the message of no row`,
@@ -392,7 +393,7 @@ test("a constant is a use; an error constant written as a warning, a warning thr
       table([
         'HAMUR_E3001: { title: "One", message: HAMUR_E3001, cause: "The cause.", fix: "The fix." }',
         'HAMUR_W3002: { title: "Two", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
-        'HAMUR_E3003: { title: "Three", messages: ["Three"], cause: "The cause.", fix: "The fix." }',
+        'HAMUR_E3003: { title: "Three", cause: "The cause.", fix: "The fix." }',
       ]),
     ].join("\n"),
     "packages/hamur/src/app/a.ts": [

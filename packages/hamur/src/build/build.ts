@@ -23,7 +23,7 @@ import { appRuleNameProblems, isrCookieProblems, shellRuleProblems } from "../co
 import { isPublicPath } from "../shared/static.ts"
 import { unknownDocuments } from "../scan/documents.ts"
 import { unknownLayouts } from "../scan/layouts.ts"
-import { hiddenChildren } from "../scan/outlets.ts"
+import { hiddenOutlets } from "../scan/outlets.ts"
 import { ambiguousRoutes, revalidatePathClash } from "../scan/server.ts"
 import { REVALIDATE_PATH } from "../server/revalidate-endpoint.ts"
 import type { RouteRecord } from "../scan/types.ts"
@@ -67,6 +67,8 @@ import { createReport, clientSizes, type BuildReport, type ClientSizes } from ".
 import { vercelDeploymentId } from "./skew-protection.ts"
 import { STATIC_HINT, staticWouldDo } from "./static-hint.ts"
 import { cachedPaths } from "./warm.ts"
+import { diagnostic as link } from "../shared/diagnostic-link.ts"
+import { HAMUR_W1238 } from "../shared/diagnostics/build/HAMUR_W1238.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 function routePaths(routes: RouteRecord[]): string[] {
@@ -290,7 +292,8 @@ async function runSteps(
       log.warn(diagnostic("HAMUR_W1190", warning))
     for (const warning of await unknownDocuments(hamur.routes, hamur.documents, options.rootDir))
       log.warn(diagnostic("HAMUR_W1191", warning))
-    for (const warning of hiddenChildren(hamur.routes, options.rootDir)) log.warn(diagnostic("HAMUR_W1238", warning))
+    for (const { parent, child } of hiddenOutlets(hamur.routes, options.rootDir))
+      log.warn(link(HAMUR_W1238, { parent, child }))
     const ruleProblems = [
       ...appRuleNameProblems(
         hamur.routeRules,

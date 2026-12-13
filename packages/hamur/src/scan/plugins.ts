@@ -3,6 +3,7 @@ import { join, relative } from "node:path"
 import { NO_IGNORE, type Ignore } from "./ignore.ts"
 import { ScanError } from "./pages.ts"
 import type { AppPlugin } from "./types.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
 const FILE = /^(.+?)(\.server|\.client)?\.(ts|js|mjs)$/
@@ -43,11 +44,9 @@ export async function scanPlugins({
     .flatMap((file) => {
       const numbered = NUMBERED.exec(file)
       if (numbered)
-        throw new ScanError(
-          "HAMUR_E1247",
-          `a plugin is ordered by order or dependsOn in definePlugin, not by a number in its file name; rename it ${numbered[1]}`,
-          { at: slashPath(rootDir ? relative(rootDir, join(pluginsDir, file)) : join(pluginsDir, file)) },
-        )
+        throw new ScanError("HAMUR_E1247", diagnostic("HAMUR_E1247", { name: numbered[1]! }), {
+          at: slashPath(rootDir ? relative(rootDir, join(pluginsDir, file)) : join(pluginsDir, file)),
+        })
       const match = FILE.exec(file)
       if (!match) return []
       const plugin: AppPlugin = { src: join(pluginsDir, file) }
