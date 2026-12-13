@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+New components: Sidebar, an app shell that collapses to an icon rail or hides, resizes, becomes a drawer on narrow screens and remembers its state, applied before the first paint; TimePicker and TimeRangePicker; Lightbox, a modal image and video viewer with zoom, pan, swipe and a slideshow; and CalendarHeatmap, a grid of days with levels, a legend and single or range selection. EmojiPicker shows the group a category jumps to while an emoji far away has focus.
+
 ## 0.3.0
 
 EmojiPicker search matches the start of a word, so "cat" no longer finds "telephone" through "communication"; text in scripts written without spaces still matches anywhere. Pass `filter` to the Root to keep the old matching. Page Down pages by measured rows when the viewport has no layout height.
