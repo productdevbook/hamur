@@ -98,6 +98,8 @@ const FIRST_CONSTANT = /^\s*(HAMUR_[EW]\d{4})(?![\w$])/
 const VALUES_OR_FILLED = /^\s*,\s*(?:\{|diagnostic\s*\()/
 /** `diagnostic(code, { … })` builds a text from the row, for an error as well as a warning. */
 const VALUES_ARGUMENT = /^\s*,\s*\{/
+/** A second argument written as a string, or joined from strings with `+`. */
+const TEXT_ARGUMENT = /^\s*,\s*(?:["'`]|[^,(){}]*(?:["'`]\s*\+|\+\s*["'`]))/
 /** Where a row's `{name}` or a template's `${…}` stands. */
 const HOLE = "\u0000"
 const PLAIN_ERROR = /(?<![\w$.])throw\s+new\s+Error\s*\(/g
@@ -114,7 +116,6 @@ export interface Row {
   message?: string
   /** The identifier a row's `message` names, when it is not a string. */
   constant?: string
-  messages: boolean
   cause?: string
   fix?: string
   retired: boolean
@@ -268,9 +269,6 @@ function readTable(text: string, file: string, problems: Violation[] = [], root?
           line,
           detail: `"${code}" has message: ${constant}; a row's message is a string or the constant named by its code`,
         })
-      const messages = /(?:^|[\s,{])messages\s*:/.test(fields[1])
-      if (messages && (constant !== undefined || field(...fields, "message") !== undefined))
-        problems.push({ file, line, detail: `"${code}" has message and messages; drop messages` })
       rows.push({
         code,
         file,
@@ -278,7 +276,6 @@ function readTable(text: string, file: string, problems: Violation[] = [], root?
         title: field(...fields, "title"),
         message: own ? own.message : field(...fields, "message"),
         ...(constant !== undefined ? { constant } : {}),
-        messages,
         cause: field(...fields, "cause"),
         fix: field(...fields, "fix"),
         retired: /\bretired\s*:\s*true\b/.test(fields[1]),
@@ -495,9 +492,13 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
   }
   const texts = new Map<string, string>()
   for (const row of rows) if (row.message !== undefined) texts.set(template(row.message), row.code)
-  const textFor = (path: string, line: number, code: string | undefined) => {
+  const textFor = (path: string, line: number, code: string | undefined, rest: string) => {
     const row = code === undefined ? undefined : byCode.get(code)
-    if (row?.constant !== undefined)
+    if (
+      row?.constant !== undefined
+        ? !VALUES_OR_FILLED.test(rest)
+        : row?.message !== undefined && TEXT_ARGUMENT.test(rest)
+    )
       add(path, line, `${code} has its message in ${row.file}; pass its values, not a text`)
   }
   const uses: Use[] = []
@@ -534,7 +535,7 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
           add(path, line, `new ${match[1]}() needs a code literal as its first argument, so this check can read it`)
         else if (code.startsWith("HAMUR_W"))
           add(path, line, `"${code}" is a warning code; an error takes a HAMUR_E code`)
-        else if (first && !VALUES_OR_FILLED.test(rest.slice(first[0].length))) textFor(path, line, code)
+        else if (first) textFor(path, line, code, rest.slice(first[0].length))
       }
       for (const match of masked.matchAll(REQUIRE_APP_CALL)) {
         const line = lineOf(masked, match.index!)
@@ -544,7 +545,7 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
           add(path, line, "requireApp() needs a code literal as its second argument, so this check can read it")
         else if (code.startsWith("HAMUR_W"))
           add(path, line, `"${code}" is a warning code; an error takes a HAMUR_E code`)
-        else if (argument?.[3]) textFor(path, line, code)
+        else if (argument?.[3]) textFor(path, line, code, "")
       }
       for (const match of masked.matchAll(DIAGNOSTIC_CALL)) {
         const line = lineOf(masked, match.index!)
@@ -566,7 +567,7 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
             line,
             `diagnostic("${first[2]}", …) writes a warning; give it a HAMUR_W code, or throw a DiagnosticError`,
           )
-        else if (!VALUES_OR_FILLED.test(rest.slice(first[0].length))) textFor(path, line, first[2])
+        else textFor(path, line, first[2], rest.slice(first[0].length))
       }
       if (packageName !== "hamur") continue
       const name = path.slice("packages/hamur/src/".length)

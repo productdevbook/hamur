@@ -820,7 +820,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0124: {
     title: "The module does not support the app's library",
-    message: "{target} supports {target}; this app uses {framework}",
+    message: "{package} supports {libraries}; this app uses {framework}",
     cause: "The module's registry entry lists the libraries it works with, and the app's library is not one of them.",
     fix: "Pick a module that supports the app's library.",
   },
@@ -1002,7 +1002,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0152: {
     title: "A template spec is malformed",
-    message: 'Template "{spec}" must be {value}:{owner}/{repo}[/{path}][#{ref}]',
+    message: 'Template "{spec}" must be {value}:<owner>/<repo>[/<path>][#<ref>]',
     usage: true,
     cause: "The `--template` value is not written as `<provider>:<owner>/<repo>[/<path>][#<ref>]`.",
     fix: "Write the template in that form, for example `github:owner/repo/starter#main`.",
@@ -1106,7 +1106,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0168: {
     title: "hamur init has no --framework",
-    message: "Missing --framework {id} (one of: {ids})",
+    message: "Missing --framework <id> (one of: {ids})",
     usage: true,
     cause: "The app is not made from a remote template, and `--framework` is not given.",
     fix: "Pass `--framework` with one of the listed libraries.",

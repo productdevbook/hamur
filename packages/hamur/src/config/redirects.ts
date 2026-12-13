@@ -50,26 +50,10 @@ export async function loadRedirects(options: RedirectOptions): Promise<RedirectE
   const entries: RedirectEntry[] = []
   const seen = new Map<string, string>()
   for (const { kind, place, number, from, to, status } of rows) {
-    if (!from.startsWith("/"))
-      throw new ConfigError("HAMUR_E0039", `from ${JSON.stringify(from)} must be an app path starting with "/"`, {
-        at: place,
-      })
-    if (from.includes("?"))
-      throw new ConfigError(
-        "HAMUR_E0040",
-        `from ${JSON.stringify(from)} has a query; a redirect matches the path only`,
-        { at: place },
-      )
-    if (/[*:#]/.test(from))
-      throw new ConfigError(
-        "HAMUR_E0041",
-        `from ${JSON.stringify(from)} is not an exact path; use routeRules for patterns`,
-        { at: place },
-      )
-    if (keepsQuery(to))
-      throw new ConfigError("HAMUR_E0042", `to ${JSON.stringify(to)} has a wildcard; use routeRules for patterns`, {
-        at: place,
-      })
+    if (!from.startsWith("/")) throw new ConfigError("HAMUR_E0039", diagnostic("HAMUR_E0039", { from }), { at: place })
+    if (from.includes("?")) throw new ConfigError("HAMUR_E0040", diagnostic("HAMUR_E0040", { from }), { at: place })
+    if (/[*:#]/.test(from)) throw new ConfigError("HAMUR_E0041", diagnostic("HAMUR_E0041", { from }), { at: place })
+    if (keepsQuery(to)) throw new ConfigError("HAMUR_E0042", diagnostic("HAMUR_E0042", { to }), { at: place })
     if (!STATUSES.includes(status))
       throw new ConfigError("HAMUR_E0043", diagnostic("HAMUR_E0043", { status }), { at: place })
     let target: string
@@ -79,26 +63,18 @@ export async function loadRedirects(options: RedirectOptions): Promise<RedirectE
       throw new ConfigError("HAMUR_E0044", (error as Error).message, { at: place })
     }
     if (/[\x00-\x1f\x7f]/.test(target))
-      throw new ConfigError(
-        "HAMUR_E0045",
-        `to ${JSON.stringify(to)} holds a control character, which a Location header cannot carry`,
-        { at: place },
-      )
+      throw new ConfigError("HAMUR_E0045", diagnostic("HAMUR_E0045", { to }), { at: place })
     try {
       target = target.replace(/[^\x00-\x7f]+/g, (text) => encodeURIComponent(text))
     } catch {
-      throw new ConfigError(
-        "HAMUR_E0046",
-        `to ${JSON.stringify(to)} holds a lone surrogate, which a Location header cannot carry`,
-        { at: place },
-      )
+      throw new ConfigError("HAMUR_E0046", diagnostic("HAMUR_E0046", { to }), { at: place })
     }
     const key = redirectKey(from, options.app.caseSensitive)
     const first = seen.get(key)
     if (first !== undefined)
       throw new ConfigError(
         "HAMUR_E0047",
-        `${JSON.stringify(from)} is listed twice (${kind === "line" ? "lines" : "entries"} ${first} and ${number})`,
+        diagnostic("HAMUR_E0047", { from, kind: kind === "line" ? "lines" : "entries", first, number }),
         { at: shown },
       )
     seen.set(key, number)

@@ -16,7 +16,7 @@ export const inspect = defineCommand({
     if (file === "") throw new CliError("HAMUR_E0103", diagnostic("HAMUR_E0103", {}))
     const target = values.target ?? "client"
     if (target !== "client" && target !== "server")
-      throw new CliError("HAMUR_E0104", `--target must be "client" or "server" (got ${JSON.stringify(target)})`)
+      throw new CliError("HAMUR_E0104", diagnostic("HAMUR_E0104", { target }))
     const text = await inspectModule(root, file, target, config)
     if (text === undefined) throw new CliError("HAMUR_E0105", diagnostic("HAMUR_E0105", { file }))
     out.line(text)

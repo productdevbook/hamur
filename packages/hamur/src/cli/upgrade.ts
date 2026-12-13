@@ -238,10 +238,7 @@ export function registryURL(env: Record<string, string | undefined> = process.en
     url.password = ""
   }
   if (!url || (url.protocol !== "http:" && url.protocol !== "https:"))
-    throw new CliError(
-      "HAMUR_E0112",
-      "npm_config_registry must be an http or https URL (got " + JSON.stringify(url ? url.href : raw) + ")",
-    )
+    throw new CliError("HAMUR_E0112", diagnostic("HAMUR_E0112", { url: url ? url.href : raw }))
   return { url: raw.replace(/\/+$/, ""), shown: url.href.replace(/\/+$/, "") }
 }
 
@@ -260,10 +257,10 @@ export async function registryJson(
   } catch (error) {
     throw new CliError(
       "HAMUR_E0113",
-      "Cannot reach " +
-        registry.shown +
-        ": " +
-        (error instanceof Error ? error.message : String(error)).replaceAll(registry.url, registry.shown),
+      diagnostic("HAMUR_E0113", {
+        registry: registry.shown,
+        reason: (error instanceof Error ? error.message : String(error)).replaceAll(registry.url, registry.shown),
+      }),
     )
   }
   if (!response.ok) {
@@ -271,7 +268,10 @@ export async function registryJson(
     if (response.status === 404 && options.missing) throw options.missing
     throw new CliError(
       "HAMUR_E0113",
-      ("Cannot reach " + registry.shown + ": " + response.status + " " + response.statusText).trimEnd(),
+      diagnostic("HAMUR_E0113", {
+        registry: registry.shown,
+        reason: `${response.status} ${response.statusText}`,
+      }).trimEnd(),
     )
   }
   try {
@@ -305,17 +305,8 @@ export function pickTarget(doc: Packument, to: string | undefined, registry: str
   const known = (version: string) => Object.hasOwn(doc.versions, version)
   if (wanted === "latest" || wanted === "next") {
     const version = doc["dist-tags"][wanted]
-    if (version === undefined) throw new CliError("HAMUR_E0115", 'hamur has no tag "' + wanted + '"')
-    if (!isVersion(version))
-      throw new CliError(
-        "HAMUR_E0116",
-        registry +
-          " answered the " +
-          wanted +
-          " tag of hamur with " +
-          JSON.stringify(version) +
-          ", which is not a version",
-      )
+    if (version === undefined) throw new CliError("HAMUR_E0115", diagnostic("HAMUR_E0115", { wanted }))
+    if (!isVersion(version)) throw new CliError("HAMUR_E0116", diagnostic("HAMUR_E0116", { registry, wanted, version }))
     if (!known(version)) throw new CliError("HAMUR_E0117", diagnostic("HAMUR_E0117", { version }))
     return version
   }
@@ -324,7 +315,7 @@ export function pickTarget(doc: Packument, to: string | undefined, registry: str
       throw new CliError("HAMUR_E0117", diagnostic("HAMUR_E0117", { version: wanted }))
     return wanted
   }
-  throw new CliError("HAMUR_E0115", 'hamur has no tag "' + wanted + '"')
+  throw new CliError("HAMUR_E0115", diagnostic("HAMUR_E0115", { wanted }))
 }
 
 /** The `peerDependencies` of `version` in a registry package document; `{}` without them. */

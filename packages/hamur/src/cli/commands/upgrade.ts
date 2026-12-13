@@ -152,20 +152,13 @@ export const upgrade = defineCommand({
     const kept = spans
       .filter((span) => isFrameworkPackage(span.name) && span.section === "peerDependencies")
       .map((span) => "peerDependencies " + JSON.stringify(span.name) + " is left as it is; check it")
-    if (!own.length) throw new CliError("HAMUR_E0133", "No hamur or @hamur/* package in " + file)
+    if (!own.length) throw new CliError("HAMUR_E0133", diagnostic("HAMUR_E0133", { file }))
     const ranges = own.map((span) => ({ span, lowest: lowestVersion(span.range) }))
     const cores = ranges.filter(({ span }) => span.name === "hamur")
     if (!cores.length) throw new CliError("HAMUR_E0230", diagnostic("HAMUR_E0230", { file }))
     const readable = cores.flatMap(({ lowest }) => (lowest ? [lowest] : []))
     if (!readable.length)
-      throw new CliError(
-        "HAMUR_E0134",
-        "hamur in " +
-          file +
-          " is not a version range (" +
-          cores[0]!.span.range +
-          "); hamur upgrade changes version ranges only",
-      )
+      throw new CliError("HAMUR_E0134", diagnostic("HAMUR_E0134", { file, range: cores[0]!.span.range }))
 
     const registry = registryURL()
     const doc = await registryJson(registry, "hamur", { accept: ABBREVIATED })
@@ -177,29 +170,9 @@ export const upgrade = defineCommand({
     const guard = (name: string, version: string, current: string): void => {
       if (major) return
       if (Bun.semver.order(version, current) < 0)
-        throw new CliError(
-          "HAMUR_E0136",
-          name +
-            " " +
-            version +
-            " is older than " +
-            current +
-            " in package.json; run hamur upgrade --to " +
-            target +
-            " --major to move back",
-        )
+        throw new CliError("HAMUR_E0136", diagnostic("HAMUR_E0136", { name, version, current, target }))
       if (!Bun.semver.satisfies(version, compatibleRange(current)))
-        throw new CliError(
-          "HAMUR_E0137",
-          name +
-            " " +
-            version +
-            " has breaking changes since " +
-            current +
-            "; read " +
-            changelog +
-            " and run hamur upgrade --major",
-        )
+        throw new CliError("HAMUR_E0137", diagnostic("HAMUR_E0137", { name, version, current, changelog }))
     }
     guard("hamur", target, lowestOf(readable))
 
@@ -292,7 +265,7 @@ export const upgrade = defineCommand({
     }
 
     if (!(await writeAtomically(file, source, next)))
-      throw new CliError("HAMUR_E0132", file + " changed while hamur upgrade ran; nothing was written, run it again")
+      throw new CliError("HAMUR_E0132", diagnostic("HAMUR_E0132", { file }))
     if (values["no-install"] !== true) {
       const detected = (await packageManager(rootDir)).split(" ")[0]!
       const manager = detected === "unknown" ? "bun" : detected

@@ -91,13 +91,10 @@ const CONFIG_EXTENSIONS = [".ts", ".js", ".mjs"]
 export async function configFileOf(rootDir: string, configFile?: string): Promise<string | undefined> {
   if (configFile === undefined) return findConfigFile(rootDir)
   if (!CONFIG_EXTENSIONS.includes(extname(configFile)))
-    throw new ConfigError(
-      "HAMUR_E0008",
-      "--config must name a .ts, .js or .mjs file (got " + JSON.stringify(configFile) + ")",
-    )
+    throw new ConfigError("HAMUR_E0008", diagnostic("HAMUR_E0008", { configFile }))
   const file = resolve(rootDir, configFile)
   if (!(await stat(file).catch(() => undefined))?.isFile())
-    throw new ConfigError("HAMUR_E0009", "Config file not found: " + file)
+    throw new ConfigError("HAMUR_E0009", diagnostic("HAMUR_E0009", { file }))
   return file
 }
 
@@ -112,15 +109,13 @@ const FIXED_BY_SET: Record<string, string> = {
 }
 
 function parseSet(raw: string): SetEntry {
-  if (!raw.includes("="))
-    throw new ConfigError("HAMUR_E0010", "--set needs key=value (got " + JSON.stringify(raw) + ")")
+  if (!raw.includes("=")) throw new ConfigError("HAMUR_E0010", diagnostic("HAMUR_E0010", { raw }))
   const parsed = parseAssignment(raw)
-  if (typeof parsed === "string") throw new ConfigError("HAMUR_E0011", "--set " + raw + ": " + parsed)
+  if (typeof parsed === "string") throw new ConfigError("HAMUR_E0011", diagnostic("HAMUR_E0011", { raw, parsed }))
   const first = parsed.path[0]!
-  if (first.startsWith("$"))
-    throw new ConfigError("HAMUR_E0012", "--set " + first + ": blocks are read from the config file")
+  if (first.startsWith("$")) throw new ConfigError("HAMUR_E0012", diagnostic("HAMUR_E0012", { first }))
   if (Object.hasOwn(FIXED_BY_SET, first))
-    throw new ConfigError("HAMUR_E0013", "--set " + first + ": " + FIXED_BY_SET[first])
+    throw new ConfigError("HAMUR_E0013", diagnostic("HAMUR_E0013", { first, FIXED_BY_SET: FIXED_BY_SET[first] }))
   return { ...parsed, raw }
 }
 
@@ -480,15 +475,9 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   if (bundle === "inline" && configuredHistory !== undefined && configuredHistory !== "hash")
     throw new ConfigError("HAMUR_E0029", diagnostic("HAMUR_E0029", {}))
   if (bundle !== "split" && resolved.app.routeDiscovery === "lazy")
-    throw new ConfigError(
-      "HAMUR_E0030",
-      `build.clientBundle ${JSON.stringify(bundle)} needs app.routeDiscovery "initial": lazy discovery loads route chunks`,
-    )
+    throw new ConfigError("HAMUR_E0030", diagnostic("HAMUR_E0030", { bundle }))
   if (resolved.experimental.runtimeBaseURL && !getPreset(resolved.preset).serveStatic)
-    throw new ConfigError(
-      "HAMUR_E0031",
-      `experimental.runtimeBaseURL needs a preset that serves its own files (bun, node); preset ${JSON.stringify(resolved.preset)} does not`,
-    )
+    throw new ConfigError("HAMUR_E0031", diagnostic("HAMUR_E0031", { resolved: resolved.preset }))
   await loadRedirects(resolved)
   recordExplicit(resolved, sources)
   const moduleHooks = await options.onResolved?.(resolved, {

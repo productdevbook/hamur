@@ -1,5 +1,6 @@
 import pkg from "../../../package.json" with { type: "json" }
 import { openUrl } from "../open.ts"
+import { diagnostic } from "../../shared/diagnostics/index.ts"
 import { CliError, defineCommand } from "../types.ts"
 
 const PLAIN_SEGMENT = /^[^\s:\\?#%\p{Cc}]+$/u
@@ -9,7 +10,7 @@ export function docsURL(topic?: string): string {
   if (topic === undefined || topic === "") return pkg.hamur.docsURL
   const segments = topic.split("/")
   if (!segments.every((segment) => PLAIN_SEGMENT.test(segment) && segment !== "." && segment !== ".."))
-    throw new CliError("HAMUR_E0106", `Invalid topic ${JSON.stringify(topic)}`)
+    throw new CliError("HAMUR_E0106", diagnostic("HAMUR_E0106", { topic }))
   return pkg.hamur.docsURL + "/" + segments.map(encodeURIComponent).join("/")
 }
 

@@ -1,5 +1,6 @@
 import { homedir } from "node:os"
 import { join } from "node:path"
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { isPlainObject } from "../shared/merge.ts"
 import { ConfigError } from "./errors.ts"
 import type { HamurConfig } from "./types.ts"
@@ -95,17 +96,13 @@ export function parseRc(text: string, shown: string): { entries: RcEntry[]; conf
     const line = raw.trim()
     if (line === "" || line.startsWith("#")) return
     const at = shown + ":" + (index + 1)
-    if (!line.includes("="))
-      throw new ConfigError("HAMUR_E0035", "expected key=value (got " + JSON.stringify(line) + ")", { at })
+    if (!line.includes("=")) throw new ConfigError("HAMUR_E0035", diagnostic("HAMUR_E0035", { line }), { at })
     const parsed = parseAssignment(line)
     if (typeof parsed === "string") throw new ConfigError("HAMUR_E0011", parsed, { at })
     if (!RC_KEYS.includes(parsed.path[0]!)) {
       throw new ConfigError(
         "HAMUR_E0036",
-        JSON.stringify(parsed.key) +
-          " cannot be set in an rc file; it holds developer settings (" +
-          RC_KEYS.join(", ") +
-          "); set it in hamur.config.ts",
+        diagnostic("HAMUR_E0036", { parsed: parsed.key, RC_KEYS: RC_KEYS.join(", ") }),
         { at },
       )
     }
@@ -124,7 +121,7 @@ async function readRcFile(file: string, shown: string): Promise<RcFile | undefin
   } catch (error) {
     throw new ConfigError(
       "HAMUR_E0037",
-      "Cannot read " + shown + ": " + (error instanceof Error ? error.message : String(error)),
+      diagnostic("HAMUR_E0037", { shown, error: error instanceof Error ? error.message : String(error) }),
     )
   }
   return { file, shown, ...parseRc(text, shown) }
