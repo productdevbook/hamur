@@ -862,6 +862,18 @@ writes the offsets as CSS variables (`--lightbox-pan-x`, `--lightbox-pan-y`, `--
 `getLightboxValueText` the Value's text, and `LightboxHandle` (Dialog's handle, the payload being
 the index) `createLightboxHandle`. `test/primitive/lightbox.test.ts` covers it.
 
+## Calendar Heatmap
+
+`calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and
+`calendarHeatmapTree`: a `table` grid of day cells with one roving tab stop, Calendar's date keys
+(transposed in the horizontal grid), single and range selection with the status region, the
+highlighted and hovered day for `ActiveDay`, and a Viewport that scrolls the range's end into view.
+A Cell is described by the LegendItem of its level once that item has bound on the client, so the
+server HTML names no absent id. `getCalendarHeatmapGridData` gives a Grid's layout,
+`getCalendarHeatmapActiveDayData` the day ActiveDay shows, and the `get…Label` helpers the default
+texts of a MonthHeader, WeekdayHeader and LegendItem. `test/primitive/calendar-heatmap.test.ts`
+covers it.
+
 ## Image Cropper
 
 `image-cropper` exports `ImageCropperController` (constructed with `getParams()`, attached with

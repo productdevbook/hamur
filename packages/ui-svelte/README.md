@@ -917,6 +917,13 @@ while hydrating.
 (`LightboxViewport.svelte`) renders its `item` snippet `(item, index)` once per index it keeps
 rendered, and the Value (`LightboxValueContent.svelte`) renders "2 of 5" when it has no children.
 
+`calendar-heatmap` is not in upstream. Its 14 parts are generated over dom's
+`calendarHeatmapPrimitive` (`bun scripts/ui/gen-parts.ts calendar-heatmap --framework svelte`); the
+Grid renders its `children` snippet with the layout, ActiveDay with the day it shows, and a
+MonthHeader, WeekdayHeader and LegendItem without children their default text
+(`CalendarHeatmapText.svelte`). A LegendItem's key is its level, so the id the Cells point to is the
+same on the server and on the client.
+
 `data-table` is not in upstream; the spec is `docs/design/log/data-table.md` and the neutral suite
 `tests/ui/src/data-table/`. Its parts are generated over dom's `dataTablePrimitive`
 (`bun scripts/ui/gen-parts.ts data-table --framework svelte`) in `src/data-table/parts/`, one instance

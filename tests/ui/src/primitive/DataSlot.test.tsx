@@ -352,6 +352,7 @@ const UNSHOWN: Record<string, string[]> = {
   ],
   spotlight: ['Description', 'Group', 'GroupLabel', 'Separator', 'Viewport'],
   lightbox: ['AutoplayControl', 'Caption', 'FullscreenButton'],
+  'calendar-heatmap': ['Caption'],
 }
 
 /** Props a tree needs beyond its defaults (a value to draw). */

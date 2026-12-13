@@ -951,6 +951,15 @@ Not in upstream. `Lightbox` is the array of its 20 parts, generated over dom's `
 (`#viewport="hamurLightboxViewport"`), the indexes it keeps rendered, for an `@for` of Slides; an
 empty Value shows "2 of 5".
 
+### Calendar Heatmap
+
+Not in upstream. `CalendarHeatmap` is the array of its 14 parts, generated over dom's
+`calendarHeatmapPrimitive` (`bun scripts/ui/gen-parts.ts calendar-heatmap --framework angular`; the
+hooks are `src/calendar-heatmap/calendarHeatmapParts.ts`). `hamurCalendarHeatmapRoot` emits
+`valueChange` and `highlightChange`. The Grid exports `layout` (`#grid="hamurCalendarHeatmapGrid"`)
+for the `@for` of its rows, and ActiveDay `day`; a MonthHeader, WeekdayHeader, LegendItem and
+ActiveDay without content show their default text.
+
 ### GridList
 
 Not in upstream: `docs/design/log/grid-list.md` and `tests/ui/src/grid-list` are the

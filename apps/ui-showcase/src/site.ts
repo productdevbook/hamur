@@ -2314,6 +2314,60 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'calendar-heatmap',
+    label: 'Calendar Heatmap',
+    group: 'Display',
+    blurb: 'A year of daily values as a grid of shaded days, with a legend and the day under focus or the pointer.',
+    more: 'Each day is a focusable gridcell named by its value and date; a tooltip on the cells shows the same text.',
+    parts: [
+      'Root',
+      'Viewport',
+      'Grid',
+      'Caption',
+      'GridHeader',
+      'GridBody',
+      'GridRow',
+      'MonthHeader',
+      'WeekdayHeader',
+      'CornerCell',
+      'Cell',
+      'Legend',
+      'LegendItem',
+      'ActiveDay',
+    ],
+    keys: [
+      ['↑ ↓', 'Moves a day'],
+      ['← →', 'Moves a week'],
+      ['Home End', 'Moves to the first or last day of the week'],
+      ['Ctrl+Home Ctrl+End', 'Moves to the first or last day of the range'],
+      ['PageUp PageDown', 'Moves a month; with Shift, a year'],
+    ],
+  },
+  {
+    id: 'calendar-heatmap-range',
+    label: 'Calendar Heatmap Range',
+    group: 'Display',
+    blurb: 'Half a year in weeks of rows, from Monday, with 24 px days and levels of its own.',
+    more: 'start, end, firstDayOfWeek and orientation="vertical"; getLevel maps a distance to four levels the legend names.',
+    parts: ['Root', 'Viewport', 'Grid', 'GridHeader', 'GridBody', 'GridRow', 'MonthHeader', 'WeekdayHeader', 'CornerCell', 'Cell', 'Legend', 'LegendItem', 'ActiveDay'],
+    keys: [
+      ['← →', 'Moves a day'],
+      ['↑ ↓', 'Moves a week'],
+    ],
+  },
+  {
+    id: 'calendar-heatmap-controlled',
+    label: 'Calendar Heatmap Controlled',
+    group: 'Display',
+    blurb: 'A range of days chosen on the heatmap, held by the page.',
+    more: 'selectionMode="range" with value and onValueChange; the page sums the range and Clear empties it.',
+    parts: ['Root', 'Viewport', 'Grid', 'GridHeader', 'GridBody', 'GridRow', 'MonthHeader', 'WeekdayHeader', 'CornerCell', 'Cell'],
+    keys: [
+      ['Enter Space', 'Starts the range, then ends it on the focused day'],
+      ['Esc', 'Cancels a range that is not finished'],
+    ],
+  },
+  {
     id: 'lightbox',
     label: 'Lightbox',
     group: 'Display',
@@ -5418,6 +5472,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'calendar-heatmap',
   'lightbox',
   'sidebar',
   'time-picker',
@@ -5427,7 +5482,6 @@ export const newComponents = new Set([
   'popconfirm',
   'presence',
   'hotkeys',
-  'live-announcer',
 ])
 
 /** `0` -> `01` */

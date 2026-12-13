@@ -8859,3 +8859,83 @@ export function emojiPickerCover() {
     ...emojiGrid(x0 + 11, 30, 5, 3, 19, 6, 'part'),
   ])
 }
+
+// ════ Calendar Heatmap ═══════════════════════════════════════════════════════════════════════
+// a quarter of weeks as columns: month headers above, weekday headers on the left, each day a
+// square shaded by its level, the focused day ringed under its tooltip, the ActiveDay's text and
+// the Legend from Less to More under the grid
+const HEAT = (week, day) => (week * 7 + day * 5 + ((week * day) % 4)) % 5
+const heatClass = (level) => (level === 0 ? 'part' : level < 3 ? 'part tintp' : 'part fw')
+export function calendarHeatmapDrawing() {
+  const S = 0.5,
+    x0 = 92,
+    y0 = 78,
+    cell = 14,
+    pitch = 18,
+    weeks = 18,
+    gx = x0 + 28,
+    cx = (w) => gx + w * pitch,
+    cy = (d) => y0 + 22 + d * pitch,
+    fw = 9,
+    fd = 3,
+    ly = cy(7) + 14
+  const body = [
+    rect(x0 - 6, y0 - 6, cx(weeks) - x0 + 12, ly + 30 - y0, 3, 'thin dashed'),
+    ...[0, 5, 9, 14].map((w) => bar(cx(w) + 10, y0 + 6, 18, 4, 'bar dk')),
+    ...[1, 3, 5].map((d) => bar(x0 + 10, cy(d) + cell / 2, 14, 4, 'bar dk')),
+  ]
+  for (let w = 0; w < weeks; w++)
+    for (let d = 0; d < 7; d++) body.push(rect(cx(w), cy(d), cell, cell, 2, heatClass(HEAT(w, d))))
+  body.push(
+    rect(cx(fw) - 3, cy(fd) - 3, cell + 6, cell + 6, 3, 'ring fwline'),
+    rect(cx(fw) - 52, cy(fd) - 50, 118, 30, 3, 'part'),
+    text(cx(fw) - 44, cy(fd) - 31, '4 contributions on Mar 10', 'val st', 9),
+    text(x0, ly + 12, '4 contributions on Tuesday, March 10', 'val st', 9),
+    ...[0, 1, 2, 3, 4].map((l) => rect(cx(weeks) - 92 + l * 16, ly + 2, 12, 12, 2, heatClass(l))),
+  )
+  return frame({
+    name: 'Heatmap',
+    total: 14,
+    scale: S,
+    rowH: 21,
+    parts: [
+      ['MonthHeader', 'th scope col · colspan'],
+      ['WeekdayHeader', 'th scope row · abbr'],
+      ['Cell', 'gridcell · value + date'],
+      ['Cell (focused)', 'one tab stop · roving'],
+      ['Tooltip', 'composed · same text'],
+      ['ActiveDay', 'aria-hidden · in place'],
+      ['LegendItem', 'describes its cells'],
+      ['Grid', 'table role grid'],
+    ],
+    body,
+    bals: [
+      [1, cx(5) + 28, y0 + 6, 40],
+      [2, x0 + 24, cy(3) + cell / 2, 61],
+      [3, cx(weeks - 1) + cell, cy(1) + cell / 2, 82],
+      [4, cx(fw) + cell + 3, cy(fd) + cell / 2, 103],
+      [5, cx(fw) + 66, cy(fd) - 35, 124],
+      [6, x0 + 150, ly + 8, 145],
+      [7, cx(weeks) - 28, ly + 8, 166],
+      [8, cx(weeks) + 6, cy(6), 187],
+    ],
+  })
+}
+export function calendarHeatmapCover() {
+  const x0 = 58,
+    y0 = 24,
+    pitch = 9,
+    cell = 7,
+    weeks = 18
+  const body = [
+    `<g class="trace">${rect(x0 - 4, y0 - 4, weeks * pitch + 6, 7 * pitch + 6, 2, 'thin dashed')}</g>`,
+  ]
+  for (let w = 0; w < weeks; w++)
+    for (let d = 0; d < 7; d++)
+      body.push(rect(x0 + w * pitch, y0 + d * pitch, cell, cell, 1, heatClass(HEAT(w, d))))
+  body.push(
+    rect(x0 + 9 * pitch - 2, y0 + 3 * pitch - 2, cell + 4, cell + 4, 2, 'ring fwline'),
+    ...[0, 1, 2, 3, 4].map((l) => rect(x0 + weeks * pitch - 50 + l * 10, y0 + 7 * pitch + 6, 7, 7, 1, heatClass(l))),
+  )
+  return cover('Calendar Heatmap', body)
+}

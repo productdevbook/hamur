@@ -61,6 +61,7 @@ import { MonthField } from '../../src/month-field'
 import { MonthPicker } from '../../src/month-picker'
 import { Sidebar } from '../../src/sidebar'
 import { Lightbox } from '../../src/lightbox'
+import { CalendarHeatmap } from '../../src/calendar-heatmap'
 import { TimePicker } from '../../src/time-picker'
 import { TimeRangePicker } from '../../src/time-range-picker'
 import { MonthRangeCalendar } from '../../src/month-range-calendar'
@@ -122,6 +123,7 @@ import { TreeSelect } from '../../src/tree-select'
 import { VisuallyHidden } from '../../src/visually-hidden'
 import { WeekCalendar } from '../../src/week-calendar'
 import type { WeekCalendarGridData } from '../../src/week-calendar'
+import type { CalendarHeatmapLayout } from '../../src/calendar-heatmap'
 import { WeekPicker } from '../../src/week-picker'
 
 export interface Composition {
@@ -300,6 +302,49 @@ const dialog = (open: boolean) => () =>
       ]),
     ]),
   ])
+
+const calendarHeatmap = () =>
+  h(
+    CalendarHeatmap.Root,
+    {
+      start: '2026-01-01',
+      end: '2026-03-31',
+      today: '2026-03-10',
+      selectionMode: 'range',
+      data: { '2026-01-05': 3, '2026-02-10': 9, '2026-03-10': 6 },
+    },
+    () => [
+      h(CalendarHeatmap.Viewport, null, () =>
+        h(CalendarHeatmap.Grid, null, {
+          default: (layout: CalendarHeatmapLayout) => [
+            h(CalendarHeatmap.Caption, null, () => 'Activity'),
+            h(CalendarHeatmap.GridHeader, null, () =>
+              h(CalendarHeatmap.GridRow, null, () => [
+                h(CalendarHeatmap.CornerCell),
+                ...layout.months.map((month) =>
+                  h(CalendarHeatmap.MonthHeader, { key: month.month, month: month.month }),
+                ),
+              ]),
+            ),
+            h(CalendarHeatmap.GridBody, null, () =>
+              layout.rows.map((row) =>
+                h(CalendarHeatmap.GridRow, { key: row.key }, () => [
+                  h(CalendarHeatmap.WeekdayHeader, { weekday: row.weekday!.weekday }),
+                  ...row.days.map((day) =>
+                    h(CalendarHeatmap.Cell, { key: day.date, date: day.date }),
+                  ),
+                ]),
+              ),
+            ),
+          ],
+        }),
+      ),
+      h(CalendarHeatmap.Legend, null, () =>
+        [0, 1, 2, 3, 4].map((level) => h(CalendarHeatmap.LegendItem, { key: level, level })),
+      ),
+      h(CalendarHeatmap.ActiveDay),
+    ],
+  )
 
 const lightbox = (open: boolean) => () =>
   h(
@@ -902,6 +947,7 @@ export const compositions: Composition[] = [
         ],
       ),
   },
+  { name: 'CalendarHeatmap', render: calendarHeatmap },
   { name: 'Lightbox', render: lightbox(false) },
   { name: 'Lightbox (open)', render: lightbox(true) },
   {

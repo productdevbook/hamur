@@ -12,6 +12,8 @@ const serverRendering = [
   '<YearRangeCalendar /> > server > ',
   '<WeekCalendar /> > server > ',
   '<WeekCalendar /> > today > renders no current week on the server without today',
+  'CalendarHeatmap > server render > renders the weeks of a given range and writes no reference to an absent element',
+  'CalendarHeatmap > server render > renders no weeks on the server without an end or today',
 ]
 
 /**
@@ -74,6 +76,8 @@ const noChildrenFunction = [
   '<WeekCalendar /> > markup > renders the week number header and seven weekday headers from Sunday',
   '<WeekCalendar /> > value > warns once for a Row whose value is not a week start, and the row cannot be chosen',
   '<WeekCalendar /> > accessible name > warns once for a WeekNumber outside a Row',
+  // The Caption is in the Grid's children function; the web Grid renders its rows itself.
+  'CalendarHeatmap > markup > names the grid by its Caption while one is rendered',
 ]
 
 export const calendarsDivergences = [

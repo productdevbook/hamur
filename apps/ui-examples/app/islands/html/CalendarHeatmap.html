@@ -1,0 +1,63 @@
+<hamur-calendar-heatmap id="heatmap-hero" class="heatmap" today="2026-03-10">
+  <hamur-calendar-heatmap-viewport class="heatmap-viewport">
+    <hamur-calendar-heatmap-grid><table class="heatmap-grid"></table></hamur-calendar-heatmap-grid>
+  </hamur-calendar-heatmap-viewport>
+  <div class="heatmap-footer">
+    <hamur-calendar-heatmap-active-day class="heatmap-active"></hamur-calendar-heatmap-active-day>
+    <hamur-calendar-heatmap-legend class="heatmap-legend">
+      <span aria-hidden="true">Less</span>
+      <hamur-calendar-heatmap-legend-item level="0" class="heatmap-legend-item"></hamur-calendar-heatmap-legend-item>
+      <hamur-calendar-heatmap-legend-item level="1" class="heatmap-legend-item"></hamur-calendar-heatmap-legend-item>
+      <hamur-calendar-heatmap-legend-item level="2" class="heatmap-legend-item"></hamur-calendar-heatmap-legend-item>
+      <hamur-calendar-heatmap-legend-item level="3" class="heatmap-legend-item"></hamur-calendar-heatmap-legend-item>
+      <hamur-calendar-heatmap-legend-item level="4" class="heatmap-legend-item"></hamur-calendar-heatmap-legend-item>
+      <span aria-hidden="true">More</span>
+    </hamur-calendar-heatmap-legend>
+  </div>
+</hamur-calendar-heatmap>
+
+<script type="module">
+  import '@hamur/ui-web/calendar-heatmap'
+
+  // A year of contributions, the same on every render: a seeded sequence, quieter at weekends.
+  function contributions(end) {
+    const data = {}
+    const day = new Date(`${end}T00:00:00Z`)
+    let seed = 11
+    for (let index = 0; index < 366; index += 1) {
+      seed = (seed * 16807) % 2147483647
+      const weekend = day.getUTCDay() % 6 === 0
+      if (seed % 100 >= (weekend ? 70 : 22)) {
+        data[day.toISOString().slice(0, 10)] = 1 + (seed % (weekend ? 3 : 14))
+      }
+      day.setUTCDate(day.getUTCDate() - 1)
+    }
+    return data
+  }
+
+  const plural = new Intl.PluralRules('en-US')
+  const root = document.querySelector('#heatmap-hero')
+  root.data = contributions('2026-03-10')
+  root.getAriaValueText = (value) =>
+    `${value} ${plural.select(value) === 'one' ? 'contribution' : 'contributions'}`
+  root.labels = { grid: 'Contributions in the last year' }
+
+  // The grid renders its own rows; the example's classes go on the elements it renders.
+  const CLASSES = {
+    'calendar-heatmap-month-header': 'heatmap-month',
+    'calendar-heatmap-weekday-header': 'heatmap-weekday',
+    'calendar-heatmap-corner-cell': 'heatmap-corner',
+    'calendar-heatmap-cell': 'heatmap-cell',
+  }
+  const style = () => {
+    for (const [slot, names] of Object.entries(CLASSES))
+      for (const part of root.querySelectorAll(`[data-slot="${slot}"]`))
+        part.classList.add(...names.split(' '))
+  }
+  new MutationObserver(style).observe(root, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ['data-slot'],
+  })
+  style()
+</script>

@@ -194,6 +194,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'spotlight',
   'sidebar',
   'lightbox',
+  'calendar-heatmap',
 ])
 
 /** The public entries that are not components (no parts, no docs page of parts). */

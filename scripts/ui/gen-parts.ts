@@ -465,6 +465,7 @@ const COMPONENTS = [
   'sidebar-group',
   'sidebar-menu-item',
   'lightbox',
+  'calendar-heatmap',
 ] as const
 
 /**
@@ -626,6 +627,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'sidebar-group',
   'sidebar-menu-item',
   'lightbox',
+  'calendar-heatmap',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -873,6 +875,14 @@ const pickerRoot = (skip: string[]) => ({
 const PICKER_OWN = ['preset', 'control', 'hiddenInput', 'separator', 'clear']
 /** A time picker's own parts: written by hand, as they render their options. */
 const TIME_PICKER_OWN = ['list', 'option', 'columns', 'column', 'columnLabel']
+/** The hooks of CalendarHeatmap's parts (`calendar-heatmap/calendarHeatmapParts.svelte.ts`). */
+const CALENDAR_HEATMAP_PARTS = '../calendarHeatmapParts.svelte'
+/** The default text of a MonthHeader, a WeekdayHeader and a LegendItem. */
+const CALENDAR_HEATMAP_TEXT = {
+  from: '../CalendarHeatmapText.svelte',
+  name: 'CalendarHeatmapText',
+}
+
 /** The hooks of WeekCalendar's parts (`week-calendar/weekCalendarParts.svelte.ts`). */
 const WEEK_CALENDAR_PARTS = '../../week-calendar/weekCalendarParts.svelte'
 const weekCalendarHook = (name: string) => ({ from: WEEK_CALENDAR_PARTS, name })
@@ -986,6 +996,32 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
   sidebar: {
     content: {
       root: { from: '../SidebarRootContent.svelte', name: 'SidebarRootContent' },
+    },
+  },
+  'calendar-heatmap': {
+    skip: ['status'],
+    before: { from: CALENDAR_HEATMAP_PARTS, name: 'useCalendarHeatmapRootOptions' },
+    hooks: Object.fromEntries(
+      ['gridHeader', 'gridBody', 'gridRow', 'monthHeader', 'weekdayHeader', 'cell', 'legendItem'].map(
+        (slot) => [slot, { from: CALENDAR_HEATMAP_PARTS, name: 'useCalendarHeatmapKeyed' }],
+      ),
+    ),
+    content: {
+      root: {
+        from: '../CalendarHeatmapRootContent.svelte',
+        name: 'CalendarHeatmapRootContent',
+      },
+      grid: {
+        from: '../CalendarHeatmapGridContent.svelte',
+        name: 'CalendarHeatmapGridContent',
+      },
+      monthHeader: { ...CALENDAR_HEATMAP_TEXT, props: ['month'] },
+      weekdayHeader: { ...CALENDAR_HEATMAP_TEXT, props: ['weekday'] },
+      legendItem: { ...CALENDAR_HEATMAP_TEXT, props: ['level'] },
+      activeDay: {
+        from: '../CalendarHeatmapActiveDayContent.svelte',
+        name: 'CalendarHeatmapActiveDayContent',
+      },
     },
   },
   lightbox: {
@@ -3681,6 +3717,7 @@ const WEEK_PREDICATES = {
   },
 }
 
+const ngHeatmapHook = (name: string) => ({ from: '../calendarHeatmapParts', name })
 const TOUR_PARTS = '../tourParts'
 const MEDIA_PLAYER_PARTS = '../mediaPlayerParts'
 const SPOTLIGHT_PARTS = '../spotlightParts'
@@ -4505,6 +4542,75 @@ const ANGULAR_NAMES: Record<
         },
       },
     },
+  },
+  'calendar-heatmap': {
+    root: {
+      hooks: ngHeatmapHook('injectCalendarHeatmapRoot'),
+      payloads: { onHighlightChange: 'value' },
+      types: {
+        value: `${coreType('DateString')} | ${coreType('DateRange')} | null`,
+        defaultValue: `${coreType('DateString')} | ${coreType('DateRange')} | null`,
+        data: coreType('CalendarHeatmapData'),
+        labels: `Partial<${coreType('CalendarHeatmapLabels')}> | undefined`,
+        highlightedDate: 'string | null | undefined',
+        onHighlightChange: `${coreType('DateString')} | null`,
+      },
+      inputs: {
+        getLevel: {
+          type: `${coreType('CalendarHeatmapGetLevel')} | undefined`,
+          initial: 'undefined',
+          doc: "Maps a day's value to its level, replacing the linear mapping to the largest value.",
+        },
+        getAriaValueText: {
+          type: `${coreType('CalendarHeatmapGetAriaValueText')} | undefined`,
+          initial: 'undefined',
+          doc: "The text of a day's value in its name. The value in the locale's format when not given.",
+        },
+      },
+    },
+    grid: {
+      hooks: ngHeatmapHook('injectCalendarHeatmapGrid'),
+      injected: {
+        layout: {
+          ...ngHeatmapHook('injectCalendarHeatmapLayout'),
+          owner: true,
+          doc: 'The layout of the grid: `weeks`, `months`, `weekdays` and the body\'s `rows`.',
+        },
+      },
+      inputs: {
+        children: {
+          type: `((layout: ${coreType('CalendarHeatmapLayout')}) => unknown) | undefined`,
+          initial: 'undefined',
+          doc: "A function of the layout whose result is rendered as the grid's content (the children function of the other adapters). In a template, use the directive's `layout` signal instead.",
+        },
+      },
+    },
+    gridHeader: { hooks: ngHeatmapHook('injectCalendarHeatmapKeyed') },
+    gridBody: { hooks: ngHeatmapHook('injectCalendarHeatmapKeyed') },
+    gridRow: { hooks: ngHeatmapHook('injectCalendarHeatmapKeyed') },
+    cornerCell: { hooks: ngHeatmapHook('injectCalendarHeatmapKeyed') },
+    cell: { hooks: ngHeatmapHook('injectCalendarHeatmapKeyed') },
+    monthHeader: { hooks: ngHeatmapHook('injectCalendarHeatmapMonthHeader') },
+    weekdayHeader: { hooks: ngHeatmapHook('injectCalendarHeatmapWeekdayHeader') },
+    legendItem: { hooks: ngHeatmapHook('injectCalendarHeatmapLegendItem') },
+    activeDay: {
+      hooks: ngHeatmapHook('injectCalendarHeatmapActiveDay'),
+      injected: {
+        day: {
+          ...ngHeatmapHook('injectCalendarHeatmapActiveDayData'),
+          owner: true,
+          doc: 'The day shown: its `date`, `value`, `level` and `text`, or `null` while no day is hovered or focused.',
+        },
+      },
+      inputs: {
+        children: {
+          type: `((day: ${coreType('CalendarHeatmapActiveDay')} | null) => unknown) | undefined`,
+          initial: 'undefined',
+          doc: 'A function of the day whose result is the content (the children function of the other adapters). In a template, use the directive\'s `day` signal instead.',
+        },
+      },
+    },
+    status: { skip: true },
   },
   lightbox: {
     root: {

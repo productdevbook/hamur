@@ -10528,3 +10528,183 @@ textarea.editable-input[data-autoresize] {
 .lightbox-play[data-playing] {
   --lightbox-glyph: '❚❚';
 }
+
+/*
+ * CalendarHeatmap: a table of 11 px cells with 3 px gaps (the vertical example's are 24 px, the
+ * size WCAG 2.5.8 asks for). A level is a shade mixed from the accent by
+ * `--calendar-heatmap-level`; in forced colours, where shades are gone, the level is the size of a
+ * square inside the cell. The weekday column stays in view while the Viewport scrolls.
+ */
+.heatmap {
+  --heatmap-cell: 11px;
+  --heatmap-step: 25%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 780px;
+  max-width: 100%;
+  font-size: 12px;
+}
+.heatmap-vertical {
+  --heatmap-cell: 24px;
+  --heatmap-step: 34%;
+  width: 300px;
+}
+.heatmap-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: 360px;
+  max-width: 100%;
+}
+.heatmap-stack .heatmap {
+  width: 100%;
+}
+.heatmap-viewport {
+  overflow-x: auto;
+  scroll-padding-inline-start: 40px;
+}
+.heatmap-grid {
+  border-collapse: separate;
+  border-spacing: 3px;
+}
+.heatmap-corner {
+  padding: 0;
+}
+.heatmap-month,
+.heatmap-weekday {
+  padding: 0 4px 0 0;
+  color: var(--demo-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: var(--heatmap-cell);
+  text-align: start;
+  white-space: nowrap;
+}
+.heatmap-grid tbody .heatmap-weekday {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--demo-surface);
+}
+.heatmap:not(.heatmap-vertical)
+  .heatmap-weekday:not([data-weekday='1'], [data-weekday='3'], [data-weekday='5']) {
+  color: transparent;
+}
+.heatmap-vertical .heatmap-weekday {
+  text-align: center;
+}
+.heatmap-vertical .heatmap-month {
+  vertical-align: top;
+}
+.heatmap-cell {
+  box-sizing: border-box;
+  width: var(--heatmap-cell);
+  min-width: var(--heatmap-cell);
+  height: var(--heatmap-cell);
+  padding: 0;
+  border-radius: 2px;
+  background: color-mix(
+    in oklab,
+    var(--demo-accent) calc(var(--calendar-heatmap-level) * var(--heatmap-step)),
+    var(--demo-hover)
+  );
+  outline: 0;
+  cursor: default;
+}
+.heatmap-cell[data-padding] {
+  background: none;
+}
+.heatmap-cell:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 1px;
+}
+.heatmap-cell[data-today] {
+  box-shadow: inset 0 0 0 1px var(--demo-text);
+}
+.heatmap-cell[data-in-range],
+.heatmap-cell[data-preview] {
+  box-shadow: inset 0 0 0 2px var(--demo-text);
+}
+.heatmap-cell[data-range-start],
+.heatmap-cell[data-range-end],
+.heatmap-cell[data-selected] {
+  box-shadow: inset 0 0 0 3px var(--demo-text);
+}
+.heatmap-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 18px;
+  color: var(--demo-muted);
+}
+.heatmap-active {
+  color: var(--demo-text);
+}
+.heatmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 6px;
+  margin-inline-start: auto;
+}
+.heatmap-legend-item {
+  display: inline-block;
+  overflow: hidden;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: color-mix(
+    in oklab,
+    var(--demo-accent) calc(var(--level) * var(--heatmap-step)),
+    var(--demo-hover)
+  );
+  color: transparent;
+  font-size: 0;
+}
+.heatmap-legend-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.heatmap-legend-label::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: color-mix(
+    in oklab,
+    var(--demo-accent) calc(var(--level) * var(--heatmap-step)),
+    var(--demo-hover)
+  );
+}
+:is(.heatmap-legend-item, .heatmap-legend-label)[data-level='0'] {
+  --level: 0;
+}
+:is(.heatmap-legend-item, .heatmap-legend-label)[data-level='1'] {
+  --level: 1;
+}
+:is(.heatmap-legend-item, .heatmap-legend-label)[data-level='2'] {
+  --level: 2;
+}
+:is(.heatmap-legend-item, .heatmap-legend-label)[data-level='3'] {
+  --level: 3;
+}
+:is(.heatmap-legend-item, .heatmap-legend-label)[data-level='4'] {
+  --level: 4;
+}
+@media (forced-colors: active) {
+  .heatmap-cell:not([data-padding]),
+  .heatmap-legend-item,
+  .heatmap-legend-label::before {
+    border: 1px solid CanvasText;
+    background: radial-gradient(
+      CanvasText calc(var(--calendar-heatmap-level, var(--level)) * 18%),
+      Canvas 0
+    );
+    forced-color-adjust: none;
+  }
+}

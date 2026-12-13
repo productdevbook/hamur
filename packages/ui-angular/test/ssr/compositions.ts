@@ -98,6 +98,7 @@ import { YearField } from '../../src/year-field'
 import { MonthPicker } from '../../src/month-picker'
 import { Sidebar } from '../../src/sidebar'
 import { Lightbox } from '../../src/lightbox'
+import { CalendarHeatmap } from '../../src/calendar-heatmap'
 import { TimePicker } from '../../src/time-picker'
 import { TimeRangePicker } from '../../src/time-range-picker'
 import { MonthRangePicker } from '../../src/month-range-picker'
@@ -2030,6 +2031,43 @@ export const compositions: Record<string, Type<unknown>> = {
       <p hamurFieldDescription>In US dollars</p>
     </div>
     <p>after</p>`,
+  ),
+  'calendar-heatmap': root(
+    [CalendarHeatmap],
+    `
+    <div hamurCalendarHeatmapRoot start="2026-01-01" end="2026-03-31" today="2026-03-10" selectionMode="range" [data]="data">
+      <div hamurCalendarHeatmapViewport>
+        <table hamurCalendarHeatmapGrid #grid="hamurCalendarHeatmapGrid">
+          <caption hamurCalendarHeatmapCaption>Activity</caption>
+          <thead hamurCalendarHeatmapGridHeader>
+            <tr hamurCalendarHeatmapGridRow>
+              <td hamurCalendarHeatmapCornerCell></td>
+              @for (month of grid.layout().months; track month.month) {
+                <th hamurCalendarHeatmapMonthHeader [month]="month.month"></th>
+              }
+            </tr>
+          </thead>
+          <tbody hamurCalendarHeatmapGridBody>
+            @for (row of grid.layout().rows; track row.key) {
+              <tr hamurCalendarHeatmapGridRow>
+                <th hamurCalendarHeatmapWeekdayHeader [weekday]="row.weekday!.weekday"></th>
+                @for (day of row.days; track day.date) {
+                  <td hamurCalendarHeatmapCell [date]="day.date"></td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div hamurCalendarHeatmapLegend>
+        @for (level of [0, 1, 2, 3, 4]; track level) {
+          <span hamurCalendarHeatmapLegendItem [level]="level"></span>
+        }
+      </div>
+      <div hamurCalendarHeatmapActiveDay></div>
+    </div>
+    <p>after</p>`,
+    { data: { '2026-01-05': 3, '2026-02-10': 9, '2026-03-10': 6 } },
   ),
   'week-calendar': root(
     [WeekCalendar, Field],
