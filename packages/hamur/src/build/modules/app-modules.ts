@@ -11,7 +11,7 @@ export default {
         `export { default as plugins } from "#hamur/plugins";`,
         `export { default as middleware } from "#hamur/middleware";`,
         !resumes(hamur)
-          ? `export { default as errorPage } from "#hamur/error-page";`
+          ? `export { default as errorPage, meta as errorPageMeta } from "#hamur/error-page";`
           : ((await errorPageFile(hamur)) ?? adapter.errorPage)
             ? `export const errorPage = () => import("#hamur/error-page");`
             : `export const errorPage = undefined;`,

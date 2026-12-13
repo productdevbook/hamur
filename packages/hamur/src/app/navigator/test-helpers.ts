@@ -309,7 +309,10 @@ export async function userScroll(y: number): Promise<void> {
   await Bun.sleep(1)
 }
 
-export function errorSetup(respond: () => Response = () => routesAnswer({})) {
+export function errorSetup(
+  respond: () => Response = () => routesAnswer({}),
+  errorPageMeta?: NavigatorOptions["errorPageMeta"],
+) {
   const updates: Array<{ route: string; ids: string[]; error?: unknown; props?: Record<string, unknown> }> = []
   const app = testApp()
   const errors: unknown[] = []
@@ -334,6 +337,7 @@ export function errorSetup(respond: () => Response = () => routesAnswer({})) {
       },
     ],
     errorPage: "E",
+    errorPageMeta,
     baseURL: "/",
     payload: {},
     app,

@@ -181,3 +181,74 @@ browserDescribe("the site head on a not-found page", () => {
     expect(await page.evaluate(SITE_TAGS)).toEqual({ canonical: null, ogUrl: null, ogType: "website" })
   })
 })
+
+const ISLAND_PAGE = (marker: string, prefix: string) => `import { Island } from "@hamur/adapter-react"
+import type { PageMeta } from "hamur/app"
+import Counter from "${prefix}islands/Counter.tsx"
+
+export const meta = { hydrate: "islands" } satisfies PageMeta
+
+export default function Standalone() {
+  return (
+    <main>
+      <h1>${marker}</h1>
+      <Island component={Counter} props={{ start: 1, label: "Island" }} on="load" />
+    </main>
+  )
+}
+`
+
+const prepareStandalone = async (root: string) => {
+  const write = (file: string, text: string) => writeFile(join(root, file), text)
+  await write("app/error.tsx", ISLAND_PAGE("Error page island", "./"))
+  await write("app/pages/_not-found.tsx", ISLAND_PAGE("Not-found island", "../"))
+  await write("app/pages/boom.tsx", `export default function Boom() {\n  return <h1>Boom</h1>\n}\n`)
+  await write(
+    "app/pages/boom.load.ts",
+    `import { createError } from "hamur/app"\n\nexport const load = () => {\n  throw createError({ status: 500, message: "boom" })\n}\n`,
+  )
+  await write(
+    "app/pages/start.tsx",
+    `import { Link } from "@hamur/adapter-react"\n\nexport default function Start() {\n  return (\n    <main>\n      <h1>Start</h1>\n      <Link to="/boom">Go boom</Link>\n      <Link to={"/no/such/page" as "/boom"}>Go lost</Link>\n    </main>\n  )\n}\n`,
+  )
+}
+
+browserDescribe("an island error page and an island not-found page after a client navigation", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  const target = {
+    label: "islands-react-standalone",
+    origin: () => server!.origin,
+    output: () => server?.output() ?? "",
+  }
+
+  beforeAll(async () => {
+    server = await previewFixture("islands-react", "islands-react-standalone", prepareStandalone)
+  }, SERVER_TIMEOUT)
+  afterAll(() => void server?.stop())
+
+  for (const [link, marker] of [
+    ["Go boom", "Error page island"],
+    ["Go lost", "Not-found island"],
+  ] as const)
+    browserTest(
+      `a click on "${link}" from a hydrated page loads the document and its island hydrates`,
+      target,
+      async (page) => {
+        await page.goto("/start")
+        await page.waitForText("Start")
+        const loaded = page.documents.length
+        await page.click(link)
+        await page.waitForText(marker)
+        expect(page.documents).toHaveLength(loaded + 1)
+        await page.waitFor(
+          () =>
+            page.evaluate<string | null>(
+              `(() => { const button = document.getElementById("counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+            ),
+          (text) => text !== null && !text.endsWith(" 1"),
+          "the island to hydrate",
+        )
+        expect(page.console.filter((entry) => MISMATCH.test(entry.text))).toEqual([])
+      },
+    )
+})

@@ -103,7 +103,10 @@ export function createRepaint(parent: RepaintContext) {
   async function rebuildShown(): Promise<{ shown: ResolvedRoute; route: ResolvedRoute } | undefined> {
     const chain = state.resumedChain
     const [modules, page] = await Promise.all([chain ? loadModules(chain.records) : [], loadErrorPage?.()])
-    if (loadErrorPage) state.errorPage ??= (page as { default?: unknown } | undefined)?.default
+    if (loadErrorPage) {
+      state.errorPage ??= (page as PageModule | undefined)?.default
+      state.errorPageMeta ??= (page as PageModule | undefined)?.meta
+    }
     const shown = state.currentRoute
     const match = matchPath(startURL.pathname)
     if (!chain || !shown || !match || state.errorPageRendered || chain !== state.hookChain) {

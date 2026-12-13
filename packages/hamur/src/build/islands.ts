@@ -103,8 +103,8 @@ export function checkIslandPages(routes: RouteRecord[], adapter: Adapter, option
   }
 }
 
-/** `meta.hydrate` of the root not-found component, checked as a page's is. */
-export async function scanNotFoundHydrate(
+/** `meta.hydrate` of the root not-found component or the app error page, checked as a page's is. */
+export async function scanStandaloneHydrate(
   file: string | undefined,
   adapter: Adapter,
   options: ResolvedConfig,
@@ -122,11 +122,15 @@ export async function scanNotFoundHydrate(
 /** An island page is its server render, so neither the config nor a route rule may turn its ssr off. */
 export function checkIslandRules(hamur: HamurContext): void {
   if (!hamur.options.experimental.islands) return
-  if (hamur.notFound && hamur.notFoundHydrate === "islands" && hamur.options.ssr !== true)
-    throw new ScanError(
-      "HAMUR_E1059",
-      `meta.hydrate: "islands" in ${relative(hamur.options.rootDir, hamur.notFound)} needs ssr, but ssr is ${JSON.stringify(hamur.options.ssr)}`,
-    )
+  for (const [file, hydrate] of [
+    [hamur.notFound, hamur.notFoundHydrate],
+    [hamur.errorPage, hamur.errorPageHydrate],
+  ] as const)
+    if (file && hydrate === "islands" && hamur.options.ssr !== true)
+      throw new ScanError(
+        "HAMUR_E1059",
+        `meta.hydrate: "islands" in ${relative(hamur.options.rootDir, file)} needs ssr, but ssr is ${JSON.stringify(hamur.options.ssr)}`,
+      )
   const rules = createRouteRules(hamur.routeRules)
   for (const route of records(hamur.routes)) {
     if (route.hydrate !== "islands") continue
@@ -159,10 +163,19 @@ export const isIslandNotFound = (hamur: HamurContext): boolean =>
   !!hamur.options?.experimental?.islands &&
   hamur.adapter?.islandEntry !== undefined
 
+/** Whether the app error page renders as an island page. */
+export const isIslandErrorPage = (hamur: HamurContext): boolean =>
+  hamur.errorPage !== undefined &&
+  hamur.errorPageHydrate === "islands" &&
+  !!hamur.options?.experimental?.islands &&
+  hamur.adapter?.islandEntry !== undefined
+
 /** Whether the client build holds an island page. */
 export const buildsIslandPages = (hamur: HamurContext): boolean =>
   ((hamur.islands?.length ?? 0) > 0 || (hamur.serverIslands?.length ?? 0) > 0) &&
-  (records(hamur.routes).some((route) => isIslandPage(hamur, route)) || isIslandNotFound(hamur))
+  (records(hamur.routes).some((route) => isIslandPage(hamur, route)) ||
+    isIslandNotFound(hamur) ||
+    isIslandErrorPage(hamur))
 
 /** Whether the client build holds the islands runtime and the island chunks: an island page and an island or a server island exist, or an island of a library folder. */
 export function buildsIslands(hamur: HamurContext): boolean {

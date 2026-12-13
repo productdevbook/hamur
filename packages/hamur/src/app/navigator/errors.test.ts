@@ -147,6 +147,53 @@ test("a middleware error shows the error page", async () => {
   }
 })
 
+test("a navigation whose error page says islands or no scripts loads the target as a document, a full one renders in place", async () => {
+  const original = console.error
+  console.error = () => {}
+  try {
+    for (const meta of [{ hydrate: "islands" }, { scripts: false }] as const) {
+      for (const path of ["/fast", "/guarded"]) {
+        const { updates, navigator } = errorSetup(
+          () => jsonResponse({ routes: { fast: { error: createError({ status: 500, message: "boom" }) } } }),
+          meta,
+        )
+        assigned.length = 0
+        await navigator.navigate(path)
+        expect([meta, path, updates, assigned]).toEqual([meta, path, [], [`http://localhost${path}`]])
+      }
+    }
+    for (const meta of [undefined, { hydrate: "full" }, {}] as const) {
+      const { updates, navigator } = errorSetup(
+        () => jsonResponse({ routes: { fast: { error: createError({ status: 500, message: "boom" }) } } }),
+        meta,
+      )
+      assigned.length = 0
+      await navigator.navigate("/fast")
+      expect([meta, updates.map((update) => update.route), assigned]).toEqual([meta, ["error"], []])
+    }
+  } finally {
+    console.error = original
+  }
+})
+
+test("an unmatched URL loads its document whatever the error page says", async () => {
+  const { updates, navigator } = errorSetup(undefined, { hydrate: "islands" })
+  await navigator.navigate("/no/such/page")
+  expect([updates, assigned]).toEqual([[], ["http://localhost/no/such/page"]])
+})
+
+test("showError renders an island error page in place", async () => {
+  const { updates, app } = errorSetup(undefined, { hydrate: "islands" })
+  setErrorStore(app.error)
+  try {
+    showError(createError({ status: 409, message: "conflict" }))
+    expect(updates.map((update) => update.route)).toEqual(["error"])
+    expect(assigned).toEqual([])
+  } finally {
+    setErrorStore(undefined)
+  }
+})
+
 test("showError renders the error page without changing the URL; clearError({ redirect }) navigates", async () => {
   const { updates, app } = errorSetup()
   setErrorStore(app.error)

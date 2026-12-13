@@ -66,6 +66,7 @@ import {
   slotLoads,
   slotInput,
   metaHeads,
+  ownsDocument,
   renderTree,
 } from "../routes.ts"
 import { fetchServerPage, setServerPageHTML } from "../server-component.ts"
@@ -323,7 +324,7 @@ export function createNavigate(context: NavigateState) {
             record.error = toPageError(error)
             navigationError(error, "navigation", route)
             logShownError(error)
-            if (state.errorPage === undefined) {
+            if (state.errorPage === undefined || ownsDocument(state.errorPageMeta)) {
               state.unloading = true
               loadDocument(url.href)
               return true
@@ -462,7 +463,7 @@ export function createNavigate(context: NavigateState) {
     }
     const failToErrorPage = (error: unknown) => {
       if (stale()) return
-      if (state.errorPage === undefined) return fail(error)
+      if (state.errorPage === undefined || ownsDocument(state.errorPageMeta)) return fail(error)
       record.error = toPageError(error)
       navigationError(error, "navigation", target)
       logShownError(error)

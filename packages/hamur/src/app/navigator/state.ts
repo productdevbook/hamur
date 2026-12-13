@@ -10,6 +10,8 @@ import type { LazyRoute } from "../routes.ts"
 export interface NavigatorState {
   routes: LazyRoute[]
   errorPage: NavigatorOptions["errorPage"]
+  /** The `meta` of the error page module; it makes a navigation that fails load its target as a document when it says islands or no scripts. */
+  errorPageMeta?: NavigatorOptions["errorPageMeta"]
   navigationState: NavigationState
   counter: number
   navigations: number
@@ -74,7 +76,7 @@ export interface NavigatorState {
 export function createNavigatorState(
   initial: Pick<
     NavigatorState,
-    "routes" | "errorPage" | "shownPayload" | "errorPageRendered" | "resumePending" | "layoutRendered"
+    "routes" | "errorPage" | "errorPageMeta" | "shownPayload" | "errorPageRendered" | "resumePending" | "layoutRendered"
   >,
 ): NavigatorState {
   return {

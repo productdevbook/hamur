@@ -177,6 +177,8 @@ export interface NavigatorOptions {
   app: AppContext
   route?: ResolvedRoute
   errorPage?: unknown
+  /** The `meta` of the error page's module. */
+  errorPageMeta?: PageModule["meta"]
   error?: ErrorPageProps
   /** The page on screen shows a route boundary, so its data is not kept for the next navigation. */
   boundary?: boolean

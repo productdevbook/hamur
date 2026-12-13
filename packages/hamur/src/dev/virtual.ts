@@ -371,6 +371,7 @@ export function createDevVirtual(
           "middleware",
           "plugins",
           "errorPage",
+          "errorPageMeta",
           "adapter: devtoolsAdapter",
           "rootId: app.rootId",
           "baseURL: app.baseURL",
