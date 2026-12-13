@@ -64,6 +64,14 @@ The same tags exist as components, which is handy inside a condition. The html a
 
 @include samples/react/head-components.tsx
 
+## What the head changes after the entries merge
+
+Once every entry has merged, the head applies a few rules to the final tags, on the server and after a client navigation:
+
+- a page with no `twitter:card` and an `og:image` gets `twitter:card` `summary_large_image`;
+- a relative `og:image`, `twitter:image`, `og:url`, canonical or alternate URL becomes absolute against `site.url` and `app.baseURL`;
+- a noindex page has no `<link rel="alternate" hreflang="…">` and no `og:locale:alternate`. A page is noindex when a `robots` or `googlebot` meta holds `noindex` or `none` (from any entry, `useSeoMeta` included), when `site.indexable` is `false`, or when its route rule has `noindex: true` or an `X-Robots-Tag` header with one of them. The canonical link, `og:locale`, `lang` and `dir` stay, and so does a `rel="alternate"` link with no `hreflang`, such as a feed.
+
 ## Where to go next
 
 - [SEO](/seo): the site's name and URL, robots and the sitemap.

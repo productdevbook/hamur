@@ -159,7 +159,7 @@ export interface TableMatch {
   chain: LazyRoute[]
   params: Record<string, string | string[]>
   path: string
-  /** The route rules' `appLayout` and `scripts` for `path`. */
+  /** The route rules' `appLayout`, `scripts` and `noindex` for `path`. */
   rule?: AppRule
   /** One per slot of each route of `chain`, outermost owner first; absent when the chain has none. */
   slots?: SlotMatch[]
