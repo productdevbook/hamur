@@ -7,7 +7,7 @@ export function openPathFlag(value: unknown): string | undefined {
   if (value === undefined) return undefined
   const open = value as string
   if (!open.startsWith("/") || open.startsWith("//"))
-    throw new CliError("HAMUR_E0072", diagnostic("HAMUR_E0072", { open }))
+    throw new CliError("HAMUR_E0072", diagnostic("HAMUR_E0072", { open: JSON.stringify(open) }))
   return open
 }
 

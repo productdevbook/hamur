@@ -10,7 +10,7 @@ export function docsURL(topic?: string): string {
   if (topic === undefined || topic === "") return pkg.hamur.docsURL
   const segments = topic.split("/")
   if (!segments.every((segment) => PLAIN_SEGMENT.test(segment) && segment !== "." && segment !== ".."))
-    throw new CliError("HAMUR_E0106", diagnostic("HAMUR_E0106", { topic }))
+    throw new CliError("HAMUR_E0106", diagnostic("HAMUR_E0106", { topic: JSON.stringify(topic) }))
   return pkg.hamur.docsURL + "/" + segments.map(encodeURIComponent).join("/")
 }
 

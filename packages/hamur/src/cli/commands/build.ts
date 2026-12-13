@@ -136,7 +136,7 @@ function analyzeOf(values: OptionValues<BuildOptions>): { mode?: AnalyzeMode; in
   const mode = values.analyze
   const insights = values.insights
   if (mode !== undefined && mode !== "text" && mode !== "html" && mode !== "json")
-    throw new CliError("HAMUR_E0077", diagnostic("HAMUR_E0077", { mode }))
+    throw new CliError("HAMUR_E0077", diagnostic("HAMUR_E0077", { mode: JSON.stringify(mode) }))
   if (insights !== undefined && mode !== "html") throw new CliError("HAMUR_E0078", diagnostic("HAMUR_E0078", {}))
   return { mode, insights }
 }
@@ -217,7 +217,8 @@ async function buildOnce(
       docker = values.docker ? dockerRuntime(hamur.options.preset) : undefined
       if (routes) {
         const { routes: kept, filter } = applyRouteFilter(hamur.routes, routes)
-        if (filter.served === 0) throw new CliError("HAMUR_E0083", diagnostic("HAMUR_E0083", { values: values.routes }))
+        if (filter.served === 0)
+          throw new CliError("HAMUR_E0083", diagnostic("HAMUR_E0083", { values: JSON.stringify(values.routes) }))
         hamur.routes = kept
         hamur.routeFilter = filter
       }

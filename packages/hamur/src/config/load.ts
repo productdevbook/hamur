@@ -91,7 +91,7 @@ const CONFIG_EXTENSIONS = [".ts", ".js", ".mjs"]
 export async function configFileOf(rootDir: string, configFile?: string): Promise<string | undefined> {
   if (configFile === undefined) return findConfigFile(rootDir)
   if (!CONFIG_EXTENSIONS.includes(extname(configFile)))
-    throw new ConfigError("HAMUR_E0008", diagnostic("HAMUR_E0008", { configFile }))
+    throw new ConfigError("HAMUR_E0008", diagnostic("HAMUR_E0008", { configFile: JSON.stringify(configFile) }))
   const file = resolve(rootDir, configFile)
   if (!(await stat(file).catch(() => undefined))?.isFile())
     throw new ConfigError("HAMUR_E0009", diagnostic("HAMUR_E0009", { file }))
@@ -109,7 +109,7 @@ const FIXED_BY_SET: Record<string, string> = {
 }
 
 function parseSet(raw: string): SetEntry {
-  if (!raw.includes("=")) throw new ConfigError("HAMUR_E0010", diagnostic("HAMUR_E0010", { raw }))
+  if (!raw.includes("=")) throw new ConfigError("HAMUR_E0010", diagnostic("HAMUR_E0010", { raw: JSON.stringify(raw) }))
   const parsed = parseAssignment(raw)
   if (typeof parsed === "string") throw new ConfigError("HAMUR_E0011", diagnostic("HAMUR_E0011", { raw, parsed }))
   const first = parsed.path[0]!
@@ -475,9 +475,9 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   if (bundle === "inline" && configuredHistory !== undefined && configuredHistory !== "hash")
     throw new ConfigError("HAMUR_E0029", diagnostic("HAMUR_E0029", {}))
   if (bundle !== "split" && resolved.app.routeDiscovery === "lazy")
-    throw new ConfigError("HAMUR_E0030", diagnostic("HAMUR_E0030", { bundle }))
+    throw new ConfigError("HAMUR_E0030", diagnostic("HAMUR_E0030", { bundle: JSON.stringify(bundle) }))
   if (resolved.experimental.runtimeBaseURL && !getPreset(resolved.preset).serveStatic)
-    throw new ConfigError("HAMUR_E0031", diagnostic("HAMUR_E0031", { resolved: resolved.preset }))
+    throw new ConfigError("HAMUR_E0031", diagnostic("HAMUR_E0031", { resolved: JSON.stringify(resolved.preset) }))
   await loadRedirects(resolved)
   recordExplicit(resolved, sources)
   const moduleHooks = await options.onResolved?.(resolved, {

@@ -238,7 +238,7 @@ export function registryURL(env: Record<string, string | undefined> = process.en
     url.password = ""
   }
   if (!url || (url.protocol !== "http:" && url.protocol !== "https:"))
-    throw new CliError("HAMUR_E0112", diagnostic("HAMUR_E0112", { url: url ? url.href : raw }))
+    throw new CliError("HAMUR_E0112", diagnostic("HAMUR_E0112", { url: JSON.stringify(url ? url.href : raw) }))
   return { url: raw.replace(/\/+$/, ""), shown: url.href.replace(/\/+$/, "") }
 }
 
@@ -306,7 +306,11 @@ export function pickTarget(doc: Packument, to: string | undefined, registry: str
   if (wanted === "latest" || wanted === "next") {
     const version = doc["dist-tags"][wanted]
     if (version === undefined) throw new CliError("HAMUR_E0115", diagnostic("HAMUR_E0115", { wanted }))
-    if (!isVersion(version)) throw new CliError("HAMUR_E0116", diagnostic("HAMUR_E0116", { registry, wanted, version }))
+    if (!isVersion(version))
+      throw new CliError(
+        "HAMUR_E0116",
+        diagnostic("HAMUR_E0116", { registry, wanted, version: JSON.stringify(version) }),
+      )
     if (!known(version)) throw new CliError("HAMUR_E0117", diagnostic("HAMUR_E0117", { version }))
     return version
   }

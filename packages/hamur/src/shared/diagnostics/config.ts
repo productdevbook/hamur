@@ -56,7 +56,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0008: {
     title: "--config names a file that is not .ts, .js or .mjs",
-    message: '--config must name a .ts, .js or .mjs file (got "{configFile}")',
+    message: "--config must name a .ts, .js or .mjs file (got {configFile})",
     usage: true,
     cause: "The `--config` flag names a file whose extension is not `.ts`, `.js` or `.mjs`.",
     fix: "Pass a config file with one of those extensions.",
@@ -69,7 +69,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0010: {
     title: "--set has no key=value",
-    message: '--set needs key=value (got "{raw}")',
+    message: "--set needs key=value (got {raw})",
     usage: true,
     cause: "A `--set` flag has no `=` in it.",
     fix: "Write `--set key=value`, for example `--set server.port=4000`.",
@@ -211,7 +211,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0030: {
     title: "Lazy route discovery is on with a single client bundle",
-    message: 'build.clientBundle "{bundle}" needs app.routeDiscovery "initial": lazy discovery loads route chunks',
+    message: 'build.clientBundle {bundle} needs app.routeDiscovery "initial": lazy discovery loads route chunks',
     cause:
       "A single client bundle (`build.clientBundle` other than the default) is set with lazy route discovery. Lazy discovery loads route chunks, which a single bundle does not have.",
     fix: 'Set `app.routeDiscovery` to `"initial"`, or use the default client bundle.',
@@ -219,7 +219,7 @@ export const DIAGNOSTICS = {
   HAMUR_E0031: {
     title: "A runtime base URL needs a preset that serves its own files",
     message:
-      'experimental.runtimeBaseURL needs a preset that serves its own files (bun, node); preset "{resolved}" does not',
+      "experimental.runtimeBaseURL needs a preset that serves its own files (bun, node); preset {resolved} does not",
     cause: "`experimental.runtimeBaseURL` is set with a preset that does not serve its own files.",
     fix: "Use the `bun` or `node` preset, or remove the option.",
   },
@@ -245,14 +245,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0035: {
     title: "An rc file line has no key=value",
-    message: 'expected key=value (got "{line}")',
+    message: "expected key=value (got {line})",
     cause: "A line of an rc file is not `key=value`, a comment or empty.",
     fix: "Write the line as `key=value`.",
   },
   HAMUR_E0036: {
     title: "An rc file sets a key that belongs in the config",
-    message:
-      '"{parsed}" cannot be set in an rc file; it holds developer settings ({RC_KEYS}); set it in hamur.config.ts',
+    message: "{parsed} cannot be set in an rc file; it holds developer settings ({RC_KEYS}); set it in hamur.config.ts",
     cause: "An rc file sets a key that is not one of the developer settings it allows.",
     fix: "Set the key in `hamur.config.ts`. The message lists the keys the rc file accepts.",
   },
@@ -271,25 +270,25 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0039: {
     title: "A redirect's from is not an app path",
-    message: 'from "{from}" must be an app path starting with "/"',
+    message: 'from {from} must be an app path starting with "/"',
     cause: "A redirect's `from` does not start with `/`.",
     fix: "Write `from` as an app path such as `/old`.",
   },
   HAMUR_E0040: {
     title: "A redirect's from has a query",
-    message: 'from "{from}" has a query; a redirect matches the path only',
+    message: "from {from} has a query; a redirect matches the path only",
     cause: "A redirect's `from` has a `?` query. A redirect matches the path only.",
     fix: "Remove the query from `from`.",
   },
   HAMUR_E0041: {
     title: "A redirect's from is a pattern",
-    message: 'from "{from}" is not an exact path; use routeRules for patterns',
+    message: "from {from} is not an exact path; use routeRules for patterns",
     cause: "A redirect's `from` holds a pattern (`*`, `:name`). The redirects file takes exact paths.",
     fix: "Use `routeRules` for a pattern.",
   },
   HAMUR_E0042: {
     title: "A redirect's to has a wildcard",
-    message: 'to "{to}" has a wildcard; use routeRules for patterns',
+    message: "to {to} has a wildcard; use routeRules for patterns",
     cause: "A redirect's `to` holds a `*` wildcard.",
     fix: "Write the exact target, or use `routeRules` for a pattern.",
   },
@@ -307,19 +306,19 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0045: {
     title: "A redirect's to holds a control character",
-    message: 'to "{to}" holds a control character, which a Location header cannot carry',
+    message: "to {to} holds a control character, which a Location header cannot carry",
     cause: "A redirect's `to` holds a control character. A `Location` header cannot carry one.",
     fix: "Remove the character from `to`.",
   },
   HAMUR_E0046: {
     title: "A redirect's to holds a lone surrogate",
-    message: 'to "{to}" holds a lone surrogate, which a Location header cannot carry',
+    message: "to {to} holds a lone surrogate, which a Location header cannot carry",
     cause: "A redirect's `to` holds a lone surrogate character, which cannot be written to a header.",
     fix: "Fix the text of `to`.",
   },
   HAMUR_E0047: {
     title: "A redirect is listed twice",
-    message: '"{from}" is listed twice ({kind} {first} and {number})',
+    message: "{from} is listed twice ({kind} {first} and {number})",
     cause: "The same `from` is listed twice in the redirects.",
     fix: "Keep one entry per path.",
   },
@@ -467,7 +466,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0069: {
     title: "--log-level is not a log level",
-    message: '--log-level must be one of {LEVELS} (got "{logLevel}")',
+    message: "--log-level must be one of {LEVELS} (got {logLevel})",
     usage: true,
     cause: "The value of `--log-level` is not one of the levels the message lists.",
     fix: "Use one of the listed levels.",
@@ -488,7 +487,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0072: {
     title: "--open is not an app path",
-    message: '--open must be a path starting with "/" (got "{open}")',
+    message: '--open must be a path starting with "/" (got {open})',
     usage: true,
     cause: "The value of `--open` does not start with `/`.",
     fix: "Pass an app path such as `--open /about`.",
@@ -522,7 +521,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0077: {
     title: "--analyze is given an unknown format",
-    message: '--analyze takes html or json (got "{mode}")',
+    message: "--analyze takes html or json (got {mode})",
     usage: true,
     cause: "`--analyze` is given a value other than `html` or `json`.",
     fix: "Use `--analyze=html` or `--analyze=json`.",
@@ -560,7 +559,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0083: {
     title: "--routes matches no page",
-    message: '--routes "{values}" matches no page',
+    message: "--routes {values} matches no page",
     cause: "None of the page routes matches the value of `--routes`.",
     fix: "Pass a route of the app, such as `--routes /about`.",
   },
@@ -636,13 +635,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0095: {
     title: "The preview archive holds a link",
-    message: 'Archive "{file}" has a symbolic or hard link "{value}"',
+    message: 'Archive "{file}" has a symbolic or hard link {value}',
     cause: "The preview archive holds a symbolic or hard link. The archive is refused.",
     fix: "Build the archive again with `hamur build --archive`.",
   },
   HAMUR_E0096: {
     title: "The preview archive holds an entry that is not a file or a folder",
-    message: 'Archive "{file}" has an entry that is not a file or a folder "{value}"',
+    message: 'Archive "{file}" has an entry that is not a file or a folder {value}',
     cause: "The preview archive holds an entry that is not a regular file or a folder.",
     fix: "Build the archive again with `hamur build --archive`.",
   },
@@ -692,7 +691,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0104: {
     title: "--target is neither client nor server",
-    message: '--target must be "client" or "server" (got "{target}")',
+    message: '--target must be "client" or "server" (got {target})',
     usage: true,
     cause: "The value of `--target` is not `client` or `server`.",
     fix: "Use one of the two.",
@@ -705,7 +704,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0106: {
     title: "hamur docs is given an invalid topic",
-    message: 'Invalid topic "{topic}"',
+    message: "Invalid topic {topic}",
     usage: true,
     cause: "The topic given to `hamur docs` has a segment with characters that are not plain, or is `.` or `..`.",
     fix: "Pass a topic like `routing` or `deploy/bun`.",
@@ -744,7 +743,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0112: {
     title: "npm_config_registry is not an http or https URL",
-    message: 'npm_config_registry must be an http or https URL (got "{url}")',
+    message: "npm_config_registry must be an http or https URL (got {url})",
     cause:
       "The environment variable `npm_config_registry` is set to something that is not an `http:` or `https:` URL. `hamur upgrade` reads the registry from it.",
     fix: "Set it to the registry's URL, or unset it.",
@@ -770,7 +769,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0116: {
     title: "The registry answers a dist-tag with something that is not a version",
-    message: '{registry} answered the {wanted} tag of hamur with "{version}", which is not a version',
+    message: "{registry} answered the {wanted} tag of hamur with {version}, which is not a version",
     cause: "The registry's answer for a dist-tag is not a version number.",
     fix: "Use a version number with `--to`, or ask the registry's owner.",
   },
@@ -788,7 +787,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0119: {
     title: "The build to deploy was made with --routes",
-    message: '{relative} was built with --routes "{info}"; build again without --routes before deploying',
+    message: "{relative} was built with --routes {info}; build again without --routes before deploying",
     cause: "The output was built with `--routes`, so it holds some of the pages only.",
     fix: "Build again without `--routes`, then deploy.",
   },
@@ -813,7 +812,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0123: {
     title: "hamur module add is given an invalid package name",
-    message: 'Invalid package name "{name}"; use a name as npm writes it, such as @acme/seo or some-module',
+    message: "Invalid package name {name}; use a name as npm writes it, such as @acme/seo or some-module",
     usage: true,
     cause: "The package name given to `hamur module add` is not a valid npm name.",
     fix: "Write the name as npm does, such as `@acme/seo` or `some-module`.",
@@ -984,39 +983,39 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0149: {
     title: "A template archive holds an unsafe path",
-    message: '{label} has an unsafe path "{value}"',
+    message: "{label} has an unsafe path {value}",
     cause: "A path in a template archive is absolute or leaves the folder with `..`. The archive is refused.",
     fix: "Use another template.",
   },
   HAMUR_E0150: {
     title: "A template archive holds a link",
-    message: '{label} has a symbolic or hard link "{value}"',
+    message: "{label} has a symbolic or hard link {value}",
     cause: "A template archive holds a symbolic or hard link. It is refused.",
     fix: "Remove the link from the template's repository, or use another template.",
   },
   HAMUR_E0151: {
     title: "A template archive holds an entry that is not a file or a folder",
-    message: '{label} has "{value}", which is not a file or a folder',
+    message: "{label} has {value}, which is not a file or a folder",
     cause: "A template archive holds an entry that is not a regular file or a folder.",
     fix: "Remove the entry from the template's repository, or use another template.",
   },
   HAMUR_E0152: {
     title: "A template spec is malformed",
-    message: 'Template "{spec}" must be {value}:<owner>/<repo>[/<path>][#<ref>]',
+    message: "Template {spec} must be {value}:<owner>/<repo>[/<path>][#<ref>]",
     usage: true,
     cause: "The `--template` value is not written as `<provider>:<owner>/<repo>[/<path>][#<ref>]`.",
     fix: "Write the template in that form, for example `github:owner/repo/starter#main`.",
   },
   HAMUR_E0153: {
     title: "A template URL holds credentials",
-    message: 'Template "{display}" has credentials in its URL',
+    message: "Template {display} has credentials in its URL",
     usage: true,
     cause: "The URL of a template has a user name or password in it.",
     fix: "Remove the credentials from the URL.",
   },
   HAMUR_E0154: {
     title: "A template URL is not a valid https URL",
-    message: 'Template "{display}" is not a valid https: URL',
+    message: "Template {display} is not a valid https: URL",
     usage: true,
     cause: "The URL of a template cannot be parsed, or its scheme is not `https:`.",
     fix: "Write a valid `https://` URL.",
@@ -1042,7 +1041,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0158: {
     title: "A template holds a file and a file inside it",
-    message: 'The template has a file "{at}" and a file inside it, "{path}"',
+    message: "The template has a file {at} and a file inside it, {path}",
     cause: "The template holds a path that is a file, and another path inside that file.",
     fix: "Fix the template so a path is either a file or a folder.",
   },
@@ -1078,7 +1077,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0164: {
     title: "The starter does not exist",
-    message: 'Unknown starter "{template}"; use one of: {starters}',
+    message: "Unknown starter {template}; use one of: {starters}",
     usage: true,
     cause: "The starter name given to `hamur init` is not one of the starters. The message lists them.",
     fix: "Use one of the listed names.",
@@ -1092,14 +1091,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0166: {
     title: "--modules names an unknown first-party module",
-    message: 'Unknown module "{name}"; first-party modules: {FIRST_PARTY_MODULES}; pass a package name for another',
+    message: "Unknown module {name}; first-party modules: {FIRST_PARTY_MODULES}; pass a package name for another",
     usage: true,
     cause: "A name in `--modules` is not a first-party module and is not a package name.",
     fix: "Use a name from the list in the message, or pass a package name.",
   },
   HAMUR_E0167: {
     title: "--package-manager is not a known package manager",
-    message: '--package-manager must be one of "bun", "npm", "pnpm", "yarn" (got "{chosen}")',
+    message: '--package-manager must be one of "bun", "npm", "pnpm", "yarn" (got {chosen})',
     usage: true,
     cause: "The value of `--package-manager` is not `bun`, `npm`, `pnpm` or `yarn`.",
     fix: "Use one of the four.",
@@ -1113,14 +1112,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0169: {
     title: "--framework names an unknown library",
-    message: 'Unknown framework "{framework}" (one of: {ids})',
+    message: "Unknown framework {framework} (one of: {ids})",
     usage: true,
     cause: "The value of `--framework` is not one of the libraries the message lists.",
     fix: "Use one of them.",
   },
   HAMUR_E0170: {
     title: "The starter has no version for the library",
-    message: 'Starter "{chosenTemplate}" has no {framework} version; it supports {starter}',
+    message: "Starter {chosenTemplate} has no {framework} version; it supports {starter}",
     usage: true,
     cause: "The starter chosen has no version for the library chosen.",
     fix: "Choose a library the message lists, or another starter.",

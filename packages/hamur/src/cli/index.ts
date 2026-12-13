@@ -214,7 +214,7 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
     const named = values as Record<string, unknown>
     const logLevel = named["log-level"] as string | undefined
     if (logLevel !== undefined && !isLogLevel(logLevel))
-      throw new CliError("HAMUR_E0069", diagnostic("HAMUR_E0069", { LEVELS, logLevel }))
+      throw new CliError("HAMUR_E0069", diagnostic("HAMUR_E0069", { LEVELS, logLevel: JSON.stringify(logLevel) }))
     if (logLevel !== undefined) setBuildLogLevel(logLevel)
     else if (debug && !buildLogger().enabled("debug")) setBuildLogLevel("debug")
     const config = command.loadsConfig

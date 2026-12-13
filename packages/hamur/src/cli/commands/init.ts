@@ -110,9 +110,11 @@ function archiveMessage(error: unknown, label: string, what: string): unknown {
   if (problem === "too-large") return new CliError("HAMUR_E0146", diagnostic("HAMUR_E0146", { label, value }))
   if (problem === "unpacked") return new CliError("HAMUR_E0147", diagnostic("HAMUR_E0147", { label, value }))
   if (problem === "files") return new CliError("HAMUR_E0148", diagnostic("HAMUR_E0148", { label, value }))
-  if (problem === "unsafe") return new CliError("HAMUR_E0149", diagnostic("HAMUR_E0149", { label, value }))
-  if (problem === "link") return new CliError("HAMUR_E0150", diagnostic("HAMUR_E0150", { label, value }))
-  return new CliError("HAMUR_E0151", diagnostic("HAMUR_E0151", { label, value }))
+  if (problem === "unsafe")
+    return new CliError("HAMUR_E0149", diagnostic("HAMUR_E0149", { label, value: JSON.stringify(value) }))
+  if (problem === "link")
+    return new CliError("HAMUR_E0150", diagnostic("HAMUR_E0150", { label, value: JSON.stringify(value) }))
+  return new CliError("HAMUR_E0151", diagnostic("HAMUR_E0151", { label, value: JSON.stringify(value) }))
 }
 
 function templateSource(spec: string, display: string): ArchiveSource {
@@ -121,9 +123,10 @@ function templateSource(spec: string, display: string): ArchiveSource {
   } catch (error) {
     if (!(error instanceof ArchiveError)) throw error
     if (error.problem === "spec")
-      throw new CliError("HAMUR_E0152", diagnostic("HAMUR_E0152", { spec, value: error.value }))
-    if (error.problem === "credentials") throw new CliError("HAMUR_E0153", diagnostic("HAMUR_E0153", { display }))
-    throw new CliError("HAMUR_E0154", diagnostic("HAMUR_E0154", { display }))
+      throw new CliError("HAMUR_E0152", diagnostic("HAMUR_E0152", { spec: JSON.stringify(spec), value: error.value }))
+    if (error.problem === "credentials")
+      throw new CliError("HAMUR_E0153", diagnostic("HAMUR_E0153", { display: JSON.stringify(display) }))
+    throw new CliError("HAMUR_E0154", diagnostic("HAMUR_E0154", { display: JSON.stringify(display) }))
   }
 }
 
@@ -193,7 +196,11 @@ async function assertWritable(dir: string, paths: string[]): Promise<void> {
     const parts = path.split("/")
     for (let depth = 1; depth < parts.length; depth++) {
       const at = parts.slice(0, depth).join("/")
-      if (listed.has(at)) throw new CliError("HAMUR_E0158", diagnostic("HAMUR_E0158", { at, path }))
+      if (listed.has(at))
+        throw new CliError(
+          "HAMUR_E0158",
+          diagnostic("HAMUR_E0158", { at: JSON.stringify(at), path: JSON.stringify(path) }),
+        )
     }
     for (let depth = 1; depth <= parts.length; depth++) {
       const at = parts.slice(0, depth).join("/")
@@ -375,7 +382,10 @@ function findStarter(template: string): Starter {
   if (!starter)
     throw new CliError(
       "HAMUR_E0164",
-      diagnostic("HAMUR_E0164", { template, starters: starters.map((entry) => entry.name).join(", ") }),
+      diagnostic("HAMUR_E0164", {
+        template: JSON.stringify(template),
+        starters: starters.map((entry) => entry.name).join(", "),
+      }),
     )
   return starter
 }
@@ -394,7 +404,7 @@ function moduleTargets(list: string): Target[] {
       throw new CliError(
         "HAMUR_E0166",
         diagnostic("HAMUR_E0166", {
-          name,
+          name: JSON.stringify(name),
           FIRST_PARTY_MODULES: FIRST_PARTY_MODULES.map((item) => item.name).join(", "),
         }),
       )
@@ -523,7 +533,7 @@ export async function initWith({ root, values, out }: CommandContext<typeof init
   }
   const chosen = values["package-manager"]
   if (chosen !== undefined && (typeof chosen !== "string" || !PACKAGE_MANAGERS.includes(chosen))) {
-    throw new CliError("HAMUR_E0167", diagnostic("HAMUR_E0167", { chosen }))
+    throw new CliError("HAMUR_E0167", diagnostic("HAMUR_E0167", { chosen: JSON.stringify(chosen) }))
   }
   let moduleList = typeof values.modules === "string" ? moduleTargets(values.modules) : undefined
 
@@ -564,12 +574,20 @@ export async function initWith({ root, values, out }: CommandContext<typeof init
     if (typeof framework !== "string")
       throw new CliError("HAMUR_E0168", diagnostic("HAMUR_E0168", { ids: ids.join(", ") }))
     library = LIBRARIES[framework]
-    if (!library) throw new CliError("HAMUR_E0169", diagnostic("HAMUR_E0169", { framework, ids: ids.join(", ") }))
+    if (!library)
+      throw new CliError(
+        "HAMUR_E0169",
+        diagnostic("HAMUR_E0169", { framework: JSON.stringify(framework), ids: ids.join(", ") }),
+      )
     starter = findStarter(chosenTemplate)
     if (!starter.libraries.includes(framework))
       throw new CliError(
         "HAMUR_E0170",
-        diagnostic("HAMUR_E0170", { chosenTemplate, framework, starter: starter.libraries.join(", ") }),
+        diagnostic("HAMUR_E0170", {
+          chosenTemplate: JSON.stringify(chosenTemplate),
+          framework,
+          starter: starter.libraries.join(", "),
+        }),
       )
   }
   if (moduleList && typeof framework === "string") assertSupports(moduleList, framework)

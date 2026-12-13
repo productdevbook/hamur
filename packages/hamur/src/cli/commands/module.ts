@@ -42,7 +42,7 @@ export function resolveTarget(name: string): Target {
   if (name.startsWith(".") || name.startsWith("/") || name.startsWith("~"))
     throw new CliError("HAMUR_E0122", diagnostic("HAMUR_E0122", {}))
   if (name.length > 214 || !PACKAGE_NAME.test(name))
-    throw new CliError("HAMUR_E0123", diagnostic("HAMUR_E0123", { name }))
+    throw new CliError("HAMUR_E0123", diagnostic("HAMUR_E0123", { name: JSON.stringify(name) }))
   const first = FIRST_PARTY_MODULES.find((item) => item.package === name)
   return first
     ? firstPartyTarget(name, first)

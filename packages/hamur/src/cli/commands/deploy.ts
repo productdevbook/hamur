@@ -68,7 +68,7 @@ export const deploy = defineCommand({
         "HAMUR_E0119",
         diagnostic("HAMUR_E0119", {
           relative: relative(config.rootDir, config.outputDir) || ".",
-          info: info.routeFilter.join(","),
+          info: JSON.stringify(info.routeFilter.join(",")),
         }),
       )
     const preset = await builtPreset(info, config)
