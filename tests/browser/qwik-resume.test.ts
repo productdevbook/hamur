@@ -228,7 +228,7 @@ browserDescribe("qwik · runtime prefetch", () => {
   }, 180_000)
 
   browserTest(
-    "no script is requested before load; once idle the entry, its static imports, the app modules chunk with the client plugins, the chunk graph and the render closure of the page's levels are requested and none runs; the first click requests none of them again",
+    "no script is requested before load; once idle and 500 ms after the page's last file the entry, its static imports, the app modules chunk with the client plugins, the chunk graph and the render closure of the page's levels are requested and none runs; the first click requests none of them again",
     routingTarget,
     async (page) => {
       await page.gotoScriptFree("/")
@@ -255,6 +255,13 @@ browserDescribe("qwik · runtime prefetch", () => {
         `[...document.querySelectorAll('link[rel="modulepreload"]')].map((link) => link.href)`,
       )
       expect(linked.toSorted()).toEqual(files.toSorted())
+      const unsettled = await page.evaluate<string[]>(`(() => {
+        const preloaded = new Set(${JSON.stringify(files)});
+        const entries = performance.getEntriesByType("resource");
+        const first = Math.min(...entries.filter((entry) => preloaded.has(entry.name)).map((entry) => entry.startTime));
+        return entries.filter((entry) => !preloaded.has(entry.name) && entry.responseEnd <= first && entry.responseEnd > first - 500).map((entry) => entry.name);
+      })()`)
+      expect(unsettled).toEqual([])
       expect(await nothingRan(page)).toBe(true)
       const before = page.requests.length
       await page.click("About")
