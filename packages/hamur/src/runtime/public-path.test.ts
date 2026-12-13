@@ -123,7 +123,9 @@ test("the client's fetch of the chunk graph reaches the CDN: an app's own defaul
   expect(base.directives["connect-src"]).toBeUndefined()
   expect(base.directives["default-src"]).toEqual(["'self'", "https://cdn.test"])
   const own = withFilesOrigin(
-    resolveCsp({ directives: { "default-src": ["'self'", "https://api.test"], "script-src": ["'self'", "https://cdn.test"] } }) as ResolvedCsp,
+    resolveCsp({
+      directives: { "default-src": ["'self'", "https://api.test"], "script-src": ["'self'", "https://cdn.test"] },
+    }) as ResolvedCsp,
     cdn,
   )
   expect(own.directives["default-src"]).toEqual(["'self'", "https://api.test"])
@@ -133,11 +135,15 @@ test("the client's fetch of the chunk graph reaches the CDN: an app's own defaul
   expect(none.directives["connect-src"]).toEqual(["https://cdn.test"])
   for (const allowed of [["*"], ["https:"], ["'self'", "https://cdn.test/"]])
     expect(
-      withFilesOrigin(resolveCsp({ directives: { "default-src": allowed } }) as ResolvedCsp, cdn).directives["connect-src"],
+      withFilesOrigin(resolveCsp({ directives: { "default-src": allowed } }) as ResolvedCsp, cdn).directives[
+        "connect-src"
+      ],
       allowed.join(" "),
     ).toBeUndefined()
   const written = withFilesOrigin(
-    resolveCsp({ directives: { "default-src": ["'self'", "https://api.test"], "connect-src": ["'self'"] } }) as ResolvedCsp,
+    resolveCsp({
+      directives: { "default-src": ["'self'", "https://api.test"], "connect-src": ["'self'"] },
+    }) as ResolvedCsp,
     cdn,
   )
   expect(written.directives["connect-src"]).toEqual(["'self'"])

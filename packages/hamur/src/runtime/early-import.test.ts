@@ -45,7 +45,8 @@ async function withChunks(body: (dir: string) => Promise<void>): Promise<void> {
   }
 }
 
-const importer = () => (globalThis as unknown as Record<string, (specifier: string) => Promise<{ default: string }>>)[NAME]!
+const importer = () =>
+  (globalThis as unknown as Record<string, (specifier: string) => Promise<{ default: string }>>)[NAME]!
 
 test("a specifier the payload's chunk table names is imported by its URL without reading the chunk graph; any other reads it once", () =>
   withChunks(async (dir) => {

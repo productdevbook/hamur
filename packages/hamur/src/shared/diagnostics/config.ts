@@ -1839,6 +1839,6 @@ export const DIAGNOSTICS = {
     ],
     cause:
       "`app.cdnURL` serves the client files, and the client reads the chunk graph's JSON file from there with `fetch`, which `connect-src` governs. Hamur adds the CDN's origin to a `connect-src` it makes, never to one the app writes.",
-    fix: "Add the origin of `app.cdnURL` to `server.csp.directives[\"connect-src\"]`.",
+    fix: 'Add the origin of `app.cdnURL` to `server.csp.directives["connect-src"]`.',
   },
 } as const satisfies Record<string, DiagnosticRow>

@@ -311,12 +311,8 @@ test("an own connect-src that does not allow the origin of app.cdnURL warns, sin
   ])
   for (const allowed of [["'self'", "https://cdn.test"], ["https:"], ["*"]]) expect(warned(allowed)).toEqual([])
   expect(configWarnings({ app: { cdnURL: "https://cdn.test/" }, server: { csp: {} } } as never)).toEqual([])
-  expect(
-    configWarnings({ server: { csp: { directives: { "connect-src": ["'self'"] } } } } as never),
-  ).toEqual([])
-  expect(
-    configWarnings({ app: { cdnURL: "https://cdn.test/" }, server: { csp: false } } as never),
-  ).toEqual([])
+  expect(configWarnings({ server: { csp: { directives: { "connect-src": ["'self'"] } } } } as never)).toEqual([])
+  expect(configWarnings({ app: { cdnURL: "https://cdn.test/" }, server: { csp: false } } as never)).toEqual([])
 })
 
 test("server.csp resolves to the base policy with directives merged over it", () => {
