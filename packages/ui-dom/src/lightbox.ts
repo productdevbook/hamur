@@ -1519,8 +1519,8 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
   }
 
   function bindLightboxTrigger(element: Element, part: PopupPart): Cleanup {
-    const release = runtime.bindTrigger(element as HTMLElement, part)
     triggers.set(element, () => Number((part.props as Props).index ?? 0))
+    const release = runtime.bindTrigger(element as HTMLElement, part)
     return () => {
       triggers.delete(element)
       ;(release as (() => void) | undefined)?.()
@@ -1726,8 +1726,30 @@ function createLightboxRuntime(runtime: DialogRuntime, context: Context<any, any
     }
   })
 
+  // A popup open from the start belongs to the first Trigger to bind; the item shown takes it.
+  const stopActive = runtime.base.effects.add(
+    () => [
+      store.state.activeTriggerElement,
+      isOpen(),
+      Array.from(triggers.values(), (of) => of()).join(),
+    ],
+    () => {
+      const active = store.state.activeTriggerElement as Element | null
+      const of = active ? triggers.get(active) : undefined
+      if (!isOpen() || !of || of() === index()) return undefined
+      const entries = store.context.triggerElements.entries() as Iterable<[string, Element]>
+      for (const [id, element] of entries) {
+        if (triggers.get(element)?.() !== index()) continue
+        store.update({ activeTriggerId: id, activeTriggerElement: element })
+        break
+      }
+      return undefined
+    },
+  )
+
   context.own(() => {
     stopWatch()
+    stopActive()
     stopStore()
     cancelTimer?.()
     cancelWheel?.()
