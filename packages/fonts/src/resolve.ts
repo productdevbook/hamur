@@ -3,7 +3,7 @@ import { familyKey } from "./scan.ts"
 import { metaKey, type MetaCache } from "./build/cache.ts"
 import type { ResolvedFamily, ResolvedFontsOptions } from "./options.ts"
 import type { FontFaceData, FontFormat, FontProvider } from "./types.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 export interface ResolvedFamilyFaces {
   /** The name written in the `font-family` descriptor. */
@@ -103,7 +103,7 @@ export function createResolver({
         if (error instanceof Unreachable)
           throw new DiagnosticError(
             "HAMUR_E5702",
-            `[fonts] cannot reach ${error.host} and no cached copy of ${JSON.stringify(written)} exists`,
+            diagnostic("HAMUR_E5702", { host: error.host, written: JSON.stringify(written) }),
           )
         report(
           `[fonts] ${provider} failed for ${JSON.stringify(written)}: ${error instanceof Error ? error.message : String(error)}`,

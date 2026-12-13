@@ -3,9 +3,8 @@ import type { DiagnosticRow } from "./row.ts"
 export const DIAGNOSTICS = {
   HAMUR_E4201: {
     title: "A Svelte <style> block needs the @hamur/css module",
-    messages: [
-      '<style lang="<lang>"> needs the @hamur/css module: install @hamur/css and <PREPROCESSED> and add "@hamur/css" to modules',
-    ],
+    message:
+      '<style lang="{lang}"> needs the @hamur/css module: install @hamur/css and {preprocessed} and add "@hamur/css" to modules',
     cause: 'A Svelte `<style lang="…">` needs a preprocessor, and `@hamur/css` is not in `modules`.',
     fix: 'Install `@hamur/css` and the preprocessor the message names, and add `"@hamur/css"` to `modules`.',
   },

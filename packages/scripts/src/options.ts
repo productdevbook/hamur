@@ -7,7 +7,7 @@ import type {
   ScriptRegistryEntry,
   ScriptsOptions,
 } from "./types.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 const KEYS = ["registry", "globals", "defaultScriptOptions", "bundle", "bundleFallback", "privacy", "debug"]
 export const PRIVACY_FLAGS = ["ip", "userAgent", "language", "screen", "timezone", "hardware"] as const
@@ -120,8 +120,7 @@ function resolveGlobals(value: unknown, registry: Record<string, ConfiguredScrip
         "HAMUR_E6301",
         `scripts.globals key ${JSON.stringify(name)} must be letters and digits, starting with a letter`,
       )
-    if (Object.hasOwn(registry, name))
-      throw new DiagnosticError("HAMUR_E6303", `${path} is also a scripts.registry name; a name loads one script`)
+    if (Object.hasOwn(registry, name)) throw new DiagnosticError("HAMUR_E6303", diagnostic("HAMUR_E6303", { path }))
     if (typeof item === "string") {
       globals[name] = { input: globalInput(item, path) }
       continue

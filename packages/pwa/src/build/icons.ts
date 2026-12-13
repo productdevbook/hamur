@@ -1,6 +1,6 @@
 import { readFile, stat } from "node:fs/promises"
 import { readImageMeta } from "hamur/kit"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 export const APPLE_SIZE = 180
 
@@ -30,13 +30,13 @@ export async function readSource(
       break
     } catch {}
   }
-  if (!size) throw new DiagnosticError("HAMUR_E6203", `${at} is not a PNG, JPEG or WebP file`)
+  if (!size) throw new DiagnosticError("HAMUR_E6203", diagnostic("HAMUR_E6203", { at }))
   if (size.width !== size.height)
-    throw new DiagnosticError("HAMUR_E6204", `${at} is ${size.width}x${size.height}; an app icon is square`)
+    throw new DiagnosticError("HAMUR_E6204", diagnostic("HAMUR_E6204", { at, width: size.width, height: size.height }))
   if (size.width < largest)
     throw new DiagnosticError(
       "HAMUR_E6205",
-      `${at} is ${size.width}x${size.height}; the largest size, ${largest}, needs a source at least that large`,
+      diagnostic("HAMUR_E6205", { at, width: size.width, height: size.height, largest }),
     )
   return bytes
 }

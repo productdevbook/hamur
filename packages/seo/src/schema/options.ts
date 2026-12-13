@@ -1,5 +1,5 @@
 import type { IdentityNode } from "../schema.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 export interface ResolvedSchemaOrg {
   enabled: boolean
@@ -33,7 +33,6 @@ export function resolveSchemaOrg(value: unknown): ResolvedSchemaOrg {
       "HAMUR_E6405",
       `seo.schemaOrg.identity.name must be a non-empty string (got ${show(identity.name)})`,
     )
-  if ("@id" in identity)
-    throw new DiagnosticError("HAMUR_E6406", "seo.schemaOrg.identity.@id is set by @hamur/seo; remove it")
+  if ("@id" in identity) throw new DiagnosticError("HAMUR_E6406", diagnostic("HAMUR_E6406", {}))
   return { enabled: true, identity: identity as IdentityNode }
 }
