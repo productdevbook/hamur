@@ -340,6 +340,10 @@
       "min": 30476,
       "gzip": 10611
     },
+    "sidebar": {
+      "min": 202954,
+      "gzip": 58527
+    },
     "signature-pad": {
       "min": 79615,
       "gzip": 25256
@@ -825,6 +829,10 @@
     "separator": {
       "min": 30222,
       "gzip": 10642
+    },
+    "sidebar": {
+      "min": 203047,
+      "gzip": 58643
     },
     "signature-pad": {
       "min": 84449,
@@ -1312,6 +1320,10 @@
       "min": 34205,
       "gzip": 11472
     },
+    "sidebar": {
+      "min": 216206,
+      "gzip": 59828
+    },
     "signature-pad": {
       "min": 88291,
       "gzip": 26839
@@ -1797,6 +1809,10 @@
     "separator": {
       "min": 37957,
       "gzip": 12791
+    },
+    "sidebar": {
+      "min": 231357,
+      "gzip": 61703
     },
     "signature-pad": {
       "min": 115016,
@@ -2288,6 +2304,10 @@
       "min": 32429,
       "gzip": 11118
     },
+    "sidebar": {
+      "min": 204967,
+      "gzip": 58898
+    },
     "signature-pad": {
       "min": 82308,
       "gzip": 25987
@@ -2777,6 +2797,10 @@
     "separator": {
       "min": 38097,
       "gzip": 12482
+    },
+    "sidebar": {
+      "min": 207475,
+      "gzip": 59365
     },
     "signature-pad": {
       "min": 106996,

@@ -165,6 +165,14 @@ const SHARED: Record<string, Record<string, string>> = {
     Segment: 'time-field-segment',
     Trigger: 'popover-trigger',
   },
+  sidebar: {
+    MenuButton: 'sidebar-menu-item-button',
+    MenuLabel: 'sidebar-menu-item-label',
+    MenuBadge: 'sidebar-menu-item-badge',
+    MenuAction: 'sidebar-menu-item-action',
+    SubmenuTrigger: 'sidebar-menu-item-submenu-trigger',
+    Submenu: 'sidebar-menu-item-submenu',
+  },
   'time-range-picker': {
     Close: 'popover-close',
     Input: 'time-field-input',

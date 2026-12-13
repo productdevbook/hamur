@@ -258,6 +258,40 @@ test("a row over several lines is read by its fields, whatever its strings hold"
   expect(report(root)).toEqual([`${TABLE}:8 "HAMUR_E0002" has no fix`])
 })
 
+test("a string or template literal that repeats a row's message fails; diagnostic() with values passes with an error code", () => {
+  const root = tree({
+    [TABLE]: table([
+      'HAMUR_E0001: { title: "One", message: "Cannot find the layer \\"{entry}\\" from {from}", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_E0002: { title: "Two", message: "No adapter found", cause: "The cause.", fix: "The fix." }',
+    ]),
+    "packages/hamur/src/config/a.ts": [
+      'throw new ConfigError("HAMUR_E0001", diagnostic("HAMUR_E0001", { entry, from }))',
+      'throw new ConfigError("HAMUR_E0001", `Cannot find the layer "${entry}" from ${f(`${a}`)}`)',
+      "throw new ConfigError(\"HAMUR_E0002\", 'No adapter found')",
+      'const other = `Cannot find the layer "${entry}"`',
+      "// No adapter found",
+      "",
+    ].join("\n"),
+  })
+  expect(report(root)).toEqual([
+    'packages/hamur/src/config/a.ts:2 repeats the text of HAMUR_E0001; call diagnostic("HAMUR_E0001", { … })',
+    'packages/hamur/src/config/a.ts:3 repeats the text of HAMUR_E0002; call diagnostic("HAMUR_E0002", { … })',
+  ])
+})
+
+test("a brace in a row's message outside a {name} placeholder fails", () => {
+  const root = tree({
+    [TABLE]: table([
+      'HAMUR_E0001: { title: "One", message: "expected { key: {name} }", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_E0002: { title: "Two", message: "{a} and {b}", cause: "The cause.", fix: "The fix." }',
+    ]),
+    "packages/hamur/src/config/a.ts": USES_BOTH,
+  })
+  expect(report(root)).toEqual([
+    `${TABLE}:2 "HAMUR_E0001" has a "{" or "}" in its message outside a {name} placeholder`,
+  ])
+})
+
 test("the tree passes", () => {
   expect(checkDiagnostics(join(import.meta.dir, ".."))).toEqual([])
 })

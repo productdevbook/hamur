@@ -3005,6 +3005,16 @@
       "reason": "unreviewed"
     }
   ],
+  "packages/hamur/src/shared/diagnostics/row.ts": [
+    {
+      "message": "`diagnostic ${code} has no message`",
+      "reason": "fault"
+    },
+    {
+      "message": "`diagnostic ${code} needs \"${name}\"`",
+      "reason": "fault"
+    }
+  ],
   "packages/hamur/src/shared/fetch.ts": [
     {
       "message": "`$fetch.stream expected text/event-stream from ${url}, got ${type ? type.split(\";\")[0]!.trim() : \"no content type\"}`",

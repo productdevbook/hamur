@@ -4127,6 +4127,54 @@
       }
     }
   },
+  "sidebar": {
+    "core": 387,
+    "dom": 1681,
+    "packages": {
+      "react-next": {
+        "lines": 737,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "vue": {
+        "lines": 216,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "svelte": {
+        "lines": 569,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "angular": {
+        "lines": 748,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "solid": {
+        "lines": 586,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "web": {
+        "lines": 103,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      }
+    }
+  },
   "signature-pad": {
     "core": 730,
     "dom": 1518,
@@ -5904,8 +5952,8 @@
     }
   },
   "internals": {
-    "core": 6849,
-    "dom": 40157,
+    "core": 6850,
+    "dom": 40160,
     "packages": {
       "react-next": {
         "lines": 5235,
@@ -5922,21 +5970,21 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 3389,
+        "lines": 3390,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
         "eventKey": 0
       },
       "angular": {
-        "lines": 4827,
+        "lines": 4828,
         "addEventListener": 5,
         "setTimeout": 1,
         "requestAnimationFrame": 1,
         "eventKey": 1
       },
       "solid": {
-        "lines": 4601,
+        "lines": 4602,
         "addEventListener": 8,
         "setTimeout": 0,
         "requestAnimationFrame": 1,

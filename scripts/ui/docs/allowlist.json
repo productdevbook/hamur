@@ -709,6 +709,20 @@
     "angular:Input:dirName:missing": "The Angular Input takes `inputmode`, `enterkeyhint`, `autocomplete`, `autocapitalize`, `autocorrect`, `spellcheck` and `dirname` as attributes under their HTML names; the six defaults are merged before the template's own, so an attribute written in the template replaces the default; they are not inputs (log/search-field.md, As built: Angular).",
     "angular:Root:onSearch:missing": "`onSearch` is a function input in Angular, not a `search` output: whether it is given decides what Enter does, which an output cannot tell, and an output named `search` would also receive the native `search` event a `type=\"search\"` input bubbles (log/search-field.md, As built: Angular)."
   },
+  "sidebar": {
+    "web:GroupLabel": "The element exists (`hamur-sidebar-group-label`); this data names a part of the `group/` folder by its slot alone (`Label`), or the folder and the slot when that name is taken, so it reads it under another name.",
+    "web:GroupAction": "The element exists (`hamur-sidebar-group-action`); this data names a part of the `group/` folder by its slot alone (`Action`), or the folder and the slot when that name is taken, so it reads it under another name.",
+    "web:MenuButton": "The element exists (`hamur-sidebar-menu-item-button`); this data names a part of the `menu-item/` folder by its slot alone (`Button`), or the folder and the slot when that name is taken, so it reads it under another name.",
+    "web:MenuLabel": "The element exists (`hamur-sidebar-menu-item-label`); this data names a part of the `menu-item/` folder by its slot alone (`Label`), or the folder and the slot when that name is taken, so it reads it under another name.",
+    "web:MenuBadge": "The element exists (`hamur-sidebar-menu-item-badge`); this data names a part of the `menu-item/` folder by its slot alone (`Badge`), or the folder and the slot when that name is taken, so it reads it under another name.",
+    "web:MenuAction": "The element exists (`hamur-sidebar-menu-item-action`); this data names a part of the `menu-item/` folder by its slot alone (`Action`), or the folder and the slot when that name is taken, so it reads it under another name.",
+    "web:Label:extra": "The `hamur-sidebar-group-label` element, React's `GroupLabel`: this data names a part of the `group/` folder by its slot alone, or the folder and the slot when that name is taken.",
+    "web:Action:extra": "The `hamur-sidebar-group-action` element, React's `GroupAction`: this data names a part of the `group/` folder by its slot alone, or the folder and the slot when that name is taken.",
+    "web:Button:extra": "The `hamur-sidebar-menu-item-button` element, React's `MenuButton`: this data names a part of the `menu-item/` folder by its slot alone, or the folder and the slot when that name is taken.",
+    "web:MenuItemLabel:extra": "The `hamur-sidebar-menu-item-label` element, React's `MenuLabel`: this data names a part of the `menu-item/` folder by its slot alone, or the folder and the slot when that name is taken.",
+    "web:Badge:extra": "The `hamur-sidebar-menu-item-badge` element, React's `MenuBadge`: this data names a part of the `menu-item/` folder by its slot alone, or the folder and the slot when that name is taken.",
+    "web:MenuItemAction:extra": "The `hamur-sidebar-menu-item-action` element, React's `MenuAction`: this data names a part of the `menu-item/` folder by its slot alone, or the folder and the slot when that name is taken."
+  },
   "slider": {
     "vue:Thumb:partKey:extra": "Vue's name for a keyed slot's `key`, which Vue keeps for itself. The Thumb sets it from `index`, or from a generated id, so no author passes it.",
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",

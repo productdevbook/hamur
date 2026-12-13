@@ -1673,6 +1673,48 @@ expectedLogs['infinite-scroll'] = [
       "the Root's `data-empty` follows the Articles it holds, which register when they bind, as the five's Articles register in effects",
   },
 ]
+knownDivergences.sidebar = (['id', 'aria-controls', 'aria-labelledby'] as const).map(
+  (attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "the Panel, a Group's Label and Content, and a MenuItem's SubmenuTrigger, Submenu, Badge and Action take their generated ids when they bind, and the references to them (`aria-controls`, `aria-labelledby`) are written then; the server template has none",
+  }),
+)
+expectedLogs.sidebar = [
+  {
+    match: /^(?:button|hamur-sidebar-resize-handle): the upgrade wrote aria-label again$/,
+    states: () => true,
+    reason:
+      "a web part reads the `aria-label` its server template carries as the author's and writes it back, with the same value",
+  },
+  {
+    match: /^hamur-sidebar-menu: the upgrade wrote data-level again$/,
+    states: () => true,
+    reason:
+      'a Menu reads its nesting level from the Menus around it when it binds, as the five do in their effects after hydrating',
+  },
+  {
+    match:
+      /^hamur-sidebar-resize-handle: the upgrade wrote (?:aria-valuemin|aria-valuemax|aria-valuenow|hidden) again$/,
+    states: () => true,
+    reason:
+      "the ResizeHandle's range and value follow the Panel's measured size and the viewport, which the handle reads when it binds, as the five do in their effects after hydrating",
+  },
+  {
+    match: /^hamur-sidebar-swipe-area: the upgrade wrote hidden again$/,
+    states: () => true,
+    reason:
+      'the SwipeArea is present in the drawer layout only, which the Root decides from `drawerQuery` when it binds; the server renders it absent',
+  },
+  {
+    match:
+      /^(?:hamur-sidebar-menu-item(?:-submenu)?: the upgrade wrote data-open|button: the upgrade wrote (?:data-panel-open|aria-expanded)) again$/,
+    states: () => true,
+    reason:
+      "a MenuItem links its Sidebar's instance when it binds, after its first write as an unlinked item, and its open Submenu writes its state again then (in the rail it is a flyout, closed until its trigger is pressed), as the five do in their effects after hydrating",
+  },
+]
 
 export interface State {
   name: string
@@ -2411,6 +2453,11 @@ export const residues: Record<string, Residue> = {
   // Panels a (30 by default, collapsible) and b (sized by the fallback share) with a Separator,
   // and a third Panel with a px `defaultSize` that waits for a measurement under `pending`.
   splitter: {},
+  // The hero: a Trigger, a Panel of a Header, a Nav of a Group (Label, Trigger, Action) with an
+  // active item and an open submenu, a Footer and a Close; a ResizeHandle and a SwipeArea.
+  // The wide layout: the server has no viewport, and the web upgrade's page would match the
+  // default `drawerQuery`.
+  sidebar: { fixed: { drawerQuery: null } },
   // An open panel with a position and a size, every part, and a closed one for its Trigger.
   'floating-panel': {
     fixed: { defaultPosition: { x: 40, y: 30 }, defaultSize: { width: 320, height: 240 } },

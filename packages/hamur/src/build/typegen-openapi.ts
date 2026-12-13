@@ -1,5 +1,5 @@
 import { isAbsolute, join } from "node:path"
-import { OPENAPI_NAME } from "../config/validate.ts"
+import { OPENAPI_NAME } from "../config/schema.ts"
 import { buildLogger } from "../log/index.ts"
 import type { OpenApiSource } from "../config/types.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"

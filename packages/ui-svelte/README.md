@@ -905,6 +905,13 @@ and `Column` render an `Option` per time, or call their `children` snippet with 
 an `Option` takes its model as `option`, and `Columns` renders a `Column` per segment of the field
 when it has no children.
 
+`sidebar` is not in upstream. Its 23 parts are generated over dom's `sidebarPrimitive`,
+`sidebarGroupPrimitive` and `sidebarMenuItemPrimitive` (`bun scripts/ui/gen-parts.ts
+sidebar|sidebar-group|sidebar-menu-item --framework svelte`); a Group and a MenuItem make their
+instance with the sidebar's (`sidebarParts.svelte.ts`), and the Root's content
+(`SidebarRootContent.svelte`) renders the local-storage prehydration script after its children
+while hydrating.
+
 `data-table` is not in upstream; the spec is `docs/design/log/data-table.md` and the neutral suite
 `tests/ui/src/data-table/`. Its parts are generated over dom's `dataTablePrimitive`
 (`bun scripts/ui/gen-parts.ts data-table --framework svelte`) in `src/data-table/parts/`, one instance

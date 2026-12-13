@@ -4,22 +4,38 @@ import type { HydrationMismatchMode } from "../shared/hydration.ts"
 import type { TrailingSlash } from "../shared/url.ts"
 import type {
   APP_CONFIG,
+  AWS_LAMBDA_CONFIG,
   BUILD_CONFIG,
+  BUN_COMPILE_CONFIG,
+  CLOUDFLARE_CONFIG,
+  CLOUDFLARE_PAGES_CONFIG,
+  DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
   EXPERIMENTAL_CONFIG,
+  FIREBASE_CONFIG,
+  GITLAB_PAGES_CONFIG,
+  NETLIFY_CONFIG,
+  NODE_CONFIG,
   PRERENDER_CONFIG,
+  REACT_CONFIG,
   SERVER_CONFIG,
+  SERVICE_WORKER_CONFIG,
+  SKEW_PROTECTION_CONFIG,
+  TYPESCRIPT_CONFIG,
+  VERCEL_CONFIG,
 } from "./schema.ts"
 import type {
   DevServerHttps,
   HamurConfig,
   HamurModuleOptions,
+  OpenApiSource,
   PrerenderConfig,
   RequestLogConfig,
   ResolvedConfig,
   ResolvedCsp,
   SourcemapMode,
   SourcemapSides,
+  VercelRuntime,
 } from "./types.ts"
 import type { CONFIG_KEYS } from "./validate.ts"
 
@@ -63,6 +79,75 @@ export type DeclaredOnce = [
   Expect<Equal<keyof NonNullable<HamurConfig["experimental"]>, keyof typeof EXPERIMENTAL_CONFIG>>,
   Expect<Equal<keyof ResolvedConfig["experimental"], keyof typeof EXPERIMENTAL_CONFIG>>,
   Expect<Equal<ResolvedConfig["experimental"]["islandLibraries"], IslandLibraryName[]>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["react"]>, keyof typeof REACT_CONFIG>>,
+  Expect<Equal<keyof ResolvedConfig["react"], keyof typeof REACT_CONFIG>>,
+  Expect<Equal<Pick<ResolvedConfig["react"], "identifierPrefix">, { identifierPrefix?: string }>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["typescript"]>, keyof typeof TYPESCRIPT_CONFIG>>,
+  Expect<Equal<keyof ResolvedConfig["typescript"], keyof typeof TYPESCRIPT_CONFIG>>,
+  Expect<Equal<Pick<ResolvedConfig["typescript"], "tsConfig">, { tsConfig?: Record<string, unknown> }>>,
+  Expect<Equal<ResolvedConfig["typescript"]["openapi"], Record<string, OpenApiSource>>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["serviceWorker"]>, keyof typeof SERVICE_WORKER_CONFIG>>,
+  Expect<Equal<keyof ResolvedConfig["serviceWorker"], keyof typeof SERVICE_WORKER_CONFIG>>,
+  Expect<Equal<ResolvedConfig["serviceWorker"]["generate"], false | "precache" | "unregister">>,
+  Expect<Equal<keyof NonNullable<HamurConfig["skewProtection"]>, keyof typeof SKEW_PROTECTION_CONFIG>>,
+  Expect<Equal<ResolvedConfig["skewProtection"]["keep"], number>>,
+  Expect<Equal<keyof Exclude<HamurConfig["debug"], boolean | undefined>, keyof typeof DEBUG_CONFIG>>,
+  Expect<Equal<keyof ResolvedConfig["debug"], keyof typeof DEBUG_CONFIG>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["node"]>, keyof typeof NODE_CONFIG>>,
+  Expect<Equal<ResolvedConfig["node"]["cluster"], number | "auto" | undefined>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["vercel"]>, keyof typeof VERCEL_CONFIG>>,
+  Expect<Equal<ResolvedConfig["vercel"]["runtime"], VercelRuntime>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["netlify"]>, keyof typeof NETLIFY_CONFIG>>,
+  Expect<Equal<Pick<ResolvedConfig["netlify"], "edge">, { edge?: boolean }>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["cloudflare"]>, keyof typeof CLOUDFLARE_CONFIG>>,
+  Expect<Equal<ResolvedConfig["cloudflare"]["websocket"], "durable" | "worker" | undefined>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["cloudflarePages"]>, keyof typeof CLOUDFLARE_PAGES_CONFIG>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["bunCompile"]>, keyof typeof BUN_COMPILE_CONFIG>>,
+  Expect<Equal<Pick<ResolvedConfig["bunCompile"], "target">, { target?: Bun.Build.CompileTarget }>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["awsLambda"]>, keyof typeof AWS_LAMBDA_CONFIG>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["firebase"]>, keyof typeof FIREBASE_CONFIG>>,
+  Expect<Equal<keyof NonNullable<HamurConfig["gitlabPages"]>, keyof typeof GITLAB_PAGES_CONFIG>>,
+  Expect<Equal<Pick<ResolvedConfig["node"], keyof ResolvedConfig["node"]>, Partial<ResolvedConfig["node"]>>>,
+  Expect<
+    Equal<Pick<ResolvedConfig["cloudflare"], keyof ResolvedConfig["cloudflare"]>, Partial<ResolvedConfig["cloudflare"]>>
+  >,
+  Expect<
+    Equal<
+      Pick<ResolvedConfig["cloudflarePages"], keyof ResolvedConfig["cloudflarePages"]>,
+      Partial<ResolvedConfig["cloudflarePages"]>
+    >
+  >,
+  Expect<
+    Equal<Pick<ResolvedConfig["bunCompile"], keyof ResolvedConfig["bunCompile"]>, Partial<ResolvedConfig["bunCompile"]>>
+  >,
+  Expect<
+    Equal<Pick<ResolvedConfig["awsLambda"], keyof ResolvedConfig["awsLambda"]>, Partial<ResolvedConfig["awsLambda"]>>
+  >,
+  Expect<
+    Equal<Pick<ResolvedConfig["firebase"], keyof ResolvedConfig["firebase"]>, Partial<ResolvedConfig["firebase"]>>
+  >,
+  Expect<
+    Equal<
+      Pick<ResolvedConfig["gitlabPages"], keyof ResolvedConfig["gitlabPages"]>,
+      Partial<ResolvedConfig["gitlabPages"]>
+    >
+  >,
+  Expect<Equal<Pick<ResolvedConfig["vercel"], keyof ResolvedConfig["vercel"]>, Required<ResolvedConfig["vercel"]>>>,
+  Expect<
+    Equal<
+      Pick<ResolvedConfig["netlify"], "functions" | "config">,
+      Required<Pick<ResolvedConfig["netlify"], "functions" | "config">>
+    >
+  >,
+  Expect<
+    Equal<
+      Pick<ResolvedConfig["cloudflare"], "websocket" | "devBindings" | "observability">,
+      { websocket?: "durable" | "worker"; devBindings?: boolean; observability?: boolean }
+    >
+  >,
+  Expect<Equal<Pick<ResolvedConfig["bunCompile"], "name">, { name?: string }>>,
+  Expect<Equal<Pick<ResolvedConfig["awsLambda"], "streaming">, { streaming?: boolean }>>,
+  Expect<Equal<Pick<ResolvedConfig["gitlabPages"], "publicDir">, { publicDir?: boolean }>>,
 ]
 
 // @ts-expect-error the app section declares no such key
@@ -97,6 +182,30 @@ export const unknownConflict: HamurConfig = { prerender: { conflict: "fail" } }
 
 // @ts-expect-error the experimental section declares no such key
 export const misspelledExperimental: HamurConfig = { experimental: { islnds: true } }
+
+// @ts-expect-error the react section declares no such key
+export const misspelledReact: HamurConfig = { react: { strictMod: false } }
+
+// @ts-expect-error the typescript section declares no such key
+export const misspelledTypescript: HamurConfig = { typescript: { typedPath: false } }
+
+// @ts-expect-error not a value of serviceWorker.generate
+export const unknownGenerate: HamurConfig = { serviceWorker: { generate: "workbox" } }
+
+// @ts-expect-error the skewProtection section declares no such key
+export const misspelledSkew: HamurConfig = { skewProtection: { kept: 1 } }
+
+// @ts-expect-error the debug section declares no such key
+export const misspelledDebug: HamurConfig = { debug: { hook: true } }
+
+// @ts-expect-error not a value of cloudflare.websocket
+export const unknownWebsocket: HamurConfig = { cloudflare: { websocket: "pool" } }
+
+// @ts-expect-error the bunCompile section declares no such key
+export const misspelledBunCompile: HamurConfig = { bunCompile: { nme: "app" } }
+
+// @ts-expect-error the node section declares no such key
+export const misspelledNode: HamurConfig = { node: { requestTimout: 1000 } }
 
 // A duplicate declaration of an existing key merges only into an interface; a type alias fails as a duplicate identifier.
 declare module "./types.ts" {

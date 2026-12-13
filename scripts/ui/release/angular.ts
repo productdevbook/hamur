@@ -68,8 +68,8 @@ const alias = (entry: string, module: string, name: string) =>
 /** entry → lines appended to its index.ts. */
 const extraExports = new Map<string, Set<string>>()
 // The generated parts (`src/<id>/parts/`, a provider's `src/<id>/provider/`, an Accordion's `item/`, a
-// Transfer List's `list/` and a ColorPicker's `area/`, `channel-slider/` and `wheel/`) are one folder
-// deeper: `../../internals/primitive`.
+// Transfer List's `list/`, a ColorPicker's `area/`, `channel-slider/` and `wheel/`, and a Sidebar's
+// `group/` and `menu-item/`) are one folder deeper: `../../internals/primitive`.
 const importOf = (up: string) =>
   new RegExp(
     `(import|export)(\\s+type)?\\s*\\{([^}]*)\\}\\s*from\\s*'${up}([\\w-]+)(?:\\/([\\w.-]+))?'`,
@@ -78,14 +78,24 @@ const importOf = (up: string) =>
 
 const stagedFiles = (entry: string) => [
   ...readdirSync(join(stage, entry)).map((name) => ({ name, up: '\\.\\./' })),
-  ...['parts', 'provider', 'item', 'list', 'input', 'area', 'channel-slider', 'wheel'].flatMap(
-    (folder) =>
-      existsSync(join(stage, entry, folder))
-        ? readdirSync(join(stage, entry, folder)).map((name) => ({
-            name: `${folder}/${name}`,
-            up: '\\.\\./\\.\\./',
-          }))
-        : [],
+  ...[
+    'parts',
+    'provider',
+    'item',
+    'list',
+    'input',
+    'area',
+    'channel-slider',
+    'wheel',
+    'group',
+    'menu-item',
+  ].flatMap((folder) =>
+    existsSync(join(stage, entry, folder))
+      ? readdirSync(join(stage, entry, folder)).map((name) => ({
+          name: `${folder}/${name}`,
+          up: '\\.\\./\\.\\./',
+        }))
+      : [],
   ),
 ]
 

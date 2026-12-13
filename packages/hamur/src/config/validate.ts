@@ -31,7 +31,6 @@ import { THEME_NAMES } from "../markdown/highlight/themes.ts"
 import {
   checkBoolean,
   HEADER_NAME,
-  isHttpUrl,
   isInteger,
   isObject,
   isOrigin,
@@ -45,16 +44,29 @@ import {
 } from "./checks.ts"
 import {
   APP_CONFIG,
+  AWS_LAMBDA_CONFIG,
   BUILD_CONFIG,
+  BUN_COMPILE_CONFIG,
+  closedSectionProblems,
+  CLOUDFLARE_CONFIG,
+  CLOUDFLARE_PAGES_CONFIG,
   CSP_DIRECTIVE_NAME,
   CSP_DIRECTIVES,
+  DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
   EXPERIMENTAL_CONFIG,
+  FIREBASE_CONFIG,
+  GITLAB_PAGES_CONFIG,
   LOG_LEVELS,
+  NODE_CONFIG,
   PRERENDER_CONFIG,
   PUBSUB_KEYS,
+  REACT_CONFIG,
   SERVER_CONFIG,
+  SERVICE_WORKER_CONFIG,
+  SKEW_PROTECTION_CONFIG,
   sectionProblems,
+  TYPESCRIPT_CONFIG,
 } from "./schema.ts"
 
 /** The top-level keys of `HamurConfig`; a module's `configKey` is the only other key that does not warn. */
@@ -341,47 +353,10 @@ function siteProblems(config: HamurConfig): string[] {
   return problems
 }
 
-/** `Bun.Build.CompileTarget` of bun-types 1.4.4 (`bun.d.ts` 3170): SIMD, then libc (linux only); windows has the SIMD forms for x64 only. */
-const COMPILE_TARGET =
-  /^bun-(?:(?:darwin|linux)-(?:x64|arm64|aarch64)(?:-(?:baseline|modern))?|linux-(?:x64|arm64|aarch64)(?:-(?:baseline|modern))?-(?:glibc|musl)|windows-(?:x64|arm64|aarch64)|windows-x64-(?:baseline|modern))$/
 const REDIRECT_STATUS = [301, 302, 303, 307, 308]
-
-const DEBUG_KEYS = ["hooks", "templates", "modules"]
 
 const QUEUE_NAME = /^[a-z0-9][a-z0-9_-]*$/
 const BINDING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
-
-/** `serviceWorker.register` and `serviceWorker.dev` are booleans; `serviceWorker.generate` is `false`, `"precache"` or `"unregister"`. */
-function serviceWorkerProblems(value: unknown, problems: string[]): void {
-  if (value === undefined) return
-  if (!isObject(value)) return void problems.push(`serviceWorker must be an object (got ${show(value)})`)
-  for (const key of Object.keys(value))
-    if (key !== "register" && key !== "dev" && key !== "generate")
-      problems.push(`serviceWorker.${key} is not an option`)
-  for (const key of ["register", "dev"]) checkBoolean(`serviceWorker.${key}`, value[key], problems)
-  const { generate } = value
-  if (generate !== undefined && generate !== false && generate !== "precache" && generate !== "unregister")
-    problems.push(`serviceWorker.generate must be false, "precache" or "unregister" (got ${show(generate)})`)
-}
-
-/** `skewProtection.keep` is an integer from 0 to 10, and above 0 needs an `app.buildAssetsDir` that is not the root. */
-function skewProtectionProblems(value: unknown, assetsDir: unknown, problems: string[]): void {
-  if (value === undefined) return
-  if (!isObject(value)) return void problems.push(`skewProtection must be an object (got ${show(value)})`)
-  for (const key of Object.keys(value)) if (key !== "keep") problems.push(`skewProtection.${key} is not an option`)
-  const { keep } = value
-  if (keep !== undefined && !(isInteger(keep) && keep >= 0 && keep <= 10))
-    problems.push(`skewProtection.keep must be an integer from 0 to 10 (got ${show(keep)})`)
-  else if (
-    typeof keep === "number" &&
-    keep > 0 &&
-    typeof assetsDir === "string" &&
-    assetsDir.replace(/^\/+|\/+$/g, "") === ""
-  )
-    problems.push(
-      `skewProtection.keep needs an app.buildAssetsDir below the root, such as "/_hamur/" (got ${show(assetsDir)})`,
-    )
-}
 
 /** The keys `parseMarkdown` and the build read; later keys are checked by the items that build them. */
 function markdownProblems(value: unknown, problems: string[]): void {
@@ -485,32 +460,6 @@ function highlightProblems(value: unknown, problems: string[]): void {
     if (name === undefined && key === "dark") continue
     if (typeof name !== "string" || !THEME_NAMES.includes(name))
       problems.push(`markdown.highlight.theme.${key} ${show(name)} is not a theme (have: ${THEME_NAMES.join(", ")})`)
-  }
-}
-
-export const OPENAPI_NAME = /^[a-z][a-z0-9-]*$/
-const URL_SCHEME = /^[a-z][a-z\d+.-]+:/i
-
-/** Each `typescript.openapi` entry has a lower-case name, a file path or `https:` URL as `source` and an absolute `http(s)` `baseURL`. */
-function openApiProblems(openapi: unknown, problems: string[]): void {
-  if (openapi === undefined) return
-  if (!isObject(openapi)) return void problems.push(`typescript.openapi must be an object (got ${show(openapi)})`)
-  for (const [name, entry] of Object.entries(openapi)) {
-    if (!OPENAPI_NAME.test(name)) {
-      problems.push(`typescript.openapi name ${JSON.stringify(name)} must be lower-case letters, digits and "-"`)
-      continue
-    }
-    const path = `typescript.openapi.${name}`
-    if (!isObject(entry)) {
-      problems.push(`${path} must be an object with source and baseURL (got ${show(entry)})`)
-      continue
-    }
-    for (const key of Object.keys(entry))
-      if (!["source", "baseURL"].includes(key)) problems.push(`${path}.${key} is not an option`)
-    const { source, baseURL } = entry
-    if (typeof source !== "string" || !source || (URL_SCHEME.test(source) && !source.startsWith("https://")))
-      problems.push(`${path}.source must be a file path or an https: URL`)
-    if (!isHttpUrl(baseURL)) problems.push(`${path}.baseURL must be an absolute http(s) URL`)
   }
 }
 
@@ -682,12 +631,8 @@ export function validateConfig(config: HamurConfig): string[] {
   if (logLevel !== undefined && !LOG_LEVELS.includes(logLevel as string))
     problems.push(`logLevel must be one of ${quoted(LOG_LEVELS)} (got ${show(logLevel)})`)
   const debug = at("debug")
-  if (isObject(debug)) {
-    for (const [key, value] of Object.entries(debug)) {
-      if (DEBUG_KEYS.includes(key)) checkBoolean(`debug.${key}`, value, problems)
-      else problems.push(`debug.${key} is not an option`)
-    }
-  } else if (debug !== undefined && typeof debug !== "boolean")
+  if (isObject(debug)) closedSectionProblems("debug", DEBUG_CONFIG, debug, config as Record<string, unknown>, problems)
+  else if (debug !== undefined && typeof debug !== "boolean")
     problems.push(`debug must be a boolean or { hooks?, templates?, modules? } (got ${show(debug)})`)
   sectionProblems("devServer", DEV_SERVER_CONFIG, config.devServer, config as Record<string, unknown>, problems)
   validateTasks(at, problems)
@@ -697,127 +642,34 @@ export function validateConfig(config: HamurConfig): string[] {
   const cloudflare = at("cloudflare")
   if (cloudflare !== undefined && !isObject(cloudflare))
     problems.push(`cloudflare must be an object (got ${show(cloudflare)})`)
-  const cloudflareEnv = at("cloudflare.env")
-  if (cloudflareEnv !== undefined && !(typeof cloudflareEnv === "string" && cloudflareEnv !== ""))
-    problems.push(`cloudflare.env must be a non-empty string (got ${show(cloudflareEnv)})`)
-  const cloudflareWebsocket = at("cloudflare.websocket")
-  if (cloudflareWebsocket !== undefined && cloudflareWebsocket !== "durable" && cloudflareWebsocket !== "worker")
-    problems.push(`cloudflare.websocket must be "durable" or "worker" (got ${show(cloudflareWebsocket)})`)
-  const cloudflareDevBindings = at("cloudflare.devBindings")
-  if (cloudflareDevBindings !== undefined && typeof cloudflareDevBindings !== "boolean")
-    problems.push(`cloudflare.devBindings must be a boolean (got ${show(cloudflareDevBindings)})`)
-  const cloudflareObservability = at("cloudflare.observability")
-  if (cloudflareObservability !== undefined && typeof cloudflareObservability !== "boolean")
-    problems.push(`cloudflare.observability must be a boolean (got ${show(cloudflareObservability)})`)
-  const runWorkerFirst = at("cloudflare.runWorkerFirst")
-  if (
-    runWorkerFirst !== undefined &&
-    runWorkerFirst !== true &&
-    !(Array.isArray(runWorkerFirst) && runWorkerFirst.every((item) => typeof item === "string" && /^!?\//.test(item)))
-  ) {
-    problems.push(
-      `cloudflare.runWorkerFirst must be true or an array of patterns that start with "/" or "!/" (got ${show(runWorkerFirst)})`,
-    )
-  }
-  const cloudflareBindings = at("cloudflare.bindings")
-  if (cloudflareBindings !== undefined) {
-    if (!isObject(cloudflareBindings))
-      problems.push(`cloudflare.bindings must be an object of bindings (got ${show(cloudflareBindings)})`)
-    else {
-      for (const [name, binding] of Object.entries(cloudflareBindings)) {
-        if (!isObject(binding)) problems.push(`cloudflare.bindings.${name} must be an object (got ${show(binding)})`)
-        else if (binding.id !== undefined && !(typeof binding.id === "string" && binding.id !== ""))
-          problems.push(`cloudflare.bindings.${name}.id must be a non-empty string (got ${show(binding.id)})`)
-      }
-    }
-  }
+  sectionProblems("cloudflare", CLOUDFLARE_CONFIG, config.cloudflare, config as Record<string, unknown>, problems)
   const cloudflarePages = at("cloudflarePages")
   if (cloudflarePages !== undefined && !isObject(cloudflarePages))
     problems.push(`cloudflarePages must be an object (got ${show(cloudflarePages)})`)
-  const pagesRoutes = at("cloudflarePages.routes")
-  if (pagesRoutes !== undefined) {
-    if (!isObject(pagesRoutes)) problems.push(`cloudflarePages.routes must be an object (got ${show(pagesRoutes)})`)
-    else {
-      for (const side of ["include", "exclude"]) {
-        const list = pagesRoutes[side]
-        if (
-          list !== undefined &&
-          !(Array.isArray(list) && list.every((item) => typeof item === "string" && item.startsWith("/")))
-        ) {
-          problems.push(
-            `cloudflarePages.routes.${side} must be an array of paths that start with "/" (got ${show(list)})`,
-          )
-        }
-      }
-    }
-  }
-  const bunCompile = at("bunCompile")
-  if (bunCompile !== undefined && !isObject(bunCompile))
-    problems.push(`bunCompile must be an object (got ${show(bunCompile)})`)
-  else if (bunCompile) {
-    for (const key of Object.keys(bunCompile))
-      if (key !== "target" && key !== "name") problems.push(`bunCompile.${key} is not an option`)
-    if (
-      bunCompile.target !== undefined &&
-      !(typeof bunCompile.target === "string" && COMPILE_TARGET.test(bunCompile.target))
-    )
-      problems.push(`bunCompile.target ${show(bunCompile.target)} is not a Bun compile target`)
-    if (
-      bunCompile.name !== undefined &&
-      !(
-        typeof bunCompile.name === "string" &&
-        /^[^/\\\0]+$/.test(bunCompile.name) &&
-        bunCompile.name !== "." &&
-        bunCompile.name !== ".."
-      )
-    ) {
-      problems.push(`bunCompile.name must be a file name without "/" or "\\" (got ${show(bunCompile.name)})`)
-    }
-  }
-  const awsLambda = at("awsLambda")
-  if (awsLambda !== undefined && !isObject(awsLambda))
-    problems.push(`awsLambda must be an object (got ${show(awsLambda)})`)
-  else if (awsLambda) {
-    for (const key of Object.keys(awsLambda))
-      if (key !== "streaming") problems.push(`awsLambda.${key} is not an option`)
-    if (awsLambda.streaming !== undefined && typeof awsLambda.streaming !== "boolean")
-      problems.push(`awsLambda.streaming must be a boolean (got ${show(awsLambda.streaming)})`)
-  }
-  const gitlabPages = at("gitlabPages")
-  if (gitlabPages !== undefined && !isObject(gitlabPages))
-    problems.push(`gitlabPages must be an object (got ${show(gitlabPages)})`)
-  else if (gitlabPages) {
-    for (const key of Object.keys(gitlabPages))
-      if (key !== "publicDir") problems.push(`gitlabPages.${key} is not an option`)
-    if (gitlabPages.publicDir !== undefined && typeof gitlabPages.publicDir !== "boolean")
-      problems.push(`gitlabPages.publicDir must be a boolean (got ${show(gitlabPages.publicDir)})`)
-  }
-  const firebase = at("firebase")
-  if (firebase !== undefined && !isObject(firebase)) problems.push(`firebase must be an object (got ${show(firebase)})`)
-  else if (firebase) {
-    for (const key of Object.keys(firebase)) if (key !== "appHosting") problems.push(`firebase.${key} is not an option`)
-    const appHosting = firebase.appHosting
-    if (appHosting !== undefined && !isObject(appHosting))
-      problems.push(`firebase.appHosting must be an object (got ${show(appHosting)})`)
-    else if (appHosting) {
-      if ("runCommand" in appHosting)
-        problems.push("firebase.appHosting.runCommand is not an option: the build writes it")
-      for (const key of Object.keys(appHosting))
-        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key))
-          problems.push(`firebase.appHosting.${key} is not a key name (letters, digits and _)`)
-    }
-  }
-  for (const path of ["node.requestTimeout", "node.headersTimeout"]) {
-    const value = at(path)
-    if (value !== undefined && !(isInteger(value) && value >= 0))
-      problems.push(`${path} must be a non-negative integer in ms (got ${show(value)})`)
-  }
-  const maxConnections = at("node.maxConnections")
-  if (maxConnections !== undefined && !(isInteger(maxConnections) && maxConnections > 0))
-    problems.push(`node.maxConnections must be a positive integer (got ${show(maxConnections)})`)
-  const clusterSize = at("node.cluster")
-  if (clusterSize !== undefined && clusterSize !== "auto" && !(isInteger(clusterSize) && clusterSize > 0))
-    problems.push(`node.cluster must be a positive integer or "auto" (got ${show(clusterSize)})`)
+  sectionProblems(
+    "cloudflarePages",
+    CLOUDFLARE_PAGES_CONFIG,
+    config.cloudflarePages,
+    config as Record<string, unknown>,
+    problems,
+  )
+  closedSectionProblems(
+    "bunCompile",
+    BUN_COMPILE_CONFIG,
+    config.bunCompile,
+    config as Record<string, unknown>,
+    problems,
+  )
+  closedSectionProblems("awsLambda", AWS_LAMBDA_CONFIG, config.awsLambda, config as Record<string, unknown>, problems)
+  closedSectionProblems(
+    "gitlabPages",
+    GITLAB_PAGES_CONFIG,
+    config.gitlabPages,
+    config as Record<string, unknown>,
+    problems,
+  )
+  closedSectionProblems("firebase", FIREBASE_CONFIG, config.firebase, config as Record<string, unknown>, problems)
+  sectionProblems("node", NODE_CONFIG, config.node, config as Record<string, unknown>, problems)
   const requestTimeout = at("node.requestTimeout")
   const headersTimeout = at("node.headersTimeout")
   if (isInteger(requestTimeout) && isInteger(headersTimeout) && requestTimeout > 0 && headersTimeout > requestTimeout) {
@@ -843,33 +695,24 @@ export function validateConfig(config: HamurConfig): string[] {
   if (appId !== undefined && (typeof appId !== "string" || !APP_ID_PATTERN.test(appId)))
     problems.push(`appId must be lower-case letters, digits and "-", starting with a letter (got ${show(appId)})`)
 
-  const react = at("react")
-  if (react !== undefined && !isObject(react)) problems.push(`react must be an object (got ${show(react)})`)
-  else if (react !== undefined) {
-    for (const key of Object.keys(react))
-      if (!["strictMode", "identifierPrefix"].includes(key)) problems.push(`react.${key} is not an option`)
-    checkBoolean("react.strictMode", react.strictMode, problems)
-    if (react.identifierPrefix !== undefined && typeof react.identifierPrefix !== "string")
-      problems.push(`react.identifierPrefix must be a string (got ${show(react.identifierPrefix)})`)
-  }
-
-  const typescript = at("typescript")
-  if (typescript !== undefined && !isObject(typescript))
-    problems.push(`typescript must be an object (got ${show(typescript)})`)
-  else if (typescript !== undefined) {
-    for (const key of Object.keys(typescript))
-      if (!["strict", "tsConfig", "typedPaths", "openapi"].includes(key))
-        problems.push(`typescript.${key} is not an option`)
-    checkBoolean("typescript.strict", typescript.strict, problems)
-    checkBoolean("typescript.typedPaths", typescript.typedPaths, problems)
-    if (typescript.tsConfig !== undefined && !isObject(typescript.tsConfig))
-      problems.push(`typescript.tsConfig must be an object (got ${show(typescript.tsConfig)})`)
-    openApiProblems(typescript.openapi, problems)
-  }
+  closedSectionProblems("react", REACT_CONFIG, config.react, config as Record<string, unknown>, problems)
+  closedSectionProblems("typescript", TYPESCRIPT_CONFIG, config.typescript, config as Record<string, unknown>, problems)
 
   markdownProblems(at("markdown"), problems)
-  serviceWorkerProblems(at("serviceWorker"), problems)
-  skewProtectionProblems(at("skewProtection"), at("app.buildAssetsDir"), problems)
+  closedSectionProblems(
+    "serviceWorker",
+    SERVICE_WORKER_CONFIG,
+    config.serviceWorker,
+    config as Record<string, unknown>,
+    problems,
+  )
+  closedSectionProblems(
+    "skewProtection",
+    SKEW_PROTECTION_CONFIG,
+    config.skewProtection,
+    config as Record<string, unknown>,
+    problems,
+  )
 
   const cache = at("server.cache")
   const profiles =

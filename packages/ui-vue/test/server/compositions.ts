@@ -59,6 +59,7 @@ import { MentionInput } from '../../src/mention-input'
 import { MonthCalendar } from '../../src/month-calendar'
 import { MonthField } from '../../src/month-field'
 import { MonthPicker } from '../../src/month-picker'
+import { Sidebar } from '../../src/sidebar'
 import { TimePicker } from '../../src/time-picker'
 import { TimeRangePicker } from '../../src/time-range-picker'
 import { MonthRangeCalendar } from '../../src/month-range-calendar'
@@ -1926,6 +1927,54 @@ export const compositions: Composition[] = [
         start: '2026-01',
         end: '2026-03',
       }),
+  },
+  {
+    name: 'Sidebar',
+    render: () => [
+      h(Sidebar.Root, { drawerQuery: null }, () => [
+        h(Sidebar.Trigger),
+        h(Sidebar.Panel, null, () => [
+          h(Sidebar.Header, null, () => 'Acme'),
+          h(Sidebar.Content, null, () =>
+            h(Sidebar.Nav, { 'aria-label': 'Main' }, () =>
+              h(Sidebar.Group, null, () => [
+                h(Sidebar.GroupLabel, null, () => 'Platform'),
+                h(Sidebar.GroupTrigger, null, () => 'Toggle'),
+                h(Sidebar.GroupContent, null, () =>
+                  h(Sidebar.Menu, null, () => [
+                    h(Sidebar.MenuItem, null, () => [
+                      h(Sidebar.MenuButton, { href: '#home', active: true }, () =>
+                        h(Sidebar.MenuLabel, null, () => 'Home'),
+                      ),
+                      h(Sidebar.MenuBadge, null, () => '3'),
+                      h(Sidebar.MenuAction, null, () => 'More'),
+                    ]),
+                    h(Sidebar.MenuItem, { defaultOpen: true }, () => [
+                      h(Sidebar.SubmenuTrigger, null, () =>
+                        h(Sidebar.MenuLabel, null, () => 'Settings'),
+                      ),
+                      h(Sidebar.Submenu, null, () =>
+                        h(Sidebar.Menu, null, () =>
+                          h(Sidebar.MenuItem, null, () =>
+                            h(Sidebar.MenuButton, { href: '#profile' }, () =>
+                              h(Sidebar.MenuLabel, null, () => 'Profile'),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+          h(Sidebar.Footer, null, () => 'Account'),
+          h(Sidebar.Close),
+        ]),
+        h(Sidebar.ResizeHandle),
+      ]),
+      h('p', null, 'after'),
+    ],
   },
   {
     name: 'TimePicker',

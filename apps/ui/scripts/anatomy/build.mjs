@@ -95,6 +95,7 @@ const anatomy = {
   'segment-group': [K.segmentGroupCover, K.segmentGroupDrawing],
   select: [K.selectCover, K.selectDrawing],
   separator: [K.separatorCover, K.separatorDrawing],
+  sidebar: [K.sidebarCover, K.sidebarDrawing],
   'signature-pad': [K.signaturePadCover, K.signaturePadDrawing],
   'skip-nav-link': [K.skipNavLinkCover, K.skipNavLinkDrawing],
   slider: [sliderCover, sliderDrawing],

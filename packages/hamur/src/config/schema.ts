@@ -50,6 +50,9 @@ import type {
   ImportProtectionConfig,
   LogOtlpConfig,
   MetricsConfig,
+  NetlifyFunctionsConfig,
+  NetlifyPlatformConfig,
+  OpenApiSource,
   OtlpConfig,
   PubsubConfig,
   RequestLogConfig,
@@ -57,6 +60,9 @@ import type {
   SourcemapSides,
   SpeculationRules,
   TracingConfig,
+  VercelFunctionsConfig,
+  VercelPlatformConfig,
+  VercelRuntime,
 } from "./types.ts"
 
 /** Called for a value that is not `undefined`; `path` is the key's full path, `config` the whole config being checked. */
@@ -146,6 +152,21 @@ export function sectionProblems(
   if (!isObject(value)) return
   for (const [name, entry] of Object.entries(section))
     if (value[name] !== undefined) entry.check?.(value[name], `${path}.${name}`, problems, config)
+}
+
+/** As `sectionProblems`, after the problems of a value that is not an object and of each key `section` does not declare. */
+export function closedSectionProblems(
+  path: string,
+  section: Section,
+  value: unknown,
+  config: Readonly<Record<string, unknown>>,
+  problems: string[],
+): void {
+  if (value === undefined) return
+  if (!isObject(value)) return void problems.push(`${path} must be an object (got ${show(value)})`)
+  for (const name of Object.keys(value))
+    if (!Object.hasOwn(section, name)) problems.push(`${path}.${name} is not an option`)
+  sectionProblems(path, section, value, config, problems)
 }
 
 const LINK_PROTOCOL = /^[a-z][a-z\d+.-]*$/
@@ -1946,4 +1967,277 @@ export const EXPERIMENTAL_CONFIG = {
   }),
   runtimeBaseURL: /* @__PURE__ */ flag(false),
   mcp: /* @__PURE__ */ flag(false),
+} as const
+
+/** The `react` section. */
+export const REACT_CONFIG = {
+  strictMode: /* @__PURE__ */ flag(true),
+  identifierPrefix: /* @__PURE__ */ key<string>({
+    optional: true,
+    check(value, path, problems) {
+      if (typeof value !== "string") problems.push(`${path} must be a string (got ${show(value)})`)
+    },
+  }),
+} as const
+
+export const OPENAPI_NAME = /^[a-z][a-z0-9-]*$/
+const URL_SCHEME = /^[a-z][a-z\d+.-]+:/i
+
+/** The `typescript` section. */
+export const TYPESCRIPT_CONFIG = {
+  strict: /* @__PURE__ */ flag(true),
+  typedPaths: /* @__PURE__ */ flag(true),
+  tsConfig: /* @__PURE__ */ key<Record<string, unknown>>({
+    optional: true,
+    check(value, path, problems) {
+      if (!isObject(value)) problems.push(`${path} must be an object (got ${show(value)})`)
+    },
+  }),
+  /** Each entry has a lower-case name, a file path or `https:` URL as `source` and an absolute `http(s)` `baseURL`. */
+  openapi: /* @__PURE__ */ key<Record<string, OpenApiSource>>({
+    default: {},
+    check(value, path, problems) {
+      if (!isObject(value)) return void problems.push(`${path} must be an object (got ${show(value)})`)
+      for (const [name, entry] of Object.entries(value)) {
+        if (!OPENAPI_NAME.test(name)) {
+          problems.push(`${path} name ${JSON.stringify(name)} must be lower-case letters, digits and "-"`)
+          continue
+        }
+        const at = `${path}.${name}`
+        if (!isObject(entry)) {
+          problems.push(`${at} must be an object with source and baseURL (got ${show(entry)})`)
+          continue
+        }
+        for (const option of Object.keys(entry))
+          if (!["source", "baseURL"].includes(option)) problems.push(`${at}.${option} is not an option`)
+        const { source, baseURL } = entry
+        if (typeof source !== "string" || !source || (URL_SCHEME.test(source) && !source.startsWith("https://")))
+          problems.push(`${at}.source must be a file path or an https: URL`)
+        if (!isHttpUrl(baseURL)) problems.push(`${at}.baseURL must be an absolute http(s) URL`)
+      }
+    },
+  }),
+} as const
+
+/** The `serviceWorker` section. */
+export const SERVICE_WORKER_CONFIG = {
+  register: /* @__PURE__ */ flag(true),
+  dev: /* @__PURE__ */ flag(false),
+  generate: /* @__PURE__ */ key<false | "precache" | "unregister">({
+    default: false,
+    check(value, path, problems) {
+      if (value !== false && value !== "precache" && value !== "unregister")
+        problems.push(`${path} must be false, "precache" or "unregister" (got ${show(value)})`)
+    },
+  }),
+} as const
+
+/** The `skewProtection` section. */
+export const SKEW_PROTECTION_CONFIG = {
+  /** An integer from 0 to 10; above 0 needs an `app.buildAssetsDir` that is not the root. */
+  keep: /* @__PURE__ */ key<number>({
+    default: 0,
+    check(value, path, problems, config) {
+      const assetsDir = valueAt(config, "app.buildAssetsDir")
+      if (!(isInteger(value) && value >= 0 && value <= 10))
+        problems.push(`${path} must be an integer from 0 to 10 (got ${show(value)})`)
+      else if (
+        typeof value === "number" &&
+        value > 0 &&
+        typeof assetsDir === "string" &&
+        assetsDir.replace(/^\/+|\/+$/g, "") === ""
+      )
+        problems.push(`${path} needs an app.buildAssetsDir below the root, such as "/_hamur/" (got ${show(assetsDir)})`)
+    },
+  }),
+} as const
+
+/** The `debug` section, which the config file may also set to a boolean. */
+export const DEBUG_CONFIG = {
+  hooks: /* @__PURE__ */ flag(false),
+  templates: /* @__PURE__ */ flag(false),
+  modules: /* @__PURE__ */ flag(false),
+} as const
+
+/** The `node` section. */
+export const NODE_CONFIG = {
+  /** Ms a request may take to arrive whole; 0 = no timeout. Default 300000. */
+  requestTimeout: /* @__PURE__ */ msKey(),
+  /** Ms the request headers may take to arrive; not above `requestTimeout`. Default 66000. */
+  headersTimeout: /* @__PURE__ */ msKey(),
+  /** Open connections accepted at once. Default no cap. */
+  maxConnections: /* @__PURE__ */ key<number>({
+    optional: true,
+    check(value, path, problems) {
+      if (!(isInteger(value) && value > 0)) problems.push(`${path} must be a positive integer (got ${show(value)})`)
+    },
+  }),
+  /** Workers forked with `node:cluster`, sharing the port; `"auto"` is `os.availableParallelism()`. Env `HAMUR_CLUSTER_WORKERS` wins. Default unset: one process. */
+  cluster: /* @__PURE__ */ key<number | "auto">({
+    optional: true,
+    check(value, path, problems) {
+      if (value !== "auto" && !(isInteger(value) && value > 0))
+        problems.push(`${path} must be a positive integer or "auto" (got ${show(value)})`)
+    },
+  }),
+} as const
+
+function msKey(): ConfigKey<number, number, true> {
+  return key<number>({
+    optional: true,
+    check(value, path, problems) {
+      if (!(isInteger(value) && value >= 0))
+        problems.push(`${path} must be a non-negative integer in ms (got ${show(value)})`)
+    },
+  })
+}
+
+function optionalDefaultFlag(fallback: boolean): ConfigKey<boolean, boolean, true> {
+  return key<boolean>({
+    default: fallback,
+    optional: true,
+    check: (value, path, problems) => checkBoolean(path, value, problems),
+  })
+}
+
+/** The `vercel` section. */
+export const VERCEL_CONFIG = {
+  functions: /* @__PURE__ */ key<VercelFunctionsConfig>({ default: {} }),
+  config: /* @__PURE__ */ key<VercelPlatformConfig>({ default: {} }),
+  runtime: /* @__PURE__ */ key<VercelRuntime>({ default: "node" }),
+} as const
+
+/** The `netlify` section. */
+export const NETLIFY_CONFIG = {
+  functions: /* @__PURE__ */ key<NetlifyFunctionsConfig>({ default: {} }),
+  config: /* @__PURE__ */ key<NetlifyPlatformConfig>({ default: {} }),
+  edge: /* @__PURE__ */ key<boolean>({ optional: true }),
+} as const
+
+/** The `cloudflare` section. */
+export const CLOUDFLARE_CONFIG = {
+  /** The wrangler environment whose `env.<name>` block the build copies into the top level of `.output/wrangler.json`. */
+  env: /* @__PURE__ */ key<string>({
+    optional: true,
+    check(value, path, problems) {
+      if (!(typeof value === "string" && value !== ""))
+        problems.push(`${path} must be a non-empty string (got ${show(value)})`)
+    },
+  }),
+  /** Where sockets run: `"durable"` (default) in the generated `HamurWebSocket` Durable Object, bound as `HAMUR_WS`; `"worker"` in the isolate that took the upgrade. */
+  websocket: /* @__PURE__ */ key<"durable" | "worker">({
+    default: "durable",
+    optional: true,
+    check(value, path, problems) {
+      if (value !== "durable" && value !== "worker")
+        problems.push(`${path} must be "durable" or "worker" (got ${show(value)})`)
+    },
+  }),
+  /** `hamur dev` gives events the bindings of the app's wrangler config through the app's own `wrangler`; default `true`. */
+  devBindings: /* @__PURE__ */ optionalDefaultFlag(true),
+  /** `true` writes `observability: { enabled: true }` into `.output/wrangler.json` (Workers Logs and traces) unless the app's wrangler config sets `observability`; default `false`. Not written for `cloudflare-pages`. */
+  observability: /* @__PURE__ */ optionalDefaultFlag(false),
+  /** `assets.run_worker_first` patterns added to the computed ones, in Cloudflare's syntax (`*` matches `/`, a `!` prefix excludes); `true` sends every request to the worker. */
+  runWorkerFirst: /* @__PURE__ */ key<string[] | true>({
+    optional: true,
+    check(value, path, problems) {
+      if (
+        value !== true &&
+        !(Array.isArray(value) && value.every((item) => typeof item === "string" && /^!?\//.test(item)))
+      ) {
+        problems.push(`${path} must be true or an array of patterns that start with "/" or "!/" (got ${show(value)})`)
+      }
+    },
+  }),
+  /** The id of a D1 database, R2 bucket (its name) or KV namespace a Hamur module or storage mount binds, by binding name; env `HAMUR_CF_<NAME>_ID` is the fallback. */
+  bindings: /* @__PURE__ */ key<Record<string, { id?: string }>>({
+    optional: true,
+    check(value, path, problems) {
+      if (!isObject(value)) return void problems.push(`${path} must be an object of bindings (got ${show(value)})`)
+      for (const [name, binding] of Object.entries(value)) {
+        if (!isObject(binding)) problems.push(`${path}.${name} must be an object (got ${show(binding)})`)
+        else if (binding.id !== undefined && !(typeof binding.id === "string" && binding.id !== ""))
+          problems.push(`${path}.${name}.id must be a non-empty string (got ${show(binding.id)})`)
+      }
+    },
+  }),
+} as const
+
+/** The `cloudflarePages` section. */
+export const CLOUDFLARE_PAGES_CONFIG = {
+  /** Replaces the computed `include` or `exclude` list of `_routes.json`. */
+  routes: /* @__PURE__ */ key<{ include?: string[]; exclude?: string[] }>({
+    optional: true,
+    check(value, path, problems) {
+      if (!isObject(value)) return void problems.push(`${path} must be an object (got ${show(value)})`)
+      for (const side of ["include", "exclude"]) {
+        const list = value[side]
+        if (
+          list !== undefined &&
+          !(Array.isArray(list) && list.every((item) => typeof item === "string" && item.startsWith("/")))
+        ) {
+          problems.push(`${path}.${side} must be an array of paths that start with "/" (got ${show(list)})`)
+        }
+      }
+    },
+  }),
+} as const
+
+/** `Bun.Build.CompileTarget` of bun-types 1.4.4 (`bun.d.ts` 3170): SIMD, then libc (linux only); windows has the SIMD forms for x64 only. */
+const COMPILE_TARGET =
+  /^bun-(?:(?:darwin|linux)-(?:x64|arm64|aarch64)(?:-(?:baseline|modern))?|linux-(?:x64|arm64|aarch64)(?:-(?:baseline|modern))?-(?:glibc|musl)|windows-(?:x64|arm64|aarch64)|windows-x64-(?:baseline|modern))$/
+
+/** The `bunCompile` section. */
+export const BUN_COMPILE_CONFIG = {
+  /** The `bun-compile` preset's `Bun.build` target; the host's when unset. */
+  target: /* @__PURE__ */ key<Bun.Build.CompileTarget>({
+    optional: true,
+    check(value, path, problems) {
+      if (!(typeof value === "string" && COMPILE_TARGET.test(value)))
+        problems.push(`${path} ${show(value)} is not a Bun compile target`)
+    },
+  }),
+  /** The name of the executable below `.output/` (`app`, plus `.exe` for a Windows target). */
+  name: /* @__PURE__ */ key<string>({
+    default: "app",
+    optional: true,
+    check(value, path, problems) {
+      if (!(typeof value === "string" && /^[^/\\\0]+$/.test(value) && value !== "." && value !== ".."))
+        problems.push(`${path} must be a file name without "/" or "\\" (got ${show(value)})`)
+    },
+  }),
+} as const
+
+/** The `awsLambda` section. */
+export const AWS_LAMBDA_CONFIG = {
+  /** `true` exports the handler through `awslambda.streamifyResponse`. */
+  streaming: /* @__PURE__ */ optionalDefaultFlag(false),
+} as const
+
+/** The `gitlabPages` section. */
+export const GITLAB_PAGES_CONFIG = {
+  /** `true` also copies the `gitlab-pages` output to `<rootDir>/public/`, where GitLab Pages reads its artifact. */
+  publicDir: /* @__PURE__ */ optionalDefaultFlag(false),
+} as const
+
+/** The `firebase` section. */
+export const FIREBASE_CONFIG = {
+  /** Merged into `runConfig` of `.apphosting/bundle.yaml` after `runCommand`. */
+  appHosting: /* @__PURE__ */ key<{
+    cpu?: number
+    memoryMiB?: number
+    concurrency?: number
+    maxInstances?: number
+    minInstances?: number
+    [key: string]: unknown
+  }>({
+    optional: true,
+    check(value, path, problems) {
+      if (!isObject(value)) return void problems.push(`${path} must be an object (got ${show(value)})`)
+      if ("runCommand" in value) problems.push(`${path}.runCommand is not an option: the build writes it`)
+      for (const name of Object.keys(value))
+        if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+          problems.push(`${path}.${name} is not a key name (letters, digits and _)`)
+    },
+  }),
 } as const

@@ -2,17 +2,31 @@ import type { HeadInput } from "../app/head.ts"
 import type { GraphQLConfig, ResolvedGraphQLConfig } from "./graphql.ts"
 import type {
   APP_CONFIG,
+  AWS_LAMBDA_CONFIG,
   BUILD_CONFIG,
+  BUN_COMPILE_CONFIG,
+  CLOUDFLARE_CONFIG,
+  CLOUDFLARE_PAGES_CONFIG,
   ConfigInput,
   ConfigResolved,
   CSP_MODES,
+  DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
   EXPERIMENTAL_CONFIG,
+  FIREBASE_CONFIG,
+  GITLAB_PAGES_CONFIG,
   LOCALS_CONVENTIONS,
+  NETLIFY_CONFIG,
+  NODE_CONFIG,
   PRERENDER_CONFIG,
+  REACT_CONFIG,
+  SERVICE_WORKER_CONFIG,
+  SKEW_PROTECTION_CONFIG,
   SOURCEMAP_MODES,
   SERVER_CONFIG,
   SRI_ALGORITHMS,
+  TYPESCRIPT_CONFIG,
+  VERCEL_CONFIG,
 } from "./schema.ts"
 import type { HamurContext, HamurHooks } from "../build/context.ts"
 import type { HamurModule } from "../kit/module.ts"
@@ -205,18 +219,6 @@ export interface Layer {
   modules: ModuleEntry[]
 }
 
-/** `node`: limits of the server the node preset starts; read by that preset only. */
-export interface NodeConfig {
-  /** Ms a request may take to arrive whole; 0 = no timeout. Default 300000. */
-  requestTimeout?: number
-  /** Ms the request headers may take to arrive; not above `requestTimeout`. Default 66000. */
-  headersTimeout?: number
-  /** Open connections accepted at once. Default no cap. */
-  maxConnections?: number
-  /** Workers forked with `node:cluster`, sharing the port; `"auto"` is `os.availableParallelism()`. Env `HAMUR_CLUSTER_WORKERS` wins. Default unset: one process. */
-  cluster?: number | "auto"
-}
-
 /** `vercel.functions`: merged into the function's `.vc-config.json`; the preset's own keys win. */
 export interface VercelFunctionsConfig {
   maxDuration?: number
@@ -246,60 +248,12 @@ export interface NetlifyFunctionsConfig {
   [key: string]: unknown
 }
 
-/** `cloudflare.env`: the wrangler environment whose `env.<name>` block the build copies into the top level of `.output/wrangler.json`. */
 /** The credentials of the CDN purge, each read by its own preset only. */
 export interface CdnPurgeConfig {
   cloudflare?: { zoneId: string; token: Secret }
   /** Without them, the function's own `SITE_ID` and `NETLIFY_PURGE_API_TOKEN`. */
   netlify?: { siteId?: string; token?: Secret }
   vercel?: { projectId: string; teamId?: string; token: Secret }
-}
-
-export interface CloudflareConfig {
-  env?: string
-  /** The id of a D1 database, R2 bucket (its name) or KV namespace a Hamur module or storage mount binds, by binding name; env `HAMUR_CF_<NAME>_ID` is the fallback. */
-  bindings?: Record<string, { id?: string }>
-  /** Where sockets run: `"durable"` (default) in the generated `HamurWebSocket` Durable Object, bound as `HAMUR_WS`; `"worker"` in the isolate that took the upgrade. */
-  websocket?: "durable" | "worker"
-  /** `hamur dev` gives events the bindings of the app's wrangler config through the app's own `wrangler`; default `true`. */
-  devBindings?: boolean
-  /** `assets.run_worker_first` patterns added to the computed ones, in Cloudflare's syntax (`*` matches `/`, a `!` prefix excludes); `true` sends every request to the worker. */
-  runWorkerFirst?: string[] | true
-  /** `true` writes `observability: { enabled: true }` into `.output/wrangler.json` (Workers Logs and traces) unless the app's wrangler config sets `observability`; default `false`. Not written for `cloudflare-pages`. */
-  observability?: boolean
-}
-
-/** `cloudflarePages.routes` replaces the computed `include` or `exclude` list of `_routes.json`. */
-export interface CloudflarePagesConfig {
-  routes?: { include?: string[]; exclude?: string[] }
-}
-
-/** The `bun-compile` preset's `Bun.build` target (the host's when unset) and the name of the executable below `.output/` (`app`, plus `.exe` for a Windows target). */
-export interface BunCompileConfig {
-  target?: Bun.Build.CompileTarget
-  name?: string
-}
-
-/** `publicDir: true` also copies the `gitlab-pages` output to `<rootDir>/public/`, where GitLab Pages reads its artifact. */
-export interface GitlabPagesConfig {
-  publicDir?: boolean
-}
-
-/** `streaming: true` exports the handler through `awslambda.streamifyResponse`. */
-export interface AwsLambdaConfig {
-  streaming?: boolean
-}
-
-/** `appHosting` is merged into `runConfig` of `.apphosting/bundle.yaml` after `runCommand`. */
-export interface FirebaseConfig {
-  appHosting?: {
-    cpu?: number
-    memoryMiB?: number
-    concurrency?: number
-    maxInstances?: number
-    minInstances?: number
-    [key: string]: unknown
-  }
 }
 
 export interface PrerenderConfig extends ConfigInput<typeof PRERENDER_CONFIG> {}
@@ -430,15 +384,16 @@ export interface HamurConfig extends ModuleOptionsConfig {
   /** In a layer's config: what the app's door calls it, `#server/<name>`; default the basename of its `rootDir`. */
   name?: string
   preset?: PresetId
-  node?: NodeConfig
-  vercel?: { functions?: VercelFunctionsConfig; config?: VercelPlatformConfig; runtime?: VercelRuntime }
-  netlify?: { functions?: NetlifyFunctionsConfig; config?: NetlifyPlatformConfig; edge?: boolean }
-  cloudflare?: CloudflareConfig
-  cloudflarePages?: CloudflarePagesConfig
-  bunCompile?: BunCompileConfig
-  awsLambda?: AwsLambdaConfig
-  firebase?: FirebaseConfig
-  gitlabPages?: GitlabPagesConfig
+  /** Limits of the server the node preset starts; read by that preset only. */
+  node?: ConfigInput<typeof NODE_CONFIG>
+  vercel?: ConfigInput<typeof VERCEL_CONFIG>
+  netlify?: ConfigInput<typeof NETLIFY_CONFIG>
+  cloudflare?: ConfigInput<typeof CLOUDFLARE_CONFIG>
+  cloudflarePages?: ConfigInput<typeof CLOUDFLARE_PAGES_CONFIG>
+  bunCompile?: ConfigInput<typeof BUN_COMPILE_CONFIG>
+  awsLambda?: ConfigInput<typeof AWS_LAMBDA_CONFIG>
+  firebase?: ConfigInput<typeof FIREBASE_CONFIG>
+  gitlabPages?: ConfigInput<typeof GITLAB_PAGES_CONFIG>
   /** A cron expression (UTC) to a task name or a list of them, run in list order. */
   scheduledTasks?: Record<string, TaskName | TaskName[]>
   /** `http` serves `POST <baseURL>_hamur/tasks/<name>` in a build behind a bearer token read from runtime config; `runOnStart` runs tasks once at server start. */
@@ -452,24 +407,19 @@ export interface HamurConfig extends ModuleOptionsConfig {
   /** The app id, default `"hamur"`: the prefix of the payload script, the default `app.rootId`, the `window` globals, the `sessionStorage` keys, the history key fields and the chunk specifiers, so several apps share one page. */
   appId?: string
   /** `@hamur/adapter-react` only: `strictMode` (default `true`) wraps the app root in `StrictMode` in `hamur dev` and does nothing in a build; `identifierPrefix` is the `useId()` prefix of the server render and of the app root. */
-  react?: { strictMode?: boolean; identifierPrefix?: string }
+  react?: ConfigInput<typeof REACT_CONFIG>
   /** The Markdown AST options read by every caller of `parseMarkdown`; each key's default applies at parse. */
   markdown?: MarkdownOptions
   /** `register` (default `true`) makes the client register `app/sw.ts` after hydration; `dev` (default `false`) builds and registers it under `hamur dev`; `generate` (default `false`) makes Hamur write `sw.js` without `app/sw.ts`: `"precache"` is `precache()` of `#hamur/service-worker`, `"unregister"` removes an installed worker. */
-  serviceWorker?: { register?: boolean; dev?: boolean; generate?: false | "precache" | "unregister" }
+  serviceWorker?: ConfigInput<typeof SERVICE_WORKER_CONFIG>
   /** `keep` (default `0`, an integer from 0 to 10) copies the client files of the last `keep` earlier builds, saved in `<cacheDir>/skew/`, into the output, so a tab of such a build still loads its lazy chunks after a deploy. */
-  skewProtection?: { keep?: number }
+  skewProtection?: ConfigInput<typeof SKEW_PROTECTION_CONFIG>
   /** `strict` (default `true`) and `tsConfig` go into the `compilerOptions` of every generated tsconfig; `typedPaths: false` keeps `Link to`, `navigate()` and `redirect()` targets typed `string`. `openapi` types `$fetch` calls to an external API from its OpenAPI document, which `hamur typegen` alone fetches. */
-  typescript?: {
-    strict?: boolean
-    tsConfig?: Record<string, unknown>
-    typedPaths?: boolean
-    openapi?: Record<string, OpenApiSource>
-  }
+  typescript?: ConfigInput<typeof TYPESCRIPT_CONFIG>
   /** The level of the build logger; `--log-level` and `HAMUR_LOG_LEVEL` win over it. The app's logger is `server.logLevel`. */
   logLevel?: LogLevel | "silent"
   /** `[hamur]` lines about the build at `info`: each hook call with its time, each written template, the option keys each module's `setup` changed; `true` is all three, as `--debug` is. */
-  debug?: boolean | { hooks?: boolean; templates?: boolean; modules?: boolean }
+  debug?: boolean | ConfigInput<typeof DEBUG_CONFIG>
 }
 
 /** `server.csp` as the resolved config holds it. */
@@ -521,15 +471,15 @@ export interface ResolvedConfig {
   /** The layers of `extends`, highest priority first; derived, not a config key. */
   layers: Layer[]
   preset: string
-  node: NodeConfig
-  vercel: { functions: VercelFunctionsConfig; config: VercelPlatformConfig; runtime: VercelRuntime }
-  netlify: { functions: NetlifyFunctionsConfig; config: NetlifyPlatformConfig; edge?: boolean }
-  cloudflare: CloudflareConfig
-  cloudflarePages: CloudflarePagesConfig
-  bunCompile: BunCompileConfig
-  awsLambda: AwsLambdaConfig
-  firebase: FirebaseConfig
-  gitlabPages: GitlabPagesConfig
+  node: ConfigResolved<typeof NODE_CONFIG>
+  vercel: ConfigResolved<typeof VERCEL_CONFIG>
+  netlify: ConfigResolved<typeof NETLIFY_CONFIG>
+  cloudflare: ConfigResolved<typeof CLOUDFLARE_CONFIG>
+  cloudflarePages: ConfigResolved<typeof CLOUDFLARE_PAGES_CONFIG>
+  bunCompile: ConfigResolved<typeof BUN_COMPILE_CONFIG>
+  awsLambda: ConfigResolved<typeof AWS_LAMBDA_CONFIG>
+  firebase: ConfigResolved<typeof FIREBASE_CONFIG>
+  gitlabPages: ConfigResolved<typeof GITLAB_PAGES_CONFIG>
   scheduledTasks: Record<string, string | string[]>
   tasks: { http?: TasksConfig["http"]; runOnStart: string[]; queue?: TasksConfig["queue"] }
   devServer: ConfigResolved<typeof DEV_SERVER_CONFIG>
@@ -537,18 +487,13 @@ export interface ResolvedConfig {
   experimental: ConfigResolved<typeof EXPERIMENTAL_CONFIG>
   future: Required<HamurFutureFlags>
   appId: string
-  react: { strictMode: boolean; identifierPrefix?: string }
+  react: ConfigResolved<typeof REACT_CONFIG>
   markdown: MarkdownOptions
-  serviceWorker: { register: boolean; dev: boolean; generate: false | "precache" | "unregister" }
-  skewProtection: { keep: number }
-  typescript: {
-    strict: boolean
-    tsConfig?: Record<string, unknown>
-    typedPaths: boolean
-    openapi: Record<string, OpenApiSource>
-  }
+  serviceWorker: ConfigResolved<typeof SERVICE_WORKER_CONFIG>
+  skewProtection: ConfigResolved<typeof SKEW_PROTECTION_CONFIG>
+  typescript: ConfigResolved<typeof TYPESCRIPT_CONFIG>
   logLevel: LogLevel | "silent"
-  debug: { hooks: boolean; templates: boolean; modules: boolean }
+  debug: ConfigResolved<typeof DEBUG_CONFIG>
   /** The rc files read, project rc first, for `hamur info`. */
   rcFiles: string[]
   /** The app's config file that was loaded (`--config` or the first `hamur.config.*`), `null` without one. */
