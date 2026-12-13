@@ -24,6 +24,5 @@ export function ensureDevKey(rootDir: string): void {
   process.env.HAMUR_KEY = written.key
   const log = useLogger("auth")
   log.info("Wrote HAMUR_KEY to .env")
-  if (!ignoredByGit(rootDir))
-    log.warn(diagnostic("HAMUR_W5105", ".env holds HAMUR_KEY and is not ignored by git; add .env to .gitignore"))
+  if (!ignoredByGit(rootDir)) log.warn(diagnostic("HAMUR_W5105", diagnostic("HAMUR_W5105", {})))
 }

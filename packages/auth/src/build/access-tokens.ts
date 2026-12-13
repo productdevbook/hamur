@@ -1,5 +1,5 @@
 import { resolve } from "node:path"
-import { DiagnosticError, addTemplate, hasModule, type HamurContext, type VirtualModule } from "hamur/kit"
+import { DiagnosticError, addTemplate, diagnostic, hasModule, type HamurContext, type VirtualModule } from "hamur/kit"
 import type { ResolvedAuthOptions } from "../types.ts"
 import { moduleEntry } from "./module-entry.ts"
 
@@ -17,8 +17,7 @@ export function setupAccessTokens({ accessTokens }: ResolvedAuthOptions, hamur: 
   if (!accessTokens) return
   let cli: string
   hamur.hooks.hook("modules:done", () => {
-    if (!hasModule("@hamur/db"))
-      throw new DiagnosticError("HAMUR_E5108", "@hamur/auth: auth.accessTokens needs @hamur/db in modules")
+    if (!hasModule("@hamur/db")) throw new DiagnosticError("HAMUR_E5108", diagnostic("HAMUR_E5108", {}))
     cli = moduleEntry(hamur, "db", "@hamur/db/cli")
     const { rootDir } = hamur.options
     let user: string

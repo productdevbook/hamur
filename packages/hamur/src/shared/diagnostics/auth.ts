@@ -8,7 +8,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5102: {
     title: "auth.session.storage names a storage that is not mounted",
-    messages: ['auth.session.storage "<name>" has no mount on the <preset> preset; set storage.<name>'],
+    message: "auth.session.storage {name} has no mount on the {preset} preset; {hint}",
     cause: "`auth.session.storage` names a storage mount that does not exist on the preset.",
     fix: "Mount the storage the message names under `storage`. On Cloudflare, add a `kv_namespaces` entry with binding `SESSION`, or set `storage.session`.",
   },
@@ -23,15 +23,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W5104: {
     title: "auth.session.password is a literal in the config",
-    messages: [
-      'auth.session.password is a literal in the config file, which ends up in the repository; use env("NAME")',
-    ],
+    message: 'auth.session.password is a literal in the config file, which ends up in the repository; use env("NAME")',
     cause: "`auth.session.password` is a string in the config file, which ends up in the repository.",
     fix: 'Declare the variable in `app/env.ts`, write `env("NAME")` and set the secret in the environment.',
   },
   HAMUR_W5105: {
     title: ".env holds HAMUR_KEY and is not ignored by git",
-    messages: [".env holds HAMUR_KEY and is not ignored by git; add .env to .gitignore"],
+    message: ".env holds HAMUR_KEY and is not ignored by git; add .env to .gitignore",
     cause: "`.env` holds `HAMUR_KEY` and git does not ignore the file.",
     fix: "Add `.env` to `.gitignore`.",
   },
@@ -53,7 +51,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5108: {
     title: "auth.accessTokens is set without @hamur/db",
-    messages: ["@hamur/auth: auth.accessTokens needs @hamur/db in modules"],
+    message: "@hamur/auth: auth.accessTokens needs @hamur/db in modules",
     cause: "Access tokens are rows of the app's table `access_tokens`, and `@hamur/db` is not in `modules`.",
     fix: "Install `@hamur/db` and add it to `modules`, or remove `auth.accessTokens`.",
   },

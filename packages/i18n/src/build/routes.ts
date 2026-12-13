@@ -82,34 +82,36 @@ export function localizeRoutes(routes: RouteRecord[], options: ResolvedI18nOptio
     if (record.name.includes(SEPARATOR))
       throw new DiagnosticError(
         "HAMUR_E5816",
-        `i18n: route name "${record.name}" (${shown(record.file)}) contains "___", which route copies use`,
+        diagnostic("HAMUR_E5816", { record: record.name, shown: shown(record.file) }),
       )
   }
   const byName = new Map(originals.map(({ record }) => [record.name, record]))
   const codes = new Set<string>(options.locales.map((locale) => locale.code))
   for (const [name, paths] of Object.entries(options.pages)) {
     const record = byName.get(name)
-    if (!record) throw new DiagnosticError("HAMUR_E5817", `i18n.pages: no route named "${name}"`)
+    if (!record) throw new DiagnosticError("HAMUR_E5817", diagnostic("HAMUR_E5817", { name }))
     const own = parsePattern(record.path)
     for (const [code, path] of Object.entries(paths ?? {})) {
-      if (!codes.has(code))
-        throw new DiagnosticError("HAMUR_E5818", `i18n.pages.${name}: "${code}" is not in i18n.locales`)
+      if (!codes.has(code)) throw new DiagnosticError("HAMUR_E5818", diagnostic("HAMUR_E5818", { name, code }))
       if (path === false) continue
       let segments: Segment[]
       try {
         if (typeof path !== "string") throw new Error("not a string")
         segments = parsePattern(path)
       } catch {
-        throw new DiagnosticError(
-          "HAMUR_E5819",
-          `i18n.pages.${name}.${code} ${JSON.stringify(path)} must be a route path starting with "/"`,
-        )
+        throw new DiagnosticError("HAMUR_E5819", diagnostic("HAMUR_E5819", { name, code, path: JSON.stringify(path) }))
       }
       if (signature(segments) !== signature(own)) {
         const names = paramsOf(own).map((param) => param.name)
         throw new DiagnosticError(
           "HAMUR_E5820",
-          `i18n.pages.${name}.${code} ${JSON.stringify(path)} must keep the params of "${record.path}" (${names.length ? names.join(", ") : "none"})`,
+          diagnostic("HAMUR_E5820", {
+            name,
+            code,
+            path: JSON.stringify(path),
+            record: record.path,
+            names: names.length ? names.join(", ") : "none",
+          }),
         )
       }
     }
@@ -196,7 +198,13 @@ export function localizeRoutes(routes: RouteRecord[], options: ResolvedI18nOptio
     if (other && !related && entry.record.name.includes(SEPARATOR)) {
       throw new DiagnosticError(
         "HAMUR_E5821",
-        `i18n: route copy "${entry.record.path}" (${entry.record.name}) clashes with "${other.record.path}" (${other.record.name}, ${shown(other.record.file)})`,
+        diagnostic("HAMUR_E5821", {
+          path: entry.record.path,
+          name: entry.record.name,
+          otherPath: other.record.path,
+          otherName: other.record.name,
+          shown: shown(other.record.file),
+        }),
       )
     }
     if (!other) seen.set(shape, entry)
@@ -210,8 +218,6 @@ const tables = new WeakMap<HamurContext, RouteTable>()
 export const routeTableOf = (hamur: HamurContext): RouteTable => tables.get(hamur) ?? { copies: [], routes: {} }
 
 export const rememberRouteTable = (hamur: HamurContext, table: RouteTable): void => void tables.set(hamur, table)
-
-const PRERENDER_WARNING = 'i18n: "/" is prerendered, so detect.redirect "root" never runs for it'
 
 /** Route copies, the route table and options templates, the app plugin, the route middleware and the root redirect. */
 export function setupRoutes(options: ResolvedI18nOptions, hamur: HamurContext): void {
@@ -273,5 +279,5 @@ export function setupRoutes(options: ResolvedI18nOptions, hamur: HamurContext): 
     typeof prerender.routes === "function" ||
     (prerender.routes ?? []).includes("/")
   if ((options.strategy === "prefix_except_default" || options.strategy === "prefix_and_default") && prerendered)
-    useLogger("hamur").warn(diagnostic("HAMUR_W5832", PRERENDER_WARNING))
+    useLogger("hamur").warn(diagnostic("HAMUR_W5832", diagnostic("HAMUR_W5832", {})))
 }

@@ -1,6 +1,6 @@
 import { compileMf2Catalog } from "./mf2.ts"
 import { MessageSyntaxError, parseMessage, type MessageNode } from "./parse.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 export type ArgKind = "text" | "number" | "date" | "select"
 
@@ -82,7 +82,7 @@ export function compileCatalog(
       const known = kinds[name]
       if (known === undefined || known === "text") kinds[name] = kind
       else if (kind !== "text" && known !== kind)
-        throw new DiagnosticError("HAMUR_E5808", `argument ${q(name)} is used as both ${known} and ${kind}`, {
+        throw new DiagnosticError("HAMUR_E5808", diagnostic("HAMUR_E5808", { name: q(name), known, kind }), {
           at: where(key),
         })
     }

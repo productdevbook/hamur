@@ -1,7 +1,7 @@
 import type { ArgKind, CompileOptions, CompiledCatalog } from "./compile.ts"
 import { FUNCTIONS, parseMf2, type Call, type Expression, type Message, type Part } from "./mf2-parse.ts"
 import { MessageSyntaxError } from "./parse.ts"
-import { DiagnosticError } from "hamur/kit"
+import { DiagnosticError, diagnostic } from "hamur/kit"
 
 const PRELUDE_CORE = String.raw`const R = (a, k) => {
   let v = Object.hasOwn(a, k) ? a[k] : undefined;
@@ -254,7 +254,7 @@ export function compileMf2Catalog(
       const known = kinds[name]
       if (known === undefined || known === "text") kinds[name] = kind
       else if (kind !== "text" && known !== kind)
-        throw new DiagnosticError("HAMUR_E5808", "argument " + q(name) + " is used as both " + known + " and " + kind, {
+        throw new DiagnosticError("HAMUR_E5808", diagnostic("HAMUR_E5808", { name: q(name), known, kind }), {
           at: where(key),
         })
     }
