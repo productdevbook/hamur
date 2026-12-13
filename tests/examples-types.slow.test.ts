@@ -9,6 +9,7 @@ const names = [
   "angular-basic",
   "html-basic",
   "preact-basic",
+  "qwik-basic",
   "react-basic",
   "solid-basic",
   "svelte-basic",

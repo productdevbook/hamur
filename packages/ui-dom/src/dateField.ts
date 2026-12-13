@@ -647,6 +647,27 @@ export class DateFieldController {
   }
 
   /**
+   * Sets every segment's number from outside the segments (a time picker's Column), then reports
+   * the value or the partial numbers as an edit does, with `reason`.
+   */
+  setParts(parts: FieldParts, reason: 'item-press' | 'keyboard', event?: Event) {
+    if (!this.canEdit()) {
+      return
+    }
+    this.parts = parts
+    this.typing = { type: null, buffer: '' }
+    this.version += 1
+    this.model()
+    // Before the change goes out: a controlled value lags behind it, and a sync after would write
+    // the segments of that lagging value into the inputs.
+    for (const type of this.elements.keys()) {
+      this.syncElement(type)
+    }
+    this.emit(reason as FieldChangeReason, event)
+    this.changed()
+  }
+
+  /**
    * Clears the whole value, including a partial one, and moves focus to the first segment unless
    * `focus` is `false` (the range picker clears two fields and focuses only the first).
    */

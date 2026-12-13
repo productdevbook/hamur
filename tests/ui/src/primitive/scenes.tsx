@@ -15,6 +15,8 @@ import { Cascader } from '@base-ui/react/cascader'
 import { MentionInput } from '@base-ui/react/mention-input'
 import * as SpotlightModule from '@base-ui/react/spotlight'
 import { Toast } from '@base-ui/react/toast'
+import { TimePicker } from '@base-ui/react/time-picker'
+import { TimeRangePicker } from '@base-ui/react/time-range-picker'
 import { Tree } from '@base-ui/react/tree'
 import { TreeSelect } from '@base-ui/react/tree-select'
 import { focus as focusMention, type as typeMention } from '../mention-input/fixtures'
@@ -804,6 +806,51 @@ export const scenes: Record<string, Scene[]> = {
           await new Promise((resolve) => setTimeout(resolve, 0))
         })
       },
+    },
+  ],
+  'time-picker': [
+    {
+      parts: ['ColumnLabel'],
+      tree: () => (
+        <TimePicker.Root locale="en-US" defaultValue="09:30" open>
+          <TimePicker.Control aria-label="Time">
+            <TimePicker.Input />
+          </TimePicker.Control>
+          <TimePicker.Portal>
+            <TimePicker.Positioner>
+              <TimePicker.Popup>
+                <TimePicker.Columns>
+                  <TimePicker.ColumnLabel type="hour" />
+                  <TimePicker.Column type="hour" />
+                </TimePicker.Columns>
+              </TimePicker.Popup>
+            </TimePicker.Positioner>
+          </TimePicker.Portal>
+        </TimePicker.Root>
+      ),
+    },
+  ],
+  'time-range-picker': [
+    {
+      parts: ['ColumnLabel'],
+      tree: () => (
+        <TimeRangePicker.Root locale="en-US" defaultValue={{ start: '09:00', end: '17:00' }} open>
+          <TimeRangePicker.Control aria-label="Shift">
+            <TimeRangePicker.Input type="start" />
+            <TimeRangePicker.Input type="end" />
+          </TimeRangePicker.Control>
+          <TimeRangePicker.Portal>
+            <TimeRangePicker.Positioner>
+              <TimeRangePicker.Popup>
+                <TimeRangePicker.Columns>
+                  <TimeRangePicker.ColumnLabel type="hour" />
+                  <TimeRangePicker.Column type="hour" />
+                </TimeRangePicker.Columns>
+              </TimeRangePicker.Popup>
+            </TimeRangePicker.Positioner>
+          </TimeRangePicker.Portal>
+        </TimeRangePicker.Root>
+      ),
     },
   ],
   'grid-list': [

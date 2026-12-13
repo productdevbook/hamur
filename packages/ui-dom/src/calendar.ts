@@ -70,6 +70,7 @@ import type {
   CalendarYearGridData,
   DateRange,
   DateString,
+  TimeString,
   MonthString,
   Props,
   YearString,
@@ -142,6 +143,12 @@ export function getTodayDate(timeZone?: string): DateString {
   const parts = formatter.formatToParts(new Date())
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '01'
   return `${get('year').padStart(4, '0')}-${get('month')}-${get('day')}` as DateString
+}
+
+/** The wall-clock time now, `HH:MM`, in the runtime's time zone. Reads the clock: call it after mount. */
+export function getCurrentTime(): TimeString {
+  const now = new Date()
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` as TimeString
 }
 
 const CELL_SELECTOR = '[role="gridcell"][data-value]:not([aria-hidden])'

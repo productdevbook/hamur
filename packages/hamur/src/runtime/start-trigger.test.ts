@@ -110,6 +110,7 @@ beforeEach(() => {
     matchMedia: undefined,
     requestIdleCallback: (run: () => void, options?: { timeout?: number }) =>
       void idles.push({ run, timeout: options?.timeout }),
+    PerformanceObserver: undefined,
   }
   for (const [key, value] of Object.entries(fakes)) {
     saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key))
@@ -398,6 +399,48 @@ test("after load and the idle callback each file not linked yet gets a modulepre
     },
   ])
   expect(loads()).toBe(0)
+})
+
+test("the idle callback links nothing until no resource of the page finished for 500 ms, and asks again once that is so", async () => {
+  let observed: ((list: { getEntries(): Array<{ responseEnd: number }> }) => void) | undefined
+  let options: unknown
+  holder.PerformanceObserver = class {
+    constructor(callback: typeof observed) {
+      observed = callback
+    }
+    observe(given: unknown) {
+      options = given
+    }
+  }
+  let now = 1000
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "performance")
+  Object.defineProperty(globalThis, "performance", { value: { now: () => now }, configurable: true, writable: true })
+  try {
+    startTrigger(NAME, entry().url, "/docs/", null, FILES)
+    expect(options).toEqual({ type: "resource", buffered: true })
+    observed!({ getEntries: () => [{ responseEnd: 520 }, { responseEnd: 400 }] })
+    load()
+    idles[0]!.run()
+    expect(appended).toEqual([])
+    expect(idles).toHaveLength(1)
+    await Bun.sleep(50)
+    expect(idles).toHaveLength(2)
+    now = 1950
+    observed!({ getEntries: () => [{ responseEnd: 1460 }] })
+    idles[1]!.run()
+    expect(appended).toEqual([])
+    await Bun.sleep(30)
+    expect(idles).toHaveLength(3)
+    now = 1970
+    idles[2]!.run()
+    expect(appended.map((link) => link.href)).toEqual([
+      "http://localhost/_hamur/e.js",
+      "http://localhost/_hamur/a.js",
+      "http://localhost/_hamur/g.js",
+    ])
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "performance", saved)
+  }
 })
 
 test("on a document already loaded the idle callback is asked at once, and without requestIdleCallback a 1 ms timeout runs", async () => {

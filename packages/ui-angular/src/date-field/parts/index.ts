@@ -143,7 +143,7 @@ export type DateFieldInputState = SlotStateOf<typeof PRIMITIVE, 'input'>
 
 @Directive({
   selector:
-    '[hamurDateFieldInput], [hamurTimeFieldInput], [hamurDateTimeFieldInput], [hamurMonthFieldInput], [hamurYearFieldInput], [hamurDatePickerInput], [hamurMonthPickerInput], [hamurYearPickerInput]',
+    '[hamurDateFieldInput], [hamurTimeFieldInput], [hamurDateTimeFieldInput], [hamurMonthFieldInput], [hamurYearFieldInput], [hamurDatePickerInput], [hamurMonthPickerInput], [hamurYearPickerInput], [hamurTimePickerInput]',
   exportAs: 'hamurDateFieldInput',
   providers: [...provideSegmentPart(() => DateFieldSegment)],
   host: {
@@ -168,7 +168,7 @@ export type DateFieldSegmentState = SlotStateOf<typeof PRIMITIVE, 'segment'>
 
 @Directive({
   selector:
-    '[hamurDateFieldSegment], [hamurTimeFieldSegment], [hamurDateTimeFieldSegment], [hamurMonthFieldSegment], [hamurYearFieldSegment], [hamurDatePickerSegment], [hamurDateRangePickerSegment], [hamurMonthPickerSegment], [hamurMonthRangePickerSegment], [hamurYearPickerSegment], [hamurYearRangePickerSegment]',
+    '[hamurDateFieldSegment], [hamurTimeFieldSegment], [hamurDateTimeFieldSegment], [hamurMonthFieldSegment], [hamurYearFieldSegment], [hamurDatePickerSegment], [hamurDateRangePickerSegment], [hamurMonthPickerSegment], [hamurMonthRangePickerSegment], [hamurYearPickerSegment], [hamurYearRangePickerSegment], [hamurTimePickerSegment], [hamurTimeRangePickerSegment]',
   exportAs: 'hamurDateFieldSegment',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
@@ -220,7 +220,7 @@ export type DateFieldClearState = SlotStateOf<typeof PRIMITIVE, 'clear'>
 
 @Directive({
   selector:
-    '[hamurDateFieldClear], [hamurTimeFieldClear], [hamurDateTimeFieldClear], [hamurMonthFieldClear], [hamurYearFieldClear], [hamurDatePickerClear], [hamurMonthPickerClear], [hamurYearPickerClear]',
+    '[hamurDateFieldClear], [hamurTimeFieldClear], [hamurDateTimeFieldClear], [hamurMonthFieldClear], [hamurYearFieldClear], [hamurDatePickerClear], [hamurMonthPickerClear], [hamurYearPickerClear], [hamurTimePickerClear]',
   exportAs: 'hamurDateFieldClear',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",

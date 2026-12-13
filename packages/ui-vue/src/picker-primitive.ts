@@ -59,6 +59,7 @@ import {
 } from './internals'
 import { MonthCalendarRoot } from './month-calendar'
 import { MonthFieldRoot } from './month-field'
+import { TimeFieldRoot } from './time-field'
 import { MonthRangeCalendarRoot } from './month-range-calendar'
 import {
   PopoverClose,
@@ -348,6 +349,17 @@ const yearProps = {
   isYearDisabled: any,
 }
 
+/** A time picker's: the shared ones but `today` and `timeZone`, and its own. */
+const { today: _today, timeZone: _timeZone, ...timeShared } = sharedProps
+const timeProps = {
+  ...timeShared,
+  step: any,
+  isTimeUnavailable: any,
+  hourCycle: any,
+  granularity: any,
+  now: any,
+}
+
 /** A week picker's. */
 const weekProps = {
   min: any,
@@ -387,6 +399,8 @@ const ROOT_PROPS = {
   'month-range': { ...sharedProps, ...monthProps },
   year: { ...sharedProps, ...yearProps, autoComplete: any },
   'year-range': { ...sharedProps, ...yearProps },
+  time: { ...timeProps, autoComplete: any },
+  'time-range': { ...timeProps, overnight: any },
   week: { ...weekProps },
 }
 
@@ -492,7 +506,12 @@ const injectPicker = () => {
   return instance
 }
 
-const FIELD_ROOTS = { day: DateFieldRoot, month: MonthFieldRoot, year: YearFieldRoot } as const
+const FIELD_ROOTS = {
+  day: DateFieldRoot,
+  month: MonthFieldRoot,
+  year: YearFieldRoot,
+  time: TimeFieldRoot,
+} as const
 const CALENDAR_ROOTS = {
   day: [CalendarRoot, RangeCalendarRoot],
   month: [MonthCalendarRoot, MonthRangeCalendarRoot],
@@ -503,12 +522,13 @@ const UNAVAILABLE = { month: 'isMonthUnavailable', year: 'isYearUnavailable' } a
 const unitOf = (instance: AnyInstance) =>
   getPickerFieldKind(instance) === 'date'
     ? 'day'
-    : (getPickerFieldKind(instance) as 'month' | 'year')
+    : (getPickerFieldKind(instance) as 'month' | 'year' | 'time')
 
 /** The props the picker's field Root takes: what the segment field does not declare is left out. */
 function fieldPropsOf(instance: AnyInstance, props: Record<string, unknown>) {
   const { kind: _kind, isFocusInside: _inside, ...rest } = props
   const unit = unitOf(instance)
+  if (unit === 'time') return rest
   if (unit !== 'day') {
     const { isDateUnavailable, ...others } = rest
     return { ...others, [UNAVAILABLE[unit]]: isDateUnavailable }

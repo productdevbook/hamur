@@ -21,6 +21,7 @@ import {
 } from "../shared/prerender.ts"
 import type { Shell, ShellTable } from "../shared/shells.ts"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
+import { siteBase } from "../shared/site.ts"
 import { injectBefore } from "../shared/inject-before.ts"
 import type { RenderContext } from "../adapter/types.ts"
 import { useResponseHeader } from "../app/response.ts"
@@ -6913,6 +6914,24 @@ describe("a resumable adapter's document", () => {
       test("are none with app.link.prefetch false", async () => {
         expect(await triggerArgs({ link: { prefetch: false } })).toBe('"__hamur_start","/_hamur/e.js","/",null,[]')
       })
+
+      test("hold the app modules chunk and the client plugins the entry imports when it starts, with their static imports", async () => {
+        expect(
+          await triggerArgs({
+            manifest: {
+              ...preloadManifest,
+              app: { js: ["/_hamur/app.js"], css: [] },
+              plugins: { js: ["/_hamur/plugin.js"], css: [] },
+              chunks: {
+                urls: ["/_hamur/a.js", "/_hamur/app.js", "/_hamur/plugin.js", "/_hamur/shared.js"],
+                imports: [[], [3], [0], []],
+              },
+            },
+          }),
+        ).toBe(
+          '"__hamur_start","/_hamur/e.js","/",null,[{"url":"/_hamur/e.js"},{"url":"/_hamur/b.js"},{"url":"/_hamur/a.js"},{"url":"/_hamur/shared.js"},{"url":"/_hamur/app.js"},{"url":"/_hamur/plugin.js"},{"url":"/_hamur/g.js"}]',
+        )
+      })
     })
 
     describe("with render imports", () => {
@@ -7534,5 +7553,71 @@ describe("the island chunk table of an island page's payload", () => {
       expect(text, path).toContain(`<main>${path.slice(1)}</main>`)
       expect(text, path).not.toContain("islandChunks")
     }
+  })
+})
+
+describe("site head on the error page", () => {
+  const site = siteBase({ url: "https://example.com", name: "Example" }, "production")
+  const own = { link: [{ rel: "canonical", href: "https://example.com/own" }] }
+  const handlerOf = (options: { notFound?: boolean; page?: object } = {}) =>
+    createAppHandler({
+      routes: [route("index", "/")],
+      adapter: {
+        render: async (ctx) => {
+          if (options.page) (ctx.head as { push(input: object): unknown }).push(options.page)
+          return { body: "<main></main>" }
+        },
+      },
+      rootId: "r",
+      site,
+      errorPage: () => "<p>error</p>",
+      ...(options.notFound ? { notFound: async () => ({ default: "NotFound" }) } : {}),
+    })
+  const get = async (handler: ReturnType<typeof createAppHandler>, request: Request) => {
+    const response = await quietly(() => handler.fetch(request))
+    return { status: response.status, html: await response.text() }
+  }
+  const html = (path: string) => new Request(`http://localhost${path}`, { headers: { accept: "text/html" } })
+
+  test("a page that exists is written with its canonical and og:url", async () => {
+    const { html: body } = await get(handlerOf({ notFound: true }), html("/"))
+    expect(body).toContain('<link rel="canonical" href="https://example.com/"')
+    expect(body).toContain('property="og:url" content="https://example.com/"')
+  })
+
+  test("a server 404 answered by the not-found component writes neither, and keeps the other site tags", async () => {
+    const { status, html: body } = await get(handlerOf({ notFound: true }), html("/missing"))
+    expect(status).toBe(404)
+    expect(body).toContain('"boundary":{"id":":not-found"')
+    expect(body).not.toContain("canonical")
+    expect(body).not.toContain("og:url")
+    expect(body).toContain('property="og:site_name" content="Example"')
+  })
+
+  test("a server 404 answered by the app error page writes neither", async () => {
+    const { status, html: body } = await get(handlerOf(), html("/missing"))
+    expect(status).toBe(404)
+    expect(body).toContain('"error":{"status":404')
+    expect(body).not.toContain("canonical")
+    expect(body).not.toContain("og:url")
+  })
+
+  test("the prerendered 404 file, with or without a not-found component, writes neither", async () => {
+    for (const notFound of [true, false]) {
+      const { status, html: body } = await get(handlerOf({ notFound }), markNotFound(html("/")))
+      expect(status).toBe(404)
+      expect(body).not.toContain("canonical")
+      expect(body).not.toContain("og:url")
+    }
+  })
+
+  test("a canonical and an og:url the not-found page sets itself stay", async () => {
+    const page = { ...own, meta: [{ property: "og:url", content: "https://example.com/own" }] }
+    const { status, html: body } = await get(handlerOf({ notFound: true, page }), html("/missing"))
+    expect(status).toBe(404)
+    expect(body.match(/rel="canonical"/g)).toHaveLength(1)
+    expect(body).toContain('href="https://example.com/own"')
+    expect(body).toContain('property="og:url" content="https://example.com/own"')
+    expect(body).not.toContain("https://example.com/missing")
   })
 })

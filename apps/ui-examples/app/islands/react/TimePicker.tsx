@@ -1,75 +1,54 @@
 import * as React from 'react'
 import { Field } from '@hamur/ui-react/field'
-import { Listbox } from '@hamur/ui-react/listbox'
-import { Popover } from '@hamur/ui-react/popover'
-import { TimeField } from '@hamur/ui-react/time-field'
-
-const pad = (number: number) => String(number).padStart(2, '0')
-const times = Array.from({ length: 96 }, (_, index) => {
-  const hour = Math.floor(index / 4)
-  const minute = (index % 4) * 15
-  return {
-    value: `${pad(hour)}:${pad(minute)}`,
-    label: `${hour % 12 || 12}:${pad(minute)} ${hour < 12 ? 'AM' : 'PM'}`,
-  }
-})
+import { TimePicker } from '@hamur/ui-react/time-picker'
+import type { TimeString } from '@hamur/ui-core'
+import { play } from './_play'
 
 export default function TimePickerExample() {
-  const [value, setValue] = React.useState<TimeField.Root.Props['value']>('09:30')
-  const [open, setOpen] = React.useState(false)
+  const [value, setValue] = React.useState<TimeString | null>('09:30')
   return (
-    <Field.Root className="field">
-      <Field.Label>Start time</Field.Label>
-      <Popover.Root open={open} onOpenChange={(next) => setOpen(next)}>
-        <TimeField.Root
-          className="date-field date-picker-control"
+    <div className="stack">
+      <Field.Root name="start" className="field">
+        <Field.Label>Start time</Field.Label>
+        <TimePicker.Root
           locale="en-US"
-          today="2026-11-07"
-          hourCycle={12}
+          min="07:00"
+          max="20:00"
           value={value}
-          onValueChange={(next) => setValue(next)}
+          {...play('Root', { onValueChange: setValue })}
         >
-          <TimeField.Input className="date-field-input" />
-          <Popover.Trigger className="date-picker-trigger" aria-label="Choose a time">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 4.5V8l2.5 1.5" />
-            </svg>
-          </Popover.Trigger>
-        </TimeField.Root>
-        <Popover.Portal>
-          <Popover.Positioner sideOffset={8}>
-            <Popover.Popup className="popover time-picker-popup" aria-label="Choose a time">
-              <Listbox.Root
-                className="listbox time-picker-list"
-                aria-label="Times"
-                value={value}
-                onValueChange={(next) => {
-                  setValue(next)
-                  setOpen(false)
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') setOpen(false)
-                }}
-              >
-                {times.map((time) => (
-                  <Listbox.Item
-                    key={time.value}
-                    value={time.value}
-                    className="listbox-item"
-                    onClick={() => setOpen(false)}
-                  >
-                    <Listbox.ItemIndicator className="listbox-item-indicator">
-                      ✓
-                    </Listbox.ItemIndicator>
-                    <Listbox.ItemText className="listbox-item-text">{time.label}</Listbox.ItemText>
-                  </Listbox.Item>
-                ))}
-              </Listbox.Root>
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
+          <TimePicker.Control className="date-field date-picker-control" {...play('Control')}>
+            <TimePicker.Input className="date-field-input" {...play('Input')} />
+            <TimePicker.Clear className="date-field-clear" {...play('Clear')}>
+              ×
+            </TimePicker.Clear>
+            <TimePicker.Trigger className="date-picker-trigger" {...play('Trigger')}>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 4.5V8l2.5 1.5" />
+              </svg>
+            </TimePicker.Trigger>
+          </TimePicker.Control>
+          <TimePicker.Portal {...play('Portal')}>
+            <TimePicker.Positioner sideOffset={8} {...play('Positioner')}>
+              <TimePicker.Popup className="popover time-picker-popup" {...play('Popup')}>
+                <TimePicker.List className="time-picker-list" step={900} {...play('List')}>
+                  {({ options }) =>
+                    options.map((option) => (
+                      <TimePicker.Option
+                        key={option.key}
+                        option={option}
+                        className="time-picker-option"
+                        {...play('Option')}
+                      />
+                    ))
+                  }
+                </TimePicker.List>
+              </TimePicker.Popup>
+            </TimePicker.Positioner>
+          </TimePicker.Portal>
+        </TimePicker.Root>
+      </Field.Root>
       <p className="muted">Value: {value ?? 'none'}</p>
-    </Field.Root>
+    </div>
   )
 }

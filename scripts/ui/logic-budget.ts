@@ -210,6 +210,8 @@ const NEW_COMPONENTS = [
   'tags-input',
   'textarea-autosize',
   'time-field',
+  'time-picker',
+  'time-range-picker',
   'timer',
   'tour',
   'transfer-list',

@@ -22,13 +22,14 @@ export interface StartFunction {
  * The inline script of a resumed document with no client entry on load: defines `globalThis[name]()`, which imports `entry` once
  * and settles with its `started`, and calls it on the first hover, focus or plain click of a link the navigator would take
  * (`decideIntercept` without the page probe), with `rootId` only inside that root. A click is decided at `window` in the
- * bubble phase, after the app's handlers on the document and on `window` ran. After `load`, once the browser is idle, it adds a
- * `modulepreload` for each of `prefetch` the document does not link yet, with `crossOrigin`, its `integrity` and the script's nonce,
- * unless the start began or the reader saves data (`canAutoPrefetch`'s rule). With `graph`, the chunk graph's URL, it then imports the
- * graph and adds one, in one task, for each chunk the names in the script's `data-hamur-render` (a JSON array) reach through static and
- * render imports, in the order `__hamur_render` links them and with the `integrity` the import map lists: the levels of the page on
- * screen, which its first navigation renders again. A failed import adds none. The build writes this function's text, minified, into the
- * document; it reads nothing outside itself.
+ * bubble phase, after the app's handlers on the document and on `window` ran. After `load`, once the browser is idle and no resource
+ * of the page finished in the last 500 ms, it adds a `modulepreload` for each of `prefetch` the document does not link yet, with
+ * `crossOrigin`, its `integrity` and the script's nonce, unless the start began or the reader saves data (`canAutoPrefetch`'s rule):
+ * what the page loads after `load`, such as the content its visible tasks fetch, loads first. With
+ * `graph`, the chunk graph's URL, it then imports the graph and adds one, in one task, for each chunk the names in the script's
+ * `data-hamur-render` (a JSON array) reach through static and render imports, in the order `__hamur_render` links them and with the
+ * `integrity` the import map lists: the levels of the page on screen, which its first navigation renders again. A failed import adds
+ * none. The build writes this function's text, minified, into the document; it reads nothing outside itself.
  */
 export function startTrigger(
   name: string,
@@ -136,8 +137,17 @@ export function startTrigger(
     const listed: unknown = JSON.parse(script?.getAttribute?.("data-hamur-render") ?? "[]")
     if (Array.isArray(listed)) keys = listed.filter((key): key is string => typeof key === "string")
   } catch {}
+  let settled = 0
+  try {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries())
+        settled = Math.max(settled, (entry as PerformanceResourceTiming).responseEnd)
+    }).observe({ type: "resource", buffered: true })
+  } catch {}
   const preload = () => {
     if (started) return
+    const quiet = settled && settled + 500 - performance.now()
+    if (quiet > 0) return void setTimeout(idle, quiet)
     const linked = new Set(
       Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]'), (link) => link.href),
     )

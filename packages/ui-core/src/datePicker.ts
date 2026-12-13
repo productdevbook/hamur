@@ -16,7 +16,8 @@ import {
   toCalendarUnit,
 } from './calendar'
 import type { CalendarUnit, CalendarView } from './calendar'
-import type { FieldParts } from './dateField'
+import type { FieldParts, TimeString } from './dateField'
+import type { TimeRange } from './timePicker'
 
 /**
  * The pure decisions of DatePicker and DateRangePicker: the texts they add, what a calendar pick
@@ -292,12 +293,15 @@ export type DatePickerUnitValue = DateString | MonthString | YearString
 /**
  * The `value` of the Preset part, in the unit of its picker: a date or a date range for DatePicker
  * and DateRangePicker, a month or a month range for MonthPicker and MonthRangePicker, a year or a
- * year range for YearPicker and YearRangePicker; or a function of today in that unit, such as
+ * year range for YearPicker and YearRangePicker, a time or a time range for TimePicker and
+ * TimeRangePicker; or a function of today in that unit, such as
  * `(today: MonthString): MonthRange => …`.
  */
 export type DatePickerUnitPreset =
   | DatePickerUnitValue
   | DatePickerRange
+  | TimeString
+  | TimeRange
   | {
       preset(today: DatePickerUnitValue): DatePickerUnitValue | DatePickerRange
     }['preset']

@@ -59,6 +59,8 @@ import { MentionInput } from '../../src/mention-input'
 import { MonthCalendar } from '../../src/month-calendar'
 import { MonthField } from '../../src/month-field'
 import { MonthPicker } from '../../src/month-picker'
+import { TimePicker } from '../../src/time-picker'
+import { TimeRangePicker } from '../../src/time-range-picker'
 import { MonthRangeCalendar } from '../../src/month-range-calendar'
 import { MonthRangePicker } from '../../src/month-range-picker'
 import { MeterGroup } from '../../src/meter-group'
@@ -1924,6 +1926,61 @@ export const compositions: Composition[] = [
         start: '2026-01',
         end: '2026-03',
       }),
+  },
+  {
+    name: 'TimePicker',
+    render: () =>
+      h(
+        TimePicker.Root,
+        { locale: 'en-US', now: '09:00', defaultValue: '09:30', name: 'start', defaultOpen: true },
+        () => [
+          h(TimePicker.Control, { 'aria-label': 'Start time' }, () => [
+            h(TimePicker.Input),
+            h(TimePicker.Clear),
+            h(TimePicker.Trigger, null, () => 'Open'),
+          ]),
+          h(TimePicker.Portal, null, () =>
+            h(TimePicker.Positioner, null, () =>
+              h(TimePicker.Popup, null, () => [
+                h(TimePicker.Preset, { value: '12:00' }, () => 'Noon'),
+                h(TimePicker.List, { step: 3600 }),
+                h(TimePicker.Close, null, () => 'Close'),
+              ]),
+            ),
+          ),
+        ],
+      ),
+  },
+  {
+    name: 'TimeRangePicker',
+    render: () =>
+      h(
+        TimeRangePicker.Root,
+        {
+          locale: 'en-US',
+          now: '09:00',
+          defaultValue: { start: '09:00', end: '17:00' },
+          name: 'shift',
+          defaultOpen: true,
+        },
+        () => [
+          h(TimeRangePicker.Control, { 'aria-label': 'Shift' }, () => [
+            h(TimeRangePicker.Input, { type: 'start' }),
+            h(TimeRangePicker.Separator, null, () => '–'),
+            h(TimeRangePicker.Input, { type: 'end' }),
+            h(TimeRangePicker.Clear),
+            h(TimeRangePicker.Trigger, null, () => 'Open'),
+          ]),
+          h(TimeRangePicker.Portal, null, () =>
+            h(TimeRangePicker.Positioner, null, () =>
+              h(TimeRangePicker.Popup, null, () => [
+                h(TimeRangePicker.List, { step: 3600 }),
+                h(TimeRangePicker.Close, null, () => 'Close'),
+              ]),
+            ),
+          ),
+        ],
+      ),
   },
   {
     name: 'YearPicker',

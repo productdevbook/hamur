@@ -498,9 +498,16 @@ function bindSegment(el: Element, part: PartContext) {
   }
 }
 
+const controllersByRoot = /* @__PURE__ */ new WeakMap<Element, DateFieldController>()
+
+/** The controller of the segment field whose Root is `el`: a time picker's Control writes its parts. */
+export const getSegmentFieldController = (el: Element | null | undefined) =>
+  el ? controllersByRoot.get(el) : undefined
+
 function bindRoot(el: Element, part: PartContext) {
   const state = part.state as SegmentFieldView
   state.box.root = el as HTMLElement
+  controllersByRoot.set(el, controllerOf(state.box))
   const nameCheck = new DateFieldNameCheck()
   const check = () => {
     nameCheck.check(accessibleName(state, part.options as SegmentFieldOptions))
@@ -510,6 +517,7 @@ function bindRoot(el: Element, part: PartContext) {
   return () => {
     stop?.()
     nameCheck.dispose()
+    controllersByRoot.delete(el)
     if (state.box.root === el) state.box.root = null
   }
 }
