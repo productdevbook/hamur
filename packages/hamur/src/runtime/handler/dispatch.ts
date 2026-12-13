@@ -476,7 +476,7 @@ async function serve(
       .catch((error) => report(errorsContext, error, event, "hook", { handled: false })),
   )
   if (eventInternals(event).deadline) response = timedBody(event, response)
-  if (holdAfterWork(event, response.body !== null && isStreamBody(response)))
+  if (holdAfterWork(event, isStreamBody(response) && response.body !== null))
     response = afterSent(event, request, response, platform)
   if (proxied.has(event)) markNetworkAnswer(response)
   return response

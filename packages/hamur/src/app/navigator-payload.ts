@@ -24,6 +24,7 @@ import { createLoaderCache, type LoaderCacheEntry } from "./loader-cache.ts"
 import { settledDeps } from "./loader.ts"
 import type { MiddlewareRecord } from "./middleware.ts"
 import type { DataCacheOptions, NavigatorOptions } from "./navigator.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 import { createHeldPayloads, type DataCache } from "./prefetch.ts"
 import { isPreviewMode, previewDraft } from "./preview.ts"
 import { whenAppReady } from "./ready.ts"
@@ -116,8 +117,8 @@ export function underRuns(entry: LoaderCacheEntry, above: readonly number[] | un
 const networkFailure = (error: unknown) => error instanceof TypeError
 
 /**
- * What the payload and data loading of a navigation reads of `createNavigator`'s closure: the state that changes through
- * getters, `markCount` through a setter too.
+ * What the payload and data loading of a navigation reads of `createNavigator`'s closure: the navigator state, whose
+ * `markCount` and data on screen it writes too.
  */
 export interface PayloadState {
   readonly app: NavigatorOptions["app"]
@@ -145,12 +146,7 @@ export interface PayloadState {
   readonly startURL: URL
 
   readonly shownPages: WeakMap<LazyRoute, PageModule>
-  readonly key: string
-  readonly rendered: string
-  readonly screenKey: string
-  readonly errorPageRendered: boolean
-  readonly shownPayload: Payload
-  markCount: number
+  readonly state: NavigatorState
 
   now(): number
   noop(): void
@@ -162,7 +158,7 @@ export interface PayloadState {
   loaderChain(chain: LazyRoute[], meta: ResolvedRoute["meta"] | undefined): LazyRoute[]
 }
 
-export function createPayload(state: PayloadState) {
+export function createPayload(context: PayloadState) {
   const {
     app,
     named,
@@ -195,7 +191,9 @@ export function createPayload(state: PayloadState) {
     loadModules,
     pageModules,
     loaderChain,
-  } = state
+    shownPages,
+    state,
+  } = context
 
   /**
    * The query a load of `chain` depends on: the union of the `searchKeys` of its loaders and of every
@@ -288,11 +286,10 @@ export function createPayload(state: PayloadState) {
       subresource?.(publicPath).crossOrigin === "use-credentials" ? "include" : undefined,
     ))(hash, priority)
   let payloadList: Promise<Set<string>> | undefined
-  let listed: ReadonlySet<string> | undefined
   /** `_payloads.json`, asked for once per document where the build writes it. */
   const readPayloadList = (): Promise<Set<string>> | undefined =>
     paths.payloads && !isPrerenderedData()
-      ? (payloadList ??= fetchPayloadList(payloadListURL(baseURL), fetcher).then((found) => (listed = found)))
+      ? (payloadList ??= fetchPayloadList(payloadListURL(baseURL), fetcher).then((found) => (state.listed = found)))
       : undefined
   if (dom && paths.payloads) whenAppReady(app, () => void readPayloadList())
 
@@ -302,7 +299,7 @@ export function createPayload(state: PayloadState) {
    */
   function middlewareApplies(chain: LazyRoute[]): boolean | undefined {
     if (middleware.length) return true
-    const modules = chain.filter((record) => !isLayoutRecord(record)).map((record) => state.shownPages.get(record))
+    const modules = chain.filter((record) => !isLayoutRecord(record)).map((record) => shownPages.get(record))
     if (modules.some((mod) => mod === undefined)) return undefined
     return modules.some((mod) => metaOf(mod!).middleware !== undefined)
   }
@@ -360,8 +357,8 @@ export function createPayload(state: PayloadState) {
     const query = payloadQuery(url.search, match.chain, whole === true)
     if (query === undefined) return undefined
     const { path } = match
-    if (hasPayloadFile(path, paths, listed, query)) return payloadURL(baseURL, path, query)
-    const list = listed ? undefined : readPayloadList()
+    if (hasPayloadFile(path, paths, state.listed, query)) return payloadURL(baseURL, path, query)
+    const list = state.listed ? undefined : readPayloadList()
     return list?.then((found) =>
       hasPayloadFile(path, paths, found, query) ? payloadURL(baseURL, path, query) : undefined,
     )
@@ -382,8 +379,7 @@ export function createPayload(state: PayloadState) {
       return result
     })
   }
-  /** The dependencies of each route on screen, and the routes `refresh(key)` marked (with the mark's number) since their data loaded. */
-  let shownDeps: Record<string, string[]> = depsOf(payload.deps).deps ?? {}
+  state.shownDeps = depsOf(payload.deps).deps ?? {}
   /**
    * The routes on screen whose data a `refresh()` made stale, with the number reserved when it was asked; a
    * navigation never keeps them, and a commit that started after that number clears them.
@@ -391,7 +387,7 @@ export function createPayload(state: PayloadState) {
   const dirty = new Map<string, number>()
 
   function markDirty(mark: number): void {
-    for (const name of Object.keys(shownLoads)) dirty.set(name, Math.max(dirty.get(name) ?? 0, mark))
+    for (const name of Object.keys(state.shownLoads)) dirty.set(name, Math.max(dirty.get(name) ?? 0, mark))
   }
 
   function clearDirty(names: Iterable<string>, marked: number): void {
@@ -401,7 +397,6 @@ export function createPayload(state: PayloadState) {
   /** The client loader-data cache; an answer whose request was sent before `droppedAt` is not stored. */
   const loaderCache = createLoaderCache()
   let droppedAt = 0
-  let shownEntries = new Map<string, LoaderCacheEntry>()
   /** The data each route on screen shows, so a `blocking = false` load that settles late updates only its own route's dependencies. */
   let shownData = new Map<string, unknown>()
 
@@ -442,47 +437,45 @@ export function createPayload(state: PayloadState) {
       .map((name) => [name, params[name] ?? null])
     return `${record.name}|${JSON.stringify(own)}|${cacheSearch(record, search, chain)}`
   }
-  /** The chain on screen and, for each of its routes with data, what that data was loaded for. */
-  let shownChain: LazyRoute[] = initialMatch ? loaderChain(initialMatch.chain, initialRoute?.meta) : []
-  let shownLoads: Record<string, string> = {}
+  state.shownChain = initialMatch ? loaderChain(initialMatch.chain, initialRoute?.meta) : []
   /** What the run that loaded each route on screen read from the URL, when it was recorded. */
   let shownReads: Record<string, UrlReads> = {}
   /** The routes on screen whose data is the build's, from a payload file or the prerendered document, so no other page keeps it. */
   let fileRoutes = new Set<string>()
   const payloadReads = urlReadsOf(payload.urlReads)
-  for (const record of shownChain) {
+  for (const record of state.shownChain) {
     if (!record.hasLoader || !Object.hasOwn((payload.data ?? {}) as object, record.name)) continue
     const reads = Object.hasOwn(payloadReads, record.name) ? payloadReads[record.name] : undefined
     if (reads) shownReads[record.name] = reads
-    shownLoads[record.name] = loadedFor(record, initialMatch!.params, startURL.search, reads)
+    state.shownLoads[record.name] = loadedFor(record, initialMatch!.params, startURL.search, reads)
   }
   if (hydrated && payload.prerendered === true && !isPrerenderedData()) {
     const loadedHere = Array.isArray(payload.omitted) ? payload.omitted : []
-    fileRoutes = new Set(Object.keys(shownLoads).filter((name) => !loadedHere.includes(name)))
+    fileRoutes = new Set(Object.keys(state.shownLoads).filter((name) => !loadedHere.includes(name)))
   }
   if (initialMatch && !isPrerenderedData()) {
     const loadedAt =
       typeof payload.loadedAt === "number" ? now() - Math.max(0, Date.now() - payload.loadedAt) : -Infinity
     const held = (payload.data ?? {}) as Record<string, unknown>
     let above: number[] | undefined = []
-    for (const record of shownChain) {
+    for (const record of state.shownChain) {
       if (!record.hasLoader) continue
       const entry: LoaderCacheEntry | undefined =
-        record.name in shownLoads && !fileRoutes.has(record.name)
+        record.name in state.shownLoads && !fileRoutes.has(record.name)
           ? loaderCache.set(
-              cacheKey(record, initialMatch.params, startURL.search, shownChain, shownReads[record.name]),
+              cacheKey(record, initialMatch.params, startURL.search, state.shownChain, shownReads[record.name]),
               held[record.name],
-              shownDeps[record.name] ?? [],
+              state.shownDeps[record.name] ?? [],
               loadedAt,
               typeof payload.status === "number" ? payload.status : undefined,
               above,
               shownReads[record.name],
             )
           : undefined
-      if (entry) shownEntries.set(record.name, entry)
+      if (entry) state.shownEntries.set(record.name, entry)
       above = entry && above ? [...above, entry.id] : undefined
     }
-    loaderCache.show(shownEntries.values(), state.key, cacheTimes(initialRoute?.meta).gcTime)
+    loaderCache.show(state.shownEntries.values(), state.key, cacheTimes(initialRoute?.meta).gcTime)
   }
   /**
    * The routes of `chain` are now on screen. A route that `ran` takes its dependencies from `deps`, is marked as loaded for `params`
@@ -525,7 +518,7 @@ export function createPayload(state: PayloadState) {
       names.push(name)
       const fresh = ran(name)
       const from = fresh ? undefined : cache.cached?.get(name)
-      const list = fresh ? deps[name] : from ? [...from.deps] : shownDeps[name]
+      const list = fresh ? deps[name] : from ? [...from.deps] : state.shownDeps[name]
       if (list?.length) nextDeps[name] = list
       const reads = fresh
         ? cache.urlReads && Object.hasOwn(cache.urlReads, name)
@@ -535,7 +528,7 @@ export function createPayload(state: PayloadState) {
           ? from.reads
           : shownReads[name]
       if (reads) nextReads[name] = reads
-      const loaded = fresh || from ? loadedFor(record, params, search, reads) : shownLoads[name]
+      const loaded = fresh || from ? loadedFor(record, params, search, reads) : state.shownLoads[name]
       if (loaded !== undefined) nextLoads[name] = loaded
       if (fresh ? cache.file : !from && fileRoutes.has(name)) nextFile.add(name)
       if (fresh && (marks.get(name) ?? 0) <= marked) marks.delete(name)
@@ -552,7 +545,7 @@ export function createPayload(state: PayloadState) {
               reads,
             )
           : undefined
-        : (from ?? shownEntries.get(name))
+        : (from ?? state.shownEntries.get(name))
       if (entry) nextEntries.set(name, entry)
       above = entry && above ? [...above, entry.id] : undefined
       const shown = fresh ? cache.data[name] : from ? from.data : shownData.get(name)
@@ -561,19 +554,19 @@ export function createPayload(state: PayloadState) {
       late?.then(
         (list) => {
           if (entry) loaderCache.depend(entry, list)
-          if (list.length && shownData.get(name) === shown) shownDeps[name] = [...list]
+          if (list.length && shownData.get(name) === shown) state.shownDeps[name] = [...list]
         },
         () => entry && loaderCache.forget(entry),
       )
     }
     for (const name of marks.keys()) if (!names.includes(name)) marks.delete(name)
     for (const name of dirty.keys()) if (!names.includes(name)) dirty.delete(name)
-    shownChain = chain
-    shownDeps = nextDeps
-    shownLoads = nextLoads
+    state.shownChain = chain
+    state.shownDeps = nextDeps
+    state.shownLoads = nextLoads
     shownReads = nextReads
     fileRoutes = nextFile
-    shownEntries = nextEntries
+    state.shownEntries = nextEntries
     shownData = nextData
     if (!isPrerenderedData()) loaderCache.show(nextEntries.values(), state.screenKey, cache.gcTime)
   }
@@ -592,16 +585,16 @@ export function createPayload(state: PayloadState) {
     forced = new Set<string>(),
   ): Promise<Set<string>> {
     const kept = new Set<string>()
-    const chain = shownChain
+    const chain = state.shownChain
     if (state.errorPageRendered || !loaders.some((record) => record.hasLoader && chain.includes(record))) return kept
     const modules = await pageModules(chain)
-    if (state.errorPageRendered || chain !== shownChain) return kept
+    if (state.errorPageRendered || chain !== state.shownChain) return kept
     const held = (state.shownPayload.data ?? {}) as Record<string, unknown>
     const currentUrl = new URL(state.rendered, base)
     let aboveRuns = false
     for (const record of loaders) {
       if (!record.hasLoader) continue
-      const loaded = shownLoads[record.name]
+      const loaded = state.shownLoads[record.name]
       if (!chain.includes(record) || loaded === undefined || !Object.hasOwn(held, record.name)) {
         aboveRuns = true
         continue
@@ -631,7 +624,7 @@ export function createPayload(state: PayloadState) {
     dropCached(test)
     let matched = false
     if (state.errorPageRendered) return matched
-    for (const [name, list] of Object.entries(shownDeps)) {
+    for (const [name, list] of Object.entries(state.shownDeps)) {
       if (!list.some(test)) continue
       marks.set(name, ++state.markCount)
       matched = true
@@ -664,9 +657,9 @@ export function createPayload(state: PayloadState) {
     let aboveRuns = false
     for (const record of state.errorPageRendered ? [] : loaders) {
       if (!record.hasLoader) continue
-      const loaded = shownLoads[record.name]
+      const loaded = state.shownLoads[record.name]
       if (
-        !shownChain.includes(record) ||
+        !state.shownChain.includes(record) ||
         loaded === undefined ||
         !Object.hasOwn(held, record.name) ||
         fileRoutes.has(record.name)
@@ -688,7 +681,7 @@ export function createPayload(state: PayloadState) {
     for (const record of loaders) {
       if (!record.hasLoader) continue
       if (kept.has(record.name)) {
-        const shown = shownEntries.get(record.name)
+        const shown = state.shownEntries.get(record.name)
         above = shown && above ? [...above, shown.id] : undefined
         continue
       }
@@ -716,21 +709,6 @@ export function createPayload(state: PayloadState) {
   }
 
   return {
-    get shownChain() {
-      return shownChain
-    },
-    get shownDeps() {
-      return shownDeps
-    },
-    get shownLoads() {
-      return shownLoads
-    },
-    get shownEntries() {
-      return shownEntries
-    },
-    get listed() {
-      return listed
-    },
     readPart,
     readPayloadList,
     localData,

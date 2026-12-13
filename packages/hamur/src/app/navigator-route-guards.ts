@@ -5,10 +5,11 @@ import type { Attempt, HookChain } from "./navigator.ts"
 import { redirect as redirectTo, type HamurRedirect } from "./redirect.ts"
 import type { NavigationGuard } from "./router-api.ts"
 import type { LazyRoute } from "./routes.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
-/** What leave and update guards read of `createNavigator`'s closure: `guardChain` through a getter. */
+/** What leave and update guards read of `createNavigator`'s closure: `guardChain` on the navigator state. */
 export interface RouteGuardsState {
-  readonly guardChain: HookChain | undefined
+  readonly state: NavigatorState
   isLocation(value: unknown): value is RouteLocation
   stayChanged(
     record: LazyRoute,
@@ -17,8 +18,8 @@ export interface RouteGuardsState {
   ): boolean
 }
 
-export function createRouteGuards(state: RouteGuardsState) {
-  const { isLocation, stayChanged } = state
+export function createRouteGuards(context: RouteGuardsState) {
+  const { isLocation, stayChanged, state } = context
   const routeGuards: Array<{ fn: NavigationGuard; kind: RouteGuardKind; entry: string | undefined }> = []
 
   /** The leave guards of the records on screen that `records` drops, innermost first, then the update guards of those it keeps with new own params or query, outermost first. */

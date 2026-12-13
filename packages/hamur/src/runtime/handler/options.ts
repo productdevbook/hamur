@@ -184,6 +184,8 @@ export interface AppHandlerOptions {
   serverIslands?: ServerIslandTable
   /** The island directives modules added, which `Island` takes as `on` beside the built-in ones. */
   islandDirectives?: readonly string[]
+  /** The `app.modulePayload` keys the client plugins read; an island page's payload carries them and `authz`, no other. */
+  islandPayload?: readonly string[]
   /** Function id → its row of the id table. */
   serverFunctions?: Map<string, ServerFunctionEntry>
   serverMiddleware?: LazyServerMiddleware[]
@@ -395,6 +397,7 @@ export function handlerOptions({
   serverComponents = new Map(),
   serverIslands = new Map(),
   islandDirectives = [],
+  islandPayload = [],
   serverFunctions = new Map(),
   serverMiddleware = [],
   serverRoot = [],
@@ -508,6 +511,7 @@ export function handlerOptions({
     serverComponents,
     serverIslands,
     islandDirectives,
+    islandPayload,
     serverFunctions,
     serverMiddleware,
     serverRoot,

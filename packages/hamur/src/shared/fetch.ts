@@ -1,4 +1,5 @@
 import { toHamurError } from "../app/error.ts"
+import { DiagnosticError } from "./diagnostic-link.ts"
 import { EventStreamParser } from "./sse.ts"
 
 export type ResponseType = "json" | "text" | "blob" | "arrayBuffer" | "stream"
@@ -12,6 +13,8 @@ export interface FetchOptions {
   responseType?: ResponseType
   signal?: AbortSignal
   timeout?: number
+  /** Bytes of the answer's body to read. A `Content-Length` above it, or a body that passes it while it is read, throws; for `responseType: "stream"` the stream errors. */
+  maxBytes?: number
   retry?: number
   onRequest?: FetchHook | FetchHook[]
   onRequestError?: FetchHook | FetchHook[]
@@ -55,6 +58,7 @@ export type FetchHook = (ctx: FetchContext) => void | Promise<void>
 
 const DEFAULT_RETRY_STATUS = [408, 409, 425, 429, 500, 502, 503, 504]
 const MAX_RETRY_AFTER = 60_000
+const NULL_BODY_STATUS = [204, 205, 304]
 
 export class FetchError<T = unknown> extends Error {
   override readonly name = "FetchError"
@@ -313,6 +317,37 @@ function isJsonBody(body: unknown): boolean {
 
 const isJsonType = (type: string | null) => !!type && /^application\/(?:[\w.+-]+\+)?json\b/i.test(type)
 
+function overLimit(method: string, url: string, maxBytes: number, declared?: number): DiagnosticError {
+  return new DiagnosticError(
+    "HAMUR_E3076",
+    declared === undefined
+      ? `$fetch ${method} ${url}: the response is over maxBytes (${maxBytes} bytes)`
+      : `$fetch ${method} ${url}: Content-Length ${declared} is over maxBytes (${maxBytes} bytes)`,
+  )
+}
+
+/** `response` whose body errors once it passes `maxBytes`; a `Content-Length` above it throws before a byte is read. */
+function limited(response: Response, maxBytes: number, method: string, url: string): Response {
+  if (!response.body || method === "HEAD" || NULL_BODY_STATUS.includes(response.status)) return response
+  const declared = Number(response.headers.get("content-length") ?? NaN)
+  const encoding = response.headers.get("content-encoding")
+  if (Number.isFinite(declared) && declared > maxBytes && (!encoding || encoding.toLowerCase() === "identity")) {
+    response.body.cancel().catch(() => {})
+    throw overLimit(method, url, maxBytes, declared)
+  }
+  let read = 0
+  const body = response.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        read += chunk.byteLength
+        if (read > maxBytes) throw overLimit(method, url, maxBytes)
+        controller.enqueue(chunk)
+      },
+    }),
+  )
+  return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
+}
+
 async function readData(
   response: Response,
   type: ResponseType | undefined,
@@ -505,7 +540,11 @@ export function createFetchLoop({ baseURL, run }: FetchSeam = {}): $Fetch {
     ctx.error = undefined
     ctx.response = response
     await runFetchHooks(options.onResponse, ctx)
-    const data = (await readData(response, options.responseType, method, options.parseResponse)) as T
+    const body =
+      typeof options.maxBytes === "number" && !Number.isNaN(options.maxBytes) && options.maxBytes < Infinity
+        ? limited(response, options.maxBytes, method, target)
+        : response
+    const data = (await readData(body, options.responseType, method, options.parseResponse)) as T
     if (!response.ok) {
       const error = new FetchError(
         target,

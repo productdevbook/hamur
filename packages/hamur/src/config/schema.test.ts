@@ -10,9 +10,12 @@ import {
   CLOUDFLARE_PAGES_CONFIG,
   DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
+  DIR_CONFIG,
   EXPERIMENTAL_CONFIG,
   FIREBASE_CONFIG,
+  FUTURE_CONFIG,
   GITLAB_PAGES_CONFIG,
+  MARKDOWN_CONFIG,
   NETLIFY_CONFIG,
   NODE_CONFIG,
   PRERENDER_CONFIG,
@@ -22,6 +25,10 @@ import {
   SKEW_PROTECTION_CONFIG,
   sectionDefaults,
   sectionProblems,
+  SITE_CONFIG,
+  TASKS_CONFIG,
+  TOP_LEVEL_CONFIG,
+  topLevelProblems,
   TYPESCRIPT_CONFIG,
   VERCEL_CONFIG,
 } from "./schema.ts"
@@ -276,5 +283,129 @@ test("bunCompile, awsLambda, gitlabPages and firebase are closed sections", () =
     "firebase.appHosting.runCommand is not an option: the build writes it",
     "firebase.appHosting.bad-key is not a key name (letters, digits and _)",
     "firebase.appHosting must be an object (got an array)",
+  ])
+})
+
+test("the tasks, dir, site, future, markdown and top-level defaults", () => {
+  expect(sectionDefaults(TASKS_CONFIG)).toEqual({ runOnStart: [] })
+  expect(sectionDefaults(DIR_CONFIG)).toEqual({ pages: "pages", layouts: "layouts", middleware: "middleware" })
+  expect(sectionDefaults(SITE_CONFIG)).toEqual({})
+  expect(sectionDefaults(FUTURE_CONFIG)).toEqual({})
+  expect(sectionDefaults(MARKDOWN_CONFIG)).toEqual({})
+  expect(sectionDefaults(TOP_LEVEL_CONFIG)).toEqual({
+    publicAssets: [],
+    ssr: true,
+    ignore: [],
+    ignorePrefix: "_",
+    agentRules: true,
+    storage: {},
+    devStorage: {},
+    scheduledTasks: {},
+    appId: "hamur",
+    logLevel: "info",
+  })
+})
+
+test("the tasks keys are checked after the keys tasks does not declare: queue, then http, then runOnStart", () => {
+  const tasks = {
+    runOnStart: "nightly",
+    http: { token: "secret", path: "/x" },
+    queue: { name: "Jobs", topic: "x" },
+    cron: 1,
+  }
+  const problems: string[] = []
+  closedSectionProblems("tasks", TASKS_CONFIG, tasks, { tasks }, problems)
+  closedSectionProblems("tasks", TASKS_CONFIG, { queue: { driver: "pg", table: "a-b", concurrency: 0 } }, {}, problems)
+  expect(problems).toEqual([
+    "tasks.cron is not an option",
+    "tasks.queue.topic is not an option",
+    'tasks.queue.name must be a queue name of a-z, 0-9, _ and - (got "Jobs")',
+    "tasks.http.path is not an option",
+    'tasks.http.token must be env("NAME"); a token in the config file ends up in the repository',
+    'tasks.runOnStart must be a list of task names (got "nightly")',
+    'tasks.queue.driver must be "db" (got "pg")',
+    'tasks.queue.table must be a table name of A-Z, a-z, 0-9 and _ (got "a-b")',
+    "tasks.queue.concurrency must be a whole number from 1 (got 0)",
+  ])
+})
+
+test("the dir keys are checked after the keys dir does not declare", () => {
+  const problems: string[] = []
+  closedSectionProblems("dir", DIR_CONFIG, { pages: ["app", "app"], layouts: " ", plugins: "p" }, {}, problems)
+  closedSectionProblems("dir", DIR_CONFIG, { pages: [] }, {}, problems)
+  expect(problems).toEqual([
+    "dir.plugins is not an option",
+    'dir.pages lists "app" twice',
+    'dir.layouts must be a folder name (got " ")',
+    "dir.pages must be a folder name or a non-empty array of folder names (got an array)",
+  ])
+})
+
+test("the site keys are checked in declaration order, the tenants last", () => {
+  const site = {
+    tenants: [{ hosts: ["B.com"], url: "b.com" }],
+    canonicalQuery: [""],
+    headDefaults: "yes",
+    env: "",
+    url: "example.com",
+    lang: "en",
+  }
+  const problems: string[] = []
+  closedSectionProblems("site", SITE_CONFIG, site, { site }, problems)
+  expect(problems).toEqual([
+    "site.lang is not an option",
+    'site.url "example.com" must be an origin such as "https://example.com" (app.baseURL adds the path)',
+    'site.env must be a non-empty string (got "")',
+    'site.headDefaults must be a boolean (got "yes")',
+    "site.canonicalQuery must be an array of query parameter names (got an array)",
+    'site.tenants[0].hosts[0] "B.com" must be a host name in lower case, without a port or wildcard',
+    'site.tenants[0].url "b.com" must be an origin such as "https://b.com"',
+  ])
+})
+
+test("the markdown keys are checked in declaration order and leave the keys they do not declare", () => {
+  const markdown = { wordsPerMinute: 0, headingLinks: "append", html: "yes", autolinks: 1, mermaid: true }
+  const problems: string[] = []
+  sectionProblems("markdown", MARKDOWN_CONFIG, markdown, { markdown }, problems)
+  expect(problems).toEqual([
+    'markdown.html must be a boolean (got "yes")',
+    "markdown.autolinks must be a boolean or { url?, www?, email? } (got 1)",
+    'markdown.headingLinks must be false, "prepend" or "wrap" (got "append")',
+    "markdown.wordsPerMinute must be a positive number (got 0)",
+  ])
+})
+
+test("a top-level key is checked by its own name when the config sets it", () => {
+  const problems: string[] = []
+  topLevelProblems("publicAssets", {}, problems)
+  topLevelProblems("publicAssets", { publicAssets: [{ dir: "assets", cache: true }] }, problems)
+  expect(problems).toEqual(["publicAssets must be an array of { dir, baseURL?, maxAge? }"])
+})
+
+test("the top-level scalars are checked by their own names", () => {
+  const config = {
+    cacheDir: "",
+    ssr: "streaming",
+    redirects: "redirects.txt",
+    ignore: ["", "dist/**"],
+    ignorePrefix: "",
+    agentRules: "yes",
+    appId: "My-App",
+    logLevel: "verbose",
+    rootDir: 1,
+  }
+  const problems: string[] = []
+  for (const name of Object.keys(config) as (keyof typeof config)[]) topLevelProblems(name, config, problems)
+  topLevelProblems("ignore", { ignore: "dist" }, problems)
+  expect(problems).toEqual([
+    'cacheDir must be a non-empty string (got "")',
+    'ssr must be true, false or "data-only" (got "streaming")',
+    'redirects must name a .json or .csv file (got "redirects.txt")',
+    'ignore entry "" is empty',
+    'ignorePrefix must be a non-empty string (got "")',
+    'agentRules must be a boolean (got "yes")',
+    'appId must be lower-case letters, digits and "-", starting with a letter (got "My-App")',
+    'logLevel must be one of "trace", "debug", "info", "warn", "error", "fatal", "silent" (got "verbose")',
+    'ignore must be an array of glob strings (got "dist")',
   ])
 })

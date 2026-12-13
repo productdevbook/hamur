@@ -1,9 +1,7 @@
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { suggest } from "../shared/suggest.ts"
-import { APP_ID_PATTERN } from "../shared/app-id.ts"
-import { siteOrigin, tenantHost } from "../shared/site.ts"
 import type { HamurHooks } from "../build/context.ts"
-import type { HamurConfig, HamurFutureFlags, StorageMount } from "./types.ts"
+import type { HamurConfig, StorageMount } from "./types.ts"
 import { importName } from "./imports.ts"
 import { realmProblem } from "../server/crypto/basic-auth.ts"
 import { ipRestrictionPlan, type IPRestrictionOptions } from "../server/ip-restriction.ts"
@@ -37,10 +35,7 @@ import {
   isRemovedSecret,
   isSecretOption,
   originOf,
-  quoted,
   show,
-  showJson,
-  switchObject,
 } from "./checks.ts"
 import {
   APP_CONFIG,
@@ -54,10 +49,12 @@ import {
   CSP_DIRECTIVES,
   DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
+  DIR_CONFIG,
   EXPERIMENTAL_CONFIG,
   FIREBASE_CONFIG,
+  FUTURE_CONFIG,
   GITLAB_PAGES_CONFIG,
-  LOG_LEVELS,
+  MARKDOWN_CONFIG,
   NODE_CONFIG,
   PRERENDER_CONFIG,
   PUBSUB_KEYS,
@@ -66,6 +63,9 @@ import {
   SERVICE_WORKER_CONFIG,
   SKEW_PROTECTION_CONFIG,
   sectionProblems,
+  SITE_CONFIG,
+  TASKS_CONFIG,
+  topLevelProblems,
   TYPESCRIPT_CONFIG,
 } from "./schema.ts"
 
@@ -268,129 +268,25 @@ export function mountShapeProblems(config: { storage?: unknown; devStorage?: unk
 const REMOVED_KEYS = [{ path: "build.target", message: "build.target was removed: Bun.build has no language level" }]
 
 /** The keys of `HamurConfig.future`; a flag comes in with its first reader. */
-const FUTURE_KEYS = [] as const satisfies readonly (keyof HamurFutureFlags)[]
+const FUTURE_KEYS = Object.keys(FUTURE_CONFIG) as (keyof typeof FUTURE_CONFIG)[]
 
 /** The keys of `HamurConfig.experimental`. */
 const EXPERIMENTAL_KEYS = Object.keys(EXPERIMENTAL_CONFIG) as (keyof typeof EXPERIMENTAL_CONFIG)[]
 
-const SITE_KEYS = ["url", "name", "description", "env", "indexable", "canonicalQuery", "headDefaults", "tenants"]
-const TENANT_KEYS = ["hosts", "url", "name", "indexable"]
-
-/** The origin a tenant `url` such as `b.com` was meant to be, for the example in its message. */
-function exampleOrigin(value: unknown): string {
-  if (typeof value !== "string") return "https://example.com"
-  try {
-    return new URL(`https://${value.replace(/^[a-z][a-z\d+.-]*:\/\//i, "")}`).origin
-  } catch {
-    return "https://example.com"
-  }
-}
-
-/** The problems of `site.tenants`. */
-function tenantProblems(tenants: unknown): string[] {
-  if (!Array.isArray(tenants)) return [`site.tenants must be an array (got ${showJson(tenants)})`]
-  const problems: string[] = []
-  const seen = new Set<string>()
-  const twice = new Set<string>()
-  tenants.forEach((tenant: unknown, index) => {
-    const at = `site.tenants[${index}]`
-    if (!isObject(tenant) || tenant.hosts === undefined || tenant.url === undefined) {
-      problems.push(`${at} must be an object with hosts and url (got ${showJson(tenant)})`)
-      return
-    }
-    for (const key of Object.keys(tenant))
-      if (!TENANT_KEYS.includes(key)) problems.push(`${at}.${key} is not an option`)
-    const { hosts } = tenant
-    if (!Array.isArray(hosts) || hosts.length === 0)
-      problems.push(`${at}.hosts must be a non-empty array of host names (got ${showJson(hosts)})`)
-    else
-      hosts.forEach((host: unknown, position) => {
-        const name = tenantHost(host)
-        if (name === undefined)
-          problems.push(
-            `${at}.hosts[${position}] ${show(host)} must be a host name in lower case, without a port or wildcard`,
-          )
-        else if (seen.has(name)) twice.add(name)
-        else seen.add(name)
-      })
-    if (siteOrigin(tenant.url) === undefined)
-      problems.push(`${at}.url ${show(tenant.url)} must be an origin such as "${exampleOrigin(tenant.url)}"`)
-    if (tenant.name !== undefined && !(typeof tenant.name === "string" && tenant.name !== ""))
-      problems.push(`${at}.name must be a non-empty string (got ${show(tenant.name)})`)
-    checkBoolean(`${at}.indexable`, tenant.indexable, problems)
-  })
-  for (const host of twice) problems.push(`site.tenants: host "${host}" is listed twice`)
-  return problems
-}
-
 /** The problems of `site`. */
 function siteProblems(config: HamurConfig): string[] {
   const problems: string[] = []
-  const site: unknown = (config as Record<string, unknown>).site
-  if (site !== undefined) {
-    if (!isObject(site)) problems.push(`site must be an object (got ${show(site)})`)
-    else {
-      for (const key of Object.keys(site)) if (!SITE_KEYS.includes(key)) problems.push(`site.${key} is not an option`)
-      if (site.url !== undefined && siteOrigin(site.url) === undefined)
-        problems.push(
-          `site.url ${show(site.url)} must be an origin such as "https://example.com" (app.baseURL adds the path)`,
-        )
-      for (const key of ["name", "description", "env"]) {
-        const value = site[key]
-        if (value !== undefined && !(typeof value === "string" && value !== ""))
-          problems.push(`site.${key} must be a non-empty string (got ${show(value)})`)
-      }
-      for (const key of ["indexable", "headDefaults"]) checkBoolean(`site.${key}`, site[key], problems)
-      const query = site.canonicalQuery
-      if (
-        query !== undefined &&
-        !(Array.isArray(query) && query.every((name) => typeof name === "string" && name !== ""))
-      )
-        problems.push(`site.canonicalQuery must be an array of query parameter names (got ${show(query)})`)
-      if (site.tenants !== undefined) problems.push(...tenantProblems(site.tenants))
-    }
-  }
+  closedSectionProblems("site", SITE_CONFIG, config.site, config as Record<string, unknown>, problems)
   return problems
 }
 
 const REDIRECT_STATUS = [301, 302, 303, 307, 308]
 
-const QUEUE_NAME = /^[a-z0-9][a-z0-9_-]*$/
-const BINDING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
-
 /** The keys `parseMarkdown` and the build read; later keys are checked by the items that build them. */
-function markdownProblems(value: unknown, problems: string[]): void {
+function markdownProblems(value: unknown, config: HamurConfig, problems: string[]): void {
   if (value === undefined) return
   if (!isObject(value)) return void problems.push(`markdown must be an object (got ${show(value)})`)
-  for (const key of ["html", "hardSoftBreaks", "underline", "latexMath", "wikiLinks", "contentHeading"])
-    checkBoolean(`markdown.${key}`, value[key], problems)
-  switchObject("markdown.autolinks", value.autolinks, ["url", "www", "email"], problems)
-  const links = value.headingLinks
-  if (links !== undefined && links !== false && links !== "prepend" && links !== "wrap")
-    problems.push(`markdown.headingLinks must be false, "prepend" or "wrap" (got ${show(links)})`)
-  const linkDepth = value.headingLinkDepth
-  if (
-    linkDepth !== undefined &&
-    !(Array.isArray(linkDepth) && linkDepth.every((n) => isInteger(n) && n >= 1 && n <= 6))
-  )
-    problems.push(`markdown.headingLinkDepth must be an array of heading depths from 1 to 6 (got ${show(linkDepth)})`)
-  const speed = value.wordsPerMinute
-  if (speed !== undefined && !(typeof speed === "number" && Number.isFinite(speed) && speed > 0))
-    problems.push(`markdown.wordsPerMinute must be a positive number (got ${show(speed)})`)
-  const external = value.externalLinks
-  if (external !== undefined && external !== false) {
-    if (!isObject(external))
-      problems.push(`markdown.externalLinks must be false or { target?, rel? } (got ${show(external)})`)
-    else {
-      if (external.target !== undefined && typeof external.target !== "string")
-        problems.push(`markdown.externalLinks.target must be a string (got ${show(external.target)})`)
-      if (
-        external.rel !== undefined &&
-        !(Array.isArray(external.rel) && external.rel.every((item) => typeof item === "string"))
-      )
-        problems.push(`markdown.externalLinks.rel must be an array of strings (got ${show(external.rel)})`)
-    }
-  }
+  sectionProblems("markdown", MARKDOWN_CONFIG, value, config as Record<string, unknown>, problems)
   for (const key of ["remarkPlugins", "rehypePlugins"]) {
     const entries = value[key]
     if (entries === undefined) continue
@@ -463,101 +359,6 @@ function highlightProblems(value: unknown, problems: string[]): void {
   }
 }
 
-const DB_QUEUE_KEYS = ["driver", "connection", "table", "concurrency", "maxAttempts"]
-
-/** `tasks.queue: { driver: "db", connection?, table?, concurrency?, maxAttempts? }`. */
-function validateDbQueue(queue: Record<string, unknown>, problems: string[]): void {
-  for (const key of Object.keys(queue))
-    if (!DB_QUEUE_KEYS.includes(key)) problems.push(`tasks.queue.${key} is not an option of the db driver`)
-  if (queue.driver !== "db") problems.push(`tasks.queue.driver must be "db" (got ${show(queue.driver)})`)
-  if (queue.connection !== undefined && !(typeof queue.connection === "string" && queue.connection !== ""))
-    problems.push(`tasks.queue.connection must be a connection name of db.connections (got ${show(queue.connection)})`)
-  if (queue.table !== undefined && !(typeof queue.table === "string" && BINDING_NAME.test(queue.table)))
-    problems.push(`tasks.queue.table must be a table name of A-Z, a-z, 0-9 and _ (got ${show(queue.table)})`)
-  for (const key of ["concurrency", "maxAttempts"]) {
-    const value = queue[key]
-    if (value !== undefined && !(typeof value === "number" && Number.isSafeInteger(value) && value >= 1))
-      problems.push(`tasks.queue.${key} must be a whole number from 1 (got ${show(value)})`)
-  }
-}
-
-function validateTasks(at: (path: string) => unknown, problems: string[]): void {
-  const tasks = at("tasks")
-  if (tasks === undefined) return
-  if (!isObject(tasks)) {
-    problems.push(`tasks must be an object { http?, runOnStart?, queue? } (got ${show(tasks)})`)
-    return
-  }
-  for (const key of Object.keys(tasks))
-    if (key !== "http" && key !== "runOnStart" && key !== "queue") problems.push(`tasks.${key} is not an option`)
-  const queue = tasks.queue
-  if (queue !== undefined && !isObject(queue))
-    problems.push(`tasks.queue must be an object { name, binding? } (got ${show(queue)})`)
-  if (isObject(queue) && queue.driver !== undefined) validateDbQueue(queue, problems)
-  else if (isObject(queue)) {
-    for (const key of Object.keys(queue))
-      if (key !== "name" && key !== "binding") problems.push(`tasks.queue.${key} is not an option`)
-    if (!(typeof queue.name === "string" && QUEUE_NAME.test(queue.name) && queue.name.length <= 63))
-      problems.push(`tasks.queue.name must be a queue name of a-z, 0-9, _ and - (got ${show(queue.name)})`)
-    if (queue.binding !== undefined && !(typeof queue.binding === "string" && BINDING_NAME.test(queue.binding))) {
-      problems.push(`tasks.queue.binding must be a binding name of A-Z, a-z, 0-9 and _ (got ${show(queue.binding)})`)
-    }
-  }
-  const http = tasks.http
-  if (http !== undefined) {
-    const token = isObject(http) ? http.token : undefined
-    if (isObject(http))
-      for (const key of Object.keys(http)) if (key !== "token") problems.push(`tasks.http.${key} is not an option`)
-    if (!isEnvRef(token) && !isRemovedSecret(token))
-      problems.push(`tasks.http.token must be env("NAME"); a token in the config file ends up in the repository`)
-  }
-  const runOnStart = tasks.runOnStart
-  if (
-    runOnStart !== undefined &&
-    !(Array.isArray(runOnStart) && runOnStart.every((name) => typeof name === "string"))
-  ) {
-    problems.push(`tasks.runOnStart must be a list of task names (got ${show(runOnStart)})`)
-  }
-}
-
-/** `dir`, folder names relative to `srcDir`. */
-function dirProblems(dir: unknown, problems: string[]): void {
-  if (dir === undefined) return
-  if (!isObject(dir))
-    return void problems.push(`dir must be an object { pages?, layouts?, middleware? } (got ${show(dir)})`)
-  const folder = (value: unknown) => typeof value === "string" && value.trim() !== ""
-  for (const key of Object.keys(dir))
-    if (!["pages", "layouts", "middleware"].includes(key)) problems.push(`dir.${key} is not an option`)
-  const pages = dir.pages
-  if (pages !== undefined) {
-    if (!(folder(pages) || (Array.isArray(pages) && pages.length > 0 && pages.every(folder))))
-      problems.push(`dir.pages must be a folder name or a non-empty array of folder names (got ${show(pages)})`)
-    else if (Array.isArray(pages)) {
-      const twice = pages.find((entry, index) => pages.indexOf(entry) !== index)
-      if (twice !== undefined) problems.push(`dir.pages lists ${JSON.stringify(twice)} twice`)
-    }
-  }
-  for (const key of ["layouts", "middleware"]) {
-    if (dir[key] !== undefined && !folder(dir[key]))
-      problems.push(`dir.${key} must be a folder name (got ${show(dir[key])})`)
-  }
-}
-
-/** Type and enum problems of the merged config, one line each. Defaults are valid, so a line always names a user value. */
-function ignoreProblems(ignore: unknown, prefix: unknown): string[] {
-  const problems: string[] = []
-  if (ignore !== undefined) {
-    if (!Array.isArray(ignore) || ignore.some((entry) => typeof entry !== "string"))
-      problems.push(`ignore must be an array of glob strings (got ${show(ignore)})`)
-    else
-      for (const entry of ignore)
-        if (entry === "" || entry === "!") problems.push(`ignore entry ${show(entry)} is empty`)
-  }
-  if (prefix !== undefined && !(typeof prefix === "string" && prefix !== ""))
-    problems.push(`ignorePrefix must be a non-empty string (got ${show(prefix)})`)
-  return problems
-}
-
 /** The first string of `modules`, as an entry or the module of a pair, with the import line to write in its place. */
 export function stringModuleProblem(modules: unknown): string | undefined {
   if (!Array.isArray(modules)) return undefined
@@ -569,6 +370,7 @@ export function stringModuleProblem(modules: unknown): string | undefined {
   return undefined
 }
 
+/** Type and enum problems of the merged config, one line each. Defaults are valid, so a line always names a user value. */
 export function validateConfig(config: HamurConfig): string[] {
   const problems: string[] = [
     ...removedImportKeyProblems(config),
@@ -586,10 +388,8 @@ export function validateConfig(config: HamurConfig): string[] {
   const at = (path: string): unknown =>
     path.split(".").reduce<unknown>((value, key) => (isObject(value) ? value[key] : undefined), config)
 
-  checkBoolean("agentRules", at("agentRules"), problems)
-  const ssr = at("ssr")
-  if (ssr !== undefined && typeof ssr !== "boolean" && ssr !== "data-only")
-    problems.push(`ssr must be true, false or "data-only" (got ${show(ssr)})`)
+  topLevelProblems("agentRules", config as Record<string, unknown>, problems)
+  topLevelProblems("ssr", config as Record<string, unknown>, problems)
   sectionProblems("build", BUILD_CONFIG, config.build, config as Record<string, unknown>, problems)
   sectionProblems("server", SERVER_CONFIG, config.server, config as Record<string, unknown>, problems)
   // the schema reaches the client entry, so the checks that need a src/server module stay here
@@ -602,10 +402,11 @@ export function validateConfig(config: HamurConfig): string[] {
   )
     problems.push("server.pubsub.url must be a redis:// or rediss:// URL")
   problems.push(...cacheConfigProblems(at("server.cache")))
-  dirProblems(at("dir"), problems)
-  const cacheDir = at("cacheDir")
-  if (cacheDir !== undefined && (typeof cacheDir !== "string" || cacheDir === ""))
-    problems.push(`cacheDir must be a non-empty string (got ${show(cacheDir)})`)
+  const dir = at("dir")
+  if (dir !== undefined && !isObject(dir))
+    problems.push(`dir must be an object { pages?, layouts?, middleware? } (got ${show(dir)})`)
+  else closedSectionProblems("dir", DIR_CONFIG, dir, config as Record<string, unknown>, problems)
+  topLevelProblems("cacheDir", config as Record<string, unknown>, problems)
 
   for (const key of ["storage", "devStorage"]) {
     const mounts = at(key)
@@ -627,15 +428,16 @@ export function validateConfig(config: HamurConfig): string[] {
   }
   problems.push(...mountShapeProblems({ storage: at("storage"), devStorage: at("devStorage") }))
 
-  const logLevel = at("logLevel")
-  if (logLevel !== undefined && !LOG_LEVELS.includes(logLevel as string))
-    problems.push(`logLevel must be one of ${quoted(LOG_LEVELS)} (got ${show(logLevel)})`)
+  topLevelProblems("logLevel", config as Record<string, unknown>, problems)
   const debug = at("debug")
   if (isObject(debug)) closedSectionProblems("debug", DEBUG_CONFIG, debug, config as Record<string, unknown>, problems)
   else if (debug !== undefined && typeof debug !== "boolean")
     problems.push(`debug must be a boolean or { hooks?, templates?, modules? } (got ${show(debug)})`)
   sectionProblems("devServer", DEV_SERVER_CONFIG, config.devServer, config as Record<string, unknown>, problems)
-  validateTasks(at, problems)
+  const tasks = at("tasks")
+  if (tasks !== undefined && !isObject(tasks))
+    problems.push(`tasks must be an object { http?, runOnStart?, queue? } (got ${show(tasks)})`)
+  else closedSectionProblems("tasks", TASKS_CONFIG, tasks, config as Record<string, unknown>, problems)
 
   const node = at("node")
   if (node !== undefined && !isObject(node)) problems.push(`node must be an object (got ${show(node)})`)
@@ -689,16 +491,14 @@ export function validateConfig(config: HamurConfig): string[] {
   sectionProblems("experimental", EXPERIMENTAL_CONFIG, config.experimental, config as Record<string, unknown>, problems)
   const future = at("future")
   if (future !== undefined && !isObject(future)) problems.push(`future must be an object (got ${show(future)})`)
-  else if (future) for (const key of FUTURE_KEYS) checkBoolean(`future.${key}`, at(`future.${key}`), problems)
+  sectionProblems("future", FUTURE_CONFIG, future, config as Record<string, unknown>, problems)
 
-  const appId = at("appId")
-  if (appId !== undefined && (typeof appId !== "string" || !APP_ID_PATTERN.test(appId)))
-    problems.push(`appId must be lower-case letters, digits and "-", starting with a letter (got ${show(appId)})`)
+  topLevelProblems("appId", config as Record<string, unknown>, problems)
 
   closedSectionProblems("react", REACT_CONFIG, config.react, config as Record<string, unknown>, problems)
   closedSectionProblems("typescript", TYPESCRIPT_CONFIG, config.typescript, config as Record<string, unknown>, problems)
 
-  markdownProblems(at("markdown"), problems)
+  markdownProblems(at("markdown"), config, problems)
   closedSectionProblems(
     "serviceWorker",
     SERVICE_WORKER_CONFIG,
@@ -728,24 +528,10 @@ export function validateConfig(config: HamurConfig): string[] {
         pagesFolderOf(at("srcDir"), at("dir.pages")),
       ),
     )
-  problems.push(...ignoreProblems(at("ignore"), at("ignorePrefix")))
-  const publicAssets = at("publicAssets")
-  if (
-    publicAssets !== undefined &&
-    !(
-      Array.isArray(publicAssets) &&
-      publicAssets.every(
-        (entry) =>
-          isObject(entry) &&
-          typeof entry.dir === "string" &&
-          Object.keys(entry).every((key) => key === "dir" || key === "baseURL" || key === "maxAge"),
-      )
-    )
-  )
-    problems.push("publicAssets must be an array of { dir, baseURL?, maxAge? }")
-  const redirects = at("redirects")
-  if (redirects !== undefined && !(typeof redirects === "string" && /\.(?:json|csv)$/.test(redirects)))
-    problems.push(`redirects must name a .json or .csv file (got ${show(redirects)})`)
+  topLevelProblems("ignore", config as Record<string, unknown>, problems)
+  topLevelProblems("ignorePrefix", config as Record<string, unknown>, problems)
+  topLevelProblems("publicAssets", config as Record<string, unknown>, problems)
+  topLevelProblems("redirects", config as Record<string, unknown>, problems)
   return problems
 }
 

@@ -71,6 +71,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     dom,
     dataOptions,
     cleanups,
+    state,
   } = host
   const primedKeys = new Set<string>()
 
@@ -94,7 +95,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
   function untilSettled(): Promise<void> {
     return new Promise((resolve) => {
       const check = () => {
-        if (!settled() && !host.destroyed) return
+        if (!settled() && !state.destroyed) return
         waiters.delete(check)
         resolve()
       }
@@ -112,7 +113,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     void untilSettled()
       .then(() => {
         ready?.()
-        return host.destroyed || host.errorPageRendered ? undefined : run()
+        return state.destroyed || state.errorPageRendered ? undefined : run()
       })
       .catch((error) => logClient("error", error))
     return Promise.resolve()
@@ -132,10 +133,10 @@ export function createRefresh(host: NavigatorHost): Refresh {
     primedKeys.clear()
     const url = pageURL()
     const match = matchPath(url.pathname)
-    const route = host.currentRoute
+    const route = state.currentRoute
     if (!match || !route) return false
     let chain = loaderChain(match.chain, route.meta)
-    const marked = host.markCount
+    const marked = state.markCount
     let kept = new Set<string>()
     let modules: Map<LazyRoute, PageModule>
     const keptOf = (records: LazyRoute[]) => {
@@ -146,7 +147,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
           if (!only.has(record.name)) out.add(record.name)
         } else if (
           askPage(modules.get(record), { currentUrl: url, nextUrl: url, defaultShouldRefresh: true }) === false &&
-          Object.hasOwn((host.shownPayload.data ?? {}) as object, record.name)
+          Object.hasOwn((state.shownPayload.data ?? {}) as object, record.name)
         )
           out.add(record.name)
       }
@@ -167,7 +168,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
       // A page with no load still renders again, so what its components read outside the payload (the locale) shows
       const startTime = now()
       pageHook("page:start", route, { refresh: true, action: "refresh", startTime })
-      if (!(await repaint(stale, { ...host.shownPayload }))) return false
+      if (!(await repaint(stale, { ...state.shownPayload }))) return false
       pageHook("page:finish", route, { refresh: true, action: "refresh", startTime, duration: now() - startTime })
       return true
     }
@@ -207,9 +208,9 @@ export function createRefresh(host: NavigatorHost): Refresh {
     pageHook("page:start", route, { refresh: true, action: "refresh", startTime })
     let data: DataResult
     const sent = now()
-    const sentMark = host.markCount
+    const sentMark = state.markCount
     try {
-      const held = (host.shownPayload.data ?? {}) as Record<string, unknown>
+      const held = (state.shownPayload.data ?? {}) as Record<string, unknown>
       data = fromFile
         ? await fetchData(payloadURL(baseURL, match.path), signal, fetcher, "no-store", readPart)
         : await localData(chain, url, route, kept, (name) => held[name], signal, context)
@@ -249,7 +250,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
       pageFailed(data.error)
       return false
     }
-    const previous = (host.shownPayload.data ?? {}) as Record<string, unknown>
+    const previous = (state.shownPayload.data ?? {}) as Record<string, unknown>
     const next = { ...data.data }
     for (const name of kept) {
       if (name in previous) next[name] = previous[name]
@@ -258,14 +259,14 @@ export function createRefresh(host: NavigatorHost): Refresh {
     const primed = !fromFile && data.async && Object.keys(data.async).length && app.asyncData ? data.async : undefined
     const hydration = {}
     if (primed) {
-      host.hydratingFor ??= hydration
+      state.hydratingFor ??= hydration
       app.asyncData!.restore(primed, sent)
       for (const key of Object.keys(primed)) primedKeys.add(key)
     }
     const { status } = data
     const deps = data.deps ?? {}
     const { urlReads } = data
-    const repainted = await repaint(stale, { ...host.shownPayload, data: next, status }, () => {
+    const repainted = await repaint(stale, { ...state.shownPayload, data: next, status }, () => {
       commitRoutes(chain, match.params, url.search, (name) => !kept.has(name), deps, marked, {
         data: next,
         ...(urlReads ? { urlReads } : {}),
@@ -300,9 +301,9 @@ export function createRefresh(host: NavigatorHost): Refresh {
 
   /** Marks the routes on screen with a matching dependency and re-runs them once no other page work runs. */
   function rerun(test: (dependency: string) => boolean): Promise<void> {
-    if (host.destroyed) return Promise.resolve()
+    if (state.destroyed) return Promise.resolve()
     dataCache.clear()
-    const busy = host.state.state !== "idle"
+    const busy = state.navigationState.state !== "idle"
     if (busy) laterTests.push(test)
     if (!markChanged(test) && !busy) return Promise.resolve()
     if (!isAutomatic()) rerunByUser = true
@@ -312,8 +313,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
   /** The marked routes of the chain on screen. */
   function markedOnScreen(): Set<string> {
     const names = new Set<string>()
-    if (host.destroyed || host.errorPageRendered) return names
-    for (const name of marks.keys()) if (name in host.shownDeps || name in host.shownLoads) names.add(name)
+    if (state.destroyed || state.errorPageRendered) return names
+    for (const name of marks.keys()) if (name in state.shownDeps || name in state.shownLoads) names.add(name)
     return names
   }
 
@@ -325,7 +326,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
   async function runMarked(): Promise<void> {
     for (;;) {
       await untilSettled()
-      if (!settled() && !host.destroyed) continue
+      if (!settled() && !state.destroyed) continue
       for (const test of laterTests.splice(0)) markChanged(test)
       const only = markedOnScreen()
       if (!only.size) {
@@ -333,17 +334,17 @@ export function createRefresh(host: NavigatorHost): Refresh {
         return
       }
       const id = nextId()
-      host.controller?.abort()
-      const current = (host.controller = new AbortController())
-      const stale = () => current.signal.aborted || id !== host.counter || host.destroyed
-      const marked = host.markCount
+      state.controller?.abort()
+      const current = (state.controller = new AbortController())
+      const stale = () => current.signal.aborted || id !== state.counter || state.destroyed
+      const marked = state.markCount
       const automatic = !rerunByUser
       rerunByUser = false
       setState({ state: "idle", revalidation: "loading" })
       try {
         await revalidate(stale, current.signal, only, automatic)
       } finally {
-        if (id === host.counter && host.state.revalidation) setState({ state: "idle" })
+        if (id === state.counter && state.navigationState.revalidation) setState({ state: "idle" })
       }
       // A run that was not interrupted ends its marks even when it failed: the error page or a document load replaced the page.
       if (!stale()) for (const name of only) if ((marks.get(name) ?? 0) <= marked) marks.delete(name)
@@ -352,18 +353,18 @@ export function createRefresh(host: NavigatorHost): Refresh {
 
   function refreshRun(target?: string | readonly string[] | HandlerReference, input?: unknown): Promise<void> {
     if (typeof target === "string" || typeof target === "function" || Array.isArray(target)) {
-      if (host.destroyed || host.errorPageRendered) return Promise.resolve()
+      if (state.destroyed || state.errorPageRendered) return Promise.resolve()
       const entries = whenSettled(() => refreshEntries(target as string | readonly string[] | HandlerReference, input))
       if (typeof target === "function") return entries
       const changed = [target as string | readonly string[]].flat().map(stringMatcher)
       return Promise.all([rerun((dependency) => changed.some((test) => test(dependency))), entries]).then(() => {})
     }
-    if (host.destroyed) return Promise.resolve()
-    if (host.errorPageRendered) {
+    if (state.destroyed) return Promise.resolve()
+    if (state.errorPageRendered) {
       dropAll()
       return Promise.resolve()
     }
-    if (host.state.state !== "idle") {
+    if (state.navigationState.state !== "idle") {
       dropAll()
       if (refreshAfterPage) return Promise.resolve()
       refreshAfterPage = true
@@ -385,17 +386,17 @@ export function createRefresh(host: NavigatorHost): Refresh {
     queueMicrotask(() => void (refreshOpen = false))
     refreshing = (async () => {
       const id = nextId()
-      host.controller?.abort()
-      const current = (host.controller = new AbortController())
-      const stale = () => current.signal.aborted || id !== host.counter
+      state.controller?.abort()
+      const current = (state.controller = new AbortController())
+      const stale = () => current.signal.aborted || id !== state.counter
       setState({ state: "idle", revalidation: "loading" })
       dropAll()
-      markDirty(++host.markCount)
+      markDirty(++state.markCount)
       let loaded = false
       try {
         loaded = (await revalidate(stale, current.signal, undefined, automatic)) && !stale()
       } finally {
-        if (id === host.counter && host.state.revalidation) setState({ state: "idle" })
+        if (id === state.counter && state.navigationState.revalidation) setState({ state: "idle" })
       }
       if (loaded) await refreshAsync()
     })().finally(() => {
@@ -410,7 +411,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
     listen("visibilitychange", () => {
       if (
         document.visibilityState === "hidden" ||
-        host.state.state !== "idle" ||
+        state.navigationState.state !== "idle" ||
         !isOnline() ||
         now() - focusedAt < focusWindow
       )
@@ -426,7 +427,8 @@ export function createRefresh(host: NavigatorHost): Refresh {
   }
   if (dom && dataOptions.refreshOnReconnect) {
     const onOnline = () => {
-      if (host.state.state === "idle") void automatically(refreshRun).catch((error) => logClient("error", error))
+      if (state.navigationState.state === "idle")
+        void automatically(refreshRun).catch((error) => logClient("error", error))
     }
     addEventListener("online", onOnline)
     cleanups.push(() => removeEventListener("online", onOnline))

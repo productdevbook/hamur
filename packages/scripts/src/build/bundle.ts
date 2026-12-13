@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
-import { DiagnosticError, addWatchFile, emitFile, useLogger, type HamurContext } from "hamur/kit"
+import { DiagnosticError, addWatchFile, diagnostic, emitFile, useLogger, type HamurContext } from "hamur/kit"
 import { bundleURLs, configuredScripts, type ResolvedScriptsOptions } from "../options.ts"
 import type { BundledScript, ScriptRegistryEntry } from "../types.ts"
 
@@ -214,7 +214,7 @@ export async function bundleScripts(
       if (!options.fallback)
         throw new DiagnosticError(
           "HAMUR_E6305",
-          `scripts.bundle ${JSON.stringify(url)}: could not download (${result.message})`,
+          diagnostic("HAMUR_E6305", { url: JSON.stringify(url), result: result.message }),
         )
       options.warn(`could not bundle ${url}: ${result.message}; the remote URL is used`)
       continue
@@ -223,7 +223,7 @@ export async function bundleScripts(
       if (!matchesIntegrity(pin, result.bytes))
         throw new DiagnosticError(
           "HAMUR_E6306",
-          `scripts.bundle ${JSON.stringify(url)}: the downloaded file does not match the integrity ${JSON.stringify(pin)}`,
+          diagnostic("HAMUR_E6306", { url: JSON.stringify(url), pin: JSON.stringify(pin) }),
         )
     }
     files.push(result.file)

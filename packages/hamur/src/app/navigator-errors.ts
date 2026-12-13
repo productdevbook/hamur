@@ -1,4 +1,4 @@
-import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
+import type { AdapterClientEntry, Payload, ResolvedRoute } from "../adapter/types.ts"
 import type { AppErrorSource } from "../shared/client-reports.ts"
 import { isReporting, logRenderFailure, markShown } from "./client-error.ts"
 import { logClient } from "./client-log.ts"
@@ -19,8 +19,9 @@ import {
   type RouteTable,
   type TableMatch,
 } from "./routes.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
-/** What the error page and route boundaries read of `createNavigator`'s closure: its state through getters, the state they write through setters. */
+/** What the error page and route boundaries read of `createNavigator`'s closure: the navigator state, which they read and write. */
 export interface ErrorsState {
   readonly app: NavigatorOptions["app"]
   readonly table: RouteTable
@@ -33,18 +34,7 @@ export interface ErrorsState {
   readonly initialError: NavigatorOptions["error"]
 
   readonly navigator: Navigator
-  readonly renders: number
-  readonly counter: number
-  readonly navigated: boolean
-  readonly updating: boolean
-  readonly resumePending: boolean
-  errorPage: NavigatorOptions["errorPage"]
-  interception: { owner: string; slot: string; tree: RenderTree; data: Record<string, unknown> } | undefined
-  currentRoute: ResolvedRoute | undefined
-  rendered: string
-  errorPageRendered: boolean
-  shownPayload: Payload
-  shownDuringUpdate: HamurError | undefined
+  readonly state: NavigatorState
 
   appPathname(url: URL): string
   syncHead(url: URL, loadHeads: HeadInput[], error?: boolean, files?: HeadInput): boolean
@@ -62,7 +52,7 @@ export interface ErrorsState {
   go(to: string, options: GoOptions, popstate: boolean): Promise<void>
 }
 
-export function createErrors(state: ErrorsState) {
+export function createErrors(context: ErrorsState) {
   const {
     app,
     table,
@@ -86,8 +76,9 @@ export function createErrors(state: ErrorsState) {
     pageURL,
     checkedTarget,
     go,
-  } = state
-  let errorValue = state.initialError
+    state,
+  } = context
+  let errorValue = context.initialError
   const errorListeners = new Set<() => void>()
 
   function setError(next: ErrorPageProps | undefined): void {
@@ -130,7 +121,7 @@ export function createErrors(state: ErrorsState) {
       },
       head: app.head,
       app,
-      navigator: state.navigator,
+      navigator: context.navigator,
       baseURL: contextBase,
       href: contextHref,
       root,
@@ -183,7 +174,7 @@ export function createErrors(state: ErrorsState) {
         payload: state.shownPayload,
         head: app.head,
         app,
-        navigator: state.navigator,
+        navigator: context.navigator,
         baseURL: contextBase,
         href: contextHref,
         root,

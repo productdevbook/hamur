@@ -293,10 +293,10 @@ function addRouteMiddleware(entry: { path: string; global: true }): void
 
 ### `addAppPlugin`
 
-Adds an app plugin file. It runs before the app's own plugins. `mode` limits it to `"client"` or `"server"`; the default is `"all"`.
+Adds an app plugin file. It runs before the app's own plugins. `mode` limits it to `"client"` or `"server"`; the default is `"all"`. `payload` lists the `app.modulePayload` keys the plugin reads in the browser: an island page's payload carries only these keys of the plugins that run there (and `authz`), so the rest of the module data stays on the server.
 
 ```ts
-function addAppPlugin(plugin: string | { src: string; mode?: "client" | "server" | "all" }): void
+function addAppPlugin(plugin: string | { src: string; mode?: "client" | "server" | "all"; payload?: string[] }): void
 ```
 
 ### `addServer`

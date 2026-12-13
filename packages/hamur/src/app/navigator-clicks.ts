@@ -11,6 +11,7 @@ import type { createPrefetch } from "./navigator-prefetch.ts"
 import type { GoOptions, Intercepted, NavigatorOptions } from "./navigator.ts"
 import { appRootOf, layoutName, toResolvedRoute, type LayoutMap, type LazyRoute, type TableMatch } from "./routes.ts"
 import { viewTransitionFromAttribute, VIEW_TRANSITION_ATTRIBUTE } from "./view-transition-option.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
 /** Runs `fn` in the next task, with no frame wait; a discrete event's priority does not follow it there. */
 function nextTask(fn: () => void): void {
@@ -23,7 +24,7 @@ function nextTask(fn: () => void): void {
   port2.postMessage(null)
 }
 
-/** What link clicks read of `createNavigator`'s closure: `routes`, `counter`, `navigations` and `destroyed` through getters. */
+/** What link clicks read of `createNavigator`'s closure: `routes`, `counter`, `navigations` and `destroyed` on the navigator state. */
 export interface ClicksState {
   readonly app: NavigatorOptions["app"]
   readonly origin: string
@@ -38,10 +39,7 @@ export interface ClicksState {
   readonly navigation: NavigatorOptions["navigation"]
   readonly hoverTimers: ReturnType<typeof createPrefetch>["hoverTimers"]
 
-  readonly routes: LazyRoute[]
-  readonly counter: number
-  readonly navigations: number
-  readonly destroyed: boolean
+  readonly state: NavigatorState
 
   anchorOf(event: Event): HTMLAnchorElement | undefined
   appLocation(): string
@@ -93,6 +91,7 @@ export function createClicks(parent: ClicksState) {
     loaderChain,
     heldModules,
     heldData,
+    state,
   } = parent
   let clickCounter = 0
   let clickPage = ""
@@ -105,7 +104,7 @@ export function createClicks(parent: ClicksState) {
     try {
       if (to.origin !== origin || hasReroute || reloadsOnNavigate(app)) return false
       const below = stripBase(to.pathname, baseURL)
-      if (below === undefined || (discovery && (discovery.routes !== parent.routes || discovery.unread(below))))
+      if (below === undefined || (discovery && (discovery.routes !== state.routes || discovery.unread(below))))
         return false
       if (hasRedirectRule(below, paths) || ruleRewrite(below, "", paths) !== undefined) return false
       const match = matchPath(to.pathname)
@@ -153,12 +152,12 @@ export function createClicks(parent: ClicksState) {
     })
     if (!decision.intercept) return false
     event.preventDefault()
-    let state = linkStateOf(anchor)
+    let linkState = linkStateOf(anchor)
     try {
-      checkedState(state)
+      checkedState(linkState)
     } catch (error) {
       logClient("error", error)
-      state = undefined
+      linkState = undefined
     }
     let mask: string | undefined
     try {
@@ -176,17 +175,17 @@ export function createClicks(parent: ClicksState) {
       ...(scrollValue === "false" ? { scroll: false } : {}),
       ...(linkBefore ? { linkBefore } : {}),
       ...(linkFlag(anchor, "data-hamur-keepfocus") ? { keepFocus: true } : {}),
-      ...(state ? { state } : {}),
+      ...(linkState ? { state: linkState } : {}),
       ...(linkViewTransition === undefined ? {} : { viewTransition: linkViewTransition }),
       ...(mask === undefined ? {} : { mask, unmaskOnReload: anchor.getAttribute("data-hamur-unmask") !== "false" }),
     }
     const begin = () => {
       if (!anchor.hasAttribute("data-hamur-trim")) return void go(decision.to, options, false)
-      const started = parent.counter
+      const started = state.counter
       void trimmedTarget(decision.to)
         .catch(() => decision.to)
         .then((to) => {
-          if (parent.counter === started) void go(to, options, false)
+          if (state.counter === started) void go(to, options, false)
         })
     }
     const target = new URL(decision.to, pageURL().href)
@@ -200,23 +199,23 @@ export function createClicks(parent: ClicksState) {
     const page = pageOf(target.href)
     clickPage = page
     const abandon = () => {
-      if (parent.destroyed || clickPage !== page) dropSharedPrefetches(page)
+      if (state.destroyed || clickPage !== page) dropSharedPrefetches(page)
     }
     if (
       options.mask === undefined &&
       !anchor.hasAttribute("data-hamur-trim") &&
       heldNavigation(new URL(decision.to, appLocation()), options.viewTransition)
     ) {
-      const seen = parent.navigations
+      const seen = state.navigations
       nextTask(() => {
-        if (parent.destroyed || click !== clickCounter) return abandon()
-        if (seen !== parent.navigations) return dropSharedPrefetches(page)
+        if (state.destroyed || click !== clickCounter) return abandon()
+        if (seen !== state.navigations) return dropSharedPrefetches(page)
         begin()
       })
       return true
     }
     void new Promise<void>((resolve) => requestAnimationFrame(() => void setTimeout(resolve, 0))).then(() => {
-      if (parent.destroyed || click !== clickCounter) return abandon()
+      if (state.destroyed || click !== clickCounter) return abandon()
       begin()
     })
     return true

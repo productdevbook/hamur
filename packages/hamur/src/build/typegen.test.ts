@@ -1056,6 +1056,14 @@ test("the Solid island project takes the JSX types of @solidjs/web, which has th
   expect(project.compilerOptions.jsxImportSource).toBe("@solidjs/web")
 })
 
+test("the island project includes shared/, where the app project's ambient declarations live", async () => {
+  const app = await typegenApp(solidAdapter, ISLANDS)
+  const project = (await Bun.file(join(app.root, ".hamur/tsconfig.islands-solid.json")).json()) as {
+    include: string[]
+  }
+  expect(project.include).toContain("../shared")
+})
+
 test("isSolutionTsconfig: a root that lists no files of its own", () => {
   expect(isSolutionTsconfig(`{ "files": [], "include": [], "references": [] }`)).toBe(true)
   expect(isSolutionTsconfig(`{\n  "files": [\n  ],\n  "references": []\n}`)).toBe(true)

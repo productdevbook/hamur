@@ -6,7 +6,7 @@ import type { asyncDataKeys } from "./async-data.ts"
 import type { logClient } from "./client-log.ts"
 import type { logRenderFailure, logShownError } from "./client-error.ts"
 import type { DataResult, fetchData, Fetcher, isPrerenderedData, PartReader, payloadURL } from "./data.ts"
-import type { HamurError, toPageError } from "./error.ts"
+import type { toPageError } from "./error.ts"
 import type { ClientFeatures } from "./features.ts"
 import type { HeadInput } from "./head.ts"
 import type { PageHookInfo } from "./hooks.ts"
@@ -14,7 +14,7 @@ import type { LoaderCacheEntry } from "./loader-cache.ts"
 import type { createHref, RouteLocation } from "./location.ts"
 import type { MiddlewareRecord, runMiddleware } from "./middleware.ts"
 import type { Navigation } from "./navigation.ts"
-import type { EntryState, EntryType } from "./navigator-history.ts"
+import type { EntryState } from "./navigator-history.ts"
 import type {
   Attempt,
   DataCacheOptions,
@@ -50,13 +50,14 @@ import type {
   toResolvedRoute,
 } from "./routes.ts"
 import type { UrlReads } from "./url-reads.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
 export type { EntryState } from "./navigator-history.ts"
 export type { Attempt, GoOptions, Intercepted, PendingStart } from "./navigator.ts"
 
 /**
- * What a part of the navigator in a chunk of its own (`app/navigator-*.ts`) reads of `createNavigator`'s closure: its
- * state through getters and setters, and its functions. The parts import nothing from the base at run time, so loading
+ * What a part of the navigator in a chunk of its own (`app/navigator-*.ts`) reads of `createNavigator`'s closure: the
+ * navigator state, and its functions. The parts import nothing from the base at run time, so loading
  * one leaves the base chunks as they are.
  */
 export interface NavigatorHost {
@@ -89,27 +90,7 @@ export interface NavigatorHost {
   readonly waiters: Set<() => void>
   readonly dataCache: { clear(): void }
 
-  readonly counter: number
-  readonly destroyed: boolean
-  readonly errorPageRendered: boolean
-  readonly state: NavigationState
-  readonly shownDeps: Record<string, string[]>
-  readonly shownLoads: Record<string, string>
-  readonly loadedPage: string
-  currentRoute: ResolvedRoute | undefined
-  shownPayload: Payload
-  markCount: number
-  controller: AbortController | undefined
-  hydratingFor: number | object | undefined
-  rendered: string
-  interception: { owner: string; slot: string; tree: RenderTree; data: Record<string, unknown> } | undefined
-  shownDuringUpdate: HamurError | undefined
-  key: string
-  index: number
-  entryType: EntryType
-  navigated: boolean
-  attempt: Attempt | undefined
-  unloading: boolean
+  readonly state: NavigatorState
 
   now(): number
   logClient: typeof logClient

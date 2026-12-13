@@ -4,18 +4,21 @@ import type { IslandLibraryName } from "../app/island.ts"
 import type { PageTransition } from "../app/transition.ts"
 import { isViewTransitionType, type ViewTransitionOption } from "../app/view-transition-option.ts"
 import type { LogLevel } from "../log/logger.ts"
+import type { MarkdownOptions } from "../markdown/options.ts"
 import type { CacheProfile } from "../server/cache-profile.ts"
 import type { CacheDefaults } from "../server/cache.ts"
 import type { OpenAPIConfig } from "../server/openapi.ts"
 import type { Secret } from "../server/storage/secrets.ts"
+import type { TaskName } from "../server/task.ts"
+import { APP_ID_PATTERN } from "../shared/app-id.ts"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
 import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
-import { isEnvRef } from "../shared/env-ref.ts"
+import { isEnvRef, type EnvRef } from "../shared/env-ref.ts"
 import { isHydrationMismatchMode, type HydrationMismatchMode } from "../shared/hydration.ts"
 import type { WebAppManifest } from "../shared/manifest.ts"
 import { cdnURLError, cdnURLOf, originError } from "../shared/public-url.ts"
 import { routeRulePatternProblem } from "../shared/route-rules.ts"
-import { siteOrigin } from "../shared/site.ts"
+import { siteOrigin, tenantHost, type SiteBase, type SiteInput } from "../shared/site.ts"
 import { TRAILING_SLASH } from "../shared/url.ts"
 import {
   allowedHostsProblems,
@@ -45,6 +48,7 @@ import type {
   ConfigHead,
   CssModulesConfig,
   CssModulesOptions,
+  DbTaskQueue,
   DevServerHandler,
   DevServerHttps,
   ImportProtectionConfig,
@@ -54,11 +58,13 @@ import type {
   NetlifyPlatformConfig,
   OpenApiSource,
   OtlpConfig,
+  PlatformTaskQueue,
   PubsubConfig,
   RequestLogConfig,
   ResolvedCsp,
   SourcemapSides,
   SpeculationRules,
+  StorageMount,
   TracingConfig,
   VercelFunctionsConfig,
   VercelPlatformConfig,
@@ -2241,3 +2247,317 @@ export const FIREBASE_CONFIG = {
     },
   }),
 } as const
+
+const QUEUE_NAME = /^[a-z0-9][a-z0-9_-]*$/
+const BINDING_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
+const DB_QUEUE_KEYS = ["driver", "connection", "table", "concurrency", "maxAttempts"]
+
+/** `tasks.queue: { driver: "db", connection?, table?, concurrency?, maxAttempts? }`. */
+function validateDbQueue(queue: Record<string, unknown>, problems: string[]): void {
+  for (const key of Object.keys(queue))
+    if (!DB_QUEUE_KEYS.includes(key)) problems.push(`tasks.queue.${key} is not an option of the db driver`)
+  if (queue.driver !== "db") problems.push(`tasks.queue.driver must be "db" (got ${show(queue.driver)})`)
+  if (queue.connection !== undefined && !(typeof queue.connection === "string" && queue.connection !== ""))
+    problems.push(`tasks.queue.connection must be a connection name of db.connections (got ${show(queue.connection)})`)
+  if (queue.table !== undefined && !(typeof queue.table === "string" && BINDING_NAME.test(queue.table)))
+    problems.push(`tasks.queue.table must be a table name of A-Z, a-z, 0-9 and _ (got ${show(queue.table)})`)
+  for (const key of ["concurrency", "maxAttempts"]) {
+    const value = queue[key]
+    if (value !== undefined && !(typeof value === "number" && Number.isSafeInteger(value) && value >= 1))
+      problems.push(`tasks.queue.${key} must be a whole number from 1 (got ${show(value)})`)
+  }
+}
+
+/** The `tasks` section. */
+export const TASKS_CONFIG = {
+  /** The task queue of `enqueue` on cloudflare (`binding` the producer, default `TASKS_QUEUE`) and vercel (`name` the topic); `{ driver: "db" }` on bun and node. */
+  queue: /* @__PURE__ */ key<PlatformTaskQueue | DbTaskQueue>({
+    optional: true,
+    check(value, path, problems) {
+      if (!isObject(value))
+        return void problems.push(`${path} must be an object { name, binding? } (got ${show(value)})`)
+      if (value.driver !== undefined) return void validateDbQueue(value, problems)
+      for (const name of Object.keys(value))
+        if (name !== "name" && name !== "binding") problems.push(`${path}.${name} is not an option`)
+      if (!(typeof value.name === "string" && QUEUE_NAME.test(value.name) && value.name.length <= 63))
+        problems.push(`${path}.name must be a queue name of a-z, 0-9, _ and - (got ${show(value.name)})`)
+      if (value.binding !== undefined && !(typeof value.binding === "string" && BINDING_NAME.test(value.binding)))
+        problems.push(`${path}.binding must be a binding name of A-Z, a-z, 0-9 and _ (got ${show(value.binding)})`)
+    },
+  }),
+  /** Off by default; the token is never a literal in the config file. */
+  http: /* @__PURE__ */ key<{ token: EnvRef<string> }>({
+    optional: true,
+    check(value, path, problems) {
+      const token = isObject(value) ? value.token : undefined
+      if (isObject(value))
+        for (const name of Object.keys(value)) if (name !== "token") problems.push(`${path}.${name} is not an option`)
+      if (!isEnvRef(token) && !isRemovedSecret(token))
+        problems.push(`${path}.token must be env("NAME"); a token in the config file ends up in the repository`)
+    },
+  }),
+  /** Run once, in order, after the server plugins (default `[]`). */
+  runOnStart: /* @__PURE__ */ key<TaskName[], string[]>({
+    default: [],
+    check(value, path, problems) {
+      if (!(Array.isArray(value) && value.every((name) => typeof name === "string")))
+        problems.push(`${path} must be a list of task names (got ${show(value)})`)
+    },
+  }),
+} as const
+
+const isFolder = (value: unknown): boolean => typeof value === "string" && value.trim() !== ""
+
+function folderKey(fallback: string): ConfigKey<string, string, false> {
+  return key<string>({
+    default: fallback,
+    check(value, path, problems) {
+      if (!isFolder(value)) problems.push(`${path} must be a folder name (got ${show(value)})`)
+    },
+  })
+}
+
+/** The `dir` section, folder names relative to `srcDir`. */
+export const DIR_CONFIG = {
+  pages: /* @__PURE__ */ key<string | string[], string[]>({
+    default: "pages",
+    check(value, path, problems) {
+      if (!(isFolder(value) || (Array.isArray(value) && value.length > 0 && value.every(isFolder))))
+        problems.push(`${path} must be a folder name or a non-empty array of folder names (got ${show(value)})`)
+      else if (Array.isArray(value)) {
+        const twice = value.find((entry, index) => value.indexOf(entry) !== index)
+        if (twice !== undefined) problems.push(`${path} lists ${JSON.stringify(twice)} twice`)
+      }
+    },
+  }),
+  layouts: /* @__PURE__ */ folderKey("layouts"),
+  middleware: /* @__PURE__ */ folderKey("middleware"),
+} as const
+
+const TENANT_KEYS = ["hosts", "url", "name", "indexable"]
+
+/** The origin a tenant `url` such as `b.com` was meant to be, for the example in its message. */
+function exampleOrigin(value: unknown): string {
+  if (typeof value !== "string") return "https://example.com"
+  try {
+    return new URL(`https://${value.replace(/^[a-z][a-z\d+.-]*:\/\//i, "")}`).origin
+  } catch {
+    return "https://example.com"
+  }
+}
+
+/** The problems of `site.tenants`. */
+function tenantProblems(tenants: unknown): string[] {
+  if (!Array.isArray(tenants)) return [`site.tenants must be an array (got ${showJson(tenants)})`]
+  const problems: string[] = []
+  const seen = new Set<string>()
+  const twice = new Set<string>()
+  tenants.forEach((tenant: unknown, index) => {
+    const at = `site.tenants[${index}]`
+    if (!isObject(tenant) || tenant.hosts === undefined || tenant.url === undefined) {
+      problems.push(`${at} must be an object with hosts and url (got ${showJson(tenant)})`)
+      return
+    }
+    for (const key of Object.keys(tenant))
+      if (!TENANT_KEYS.includes(key)) problems.push(`${at}.${key} is not an option`)
+    const { hosts } = tenant
+    if (!Array.isArray(hosts) || hosts.length === 0)
+      problems.push(`${at}.hosts must be a non-empty array of host names (got ${showJson(hosts)})`)
+    else
+      hosts.forEach((host: unknown, position) => {
+        const name = tenantHost(host)
+        if (name === undefined)
+          problems.push(
+            `${at}.hosts[${position}] ${show(host)} must be a host name in lower case, without a port or wildcard`,
+          )
+        else if (seen.has(name)) twice.add(name)
+        else seen.add(name)
+      })
+    if (siteOrigin(tenant.url) === undefined)
+      problems.push(`${at}.url ${show(tenant.url)} must be an origin such as "${exampleOrigin(tenant.url)}"`)
+    if (tenant.name !== undefined && !(typeof tenant.name === "string" && tenant.name !== ""))
+      problems.push(`${at}.name must be a non-empty string (got ${show(tenant.name)})`)
+    checkBoolean(`${at}.indexable`, tenant.indexable, problems)
+  })
+  for (const host of twice) problems.push(`site.tenants: host "${host}" is listed twice`)
+  return problems
+}
+
+const nonEmptyString: Check = (value, path, problems) => {
+  if (!(typeof value === "string" && value !== ""))
+    problems.push(`${path} must be a non-empty string (got ${show(value)})`)
+}
+
+const booleanCheck: Check = (value, path, problems) => checkBoolean(path, value, problems)
+
+/** The `site` section. */
+export const SITE_CONFIG = {
+  url: /* @__PURE__ */ key<SiteInput["url"], SiteBase["url"]>({
+    optional: true,
+    check(value, path, problems) {
+      if (siteOrigin(value) === undefined)
+        problems.push(
+          `${path} ${show(value)} must be an origin such as "https://example.com" (app.baseURL adds the path)`,
+        )
+    },
+  }),
+  name: /* @__PURE__ */ key<SiteInput["name"], SiteBase["name"]>({ optional: true, check: nonEmptyString }),
+  description: /* @__PURE__ */ key<SiteInput["description"], SiteBase["description"]>({
+    optional: true,
+    check: nonEmptyString,
+  }),
+  env: /* @__PURE__ */ key<SiteInput["env"], SiteBase["env"]>({ check: nonEmptyString }),
+  indexable: /* @__PURE__ */ key<SiteInput["indexable"], SiteBase["indexable"]>({
+    optional: true,
+    check: booleanCheck,
+  }),
+  headDefaults: /* @__PURE__ */ key<SiteInput["headDefaults"], SiteBase["headDefaults"]>({ check: booleanCheck }),
+  canonicalQuery: /* @__PURE__ */ key<SiteInput["canonicalQuery"], SiteBase["canonicalQuery"]>({
+    check(value, path, problems) {
+      if (!(Array.isArray(value) && value.every((name) => typeof name === "string" && name !== "")))
+        problems.push(`${path} must be an array of query parameter names (got ${show(value)})`)
+    },
+  }),
+  tenants: /* @__PURE__ */ key<SiteInput["tenants"], SiteBase["tenants"]>({
+    optional: true,
+    check: (value, _path, problems) => void problems.push(...tenantProblems(value)),
+  }),
+} as const
+
+/** The `future` section, one boolean per default the next major changes; a flag comes in with its first reader. */
+export const FUTURE_CONFIG = {} as const
+
+function markdownKey<K extends keyof MarkdownOptions>(
+  check?: Check,
+): ConfigKey<MarkdownOptions[K], MarkdownOptions[K], true> {
+  return key<MarkdownOptions[K]>({ optional: true, check })
+}
+
+/** The `markdown` section. */
+export const MARKDOWN_CONFIG = {
+  html: /* @__PURE__ */ markdownKey<"html">(booleanCheck),
+  hardSoftBreaks: /* @__PURE__ */ markdownKey<"hardSoftBreaks">(booleanCheck),
+  underline: /* @__PURE__ */ markdownKey<"underline">(booleanCheck),
+  latexMath: /* @__PURE__ */ markdownKey<"latexMath">(booleanCheck),
+  wikiLinks: /* @__PURE__ */ markdownKey<"wikiLinks">(booleanCheck),
+  contentHeading: /* @__PURE__ */ markdownKey<"contentHeading">(booleanCheck),
+  autolinks: /* @__PURE__ */ markdownKey<"autolinks">(
+    (value, path, problems) => void switchObject(path, value, ["url", "www", "email"], problems),
+  ),
+  headingLinks: /* @__PURE__ */ markdownKey<"headingLinks">((value, path, problems) => {
+    if (value !== false && value !== "prepend" && value !== "wrap")
+      problems.push(`${path} must be false, "prepend" or "wrap" (got ${show(value)})`)
+  }),
+  headingLinkDepth: /* @__PURE__ */ markdownKey<"headingLinkDepth">((value, path, problems) => {
+    if (!(Array.isArray(value) && value.every((n) => isInteger(n) && n >= 1 && n <= 6)))
+      problems.push(`${path} must be an array of heading depths from 1 to 6 (got ${show(value)})`)
+  }),
+  wordsPerMinute: /* @__PURE__ */ markdownKey<"wordsPerMinute">((value, path, problems) => {
+    if (!(typeof value === "number" && Number.isFinite(value) && value > 0))
+      problems.push(`${path} must be a positive number (got ${show(value)})`)
+  }),
+  externalLinks: /* @__PURE__ */ markdownKey<"externalLinks">((value, path, problems) => {
+    if (value === false) return
+    if (!isObject(value)) return void problems.push(`${path} must be false or { target?, rel? } (got ${show(value)})`)
+    if (value.target !== undefined && typeof value.target !== "string")
+      problems.push(`${path}.target must be a string (got ${show(value.target)})`)
+    if (value.rel !== undefined && !(Array.isArray(value.rel) && value.rel.every((item) => typeof item === "string")))
+      problems.push(`${path}.rel must be an array of strings (got ${show(value.rel)})`)
+  }),
+  remarkPlugins: /* @__PURE__ */ markdownKey<"remarkPlugins">(),
+  rehypePlugins: /* @__PURE__ */ markdownKey<"rehypePlugins">(),
+  highlight: /* @__PURE__ */ markdownKey<"highlight">(),
+  toc: /* @__PURE__ */ markdownKey<"toc">(),
+} as const
+
+/** The top-level keys that are not a section. */
+export const TOP_LEVEL_CONFIG = {
+  rootDir: /* @__PURE__ */ key<string>({}),
+  srcDir: /* @__PURE__ */ key<string>({}),
+  serverDir: /* @__PURE__ */ key<string>({}),
+  publicDir: /* @__PURE__ */ key<string>({}),
+  /** More public directories, each an `addPublicAssets` call made for the app; `dir` is from `rootDir`, `maxAge` seconds make the files immutable. */
+  publicAssets: /* @__PURE__ */ key<Array<{ dir: string; baseURL?: string; maxAge?: number }>>({
+    default: [],
+    check(value, path, problems) {
+      if (!(
+        Array.isArray(value) &&
+        value.every(
+          (entry) =>
+            isObject(entry) &&
+            typeof entry.dir === "string" &&
+            Object.keys(entry).every((name) => name === "dir" || name === "baseURL" || name === "maxAge"),
+        )
+      ))
+        problems.push(`${path} must be an array of { dir, baseURL?, maxAge? }`)
+    },
+  }),
+  buildDir: /* @__PURE__ */ key<string>({}),
+  outputDir: /* @__PURE__ */ key<string>({}),
+  /** The cache directory, `<cacheDir>/build/` for the build cache and `<cacheDir>/<name>/` for a module; default `node_modules/.cache/hamur`. */
+  cacheDir: /* @__PURE__ */ key<string>({ check: nonEmptyString }),
+  /** `false` makes the app a SPA; `"data-only"` renders layouts and runs the loads on the server, the pages in the browser. */
+  ssr: /* @__PURE__ */ key<boolean | "data-only">({
+    default: true,
+    check(value, path, problems) {
+      if (typeof value !== "boolean" && value !== "data-only")
+        problems.push(`${path} must be true, false or "data-only" (got ${show(value)})`)
+    },
+  }),
+  /** A `.json` or `.csv` file of exact-path redirects, a path from `rootDir`, answered before every route rule. */
+  redirects: /* @__PURE__ */ key<string>({
+    optional: true,
+    check(value, path, problems) {
+      if (!(typeof value === "string" && /\.(?:json|csv)$/.test(value)))
+        problems.push(`${path} must name a .json or .csv file (got ${show(value)})`)
+    },
+  }),
+  /** Globs from `rootDir` (`**`, `*`, `?`, `{a,b}`, `!` negation) that the scans and the dev watcher skip. */
+  ignore: /* @__PURE__ */ key<string[]>({
+    default: [],
+    check(value, path, problems) {
+      if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string"))
+        problems.push(`${path} must be an array of glob strings (got ${show(value)})`)
+      else
+        for (const entry of value)
+          if (entry === "" || entry === "!") problems.push(`${path} entry ${show(entry)} is empty`)
+    },
+  }),
+  /** The file-name prefix the scans skip; the reserved `_error`, `_not-found`, `_pending`, `_template` and `_meta` stay read. */
+  ignorePrefix: /* @__PURE__ */ key<string>({ default: "_", check: nonEmptyString }),
+  /** `false` makes `hamur agents` and the `hamur upgrade` step leave `AGENTS.md` as it is; default `true`. */
+  agentRules: /* @__PURE__ */ flag(true),
+  storage: /* @__PURE__ */ key<Record<string, StorageMount>>({ default: {} }),
+  /** Mounts that replace the named `storage` mounts under `hamur dev` and in the prerender. */
+  devStorage: /* @__PURE__ */ key<Record<string, StorageMount>>({ default: {} }),
+  /** A cron expression (UTC) to a task name or a list of them, run in list order. */
+  scheduledTasks: /* @__PURE__ */ key<Record<string, TaskName | TaskName[]>, Record<string, string | string[]>>({
+    default: {},
+  }),
+  /** The app id, default `"hamur"`: the prefix of the payload script, the default `app.rootId`, the `window` globals, the `sessionStorage` keys, the history key fields and the chunk specifiers, so several apps share one page. */
+  appId: /* @__PURE__ */ key<string>({
+    default: "hamur",
+    check(value, path, problems) {
+      if (typeof value !== "string" || !APP_ID_PATTERN.test(value))
+        problems.push(`${path} must be lower-case letters, digits and "-", starting with a letter (got ${show(value)})`)
+    },
+  }),
+  /** The level of the build logger; `--log-level` and `HAMUR_LOG_LEVEL` win over it. The app's logger is `server.logLevel`. */
+  logLevel: /* @__PURE__ */ key<LogLevel | "silent">({
+    default: "info",
+    check(value, path, problems) {
+      if (!LOG_LEVELS.includes(value as string))
+        problems.push(`${path} must be one of ${quoted(LOG_LEVELS)} (got ${show(value)})`)
+    },
+  }),
+} as const
+
+/** The problems of the top-level key `name` when `config` sets it. */
+export function topLevelProblems(
+  name: keyof typeof TOP_LEVEL_CONFIG,
+  config: Readonly<Record<string, unknown>>,
+  problems: string[],
+): void {
+  const value = config[name]
+  if (value !== undefined) TOP_LEVEL_CONFIG[name].check?.(value, name, problems, config)
+}

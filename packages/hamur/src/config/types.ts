@@ -12,8 +12,10 @@ import type {
   CSP_MODES,
   DEBUG_CONFIG,
   DEV_SERVER_CONFIG,
+  DIR_CONFIG,
   EXPERIMENTAL_CONFIG,
   FIREBASE_CONFIG,
+  FUTURE_CONFIG,
   GITLAB_PAGES_CONFIG,
   LOCALS_CONVENTIONS,
   NETLIFY_CONFIG,
@@ -21,22 +23,21 @@ import type {
   PRERENDER_CONFIG,
   REACT_CONFIG,
   SERVICE_WORKER_CONFIG,
+  SITE_CONFIG,
   SKEW_PROTECTION_CONFIG,
   SOURCEMAP_MODES,
   SERVER_CONFIG,
   SRI_ALGORITHMS,
+  TASKS_CONFIG,
+  TOP_LEVEL_CONFIG,
   TYPESCRIPT_CONFIG,
   VERCEL_CONFIG,
 } from "./schema.ts"
 import type { HamurContext, HamurHooks } from "../build/context.ts"
 import type { HamurModule } from "../kit/module.ts"
-import type { LogLevel } from "../log/logger.ts"
 import type { MarkdownOptions } from "../markdown/options.ts"
 import type { Secret } from "../server/storage/secrets.ts"
-import type { EnvRef } from "../shared/env-ref.ts"
-import type { TaskName } from "../server/task.ts"
 import type { RouteRule, RouteRuleTable } from "../shared/route-rules.ts"
-import type { SiteBase, SiteInput } from "../shared/site.ts"
 
 export type { HeadInput }
 export type { GraphQLConfig, ResolvedGraphQLConfig }
@@ -159,7 +160,7 @@ export type HooksInput = { [K in keyof HamurHooks]?: HamurHooks[K] }
 
 /** The adapters that ship with Hamur; any other string is a third-party `@hamur/adapter-<id>` adapter. */
 /** The future flags, one boolean per default the next major changes; each flag names the major that makes it the default. No flag has a reader yet. */
-export interface HamurFutureFlags {}
+export interface HamurFutureFlags extends ConfigInput<typeof FUTURE_CONFIG> {}
 
 export type FrameworkId = "react" | "vue" | "preact" | "svelte" | "solid" | "html" | "angular" | "qwik" | (string & {})
 
@@ -300,14 +301,7 @@ export type HamurConfigBlock = Omit<
   "rootDir" | "extends" | "dev" | "$development" | "$production" | "$test" | "$env"
 >
 
-export interface TasksConfig {
-  /** Off by default; the token is never a literal in the config file. */
-  http?: { token: EnvRef<string> }
-  /** Run once, in order, after the server plugins (default `[]`). */
-  runOnStart?: TaskName[]
-  /** The task queue of `enqueue` on cloudflare (`binding` the producer, default `TASKS_QUEUE`) and vercel (`name` the topic); `{ driver: "db" }` on bun and node. */
-  queue?: PlatformTaskQueue | DbTaskQueue
-}
+export interface TasksConfig extends ConfigInput<typeof TASKS_CONFIG> {}
 
 /** Cloudflare Queues or Vercel Queues. */
 export interface PlatformTaskQueue {
@@ -334,7 +328,7 @@ export interface OpenApiSource {
   baseURL: string
 }
 
-export interface HamurConfig extends ModuleOptionsConfig {
+export interface HamurConfig extends ModuleOptionsConfig, ConfigInput<typeof TOP_LEVEL_CONFIG> {
   /** Applied under `hamur dev`. */
   $development?: HamurConfigBlock
   /** Applied under every command but `dev`. */
@@ -343,39 +337,16 @@ export interface HamurConfig extends ModuleOptionsConfig {
   $test?: HamurConfigBlock
   /** Applied by mode: `$env.staging` with `--mode staging`. */
   $env?: Record<string, HamurConfigBlock>
-  rootDir?: string
-  srcDir?: string
   /** The pages and layouts folders the scan reads, relative to `srcDir`; `pages` may list several. `middleware` is the folder `hamur add middleware` writes into; nothing scans it. */
-  dir?: { pages?: string | string[]; layouts?: string; middleware?: string }
-  serverDir?: string
-  publicDir?: string
-  /** More public directories, each an `addPublicAssets` call made for the app; `dir` is from `rootDir`, `maxAge` seconds make the files immutable. */
-  publicAssets?: Array<{ dir: string; baseURL?: string; maxAge?: number }>
-  buildDir?: string
-  outputDir?: string
-  /** The cache directory, `<cacheDir>/build/` for the build cache and `<cacheDir>/<name>/` for a module; default `node_modules/.cache/hamur`. */
-  cacheDir?: string
+  dir?: ConfigInput<typeof DIR_CONFIG>
   framework?: FrameworkId
-  /** `false` makes the app a SPA; `"data-only"` renders layouts and runs the loads on the server, the pages in the browser. */
-  ssr?: boolean | "data-only"
   dev?: boolean
   app?: ConfigInput<typeof APP_CONFIG>
   /** The site's URL, name, description and deploy environment. */
-  site?: SiteInput
+  site?: ConfigInput<typeof SITE_CONFIG>
   runtimeConfig?: { public?: Record<string, unknown>; [key: string]: unknown }
   routeRules?: RouteRuleTable
-  /** A `.json` or `.csv` file of exact-path redirects, a path from `rootDir`, answered before every route rule. */
-  redirects?: string
   modules?: ModuleEntry[]
-  /** Globs from `rootDir` (`**`, `*`, `?`, `{a,b}`, `!` negation) that the scans and the dev watcher skip. */
-  ignore?: string[]
-  /** The file-name prefix the scans skip; the reserved `_error`, `_not-found`, `_pending`, `_template` and `_meta` stay read. */
-  ignorePrefix?: string
-  /** `false` makes `hamur agents` and the `hamur upgrade` step leave `AGENTS.md` as it is; default `true`. */
-  agentRules?: boolean
-  storage?: Record<string, StorageMount>
-  /** Mounts that replace the named `storage` mounts under `hamur dev` and in the prerender. */
-  devStorage?: Record<string, StorageMount>
   server?: ConfigInput<typeof SERVER_CONFIG>
   prerender?: PrerenderConfig
   build?: BuildConfig
@@ -394,8 +365,6 @@ export interface HamurConfig extends ModuleOptionsConfig {
   awsLambda?: ConfigInput<typeof AWS_LAMBDA_CONFIG>
   firebase?: ConfigInput<typeof FIREBASE_CONFIG>
   gitlabPages?: ConfigInput<typeof GITLAB_PAGES_CONFIG>
-  /** A cron expression (UTC) to a task name or a list of them, run in list order. */
-  scheduledTasks?: Record<string, TaskName | TaskName[]>
   /** `http` serves `POST <baseURL>_hamur/tasks/<name>` in a build behind a bearer token read from runtime config; `runOnStart` runs tasks once at server start. */
   tasks?: TasksConfig
   /** `tasks` (default `false`): `hamur dev` runs `scheduledTasks`. `handlers`: dev handlers, `handler` a file from the app root whose default export is the function. */
@@ -404,8 +373,6 @@ export interface HamurConfig extends ModuleOptionsConfig {
   /** `runtimeBaseURL`: `HAMUR_APP_BASE_URL` replaces `app.baseURL` at server start, on a preset that serves its own files. `mcp`: the `mcp` key of `defineHandler` serves an MCP endpoint. */
   experimental?: ConfigInput<typeof EXPERIMENTAL_CONFIG>
   future?: HamurFutureFlags
-  /** The app id, default `"hamur"`: the prefix of the payload script, the default `app.rootId`, the `window` globals, the `sessionStorage` keys, the history key fields and the chunk specifiers, so several apps share one page. */
-  appId?: string
   /** `@hamur/adapter-react` only: `strictMode` (default `true`) wraps the app root in `StrictMode` in `hamur dev` and does nothing in a build; `identifierPrefix` is the `useId()` prefix of the server render and of the app root. */
   react?: ConfigInput<typeof REACT_CONFIG>
   /** The Markdown AST options read by every caller of `parseMarkdown`; each key's default applies at parse. */
@@ -416,8 +383,6 @@ export interface HamurConfig extends ModuleOptionsConfig {
   skewProtection?: ConfigInput<typeof SKEW_PROTECTION_CONFIG>
   /** `strict` (default `true`) and `tsConfig` go into the `compilerOptions` of every generated tsconfig; `typedPaths: false` keeps `Link to`, `navigate()` and `redirect()` targets typed `string`. `openapi` types `$fetch` calls to an external API from its OpenAPI document, which `hamur typegen` alone fetches. */
   typescript?: ConfigInput<typeof TYPESCRIPT_CONFIG>
-  /** The level of the build logger; `--log-level` and `HAMUR_LOG_LEVEL` win over it. The app's logger is `server.logLevel`. */
-  logLevel?: LogLevel | "silent"
   /** `[hamur]` lines about the build at `info`: each hook call with its time, each written template, the option keys each module's `setup` changed; `true` is all three, as `--debug` is. */
   debug?: boolean | ConfigInput<typeof DEBUG_CONFIG>
 }
@@ -434,35 +399,20 @@ export interface ResolvedCsp {
   trustedTypes: false | string[]
 }
 
-export interface ResolvedConfig {
-  rootDir: string
-  srcDir: string
+export interface ResolvedConfig extends ConfigResolved<typeof TOP_LEVEL_CONFIG> {
   /** `pages` always a list. */
-  dir: { pages: string[]; layouts: string; middleware: string }
-  serverDir: string
-  publicDir: string
-  publicAssets: Array<{ dir: string; baseURL?: string; maxAge?: number }>
-  buildDir: string
-  outputDir: string
-  cacheDir: string
+  dir: ConfigResolved<typeof DIR_CONFIG>
   framework: string
-  ssr: boolean | "data-only"
   dev: boolean
   /** `--mode`, else `development` for `hamur dev` and `production`. */
   mode: string
   app: ConfigResolved<typeof APP_CONFIG>
-  site: SiteBase
+  site: ConfigResolved<typeof SITE_CONFIG>
   runtimeConfig: { public: Record<string, unknown>; [key: string]: unknown }
   routeRules: RouteRuleTable
-  redirects?: string
   modules: ModuleEntry[]
-  ignore: string[]
-  ignorePrefix: string
-  agentRules: boolean
   /** Absolute stylesheet files a module adds to `#hamur/app-modules`, so they are global CSS. */
   css: string[]
-  storage: Record<string, StorageMount>
-  devStorage: Record<string, StorageMount>
   server: ConfigResolved<typeof SERVER_CONFIG>
   prerender: ConfigResolved<typeof PRERENDER_CONFIG>
   build: ConfigResolved<typeof BUILD_CONFIG>
@@ -480,19 +430,16 @@ export interface ResolvedConfig {
   awsLambda: ConfigResolved<typeof AWS_LAMBDA_CONFIG>
   firebase: ConfigResolved<typeof FIREBASE_CONFIG>
   gitlabPages: ConfigResolved<typeof GITLAB_PAGES_CONFIG>
-  scheduledTasks: Record<string, string | string[]>
-  tasks: { http?: TasksConfig["http"]; runOnStart: string[]; queue?: TasksConfig["queue"] }
+  tasks: ConfigResolved<typeof TASKS_CONFIG>
   devServer: ConfigResolved<typeof DEV_SERVER_CONFIG>
   hooks: HooksInput
   experimental: ConfigResolved<typeof EXPERIMENTAL_CONFIG>
   future: Required<HamurFutureFlags>
-  appId: string
   react: ConfigResolved<typeof REACT_CONFIG>
   markdown: MarkdownOptions
   serviceWorker: ConfigResolved<typeof SERVICE_WORKER_CONFIG>
   skewProtection: ConfigResolved<typeof SKEW_PROTECTION_CONFIG>
   typescript: ConfigResolved<typeof TYPESCRIPT_CONFIG>
-  logLevel: LogLevel | "silent"
   debug: ConfigResolved<typeof DEBUG_CONFIG>
   /** The rc files read, project rc first, for `hamur info`. */
   rcFiles: string[]

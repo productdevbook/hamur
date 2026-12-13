@@ -1,9 +1,9 @@
-import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../adapter/types.ts"
+import type { AdapterClientEntry, Payload, ResolvedRoute } from "../adapter/types.ts"
 import type { AppErrorSource } from "../shared/client-reports.ts"
 import type { RouteAnnouncerStore } from "./announcer.ts"
 import type { ClientPaths, PageProbe } from "./client-paths.ts"
 import type { DataResult } from "./data.ts"
-import type { ErrorPageProps, HamurError } from "./error.ts"
+import type { ErrorPageProps } from "./error.ts"
 import type { HeadInput } from "./head.ts"
 import type { History as SessionHistory } from "./history.ts"
 import type { PageHookInfo } from "./hooks.ts"
@@ -12,7 +12,7 @@ import type { createHref, RouteLocation } from "./location.ts"
 import type { MiddlewareRecord } from "./middleware.ts"
 import type { Navigation, NavigationType } from "./navigation.ts"
 import type { createBlockers } from "./navigator-blockers.ts"
-import type { EntryState, EntryType } from "./navigator-history.ts"
+import type { EntryState } from "./navigator-history.ts"
 import type { NavigatorHost } from "./navigator-host.ts"
 import type { ShowIntercept } from "./navigator-intercept.ts"
 import type { ShowPending } from "./navigator-pending.ts"
@@ -48,8 +48,9 @@ import type {
 import type { Leaving, SwapTargets } from "./swap-targets.ts"
 import type { PageTransition, Swap, TransitionLevel } from "./transition.ts"
 import type { UrlReads } from "./url-reads.ts"
+import type { NavigatorState } from "./navigator-state.ts"
 
-/** What a navigation reads of `createNavigator`'s closure: its state through getters, the state it writes through setters. */
+/** What a navigation reads of `createNavigator`'s closure: the navigator state, which it reads and writes. */
 export interface NavigateState {
   readonly app: NavigatorOptions["app"]
   readonly adapter: NavigatorOptions["adapter"]
@@ -57,7 +58,7 @@ export interface NavigateState {
   readonly setRootHTML: (html: string) => void
   readonly payload: NavigatorOptions["payload"]
   readonly baseURL: NavigatorOptions["baseURL"]
-  readonly errorPage: NavigatorOptions["errorPage"]
+  readonly state: NavigatorState
   readonly fixedParams: NavigatorOptions["fixedParams"]
   readonly fetcher: NavigatorOptions["fetch"]
   readonly paths: ClientPaths
@@ -99,40 +100,7 @@ export interface NavigateState {
   readonly focusSkipped: ReturnType<typeof createScrollFocus>["focusSkipped"]
   readonly moveFocus: ReturnType<typeof createScrollFocus>["moveFocus"]
 
-  readonly counter: number
-  readonly destroyed: boolean
-  readonly state: NavigationState
   readonly dropped: Element[]
-  readonly renders: number
-  readonly shownEntries: Map<string, LoaderCacheEntry>
-  readonly shownChain: LazyRoute[]
-  readonly hookChain: HookChain | undefined
-  restoreLanded: (() => void) | undefined
-  restoring: number | undefined
-  replaying: { index: number; landed: () => void; released?: true } | undefined
-  unloading: boolean
-  navigated: boolean
-  attempt: Attempt | undefined
-  controller: AbortController | undefined
-  currentRoute: ResolvedRoute | undefined
-  visibleFiles: number
-  committedId: number
-  unpainted: boolean
-  interception: { owner: string; slot: string; tree: RenderTree; data: Record<string, unknown> } | undefined
-  key: string
-  screenKey: string
-  index: number
-  entryType: EntryType
-  seedingSlots: Promise<void> | undefined
-  layoutRendered: boolean
-  markCount: number
-  hydratingFor: number | object | undefined
-  shownDuringUpdate: HamurError | undefined
-  shownPayload: Payload
-  rendered: string
-  loadedPage: string
-  errorPageRendered: boolean
-  guardChain: HookChain | undefined
 
   now(): number
   noop(): void
