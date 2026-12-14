@@ -135,8 +135,10 @@ test("readInsights counts the page loads and chunk loads per route from an array
   ]
   expect(readInsights(JSON.stringify(reports), "r.json")).toEqual(expected)
   expect(readInsights(JSON.stringify({ reports }), "r.json")).toEqual(expected)
-  expect(() => readInsights("nope", "r.json")).toThrow("--insights r.json is not JSON")
-  expect(() => readInsights("{}", "r.json")).toThrow("--insights r.json must hold an array of client reports")
+  expect(() => readInsights("nope", "r.json")).toThrow("HAMUR_E1437 --insights r.json is not JSON")
+  expect(() => readInsights("{}", "r.json")).toThrow(
+    "HAMUR_E1438 --insights r.json must hold an array of client reports",
+  )
 })
 
 test("writeAnalyze json writes stats.json with the client and server targets and no HTML", async () => {

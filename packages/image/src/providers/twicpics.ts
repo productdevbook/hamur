@@ -1,6 +1,6 @@
 import { localPath, REMOTE } from "../runtime/source.ts"
 import type { ImageFit, ImageProvider } from "../types.ts"
-import { option, withQuery } from "./shared.ts"
+import { hex, option, withQuery } from "./shared.ts"
 
 const FITS: Partial<Record<ImageFit, string>> = { cover: "cover", inside: "contain", fill: "resize" }
 
@@ -9,7 +9,7 @@ export default {
   formats: ["avif", "webp", "jpeg", "png"],
   negotiates: true,
   fits: ["cover", "inside", "fill"],
-  modifiers: ["rotate", "flip", "flop"],
+  modifiers: ["rotate", "flip", "flop", "background"],
   getImage(src, { modifiers: m, options, baseURL }) {
     const steps = ["v1"]
     if (m.rotate !== undefined) steps.push(`turn=${m.rotate}`)
@@ -20,6 +20,7 @@ export default {
     else if (m.width !== undefined) steps.push(`resize=${m.width}`)
     if (m.format !== undefined) steps.push(`output=${m.format}`)
     if (m.quality !== undefined) steps.push(`quality=${m.quality}`)
+    if (m.background !== undefined) steps.push(`background=${hex(m.background)}`)
     const url = REMOTE.test(src) ? src : `${option("twicpics", options, "origin")}/${localPath(src, baseURL)}`
     return withQuery(url, steps.length > 1 ? [`twic=${steps.join("/")}`] : [])
   },

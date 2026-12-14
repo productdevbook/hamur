@@ -58,9 +58,9 @@ export const PLACEHOLDER_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gi
 export const SCRIPT_KINDS = new Set(["import-statement", "dynamic-import", "require-call"])
 const NAMESPACE = "hamur-asset"
 
-const clashMessage = (shown: string, types: Iterable<string>) => {
+const clashError = (shown: string, types: Iterable<string>) => {
   const [first, second] = [...types].sort((a, b) => Number(a === "file") - Number(b === "file") || a.localeCompare(b))
-  return `${shown} is imported with type "${first}" and type "${second}"; Bun 1.4.4 loads a file once per build`
+  return new DiagnosticError("HAMUR_E1424", diagnostic("HAMUR_E1424", { shown, first: first!, second: second! }))
 }
 
 export function sha256Hex(data: string | Uint8Array): string {
@@ -193,7 +193,7 @@ export function assetPlugin(
           claimed.set(file, types)
           if (types.size > 1) {
             if (seen && seen.size > 1) return undefined
-            throw new Error(clashMessage(shownPath(hamur.options.rootDir, file), types))
+            throw clashError(shownPath(hamur.options.rootDir, file), types)
           }
           return types.has("file")
             ? { path: namespacePath(hamur.options.rootDir, file), namespace: NAMESPACE }
@@ -214,7 +214,9 @@ export function assetPlugin(
               data = await new Bun.Image(readFileSync(file)).placeholder()
             } catch (error) {
               const code = (error as { code?: string }).code
-              throw new Error(`${shown}: Bun.Image could not decode the file${code ? ` (${code})` : ""}`)
+              throw new DiagnosticError("HAMUR_E1425", diagnostic("HAMUR_E1425", { code: code ? ` (${code})` : "" }), {
+                at: shown,
+              })
             }
             return data
           })(),
@@ -310,9 +312,7 @@ export function preprocessorGuard(): Bun.BunPlugin {
     setup(build) {
       build.onLoad({ filter: /\.(?:scss|sass|less|styl)$/ }, ({ path }) => {
         const [language, library] = PREPROCESSORS[extname(path).slice(1).toLowerCase()]!
-        throw new Error(
-          `${language} needs the @hamur/css module: install @hamur/css and ${library} and add "@hamur/css" to modules`,
-        )
+        throw new DiagnosticError("HAMUR_E1426", diagnostic("HAMUR_E1426", { language, library }))
       })
     },
   }
@@ -347,8 +347,10 @@ export function loaderGuard(hamur: HamurContext): Bun.BunPlugin {
           const extension = extname(file).slice(1).toLowerCase()
           if (known.has(extension) || read(importer, namespace, path)?.some((use) => use.type !== "file"))
             return undefined
-          throw new Error(
-            `${importer ? `${shownPath(hamur.options.rootDir, importer)}: ` : ""}${JSON.stringify(path)} has no loader; add ${JSON.stringify(extension)} to build.assetsInclude for its URL, or import it with ?raw or ?url`,
+          throw new DiagnosticError(
+            "HAMUR_E1427",
+            diagnostic("HAMUR_E1427", { path: JSON.stringify(path), extension: JSON.stringify(extension) }),
+            importer ? { at: shownPath(hamur.options.rootDir, importer) } : undefined,
           )
         },
       )
@@ -373,8 +375,10 @@ export function sqliteGuardStep(hamur: HamurContext): ChainStep {
       for (const [specifier, uses] of importUses(source!)) {
         const use = uses.find((entry) => entry.type === "sqlite")
         if (use)
-          throw new Error(
-            `${shownPath(hamur.options.rootDir, path)}:${use.line}:${use.column}: ${JSON.stringify(specifier)} cannot be imported with { type: "sqlite" } in code the client bundle reaches; the "sqlite" loader needs target "bun", so open the database in server code`,
+          throw new DiagnosticError(
+            "HAMUR_E1428",
+            diagnostic("HAMUR_E1428", { specifier: JSON.stringify(specifier) }),
+            { at: `${shownPath(hamur.options.rootDir, path)}:${use.line}:${use.column}` },
           )
       }
       return undefined

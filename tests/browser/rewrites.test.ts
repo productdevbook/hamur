@@ -105,6 +105,39 @@ browserDescribe("the reroute file maps URLs on both sides", () => {
   )
 
   browserTest(
+    "a click to /post/x, which input maps under a conditional redirect rule, renders in place; the address bar keeps /post/x",
+    target,
+    async (page) => {
+      await page.goto("/")
+      await page.waitForLines(["Home"])
+      await Bun.sleep(300)
+      await page.click("Post x")
+      await page.waitForLines(["Craft x", "Path /craft/post/x", "Mask /post/x"])
+      expect(await page.path()).toBe("/post/x")
+      expect(page.documents).toHaveLength(1)
+    },
+  )
+
+  browserTest(
+    "a redirect rule whose host condition does not hold navigates in place; one whose condition holds loads the document",
+    target,
+    async (page) => {
+      await page.goto("/")
+      await page.waitForLines(["Home"])
+      await Bun.sleep(300)
+      await page.click("Craft y")
+      await page.waitForLines(["Craft y", "Path /craft/post/y", "Mask none"])
+      expect(page.documents).toHaveLength(1)
+      await page.click("Home")
+      await page.waitForLines(["Home"])
+      await page.click("Gone")
+      await page.waitForLines(["About", "Path /about"])
+      expect(await page.path()).toBe("/about")
+      expect(page.documents.map((url) => new URL(url).pathname)).toContain("/craft/post/gone")
+    },
+  )
+
+  browserTest(
     "an input that throws cancels the navigation: the page and the address bar stay",
     target,
     async (page) => {

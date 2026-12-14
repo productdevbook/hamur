@@ -36,7 +36,7 @@ async function app(files: Record<string, string>, config = `export default { fra
 
 describe("the import guard", () => {
   const refusal = (importer: string, specifier: string) =>
-    `app/sw.ts may import only #hamur/service-worker, files in app/sw/ and shared/, and packages other than hamur and its adapters; ${importer} imports "${specifier}"`
+    `HAMUR_E1384 app/sw.ts may import only #hamur/service-worker, files in app/sw/ and shared/, and packages other than hamur and its adapters; ${importer} imports "${specifier}"`
 
   test("refuses hamur, an adapter, another #hamur module, #server, a file of app/ outside sw/ and a file of server/ with the exact message", async () => {
     const { root } = await app({ "package.json": IMPORTS, "app/sw.ts": SW, "app/sw/reply.ts": REPLY })
@@ -94,7 +94,7 @@ describe("the worker build", () => {
       "app/utils/format.ts": `export const format = () => "";\n`,
     })
     await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(
-      `app/sw.ts may import only #hamur/service-worker, files in app/sw/ and shared/, and packages other than hamur and its adapters; app/sw/cache.ts imports "#app/utils/format.ts"`,
+      `HAMUR_E1384 app/sw.ts may import only #hamur/service-worker, files in app/sw/ and shared/, and packages other than hamur and its adapters; app/sw/cache.ts imports "#app/utils/format.ts"`,
     )
   }, 60_000)
 
@@ -105,21 +105,21 @@ describe("the worker build", () => {
       "app/sw/strategies.ts": `export default 1;\n`,
     })
     await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(
-      `app/sw.ts: a service worker cannot load code with import(); app/sw/cache.ts imports "./strategies" dynamically`,
+      `app/sw.ts: HAMUR_E1385 a service worker cannot load code with import(); app/sw/cache.ts imports "./strategies" dynamically`,
     )
   }, 60_000)
 
   test("CSS in the worker's graph fails the build", async () => {
     const { root } = await app({ "app/sw.ts": `import "./sw/x.css";\n`, "app/sw/x.css": `body { color: red; }\n` })
     await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(
-      "app/sw.ts imports app/sw/x.css; a service worker has no document to style",
+      "HAMUR_E1453 app/sw.ts imports app/sw/x.css; a service worker has no document to style",
     )
   }, 60_000)
 
   test("public/sw.js beside app/sw.ts fails the build, and without app/sw.ts it is an ordinary public file", async () => {
     const { root } = await app({ "app/sw.ts": SW, "app/sw/reply.ts": REPLY, "public/sw.js": "// own\n" })
     await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(
-      "public/sw.js and app/sw.ts both define the service worker; keep one",
+      "HAMUR_E1383 public/sw.js and app/sw.ts both define the service worker; keep one",
     )
     const plain = await app({ "public/sw.js": "// own\n" })
     await build(await createContext({ rootDir: plain.root }))
@@ -279,11 +279,11 @@ describe("serviceWorker.generate", () => {
   test("app/sw.ts beside generate fails the build, and so does public/sw.js beside generate", async () => {
     const both = await app({ "app/sw.ts": SW, "app/sw/reply.ts": REPLY }, generated("precache"))
     await expect(build(await createContext({ rootDir: both.root }))).rejects.toThrow(
-      "serviceWorker.generate and app/sw.ts both define the service worker; keep one",
+      "HAMUR_E1382 serviceWorker.generate and app/sw.ts both define the service worker; keep one",
     )
     const own = await app({ "public/sw.js": "// own\n" }, generated("precache"))
     await expect(build(await createContext({ rootDir: own.root }))).rejects.toThrow(
-      "public/sw.js and serviceWorker.generate both define the service worker; keep one",
+      "HAMUR_E1383 public/sw.js and serviceWorker.generate both define the service worker; keep one",
     )
   }, 60_000)
 

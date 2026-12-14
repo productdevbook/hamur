@@ -333,9 +333,9 @@ test("decorative unless the file has its own aria-hidden, aria-label, aria-label
 
 test("a file whose first element is not <svg> fails with its path", () => {
   expect(() => parse(`<?xml version="1.0"?><html><svg/></html>`)).toThrow(
-    "app/logo.svg: not an SVG file (no <svg> element)",
+    "app/logo.svg: HAMUR_E1458 not an SVG file (no <svg> element)",
   )
-  expect(() => parse(`just text`)).toThrow("app/logo.svg: not an SVG file (no <svg> element)")
+  expect(() => parse(`just text`)).toThrow("app/logo.svg: HAMUR_E1458 not an SVG file (no <svg> element)")
 })
 
 test("an unterminated tag or comment fails with its line", () => {

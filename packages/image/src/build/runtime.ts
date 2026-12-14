@@ -1,7 +1,15 @@
 import { createHash } from "node:crypto"
 import { readdir } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
-import { addTemplate, createResolver, diagnostic, readImageMeta, useLogger, type HamurContext } from "hamur/kit"
+import {
+  addTemplate,
+  createResolver,
+  diagnostic,
+  DiagnosticError,
+  readImageMeta,
+  useLogger,
+  type HamurContext,
+} from "hamur/kit"
 import type { ImageRuntimeOptions, ImageSources, ImageBuildOptions } from "../types.ts"
 import { blobsUntransformed } from "./endpoint.ts"
 
@@ -39,7 +47,7 @@ export async function readSources(dirs: string[], warn: (message: string) => voi
         meta = readImageMeta(bytes, entry.name.slice(entry.name.lastIndexOf(".") + 1), key)
       } catch (error) {
         warn(
-          `[image] ${diagnostic("HAMUR_W6007", diagnostic("HAMUR_W6007", { key, reason: error instanceof Error ? error.message.replace(`${key}: `, "") : String(error) }))}`,
+          `[image] ${diagnostic("HAMUR_W6007", diagnostic("HAMUR_W6007", { key, reason: error instanceof DiagnosticError ? error.text : error instanceof Error ? error.message.replace(`${key}: `, "") : String(error) }))}`,
         )
         continue
       }
@@ -60,9 +68,9 @@ export function setupRuntime(options: ImageBuildOptions, hamur: HamurContext): v
     baseURL,
     provider: options.provider,
     providers: Object.fromEntries(
-      Object.entries(options.providers).map(([name, { file, options: own }]) => [
+      Object.entries(options.providers).map(([name, { file, options: own, modifiers }]) => [
         name,
-        { ...(file === undefined ? {} : { file }), options: own },
+        { ...(file === undefined ? {} : { file }), options: own, ...(modifiers === undefined ? {} : { modifiers }) },
       ]),
     ),
     presets: options.presets,
@@ -73,6 +81,7 @@ export function setupRuntime(options: ImageBuildOptions, hamur: HamurContext): v
     ...(options.quality === undefined ? {} : { quality: options.quality }),
     domains: options.domains,
     alias: options.alias,
+    ...(options.endpoint.path === "/_hamur/image/" ? {} : { path: options.endpoint.path.slice(1) }),
   }
   if (options.sources.blob !== undefined && blobsUntransformed(options, hamur)) {
     const named = Object.entries(options.providers).flatMap(([name, entry]) =>

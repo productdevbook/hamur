@@ -11,6 +11,9 @@ export default function Home() {
       <Link to="/de/ueber-uns">Ueber uns</Link>
       <Link to="/tenants/acme/a">Acme a</Link>
       <Link to="/boom">Boom</Link>
+      <Link to="/post/x">Post x</Link>
+      <Link to="/craft/post/y">Craft y</Link>
+      <Link to="/craft/post/gone">Gone</Link>
     </main>
   )
 }
