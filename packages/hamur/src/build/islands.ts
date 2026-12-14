@@ -285,6 +285,19 @@ export function islandsRuntimeFile(hamur: HamurContext): string {
   )
 }
 
+/**
+ * `hamur dev`'s island chunk table, `<buildDir>/islands/dev-modules.js`: each chunk key of an island page's chunks to a function
+ * importing its module, which Bun's dev bundler bundles. It sits beside the island modules, so an import of an island file stays one.
+ */
+export function devIslandModulesFile(hamur: HamurContext): string {
+  const path = join(islandServerDir(hamur), "dev-modules.js")
+  const entries = islandChunkEntries(hamur).filter(({ key }) => key !== ISLANDS_RUNTIME)
+  return writeGenerated(
+    path,
+    `export default {\n${entries.map(({ key, file }) => `  ${q(key)}: () => import(${q(importPath(path, file))}),\n`).join("")}};\n`,
+  )
+}
+
 /** What an import of island `entry` resolves to in the server build: its default export marked with its chunk key, which `Island` reads. */
 export function islandServerFile(hamur: HamurContext, entry: IslandEntry): string {
   const library = islandLibraries(hamur).find(({ name }) => name === entry.library)

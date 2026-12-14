@@ -18,6 +18,7 @@ import { envReadsStep } from "./env-reads.ts"
 import { featuresStep } from "./features.ts"
 import { globStep } from "./glob.ts"
 import type { ImportGuard } from "./import-guard.ts"
+import { islandHotStep } from "./island-hot.ts"
 import { islandImportsStep } from "./island-imports.ts"
 import { islandOnlyStep } from "./island-only.ts"
 import { fileLibraries, islandJsxSteps } from "./island-plugins.ts"
@@ -157,7 +158,7 @@ export function dropCachedTransforms(hamur: HamurContext, file: string): void {
 /**
  * The transform chain on `plugins` for one build side: (0) the loader steps (`hamur:functions`, `hamur:mdx`, `hamur:island-only`
  * in a server build, the adapters' transforms), (1) `enforce: "pre"` transforms, (2) transforms without `enforce`, (3) the core transforms
- * (`hamur:features` in the dev client, `hamur:load-headers` on the client side, `hamur:dynamic-import`, `hamur:glob`, `hamur:worker`
+ * (`hamur:features` and `hamur:island-hot` in the dev client, `hamur:load-headers` on the client side, `hamur:dynamic-import`, `hamur:glob`, `hamur:worker`
  * on the client side, `hamur:asset-url`, `hamur:async-data-handlers` in a static client build), (4) call sites, (5) `enforce: "post"` transforms, `hamur:css-rules` on the client side, (6) the checks, each group in registration order.
  */
 export function withTransforms(
@@ -195,7 +196,7 @@ export function withTransforms(
     ...(target === "server" && !hamur.options.dev && hamur.islands?.length ? [islandOnlyStep(hamur, guard)] : []),
     ...group("pre"),
     ...group(),
-    ...(hamur.options.dev && client ? [featuresStep(hamur)] : []),
+    ...(hamur.options.dev && client ? [featuresStep(hamur), islandHotStep(hamur)] : []),
     ...(guard.loadHeaders ? [guard.loadHeaders] : []),
     dynamicImportStep(hamur, target),
     globStep(hamur),

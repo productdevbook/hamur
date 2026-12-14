@@ -1,0 +1,8 @@
+{
+  "name": "islands-html-triggers",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  }
+}

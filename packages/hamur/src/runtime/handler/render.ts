@@ -11,6 +11,7 @@ import type { UrlReads } from "../../app/url-reads.ts"
 import type { AppConfigs, AppContext } from "../../app/app.ts"
 import type { DocumentTemplate } from "../../shared/document-template.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
+import { pluginsRan } from "../../app/plugin.ts"
 import type { AppHooks } from "../../app/hooks.ts"
 import type { Manifest } from "../../build/context.ts"
 import type { Logger } from "../../log/logger.ts"
@@ -25,7 +26,6 @@ import { HAMUR_E2106 } from "../../shared/diagnostics/server/HAMUR_E2106.ts"
 import { HAMUR_E2122 } from "../../shared/diagnostics/server/HAMUR_E2122.ts"
 import { HAMUR_W2016 } from "../../shared/diagnostics/server/HAMUR_W2016.ts"
 import { HAMUR_W2018 } from "../../shared/diagnostics/server/HAMUR_W2018.ts"
-import { HAMUR_W2019 } from "../../shared/diagnostics/server/HAMUR_W2019.ts"
 import { HAMUR_E2107 } from "../../shared/diagnostics/server/HAMUR_E2107.ts"
 import {
   type AppRootLoader,
@@ -1026,6 +1026,9 @@ export async function pageResponse(
         if (app.asyncData.hasDeferred()) data.$deferred = true
         const rendered = islandPage && manifest.islands ? islandPageRender(app) : undefined
         if (rendered) islandPlugins = islandPluginsOf(manifest.islands!, rendered)
+        // `hamur dev` has no island plugin table: an island page runs each plugin the server ran, with all module data.
+        else if (islandPage && dev)
+          islandPlugins = pluginsRan(app).flatMap(({ file }) => (file === undefined ? [] : [file]))
         await app.hooks.callHook("app:rendered", {
           ...(typeof result.body === "string" ? { html: result.body } : {}),
           payload,
@@ -1047,20 +1050,17 @@ export async function pageResponse(
         ? foreignIslandAssets(manifest, manifest.islands, foreignRendered.keys, foreignRendered.lazy)
         : undefined
     const usedServerIslands = app ? renderedServerIslands(app) : []
-    const shipped =
-      islands && (islands.keys.length > 0 || usedServerIslands.length > 0) && manifest.islands
+    const holdsIslands = islands !== undefined && (islands.keys.length > 0 || usedServerIslands.length > 0)
+    // `hamur dev` has no island chunks: its client entry starts the islands from the payload and imports their modules itself.
+    const shipped = !holdsIslands
+      ? undefined
+      : manifest.islands
         ? islandAssets(manifest, manifest.islands, islands.keys, islands.lazy, islandPlugins)
-        : undefined
+        : dev
+          ? { entry: "", js: [], css: [] }
+          : undefined
     const islandChunks =
       shipped && islands && manifest.islands ? islandChunkTable(manifest.islands, islands.keys, appId) : undefined
-    const devIslands =
-      dev && islands && islands.keys.length > 0 && !manifest.islands
-        ? diagnostic(HAMUR_W2019, { path: url.pathname })
-        : undefined
-    if (devIslands && !warnedSsr.has(devIslands)) {
-      warnedSsr.add(devIslands)
-      log.hamur.warn(devIslands)
-    }
     const unscripted = bare || (islandPage !== undefined && !shipped)
     if (foreignRendered?.keys.length && !unscripted)
       addIslandKeys(
@@ -1154,7 +1154,11 @@ export async function pageResponse(
                   ...(islandPlugins?.length ? { plugins: islandPlugins } : {}),
                   ...islandModules(
                     app?.modulePayload,
-                    islandPlugins && manifest.islands ? islandPayloadKeys(manifest.islands, islandPlugins) : [],
+                    !manifest.islands
+                      ? Object.keys(app?.modulePayload ?? {})
+                      : islandPlugins
+                        ? islandPayloadKeys(manifest.islands, islandPlugins)
+                        : [],
                   ),
                   ...baseField,
                   ...originField(),
