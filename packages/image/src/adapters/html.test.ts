@@ -25,6 +25,10 @@ test("the conformance snippet renders one <img> with the attribute string of the
   expect(Img(SNIPPET)).toBe(`<img ${ATTRIBUTES}>`)
 })
 
+test("sizes as an object renders as its string form", () => {
+  expect(Img({ ...SNIPPET, sizes: { sm: "100vw", md: "50vw" } })).toBe(`<img ${ATTRIBUTES}>`)
+})
+
 test("class and other attributes follow, a true attribute is bare and values are escaped", () => {
   expect(Img({ src: "/a.png", alt: 'a "b" & <c>', class: "hero", hidden: true, title: undefined })).toEndWith(
     'alt="a &quot;b&quot; &amp; &lt;c&gt;" loading="lazy" decoding="async" class="hero" hidden>',

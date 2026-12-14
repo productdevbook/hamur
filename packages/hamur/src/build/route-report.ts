@@ -104,8 +104,7 @@ async function renderGraph(hamur: HamurContext): Promise<ChunkGraph | undefined>
   if (!url) return undefined
   const file = Bun.file(fileOf(hamur, url))
   if (!(await file.exists())) return undefined
-  const text = await file.text()
-  const graph = JSON.parse(JSON.parse(text.slice(text.indexOf("(") + 1, text.lastIndexOf(")")))) as ChunkGraph
+  const graph = (await file.json()) as ChunkGraph
   return graph.render && graph.routes ? graph : undefined
 }
 

@@ -12,6 +12,7 @@ export default {
     return () =>
       [
         `import { installPreload } from ${q(join(RUNTIME, "preload.ts"))};`,
+        `export { importChunk } from ${q(join(RUNTIME, "preload.ts"))};`,
         `installPreload(${q(graphSpecifier(options.appId))}, ${q(options.app.crossOrigin ?? false)}${adapter.renderImports ? ", undefined, true" : ""});`,
         "",
       ].join("\n")

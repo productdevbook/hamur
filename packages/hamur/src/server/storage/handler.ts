@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2232 } from "../../shared/diagnostics/server/HAMUR_E2232.ts"
 import { createError, isHamurError } from "../../app/error.ts"
 import { parse } from "../../shared/serialize.ts"
 import { readBodyBytes } from "../body.ts"
@@ -58,7 +60,7 @@ function normalized(given: string, prefix: boolean): string {
   try {
     return normalizeKey(given, prefix)
   } catch (error) {
-    throw badRequest((error as Error).message)
+    throw badRequest((error as DiagnosticError).text)
   }
 }
 
@@ -162,7 +164,7 @@ async function serve(
 }
 
 export function createStorageHandler(mount: string, options: StorageHandlerOptions): StorageHandler {
-  if (typeof options?.authorize !== "function") throw new TypeError("createStorageHandler needs authorize")
+  if (typeof options?.authorize !== "function") throw new DiagnosticError(HAMUR_E2232, {})
   const { authorize } = options
 
   return async (event, key) => {

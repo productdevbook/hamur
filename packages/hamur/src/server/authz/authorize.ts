@@ -1,4 +1,5 @@
 import { createError } from "../../app/error.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import type { ActionName, ContextOf, EntityRef, ResourceOf } from "../../shared/authz.ts"
 import { keepUnstored, notePrerenderCheck } from "../cache.ts"
 import { requestStore } from "../context.ts"
@@ -159,17 +160,17 @@ const KEYS = ["action", "resource", "context", "denyStatus"]
 /** The checks of the build at definition, for a handler no door exports. */
 export function checkAuthorizeKey(authorize: unknown): void {
   if (typeof authorize !== "object" || authorize === null || Array.isArray(authorize))
-    throw new TypeError("authorize must be an object literal; the build reads its action")
+    throw new DiagnosticError("HAMUR_E2294", "authorize must be an object literal; the build reads its action")
   for (const key of Object.keys(authorize))
     if (!KEYS.includes(key))
-      throw new TypeError(`authorize has no ${JSON.stringify(key)} (it takes: ${KEYS.join(", ")})`)
+      throw new DiagnosticError("HAMUR_E2294", `authorize has no ${JSON.stringify(key)} (it takes: ${KEYS.join(", ")})`)
   const { action, resource, context, denyStatus } = authorize as Record<string, unknown>
-  if (typeof action !== "string") throw new TypeError("authorize.action must be a string literal")
-  if (typeof resource !== "function") throw new TypeError("authorize.resource must be a function")
+  if (typeof action !== "string") throw new DiagnosticError("HAMUR_E2294", "authorize.action must be a string literal")
+  if (typeof resource !== "function") throw new DiagnosticError("HAMUR_E2294", "authorize.resource must be a function")
   if (context !== undefined && typeof context !== "function")
-    throw new TypeError("authorize.context must be a function")
+    throw new DiagnosticError("HAMUR_E2294", "authorize.context must be a function")
   if (denyStatus !== undefined && denyStatus !== 403 && denyStatus !== 404)
-    throw new TypeError("authorize.denyStatus must be 403 or 404")
+    throw new DiagnosticError("HAMUR_E2294", "authorize.denyStatus must be 403 or 404")
 }
 
 /** `HandlerAuthorize` of any schema, one without actions included. */

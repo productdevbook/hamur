@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import {
   addServer,
   addServerAssets,
@@ -38,14 +39,57 @@ export function providersUsed(options: ImageBuildOptions): Set<string> {
   return new Set(named.map((name) => options.providers[name]?.builtIn ?? name))
 }
 
-/** The door with `/_hamur/image/**` where transforms run at run time; the 404 route on a build-variants preset with a server, none on `static`. */
+const DOOR = "image/server"
+
+/** A door whose one handler has the route of `image.endpoint.path`; the build reads a route only as a literal. */
+export function routeDoor(
+  path: string,
+  name: "imageEndpoint" | "imageMiss",
+): { handler: (from: string) => string; door: string } {
+  const answer = name === "imageEndpoint" ? "answerImage" : "answerMiss"
+  return {
+    handler: (from) =>
+      [
+        `import { defineHandler } from "hamur/server";`,
+        `import { ${answer} } from ${JSON.stringify(from)};`,
+        "",
+        `export const ${name} = defineHandler({`,
+        `  route: ${JSON.stringify(`${path}**:path`)},`,
+        `  method: "GET",`,
+        "  raw: true,",
+        `  handler: (_, { event }) => ${answer}(event),`,
+        "});",
+        "",
+      ].join("\n"),
+    door: `export { ${name} } from "./handler.ts";\n`,
+  }
+}
+
+function addDoor(options: ImageBuildOptions, hamur: HamurContext, name: "imageEndpoint" | "imageMiss"): void {
+  const r = createResolver(import.meta.url)
+  if (options.endpoint.path === "/_hamur/image/") {
+    addServer(r.resolve(name === "imageEndpoint" ? "../server/door.ts" : "../server/miss.ts"))
+    return
+  }
+  const { handler, door } = routeDoor(options.endpoint.path, name)
+  const answer = r.resolve(name === "imageEndpoint" ? "../server/answer.ts" : "../server/miss-answer.ts")
+  addTemplate({
+    filename: `${DOOR}/handler.ts`,
+    write: true,
+    getContents: (_hamur, module) => handler(module.importPath(answer)),
+  })
+  addTemplate({ filename: `${DOOR}/door.ts`, write: true, getContents: () => door })
+  addServer(join(hamur.options.buildDir, DOOR, "door.ts"))
+}
+
+/** The door with `/_hamur/image/**`, or the route of `image.endpoint.path`, where transforms run at run time; the 404 route on a build-variants preset with a server, none on `static`. */
 export function setupEndpoint(options: ImageBuildOptions, hamur: HamurContext): void {
   if (blobsUntransformed(options, hamur)) {
     useLogger("image").warn(diagnostic("HAMUR_W6005", diagnostic("HAMUR_W6005", { preset: hamur.options.preset })))
   }
   if (!providersUsed(options).has("hamur")) return
   if (!transformsAtRunTime(hamur)) {
-    if (hamur.options.preset !== "static") addServer(createResolver(import.meta.url).resolve("../server/miss.ts"))
+    if (hamur.options.preset !== "static") addDoor(options, hamur, "imageMiss")
     return
   }
   const { dev } = hamur.options
@@ -59,6 +103,7 @@ export function setupEndpoint(options: ImageBuildOptions, hamur: HamurContext): 
     maxPixels: options.maxPixels,
     maxBytes: options.maxBytes,
     ...(options.sources.blob === undefined ? {} : { blobPrefix: options.sources.blob.prefix }),
+    ...(options.endpoint.maxAge === 3600 ? {} : { maxAge: options.endpoint.maxAge }),
   }
   const blob =
     endpoint.blobPrefix === undefined ? undefined : Bun.resolveSync("@hamur/blob/server", hamur.options.rootDir)
@@ -67,5 +112,5 @@ export function setupEndpoint(options: ImageBuildOptions, hamur: HamurContext): 
     getContents: (_hamur, module) =>
       `export default ${JSON.stringify(endpoint)};\n${blob === undefined ? "export const useBlob = undefined;" : `export { useBlob } from ${JSON.stringify(module.importPath(blob))};`}\n`,
   })
-  addServer(createResolver(import.meta.url).resolve("../server/door.ts"))
+  addDoor(options, hamur, "imageEndpoint")
 }

@@ -112,13 +112,13 @@ async function islandChunkURLs(): Promise<Record<string, string>> {
   )
 }
 
-/** The island chunk table of an island page's payload. */
+/** The chunk table of an island page's payload. */
 const islandChunks = (html: string) =>
   (
     JSON.parse(/<script type="application\/json" id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(html)![1]!) as {
-      islandChunks?: Record<string, string>
+      chunks?: Record<string, string>
     }
-  ).islandChunks ?? {}
+  ).chunks ?? {}
 
 test("each directive's server HTML: the only island holds its fallback and not the component's markup", async () => {
   const html = await app.html("/directives")

@@ -5,7 +5,12 @@ import { getRequestFingerprint } from "./fingerprint.ts"
 import { useStorage } from "./storage/index.ts"
 import { sha256Hex } from "./storage/sigv4.ts"
 import { getRequestIP } from "./utils.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2322 } from "../shared/diagnostics/server/HAMUR_E2322.ts"
+import { HAMUR_E2323 } from "../shared/diagnostics/server/HAMUR_E2323.ts"
+import { HAMUR_E2324 } from "../shared/diagnostics/server/HAMUR_E2324.ts"
+import { HAMUR_E2325 } from "../shared/diagnostics/server/HAMUR_E2325.ts"
+import { HAMUR_E2326 } from "../shared/diagnostics/server/HAMUR_E2326.ts"
 import { HAMUR_W2026 } from "../shared/diagnostics/server/HAMUR_W2026.ts"
 
 export type RateLimitKey =
@@ -21,9 +26,6 @@ export interface RateLimitOptions {
   /** The storage mount that counts; default `ratelimit`. */
   storage?: string
 }
-
-/** Also how the build finds the step in a server bundle: only `rateLimit()` holds this text. */
-export const RATE_LIMIT_NEEDS = "rateLimit needs { limit, window }"
 
 const MAX_LIMIT = 1_000_000
 const MAX_WINDOW = 86_400
@@ -86,13 +88,12 @@ async function count(
 
 /** A request step that counts each request in a fixed window and answers 429 above `limit`. */
 export function rateLimit(options: RateLimitOptions): ServerStep {
-  if (typeof options !== "object" || options === null) throw new TypeError(RATE_LIMIT_NEEDS)
-  for (const [field, problem] of rateLimitProblems(options)) throw new TypeError(`rateLimit ${field} ${problem}`)
+  if (typeof options !== "object" || options === null) throw new DiagnosticError(HAMUR_E2322, {})
+  for (const [field, problem] of rateLimitProblems(options)) throw new DiagnosticError(HAMUR_E2323, { field, problem })
   const { key = "ip", storage } = options
-  if (key !== "ip" && key !== "fingerprint" && typeof key !== "function")
-    throw new TypeError('rateLimit key must be "ip", "fingerprint" or a function')
+  if (key !== "ip" && key !== "fingerprint" && typeof key !== "function") throw new DiagnosticError(HAMUR_E2324, {})
   if (storage !== undefined && (typeof storage !== "string" || storage === ""))
-    throw new TypeError("rateLimit storage must be the name of a storage mount")
+    throw new DiagnosticError(HAMUR_E2325, {})
   const scope = `step ${options.limit}/${options.window}`
   return async ({ event, input }) => {
     let text: string
@@ -100,7 +101,7 @@ export function rateLimit(options: RateLimitOptions): ServerStep {
     else {
       const given: unknown = await key({ event, input })
       if (typeof given !== "string")
-        throw new TypeError(`rateLimit key must return a string (got ${given === null ? "null" : typeof given})`)
+        throw new DiagnosticError(HAMUR_E2326, { got: given === null ? "null" : typeof given })
       text = `fn:${given}`
     }
     const call = eventInternals(event).actionCall?.()

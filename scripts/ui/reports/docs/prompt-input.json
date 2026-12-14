@@ -1,0 +1,1259 @@
+{
+  "component": "PromptInput",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/prompt-input/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "ported",
+      "source": "packages/ui-vue/src/prompt-input/index.ts"
+    },
+    "svelte": {
+      "status": "ported",
+      "source": "packages/ui-svelte/src/prompt-input/index.ts"
+    },
+    "angular": {
+      "status": "ported",
+      "source": "packages/ui-angular/src/prompt-input/index.ts"
+    },
+    "solid": {
+      "status": "ported",
+      "source": "packages/ui-solid/src/prompt-input/index.ts"
+    },
+    "web": {
+      "status": "ported",
+      "source": "packages/ui-web/src/prompt-input/index.ts"
+    }
+  },
+  "parts": [
+    {
+      "name": "Input",
+      "export": "PromptInputInput",
+      "description": "The text field of the message: a textarea that grows with its text between `minRows` and\n`maxRows`, works with [Field](https://base-ui.com/react/components/field), and is described by\nthe keys that send, rendered as its next sibling.\nRenders a `<textarea>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PromptInputInputState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PromptInputInputState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PromptInputInputState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "minRows",
+          "type": "number",
+          "default": "1",
+          "required": false,
+          "description": "The smallest height, in rows.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "minRows",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "minRows",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "minRows",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "minRows",
+              "via": "input"
+            },
+            "solid": {
+              "name": "minRows",
+              "via": "prop"
+            },
+            "web": {
+              "name": "min-rows",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "maxRows",
+          "type": "number",
+          "default": "Infinity",
+          "required": false,
+          "description": "The largest height, in rows. Past it the textarea scrolls.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "maxRows",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "maxRows",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "maxRows",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "maxRows",
+              "via": "input"
+            },
+            "solid": {
+              "name": "maxRows",
+              "via": "prop"
+            },
+            "web": {
+              "name": "max-rows",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onHeightChange",
+          "type": "((height: number) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired with the border-box height in CSS pixels after mount and after each change.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onHeightChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "heightChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onHeightChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "heightChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onHeightChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onHeightChange",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<TextareaAutosizeActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions. `updateHeight()` sizes the textarea again after its value was\nwritten from script.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "default": "'message'",
+          "required": false,
+          "description": "Identifies the field when a form is submitted.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "name",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "name",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "name",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "name",
+              "via": "input"
+            },
+            "solid": {
+              "name": "name",
+              "via": "prop"
+            },
+            "web": {
+              "name": "name",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "string | number | readonly string[]",
+          "default": null,
+          "required": false,
+          "description": "The value of the textarea. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "value",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "string | number | readonly string[]",
+          "default": null,
+          "required": false,
+          "description": "The default value of the textarea. Use when uncontrolled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
+            },
+            "solid": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "web": {
+              "name": "value",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: string, eventDetails: { reason: \"none\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when the `value` changes. Use when controlled.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valuechange",
+              "via": "event"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "autofocus",
+            "reason": "HTML attribute `autoFocus`, in the framework's case"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "angular": [
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "autoFocus",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "autoFocus",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "web": [
+          {
+            "name": "disabled",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-prompt-input-input",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "PromptInputRoot",
+      "description": "Groups the parts of the prompt input and sends the message: the text of the Input and the files\nof a File Upload placed inside it.\nRenders a `<form>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PromptInputRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PromptInputRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PromptInputRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onSubmit",
+          "type": "((message: PromptInputMessage, eventDetails: PromptInputSubmitEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when a message is sent, with its text and files. Call\n`eventDetails.cancel()` to keep the draft.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onSubmit",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "submit",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onSubmit",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onSubmit",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onSubmit",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "submitAction",
+          "type": "PromptInputSubmitAction",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onSubmit` with the message and the details, which carry a\n`signal` a stop aborts. While its promise is pending, the status is `submitted`; when it\nrejects, the message is put back into an empty field.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "submitAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "submitAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "submitAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "submitAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "submitAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "submitAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "((error: unknown, eventDetails: PromptInputSubmitEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `submitAction` fails. Without it, the error is reported with\n`reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "status",
+          "type": "PromptInputStatus",
+          "default": null,
+          "required": false,
+          "description": "The state of the reply: `submitted` and `streaming` turn the Submit into a stop button.\nDerived from `submitAction` when not given.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "status",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "status",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "status",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "status",
+              "via": "input"
+            },
+            "solid": {
+              "name": "status",
+              "via": "prop"
+            },
+            "web": {
+              "name": "status",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "onStop",
+          "type": "((eventDetails: PromptInputStopEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Callback fired when the reply is stopped: a press of the Submit while busy, Escape with\n`stopOnEscape`, or `actionsRef.current.stop()`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onStop",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "stop",
+              "via": "emit"
+            },
+            "svelte": {
+              "name": "onStop",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onStop",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onStop",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "submitMode",
+          "type": "PromptInputSubmitMode",
+          "default": "'auto'",
+          "required": false,
+          "description": "Which keys send: `enter` (Shift+Enter breaks the line), `mod-enter` (Control or\nCommand+Enter), `none` (only the Submit), or `auto`: `enter`, and on a touch device only the\nSubmit.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "submitMode",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "submitMode",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "submitMode",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "submitMode",
+              "via": "input"
+            },
+            "solid": {
+              "name": "submitMode",
+              "via": "prop"
+            },
+            "web": {
+              "name": "submit-mode",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "stopOnEscape",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether Escape in the Input stops the reply.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "stopOnEscape",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "stopOnEscape",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "stopOnEscape",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "stopOnEscape",
+              "via": "input"
+            },
+            "solid": {
+              "name": "stopOnEscape",
+              "via": "prop"
+            },
+            "web": {
+              "name": "stop-on-escape",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "history",
+          "type": "readonly string[]",
+          "default": null,
+          "required": false,
+          "description": "The user's earlier messages, oldest first: ArrowUp at the start of the Input recalls them,\nArrowDown at the end goes back.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "history",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "history",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "history",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "history",
+              "via": "input"
+            },
+            "solid": {
+              "name": "history",
+              "via": "prop"
+            },
+            "web": {
+              "name": "history",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<PromptInputLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts the component adds: the Submit names, the key description and the announcements.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
+            },
+            "web": {
+              "name": "labels",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "actionsRef",
+          "type": "React.RefObject<PromptInputActions | null>",
+          "default": null,
+          "required": false,
+          "description": "A ref to imperative actions: `submit()`, `stop()` and `insertText(text, { replace })`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "actionsRef",
+              "via": "input"
+            },
+            "solid": {
+              "name": "actionsRef",
+              "via": "prop"
+            },
+            "web": {
+              "name": "actionsRef",
+              "via": "property"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "angular": [
+          {
+            "name": "onActionError",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "onSubmit",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "onStop",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-prompt-input",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Submit",
+      "export": "PromptInputSubmit",
+      "description": "The button that sends the message, and stops the reply while it is pending or streaming. Named\nby its text, else by `labels.send` and `labels.stop`; it is never natively disabled, so it\nstays focusable.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: PromptInputSubmitState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
+            "web": {
+              "name": "class",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, PromptInputSubmitState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
+            "web": {
+              "name": "host element",
+              "via": "host"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: PromptInputSubmitState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
+            "web": {
+              "name": "style",
+              "via": "attribute"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether sending is blocked, by Enter too: while files upload, for example.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "web": {
+              "name": "disabled",
+              "via": "attribute"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
+      "element": "hamur-prompt-input-submit",
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [
+    {
+      "id": "angular:Input:actionsRef:missing",
+      "message": "angular Input lacks `actionsRef` (expected `actionsRef`)",
+      "allowed": "The Angular Input is exported as `hamurPromptInputInput` and has Textarea Autosize's `updateHeight()` as its own method, so a template reference calls it without an `actionsRef` input.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onSubmit:missing",
+      "message": "angular Root lacks `onSubmit` (expected `submit`)",
+      "allowed": "`onSubmit` is a function input in Angular, not a `submit` output: a form's own `submit` event has that name, and the callback's `eventDetails.cancel()` must run before the field is cleared.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onActionError:missing",
+      "message": "angular Root lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onStop:missing",
+      "message": "angular Root lacks `onStop` (expected `stop`)",
+      "allowed": "`onStop` is a function input in Angular, not a `stop` output: whether the app gave one decides whether the Submit can stop a reply the app streams (`status`), which an always-subscribed output cannot say.",
+      "tracked": null
+    },
+    {
+      "id": "web:KeyHint:extra",
+      "message": "web has a KeyHint part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    },
+    {
+      "id": "web:Status:extra",
+      "message": "web has a Status part, React does not",
+      "allowed": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+      "tracked": null
+    }
+  ],
+  "upstream": []
+}

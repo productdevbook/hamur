@@ -19,7 +19,7 @@ async function startClient(page: Page): Promise<void> {
 const renderClosure = (page: Page, names: string[]) =>
   page.evaluate<{ all: string[]; segments: string[] }>(`(async () => {
     const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
-    const graph = (await import(map["#hamur-chunk/graph"])).default;
+    const graph = await (await fetch(map["#hamur-chunk/graph"])).json();
     const seen = new Set();
     const segments = new Set();
     const visit = (at) => {

@@ -144,16 +144,19 @@ import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
 import { cachesAnswers, ruleNoindex } from "../../shared/route-rules.ts"
 import { formatTraceparent } from "../../server/telemetry/traceparent.ts"
 import {
+  chunkTable,
   foreignIslandAssets,
   islandAssets,
-  islandChunkTable,
   islandModules,
   islandPageRender,
   islandPayloadKeys,
+  islandPluginJs,
   islandPluginsOf,
   islandRoute,
   registrationOf,
   routeAssets,
+  routeRoots,
+  tableIslandKeys,
 } from "./assets.ts"
 
 export const HTML_HEADERS = { "content-type": "text/html; charset=utf-8" }
@@ -264,7 +267,6 @@ export interface PageRenderContext {
   appPathField: (url: URL) => { path?: string }
   originField: () => { origin?: string }
   checkPayloadSecrets: ReturnType<typeof createPayloadSecretCheck> | undefined
-  withGraph: <T extends { js: string[] }>(assets: T) => T
   minifyBody: (html: string) => string
   matchRoute: (url: URL) => TableMatch
   findRoute: (url: URL) => TableMatch | undefined
@@ -356,10 +358,10 @@ function routeAssetTags(
   lost = false,
   slots: string[] = [],
 ): RouteTags {
-  const { withGraph, manifest, importMap, subresources, assetTagCache } = context
+  const { manifest, importMap, subresources, assetTagCache } = context
   const leaf = chain.at(-1)
   const tagsOf = (): RouteTags => {
-    const assets = withGraph(routeAssets(manifest, chain, layout, lost, slots))
+    const assets = routeAssets(manifest, chain, layout, lost, slots)
     return {
       styles: importMap ? stylePreloads(assets, nonce, subresources) : [],
       assets: assetTags(assets, nonce, bare, subresources),
@@ -464,7 +466,6 @@ export async function pageResponse(
     streamTimeout,
     loaderContext,
     server,
-    withGraph,
     manifest,
     crossOrigin,
     loadersOf,
@@ -636,7 +637,7 @@ export async function pageResponse(
     !isPrerender(event.request) &&
     event.method === "GET"
       ? preloadLinks(
-          withGraph(routeAssets(manifest, chain, layout, false, slotEntryNames(match))),
+          routeAssets(manifest, chain, layout, false, slotEntryNames(match)),
           !scripts || meta.scripts === false,
           crossOrigin,
           manifest.inline,
@@ -1052,7 +1053,14 @@ export async function pageResponse(
         ? islandAssets(manifest, manifest.islands, islands.keys, islands.lazy, islandPlugins)
         : undefined
     const islandChunks =
-      shipped && islands && manifest.islands ? islandChunkTable(manifest.islands, islands.keys, appId) : undefined
+      shipped && islands
+        ? chunkTable(
+            manifest,
+            islandPluginJs(manifest.islands!, islandPlugins ?? []),
+            tableIslandKeys(islands.keys, false),
+            appId,
+          )
+        : undefined
     const devIslands =
       dev && islands && islands.keys.length > 0 && !manifest.islands
         ? diagnostic(HAMUR_W2019, { path: url.pathname })
@@ -1076,6 +1084,15 @@ export async function pageResponse(
       app?.asyncData.redirected() === undefined
         ? triggerText
         : ""
+    const pageChunks =
+      unscripted || islandPage !== undefined
+        ? undefined
+        : chunkTable(
+            manifest,
+            routeRoots(manifest, chain, layout, outlet, slotAssets).roots,
+            foreignRendered?.keys.length ? tableIslandKeys(foreignRendered.keys, true) : [],
+            appId,
+          )
     const kind = bare || islandPage ? "bare" : "client"
     const rulesText = speculation && rule.speculation !== false ? speculation[kind] : ""
     if (rulesText && scriptHashes) scriptHashes.push(await (speculationHashes[kind] ??= cspHash(rulesText)))
@@ -1090,9 +1107,7 @@ export async function pageResponse(
         scriptHashes ?? [],
         unscripted,
         url.pathname,
-        islandPage
-          ? (shipped ?? { entry: "", js: [] })
-          : withGraph(routeAssets(manifest, chain, layout, outlet, slotAssets)),
+        islandPage ? (shipped ?? { entry: "", js: [] }) : routeAssets(manifest, chain, layout, outlet, slotAssets),
         !bare,
       ))
     const routeTags = routeAssetTags(
@@ -1150,7 +1165,7 @@ export async function pageResponse(
                   state: payload.state,
                   config: payload.config,
                   islands: true,
-                  ...(islandChunks ? { islandChunks } : {}),
+                  ...(islandChunks ? { chunks: islandChunks } : {}),
                   ...(islandPlugins?.length ? { plugins: islandPlugins } : {}),
                   ...islandModules(
                     app?.modulePayload,
@@ -1171,7 +1186,12 @@ export async function pageResponse(
               payloadTag(
                 event,
                 url,
-                embeddedPayload(payload, full ? new Map() : modes, app, written),
+                embeddedPayload(
+                  pageChunks ? { ...payload, chunks: pageChunks } : payload,
+                  full ? new Map() : modes,
+                  app,
+                  written,
+                ),
                 nonce,
                 app,
                 payloadScript,

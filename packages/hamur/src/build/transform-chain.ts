@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import type { BunPlugin, OnLoadCallback, OnLoadResult, PluginBuilder, PluginConstraints } from "bun"
 import { shownPath } from "../config/errors.ts"
 import { buildLogger } from "../log/index.ts"
@@ -203,7 +204,7 @@ async function runChecks(checks: readonly ChainStep[], code: string, ctx: StepCo
   for (const check of checks) {
     if (check.code && !matches(check.code, source)) continue
     if ((await check.transform(code, { ...ctx, source })) !== undefined)
-      throw new Error(`hamur: chain check ${JSON.stringify(check.name)} returned a result; a check never changes code`)
+      throw new DiagnosticError("HAMUR_E1392", diagnostic("HAMUR_E1392", { name: JSON.stringify(check.name) }))
   }
 }
 
@@ -258,12 +259,20 @@ async function apply(
     const next: Exclude<TransformResult, string | null | undefined> =
       typeof result === "string" ? { code: result } : result
     if (typeof next.code !== "string")
-      throw new Error(`transform ${JSON.stringify(step.name)} returned no code for ${ctx.id}`)
+      throw new DiagnosticError(
+        "HAMUR_E1393",
+        diagnostic("HAMUR_E1393", { name: JSON.stringify(step.name), id: ctx.id }),
+      )
     trace.push({ name: step.name, loader: received, code: next.code, ms })
     if (next.loader !== undefined && next.loader !== loader) {
       if (!LOADERS.includes(next.loader))
-        throw new Error(
-          `transform ${JSON.stringify(step.name)} returned loader ${JSON.stringify(next.loader)}; use one of Bun's loaders (${LOADERS.join(", ")})`,
+        throw new DiagnosticError(
+          "HAMUR_E1394",
+          diagnostic("HAMUR_E1394", {
+            name: JSON.stringify(step.name),
+            loader: JSON.stringify(next.loader),
+            loaders: LOADERS.join(", "),
+          }),
         )
       loader = next.loader
       changed = true

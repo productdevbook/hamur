@@ -198,19 +198,19 @@ describe("requireBasicAuth (RFC 7617)", () => {
   test("options that cannot protect anything throw a TypeError", async () => {
     const bad = (value: unknown) => requireBasicAuth(eventWith(), value as never)
     await expect(bad({})).rejects.toThrow(
-      new TypeError("requireBasicAuth needs { username, password } or { verify }; neither may be empty"),
+      "HAMUR_E2248 requireBasicAuth needs { username, password } or { verify }; neither may be empty",
     )
     await expect(bad({ username: "a", password: "" })).rejects.toThrow("neither may be empty")
     await expect(bad({ username: "", password: "x" })).rejects.toThrow("neither may be empty")
     await expect(bad({ username: "a:b", password: "x" })).rejects.toThrow(
-      new TypeError('requireBasicAuth username must not contain ":"'),
+      'HAMUR_E2249 requireBasicAuth username must not contain ":"',
     )
     await expect(bad({ username: "a", password: "x", verify: () => true })).rejects.toThrow(
-      new TypeError("requireBasicAuth takes { username, password } or { verify }, not both"),
+      "HAMUR_E2247 requireBasicAuth takes { username, password } or { verify }, not both",
     )
-    await expect(bad({ verify: "yes" })).rejects.toThrow(new TypeError("requireBasicAuth verify must be a function"))
+    await expect(bad({ verify: "yes" })).rejects.toThrow("HAMUR_E2246 requireBasicAuth verify must be a function")
     await expect(bad({ username: "a", password: "x", realm: 'a"b' })).rejects.toThrow(
-      new TypeError('requireBasicAuth realm must not contain ", \\, a control character or a character above U+00FF'),
+      'HAMUR_E2245 requireBasicAuth realm must not contain ", \\, a control character or a character above U+00FF',
     )
     for (const realm of ["a\\", "a\r\nSet-Cookie: x=1", "a\u0000", "a\u007f", "Админ", "🔒"])
       await expect(bad({ username: "a", password: "x", realm })).rejects.toThrow("realm must not contain")
@@ -252,7 +252,7 @@ describe("basicAuth", () => {
   test("a realm or option error is thrown where the step is made", () => {
     expect(() => basicAuth({ ...options, realm: 'x"' })).toThrow("basicAuth realm must not contain")
     expect(() => basicAuth({} as never)).toThrow(
-      new TypeError("basicAuth needs { username, password } or { verify }; neither may be empty"),
+      "HAMUR_E2248 basicAuth needs { username, password } or { verify }; neither may be empty",
     )
   })
 })
@@ -342,14 +342,14 @@ describe("requireBearerToken (RFC 6750)", () => {
   test("options that cannot protect anything throw a TypeError", async () => {
     const bad = (value: unknown) => requireBearerToken(eventWith("Bearer x"), value as never)
     await expect(bad({})).rejects.toThrow(
-      new TypeError("requireBearerToken needs { token } or { verify }; a token list must not be empty"),
+      "HAMUR_E2248 requireBearerToken needs { token } or { verify }; a token list must not be empty",
     )
     await expect(bad({ token: [] })).rejects.toThrow("a token list must not be empty")
-    await expect(bad({ token: "" })).rejects.toThrow(new TypeError("requireBearerToken token must not be empty"))
+    await expect(bad({ token: "" })).rejects.toThrow("HAMUR_E2250 requireBearerToken token must not be empty")
     await expect(bad({ token: ["a", ""] })).rejects.toThrow("token must not be empty")
     await expect(bad({ token: "a", verify: () => true })).rejects.toThrow(
-      new TypeError("requireBearerToken takes { token } or { verify }, not both"),
+      "HAMUR_E2247 requireBearerToken takes { token } or { verify }, not both",
     )
-    await expect(bad({ verify: 1 })).rejects.toThrow(new TypeError("requireBearerToken verify must be a function"))
+    await expect(bad({ verify: 1 })).rejects.toThrow("HAMUR_E2246 requireBearerToken verify must be a function")
   })
 })
