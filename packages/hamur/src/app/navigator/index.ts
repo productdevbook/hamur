@@ -350,12 +350,11 @@ export function createNavigator({
           baseURL,
           paths,
           matchPage: (path) =>
-            hasReroute
-              ? matchPage(path)
-              : (probe(path) ??
-                (discovery && matchRoute(`${contextBase.slice(0, -1)}${path}`)
-                  ? { pattern: path, sameShapeAsServer: false }
-                  : undefined)),
+            probe(path) ??
+            (discovery && matchRoute(`${contextBase.slice(0, -1)}${path}`)
+              ? { pattern: path, sameShapeAsServer: false }
+              : undefined),
+          ...(hasReroute ? { reroute: (href: string) => rerouteOf(new URL(href, origin)) } : {}),
           rendered: () => {
             const name = state.currentRoute?.matched.at(-1)?.name
             const find = (list: LazyRoute[]): string | undefined => {

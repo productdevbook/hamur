@@ -25,6 +25,8 @@ export interface ClientPaths {
   rules?: Record<string, AppRule>
   /** Route-rule patterns whose merged rule has `redirect`. */
   redirect: string[]
+  /** The entries of each `redirect` pattern whose key is a list of conditional entries, as the client tests them; a `redirect` pattern absent here always redirects. */
+  redirectWhen?: Record<string, ClientRuleEntry[]>
   /** Patterns of the pages whose payload file a navigation reads, least specific first; `!<pattern>` ends it for a narrower one. Absent in dev and on a static build. */
   prerender?: string[]
   /** The build writes `<baseURL>_payloads.json`: the pages read from their payload file that no `prerender` pattern covers, and the keys whose file holds nothing. Absent in dev and with `ssr` off. */
@@ -37,6 +39,17 @@ export interface ClientPaths {
   synced?: string
   /** `server.fallbackProxy` is set, so a path no concrete page matches may be another origin's: a full load. Never the URL. */
   fallbackProxy?: true
+}
+
+/** A `when` condition as the client tests it against the URL; `server` is a header or a cookie, which only the server reads. */
+export type ClientCondition =
+  { type: "host"; value: string } | { type: "query"; key: string; value?: string } | { type: "server" }
+
+/** One entry of a conditional rule list: whether it redirects, and its conditions. */
+export interface ClientRuleEntry {
+  redirect?: true
+  has?: ClientCondition[]
+  missing?: ClientCondition[]
 }
 
 export interface PageMatch {
@@ -53,13 +66,25 @@ export type PathReason = "public" | "rewrite" | "proxy" | "server-route" | "fall
 
 export const emptyClientPaths = (): ClientPaths => ({ server: [], public: [], proxy: [], redirect: [] })
 
+interface CompiledCondition {
+  type: ClientCondition["type"]
+  key?: string
+  test?: RegExp
+}
+
+interface CompiledEntry {
+  redirect: boolean
+  has: CompiledCondition[]
+  missing: CompiledCondition[]
+}
+
 interface Compiled {
   lists: unknown[]
   files: Set<string>
   prefixes: string[]
   server: Router<string>
   proxy: RuleSegment[][]
-  redirect: RuleSegment[][]
+  redirect: Array<{ segments: RuleSegment[]; entries?: CompiledEntry[] }>
   prerender: Array<{ segments: RuleSegment[]; reads: boolean }>
   rewrite: Array<{ segments: RuleSegment[]; target: string | null }>
 }
@@ -76,7 +101,15 @@ function matchesRule(rules: RuleSegment[][], path: string): boolean {
 
 function compile(paths: ClientPaths): Compiled {
   let entry = compiled.get(paths)
-  const lists = [paths.server, paths.public, paths.proxy, paths.redirect, paths.rewrite, paths.prerender]
+  const lists = [
+    paths.server,
+    paths.public,
+    paths.proxy,
+    paths.redirect,
+    paths.redirectWhen,
+    paths.rewrite,
+    paths.prerender,
+  ]
   if (!entry || entry.lists.some((list, index) => list !== lists[index])) {
     const server = createRouter<string>({ escapes: false })
     for (const pattern of new Set(paths.server)) server.insert(pattern, pattern)
@@ -87,7 +120,10 @@ function compile(paths: ClientPaths): Compiled {
       prefixes: dirs.map((path) => path.slice(0, -2)),
       server,
       proxy: paths.proxy.map(ruleSegments),
-      redirect: paths.redirect.map(ruleSegments),
+      redirect: paths.redirect.map((pattern) => {
+        const entries = paths.redirectWhen?.[pattern]
+        return { segments: ruleSegments(pattern), ...(entries ? { entries: entries.map(compileEntry) } : {}) }
+      }),
       prerender: (paths.prerender ?? []).map((entry) => {
         const reads = !entry.startsWith("!")
         return { segments: ruleSegments(reads ? entry : entry.slice(1)), reads }
@@ -177,9 +213,68 @@ export function nativeReason(
   return path === undefined ? undefined : clientPathReason(path, paths, matchPage)
 }
 
-/** True when a `redirect` route rule matches the path (below `baseURL`): the server decides, so the navigator loads the document. */
-export function hasRedirectRule(path: string, paths: ClientPaths): boolean {
-  return matchesRule(compile(paths).redirect, path)
+const compileCondition = (condition: ClientCondition): CompiledCondition =>
+  condition.type === "server"
+    ? { type: "server" }
+    : {
+        type: condition.type,
+        ...(condition.type === "query" ? { key: condition.key } : {}),
+        ...(condition.value === undefined ? {} : { test: new RegExp(`^(?:${condition.value})$`) }),
+      }
+
+const compileEntry = (entry: ClientRuleEntry): CompiledEntry => ({
+  redirect: entry.redirect === true,
+  has: (entry.has ?? []).map(compileCondition),
+  missing: (entry.missing ?? []).map(compileCondition),
+})
+
+/** Whether the condition holds for `url`, as the server tests the request; undefined when the client cannot know. */
+function holdsFor(condition: CompiledCondition, url: URL | undefined): boolean | undefined {
+  if (!url || condition.type === "server") return undefined
+  if (condition.type === "host") return condition.test!.test(url.hostname)
+  const values = url.searchParams.getAll(condition.key!)
+  return condition.test ? values.some((value) => condition.test!.test(value)) : values.length > 0
+}
+
+function appliesTo(entry: CompiledEntry, url: URL | undefined): boolean | undefined {
+  let known = true
+  for (const condition of entry.has) {
+    const held = holdsFor(condition, url)
+    if (held === false) return false
+    if (held === undefined) known = false
+  }
+  for (const condition of entry.missing) {
+    const held = holdsFor(condition, url)
+    if (held === true) return false
+    if (held === undefined) known = false
+  }
+  return known || undefined
+}
+
+/** True unless the entries surely choose no redirect for `url`: the first entry that applies is the key's rule. */
+function mayRedirect(entries: CompiledEntry[], url: URL | undefined): boolean {
+  for (const entry of entries) {
+    const applies = appliesTo(entry, url)
+    if (applies === false) continue
+    if (entry.redirect) return true
+    if (applies) return false
+  }
+  return false
+}
+
+/**
+ * True when a `redirect` route rule may answer the path (below `baseURL`) of `url`: the server decides, so the navigator loads
+ * the document. A conditional entry is tested against the host and the query of `url`; a header or cookie condition, or no `url`,
+ * counts as one that may hold.
+ */
+export function hasRedirectRule(path: string, paths: ClientPaths, url?: URL): boolean {
+  const { redirect } = compile(paths)
+  if (!redirect.length) return false
+  const { raw, decoded } = pathSegments(path)
+  return redirect.some(
+    ({ segments, entries }) =>
+      matchRule(segments, decoded, raw) !== undefined && (!entries || mayRedirect(entries, url)),
+  )
 }
 
 /**

@@ -558,9 +558,10 @@ export function createNavigate(context: NavigateState) {
       if (stale()) return
       if (mapped !== undefined) return followRewrite(mapped)
     }
+    const redirects = (path: string) => !options.rewrite && hasRedirectRule(path, paths, url)
     let ruled: string | null | undefined
     try {
-      ruled = below === undefined || hasRedirectRule(below, paths) ? undefined : ruleRewrite(below, "", paths)
+      ruled = below === undefined || redirects(below) ? undefined : ruleRewrite(below, "", paths)
     } catch {
       ruled = null
     }
@@ -576,7 +577,7 @@ export function createNavigate(context: NavigateState) {
         ? loadDocument(url.href, "replace")
         : fullLoad()
     }
-    if (hasRedirectRule(match.path, paths) || match.chain.some((record) => record.islands)) {
+    if (redirects(match.path) || match.chain.some((record) => record.islands)) {
       if (!(await leaving())) return
       return fullLoad()
     }

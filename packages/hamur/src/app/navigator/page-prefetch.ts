@@ -4,6 +4,9 @@ import { localRoutes } from "../client-loader.ts"
 import { hasRedirectRule, type ClientPaths } from "../client-paths.ts"
 import { hasLoaders, isPrerenderedData, type DataResult } from "../data.ts"
 import { toPageError } from "../error.ts"
+import { withBase } from "../location.ts"
+import { rewriteQuery } from "../../shared/rewrite-query.ts"
+import { rewriteTarget, stripBase } from "../../shared/url.ts"
 import type { createAssets } from "./assets.ts"
 import type { NavigatorHost } from "./host.ts"
 import type { NavigateState } from "./navigate-state.ts"
@@ -30,6 +33,8 @@ import {
 /** What a page prefetch reads of `createNavigator`'s closure: the navigator state, which takes `visibleFiles` back. */
 export interface PagePrefetchContext {
   readonly origin: string
+  readonly baseURL: string
+  readonly hasReroute: boolean
   readonly paths: ClientPaths
   readonly fixedParams: NavigatorOptions["fixedParams"]
   readonly layouts: LayoutMap
@@ -45,6 +50,7 @@ export interface PagePrefetchContext {
   noop(): void
   appLocation(): string
   pageOf(href: string): string
+  rerouteOf(url: URL): string | undefined | Promise<string | undefined>
   discover(pathname: string): Promise<void> | undefined
   matchPath(pathname: string): TableMatch | undefined
   isLayoutRecord(record: LazyRoute): boolean
@@ -69,6 +75,8 @@ export interface PagePrefetchContext {
 export function createPagePrefetch(parent: PagePrefetchContext) {
   const {
     origin,
+    baseURL,
+    hasReroute,
     paths,
     fixedParams,
     layouts,
@@ -81,6 +89,7 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     noop,
     appLocation,
     pageOf,
+    rerouteOf,
     discover,
     matchPath,
     isLayoutRecord,
@@ -118,6 +127,20 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     }
     if (url.origin !== origin) return { type: "skipped" }
     if (asDocument) return prefetchDocument(url)
+    const asked = url
+    const below = hasReroute ? stripBase(url.pathname, baseURL) : undefined
+    if (below !== undefined) {
+      let mapped: string | undefined
+      try {
+        mapped = await rerouteOf(url)
+      } catch {
+        return { type: "skipped" }
+      }
+      const path = mapped === undefined ? undefined : rewriteQuery(rewriteTarget(mapped), url.search)
+      if (path !== undefined && path !== `${below}${url.search}`)
+        url = new URL(`${withBase(path, baseURL)}${url.hash}`, url)
+    }
+    const rerouted = url !== asked
     const discovering = discover(url.pathname)
     if (
       discovering &&
@@ -129,10 +152,10 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
       return { type: "skipped" }
     const match = matchPath(url.pathname)
     if (!match) return { type: "skipped" }
-    if (hasRedirectRule(match.path, paths)) return prefetchDocument(url)
+    if (!rerouted && hasRedirectRule(match.path, paths, url)) return prefetchDocument(url)
     if (fixedParams && !visible) for (const record of match.chain) Promise.resolve(fixedParams(record)).catch(noop)
     if (!visible) preloadRender(match.chain)
-    announcePrefetch(url)
+    announcePrefetch(asked)
     const shownLayout = state.shownChain.find(isLayoutRecord)
     const loaders = shownLayout ? [shownLayout, ...match.chain] : match.chain
     let held: Promise<DataResult> | undefined

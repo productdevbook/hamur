@@ -901,6 +901,7 @@ export function browserTest(
   target: Target,
   body: (page: Page) => Promise<void>,
   timeout = TEST_TIMEOUT,
+  retry = 0,
 ): void {
   const once = async () => {
     const page = await openPage(target.origin())
@@ -925,7 +926,7 @@ export function browserTest(
     name,
   )
   if (reading) test.skip(`${name} [${reading}]`, () => withNetworkRetry(name, once))
-  else test(name, () => withNetworkRetry(name, once), timeout * 2)
+  else test(name, () => withNetworkRetry(name, once), { timeout: timeout * 2, retry })
 }
 
 export async function editFile(root: string, file: string, edit: (source: string) => string): Promise<void> {
