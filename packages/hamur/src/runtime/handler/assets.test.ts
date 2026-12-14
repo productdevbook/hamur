@@ -1,8 +1,145 @@
 import { expect, test } from "bun:test"
 import type { Manifest } from "../../build/context.ts"
-import { islandAssets, islandModules, islandPayloadKeys, islandPluginsOf, type IslandPageRender } from "./assets.ts"
+import type { LazyRoute } from "../../app/routes.ts"
+import { chunkClosure } from "../chunk-closure.ts"
+import {
+  chunkTable,
+  islandAssets,
+  islandModules,
+  islandPayloadKeys,
+  islandPluginJs,
+  islandPluginsOf,
+  routeAssets,
+  routeRoots,
+  tableIslandKeys,
+  type IslandPageRender,
+} from "./assets.ts"
 
-const islands: NonNullable<Manifest["islands"]> = {
+const route = (name: string): LazyRoute => ({
+  name,
+  path: `/${name}`,
+  children: [],
+  component: async () => ({ default: name }) as never,
+})
+
+const files = (name: string) => ({ js: [`/_hamur/${name}.js`], css: [] })
+
+/** A build whose files import `shared` statically, which the import map names; `#shop-chunk/` is the chunk prefix. */
+const manifest: Manifest = {
+  publicPath: "/_hamur/",
+  entry: "/_hamur/entry.js",
+  css: [],
+  app: files("app"),
+  plugins: files("plugin"),
+  routes: { docs: files("docs"), "docs-page": files("page"), side: files("side") },
+  layouts: { guide: files("layout") },
+  loaders: { "docs-page": files("loader"), "layout:guide": files("layout-loader") },
+  chunks: {
+    urls: [
+      "/_hamur/app.js",
+      "/_hamur/docs.js",
+      "/_hamur/layout-loader.js",
+      "/_hamur/layout.js",
+      "/_hamur/loader.js",
+      "/_hamur/page.js",
+      "/_hamur/plugin.js",
+      "/_hamur/shared.js",
+      "/_hamur/side.js",
+    ],
+    keys: ["", "docs0001", "lload001", "layout01", "loader01", "page0001", "plugin01", "shared01", "side0001"],
+    imports: [[7], [7], [], [7], [], [7], [], [], []],
+  },
+  importMap: {
+    "#shop-chunk/entry": "/_hamur/entry.js",
+    "#shop-chunk/graph": "/_hamur/graph.json",
+    "#shop-chunk/shared01": "/_hamur/shared.js",
+  },
+  islands: {
+    runtime: "/_hamur/islands.js",
+    js: [],
+    chunks: {
+      "islands/vue/Card": files("card"),
+      "island-libraries/vue": files("vue"),
+      "island-directives/visible": files("visible"),
+      "islands-runtime": files("islands-runtime"),
+      "island-app": files("island-app"),
+      swap: files("swap"),
+      "chunk-graph": files("chunk-graph"),
+    },
+    appLibraries: ["vue"],
+  },
+}
+
+test("a route chain with a layout, a loader and a slot: each root file with a key, and none the import map names", () => {
+  const chain = [route("docs"), route("docs-page")]
+  const { roots } = routeRoots(manifest, chain, "guide", false, ["side"])
+  expect(chunkTable(manifest, roots, [], "shop")).toEqual({
+    "#shop-chunk/plugin01": "/_hamur/plugin.js",
+    "#shop-chunk/layout01": "/_hamur/layout.js",
+    "#shop-chunk/lload001": "/_hamur/layout-loader.js",
+    "#shop-chunk/docs0001": "/_hamur/docs.js",
+    "#shop-chunk/page0001": "/_hamur/page.js",
+    "#shop-chunk/loader01": "/_hamur/loader.js",
+    "#shop-chunk/side0001": "/_hamur/side.js",
+  })
+  const assets = routeAssets(manifest, chain, "guide", false, ["side"])
+  expect(assets.js).toEqual(chunkClosure(manifest, roots))
+  expect(assets.js).not.toContain("/_hamur/graph.json")
+  expect(assets.js.filter((url) => url === "/_hamur/shared.js")).toHaveLength(1)
+})
+
+test("a fully hydrated page with a lazy foreign island names the island, its library, its directive, islands-runtime, the islands' app and swap", () => {
+  const { roots } = routeRoots(manifest, [route("docs")])
+  const islands = ["islands/vue/Card", "island-libraries/vue", "island-directives/visible"]
+  expect(chunkTable(manifest, roots, tableIslandKeys(islands, true), "shop")).toEqual({
+    "#shop-chunk/plugin01": "/_hamur/plugin.js",
+    "#shop-chunk/docs0001": "/_hamur/docs.js",
+    "#shop-chunk/islands/vue/Card": "/_hamur/card.js",
+    "#shop-chunk/island-libraries/vue": "/_hamur/vue.js",
+    "#shop-chunk/island-directives/visible": "/_hamur/visible.js",
+    "#shop-chunk/islands-runtime": "/_hamur/islands-runtime.js",
+    "#shop-chunk/island-app": "/_hamur/island-app.js",
+    "#shop-chunk/swap": "/_hamur/swap.js",
+  })
+})
+
+test("an island page names its islands, the chunk graph module, the islands' app and swap, and no route file", () => {
+  expect(
+    chunkTable(manifest, [], tableIslandKeys(["islands/vue/Card", "island-libraries/vue"], false), "shop"),
+  ).toEqual({
+    "#shop-chunk/islands/vue/Card": "/_hamur/card.js",
+    "#shop-chunk/island-libraries/vue": "/_hamur/vue.js",
+    "#shop-chunk/chunk-graph": "/_hamur/chunk-graph.js",
+    "#shop-chunk/island-app": "/_hamur/island-app.js",
+    "#shop-chunk/swap": "/_hamur/swap.js",
+  })
+})
+
+test("an island page names the chunks of the island plugins it lists, and none of a plugin it does not list", () => {
+  const islands = {
+    ...manifest.islands!,
+    plugins: [
+      { file: "app/plugins/count.ts", payload: [], js: ["/_hamur/plugin.js"] },
+      { file: "app/plugins/side.ts", payload: [], js: ["/_hamur/side.js"], keys: [] },
+    ],
+  }
+  const table = chunkTable(
+    { ...manifest, islands },
+    islandPluginJs(islands, ["app/plugins/count.ts"]),
+    tableIslandKeys(["islands/vue/Card"], false),
+    "shop",
+  )
+  expect(table!["#shop-chunk/plugin01"]).toBe("/_hamur/plugin.js")
+  expect(table!["#shop-chunk/side0001"]).toBeUndefined()
+  expect(table!["#shop-chunk/islands/vue/Card"]).toBe("/_hamur/card.js")
+})
+
+test("a build without chunk keys or islands writes no table", () => {
+  const bare: Manifest = { entry: manifest.entry, css: [], routes: manifest.routes }
+  expect(chunkTable(bare, ["/_hamur/docs.js"], tableIslandKeys(["islands/vue/Card"], true), "shop")).toBeUndefined()
+})
+
+const pluginIslands: NonNullable<Manifest["islands"]> = {
   runtime: "/_hamur/islands.js",
   js: [],
   chunks: {
@@ -27,7 +164,13 @@ const islands: NonNullable<Manifest["islands"]> = {
   ],
 }
 
-const manifest = { publicPath: "/_hamur/", entry: "/_hamur/e.js", css: [], routes: {}, islands } as Manifest
+const pluginManifest = {
+  publicPath: "/_hamur/",
+  entry: "/_hamur/e.js",
+  css: [],
+  routes: {},
+  islands: pluginIslands,
+} as Manifest
 
 const page = (render: Partial<IslandPageRender>): IslandPageRender => ({
   keys: ["islands/Counter", "island-libraries/react"],
@@ -43,19 +186,22 @@ const CONTENT = "@hamur/content/src/runtime/page-plugin.ts"
 const OWN = "app/plugins/count.ts"
 
 test("a plugin without islands runs on every island page, and one with keys only on a page that rendered one of them", () => {
-  expect(islandPluginsOf(islands, page({}))).toEqual([OWN])
-  expect(islandPluginsOf(islands, page({ keys: ["islands/Greeting", "island-libraries/react"] }))).toEqual([OWN, I18N])
-  expect(islandPluginsOf({ ...islands, plugins: [] }, page({}))).toEqual([])
+  expect(islandPluginsOf(pluginIslands, page({}))).toEqual([OWN])
+  expect(islandPluginsOf(pluginIslands, page({ keys: ["islands/Greeting", "island-libraries/react"] }))).toEqual([
+    OWN,
+    I18N,
+  ])
+  expect(islandPluginsOf({ ...pluginIslands, plugins: [] }, page({}))).toEqual([])
 })
 
 test("a link plugin runs where an island rendered a Link, or an on=only island of a library that reads the app holds markup the server never saw", () => {
-  expect(islandPluginsOf(islands, page({ linked: true }))).toEqual([OWN, I18N])
-  expect(islandPluginsOf(islands, page({ only: ["react"] }))).toEqual([OWN, I18N])
-  expect(islandPluginsOf(islands, page({ only: ["html"] }))).toEqual([OWN])
+  expect(islandPluginsOf(pluginIslands, page({ linked: true }))).toEqual([OWN, I18N])
+  expect(islandPluginsOf(pluginIslands, page({ only: ["react"] }))).toEqual([OWN, I18N])
+  expect(islandPluginsOf(pluginIslands, page({ only: ["html"] }))).toEqual([OWN])
 })
 
 test("a page with a server island runs every plugin with keys or links, but one no island reads", () => {
-  expect(islandPluginsOf(islands, page({ serverIslands: true }))).toEqual([OWN, I18N, SEO])
+  expect(islandPluginsOf(pluginIslands, page({ serverIslands: true }))).toEqual([OWN, I18N, SEO])
 })
 
 test("a listed plugin the server ran adds each plugin it names in dependsOn, in table order", () => {
@@ -65,24 +211,32 @@ test("a listed plugin the server ran adds each plugin it names in dependsOn, in 
     { name: "page", file: CONTENT, dependsOn: ["schema"] },
     { name: "auth", file: "@hamur/auth/src/runtime/plugin.ts", dependsOn: [] },
   ]
-  expect(islandPluginsOf(islands, page({ linked: true, ran }))).toEqual([OWN, I18N, SEO, CONTENT])
-  expect(islandPluginsOf(islands, page({ ran }))).toEqual([OWN])
+  expect(islandPluginsOf(pluginIslands, page({ linked: true, ran }))).toEqual([OWN, I18N, SEO, CONTENT])
+  expect(islandPluginsOf(pluginIslands, page({ ran }))).toEqual([OWN])
 })
 
 test("an island page carries authz and the payload keys of its island plugins only, and preloads their chunks and the islands' app", () => {
   const modulePayload = { authz: { a: 1 }, i18n: { locale: "fr" }, i18nCatalog: {}, rows: [1] }
-  expect(islandModules(modulePayload, islandPayloadKeys(islands, [OWN]))).toEqual({ modules: { authz: { a: 1 } } })
-  expect(islandModules(modulePayload, islandPayloadKeys(islands, [OWN, I18N]))).toEqual({
+  expect(islandModules(modulePayload, islandPayloadKeys(pluginIslands, [OWN]))).toEqual({
+    modules: { authz: { a: 1 } },
+  })
+  expect(islandModules(modulePayload, islandPayloadKeys(pluginIslands, [OWN, I18N]))).toEqual({
     modules: { authz: { a: 1 }, i18n: { locale: "fr" }, i18nCatalog: {} },
   })
   const html = ["islands/Clock", "island-libraries/html"]
-  expect(islandAssets(manifest, islands, html, []).js).toEqual(["/_hamur/html.js"])
-  expect(islandAssets(manifest, islands, html, [], [OWN]).js).toEqual([
+  expect(islandAssets(pluginManifest, pluginIslands, html, []).js).toEqual(["/_hamur/html.js"])
+  expect(islandAssets(pluginManifest, pluginIslands, html, [], [OWN]).js).toEqual([
     "/_hamur/count.js",
     "/_hamur/html.js",
     "/_hamur/island-app.js",
   ])
-  const react = islandAssets(manifest, islands, ["islands/Counter", "island-libraries/react"], [], [OWN, I18N]).js
+  const react = islandAssets(
+    pluginManifest,
+    pluginIslands,
+    ["islands/Counter", "island-libraries/react"],
+    [],
+    [OWN, I18N],
+  ).js
   expect(react).toContain("/_hamur/i18n.js")
   expect(react).not.toContain("/_hamur/seo.js")
 })

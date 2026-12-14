@@ -2,8 +2,8 @@ import { stripBase } from "./strip-base.ts"
 
 import { DiagnosticError } from "./diagnostic-link.ts"
 import { HAMUR_E2169 } from "./diagnostics/server/HAMUR_E2169.ts"
-import { HAMUR_E2616 } from "./diagnostics/server/HAMUR_E2616.ts"
-import { HAMUR_E2617 } from "./diagnostics/server/HAMUR_E2617.ts"
+import { HAMUR_E2475 } from "./diagnostics/server/HAMUR_E2475.ts"
+import { HAMUR_E2476 } from "./diagnostics/server/HAMUR_E2476.ts"
 
 export { stripBase }
 
@@ -92,7 +92,7 @@ function hasScheme(to: string, cleaned: string): boolean | "malformed" {
   const scheme = SCHEME.exec(cleaned)?.[0].toLowerCase()
   if (scheme === undefined) return false
   if (scheme !== "http:" && scheme !== "https:") {
-    throw new DiagnosticError(HAMUR_E2616, { to: JSON.stringify(to), scheme })
+    throw new DiagnosticError(HAMUR_E2475, { to: JSON.stringify(to), scheme })
   }
   // `http:evil.com` is a path to a parser on an http: page but host evil.com to a browser on https:
   return /^https?:\/\//i.test(cleaned) ? true : "malformed"
@@ -138,7 +138,7 @@ export function appTarget(to: string, external: boolean): string {
 /** A rewrite target as it is used, cleaned as in `redirectTarget`; one that does not start with a single `/` (a scheme, `//host`, `/\host`, a relative path) throws. */
 export function rewriteTarget(to: string): string {
   const cleaned = cleanTarget(to)
-  if (!/^\/(?![\\/])/.test(cleaned)) throw new DiagnosticError(HAMUR_E2617, { to })
+  if (!/^\/(?![\\/])/.test(cleaned)) throw new DiagnosticError(HAMUR_E2476, { to })
   return cleaned
 }
 

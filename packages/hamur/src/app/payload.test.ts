@@ -49,7 +49,7 @@ test("a name registered twice, or already in #hamur/transport, throws; a bad nam
     diagnostic("HAMUR_E3047", 'payload type "Decimal" is already registered'),
   )
   expect(() => definePayloadReducer(app, "x y", () => false)).toThrow(
-    new DiagnosticError("HAMUR_E2620", 'payload type name "x y" must match /^[A-Za-z_$][\\w$]*$/'),
+    new DiagnosticError("HAMUR_E2479", 'payload type name "x y" must match /^[A-Za-z_$][\\w$]*$/'),
   )
   expect(() => definePayloadReviver(app, "__proto__!", (data) => data)).toThrow(DiagnosticError)
 })

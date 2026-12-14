@@ -68,9 +68,9 @@ test("rerouteOutput: a result on another origin throws, a result that is not an 
 
 test("reroutePath throws a coded error for a URL of another origin or outside baseURL", () => {
   expect(() => reroutePath(new URL("https://other.example/x"), origin, "/", "input")).toThrow(
-    /^HAMUR_E2610 app\/reroute.ts input returned https:\/\/other.example\/x, which is not on this origin/,
+    /^HAMUR_E2469 app\/reroute.ts input returned https:\/\/other.example\/x, which is not on this origin/,
   )
   expect(() => reroutePath(new URL("/x", origin), origin, "/docs/", "output")).toThrow(
-    /^HAMUR_E2610 app\/reroute.ts output returned .*, which is outside app.baseURL \/docs\//,
+    /^HAMUR_E2469 app\/reroute.ts output returned .*, which is outside app.baseURL \/docs\//,
   )
 })

@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2275 } from "../../shared/diagnostics/server/HAMUR_E2275.ts"
+import { HAMUR_E2276 } from "../../shared/diagnostics/server/HAMUR_E2276.ts"
 import { useAppKey } from "./app-key.ts"
 import { fromBase64Url, toBase64Url } from "./base64url.ts"
 import { derivedKey } from "./master-key.ts"
@@ -30,9 +33,9 @@ function macKey(secret: string): Promise<CryptoKey> {
 export function cookieSecrets(secret: CookieSecret | undefined): readonly string[] {
   if (secret === undefined || secret === true) return useAppKey()
   const list: unknown[] = typeof secret === "string" ? [secret] : Array.isArray(secret) ? Array.from(secret) : []
-  if (list.length > MAX_SECRETS) throw new TypeError(`signed cookie takes at most ${MAX_SECRETS} secrets`)
+  if (list.length > MAX_SECRETS) throw new DiagnosticError(HAMUR_E2275, { max: MAX_SECRETS })
   if (list.length === 0 || !list.every((entry) => typeof entry === "string" && entry.length >= MIN_SECRET))
-    throw new TypeError(`signed cookie needs a secret of at least ${MIN_SECRET} characters`)
+    throw new DiagnosticError(HAMUR_E2276, { min: MIN_SECRET })
   return list as string[]
 }
 

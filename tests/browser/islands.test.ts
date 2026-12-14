@@ -476,7 +476,7 @@ browserDescribe("a react app hosting islands of six other libraries", () => {
   })
 
   browserTest(
-    "a client navigation to a page of other foreign islands hydrates them through the chunk graph, which the first document preloaded",
+    "a client navigation to a page of other foreign islands hydrates them through the chunk graph, read once",
     target,
     async (page) => {
       await page.goto("/hop")

@@ -4,6 +4,7 @@ import { parsePolicies } from "../../authz/parse.ts"
 import { parseSchema } from "../../authz/schema.ts"
 import { resolveSchema } from "../../authz/validate.ts"
 import type { EntityRef } from "../../shared/authz.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { defineCachedFunction } from "../cache.ts"
 import { sharedRequestContext, type RequestStore } from "../context.ts"
 import { createEvent } from "../event.ts"
@@ -130,7 +131,7 @@ const allowed = async (action: string) => {
 const failure = (run: Promise<unknown>) =>
   run.then(
     () => "",
-    (error: Error) => error.message,
+    (error: Error) => (error instanceof DiagnosticError ? error.text : error.message),
   )
 const condition = async (action: string) => {
   listed = true
@@ -326,4 +327,18 @@ test("no cache stores an answer made with links", async () => {
   } finally {
     await unmountStorage(base)
   }
+})
+
+test("a links list that is not a list is HAMUR_E2306 and a link that fits no template HAMUR_E2307", async () => {
+  const codeOf = (run: Promise<unknown>) =>
+    run.then(
+      () => "",
+      (error: { code?: string }) => error.code ?? "",
+    )
+  links = async () => undefined as never
+  listed = false
+  expect(await codeOf(can(request(), "view", doc("open")))).toBe("HAMUR_E2306")
+  given({ template: "shared" })
+  listed = false
+  expect(await codeOf(can(request(), "view", doc("open")))).toBe("HAMUR_E2307")
 })

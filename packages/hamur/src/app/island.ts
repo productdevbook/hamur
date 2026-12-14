@@ -294,7 +294,7 @@ function propsText(name: string, props: Record<string, unknown>, taint?: TaintCh
   try {
     return stringify(props, "props", undefined, undefined, taint)
   } catch (error) {
-    if (!(error instanceof TypeError) && (error as { code?: unknown }).code !== "HAMUR_E2622") throw error
+    if (!(error instanceof TypeError) && (error as { code?: unknown }).code !== "HAMUR_E2481") throw error
   }
   for (const key of Object.keys(props)) {
     try {

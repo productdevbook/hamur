@@ -150,9 +150,9 @@ test("stack is dropped outside dev and kept when import.meta.dev is true", async
     "deferred.ts",
     "diagnostic-link.ts",
     "diagnostics/row.ts",
-    "diagnostics/server/HAMUR_E2620.ts",
-    "diagnostics/server/HAMUR_E2621.ts",
-    "diagnostics/server/HAMUR_E2622.ts",
+    "diagnostics/server/HAMUR_E2479.ts",
+    "diagnostics/server/HAMUR_E2480.ts",
+    "diagnostics/server/HAMUR_E2481.ts",
   ])
     await Bun.write(`${dir}/${name}`, Bun.file(`${import.meta.dir}/${name}`))
   const dev = await import(`${dir}/serialize.ts`)
@@ -724,10 +724,10 @@ test("a deferred writer streams around plain data", () => {
 
 test("a payload type name that is not an identifier, a transport entry without encode and decode, and a value no type reduces throw a coded error", () => {
   expect(() => setTransport([["app/transport.ts", { "not valid": moneyTransport.Money! }]])).toThrow(
-    /^HAMUR_E2620 payload type name "not valid" must match/,
+    /^HAMUR_E2479 payload type name "not valid" must match/,
   )
   expect(() => setTransport([["app/transport.ts", { Money: {} as never }]])).toThrow(
-    /^HAMUR_E2621 transport "Money" in app\/transport.ts needs encode and decode functions/,
+    /^HAMUR_E2480 transport "Money" in app\/transport.ts needs encode and decode functions/,
   )
-  expect(() => stringify({ run() {} })).toThrow(/^HAMUR_E2622 Cannot serialize a function at data.run/)
+  expect(() => stringify({ run() {} })).toThrow(/^HAMUR_E2481 Cannot serialize a function at data.run/)
 })

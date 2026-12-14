@@ -15,6 +15,12 @@ export function cdnURLOf(value: unknown): string | undefined {
   return url.href.endsWith("/") ? url.href : `${url.href}/`
 }
 
+/** Whether the CSP source list `sources` lets a request reach `origin`: `*`, the origin itself or its scheme. */
+export function sourcesAllow(sources: readonly string[], origin: string): boolean {
+  const { protocol } = new URL(origin)
+  return sources.some((source) => source === "*" || source === protocol || source.replace(/\/+$/, "") === origin)
+}
+
 /** `url` with the scheme, host and port of `origin`; its path, query and hash stay, so a `//host` path is never read as a host. */
 export function withOrigin(url: URL, origin: string): URL {
   const { protocol, host, port } = new URL(origin)

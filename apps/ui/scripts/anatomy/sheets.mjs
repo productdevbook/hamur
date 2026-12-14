@@ -8939,3 +8939,74 @@ export function calendarHeatmapCover() {
   )
   return cover('Calendar Heatmap', body)
 }
+
+// ════ Prompt Input ═══════════════════════════════════════════════════════════════════════════
+// Root a form around the Input, a textarea grown to two rows, and the Submit at its end, shown
+// as the send arrow and, below, as the stop square it turns into while the reply runs
+const sendArrow = (cx, cy, s, cls = 'tick ink') =>
+  path(
+    `M${f(cx)} ${f(cy + s)}V${f(cy - s)}M${f(cx - s * 0.75)} ${f(cy - s * 0.2)}L${f(cx)} ${f(cy - s)}L${f(cx + s * 0.75)} ${f(cy - s * 0.2)}`,
+    cls,
+  )
+export function promptInputDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    x0 = 84,
+    x1 = x0 + w,
+    t = 28 * S,
+    lh = 20 * S,
+    inH = 2 * lh + 18,
+    inW = w - t - 30,
+    top = 70,
+    sx = x1 - 10 - t,
+    sy = top + 10 + inH - t / 2,
+    stopY = top + inH + 74
+  return frame({
+    name: 'Prompt Input',
+    total: 3,
+    scale: S,
+    parts: [
+      ['Root', 'form · data-status'],
+      ['Input', 'textarea · aria-describedby'],
+      ['Submit', 'button · data-action'],
+    ],
+    body: [
+      rect(x0, top, w, inH + 20, 6, 'part'),
+      rect(x0 + 10, top + 10, inW, inH, 4, 'part tintp'),
+      bar(x0 + 24, top + 10 + 9 + lh / 2, 180, 8, 'bar dk'),
+      bar(x0 + 24, top + 10 + 9 + lh * 1.5, 96, 8, 'bar dk'),
+      path(`M${f(x0 + 128)} ${f(top + 10 + 9 + lh * 1.5 - 12)}V${f(top + 10 + 9 + lh * 1.5 + 12)}`, 'caret'),
+      box(sx, sy, t, t, 4, 'part fw'),
+      sendArrow(sx + t / 2, sy, t * 0.22),
+      text(x0, top - 12, 'Enter sends · Shift+Enter breaks the line', 'dim start'),
+      box(sx, stopY, t, t, 4, 'part fw'),
+      rect(sx + t / 2 - 7, stopY - 7, 14, 14, 1, 'tick ink'),
+      text(sx - 12, stopY + 4, 'data-action stop · aria-label Stop response', 'dim end'),
+      dimV(sx - 14, sy - t / 2, sy + t / 2, sx - 4, '40'),
+      dimH(x0, x1, top + inH + 40, top + inH + 20, '336'),
+    ],
+    bals: [
+      [1, x1, top + 6],
+      [2, x0 + 10 + inW, top + 10 + inH / 2],
+      [3, sx + t, sy],
+    ],
+  })
+}
+export function promptInputCover() {
+  const w = 180,
+    x0 = 50,
+    x1 = x0 + w,
+    top = 24,
+    h = 52,
+    t = 22,
+    sx = x1 - 8 - t,
+    sy = top + h - 8 - t / 2
+  return cover('Prompt Input', [
+    rect(x0, top, w, h, 6, 'part'),
+    bar(x0 + 12, top + 14, 110, 5, 'bar dk'),
+    bar(x0 + 12, top + 27, 64, 5, 'bar dk'),
+    path(`M${f(x0 + 82)} ${f(top + 21)}V${f(top + 33)}`, 'caret'),
+    box(sx, sy, t, t, 4, 'part fw'),
+    sendArrow(sx + t / 2, sy, 5),
+  ])
+}

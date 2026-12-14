@@ -17,8 +17,8 @@ import type { VercelBlobDriverOptions } from "../server/storage/drivers/vercel-b
 import type { EnvRef } from "../shared/env-ref.ts"
 import { driverFile } from "./built-in.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2618 } from "../shared/diagnostics/server/HAMUR_E2618.ts"
-import { HAMUR_E2619 } from "../shared/diagnostics/server/HAMUR_E2619.ts"
+import { HAMUR_E2477 } from "../shared/diagnostics/server/HAMUR_E2477.ts"
+import { HAMUR_E2478 } from "../shared/diagnostics/server/HAMUR_E2478.ts"
 
 type Leaf<T> = [T] extends [string | number | boolean]
   ? T | EnvRef<T>
@@ -148,9 +148,9 @@ export function defineStorageDriver<O extends object = {}>({
   driver,
   presets,
 }: StorageDriverDefinition): MountFunction<O> {
-  if (typeof driver !== "string" || driver === "") throw new DiagnosticError(HAMUR_E2618, {})
+  if (typeof driver !== "string" || driver === "") throw new DiagnosticError(HAMUR_E2477, {})
   if (!Array.isArray(presets) || !presets.length || !presets.every((preset) => typeof preset === "string"))
-    throw new DiagnosticError(HAMUR_E2619, { driver: JSON.stringify(driver) })
+    throw new DiagnosticError(HAMUR_E2478, { driver: JSON.stringify(driver) })
   const list = [...presets]
   const mount = (options?: MountOptions<O>): StorageMount<MountOptions<O>> => ({
     driver,

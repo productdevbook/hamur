@@ -110,6 +110,6 @@ test("fields and bindings are redacted before a sink sees them", () => {
 })
 
 test("a level the logger does not know throws a coded error from createLogger and setLevel", () => {
-  expect(() => createLogger({ level: "loud" as "info" })).toThrow(/^HAMUR_E2603 Unknown log level "loud"/)
-  expect(() => createLogger().setLevel("loud" as "info")).toThrow(/^HAMUR_E2603 Unknown log level "loud"/)
+  expect(() => createLogger({ level: "loud" as "info" })).toThrow(/^HAMUR_E2462 Unknown log level "loud"/)
+  expect(() => createLogger().setLevel("loud" as "info")).toThrow(/^HAMUR_E2462 Unknown log level "loud"/)
 })

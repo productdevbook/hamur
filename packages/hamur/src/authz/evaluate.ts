@@ -24,8 +24,8 @@ import {
 } from "./values.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { fill } from "../shared/diagnostics/row.ts"
-import { HAMUR_E2601 } from "../shared/diagnostics/server/HAMUR_E2601.ts"
-import { HAMUR_E2600 } from "../shared/diagnostics/server/HAMUR_E2600.ts"
+import { HAMUR_E2460 } from "../shared/diagnostics/server/HAMUR_E2460.ts"
+import { HAMUR_E2459 } from "../shared/diagnostics/server/HAMUR_E2459.ts"
 
 export interface Entity {
   readonly uid: EntityRef
@@ -68,7 +68,7 @@ export function createEntityStore(entities: Iterable<Entity>): EntityStore {
   const byKey = new Map<string, Entity>()
   for (const entity of entities) {
     const key = uidKey(entity.uid)
-    if (byKey.has(key)) throw new DiagnosticError(HAMUR_E2600, { uid: formatUid(entity.uid) })
+    if (byKey.has(key)) throw new DiagnosticError(HAMUR_E2459, { uid: formatUid(entity.uid) })
     byKey.set(key, entity)
   }
   return { get: (uid) => byKey.get(uidKey(uid)) }
@@ -203,7 +203,7 @@ export function evaluate(request: AuthzRequest, policies: Iterable<PolicyEntry>,
     const slot = (target: ScopeTarget): EntityRef => {
       if (target.kind === "entity") return target
       const value = target.name === "?principal" ? entry.principal : entry.resource
-      if (!value) throw new CedarEvaluationError(fill(HAMUR_E2601.code, HAMUR_E2601.message, { name: target.name }))
+      if (!value) throw new CedarEvaluationError(fill(HAMUR_E2460.code, HAMUR_E2460.message, { name: target.name }))
       return value
     }
     const head = (scope: HeadScope, value: EntityRef): boolean => {

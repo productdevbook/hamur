@@ -1,5 +1,9 @@
 import { useLogger, type HamurEvent } from "./event.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2311 } from "../shared/diagnostics/server/HAMUR_E2311.ts"
+import { HAMUR_E2313 } from "../shared/diagnostics/server/HAMUR_E2313.ts"
+import { HAMUR_E2314 } from "../shared/diagnostics/server/HAMUR_E2314.ts"
+import { HAMUR_E2315 } from "../shared/diagnostics/server/HAMUR_E2315.ts"
 import { HAMUR_W2005 } from "../shared/diagnostics/server/HAMUR_W2005.ts"
 
 export interface CorsOptions {
@@ -67,8 +71,7 @@ function patternProblem(pattern: RegExp): string | undefined {
 
 function matcher(origin: CorsOptions["origin"], credentials: boolean): { match: Matcher | "*"; loose: RegExp[] } {
   if (origin === undefined || origin === "*") {
-    if (credentials)
-      throw new TypeError('handleCors: credentials cannot be used with origin "*"; list the allowed origins')
+    if (credentials) throw new DiagnosticError(HAMUR_E2311, {})
     return { match: "*", loose: [] }
   }
   if (typeof origin === "function") return { match: (value) => (origin(value) === true ? value : undefined), loose: [] }
@@ -78,7 +81,7 @@ function matcher(origin: CorsOptions["origin"], credentials: boolean): { match: 
   for (const entry of list) {
     if (entry instanceof RegExp) {
       const problem = patternProblem(entry)
-      if (problem) throw new TypeError(`handleCors: ${problem}`)
+      if (problem) throw new DiagnosticError("HAMUR_E2312", `handleCors: ${problem}`)
       patterns.push(entry)
       continue
     }
@@ -88,7 +91,10 @@ function matcher(origin: CorsOptions["origin"], credentials: boolean): { match: 
     }
     const normalized = typeof entry === "string" && entry !== "*" ? serializedOrigin(entry) : undefined
     if (!normalized)
-      throw new TypeError(`handleCors: ${JSON.stringify(entry)} is not an origin like "https://example.com"`)
+      throw new DiagnosticError(
+        "HAMUR_E2312",
+        `handleCors: ${JSON.stringify(entry)} is not an origin like "https://example.com"`,
+      )
     allowed.add(normalized)
   }
   const match: Matcher = (value) => {
@@ -110,7 +116,7 @@ function addVary(headers: Headers, name: string): void {
 function tokens(values: string[], what: string): string {
   for (const value of values)
     if (typeof value !== "string" || !TOKEN.test(value))
-      throw new TypeError(`handleCors: invalid ${what} ${JSON.stringify(value)}`)
+      throw new DiagnosticError(HAMUR_E2313, { what, value: String(JSON.stringify(value)) })
   return values.join(", ")
 }
 
@@ -135,18 +141,17 @@ export interface CorsPlan {
   loose: RegExp[]
 }
 
-/** Checks every option and resolves it; each wrong one throws `TypeError: handleCors: …`. Config validation runs it on a rule's `cors`. */
+/** Checks every option and resolves it; each wrong one throws a `DiagnosticError` of `handleCors: …`. Config validation runs it on a rule's `cors`. */
 export function corsPlan(options: CorsOptions = {}): CorsPlan {
   const credentials = options.credentials === true
   const { match, loose } = matcher(options.origin, credentials)
   const methods = tokens(options.methods ?? DEFAULT_METHODS, "method")
   const allowHeaders = options.headers === undefined ? undefined : tokens(options.headers, "header")
   const { maxAge } = options
-  if (maxAge !== undefined && (!Number.isInteger(maxAge) || maxAge < 0))
-    throw new TypeError("handleCors: maxAge must be a non-negative integer of seconds")
+  if (maxAge !== undefined && (!Number.isInteger(maxAge) || maxAge < 0)) throw new DiagnosticError(HAMUR_E2314, {})
   const expose = options.exposeHeaders === undefined ? undefined : tokens(options.exposeHeaders, "exposed header")
   const status = options.preflight?.status ?? 204
-  if (status !== 200 && status !== 204) throw new TypeError("handleCors: preflight.status must be 200 or 204")
+  if (status !== 200 && status !== 204) throw new DiagnosticError(HAMUR_E2315, {})
   return { match, credentials, methods, allowHeaders, maxAge, expose, status, loose }
 }
 

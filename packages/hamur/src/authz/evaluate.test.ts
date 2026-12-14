@@ -151,7 +151,7 @@ describe("evaluate: the decision", () => {
 
   test("a store refuses an entity given twice", () => {
     expect(() => createEntityStore([entity(alice), entity(alice)])).toThrow(
-      /^HAMUR_E2600 entity User::"alice" is given twice/,
+      /^HAMUR_E2459 entity User::"alice" is given twice/,
     )
   })
 })
@@ -562,8 +562,8 @@ describe("evaluate: datetime and duration", () => {
 })
 
 test("a Cedar value check and a template without a slot value throw a coded error", () => {
-  expect(() => kindOf(Symbol("s") as never)).toThrow(/^HAMUR_E2602 Symbol\(s\) is not a Cedar value/)
+  expect(() => kindOf(Symbol("s") as never)).toThrow(/^HAMUR_E2461 Symbol\(s\) is not a Cedar value/)
   const [policy] = parsePolicies("permit (principal, action, resource == ?resource);", FILE)
   const facts = { resource: { name: "Document" }, scope: () => true } as unknown as Facts
-  expect(() => residual(policy!, facts)).toThrow(/^HAMUR_E2601 the template has no value for \?resource/)
+  expect(() => residual(policy!, facts)).toThrow(/^HAMUR_E2460 the template has no value for \?resource/)
 })

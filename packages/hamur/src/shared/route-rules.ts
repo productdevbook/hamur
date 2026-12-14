@@ -8,8 +8,8 @@ import { rewriteQuery } from "./rewrite-query.ts"
 import { routeOfFile, staticCandidates } from "./static.ts"
 import { assertWildcardHost, redirectTarget, rewriteTarget } from "./url.ts"
 import { DiagnosticError } from "./diagnostic-link.ts"
-import { HAMUR_E2611 } from "./diagnostics/server/HAMUR_E2611.ts"
-import { HAMUR_E2612 } from "./diagnostics/server/HAMUR_E2612.ts"
+import { HAMUR_E2470 } from "./diagnostics/server/HAMUR_E2470.ts"
+import { HAMUR_E2471 } from "./diagnostics/server/HAMUR_E2471.ts"
 
 export { rewriteQuery }
 
@@ -263,7 +263,7 @@ export function splitRuleKey(key: string): { method?: string; pattern: string } 
   if (!/\s/.test(head)) return { pattern: key }
   const method = head.slice(0, -1)
   if (slash !== -1 && head.endsWith(" ") && RULE_METHODS.includes(method)) return { method, pattern: key.slice(slash) }
-  throw new DiagnosticError(HAMUR_E2611, { key: JSON.stringify(key), methods: RULE_METHODS.join(", ") })
+  throw new DiagnosticError(HAMUR_E2470, { key: JSON.stringify(key), methods: RULE_METHODS.join(", ") })
 }
 
 /** What is wrong with a `routeRules` key, its method or its pattern, or `undefined`. */
@@ -285,7 +285,7 @@ export function routeRulePatternProblem(pattern: string): string | undefined {
 export function ruleSegments(pattern: string): RuleSegment[] {
   const parsed = parseRulePattern(pattern)
   if (typeof parsed === "string")
-    throw new DiagnosticError(HAMUR_E2612, { pattern, problem: parsed.slice(`Route rule pattern "${pattern}"`.length) })
+    throw new DiagnosticError(HAMUR_E2471, { pattern, problem: parsed.slice(`Route rule pattern "${pattern}"`.length) })
   return parsed
 }
 

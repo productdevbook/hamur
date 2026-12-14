@@ -37,8 +37,8 @@
       "gzip": 38756
     },
     "calendar-heatmap": {
-      "min": 85529,
-      "gzip": 26909
+      "min": 85690,
+      "gzip": 26985
     },
     "carousel": {
       "min": 87573,
@@ -145,8 +145,8 @@
       "gzip": 12201
     },
     "file-upload": {
-      "min": 96025,
-      "gzip": 28618
+      "min": 97472,
+      "gzip": 29099
     },
     "floating-panel": {
       "min": 162477,
@@ -299,6 +299,10 @@
     "progress-group": {
       "min": 46907,
       "gzip": 15616
+    },
+    "prompt-input": {
+      "min": 87717,
+      "gzip": 27691
     },
     "qr-code": {
       "min": 74045,
@@ -539,8 +543,8 @@
       "gzip": 40225
     },
     "calendar-heatmap": {
-      "min": 155066,
-      "gzip": 44296
+      "min": 155229,
+      "gzip": 44343
     },
     "carousel": {
       "min": 89346,
@@ -647,8 +651,8 @@
       "gzip": 12137
     },
     "file-upload": {
-      "min": 100816,
-      "gzip": 30354
+      "min": 102264,
+      "gzip": 30829
     },
     "floating-panel": {
       "min": 171018,
@@ -797,6 +801,10 @@
     "progress-group": {
       "min": 46504,
       "gzip": 15612
+    },
+    "prompt-input": {
+      "min": 90356,
+      "gzip": 28577
     },
     "qr-code": {
       "min": 76208,
@@ -1037,8 +1045,8 @@
       "gzip": 41589
     },
     "calendar-heatmap": {
-      "min": 96547,
-      "gzip": 28380
+      "min": 96709,
+      "gzip": 28453
     },
     "carousel": {
       "min": 94882,
@@ -1145,8 +1153,8 @@
       "gzip": 13059
     },
     "file-upload": {
-      "min": 107904,
-      "gzip": 30455
+      "min": 109355,
+      "gzip": 30894
     },
     "floating-panel": {
       "min": 175512,
@@ -1295,6 +1303,10 @@
     "progress-group": {
       "min": 54777,
       "gzip": 16901
+    },
+    "prompt-input": {
+      "min": 94182,
+      "gzip": 29209
     },
     "qr-code": {
       "min": 79066,
@@ -1535,8 +1547,8 @@
       "gzip": 50535
     },
     "calendar-heatmap": {
-      "min": 108093,
-      "gzip": 31085
+      "min": 108255,
+      "gzip": 31148
     },
     "carousel": {
       "min": 108679,
@@ -1643,8 +1655,8 @@
       "gzip": 14322
     },
     "file-upload": {
-      "min": 134083,
-      "gzip": 36695
+      "min": 135527,
+      "gzip": 37146
     },
     "floating-panel": {
       "min": 190196,
@@ -1794,6 +1806,10 @@
       "min": 64887,
       "gzip": 19051
     },
+    "prompt-input": {
+      "min": 105877,
+      "gzip": 32184
+    },
     "qr-code": {
       "min": 85733,
       "gzip": 26522
@@ -1891,8 +1907,8 @@
       "gzip": 49618
     },
     "textarea-autosize": {
-      "min": 76155,
-      "gzip": 23951
+      "min": 76162,
+      "gzip": 23956
     },
     "time-field": {
       "min": 143837,
@@ -2037,8 +2053,8 @@
       "gzip": 40499
     },
     "calendar-heatmap": {
-      "min": 87443,
-      "gzip": 27389
+      "min": 87603,
+      "gzip": 27462
     },
     "carousel": {
       "min": 89243,
@@ -2145,8 +2161,8 @@
       "gzip": 12914
     },
     "file-upload": {
-      "min": 100231,
-      "gzip": 29853
+      "min": 101678,
+      "gzip": 30321
     },
     "floating-panel": {
       "min": 170917,
@@ -2295,6 +2311,10 @@
     "progress-group": {
       "min": 49189,
       "gzip": 16180
+    },
+    "prompt-input": {
+      "min": 85140,
+      "gzip": 27091
     },
     "qr-code": {
       "min": 76921,
@@ -2539,8 +2559,8 @@
       "gzip": 44661
     },
     "calendar-heatmap": {
-      "min": 117282,
-      "gzip": 35690
+      "min": 117444,
+      "gzip": 35759
     },
     "carousel": {
       "min": 91276,
@@ -2647,8 +2667,8 @@
       "gzip": 14450
     },
     "file-upload": {
-      "min": 118107,
-      "gzip": 34557
+      "min": 119552,
+      "gzip": 35002
     },
     "floating-panel": {
       "min": 170087,
@@ -2797,6 +2817,10 @@
     "progress-group": {
       "min": 54570,
       "gzip": 17547
+    },
+    "prompt-input": {
+      "min": 101566,
+      "gzip": 31247
     },
     "qr-code": {
       "min": 80927,

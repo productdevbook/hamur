@@ -1,8 +1,8 @@
 import { DiagnosticError } from "./diagnostic-link.ts"
-import { HAMUR_E2604 } from "./diagnostics/server/HAMUR_E2604.ts"
-import { HAMUR_E2605 } from "./diagnostics/server/HAMUR_E2605.ts"
-import { HAMUR_E2606 } from "./diagnostics/server/HAMUR_E2606.ts"
-import { HAMUR_E2607 } from "./diagnostics/server/HAMUR_E2607.ts"
+import { HAMUR_E2463 } from "./diagnostics/server/HAMUR_E2463.ts"
+import { HAMUR_E2464 } from "./diagnostics/server/HAMUR_E2464.ts"
+import { HAMUR_E2465 } from "./diagnostics/server/HAMUR_E2465.ts"
+import { HAMUR_E2466 } from "./diagnostics/server/HAMUR_E2466.ts"
 
 export interface CookieOptions {
   domain?: string
@@ -63,38 +63,38 @@ const PREFIX = /^__(host|secure)-/i
 function checkPrefix(name: string, options: CookieOptions): void {
   const prefix = PREFIX.exec(name)?.[1]?.toLowerCase()
   if (prefix === "host" && !(options.secure === true && (options.path ?? "/") === "/" && options.domain === undefined))
-    throw new DiagnosticError(HAMUR_E2604, { name, needs: 'secure, path "/" and no domain' })
-  if (prefix === "secure" && options.secure !== true) throw new DiagnosticError(HAMUR_E2604, { name, needs: "secure" })
+    throw new DiagnosticError(HAMUR_E2463, { name, needs: 'secure, path "/" and no domain' })
+  if (prefix === "secure" && options.secure !== true) throw new DiagnosticError(HAMUR_E2463, { name, needs: "secure" })
 }
 
 export function serializeCookie(name: string, value: string, options: CookieOptions = {}): string {
-  if (!TOKEN.test(name)) throw new DiagnosticError(HAMUR_E2605, { name })
+  if (!TOKEN.test(name)) throw new DiagnosticError(HAMUR_E2464, { name })
   checkPrefix(name, options)
   // A lone surrogate has no UTF-8 form; it is written as U+FFFD, as TextEncoder writes it.
   const parts = [`${name}=${encodeURIComponent(value.toWellFormed())}`]
   if (options.maxAge !== undefined) {
     if (!Number.isFinite(options.maxAge))
-      throw new DiagnosticError(HAMUR_E2606, { option: "maxAge", value: options.maxAge })
+      throw new DiagnosticError(HAMUR_E2465, { option: "maxAge", value: options.maxAge })
     parts.push(`Max-Age=${Math.floor(options.maxAge)}`)
   }
   if (options.expires) {
-    if (Number.isNaN(options.expires.getTime())) throw new DiagnosticError(HAMUR_E2607, {})
+    if (Number.isNaN(options.expires.getTime())) throw new DiagnosticError(HAMUR_E2466, {})
     parts.push(`Expires=${options.expires.toUTCString()}`)
   }
   if (options.domain !== undefined) {
     if (!ATTRIBUTE.test(options.domain))
-      throw new DiagnosticError(HAMUR_E2606, { option: "domain", value: `"${options.domain}"` })
+      throw new DiagnosticError(HAMUR_E2465, { option: "domain", value: `"${options.domain}"` })
     parts.push(`Domain=${options.domain}`)
   }
   const path = options.path ?? "/"
-  if (!ATTRIBUTE.test(path)) throw new DiagnosticError(HAMUR_E2606, { option: "path", value: `"${path}"` })
+  if (!ATTRIBUTE.test(path)) throw new DiagnosticError(HAMUR_E2465, { option: "path", value: `"${path}"` })
   parts.push(`Path=${path}`)
   if (options.httpOnly) parts.push("HttpOnly")
   if (options.secure) parts.push("Secure")
   if (options.sameSite) {
     const sameSite = typeof options.sameSite === "string" ? SAME_SITE.get(options.sameSite.toLowerCase()) : undefined
     if (!sameSite)
-      throw new DiagnosticError(HAMUR_E2606, { option: "sameSite", value: JSON.stringify(options.sameSite) })
+      throw new DiagnosticError(HAMUR_E2465, { option: "sameSite", value: JSON.stringify(options.sameSite) })
     parts.push(`SameSite=${sameSite}`)
   }
   if (options.partitioned) parts.push("Partitioned")

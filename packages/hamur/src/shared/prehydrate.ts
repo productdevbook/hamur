@@ -1,6 +1,6 @@
 import { DiagnosticError } from "./diagnostic-link.ts"
-import { HAMUR_E2608 } from "./diagnostics/server/HAMUR_E2608.ts"
-import { HAMUR_E2609 } from "./diagnostics/server/HAMUR_E2609.ts"
+import { HAMUR_E2467 } from "./diagnostics/server/HAMUR_E2467.ts"
+import { HAMUR_E2468 } from "./diagnostics/server/HAMUR_E2468.ts"
 
 const KEYWORD_LIST =
   "arguments async await break case catch class const continue debugger default delete do else enum export extends false finally for from function get if import in instanceof let new null of return set static super switch this throw true try typeof var void while with yield"
@@ -256,7 +256,7 @@ export function functionSource(fn: (...args: never[]) => unknown): string {
 
 /** Dev only: a function that reads a variable from its closure throws, since its script runs before hydration with nothing but the page's globals. */
 export function checkStandalone(source: string, subject: string): void {
-  if (/\{\s*\[native code\]\s*\}$/.test(source)) throw new DiagnosticError(HAMUR_E2608, { subject })
+  if (/\{\s*\[native code\]\s*\}$/.test(source)) throw new DiagnosticError(HAMUR_E2467, { subject })
   const [name] = freeNames(source)
-  if (name !== undefined) throw new DiagnosticError(HAMUR_E2609, { subject, name: JSON.stringify(name) })
+  if (name !== undefined) throw new DiagnosticError(HAMUR_E2468, { subject, name: JSON.stringify(name) })
 }

@@ -126,38 +126,38 @@ describe("seal and unseal", () => {
 
   test("a hamur- purpose is reserved for Hamur's modules", async () => {
     await expect(seal("v", { password, purpose: "hamur-oauth" })).rejects.toThrow(
-      new TypeError('seal purpose "hamur-oauth" is reserved for Hamur'),
+      'HAMUR_E2267 seal purpose "hamur-oauth" is reserved for Hamur',
     )
     await expect(seal("v", { password, purpose: "HAMUR-Session" })).rejects.toThrow(
-      new TypeError('seal purpose "HAMUR-Session" is reserved for Hamur'),
+      'HAMUR_E2267 seal purpose "HAMUR-Session" is reserved for Hamur',
     )
     await expect(unseal("x", { password, purpose: "hamur-oauth" })).rejects.toThrow(
-      new TypeError('seal purpose "hamur-oauth" is reserved for Hamur'),
+      'HAMUR_E2267 seal purpose "hamur-oauth" is reserved for Hamur',
     )
   })
 
   test("sealFor and unsealFor take only reserved purposes, the ones seal refuses", async () => {
     for (const purpose of ["app-x", "hamur-seal", "hamur", "HAMUR-oauth", "Hamur-x"]) {
       await expect(sealFor("v", { password, purpose: purpose as never })).rejects.toThrow(
-        new TypeError(`sealFor purpose "${purpose}" is not reserved for Hamur; app values use seal`),
+        `HAMUR_E2269 sealFor purpose "${purpose}" is not reserved for Hamur; app values use seal`,
       )
       await expect(unsealFor("x", { password, purpose: purpose as never })).rejects.toThrow(
-        new TypeError(`unsealFor purpose "${purpose}" is not reserved for Hamur; app values use seal`),
+        `HAMUR_E2269 unsealFor purpose "${purpose}" is not reserved for Hamur; app values use seal`,
       )
     }
     for (const purpose of [undefined, 1, null]) {
       await expect(sealFor("v", { password, purpose: purpose as never })).rejects.toThrow(
-        new TypeError('sealFor needs a purpose, a string starting with "hamur-"'),
+        'HAMUR_E2268 sealFor needs a purpose, a string starting with "hamur-"',
       )
       await expect(unsealFor("x", { password, purpose: purpose as never })).rejects.toThrow(
-        new TypeError('unsealFor needs a purpose, a string starting with "hamur-"'),
+        'HAMUR_E2268 unsealFor needs a purpose, a string starting with "hamur-"',
       )
     }
     await expect(sealFor("v", { password } as never)).rejects.toThrow(
-      new TypeError('sealFor needs a purpose, a string starting with "hamur-"'),
+      'HAMUR_E2268 sealFor needs a purpose, a string starting with "hamur-"',
     )
     await expect(sealFor("v", { password, purpose: "hamur- x" as never })).rejects.toThrow(
-      new TypeError("seal purpose must be 1 to 128 visible ASCII characters"),
+      "HAMUR_E2266 seal purpose must be 1 to 128 visible ASCII characters",
     )
   })
 
@@ -167,7 +167,7 @@ describe("seal and unseal", () => {
     expect(await unsealFor(sealed, { password, purpose: "hamur-webauthn" })).toBeUndefined()
     expect(await unseal(sealed, { password })).toBeUndefined()
     await expect(unseal(sealed, { password, purpose: "hamur-oauth" })).rejects.toThrow(
-      new TypeError('seal purpose "hamur-oauth" is reserved for Hamur'),
+      'HAMUR_E2267 seal purpose "hamur-oauth" is reserved for Hamur',
     )
   })
 
@@ -182,26 +182,26 @@ describe("seal and unseal", () => {
 
   test("bad options throw with their messages", async () => {
     await expect(seal("v", { password: "short" })).rejects.toThrow(
-      new TypeError("seal needs a password of at least 32 characters"),
+      "HAMUR_E2271 seal needs a password of at least 32 characters",
     )
     await expect(seal("v", { password: [] })).rejects.toThrow(
-      new TypeError("seal needs a password of at least 32 characters"),
+      "HAMUR_E2271 seal needs a password of at least 32 characters",
     )
     await expect(seal("v", { password: Array(9).fill(password) })).rejects.toThrow(
-      new TypeError("seal takes at most 8 passwords"),
+      "HAMUR_E2273 seal takes at most 8 passwords",
     )
     for (const ttl of [0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER, "60" as never]) {
       await expect(seal("v", { password, ttl })).rejects.toThrow(
-        new TypeError("seal ttl must be a positive integer of seconds"),
+        "HAMUR_E2270 seal ttl must be a positive integer of seconds",
       )
     }
     for (const purpose of ["", "a b", "é", "x".repeat(129), 1 as never]) {
       await expect(seal("v", { password, purpose })).rejects.toThrow(
-        new TypeError("seal purpose must be 1 to 128 visible ASCII characters"),
+        "HAMUR_E2266 seal purpose must be 1 to 128 visible ASCII characters",
       )
     }
     await expect(seal({ user: { save() {} } }, { password })).rejects.toThrow(
-      new DiagnosticError("HAMUR_E2622", "Cannot serialize a function at value.user.save"),
+      new DiagnosticError("HAMUR_E2481", "Cannot serialize a function at value.user.save"),
     )
   })
 
@@ -213,7 +213,7 @@ describe("seal and unseal", () => {
 
   test("seal throws when the sealed form would be over unseal's 1 MiB", async () => {
     await expect(seal("x".repeat(800_000), { password })).rejects.toThrow(
-      new TypeError("seal value is too large: sealed it would be over 1 MiB, which unseal refuses"),
+      "HAMUR_E2274 seal value is too large: sealed it would be over 1 MiB, which unseal refuses",
     )
     const largest = "x".repeat(780_000)
     expect(await unseal(await seal(largest, { password }), { password })).toBe(largest)
@@ -266,32 +266,46 @@ describe("the app key HAMUR_KEY", () => {
       `${base64(NEW)},`,
       `${base64(NEW)};x`,
     ]) {
-      expect(() => parseAppKey(value)).toThrow(new Error("HAMUR_KEY must be 32 bytes of base64"))
+      expect(() => parseAppKey(value)).toThrow("HAMUR_E2242 HAMUR_KEY must be 32 bytes of base64")
     }
-    expect(() => parseAppKey(Array(9).fill(base64(NEW)).join(","))).toThrow(new Error("HAMUR_KEY holds at most 8 keys"))
+    expect(() => parseAppKey(Array(9).fill(base64(NEW)).join(","))).toThrow(
+      "HAMUR_E2243 HAMUR_KEY holds at most 8 keys",
+    )
     expect(parseAppKey(Array(8).fill(base64(NEW)).join(","))).toHaveLength(8)
+  })
+
+  test("the message of a bad HAMUR_KEY names the variable and never holds the value", () => {
+    const value = "this-value-is-not-a-key-but-must-stay-out"
+    let message = ""
+    try {
+      parseAppKey(value)
+    } catch (error) {
+      message = (error as Error).message
+    }
+    expect(message).toStartWith("HAMUR_E2242 HAMUR_KEY must be 32 bytes of base64")
+    expect(message).not.toContain(value)
   })
 
   test("a server does not start with a bad HAMUR_KEY", () => {
     process.env.HAMUR_KEY = "not-a-key"
     expect(() =>
       createAppHandler({ routes: [], adapter: { render: async () => ({ body: "" }) } as never, rootId: "r" }),
-    ).toThrow(new Error("HAMUR_KEY must be 32 bytes of base64"))
+    ).toThrow("HAMUR_E2242 HAMUR_KEY must be 32 bytes of base64")
     process.env.HAMUR_KEY = Array(9).fill(base64(NEW)).join(",")
     expect(() =>
       createAppHandler({ routes: [], adapter: { render: async () => ({ body: "" }) } as never, rootId: "r" }),
-    ).toThrow(new Error("HAMUR_KEY holds at most 8 keys"))
+    ).toThrow("HAMUR_E2243 HAMUR_KEY holds at most 8 keys")
   })
 
   test("a built server without HAMUR_KEY throws at the first use, with no key of its own", async () => {
     delete process.env.HAMUR_KEY
     configureAppKey(base64(NEW), silent)
     createAppHandler({ routes: [], adapter: { render: async () => ({ body: "" }) } as never, rootId: "r" })
-    await expect(seal("v")).rejects.toThrow(new Error(APP_KEY_NOT_SET))
-    await expect(unseal("v")).rejects.toThrow(new Error(APP_KEY_NOT_SET))
+    await expect(seal("v")).rejects.toThrow(`HAMUR_E2244 ${APP_KEY_NOT_SET}`)
+    await expect(unseal("v")).rejects.toThrow(`HAMUR_E2244 ${APP_KEY_NOT_SET}`)
     const event = createEvent(new Request("http://localhost/"))
-    expect(() => useSession(event)).toThrow(new Error(APP_KEY_NOT_SET))
-    await expect(csrf(event)).rejects.toThrow(new Error(APP_KEY_NOT_SET))
+    expect(() => useSession(event)).toThrow(`HAMUR_E2244 ${APP_KEY_NOT_SET}`)
+    await expect(csrf(event)).rejects.toThrow(`HAMUR_E2244 ${APP_KEY_NOT_SET}`)
     expect(APP_KEY_NOT_SET).toBe("HAMUR_KEY is not set; run hamur create-key --env, or set it in the deployment")
     expect(await seal("v", { password })).toStartWith("2.")
   })

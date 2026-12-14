@@ -681,6 +681,7 @@ export const components: Record<string, string[]> = {
     'ProgressGroupTrack',
     'ProgressGroupValue',
   ],
+  'prompt-input': ['PromptInputInput', 'PromptInputRoot', 'PromptInputSubmit'],
   'qr-code': [
     'QrCodeDownloadTrigger',
     'QrCodeFrame',

@@ -150,9 +150,9 @@ test("a package named like a built-in driver beside that built-in fails the serv
 
 test("defineStorageDriver without a driver or presets throws a coded error", () => {
   expect(() => storage.defineStorageDriver({ driver: "", presets: ["bun"] })).toThrow(
-    /^HAMUR_E2618 defineStorageDriver needs driver/,
+    /^HAMUR_E2477 defineStorageDriver needs driver/,
   )
   expect(() => storage.defineStorageDriver({ driver: "./x.ts", presets: [] })).toThrow(
-    /^HAMUR_E2619 defineStorageDriver\("\.\/x\.ts"\) needs presets/,
+    /^HAMUR_E2478 defineStorageDriver\("\.\/x\.ts"\) needs presets/,
   )
 })

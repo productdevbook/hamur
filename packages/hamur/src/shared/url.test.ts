@@ -132,9 +132,9 @@ test("appTarget throws HamurError 400 for a scheme app.linkProtocols does not li
 
 test("a redirect target with another scheme and a rewrite target that is not a path throw a coded error", () => {
   expect(() => redirectTarget("ftp://example.com/a")).toThrow(
-    /^HAMUR_E2616 Redirect target "ftp:\/\/example.com\/a" uses the scheme "ftp:"; only http: and https: are allowed/,
+    /^HAMUR_E2475 Redirect target "ftp:\/\/example.com\/a" uses the scheme "ftp:"; only http: and https: are allowed/,
   )
   expect(() => rewriteTarget("https://example.com/a")).toThrow(
-    /^HAMUR_E2617 rewrite target must be an app path; use a proxy rule for https:\/\/example.com\/a/,
+    /^HAMUR_E2476 rewrite target must be an app path; use a proxy rule for https:\/\/example.com\/a/,
   )
 })

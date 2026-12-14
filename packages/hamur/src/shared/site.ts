@@ -1,5 +1,5 @@
 import { DiagnosticError } from "./diagnostic-link.ts"
-import { HAMUR_E2613 } from "./diagnostics/server/HAMUR_E2613.ts"
+import { HAMUR_E2472 } from "./diagnostics/server/HAMUR_E2472.ts"
 
 /** What `site` of the config is, the run-time resolution of its env overrides, and the frozen value `useSiteConfig` returns. */
 export interface SiteConfig {
@@ -119,7 +119,7 @@ export function resolveSite(base: SiteBase, env: Env, preset: string): SiteConfi
   let url = base.url
   if (rawUrl !== undefined) {
     url = siteOrigin(rawUrl)
-    if (url === undefined) throw new DiagnosticError(HAMUR_E2613, { value: JSON.stringify(rawUrl) })
+    if (url === undefined) throw new DiagnosticError(HAMUR_E2472, { value: JSON.stringify(rawUrl) })
   }
   const siteEnv = present(env.HAMUR_SITE_ENV) ?? platformEnv(env, preset) ?? base.env
   const site: SiteConfig = {

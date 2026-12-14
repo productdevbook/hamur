@@ -1,5 +1,7 @@
 import { expect, spyOn, test } from "bun:test"
 import { createError } from "../app/error.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import type { DiagnosticCode } from "../shared/diagnostics/index.ts"
 import { setServerRuntimeConfig } from "./config.ts"
 import { createEvent, type HamurEvent } from "./event.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
@@ -29,17 +31,34 @@ test.each([
   [{ origin: ["a.example"] }, "a.example"],
   [{ origin: [""] }, '""'],
   [{ origin: [3] }, "3"],
-])("an origin list entry that is not an origin throws a TypeError naming it (%j)", (options, named) => {
-  expect(() => checkSocket(options as never)).toThrow(TypeError)
+])("an origin list entry that is not an origin throws a coded error naming it (%j)", (options, named) => {
+  expect(() => checkSocket(options as never)).toThrow(DiagnosticError)
   expect(() => checkSocket(options as never)).toThrow(named)
 })
 
-test.each([[3], [true], [null], ["https://a.example"], ["Same"], [{}]])("origin %j throws a TypeError", (origin) => {
-  expect(() => checkSocket({ origin } as never)).toThrow(TypeError)
+test.each([[3], [true], [null], ["https://a.example"], ["Same"], [{}]])("origin %j throws a coded error", (origin) => {
+  expect(() => checkSocket({ origin } as never)).toThrow(DiagnosticError)
+})
+
+test("origin rules throw HAMUR_E2367 and HAMUR_E2368 with their text", () => {
+  expect(() => checkSocket({ origin: 3 } as never)).toThrow(
+    new DiagnosticError(
+      "HAMUR_E2367",
+      'WebSocket option origin must be "same", "any", a list of origins or a function (got 3)',
+    ),
+  )
+  expect(() => checkSocket({ origin: ["a.example"] } as never)).toThrow(
+    new DiagnosticError(
+      "HAMUR_E2368",
+      'WebSocket origin entry "a.example" must be an origin such as "https://app.example" (scheme, host and port only)',
+    ),
+  )
 })
 
 test("the key must be an object with known keys", () => {
-  expect(() => checkSocket("same" as never)).toThrow(new TypeError("websocket must be an object of hooks"))
+  expect(() => checkSocket("same" as never)).toThrow(
+    new DiagnosticError("HAMUR_E2369", "websocket must be an object of hooks"),
+  )
   expect(() => checkSocket({ origins: [] } as never)).toThrow(
     'websocket key "origins" is not a key; use origin, upgrade, open, message, close, error, drain, idleTimeout, ping, maxBackpressure, compress, schema, durableName',
   )
@@ -49,24 +68,28 @@ test.each([
   ["yes", '"yes"'],
   [1, "1"],
   [null, "null"],
-])("compress %j throws a TypeError", (compress, shown) => {
+])("compress %j throws a coded error", (compress, shown) => {
   expect(() => checkSocket({ compress } as never)).toThrow(
-    new TypeError(`websocket compress must be true or false (got ${shown})`),
+    new DiagnosticError("HAMUR_E2373", `websocket compress must be true or false (got ${shown})`),
   )
 })
 
 test.each([
-  [{ idleTimeout: -1 }, "websocket idleTimeout must be an integer from 0 to 86400 seconds (got -1)"],
-  [{ idleTimeout: 1.5 }, "websocket idleTimeout must be an integer from 0 to 86400 seconds (got 1.5)"],
-  [{ idleTimeout: 86_401 }, "websocket idleTimeout must be an integer from 0 to 86400 seconds (got 86401)"],
-  [{ ping: "30" }, 'websocket ping must be an integer from 0 to 86400 seconds (got "30")'],
-  [{ idleTimeout: 20 }, "websocket ping (30) must be below idleTimeout (20), or 0"],
-  [{ ping: 5, idleTimeout: 5 }, "websocket ping (5) must be below idleTimeout (5), or 0"],
-  [{ maxBackpressure: 0 }, "websocket maxBackpressure must be a positive integer of bytes (got 0)"],
-  [{ maxBackpressure: 1.5 }, "websocket maxBackpressure must be a positive integer of bytes (got 1.5)"],
-  [{ drain: 1 }, 'WebSocket hook "drain" must be a function'],
-])("%j throws a TypeError with its message", (options, message) => {
-  expect(() => checkSocket(options as never)).toThrow(new TypeError(message))
+  [{ idleTimeout: -1 }, "websocket idleTimeout must be an integer from 0 to 86400 seconds (got -1)", "HAMUR_E2377"],
+  [{ idleTimeout: 1.5 }, "websocket idleTimeout must be an integer from 0 to 86400 seconds (got 1.5)", "HAMUR_E2377"],
+  [
+    { idleTimeout: 86_401 },
+    "websocket idleTimeout must be an integer from 0 to 86400 seconds (got 86401)",
+    "HAMUR_E2377",
+  ],
+  [{ ping: "30" }, 'websocket ping must be an integer from 0 to 86400 seconds (got "30")', "HAMUR_E2377"],
+  [{ idleTimeout: 20 }, "websocket ping (30) must be below idleTimeout (20), or 0", "HAMUR_E2371"],
+  [{ ping: 5, idleTimeout: 5 }, "websocket ping (5) must be below idleTimeout (5), or 0", "HAMUR_E2371"],
+  [{ maxBackpressure: 0 }, "websocket maxBackpressure must be a positive integer of bytes (got 0)", "HAMUR_E2372"],
+  [{ maxBackpressure: 1.5 }, "websocket maxBackpressure must be a positive integer of bytes (got 1.5)", "HAMUR_E2372"],
+  [{ drain: 1 }, 'WebSocket hook "drain" must be a function', "HAMUR_E2378"],
+])("%j throws a coded error with its message", (options, message, code) => {
+  expect(() => checkSocket(options as never)).toThrow(new DiagnosticError(code as DiagnosticCode, message))
 })
 
 const textSchema: StandardSchemaV1<{ text: string }> = {
@@ -81,12 +104,12 @@ const textSchema: StandardSchemaV1<{ text: string }> = {
 }
 
 test.each([
-  ["x", "websocket schema must be an object; use message, send"],
-  [{ msg: textSchema }, 'websocket schema key "msg" is not a key; use message, send'],
-  [{ message: {} }, "websocket schema.message must be a Standard Schema"],
-  [{ send: 1 }, "websocket schema.send must be a Standard Schema"],
-])("schema %j throws a TypeError with its message", (schema, message) => {
-  expect(() => checkSocket({ schema } as never)).toThrow(new TypeError(message))
+  ["x", "websocket schema must be an object; use message, send", "HAMUR_E2375"],
+  [{ msg: textSchema }, 'websocket schema key "msg" is not a key; use message, send', "HAMUR_E2370"],
+  [{ message: {} }, "websocket schema.message must be a Standard Schema", "HAMUR_E2090"],
+  [{ send: 1 }, "websocket schema.send must be a Standard Schema", "HAMUR_E2090"],
+])("schema %j throws a coded error with its message", (schema, message, code) => {
+  expect(() => checkSocket({ schema } as never)).toThrow(new DiagnosticError(code as DiagnosticCode, message))
 })
 
 test("with schema a text frame is parsed and validated before message; a bad frame reaches error as a 400 and the socket stays open", async () => {
@@ -155,7 +178,10 @@ test("without schema peer.send takes a string, ArrayBuffer or Uint8Array and thr
   peer.send(buffer)
   expect(socket.sent).toEqual(["x", bytes, buffer])
   expect(() => peer.send({ text: "x" } as never)).toThrow(
-    new TypeError("peer.send takes a string, ArrayBuffer or Uint8Array; set websocket.schema to send JSON values"),
+    new DiagnosticError(
+      "HAMUR_E2376",
+      "peer.send takes a string, ArrayBuffer or Uint8Array; set websocket.schema to send JSON values",
+    ),
   )
 })
 
@@ -170,7 +196,7 @@ test("schema: undefined is a plain socket: frames reach message as they are and 
   await events.message(socket, '{"text":"a"}')
   peer.send("x")
   expect([log, socket.sent]).toEqual([['{"text":"a"}'], ["x"]])
-  expect(() => peer.send({ text: "x" } as never)).toThrow(TypeError)
+  expect(() => peer.send({ text: "x" } as never)).toThrow(DiagnosticError)
 })
 
 test("a topic delivery reaches a schema route's peers as JSON and a plain route's peers as the frame", async () => {
@@ -303,9 +329,9 @@ test("isSocketEvent is false before the upgrade and after a refused one, true on
 test.each([
   ["room", '"room"'],
   [1, "1"],
-])("durableName %j throws a TypeError", (durableName, shown) => {
+])("durableName %j throws a coded error", (durableName, shown) => {
   expect(() => checkSocket({ durableName } as never)).toThrow(
-    new TypeError(`websocket durableName must be a function (got ${shown})`),
+    new DiagnosticError("HAMUR_E2374", `websocket durableName must be a function (got ${shown})`),
   )
 })
 
@@ -354,7 +380,10 @@ test("a platform socket error reaches error in its place on the hook queue; an A
   expect(log).toEqual(["open", "bytes true 2", "error reset", "close 1006"])
 })
 
-const TOPIC_ERROR = new TypeError("WebSocket topic must be a non-empty string of at most 256 characters")
+const TOPIC_ERROR = new DiagnosticError(
+  "HAMUR_E2365",
+  "WebSocket topic must be a non-empty string of at most 256 characters",
+)
 
 function topicSocket(hooks: WebSocketHooks = {}): PlatformSocket & { sent: WebSocketData[] } {
   const sent: WebSocketData[] = []
@@ -636,7 +665,9 @@ test("a reader waiting on next() is never behind, and a message from another ins
 })
 
 test('publish refuses topics starting "hamur:"; subscribe takes them, and the topic rule and the preset refusal throw at the call', async () => {
-  expect(() => publish("hamur:notify", "x")).toThrow(new TypeError('topics starting "hamur:" are Hamur\'s own'))
+  expect(() => publish("hamur:notify", "x")).toThrow(
+    new DiagnosticError("HAMUR_E2366", 'topics starting "hamur:" are Hamur\'s own'),
+  )
   const stop = new AbortController()
   const own = subscribe("hamur:notify", { signal: stop.signal })[Symbol.asyncIterator]()
   await deliverLocal("hamur:notify", "inside")
@@ -655,7 +686,7 @@ test('peer.publish refuses topics starting "hamur:", so a client naming the topi
   const stop = new AbortController()
   const own = subscribe("hamur:notifications:User:7", { signal: stop.signal })[Symbol.asyncIterator]()
   expect(() => peer.publish("hamur:notifications:User:7", "forged")).toThrow(
-    new TypeError('topics starting "hamur:" are Hamur\'s own'),
+    new DiagnosticError("HAMUR_E2366", 'topics starting "hamur:" are Hamur\'s own'),
   )
   await deliverLocal("hamur:notifications:User:7", "real")
   expect((await own.next()).value).toBe("real")
@@ -679,7 +710,7 @@ function upgradeEvent(headers: Record<string, string> = {}, address?: string) {
 
 test("upgrade must be a function", () => {
   expect(() => checkSocket({ upgrade: "yes" } as never)).toThrow(
-    new TypeError('WebSocket hook "upgrade" must be a function'),
+    new DiagnosticError("HAMUR_E2378", 'WebSocket hook "upgrade" must be a function'),
   )
 })
 

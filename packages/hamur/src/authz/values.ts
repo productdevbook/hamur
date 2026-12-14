@@ -1,6 +1,6 @@
 import { formatUid } from "../shared/authz.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2602 } from "../shared/diagnostics/server/HAMUR_E2602.ts"
+import { HAMUR_E2461 } from "../shared/diagnostics/server/HAMUR_E2461.ts"
 
 export interface EntityRef {
   readonly type: string
@@ -124,7 +124,7 @@ export function kindOf(value: Value): ValueKind {
     typeof (value as EntityRef).id === "string"
   )
     return "entity"
-  throw new DiagnosticError(HAMUR_E2602, { value: String(value) })
+  throw new DiagnosticError(HAMUR_E2461, { value: String(value) })
 }
 
 export { formatUid }

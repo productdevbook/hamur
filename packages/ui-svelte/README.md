@@ -924,6 +924,13 @@ MonthHeader, WeekdayHeader and LegendItem without children their default text
 (`CalendarHeatmapText.svelte`). A LegendItem's key is its level, so the id the Cells point to is the
 same on the server and on the client.
 
+`prompt-input` is not in upstream. Root and Submit are generated over dom's `promptInputPrimitive`
+(`bun scripts/ui/gen-parts.ts prompt-input --framework svelte`) and the Input over
+`promptInputInputPrimitive` (`prompt-input-input`), with the hooks in
+`src/prompt-input/promptInputParts.svelte.ts`. The Root renders the status region after its children
+(`PromptInputRootContent.svelte`) and the Input the key description after the textarea
+(`PromptInputKeyHint.svelte`).
+
 `data-table` is not in upstream; the spec is `docs/design/log/data-table.md` and the neutral suite
 `tests/ui/src/data-table/`. Its parts are generated over dom's `dataTablePrimitive`
 (`bun scripts/ui/gen-parts.ts data-table --framework svelte`) in `src/data-table/parts/`, one instance

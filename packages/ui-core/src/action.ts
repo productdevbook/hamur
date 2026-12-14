@@ -45,6 +45,8 @@ export interface ActionRunnerOptions<T> {
   changed(): void
   /** Puts back what a failed run left written (a committed value the key already holds). */
   rollback?(): void
+  /** Whether the action runs outside the action scope, so the app's updates inside it show at once. */
+  readonly unscoped?: boolean
 }
 
 export interface ActionRunner<T> {
@@ -71,8 +73,9 @@ type Scope = (call: () => Promise<void> | undefined) => void
 let scope: Scope | undefined
 
 /**
- * The scope every action call runs in: React's renderer gives `startTransition`, so the app's
- * updates inside an action are Transition updates (decision 210, row 18).
+ * The scope every action call runs in, but an unscoped runner's: React's renderer gives
+ * `startTransition`, so the app's updates inside an action are Transition updates (decision 210,
+ * row 18).
  */
 export function setActionScope(fn: Scope | undefined) {
   scope = fn
@@ -139,7 +142,7 @@ export function createActionRunner<T>(options: ActionRunnerOptions<T>): ActionRu
       // The scope's promise never rejects: the failure is the runner's, not the renderer's.
       return isThenable(result) ? Promise.resolve(result).then(noop, noop) : undefined
     }
-    if (scope) scope(call)
+    if (scope && !options.unscoped) scope(call)
     else call()
     if (threw) return fail(run, result)
     if (!isThenable(result)) return succeed(run)
@@ -320,6 +323,7 @@ export function stateActionRunner<T>(
   context: StateActionContext,
   order: ActionOrder,
   action: () => ChangeAction<T, any> | undefined,
+  unscoped?: boolean,
 ): ActionRunner<T> {
   let runner = stateRunners.get(context.instance)
   if (!runner) {
@@ -340,6 +344,7 @@ export function stateActionRunner<T>(
       onError: () =>
         (context.options as { onActionError?: (error: unknown) => void }).onActionError,
       changed: noop,
+      unscoped,
     }))
     stateRunners.set(context.instance, made)
     const own = () =>
