@@ -146,7 +146,15 @@ test("stack is dropped outside dev and kept when import.meta.dev is true", async
   const source = (await Bun.file(file).text()).replaceAll("(import.meta as { dev?: boolean }).dev", "true")
   const dir = `${(await import("node:os")).tmpdir()}/hamur-serialize-${crypto.randomUUID()}`
   await Bun.write(`${dir}/serialize.ts`, source)
-  await Bun.write(`${dir}/deferred.ts`, Bun.file(`${import.meta.dir}/deferred.ts`))
+  for (const name of [
+    "deferred.ts",
+    "diagnostic-link.ts",
+    "diagnostics/row.ts",
+    "diagnostics/server/HAMUR_E2620.ts",
+    "diagnostics/server/HAMUR_E2621.ts",
+    "diagnostics/server/HAMUR_E2622.ts",
+  ])
+    await Bun.write(`${dir}/${name}`, Bun.file(`${import.meta.dir}/${name}`))
   const dev = await import(`${dir}/serialize.ts`)
   expect(dev.parse(dev.stringify(err)).stack).toBe(err.stack)
 })
@@ -415,7 +423,7 @@ test("reducer output holding </script> or <!-- stays escaped in the inline paylo
 
 test("transport names must match the identifier pattern, a key in two files throws, and keep mode passes values through", () => {
   expect(() => setTransport([["app/transport.ts", { "x y": moneyTransport.Money! }]])).toThrow(
-    new TypeError('payload type name "x y" must match /^[A-Za-z_$][\\w$]*$/'),
+    'payload type name "x y" must match /^[A-Za-z_$][\\w$]*$/',
   )
   expect(() =>
     setTransport([
@@ -712,4 +720,14 @@ test("a deferred writer streams around plain data", () => {
   expect(stringify(plain, "payload", undefined, undefined, undefined, { ids: deferredIds(plain) })).toBe(
     viaSlowPath(plain),
   )
+})
+
+test("a payload type name that is not an identifier, a transport entry without encode and decode, and a value no type reduces throw a coded error", () => {
+  expect(() => setTransport([["app/transport.ts", { "not valid": moneyTransport.Money! }]])).toThrow(
+    /^HAMUR_E2620 payload type name "not valid" must match/,
+  )
+  expect(() => setTransport([["app/transport.ts", { Money: {} as never }]])).toThrow(
+    /^HAMUR_E2621 transport "Money" in app\/transport.ts needs encode and decode functions/,
+  )
+  expect(() => stringify({ run() {} })).toThrow(/^HAMUR_E2622 Cannot serialize a function at data.run/)
 })

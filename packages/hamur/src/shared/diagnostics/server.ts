@@ -114,6 +114,9 @@ import { HAMUR_E2616 } from "./server/HAMUR_E2616.ts"
 import { HAMUR_E2617 } from "./server/HAMUR_E2617.ts"
 import { HAMUR_E2618 } from "./server/HAMUR_E2618.ts"
 import { HAMUR_E2619 } from "./server/HAMUR_E2619.ts"
+import { HAMUR_E2620 } from "./server/HAMUR_E2620.ts"
+import { HAMUR_E2621 } from "./server/HAMUR_E2621.ts"
+import { HAMUR_E2622 } from "./server/HAMUR_E2622.ts"
 
 export {
   HAMUR_E2004,
@@ -231,6 +234,9 @@ export {
   HAMUR_E2617,
   HAMUR_E2618,
   HAMUR_E2619,
+  HAMUR_E2620,
+  HAMUR_E2621,
+  HAMUR_E2622,
 }
 
 export const DIAGNOSTICS = {
@@ -1488,5 +1494,25 @@ export const DIAGNOSTICS = {
     cause:
       "`defineStorageDriver` was called without `presets`, with an empty list, or with an entry that is not a string.",
     fix: "List the presets the driver runs on.",
+  },
+  HAMUR_E2620: {
+    title: "A payload type name is not valid",
+    message: HAMUR_E2620,
+    cause:
+      "A name given to `definePayloadReducer` or `definePayloadReviver`, or a key of `app/transport.ts`, is not an identifier.",
+    fix: "Use a name of letters, digits, `_` and `$` that does not start with a digit.",
+  },
+  HAMUR_E2621: {
+    title: "A transport entry has no encode and decode",
+    message: HAMUR_E2621,
+    cause: "An entry of `app/transport.ts` lacks `encode` or `decode`, or one of them is not a function.",
+    fix: "Give the entry both functions.",
+  },
+  HAMUR_E2622: {
+    title: "A value cannot be serialized",
+    message: HAMUR_E2622,
+    cause:
+      "A value in a payload, an action argument or a server function result is a function, a symbol, a Promise or a class instance that no payload type reduces.",
+    fix: "Return plain data, or add a payload type for the value in `app/transport.ts`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

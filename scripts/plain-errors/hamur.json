@@ -2241,10 +2241,6 @@
   ],
   "packages/hamur/src/shared/serialize.ts": [
     {
-      "message": "`Cannot serialize ${what} at ${where()}`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`Invalid deferred value id ${JSON.stringify(id) ?? String(id)}`",
       "reason": "protocol"
     },
@@ -2287,14 +2283,6 @@
     {
       "message": "`payload type \"${value.name}\" could not revive its data: ${messageOf(error)}`",
       "reason": "rethrow"
-    },
-    {
-      "message": "`payload type name ${JSON.stringify(name)} must match /^[A-Za-z_$][\\\\w$]*$/`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`transport \"${name}\" in ${file} needs encode and decode functions`",
-      "reason": "unreviewed"
     },
     {
       "message": "`transport \"${name}\" is defined in ${files.get(name)} and ${file}`",

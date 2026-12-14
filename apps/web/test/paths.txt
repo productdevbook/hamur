@@ -884,6 +884,9 @@
 /errors/HAMUR_E2617
 /errors/HAMUR_E2618
 /errors/HAMUR_E2619
+/errors/HAMUR_E2620
+/errors/HAMUR_E2621
+/errors/HAMUR_E2622
 /errors/HAMUR_E3015
 /errors/HAMUR_E3018
 /errors/HAMUR_E3019

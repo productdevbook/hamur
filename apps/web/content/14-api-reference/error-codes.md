@@ -943,6 +943,9 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2617](/errors/HAMUR_E2617) | A rewrite target is not a path of the app |  |
 | [HAMUR_E2618](/errors/HAMUR_E2618) | defineStorageDriver is given no driver |  |
 | [HAMUR_E2619](/errors/HAMUR_E2619) | defineStorageDriver is given no presets |  |
+| [HAMUR_E2620](/errors/HAMUR_E2620) | A payload type name is not valid |  |
+| [HAMUR_E2621](/errors/HAMUR_E2621) | A transport entry has no encode and decode |  |
+| [HAMUR_E2622](/errors/HAMUR_E2622) | A value cannot be serialized |  |
 
 ## Client and shared app code (3001 – 3999)
 
