@@ -482,6 +482,41 @@ test("a block's text module holds the codes its files import, sorted, and a miss
   ])
 })
 
+test("a published code keeps its module and its name in the entry of its block, and the entry of a joined file exports all of it", () => {
+  const files = {
+    [CLIENT]: TEXT_ROWS,
+    [`${DIR}/core.ts`]: 'import { DIAGNOSTICS as client } from "./client.ts"\nexport const CORE = join(client)\n',
+    "scripts/diagnostic-text-exports.json": '{ "client": ["HAMUR_E3001"] }\n',
+    "packages/hamur/src/app/a.ts": 'use("HAMUR_E3001", "HAMUR_W3002")\n',
+  }
+  const root = tree(files)
+  expect(report(root)).toEqual([
+    `${text("HAMUR_E3001")}:1 is missing; run bun scripts/check-diagnostics.ts --write`,
+    `${DIR}/entries/client.ts:1 is missing; run bun scripts/check-diagnostics.ts --write`,
+    `${DIR}/entries/core.ts:1 is missing; run bun scripts/check-diagnostics.ts --write`,
+  ])
+  expect(writeTextModules(root)).toEqual([text("HAMUR_E3001"), `${DIR}/entries/client.ts`, `${DIR}/entries/core.ts`])
+  expect(readFileSync(join(root, `${DIR}/entries/client.ts`), "utf8")).toBe(
+    'export { DIAGNOSTICS } from "../client.ts"\nexport { HAMUR_E3001 } from "../client/HAMUR_E3001.ts"\n',
+  )
+  expect(readFileSync(join(root, `${DIR}/entries/core.ts`), "utf8")).toBe('export * from "../core.ts"\n')
+  expect(report(root)).toEqual([])
+  expect(writeTextModules(root)).toEqual([])
+})
+
+test("a published code whose row is gone or has no message fails", () => {
+  const root = tree({
+    [CLIENT]: table(['HAMUR_E3001: { title: "One", cause: "The cause.", fix: "The fix." }']),
+    "scripts/diagnostic-text-exports.json": '{ "client": ["HAMUR_E3001", "HAMUR_E3009"] }\n',
+    "packages/hamur/src/app/a.ts": 'use("HAMUR_E3001")\n',
+    [`${DIR}/entries/client.ts`]: 'export { DIAGNOSTICS } from "../client.ts"\n',
+  })
+  expect(report(root)).toEqual([
+    "scripts/diagnostic-text-exports.json:1 HAMUR_E3001 is published from client, but has no row with a message there; a release does not remove a module",
+    "scripts/diagnostic-text-exports.json:1 HAMUR_E3009 is published from client, but has no row with a message there; a release does not remove a module",
+  ])
+})
+
 test("--write's function writes the text modules the sources import and removes the ones they do not", () => {
   const root = tree({
     [CLIENT]: TEXT_ROWS,

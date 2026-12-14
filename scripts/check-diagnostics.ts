@@ -416,6 +416,10 @@ const FORMAT_WIDTH = 120
 /** The one folder whose files are only ever in a server bundle, so each reads its codes from one module of the block. */
 const SERVER_DIR = "packages/hamur/src/server/"
 const TEXTS_DIR = `${TABLE_DIR}/texts`
+const ENTRIES_DIR = `${TABLE_DIR}/entries`
+/** The codes whose own module a release has published, by block: `hamur/diagnostics/<block>/<code>` and the name from `hamur/diagnostics/<block>` stay for good. */
+export const PUBLISHED_TEXTS = "scripts/diagnostic-text-exports.json"
+const NOT_ENTRIES = new Set(["index", "row"])
 
 interface TextImport {
   code: string
@@ -479,9 +483,51 @@ export function textModule(code: string, message: string): string {
   return `export const ${code} = {\n  code: "${code}",\n${line.length > FORMAT_WIDTH ? `  message:\n    ${text},` : line}\n} as const\n`
 }
 
-/** The text modules the sources import, by path, written from the rows: one for each code a source imports from its own, one for each block a source imports from. */
-function textModules(byCode: ReadonlyMap<string, Row>, imports: readonly TextImport[]): Map<string, string> {
+type Published = Readonly<Record<string, readonly string[]>>
+
+function readPublished(root: string): Published | undefined {
+  const file = join(root, PUBLISHED_TEXTS)
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Published) : undefined
+}
+
+/** What `hamur/diagnostics/<name>` exports: the table of the file and the text of each published code, so a name a release exported stays. */
+function entryModule(name: string, codes: readonly string[]): string {
+  const joined = !BLOCKS.some((block) => block.file === name)
+  if (joined) return `export * from "../${name}.ts"\n`
+  return [
+    `export { DIAGNOSTICS } from "../${name}.ts"`,
+    ...codes.map((code) => `export { ${code} } from "../${name}/${code}.ts"`),
+    "",
+  ].join("\n")
+}
+
+/** The text modules the sources import or a release has published, by path, written from the rows: one for each code, one for each block a source imports from, and the entry of each file of the table. */
+function textModules(
+  root: string,
+  byCode: ReadonlyMap<string, Row>,
+  imports: readonly TextImport[],
+  published: Published | undefined,
+): Map<string, string> {
   const modules = new Map<string, string>()
+  for (const [block, codes] of Object.entries(published ?? {}))
+    for (const code of codes) {
+      const row = byCode.get(code)
+      if (row?.message !== undefined && row.file === `${TABLE_DIR}/${block}.ts`)
+        modules.set(`${TABLE_DIR}/${block}/${code}.ts`, textModule(code, row.message))
+    }
+  if (published) {
+    const dir = join(root, TABLE_DIR)
+    const names = existsSync(dir)
+      ? readdirSync(dir)
+          .filter((file) => file.endsWith(".ts"))
+          .map((file) => file.slice(0, -3))
+          .sort()
+      : []
+    for (const name of names) {
+      const codes = (published[name] ?? []).filter((code) => modules.has(`${TABLE_DIR}/${name}/${code}.ts`))
+      if (!NOT_ENTRIES.has(name)) modules.set(`${ENTRIES_DIR}/${name}.ts`, entryModule(name, codes))
+    }
+  }
   const grouped = new Map<string, Set<string>>()
   for (const use of imports) {
     const row = byCode.get(use.code)
@@ -508,7 +554,9 @@ function textFiles(root: string): string[] {
     .filter((entry) => entry.isDirectory())
     .flatMap((entry) =>
       readdirSync(join(dir, entry.name))
-        .filter((name) => (entry.name === "texts" ? name.endsWith(".ts") : TEXT_FILE.test(name)))
+        .filter((name) =>
+          entry.name === "texts" || entry.name === "entries" ? name.endsWith(".ts") : TEXT_FILE.test(name),
+        )
         .map((name) => `${TABLE_DIR}/${entry.name}/${name}`),
     )
     .sort()
@@ -520,7 +568,18 @@ function checkTextModules(
   imports: readonly TextImport[],
   add: (file: string, line: number, detail: string) => void,
 ): void {
-  const expected = textModules(byCode, imports)
+  const published = readPublished(root)
+  const expected = textModules(root, byCode, imports, published)
+  for (const [block, codes] of Object.entries(published ?? {}))
+    for (const code of codes) {
+      const row = byCode.get(code)
+      if (row?.message === undefined || row.file !== `${TABLE_DIR}/${block}.ts`)
+        add(
+          PUBLISHED_TEXTS,
+          1,
+          `${code} is published from ${block}, but has no row with a message there; a release does not remove a module`,
+        )
+    }
   for (const use of imports) {
     const row = byCode.get(use.code)
     const library = !TEST_FILE.test(use.file)
@@ -542,9 +601,14 @@ function checkTextModules(
       add(use.file, use.line, `${use.code} is imported from ${use.block}, but its row is in ${row.file}`)
     else if (row.message === undefined) add(use.file, use.line, `${use.code} is imported, but its row has no message`)
   }
+  const paths = [
+    ...imports.map((use) =>
+      use.grouped ? `${TEXTS_DIR}/${use.block}.ts` : `${TABLE_DIR}/${use.block}/${use.code}.ts`,
+    ),
+    ...[...expected.keys()].filter((path) => !path.startsWith(TEXTS_DIR)),
+  ]
   const reported = new Set<string>()
-  for (const use of imports) {
-    const path = use.grouped ? `${TEXTS_DIR}/${use.block}.ts` : `${TABLE_DIR}/${use.block}/${use.code}.ts`
+  for (const path of paths) {
     const text = expected.get(path)
     if (text === undefined || reported.has(path)) continue
     reported.add(path)
@@ -560,7 +624,7 @@ function checkTextModules(
 export function writeTextModules(root: string): string[] {
   const { rows } = readRows(root)
   const byCode = new Map(rows.map((row) => [row.code, row]))
-  const expected = textModules(byCode, textImports(root))
+  const expected = textModules(root, byCode, textImports(root), readPublished(root))
   const changed: string[] = []
   for (const [path, text] of expected) {
     if (existsSync(join(root, path)) && readFileSync(join(root, path), "utf8") === text) continue

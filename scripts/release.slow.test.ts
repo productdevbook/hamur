@@ -106,7 +106,8 @@ test("Bun and an app's build resolve a published script to its source, Node to t
     for (const [key, value] of Object.entries((manifest(name).exports ?? {}) as Record<string, unknown>)) {
       if (typeof value === "string" || key.endsWith("/*")) continue
       const { types, node, ...source } = value as Record<string, string>
-      expect(types, `${name} ${key}`).toStartWith("./dist/types/")
+      if (key.startsWith("./diagnostics/")) expect(types, `${name} ${key}`).toBe(source.default)
+      else expect(types, `${name} ${key}`).toStartWith("./dist/types/")
       expect(node, `${name} ${key}`).toStartWith("./dist/")
       expect(Object.keys(source), `${name} ${key}`).toEqual(["bun", "hamur-source", "default"])
       expect(new Set(Object.values(source)).size, `${name} ${key}`).toBe(1)
@@ -149,7 +150,7 @@ test("a text module that a published declaration names has its declaration", () 
   for (const name of readdirSync(types, { recursive: true }) as string[]) {
     if (!name.endsWith(".d.ts")) continue
     const text = readFileSync(join(types, name), "utf8")
-    for (const [, path] of text.matchAll(/from "(\.[^"]*\/diagnostics\/[\w-]+\/HAMUR_[EW]\d{4})(?:\.ts)?"/g)) {
+    for (const [, path] of text.matchAll(/from "(\.[^"]*\/HAMUR_[EW]\d{4})(?:\.ts)?"/g)) {
       if (!existsSync(resolve(types, dirname(name), `${path}.d.ts`))) missing.push(`${name} ${path}`)
     }
   }

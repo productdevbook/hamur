@@ -678,20 +678,22 @@ export async function declarations(root: string, pkgDir: string, outdir: string,
   }
 }
 
-const TEXT_REFERENCE = /from\s*"(\.[^"]*\/diagnostics\/[\w-]+\/HAMUR_[EW]\d{4})(?:\.ts)?"/g
+const TEXT_REFERENCE = /from\s*"(\.[^"]*\/HAMUR_[EW]\d{4})(?:\.ts)?"/g
+const ENTRY_FOLDER = "src/shared/diagnostics/entries"
 
-/** The text modules are published as source, which a checker reads in place of a declaration for each code; a declaration that another one names stays. */
+/** The text modules and the entries of the table are published as source, which a checker reads in place of a declaration for each; a declaration that another one names stays. */
 function dropTextDeclarations(outdir: string): void {
   const types = join(outdir, "types")
   const base = join(types, "src/shared/diagnostics")
   if (!existsSync(base)) return
   const named = new Set<string>()
   for (const name of readdirSync(types, { recursive: true }) as string[]) {
-    if (!name.endsWith(".d.ts")) continue
+    if (!name.endsWith(".d.ts") || name.startsWith(`${ENTRY_FOLDER}/`)) continue
     const file = join(types, name)
     for (const match of readFileSync(file, "utf8").matchAll(TEXT_REFERENCE))
       named.add(resolve(dirname(file), `${match[1]}.d.ts`))
   }
+  rmSync(join(types, ENTRY_FOLDER), { recursive: true, force: true })
   for (const entry of readdirSync(base, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue
     const folder = join(base, entry.name)
@@ -820,7 +822,7 @@ function publishManifest(
       const types = join("types", relative(pkgDir, entry.source).replace(/\.[jt]sx?$/, ".d.ts"))
       const source = `./${relative(pkgDir, entry.source)}`
       exportsMap[entry.key] = {
-        types: `./dist/${types}`,
+        types: source.startsWith(`./${ENTRY_FOLDER}/`) ? source : `./dist/${types}`,
         bun: source,
         [SOURCE_CONDITION]: source,
         node: `./dist/${js}`,
