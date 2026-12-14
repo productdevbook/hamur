@@ -1,7 +1,7 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { createError, type HamurError } from "../app/error.ts"
 import { isLiveQuery, type LiveQuery } from "../app/live-query.ts"
-import { serverFunctionStub } from "../app/server-function-call.ts"
+import { serverLiveStub } from "../app/server-function-live.ts"
 import { type Handler, type LiveHandler } from "../app/server-function.ts"
 import { createEvent } from "../server/event.ts"
 import { addPublisher, setTopicRelay, subscribe } from "../server/websocket.ts"
@@ -100,7 +100,7 @@ async function until(check: () => boolean): Promise<void> {
 }
 
 const liveStub = <I, T>(id = ID) =>
-  serverFunctionStub<I, T>(id, {
+  serverLiveStub<I, T>(id, {
     method: "GET",
     url: `/_hamur/fn/${id}`,
     label: "ticks.ts#ticks",

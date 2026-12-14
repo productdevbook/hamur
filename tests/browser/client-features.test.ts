@@ -427,3 +427,75 @@ browserDescribe("the event stream readers load at the first stream", () => {
     })
   })
 })
+
+const LIVE_SERVER = `import { defineHandler } from "hamur/server";
+
+export const cfLive = defineHandler({
+  live: true,
+  async *handler() {
+    yield "one";
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    yield "two";
+  },
+});
+`
+
+const LIVE_HOME = `import { Link } from "@hamur/adapter-react";
+
+export default function CfLiveHome() {
+  return (
+    <main>
+      <h1>CF live home</h1>
+      <p>
+        <Link to="/cf-live">CF go live</Link>
+      </p>
+    </main>
+  );
+}
+`
+
+const LIVE_PAGE = `import { useEffect, useState } from "react";
+import { cfLive } from "#server";
+
+export default function CfLive() {
+  const [seen, setSeen] = useState<string[]>([]);
+  useEffect(() => cfLive().subscribe((value) => setSeen((all) => [...all, value as string])), []);
+  return (
+    <main>
+      <h1>CF live</h1>
+      <p>{\`CF live values \${seen.join(",") || "none"}\`}</p>
+    </main>
+  );
+}
+`
+
+browserDescribe("a live query's connection loads with the page that reads it", () => {
+  describe("conformance-react · a live page reached by a client navigation", () => {
+    let server: Awaited<ReturnType<typeof previewChanged>> | undefined
+    beforeAll(async () => {
+      server = await previewChanged("react", "client-features-live", async (root) => {
+        await writeFile(join(root, "server/data/cf-live.ts"), LIVE_SERVER)
+        const door = join(root, "server/index.ts")
+        await writeFile(door, `${await readFile(door, "utf8")}export { cfLive } from "./data/cf-live.ts";\n`)
+        await writeFile(join(root, "app/pages/cf-live-home.tsx"), LIVE_HOME)
+        await writeFile(join(root, "app/pages/cf-live.tsx"), LIVE_PAGE)
+      })
+    }, SERVER_TIMEOUT)
+    afterAll(() => void server?.stop())
+    const target = {
+      label: "react-client-features-live",
+      origin: () => server!.origin,
+      output: () => server?.output() ?? "",
+    }
+
+    browserTest("the page renders the two values the handler yields", target, async (page) => {
+      await page.goto("/cf-live-home")
+      await page.waitForPage("CF live home", "/cf-live-home")
+      await page.click("CF go live")
+      await atPath(page, "/cf-live")
+      await page.waitForText("CF live values one,two")
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
+  })
+})

@@ -18,7 +18,6 @@ import {
 } from "./function-page.ts"
 import { isSkewAnswer, reloadForSkew } from "./reload.ts"
 import { hrefRedirect, madeByPage, navigateToHref, type RedirectFlags } from "./redirect.ts"
-import { sharedLiveQuery, signalledQuery } from "./live-query.ts"
 import {
   BATCH_HEADER,
   BRAND,
@@ -194,7 +193,7 @@ function request(input: unknown, init: HandlerInit, options: StubOptions): [stri
 }
 
 /** The client parts in list order, then the request with the headers and `sendContext` they added. */
-function clientChain(
+export function clientChain(
   id: string,
   input: unknown,
   init: HandlerInit,
@@ -369,49 +368,8 @@ async function sendBatch(queued: Queued[], init: Headers, options: StubOptions):
   }
 }
 
-/** One connection of a live query: the client middleware, then the stream; a body cut short is a dropped connection, not an error. */
-async function liveValues(
-  id: string,
-  input: unknown,
-  signal: AbortSignal,
-  options: StubOptions,
-): Promise<AsyncIterable<unknown>> {
-  const answered = await clientChain(id, input, { signal }, options, undefined, false, undefined)
-  if (typeof answered !== "object" || answered === null || !(Symbol.asyncIterator in answered))
-    throw createError({ status: 500, message: `${options.label ?? options.url} is live but did not answer a stream` })
-  const { cutStreams } = await loadChunk(() => import("./function-stream.ts"))
-  return (async function* () {
-    try {
-      yield* answered as AsyncIterable<unknown>
-    } catch (error) {
-      if (typeof error === "object" && error !== null && cutStreams.has(error))
-        throw new TypeError("The live stream was cut")
-      throw error
-    }
-  })()
-}
-
-/** The client stub module's `__hamurFunction`: what an import of a server function file becomes in the browser. */
-export function serverFunctionStub<I = unknown, O = unknown>(id: string, options: StubOptions): Handler<I, O> {
-  const call = options.live
-    ? (...args: unknown[]) => {
-        const [input, init] = [args[0], args[1] as HandlerInit | undefined]
-        const query = sharedLiveQuery(asyncDataKey({ id }, input), (signal) => liveValues(id, input, signal, options))
-        return init?.signal ? signalledQuery(query, init.signal) : query
-      }
-    : async (...args: unknown[]) => {
-        const [input, init] = [args[0], (args[1] as HandlerInit | undefined) ?? {}]
-        const page = getFunctionPage()
-        return clientChain(
-          id,
-          input,
-          init,
-          options,
-          page?.redirectHold?.(init.signal),
-          madeByPage(),
-          page?.statusNote?.(init.signal),
-        ) as Promise<O>
-      }
+/** `call` with the brand, id, URL, method and label of the stub it stands for. */
+export function handlerOf<I, O>(call: (...args: any[]) => unknown, id: string, options: StubOptions): Handler<I, O> {
   return Object.defineProperties(call, {
     [BRAND]: { value: true },
     id: { value: id, enumerable: true },
@@ -419,4 +377,25 @@ export function serverFunctionStub<I = unknown, O = unknown>(id: string, options
     method: { value: options.method, enumerable: true },
     label: { value: options.label, enumerable: true },
   }) as unknown as Handler<I, O>
+}
+
+/** The client stub module's `__hamurFunction`: what an import of a server function file becomes in the browser. */
+export function serverFunctionStub<I = unknown, O = unknown>(id: string, options: StubOptions): Handler<I, O> {
+  return handlerOf<I, O>(
+    async (...args: unknown[]) => {
+      const [input, init] = [args[0], (args[1] as HandlerInit | undefined) ?? {}]
+      const page = getFunctionPage()
+      return clientChain(
+        id,
+        input,
+        init,
+        options,
+        page?.redirectHold?.(init.signal),
+        madeByPage(),
+        page?.statusNote?.(init.signal),
+      ) as Promise<O>
+    },
+    id,
+    options,
+  )
 }

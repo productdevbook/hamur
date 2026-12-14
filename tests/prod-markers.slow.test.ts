@@ -836,6 +836,27 @@ describe("client features reach the client only when asked for", () => {
       expect(lazy(withFunction, file)).toEqual({ file, lazy: true, static: [] })
   }, 180_000)
 
+  test("a live query's connection is a chunk of the page that imports its live function, and the entry's closure does not import it", async () => {
+    const { metafile, closure } = await built("live", "", {
+      "server/index.ts": `export { ticks } from "./functions/ticks.ts";\n`,
+      "server/functions/ticks.ts": `import { defineHandler } from "hamur/server";\nexport const ticks = defineHandler({\n  live: true,\n  async *handler() {\n    yield 1;\n  },\n});\n`,
+      "app/pages/live.ts": `import { ticks } from "#server";\nexport default () => {\n  (globalThis as { ticks?: unknown }).ticks = ticks;\n  return "live";\n};\n`,
+    })
+    const live = staticClosure(metafile, holdersOfApp(metafile, "app/pages/live.ts"))
+    for (const file of ["app/live-connection.ts", "app/server-function-live.ts", "app/function-stream.ts"]) {
+      const held = holders(metafile, file)
+      expect({
+        file,
+        static: held.filter((path) => closure.has(path)),
+        page: held.some((path) => live.has(path)),
+      }).toEqual({
+        file,
+        static: [],
+        page: true,
+      })
+    }
+  }, 180_000)
+
   test("with app.pageTransition, app.viewTransition, app.keepalive, app.data.refreshOnFocus, app.offlineRetry and a rule that sets scripts on, the entry's closure holds every feature but shallow navigation, which only a run-time switch asks for", async () => {
     const { metafile, closure, texts } = await built(
       "on",
