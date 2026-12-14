@@ -921,6 +921,76 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2169](/errors/HAMUR_E2169) | A route rule target has ** right after its host |  |
 | [HAMUR_E2170](/errors/HAMUR_E2170) | A stage of hamur/pipeline is called outside the server's fetch |  |
 | [HAMUR_E2171](/errors/HAMUR_E2171) | pipeline() is given something that is not a stage |  |
+| [HAMUR_E2172](/errors/HAMUR_E2172) | A storage driver is missing a required option |  |
+| [HAMUR_E2173](/errors/HAMUR_E2173) | A storage driver option has the wrong value |  |
+| [HAMUR_E2174](/errors/HAMUR_E2174) | A storage driver runs only on Cloudflare Workers |  |
+| [HAMUR_E2175](/errors/HAMUR_E2175) | vercel-runtime-cache runs only on Vercel Functions |  |
+| [HAMUR_E2176](/errors/HAMUR_E2176) | The redis driver has no sockets on Cloudflare |  |
+| [HAMUR_E2177](/errors/HAMUR_E2177) | A Cloudflare binding of a storage driver is not in the environment |  |
+| [HAMUR_E2178](/errors/HAMUR_E2178) | A storage driver is used after dispose |  |
+| [HAMUR_E2179](/errors/HAMUR_E2179) | A SQL storage table name is not a plain identifier |  |
+| [HAMUR_E2180](/errors/HAMUR_E2180) | The azure-blob driver has both accountKey and sasToken |  |
+| [HAMUR_E2181](/errors/HAMUR_E2181) | The azure-blob accountKey is not base64 |  |
+| [HAMUR_E2182](/errors/HAMUR_E2182) | A storage key has a dot segment a URL cannot carry |  |
+| [HAMUR_E2183](/errors/HAMUR_E2183) | A GitHub path is not found |  |
+| [HAMUR_E2184](/errors/HAMUR_E2184) | A GitHub tree is too large |  |
+| [HAMUR_E2185](/errors/HAMUR_E2185) | The planetscale url is not a URL |  |
+| [HAMUR_E2186](/errors/HAMUR_E2186) | The planetscale url has an unsupported scheme |  |
+| [HAMUR_E2187](/errors/HAMUR_E2187) | The planetscale url has no credentials |  |
+| [HAMUR_E2188](/errors/HAMUR_E2188) | A planetscale storage value is not a safe integer |  |
+| [HAMUR_E2189](/errors/HAMUR_E2189) | A planetscale storage key is too long |  |
+| [HAMUR_E2190](/errors/HAMUR_E2190) | A planetscale storage value is too large |  |
+| [HAMUR_E2191](/errors/HAMUR_E2191) | A planetscale row was removed during an increment |  |
+| [HAMUR_E2192](/errors/HAMUR_E2192) | BLOB_READ_WRITE_TOKEN is not a Vercel Blob token |  |
+| [HAMUR_E2193](/errors/HAMUR_E2193) | The vercel-blob driver has no access option |  |
+| [HAMUR_E2194](/errors/HAMUR_E2194) | A file of the fs driver is not in its format |  |
+| [HAMUR_E2195](/errors/HAMUR_E2195) | A stored item is not in the storage format |  |
+| [HAMUR_E2196](/errors/HAMUR_E2196) | NETLIFY_BLOBS_CONTEXT is not set |  |
+| [HAMUR_E2197](/errors/HAMUR_E2197) | NETLIFY_BLOBS_CONTEXT cannot be read |  |
+| [HAMUR_E2198](/errors/HAMUR_E2198) | A netlify-blobs store name has a slash |  |
+| [HAMUR_E2199](/errors/HAMUR_E2199) | A netlify-blobs store name is too long |  |
+| [HAMUR_E2200](/errors/HAMUR_E2200) | A netlify-blobs key starts with a slash |  |
+| [HAMUR_E2201](/errors/HAMUR_E2201) | A netlify-blobs key is too long |  |
+| [HAMUR_E2202](/errors/HAMUR_E2202) | netlify-blobs deployScoped needs a field of the context |  |
+| [HAMUR_E2203](/errors/HAMUR_E2203) | The Netlify deploy ID is not valid |  |
+| [HAMUR_E2204](/errors/HAMUR_E2204) | An overlay mount has no layers |  |
+| [HAMUR_E2205](/errors/HAMUR_E2205) | An overlay layer has no driver |  |
+| [HAMUR_E2206](/errors/HAMUR_E2206) | An overlay layer names a driver this build lacks |  |
+| [HAMUR_E2207](/errors/HAMUR_E2207) | A storage key is not a string |  |
+| [HAMUR_E2208](/errors/HAMUR_E2208) | A storage key has a dot segment |  |
+| [HAMUR_E2209](/errors/HAMUR_E2209) | A storage key is empty |  |
+| [HAMUR_E2210](/errors/HAMUR_E2210) | A storage key ends in the metadata mark |  |
+| [HAMUR_E2211](/errors/HAMUR_E2211) | A storage prefix ends in the metadata mark |  |
+| [HAMUR_E2212](/errors/HAMUR_E2212) | A prefixStorage prefix is empty |  |
+| [HAMUR_E2213](/errors/HAMUR_E2213) | A prefixStorage prefix ends in the metadata mark |  |
+| [HAMUR_E2214](/errors/HAMUR_E2214) | A storage ttl is not a positive number |  |
+| [HAMUR_E2215](/errors/HAMUR_E2215) | watch got no function |  |
+| [HAMUR_E2216](/errors/HAMUR_E2216) | A getKeys maxDepth is not a count |  |
+| [HAMUR_E2217](/errors/HAMUR_E2217) | setItemRaw got no bytes |  |
+| [HAMUR_E2218](/errors/HAMUR_E2218) | setMeta got no object |  |
+| [HAMUR_E2219](/errors/HAMUR_E2219) | setMeta of a key without an item |  |
+| [HAMUR_E2220](/errors/HAMUR_E2220) | increment got no integer |  |
+| [HAMUR_E2221](/errors/HAMUR_E2221) | increment got no safe integer |  |
+| [HAMUR_E2222](/errors/HAMUR_E2222) | A secret reads an env value that is not set |  |
+| [HAMUR_E2223](/errors/HAMUR_E2223) | A secret reads an env value that is not a string |  |
+| [HAMUR_E2224](/errors/HAMUR_E2224) | A secret is neither a string nor env |  |
+| [HAMUR_E2225](/errors/HAMUR_E2225) | A storage encrypt is not env |  |
+| [HAMUR_E2226](/errors/HAMUR_E2226) | A storage encrypt has too many keys |  |
+| [HAMUR_E2227](/errors/HAMUR_E2227) | A storage encrypt key is missing or short |  |
+| [HAMUR_E2228](/errors/HAMUR_E2228) | A storage encrypt is on an overlay layer |  |
+| [HAMUR_E2229](/errors/HAMUR_E2229) | A storage encrypt is on a driver that reads files it did not write |  |
+| [HAMUR_E2230](/errors/HAMUR_E2230) | implementStorageDriver got no function |  |
+| [HAMUR_E2231](/errors/HAMUR_E2231) | createStorageHandler names a mount without a driver |  |
+| [HAMUR_E2232](/errors/HAMUR_E2232) | createStorageHandler has no authorize |  |
+| [HAMUR_E2233](/errors/HAMUR_E2233) | restoreSnapshot got no object |  |
+| [HAMUR_E2234](/errors/HAMUR_E2234) | A signed S3 stream body has no content-length |  |
+| [HAMUR_E2235](/errors/HAMUR_E2235) | A presigned S3 expiry is out of range |  |
+| [HAMUR_E2236](/errors/HAMUR_E2236) | A presigned S3 content length is not a size |  |
+| [HAMUR_E2237](/errors/HAMUR_E2237) | A presigned S3 query has a reserved name |  |
+| [HAMUR_E2238](/errors/HAMUR_E2238) | The redis url has a bad percent escape |  |
+| [HAMUR_E2239](/errors/HAMUR_E2239) | The redis url is not a redis url |  |
+| [HAMUR_E2240](/errors/HAMUR_E2240) | The redis url has no host |  |
+| [HAMUR_E2241](/errors/HAMUR_E2241) | The redis url path is not a database number |  |
 
 ## Client and shared app code (3001 – 3999)
 
