@@ -55,6 +55,38 @@ test("formToObject: an index of 1000 or more answers 400", () => {
   }
 })
 
+test("formToObject: a field that names the length of a list answers 400", () => {
+  for (const entries of [
+    [
+      ["a[0]", "x"],
+      ["a.length", "2"],
+    ],
+    [
+      ["a[0]", "x"],
+      ["a[length].b", "2"],
+    ],
+  ] satisfies Array<Array<[string, string]>>) {
+    expect(() => formToObject(formOf(entries))).toThrow("sets the length of a list")
+    try {
+      formToObject(formOf(entries))
+    } catch (error) {
+      expect((error as { status: number }).status).toBe(400)
+    }
+  }
+})
+
+test("formToObject: a repeated name whose list a later field replaced starts again from what is there", () => {
+  const value = formToObject(
+    formOf([
+      ["a.b", "1"],
+      ["a.b", "2"],
+      ["a", "3"],
+      ["a.b", "4"],
+    ]),
+  )
+  expect(value).toEqual({ a: { b: ["4"] } })
+})
+
 test("formToObject: __proto__ and constructor are own data, not the prototype", () => {
   const value = formToObject(
     formOf([

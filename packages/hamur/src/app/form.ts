@@ -52,8 +52,10 @@ export function pathOf(name: string): Key[] {
   return keys.length ? keys : [name]
 }
 
-function set(target: Container, key: Key, value: unknown): void {
+function set(target: Container, key: Key, value: unknown, name: string): void {
   if (Array.isArray(target) && typeof key === "number") target[key] = value
+  else if (Array.isArray(target) && key === "length")
+    throw createError({ status: 400, message: `Form field ${JSON.stringify(name)} sets the length of a list` })
   else Object.defineProperty(target, String(key), { value, enumerable: true, writable: true, configurable: true })
 }
 
@@ -96,19 +98,21 @@ export function decodeEntries(
       let next = get(target, key)
       if (typeof next !== "object" || next === null || next instanceof File) {
         next = typeof path[index + 1] === "number" ? [] : {}
-        set(target, key, next)
+        set(target, key, next, name)
       }
       target = next as Container
     }
     const leaf = path[path.length - 1]!
     if (!seen.has(name)) {
       seen.add(name)
-      set(target, leaf, value)
+      set(target, leaf, value, name)
     } else if (repeated.has(name)) {
-      ;(get(target, leaf) as unknown[]).push(value)
+      const list = get(target, leaf)
+      if (Array.isArray(list)) list.push(value)
+      else set(target, leaf, list === undefined ? [value] : [list, value], name)
     } else {
       repeated.add(name)
-      set(target, leaf, [get(target, leaf), value])
+      set(target, leaf, [get(target, leaf), value], name)
     }
   }
   return root

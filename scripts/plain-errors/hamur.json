@@ -497,6 +497,22 @@
       "reason": "fault"
     },
     {
+      "message": "`Serializer reference ${id} names a value still being read`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`Serializer references repeat more than ${MAX_INPUT_REPEATS} values`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`Serializer value nested deeper than ${MAX_INPUT_DEPTH}`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`Serializer value nested deeper than ${MAX_INPUT_DEPTH}`",
+      "reason": "protocol"
+    },
+    {
       "message": "`Unknown serializer tag \"${tag}\"`",
       "reason": "protocol"
     },

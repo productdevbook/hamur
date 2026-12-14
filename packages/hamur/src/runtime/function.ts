@@ -1120,13 +1120,17 @@ export interface ServerFunctionEntry {
 
 const PART = /^f(\d{1,4})(?:\.([\s\S]*))?$/
 
+/** A promise as the whole input is refused: the async reader would adopt it, and its rejection would answer for the call. */
 function decoded<T>(read: () => T): T {
+  let value: T
   try {
-    return read()
+    value = read()
   } catch (cause) {
     if (isHamurError(cause)) throw cause
     throw createError({ status: 400, message: "Invalid function input", cause })
   }
+  if (value instanceof Promise) throw createError({ status: 400, message: "Invalid function input" })
+  return value
 }
 
 /** The parts `f<index>` of a multipart call: a `File`, or a `FormData` sent as `f<index>.<name>` parts. `dropped` are the parts an `onFile` kept: `undefined`, not a missing part. */

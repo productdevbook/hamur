@@ -49,7 +49,14 @@ export interface PayloadTypes {
   keep?: boolean
   /** `parse` returns a `["$P", name, data]` with no reviver as a `ReducedValue`, for `reviveDeferred` once one exists. */
   defer?: boolean
+  /** `parse` refuses a value deeper than `MAX_INPUT_DEPTH`, a `$R` cycle, and `$R` references past `MAX_INPUT_REPEATS`. */
+  bounded?: boolean
 }
+
+/** The deepest a bounded `parse` reads a value, counting each object, array or tagged value as one level. */
+export const MAX_INPUT_DEPTH = 128
+/** The most values the `$R` references of a bounded `parse` may add when the value is walked as a tree. */
+export const MAX_INPUT_REPEATS = 100_000
 
 /** A custom value read in `keep` or `defer` mode: the build passes payloads through without the app's classes. */
 export class ReducedValue {
@@ -488,14 +495,25 @@ export function parse(
   types: PayloadTypes | undefined = ambient,
   deferred?: DeferredRead,
 ): unknown {
-  return decodeTree(JSON.parse(text), files, types, deferred)
+  return decodeTree(JSON.parse(text), files, types, deferred, types?.bounded ? newBound() : undefined)
 }
+
+/** What a bounded parse has read so far, shared with the trees of its settled `$Q` values. */
+interface Bound {
+  depth: number
+  deepest: number
+  walked: number
+  repeats: number
+}
+
+const newBound = (): Bound => ({ depth: 0, deepest: 0, walked: 0, repeats: 0 })
 
 function decodeTree(
   tree: unknown,
   files: ReadonlyArray<unknown> | undefined,
   types: PayloadTypes | undefined,
   deferred?: DeferredRead,
+  bound?: Bound,
 ): unknown {
   const refs: unknown[] = []
 
@@ -538,7 +556,7 @@ function decodeTree(
     }
     if (v[2] !== 0 && v[2] !== 1)
       throw new TypeError(`Invalid deferred value state ${JSON.stringify(v[2]) ?? String(v[2])}`)
-    const value = decodeTree(v[3], files, types)
+    const value = decodeTree(v[3], files, types, undefined, bound)
     if (v[2] === 1) settle({ status: "rejected", reason: value })
     else if (value instanceof ReducedValue && types?.defer) {
       markSettled(promise, { status: "fulfilled", value })
@@ -547,7 +565,7 @@ function decodeTree(
     return promise
   }
 
-  const decode = (v: unknown): unknown => {
+  const read = (v: unknown): unknown => {
     if (v === null || typeof v !== "object") return v
     if (!Array.isArray(v)) {
       const out: Record<string, unknown> = {}
@@ -678,6 +696,48 @@ function decodeTree(
     for (let i = from; i < v.length; i++) out.push(decode(v[i]))
     return out
   }
+
+  /** Each value a ref stands for, once read: how many values it is as a tree, and how many levels deep. */
+  const sizes: number[] = []
+  const heights: number[] = []
+
+  const decode = !bound
+    ? read
+    : (v: unknown): unknown => {
+        if (v === null || typeof v !== "object") {
+          bound.walked++
+          return v
+        }
+        if (Array.isArray(v) && v[0] === "$R") {
+          const value = read(v)
+          const id = v[1] as number
+          const size = sizes[id]
+          if (size === undefined) throw new TypeError(`Serializer reference ${id} names a value still being read`)
+          bound.walked += size
+          bound.repeats += size
+          if (bound.repeats > MAX_INPUT_REPEATS)
+            throw new TypeError(`Serializer references repeat more than ${MAX_INPUT_REPEATS} values`)
+          const reach = bound.depth + heights[id]!
+          if (reach > MAX_INPUT_DEPTH) throw new TypeError(`Serializer value nested deeper than ${MAX_INPUT_DEPTH}`)
+          bound.deepest = Math.max(bound.deepest, reach)
+          return value
+        }
+        bound.walked++
+        if (++bound.depth > MAX_INPUT_DEPTH)
+          throw new TypeError(`Serializer value nested deeper than ${MAX_INPUT_DEPTH}`)
+        const at = refs.length
+        const start = bound.walked
+        const outer = bound.deepest
+        bound.deepest = bound.depth
+        const value = read(v)
+        if (refs.length > at) {
+          sizes[at] = bound.walked - start + 1
+          heights[at] = bound.deepest - bound.depth + 1
+        }
+        bound.deepest = Math.max(outer, bound.deepest)
+        bound.depth--
+        return value
+      }
 
   return decode(tree)
 }

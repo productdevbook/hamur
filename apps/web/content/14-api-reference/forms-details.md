@@ -91,6 +91,7 @@ A form body is flat; `formToObject` makes it an object in one pass:
 | `title=`                                   | `{ title: undefined }`                                                           |
 | a file part                                | the `File`                                                                       |
 | `a[1000]=x`                                | 400 `Form field index too large in "a[1000]"`                                    |
+| `a[0]=x&a.length=2`                        | 400 `Form field "a.length" sets the length of a list`                            |
 
 - Use `formToObject` yourself in a route without a schema, and `readValidatedForm(event, schema)` from `hamur/server` in a handler that reads the event: it reads the form, decodes it, validates it, and throws a 400 `Validation failed` with `data: { issues }` as `readValidatedBody` does.
 

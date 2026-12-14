@@ -246,6 +246,14 @@ describe("std.optional and std.nullable", () => {
 })
 
 describe("std.object", () => {
+  test("a member named __proto__ is an own key of the output, never its prototype", () => {
+    const schema = std.object({ ["__proto__"]: std.object({ n: std.number() }) })
+    const result = run(schema, JSON.parse('{"__proto__":{"n":1}}')) as { value: Record<string, unknown> }
+    expect(Object.getPrototypeOf(result.value)).toBe(Object.prototype)
+    expect(Object.keys(result.value)).toEqual(["__proto__"])
+    expect(result.value["__proto__"]).toEqual({ n: 1 })
+  })
+
   const schema = std.object({
     title: std.string({ min: 1, max: 200 }),
     done: std.optional(std.boolean()),

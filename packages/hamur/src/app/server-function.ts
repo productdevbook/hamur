@@ -1,5 +1,5 @@
 import type { HamurEvent } from "../server/event.ts"
-import { parse, stringify } from "../shared/serialize.ts"
+import { parse, stringify, type PayloadTypes } from "../shared/serialize.ts"
 import type { Serialized } from "./serialized.ts"
 import { FORM_KEY } from "./form.ts"
 import type { LiveQuery } from "./live-query.ts"
@@ -163,13 +163,15 @@ export function encodeSendContext(sendContext: Record<string, unknown>): string 
   return base64url(new TextEncoder().encode(stringify(sendContext, "sendContext")))
 }
 
-/** The `x-hamur-context` value as an object; `undefined` for a value that is not one. */
+const CONTEXT_TYPES: PayloadTypes = { reducers: new Map(), revivers: new Map(), bounded: true }
+
+/** The `x-hamur-context` value as an object; `undefined` for a value that is not one, or one past the bounds of a handler's input. */
 export function decodeSendContext(text: string): Record<string, unknown> | undefined {
   if (text.length > MAX_SEND_CONTEXT || !/^[A-Za-z0-9_-]*$/.test(text)) return undefined
   try {
     const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"))
     const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
-    const value = parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))
+    const value = parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes), undefined, CONTEXT_TYPES)
     if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype)
       return undefined
     return value as Record<string, unknown>
