@@ -290,7 +290,13 @@ export function createTooltipRuntime(kernel: PopupKernel) {
 
   // Triggers.
   const triggers = new WeakMap<Element, TriggerEntry>()
+  // One pass for all of a trigger's effects: a pass reads every effect of the tooltip's triggers.
   function bindTrigger(element: HTMLElement, part: PopupPart) {
+    let release!: () => void
+    effects.hold(() => (release = connectTrigger(element, part)))
+    return release
+  }
+  function connectTrigger(element: HTMLElement, part: PopupPart) {
     base.connect()
     const props = () => part.props
     const id = () => props().key as string | undefined
