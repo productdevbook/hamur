@@ -2682,6 +2682,18 @@ function notFoundPage(library: string) {
       expect(text).toMatch(/<header[^>]*>Conformance<\/header>[\s\S]*K61 page not found 404/)
       expect(text).not.toContain("Conformance error page")
     })
+
+    test.skipIf(library === "qwik")(
+      "K61 · /unknown: useError() holds the 404 in the default layout around app/pages/_not-found",
+      async () => {
+        const response = await app.fetch("/unknown", { headers: { accept: "text/html" } })
+        expect(decodeText(visible(await response.text()))).toMatch(
+          /<header[^>]*>Conformance<\/header>[\s\S]*K61 layout error 404[\s\S]*K61 page not found 404/,
+        )
+        const home = await app.fetch("/", { headers: { accept: "text/html" } })
+        expect(await home.text()).not.toContain("K61 layout error")
+      },
+    )
   })
 }
 

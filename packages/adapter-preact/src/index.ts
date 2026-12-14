@@ -1333,12 +1333,12 @@ export function useOptimistic<T, A = PendingRun>(value: T, reduce: (current: T, 
 export function useError(): RouteError | undefined
 export function useError(): ErrorPageProps | undefined {
   const { store, initial } = useContext(ErrorContext)
-  const [error, setError] = useLocalState(store ? store.get() : initial)
+  const [error, setError] = useLocalState(store ? (store.get() ?? initial) : initial)
   useEffect(() => {
     if (!store) return
-    setError(store.get())
-    return store.subscribe(() => setError(store.get()))
-  }, [store])
+    setError(store.get() ?? initial)
+    return store.subscribe(() => setError(store.get() ?? initial))
+  }, [store, initial])
   return error
 }
 

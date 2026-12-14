@@ -67,3 +67,23 @@ test('state, key and navigationType come from the route; {}, "" and initial with
   })
   expect(routeStateOf({})).toMatchObject({ state: {}, key: "", navigationType: "initial" })
 })
+
+test("error is the caught entry's error while a route boundary or a not-found component renders, for every level above it too", () => {
+  const caught = { status: 404, message: "Not Found", url: "/x" }
+  const components = [
+    { id: "layout:default" },
+    { id: ":not-found", caught: "not-found" as const, props: { error: caught } },
+  ]
+  expect(routeStateOf({ app: {}, payload: {}, tree: { components } }).error).toBe(caught)
+  expect(routeStateOf({ app: {}, payload: {}, tree: { components: [{ id: "page" }] } }).error).toBeUndefined()
+})
+
+test("error stays undefined above a route boundary that caught a render error, as the server rendered those levels", () => {
+  const error = { status: 500, message: "broke", url: "/dash/broken" }
+  const components = [{ id: "dash" }, { id: "dash-broken:error", caught: "error" as const, props: { error } }]
+  const payload = { boundary: { id: "dash-broken:error", error, render: true } }
+  expect(routeStateOf({ app: {}, payload, tree: { components } }).error).toBeUndefined()
+  expect(
+    routeStateOf({ app: {}, payload: { boundary: { id: "dash-broken:error", error } }, tree: { components } }).error,
+  ).toBe(error)
+})

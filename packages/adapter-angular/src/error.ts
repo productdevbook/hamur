@@ -9,7 +9,7 @@ export function injectError(): Signal<ErrorPageProps | null> {
   if (caught) return signal(caught).asReadonly()
   const store = required(HAMUR_APP, "injectError").error
   const route = required(HAMUR_ROUTE, "injectError")
-  const error = signal((store ? store.get() : untracked(route).error) as ErrorPageProps | undefined)
-  if (store) inject(DestroyRef).onDestroy(store.subscribe(() => error.set(store.get())))
+  const error = signal((store?.get() ?? untracked(route).error) as ErrorPageProps | undefined)
+  if (store) inject(DestroyRef).onDestroy(store.subscribe(() => error.set(store.get() ?? untracked(route).error)))
   return computed(() => error() ?? null)
 }

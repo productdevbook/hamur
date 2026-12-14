@@ -201,7 +201,7 @@ export function appState(
 export function errorOf(state: AppState): ErrorPageProps | undefined {
   const stored = state.app.error?.get()
   if (stored) return stored
-  return state.tree.error ? state.route.error : undefined
+  return state.route.error
 }
 
 export function useAppState(name: string): Accessor<AppState> {
