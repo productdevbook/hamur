@@ -664,6 +664,22 @@ test("a moved package's table holds its rows, a source imports the module of its
   expect(readRows(root).rows.map((row) => row.file)).toEqual([`${DIR}/alpine.ts`, `${DIR}/alpine.ts`])
 })
 
+test("a row whose message is one placeholder repeats no text, so a template with one hole is no use of it", () => {
+  const rows = table(['HAMUR_E5001: { title: "Alpine one", message: "{text}", cause: "The cause.", fix: "The fix." }'])
+  const root = tree({
+    [`${DIR}/alpine.ts`]: rows,
+    [ALPINE]: rows,
+    [alpineText("HAMUR_E5001")]: textModule("HAMUR_E5001", "{text}"),
+    "packages/alpine/src/a.ts": [
+      'import { HAMUR_E5001 } from "./diagnostics/HAMUR_E5001.ts"',
+      "throw new DiagnosticError(HAMUR_E5001, { text: `${name} takes an object` })",
+      "const other = `${name}`",
+      "",
+    ].join("\n"),
+  })
+  expect(moved(root)).toEqual([])
+})
+
 test("a moved package without a table, a code written as a string, an import of hamur/diagnostics or of its own table, and another package's code fail", () => {
   const root = tree({
     [`${DIR}/alpine.ts`]: ALPINE_ROWS,

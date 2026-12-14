@@ -713,7 +713,8 @@ export function checkDiagnostics(
     if (row) row.constant = true
   }
   const texts = new Map<string, string>()
-  for (const row of rows) if (row.message !== undefined) texts.set(template(row.message), row.code)
+  for (const row of rows)
+    if (row.message !== undefined && template(row.message) !== HOLE) texts.set(template(row.message), row.code)
   const textFor = (path: string, line: number, code: string | undefined, rest: string) => {
     const row = code === undefined ? undefined : byCode.get(code)
     if (!row) return
