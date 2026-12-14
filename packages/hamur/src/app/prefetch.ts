@@ -168,9 +168,6 @@ export function createHeldPayloads({ max = HELD_PAYLOADS }: { max?: number } = {
 
 export const VISIBLE_PREFETCH_LIMIT = 4
 
-/** How many payload files visible and render prefetches read for one page shown. */
-export const VISIBLE_DATA_LIMIT = 32
-
 /** Hover, focus, visible and render prefetches stay off under data-saver, a 2g connection or `prefers-reduced-data: reduce`; `tap` and `prefetch()` itself always run. */
 export function canAutoPrefetch(connection: { saveData?: boolean; effectiveType?: string } | undefined): boolean {
   if (connection?.saveData === true || connection?.effectiveType?.includes("2g")) return false

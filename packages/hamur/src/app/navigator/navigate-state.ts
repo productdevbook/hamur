@@ -14,7 +14,7 @@ import type { MiddlewareRecord } from "../middleware.ts"
 import type { Navigation, NavigationType } from "../navigation.ts"
 import type { createBlockers } from "./blockers.ts"
 import type { EntryState } from "./history.ts"
-import type { NavigatorHost } from "./host.ts"
+import type { BaseFunctions, NavigatorHost } from "./host.ts"
 import type { ShowIntercept } from "./intercept.ts"
 import type { ShowPending } from "./pending.ts"
 import type { createPrefetch } from "./prefetch.ts"
@@ -53,7 +53,7 @@ import type { PayloadSource } from "./payload.ts"
 import type { NavigatorState } from "./state.ts"
 
 /** What a navigation reads of `createNavigator`'s closure: the navigator state, which it reads and writes. */
-export interface NavigateState {
+export interface NavigateState extends BaseFunctions {
   readonly app: NavigatorOptions["app"]
   readonly adapter: NavigatorOptions["adapter"]
   readonly root: NavigatorOptions["root"]

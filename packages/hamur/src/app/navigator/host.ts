@@ -1,19 +1,52 @@
 import type { AdapterClientEntry, Payload, RenderTree, ResolvedRoute } from "../../adapter/types.ts"
 import type { AppErrorSource } from "../../shared/client-reports.ts"
-import type { appTarget } from "../../shared/url.ts"
+import type { appTarget, rewriteTarget, stripBase } from "../../shared/url.ts"
+import type { appGlobal, chunkPrefix } from "../../shared/app-id.ts"
+import type { cspNonce, linkTakesNonce } from "../../shared/csp.ts"
+import type { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
+import type { HAMUR_W3001 } from "../../shared/diagnostics/client/HAMUR_W3001.ts"
+import type { rewriteQuery } from "../../shared/rewrite-query.ts"
+import type { pageAnnouncement } from "../announcer.ts"
+import type { reloadsOnNavigate } from "../app-update.ts"
+import type { runtimeConfigOf } from "../app.ts"
+import type {
+  callChunkError,
+  CHUNK_FAILED_MESSAGE,
+  chunkErrorsMode,
+  isChunkError,
+  loadChunk,
+  reloadedRecently,
+  reserveChunkReload,
+} from "../chunk.ts"
+import type { chainHeads, localRoutes, setRouteHeads } from "../client-loader.ts"
+import type { hasRedirectRule, isEmptyPayload, nativeReason, ruleRewrite } from "../client-paths.ts"
+import type { noteBlocked } from "../dev-warn.ts"
+import type { $fetch } from "../fetch.ts"
+import type { deepActive } from "../focus.ts"
+import type { leavingFrom, SWAP_BASE, targetsFromList, targetsFromRecords } from "../swap-targets.ts"
+import type { fetchServerPage, setServerPageHTML } from "../server-component.ts"
 import type { AppContext } from "../app.ts"
 import type { asyncDataKeys } from "../async-data.ts"
 import type { logClient } from "../client-log.ts"
 import type { logRenderFailure, logShownError } from "../client-error.ts"
-import type { DataResult, fetchData, Fetcher, isPrerenderedData, PartReader, payloadURL } from "../data.ts"
-import type { toPageError } from "../error.ts"
+import type {
+  DataResult,
+  fetchData,
+  Fetcher,
+  fetchPayload,
+  hasLoaders,
+  isPrerenderedData,
+  PartReader,
+  payloadURL,
+} from "../data.ts"
+import type { createError, toPageError } from "../error.ts"
 import type { ClientFeatures } from "../features.ts"
 import type { HeadInput } from "../head.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import type { LoaderCacheEntry } from "../loader-cache.ts"
-import type { createHref, RouteLocation } from "../location.ts"
+import type { createHref, RouteLocation, withBase } from "../location.ts"
 import type { MiddlewareRecord, runMiddleware } from "../middleware.ts"
-import type { Navigation } from "../navigation.ts"
+import type { Navigation, setNavigationTiming } from "../navigation.ts"
 import type { EntryState } from "./history.ts"
 import type {
   Attempt,
@@ -25,12 +58,25 @@ import type {
   NavigatorOptions,
 } from "./index.ts"
 import type { automatically, isAutomatic, isOnline } from "../online.ts"
-import type { assertSameOrigin, isRewrite, redirect, resolveRedirect } from "../redirect.ts"
-import type { reloadApp } from "../reload.ts"
-import type { createRouteContextValues, RouteContextValues } from "../route-context.ts"
+import type {
+  assertSameOrigin,
+  isRewrite,
+  MAX_REWRITES,
+  redirect,
+  redirectKey,
+  redirectLoopError,
+  resolveRedirect,
+  rewriteAppPath,
+  rewriteLoopError,
+} from "../redirect.ts"
+import type { reloadApp, saveReloadState } from "../reload.ts"
+import type { createRouteContextValues, RouteContextUnavailableError, RouteContextValues } from "../route-context.ts"
 import type { NavigationFailure, NavigationGuard } from "../router-api.ts"
 import type {
   appRootOf,
+  boundaryCatch,
+  boundaryTree,
+  failureId,
   LayoutMap,
   layoutName,
   LazyRoute,
@@ -38,18 +84,25 @@ import type {
   loadAppRoot,
   loadBoundaries,
   loadLayout,
+  loadPending,
   loadSlots,
   loadTemplates,
   metaHeads,
+  ownsDocument,
   PageModule,
   pendingTree,
+  refuseUnlisted,
   renderTree,
   resolveSearch,
   ShouldRefreshArgs,
+  slotInput,
+  slotLoads,
   TableMatch,
   toResolvedRoute,
 } from "../routes.ts"
 import type { UrlReads } from "../url-reads.ts"
+import type { loadedFor, ownParams } from "./payload.ts"
+import type { EMPTY_PAYLOAD } from "./payload-list.ts"
 import type { NavigatorState } from "./state.ts"
 
 export type { EntryState } from "./history.ts"
@@ -60,7 +113,104 @@ export type { Attempt, GoOptions, Intercepted, PendingStart } from "./index.ts"
  * navigator state, and its functions. The parts import nothing from the base at run time, so loading
  * one leaves the base chunks as they are.
  */
-export interface NavigatorHost {
+/**
+ * The functions of the base modules a part in a chunk of its own reads, handed over by `createNavigator` so the part
+ * imports none of them.
+ */
+export interface BaseFunctions {
+  logClient: typeof logClient
+  appTarget: typeof appTarget
+  assertSameOrigin: typeof assertSameOrigin
+  resolveRedirect: typeof resolveRedirect
+  isRewrite: typeof isRewrite
+  redirectTo: typeof redirect
+  fetchData: typeof fetchData
+  payloadURL: typeof payloadURL
+  isPrerenderedData: typeof isPrerenderedData
+  reloadApp: typeof reloadApp
+  createRouteContextValues: typeof createRouteContextValues
+  runMiddleware: typeof runMiddleware
+  asyncDataKeys: typeof asyncDataKeys
+  isAutomatic: typeof isAutomatic
+  automatically: typeof automatically
+  isOnline: typeof isOnline
+  toPageError: typeof toPageError
+  logShownError: typeof logShownError
+  logRenderFailure: typeof logRenderFailure
+  layoutName: typeof layoutName
+  loadLayout: typeof loadLayout
+  loadAppRoot: typeof loadAppRoot
+  appRootOf: typeof appRootOf
+  loadBoundaries: typeof loadBoundaries
+  loadTemplates: typeof loadTemplates
+  loadSlots: typeof loadSlots
+  resolveSearch: typeof resolveSearch
+  toResolvedRoute: typeof toResolvedRoute
+  renderTree: typeof renderTree
+  metaHeads: typeof metaHeads
+  pendingTree: typeof pendingTree
+  DiagnosticError: typeof DiagnosticError
+  rewriteQuery: typeof rewriteQuery
+  stripBase: typeof stripBase
+  rewriteTarget: typeof rewriteTarget
+  pageAnnouncement: typeof pageAnnouncement
+  reloadsOnNavigate: typeof reloadsOnNavigate
+  runtimeConfigOf: typeof runtimeConfigOf
+  CHUNK_FAILED_MESSAGE: typeof CHUNK_FAILED_MESSAGE
+  reloadedRecently: typeof reloadedRecently
+  chunkErrorsMode: typeof chunkErrorsMode
+  reserveChunkReload: typeof reserveChunkReload
+  callChunkError: typeof callChunkError
+  isChunkError: typeof isChunkError
+  loadChunk: typeof loadChunk
+  localRoutes: typeof localRoutes
+  chainHeads: typeof chainHeads
+  setRouteHeads: typeof setRouteHeads
+  hasRedirectRule: typeof hasRedirectRule
+  ruleRewrite: typeof ruleRewrite
+  nativeReason: typeof nativeReason
+  hasLoaders: typeof hasLoaders
+  noteBlocked: typeof noteBlocked
+  createError: typeof createError
+  $fetch: typeof $fetch
+  deepActive: typeof deepActive
+  withBase: typeof withBase
+  setNavigationTiming: typeof setNavigationTiming
+  redirectKey: typeof redirectKey
+  redirectLoopError: typeof redirectLoopError
+  MAX_REWRITES: typeof MAX_REWRITES
+  rewriteLoopError: typeof rewriteLoopError
+  rewriteAppPath: typeof rewriteAppPath
+  saveReloadState: typeof saveReloadState
+  RouteContextUnavailableError: typeof RouteContextUnavailableError
+  boundaryCatch: typeof boundaryCatch
+  refuseUnlisted: typeof refuseUnlisted
+  slotLoads: typeof slotLoads
+  slotInput: typeof slotInput
+  ownsDocument: typeof ownsDocument
+  fetchServerPage: typeof fetchServerPage
+  setServerPageHTML: typeof setServerPageHTML
+  leavingFrom: typeof leavingFrom
+  appGlobal: typeof appGlobal
+  chunkPrefix: typeof chunkPrefix
+  cspNonce: typeof cspNonce
+  linkTakesNonce: typeof linkTakesNonce
+  loadPending: typeof loadPending
+  ownParams: typeof ownParams
+  diagnostic: typeof diagnostic
+  HAMUR_W3001: typeof HAMUR_W3001
+  targetsFromList: typeof targetsFromList
+  targetsFromRecords: typeof targetsFromRecords
+  SWAP_BASE: typeof SWAP_BASE
+  failureId: typeof failureId
+  boundaryTree: typeof boundaryTree
+  fetchPayload: typeof fetchPayload
+  isEmptyPayload: typeof isEmptyPayload
+  EMPTY_PAYLOAD: typeof EMPTY_PAYLOAD
+  loadedFor: typeof loadedFor
+}
+
+export interface NavigatorHost extends BaseFunctions {
   readonly app: AppContext
   readonly features: ClientFeatures
   readonly navigator: Navigator
@@ -93,38 +243,7 @@ export interface NavigatorHost {
   readonly state: NavigatorState
 
   now(): number
-  logClient: typeof logClient
-  appTarget: typeof appTarget
-  assertSameOrigin: typeof assertSameOrigin
-  resolveRedirect: typeof resolveRedirect
-  isRewrite: typeof isRewrite
-  redirectTo: typeof redirect
   isLocation(value: unknown): value is RouteLocation
-  fetchData: typeof fetchData
-  payloadURL: typeof payloadURL
-  isPrerenderedData: typeof isPrerenderedData
-  reloadApp: typeof reloadApp
-  createRouteContextValues: typeof createRouteContextValues
-  runMiddleware: typeof runMiddleware
-  asyncDataKeys: typeof asyncDataKeys
-  isAutomatic: typeof isAutomatic
-  automatically: typeof automatically
-  isOnline: typeof isOnline
-  toPageError: typeof toPageError
-  logShownError: typeof logShownError
-  logRenderFailure: typeof logRenderFailure
-  layoutName: typeof layoutName
-  loadLayout: typeof loadLayout
-  loadAppRoot: typeof loadAppRoot
-  appRootOf: typeof appRootOf
-  loadBoundaries: typeof loadBoundaries
-  loadTemplates: typeof loadTemplates
-  loadSlots: typeof loadSlots
-  resolveSearch: typeof resolveSearch
-  toResolvedRoute: typeof toResolvedRoute
-  renderTree: typeof renderTree
-  metaHeads: typeof metaHeads
-  pendingTree: typeof pendingTree
   askPage(page: PageModule | undefined, args: ShouldRefreshArgs): boolean | undefined
   stringMatcher(key: string): (dependency: string) => boolean
   sameState(a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): boolean

@@ -1,7 +1,4 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
-import { diagnostic } from "../../shared/diagnostic-link.ts"
-import { HAMUR_W3001 } from "../../shared/diagnostics/client/HAMUR_W3001.ts"
-import { HAMUR_W3002 } from "../../shared/diagnostics/client/HAMUR_W3002.ts"
 import { logClient } from "../client-log.ts"
 import {
   asksKeepAlive,
@@ -16,23 +13,16 @@ import type { KeepAlive } from "../keepalive.ts"
 import { KEEP_ALIVE_BASE, type KeepAliveOption } from "../keepalive-key.ts"
 import type { NavigatorOptions } from "./index.ts"
 import { appRootOf } from "../routes.ts"
-import {
-  outermost,
-  SWAP_BASE,
-  targetsFromList,
-  targetsFromRecords,
-  type Leaving,
-  type SwapTargets,
-} from "../swap-targets.ts"
-import type { PageTransition, Swap, TransitionLevel } from "../transition.ts"
+import { outermost, SWAP_BASE } from "../swap-targets.ts"
+import type { PageTransition, TransitionLevel } from "../transition.ts"
 import type { NavigatorState } from "./state.ts"
 
 export const sameParams = (a: ResolvedRoute["params"], b: ResolvedRoute["params"]) =>
   JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort())
 
 /**
- * What the page and layout swap and the features a navigation loads read of `createNavigator`'s closure:
- * `errorPageRendered`, `counter` and `destroyed` on the navigator state; the kept units are read back through a getter on what it returns.
+ * What the swap's start and the features a navigation loads read of `createNavigator`'s closure:
+ * `errorPageRendered`, `counter`, `destroyed` and `swapping` on the navigator state; the kept units are read back through a getter on what it returns.
  */
 export interface SwapContext {
   readonly app: NavigatorOptions["app"]
@@ -73,23 +63,12 @@ export function createSwap(context: SwapContext) {
     state,
   } = context
 
-  let swapping: Swap | undefined
   let keepAlive = givenKeepAlive
-  let rootWatch: MutationObserver | undefined
-  let watchedRecords: MutationRecord[] = []
-  let watchOwner = -1
   const warnedTransitions = new Set<string>()
 
   function abortSwap(): void {
-    swapping?.abort()
-    swapping = undefined
-  }
-
-  /** Only the navigation that started the observer stops it; without an id it is stopped whoever owns it. */
-  function stopWatching(owner?: number): void {
-    if (owner !== undefined && owner !== watchOwner) return
-    rootWatch?.disconnect()
-    rootWatch = undefined
+    state.swapping?.abort()
+    state.swapping = undefined
   }
 
   const devWarn = (key: string, message: string) => {
@@ -105,25 +84,6 @@ export function createSwap(context: SwapContext) {
     const layoutSwap = layoutOf(to) !== layoutOf(from) || appRootOf(appRoot, to.meta) !== appRootOf(appRoot, from.meta)
     if (!layoutSwap && to.name === from.name && sameParams(to.params, from.params)) return undefined
     return layoutSwap ? "layout" : "page"
-  }
-
-  /** The transition a swap from `from` to `to` runs, or none; a layout swap runs the layout transition only. */
-  function transitionFor(
-    to: ResolvedRoute,
-    from: ResolvedRoute | null | undefined,
-  ): { transition: PageTransition; level: TransitionLevel } | undefined {
-    const feature = features.transitions
-    if (!dom || !from || state.errorPageRendered || !feature) return undefined
-    const config = { pageTransition, layoutTransition }
-    for (const key of ["pageTransition", "layoutTransition"] as const) {
-      if ((import.meta as { dev?: boolean }).dev && !feature.isTransitionMeta(to.meta[key]))
-        devWarn(`${key}:${to.name}`, diagnostic(HAMUR_W3001, { key, to: to.name, forms: "false or { name, … }" }))
-    }
-    const level = swapLevel(to, from)
-    if (!level) return undefined
-    const transition = feature.resolveTransition(config, to.meta, level)
-    if (!transition || reducedMotion()) return undefined
-    return { transition, level }
   }
 
   /** What a navigation to `to` asks for that is not installed yet. */
@@ -155,51 +115,6 @@ export function createSwap(context: SwapContext) {
     return loads.length ? Promise.all(loads) : undefined
   }
 
-  /** The elements the update that just settled put on screen and took off it, from the adapter's `transitionTargets` or the observer `watchRoot` started; stops the observer. */
-  function collectTargets(
-    owner: number,
-    level: TransitionLevel,
-    before: Leaving[] | undefined,
-    paint: Parameters<typeof adapter.update>[0],
-  ): SwapTargets | undefined {
-    let targets: SwapTargets | undefined
-    if (before) targets = targetsFromList(before, adapter.transitionTargets?.(paint)[level] ?? [])
-    else if (rootWatch && watchOwner === owner)
-      targets = targetsFromRecords([...watchedRecords, ...rootWatch.takeRecords()])
-    stopWatching(owner)
-    return targets
-  }
-
-  /** Starts the leave and the enter of the update that just settled; none when it added and removed no element. */
-  function beginSwap(
-    plan: { transition: PageTransition; level: TransitionLevel },
-    route: ResolvedRoute,
-    targets: SwapTargets | undefined,
-  ): Swap | undefined {
-    if (!targets) return undefined
-    if (!targets.leaving.length && !targets.entering.length) {
-      if ((import.meta as { dev?: boolean }).dev)
-        devWarn(`none:${plan.level}:${route.name}`, diagnostic(HAMUR_W3002, { plan: plan.level, route: route.path }))
-      return undefined
-    }
-    return (swapping = features.transitions!.startSwap(plan.transition, targets, SWAP_BASE))
-  }
-
-  function watchRoot(owner: number): void {
-    stopWatching()
-    if (typeof MutationObserver !== "function") return
-    watchOwner = owner
-    watchedRecords = []
-    rootWatch = new MutationObserver((records) => watchedRecords.push(...records))
-    rootWatch.observe(root, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["hidden", "style"],
-      attributeOldValue: true,
-    })
-  }
-
   /** `appear`: the first mount (never a hydration) enters the element children of `root`. */
   function appear(route: ResolvedRoute): void {
     const config = { pageTransition, layoutTransition }
@@ -218,8 +133,8 @@ export function createSwap(context: SwapContext) {
         if (!transition?.appear || reducedMotion()) return
         return feature.whenChildren(root).then((children) => {
           const entering = outermost(children)
-          if (state.destroyed || state.counter !== mark || swapping || !entering.length) return
-          const started = (swapping = feature.startSwap(
+          if (state.destroyed || state.counter !== mark || state.swapping || !entering.length) return
+          const started = (state.swapping = feature.startSwap(
             { ...transition, mode: "default" },
             { leaving: [], entering },
             SWAP_BASE,
@@ -234,16 +149,11 @@ export function createSwap(context: SwapContext) {
 
   return {
     abortSwap,
-    stopWatching,
     devWarn,
     reducedMotion,
     swapLevel,
-    transitionFor,
     missingFeatures,
     featuresFor,
-    collectTargets,
-    beginSwap,
-    watchRoot,
     appear,
     get keepAlive() {
       return keepAlive

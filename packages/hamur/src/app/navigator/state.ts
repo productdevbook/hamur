@@ -5,6 +5,8 @@ import type { LoaderCacheEntry } from "../loader-cache.ts"
 import type { EntryType } from "./history.ts"
 import type { Attempt, HookChain, NavigationState, NavigatorOptions, PaintedPage } from "./types.ts"
 import type { LazyRoute } from "../routes.ts"
+import type { Swap } from "../transition.ts"
+import type { UrlReads } from "../url-reads.ts"
 
 /** What `createNavigator` and its parts read and write while the navigator lives: one object, handed to each part. */
 export interface NavigatorState {
@@ -13,11 +15,17 @@ export interface NavigatorState {
   /** The `meta` of the error page module; it makes a navigation that fails load its target as a document when it says islands or no scripts. */
   errorPageMeta?: NavigatorOptions["errorPageMeta"]
   navigationState: NavigationState
+  /** When `pending` last turned true; `undefined` while it is false. */
+  pendingSince: number | undefined
+  /** `pending` was read through `get()`; never reset, as a page that read it once may show it again. */
+  pendingRead: boolean
   counter: number
   navigations: number
   committedId: number
   /** The payload files visible and render links asked for since the page on screen was shown. */
   visibleFiles: number
+  /** The page or layout transition running, which a newer update aborts. */
+  swapping: Swap | undefined
   /** The last tree `update` got is a pending tree. */
   pendingShown: boolean
   /** Undefined while the error page or a boundary is on screen. */
@@ -71,6 +79,15 @@ export interface NavigatorState {
   /** The chain on screen and, for each of its routes with data, what that data was loaded for. */
   shownChain: LazyRoute[]
   shownLoads: Record<string, string>
+  /** What the run that loaded each route on screen read from the URL, when it was recorded. */
+  shownReads: Record<string, UrlReads>
+  /** The routes on screen whose data is the build's, from a payload file or the prerendered document, so no other page keeps it. */
+  fileRoutes: Set<string>
+  /**
+   * The routes on screen whose data a `refresh()` made stale, with the number reserved when it was asked; a
+   * navigation never keeps them, and a commit that started after that number clears them.
+   */
+  dirty: Map<string, number>
 }
 
 export function createNavigatorState(
@@ -82,10 +99,13 @@ export function createNavigatorState(
   return {
     ...initial,
     navigationState: { state: "idle", pending: false },
+    pendingSince: undefined,
+    pendingRead: false,
     counter: 0,
     navigations: 0,
     committedId: 0,
     visibleFiles: 0,
+    swapping: undefined,
     pendingShown: false,
     paintedPage: undefined,
     controller: undefined,
@@ -120,5 +140,8 @@ export function createNavigatorState(
     shownEntries: new Map(),
     shownChain: [],
     shownLoads: {},
+    shownReads: {},
+    fileRoutes: new Set(),
+    dirty: new Map(),
   }
 }

@@ -710,6 +710,21 @@ describe("client features reach the client only when asked for", () => {
     { file: "app/navigator/shallow.ts", marker: undefined },
   ]
   const BUILD_ONLY = ["app/navigator/intercept.ts", "app/navigator/pending.ts"]
+  const ENGINE = "app/navigator/engine.ts"
+  /** The navigation engine's chunk: the parts of the navigator only a navigation, a page prefetch or a repaint runs, and the modules only they import. */
+  const ENGINE_MODULES = [
+    "app/navigator/attempt-steps.ts",
+    "app/navigator/boundary.ts",
+    "app/navigator/data-request.ts",
+    ENGINE,
+    "app/navigator/navigate.ts",
+    "app/navigator/page-prefetch.ts",
+    "app/navigator/preloads.ts",
+    "app/navigator/repaint.ts",
+    "app/navigator/swap-steps.ts",
+    "shared/diagnostics/server/HAMUR_E2109.ts",
+    "shared/render-keys.ts",
+  ]
   const RULES_MARKER = "the method is upper case"
 
   async function built(
@@ -769,13 +784,17 @@ describe("client features reach the client only when asked for", () => {
 
   test("each run-time feature chunk holds its own module alone and imports no other chunk, so loading it leaves the base chunks as they are", async () => {
     const { metafile } = await built("alone", "")
-    for (const { file } of RUN_TIME) {
-      for (const path of holders(metafile, file)) {
+    const own = { [ENGINE]: ENGINE_MODULES }
+    for (const file of [...RUN_TIME.map(({ file }) => file), ENGINE]) {
+      const held = holders(metafile, file)
+      expect({ file, lazy: held.length > 0 }).toEqual({ file, lazy: true })
+      for (const path of held) {
         const output = metafile.outputs[path]!
         const core = Object.entries(output.inputs)
           .filter(([input, { bytesInOutput }]) => input.includes("hamur/src/") && bytesInOutput > 0)
           .map(([input]) => input.slice(input.indexOf("hamur/src/") + "hamur/src/".length))
-        expect({ file, core }).toEqual({ file, core: [file] })
+          .sort()
+        expect({ file, core }).toEqual({ file, core: own[file] ?? [file] })
         expect({
           file,
           imports: output.imports

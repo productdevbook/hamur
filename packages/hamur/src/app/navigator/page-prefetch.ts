@@ -1,37 +1,35 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
-import { loadChunk } from "../chunk.ts"
-import { localRoutes } from "../client-loader.ts"
-import { hasRedirectRule, type ClientPaths } from "../client-paths.ts"
-import { hasLoaders, isPrerenderedData, type DataResult } from "../data.ts"
-import { toPageError } from "../error.ts"
-import { withBase } from "../location.ts"
-import { rewriteQuery } from "../../shared/rewrite-query.ts"
-import { rewriteTarget, stripBase } from "../../shared/url.ts"
-import type { createAssets } from "./assets.ts"
-import type { NavigatorHost } from "./host.ts"
+import type { ClientPaths } from "../client-paths.ts"
+import type { DataResult } from "../data.ts"
+import type { createPreloads } from "./preloads.ts"
+import type { BaseFunctions, NavigatorHost } from "./host.ts"
 import type { NavigateState } from "./navigate-state.ts"
 import type { NavigatorState } from "./state.ts"
 import type { NavigatorOptions } from "./types.ts"
-import {
-  VISIBLE_DATA_LIMIT,
-  type DataCache,
-  type HeldPayloads,
-  type PrefetchOptions,
-  type PrefetchResult,
-} from "../prefetch.ts"
-import { createRouteContextValues } from "../route-context.ts"
-import {
-  layoutName,
-  resolveSearch,
-  toResolvedRoute,
-  type LayoutMap,
-  type LazyRoute,
-  type PageModule,
-  type TableMatch,
-} from "../routes.ts"
+import type { DataCache, HeldPayloads, PrefetchOptions, PrefetchResult } from "../prefetch.ts"
+import type { LayoutMap, LazyRoute, PageModule, TableMatch } from "../routes.ts"
+
+/** How many payload files visible and render prefetches read for one page shown. */
+export const VISIBLE_DATA_LIMIT = 32
 
 /** What a page prefetch reads of `createNavigator`'s closure: the navigator state, which takes `visibleFiles` back. */
-export interface PagePrefetchContext {
+export interface PagePrefetchContext extends Pick<
+  BaseFunctions,
+  | "loadChunk"
+  | "localRoutes"
+  | "hasRedirectRule"
+  | "hasLoaders"
+  | "isPrerenderedData"
+  | "toPageError"
+  | "withBase"
+  | "rewriteQuery"
+  | "rewriteTarget"
+  | "stripBase"
+  | "createRouteContextValues"
+  | "layoutName"
+  | "resolveSearch"
+  | "toResolvedRoute"
+> {
   readonly origin: string
   readonly baseURL: string
   readonly hasReroute: boolean
@@ -66,10 +64,10 @@ export interface PagePrefetchContext {
   readonly targetCss: NavigateState["targetCss"]
   readonly preloadRender: NavigateState["preloadRender"]
   readonly preloadIslands: NavigateState["preloadIslands"]
-  readonly prefetchDocument: ReturnType<typeof createAssets>["prefetchDocument"]
-  readonly announcePrefetch: ReturnType<typeof createAssets>["announcePrefetch"]
-  readonly prefetchStyles: ReturnType<typeof createAssets>["prefetchStyles"]
-  readonly forwardPreloads: ReturnType<typeof createAssets>["forwardPreloads"]
+  readonly prefetchDocument: ReturnType<typeof createPreloads>["prefetchDocument"]
+  readonly announcePrefetch: ReturnType<typeof createPreloads>["announcePrefetch"]
+  readonly prefetchStyles: ReturnType<typeof createPreloads>["prefetchStyles"]
+  readonly forwardPreloads: ReturnType<typeof createPreloads>["forwardPreloads"]
 }
 
 export function createPagePrefetch(parent: PagePrefetchContext) {
@@ -109,6 +107,20 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     announcePrefetch,
     prefetchStyles,
     forwardPreloads,
+    loadChunk,
+    localRoutes,
+    hasRedirectRule,
+    hasLoaders,
+    isPrerenderedData,
+    toPageError,
+    withBase,
+    rewriteQuery,
+    rewriteTarget,
+    stripBase,
+    createRouteContextValues,
+    layoutName,
+    resolveSearch,
+    toResolvedRoute,
     state,
   } = parent
 
