@@ -121,7 +121,7 @@ export interface Manifest {
   entry: string
   /** The global CSS: `app.css`. */
   css: string[]
-  /** Assets of the `#hamur/app-modules` chunk; absent in dev. */
+  /** Assets of the `#hamur/app-modules` chunk, then the chunks the client entry imports statically, which every page loads; absent in dev. */
   app?: { js: string[]; css: string[] }
   routes: Record<string, { js: string[]; css: string[] }>
   layouts?: Record<string, { js: string[]; css: string[] }>

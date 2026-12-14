@@ -108,6 +108,7 @@ An object, such as `{ visibility: true, interaction: true }`, turns on several. 
 - `router.prefetch(to)` always runs; `{ data: false }` loads the chunks only. [`useRouter`](/api-reference/adapters#userouter) lists its results.
 - A link to a page the browser loads as a document adds one `<link rel="prefetch" as="document">` instead.
 - A production build also prefetches, when idle, the chunks that the page on screen loads with `import()`, as `<link rel="prefetch">`, once per file, unless `app.link.prefetch` is `false`. It sets `crossorigin` where `app.crossOrigin` does.
+- The navigator's code for navigations and prefetches is a chunk of its own: the client loads it at the first navigation, prefetch or `refresh()`, so a page that does none of them never loads it. When it fails to load twice, a navigation loads its target as a document (back and forward reload the page) and a prefetch answers `{ type: "error" }`.
 - `hamur dev` prefetches chunks only, on hover, focus and tap, unless `devServer.prefetch` is `true`.
 - A hand-written link takes `data-hamur-prefetch` with `hover`, `visible`, `tap` or `render`, also when it is added later; an empty value means `hover visible tap`.
 
