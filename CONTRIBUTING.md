@@ -50,7 +50,9 @@ each package. Add a module by its URL too: `hamur module add` looks for it on np
 - **Errors carry a code.** An error that the app's config, files or command line can cause is a coded class. A plain `Error` stays
   only for a fault in Hamur itself, for the error of a protocol with its own form, and for an error rethrown from the app's code.
   `bun run check:diagnostics` fails a plain throw that is not listed in `scripts/plain-errors/<package>.json`; `bun scripts/check-diagnostics.ts --plain`
-  prints the list's counts.
+  prints the list's counts. A listed throw has one of three reasons: `fault` (a bug in Hamur itself, never the app's doing),
+  `protocol` (the error of a protocol with its own form, such as a GraphQL or MCP error), `rethrow` (an error from the app's code
+  passed on as it is). No other reason is accepted.
 - **English only** in code, messages and docs.
 - **Name only what a reader can open:** code, a docs page, a published standard with its section, or an issue as `owner/repo#N`.
 

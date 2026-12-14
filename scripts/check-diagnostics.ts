@@ -306,7 +306,7 @@ const PLAIN_DIR = "scripts/plain-errors"
 export function plainFile(path: string): string {
   return `${PLAIN_DIR}/${path.split("/")[1] ?? path}.json`
 }
-export const REASONS = ["fault", "protocol", "rethrow", "unreviewed"] as const
+export const REASONS = ["fault", "protocol", "rethrow"] as const
 export type PlainReason = (typeof REASONS)[number]
 export type PlainList = Record<string, Array<{ message: string; reason: PlainReason }>>
 

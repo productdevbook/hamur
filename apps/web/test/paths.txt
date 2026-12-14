@@ -1175,6 +1175,9 @@
 /errors/HAMUR_E2480
 /errors/HAMUR_E2481
 /errors/HAMUR_E2482
+/errors/HAMUR_E2483
+/errors/HAMUR_E2484
+/errors/HAMUR_E2485
 /errors/HAMUR_E3015
 /errors/HAMUR_E3018
 /errors/HAMUR_E3019

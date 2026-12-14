@@ -15,7 +15,7 @@ import {
   type RouteRule,
   type RuleEntry,
 } from "../shared/route-rules.ts"
-import { DRAFT_EVENT_MISSING } from "../server/draft-mode.ts"
+import { HAMUR_E2485 } from "../shared/diagnostics/server/HAMUR_E2485.ts"
 import { staticCandidates } from "../shared/static.ts"
 import type { HamurContext } from "./context.ts"
 import { doorTable } from "./functions.ts"
@@ -68,21 +68,27 @@ export function servesPageFiles(hamur: HamurContext): boolean {
 }
 
 /**
- * Whether the server build written to `outdir` holds `useDraftMode`: an output with bytes of its module that also holds a message of its body.
+ * Whether the server build written to `outdir` holds `useDraftMode`: an output holds bytes of its module, and an output holds the message of a throw of its body (its own module, since the message lives in a code module).
  * Without code splitting Bun keeps a lazy-init wrapper of every module it reached, so bytes of the module alone do not say it.
  */
 export async function holdsDraftMode(metafile: Bun.BuildMetafile, rootDir: string, outdir: string): Promise<boolean> {
   const draftMode = realpathSync(join(import.meta.dir, "../server/draft-mode.ts"))
-  for (const [path, output] of Object.entries(metafile.outputs)) {
-    const holds = Object.entries(output.inputs).some(
-      ([input, { bytesInOutput }]) =>
-        bytesInOutput > 0 &&
+  const holdsInput = (inputs: Bun.BuildMetafile["outputs"][string]["inputs"], match: (input: string) => boolean) =>
+    Object.entries(inputs).some(([input, { bytesInOutput }]) => bytesInOutput > 0 && match(input))
+  const outputs = Object.entries(metafile.outputs)
+  const reached = outputs.some(([, output]) =>
+    holdsInput(
+      output.inputs,
+      (input) =>
         input.endsWith("draft-mode.ts") &&
         [resolve(input), resolve(rootDir, input)].some((file) => existsSync(file) && realpathSync(file) === draftMode),
-    )
-    if (!holds) continue
+    ),
+  )
+  if (!reached) return false
+  for (const [path, output] of outputs) {
+    if (!holdsInput(output.inputs, (input) => input.endsWith("HAMUR_E2485.ts"))) continue
     const file = resolve(outdir, path)
-    if (!existsSync(file) || (await Bun.file(file).text()).includes(DRAFT_EVENT_MISSING)) return true
+    if (!existsSync(file) || (await Bun.file(file).text()).includes(HAMUR_E2485.message)) return true
   }
   return false
 }

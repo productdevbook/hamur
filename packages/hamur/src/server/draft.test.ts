@@ -3,7 +3,7 @@ import { defineCachedFunction, cachedHandler } from "./cache.ts"
 import { flushSignedCookies, getCookie, setCookie } from "./cookie.ts"
 import { configureAppKey } from "./crypto/app-key.ts"
 import { DRAFT_COOKIE, isDraftRequest, readDraftMode, VERCEL_BYPASS_COOKIE } from "./draft.ts"
-import { DRAFT_KEY_MISSING, DRAFT_MAX_AGE, setDraftBypass, useDraftMode } from "./draft-mode.ts"
+import { DRAFT_MAX_AGE, setDraftBypass, useDraftMode } from "./draft-mode.ts"
 import { createEvent, eventInternals } from "./event.ts"
 import { runHandler } from "./handler.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
@@ -128,7 +128,7 @@ describe("useDraftMode cookie", () => {
     await readDraftMode(event, BUILD)
     for (const maxAge of [0, -1, 1.5, Number.NaN, Infinity])
       expect(() => useDraftMode(event).enable({ maxAge })).toThrow(
-        "useDraftMode maxAge must be a positive whole number of seconds",
+        "HAMUR_E2483 useDraftMode maxAge must be a positive whole number of seconds",
       )
   })
 
@@ -151,13 +151,13 @@ describe("useDraftMode cookie", () => {
     const event = request(pair)
     await readDraftMode(event, BUILD)
     expect(useDraftMode(event).enabled).toBe(false)
-    expect(() => useDraftMode(event).enable()).toThrow(DRAFT_KEY_MISSING)
+    expect(() => useDraftMode(event).enable()).toThrow("HAMUR_E2484 useDraftMode needs HAMUR_KEY; run hamur create-key")
     expect(event.response.headers.getSetCookie()).toEqual([])
   })
 
   test("enable() on an event the app handler did not serve throws", () => {
     expect(() => useDraftMode(request()).enable()).toThrow(
-      "useDraftMode needs the event of a request the app handler serves",
+      "HAMUR_E2485 useDraftMode needs the event of a request the app handler serves",
     )
   })
 
