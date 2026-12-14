@@ -44,7 +44,14 @@ const classesOf = (rule: string) =>
       .slice(0, rule.indexOf('{') < 0 ? undefined : rule.indexOf('{'))
       .matchAll(/\.(-?[A-Za-z_][\w-]*)/g),
   ].map((m) => m[1])
-const words = (text: string) => new Set(text.match(/[A-Za-z_][\w-]*/g))
+/** The words an example writes, but not its tag names or the paths it imports: only a class can name a rule. */
+const words = (text: string) =>
+  new Set(
+    text
+      .replace(/<\/?[A-Za-z][\w-]*/g, '<')
+      .replace(/(['"`])[^'"`\n]*\/[^'"`\n]*\1/g, '')
+      .match(/[A-Za-z_][\w-]*/g),
+  )
 
 const styles = (name: string) => readFileSync(`${APP}styles/${name}.css`, 'utf8')
 

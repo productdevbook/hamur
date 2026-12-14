@@ -345,8 +345,9 @@ export function createGraph(root = ROOT): Graph {
   const resolveSpecifier = (from: string, specifier: string, report = true): string | undefined => {
     if (specifier.startsWith('.')) {
       // `?bnssr` and the like are Vite queries on a file.
-      const target = lookup(resolve(dirname(from), specifier.replace(/\?.*$/, '')))
-      if (!target && report && !/\.(css|json|svg|html)$/.test(specifier))
+      const path = specifier.replace(/\?.*$/, '')
+      const target = lookup(resolve(dirname(from), path))
+      if (!target && report && !/\.(css|json|svg|html)$/.test(path))
         unresolved.push(`${rel(from)}: ${specifier}`)
       return target
     }

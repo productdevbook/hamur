@@ -45,7 +45,7 @@ export function usePromptInputInput(
   })
   const key = createAttachmentKey()
   return () => {
-    const rest = control.rest()
+    const rest: Props = control.rest()
     const own = rest['aria-describedby'] as string | undefined
     return {
       ...rest,
