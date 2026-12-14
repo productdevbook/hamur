@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { copyFile, cp, rm, symlink } from "node:fs/promises"
 import { dirname, join, sep } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -131,9 +131,51 @@ function compileWasmImports(entry: string): void {
   })
 }
 
+const WORKERS_MODULES: Record<string, string> = {
+  workers: [
+    "export class RpcTarget {}",
+    "export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env } }",
+    "export class WorkerEntrypoint { constructor(ctx, env) { this.ctx = ctx; this.env = env } }",
+    "export class WorkflowEntrypoint { constructor(ctx, env) { this.ctx = ctx; this.env = env } }",
+  ].join("\n"),
+  email: "export class EmailMessage { constructor(from, to, raw) { this.from = from; this.to = to; this.raw = raw } }",
+  sockets: 'export function connect() { throw new Error("cloudflare:sockets is only available on Workers") }',
+}
+
+const STATIC_WORKERS_IMPORT = /(\bfrom\s*|\bimport\s*)(["'])cloudflare:(workers|email|sockets)\2/g
+
+const standIn = (name: string) => JSON.stringify(`data:text/javascript;base64,${btoa(WORKERS_MODULES[name]!)}`)
+
+const stubbedDirs = new Set<string>()
+
+/**
+ * A worker bundle imports classes of `cloudflare:workers` (`DurableObject` for its socket class, an app's own Durable Object
+ * classes), which only workerd has. Each static import of such a module in the built files gets stand-ins; an `import()` of it
+ * stays unresolved, as the code that reads `env` or opens a socket at run time expects when it is not on Workers.
+ */
+function stubWorkersModules(entry: string): void {
+  const dir = dirname(entry)
+  if (stubbedDirs.has(dir) || !readFileSync(entry, "utf8").includes("cloudflare:")) return
+  stubbedDirs.add(dir)
+  const roots = [...new Set([dir, realPath(dir)])].map((root) => RegExp.escape(root + sep))
+  Bun.plugin({
+    name: "hamur-prerender-workers-modules",
+    setup(build) {
+      build.onLoad({ filter: new RegExp(`^(?:${roots.join("|")}).+\\.m?js$`) }, async ({ path }) => {
+        const source = await Bun.file(path).text()
+        return {
+          contents: source.replace(STATIC_WORKERS_IMPORT, (_, head: string, __, name: string) => head + standIn(name)),
+          loader: "js",
+        }
+      })
+    },
+  })
+}
+
 /** Imports the built server the way the in-process prerender always has: untraced, with a fresh module, and one shared-data map. */
 export async function loadServer({ entry, sharedData }: ServerEntry): Promise<PrerenderFetch> {
   compileWasmImports(entry)
+  stubWorkersModules(entry)
   // Bun keys a file module by its path alone, so a query would not keep `index.mjs` free for a later import of the trimmed build.
   const copy = join(dirname(entry), `index.prerender-${crypto.randomUUID()}.mjs`)
   await copyFile(entry, copy)
