@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import { createEntityStore, evaluate, type AuthzRequest, type Entity, type PolicyEntry } from "./evaluate.ts"
 import { parsePolicies } from "./parse.ts"
-import { CedarSet, type EntityRef, type Value } from "./values.ts"
+import { residual, type Facts } from "./residual.ts"
+import { CedarSet, kindOf, type EntityRef, type Value } from "./values.ts"
 
 const FILE = "server/policies/docs.cedar"
 
@@ -149,7 +150,9 @@ describe("evaluate: the decision", () => {
   })
 
   test("a store refuses an entity given twice", () => {
-    expect(() => createEntityStore([entity(alice), entity(alice)])).toThrow(`entity User::"alice" is given twice`)
+    expect(() => createEntityStore([entity(alice), entity(alice)])).toThrow(
+      /^HAMUR_E2600 entity User::"alice" is given twice/,
+    )
   })
 })
 
@@ -556,4 +559,11 @@ describe("evaluate: datetime and duration", () => {
     invalid("9223372036854775808ms", "a duration in milliseconds fits in 64 bits")
     invalid("106751991167301d", "a duration in milliseconds fits in 64 bits")
   })
+})
+
+test("a Cedar value check and a template without a slot value throw a coded error", () => {
+  expect(() => kindOf(Symbol("s") as never)).toThrow(/^HAMUR_E2602 Symbol\(s\) is not a Cedar value/)
+  const [policy] = parsePolicies("permit (principal, action, resource == ?resource);", FILE)
+  const facts = { resource: { name: "Document" }, scope: () => true } as unknown as Facts
+  expect(() => residual(policy!, facts)).toThrow(/^HAMUR_E2601 the template has no value for \?resource/)
 })

@@ -30,6 +30,8 @@ import { HAMUR_W1228 } from "./build/HAMUR_W1228.ts"
 import { HAMUR_W1238 } from "./build/HAMUR_W1238.ts"
 import { HAMUR_W1240 } from "./build/HAMUR_W1240.ts"
 import { HAMUR_W1241 } from "./build/HAMUR_W1241.ts"
+import { HAMUR_E1475 } from "./build/HAMUR_E1475.ts"
+import { HAMUR_E1476 } from "./build/HAMUR_E1476.ts"
 
 export {
   HAMUR_E1300,
@@ -63,6 +65,8 @@ export {
   HAMUR_W1238,
   HAMUR_W1240,
   HAMUR_W1241,
+  HAMUR_E1475,
+  HAMUR_E1476,
 }
 
 export const DIAGNOSTICS = {
@@ -3133,5 +3137,18 @@ export const DIAGNOSTICS = {
     cause:
       'With `build.clientBundle: "inline"` the build found files in the assets folder that no page document inlines, such as an asset a module added, so they would not be served.',
     fix: 'Remove what adds the files, or use `build.clientBundle: "chunks"`.',
+  },
+  HAMUR_E1475: {
+    title: "An SVG file has an unterminated construct",
+    message: HAMUR_E1475,
+    cause:
+      "An SVG file read as an icon or a `?component` import has a comment, a CDATA section, a tag or an attribute that is not closed.",
+    fix: "Close the construct on the line the message names.",
+  },
+  HAMUR_E1476: {
+    title: "An SVG file is nested too deep",
+    message: HAMUR_E1476,
+    cause: "An SVG file has more nested elements than the reader accepts.",
+    fix: "Flatten the elements of the file.",
   },
 } as const satisfies Record<string, DiagnosticRow>

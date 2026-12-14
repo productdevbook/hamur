@@ -13,9 +13,9 @@ test("reroutePath: nothing is undefined, a string is an app path, a same-origin 
   expect(reroutePath(`${origin}/a`, origin, "/", "input")).toBe("/a")
 })
 
-test("reroutePath: another origin throws the documented TypeError, a URL outside baseURL throws too", () => {
+test("reroutePath: another origin throws, a URL outside baseURL throws too", () => {
   expect(() => reroutePath(new URL("https://other.example/x"), origin, "/", "input")).toThrow(
-    new TypeError("app/reroute.ts input returned https://other.example/x, which is not on this origin"),
+    "app/reroute.ts input returned https://other.example/x, which is not on this origin",
   )
   expect(() => reroutePath("https://other.example/x", origin, "/", "output")).toThrow(
     "app/reroute.ts output returned https://other.example/x, which is not on this origin",
@@ -64,4 +64,13 @@ test("rerouteOutput: a result on another origin throws, a result that is not an 
     "app/reroute.ts output returned https://other.example/x, which is not on this origin",
   )
   expect(() => rerouteOutput("/y", "/", origin)).toThrow("rewrite target must be an app path")
+})
+
+test("reroutePath throws a coded error for a URL of another origin or outside baseURL", () => {
+  expect(() => reroutePath(new URL("https://other.example/x"), origin, "/", "input")).toThrow(
+    /^HAMUR_E2610 app\/reroute.ts input returned https:\/\/other.example\/x, which is not on this origin/,
+  )
+  expect(() => reroutePath(new URL("/x", origin), origin, "/docs/", "output")).toThrow(
+    /^HAMUR_E2610 app\/reroute.ts output returned .*, which is outside app.baseURL \/docs\//,
+  )
 })

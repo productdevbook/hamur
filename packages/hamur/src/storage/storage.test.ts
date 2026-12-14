@@ -147,3 +147,12 @@ test("a package named like a built-in driver beside that built-in fails the serv
     'HAMUR_E1391 Storage driver "redis" names both the built-in driver and the package "redis"',
   )
 })
+
+test("defineStorageDriver without a driver or presets throws a coded error", () => {
+  expect(() => storage.defineStorageDriver({ driver: "", presets: ["bun"] })).toThrow(
+    /^HAMUR_E2618 defineStorageDriver needs driver/,
+  )
+  expect(() => storage.defineStorageDriver({ driver: "./x.ts", presets: [] })).toThrow(
+    /^HAMUR_E2619 defineStorageDriver\("\.\/x\.ts"\) needs presets/,
+  )
+})

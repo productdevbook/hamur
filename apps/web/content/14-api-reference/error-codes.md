@@ -745,6 +745,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1472](/errors/HAMUR_E1472) | An OpenAPI document is not an object |  |
 | [HAMUR_E1473](/errors/HAMUR_E1473) | The listing of a function's inputs fails during the prerender |  |
 | [HAMUR_E1474](/errors/HAMUR_E1474) | build.clientBundle "inline" leaves files no document inlines |  |
+| [HAMUR_E1475](/errors/HAMUR_E1475) | An SVG file has an unterminated construct |  |
+| [HAMUR_E1476](/errors/HAMUR_E1476) | An SVG file is nested too deep |  |
 
 ## Server (2001 – 2999)
 
@@ -921,6 +923,26 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2169](/errors/HAMUR_E2169) | A route rule target has ** right after its host |  |
 | [HAMUR_E2170](/errors/HAMUR_E2170) | A stage of hamur/pipeline is called outside the server's fetch |  |
 | [HAMUR_E2171](/errors/HAMUR_E2171) | pipeline() is given something that is not a stage |  |
+| [HAMUR_E2600](/errors/HAMUR_E2600) | An entity is given twice to the authorizer |  |
+| [HAMUR_E2601](/errors/HAMUR_E2601) | A policy template has no value for a slot |  |
+| [HAMUR_E2602](/errors/HAMUR_E2602) | A value of a policy is not a Cedar value |  |
+| [HAMUR_E2603](/errors/HAMUR_E2603) | The logger is given a level it does not know |  |
+| [HAMUR_E2604](/errors/HAMUR_E2604) | A cookie with a __Host- or __Secure- prefix breaks the prefix rules |  |
+| [HAMUR_E2605](/errors/HAMUR_E2605) | A cookie name is not valid |  |
+| [HAMUR_E2606](/errors/HAMUR_E2606) | A cookie option is not valid |  |
+| [HAMUR_E2607](/errors/HAMUR_E2607) | The expires date of a cookie is not valid |  |
+| [HAMUR_E2608](/errors/HAMUR_E2608) | A function inlined into a page script has no source |  |
+| [HAMUR_E2609](/errors/HAMUR_E2609) | A function inlined into a page script reads its closure |  |
+| [HAMUR_E2610](/errors/HAMUR_E2610) | app/reroute.ts returns a URL outside the app |  |
+| [HAMUR_E2611](/errors/HAMUR_E2611) | A routeRules key starts with a method written wrongly |  |
+| [HAMUR_E2612](/errors/HAMUR_E2612) | A route rule pattern is not valid |  |
+| [HAMUR_E2613](/errors/HAMUR_E2613) | HAMUR_SITE_URL is not an origin |  |
+| [HAMUR_E2614](/errors/HAMUR_E2614) | A response status code is not valid |  |
+| [HAMUR_E2615](/errors/HAMUR_E2615) | A response status text holds a control character |  |
+| [HAMUR_E2616](/errors/HAMUR_E2616) | A redirect target has a scheme that is not http or https |  |
+| [HAMUR_E2617](/errors/HAMUR_E2617) | A rewrite target is not a path of the app |  |
+| [HAMUR_E2618](/errors/HAMUR_E2618) | defineStorageDriver is given no driver |  |
+| [HAMUR_E2619](/errors/HAMUR_E2619) | defineStorageDriver is given no presets |  |
 
 ## Client and shared app code (3001 – 3999)
 

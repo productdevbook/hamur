@@ -49,28 +49,8 @@
   ],
   "packages/hamur/src/authz/evaluate.ts": [
     {
-      "message": "`entity ${formatUid(entity.uid)} is given twice`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`unknown expression ${(expr as Expr).kind}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/authz/residual.ts": [
-    {
-      "message": "`the template has no value for ${target.name}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`the template has no value for ${scope.entity.name}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/authz/values.ts": [
-    {
-      "message": "`${String(value)} is not a Cedar value`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/build/build.ts": [
@@ -281,16 +261,6 @@
     {
       "message": "the registry answer has no version",
       "reason": "protocol"
-    }
-  ],
-  "packages/hamur/src/log/logger.ts": [
-    {
-      "message": "`Unknown log level ${JSON.stringify(level)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Unknown log level ${JSON.stringify(level)}`",
-      "reason": "unreviewed"
     }
   ],
   "packages/hamur/src/markdown/highlight/blocks.ts": [
@@ -2225,40 +2195,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/shared/cookie.ts": [
-    {
-      "message": "`cookie \"${name}\" needs secure, path \"/\" and no domain`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cookie \"${name}\" needs secure`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Invalid cookie name \"${name}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Invalid cookie maxAge ${options.maxAge}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "Invalid cookie expires date",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Invalid cookie domain \"${options.domain}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Invalid cookie path \"${path}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Invalid cookie sameSite ${JSON.stringify(options.sameSite)}`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/shared/diagnostics/row.ts": [
     {
       "message": "`diagnostic ${code} has no message`",
@@ -2272,87 +2208,7 @@
   "packages/hamur/src/shared/fetch.ts": [
     {
       "message": "`$fetch.stream expected text/event-stream from ${url}, got ${type ? type.split(\";\")[0]!.trim() : \"no content type\"}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/shared/prehydrate.ts": [
-    {
-      "message": "`${subject} has no source to inline (a bound or native function); pass a function written in place`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${subject} reads ${JSON.stringify(name)} from its closure; it runs as a standalone script before hydration`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/shared/reroute.ts": [
-    {
-      "message": "`app/reroute.ts ${kind} returned ${url.href}, which is not on this origin`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`app/reroute.ts ${kind} returned ${url.href}, which is outside app.baseURL ${baseURL}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/shared/route-rules.ts": [
-    {
-      "message": "`routeRules key ${JSON.stringify(key)}: the method is upper case, one of ${RULE_METHODS.join(\", \")}, then one space`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "parsed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "problem",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/shared/site.ts": [
-    {
-      "message": "`HAMUR_SITE_URL ${JSON.stringify(rawUrl)} must be an origin such as \"https://example.com\"`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/shared/status.ts": [
-    {
-      "message": "`Invalid status code ${code}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "Status text must not contain CR, LF or NUL",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/shared/svg.ts": [
-    {
-      "message": "`${shown}: unterminated ${what} on line ${lineOf(at)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: nested too deep on line ${lineOf(lt)}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/shared/url.ts": [
-    {
-      "message": "`Redirect target ${JSON.stringify(to)} uses the scheme \"${scheme}\"; only http: and https: are allowed`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`rewrite target must be an app path; use a proxy rule for ${to}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/storage/index.ts": [
-    {
-      "message": "defineStorageDriver needs driver, a path or a package specifier",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`defineStorageDriver(${JSON.stringify(driver)}) needs presets, the presets the driver runs on`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/hamur/src/test/loader.ts": [
@@ -2390,47 +2246,47 @@
     },
     {
       "message": "`Invalid deferred value id ${JSON.stringify(id) ?? String(id)}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`Invalid deferred value state ${JSON.stringify(v[2]) ?? String(v[2])}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`Invalid serializer reference ${JSON.stringify(id) ?? String(id)}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`Missing file part f${String(v[1])}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`Pending deferred value ${id as number} outside a page payload`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`Unknown serializer tag \"${tag}\"`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`Unknown serializer tag \"${tag}\"`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`Unknown typed array \"${String(v[1])}\"`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`payload type \"${name}\" could not reduce the value at ${where()}: ${messageOf(error)}`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     },
     {
       "message": "`payload type \"${name}\" could not revive its data: ${messageOf(error)}`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     },
     {
       "message": "`payload type \"${value.name}\" could not revive its data: ${messageOf(error)}`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     },
     {
       "message": "`payload type name ${JSON.stringify(name)} must match /^[A-Za-z_$][\\\\w$]*$/`",

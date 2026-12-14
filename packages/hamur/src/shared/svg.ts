@@ -1,5 +1,8 @@
 import type { SvgNode, SvgStyle, SvgValue } from "../adapter/types.ts"
 import { cssValue, styleAttribute } from "./svg-css.ts"
+import { DiagnosticError } from "./diagnostic-link.ts"
+import { HAMUR_E1475 } from "./diagnostics/build/HAMUR_E1475.ts"
+import { HAMUR_E1476 } from "./diagnostics/build/HAMUR_E1476.ts"
 
 export interface SvgTree {
   tag: string
@@ -356,7 +359,7 @@ export function tokenizeSvg(text: string, shown: string): SvgTree {
   const stack = [root]
   const lineOf = (at: number) => text.slice(0, at).split("\n").length
   const fail = (what: string, at: number): never => {
-    throw new Error(`${shown}: unterminated ${what} on line ${lineOf(at)}`)
+    throw new DiagnosticError(HAMUR_E1475, { shown, what, line: lineOf(at) })
   }
   const pushText = (value: string) => stack.at(-1)!.children.push(value)
   let i = text.charCodeAt(0) === 0xfeff ? 1 : 0
@@ -432,7 +435,7 @@ export function tokenizeSvg(text: string, shown: string): SvgTree {
       }
       stack.at(-1)!.children.push(element)
       if (!closed) {
-        if (stack.length > MAX_DEPTH) throw new Error(`${shown}: nested too deep on line ${lineOf(lt)}`)
+        if (stack.length > MAX_DEPTH) throw new DiagnosticError(HAMUR_E1476, { shown, line: lineOf(lt) })
         stack.push(element)
       }
       i = at

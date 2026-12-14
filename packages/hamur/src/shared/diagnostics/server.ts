@@ -94,6 +94,26 @@ import { HAMUR_E2166 } from "./server/HAMUR_E2166.ts"
 import { HAMUR_E2169 } from "./server/HAMUR_E2169.ts"
 import { HAMUR_E2170 } from "./server/HAMUR_E2170.ts"
 import { HAMUR_E2171 } from "./server/HAMUR_E2171.ts"
+import { HAMUR_E2600 } from "./server/HAMUR_E2600.ts"
+import { HAMUR_E2601 } from "./server/HAMUR_E2601.ts"
+import { HAMUR_E2602 } from "./server/HAMUR_E2602.ts"
+import { HAMUR_E2603 } from "./server/HAMUR_E2603.ts"
+import { HAMUR_E2604 } from "./server/HAMUR_E2604.ts"
+import { HAMUR_E2605 } from "./server/HAMUR_E2605.ts"
+import { HAMUR_E2606 } from "./server/HAMUR_E2606.ts"
+import { HAMUR_E2607 } from "./server/HAMUR_E2607.ts"
+import { HAMUR_E2608 } from "./server/HAMUR_E2608.ts"
+import { HAMUR_E2609 } from "./server/HAMUR_E2609.ts"
+import { HAMUR_E2610 } from "./server/HAMUR_E2610.ts"
+import { HAMUR_E2611 } from "./server/HAMUR_E2611.ts"
+import { HAMUR_E2612 } from "./server/HAMUR_E2612.ts"
+import { HAMUR_E2613 } from "./server/HAMUR_E2613.ts"
+import { HAMUR_E2614 } from "./server/HAMUR_E2614.ts"
+import { HAMUR_E2615 } from "./server/HAMUR_E2615.ts"
+import { HAMUR_E2616 } from "./server/HAMUR_E2616.ts"
+import { HAMUR_E2617 } from "./server/HAMUR_E2617.ts"
+import { HAMUR_E2618 } from "./server/HAMUR_E2618.ts"
+import { HAMUR_E2619 } from "./server/HAMUR_E2619.ts"
 
 export {
   HAMUR_E2004,
@@ -191,6 +211,26 @@ export {
   HAMUR_E2169,
   HAMUR_E2170,
   HAMUR_E2171,
+  HAMUR_E2600,
+  HAMUR_E2601,
+  HAMUR_E2602,
+  HAMUR_E2603,
+  HAMUR_E2604,
+  HAMUR_E2605,
+  HAMUR_E2606,
+  HAMUR_E2607,
+  HAMUR_E2608,
+  HAMUR_E2609,
+  HAMUR_E2610,
+  HAMUR_E2611,
+  HAMUR_E2612,
+  HAMUR_E2613,
+  HAMUR_E2614,
+  HAMUR_E2615,
+  HAMUR_E2616,
+  HAMUR_E2617,
+  HAMUR_E2618,
+  HAMUR_E2619,
 }
 
 export const DIAGNOSTICS = {
@@ -1318,5 +1358,135 @@ export const DIAGNOSTICS = {
     message: HAMUR_E2171,
     cause: "An argument of `pipeline()` is not a function of `(request, ctx, next)`.",
     fix: "Pass the built-in stages and your own stage functions.",
+  },
+  HAMUR_E2600: {
+    title: "An entity is given twice to the authorizer",
+    message: HAMUR_E2600,
+    cause: "The entities given to the authorizer list one entity uid more than once.",
+    fix: "Give each entity once.",
+  },
+  HAMUR_E2601: {
+    title: "A policy template has no value for a slot",
+    message: HAMUR_E2601,
+    cause:
+      "A policy template that still has a `?principal` or `?resource` slot was evaluated or compiled to a condition, and no value was linked to the slot.",
+    fix: "Link every slot of the template to an entity before it is used.",
+  },
+  HAMUR_E2602: {
+    title: "A value of a policy is not a Cedar value",
+    message: HAMUR_E2602,
+    cause:
+      "The context or an entity attribute given to the authorizer holds a value Cedar has no type for, such as a function, a symbol, a number that is not a bigint or `undefined`.",
+    fix: "Give the authorizer booleans, bigints, strings, entity references, sets, records, decimals, IP addresses, dates or durations.",
+  },
+  HAMUR_E2603: {
+    title: "The logger is given a level it does not know",
+    message: HAMUR_E2603,
+    cause:
+      "`createLogger` or `setLevel` was given a level that is not `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`.",
+    fix: "Use one of the levels the logger lists.",
+  },
+  HAMUR_E2604: {
+    title: "A cookie with a __Host- or __Secure- prefix breaks the prefix rules",
+    message: HAMUR_E2604,
+    cause:
+      "A cookie whose name starts with `__Host-` or `__Secure-` is written without the attributes its prefix requires, so a browser would drop it.",
+    fix: "Write a `__Host-` cookie with `secure`, path `/` and no `domain`, and a `__Secure-` cookie with `secure`.",
+  },
+  HAMUR_E2605: {
+    title: "A cookie name is not valid",
+    message: HAMUR_E2605,
+    cause: "The name given to `setCookie` or `useCookie` has a character a cookie name cannot hold.",
+    fix: "Use a name of letters, digits and the symbols RFC 6265 allows in a token.",
+  },
+  HAMUR_E2606: {
+    title: "A cookie option is not valid",
+    message: HAMUR_E2606,
+    cause:
+      "`maxAge` is not a finite number, `domain` or `path` has a character a cookie attribute cannot hold, or `sameSite` is not `lax`, `strict` or `none`.",
+    fix: "Give the option a value the message names as valid.",
+  },
+  HAMUR_E2607: {
+    title: "The expires date of a cookie is not valid",
+    message: HAMUR_E2607,
+    cause: "The `expires` option is a `Date` that holds no time.",
+    fix: "Pass a valid `Date`, or use `maxAge`.",
+  },
+  HAMUR_E2608: {
+    title: "A function inlined into a page script has no source",
+    message: HAMUR_E2608,
+    cause: "A function given to run before hydration is bound or native, so it has no source text to put in the page.",
+    fix: "Pass a function written in place.",
+  },
+  HAMUR_E2609: {
+    title: "A function inlined into a page script reads its closure",
+    message: HAMUR_E2609,
+    cause:
+      "A function given to run before hydration reads a variable of the scope it was written in, and the page script has nothing but the page's globals.",
+    fix: "Read only the function's own parameters and the page's globals.",
+  },
+  HAMUR_E2610: {
+    title: "app/reroute.ts returns a URL outside the app",
+    message: HAMUR_E2610,
+    cause:
+      "The `input` or `output` function of `app/reroute.ts` returned a URL of another origin, or one outside `app.baseURL`.",
+    fix: "Return a path of the app, or a URL on its origin below `app.baseURL`.",
+  },
+  HAMUR_E2611: {
+    title: "A routeRules key starts with a method written wrongly",
+    message: HAMUR_E2611,
+    cause: "A key of `routeRules` starts with a method that is not one upper-case HTTP method followed by one space.",
+    fix: "Write the key as `GET /path`, with one of the methods the message lists.",
+  },
+  HAMUR_E2612: {
+    title: "A route rule pattern is not valid",
+    message: HAMUR_E2612,
+    cause:
+      "A pattern of `routeRules`, or one a module or the build was given, has a segment the router cannot read; the message says which.",
+    fix: "Change the pattern as the message says.",
+  },
+  HAMUR_E2613: {
+    title: "HAMUR_SITE_URL is not an origin",
+    message: HAMUR_E2613,
+    cause: "The `HAMUR_SITE_URL` environment variable holds something that is not an `http:` or `https:` origin.",
+    fix: "Set it to an origin such as `https://example.com`.",
+  },
+  HAMUR_E2614: {
+    title: "A response status code is not valid",
+    message: HAMUR_E2614,
+    cause: "`setResponseStatus` or a response was given a status that is not an integer from 200 to 599.",
+    fix: "Use a status from 200 to 599.",
+  },
+  HAMUR_E2615: {
+    title: "A response status text holds a control character",
+    message: HAMUR_E2615,
+    cause: "The status text given to `setResponseStatus` has a carriage return, a line feed or a NUL.",
+    fix: "Remove the control characters.",
+  },
+  HAMUR_E2616: {
+    title: "A redirect target has a scheme that is not http or https",
+    message: HAMUR_E2616,
+    cause:
+      "A redirect, from `redirect()` or a `redirect` route rule, names a target with a scheme other than `http:` or `https:`.",
+    fix: "Redirect to a path or an `http:` or `https:` URL.",
+  },
+  HAMUR_E2617: {
+    title: "A rewrite target is not a path of the app",
+    message: HAMUR_E2617,
+    cause: "A `rewrite` route rule names a target that is a URL or starts with `//`, not a path of the app.",
+    fix: "Rewrite to a path of the app, or use a `proxy` rule for another host.",
+  },
+  HAMUR_E2618: {
+    title: "defineStorageDriver is given no driver",
+    message: HAMUR_E2618,
+    cause: "`defineStorageDriver` was called without `driver`, or with an empty or non-string one.",
+    fix: "Give `driver` a package specifier or a path to the driver's file.",
+  },
+  HAMUR_E2619: {
+    title: "defineStorageDriver is given no presets",
+    message: HAMUR_E2619,
+    cause:
+      "`defineStorageDriver` was called without `presets`, with an empty list, or with an entry that is not a string.",
+    fix: "List the presets the driver runs on.",
   },
 } as const satisfies Record<string, DiagnosticRow>

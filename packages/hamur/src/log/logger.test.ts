@@ -108,3 +108,8 @@ test("fields and bindings are redacted before a sink sees them", () => {
   expect(records[0]!.bindings).toEqual({ token: "[redacted]" })
   expect(records[0]!.fields).toEqual({ user: { password: "[redacted]", name: "n" }, SSN: "[redacted]" })
 })
+
+test("a level the logger does not know throws a coded error from createLogger and setLevel", () => {
+  expect(() => createLogger({ level: "loud" as "info" })).toThrow(/^HAMUR_E2603 Unknown log level "loud"/)
+  expect(() => createLogger().setLevel("loud" as "info")).toThrow(/^HAMUR_E2603 Unknown log level "loud"/)
+})

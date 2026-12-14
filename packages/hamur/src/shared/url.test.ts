@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test"
-import { appTarget, assertWildcardHost, isExternal, linkScheme, redirectTarget, setLinkProtocols } from "./url.ts"
+import {
+  appTarget,
+  assertWildcardHost,
+  isExternal,
+  linkScheme,
+  redirectTarget,
+  rewriteTarget,
+  setLinkProtocols,
+} from "./url.ts"
 
 test("appTarget keeps paths, refuses external and non-http(s) targets, and writes // with external; isExternal compares origins", () => {
   for (const to of ["/a", "?q", "#h", "x"]) expect(appTarget(to, false)).toBe(to)
@@ -120,4 +128,13 @@ test("appTarget throws HamurError 400 for a scheme app.linkProtocols does not li
   } finally {
     setLinkProtocols()
   }
+})
+
+test("a redirect target with another scheme and a rewrite target that is not a path throw a coded error", () => {
+  expect(() => redirectTarget("ftp://example.com/a")).toThrow(
+    /^HAMUR_E2616 Redirect target "ftp:\/\/example.com\/a" uses the scheme "ftp:"; only http: and https: are allowed/,
+  )
+  expect(() => rewriteTarget("https://example.com/a")).toThrow(
+    /^HAMUR_E2617 rewrite target must be an app path; use a proxy rule for https:\/\/example.com\/a/,
+  )
 })

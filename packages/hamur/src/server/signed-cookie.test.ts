@@ -280,8 +280,8 @@ describe("the order of writes to one cookie", () => {
 })
 
 describe("__Host- and __Secure- prefixes", () => {
-  const host = (name: string) => new TypeError(`cookie "${name}" needs secure, path "/" and no domain`)
-  const needsSecure = (name: string) => new TypeError(`cookie "${name}" needs secure`)
+  const host = (name: string) => `cookie "${name}" needs secure, path "/" and no domain`
+  const needsSecure = (name: string) => `cookie "${name}" needs secure`
 
   test("a __Host- cookie needs secure, path / (or none) and no domain, whatever the case of the prefix", () => {
     for (const name of ["__Host-sid", "__host-sid", "__HOST-sid", "__hOsT-sid"]) {
