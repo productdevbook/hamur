@@ -21,6 +21,14 @@ const NAMES = [
   "imgproxy",
   "weserv",
   "ipx",
+  "glide",
+  "gumlet",
+  "hygraph",
+  "imageengine",
+  "picsum",
+  "prepr",
+  "prismic",
+  "shopify",
 ]
 const OTHER_HOSTS = [
   "ucarecdn.com",

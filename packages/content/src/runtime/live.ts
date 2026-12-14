@@ -1,6 +1,11 @@
 import type { MdRoot } from "hamur/markdown"
 import type { StandardSchemaV1 } from "hamur/server"
 import type { CacheHint, LiveCollectionDefinition, LiveCollectionResult, LiveEntry, LiveEntryResult } from "../types.ts"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E5378 } from "hamur/diagnostics/content/HAMUR_E5378"
+import { HAMUR_E5379 } from "hamur/diagnostics/content/HAMUR_E5379"
+import { HAMUR_E5380 } from "hamur/diagnostics/content/HAMUR_E5380"
+import { HAMUR_E5381 } from "hamur/diagnostics/content/HAMUR_E5381"
 
 /** The part of a `useStorage` mount live results are kept in. */
 export interface LiveStorage {
@@ -58,7 +63,7 @@ function stable(value: unknown, path: string, seen: Set<object>): string {
   if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value)
   if (typeof value === "number" && Number.isFinite(value)) return JSON.stringify(value)
   if (typeof value === "object" && (Array.isArray(value) || isPlain(value))) {
-    if (seen.has(value)) throw new TypeError(`the filter must be plain JSON (${path} refers to itself)`)
+    if (seen.has(value)) throw new DiagnosticError(HAMUR_E5378, { problem: `${path} refers to itself` })
     seen.add(value)
     let text: string
     if (Array.isArray(value)) {
@@ -76,7 +81,7 @@ function stable(value: unknown, path: string, seen: Set<object>): string {
 }
 
 function refuse(value: unknown, path: string): never {
-  throw new TypeError(`the filter must be plain JSON (got ${kindOf(value)} at ${path})`)
+  throw new DiagnosticError(HAMUR_E5378, { problem: `got ${kindOf(value)} at ${path}` })
 }
 
 async function hashOf(text: string): Promise<string> {
@@ -142,7 +147,7 @@ export function createLiveContent({
 
   function definitionOf(call: string, name: string): LiveCollectionDefinition {
     if (typeof name !== "string" || !Object.hasOwn(collections, name))
-      throw new TypeError(`${call}: ${JSON.stringify(name)} is not a live collection of content.config.ts`)
+      throw new DiagnosticError(HAMUR_E5379, { call, name: JSON.stringify(name) })
     return collections[name]!
   }
 
@@ -309,10 +314,9 @@ export function createLiveContent({
     async refreshContent(options = {}) {
       const requested = options.collections
       if (requested !== undefined && !(Array.isArray(requested) && requested.every((name) => typeof name === "string")))
-        throw new TypeError("refreshContent: collections must be an array of collection names")
+        throw new DiagnosticError(HAMUR_E5380, {})
       for (const name of requested ?? [])
-        if (!names.includes(name))
-          throw new TypeError(`refreshContent: ${JSON.stringify(name)} is not a collection of content.config.ts`)
+        if (!names.includes(name)) throw new DiagnosticError(HAMUR_E5381, { name: JSON.stringify(name) })
       const live = (requested ?? Object.keys(collections)).filter((name) => Object.hasOwn(collections, name))
       await Promise.all(
         live.map((name) => {

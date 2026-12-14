@@ -1,4 +1,7 @@
-export const NO_WORKER = "subscribePush needs a service worker (app/sw.ts or serviceWorker.generate)"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6207 } from "hamur/diagnostics/pwa/HAMUR_E6207"
+
+export const NO_WORKER = HAMUR_E6207.message
 const READY_WAIT = 10_000
 
 function keyBytes(publicKey: string): Uint8Array<ArrayBuffer> {
@@ -11,14 +14,14 @@ export async function subscribeWith(
   publicKey: string,
   wait = READY_WAIT,
 ): Promise<PushSubscriptionJSON> {
-  if (!container) throw new Error(NO_WORKER)
+  if (!container) throw new DiagnosticError(HAMUR_E6207, {})
   let timer: ReturnType<typeof setTimeout> | undefined
   let registration: ServiceWorkerRegistration
   try {
     registration = await Promise.race([
       container.ready,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error(NO_WORKER)), wait)
+        timer = setTimeout(() => reject(new DiagnosticError(HAMUR_E6207, {})), wait)
       }),
     ])
   } finally {

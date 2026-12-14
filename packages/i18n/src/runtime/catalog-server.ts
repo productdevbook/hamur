@@ -5,11 +5,12 @@ import { useStorage, type HamurEvent } from "hamur/server"
 import { answerCatalog, createCatalogCache, type CatalogDefinition, type CatalogStorage } from "./catalog.ts"
 import type { CatalogFrom } from "./catalog-loader.ts"
 import { messageStore } from "./messages.ts"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E5838 } from "hamur/diagnostics/i18n/HAMUR_E5838"
 
 async function definition(): Promise<CatalogDefinition> {
   const loaded = source ? (await source()).default : undefined
-  if (typeof (loaded as CatalogDefinition | undefined)?.load !== "function")
-    throw new TypeError("the file of i18n.catalog must export default defineCatalog({ … })")
+  if (typeof (loaded as CatalogDefinition | undefined)?.load !== "function") throw new DiagnosticError(HAMUR_E5838, {})
   return loaded as CatalogDefinition
 }
 
