@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@hamur/adapter-solid": "^0.0.8",
-    "hamur": "^0.0.8"
+    "hamur": "^0.0.9"
   },
   "devDependencies": {
     "@babel/core": "^8.1.4",
