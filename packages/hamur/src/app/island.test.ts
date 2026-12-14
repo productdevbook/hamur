@@ -49,6 +49,16 @@ function Counter() {
 }
 markIsland(Counter, "islands/Counter")
 
+test("a page with islands holds one server style that gives hamur-island and hamur-slot no box of their own", () => {
+  const { app } = islandPage()
+  expect(app.head.render().head.join("")).not.toContain("display:contents")
+  renderIsland(app, ":r0:", Counter, { start: 1 })
+  renderIsland(app, ":r1:", Counter, { start: 2 }, "visible")
+  const styles = app.head.render().head.filter((tag) => tag.includes("display:contents"))
+  expect(styles).toHaveLength(1)
+  expect(styles[0]).toEndWith(">hamur-island,hamur-slot{display:contents}</style>")
+})
+
 test("an island renders as its own root with the props the browser parses, under a uid in render order", async () => {
   const { app, calls } = islandPage()
   const first = renderIsland(app, ":r0:", Counter, { start: 2, when: new Date(0) }, "visible")

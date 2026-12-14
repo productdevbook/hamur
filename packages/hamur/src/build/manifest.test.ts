@@ -219,6 +219,36 @@ describe("records of their own files and the chunk table", () => {
     ])
   })
 
+  test("the app record lists, after the app chunk, each chunk the entry imports statically and no chunk the entry imports with import()", () => {
+    const outputs: Outputs = {
+      "./entry.js": output(
+        [
+          ["./app.js", "dynamic-import"],
+          ["./shared.js", "import-statement"],
+          ["./lazy.js", "dynamic-import"],
+        ],
+        CLIENT_ENTRY_INPUT,
+      ),
+      "./app.js": output([], APP_MODULES_INPUT),
+      "./shared.js": output([["./base.js", "import-statement"]]),
+      "./base.js": output([]),
+      "./lazy.js": output([["./shared.js", "import-statement"]], "/app/utils/lazy.ts"),
+      "./a.js": output([["./base.js", "import-statement"]], "/app/pages/a.ts"),
+    }
+    const manifest = createManifest({
+      metafile: { inputs: {}, outputs },
+      routes: [page("a")],
+      publicPath: "/_hamur/",
+    })
+    expect(manifest.app).toEqual({ js: ["/_hamur/app.js", "/_hamur/shared.js"], css: [] })
+    expect(chunkClosure(manifest, [...manifest.app!.js, ...manifest.routes.a!.js])).toEqual([
+      "/_hamur/app.js",
+      "/_hamur/base.js",
+      "/_hamur/shared.js",
+      "/_hamur/a.js",
+    ])
+  })
+
   test("chunks.keys holds by position each file's chunk key, the specifier after #<appId>-chunk/, and an empty key for a file without one", () => {
     const outputs: Outputs = {
       "./entry.js": output([["./app.js", "import-statement"]], CLIENT_ENTRY_INPUT),
@@ -354,10 +384,13 @@ describe("records of their own files and the chunk table", () => {
         routes: pages.map(page),
         publicPath: "/_hamur/",
       })
+      const entryChunks = outputs["./entry.js"]!.imports.flatMap(({ path, kind }) =>
+        kind === "import-statement" ? [path] : [],
+      )
       for (const name of pages) {
         const listed = [
           ...new Set([
-            ...closureOf(outputs, "./entry.js", "./app.js", url),
+            ...entryChunks.flatMap((chunk) => closureOf(outputs, "./entry.js", chunk, url)),
             ...closureOf(outputs, "./entry.js", `./${name}.js`, url),
           ]),
         ]

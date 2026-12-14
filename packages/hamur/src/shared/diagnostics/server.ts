@@ -867,6 +867,7 @@ export const DIAGNOSTICS = {
     message: HAMUR_W2019,
     cause: "Under `hamur dev`, an island page does not hydrate, and shows the islands' server HTML.",
     fix: "Use `hamur build` and `hamur preview` to test the islands.",
+    retired: true,
   },
   HAMUR_W2020: {
     title: "A load with blocking = false redirects or sets the status",

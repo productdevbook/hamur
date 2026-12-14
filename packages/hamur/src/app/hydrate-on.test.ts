@@ -7,6 +7,14 @@ class FakeElement extends EventTarget {
   isConnected = true
   parent: FakeElement | null = null
   firstElementChild: FakeElement | null = null
+  rest: FakeElement[] = []
+  display = "block"
+  get children(): FakeElement[] {
+    return this.firstElementChild ? [this.firstElementChild, ...this.rest] : this.rest
+  }
+  get parentElement(): FakeElement | null {
+    return this.parent
+  }
   ownerDocument: { defaultView: FakeElement } | null = null
   listeners = new Map<string, number>()
   override addEventListener(
@@ -85,7 +93,13 @@ const idle = {
 let mediaMatches = false
 let win = new FakeElement()
 const g = globalThis as Record<string, unknown>
-const KEYS = ["IntersectionObserver", "matchMedia", "requestIdleCallback", "cancelIdleCallback"] as const
+const KEYS = [
+  "IntersectionObserver",
+  "matchMedia",
+  "requestIdleCallback",
+  "cancelIdleCallback",
+  "getComputedStyle",
+] as const
 const saved = new Map<string, PropertyDescriptor | undefined>()
 
 function install(key: string, value: unknown): void {
@@ -108,6 +122,7 @@ beforeEach(() => {
     return id
   })
   install("cancelIdleCallback", (id: number) => idle.cancelled.push(id))
+  install("getComputedStyle", (el: FakeElement) => ({ display: el.display }))
 })
 
 afterEach(() => {
@@ -202,7 +217,7 @@ test('"idle" falls back to a 200 ms timer without requestIdleCallback', async ()
   expect(jest.getTimerCount()).toBe(0)
 })
 
-test('"visible" observes the first element child with rootMargin "0px" and fires once on intersection', async () => {
+test('"visible" observes the element child with rootMargin "0px" and fires once on intersection', async () => {
   const el = element()
   const fired = counted(whenTriggered(asElement(el), "visible"))
   const observer = FakeObserver.all[0]!
@@ -223,6 +238,65 @@ test('"visible" passes rootMargin and observes the wrapper when it has no elemen
   void whenTriggered(asElement(el), "visible", { rootMargin: "200px" })
   expect(FakeObserver.all[0]!.options.rootMargin).toBe("200px")
   expect(FakeObserver.all[0]!.observed).toEqual([el])
+})
+
+function childOf(parent: FakeElement, display = "block"): FakeElement {
+  const child = new FakeElement()
+  child.parent = parent
+  child.display = display
+  if (parent.firstElementChild) parent.rest.push(child)
+  else parent.firstElementChild = child
+  return child
+}
+
+test('"visible" observes every element child, and the children of one with display: contents in its place', async () => {
+  const el = new FakeElement()
+  el.display = "contents"
+  const first = childOf(el)
+  const wrapper = childOf(el, "contents")
+  const inner = childOf(wrapper)
+  const last = childOf(el)
+  const fired = counted(whenTriggered(asElement(el), "visible"))
+  const observer = FakeObserver.all[0]!
+  expect(observer.observed).toEqual([first, inner, last])
+  observer.callback([{ isIntersecting: false }, { isIntersecting: true }])
+  await flush()
+  expect(fired.count).toBe(1)
+})
+
+test('"visible" of an empty element with display: contents observes an absolutely placed span inside it until it fires', async () => {
+  const el = new FakeElement()
+  el.display = "contents"
+  const appended: FakeElement[] = []
+  const created: Array<{ position?: string }> = []
+  Object.assign(el, {
+    ownerDocument: {
+      defaultView: win,
+      createElement: (tag: string) => {
+        const span = Object.assign(new FakeElement(), {
+          tag,
+          style: {} as { position?: string },
+          removed: false,
+          remove() {
+            span.removed = true
+          },
+        })
+        created.push(span.style)
+        return span
+      },
+    },
+    append: (child: FakeElement) => void appended.push(child),
+  })
+  const fired = counted(whenTriggered(asElement(el), "visible"))
+  const observer = FakeObserver.all[0]!
+  expect(appended).toHaveLength(1)
+  expect(appended[0]).toMatchObject({ tag: "span", removed: false })
+  expect(created).toEqual([{ position: "absolute" }])
+  expect(observer.observed).toEqual(appended)
+  observer.enter(true)
+  await flush()
+  expect(fired.count).toBe(1)
+  expect(appended[0]).toMatchObject({ removed: true })
 })
 
 test('"interaction" fires on the first of pointerenter, focusin and click, listening until the replay', async () => {

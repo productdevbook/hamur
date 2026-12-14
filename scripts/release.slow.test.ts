@@ -209,6 +209,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "hot-updates",
       "island-app",
       "island-chunk-graph",
+      "island-hot",
       "island-idle",
       "island-interaction",
       "island-media",
@@ -362,6 +363,12 @@ test("a published module keeps its adapter and library peers optional", () => {
   const source = JSON.parse(readFileSync(join(repo, "packages/auth/package.json"), "utf8"))
   expect(source.peerDependenciesMeta["@hamur/adapter-vue"]).toEqual({ optional: true })
   expect(manifest("auth").peerDependenciesMeta).toEqual(source.peerDependenciesMeta)
+})
+
+test("a published package keeps the sideEffects of its source, so an html island that imports defineIsland bundles no app module", () => {
+  const source = JSON.parse(readFileSync(join(repo, "packages/adapter-html/package.json"), "utf8"))
+  expect(source.sideEffects).toEqual(["./src/runtime/hydration-dev.ts"])
+  expect(manifest("adapter-html").sideEffects).toEqual(source.sideEffects)
 })
 
 test("every published package names productdevbook/hamur and its own folder, the one npm checks a provenance against", () => {

@@ -703,7 +703,7 @@ A prose component renders one Markdown element in place of the plain element: `P
 
 ### `useContentPage`
 
-`useContentPage(collection)` loads the entry of a page collection whose `path` equals the route path, through `useAsyncData` with the key `content:<collection>:<path>`, and applies `useSeoMeta` with the entry's `seo` (`title` and `description` from the entry when `seo` has none). It throws `createError({ status: 404, message: "Page not found: <path>" })` when there is no entry, so the route's error page renders; `useContentPage("authors")` on a data collection throws `useContentPage("authors"): a data collection has no paths`. A page that is a catch-all, `app/pages/[...slug].<ext>`, maps a collection to routes:
+`useContentPage(collection)` loads the entry of a page collection whose `path` equals the route path (without the trailing slash that `app.trailingSlash: "always"` adds), through `useAsyncData` with the key `content:<collection>:<path>`, and applies `useSeoMeta` with the entry's `seo` (`title` and `description` from the entry when `seo` has none). It throws `createError({ status: 404, message: "Page not found: <path>" })` when there is no entry, so the route's error page renders; `useContentPage("authors")` on a data collection throws `useContentPage("authors"): a data collection has no paths`. A page that is a catch-all, `app/pages/[...slug].<ext>`, maps a collection to routes:
 
 ```tsx
 // app/pages/[...slug].tsx

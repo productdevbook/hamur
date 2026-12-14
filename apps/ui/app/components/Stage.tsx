@@ -2,10 +2,12 @@
  * An example of the five libraries on the server and in the browser: React's as a component of
  * the page, the others as islands (`../ui-examples`).
  */
+import { useHydrated } from '@hamur/adapter-react'
 import {
   memo,
   Suspense,
   startTransition,
+  use,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -26,15 +28,46 @@ const WAITING = {
   pointerEvents: 'none',
 } as const
 
+/** When a stage's examples may hydrate: at once, or once `release` ran. */
+interface Gate {
+  promise: Promise<void>
+  release?: () => void
+}
+
+const OPEN: Gate = { promise: Object.assign(Promise.resolve(), { status: 'fulfilled' }) }
+
+function closed(): Gate {
+  let release!: () => void
+  const promise = new Promise<void>((resolve) => (release = resolve))
+  return { promise, release }
+}
+
+/** Resolves when `element` comes within `margin` of the window. */
+function whenNear(element: Element, margin: string, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        observer.disconnect()
+        resolve()
+      },
+      { rootMargin: margin },
+    )
+    observer.observe(element)
+    signal.addEventListener('abort', () => observer.disconnect())
+  })
+}
+
 /**
  * The example `file` in `library`, the one the page shows. The server renders the page's first
  * library only (React: the address's `?framework=` is read once the page has hydrated); choosing
  * another tab renders that library's example once it has loaded, and an island hydrates when it
  * shows (`on="visible"`). The previous example stays until the new one has drawn, so the stage is
- * never empty. React drops the server's HTML of a boundary that receives new children before it
- * hydrates, and so does one under a context provider whose value changed (the framework tab's): the
- * memo keeps a re-render of the page from reaching it, and the server's HTML stays in view until the
- * example it was dropped for has loaded.
+ * never empty. The server's example hydrates when the stage comes near the window, or when another
+ * library is chosen, so the examples below the fold cost nothing at load. React drops the server's
+ * HTML of a boundary that receives new children before it hydrates, and so does one under a context
+ * provider whose value changed (the framework tab's): the memo keeps a re-render of the page from
+ * reaching it, and the server's HTML stays in view until the example it was dropped for has loaded.
  */
 export const Stage = memo(function Stage({
   page,
@@ -49,6 +82,8 @@ export const Stage = memo(function Stage({
 }) {
   const [shown, setShown] = useState(library)
   const [hydrated, setHydrated] = useState(false)
+  const rendered = useHydrated()
+  const [gate] = useState(() => (typeof window === 'undefined' || rendered ? OPEN : closed()))
   const [settled, setSettled] = useState(shown)
   useEffect(() => {
     if (hydrated && library !== shown) startTransition(() => setShown(library))
@@ -58,6 +93,14 @@ export const Stage = memo(function Stage({
   useLayoutEffect(() => {
     server.current = mount.current?.innerHTML ?? ''
   }, [])
+  useEffect(() => {
+    const element = mount.current
+    if (!gate.release || !element) return
+    if (library !== shown) return gate.release()
+    const controller = new AbortController()
+    void whenNear(element, '200px', controller.signal).then(gate.release)
+    return () => controller.abort()
+  }, [gate, library, shown])
   const waiting = settled !== shown
   useEffect(() => {
     const element = mount.current
@@ -77,15 +120,21 @@ export const Stage = memo(function Stage({
       <Suspense fallback={<Served html={server} />}>
         {waiting && (
           <div key={settled} data-library={settled} style={{ display: 'contents' }}>
-            <Playing page={page} file={file} library={settled as Library} />
+            <Playing page={page} file={file} library={settled as Library} gate={gate} />
           </div>
         )}
         <div key={shown} data-library={shown} style={waiting ? WAITING : { display: 'contents' }}>
-          <Playing page={page} file={file} library={shown as Library} onMounted={markHydrated} />
+          <Playing
+            page={page}
+            file={file}
+            library={shown as Library}
+            gate={gate}
+            onMounted={markHydrated}
+          />
         </div>
       </Suspense>
     ),
-    [waiting, settled, shown, page, file, markHydrated],
+    [waiting, settled, shown, page, file, gate, markHydrated],
   )
   return (
     <div className={className} ref={mount} style={waiting ? { position: 'relative' } : undefined}>
@@ -116,13 +165,16 @@ const Playing = memo(function Playing({
   page,
   file,
   library,
+  gate,
   onMounted,
 }: {
   page: string
   file: string
   library: Library | 'web'
+  gate?: Gate
   onMounted?: () => void
 }) {
+  if (gate) use(gate.promise)
   useEffect(() => onMounted?.(), [onMounted])
   // A React example reads its play props as it renders: a change of them renders it again.
   const [, rerender] = useReducer((n: number) => n + 1, 0)

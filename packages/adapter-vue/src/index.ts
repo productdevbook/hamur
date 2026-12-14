@@ -953,8 +953,8 @@ export function useError(): ShallowRef<ErrorPageProps | undefined> {
   const source = inject(ErrorKey, null)
   if (!source) requireApp("useError", HAMUR_E4104)
   const { store } = source
-  const error = shallowRef(store ? store.get() : source.initial)
-  if (store) onScopeDispose(store.subscribe(() => (error.value = store.get())))
+  const error = shallowRef(store ? (store.get() ?? source.initial) : source.initial)
+  if (store) onScopeDispose(store.subscribe(() => (error.value = store.get() ?? source.initial)))
   return error
 }
 

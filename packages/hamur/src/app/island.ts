@@ -17,7 +17,14 @@ import { HAMUR_E3038 } from "../shared/diagnostics/client/HAMUR_E3038.ts"
 import { HAMUR_E3075 } from "../shared/diagnostics/client/HAMUR_E3075.ts"
 import { logClient } from "./client-log.ts"
 import { islandScope } from "./island-link.ts"
-import { BUILT_IN_DIRECTIVES, DIRECTIVE_CHUNKS, ISLAND_ELEMENT, LIBRARY_CHUNKS, SLOT_UID } from "./island-keys.ts"
+import {
+  BUILT_IN_DIRECTIVES,
+  DIRECTIVE_CHUNKS,
+  ISLAND_ELEMENT,
+  LIBRARY_CHUNKS,
+  SLOT_ELEMENT,
+  SLOT_UID,
+} from "./island-keys.ts"
 
 export {
   BUILT_IN_DIRECTIVES,
@@ -107,6 +114,10 @@ export function islandAttributes(
 /** The chunk key of an island reference, `islands/<library>/<path>`, which keys the page's element. */
 export const islandReferenceKey = (component: IslandComponent): string => (component as unknown as Reference).key
 
+/** The head rule that makes `<hamur-island>` and `<hamur-slot>`, custom elements a browser lays out as inline boxes, no box of their own. */
+export const ISLAND_ELEMENTS_RULE = `${ISLAND_ELEMENT},${SLOT_ELEMENT}{display:contents}`
+const ISLAND_ELEMENTS_STYLE = { style: [{ key: "hamur-elements", innerHTML: ISLAND_ELEMENTS_RULE }] }
+
 const connected = new WeakSet<object>()
 const serverIslands = new WeakMap<AppContext, Element[]>()
 
@@ -123,6 +134,7 @@ export function readServerIslands(app: AppContext, root: ParentNode): void {
 export function connectIslands(app: AppContext): void {
   if (typeof document === "undefined" || connected.has(app)) return
   connected.add(app)
+  app.head.push(ISLAND_ELEMENTS_STYLE, { layer: "base" })
   const specifier = `${chunkPrefix()}islands-runtime`
   const load = (globalThis as Record<string, unknown>)[appGlobal("_import")] as
     ((specifier: string) => Promise<unknown>) | undefined
@@ -225,6 +237,8 @@ export interface IslandPageOptions {
 }
 
 interface IslandPage extends IslandPageOptions {
+  /** The page's head holds `ISLAND_ELEMENTS_RULE`. */
+  styled?: boolean
   /** An island's own render resolved a `Link` target (`noteIslandLink`). */
   linked?: boolean
   uids: Map<string, string>
@@ -385,6 +399,10 @@ export function renderIsland(
   const name = key?.startsWith(ISLANDS_DIR) ? key.slice(ISLANDS_DIR.length) : nameOf(component)
   if (!page) throw new DiagnosticError(HAMUR_E3034, { name })
   if (!key) throw new DiagnosticError(HAMUR_E3035, { name: page.file ? `component of ${page.file}` : name })
+  if (!page.styled) {
+    page.styled = true
+    app.head.push(ISLAND_ELEMENTS_STYLE, { layer: "base", server: true })
+  }
   const trigger = directiveOf(name, on, page.directives ?? [])
   if (slot && trigger === "only") throw new DiagnosticError(HAMUR_E3036, { name })
   const kept = persistOf(name, persist)

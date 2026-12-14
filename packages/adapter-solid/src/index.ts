@@ -271,7 +271,7 @@ function external<T>(get: () => T, subscribe: (listener: () => void) => () => vo
 
 export type { LinkDefaults, LinkSlot, UseLinkOptions } from "hamur/adapter"
 
-interface LinkBaseProps extends Record<string, unknown>, HamurLinkProps {
+interface LinkOwnProps extends HamurLinkProps {
   replace?: boolean
   prefetch?: boolean
   prefetchOn?: PrefetchOn
@@ -312,8 +312,13 @@ interface LinkBaseProps extends Record<string, unknown>, HamurLinkProps {
   children?: JSX.Element | ((link: LinkSlot) => JSX.Element)
 }
 
+interface LinkBaseProps extends Record<string, unknown>, LinkOwnProps {}
+
 /** `T` is the string `to`, which is checked against the route table. */
-export type LinkProps<T extends string = string> = LinkBaseProps & { to: CheckedTarget<T> | RouteLocation }
+export type LinkProps<T extends string = string> = LinkBaseProps &
+  Omit<JSX.AnchorHTMLAttributes<HTMLAnchorElement>, keyof LinkOwnProps | "href" | "children"> & {
+    to: CheckedTarget<T> | RouteLocation
+  }
 
 const NO_DEFAULTS: LinkDefaults = {}
 

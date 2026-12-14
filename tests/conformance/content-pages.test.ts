@@ -68,6 +68,29 @@ describe.each(LIBRARIES)("content-pages-%s · server", (library) => {
   })
 })
 
+describe.each(LIBRARIES)("content-pages-%s · app.trailingSlash always", (library) => {
+  let app: Fixture
+
+  beforeAll(async () => {
+    app = await buildFixture(`content-pages-${library}`, {
+      preset: "static",
+      config: { app: { trailingSlash: "always" } },
+    })
+  }, 120_000)
+
+  afterAll(() => app.close())
+
+  test("K107 · every page entry is found under its path with the trailing slash, and written", async () => {
+    for (const page of PAGES) {
+      const file = Bun.file(join(app.root, ".output/public", page.path, "index.html"))
+      if (!(await file.exists())) throw new Error(`content-pages-${library}: hamur generate wrote no ${page.path}`)
+      const written = await file.text()
+      expect(titleOf(written)).toBe(page.title)
+      expect(written).toContain(page.text)
+    }
+  })
+})
+
 const MARKDOWN = "text/markdown; charset=utf-8"
 const SOURCE = "tests/fixtures/content-pages-html/content/docs"
 

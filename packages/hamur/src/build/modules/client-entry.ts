@@ -63,6 +63,7 @@ const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAl
   shallow: join(import.meta.dir, "../../app/navigator/shallow.ts"),
   intercepts: join(import.meta.dir, "../../app/navigator/intercept.ts"),
   pendingComponents: join(import.meta.dir, "../../app/navigator/pending.ts"),
+  navigate: join(import.meta.dir, "../../app/navigator/engine.ts"),
 }
 
 /** Every route record, with the pages and intercepting routes of each slot. */

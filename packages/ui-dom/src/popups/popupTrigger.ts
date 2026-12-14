@@ -36,7 +36,17 @@ export function createClickTriggers(base: PopupRuntimeBase, config: ClickTrigger
     }
   }
 
+  // One pass for all of a trigger's effects: a pass reads every effect of the popup's triggers.
   function bind(
+    element: HTMLElement,
+    part: PopupPart,
+    extend?: (add: Add, id: () => string | undefined) => void,
+  ) {
+    let release!: () => void
+    effects.hold(() => (release = connectTrigger(element, part, extend)))
+    return release
+  }
+  function connectTrigger(
     element: HTMLElement,
     part: PopupPart,
     extend?: (add: Add, id: () => string | undefined) => void,

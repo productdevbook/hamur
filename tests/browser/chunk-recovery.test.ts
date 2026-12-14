@@ -39,7 +39,7 @@ browserDescribe("K49 · chunk load recovery", () => {
         routes: Record<string, { js: string[] }>
       }
       about = new URL(manifest.routes.about!.js.at(-1)!, "http://x").pathname
-      appModules = new URL(manifest.app.js.at(-1)!, "http://x").pathname
+      appModules = new URL(manifest.app.js[0]!, "http://x").pathname
     })
 
     browserTest(

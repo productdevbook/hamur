@@ -3,7 +3,7 @@ import type { HamurError } from "hamur/app"
 import { noProseFiles } from "./test/support.ts"
 
 noProseFiles()
-const { checkPageCollection, pageHead, pageKey, pageSeo, settledPage } = await import("./page.ts")
+const { checkPageCollection, entryPath, loadPage, pageHead, pageKey, pageSeo, settledPage } = await import("./page.ts")
 const { setPageSource, pageSource } = await import("../runtime/page-source.ts")
 
 const ENTRY = {
@@ -63,6 +63,30 @@ test("with content.raw on the head links the page's Markdown copy under app.base
       link: [{ rel: "alternate", type: "text/markdown", href: "/base/index.md" }],
     })
     expect(pageHead(undefined)).toEqual({})
+  } finally {
+    setPageSource(source)
+  }
+})
+
+test("the route path of a trailing-slash app is read as the entry's path", async () => {
+  expect(entryPath("/docs/intro/")).toBe("/docs/intro")
+  expect(entryPath("/docs/intro")).toBe("/docs/intro")
+  expect(entryPath("/")).toBe("/")
+
+  const asked: string[] = []
+  const source = pageSource()
+  const query = {
+    path(path: string) {
+      asked.push(path)
+      return { first: async () => undefined }
+    },
+  }
+  try {
+    setPageSource({ ...source, query: () => query } as never)
+    await loadPage("docs", "/docs/intro/")
+    await loadPage("docs", "/docs/intro")
+    await loadPage("docs", "/")
+    expect(asked).toEqual(["/docs/intro", "/docs/intro", "/"])
   } finally {
     setPageSource(source)
   }

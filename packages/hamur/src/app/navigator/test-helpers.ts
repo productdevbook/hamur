@@ -9,6 +9,7 @@ import * as refreshFeature from "./refresh.ts"
 import * as shallowFeature from "./shallow.ts"
 import * as interceptsFeature from "./intercept.ts"
 import * as pendingFeature from "./pending.ts"
+import * as navigateFeature from "./engine.ts"
 import { setFunctionPage } from "../function-page.ts"
 import {
   createNavigator,
@@ -146,6 +147,7 @@ const NAVIGATOR_PARTS = {
   shallow: shallowFeature,
   intercepts: interceptsFeature,
   pendingComponents: pendingFeature,
+  navigate: navigateFeature,
 }
 
 export const makeNavigator = (options: Omit<NavigatorOptions, "app"> & { app?: AppContext }) => {

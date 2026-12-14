@@ -73,7 +73,7 @@ async function addPage(library: string, root: string): Promise<void> {
   await editFile(
     root,
     "hamur.config.ts",
-    (text) => `import { resolve } from "node:path";\n${text.replace("experimental:", `${GLSL_PLUGIN}experimental:`)}`,
+    (text) => `import { resolve } from "node:path";\n${text.replace("islands:", `${GLSL_PLUGIN}islands:`)}`,
   )
   await Bun.write(
     join(root, "app/workers/side.ts"),

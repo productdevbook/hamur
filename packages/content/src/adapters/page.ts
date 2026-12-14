@@ -18,9 +18,14 @@ export function checkPageCollection(collection: string): void {
     throw new DiagnosticError(HAMUR_E5374, { collection: JSON.stringify(collection) })
 }
 
+/** The route path as an entry's `path` writes it: without the slash that `app.trailingSlash: "always"` adds. */
+export function entryPath(path: string): string {
+  return path.replace(/\/+$/, "") || "/"
+}
+
 /** The entry of `collection` whose `path` is `path`; `null` (a value the payload keeps) when there is none. */
 export async function loadPage(collection: string, path: string): Promise<PageEntry | null> {
-  return (await pageSource().query(collection).path(path).first()) ?? null
+  return (await pageSource().query(collection).path(entryPath(path)).first()) ?? null
 }
 
 /** The entry's `seo` with `title` and `description` from the entry when `seo` has none. */

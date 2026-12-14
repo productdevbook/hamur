@@ -760,6 +760,7 @@ function publishManifest(
     license: pkg.license,
     repository,
   }
+  if (pkg.sideEffects !== undefined) out.sideEffects = pkg.sideEffects
   if (pkg.bin) out.bin = pkg.bin
   out.exports = exportsMap
   if (pkg.imports) out.imports = pkg.imports
