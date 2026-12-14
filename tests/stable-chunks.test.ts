@@ -12,7 +12,7 @@ const FIXTURES = join(import.meta.dir, "fixtures")
 const LIBRARIES = ["react", "preact", "solid", "vue", "svelte", "html"]
 const HASHED_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*["'`][^"'`]*\/_hamur\/[0-9a-f]{16}\.js/
 const ISLAND_SPECIFIER =
-  /^#hamur-chunk\/(islands\/|island-directives\/|island-libraries\/|islands-runtime$|island-app$|swap$)/
+  /^#hamur-chunk\/(islands\/|island-directives\/|island-libraries\/|islands-runtime$|island-app$|chunk-graph$|swap$)/
 
 interface Snapshot {
   files: Map<string, string>
