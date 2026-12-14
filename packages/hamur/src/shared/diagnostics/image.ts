@@ -175,4 +175,12 @@ export const DIAGNOSTICS = {
       "The `sizes` of an image names something other than `<n>vw`, `<n>px` or `<n>` per screen, uses an unknown screen, or repeats one.",
     fix: "Write `[<screen>:]<size>` entries with screens of `image.screens`.",
   },
+  HAMUR_W6024: {
+    title: "An image quality is set from an expression on a Vercel build",
+    message:
+      "{file} sets the quality of an image from an expression; Vercel refuses a quality that is not in images.qualities, so name it in image.presets, image.quality or vercel.config.images.qualities",
+    cause:
+      "An `Img` or `Picture` takes its `quality` from an expression the build cannot read, so the quality is not in the `images.qualities` of the Vercel config and Vercel refuses the request.",
+    fix: "Write the quality as a number, or give it to a preset, to `image.quality` or to `vercel.config.images.qualities`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

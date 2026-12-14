@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks"
 import { mkdirSync, rmSync } from "node:fs"
 import { basename, dirname, extname, join, resolve } from "node:path"
-import { addPublicAssets, readImageMeta, type HamurContext } from "hamur/kit"
+import { addPublicAssets, DiagnosticError, readImageMeta, type HamurContext } from "hamur/kit"
 import { IMAGE_SCOPE, type ImageScope } from "../image.ts"
 
 export interface ImageOutput {
@@ -49,7 +49,11 @@ export function entryImages(file: string | undefined, output: ImageOutput | unde
       try {
         meta = readImageMeta(bytes, extension, path)
       } catch (error) {
-        return error instanceof Error ? error.message.replace(`${path}: `, "") : String(error)
+        return error instanceof DiagnosticError
+          ? error.text
+          : error instanceof Error
+            ? error.message.replace(`${path}: `, "")
+            : String(error)
       }
       const name = `${basename(source, extname(source))}-${new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 8)}.${extension}`
       await Bun.write(join(output.dir, name), bytes)
