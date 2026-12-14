@@ -81,16 +81,18 @@ This page shows a failure message, the pending state and the field helpers:
 
 A form body is flat; `formToObject` makes it an object in one pass:
 
-| Input                                      | Output                                                                           |
-| ------------------------------------------ | -------------------------------------------------------------------------------- |
-| `a.b=1`                                    | `{ a: { b: "1" } }`                                                              |
-| `a[0]=x&a[1]=y`, `a[0].b=1`                | `{ a: ["x", "y"] }`, `{ a: [{ b: "1" }] }`                                       |
-| `tag=a&tag=b`                              | `{ tag: ["a", "b"] }` (one occurrence stays a string)                            |
-| `n:qty=2`                                  | `{ qty: 2 }` (a value that is not a number gives `NaN` for the schema to refuse) |
-| `b:agree=on`, `b:agree=true`, `b:agree=no` | `{ agree: true }`, `{ agree: true }`, `{ agree: false }`                         |
-| `title=`                                   | `{ title: undefined }`                                                           |
-| a file part                                | the `File`                                                                       |
-| `a[1000]=x`                                | 400 `Form field index too large in "a[1000]"`                                    |
+| Input                                      | Output                                                                                |
+| ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `a.b=1`                                    | `{ a: { b: "1" } }`                                                                   |
+| `a[0]=x&a[1]=y`, `a[0].b=1`                | `{ a: ["x", "y"] }`, `{ a: [{ b: "1" }] }`                                            |
+| `tag=a&tag=b`                              | `{ tag: ["a", "b"] }` (one occurrence stays a string)                                 |
+| `n:qty=2`                                  | `{ qty: 2 }` (a value that is not a number gives `NaN` for the schema to refuse)      |
+| `b:agree=on`, `b:agree=true`, `b:agree=no` | `{ agree: true }`, `{ agree: true }`, `{ agree: false }`                              |
+| `title=`                                   | `{ title: undefined }`                                                                |
+| a file part                                | the `File`                                                                            |
+| `a[1000]=x`, `a[0]=x&a.1000=y`             | 400 `Form field index too large in "a[1000]"` (a key of digits on a list is an index) |
+| a name of more than 126 keys               | 400 `Form field "a.a…" nests deeper than 128`                                         |
+| `a[0]=x&a.length=2`                        | 400 `Form field "a.length" sets the length of a list`                                 |
 
 - Use `formToObject` yourself in a route without a schema, and `readValidatedForm(event, schema)` from `hamur/server` in a handler that reads the event: it reads the form, decodes it, validates it, and throws a 400 `Validation failed` with `data: { issues }` as `readValidatedBody` does.
 

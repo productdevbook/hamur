@@ -143,6 +143,24 @@ test("another method answers 405 with allow; a GET function reads ?input= and an
   expect([bad.status, ((await body(bad)).error as HamurError).message]).toEqual([400, "Invalid function input"])
 })
 
+test("an input deeper than 128, with a cycle, or that is one promise answers 400 Invalid function input before the handler runs", async () => {
+  const ran: unknown[] = []
+  const { call } = app({ [ID]: defineHandler({ handler: (input: unknown) => (ran.push(input), "ok") }) })
+  const send = (text: string) =>
+    call(ID, { method: "POST", body: text, headers: { "content-type": "application/json" } })
+  const within = `${"[".repeat(128)}0${"]".repeat(128)}`
+  expect((await send(within)).status).toBe(200)
+  for (const text of [`${"[".repeat(129)}0${"]".repeat(129)}`, '{"a":{"b":["$R",0]}}', '["$Q",0,1,null]']) {
+    const response = await send(text)
+    expect([text.slice(0, 20), response.status, ((await body(response)).error as HamurError).message]).toEqual([
+      text.slice(0, 20),
+      400,
+      "Invalid function input",
+    ])
+  }
+  expect(ran.length).toBe(1)
+})
+
 test("a body above server.maxBodySize answers 413 and the handler does not run", async () => {
   const ran: unknown[] = []
   const { post, call } = app(
@@ -522,6 +540,8 @@ test("the server refuses an x-hamur-context above 4096 bytes, not base64url, not
     encode(stringify("x")),
     encode("{"),
     Buffer.from([0xff, 0xfe]).toString("base64url"),
+    encode('{"a":{"b":["$R",0]}}'),
+    encode(`{"a":${"[".repeat(128)}0${"]".repeat(128)}}`),
   ]) {
     const response = await post(ID, null, { "x-hamur-context": header })
     expect([

@@ -49,7 +49,17 @@ export interface PayloadTypes {
   keep?: boolean
   /** `parse` returns a `["$P", name, data]` with no reviver as a `ReducedValue`, for `reviveDeferred` once one exists. */
   defer?: boolean
+  /** Called once by `parse`; what it returns wraps the decoder of each tree the parse reads. */
+  guard?: () => DecodeGuard
 }
+
+/** Wraps the decoder of one tree: `read` decodes one value, calling the wrapped decoder for its children; `refs` holds what each `$R` index names. */
+export type DecodeGuard = (read: (value: unknown) => unknown, refs: readonly unknown[]) => (value: unknown) => unknown
+
+/** The deepest a handler call's input may be, counting each object, array or tagged value as one level. */
+export const MAX_INPUT_DEPTH = 128
+/** The most values the `$R` references of a handler call's input may add when the value is walked as a tree. */
+export const MAX_INPUT_REPEATS = 100_000
 
 /** A custom value read in `keep` or `defer` mode: the build passes payloads through without the app's classes. */
 export class ReducedValue {
@@ -488,7 +498,7 @@ export function parse(
   types: PayloadTypes | undefined = ambient,
   deferred?: DeferredRead,
 ): unknown {
-  return decodeTree(JSON.parse(text), files, types, deferred)
+  return decodeTree(JSON.parse(text), files, types, deferred, types?.guard?.())
 }
 
 function decodeTree(
@@ -496,6 +506,7 @@ function decodeTree(
   files: ReadonlyArray<unknown> | undefined,
   types: PayloadTypes | undefined,
   deferred?: DeferredRead,
+  guard?: DecodeGuard,
 ): unknown {
   const refs: unknown[] = []
 
@@ -538,7 +549,7 @@ function decodeTree(
     }
     if (v[2] !== 0 && v[2] !== 1)
       throw new TypeError(`Invalid deferred value state ${JSON.stringify(v[2]) ?? String(v[2])}`)
-    const value = decodeTree(v[3], files, types)
+    const value = decodeTree(v[3], files, types, undefined, guard)
     if (v[2] === 1) settle({ status: "rejected", reason: value })
     else if (value instanceof ReducedValue && types?.defer) {
       markSettled(promise, { status: "fulfilled", value })
@@ -547,7 +558,7 @@ function decodeTree(
     return promise
   }
 
-  const decode = (v: unknown): unknown => {
+  const read = (v: unknown): unknown => {
     if (v === null || typeof v !== "object") return v
     if (!Array.isArray(v)) {
       const out: Record<string, unknown> = {}
@@ -678,6 +689,8 @@ function decodeTree(
     for (let i = from; i < v.length; i++) out.push(decode(v[i]))
     return out
   }
+
+  const decode = guard ? guard(read, refs) : read
 
   return decode(tree)
 }

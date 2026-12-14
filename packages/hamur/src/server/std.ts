@@ -327,7 +327,13 @@ function object<S extends Shape>(shape: S): Schema<Built<S, "input">, Built<S, "
           results.forEach((result, index) => {
             const key = entries[index]![0]
             if (result.issues) issues.push(...prefixed(key, result.issues))
-            else if (result.value !== undefined) output[key] = result.value
+            else if (result.value !== undefined)
+              Object.defineProperty(output, key, {
+                value: result.value,
+                enumerable: true,
+                writable: true,
+                configurable: true,
+              })
           })
           return issues.length ? { issues } : { value: output }
         },
