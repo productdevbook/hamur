@@ -11,7 +11,7 @@ const FILE_IO: ReplaceIo = {
   rename: renameSync,
   write: (file, contents) => writeFileSync(file, contents),
   remove: (file) => rmSync(file, { force: true }),
-  wait: (ms) => Bun.sleep(ms),
+  wait: (ms) => new Promise((done) => setTimeout(done, ms)),
 }
 
 const HELD = new Set(["EPERM", "EACCES", "EBUSY"])
@@ -19,7 +19,7 @@ const RETRY_MS = [5, 10, 20, 40]
 
 /**
  * Moves `from` onto `to`, which holds `contents`. Windows refuses to replace a file another process has open, as Bun's dev
- * server has: there the rename is tried again for 75 ms, then `contents` is written in place and `from` removed.
+ * server or a storage watcher has: there the rename is tried again for 75 ms, then `contents` is written in place and `from` removed.
  */
 export async function replaceFile(
   from: string,
