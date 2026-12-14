@@ -60,6 +60,16 @@ test("importPath writes / for Windows paths and is never absolute", () => {
     expect(importPath(from, join(base, "packages/ui/src/x.ts"))).not.toStartWith("/")
 })
 
+test("importPath writes a file on another Windows drive by its absolute path with /", () => {
+  const from = "C:\\Temp\\hamur-app-x\\app\\components\\Z20.vue"
+  expect(importPath(from, "D:\\a\\hamur\\hamur\\packages\\adapter-vue\\src\\index.ts")).toBe(
+    "D:/a/hamur/hamur/packages/adapter-vue/src/index.ts",
+  )
+  expect(importPath(from, "d:/a/hamur/hamur/node_modules/vue/index.mjs")).toBe(
+    "d:/a/hamur/hamur/node_modules/vue/index.mjs",
+  )
+})
+
 test("shownPath names an app file from rootDir", () => {
   expect(shownPath(app, join(app, "server/index.ts"))).toBe("server/index.ts")
 })

@@ -2,9 +2,9 @@ import type { BunPlugin } from "bun"
 import { compileScript, compileStyleAsync, compileTemplate, parse, type SFCStyleBlock } from "vue/compiler-sfc"
 import { readFile } from "node:fs/promises"
 import { realpathSync } from "node:fs"
-import { dirname, extname, join, relative, resolve } from "node:path"
+import { dirname, extname, join, posix, relative, resolve, win32 } from "node:path"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError, diagnostic, importPath } from "hamur/kit"
 import { mergeMappings, type MapPiece } from "hamur/adapter/dev"
 
 const STYLE_NAMESPACE = "hamur-vue-style"
@@ -85,7 +85,7 @@ function dependencyLines(
       const target = resolved(path, file)
       if (target === undefined) untracked ||= !VIRTUAL.test(path)
       if (target === undefined || appModule(target) === undefined) continue
-      specifier = relativeImport(file, target)
+      specifier = importPath(file, target)
     }
     imports.push(`import * as __hamurDep${imports.length} from ${JSON.stringify(specifier)};`)
   }
@@ -96,11 +96,6 @@ function dependencyLines(
 
 /** A specifier with a scheme, such as `virtual:made`: a plugin's virtual module, not a file of the app. */
 const VIRTUAL = /^[a-z][a-z\d+.-]*:/i
-
-function relativeImport(importer: string, target: string): string {
-  const path = relative(dirname(importer), target).split("\\").join("/")
-  return path.startsWith(".") ? path : `./${path}`
-}
 
 function resolved(specifier: string, importer: string): string | undefined {
   try {
@@ -155,21 +150,25 @@ const DIRECTIVE = 7
 const PLAIN_ELEMENT = 0
 const LOCATOR_ATTRIBUTE = "data-hamur-src"
 
-/** The module's path relative to `rootDir` when it is an app source (not under `node_modules` or the build dir). */
+const WINDOWS = /^[A-Za-z]:[\\/]/
+const NODE_MODULES = /[\\/]node_modules[\\/]/
+
+/** The module's path relative to `rootDir` when it is an app source (not under `node_modules` or the build dir, nor on another Windows drive). */
 export function appModuleId(rootDir: string, buildDir: string): (path: string) => string | undefined {
+  const at = WINDOWS.test(rootDir) ? win32 : posix
   let real = rootDir
   try {
     real = realpathSync(rootDir)
   } catch {}
   const roots = [...new Set([rootDir, real])]
-  const build = relative(rootDir, buildDir)
+  const build = at.relative(rootDir, buildDir)
   const inBuild = (id: string) =>
     build !== "" && !build.startsWith("..") && (id === build || id.startsWith(`${build}/`))
   return (path) => {
-    if (path.includes("/node_modules/")) return undefined
+    if (NODE_MODULES.test(path)) return undefined
     for (const root of roots) {
-      const id = relative(root, path)
-      if (!id.startsWith("..") && !id.startsWith("/")) return inBuild(id) ? undefined : id
+      const id = at.relative(root, path)
+      if (!id.startsWith("..") && !at.isAbsolute(id)) return inBuild(id) ? undefined : id
     }
     return undefined
   }
