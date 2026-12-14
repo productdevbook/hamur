@@ -373,6 +373,20 @@ describe("__hamur_prefetch", () => {
     ])
   })
 
+  test("a chunk the map named imported after a prefetch call, while the graph loads, waits for the next call", async () => {
+    const added = fakePage()
+    install(false, dynamic)
+    globalThis.__hamur_prefetch!()
+    await globalThis.__hamur_import!("#hamur-chunk/page")
+    await settle()
+    expect(added.filter((link) => link.rel === "prefetch")).toEqual([])
+    globalThis.__hamur_prefetch!()
+    expect(added.filter((link) => link.rel === "prefetch").map((link) => link.href)).toEqual([
+      "/_hamur/lazy.js",
+      "/_hamur/dep.js",
+    ])
+  })
+
   test("calls made while the graph loads run in their order: a prefetch before a preload does not see the preload's chunk", async () => {
     const added = fakePage()
     install(false, dynamic)

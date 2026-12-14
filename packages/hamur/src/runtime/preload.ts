@@ -186,7 +186,7 @@ const GRAPH_ATTEMPTS = 2
  * first, then with `withRoot` for the chunk itself, each once per document. `__<appId>_import(specifier)` imports the chunk as
  * `importChunk` does and reports a chunk error; it preloads the static closure the same way, for a specifier the import map or the
  * chunk table names only once the graph is loaded, since the document preloaded what its start imports; `__<appId>_prefetch` still
- * scans the dynamic imports of such a chunk imported before.
+ * scans the dynamic imports of such a chunk imported before the call, as of a chunk a call made before it preloaded.
  * `__<appId>_preload`, `__<appId>_prefetch` and an `__<appId>_import` the map and the table miss read the chunk graph `graph` at their
  * first call and keep their calls, in order, until it is there; when the read fails the kept calls are dropped and an import rejects.
  * `__<appId>_render(names)` adds a `modulepreload` link for each chunk the named routes reach through static and render imports, when
@@ -294,13 +294,12 @@ export function installPreload(
       walk(edgesOf, root, rendered, (at) => (keys[at] === "entry" ? undefined : preloadOnce(at)), true)
     }
   }
-  const walkPrefetch = (): void => {
+  const walkPrefetch = (early: readonly string[]): void => {
     const { graph } = loaded!
-    for (const specifier of importedEarly) {
+    for (const specifier of early) {
       const at = positionIn(loaded!, specifier)
       if (at !== undefined && String(at) in graph.dynamic && !scanned.has(at)) requested.add(at)
     }
-    importedEarly.clear()
     const roots = [...requested]
     requested.clear()
     for (const root of roots) {
@@ -332,7 +331,9 @@ export function installPreload(
   }
   globals[appGlobal("_prefetch")] = () => {
     if (typeof document === "undefined") return
-    whenLoaded(walkPrefetch)
+    const early = [...importedEarly]
+    importedEarly.clear()
+    whenLoaded(() => walkPrefetch(early))
   }
   globals[appGlobal("_render")] = (names: string[]) => {
     if (!render || typeof document === "undefined") return
