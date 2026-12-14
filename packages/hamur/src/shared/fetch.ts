@@ -1,7 +1,5 @@
-import { toHamurError } from "../app/error.ts"
 import { DiagnosticError } from "./diagnostic-link.ts"
 import { HAMUR_E3076 } from "./diagnostics/client/HAMUR_E3076.ts"
-import { EventStreamParser } from "./sse.ts"
 
 export type ResponseType = "json" | "text" | "blob" | "arrayBuffer" | "stream"
 
@@ -428,14 +426,14 @@ function mergeOptions(base: FetchOptions, own: FetchOptions | undefined): FetchO
   return merged
 }
 
-function withCreate(client: $Fetch): $Fetch {
-  withStream(client)
+function withCreate(client: $Fetch, load?: StreamLoad): $Fetch {
+  withStream(client, load)
   client.create = ((defaults: FetchOptions = {}, { fetch: base = client }: { fetch?: $Fetch<any> } = {}) => {
     const snapshot = mergeOptions({}, defaults)
     const derived = (async (url: string, options?: FetchOptions) => (await derived.raw(url, options)).data) as $Fetch
     derived.raw = ((url: string, options?: FetchOptions) =>
       base.raw(url, mergeOptions(snapshot, options))) as $Fetch["raw"]
-    return withCreate(derived)
+    return withCreate(derived, loads.get(base))
   }) as $Fetch["create"]
   return client
 }
@@ -449,7 +447,7 @@ function retryAfter(response: Response): number | undefined {
   return Number.isNaN(at) ? undefined : Math.max(0, at - Date.now())
 }
 
-function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
+export function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
   if (signal?.aborted) return Promise.reject(signal.reason)
   if (ms <= 0) return Promise.resolve()
   return new Promise<void>((resolve, reject) => {
@@ -613,118 +611,17 @@ export function createFetchLoop({ baseURL, run }: FetchSeam = {}): $Fetch {
   return withCreate($fetch)
 }
 
-const DEFAULT_RECONNECT = 3000
-const MIN_FAILED_DELAY = 1000
-const MAX_FAILED_DELAY = 30_000
-const EVENT_STREAM = "text/event-stream"
+type StreamLoad = () => Promise<typeof import("./fetch-stream.ts")>
 
-async function bodyData(body: ReadableStream<Uint8Array<ArrayBuffer>>): Promise<unknown> {
-  const text = await new Response(body).text()
-  if (!text) return undefined
-  try {
-    return JSON.parse(text)
-  } catch {
-    return text
-  }
-}
+const loads = new WeakMap<object, StreamLoad>()
 
-function dataOf(text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return text
-  }
-}
-
-/** `$fetch.stream` over a client's `raw`, so its options, interceptors and hooks run for every connection. */
-async function* readStream(
-  raw: $Fetch["raw"],
-  url: string,
-  options: FetchOptions = {},
-): AsyncGenerator<ServerSentEvent, void, undefined> {
-  const signal = options.signal
-  const own = new AbortController()
-  const linked = signal ? AbortSignal.any([signal, own.signal]) : own.signal
-  const method = (options.method ?? "GET").toUpperCase()
-  const parser = new EventStreamParser()
-  let reader: ReadableStreamDefaultReader<string> | undefined
-  let delivered = false
-  let failures = 0
-  const reconnect = (failed: boolean) => {
-    failures = failed ? failures + 1 : 0
-    const asked = parser.retry ?? DEFAULT_RECONNECT
-    return sleep(
-      failed ? Math.max(asked, Math.min(MIN_FAILED_DELAY * 2 ** (failures - 1), MAX_FAILED_DELAY)) : asked,
-      signal,
-    )
-  }
-  try {
-    for (let first = true; ; first = false) {
-      const headers = new Headers(options.headers)
-      headers.set("accept", EVENT_STREAM)
-      if (!first && parser.lastId) headers.set("last-event-id", parser.lastId)
-      let opened: FetchResult<ReadableStream<Uint8Array<ArrayBuffer>> | undefined>
-      try {
-        opened = await abortable(
-          raw<ReadableStream<Uint8Array<ArrayBuffer>> | undefined>(url, {
-            ...options,
-            headers,
-            signal: linked,
-            responseType: "stream",
-            ignoreResponseError: false,
-          }),
-          signal,
-        )
-      } catch (error) {
-        if (signal?.aborted) throw signal.reason
-        if (error instanceof FetchError && error.data instanceof ReadableStream)
-          throw new FetchError(error.url, method, error.status, error.statusText, await bodyData(error.data))
-        if (error instanceof FetchError || !delivered) throw error
-        await reconnect(true)
-        continue
-      }
-      const { response, data: body } = opened
-      if (response.status === 204) return
-      const type = response.headers.get("content-type")
-      if (type?.split(";")[0]!.trim().toLowerCase() !== EVENT_STREAM) {
-        await body?.cancel().catch(() => {})
-        throw new TypeError(
-          `$fetch.stream expected text/event-stream from ${url}, got ${type ? type.split(";")[0]!.trim() : "no content type"}`,
-        )
-      }
-      if (!body) return
-      parser.restart()
-      reader = body.pipeThrough(new TextDecoderStream("utf-8", { ignoreBOM: true })).getReader()
-      let received = false
-      for (;;) {
-        let step: Awaited<ReturnType<ReadableStreamDefaultReader<string>["read"]>>
-        try {
-          step = await abortable(reader.read(), signal)
-        } catch (error) {
-          if (signal?.aborted) throw signal.reason
-          if (!received && !delivered) throw error
-          break
-        }
-        if (step.done) break
-        received = delivered = true
-        for (const parsed of parser.feed(step.value)) {
-          if (parsed.event === "end") return
-          if (parsed.event === "error") throw toHamurError(dataOf(parsed.text))
-          yield { data: dataOf(parsed.text), text: parsed.text, event: parsed.event, id: parsed.id || undefined }
-        }
-      }
-      await reader.cancel().catch(() => {})
-      reader = undefined
-      await reconnect(!received)
-    }
-  } finally {
-    own.abort()
-    await reader?.cancel().catch(() => {})
-  }
-}
-
-/** Gives `client` its `stream`, read through its own `raw`. */
-export function withStream(client: $Fetch): $Fetch {
-  client.stream = ((url: string, options?: FetchOptions) => readStream(client.raw, url, options)) as $Fetch["stream"]
+/** Gives `client` its `stream`, read through its own `raw` by the code `load` brings at the first `next()`. */
+export function withStream(client: $Fetch, load: StreamLoad = () => import("./fetch-stream.ts")): $Fetch {
+  loads.set(client, load)
+  client.stream = ((url: string, options?: FetchOptions) =>
+    (async function* () {
+      const { readStream } = await load()
+      yield* readStream(client.raw, url, options)
+    })()) as $Fetch["stream"]
   return client
 }

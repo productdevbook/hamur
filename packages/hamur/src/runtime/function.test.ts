@@ -4,13 +4,8 @@ import type { HamurServer } from "../server/plugin.ts"
 import type { ReadonlySpan } from "../server/telemetry/trace.ts"
 import { createError, isHamurError, HamurError } from "../app/error.ts"
 import { isRedirect, redirect, type HamurRedirect } from "../app/redirect.ts"
-import {
-  defineMiddleware,
-  encodeSendContext,
-  isHandlerReference,
-  serverFunctionStub,
-  type Handler,
-} from "../app/server-function.ts"
+import { serverFunctionStub } from "../app/server-function-call.ts"
+import { defineMiddleware, encodeSendContext, isHandlerReference, type Handler } from "../app/server-function.ts"
 import { setBuildId } from "../app/data.ts"
 import { noStore } from "../server/cache.ts"
 import { createEvent } from "../server/event.ts"

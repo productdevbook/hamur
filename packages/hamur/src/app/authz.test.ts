@@ -2,7 +2,7 @@ import { afterEach, expect, spyOn, test } from "bun:test"
 import { stringify } from "../shared/serialize.ts"
 import { can, mergeDecisions, noteCall, notePrincipal, PRINCIPAL_HEADER } from "./authz.ts"
 import { $fetch } from "./fetch.ts"
-import { serverFunctionStub } from "./server-function.ts"
+import { serverFunctionStub } from "./server-function-call.ts"
 
 const ada = 'User::"ada"'
 const eve = 'User::"eve"'

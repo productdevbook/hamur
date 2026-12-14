@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { join } from "node:path"
 import { setPrerenderedData } from "../../../packages/hamur/src/app/data.ts"
-import { serverFunctionStub } from "../../../packages/hamur/src/app/server-function.ts"
+import { serverFunctionStub } from "../../../packages/hamur/src/app/server-function-call.ts"
 import { functionInputHash } from "../../../packages/hamur/src/shared/function-hash.ts"
 import { parse, stringify } from "../../../packages/hamur/src/shared/serialize.ts"
 import { buildFixture, type Fixture } from "../../utils/app.ts"

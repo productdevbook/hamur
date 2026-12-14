@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { browserDescribe, browserTest, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import { browserDescribe, browserTest, doorId, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 const NAV = `import { Link, useRouter } from "@hamur/adapter-react";
 
@@ -251,5 +251,251 @@ browserDescribe("a feature switched on only at run time loads where the navigato
         expect(page.problems()).toEqual([])
       },
     )
+  })
+})
+
+const FN_SERVER = `import { defineHandler } from "hamur/server";
+
+export const cfGreet = defineHandler({ method: "GET", handler: () => "CF answer from the function" });
+`
+
+const FN_HOME = `import { Link } from "@hamur/adapter-react";
+
+export default function CfFnHome() {
+  return (
+    <main>
+      <h1>CF fn home</h1>
+      <p>
+        <Link to="/cf-fn">CF go fn</Link>
+      </p>
+    </main>
+  );
+}
+`
+
+const FN_PAGE = `import { useAsyncData } from "@hamur/adapter-react";
+import { cfGreet } from "#server";
+
+export default function CfFn() {
+  const { data } = useAsyncData(cfGreet);
+  return (
+    <main>
+      <h1>CF fn</h1>
+      <p>{data ?? "CF waiting"}</p>
+    </main>
+  );
+}
+`
+
+browserDescribe("a server function's call code loads with the page that calls it", () => {
+  describe("conformance-react · a page reached by a client navigation", () => {
+    let server: Awaited<ReturnType<typeof previewChanged>> | undefined
+    beforeAll(async () => {
+      server = await previewChanged("react", "client-features-function", async (root) => {
+        await writeFile(join(root, "server/data/cf-fn.ts"), FN_SERVER)
+        const door = join(root, "server/index.ts")
+        await writeFile(door, `${await readFile(door, "utf8")}export { cfGreet } from "./data/cf-fn.ts";\n`)
+        await writeFile(join(root, "app/pages/cf-fn-home.tsx"), FN_HOME)
+        await writeFile(join(root, "app/pages/cf-fn.tsx"), FN_PAGE)
+      })
+    }, SERVER_TIMEOUT)
+    afterAll(() => void server?.stop())
+    const target = {
+      label: "react-client-features-function",
+      origin: () => server!.origin,
+      output: () => server?.output() ?? "",
+    }
+
+    browserTest("a page calls its function after a client navigation and renders the answer", target, async (page) => {
+      await page.goto("/cf-fn-home")
+      await page.waitForPage("CF fn home", "/cf-fn-home")
+      await page.click("CF go fn")
+      await atPath(page, "/cf-fn")
+      await page.waitForText("CF answer from the function")
+      const endpoint = `/_hamur/fn/${doorId("cfGreet")}`
+      expect(page.requests.some((url) => new URL(url).pathname === endpoint)).toBe(true)
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
+  })
+})
+
+const STREAM_SERVER = `import { createEventStream, defineHandler } from "hamur/server";
+
+export const cfCount = defineHandler({
+  async *handler() {
+    for (let n = 1; n <= 3; n++) yield n;
+  },
+});
+
+export const getApiCfEvents = defineHandler({
+  route: "/api/cf-events",
+  method: "GET",
+  raw: true,
+  handler(_, { event }) {
+    const stream = createEventStream(event);
+    stream.push({ n: 1 });
+    stream.push({ n: 2 });
+    stream.close();
+    return stream.send();
+  },
+});
+`
+
+const STREAM_PAGE = `import { useState } from "react";
+import { $fetch } from "hamur/app";
+import { cfCount } from "#server";
+
+export default function CfStream() {
+  const [events, setEvents] = useState<string[]>([]);
+  const [values, setValues] = useState<number[]>([]);
+  return (
+    <main>
+      <h1>CF stream</h1>
+      <p>{\`CF events \${events.join(",") || "none"}\`}</p>
+      <p>{\`CF values \${values.join(",") || "none"}\`}</p>
+      <p>
+        <button
+          type="button"
+          onClick={async () => {
+            const seen: string[] = [];
+            for await (const event of $fetch.stream("/api/cf-events")) {
+              seen.push(String((event.data as { n: number }).n));
+              setEvents([...seen]);
+            }
+          }}
+        >
+          CF read events
+        </button>
+      </p>
+      <p>
+        <button
+          type="button"
+          onClick={async () => {
+            const seen: number[] = [];
+            for await (const value of (await cfCount()) as AsyncIterable<number>) {
+              seen.push(value);
+              setValues([...seen]);
+            }
+          }}
+        >
+          CF read values
+        </button>
+      </p>
+    </main>
+  );
+}
+`
+
+browserDescribe("the event stream readers load at the first stream", () => {
+  describe("conformance-react · a click that reads a stream", () => {
+    let server: Awaited<ReturnType<typeof previewChanged>> | undefined
+    beforeAll(async () => {
+      server = await previewChanged("react", "client-features-stream", async (root) => {
+        await writeFile(join(root, "server/data/cf-stream.ts"), STREAM_SERVER)
+        const door = join(root, "server/index.ts")
+        await writeFile(
+          door,
+          `${await readFile(door, "utf8")}export { cfCount, getApiCfEvents } from "./data/cf-stream.ts";\n`,
+        )
+        await writeFile(join(root, "app/pages/cf-stream.tsx"), STREAM_PAGE)
+      })
+    }, SERVER_TIMEOUT)
+    afterAll(() => void server?.stop())
+    const target = {
+      label: "react-client-features-stream",
+      origin: () => server!.origin,
+      output: () => server?.output() ?? "",
+    }
+
+    browserTest("$fetch.stream on a click receives its events", target, async (page) => {
+      await page.goto("/cf-stream")
+      await page.waitForPage("CF stream", "/cf-stream")
+      await page.click("CF read events")
+      await page.waitForText("CF events 1,2")
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
+
+    browserTest("a server function that returns an AsyncIterable reads its values", target, async (page) => {
+      await page.goto("/cf-stream")
+      await page.waitForPage("CF stream", "/cf-stream")
+      await page.click("CF read values")
+      await page.waitForText("CF values 1,2,3")
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
+  })
+})
+
+const LIVE_SERVER = `import { defineHandler } from "hamur/server";
+
+export const cfLive = defineHandler({
+  live: true,
+  async *handler() {
+    yield "one";
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    yield "two";
+  },
+});
+`
+
+const LIVE_HOME = `import { Link } from "@hamur/adapter-react";
+
+export default function CfLiveHome() {
+  return (
+    <main>
+      <h1>CF live home</h1>
+      <p>
+        <Link to="/cf-live">CF go live</Link>
+      </p>
+    </main>
+  );
+}
+`
+
+const LIVE_PAGE = `import { useEffect, useState } from "react";
+import { cfLive } from "#server";
+
+export default function CfLive() {
+  const [seen, setSeen] = useState<string[]>([]);
+  useEffect(() => cfLive().subscribe((value) => setSeen((all) => [...all, value as string])), []);
+  return (
+    <main>
+      <h1>CF live</h1>
+      <p>{\`CF live values \${seen.join(",") || "none"}\`}</p>
+    </main>
+  );
+}
+`
+
+browserDescribe("a live query's connection loads with the page that reads it", () => {
+  describe("conformance-react · a live page reached by a client navigation", () => {
+    let server: Awaited<ReturnType<typeof previewChanged>> | undefined
+    beforeAll(async () => {
+      server = await previewChanged("react", "client-features-live", async (root) => {
+        await writeFile(join(root, "server/data/cf-live.ts"), LIVE_SERVER)
+        const door = join(root, "server/index.ts")
+        await writeFile(door, `${await readFile(door, "utf8")}export { cfLive } from "./data/cf-live.ts";\n`)
+        await writeFile(join(root, "app/pages/cf-live-home.tsx"), LIVE_HOME)
+        await writeFile(join(root, "app/pages/cf-live.tsx"), LIVE_PAGE)
+      })
+    }, SERVER_TIMEOUT)
+    afterAll(() => void server?.stop())
+    const target = {
+      label: "react-client-features-live",
+      origin: () => server!.origin,
+      output: () => server?.output() ?? "",
+    }
+
+    browserTest("the page renders the two values the handler yields", target, async (page) => {
+      await page.goto("/cf-live-home")
+      await page.waitForPage("CF live home", "/cf-live-home")
+      await page.click("CF go live")
+      await atPath(page, "/cf-live")
+      await page.waitForText("CF live values one,two")
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
   })
 })

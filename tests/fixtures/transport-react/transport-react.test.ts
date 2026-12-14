@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
-import { serverFunctionStub } from "../../../packages/hamur/src/app/server-function.ts"
+import { serverFunctionStub } from "../../../packages/hamur/src/app/server-function-call.ts"
 import { parse, setTransport, stringify } from "../../../packages/hamur/src/shared/serialize.ts"
 import { transport } from "./app/transport.ts"
 import { Money } from "./shared/money.ts"
