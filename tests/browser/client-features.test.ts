@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { browserDescribe, browserTest, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import { browserDescribe, browserTest, doorId, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 const NAV = `import { Link, useRouter } from "@hamur/adapter-react";
 
@@ -251,5 +251,71 @@ browserDescribe("a feature switched on only at run time loads where the navigato
         expect(page.problems()).toEqual([])
       },
     )
+  })
+})
+
+const FN_SERVER = `import { defineHandler } from "hamur/server";
+
+export const cfGreet = defineHandler({ method: "GET", handler: () => "CF answer from the function" });
+`
+
+const FN_HOME = `import { Link } from "@hamur/adapter-react";
+
+export default function CfFnHome() {
+  return (
+    <main>
+      <h1>CF fn home</h1>
+      <p>
+        <Link to="/cf-fn">CF go fn</Link>
+      </p>
+    </main>
+  );
+}
+`
+
+const FN_PAGE = `import { useAsyncData } from "@hamur/adapter-react";
+import { cfGreet } from "#server";
+
+export default function CfFn() {
+  const { data } = useAsyncData(cfGreet);
+  return (
+    <main>
+      <h1>CF fn</h1>
+      <p>{data ?? "CF waiting"}</p>
+    </main>
+  );
+}
+`
+
+browserDescribe("a server function's call code loads with the page that calls it", () => {
+  describe("conformance-react · a page reached by a client navigation", () => {
+    let server: Awaited<ReturnType<typeof previewChanged>> | undefined
+    beforeAll(async () => {
+      server = await previewChanged("react", "client-features-function", async (root) => {
+        await writeFile(join(root, "server/data/cf-fn.ts"), FN_SERVER)
+        const door = join(root, "server/index.ts")
+        await writeFile(door, `${await readFile(door, "utf8")}export { cfGreet } from "./data/cf-fn.ts";\n`)
+        await writeFile(join(root, "app/pages/cf-fn-home.tsx"), FN_HOME)
+        await writeFile(join(root, "app/pages/cf-fn.tsx"), FN_PAGE)
+      })
+    }, SERVER_TIMEOUT)
+    afterAll(() => void server?.stop())
+    const target = {
+      label: "react-client-features-function",
+      origin: () => server!.origin,
+      output: () => server?.output() ?? "",
+    }
+
+    browserTest("a page calls its function after a client navigation and renders the answer", target, async (page) => {
+      await page.goto("/cf-fn-home")
+      await page.waitForPage("CF fn home", "/cf-fn-home")
+      await page.click("CF go fn")
+      await atPath(page, "/cf-fn")
+      await page.waitForText("CF answer from the function")
+      const endpoint = `/_hamur/fn/${doorId("cfGreet")}`
+      expect(page.requests.some((url) => new URL(url).pathname === endpoint)).toBe(true)
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
   })
 })

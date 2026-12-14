@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { stringify } from "../../shared/serialize.ts"
 import { navigatorReady, type Navigator } from "./index.ts"
-import { serverFunctionStub } from "../server-function.ts"
+import { serverFunctionStub } from "../server-function-call.ts"
 import type { LazyRoute } from "../routes.ts"
 import type { LoaderModule } from "../loader.ts"
 import {

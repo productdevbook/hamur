@@ -662,12 +662,12 @@ describe("a server without an mcp key holds no MCP code", () => {
 })
 
 /** The outputs the client entry reaches through `import` statements: what a page loads before any `import()`. */
-function staticClosure(metafile: Bun.BuildMetafile): Set<string> {
+function staticClosure(metafile: Bun.BuildMetafile, from?: string[]): Set<string> {
   const { outputs } = metafile
   const entry = Object.keys(outputs).find((path) => outputs[path]!.entryPoint === CLIENT_ENTRY_INPUT)
   expect(entry).toBeDefined()
   const seen = new Set<string>()
-  const queue = [entry!]
+  const queue = from ?? [entry!]
   while (queue.length) {
     const path = queue.pop()!
     if (seen.has(path)) continue
@@ -677,6 +677,14 @@ function staticClosure(metafile: Bun.BuildMetafile): Set<string> {
   }
   return seen
 }
+
+/** The outputs that hold bytes of the app's `<file>`. */
+const holdersOfApp = (metafile: Bun.BuildMetafile, file: string): string[] =>
+  Object.entries(metafile.outputs).flatMap(([path, output]) =>
+    Object.entries(output.inputs).some(([input, { bytesInOutput }]) => input.endsWith(file) && bytesInOutput > 0)
+      ? [path]
+      : [],
+  )
 
 /** The outputs that hold bytes of `hamur/src/<file>`. */
 const holders = (metafile: Bun.BuildMetafile, file: string): string[] =>
@@ -788,6 +796,27 @@ describe("client features reach the client only when asked for", () => {
         static: [],
       })
     }
+  }, 180_000)
+
+  test("a server function's call code is a chunk of the page that imports its file, and an app with no server function has none of it", async () => {
+    const call = "app/server-function-call.ts"
+    const plain = await built("no-function", "")
+    expect({
+      inputs: Object.keys(plain.metafile.inputs).filter((input) => input.endsWith(`hamur/src/${call}`)),
+    }).toEqual({ inputs: [] })
+
+    const { metafile, closure } = await built("function", "", {
+      "server/index.ts": `export { greet } from "./functions/greet.ts";\n`,
+      "server/functions/greet.ts": `import { defineHandler } from "hamur/server";\nexport const greet = defineHandler({ method: "GET", handler: () => "hello" });\n`,
+      "app/pages/about.ts": `import { greet } from "#server";\nexport default () => {\n  (globalThis as { greet?: unknown }).greet = greet;\n  return "about";\n};\n`,
+    })
+    const held = holders(metafile, call)
+    expect({ lazy: held.length > 0, static: held.filter((path) => closure.has(path)) }).toEqual({
+      lazy: true,
+      static: [],
+    })
+    const about = staticClosure(metafile, holdersOfApp(metafile, "app/pages/about.ts"))
+    expect(held.some((path) => about.has(path))).toBe(true)
   }, 180_000)
 
   test("with app.pageTransition, app.viewTransition, app.keepalive, app.data.refreshOnFocus, app.offlineRetry and a rule that sets scripts on, the entry's closure holds every feature but shallow navigation, which only a run-time switch asks for", async () => {

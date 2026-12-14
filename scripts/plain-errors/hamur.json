@@ -35,7 +35,7 @@
       "reason": "protocol"
     }
   ],
-  "packages/hamur/src/app/server-function.ts": [
+  "packages/hamur/src/app/server-function-call.ts": [
     {
       "message": "The live stream was cut",
       "reason": "protocol"

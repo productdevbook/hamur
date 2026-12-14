@@ -18,7 +18,7 @@ import {
   type Navigator,
   type NavigatorOptions,
 } from "./index.ts"
-import { serverFunctionStub } from "../server-function.ts"
+import { serverFunctionStub } from "../server-function-call.ts"
 import type { AppContext } from "../app.ts"
 import { createState } from "../state.ts"
 import { createAsyncData } from "../async-data.ts"

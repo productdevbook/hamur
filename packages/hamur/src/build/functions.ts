@@ -99,7 +99,7 @@ export interface ServerFunctionFile {
   imports: string[]
 }
 
-const STUB = join(import.meta.dir, "../app/server-function.ts")
+const STUB = join(import.meta.dir, "../app/server-function-call.ts")
 const NAMING = join(import.meta.dir, "../runtime/function.ts")
 const IGNORED = /\.(test|spec)\.[^/]+$|\.d\.ts$/
 const q = JSON.stringify
