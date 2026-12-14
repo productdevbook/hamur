@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2450 } from "../shared/diagnostics/server/HAMUR_E2450.ts"
-import { HAMUR_E2451 } from "../shared/diagnostics/server/HAMUR_E2451.ts"
+import { HAMUR_E2450, HAMUR_E2451 } from "../shared/diagnostics/texts/server.ts"
 import type { HamurEvent } from "./event.ts"
 import { validatorsMatch } from "./cache.ts"
 

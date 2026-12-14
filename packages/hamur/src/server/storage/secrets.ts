@@ -1,7 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2222 } from "../../shared/diagnostics/server/HAMUR_E2222.ts"
-import { HAMUR_E2223 } from "../../shared/diagnostics/server/HAMUR_E2223.ts"
-import { HAMUR_E2224 } from "../../shared/diagnostics/server/HAMUR_E2224.ts"
+import { HAMUR_E2222, HAMUR_E2223, HAMUR_E2224 } from "../../shared/diagnostics/texts/server.ts"
 import { envValue } from "../../runtime/env.ts"
 import { isEnvRef, type EnvRef } from "../../shared/env-ref.ts"
 

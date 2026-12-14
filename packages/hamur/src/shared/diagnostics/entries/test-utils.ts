@@ -1,0 +1,5 @@
+export { DIAGNOSTICS } from "../test-utils.ts"
+export { HAMUR_E6501 } from "../test-utils/HAMUR_E6501.ts"
+export { HAMUR_E6502 } from "../test-utils/HAMUR_E6502.ts"
+export { HAMUR_E6503 } from "../test-utils/HAMUR_E6503.ts"
+export { HAMUR_E6504 } from "../test-utils/HAMUR_E6504.ts"

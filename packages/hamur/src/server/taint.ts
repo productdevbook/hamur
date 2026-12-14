@@ -1,6 +1,6 @@
 import { createError } from "../app/error.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2293 } from "../shared/diagnostics/server/HAMUR_E2293.ts"
+import { HAMUR_E2293 } from "../shared/diagnostics/texts/server.ts"
 import { noteTaint } from "../shared/prerender.ts"
 import type { TaintCheck } from "../shared/serialize.ts"
 import { requestStore } from "./context.ts"

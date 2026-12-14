@@ -1,31 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E6122 } from "./og-image/HAMUR_E6122.ts"
-import { HAMUR_E6121 } from "./og-image/HAMUR_E6121.ts"
-import { HAMUR_E6120 } from "./og-image/HAMUR_E6120.ts"
-import { HAMUR_E6119 } from "./og-image/HAMUR_E6119.ts"
-import { HAMUR_E6118 } from "./og-image/HAMUR_E6118.ts"
-import { HAMUR_E6117 } from "./og-image/HAMUR_E6117.ts"
-import { HAMUR_E6116 } from "./og-image/HAMUR_E6116.ts"
-import { HAMUR_E6115 } from "./og-image/HAMUR_E6115.ts"
-import { HAMUR_E6114 } from "./og-image/HAMUR_E6114.ts"
-import { HAMUR_E6113 } from "./og-image/HAMUR_E6113.ts"
-import { HAMUR_E6112 } from "./og-image/HAMUR_E6112.ts"
-import { HAMUR_E6111 } from "./og-image/HAMUR_E6111.ts"
-
-export {
-  HAMUR_E6111,
-  HAMUR_E6112,
-  HAMUR_E6113,
-  HAMUR_E6114,
-  HAMUR_E6115,
-  HAMUR_E6116,
-  HAMUR_E6117,
-  HAMUR_E6118,
-  HAMUR_E6119,
-  HAMUR_E6120,
-  HAMUR_E6121,
-  HAMUR_E6122,
-}
 
 export const DIAGNOSTICS = {
   HAMUR_E6101: {
@@ -89,74 +62,75 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6111: {
     title: "defineOgImage is called outside an app",
-    message: HAMUR_E6111,
+    message: "defineOgImage() must be called inside a Hamur app",
     cause: "`defineOgImage` is called where no app is running, such as at the top level of a module.",
     fix: "Call it in a page, a layout or a plugin.",
   },
   HAMUR_E6112: {
     title: "An og-image template does not exist",
-    message: HAMUR_E6112,
+    message: "og-image: no template {template} in app/og/ (have: {names})",
     cause: "`defineOgImage` names a template that has no file in `app/og/`.",
     fix: "Name a template of `app/og/`, or add the file.",
   },
   HAMUR_E6113: {
     title: "The props of an og-image are not an object",
-    message: HAMUR_E6113,
+    message: "og-image: props of {template} must be an object of JSON values (got {shown})",
     cause: "The `props` of `defineOgImage` are not a plain object.",
     fix: "Pass an object of JSON values.",
   },
   HAMUR_E6114: {
     title: "The props of an og-image are not JSON",
-    message: HAMUR_E6114,
+    message: "og-image: props of {template} must be JSON values (got {kind} at {path})",
     cause: "A value in the `props` of `defineOgImage` is not JSON, such as a function, a Date or a cycle.",
     fix: "Pass strings, numbers, booleans, null, arrays and plain objects.",
   },
   HAMUR_E6115: {
     title: "An og-image width or height is not an integer in range",
-    message: HAMUR_E6115,
+    message: "og-image: {key} must be an integer from 1 to {max} (got {shown})",
     cause: "The `width` or `height` of an og-image is not an integer in range.",
     fix: "Use an integer in the range.",
   },
   HAMUR_E6116: {
     title: "The alt of an og-image is not a string",
-    message: HAMUR_E6116,
+    message: "og-image: alt must be a string (got {shown})",
     cause: "The `alt` of `defineOgImage` is not a string.",
     fix: "Pass a string.",
   },
   HAMUR_E6117: {
     title: "The adapter cannot render a component template",
-    message: HAMUR_E6117,
+    message:
+      'og-image: the adapter\'s server entry exports no renderComponent, which the component template "{name}" needs',
     cause:
       "A template of `app/og/` is a component, and the adapter's server entry has no `renderComponent` to draw it.",
     fix: "Write the template as a function that returns HTML, or use an adapter that renders components.",
   },
   HAMUR_E6118: {
     title: "Browser Rendering answered with an error",
-    message: HAMUR_E6118,
+    message: "og-image: {page}: Browser Rendering answered {status}",
     cause: "The Browser Rendering binding answered the screenshot request with a status other than 2xx.",
     fix: "Check the `BROWSER` binding and the plan of the account.",
   },
   HAMUR_E6119: {
     title: "Browser Rendering did not answer a PNG",
-    message: HAMUR_E6119,
+    message: "og-image: {page}: Browser Rendering answered {type}, not a PNG",
     cause: "The Browser Rendering binding answered with something that is not a PNG image.",
     fix: "Check the `BROWSER` binding and the plan of the account.",
   },
   HAMUR_E6120: {
     title: "The og-image secret is not set",
-    message: HAMUR_E6120,
+    message: "og-image: set {name} to render images at run time",
     cause: "Images are rendered at run time and the secret that signs their URLs is not set.",
     fix: "Set the variable to a random string.",
   },
   HAMUR_E6121: {
     title: "The og-image secret is too short",
-    message: HAMUR_E6121,
+    message: "og-image: {name} must be at least {min} characters",
     cause: "The secret that signs og-image URLs is shorter than the minimum.",
     fix: "Set a longer random string.",
   },
   HAMUR_E6122: {
     title: "defineOgTemplate has no render function",
-    message: HAMUR_E6122,
+    message: "defineOgTemplate needs a function of the props that returns HTML",
     cause: "`defineOgTemplate` got something that is not a function.",
     fix: "Pass a function of the props that returns HTML.",
   },

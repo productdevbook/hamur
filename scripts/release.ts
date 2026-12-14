@@ -327,10 +327,35 @@ function patternEntries(dir: string, key: string, value: string): Entry[] {
     }))
 }
 
+/** The pattern keys of a block of text modules, `./diagnostics/<block>/*`: one module for each code, which a bundle imports so that it carries only the codes it writes. */
+const TEXT_PATTERN = /^\.\/diagnostics\/([\w-]+)\/\*$/
+const TEXT_DECLARATION = /^HAMUR_[EW]\d{4}\.d\.ts$/
+
+interface TextBlock {
+  key: string
+  name: string
+  folder: string
+  files: string[]
+}
+
+/** The blocks of text modules a package exports: published as the pattern they are, with one Node bundle for each block in place of a file for each code. */
+function textBlocks(dir: string, pkg: Json): TextBlock[] {
+  const exportsMap = (pkg.exports ?? {}) as Record<string, string | null>
+  return Object.entries(exportsMap).flatMap(([key, value]): TextBlock[] => {
+    const name = TEXT_PATTERN.exec(key)?.[1]
+    if (name === undefined || typeof value !== "string") return []
+    const folder = resolve(dir, value.slice(0, value.lastIndexOf("/")))
+    const files = readdirSync(folder)
+      .filter((file) => /^HAMUR_[EW]\d{4}\.ts$/.test(file))
+      .sort()
+    return [{ key, name, folder, files }]
+  })
+}
+
 function exportEntries(dir: string, pkg: Json): Entry[] {
   const exportsMap = pkg.exports as Record<string, string | null>
   const entries = Object.entries(exportsMap).flatMap(([key, value]): Entry[] => {
-    if (value === null) return []
+    if (value === null || TEXT_PATTERN.test(key)) return []
     if (!key.includes("*")) return [{ key, source: resolve(dir, value) }]
     return patternEntries(dir, key, value).filter((entry) => !(entry.key in exportsMap))
   })
@@ -484,6 +509,35 @@ function writeQwikFiles(compiled: QwikFiles, pkgDir: string, publishDir: string)
   }
 }
 
+/** One bundle of a block's text modules at `dist/diagnostics/<block>.js`, which Node reads for any code of the block. */
+async function bundleTexts(blocks: TextBlock[], outdir: string): Promise<void> {
+  if (!blocks.length) return
+  const scratch = mkdtempSync(join(tmpdir(), "hamur-texts-"))
+  try {
+    const entrypoints = blocks.map((block) => {
+      const entry = join(scratch, `${block.name}.ts`)
+      writeFileSync(
+        entry,
+        block.files.map((file) => `export * from ${JSON.stringify(join(block.folder, file))}\n`).join(""),
+      )
+      return entry
+    })
+    const result = await within(
+      Bun.build({
+        entrypoints,
+        outdir: join(outdir, "diagnostics"),
+        target: "bun",
+        format: "esm",
+        naming: "[name].[ext]",
+      }),
+      "Bun.build of the diagnostic texts",
+    )
+    if (!result.success) fail(`Bun.build failed for the diagnostic texts:\n${result.logs.map(String).join("\n")}`)
+  } finally {
+    rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
 async function bundle(
   pkgDir: string,
   entries: Entry[],
@@ -616,10 +670,36 @@ export async function declarations(root: string, pkgDir: string, outdir: string,
     const emitted = [scratch, join(scratch, basename(pkgDir))].find((dir) => existsSync(join(dir, "src")))
     if (!emitted) fail(`tsc emitted no declarations for ${basename(pkgDir)}`)
     cpSync(emitted, join(outdir, "types"), { recursive: true })
+    dropTextDeclarations(outdir)
     copyComponents(pkgDir, outdir)
   } finally {
     rmSync(config, { force: true })
     rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
+const TEXT_REFERENCE = /from\s*"(\.[^"]*\/HAMUR_[EW]\d{4})(?:\.ts)?"/g
+const ENTRY_FOLDER = "src/shared/diagnostics/entries"
+
+/** The text modules and the entries of the table are published as source, which a checker reads in place of a declaration for each; a declaration that another one names stays. */
+function dropTextDeclarations(outdir: string): void {
+  const types = join(outdir, "types")
+  const base = join(types, "src/shared/diagnostics")
+  if (!existsSync(base)) return
+  const named = new Set<string>()
+  for (const name of readdirSync(types, { recursive: true }) as string[]) {
+    if (!name.endsWith(".d.ts") || name.startsWith(`${ENTRY_FOLDER}/`)) continue
+    const file = join(types, name)
+    for (const match of readFileSync(file, "utf8").matchAll(TEXT_REFERENCE))
+      named.add(resolve(dirname(file), `${match[1]}.d.ts`))
+  }
+  rmSync(join(types, ENTRY_FOLDER), { recursive: true, force: true })
+  for (const entry of readdirSync(base, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const folder = join(base, entry.name)
+    for (const file of readdirSync(folder))
+      if (TEXT_DECLARATION.test(file) && !named.has(join(folder, file))) rmSync(join(folder, file))
+    if (!readdirSync(folder).length) rmSync(folder, { recursive: true })
   }
 }
 
@@ -727,6 +807,7 @@ function publishManifest(
   pkg: Json,
   names: Map<string, string>,
   entries: Entry[],
+  texts: TextBlock[],
   pkgDir: string,
   files: string[],
   repository: Json,
@@ -741,7 +822,7 @@ function publishManifest(
       const types = join("types", relative(pkgDir, entry.source).replace(/\.[jt]sx?$/, ".d.ts"))
       const source = `./${relative(pkgDir, entry.source)}`
       exportsMap[entry.key] = {
-        types: `./dist/${types}`,
+        types: source.startsWith(`./${ENTRY_FOLDER}/`) ? source : `./dist/${types}`,
         bun: source,
         [SOURCE_CONDITION]: source,
         node: `./dist/${js}`,
@@ -749,6 +830,16 @@ function publishManifest(
       }
     } else {
       exportsMap[entry.key] = `./${relative(pkgDir, entry.source)}`
+    }
+  }
+  for (const block of texts) {
+    const source = `./${relative(pkgDir, join(block.folder, "*.ts"))}`
+    exportsMap[block.key] = {
+      types: source,
+      bun: source,
+      [SOURCE_CONDITION]: source,
+      node: `./dist/diagnostics/${block.name}.js`,
+      default: source,
     }
   }
   exportsMap["./package.json"] = "./package.json"
@@ -811,9 +902,11 @@ async function buildCopy(options: ReleaseOptions, dir: string): Promise<Built> {
   const outdir = join(dir, "dist")
   rmSync(outdir, { recursive: true, force: true })
   const entries = exportEntries(dir, pkg)
+  const texts = textBlocks(dir, pkg)
   const angular = await angularPartial(dir, pkg)
   const qwik = await qwikLibrary(dir, pkg)
   const names = await bundle(dir, entries, pkg, outdir, angular)
+  await bundleTexts(texts, outdir)
   await declarations(root, dir, outdir, isCore)
 
   cpSync(outdir, join(publishDir, "dist"), { recursive: true })
@@ -836,7 +929,7 @@ async function buildCopy(options: ReleaseOptions, dir: string): Promise<Built> {
     dir,
     publishDir,
     pkg,
-    manifest: (versions, exact) => publishManifest(pkg, names, entries, dir, files, repository, versions, exact),
+    manifest: (versions, exact) => publishManifest(pkg, names, entries, texts, dir, files, repository, versions, exact),
   }
 }
 
@@ -917,6 +1010,20 @@ function exportTarget(value: unknown): string | undefined {
   return undefined
 }
 
+/** The value an `exports` map gives `key`, itself or the pattern key (`./diagnostics/server/*`) that matches it. */
+function exportOf(exportsMap: Json | undefined, key: string): unknown {
+  if (!exportsMap) return undefined
+  if (key in exportsMap) return exportsMap[key]
+  for (const [pattern, value] of Object.entries(exportsMap)) {
+    const star = pattern.indexOf("*")
+    if (star === -1) continue
+    const head = pattern.slice(0, star)
+    const tail = pattern.slice(star + 1)
+    if (key.length > head.length + tail.length && key.startsWith(head) && key.endsWith(tail)) return value
+  }
+  return undefined
+}
+
 /** What the published package exports and the candidate does not: a key as its specifier, a name as `<specifier> <export>`; sorted. */
 export function removedExports(published: string, candidate: string): string[] {
   const read = (dir: string) => JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Json
@@ -926,7 +1033,7 @@ export function removedExports(published: string, candidate: string): string[] {
   for (const [key, value] of Object.entries((before.exports ?? {}) as Json)) {
     if (key === "./package.json" || key.split("/").at(-1) === "internal") continue
     const specifier = key === "." ? before.name : `${before.name}${key.slice(1)}`
-    const next = (after.exports as Json | undefined)?.[key]
+    const next = exportOf(after.exports as Json | undefined, key)
     if (next === undefined) {
       removed.push(specifier)
       continue

@@ -5,7 +5,7 @@ import { keyedLock, once } from "./in-flight.ts"
 import type { ServerHooks } from "./plugin.ts"
 import { peerEvent, type WebSocketHooks, type WebSocketOptions, type WebSocketPeer } from "./websocket.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { HAMUR_W2036 } from "../shared/diagnostics/server/HAMUR_W2036.ts"
+import { HAMUR_W2036 } from "../shared/diagnostics/texts/server.ts"
 
 /** The route of `server.syncedState`, under `app.baseURL`, unless `path` names another. */
 export const SYNCED_PATH = "/_hamur/synced"

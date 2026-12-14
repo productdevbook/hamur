@@ -1,7 +1,6 @@
 import { createError, type HamurError } from "../app/error.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E0224 } from "../shared/diagnostics/config/HAMUR_E0224.ts"
-import { HAMUR_E0226 } from "../shared/diagnostics/config/HAMUR_E0226.ts"
+import { HAMUR_E0224, HAMUR_E0226 } from "../shared/diagnostics/texts/config.ts"
 import { getCookie, setCookie } from "./cookie.ts"
 import { sealFor, unsealFor } from "./crypto/seal.ts"
 import { timingSafeEqual } from "./crypto/timing-safe-equal.ts"

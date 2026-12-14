@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2407 } from "../shared/diagnostics/server/HAMUR_E2407.ts"
-import { HAMUR_E2458 } from "../shared/diagnostics/server/HAMUR_E2458.ts"
+import { HAMUR_E2407, HAMUR_E2458 } from "../shared/diagnostics/texts/server.ts"
 const TAG = /^[\x21-\x2b\x2d-\x7e]{1,256}$/
 const RESERVED = ["path:", "route:", "layout:"] as const
 

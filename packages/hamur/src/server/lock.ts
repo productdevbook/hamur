@@ -1,7 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2435 } from "../shared/diagnostics/server/HAMUR_E2435.ts"
-import { HAMUR_E2436 } from "../shared/diagnostics/server/HAMUR_E2436.ts"
-import { HAMUR_E2437 } from "../shared/diagnostics/server/HAMUR_E2437.ts"
+import { HAMUR_E2435, HAMUR_E2436, HAMUR_E2437 } from "../shared/diagnostics/texts/server.ts"
 import { serverPreset } from "./config.ts"
 import { storageMountDriver, unmountedHint, useStorage, type Storage } from "./storage/index.ts"
 

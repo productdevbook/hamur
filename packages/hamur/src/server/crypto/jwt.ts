@@ -1,11 +1,13 @@
 import { createError } from "../../app/error.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2260 } from "../../shared/diagnostics/server/HAMUR_E2260.ts"
-import { HAMUR_E2261 } from "../../shared/diagnostics/server/HAMUR_E2261.ts"
-import { HAMUR_E2262 } from "../../shared/diagnostics/server/HAMUR_E2262.ts"
-import { HAMUR_E2263 } from "../../shared/diagnostics/server/HAMUR_E2263.ts"
-import { HAMUR_E2264 } from "../../shared/diagnostics/server/HAMUR_E2264.ts"
-import { HAMUR_E2265 } from "../../shared/diagnostics/server/HAMUR_E2265.ts"
+import {
+  HAMUR_E2260,
+  HAMUR_E2261,
+  HAMUR_E2262,
+  HAMUR_E2263,
+  HAMUR_E2264,
+  HAMUR_E2265,
+} from "../../shared/diagnostics/texts/server.ts"
 import { getCookie } from "../cookie.ts"
 import { useLogger, type HamurEvent } from "../event.ts"
 import { assertStaticRead, requestHeaders } from "../static-guard.ts"

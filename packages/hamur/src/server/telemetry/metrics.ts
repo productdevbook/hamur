@@ -1,6 +1,4 @@
-import { HAMUR_E2418 } from "../../shared/diagnostics/server/HAMUR_E2418.ts"
-import { HAMUR_E2419 } from "../../shared/diagnostics/server/HAMUR_E2419.ts"
-import { HAMUR_E2420 } from "../../shared/diagnostics/server/HAMUR_E2420.ts"
+import { HAMUR_E2418, HAMUR_E2419, HAMUR_E2420, HAMUR_W2040 } from "../../shared/diagnostics/texts/server.ts"
 import type { Logger } from "../../log/index.ts"
 import { timingSafeEqual } from "../crypto/timing-safe-equal.ts"
 import { createOtlpMetricExporter } from "./otlp-metrics.ts"
@@ -8,7 +6,6 @@ import type { OtlpOptions } from "./otlp.ts"
 import { renderPrometheus } from "./prometheus.ts"
 import type { SpanAttributes } from "./trace.ts"
 import { DiagnosticError, diagnostic } from "../../shared/diagnostic-link.ts"
-import { HAMUR_W2040 } from "../../shared/diagnostics/server/HAMUR_W2040.ts"
 
 export type MetricAttributes = Record<string, string | number | boolean>
 export type MetricType = "counter" | "gauge" | "histogram"

@@ -26,9 +26,7 @@ import {
   type Value,
 } from "../../authz/values.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2301 } from "../../shared/diagnostics/server/HAMUR_E2301.ts"
-import { HAMUR_E2302 } from "../../shared/diagnostics/server/HAMUR_E2302.ts"
-import { HAMUR_E2305 } from "../../shared/diagnostics/server/HAMUR_E2305.ts"
+import { HAMUR_E2301, HAMUR_E2302, HAMUR_E2305 } from "../../shared/diagnostics/texts/server.ts"
 import { requestStore, withinAuthz } from "../context.ts"
 import type { HamurEvent } from "../event.ts"
 import { memoized } from "../memo.ts"

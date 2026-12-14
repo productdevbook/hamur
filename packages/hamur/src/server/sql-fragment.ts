@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2447 } from "../shared/diagnostics/server/HAMUR_E2447.ts"
+import { HAMUR_E2447 } from "../shared/diagnostics/texts/server.ts"
 /** The key `@hamur/db` recognises a fragment by; not `Symbol.for`, so no app can make it. */
 export const sqlFragment: unique symbol = Symbol("sqlFragment")
 

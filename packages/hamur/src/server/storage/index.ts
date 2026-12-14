@@ -1,21 +1,25 @@
-import { HAMUR_E2210 } from "../../shared/diagnostics/server/HAMUR_E2210.ts"
-import { HAMUR_E2211 } from "../../shared/diagnostics/server/HAMUR_E2211.ts"
-import { HAMUR_E2214 } from "../../shared/diagnostics/server/HAMUR_E2214.ts"
-import { HAMUR_E2215 } from "../../shared/diagnostics/server/HAMUR_E2215.ts"
-import { HAMUR_E2216 } from "../../shared/diagnostics/server/HAMUR_E2216.ts"
-import { HAMUR_E2217 } from "../../shared/diagnostics/server/HAMUR_E2217.ts"
-import { HAMUR_E2218 } from "../../shared/diagnostics/server/HAMUR_E2218.ts"
-import { HAMUR_E2219 } from "../../shared/diagnostics/server/HAMUR_E2219.ts"
-import { HAMUR_E2220 } from "../../shared/diagnostics/server/HAMUR_E2220.ts"
-import { HAMUR_E2221 } from "../../shared/diagnostics/server/HAMUR_E2221.ts"
-import { HAMUR_E2222 } from "../../shared/diagnostics/server/HAMUR_E2222.ts"
-import { HAMUR_E2225 } from "../../shared/diagnostics/server/HAMUR_E2225.ts"
-import { HAMUR_E2226 } from "../../shared/diagnostics/server/HAMUR_E2226.ts"
-import { HAMUR_E2227 } from "../../shared/diagnostics/server/HAMUR_E2227.ts"
-import { HAMUR_E2228 } from "../../shared/diagnostics/server/HAMUR_E2228.ts"
-import { HAMUR_E2229 } from "../../shared/diagnostics/server/HAMUR_E2229.ts"
-import { HAMUR_E2230 } from "../../shared/diagnostics/server/HAMUR_E2230.ts"
-import { HAMUR_E2231 } from "../../shared/diagnostics/server/HAMUR_E2231.ts"
+import {
+  HAMUR_E2210,
+  HAMUR_E2211,
+  HAMUR_E2214,
+  HAMUR_E2215,
+  HAMUR_E2216,
+  HAMUR_E2217,
+  HAMUR_E2218,
+  HAMUR_E2219,
+  HAMUR_E2220,
+  HAMUR_E2221,
+  HAMUR_E2222,
+  HAMUR_E2225,
+  HAMUR_E2226,
+  HAMUR_E2227,
+  HAMUR_E2228,
+  HAMUR_E2229,
+  HAMUR_E2230,
+  HAMUR_E2231,
+  HAMUR_W2032,
+  HAMUR_W2033,
+} from "../../shared/diagnostics/texts/server.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
 import { memoryDriver } from "./drivers/memory.ts"
 import { readFilesAsValues } from "./files.ts"
@@ -28,8 +32,6 @@ import { isPlainObject, layerWithEncrypt } from "./secrets.ts"
 import { isEnvRef } from "../../shared/env-ref.ts"
 import { envValue } from "../../runtime/env.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_W2032 } from "../../shared/diagnostics/server/HAMUR_W2032.ts"
-import { HAMUR_W2033 } from "../../shared/diagnostics/server/HAMUR_W2033.ts"
 
 export { normalizeKey, underPrefix } from "./keys.ts"
 

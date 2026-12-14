@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2308 } from "../../shared/diagnostics/server/HAMUR_E2308.ts"
+import { HAMUR_E2308 } from "../../shared/diagnostics/texts/server.ts"
 import type { CedarType, ResolvedEntityType } from "../../authz/validate.ts"
 import type { EntityRef, EntityTypeName } from "../../shared/authz.ts"
 import { createSqlFragment, type SqlFragment } from "../sql-fragment.ts"

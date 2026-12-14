@@ -1,7 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2452 } from "../shared/diagnostics/server/HAMUR_E2452.ts"
-import { HAMUR_E2453 } from "../shared/diagnostics/server/HAMUR_E2453.ts"
-import { HAMUR_E2454 } from "../shared/diagnostics/server/HAMUR_E2454.ts"
+import { HAMUR_E2452, HAMUR_E2453, HAMUR_E2454 } from "../shared/diagnostics/texts/server.ts"
 import { splitPath } from "../router/pattern.ts"
 import { declaresMore, readBodyStream, tooLarge } from "./body.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"

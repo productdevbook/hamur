@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2439 } from "../shared/diagnostics/server/HAMUR_E2439.ts"
-import { HAMUR_E2440 } from "../shared/diagnostics/server/HAMUR_E2440.ts"
+import { HAMUR_E2439, HAMUR_E2440 } from "../shared/diagnostics/texts/server.ts"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { declaresMore, tooLarge } from "./body.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"

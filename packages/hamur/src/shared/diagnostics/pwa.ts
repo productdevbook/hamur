@@ -1,10 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E6210 } from "./pwa/HAMUR_E6210.ts"
-import { HAMUR_E6209 } from "./pwa/HAMUR_E6209.ts"
-import { HAMUR_E6207 } from "./pwa/HAMUR_E6207.ts"
-import { HAMUR_E6206 } from "./pwa/HAMUR_E6206.ts"
-
-export { HAMUR_E6206, HAMUR_E6207, HAMUR_E6209, HAMUR_E6210 }
 
 export const DIAGNOSTICS = {
   HAMUR_E6201: {
@@ -38,13 +32,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6206: {
     title: "usePwa runs without @hamur/pwa",
-    message: HAMUR_E6206,
+    message: "usePwa() needs the @hamur/pwa module in hamur.config.ts modules",
     cause: "`usePwa` is called in an app where `@hamur/pwa` is not in `modules`.",
     fix: "Add `@hamur/pwa` to `modules`.",
   },
   HAMUR_E6207: {
     title: "subscribePush has no service worker",
-    message: HAMUR_E6207,
+    message: "subscribePush needs a service worker (app/sw.ts or serviceWorker.generate)",
     cause: "`subscribePush` finds no service worker: the browser has none, or none became ready in time.",
     fix: "Add `app/sw.ts`, or set `serviceWorker.generate`.",
   },
@@ -56,13 +50,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6209: {
     title: "A push payload is too large",
-    message: HAMUR_E6209,
+    message: "sendPush: the payload is {bytes} bytes; a push message holds at most {max}",
     cause: "The payload given to `sendPush` is over the size a push message holds.",
     fix: "Send less, or send an id and let the worker fetch the rest.",
   },
   HAMUR_E6210: {
     title: "The push service did not answer in time",
-    message: HAMUR_E6210,
+    message: "sendPush: the push service did not answer within {timeout} ms",
     cause: "The push service did not answer the request within `timeout`.",
     fix: "Try again, or raise `timeout`.",
   },

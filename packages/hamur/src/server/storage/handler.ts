@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2232 } from "../../shared/diagnostics/server/HAMUR_E2232.ts"
+import { HAMUR_E2232 } from "../../shared/diagnostics/texts/server.ts"
 import { createError, isHamurError } from "../../app/error.ts"
 import { parse } from "../../shared/serialize.ts"
 import { readBodyBytes } from "../body.ts"

@@ -1,9 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E5909 } from "./icon/HAMUR_E5909.ts"
-import { HAMUR_E5908 } from "./icon/HAMUR_E5908.ts"
-import { HAMUR_E5906 } from "./icon/HAMUR_E5906.ts"
-
-export { HAMUR_E5906, HAMUR_E5908, HAMUR_E5909 }
 
 export const DIAGNOSTICS = {
   HAMUR_E5901: {
@@ -38,7 +33,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5906: {
     title: "A custom icon name is not a valid name",
-    message: HAMUR_E5906,
+    message: "custom icon name {name} must match {pattern}",
     cause: "A custom icon name does not match the allowed pattern.",
     fix: "Rename the file.",
   },
@@ -50,13 +45,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5908: {
     title: "loadIconCollections names a bad prefix",
-    message: HAMUR_E5908,
+    message: 'loadIconCollections: "{prefix}" is not a collection prefix',
     cause: "A prefix given to `loadIconCollections` is not the name of an Iconify collection.",
     fix: "Pass collection prefixes such as `mdi`.",
   },
   HAMUR_E5909: {
     title: "loadIconCollections finds no collection",
-    message: HAMUR_E5909,
+    message:
+      'loadIconCollections: collection "{prefix}" is not installed; looked for {looked} from {rootDir} up. Add @iconify-json/{prefix} to the app\'s devDependencies',
     cause: "A test loads an icon collection that is not installed in `node_modules`.",
     fix: "Install `@iconify-json/<prefix>` as a dev dependency.",
   },

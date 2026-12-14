@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2443 } from "../shared/diagnostics/server/HAMUR_E2443.ts"
-import { HAMUR_E2444 } from "../shared/diagnostics/server/HAMUR_E2444.ts"
+import { HAMUR_E2443, HAMUR_E2444 } from "../shared/diagnostics/texts/server.ts"
 import { createError, isHamurError } from "../app/error.ts"
 import { readBodyBytes } from "./body.ts"
 import { revalidatePath, revalidateTag, revalidationTag } from "./cache.ts"

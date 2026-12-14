@@ -1,13 +1,15 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
-import { HAMUR_E2179 } from "../../../shared/diagnostics/server/HAMUR_E2179.ts"
-import { HAMUR_E2185 } from "../../../shared/diagnostics/server/HAMUR_E2185.ts"
-import { HAMUR_E2186 } from "../../../shared/diagnostics/server/HAMUR_E2186.ts"
-import { HAMUR_E2187 } from "../../../shared/diagnostics/server/HAMUR_E2187.ts"
-import { HAMUR_E2188 } from "../../../shared/diagnostics/server/HAMUR_E2188.ts"
-import { HAMUR_E2189 } from "../../../shared/diagnostics/server/HAMUR_E2189.ts"
-import { HAMUR_E2190 } from "../../../shared/diagnostics/server/HAMUR_E2190.ts"
-import { HAMUR_E2191 } from "../../../shared/diagnostics/server/HAMUR_E2191.ts"
+import {
+  HAMUR_E2172,
+  HAMUR_E2179,
+  HAMUR_E2185,
+  HAMUR_E2186,
+  HAMUR_E2187,
+  HAMUR_E2188,
+  HAMUR_E2189,
+  HAMUR_E2190,
+  HAMUR_E2191,
+} from "../../../shared/diagnostics/texts/server.ts"
 import { inFlight } from "../../in-flight.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 

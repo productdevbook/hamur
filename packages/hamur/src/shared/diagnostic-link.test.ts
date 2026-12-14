@@ -107,7 +107,7 @@ describe("a client bundle that throws a DiagnosticError holds none of the table"
       const others = Object.entries(DIAGNOSTICS as Record<string, DiagnosticRow>)
         .filter(([code]) => code !== HAMUR_E3040.code && code !== HAMUR_W3008.code)
         .flatMap(([code, row]) =>
-          [typeof row.message === "object" ? row.message.message : row.message, row.title, row.cause]
+          [row.message, row.title, row.cause]
             .filter((part): part is string => part !== undefined && !own.includes(part) && text.includes(part))
             .map((part) => `${code}: ${part}`),
         )

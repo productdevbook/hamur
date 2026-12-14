@@ -1,75 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E1300 } from "./build/HAMUR_E1300.ts"
-import { HAMUR_E1455 } from "./build/HAMUR_E1455.ts"
-import { HAMUR_E1456 } from "./build/HAMUR_E1456.ts"
-import { HAMUR_E1457 } from "./build/HAMUR_E1457.ts"
-import { HAMUR_E1458 } from "./build/HAMUR_E1458.ts"
-import { HAMUR_E1459 } from "./build/HAMUR_E1459.ts"
-import { HAMUR_E1460 } from "./build/HAMUR_E1460.ts"
-import { HAMUR_E1461 } from "./build/HAMUR_E1461.ts"
-import { HAMUR_E1462 } from "./build/HAMUR_E1462.ts"
-import { HAMUR_E1463 } from "./build/HAMUR_E1463.ts"
-import { HAMUR_E1301 } from "./build/HAMUR_E1301.ts"
-import { HAMUR_E1318 } from "./build/HAMUR_E1318.ts"
-import { HAMUR_E1319 } from "./build/HAMUR_E1319.ts"
-import { HAMUR_E1320 } from "./build/HAMUR_E1320.ts"
-import { HAMUR_E1321 } from "./build/HAMUR_E1321.ts"
-import { HAMUR_E1324 } from "./build/HAMUR_E1324.ts"
-import { HAMUR_E1348 } from "./build/HAMUR_E1348.ts"
-import { HAMUR_E1084 } from "./build/HAMUR_E1084.ts"
-import { HAMUR_E1171 } from "./build/HAMUR_E1171.ts"
-import { HAMUR_E1264 } from "./build/HAMUR_E1264.ts"
-import { HAMUR_E1297 } from "./build/HAMUR_E1297.ts"
-import { HAMUR_E1302 } from "./build/HAMUR_E1302.ts"
-import { HAMUR_E1303 } from "./build/HAMUR_E1303.ts"
-import { HAMUR_E1304 } from "./build/HAMUR_E1304.ts"
-import { HAMUR_E1307 } from "./build/HAMUR_E1307.ts"
-import { HAMUR_E1317 } from "./build/HAMUR_E1317.ts"
-import { HAMUR_E1322 } from "./build/HAMUR_E1322.ts"
-import { HAMUR_E1323 } from "./build/HAMUR_E1323.ts"
-import { HAMUR_W1228 } from "./build/HAMUR_W1228.ts"
-import { HAMUR_W1238 } from "./build/HAMUR_W1238.ts"
-import { HAMUR_W1240 } from "./build/HAMUR_W1240.ts"
-import { HAMUR_W1241 } from "./build/HAMUR_W1241.ts"
-import { HAMUR_E1475 } from "./build/HAMUR_E1475.ts"
-import { HAMUR_E1476 } from "./build/HAMUR_E1476.ts"
-
-export {
-  HAMUR_E1300,
-  HAMUR_E1455,
-  HAMUR_E1456,
-  HAMUR_E1457,
-  HAMUR_E1458,
-  HAMUR_E1459,
-  HAMUR_E1460,
-  HAMUR_E1461,
-  HAMUR_E1462,
-  HAMUR_E1463,
-  HAMUR_E1301,
-  HAMUR_E1318,
-  HAMUR_E1319,
-  HAMUR_E1320,
-  HAMUR_E1321,
-  HAMUR_E1324,
-  HAMUR_E1348,
-  HAMUR_E1084,
-  HAMUR_E1171,
-  HAMUR_E1264,
-  HAMUR_E1297,
-  HAMUR_E1302,
-  HAMUR_E1303,
-  HAMUR_E1304,
-  HAMUR_E1307,
-  HAMUR_E1317,
-  HAMUR_E1322,
-  HAMUR_E1323,
-  HAMUR_W1228,
-  HAMUR_W1238,
-  HAMUR_W1240,
-  HAMUR_W1241,
-  HAMUR_E1475,
-  HAMUR_E1476,
-}
 
 export const DIAGNOSTICS = {
   HAMUR_E1001: {
@@ -595,7 +524,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1084: {
     title: "A tool name is invalid",
-    message: HAMUR_E1084,
+    message: 'tool name "{name}" must be 1 to 128 characters of A-Z, a-z, 0-9, "_", "-", "."',
     cause: "A tool name, or a key of `mcp.tools`, is not 1 to 128 characters of `A-Z a-z 0-9 _ - .`.",
     fix: "Rename the tool.",
   },
@@ -1139,7 +1068,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1171: {
     title: "A server function's mcp key is used without experimental.mcp",
-    message: HAMUR_E1171,
+    message: "the mcp key needs experimental.mcp: true",
     cause: "A server function has an `mcp` key and `experimental.mcp` is not on.",
     fix: "Set `experimental.mcp: true`, or remove the key.",
   },
@@ -1511,7 +1440,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1228: {
     title: "The dev server refuses a host that devServer.allowedHosts does not list",
-    message: HAMUR_W1228,
+    message: "Blocked request. This host ({host}) is not allowed. Add it to devServer.allowedHosts in hamur.config.ts",
     cause: "The dev server answered 403 for a request whose host is not in `devServer.allowedHosts`.",
     fix: "Add the host to `devServer.allowedHosts` in `hamur.config.ts`.",
   },
@@ -1576,7 +1505,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1238: {
     title: "A parent route renders no Outlet",
-    message: HAMUR_W1238,
+    message: 'Route "{parent}" rendered no Outlet; "{child}" is not shown',
     cause:
       "A parent route renders no `Outlet`, so its child page is not shown. A page beside a folder of pages is that folder's parent, and the build warns when the page and the files it imports never render an `Outlet`.",
     fix: "Render the `Outlet` in the parent page or layout, or move the page to `index` inside its folder.",
@@ -1589,13 +1518,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1240: {
     title: "A navigation to an instant page blocks",
-    message: HAMUR_W1240,
+    message: "{path} blocked {ms} ms{where}",
     cause: "A client navigation to a page with `instant` waited for more than 200 ms.",
     fix: "Make the data the page waits for load faster.",
   },
   HAMUR_W1241: {
     title: "A page has a hydration mismatch",
-    message: HAMUR_W1241,
+    message: "hydration mismatch in {component} at {path}{reason}{route}",
     cause:
       "React, Vue or another library reported a hydration mismatch: the browser's first render differs from the server's HTML. The message names the component and its path.",
     fix: "Make the component render the same on the server and in the browser.",
@@ -1752,7 +1681,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1264: {
     title: "A policy of an authorizedWhere call has no SQL form",
-    message: HAMUR_E1264,
+    message:
+      "authorizedWhere({action}, {type}): Cedar policy {id} ({source}) uses {use}, which has no SQL form; list with canEach instead",
     cause:
       "A server file calls `authorizedWhere` with a literal action and resource type, and a policy that can apply to them reads the resource in a way SQL cannot answer exactly.",
     fix: "Load the rows and filter them with `canEach`, or rewrite the policy without the expression the message names.",
@@ -1978,7 +1908,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1297: {
     title: "A log sink file does not default-export defineLogSink",
-    message: HAMUR_E1297,
+    message: "{file} cannot be the log sink: {reason}",
     cause:
       "The file given to `setLogSink` cannot be imported, or its default export is not the function `defineLogSink(\u2026)` returns.",
     fix: "Make the file default-export `defineLogSink(\u2026)`.",
@@ -1999,35 +1929,35 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1300: {
     title: "Markdown nests too deep",
-    message: HAMUR_E1300,
+    message: "Markdown nests more than {depth} elements deep",
     cause:
       "A Markdown document nests lists, quotes or other elements more than 1000 deep, which `parseMarkdown` refuses so the tree it reads stays within the stack.",
     fix: "Nest the document less deep. Markdown from users can be cut or refused before it is parsed.",
   },
   HAMUR_E1301: {
     title: "A Markdown frontmatter is not valid YAML",
-    message: HAMUR_E1301,
+    message: "frontmatter: {message}",
     cause:
       "The block between the two `---` lines at the top of a Markdown document does not parse as YAML. The message names the line after the longest part of it that parses; a frontmatter too long to search that way names the file alone.",
     fix: "Fix the YAML on the line the message names, or the line just before it.",
   },
   HAMUR_E1302: {
     title: "An adapter cannot be found",
-    message: HAMUR_E1302,
+    message: 'Cannot find the adapter "{specifier}" from {directory}; {advice}',
     cause:
       "The adapter package of `framework`, or the one a module registered with `addAdapter`, does not resolve from the app.",
     fix: "Install the package the message names, or fix the specifier the module passes to `addAdapter`.",
   },
   HAMUR_E1303: {
     title: "An adapter has another contract than this Hamur",
-    message: HAMUR_E1303,
+    message: "{adapter} ({file}) {problem}; this hamur supports adapter contract {contract}",
     cause:
       "The adapter was written for another version of the adapter contract than the one this Hamur reads, or sets none.",
     fix: "Install the adapter version that matches this Hamur, or update Hamur to the version the adapter needs.",
   },
   HAMUR_E1304: {
     title: "An adapter does not export what defineAdapter returns",
-    message: HAMUR_E1304,
+    message: "{specifier} ({file}) {problem}",
     cause:
       "The module's default export is not the object `defineAdapter()` returns, or its `hooks` are not the shape the contract takes.",
     fix: "Export the result of `defineAdapter()` as the default export and give it hooks as the message says.",
@@ -2047,7 +1977,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1307: {
     title: "experimental.islandLibraries lists a library that cannot render islands",
-    message: HAMUR_E1307,
+    message: "experimental.islandLibraries lists {library}, {problem}",
     cause:
       "A library of `experimental.islandLibraries` has no adapter installed, or has an adapter without `islandEntry`.",
     fix: "Remove the library from the list, or install an adapter that renders islands.",
@@ -2117,51 +2047,51 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1317: {
     title: "A page's frontmatter cannot be read",
-    message: HAMUR_E1317,
+    message: "frontmatter {problem}",
     cause:
       "The block between the two `---` lines of a Markdown page is not closed, is not valid YAML, is not a mapping, or holds an alias that points at itself.",
     fix: "Fix the frontmatter as the message says.",
   },
   HAMUR_E1318: {
     title: "The markdown:highlight hook returned a value Hamur cannot place",
-    message: HAMUR_E1318,
+    message: "markdown:highlight returned {type}; return a Markdown AST node, an HTML string or undefined",
     cause: "A `markdown:highlight` hook returned `null`, an array or another type for a code block.",
     fix: "Return a Markdown AST node, an HTML string or `undefined`.",
   },
   HAMUR_E1319: {
     title: "markdown.highlight.theme is not a theme",
-    message: HAMUR_E1319,
+    message: "markdown.highlight.theme: {name} is not a theme (have: {names})",
     cause: "`markdown.highlight.theme` names a light or dark theme the highlighter does not ship.",
     fix: "Use one of the theme names the message lists.",
   },
   HAMUR_E1320: {
     title: "parseMarkdown runs where Bun's Markdown parser is missing",
-    message: HAMUR_E1320,
+    message: "parseMarkdown runs at build or on the bun preset",
     cause: "`parseMarkdown` needs `Bun.markdown` and `Bun.YAML`, which only the build and the `bun` preset run on.",
     fix: "Parse the Markdown at build time, or run on the `bun` preset.",
   },
   HAMUR_E1321: {
     title: "A Markdown plugin left a node the Markdown AST has no form for",
-    message: HAMUR_E1321,
+    message: "{plugin} left a {type} node, which the Markdown AST has no form for",
     cause: "A remark or rehype plugin put a node of a type Hamur does not read into the tree.",
     fix: "Make the plugin produce only standard Markdown or HTML nodes.",
   },
   HAMUR_E1322: {
     title: "A component in a Markdown page is written wrongly",
-    message: HAMUR_E1322,
+    message: "Markdown: {subject} {problem}",
     cause:
       "A component, a slot or an attribute list in a Markdown page breaks the syntax Hamur reads, or a component takes the name of a Markdown element. The message names the line.",
     fix: "Fix the component as the message says.",
   },
   HAMUR_E1323: {
     title: "The props of a component in a Markdown page are not a mapping",
-    message: HAMUR_E1323,
+    message: "{component} props {problem}",
     cause: "The YAML props of a component in a Markdown page are not valid YAML, or are an array or a scalar.",
     fix: "Write the props as a YAML mapping of names to values.",
   },
   HAMUR_E1324: {
     title: "A code fence's line list is not numbers and ranges",
-    message: HAMUR_E1324,
+    message: "fence {{{list}}}: a line list holds numbers and ranges (got {part})",
     cause:
       "The `{...}` of a code fence names a line that is not a number, a range of two numbers, or a range that runs backwards.",
     fix: "Write the list as numbers and ranges, such as `{1,3-5}`.",
@@ -2321,7 +2251,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1348: {
     title: "A Markdown page holds a character Hamur reserves",
-    message: HAMUR_E1348,
+    message: "U+{codePoint} is reserved by Hamur's Markdown pre-pass",
     cause:
       "The page contains one of the noncharacters U+FDD0 to U+FDD2, which the Markdown pre-pass uses as its own markers.",
     fix: "Remove the character from the page.",
@@ -3020,55 +2950,55 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1455: {
     title: "A file is not a PNG",
-    message: HAMUR_E1455,
+    message: "not a PNG file (no IHDR chunk)",
     cause: "A file with a `.png` name holds no PNG header chunk.",
     fix: "Replace it with a valid PNG.",
   },
   HAMUR_E1456: {
     title: "A file is not a JPEG",
-    message: HAMUR_E1456,
+    message: "not a JPEG file (no SOF marker)",
     cause: "A file with a `.jpg` or `.jpeg` name holds no JPEG frame marker.",
     fix: "Replace it with a valid JPEG.",
   },
   HAMUR_E1457: {
     title: "A file is not an ICO",
-    message: HAMUR_E1457,
+    message: "not an ICO file (no image directory)",
     cause: "A file with an `.ico` name holds no icon directory.",
     fix: "Replace it with a valid ICO.",
   },
   HAMUR_E1458: {
     title: "A file is not an SVG",
-    message: HAMUR_E1458,
+    message: "not an SVG file (no <svg> element)",
     cause: "A file with an `.svg` name holds no `<svg>` element.",
     fix: "Replace it with a valid SVG.",
   },
   HAMUR_E1459: {
     title: "A file is not a GIF",
-    message: HAMUR_E1459,
+    message: "not a GIF file (no header)",
     cause: "A file with a `.gif` name holds no GIF header.",
     fix: "Replace it with a valid GIF.",
   },
   HAMUR_E1460: {
     title: "A file is not a WebP",
-    message: HAMUR_E1460,
+    message: "not a WebP file (no VP8, VP8L or VP8X chunk)",
     cause: "A file with a `.webp` name holds no WebP image chunk.",
     fix: "Replace it with a valid WebP.",
   },
   HAMUR_E1461: {
     title: "A file is not an AVIF",
-    message: HAMUR_E1461,
+    message: "not an AVIF file (no ispe box)",
     cause: "A file with an `.avif` name holds no image spatial extents box.",
     fix: "Replace it with a valid AVIF.",
   },
   HAMUR_E1462: {
     title: "An SVG has no size",
-    message: HAMUR_E1462,
+    message: "SVG has no size in pixels and no viewBox",
     cause: "The SVG has neither a `width` and `height` in pixels nor a `viewBox`, so its size cannot be read.",
     fix: "Add a `viewBox` or a width and height to the SVG.",
   },
   HAMUR_E1463: {
     title: "No size reader exists for an image type",
-    message: HAMUR_E1463,
+    message: "no size reader for .{extension}",
     cause: "The build needs the size of an image whose file type it cannot read.",
     fix: "Use a PNG, JPEG, GIF, WebP, AVIF, ICO or SVG file.",
   },
@@ -3142,14 +3072,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1475: {
     title: "An SVG file has an unterminated construct",
-    message: HAMUR_E1475,
+    message: "{shown}: unterminated {what} on line {line}",
     cause:
       "An SVG file read as an icon or a `?component` import has a comment, a CDATA section, a tag or an attribute that is not closed.",
     fix: "Close the construct on the line the message names.",
   },
   HAMUR_E1476: {
     title: "An SVG file is nested too deep",
-    message: HAMUR_E1476,
+    message: "{shown}: nested too deep on line {line}",
     cause: "An SVG file has more nested elements than the reader accepts.",
     fix: "Flatten the elements of the file.",
   },

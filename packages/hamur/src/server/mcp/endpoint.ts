@@ -13,25 +13,27 @@ import {
   type McpHandlerOptions,
 } from "../../runtime/function.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2091 } from "../../shared/diagnostics/server/HAMUR_E2091.ts"
-import { HAMUR_E2092 } from "../../shared/diagnostics/server/HAMUR_E2092.ts"
-import { HAMUR_E2093 } from "../../shared/diagnostics/server/HAMUR_E2093.ts"
-import { HAMUR_E2330 } from "../../shared/diagnostics/server/HAMUR_E2330.ts"
-import { HAMUR_E2331 } from "../../shared/diagnostics/server/HAMUR_E2331.ts"
-import { HAMUR_E2332 } from "../../shared/diagnostics/server/HAMUR_E2332.ts"
-import { HAMUR_E2334 } from "../../shared/diagnostics/server/HAMUR_E2334.ts"
-import { HAMUR_E2335 } from "../../shared/diagnostics/server/HAMUR_E2335.ts"
-import { HAMUR_E2337 } from "../../shared/diagnostics/server/HAMUR_E2337.ts"
-import { HAMUR_E2338 } from "../../shared/diagnostics/server/HAMUR_E2338.ts"
-import { HAMUR_E2339 } from "../../shared/diagnostics/server/HAMUR_E2339.ts"
-import { HAMUR_E1084 } from "../../shared/diagnostics/build/HAMUR_E1084.ts"
-import { HAMUR_E2340 } from "../../shared/diagnostics/server/HAMUR_E2340.ts"
-import { HAMUR_E2341 } from "../../shared/diagnostics/server/HAMUR_E2341.ts"
-import { HAMUR_E2342 } from "../../shared/diagnostics/server/HAMUR_E2342.ts"
-import { HAMUR_E2343 } from "../../shared/diagnostics/server/HAMUR_E2343.ts"
-import { HAMUR_E2344 } from "../../shared/diagnostics/server/HAMUR_E2344.ts"
-import { HAMUR_E2345 } from "../../shared/diagnostics/server/HAMUR_E2345.ts"
-import { HAMUR_E2346 } from "../../shared/diagnostics/server/HAMUR_E2346.ts"
+import {
+  HAMUR_E2091,
+  HAMUR_E2092,
+  HAMUR_E2093,
+  HAMUR_E2330,
+  HAMUR_E2331,
+  HAMUR_E2332,
+  HAMUR_E2334,
+  HAMUR_E2335,
+  HAMUR_E2337,
+  HAMUR_E2338,
+  HAMUR_E2339,
+  HAMUR_E2340,
+  HAMUR_E2341,
+  HAMUR_E2342,
+  HAMUR_E2343,
+  HAMUR_E2344,
+  HAMUR_E2345,
+  HAMUR_E2346,
+} from "../../shared/diagnostics/texts/server.ts"
+import { HAMUR_E1084 } from "../../shared/diagnostics/texts/build.ts"
 import { TOOL_ANNOTATION_KEYS, type ToolAnnotations } from "../../shared/tool-annotations.ts"
 import { eventInternals, reportError, useLogger, type HamurEvent } from "../event.ts"
 import { INTERNAL_ERROR, INVALID_PARAMS, readBodyText } from "../json-rpc.ts"

@@ -1,11 +1,13 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2408 } from "../shared/diagnostics/server/HAMUR_E2408.ts"
-import { HAMUR_E2409 } from "../shared/diagnostics/server/HAMUR_E2409.ts"
-import { HAMUR_E2410 } from "../shared/diagnostics/server/HAMUR_E2410.ts"
-import { HAMUR_E2411 } from "../shared/diagnostics/server/HAMUR_E2411.ts"
-import { HAMUR_E2412 } from "../shared/diagnostics/server/HAMUR_E2412.ts"
-import { HAMUR_E2413 } from "../shared/diagnostics/server/HAMUR_E2413.ts"
-import { HAMUR_E2414 } from "../shared/diagnostics/server/HAMUR_E2414.ts"
+import {
+  HAMUR_E2408,
+  HAMUR_E2409,
+  HAMUR_E2410,
+  HAMUR_E2411,
+  HAMUR_E2412,
+  HAMUR_E2413,
+  HAMUR_E2414,
+} from "../shared/diagnostics/texts/server.ts"
 import { createError, isHamurError } from "../app/error.ts"
 import type { Hooks } from "../hooks/index.ts"
 import type { Logger } from "../log/index.ts"

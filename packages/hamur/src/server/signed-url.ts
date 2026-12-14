@@ -1,7 +1,6 @@
 import { createError } from "../app/error.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2270 } from "../shared/diagnostics/server/HAMUR_E2270.ts"
-import { HAMUR_E2292 } from "../shared/diagnostics/server/HAMUR_E2292.ts"
+import { HAMUR_E2270, HAMUR_E2292 } from "../shared/diagnostics/texts/server.ts"
 import { useAppKey } from "./crypto/app-key.ts"
 import { fromBase64Url, toBase64Url } from "./crypto/base64url.ts"
 import { derivedKey } from "./crypto/master-key.ts"

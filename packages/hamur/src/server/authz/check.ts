@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2299 } from "../../shared/diagnostics/server/HAMUR_E2299.ts"
+import { HAMUR_E2299 } from "../../shared/diagnostics/texts/server.ts"
 import { keyOf, formatUid, uidKey, type CedarRecord } from "../../authz/values.ts"
 import { show } from "../../authz/validate.ts"
 import type { EntityRef } from "../../shared/authz.ts"

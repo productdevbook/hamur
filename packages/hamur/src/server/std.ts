@@ -1,9 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2125 } from "../shared/diagnostics/server/HAMUR_E2125.ts"
-import { HAMUR_E2126 } from "../shared/diagnostics/server/HAMUR_E2126.ts"
-import { HAMUR_E2127 } from "../shared/diagnostics/server/HAMUR_E2127.ts"
-import { HAMUR_E2128 } from "../shared/diagnostics/server/HAMUR_E2128.ts"
-import { HAMUR_E2129 } from "../shared/diagnostics/server/HAMUR_E2129.ts"
+import { HAMUR_E2125, HAMUR_E2126, HAMUR_E2127, HAMUR_E2128, HAMUR_E2129 } from "../shared/diagnostics/texts/server.ts"
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "./standard-schema.ts"
 
 type Json = Record<string, unknown>

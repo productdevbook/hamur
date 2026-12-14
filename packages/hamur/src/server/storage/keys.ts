@@ -1,11 +1,13 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2200 } from "../../shared/diagnostics/server/HAMUR_E2200.ts"
-import { HAMUR_E2201 } from "../../shared/diagnostics/server/HAMUR_E2201.ts"
-import { HAMUR_E2207 } from "../../shared/diagnostics/server/HAMUR_E2207.ts"
-import { HAMUR_E2208 } from "../../shared/diagnostics/server/HAMUR_E2208.ts"
-import { HAMUR_E2210 } from "../../shared/diagnostics/server/HAMUR_E2210.ts"
-import { HAMUR_E2211 } from "../../shared/diagnostics/server/HAMUR_E2211.ts"
-import { HAMUR_E2209 } from "../../shared/diagnostics/server/HAMUR_E2209.ts"
+import {
+  HAMUR_E2200,
+  HAMUR_E2201,
+  HAMUR_E2207,
+  HAMUR_E2208,
+  HAMUR_E2210,
+  HAMUR_E2211,
+  HAMUR_E2209,
+} from "../../shared/diagnostics/texts/server.ts"
 
 const REFUSED_KEY = new Set<string>([
   HAMUR_E2207.code,

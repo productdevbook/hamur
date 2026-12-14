@@ -12,7 +12,7 @@ import {
 } from "./otlp.ts"
 import type { SpanAttributes } from "./trace.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
-import { HAMUR_W2037 } from "../../shared/diagnostics/server/HAMUR_W2037.ts"
+import { HAMUR_W2037 } from "../../shared/diagnostics/texts/server.ts"
 import { perOwner } from "../in-flight.ts"
 
 export const LOG_BATCH = 512

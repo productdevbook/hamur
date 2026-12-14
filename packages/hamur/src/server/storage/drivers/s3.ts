@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
+import { HAMUR_E2172 } from "../../../shared/diagnostics/texts/server.ts"
 import { HEADER_MAX, unwrap, wrap, wrappedMeta } from "../envelope.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"

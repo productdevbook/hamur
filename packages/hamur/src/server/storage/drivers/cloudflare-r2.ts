@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
-import { HAMUR_E2177 } from "../../../shared/diagnostics/server/HAMUR_E2177.ts"
+import { HAMUR_E2172, HAMUR_E2177 } from "../../../shared/diagnostics/texts/server.ts"
 import { once } from "../../in-flight.ts"
 import { workersEnv } from "../cloudflare.ts"
 import { unwrap, wrap, wrappedMeta } from "../envelope.ts"

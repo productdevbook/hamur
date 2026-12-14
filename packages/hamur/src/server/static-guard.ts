@@ -1,5 +1,5 @@
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { HAMUR_W2088 } from "../shared/diagnostics/server/HAMUR_W2088.ts"
+import { HAMUR_W2088 } from "../shared/diagnostics/texts/server.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 
 const INTERNAL =

@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2426 } from "../shared/diagnostics/server/HAMUR_E2426.ts"
-import { HAMUR_E2409 } from "../shared/diagnostics/server/HAMUR_E2409.ts"
+import { HAMUR_E2426, HAMUR_E2409 } from "../shared/diagnostics/texts/server.ts"
 import { createError, isHamurError } from "../app/error.ts"
 import { formToObject } from "../app/form.ts"
 import { toRecord } from "../shared/entries.ts"

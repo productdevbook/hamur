@@ -8,9 +8,7 @@ import { useLogger, type HamurEvent } from "./event.ts"
 import { isSession, storedSessionId, type Session } from "./session.ts"
 import { getRequestURL } from "./utils.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2316 } from "../shared/diagnostics/server/HAMUR_E2316.ts"
-import { HAMUR_E2317 } from "../shared/diagnostics/server/HAMUR_E2317.ts"
-import { HAMUR_W2035 } from "../shared/diagnostics/server/HAMUR_W2035.ts"
+import { HAMUR_E2316, HAMUR_E2317, HAMUR_W2035 } from "../shared/diagnostics/texts/server.ts"
 
 export interface CsrfOptions {
   /** HMAC secret, at least 32 characters. Default: a key derived from the app key `HAMUR_KEY`. */

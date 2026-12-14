@@ -1,7 +1,6 @@
 import { createError } from "../../app/error.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2290 } from "../../shared/diagnostics/server/HAMUR_E2290.ts"
-import { HAMUR_E2291 } from "../../shared/diagnostics/server/HAMUR_E2291.ts"
+import { HAMUR_E2290, HAMUR_E2291 } from "../../shared/diagnostics/texts/server.ts"
 import { decodePhcB64, encodePhcB64 } from "../crypto/phc.ts"
 import { timingSafeEqual } from "../crypto/timing-safe-equal.ts"
 import { useLogger } from "../event.ts"

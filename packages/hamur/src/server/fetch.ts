@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2430 } from "../shared/diagnostics/server/HAMUR_E2430.ts"
-import { HAMUR_E2431 } from "../shared/diagnostics/server/HAMUR_E2431.ts"
+import { HAMUR_E2430, HAMUR_E2431 } from "../shared/diagnostics/texts/server.ts"
 import { reasonPhrase } from "../app/error.ts"
 import type { ForwardedCookies } from "./cookie.ts"
 import {

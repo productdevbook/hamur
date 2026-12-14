@@ -3,11 +3,7 @@ import type { ServerStep } from "../app/server-function.ts"
 import type { HamurEvent } from "./event.ts"
 import { getRequestIP } from "./utils.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2318 } from "../shared/diagnostics/server/HAMUR_E2318.ts"
-import { HAMUR_E2319 } from "../shared/diagnostics/server/HAMUR_E2319.ts"
-import { HAMUR_E2320 } from "../shared/diagnostics/server/HAMUR_E2320.ts"
-import { HAMUR_E2321 } from "../shared/diagnostics/server/HAMUR_E2321.ts"
-import { HAMUR_W2027 } from "../shared/diagnostics/server/HAMUR_W2027.ts"
+import { HAMUR_E2318, HAMUR_E2319, HAMUR_E2320, HAMUR_E2321, HAMUR_W2027 } from "../shared/diagnostics/texts/server.ts"
 
 export interface IPRestrictionOptions {
   /** Ranges that may pass (`10.0.0.0/8`, `2001:db8::/32`, or one address); omit it to allow every address the deny list passes. */

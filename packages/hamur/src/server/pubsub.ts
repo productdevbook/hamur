@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2441 } from "../shared/diagnostics/server/HAMUR_E2441.ts"
-import { HAMUR_E2442 } from "../shared/diagnostics/server/HAMUR_E2442.ts"
+import { HAMUR_E2441, HAMUR_E2442 } from "../shared/diagnostics/texts/server.ts"
 import { applyCacheInvalidation, setCacheBroadcast, type CacheInvalidation } from "./cache.ts"
 import { reportError, useLogger } from "./event.ts"
 import { MAX_MEMBERS, presenceReady, receivePresence, setPresenceRelay, type PresenceMember } from "./presence.ts"

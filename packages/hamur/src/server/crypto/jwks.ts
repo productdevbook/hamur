@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2251 } from "../../shared/diagnostics/server/HAMUR_E2251.ts"
-import { HAMUR_E2252 } from "../../shared/diagnostics/server/HAMUR_E2252.ts"
+import { HAMUR_E2251, HAMUR_E2252 } from "../../shared/diagnostics/texts/server.ts"
 import { perOwner } from "../in-flight.ts"
 import { useStorage } from "../storage/index.ts"
 import { byKid, JWTError, jwkFits, keyFor, type JWK, type JWTAlgorithm } from "./jws.ts"

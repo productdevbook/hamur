@@ -8,7 +8,7 @@ export interface DiagnosticText {
 export interface DiagnosticRow {
   readonly title: string
   /** The text every site writes after the code, `{name}` for a part that changes, left out where no site writes a fixed text; `diagnostic(code, values)` fills it in. */
-  readonly message?: string | DiagnosticText
+  readonly message?: string
   /** The command's own arguments cause it: the call must change, so the CLI exits with 2. Errors only. */
   readonly usage?: true
   readonly cause: string

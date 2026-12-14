@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2446 } from "../shared/diagnostics/server/HAMUR_E2446.ts"
+import { HAMUR_E2446 } from "../shared/diagnostics/texts/server.ts"
 import { createRouter, parsePattern, splitPath } from "../router/index.ts"
 import { stripBase } from "../shared/url.ts"
 import { toEventHandler, type EventHandler } from "./handler.ts"

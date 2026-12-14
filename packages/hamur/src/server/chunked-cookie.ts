@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2288 } from "../shared/diagnostics/server/HAMUR_E2288.ts"
+import { HAMUR_E2288 } from "../shared/diagnostics/texts/server.ts"
 import { deleteCookie, setCookie } from "./cookie.ts"
 import { parseCookies, serializeCookie, type CookieOptions } from "../shared/cookie.ts"
 import type { HamurEvent } from "./event.ts"

@@ -68,7 +68,7 @@ export function servesPageFiles(hamur: HamurContext): boolean {
 }
 
 /**
- * Whether the server build written to `outdir` holds `useDraftMode`: an output holds bytes of its module, and an output holds the message of a throw of its body (its own module, since the message lives in a code module).
+ * Whether the server build written to `outdir` holds `useDraftMode`: an output holds bytes of its module, and an output holds the message of a throw of its body (the module of the code or the server's texts, since the message lives there).
  * Without code splitting Bun keeps a lazy-init wrapper of every module it reached, so bytes of the module alone do not say it.
  */
 export async function holdsDraftMode(metafile: Bun.BuildMetafile, rootDir: string, outdir: string): Promise<boolean> {
@@ -86,7 +86,13 @@ export async function holdsDraftMode(metafile: Bun.BuildMetafile, rootDir: strin
   )
   if (!reached) return false
   for (const [path, output] of outputs) {
-    if (!holdsInput(output.inputs, (input) => input.endsWith("HAMUR_E2485.ts"))) continue
+    if (
+      !holdsInput(
+        output.inputs,
+        (input) => input.endsWith("HAMUR_E2485.ts") || input.endsWith("diagnostics/texts/server.ts"),
+      )
+    )
+      continue
     const file = resolve(outdir, path)
     if (!existsSync(file) || (await Bun.file(file).text()).includes(HAMUR_E2485.message)) return true
   }

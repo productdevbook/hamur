@@ -1,12 +1,14 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2266 } from "../../shared/diagnostics/server/HAMUR_E2266.ts"
-import { HAMUR_E2267 } from "../../shared/diagnostics/server/HAMUR_E2267.ts"
-import { HAMUR_E2268 } from "../../shared/diagnostics/server/HAMUR_E2268.ts"
-import { HAMUR_E2269 } from "../../shared/diagnostics/server/HAMUR_E2269.ts"
-import { HAMUR_E2270 } from "../../shared/diagnostics/server/HAMUR_E2270.ts"
-import { HAMUR_E2271 } from "../../shared/diagnostics/server/HAMUR_E2271.ts"
-import { HAMUR_E2273 } from "../../shared/diagnostics/server/HAMUR_E2273.ts"
-import { HAMUR_E2274 } from "../../shared/diagnostics/server/HAMUR_E2274.ts"
+import {
+  HAMUR_E2266,
+  HAMUR_E2267,
+  HAMUR_E2268,
+  HAMUR_E2269,
+  HAMUR_E2270,
+  HAMUR_E2271,
+  HAMUR_E2273,
+  HAMUR_E2274,
+} from "../../shared/diagnostics/texts/server.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
 import { useAppKey } from "./app-key.ts"
 import { fromBase64Url, toBase64Url } from "./base64url.ts"

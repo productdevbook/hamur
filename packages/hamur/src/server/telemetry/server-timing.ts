@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2422 } from "../../shared/diagnostics/server/HAMUR_E2422.ts"
-import { HAMUR_E2423 } from "../../shared/diagnostics/server/HAMUR_E2423.ts"
+import { HAMUR_E2422, HAMUR_E2423 } from "../../shared/diagnostics/texts/server.ts"
 import { eventInternals, type HamurEvent } from "../event.ts"
 
 export const MAX_TIMING_ENTRIES = 20

@@ -1,8 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E6713 } from "./mail/HAMUR_E6713.ts"
-import { HAMUR_E6715 } from "./mail/HAMUR_E6715.ts"
-
-export { HAMUR_E6713, HAMUR_E6715 }
 
 export const DIAGNOSTICS = {
   HAMUR_E6701: {
@@ -80,7 +76,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6713: {
     title: "@hamur/mail has no transport in this run",
-    message: HAMUR_E6713,
+    message: "@hamur/mail has no mail.transport in this run",
     cause: "The run has no `mail.transport` and is not one that falls back to `outbox`.",
     fix: "Set `mail.transport`.",
   },
@@ -91,7 +87,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6715: {
     title: "mail.dkim.privateKey is not a PKCS #8 RSA key",
-    message: HAMUR_E6715,
+    message: "mail.dkim.privateKey must be a PKCS #8 RSA private key in PEM",
     cause: "The key of `mail.dkim` is not a PEM that holds a PKCS #8 RSA private key.",
     fix: "Give a PKCS #8 RSA private key in PEM.",
   },

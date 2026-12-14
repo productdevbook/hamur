@@ -1,9 +1,7 @@
-import { HAMUR_E2421 } from "../../shared/diagnostics/server/HAMUR_E2421.ts"
+import { HAMUR_E2421, HAMUR_W2038, HAMUR_W2039 } from "../../shared/diagnostics/texts/server.ts"
 import type { Logger } from "../../log/index.ts"
 import type { ReadonlySpan, SpanAttributes, SpanAttributeValue, SpanExporter } from "./trace.ts"
 import { DiagnosticError, diagnostic } from "../../shared/diagnostic-link.ts"
-import { HAMUR_W2038 } from "../../shared/diagnostics/server/HAMUR_W2038.ts"
-import { HAMUR_W2039 } from "../../shared/diagnostics/server/HAMUR_W2039.ts"
 
 export const OTLP_BATCH = 512
 export const OTLP_TIMEOUT = 10_000

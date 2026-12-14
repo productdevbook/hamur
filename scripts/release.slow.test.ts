@@ -96,7 +96,7 @@ test("every export and bin of the published hamur points at a file that exists",
   expect(pkg.version).toBe(version)
   const targets = [...strings(pkg.exports), ...strings(pkg.bin)]
   expect(targets.length).toBeGreaterThan(10)
-  for (const target of targets) expect(existsSync(join(dir, target)), target).toBe(true)
+  for (const target of targets) expect(existsSync(join(dir, target.replace(/\/\*(?:\.\w+)?$/, ""))), target).toBe(true)
   expect(pkg.bin).toEqual({ hamur: "./bin/hamur.ts" })
 })
 
@@ -104,9 +104,10 @@ test("Bun and an app's build resolve a published script to its source, Node to t
   for (const dir of publishDirs) {
     const name = basename(dir)
     for (const [key, value] of Object.entries((manifest(name).exports ?? {}) as Record<string, unknown>)) {
-      if (typeof value === "string") continue
+      if (typeof value === "string" || key.endsWith("/*")) continue
       const { types, node, ...source } = value as Record<string, string>
-      expect(types, `${name} ${key}`).toStartWith("./dist/types/")
+      if (key.startsWith("./diagnostics/")) expect(types, `${name} ${key}`).toBe(source.default)
+      else expect(types, `${name} ${key}`).toStartWith("./dist/types/")
       expect(node, `${name} ${key}`).toStartWith("./dist/")
       expect(Object.keys(source), `${name} ${key}`).toEqual(["bun", "hamur-source", "default"])
       expect(new Set(Object.values(source)).size, `${name} ${key}`).toBe(1)
@@ -114,6 +115,46 @@ test("Bun and an app's build resolve a published script to its source, Node to t
       expect(existsSync(join(dir, source.default!)), `${name} ${key}`).toBe(true)
     }
   }
+})
+
+test("the text modules of a code are exported as patterns that read source, with one Node bundle for each block", async () => {
+  const dir = publishDirs.find((path) => basename(path) === "hamur")!
+  const patterns = Object.entries(manifest("hamur").exports as Record<string, Record<string, string>>).filter(
+    ([key]) => key.startsWith("./diagnostics/") && key.endsWith("/*"),
+  )
+  expect(patterns.length).toBeGreaterThan(20)
+  for (const [key, value] of patterns) {
+    const block = key.slice("./diagnostics/".length, -"/*".length)
+    const folder = join(dir, "src/shared/diagnostics", block)
+    const codes = readdirSync(folder)
+      .map((file) => basename(file, ".ts"))
+      .sort()
+    expect(codes.length, key).toBeGreaterThan(0)
+    expect(value, key).toEqual({
+      types: `./src/shared/diagnostics/${block}/*.ts`,
+      bun: `./src/shared/diagnostics/${block}/*.ts`,
+      "hamur-source": `./src/shared/diagnostics/${block}/*.ts`,
+      node: `./dist/diagnostics/${block}.js`,
+      default: `./src/shared/diagnostics/${block}/*.ts`,
+    })
+    expect(Object.keys(await import(join(dir, value.node!))).sort(), key).toEqual(codes)
+  }
+  expect(readdirSync(join(dir, "dist/diagnostics")).length).toBe(patterns.length)
+  expect(existsSync(join(dir, "dist/src/shared/diagnostics/server/HAMUR_E2004.js"))).toBe(false)
+})
+
+test("a text module that a published declaration names has its declaration", () => {
+  const dir = publishDirs.find((path) => basename(path) === "hamur")!
+  const types = join(dir, "dist/types")
+  const missing: string[] = []
+  for (const name of readdirSync(types, { recursive: true }) as string[]) {
+    if (!name.endsWith(".d.ts")) continue
+    const text = readFileSync(join(types, name), "utf8")
+    for (const [, path] of text.matchAll(/from "(\.[^"]*\/HAMUR_[EW]\d{4})(?:\.ts)?"/g)) {
+      if (!existsSync(resolve(types, dirname(name), `${path}.d.ts`))) missing.push(`${name} ${path}`)
+    }
+  }
+  expect(missing).toEqual([])
 })
 
 test("every relative import of a published source file names a file the package holds", () => {
@@ -426,7 +467,7 @@ test("every export of every published package has its declaration file", () => {
   for (const dir of publishDirs) {
     const exportsMap = manifest(basename(dir)).exports as Record<string, string | { types?: string }>
     for (const [key, value] of Object.entries(exportsMap)) {
-      const types = typeof value === "string" ? undefined : value.types
+      const types = typeof value === "string" || key.endsWith("/*") ? undefined : value.types
       if (types) expect(existsSync(join(dir, types)), `${basename(dir)} ${key}`).toBe(true)
     }
   }

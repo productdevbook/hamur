@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2195 } from "../../shared/diagnostics/server/HAMUR_E2195.ts"
+import { HAMUR_E2195 } from "../../shared/diagnostics/texts/server.ts"
 
 const NEWLINE = 10
 const encoder = new TextEncoder()

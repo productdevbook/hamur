@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2448 } from "../shared/diagnostics/server/HAMUR_E2448.ts"
-import { HAMUR_E2449 } from "../shared/diagnostics/server/HAMUR_E2449.ts"
+import { HAMUR_E2448, HAMUR_E2449 } from "../shared/diagnostics/texts/server.ts"
 import { createError } from "../app/error.ts"
 import { toRecord } from "../shared/entries.ts"
 import { checkedStatus } from "../shared/status.ts"

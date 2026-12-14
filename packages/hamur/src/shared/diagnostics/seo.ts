@@ -1,12 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E6418 } from "./seo/HAMUR_E6418.ts"
-import { HAMUR_E6417 } from "./seo/HAMUR_E6417.ts"
-import { HAMUR_E6416 } from "./seo/HAMUR_E6416.ts"
-import { HAMUR_E6415 } from "./seo/HAMUR_E6415.ts"
-import { HAMUR_E6414 } from "./seo/HAMUR_E6414.ts"
-import { HAMUR_W6412 } from "./seo/HAMUR_W6412.ts"
-
-export { HAMUR_W6412, HAMUR_E6414, HAMUR_E6415, HAMUR_E6416, HAMUR_E6417, HAMUR_E6418 }
 
 export const DIAGNOSTICS = {
   HAMUR_E6401: {
@@ -74,7 +66,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W6412: {
     title: "/llms.txt renders many pages per refresh",
-    message: HAMUR_W6412,
+    message: "/llms.txt renders {pages} pages per refresh; seo.llms.exclude narrows the list",
     cause: "`/llms.txt` renders many pages each time it refreshes.",
     fix: "Narrow the list with `seo.llms.exclude`.",
   },
@@ -86,31 +78,31 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6414: {
     title: "useSchemaOrg runs without @hamur/seo",
-    message: HAMUR_E6414,
+    message: 'useSchemaOrg() needs the "@hamur/seo" module in modules',
     cause: "`useSchemaOrg` is called in an app where `@hamur/seo` is not in `modules`.",
     fix: "Add `@hamur/seo` to `modules`.",
   },
   HAMUR_E6415: {
     title: "useSchemaOrg is called outside an app",
-    message: HAMUR_E6415,
+    message: "useSchemaOrg() must be called inside a Hamur app",
     cause: "`useSchemaOrg` is called where no app is running.",
     fix: "Call it in a page, a layout or a plugin.",
   },
   HAMUR_E6416: {
     title: "A shareLinks url is not absolute",
-    message: HAMUR_E6416,
+    message: "shareLinks: url must be absolute (got {shown})",
     cause: "The `url` given to `shareLinks` is not an `http:` or `https:` URL.",
     fix: "Pass an absolute URL.",
   },
   HAMUR_E6417: {
     title: "A shareLinks mastodon is not a host name",
-    message: HAMUR_E6417,
+    message: 'shareLinks: mastodon must be a host name such as "mastodon.social" (got {shown})',
     cause: "The `mastodon` given to `shareLinks` is not a host name.",
     fix: "Pass the host of your instance.",
   },
   HAMUR_E6418: {
     title: "A sitemap source did not answer an array of entries",
-    message: HAMUR_E6418,
+    message: "sitemap source {path} answered a value that is not an array of entries",
     cause: "A route in `seo.sitemap.sources` answered something that is not an array of sitemap entries.",
     fix: "Return an array of entries.",
   },

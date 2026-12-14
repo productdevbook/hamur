@@ -1,7 +1,5 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
-import { HAMUR_E2178 } from "../../../shared/diagnostics/server/HAMUR_E2178.ts"
-import { HAMUR_E2179 } from "../../../shared/diagnostics/server/HAMUR_E2179.ts"
+import { HAMUR_E2172, HAMUR_E2178, HAMUR_E2179 } from "../../../shared/diagnostics/texts/server.ts"
 import { Database } from "bun:sqlite"
 import { mkdirSync } from "node:fs"
 import { dirname, resolve } from "node:path"

@@ -25,7 +25,7 @@
     "./server": "./src/server/index.ts",
     "./server/http": "./src/server/http/index.ts",
     "./server/internal": "./src/server/internal.ts",
-    "./diagnostics/*": "./src/shared/diagnostics/*.ts",
+    "./diagnostics/*": "./src/shared/diagnostics/entries/*.ts",
     "./diagnostics/index": null,
     "./diagnostics/row": null,
     "./diagnostics/client/*": null,

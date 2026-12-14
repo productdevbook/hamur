@@ -53,6 +53,11 @@ each package. Add a module by its URL too: `hamur module add` looks for it on np
   prints the list's counts. A listed throw has one of three reasons: `fault` (a bug in Hamur itself, never the app's doing),
   `protocol` (the error of a protocol with its own form, such as a GraphQL or MCP error), `rethrow` (an error from the app's code
   passed on as it is). No other reason is accepted.
+  A package that writes a code at run time imports its text from a module of its own, `hamur/diagnostics/<block>/<code>`; that module is
+  generated from the code's row, so write the row first, then run `bun scripts/check-diagnostics.ts --write`. A file of
+  `packages/hamur/src/server/` imports the codes it writes from one module of the block, `shared/diagnostics/texts/<block>`, so the
+  server build loads one file in place of one for each code; no other file imports it. A module that a release has published is
+  listed in `scripts/diagnostic-text-exports.json` and stays.
 - **English only** in code, messages and docs.
 - **Name only what a reader can open:** code, a docs page, a published standard with its section, or an issue as `owner/repo#N`.
 

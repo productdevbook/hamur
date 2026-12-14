@@ -8,16 +8,18 @@ import { createNonce, requestNonce } from "./csp.ts"
 import { markNonce } from "../shared/prerender.ts"
 import { openAPIUIPage, openAPIUIPolicy, type OpenAPIUIProvider } from "./openapi-ui.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_W2029 } from "../shared/diagnostics/server/HAMUR_W2029.ts"
-import { HAMUR_W2030 } from "../shared/diagnostics/server/HAMUR_W2030.ts"
-import { HAMUR_E2105 } from "../shared/diagnostics/server/HAMUR_E2105.ts"
-import { HAMUR_E2359 } from "../shared/diagnostics/server/HAMUR_E2359.ts"
-import { HAMUR_E2360 } from "../shared/diagnostics/server/HAMUR_E2360.ts"
-import { HAMUR_E2361 } from "../shared/diagnostics/server/HAMUR_E2361.ts"
-import { HAMUR_E2362 } from "../shared/diagnostics/server/HAMUR_E2362.ts"
-import { HAMUR_E2363 } from "../shared/diagnostics/server/HAMUR_E2363.ts"
-import { HAMUR_E2364 } from "../shared/diagnostics/server/HAMUR_E2364.ts"
-import { HAMUR_W2031 } from "../shared/diagnostics/server/HAMUR_W2031.ts"
+import {
+  HAMUR_W2029,
+  HAMUR_W2030,
+  HAMUR_E2105,
+  HAMUR_E2359,
+  HAMUR_E2360,
+  HAMUR_E2361,
+  HAMUR_E2362,
+  HAMUR_E2363,
+  HAMUR_E2364,
+  HAMUR_W2031,
+} from "../shared/diagnostics/texts/server.ts"
 import { authzModules } from "./authz/define.ts"
 
 /** The resolved form of `server.openapi.ui`. */

@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2394 } from "../shared/diagnostics/server/HAMUR_E2394.ts"
+import { HAMUR_E2394 } from "../shared/diagnostics/texts/server.ts"
 import type { HamurRuntimeConfig } from "../app/registry.ts"
 import type { HamurError } from "../app/error.ts"
 import type { Hooks } from "../hooks/index.ts"

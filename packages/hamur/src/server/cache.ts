@@ -1,20 +1,22 @@
-import { HAMUR_E2385 } from "../shared/diagnostics/server/HAMUR_E2385.ts"
-import { HAMUR_E2386 } from "../shared/diagnostics/server/HAMUR_E2386.ts"
-import { HAMUR_E2387 } from "../shared/diagnostics/server/HAMUR_E2387.ts"
-import { HAMUR_E2388 } from "../shared/diagnostics/server/HAMUR_E2388.ts"
-import { HAMUR_E2456 } from "../shared/diagnostics/server/HAMUR_E2456.ts"
-import { HAMUR_E2389 } from "../shared/diagnostics/server/HAMUR_E2389.ts"
-import { HAMUR_E2390 } from "../shared/diagnostics/server/HAMUR_E2390.ts"
-import { HAMUR_E2391 } from "../shared/diagnostics/server/HAMUR_E2391.ts"
-import { HAMUR_E2392 } from "../shared/diagnostics/server/HAMUR_E2392.ts"
-import { HAMUR_E2393 } from "../shared/diagnostics/server/HAMUR_E2393.ts"
-import { HAMUR_E2394 } from "../shared/diagnostics/server/HAMUR_E2394.ts"
-import { HAMUR_E2395 } from "../shared/diagnostics/server/HAMUR_E2395.ts"
-import { HAMUR_E2396 } from "../shared/diagnostics/server/HAMUR_E2396.ts"
-import { HAMUR_E2397 } from "../shared/diagnostics/server/HAMUR_E2397.ts"
-import { HAMUR_E2398 } from "../shared/diagnostics/server/HAMUR_E2398.ts"
-import { HAMUR_E2399 } from "../shared/diagnostics/server/HAMUR_E2399.ts"
-import { HAMUR_E2401 } from "../shared/diagnostics/server/HAMUR_E2401.ts"
+import {
+  HAMUR_E2385,
+  HAMUR_E2386,
+  HAMUR_E2387,
+  HAMUR_E2388,
+  HAMUR_E2456,
+  HAMUR_E2389,
+  HAMUR_E2390,
+  HAMUR_E2391,
+  HAMUR_E2392,
+  HAMUR_E2393,
+  HAMUR_E2394,
+  HAMUR_E2395,
+  HAMUR_E2396,
+  HAMUR_E2397,
+  HAMUR_E2398,
+  HAMUR_E2399,
+  HAMUR_E2401,
+} from "../shared/diagnostics/texts/server.ts"
 import { createError } from "../app/error.ts"
 import { stringify } from "../shared/serialize.ts"
 import { matchesETag } from "../shared/static.ts"
