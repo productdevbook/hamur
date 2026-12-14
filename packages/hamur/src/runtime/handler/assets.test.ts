@@ -7,6 +7,7 @@ import {
   islandAssets,
   islandModules,
   islandPayloadKeys,
+  islandPluginJs,
   islandPluginsOf,
   routeAssets,
   routeRoots,
@@ -112,6 +113,25 @@ test("an island page names its islands, the chunk graph module, the islands' app
     "#shop-chunk/island-app": "/_hamur/island-app.js",
     "#shop-chunk/swap": "/_hamur/swap.js",
   })
+})
+
+test("an island page names the chunks of the island plugins it lists, and none of a plugin it does not list", () => {
+  const islands = {
+    ...manifest.islands!,
+    plugins: [
+      { file: "app/plugins/count.ts", payload: [], js: ["/_hamur/plugin.js"] },
+      { file: "app/plugins/side.ts", payload: [], js: ["/_hamur/side.js"], keys: [] },
+    ],
+  }
+  const table = chunkTable(
+    { ...manifest, islands },
+    islandPluginJs(islands, ["app/plugins/count.ts"]),
+    tableIslandKeys(["islands/vue/Card"], false),
+    "shop",
+  )
+  expect(table!["#shop-chunk/plugin01"]).toBe("/_hamur/plugin.js")
+  expect(table!["#shop-chunk/side0001"]).toBeUndefined()
+  expect(table!["#shop-chunk/islands/vue/Card"]).toBe("/_hamur/card.js")
 })
 
 test("a build without chunk keys or islands writes no table", () => {
