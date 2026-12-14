@@ -7,5 +7,7 @@ export default {
     "/api/**": { headers: { "x-hamur-smoke": "api" } },
     "/news": { isr: 60, cache: { tags: ["news"] } },
     "/old": { redirect: { to: "/about", status: 308 } },
+    "/mirror/**": { rewrite: "/**" },
+    "/extp/**": { proxy: "https://example.com/docs/**" },
   },
 }

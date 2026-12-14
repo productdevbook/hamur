@@ -15,7 +15,7 @@ import {
   type RouteRule,
   type RuleEntry,
 } from "../shared/route-rules.ts"
-import { HAMUR_E2484 } from "../shared/diagnostics/server/HAMUR_E2484.ts"
+import { HAMUR_E2485 } from "../shared/diagnostics/server/HAMUR_E2485.ts"
 import { staticCandidates } from "../shared/static.ts"
 import type { HamurContext } from "./context.ts"
 import { doorTable } from "./functions.ts"
@@ -86,9 +86,9 @@ export async function holdsDraftMode(metafile: Bun.BuildMetafile, rootDir: strin
   )
   if (!reached) return false
   for (const [path, output] of outputs) {
-    if (!holdsInput(output.inputs, (input) => input.endsWith("HAMUR_E2484.ts"))) continue
+    if (!holdsInput(output.inputs, (input) => input.endsWith("HAMUR_E2485.ts"))) continue
     const file = resolve(outdir, path)
-    if (!existsSync(file) || (await Bun.file(file).text()).includes(HAMUR_E2484.message)) return true
+    if (!existsSync(file) || (await Bun.file(file).text()).includes(HAMUR_E2485.message)) return true
   }
   return false
 }

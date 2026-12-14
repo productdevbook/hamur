@@ -332,7 +332,7 @@ describe("route rule redirects at build time", () => {
     })
   }
 
-  test("_redirects files get the target as the server sends it (// collapsed, ** kept after its own path) and Vercel config.json has no redirect route", async () => {
+  test("_redirects files and Vercel config.json get the target as the server sends it (// collapsed, ** kept after its own path); a literal target stays with the Vercel function", async () => {
     const rules = {
       "/docs/**": { redirect: "//docs.example.com/**" },
       "/home": { redirect: "//evil.com" },
@@ -344,7 +344,10 @@ describe("route rule redirects at build time", () => {
         routes: Array<{ headers?: { location?: string } }>
       }
     ).routes
-    expect(routes.filter((route) => route.headers?.location)).toEqual([])
+    expect(routes.flatMap((route) => route.headers?.location ?? []).sort()).toEqual([
+      "/docs.example.com/$1",
+      "https://new.example/$1",
+    ])
     const netlify = await buildWith("netlify", rules)
     const redirects = await Bun.file(join(netlify.root, "dist/_redirects")).text()
     expect(redirects).toContain("/docs/* /docs.example.com/:splat 307")

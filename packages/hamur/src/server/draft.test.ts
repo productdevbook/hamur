@@ -128,7 +128,7 @@ describe("useDraftMode cookie", () => {
     await readDraftMode(event, BUILD)
     for (const maxAge of [0, -1, 1.5, Number.NaN, Infinity])
       expect(() => useDraftMode(event).enable({ maxAge })).toThrow(
-        "HAMUR_E2482 useDraftMode maxAge must be a positive whole number of seconds",
+        "HAMUR_E2483 useDraftMode maxAge must be a positive whole number of seconds",
       )
   })
 
@@ -151,13 +151,13 @@ describe("useDraftMode cookie", () => {
     const event = request(pair)
     await readDraftMode(event, BUILD)
     expect(useDraftMode(event).enabled).toBe(false)
-    expect(() => useDraftMode(event).enable()).toThrow("HAMUR_E2483 useDraftMode needs HAMUR_KEY; run hamur create-key")
+    expect(() => useDraftMode(event).enable()).toThrow("HAMUR_E2484 useDraftMode needs HAMUR_KEY; run hamur create-key")
     expect(event.response.headers.getSetCookie()).toEqual([])
   })
 
   test("enable() on an event the app handler did not serve throws", () => {
     expect(() => useDraftMode(request()).enable()).toThrow(
-      "HAMUR_E2484 useDraftMode needs the event of a request the app handler serves",
+      "HAMUR_E2485 useDraftMode needs the event of a request the app handler serves",
     )
   })
 

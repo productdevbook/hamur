@@ -13,11 +13,12 @@ import {
   WRANGLER_DEPLOY,
 } from "./cloudflare-output.ts"
 import { copyPublicBelowBase, projectName } from "./output.ts"
-import { vercelRoutes } from "./vercel-output.ts"
+import { vercelEntries, vercelRoutes } from "./vercel-output.ts"
+import { cdnRules } from "./cdn-rules.ts"
 import { finalizeStatic, warnStatic } from "./static.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
-/** `.vercel/output/` with `config.json` (`version: 3`, the header and redirect routes) and `static/`, no function. */
+/** `.vercel/output/` with `config.json` (`version: 3`, the header and redirect routes, then the rewrite and proxy routes a Vercel route carries) and `static/`, no function. */
 export async function finalizeVercelStatic(hamur: HamurContext): Promise<void> {
   const out = join(hamur.options.rootDir, ".vercel/output")
   await rm(out, { recursive: true, force: true })
@@ -26,7 +27,10 @@ export async function finalizeVercelStatic(hamur: HamurContext): Promise<void> {
     join(out, "config.json"),
     `${JSON.stringify({ version: 3, routes: vercelRoutes(hamur, new Map(), true) }, null, 2)}\n`,
   )
-  await warnStatic(hamur)
+  const proxied = cdnRules(hamur, "vercel", vercelEntries).flatMap(({ key, kind }) =>
+    kind === "proxy" ? [key.key] : [],
+  )
+  await warnStatic(hamur, new Set(proxied))
   buildLogger("hamur").info("Vercel output directory: .vercel/output (deploy with: vercel deploy --prebuilt)")
 }
 

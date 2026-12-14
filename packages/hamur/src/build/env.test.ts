@@ -187,6 +187,29 @@ test("a reference under app fails, since it is bundled into the client", async (
   })
 })
 
+test("env() joined into a route rule's redirect or proxy target loads; an undeclared one, or one joined into another string, fails", async () => {
+  await withEnvApp(async (root) => {
+    const good = options(root, {
+      routeRules: {
+        "/docs/**": { proxy: `${env("API_BASE")}/docs/**` },
+        "/install": [{ redirect: { to: `${env("API_BASE")}/install.sh`, status: 302 } }],
+      },
+    })
+    const state = await loadEnv(good, { SHOW_DEBUG: "on" })
+    expect(envRefErrors(good, state.declarations)).toEqual([])
+    const bad = options(root, {
+      routeRules: { "/x": { redirect: `${env("NOPE")}/x` } },
+      app: { head: { title: `Docs at ${env("API_BASE")}` } },
+    })
+    expect(envRefErrors(bad, state.declarations)).toEqual([
+      expect.stringContaining('routeRules["/x"].redirect reads env "NOPE", which app/env.ts does not declare'),
+      expect.stringContaining(
+        `app.head.title reads env "API_BASE", which is joined into a string; only a route rule's redirect or proxy target starts with one`,
+      ),
+    ])
+  })
+})
+
 test("private references outside public, and public ones inside, load; envRefErrors lists nothing", async () => {
   await withEnvApp(async (root) => {
     const config = options(root, {

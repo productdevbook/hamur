@@ -1,4 +1,4 @@
 export const HAMUR_E2483 = {
   code: "HAMUR_E2483",
-  message: "useDraftMode needs HAMUR_KEY; run hamur create-key",
+  message: "useDraftMode maxAge must be a positive whole number of seconds (got {got})",
 } as const

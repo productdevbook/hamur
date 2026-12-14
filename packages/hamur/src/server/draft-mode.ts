@@ -1,7 +1,7 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2482 } from "../shared/diagnostics/server/HAMUR_E2482.ts"
 import { HAMUR_E2483 } from "../shared/diagnostics/server/HAMUR_E2483.ts"
 import { HAMUR_E2484 } from "../shared/diagnostics/server/HAMUR_E2484.ts"
+import { HAMUR_E2485 } from "../shared/diagnostics/server/HAMUR_E2485.ts"
 import { deleteCookie, setCookie } from "./cookie.ts"
 import type { CookieOptions } from "../shared/cookie.ts"
 import { peekAppKey } from "./crypto/app-key.ts"
@@ -42,7 +42,7 @@ function stateOf(event: HamurEvent | undefined): DraftState | undefined {
 function lifetime(options: DraftModeOptions | undefined): number {
   const maxAge = options?.maxAge ?? DRAFT_MAX_AGE
   if (!Number.isInteger(maxAge) || maxAge <= 0 || maxAge > 999_999_999)
-    throw new DiagnosticError(HAMUR_E2482, { got: String(maxAge) })
+    throw new DiagnosticError(HAMUR_E2483, { got: String(maxAge) })
   return maxAge
 }
 
@@ -58,9 +58,9 @@ export function useDraftMode(event: HamurEvent): DraftMode {
     },
     enable(given) {
       const maxAge = lifetime(given)
-      if (!peekAppKey()) throw new DiagnosticError(HAMUR_E2483, {})
+      if (!peekAppKey()) throw new DiagnosticError(HAMUR_E2484, {})
       const state = stateOf(event)
-      if (!state) throw new DiagnosticError(HAMUR_E2484, {})
+      if (!state) throw new DiagnosticError(HAMUR_E2485, {})
       const options = { ...attributes(state), maxAge }
       setCookie(event, DRAFT_COOKIE, `${state.buildId}.${Math.floor(Date.now() / 1000)}.${maxAge}`, {
         ...options,

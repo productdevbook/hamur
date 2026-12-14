@@ -741,11 +741,17 @@ const SCHEME = /^[A-Za-z][A-Za-z\d+.-]*:/
 const PROTOCOL_RELATIVE = /^(?:[\\/]{2}|\\)/
 
 /**
- * `**` in a redirect, rewrite or proxy target becomes what `**` matched in the pattern that set that rule (refused when `**` follows the
- * host, `assertWildcardHost`), and each `:name` that rule's param (`fillTarget`); a redirect then goes through `redirectTarget`, a
- * rewrite through `rewriteTarget`.
+ * `env` first fills a leading `{env:NAME}` of a redirect or proxy target. `**` in a redirect, rewrite or proxy target becomes what
+ * `**` matched in the pattern that set that rule (refused when `**` follows the host, `assertWildcardHost`), and each `:name` that
+ * rule's param (`fillTarget`); a redirect then goes through `redirectTarget`, a rewrite through `rewriteTarget`.
  */
-export function ruleTarget(to: string, { matches }: RouteRuleMatch, key: "redirect" | "proxy" | "rewrite"): string {
+export function ruleTarget(
+  given: string,
+  { matches }: RouteRuleMatch,
+  key: "redirect" | "proxy" | "rewrite",
+  env: (to: string) => string = (to) => to,
+): string {
+  const to = env(given)
   const owner = [...matches].reverse().find((entry) => entry.rule[key] !== undefined)
   const rest = owner?.rest ?? ""
   const params = owner?.params ?? {}
@@ -760,11 +766,15 @@ export function ruleTarget(to: string, { matches }: RouteRuleMatch, key: "redire
 }
 
 /** The redirect a matched rule answers, its target filled as `ruleTarget` fills it and carrying the request's `search` as `keepsQuery` says. */
-export function ruleRedirect(matched: RouteRuleMatch, search: string): { to: string; status: number } | undefined {
+export function ruleRedirect(
+  matched: RouteRuleMatch,
+  search: string,
+  env?: (to: string) => string,
+): { to: string; status: number } | undefined {
   const { redirect } = matched.rule
   if (!redirect) return undefined
   const { to, status = 307 } = typeof redirect === "string" ? { to: redirect } : redirect
-  const location = ruleTarget(to, matched, "redirect")
+  const location = ruleTarget(to, matched, "redirect", env)
   return { to: location.includes("?") || !keepsQuery(to) ? location : `${location}${search}`, status }
 }
 
