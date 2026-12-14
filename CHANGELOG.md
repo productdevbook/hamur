@@ -67,6 +67,7 @@ Unchanged, and still the versions to install with it: @hamur/alpine 0.0.6, @hamu
 ### 🐞 Bug Fixes
 
 - **hamur**:
+  - Prerender a cloudflare app that imports cloudflare:workers - in [#466](https://github.com/productdevbook/hamur/pull/466) ([9cb5ee0](https://github.com/productdevbook/hamur/commit/9cb5ee0ae76664092f0eb8c93cb2a698948006a2))
   - Keep the transport table and response status checks out of the production client - in [#463](https://github.com/productdevbook/hamur/pull/463) ([b009b4e](https://github.com/productdevbook/hamur/commit/b009b4ef5d808a6be04a1d43542994cedc3d0b58))
   - Content pages with trailing slashes, and the error in layouts - in [#449](https://github.com/productdevbook/hamur/pull/449) ([4d014ec](https://github.com/productdevbook/hamur/commit/4d014ece92240fd3bc8361cb59c3462a5104bec7))
   - Keep sideEffects in published packages, run islands in dev, and wake visible islands without a box - in [#451](https://github.com/productdevbook/hamur/pull/451) ([edb4705](https://github.com/productdevbook/hamur/commit/edb47054387485f3367cf141e2fd6ff4790c7274))
