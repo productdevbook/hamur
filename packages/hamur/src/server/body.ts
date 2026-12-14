@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2426 } from "../shared/diagnostics/server/HAMUR_E2426.ts"
+import { HAMUR_E2409 } from "../shared/diagnostics/server/HAMUR_E2409.ts"
 import { createError, isHamurError } from "../app/error.ts"
 import { formToObject } from "../app/form.ts"
 import { toRecord } from "../shared/entries.ts"
@@ -19,8 +22,7 @@ export function declaresMore(event: HamurEvent, limit: number): boolean {
 
 /** `limit` becomes the body limit of every later read through the event; a `content-length` above it fails at once with 413. */
 export function assertBodySize(event: HamurEvent, limit: number): void {
-  if (!Number.isInteger(limit) || limit < 1)
-    throw new TypeError(`assertBodySize limit must be a positive integer of bytes (got ${limit})`)
+  if (!Number.isInteger(limit) || limit < 1) throw new DiagnosticError(HAMUR_E2426, { got: limit })
   eventInternals(event).maxBodySize = limit
   if (declaresMore(event, limit)) throw tooLarge()
 }
@@ -245,7 +247,7 @@ export async function validated(value: unknown, validate: Validate, event?: Hamu
   }
   const standard = (validate as StandardSchemaV1 | undefined)?.["~standard"]
   if (!standard || typeof standard.validate !== "function")
-    throw new TypeError("validate must be a Standard Schema or a function")
+    throw new DiagnosticError(HAMUR_E2409, { subject: "validate", or: " or a function" })
   let result: StandardSchemaV1.Result<unknown>
   try {
     result = await standard.validate(value)

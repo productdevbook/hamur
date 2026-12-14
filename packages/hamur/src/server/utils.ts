@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2448 } from "../shared/diagnostics/server/HAMUR_E2448.ts"
+import { HAMUR_E2449 } from "../shared/diagnostics/server/HAMUR_E2449.ts"
 import { createError } from "../app/error.ts"
 import { toRecord } from "../shared/entries.ts"
 import { checkedStatus } from "../shared/status.ts"
@@ -69,8 +72,7 @@ export function sendRedirect(
   options: number | { status?: number; external?: boolean } = 302,
 ): Response {
   const { status = 302, external = false } = typeof options === "number" ? { status: options } : options
-  if (!Number.isInteger(status) || status < 300 || status > 399)
-    throw new RangeError(`Invalid redirect status ${status}`)
+  if (!Number.isInteger(status) || status < 300 || status > 399) throw new DiagnosticError(HAMUR_E2448, { status })
   const target = appTarget(to, external)
   if (!external && isExternal(target, getRequestURL(event).origin)) {
     event.log
@@ -95,8 +97,7 @@ export function getRequestIP(event: HamurEvent, options?: RequestIPOptions): str
   assertStaticRead(event, "the client address")
   options ??= eventInternals(event).requestIP ?? {}
   const { trustedHops = 1 } = options
-  if (!Number.isInteger(trustedHops) || trustedHops < 1 || trustedHops > 10)
-    throw new TypeError("trustedHops must be an integer from 1 to 10")
+  if (!Number.isInteger(trustedHops) || trustedHops < 1 || trustedHops > 10) throw new DiagnosticError(HAMUR_E2449, {})
   if (options.xForwardedFor) {
     const entries = (requestHeaders(event.request).get("x-forwarded-for") ?? "")
       .split(",")

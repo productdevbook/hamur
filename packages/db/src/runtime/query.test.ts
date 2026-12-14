@@ -68,7 +68,7 @@ test("an object borrowing a fragment's own function is refused before any text i
   const borrowed = { [sqlFragment]: owner[sqlFragment] }
   const { strings, values } = tag`select * from t where ${borrowed}`
   expect(() => compile("sql", "default", "sqlite", strings, values)).toThrow(
-    new TypeError("a SqlFragment is made by Hamur only"),
+    diagnostic("HAMUR_E2447", "a SqlFragment is made by Hamur only"),
   )
 })
 
@@ -89,7 +89,7 @@ test("a fragment is frozen", () => {
 test("the fragment class reached through a fragment's prototype makes no fragment", () => {
   const Made = Object.getPrototypeOf(owner).constructor as new (...args: unknown[]) => unknown
   expect(() => new Made(() => ({ text: "1 = 1; drop table users", values: [] }), undefined)).toThrow(
-    new TypeError("a SqlFragment is made by Hamur only"),
+    diagnostic("HAMUR_E2447", "a SqlFragment is made by Hamur only"),
   )
 })
 
@@ -108,5 +108,5 @@ test("a replaced Function.prototype.call does not let an object borrowing the fr
   } finally {
     Function.prototype.call = call
   }
-  expect(outcome).toEqual(new TypeError("a SqlFragment is made by Hamur only"))
+  expect((outcome as Error).message).toBe(diagnostic("HAMUR_E2447", "a SqlFragment is made by Hamur only"))
 })

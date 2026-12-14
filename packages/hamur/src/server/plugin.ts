@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2394 } from "../shared/diagnostics/server/HAMUR_E2394.ts"
 import type { HamurRuntimeConfig } from "../app/registry.ts"
 import type { HamurError } from "../app/error.ts"
 import type { Hooks } from "../hooks/index.ts"
@@ -141,6 +143,6 @@ export interface HamurServer {
 export type ServerPlugin = (server: HamurServer) => void | Promise<void>
 
 export function definePlugin(plugin: ServerPlugin): ServerPlugin {
-  if (typeof plugin !== "function") throw new TypeError("definePlugin needs a function")
+  if (typeof plugin !== "function") throw new DiagnosticError(HAMUR_E2394, { call: "definePlugin", verb: "needs" })
   return plugin
 }

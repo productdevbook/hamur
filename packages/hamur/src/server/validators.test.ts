@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { describe, expect, test } from "bun:test"
 import { createEvent } from "./event.ts"
 import { handleCacheHeaders } from "./validators.ts"
@@ -68,14 +69,17 @@ describe("handleCacheHeaders", () => {
 
   test("an unquoted etag throws with the exact message", () => {
     expect(() => handleCacheHeaders(event(), { etag: "v1" })).toThrow(
-      new TypeError('handleCacheHeaders etag must be quoted, such as "v1" or W/"v1" (got v1)'),
+      diagnostic("HAMUR_E2450", 'handleCacheHeaders etag must be quoted, such as "v1" or W/"v1" (got v1)'),
     )
     expect(() => handleCacheHeaders(event(), { etag: "W/v1" })).toThrow("(got W/v1)")
   })
 
   test("a modifiedTime that is no date throws with the exact message", () => {
     expect(() => handleCacheHeaders(event(), { modifiedTime: "soon" })).toThrow(
-      new TypeError("handleCacheHeaders modifiedTime must be a Date, a timestamp or a date string (got soon)"),
+      diagnostic(
+        "HAMUR_E2451",
+        "handleCacheHeaders modifiedTime must be a Date, a timestamp or a date string (got soon)",
+      ),
     )
   })
 })
