@@ -619,12 +619,11 @@ test(
 )
 
 test(
-  "a minified split build renders a CommonJS module that reassigns what it required from a package another chunk imports",
+  "a minified split server runs a CommonJS module in its own chunk that reassigns what it required from a package the entry imports",
   async () => {
     const { app } = await built(
       {
-        "app/pages/index.ts": `import { version } from "react";\nexport default () => "<p>" + version + "</p>";`,
-        "app/pages/about.ts": `import { version } from "react";\nimport wrapped from "wrapper";\nexport default () => "<p>" + version + " " + wrapped() + "</p>";`,
+        "/api/wrapped": `import { version } from "react";\nexport default async () => {\n  const { default: wrapped } = await import("wrapper");\n  return new Response(version + " " + wrapped());\n};`,
         "node_modules/react/package.json": JSON.stringify({ name: "react", version: "19.0.0", main: "index.js" }),
         "node_modules/react/index.js": `"use strict";\nif (process.env.NODE_ENV === "production") module.exports = require("./prod.js");\nelse module.exports = require("./dev.js");\n`,
         "node_modules/react/prod.js": `"use strict";\nvar version = "19.0.0";\nexports.version = version;\n`,
@@ -636,11 +635,8 @@ test(
     )
     const served = await serveOutput(app.root, "node")
     servers.push(served)
-    const response = await fetch(`${served.origin}/about`)
-    expect([response.status, await response.text()]).toEqual([
-      200,
-      expect.stringContaining("<p>19.0.0 true 19.0.0</p>"),
-    ])
+    const response = await fetch(`${served.origin}/api/wrapped`)
+    expect([response.status, await response.text()]).toEqual([200, "19.0.0 true 19.0.0"])
   },
   LOAD_TIMEOUT,
 )

@@ -21,7 +21,7 @@ import {
   MODULE_PRELOAD_ERROR,
   stableChunks,
   withGraph,
-  splitBuildMinify,
+  withoutIdentifiers,
   writeChunkGraph,
   type RenderImports,
 } from "./chunks.ts"
@@ -272,7 +272,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   config.plugins = [...(config.plugins ?? []).map(checked), preprocessorGuard(), loaderGuard(hamur), queryGuard(hamur)]
   if (config.modulePreload !== false) throw new Error(MODULE_PRELOAD_ERROR)
   const output = await runBuild(
-    once ? config : { ...config, minify: splitBuildMinify(config.minify) },
+    once ? config : { ...config, minify: withoutIdentifiers(config.minify) },
     "client",
     hamur,
     "client/bun-build",

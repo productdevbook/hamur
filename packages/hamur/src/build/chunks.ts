@@ -396,13 +396,10 @@ export function minifiesIdentifiers(minify: Minify): boolean {
   return minify === true || (typeof minify === "object" && minify.identifiers === true)
 }
 
-/**
- * `minify` of the split build when `stableChunks` minifies each file after it: without identifier renaming, and without the syntax pass,
- * which over the whole build turns a reassigned `let x = require("react")` into an assignment to the binding a chunk imports (Bun 1.4.5).
- */
-export function splitBuildMinify(minify: Minify): Minify {
-  if (!minifiesIdentifiers(minify)) return minify
-  return { ...(typeof minify === "object" ? minify : { whitespace: true }), syntax: false, identifiers: false }
+/** `minify` without identifier renaming, which `stableChunks` does one file at a time. */
+export function withoutIdentifiers(minify: Minify): Minify {
+  if (minify === true) return { whitespace: true, syntax: true, identifiers: false }
+  return typeof minify === "object" ? { ...minify, identifiers: false } : minify
 }
 
 interface SourceMapFile {

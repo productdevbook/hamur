@@ -83,7 +83,7 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
     splitting: target !== "browser" || !!branched,
     // Workers resolve "workerd" and "worker" before "browser", which UI libraries map to their client builds
     ...(conditions.length ? { conditions } : {}),
-    // No syntax pass: Bun 1.4.5 turns a reassigned `let x = require("react")` into an assignment to the binding a chunk imports, a TypeError at run time
+    // No syntax pass: Bun 1.4.5 turns a reassigned `let x = require("react")` into an assignment to the binding a server chunk imports, a TypeError at run time
     minify: options.build.minify ? { whitespace: true, syntax: false, identifiers: false, keepNames: true } : false,
     naming: {
       entry: branched ? "[dir]/[name].mjs" : "index.mjs",
