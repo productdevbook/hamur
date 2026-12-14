@@ -1,0 +1,88 @@
+/*
+ * ImageCompare: one photo in two layers, the Before one greyed, a white line at the position and a
+ * round grip on it. The Root stays unclipped so the grip shows whole at either end; the layers
+ * round their own corners.
+ */
+.image-compare {
+  width: min(400px, 100vw - 48px);
+  aspect-ratio: 3 / 2;
+  cursor: ew-resize;
+}
+.image-compare[data-orientation='vertical'] {
+  cursor: ns-resize;
+}
+.image-compare[data-disabled] {
+  cursor: default;
+  opacity: 0.6;
+}
+.image-compare-layer {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.image-compare-layer img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+.image-compare-before img {
+  filter: grayscale(1) contrast(0.85) brightness(1.05);
+}
+.image-compare-label {
+  position: absolute;
+  top: 10px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: oklch(0% 0 0deg / 55%);
+  color: oklch(100% 0 0deg);
+  font-size: 12px;
+  font-weight: 500;
+}
+.image-compare-before .image-compare-label {
+  inset-inline-start: 10px;
+}
+.image-compare-after .image-compare-label {
+  inset-inline-end: 10px;
+}
+.image-compare-divider {
+  width: 2px;
+  background: oklch(100% 0 0deg);
+  box-shadow: 0 0 4px oklch(0% 0 0deg / 40%);
+}
+.image-compare-divider[data-orientation='vertical'] {
+  width: auto;
+  height: 2px;
+}
+.image-compare-handle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: oklch(100% 0 0deg);
+  box-shadow: 0 1px 6px oklch(0% 0 0deg / 35%);
+}
+.image-compare-handle::before,
+.image-compare-handle::after {
+  position: absolute;
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-block: 5px solid transparent;
+  translate: 0 -50%;
+  content: '';
+}
+.image-compare-handle::before {
+  left: 8px;
+  border-inline-end: 6px solid oklch(30% 0 0deg);
+}
+.image-compare-handle::after {
+  right: 8px;
+  border-inline-start: 6px solid oklch(30% 0 0deg);
+}
+.image-compare-handle:has(:focus-visible) {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}

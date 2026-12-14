@@ -874,6 +874,18 @@ in the status region. A File Upload inside the Root is found through `file-uploa
 `file-upload` registers its roots in, so its files are sent and cleared with the text.
 `test/primitive/prompt-input.test.ts` covers it.
 
+## Image Compare
+
+`image-compare` exports `imageComparePrimitive` (Root, Before, After, Divider, Handle and the
+Handle's range `input` slot), its tags, `getImageCompareRootValue` and `imageCompareTree`. The
+Root is the press surface: a mouse or a pen moves the divider at the press and drags it, keeping the
+offset of a press on the Handle; a touch drags only once it moves along the axis and moves the
+divider when a tap lifts; `pointercancel` commits nothing; a press on interactive content inside a
+layer is left to it. `moveOnHover` follows a mouse and commits when it leaves. The input takes the
+keys, writes `aria-controls` to both layers and warns a tick after it binds with no name. The text
+direction is an internal `direction` option the adapters pass. `test/primitive/image-compare.test.ts`
+covers it.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and

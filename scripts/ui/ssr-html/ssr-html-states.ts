@@ -783,6 +783,28 @@ expectedLogs['angle-slider'] = [
       'the Label takes the id its root generates and the root registers its label with the Field link when they bind, which the five do in their effects after hydrating',
   },
 ]
+knownDivergences['image-compare'] = [
+  ...(['id', 'aria-controls'] as const).map((attribute) => ({
+    framework: 'web' as const,
+    attribute,
+    reason:
+      "the web server template renders each part on its own (`renderAttributes`), with no ids for the layers nor the input's `aria-controls` that names them: the layers and the input write them when they upgrade",
+  })),
+  {
+    framework: 'web' as const,
+    attribute: 'aria-label',
+    reason:
+      "the author's `aria-label` stays on `<hamur-image-compare-handle>`, which names its own input with it, as a Slider thumb does",
+  },
+]
+expectedLogs['image-compare'] = [
+  {
+    match: /^input: the upgrade wrote (aria-label|aria-valuetext) again$/,
+    states: () => true,
+    reason:
+      'the Handle names its input with its own `aria-label` when it binds, and the value text is spelled in the runtime locale once hydrated (en-US on the server), as the five do in their effects after hydrating',
+  },
+]
 expectedLogs['color-swatch-picker'] = [
   { match: /-item: the upgrade wrote tabindex again$/, states: () => true, reason: ROVING_STOP },
 ]
@@ -2582,6 +2604,8 @@ export const residues: Record<string, Residue> = {
   'calendar-heatmap': {},
   // An Input with its key description and a Submit with its text (`promptInputTree`).
   'prompt-input': {},
+  // Before and After with text, the Divider and a named Handle (`imageCompareTree`).
+  'image-compare': {},
   // An open panel with a position and a size, every part, and a closed one for its Trigger.
   'floating-panel': {
     fixed: { defaultPosition: { x: 40, y: 30 }, defaultSize: { width: 320, height: 240 } },

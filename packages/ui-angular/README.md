@@ -970,6 +970,14 @@ outputs: a form's own `submit` event has the first one's name, and whether the a
 `onActionError` changes what the Root does, which an always-subscribed output cannot say. `textarea[hamurPromptInputInput]` is a Textarea Autosize with
 `updateHeight()`; it places the key description after itself and points `aria-describedby` at it.
 
+### Image Compare
+
+Not in upstream. `ImageCompare` is the array of Root, Before, After, Divider and Handle, generated
+over dom's `imageComparePrimitive` (`bun scripts/ui/gen-parts.ts image-compare --framework
+angular`; the hooks are `src/image-compare/imageCompareParts.ts`). The Root passes the text
+direction; the Handle appends its `<input type="range">` after its content and moves its
+`aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext` and `tabIndex` onto it.
+
 ### GridList
 
 Not in upstream: `docs/design/log/grid-list.md` and `tests/ui/src/grid-list` are the

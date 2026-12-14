@@ -1,0 +1,261 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/image-compare/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-image-compare",
+          "attributes": [
+            {
+              "name": "orientation",
+              "fieldName": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The axis the divider moves along."
+            },
+            {
+              "name": "step",
+              "fieldName": "step",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The granularity of the value, in percent."
+            },
+            {
+              "name": "large-step",
+              "fieldName": "largeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The percent moved by Page Up/Page Down and Shift + an arrow key."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "move-on-hover",
+              "fieldName": "moveOnHover",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the divider follows a mouse that moves over the comparison."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "default": "50",
+              "description": "The current value; a write changes it with no `valuechange` event. The share in percent of the Before layer that shows, from the start edge."
+            },
+            {
+              "kind": "field",
+              "name": "onValueCommitted",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when a change is committed: on release, per key, per input change."
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": {
+                "text": "\"horizontal\" | \"vertical\""
+              },
+              "default": "\"horizontal\"",
+              "description": "The axis the divider moves along.",
+              "attribute": "orientation",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "step",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The granularity of the value, in percent.",
+              "attribute": "step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "largeStep",
+              "type": {
+                "text": "number"
+              },
+              "default": "10",
+              "description": "The percent moved by Page Up/Page Down and Shift + an arrow key.",
+              "attribute": "large-step",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "moveOnHover",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the divider follows a mouse that moves over the comparison.",
+              "attribute": "move-on-hover",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The locale used by `Intl.NumberFormat` when formatting the value text."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Before",
+          "tagName": "hamur-image-compare-before",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "After",
+          "tagName": "hamur-image-compare-after",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Divider",
+          "tagName": "hamur-image-compare-divider",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Handle",
+          "tagName": "hamur-image-compare-handle",
+          "attributes": [
+            {
+              "name": "aria-valuetext",
+              "fieldName": "aria-valuetext",
+              "type": {
+                "text": "string"
+              },
+              "description": "A string value forwarded to the `aria-valuetext` attribute of the `input`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "aria-valuetext",
+              "type": {
+                "text": "string"
+              },
+              "description": "A string value forwarded to the `aria-valuetext` attribute of the `input`.",
+              "attribute": "aria-valuetext",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "getAriaValueText",
+              "type": {
+                "text": "Function"
+              },
+              "description": "A function which returns a string value for the `aria-valuetext` attribute of the `input`."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-compare",
+          "declaration": {
+            "name": "Root",
+            "module": "src/image-compare/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-compare-before",
+          "declaration": {
+            "name": "Before",
+            "module": "src/image-compare/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-compare-after",
+          "declaration": {
+            "name": "After",
+            "module": "src/image-compare/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-compare-divider",
+          "declaration": {
+            "name": "Divider",
+            "module": "src/image-compare/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-image-compare-handle",
+          "declaration": {
+            "name": "Handle",
+            "module": "src/image-compare/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

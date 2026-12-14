@@ -967,6 +967,17 @@ availability, the history step (`stepPromptInputHistory`, ArrowUp only at the st
 at the end, the draft kept) and its announcements, and the warning for a second File Upload.
 `test/prompt-input.test.ts` covers them.
 
+## Image Compare
+
+`image-compare.ts` holds the decisions of Image Compare, a component upstream does not have: the
+value (`getImageCompareValue`, a percent clamped to 0..100 and rounded to `step`, 50 when not
+finite), the layers' `clip-path` from `--image-compare-position` mirrored right to left, the styles
+of the Root (one grid cell, `touch-action` across the axis), the layers, the Divider and the Handle,
+the keys over Slider's (`getImageCompareKeyDownValue`: Left and Right mirrored in RTL, Down and Page
+Down increasing when vertical), the value under a pointer over Slider's, the value text ("50
+percent", `getAriaValueText` given "50%") and the warning for a Handle with no name.
+`test/image-compare.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

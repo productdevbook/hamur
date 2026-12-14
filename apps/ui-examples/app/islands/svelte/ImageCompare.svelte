@@ -1,0 +1,22 @@
+<script lang="ts">
+  import { ImageCompare } from '@hamur/ui-svelte/image-compare'
+  import photo from '../../assets/image-cropper-photo.jpg'
+  import { play } from './_play'
+</script>
+
+<ImageCompare.Root class="image-compare" {...play('Root')}>
+  <ImageCompare.Before class="image-compare-layer image-compare-before" {...play('Before')}>
+    <img src={photo} alt="The lake photo before editing, in muted grey" />
+    <span class="image-compare-label">Before</span>
+  </ImageCompare.Before>
+  <ImageCompare.After class="image-compare-layer image-compare-after" {...play('After')}>
+    <img src={photo} alt="The lake photo after editing, in full color" />
+    <span class="image-compare-label">After</span>
+  </ImageCompare.After>
+  <ImageCompare.Divider class="image-compare-divider" {...play('Divider')} />
+  <ImageCompare.Handle
+    class="image-compare-handle"
+    aria-label="Photo before and after editing"
+    {...play('Handle')}
+  />
+</ImageCompare.Root>

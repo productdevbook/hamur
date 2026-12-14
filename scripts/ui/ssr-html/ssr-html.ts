@@ -295,13 +295,23 @@ function applyKnown(own: string, reference: string, attribute: string): string {
   const source = reference.split('\n')
   if (mine.length > theirs.length) {
     // An element the framework names where the others write no name: its lines go, the rest must match.
-    const pool = theirs.map((line) => source[line].trim())
+    // A line at the reference's own depth is matched first, so a name that moved to another element is the one that goes.
+    const pool = theirs.map((line) => source[line])
+    const kept = new Set(
+      mine.filter((line) => {
+        const at = pool.indexOf(lines[line])
+        if (at !== -1) pool.splice(at, 1)
+        return at !== -1
+      }),
+    )
+    const loose = pool.map((line) => line.trim())
     const extra = mine.filter((line) => {
-      const at = pool.indexOf(lines[line].trim())
-      if (at !== -1) pool.splice(at, 1)
+      if (kept.has(line)) return false
+      const at = loose.indexOf(lines[line].trim())
+      if (at !== -1) loose.splice(at, 1)
       return at === -1
     })
-    if (pool.length > 0) return own
+    if (loose.length > 0) return own
     const dropped = new Set(extra)
     return lines.filter((_, index) => !dropped.has(index)).join('\n')
   }

@@ -102,6 +102,7 @@ import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { ImageCompare } from '../../src/image-compare'
 import { Tabs } from '../../src/tabs'
 import { TimeField } from '../../src/time-field'
 import { Timer } from '../../src/timer'
@@ -1473,6 +1474,24 @@ export const compositions: Record<string, Composition> = {
           <PromptInput.Input aria-label="Message" defaultValue="Draft" />
           <PromptInput.Submit>Stop</PromptInput.Submit>
         </PromptInput.Root>
+      </>
+    ),
+  },
+  ImageCompare: {
+    covers: ['image-compare'],
+    render: () => (
+      <>
+        <ImageCompare.Root>
+          <ImageCompare.Before>Before</ImageCompare.Before>
+          <ImageCompare.After>After</ImageCompare.After>
+          <ImageCompare.Divider />
+          <ImageCompare.Handle aria-label="Comparison" />
+        </ImageCompare.Root>
+        <ImageCompare.Root defaultValue={25} orientation="vertical" step={0.5}>
+          <ImageCompare.Before>Before</ImageCompare.Before>
+          <ImageCompare.After>After</ImageCompare.After>
+          <ImageCompare.Handle aria-label="Comparison" />
+        </ImageCompare.Root>
       </>
     ),
   },

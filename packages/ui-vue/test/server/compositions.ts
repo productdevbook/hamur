@@ -105,6 +105,7 @@ import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { ImageCompare } from '../../src/image-compare'
 import { TimeField } from '../../src/time-field'
 import { Toast } from '../../src/toast'
 import { Toggle } from '../../src/toggle'
@@ -959,6 +960,22 @@ export const compositions: Composition[] = [
       h(PromptInput.Root, { submitMode: 'mod-enter', status: 'streaming' }, () => [
         h(PromptInput.Input, { 'aria-label': 'Message', defaultValue: 'Draft' }),
         h(PromptInput.Submit, null, () => 'Stop'),
+      ]),
+    ],
+  },
+  {
+    name: 'ImageCompare',
+    render: () => [
+      h(ImageCompare.Root, null, () => [
+        h(ImageCompare.Before, null, () => 'Before'),
+        h(ImageCompare.After, null, () => 'After'),
+        h(ImageCompare.Divider),
+        h(ImageCompare.Handle, { 'aria-label': 'Comparison' }),
+      ]),
+      h(ImageCompare.Root, { defaultValue: 25, orientation: 'vertical', step: 0.5 }, () => [
+        h(ImageCompare.Before, null, () => 'Before'),
+        h(ImageCompare.After, null, () => 'After'),
+        h(ImageCompare.Handle, { 'aria-label': 'Comparison' }),
       ]),
     ],
   },

@@ -376,6 +376,13 @@ export const components: Record<string, string[]> = {
     'GridListItemText',
     'GridListRoot',
   ],
+  'image-compare': [
+    'ImageCompareAfter',
+    'ImageCompareBefore',
+    'ImageCompareDivider',
+    'ImageCompareHandle',
+    'ImageCompareRoot',
+  ],
   'image-cropper': [
     'ImageCropperArea',
     'ImageCropperGrid',

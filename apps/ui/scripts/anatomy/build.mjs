@@ -52,6 +52,7 @@ const anatomy = {
   form: [K.formCover, K.formDrawing],
   'grid-list': [K.gridListCover, K.gridListDrawing],
   hotkeys: [K.hotkeysCover, K.hotkeysDrawing],
+  'image-compare': [K.imageCompareCover, K.imageCompareDrawing],
   'image-cropper': [K.imageCropperCover, K.imageCropperDrawing],
   'infinite-scroll': [K.infiniteScrollCover, K.infiniteScrollDrawing],
   input: [K.inputCover, K.inputDrawing],

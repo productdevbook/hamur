@@ -468,6 +468,7 @@ const COMPONENTS = [
   'calendar-heatmap',
   'prompt-input',
   'prompt-input-input',
+  'image-compare',
 ] as const
 
 /**
@@ -632,6 +633,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'calendar-heatmap',
   'prompt-input',
   'prompt-input-input',
+  'image-compare',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -639,6 +641,7 @@ const WEB_INNER: Record<string, Readonly<Record<string, string>>> = {
   slider: { thumb: 'input' },
   'qr-code': { frame: 'pattern' },
   'angle-slider': { thumb: 'input' },
+  'image-compare': { handle: 'input' },
 }
 
 /** A calendar's inputs and entries: its form value, through the root. */
@@ -1818,6 +1821,27 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { AngleSliderRootProps, AngleSliderRootState, AngleSliderRootChangeEventDetails, AngleSliderRootChangeEventReason, AngleSliderRootCommitEventDetails, AngleSliderRootCommitEventReason } from '../types'",
       "export type { AngleSliderLabelProps, AngleSliderLabelState, AngleSliderControlProps, AngleSliderControlState, AngleSliderIndicatorProps, AngleSliderIndicatorState } from '../types'",
       "export type { AngleSliderMarkerProps, AngleSliderMarkerState, AngleSliderThumbProps, AngleSliderThumbState, AngleSliderValueProps, AngleSliderValueState } from '../types'",
+    ],
+  },
+  'image-compare': {
+    sync: true,
+    hidden: ['input'],
+    before: {
+      from: '../imageCompareParts.svelte',
+      name: 'useImageCompareRootOptions',
+      authored: true,
+    },
+    hooks: {
+      root: { from: '../imageCompareParts.svelte', name: 'useImageCompareRoot' },
+      handle: { from: '../imageCompareParts.svelte', name: 'useImageCompareHandle' },
+      input: { from: '../imageCompareParts.svelte', name: 'useImageCompareInput' },
+    },
+    content: {
+      handle: { from: '../ImageCompareHandleContent.svelte', name: 'ImageCompareHandleContent' },
+    },
+    exports: [
+      "export type { ImageCompareRootProps, ImageCompareRootState, ImageCompareRootChangeEventDetails, ImageCompareRootChangeEventReason, ImageCompareRootCommitEventDetails, ImageCompareRootCommitEventReason } from '../types'",
+      "export type { ImageCompareBeforeProps, ImageCompareBeforeState, ImageCompareAfterProps, ImageCompareAfterState, ImageCompareDividerProps, ImageCompareDividerState, ImageCompareHandleProps, ImageCompareHandleState } from '../types'",
     ],
   },
   rating: {
@@ -7042,6 +7066,76 @@ const ANGULAR_NAMES: Record<
           initial: 'undefined',
           transform: {
             from: '../angleSliderParts',
+            name: 'toTabIndex',
+            input: 'number | string | null | undefined',
+          },
+        },
+      },
+    },
+    input: { skip: true },
+  },
+  'image-compare': {
+    root: {
+      hooks: { from: '../imageCompareParts', name: 'injectImageCompareRoot' },
+      transforms: {
+        value: {
+          from: '../imageCompareParts',
+          name: 'toValue',
+          input: 'unknown',
+          type: 'number | undefined',
+          initial: 'undefined',
+        },
+        defaultValue: {
+          from: '../imageCompareParts',
+          name: 'toDefaultValue',
+          input: 'unknown',
+          type: 'number',
+          initial: '50',
+        },
+        step: { from: '../imageCompareParts', name: 'toStep', input: 'unknown', type: 'number' },
+        largeStep: {
+          from: '../imageCompareParts',
+          name: 'toLargeStep',
+          input: 'unknown',
+          type: 'number',
+        },
+      },
+    },
+    handle: {
+      hooks: { from: '../imageCompareParts', name: 'injectImageCompareHandle' },
+      afterContent: { from: '../imageCompareParts', name: 'appendImageCompareHandleInput' },
+      inputs: {
+        ariaLabel: { type: 'string | undefined', initial: 'undefined', alias: 'aria-label' },
+        ariaLabelledBy: {
+          type: 'string | undefined',
+          initial: 'undefined',
+          alias: 'aria-labelledby',
+        },
+        ariaDescribedBy: {
+          type: 'string | undefined',
+          initial: 'undefined',
+          alias: 'aria-describedby',
+        },
+        ariaValueText: {
+          type: 'string | undefined',
+          initial: 'undefined',
+          alias: 'aria-valuetext',
+        },
+        getAriaValueText: {
+          type: '((formattedValue: string, value: number) => string) | null | undefined',
+          initial: 'undefined',
+          doc: 'Returns the input\'s `aria-valuetext` from the formatted value ("50%") and the value. By default the value is spelled with the long unit ("50 percent").',
+        },
+        inputRef: {
+          type: 'RefInput<HTMLInputElement>',
+          initial: 'undefined',
+          doc: 'Receives the nested input element.',
+        },
+        tabIndex: {
+          type: 'number | undefined',
+          initial: 'undefined',
+          transform: {
+            from: '../imageCompareParts',
             name: 'toTabIndex',
             input: 'number | string | null | undefined',
           },

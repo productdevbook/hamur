@@ -85,6 +85,7 @@ import { JsonTreeView } from '../../src/json-tree-view'
 import { MaskedInput } from '../../src/masked-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
+import { ImageCompare } from '../../src/image-compare'
 import { WeekCalendar } from '../../src/week-calendar'
 import { WeekPicker } from '../../src/week-picker'
 import { CurrencyInput } from '../../src/currency-input'
@@ -2181,6 +2182,22 @@ export const compositions: Record<string, Type<unknown>> = {
       <textarea hamurPromptInputInput aria-label="Message" defaultValue="Draft"></textarea>
       <button hamurPromptInputSubmit>Stop</button>
     </form>
+    <p>after</p>`,
+  ),
+  'image-compare': root(
+    [ImageCompare],
+    `
+    <div hamurImageCompareRoot>
+      <div hamurImageCompareBefore>Before</div>
+      <div hamurImageCompareAfter>After</div>
+      <div hamurImageCompareDivider></div>
+      <div hamurImageCompareHandle aria-label="Comparison"></div>
+    </div>
+    <div hamurImageCompareRoot [defaultValue]="25" orientation="vertical" [step]="0.5">
+      <div hamurImageCompareBefore>Before</div>
+      <div hamurImageCompareAfter>After</div>
+      <div hamurImageCompareHandle aria-label="Comparison"></div>
+    </div>
     <p>after</p>`,
   ),
   'sortable-list': root(

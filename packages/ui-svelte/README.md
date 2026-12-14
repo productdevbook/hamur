@@ -931,6 +931,12 @@ same on the server and on the client.
 (`PromptInputRootContent.svelte`) and the Input the key description after the textarea
 (`PromptInputKeyHint.svelte`).
 
+`image-compare` is not in upstream. Its parts are generated over dom's `imageComparePrimitive`
+(`bun scripts/ui/gen-parts.ts image-compare --framework svelte`), with the hooks in
+`src/image-compare/imageCompareParts.svelte.ts`: the Root passes the text direction, and the Handle
+renders its `<input type="range">` after its children (`ImageCompareHandleContent.svelte`) with the
+Handle's `aria-*` names, `getAriaValueText` and `inputRef` moved onto it.
+
 `data-table` is not in upstream; the spec is `docs/design/log/data-table.md` and the neutral suite
 `tests/ui/src/data-table/`. Its parts are generated over dom's `dataTablePrimitive`
 (`bun scripts/ui/gen-parts.ts data-table --framework svelte`) in `src/data-table/parts/`, one instance
