@@ -10,7 +10,7 @@ import { basicAuthProblems, functionRuleIgnored, ipRestrictionProblems, rateLimi
 import { rewriteTarget } from "../shared/url.ts"
 import { nodeHandlerProblems } from "./node-handler-routes.ts"
 import { logIgnoredSocketOptions, logUnreadSockets, socketRoutes, type SocketRoute } from "./socket-routes.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { dbQueue, platformQueue } from "../build/tasks.ts"
 import { moduleInstalled } from "../kit/module.ts"
 import { builtInName, driverLabel, isStorageMount, mountLayers } from "../storage/built-in.ts"
@@ -74,6 +74,8 @@ export function overlayLayers(mount: StorageMount, label = ""): Array<StorageMou
 }
 
 /** The build error for `argon2id` on a preset other than bun. */
+const bareText = (error: unknown): string => (error instanceof DiagnosticError ? error.text : (error as Error).message)
+
 export function passwordHashProblem(algorithm: string, preset: string): string | undefined {
   if (algorithm !== "argon2id" || checksOf(preset).password === "bun") return undefined
   return `server.passwordHash.algorithm "argon2id" runs on the bun preset only (Bun.password); this build is for ${JSON.stringify(preset)}`
@@ -230,21 +232,21 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
       try {
         ruleRedirectTarget(String(to))
       } catch (error) {
-        problems.push(`Route rule "${pattern}" redirect: ${(error as Error).message}`)
+        problems.push(`Route rule "${pattern}" redirect: ${bareText(error)}`)
       }
     }
     if (typeof rule.rewrite === "string") {
       try {
         rewriteTarget(rule.rewrite)
       } catch (error) {
-        problems.push(`Route rule "${pattern}" rewrite: ${(error as Error).message}`)
+        problems.push(`Route rule "${pattern}" rewrite: ${bareText(error)}`)
       }
     }
     if (rule.proxy === undefined) continue
     try {
       ruleProxyTarget(String(rule.proxy))
     } catch (error) {
-      problems.push(`Route rule "${pattern}" proxy: ${(error as Error).message}`)
+      problems.push(`Route rule "${pattern}" proxy: ${bareText(error)}`)
     }
   }
   problems.push(...ipRestrictionProblems(hamur, preset.name))

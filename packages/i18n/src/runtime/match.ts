@@ -1,3 +1,8 @@
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E5845 } from "hamur/diagnostics/i18n/HAMUR_E5845"
+import { HAMUR_E5848 } from "hamur/diagnostics/i18n/HAMUR_E5848"
+import { HAMUR_E5849 } from "hamur/diagnostics/i18n/HAMUR_E5849"
+
 export type MixedPart = string | { param: string; optional?: true }
 
 export type Segment =
@@ -291,14 +296,14 @@ export function createMatcher(table: RouteTable): Matcher {
     buildPath(name, code, params = {}) {
       const segments = parsed.get(`${name}\0${code}`)
       if (!segments) {
-        if (!table.routes[name]) throw new Error(`i18n: no route named "${name}"`)
-        throw new Error(`i18n: route "${name}" has no path in "${code}"`)
+        if (!table.routes[name]) throw new DiagnosticError(HAMUR_E5845, { name })
+        throw new DiagnosticError(HAMUR_E5848, { name, code })
       }
       const value = (param: string): string | string[] | undefined => params[param]
       const required = (param: string): string => {
         const given = value(param)
         const text = Array.isArray(given) ? given.join("/") : given
-        if (text === undefined || text === "") throw new Error(`i18n: route "${name}" needs the param "${param}"`)
+        if (text === undefined || text === "") throw new DiagnosticError(HAMUR_E5849, { name, param })
         return text
       }
       const out: string[] = []

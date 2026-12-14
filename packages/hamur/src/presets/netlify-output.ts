@@ -6,7 +6,7 @@ import { hasCopiedServerAssets } from "../build/server-assets.ts"
 import { buildLogger } from "../log/index.ts"
 import { checkPlatformServed, rateLimitInMemory, warnPlatformLimits } from "./access-rules.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { everyRouteRule } from "../shared/route-rules.ts"
 import { publicExclusions } from "./pages-routes.ts"
 import { serverBranches, branchRoutes, copyPublicBelowBase } from "./output.ts"
@@ -25,8 +25,9 @@ export async function writeNetlifyConfig(hamur: HamurContext): Promise<void> {
       .json()
       .catch(() => undefined)
     if (!isPlainObject(parsed))
-      throw new Error(
-        `${relative(hamur.options.rootDir, path)} is not a JSON object; fix or remove it so the build can add its images settings`,
+      throw new DiagnosticError(
+        "HAMUR_E2143",
+        diagnostic("HAMUR_E2143", { path: relative(hamur.options.rootDir, path) }),
       )
     existing = parsed
   }

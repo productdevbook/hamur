@@ -66,7 +66,7 @@ describe("events and results", () => {
 
   test("an event without Records[0].cf.request is refused", () => {
     expect(() => toRequest({})).toThrow(
-      "Unsupported Lambda@Edge event: expected a CloudFront origin-request event with Records[0].cf.request",
+      "HAMUR_E2152 Unsupported Lambda@Edge event: expected a CloudFront origin-request event with Records[0].cf.request",
     )
   })
 

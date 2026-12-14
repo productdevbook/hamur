@@ -6,6 +6,8 @@ import { useSiteConfig, type HamurEvent } from "hamur/server"
 import type { OgTemplateContext } from "../template.ts"
 import { renderOgComponent } from "./component.ts"
 import type { OgRouteTemplate } from "./route.ts"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E6117 } from "hamur/diagnostics/og-image/HAMUR_E6117"
 
 /** A template of `#hamur/og-image/templates` as the route calls it; a component renders through the adapter for `request.page`. */
 export async function loadTemplate(
@@ -16,10 +18,7 @@ export async function loadTemplate(
   const { default: template } = await templates[name]!()
   if (!config.components.includes(name)) return template as OgRouteTemplate
   const render = renderComponent
-  if (!render)
-    throw new Error(
-      `og-image: the adapter's server entry exports no renderComponent, which the component template "${name}" needs`,
-    )
+  if (!render) throw new DiagnosticError(HAMUR_E6117, { name })
   return (props) => renderOgComponent(render, template, props, { ...request, baseURL: config.baseURL })
 }
 

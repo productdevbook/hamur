@@ -107,6 +107,10 @@ test("names, paths and options of a kit call are checked", async () => {
   expect(await inModule(() => kit.addPublicAssets({ dir: ".", baseURL: "/x" }))).toBe("HAMUR_E1279")
   expect(await inModule(() => kit.addAdapter({ name: "react", from: "/react.js" }))).toBe("HAMUR_E1280")
   expect(await inModule(() => kit.addRouteMiddleware({ path: "/a.ts" } as never))).toBe("HAMUR_E1281")
+  expect(await inModule(() => void kit.addAppPlugin({ src: "/p.ts", mode: "server", islands: {} }))).toBe("HAMUR_E1367")
+  expect(await inModule(() => void kit.addAppPlugin({ src: "/p.ts", islands: { links: 1 } as never }))).toBe(
+    "HAMUR_E1279",
+  )
   const anonymous = await createApp(page)
   apps.push(anonymous)
   expect(

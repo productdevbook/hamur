@@ -87,7 +87,12 @@ export function setupQuery(
   if (api.rest) setupRest(config, hamur)
   else addServer(createResolver(import.meta.url).resolve(doorOf(preset, hamur.options.dev)))
   const devLoad = hamur.options.dev ? createResolver(import.meta.url).resolve("../runtime/dev-client.ts") : undefined
-  addAppPlugin({ src: createResolver(import.meta.url).resolve("../runtime/page-plugin.ts"), mode: "all" })
+  const r = createResolver(import.meta.url)
+  addAppPlugin({
+    src: r.resolve("../runtime/page-plugin.ts"),
+    mode: "all",
+    islands: { files: [r.resolve("../runtime/page-source.ts")] },
+  })
   addTemplate({
     filename: "content/client",
     getContents: async () => {

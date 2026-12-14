@@ -37,7 +37,11 @@ import {
 import { parse } from "../shared/serialize.ts"
 import type { AppHandler } from "./bun.ts"
 import { postPurge, purgeSecret } from "./cdn-purge.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2154 } from "../shared/diagnostics/server/HAMUR_E2154.ts"
+import { HAMUR_E2155 } from "../shared/diagnostics/server/HAMUR_E2155.ts"
+import { HAMUR_E2156 } from "../shared/diagnostics/server/HAMUR_E2156.ts"
+import { HAMUR_E2157 } from "../shared/diagnostics/server/HAMUR_E2157.ts"
 import { HAMUR_W2041 } from "../shared/diagnostics/server/HAMUR_W2041.ts"
 
 type PlatformHook = "cloudflare:scheduled" | "cloudflare:queue" | "cloudflare:email" | "cloudflare:tail"
@@ -295,7 +299,7 @@ const presenceInObject: PresenceSource = (topic, member, push, end) => {
 
 function socketPair(): [client: WorkersSocket, server: WorkersSocket] {
   const Pair = (globalThis as unknown as { WebSocketPair?: new () => Record<0 | 1, WorkersSocket> }).WebSocketPair
-  if (!Pair) throw new Error("WebSocketPair is not defined: cloudflare WebSockets run in workerd only")
+  if (!Pair) throw new DiagnosticError(HAMUR_E2154, {})
   const pair = new Pair()
   return [pair[0], pair[1]]
 }
@@ -311,11 +315,8 @@ const platformSocket = (socket: WorkersSocket, binding: SocketBinding): Platform
 })
 
 /** Workerd lets only the request that accepted a socket send on it, so a stateless Worker has no topics. */
-export const WORKER_TOPICS_ERROR =
-  'WebSocket topics need cloudflare.websocket: "durable": a Worker cannot send to a socket that another request accepted'
-
 const refuseTopics = (): never => {
-  throw new Error(WORKER_TOPICS_ERROR)
+  throw new DiagnosticError(HAMUR_E2155, {})
 }
 
 /** A `"worker"` socket: `subscribe`, `peer.publish` and `publish` throw, and unsubscribing holds nothing to leave. */
@@ -449,9 +450,7 @@ function objectSocket(
     ...platformSocket(ws, binding),
     saveTopics(topics) {
       if (!writeAttachment(ws, { ...whole, topics: [...topics] }, warned)) {
-        throw new RangeError(
-          `WebSocket peer state of ${whole.route} is above Cloudflare's 2048-byte socket attachment; subscribe to fewer topics`,
-        )
+        throw new DiagnosticError(HAMUR_E2156, { route: whole.route })
       }
     },
   }
@@ -906,7 +905,7 @@ export default function serve(handler: WorkersHandler, options: CloudflareEntryO
       await handler.ready(env)
       if (batch.queue !== options.taskQueue?.name) {
         if (!hasHook(handler.hooks, "cloudflare:queue"))
-          throw new Error(`queue ${JSON.stringify(batch.queue)} has no cloudflare:queue hook`)
+          throw new DiagnosticError(HAMUR_E2157, { queue: JSON.stringify(batch.queue) })
         emit("cloudflare:queue", { batch, env, context: ctx }, ctx, true)
         return
       }

@@ -8,7 +8,7 @@ import { buildFixture } from "./utils/app.ts"
 const FIXTURE = join(import.meta.dir, "fixtures/migrate-next-in")
 const EXPECTED = join(import.meta.dir, "fixtures/migrate-next-report.md")
 const OUT = join(import.meta.dir, "fixtures/migrate-next-out")
-const SUMMARY = "hamur migrate next: 30 uses in 9 files: 6 same, 18 manual, 6 none"
+const SUMMARY = "hamur migrate next: 32 uses in 10 files: 7 same, 19 manual, 6 none"
 const made: string[] = []
 
 async function copy(fixture = FIXTURE): Promise<string> {
@@ -72,7 +72,7 @@ test("--write on a copy of migrate-next-in gives tests/fixtures/migrate-next-out
   const { code, out, err } = await hamur("migrate", "next", dir, "--write")
   expect(err).toEqual([])
   expect(code).toBe(0)
-  expect(out).toEqual([SUMMARY, "Rewrote 7 files, moved 4; 18 uses are left to do (hamur-migration.md)"])
+  expect(out).toEqual([SUMMARY, "Rewrote 9 files, moved 5; 18 uses are left to do (hamur-migration.md)"])
   const written = await contents(dir)
   expect(written).toEqual(await contents(OUT))
   expect(written["middleware.ts"]).toBe((await contents(FIXTURE))["middleware.ts"]!)
@@ -153,11 +153,11 @@ test("--write --dry-run prints a unified diff and writes nothing", async () => {
       '+export { loadPostsId } from "./pages/posts/[id].ts";',
     ]),
   )
-  expect(out.slice(-2)).toEqual([`would ${SUMMARY}`, "would rewrite 7 files, move 4; 18 uses are left to do"])
+  expect(out.slice(-2)).toEqual([`would ${SUMMARY}`, "would rewrite 9 files, move 5; 18 uses are left to do"])
   expect(await contents(dir, true)).toEqual(before)
 })
 
-test("the migrated copy builds, /posts/1 shows its loader data, and Next's notFound and redirect answer 404 and 308", async () => {
+test("the migrated copy builds, /posts shows data its page calls with useAsyncData, /posts/1 shows its loader data, and Next's notFound and redirect answer 404 and 308", async () => {
   const app = await buildFixture("migrate-next-in", {
     framework: "react",
     prepare: async (root) => {
@@ -169,6 +169,9 @@ test("the migrated copy builds, /posts/1 shows its loader data, and Next's notFo
     },
   })
   try {
+    const list = await app.fetch("/posts", { headers: { accept: "text/html" } })
+    expect(list.status).toBe(200)
+    expect(await list.text()).toContain("First post, listed by getServerSideProps")
     const page = await app.fetch("/posts/1", { headers: { accept: "text/html" } })
     expect(page.status).toBe(200)
     expect(await page.text()).toContain("Post 1, read by getServerSideProps")

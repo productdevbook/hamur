@@ -251,6 +251,12 @@ export function setupRoutes(options: ResolvedI18nOptions, hamur: HamurContext): 
         server: [...new Set(hamur.serverRoutes.map((route) => route.path))],
       }),
   })
+  const pluginFile = addAppPlugin({
+    src: r.resolve("../runtime/plugin.ts"),
+    mode: "all",
+    payload: ["i18n", "i18nCatalog"],
+    islands: { files: [r.resolve("../adapters/bind.ts")], links: options.localizeLinks },
+  })
   addTemplate({
     filename: "i18n/options",
     getContents: () =>
@@ -266,9 +272,9 @@ export function setupRoutes(options: ResolvedI18nOptions, hamur: HamurContext): 
         localizeLinks: options.localizeLinks,
         syntax: options.syntax,
         baseURL: hamur.options.app.baseURL.endsWith("/") ? hamur.options.app.baseURL : `${hamur.options.app.baseURL}/`,
+        pluginFile,
       }),
   })
-  addAppPlugin({ src: r.resolve("../runtime/plugin.ts"), mode: "all", payload: ["i18n", "i18nCatalog"] })
   addRouteMiddleware({ path: r.resolve("../runtime/middleware.ts"), global: true })
   if (options.detect.redirect !== "root" || options.strategy === "no_prefix") return
   const { preset, routeRules, prerender } = hamur.options

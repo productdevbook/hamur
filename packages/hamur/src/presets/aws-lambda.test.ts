@@ -4,7 +4,8 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
-import { fromResponse, toRequest, type LambdaEvent, type LambdaResult } from "./aws-lambda.ts"
+import serve, { fromResponse, toRequest, type LambdaEvent, type LambdaResult } from "./aws-lambda.ts"
+import type { AppHandler } from "./bun.ts"
 import { getPreset, selectPreset } from "./index.ts"
 import restV1 from "./aws-lambda-events/rest-v1.json"
 import httpV2 from "./aws-lambda-events/http-v2.json"
@@ -70,7 +71,13 @@ describe("events and results", () => {
   })
 
   test("an unknown event shape is refused", () => {
-    expect(() => toRequest({} as LambdaEvent)).toThrow("Unsupported Lambda event")
+    expect(() => toRequest({} as LambdaEvent)).toThrow("HAMUR_E2152 Unsupported Lambda event")
+  })
+
+  test("streaming without the awslambda global is refused with its code", () => {
+    expect(() => serve({} as AppHandler, { awsLambda: { streaming: true } })).toThrow(
+      "HAMUR_E2153 awsLambda.streaming needs the awslambda global",
+    )
   })
 
   test("v2 answers cookies, v1 answers multiValueHeaders['set-cookie']", async () => {

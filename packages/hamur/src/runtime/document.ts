@@ -75,6 +75,9 @@ function attributes(
     .join("")
 }
 
+// The client's scripts never hold back the stylesheets, fonts and images of the first paint.
+const LOW_PRIORITY = ' fetchpriority="low"'
+
 const styleText = (css: string) => css.replace(/<\/(style)/gi, "<\\/$1")
 
 export function assetTags(
@@ -94,7 +97,7 @@ export function assetTags(
       : `<style data-hamur-href="${escapeHtml(url)}"${extra}${nonceAttr(nonce)}>${styleText(text)}</style>`
   }
   return [
-    ...(bare ? [] : once([entry, ...js])).map((url) => link("modulepreload", url)),
+    ...(bare ? [] : once([entry, ...js])).map((url) => link("modulepreload", url, LOW_PRIORITY)),
     ...once(css).map((url) => sheet(url)),
     ...once(routeCss).map((url) => sheet(url, " data-hamur-css")),
   ]
@@ -403,7 +406,7 @@ export function embeddedPayload<P extends Record<string, unknown>>(
 
 export function entryScript(entry: string, nonce?: string, subresources: Subresources = {}): string {
   return entry
-    ? `<script type="module" src="${escapeHtml(entry)}"${attributes(undefined, entry, nonce, subresources)}></script>`
+    ? `<script type="module" src="${escapeHtml(entry)}"${attributes(undefined, entry, nonce, subresources)}${LOW_PRIORITY}></script>`
     : ""
 }
 

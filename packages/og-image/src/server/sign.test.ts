@@ -27,4 +27,6 @@ test("the secret is read from HAMUR_OG_SECRET and must be set and 32 characters 
   expect(() => ogSecret({ HAMUR_OG_SECRET: "short" })).toThrow(
     "og-image: HAMUR_OG_SECRET must be at least 32 characters",
   )
+  expect(() => ogSecret({})).toThrow(expect.objectContaining({ code: "HAMUR_E6120" }))
+  expect(() => ogSecret({ HAMUR_OG_SECRET: "short" })).toThrow(expect.objectContaining({ code: "HAMUR_E6121" }))
 })

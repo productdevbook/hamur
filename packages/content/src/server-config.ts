@@ -2,6 +2,8 @@ import type { ContentLoader } from "./types.ts"
 
 export { defineCollection, defineContentConfig, defineLiveCollection, defineTransformer } from "./define.ts"
 export { image } from "./image.ts"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E5386 } from "hamur/diagnostics/content/HAMUR_E5386"
 
 /** The server never runs a build-time loader: these keep `content.config.ts` importable there without the build's Node modules. */
 const buildOnly = (name: string): ContentLoader => ({
@@ -18,7 +20,7 @@ export const fromComponent = (path: string) => ({
     version: 1,
     vendor: "hamur",
     validate() {
-      throw new Error(`fromComponent: ${path} is read only through content.config.ts at build`)
+      throw new DiagnosticError(HAMUR_E5386, { path })
     },
   },
 })

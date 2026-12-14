@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { globsIntersect } from "./cloudflare-output.ts"
 
 /** Cloudflare Pages allows this many `include` and `exclude` rules together in `_routes.json`, each at most `ROUTE_LENGTH` characters. */
@@ -26,8 +27,14 @@ const underDirectory = (rule: string, directory: string) => rule.startsWith(`${d
 function checkLength(side: "include" | "exclude", rules: string[]): void {
   for (const rule of rules) {
     if (rule.length > ROUTE_LENGTH)
-      throw new Error(
-        `cloudflarePages.routes.${side} entry ${JSON.stringify(rule)} is ${rule.length} characters; Cloudflare allows ${ROUTE_LENGTH}`,
+      throw new DiagnosticError(
+        "HAMUR_E2145",
+        diagnostic("HAMUR_E2145", {
+          side,
+          rule: JSON.stringify(rule),
+          length: rule.length,
+          limit: ROUTE_LENGTH,
+        }),
       )
   }
 }
@@ -63,16 +70,22 @@ export function pagesRoutes({ files, home = "/", needed, kept = needed, guarded,
   if (given?.exclude) {
     for (const rule of given.exclude) {
       if (reaches(kept, rule))
-        throw new Error(
-          `cloudflarePages.routes.exclude entry ${JSON.stringify(rule)} excludes paths that route rules need the worker for; Pages would serve them without it; narrow the entry`,
+        throw new DiagnosticError(
+          "HAMUR_E2147",
+          diagnostic("HAMUR_E2147", {
+            problem: `exclude entry ${JSON.stringify(rule)} excludes paths that route rules need the worker for; Pages would serve them without it; narrow the entry`,
+          }),
         )
     }
   }
   if (given?.include) {
     for (const pattern of needed === true || guarded ? ["/*"] : needed.filter((one) => !one.startsWith("!"))) {
       if (!given.include.some((rule) => globCovers(rule, pattern))) {
-        throw new Error(
-          `cloudflarePages.routes.include does not cover ${JSON.stringify(pattern)}, which route rules need the worker for; Pages would serve it without the worker; add an entry that covers it`,
+        throw new DiagnosticError(
+          "HAMUR_E2147",
+          diagnostic("HAMUR_E2147", {
+            problem: `include does not cover ${JSON.stringify(pattern)}, which route rules need the worker for; Pages would serve it without the worker; add an entry that covers it`,
+          }),
         )
       }
     }
@@ -83,8 +96,9 @@ export function pagesRoutes({ files, home = "/", needed, kept = needed, guarded,
     checkLength("exclude", given.exclude ?? [])
     const exclude = given.exclude ?? computed()
     if (include.length + exclude.length > ROUTES_LIMIT) {
-      throw new Error(
-        `cloudflarePages.routes has ${include.length + exclude.length} rules; Cloudflare allows ${ROUTES_LIMIT} include and exclude rules together`,
+      throw new DiagnosticError(
+        "HAMUR_E2146",
+        diagnostic("HAMUR_E2146", { count: include.length + exclude.length, limit: ROUTES_LIMIT }),
       )
     }
     return { include, exclude, warnings }

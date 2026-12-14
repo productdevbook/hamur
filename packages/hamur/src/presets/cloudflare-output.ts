@@ -129,7 +129,7 @@ export function compatibilityDate(own: Record<string, unknown>): string {
   const given = own.compatibility_date
   if (given === undefined) return COMPATIBILITY_DATE
   if (typeof given !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(given))
-    throw new Error(`compatibility_date ${JSON.stringify(given)} in wrangler.json is not a YYYY-MM-DD date`)
+    throw new DiagnosticError("HAMUR_E2132", diagnostic("HAMUR_E2132", { given: JSON.stringify(given) }))
   if (given >= COMPATIBILITY_DATE) return given
   buildLogger("hamur").warn(
     diagnostic("HAMUR_W2058", diagnostic("HAMUR_W2058", { given, minimum: COMPATIBILITY_DATE })),
@@ -168,16 +168,19 @@ function taskQueue(
     Record<string, unknown> | undefined
   const produced = declared !== undefined
   if (declared && declared.queue !== queue.name) {
-    throw new Error(
-      `tasks.queue.name is ${JSON.stringify(queue.name)}, but the app's wrangler config sends the ${binding} producer to queue ${JSON.stringify(declared.queue)}; set tasks.queue.name to the same queue, or remove that producer`,
+    throw new DiagnosticError(
+      "HAMUR_E2133",
+      diagnostic("HAMUR_E2133", {
+        name: JSON.stringify(queue.name),
+        binding,
+        declared: JSON.stringify(declared.queue),
+      }),
     )
   }
   if (!produced) {
     const taken = bindingKey(own, binding)
     if (taken)
-      throw new Error(
-        `tasks.queue.binding ${JSON.stringify(binding)} is already the ${taken} binding of the app's wrangler config; set tasks.queue.binding to another name`,
-      )
+      throw new DiagnosticError("HAMUR_E2134", diagnostic("HAMUR_E2134", { binding: JSON.stringify(binding), taken }))
   }
   const consumed = consumers.some((consumer) => isRecord(consumer) && consumer.queue === queue.name)
   return {
@@ -229,14 +232,10 @@ export function durableObjects(
     )
     const binding = durableBinding(name)
     if (!bound && (bindingKey(own, binding) || added.some((entry) => entry.name === binding))) {
-      throw new Error(
-        `defineServer exports ${JSON.stringify(name)} needs the binding ${binding}, which the app's wrangler config uses for another binding; bind the class in durable_objects yourself`,
-      )
+      throw new DiagnosticError("HAMUR_E2135", diagnostic("HAMUR_E2135", { name: JSON.stringify(name), binding }))
     }
     if (!migrates(own, name)) {
-      throw new Error(
-        `defineServer exports ${JSON.stringify(name)} is a Durable Object with no migration in the app's wrangler config; add { "tag": "<tag>", "new_sqlite_classes": [${JSON.stringify(name)}] } to migrations`,
-      )
+      throw new DiagnosticError("HAMUR_E2136", diagnostic("HAMUR_E2136", { name: JSON.stringify(name) }))
     }
     if (!bound) added.push({ name: binding, class_name: name })
   }
@@ -325,8 +324,9 @@ export function socketObjectConfig(own: Record<string, unknown>): {
       entry.script_name === undefined,
   )
   if (!bound && bindingKey(own, SOCKET_BINDING))
-    throw new Error(
-      `the binding ${SOCKET_BINDING} of the ${SOCKET_CLASS} object is taken by the app's wrangler config; rename the app's binding`,
+    throw new DiagnosticError(
+      "HAMUR_E2137",
+      diagnostic("HAMUR_E2137", { binding: SOCKET_BINDING, class: SOCKET_CLASS }),
     )
   const durable_objects = {
     ...section,
@@ -335,8 +335,9 @@ export function socketObjectConfig(own: Record<string, unknown>): {
   if (own.migrations === undefined || (Array.isArray(own.migrations) && !own.migrations.length))
     return { durable_objects, migrations: [{ tag: SOCKET_MIGRATION, new_sqlite_classes: [SOCKET_CLASS] }] }
   if (!migrates(own, SOCKET_CLASS)) {
-    throw new Error(
-      `the ${SOCKET_CLASS} object has no migration in the app's wrangler config, which declares its own; add { "tag": "${SOCKET_MIGRATION}", "new_sqlite_classes": ["${SOCKET_CLASS}"] } to migrations in its deploy order`,
+    throw new DiagnosticError(
+      "HAMUR_E2138",
+      diagnostic("HAMUR_E2138", { class: SOCKET_CLASS, migration: SOCKET_MIGRATION }),
     )
   }
   return { durable_objects }
@@ -560,8 +561,15 @@ export function runWorkerFirst(
         lifts.some((lift) => lift.kind === kind && lift.paths.some((one) => globsIntersect(one, negation)))
       const open = guards.filter((kind) => !lifted(kind))
       if (open.length) {
-        throw new Error(
-          `${source} pattern ${JSON.stringify(path)} excludes paths that route rule ${JSON.stringify(pattern)} protects with ${open.join(" and ")}, which Cloudflare would then serve without the worker; narrow the pattern, or set ${open[0]}: false on that path`,
+        throw new DiagnosticError(
+          "HAMUR_E2139",
+          diagnostic("HAMUR_E2139", {
+            source,
+            path: JSON.stringify(path),
+            pattern: JSON.stringify(pattern),
+            open: open.join(" and "),
+            first: open[0]!,
+          }),
         )
       }
       if (others.length)

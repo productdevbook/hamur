@@ -22,6 +22,8 @@ declare module "#hamur/i18n/options" {
   export const localizeLinks: boolean
   /** What run-time catalogs parse as. */
   export const syntax: "mf1" | "mf2"
+  /** The app plugin's `file`, as `addAppPlugin` returned it and an island page's `islandPlugins` names it. */
+  export const pluginFile: string
 }
 
 declare module "#hamur/i18n/loaders" {

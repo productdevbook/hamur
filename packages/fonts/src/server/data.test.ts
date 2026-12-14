@@ -25,6 +25,7 @@ describe("getFontData", () => {
       'fonts: "Inter" is not a resolved family (Inter Tight, Fira Code)',
     )
     expect(() => createFontData({})("Inter")).toThrow('fonts: "Inter" is not a resolved family (none)')
+    expect(() => createFontData({})("Inter")).toThrow(expect.objectContaining({ code: "HAMUR_E5706" }))
     expect(() => createFontData(table)("constructor")).toThrow('"constructor" is not a resolved family')
   })
 })

@@ -1,22 +1,27 @@
 import type { ImageMeta } from "hamur"
 import type { HeadInput } from "hamur/app"
-import type { ImageFit, ImageFormat, ImageModifiers, HamurImagePreset, HamurImageProvider } from "../types.ts"
+import type { ImageFit, ImageFormat, ImageProviderChoice, HamurImagePreset } from "../types.ts"
 import type { ImageApi } from "./image.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6021 } from "hamur/diagnostics/image/HAMUR_E6021"
+import { HAMUR_E6022 } from "hamur/diagnostics/image/HAMUR_E6022"
+import type { SizesInput } from "./sizes.ts"
 
-/** The props every adapter's `Img` takes besides the `<img>` attributes it passes through. */
-export interface ImgOptions {
+/** A number of CSS pixels: `300`, `"300"` or `"300px"`. */
+export type ImgPixels = number | `${number}` | `${number}px`
+
+/** `ImgOptions` but `provider` and `modifiers`. */
+export interface ImgCommonOptions {
   src: string | ImageMeta
   /** `""` for a decorative image. */
   alt: string
-  width?: number | `${number}`
-  height?: number | `${number}`
-  sizes?: string
+  width?: ImgPixels
+  height?: ImgPixels
+  sizes?: SizesInput
   densities?: number[]
   format?: ImageFormat
   quality?: number
   fit?: ImageFit
-  modifiers?: ImageModifiers
-  provider?: HamurImageProvider
   preset?: HamurImagePreset
   loading?: "lazy" | "eager"
   /** The LCP image; `loading="eager"`, `fetchpriority="high"` unless set, and a `<link rel="preload" as="image">` in the head. */
@@ -27,9 +32,12 @@ export interface ImgOptions {
   placeholderClass?: string
 }
 
+/** The props every adapter's `Img` takes besides the `<img>` attributes it passes through; `modifiers` is typed by the `provider` beside it. */
+export type ImgOptions = ImgCommonOptions & ImageProviderChoice
+
 export type ImgAttributes = (props: object) => Record<string, unknown>
 
-const PIXELS = /^\d+(?:\.\d+)?$/
+const PIXELS = /^(\d+(?:\.\d+)?)(?:px)?$/
 
 const devWarn = (message: string): void => {
   if ((import.meta as { dev?: boolean }).dev) console.warn(message)
@@ -75,13 +83,14 @@ export function createImgAttributes(
       fetchpriority?: string
     } & Record<string, unknown>
     const source = typeof src === "string" ? src : src?.src
-    if (typeof source !== "string") throw new Error("image: <Img> needs a src, a string or an ImageMeta")
+    if (typeof source !== "string") throw new DiagnosticError(HAMUR_E6021, {})
     const label = `<Img src=${JSON.stringify(source)}>`
     const pixels = (name: string, value: unknown): number | undefined => {
       if (value === undefined) return undefined
       if (typeof value === "number" && Number.isFinite(value) && value > 0) return value
-      if (typeof value === "string" && PIXELS.test(value) && Number(value) > 0) return Number(value)
-      throw new Error(`image: ${label} ${name} ${JSON.stringify(value)} must be a number of pixels`)
+      const match = typeof value === "string" ? PIXELS.exec(value) : null
+      if (match && Number(match[1]) > 0) return Number(match[1])
+      throw new DiagnosticError(HAMUR_E6022, { label, name, value: JSON.stringify(value) })
     }
     if (alt === undefined) once(`alt ${source}`, `[image] ${label} has no alt; pass alt="" for a decorative image`)
     const w = pixels("width", width)
@@ -177,7 +186,7 @@ export function applyPlaceholder(
 
 export type ImagePreloadLink = NonNullable<HeadInput["link"]>[number]
 
-/** The `<link rel="preload" as="image">` of an image's attributes, keyed `image:<href>` so two `Img` of one source give one link. `source` is a `Picture`'s first `<source>`: its `srcset`, `sizes` and `type` replace the `<img>`'s. */
+/** The `<link rel="preload" as="image">` of an image's attributes, keyed `image:<href>` so two `Img` of one source give one link. `source` is a `Picture`'s first `<source>`: its `srcset`, `sizes` and `type` replace the `<img>`'s. The link takes the `<img>`'s `crossorigin` and `referrerpolicy`, since a preload made in another request mode is fetched twice. */
 export function imagePreloadLink(
   attributes: Record<string, unknown>,
   source?: { type: string; srcset: string; sizes?: string },
@@ -189,6 +198,11 @@ export function imagePreloadLink(
   if (srcset !== undefined) link.imagesrcset = String(srcset)
   if (sizes !== undefined) link.imagesizes = String(sizes)
   if (attributes.fetchpriority !== undefined) link.fetchpriority = String(attributes.fetchpriority)
+  const crossorigin = attributes.crossorigin ?? attributes.crossOrigin
+  if (crossorigin !== undefined && crossorigin !== null && crossorigin !== false)
+    link.crossorigin = crossorigin === true || crossorigin === "" ? "anonymous" : String(crossorigin)
+  const referrerpolicy = attributes.referrerpolicy ?? attributes.referrerPolicy
+  if (typeof referrerpolicy === "string" && referrerpolicy !== "") link.referrerpolicy = referrerpolicy
   if (source) link.type = source.type
   return link
 }
@@ -237,5 +251,24 @@ export function createImgEvents(
       if (!image.complete || !image.getAttribute("src")) return
       image.dispatchEvent(new Event(image.naturalWidth > 0 ? "load" : "error"))
     },
+  }
+}
+
+/**
+ * Loads the image of `attributes` off the page and sends its `load` or `error` to `events`, for a custom render that may draw no `<img>`
+ * until `isLoaded`. An `<img>` the render does draw with `imgAttrs` fires for the same `src`, which `events` runs once. The result stops it.
+ */
+export function watchImage(attributes: Record<string, unknown>, events: Pick<ImgEvents, "load" | "error">): () => void {
+  if (typeof Image === "undefined" || typeof attributes.src !== "string") return () => {}
+  const image = new Image()
+  image.onload = events.load
+  image.onerror = (event) => events.error(event as Event)
+  const srcset = attributes.srcset ?? attributes.srcSet
+  if (typeof attributes.sizes === "string") image.sizes = attributes.sizes
+  if (typeof srcset === "string") image.srcset = srcset
+  image.src = attributes.src
+  return () => {
+    image.onload = null
+    image.onerror = null
   }
 }

@@ -638,6 +638,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1364](/errors/HAMUR_E1364) | A module's route rule key is not a camelCase name |  |
 | [HAMUR_E1365](/errors/HAMUR_E1365) | A row of a module's routeRuleKeys is not an object |  |
 | [HAMUR_E1366](/errors/HAMUR_E1366) | A service worker is built but no page registers it |  |
+| [HAMUR_E1367](/errors/HAMUR_E1367) | addAppPlugin is given islands for a plugin that runs only on the server |  |
 
 ## Server (2001 – 2999)
 
@@ -772,6 +773,46 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2127](/errors/HAMUR_E2127) | std.literal or std.enum is given a value it does not take |  |
 | [HAMUR_E2128](/errors/HAMUR_E2128) | std.object, std.array, std.optional or std.nullable is given something that is not a Standard Schema |  |
 | [HAMUR_E2129](/errors/HAMUR_E2129) | A std schema is asked for a JSON Schema target it does not write |  |
+| [HAMUR_E2130](/errors/HAMUR_E2130) | The app's staticwebapp.config.json is not an object |  |
+| [HAMUR_E2131](/errors/HAMUR_E2131) | A preset name is not known |  |
+| [HAMUR_E2132](/errors/HAMUR_E2132) | wrangler.json has a compatibility_date that is not a date |  |
+| [HAMUR_E2133](/errors/HAMUR_E2133) | tasks.queue.name is not the queue the app's producer sends to |  |
+| [HAMUR_E2134](/errors/HAMUR_E2134) | tasks.queue.binding is a binding of the app's wrangler config already |  |
+| [HAMUR_E2135](/errors/HAMUR_E2135) | A Durable Object class needs a binding name the app's wrangler config uses |  |
+| [HAMUR_E2136](/errors/HAMUR_E2136) | A Durable Object class has no migration |  |
+| [HAMUR_E2137](/errors/HAMUR_E2137) | The binding of the WebSocket object is taken by the app's wrangler config |  |
+| [HAMUR_E2138](/errors/HAMUR_E2138) | The WebSocket object has no migration |  |
+| [HAMUR_E2139](/errors/HAMUR_E2139) | A Cloudflare path pattern excludes paths a route rule protects |  |
+| [HAMUR_E2140](/errors/HAMUR_E2140) | The app's staticwebapp.config.json is not valid JSON |  |
+| [HAMUR_E2141](/errors/HAMUR_E2141) | staticwebapp.config.json is larger than Azure Static Web Apps takes |  |
+| [HAMUR_E2142](/errors/HAMUR_E2142) | The app's web.config has no configuration root |  |
+| [HAMUR_E2143](/errors/HAMUR_E2143) | The Netlify config file is not a JSON object |  |
+| [HAMUR_E2144](/errors/HAMUR_E2144) | gitlabPages.publicDir would overwrite a folder |  |
+| [HAMUR_E2145](/errors/HAMUR_E2145) | A cloudflarePages route entry is too long |  |
+| [HAMUR_E2146](/errors/HAMUR_E2146) | cloudflarePages.routes has more rules than Cloudflare takes |  |
+| [HAMUR_E2147](/errors/HAMUR_E2147) | cloudflarePages.routes would serve paths without the worker |  |
+| [HAMUR_E2148](/errors/HAMUR_E2148) | A route rule has a line break in a header or a target |  |
+| [HAMUR_E2149](/errors/HAMUR_E2149) | A route rule has white space where _headers or _redirects cannot |  |
+| [HAMUR_E2150](/errors/HAMUR_E2150) | A route rule target starts with a wildcard |  |
+| [HAMUR_E2151](/errors/HAMUR_E2151) | HAMUR_ISR_BYPASS_TOKEN is too short |  |
+| [HAMUR_E2152](/errors/HAMUR_E2152) | A Lambda handler is called with an event it does not take |  |
+| [HAMUR_E2153](/errors/HAMUR_E2153) | awsLambda.streaming runs where Lambda has no awslambda global |  |
+| [HAMUR_E2154](/errors/HAMUR_E2154) | WebSocketPair is not defined where cloudflare WebSockets run |  |
+| [HAMUR_E2155](/errors/HAMUR_E2155) | A stateless Worker socket takes no topics |  |
+| [HAMUR_E2156](/errors/HAMUR_E2156) | A WebSocket peer's topics are too large for a Cloudflare socket attachment |  |
+| [HAMUR_E2157](/errors/HAMUR_E2157) | A queue message arrives for a queue no hook takes |  |
+| [HAMUR_E2158](/errors/HAMUR_E2158) | HAMUR_CLUSTER_WORKERS is not a worker count |  |
+| [HAMUR_E2159](/errors/HAMUR_E2159) | A file named by server.https cannot be read |  |
+| [HAMUR_E2160](/errors/HAMUR_E2160) | server.https has a key without a cert, or the cert without a key |  |
+| [HAMUR_E2161](/errors/HAMUR_E2161) | A boolean environment variable is not 1, true, 0 or false |  |
+| [HAMUR_E2162](/errors/HAMUR_E2162) | A WebSocket close reason is too long |  |
+| [HAMUR_E2163](/errors/HAMUR_E2163) | A Vercel Queues region is not a region code |  |
+| [HAMUR_E2164](/errors/HAMUR_E2164) | Vercel Queues has no OIDC token |  |
+| [HAMUR_E2165](/errors/HAMUR_E2165) | ISR revalidation has no VERCEL_URL |  |
+| [HAMUR_E2166](/errors/HAMUR_E2166) | A host resolves to no address or to a private one |  |
+| [HAMUR_E2167](/errors/HAMUR_E2167) | A key of the app's staticwebapp.config.json has the wrong type |  |
+| [HAMUR_E2168](/errors/HAMUR_E2168) | The app's web.config has more than one system.webServer element |  |
+| [HAMUR_E2169](/errors/HAMUR_E2169) | A route rule target has ** right after its host |  |
 
 ## Client and shared app code (3001 – 3999)
 
@@ -1067,6 +1108,19 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5371](/errors/HAMUR_E5371) | content.api has a key that is not an option |  |
 | [HAMUR_E5372](/errors/HAMUR_E5372) | A data file holds neither an array nor an object |  |
 | [HAMUR_E5373](/errors/HAMUR_E5373) | A repository archive is larger than its limit when downloaded |  |
+| [HAMUR_E5374](/errors/HAMUR_E5374) | useContentPage is called for a data collection |  |
+| [HAMUR_E5375](/errors/HAMUR_E5375) | ContentRenderer has no value |  |
+| [HAMUR_E5376](/errors/HAMUR_E5376) | A search collection is not in content.search.collections |  |
+| [HAMUR_E5377](/errors/HAMUR_E5377) | renderEntry is called with an entry of a data collection |  |
+| [HAMUR_E5378](/errors/HAMUR_E5378) | A live collection filter is not plain JSON |  |
+| [HAMUR_E5379](/errors/HAMUR_E5379) | A name is not a live collection |  |
+| [HAMUR_E5380](/errors/HAMUR_E5380) | refreshContent collections is not a list of names |  |
+| [HAMUR_E5381](/errors/HAMUR_E5381) | refreshContent names an unknown collection |  |
+| [HAMUR_E5382](/errors/HAMUR_E5382) | useContentPage runs without @hamur/content |  |
+| [HAMUR_E5383](/errors/HAMUR_E5383) | The refresh request body is not valid |  |
+| [HAMUR_E5384](/errors/HAMUR_E5384) | A search query is not a string |  |
+| [HAMUR_E5385](/errors/HAMUR_E5385) | A search limit is not a non-negative integer |  |
+| [HAMUR_E5386](/errors/HAMUR_E5386) | A fromComponent schema is asked to validate at run time |  |
 
 ## @hamur/css (5401 – 5500)
 
@@ -1084,6 +1138,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5410](/errors/HAMUR_E5410) | A PostCSS config plugin is not installed in the app |  |
 | [HAMUR_W5411](/errors/HAMUR_W5411) | cssCompilers.postcss is on without plugins |  |
 | [HAMUR_W5412](/errors/HAMUR_W5412) | A PostCSS plugin does what Bun's CSS bundler already does |  |
+| [HAMUR_E5413](/errors/HAMUR_E5413) | A style block has a language the module does not compile |  |
 
 ## @hamur/db (5501 – 5600)
 
@@ -1147,6 +1202,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5702](/errors/HAMUR_E5702) | A font provider cannot be reached and no cached copy exists |  |
 | [HAMUR_E5703](/errors/HAMUR_E5703) | A font problem is an error under fonts.throwOnError |  |
 | [HAMUR_W5704](/errors/HAMUR_W5704) | A font problem is a warning |  |
+| [HAMUR_E5705](/errors/HAMUR_E5705) | A stylesheet has an unterminated string |  |
+| [HAMUR_E5706](/errors/HAMUR_E5706) | getFontData names a family that is not resolved |  |
 
 ## @hamur/i18n (5801 – 5900)
 
@@ -1187,6 +1244,21 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W5833](/errors/HAMUR_W5833) | site.url is not set, so i18n writes no hreflang or canonical links |  |
 | [HAMUR_W5834](/errors/HAMUR_W5834) | no_prefix prerenders only the default locale |  |
 | [HAMUR_E5835](/errors/HAMUR_E5835) | A locale file key contains a dot |  |
+| [HAMUR_E5836](/errors/HAMUR_E5836) | useI18n runs without @hamur/i18n |  |
+| [HAMUR_E5837](/errors/HAMUR_E5837) | useTranslation runs before the i18n app plugin |  |
+| [HAMUR_E5838](/errors/HAMUR_E5838) | The file of i18n.catalog has no defineCatalog default export |  |
+| [HAMUR_E5839](/errors/HAMUR_E5839) | defineCatalog has no load function |  |
+| [HAMUR_E5840](/errors/HAMUR_E5840) | defineCatalog ttl is not a positive number |  |
+| [HAMUR_E5841](/errors/HAMUR_E5841) | A catalog load returned something that is not an object |  |
+| [HAMUR_E5842](/errors/HAMUR_E5842) | A locale code is not in i18n.locales |  |
+| [HAMUR_E5843](/errors/HAMUR_E5843) | The value is not an i18n runtime |  |
+| [HAMUR_E5844](/errors/HAMUR_E5844) | An i18n function needs the app's i18n |  |
+| [HAMUR_E5845](/errors/HAMUR_E5845) | A route name is not a localized route |  |
+| [HAMUR_E5846](/errors/HAMUR_E5846) | An absolute locale path has no origin |  |
+| [HAMUR_E5847](/errors/HAMUR_E5847) | setLocale has no navigator |  |
+| [HAMUR_E5848](/errors/HAMUR_E5848) | A route has no path in a locale |  |
+| [HAMUR_E5849](/errors/HAMUR_E5849) | A localized route path is missing a param |  |
+| [HAMUR_E5850](/errors/HAMUR_E5850) | A locale's messages are not loaded |  |
 
 ## @hamur/icon (5901 – 6000)
 
@@ -1199,6 +1271,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5905](/errors/HAMUR_E5905) | A custom icon file is not an SVG |  |
 | [HAMUR_E5906](/errors/HAMUR_E5906) | A custom icon name is not a valid name |  |
 | [HAMUR_E5907](/errors/HAMUR_E5907) | Two custom icons have one name |  |
+| [HAMUR_E5908](/errors/HAMUR_E5908) | loadIconCollections names a bad prefix |  |
+| [HAMUR_E5909](/errors/HAMUR_E5909) | loadIconCollections finds no collection |  |
 
 ## @hamur/image (6001 – 6100)
 
@@ -1213,6 +1287,20 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W6007](/errors/HAMUR_W6007) | A file in an image source directory is not an image source |  |
 | [HAMUR_E6008](/errors/HAMUR_E6008) | An image under an access rule would be public once optimized |  |
 | [HAMUR_E6009](/errors/HAMUR_E6009) | An image under an access rule is read by the platform's image service |  |
+| [HAMUR_E6010](/errors/HAMUR_E6010) | An image modifier is not an integer in range |  |
+| [HAMUR_E6011](/errors/HAMUR_E6011) | A local image source starts with a reserved segment |  |
+| [HAMUR_E6012](/errors/HAMUR_E6012) | The hamur provider does not make a format |  |
+| [HAMUR_E6013](/errors/HAMUR_E6013) | A height or fit has no width |  |
+| [HAMUR_E6014](/errors/HAMUR_E6014) | An image rotation is not 90, 180 or 270 |  |
+| [HAMUR_E6015](/errors/HAMUR_E6015) | An image provider option is missing |  |
+| [HAMUR_E6016](/errors/HAMUR_E6016) | An image source leaves its alias target |  |
+| [HAMUR_E6017](/errors/HAMUR_E6017) | An image preset is not configured |  |
+| [HAMUR_E6018](/errors/HAMUR_E6018) | An image provider is not configured |  |
+| [HAMUR_E6019](/errors/HAMUR_E6019) | An image provider has no getImage |  |
+| [HAMUR_E6020](/errors/HAMUR_E6020) | An image provider does not support a modifier |  |
+| [HAMUR_E6021](/errors/HAMUR_E6021) | Img has no src |  |
+| [HAMUR_E6022](/errors/HAMUR_E6022) | An Img size is not a number of pixels |  |
+| [HAMUR_E6023](/errors/HAMUR_E6023) | An image sizes list is not valid |  |
 
 ## @hamur/og-image (6101 – 6200)
 
@@ -1228,6 +1316,18 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6108](/errors/HAMUR_E6108) | An og-image font cannot be downloaded |  |
 | [HAMUR_E6109](/errors/HAMUR_E6109) | An og-image font is found in no provider |  |
 | [HAMUR_W6110](/errors/HAMUR_W6110) | ogImage.runtime has no effect on the preset |  |
+| [HAMUR_E6111](/errors/HAMUR_E6111) | defineOgImage is called outside an app |  |
+| [HAMUR_E6112](/errors/HAMUR_E6112) | An og-image template does not exist |  |
+| [HAMUR_E6113](/errors/HAMUR_E6113) | The props of an og-image are not an object |  |
+| [HAMUR_E6114](/errors/HAMUR_E6114) | The props of an og-image are not JSON |  |
+| [HAMUR_E6115](/errors/HAMUR_E6115) | An og-image width or height is not an integer in range |  |
+| [HAMUR_E6116](/errors/HAMUR_E6116) | The alt of an og-image is not a string |  |
+| [HAMUR_E6117](/errors/HAMUR_E6117) | The adapter cannot render a component template |  |
+| [HAMUR_E6118](/errors/HAMUR_E6118) | Browser Rendering answered with an error |  |
+| [HAMUR_E6119](/errors/HAMUR_E6119) | Browser Rendering did not answer a PNG |  |
+| [HAMUR_E6120](/errors/HAMUR_E6120) | The og-image secret is not set |  |
+| [HAMUR_E6121](/errors/HAMUR_E6121) | The og-image secret is too short |  |
+| [HAMUR_E6122](/errors/HAMUR_E6122) | defineOgTemplate has no render function |  |
 
 ## @hamur/pwa (6201 – 6300)
 
@@ -1238,6 +1338,11 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6203](/errors/HAMUR_E6203) | A pwa icon source is not a PNG, JPEG or WebP file |  |
 | [HAMUR_E6204](/errors/HAMUR_E6204) | A pwa icon source is not square |  |
 | [HAMUR_E6205](/errors/HAMUR_E6205) | A pwa icon source is smaller than its largest size |  |
+| [HAMUR_E6206](/errors/HAMUR_E6206) | usePwa runs without @hamur/pwa |  |
+| [HAMUR_E6207](/errors/HAMUR_E6207) | subscribePush has no service worker |  |
+| [HAMUR_E6208](/errors/HAMUR_E6208) | A sendPush argument is not valid |  |
+| [HAMUR_E6209](/errors/HAMUR_E6209) | A push payload is too large |  |
+| [HAMUR_E6210](/errors/HAMUR_E6210) | The push service did not answer in time |  |
 
 ## @hamur/scripts (6301 – 6400)
 
@@ -1256,6 +1361,21 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6311](/errors/HAMUR_E6311) | A scripts:registry entry has a relative from |  |
 | [HAMUR_W6312](/errors/HAMUR_W6312) | The scripts collection proxy needs a server preset |  |
 | [HAMUR_E6313](/errors/HAMUR_E6313) | A script proxy entry has an invalid upstream |  |
+| [HAMUR_E6314](/errors/HAMUR_E6314) | A script facade prop is not valid |  |
+| [HAMUR_E6315](/errors/HAMUR_E6315) | A script facade trigger is not valid |  |
+| [HAMUR_E6316](/errors/HAMUR_E6316) | scripts.globals is not valid |  |
+| [HAMUR_E6317](/errors/HAMUR_E6317) | A script src is empty or not a string |  |
+| [HAMUR_E6318](/errors/HAMUR_E6318) | The schema of a registry entry is asynchronous |  |
+| [HAMUR_E6319](/errors/HAMUR_E6319) | A script input does not match the schema of its registry entry |  |
+| [HAMUR_E6320](/errors/HAMUR_E6320) | A script has integrity and crossorigin false |  |
+| [HAMUR_E6321](/errors/HAMUR_E6321) | A script trigger is not valid |  |
+| [HAMUR_E6322](/errors/HAMUR_E6322) | One script key names two scripts |  |
+| [HAMUR_E6323](/errors/HAMUR_E6323) | A script warmupStrategy is not valid |  |
+| [HAMUR_E6324](/errors/HAMUR_E6324) | postConsentTrigger is not valid |  |
+| [HAMUR_E6325](/errors/HAMUR_E6325) | A consent object is not the one useScriptTriggerConsent returns |  |
+| [HAMUR_E6326](/errors/HAMUR_E6326) | The npm source has no version or file for cdnjs |  |
+| [HAMUR_E6327](/errors/HAMUR_E6327) | The YouTubePlayer host is not a URL |  |
+| [HAMUR_E6328](/errors/HAMUR_E6328) | A script src is not an absolute URL or a path |  |
 
 ## @hamur/seo (6401 – 6500)
 
@@ -1274,6 +1394,20 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W6411](/errors/HAMUR_W6411) | site.url is not set for the sitemap |  |
 | [HAMUR_W6412](/errors/HAMUR_W6412) | /llms.txt renders many pages per refresh |  |
 | [HAMUR_E6413](/errors/HAMUR_E6413) | A seo.schemaOrg key is not an option |  |
+| [HAMUR_E6414](/errors/HAMUR_E6414) | useSchemaOrg runs without @hamur/seo |  |
+| [HAMUR_E6415](/errors/HAMUR_E6415) | useSchemaOrg is called outside an app |  |
+| [HAMUR_E6416](/errors/HAMUR_E6416) | A shareLinks url is not absolute |  |
+| [HAMUR_E6417](/errors/HAMUR_E6417) | A shareLinks mastodon is not a host name |  |
+| [HAMUR_E6418](/errors/HAMUR_E6418) | A sitemap source did not answer an array of entries |  |
+
+## @hamur/test-utils (6501 – 6600)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E6501](/errors/HAMUR_E6501) | mountSuspended props are not JSON |  |
+| [HAMUR_E6502](/errors/HAMUR_E6502) | createRouteStub has a component value |  |
+| [HAMUR_E6503](/errors/HAMUR_E6503) | mountSuspended has a component value |  |
+| [HAMUR_E6504](/errors/HAMUR_E6504) | A component mock is a factory |  |
 
 ## @hamur/vite-compat (6601 – 6700)
 

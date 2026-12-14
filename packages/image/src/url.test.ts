@@ -5,6 +5,7 @@ import none from "./providers/none.ts"
 import { createHamurProvider } from "./providers/hamur-url.ts"
 import { createImage, type ImageApi, type ImageCallOptions } from "./runtime/image.ts"
 import type { ImageModifiers, ImageProvider, ImageRuntimeOptions, ImageSources } from "./types.ts"
+import { DiagnosticError } from "hamur/adapter"
 
 const env: ResolveEnvironment = { rootDir: "/app", publicDirs: ["/app/public"], exists: () => true }
 
@@ -31,9 +32,9 @@ function build(
     baseURL,
     provider: resolved.provider,
     providers: Object.fromEntries(
-      Object.entries(resolved.providers).map(([name, { file, options: own }]) => [
+      Object.entries(resolved.providers).map(([name, { file, options: own, modifiers }]) => [
         name,
-        { ...(file === undefined ? {} : { file }), options: own },
+        { ...(file === undefined ? {} : { file }), options: own, ...(modifiers === undefined ? {} : { modifiers }) },
       ]),
     ),
     presets: resolved.presets,
@@ -63,7 +64,7 @@ function error(run: () => unknown): string {
   try {
     run()
   } catch (thrown) {
-    return (thrown as Error).message
+    return thrown instanceof DiagnosticError ? thrown.text : (thrown as Error).message
   }
   return ""
 }
@@ -202,6 +203,51 @@ test("a source the hamur provider does not transform gives its own URL", () => {
   expect(url(build({ domains: ["x.test"] }), "https://x.test/a.svg")).toBe("https://x.test/a.svg")
 })
 
+test("a data or blob URL is its own URL, whatever the provider and the modifiers", () => {
+  const b = build()
+  const data = "data:image/png;base64,iVBORw0KGgo/AAAA"
+  expect(url(b, data, { width: 300, rotate: 90 })).toBe(data)
+  expect(url(b, "blob:https://app.test/0b1c", { width: 300 })).toBe("blob:https://app.test/0b1c")
+  expect(b.api.getSizes(data, { width: 300, sizes: "100vw" })).toEqual({ src: data, width: 300 })
+  expect(b.warnings).toEqual([])
+})
+
+test("a provider's own modifiers start every image of it; a preset's and the call's win key by key", () => {
+  const b = build({
+    providers: { hamur: { modifiers: { quality: 60, flop: true } } },
+    presets: { sharp: { modifiers: { quality: 90 } } },
+  })
+  expect(url(b, "/photos/a.jpg", { width: 64 })).toBe("/_hamur/image/flop,q_60,v_3f9a01c2,w_64/photos/a.jpg.webp")
+  expect(url(b, "/photos/a.jpg", { width: 64 }, { preset: "sharp" })).toBe(
+    "/_hamur/image/flop,q_90,v_3f9a01c2,w_64/photos/a.jpg.webp",
+  )
+  expect(url(b, "/photos/a.jpg", { width: 64, quality: 70, flop: false })).toBe(
+    "/_hamur/image/q_70,v_3f9a01c2,w_64/photos/a.jpg.webp",
+  )
+  expect(url(b, "/photos/a.jpg", { width: 64 }, { provider: "none" })).toBe("/photos/a.jpg")
+})
+
+test("getMeta gives what the build knows of a source: an ImageMeta as given, a file of the source dir, else nothing", () => {
+  const b = build({ alias: { "/cms": "https://cms.example.com" } }, "/app/")
+  const meta: ImageMeta = { src: "/_hamur/hero-abc123.png", width: 300, height: 200, format: "png" }
+  expect(b.api.getMeta(meta)).toBe(meta)
+  expect(b.api.getMeta("/app/photos/a.jpg?v=2")).toEqual({
+    src: "/app/photos/a.jpg?v=2",
+    width: 1200,
+    height: 800,
+    format: "jpeg",
+  })
+  expect(b.api.getMeta("/anim.webp")).toEqual({
+    src: "/anim.webp",
+    width: 100,
+    height: 100,
+    format: "webp",
+    animated: true,
+  })
+  for (const src of ["/missing.jpg", "/cms/a.jpg", "https://cms.example.com/a.jpg", "data:image/png;base64,AAAA"])
+    expect(b.api.getMeta(src)).toBeUndefined()
+})
+
 test("a local source below a reserved segment throws", () => {
   expect(error(() => url(build(), "/_https/a.jpg"))).toBe(
     'image: the local source "/_https/a.jpg" starts with a reserved segment',
@@ -302,4 +348,56 @@ test("a negotiating provider sends no format unless one is asked for", () => {
   })
   expect(url(b, "/a.jpg")).toBe("/a.jpg?f=")
   expect(url(b, "/a.jpg", { format: "webp" })).toBe("/a.jpg?f=webp")
+})
+
+test("the hamur provider writes the route it is given, below the base URL", () => {
+  const provider = createHamurProvider(SOURCES, "img/")
+  expect(
+    provider.getImage("/base/photos/a.jpg", {
+      modifiers: { width: 640, format: "webp" },
+      options: {},
+      baseURL: "/base/",
+    }),
+  ).toBe("/base/img/v_3f9a01c2,w_640/photos/a.jpg.webp")
+})
+
+function codeOf(run: () => unknown): string | undefined {
+  try {
+    run()
+  } catch (thrown) {
+    return (thrown as DiagnosticError).code
+  }
+  return undefined
+}
+
+test("every refusal of the url carries its code", () => {
+  const b = build({ presets: { avatar: { modifiers: {} } }, alias: { "/cms": "https://cms.example.com/uploads" } })
+  const broken = build({ provider: "mycdn", providers: { mycdn: { provider: "./p.ts" } } }, "/", {
+    mycdn: {} as ImageProvider,
+  })
+  expect([
+    codeOf(() => url(b, "/a.jpg", { quality: 101 })),
+    codeOf(() => url(b, "/_https/a.jpg")),
+    codeOf(() =>
+      createHamurProvider(SOURCES).getImage("/a.jpg", { modifiers: { format: "avif" }, baseURL: "/" } as never),
+    ),
+    codeOf(() => url(b, "/a.jpg", { fit: "inside" })),
+    codeOf(() => url(b, "/a.jpg", { width: 100, rotate: 45 as never })),
+    codeOf(() => url(b, "/cms/../x.png")),
+    codeOf(() => url(b, "/a.jpg", {}, { preset: "hero" })),
+    codeOf(() => url(b, "/a.jpg", {}, { provider: "imgix" })),
+    codeOf(() => url(broken, "/a.jpg")),
+    codeOf(() => url(b, "/a.jpg", { rotate: 90 }, { provider: "none" })),
+  ]).toEqual([
+    "HAMUR_E6010",
+    "HAMUR_E6011",
+    "HAMUR_E6012",
+    "HAMUR_E6013",
+    "HAMUR_E6014",
+    "HAMUR_E6016",
+    "HAMUR_E6017",
+    "HAMUR_E6018",
+    "HAMUR_E6019",
+    "HAMUR_E6020",
+  ])
 })

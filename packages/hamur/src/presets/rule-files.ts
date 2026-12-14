@@ -4,7 +4,7 @@ import { assetsPath } from "../build/shared.ts"
 import { buildLogger } from "../log/index.ts"
 import { runtimeName } from "./index.ts"
 import { shownPath } from "../config/errors.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { redirectEntries, redirectsFile } from "../config/redirects.ts"
 import {
   everyRouteRule,
@@ -30,8 +30,12 @@ import {
   functionHeaderWarnings,
 } from "./vercel-output.ts"
 
+const unsafe = (subject: string, files: string): DiagnosticError =>
+  new DiagnosticError("HAMUR_E2149", diagnostic("HAMUR_E2149", { subject, files }))
+
 function checkLine(text: string, what: string): string {
-  if (/[\r\n]/.test(text)) throw new Error(`Route rule ${what} ${JSON.stringify(text)} cannot contain a line break`)
+  if (/[\r\n]/.test(text))
+    throw new DiagnosticError("HAMUR_E2148", diagnostic("HAMUR_E2148", { what, text: JSON.stringify(text) }))
   return text
 }
 
@@ -45,8 +49,7 @@ function platformPaths(
   baseURL: string,
   single: "*" | ":p",
 ): Array<{ path: string; rest: string; params: Record<string, string> }> {
-  if (/\s/.test(pattern))
-    throw new Error(`Route rule pattern ${JSON.stringify(pattern)} cannot contain whitespace for _headers/_redirects`)
+  if (/\s/.test(pattern)) throw unsafe(`Route rule pattern ${JSON.stringify(pattern)}`, "_headers/_redirects")
   let paths = [{ path: baseURL.replace(/\/+$/, ""), params: {} as Record<string, string> }]
   let n = 0
   for (const segment of ruleSegments(pattern)) {
@@ -210,9 +213,7 @@ export function ruleFiles(hamur: HamurContext): {
       return []
     }
     if (shadowed(staticSegments(from), -1)) return []
-    for (const text of [from, to])
-      if (/\s/.test(text))
-        throw new Error(`redirects: ${JSON.stringify(text)} cannot contain whitespace for _redirects`)
+    for (const text of [from, to]) if (/\s/.test(text)) throw unsafe(`redirects: ${JSON.stringify(text)}`, "_redirects")
     listedPaths.add(`${base}${from}`)
     return [`${base}${from} ${to} ${status}`]
   })
@@ -231,8 +232,9 @@ export function ruleFiles(hamur: HamurContext): {
     if (shadowed(ruleSegments(pattern), order.indexOf(pattern))) continue
     checkLine(redirect.to, redirect.status === 200 ? "rewrite" : "redirect")
     if (/\s/.test(redirect.to))
-      throw new Error(
-        `Route rule ${redirect.status === 200 ? "rewrite" : "redirect"} ${JSON.stringify(redirect.to)} cannot contain whitespace for _redirects`,
+      throw unsafe(
+        `Route rule ${redirect.status === 200 ? "rewrite" : "redirect"} ${JSON.stringify(redirect.to)}`,
+        "_redirects",
       )
     for (const { path, rest, params } of platformPaths(pattern, baseURL, ":p").toReversed()) {
       if (redirects.has(path) || listedPaths.has(path)) continue

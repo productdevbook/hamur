@@ -3,7 +3,9 @@ import { compileDomain, matchesDomain } from "../domains.ts"
 import type {
   ImageFormat,
   ImageModifiers,
+  ImageModifiersOf,
   ImageProvider,
+  ImageProviderChoice,
   ImageRuntimeOptions,
   ImageSizes,
   ImageSources,
@@ -11,24 +13,35 @@ import type {
   HamurImageProvider,
 } from "../types.ts"
 import { localPath, REMOTE } from "./source.ts"
-import { planSizes } from "./sizes.ts"
+import { planSizes, type SizesInput } from "./sizes.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6016 } from "hamur/diagnostics/image/HAMUR_E6016"
+import { HAMUR_E6017 } from "hamur/diagnostics/image/HAMUR_E6017"
+import { HAMUR_E6018 } from "hamur/diagnostics/image/HAMUR_E6018"
+import { HAMUR_E6019 } from "hamur/diagnostics/image/HAMUR_E6019"
+import { HAMUR_E6020 } from "hamur/diagnostics/image/HAMUR_E6020"
 
 export interface ImageCallOptions {
   provider?: HamurImageProvider
   preset?: HamurImagePreset
 }
 
-export interface GetSizesOptions extends ImageCallOptions {
-  sizes?: string
+export type GetSizesOptions = {
+  preset?: HamurImagePreset
+  sizes?: SizesInput
   width?: number
   height?: number
   densities?: number[]
-  modifiers?: ImageModifiers
-}
+} & ImageProviderChoice
 
 export interface ImageApi {
-  getImage(src: string | ImageMeta, modifiers?: ImageModifiers, options?: ImageCallOptions): { url: string }
+  getImage<P extends HamurImageProvider = HamurImageProvider>(
+    src: string | ImageMeta,
+    modifiers?: ImageModifiersOf<P>,
+    options?: ImageCallOptions & { provider?: P },
+  ): { url: string }
   getSizes(src: string | ImageMeta, options: GetSizesOptions): ImageSizes
+  getMeta(src: string | ImageMeta): ImageMeta | undefined
 }
 
 export interface ImageEnvironment {
@@ -49,11 +62,15 @@ interface Resolved {
   /** An animated source, a remote host `image.domains` does not allow, or a blob source where none is read: the URL is the source's own. */
   untransformed: boolean
   base: ImageModifiers
+  sizes?: SizesInput
+  densities?: number[]
 }
 
 const PLAIN_KEYS = ["width", "height", "fit", "format", "quality"]
 
 const list = (names: string[]): string => (names.length ? names.join(", ") : "none")
+
+const INLINE = /^(?:data|blob):/i
 
 /** `getImage` and `getSizes` as pure functions of the options and the sources. */
 export function createImage(env: ImageEnvironment): ImageApi {
@@ -79,7 +96,7 @@ export function createImage(env: ImageEnvironment): ImageApi {
     const rest = src.slice(key.length)
     const joined = `${target.endsWith("/") && rest.startsWith("/") ? target.slice(0, -1) : target}${rest}`
     const href = new URL(joined).href
-    if (!href.startsWith(new URL(target).href)) throw new Error(`image: ${JSON.stringify(src)} leaves its alias target`)
+    if (!href.startsWith(new URL(target).href)) throw new DiagnosticError(HAMUR_E6016, { src: JSON.stringify(src) })
     return joined
   }
 
@@ -105,22 +122,20 @@ export function createImage(env: ImageEnvironment): ImageApi {
   }
 
   function resolve(input: string | ImageMeta, modifiers: ImageModifiers, call: ImageCallOptions): Resolved {
-    let preset: { provider?: string; modifiers: ImageModifiers } | undefined
+    let preset: ImageRuntimeOptions["presets"][string] | undefined
     if (call.preset !== undefined) {
       preset = Object.hasOwn(options.presets, call.preset) ? options.presets[call.preset] : undefined
       if (!preset)
-        throw new Error(`image: no preset named "${call.preset}" (configured: ${list(Object.keys(options.presets))})`)
+        throw new DiagnosticError(HAMUR_E6017, { name: call.preset, configured: list(Object.keys(options.presets)) })
     }
     const name = call.provider ?? preset?.provider ?? defaultProvider
     const provider = Object.hasOwn(providers, name) ? providers[name] : undefined
-    if (!provider) throw new Error(`image: no provider named "${name}" (configured: ${list(Object.keys(providers))})`)
+    if (!provider) throw new DiagnosticError(HAMUR_E6018, { name, configured: list(Object.keys(providers)) })
     const config = options.providers[name]
     if (typeof provider.getImage !== "function")
-      throw new Error(
-        `image provider "${name}"${config?.file === undefined ? "" : ` (${config.file})`} has no getImage`,
-      )
+      throw new DiagnosticError(HAMUR_E6019, { name, file: config?.file === undefined ? "" : ` (${config.file})` })
     const base: ImageModifiers = {}
-    for (const [key, value] of Object.entries({ ...preset?.modifiers, ...modifiers }))
+    for (const [key, value] of Object.entries({ ...config?.modifiers, ...preset?.modifiers, ...modifiers }))
       if (value !== undefined) base[key] = value
     const resolved: Resolved = {
       name,
@@ -129,6 +144,13 @@ export function createImage(env: ImageEnvironment): ImageApi {
       source: "",
       untransformed: false,
       base,
+      ...(preset?.sizes === undefined ? {} : { sizes: preset.sizes }),
+      ...(preset?.densities === undefined ? {} : { densities: preset.densities }),
+    }
+    if (typeof input === "string" && INLINE.test(input)) {
+      resolved.source = input
+      resolved.untransformed = true
+      return resolved
     }
     if (typeof input !== "string") {
       resolved.source = input.src
@@ -176,8 +198,7 @@ export function createImage(env: ImageEnvironment): ImageApi {
       if (PLAIN_KEYS.includes(key)) continue
       const value = m[key]
       if (value === undefined || value === false) delete m[key]
-      else if (!r.provider.modifiers.includes(key))
-        throw new Error(`image provider "${r.name}" does not support ${key}`)
+      else if (!r.provider.modifiers.includes(key)) throw new DiagnosticError(HAMUR_E6020, { name: r.name, key })
     }
     const candidates: ImageFormat[] =
       m.format === undefined ? (r.provider.negotiates ? [] : options.format) : [m.format, ...options.format]
@@ -231,9 +252,10 @@ export function createImage(env: ImageEnvironment): ImageApi {
       ...(height === undefined ? {} : { height }),
     }
 
-    const densities = [...new Set(o.densities ?? options.densities)].sort((a, b) => a - b)
-    if (o.sizes !== undefined) {
-      const plan = planSizes(o.sizes, options.screens)
+    const densities = [...new Set(o.densities ?? r.densities ?? options.densities)].sort((a, b) => a - b)
+    const sizes = o.sizes ?? r.sizes
+    if (sizes !== undefined) {
+      const plan = planSizes(sizes, options.screens)
       const finals = [
         ...new Set(plan.slots.flatMap((slot) => densities.map((density) => finalWidth(r, slot * density)))),
       ].sort((a, b) => a - b)
@@ -262,5 +284,19 @@ export function createImage(env: ImageEnvironment): ImageApi {
     return { ...dims, src: urlFor(r, r.base) }
   }
 
-  return { getImage, getSizes }
+  function getMeta(src: string | ImageMeta): ImageMeta | undefined {
+    if (typeof src !== "string") return src
+    if (INLINE.test(src) || REMOTE.test(src)) return undefined
+    const entry = sources[`/${localPath(src, options.baseURL)}`]
+    if (!entry) return undefined
+    return {
+      src,
+      width: entry[0],
+      height: entry[1],
+      format: entry[2] as ImageMeta["format"],
+      ...(entry[4] ? { animated: true as const } : {}),
+    }
+  }
+
+  return { getImage, getSizes, getMeta }
 }

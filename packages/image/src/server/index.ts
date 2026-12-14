@@ -1,1 +1,1 @@
-export { getImage, getSizes } from "../runtime/index.ts"
+export { getImage, getMeta, getSizes } from "../runtime/index.ts"

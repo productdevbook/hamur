@@ -31,6 +31,10 @@ test("the conformance snippet renders the attribute string of the other librarie
   expect(await html(SNIPPET)).toBe(`<img ${BARE_ATTRIBUTES}>`)
 })
 
+test("sizes as an object renders as its string form", async () => {
+  expect(await html({ ...SNIPPET, sizes: { sm: "100vw", md: "50vw" } })).toBe(`<img ${BARE_ATTRIBUTES}>`)
+})
+
 test("a template's string width, fetchpriority and class fall through", async () => {
   const out = await html({ ...SNIPPET, width: "300", fetchpriority: "high", class: "hero" })
   expect(out).toContain(' width="300" height="200"')

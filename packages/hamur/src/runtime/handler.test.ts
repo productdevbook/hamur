@@ -180,10 +180,13 @@ test("/ answers 200 with the document", async () => {
   const html = await response.text()
   expect(html.startsWith("<!DOCTYPE html><html><head>")).toBe(true)
   expect(html.indexOf('<meta charset="utf-8">')).toBeLessThan(html.indexOf('<meta name="viewport"'))
-  expect(html).toContain(`<link rel="modulepreload" href="${hamur.manifest.entry}">`)
-  for (const js of hamur.manifest.routes.index!.js) expect(html).toContain(`<link rel="modulepreload" href="${js}">`)
+  expect(html).toContain(`<link rel="modulepreload" href="${hamur.manifest.entry}" fetchpriority="low">`)
+  for (const js of hamur.manifest.routes.index!.js)
+    expect(html).toContain(`<link rel="modulepreload" href="${js}" fetchpriority="low">`)
   expect(html).toContain('<body><div id="__hamur"><h1>home</h1></div>')
-  expect(html).toContain(`<script type="module" src="${hamur.manifest.entry}"></script></body></html>`)
+  expect(html).toContain(
+    `<script type="module" src="${hamur.manifest.entry}" fetchpriority="low"></script></body></html>`,
+  )
   const payload = JSON.parse(html.match(/<script type="application\/json" id="__hamur_payload">(.*?)<\/script>/)![1]!)
   expect(payload).toEqual({
     route: "index",
@@ -195,7 +198,7 @@ test("/ answers 200 with the document", async () => {
     chunks: expect.any(Object),
   })
   for (const url of Object.values(payload.chunks as Record<string, string>))
-    expect(html).toContain(`<link rel="modulepreload" href="${url}">`)
+    expect(html).toContain(`<link rel="modulepreload" href="${url}" fetchpriority="low">`)
   expect(html.indexOf("__hamur_payload")).toBeGreaterThan(html.indexOf("<h1>home</h1>"))
   expect(html.indexOf("__hamur_payload")).toBeLessThan(html.lastIndexOf('<script type="module"'))
 })
@@ -286,7 +289,7 @@ test("app.head's bodyOpen tags start <body> and its bodyClose tags end it after 
   const html = await (await fetch("/")).text()
   expect(html).toContain('<body><noscript data-hamur-head><p>no js</p></noscript><div id="__hamur">')
   expect(html).toContain(
-    `<script type="module" src="${hamur.manifest.entry}"></script><script src="/late.js" data-hamur-head></script></body></html>`,
+    `<script type="module" src="${hamur.manifest.entry}" fetchpriority="low"></script><script src="/late.js" data-hamur-head></script></body></html>`,
   )
   expect(html.indexOf('name="viewport"')).toBeLessThan(html.indexOf('<base href="/docs/" data-hamur-head>'))
   expect(html.indexOf('<base href="/docs/"')).toBeLessThan(html.indexOf('<script type="importmap"'))
@@ -359,7 +362,7 @@ test("app/error.<ext> renders through the adapter with error as a prop and keeps
   const html = await missing.text()
   expect(html).toContain('<div id="__hamur"><h1>custom 404: Not Found</h1></div>')
   expect(html).toContain('"error":{"status":404,"message":"Not Found","url":"/missing"}')
-  expect(html).toMatch(/<script type="module" src="\/_hamur\/[0-9a-f]{16}\.js"><\/script><\/body>/)
+  expect(html).toMatch(/<script type="module" src="\/_hamur\/[0-9a-f]{16}\.js" fetchpriority="low"><\/script><\/body>/)
   const boom = await quietly(() => fetch("/boom"))
   expect(boom.status).toBe(500)
   const boomHtml = await boom.text()
@@ -389,7 +392,7 @@ test("the adapter's errorPage renders when the app has no app/error.<ext>", asyn
   expect(missing.status).toBe(404)
   const html = await missing.text()
   expect(html).toContain('<div id="__hamur"><h1>adapter 404</h1></div>')
-  expect(html).toMatch(/<script type="module" src="\/_hamur\/[0-9a-f]{16}\.js"><\/script><\/body>/)
+  expect(html).toMatch(/<script type="module" src="\/_hamur\/[0-9a-f]{16}\.js" fetchpriority="low"><\/script><\/body>/)
 })
 
 test("app/error.<ext> wins over the adapter's errorPage", async () => {
@@ -2056,7 +2059,7 @@ test("a dynamic page's chunks are served from URLs without brackets", async () =
   expect(urls.length).toBeGreaterThan(0)
   for (const url of urls) {
     expect(url).not.toMatch(/[[\]]/)
-    expect(html).toContain(`<link rel="modulepreload" href="${url}">`)
+    expect(html).toContain(`<link rel="modulepreload" href="${url}" fetchpriority="low">`)
     expect((await fetch(url)).status).toBe(200)
   }
 })
@@ -3153,8 +3156,8 @@ test("stylesheets are the global CSS, then root, layout and routes outermost fir
     '<link rel="stylesheet" href="/_hamur/parent.css" data-hamur-css>',
   ])
   const preloads = html
-    .match(/<link rel="modulepreload" href="[^"]+">/g)!
-    .map((tag) => tag.slice('<link rel="modulepreload" href="'.length, -2))
+    .match(/<link rel="modulepreload" href="[^"]+" fetchpriority="low">/g)!
+    .map((tag) => tag.slice('<link rel="modulepreload" href="'.length, -'" fetchpriority="low">'.length))
   expect(preloads).toEqual([
     "/_hamur/client-entry-e.js",
     "/_hamur/app.js",
@@ -3184,15 +3187,15 @@ test("a page's document preloads the pending component covering it, after the pa
     await handler.fetch(new Request("http://localhost/parent/child", { headers: { accept: "text/html" } }))
   ).text()
   const preloads = html
-    .match(/<link rel="modulepreload" href="[^"]+">/g)!
-    .map((tag) => tag.slice('<link rel="modulepreload" href="'.length, -2))
+    .match(/<link rel="modulepreload" href="[^"]+" fetchpriority="low">/g)!
+    .map((tag) => tag.slice('<link rel="modulepreload" href="'.length, -'" fetchpriority="low">'.length))
   expect(preloads).toEqual(["/_hamur/client-entry-e.js", "/_hamur/parent.js", "/_hamur/child.js", "/_hamur/pending.js"])
   expect(html).toContain('<link rel="stylesheet" href="/_hamur/pending.css" data-hamur-css>')
 })
 
 const preloadsOf = (html: string) =>
-  (html.match(/<link rel="modulepreload" href="[^"]+">/g) ?? []).map((tag) =>
-    tag.slice('<link rel="modulepreload" href="'.length, -2),
+  (html.match(/<link rel="modulepreload" href="[^"]+" fetchpriority="low">/g) ?? []).map((tag) =>
+    tag.slice('<link rel="modulepreload" href="'.length, -'" fetchpriority="low">'.length),
   )
 
 test("a page's document preloads the client plugins, then the page and its shared loader", async () => {
@@ -3604,10 +3607,12 @@ test("with event.context.nonce set by server middleware every script and modulep
     `<meta charset="utf-8" data-hamur-head><meta name="viewport" content="width=device-width, initial-scale=1" data-hamur-head>${meta}<script type="importmap" nonce="${N}">`,
   )
   expect(html).toContain(`<script type="application/json" id="__hamur_payload" nonce="${N}">`)
-  expect(html).toContain(`<script type="module" src="${hamur.manifest.entry}" nonce="${N}"></script>`)
+  expect(html).toContain(
+    `<script type="module" src="${hamur.manifest.entry}" nonce="${N}" fetchpriority="low"></script>`,
+  )
   const preloads = html.match(/<link rel="modulepreload"[^>]*>/g)!
   expect(preloads.length).toBeGreaterThan(0)
-  for (const tag of preloads) expect(tag).toEndWith(` nonce="${N}">`)
+  for (const tag of preloads) expect(tag).toEndWith(` nonce="${N}" fetchpriority="low">`)
   expect(html).toContain(`<script src="/head.js" nonce="${N}" data-hamur-head></script>`)
   expect(html).toContain(`<script src="/own.js" nonce="b3duLW5vbmNlLW93bi1ub25jZQ==" data-hamur-head></script>`)
   expect(html).toContain(`<i data-parts-nonce="${N}"></i>`)
@@ -7140,8 +7145,8 @@ describe("a resumable adapter's document", () => {
       ).text()
       const links = [...scripted.matchAll(/<link rel="modulepreload"[^>]*>/g)].map(([tag]) => tag)
       expect(links).toEqual([
-        '<link rel="modulepreload" href="/_hamur/e.js" integrity="sha384-ZW50cnk=">',
-        '<link rel="modulepreload" href="/_hamur/index.js">',
+        '<link rel="modulepreload" href="/_hamur/e.js" integrity="sha384-ZW50cnk=" fetchpriority="low">',
+        '<link rel="modulepreload" href="/_hamur/index.js" fetchpriority="low">',
       ])
       expect(scripted).not.toContain('href="/_hamur/g.js"')
       const triggered = await (await graphHandler().fetch(html())).text()
@@ -7151,15 +7156,15 @@ describe("a resumable adapter's document", () => {
 
   test("a page the server did not render keeps the entry script and writes the route's name", async () => {
     const text = await (await resumedHandler({ ssr: false }).fetch(html())).text()
-    expect(text).toContain('<script type="module" src="/_hamur/e.js"></script>')
+    expect(text).toContain('<script type="module" src="/_hamur/e.js" fetchpriority="low"></script>')
     expect(text).not.toContain("__hamur_start")
     expect(payloadOf(text).route).toBe("index")
   })
 
   test("without the trigger the entry script is back and the payload still carries the route; a non-resumable adapter writes the route's name", async () => {
     const scripted = await (await resumedHandler({ startTrigger: undefined }).fetch(html())).text()
-    expect(scripted).toContain('<script type="module" src="/_hamur/e.js"></script>')
-    expect(scripted).toContain('<link rel="modulepreload" href="/_hamur/e.js">')
+    expect(scripted).toContain('<script type="module" src="/_hamur/e.js" fetchpriority="low"></script>')
+    expect(scripted).toContain('<link rel="modulepreload" href="/_hamur/e.js" fetchpriority="low">')
     expect(payloadOf(scripted).route).toEqual({ meta: { title: "Home" }, params: {}, search: { q: "1" } })
     const plain = await (await resumedHandler({ resumes: false, startTrigger: undefined }).fetch(html())).text()
     expect(payloadOf(plain).route).toBe("index")
@@ -7241,7 +7246,7 @@ describe("a resumable adapter's document", () => {
     }).fetch(html())
     const text = await response.text()
     expect(response.status).toBe(200)
-    expect(text).toContain('<script type="module" src="/_hamur/e.js"></script>')
+    expect(text).toContain('<script type="module" src="/_hamur/e.js" fetchpriority="low"></script>')
     expect(text).not.toContain("__hamur_start")
   })
 
@@ -7256,7 +7261,7 @@ describe("a resumable adapter's document", () => {
         ],
       }).fetch(html())
     ).text()
-    expect(text).toContain('<script type="module" src="/_hamur/e.js"></script>')
+    expect(text).toContain('<script type="module" src="/_hamur/e.js" fetchpriority="low"></script>')
     expect(text).not.toContain("__hamur_start")
   })
 })
@@ -7666,13 +7671,19 @@ describe("the chunk table of an island page's payload", () => {
     expect(payloadOf(react)!.chunks!["#hamur-chunk/island-app"]).toBe("/_hamur/island-app.js")
   })
 
-  test("carries authz and the module payload keys of the client plugins, and no other module data", async () => {
-    const modulesOf = async (islandPayload?: string[]) => {
+  test("lists the page's island plugins, carries authz and their payload keys only, preloads their chunks and tells app:rendered", async () => {
+    const plugins = [
+      { file: "i18n.ts", payload: ["i18n", "i18nCatalog"], js: ["/_hamur/i18n.js"], keys: ["islands/Counter"] },
+      { file: "rows.ts", payload: ["serverOnly"], js: ["/_hamur/rows.js"], keys: ["islands/Other"] },
+    ]
+    const told: Array<readonly string[] | undefined> = []
+    const pageWith = async (table?: typeof plugins) => {
       const handler = tableHandler({
-        ...(islandPayload ? { islandPayload } : {}),
+        manifest: { ...tableManifest, islands: { ...tableManifest.islands!, ...(table ? { plugins: table } : {}) } },
         adapter: {
           renderComponent: async () => ({ html: "<p>own</p>" }),
           render: async (ctx: RenderContext) => {
+            ctx.app.hooks.hook("app:rendered", ({ islandPlugins }) => void told.push(islandPlugins))
             Object.assign(ctx.app.modulePayload, { i18n: { locale: "fr" }, serverOnly: { rows: [1, 2] } })
             renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
             return { body: "<main>post</main>" }
@@ -7682,10 +7693,17 @@ describe("the chunk table of an island page's payload", () => {
       const text = await (
         await handler.fetch(new Request("http://localhost/post", { headers: { accept: "text/html" } }))
       ).text()
-      return (payloadOf(text) as { modules?: Record<string, unknown> }).modules
+      return { text, payload: payloadOf(text) as { modules?: Record<string, unknown>; plugins?: string[] } }
     }
-    expect(await modulesOf(["i18n", "i18nCatalog"])).toEqual({ i18n: { locale: "fr" } })
-    expect(await modulesOf()).toBeUndefined()
+    const listed = await pageWith(plugins)
+    expect(listed.payload.plugins).toEqual(["i18n.ts"])
+    expect(listed.payload.modules).toEqual({ i18n: { locale: "fr" } })
+    expect(preloads(listed.text)).toContain("/_hamur/i18n.js")
+    expect(preloads(listed.text)).not.toContain("/_hamur/rows.js")
+    const none = await pageWith()
+    expect(none.payload.plugins).toBeUndefined()
+    expect(none.payload.modules).toBeUndefined()
+    expect(told).toEqual([["i18n.ts"], []])
   })
 
   test("its URLs follow HAMUR_APP_CDN_URL and the ?dpl= pin as the modulepreload links do", async () => {

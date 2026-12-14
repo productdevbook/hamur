@@ -1,3 +1,5 @@
+import { DiagnosticError, diagnostic } from "hamur/kit"
+
 export interface FamilyName {
   name: string
   /** The range of the name in the CSS text, quotes included. */
@@ -108,7 +110,7 @@ function mask(css: string): { plain: string; shell: string } {
         if (css[j] === "\\") j++
         else if (css[j] === "\n") break
       }
-      if (css[j] !== char) throw new Error(`unterminated string on line ${lineOf(css, i)}`)
+      if (css[j] !== char) throw new DiagnosticError("HAMUR_E5705", diagnostic("HAMUR_E5705", { line: lineOf(css, i) }))
       plain += css.slice(i, j + 1)
       shell += char + blank(j - i - 1, "_") + char
       i = j + 1

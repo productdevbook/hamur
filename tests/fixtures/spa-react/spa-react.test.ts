@@ -32,8 +32,9 @@ test("ssr: false in the config answers every page with the shell: head, empty ro
   expect(html).not.toContain("LOADER_RAN")
   expect(html).not.toContain("SPA_SECRET")
   const manifest = await Bun.file(`${fixture.root}/.output/server/manifest.json`).json()
-  expect(html).toContain(`<script type="module" src="${manifest.entry}"></script>`)
-  for (const js of manifest.routes.index.js) expect(html).toContain(`<link rel="modulepreload" href="${js}">`)
+  expect(html).toContain(`<script type="module" src="${manifest.entry}" fetchpriority="low"></script>`)
+  for (const js of manifest.routes.index.js)
+    expect(html).toContain(`<link rel="modulepreload" href="${js}" fetchpriority="low">`)
 })
 
 test("the shell holds the loading template in #__hamur_loader after the root", async () => {

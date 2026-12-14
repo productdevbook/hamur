@@ -98,6 +98,7 @@ test("in dev a missing key and a missing argument log once per key and locale; i
 test("translator() before load() throws", async () => {
   const { translate } = await setup({ load: ["en"] })
   expect(() => translate(fr)).toThrow('i18n: locale "fr" is not loaded')
+  expect(() => translate(fr)).toThrow(expect.objectContaining({ code: "HAMUR_E5850" }))
   expect(translate(en).locale).toBe(en)
 })
 

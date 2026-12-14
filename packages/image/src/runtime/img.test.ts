@@ -1,6 +1,6 @@
-import { expect, test } from "bun:test"
+import { afterEach, expect, test } from "bun:test"
 import type { ImageMeta } from "hamur"
-import { createImgEvents, imagePreloadLink } from "./img.ts"
+import { createImgEvents, imagePreloadLink, watchImage } from "./img.ts"
 import { PRELOAD_LINK, SNIPPET, SRC, testImgAttributes } from "../adapters/test/support.ts"
 
 function build() {
@@ -60,6 +60,18 @@ test("loading, decoding and fetchpriority are the author's when given, and other
   expect(out).toMatchObject({ loading: "eager", decoding: "sync", fetchpriority: "high", class: "hero" })
 })
 
+test("a width or height in px is a number of pixels", () => {
+  const { attributes } = build()
+  expect(attributes({ src: "/a.png", alt: "", width: "600px" })).toMatchObject({ width: 600, height: 400 })
+  expect(attributes({ src: "/a.png", alt: "", width: "300", height: "100px" })).toMatchObject({
+    width: 300,
+    height: 100,
+  })
+  expect(() => attributes({ src: "/a.png", alt: "", width: "600 px" })).toThrow(
+    'image: <Img src="/a.png"> width "600 px" must be a number of pixels',
+  )
+})
+
 test("a width or height that is not a number of pixels throws with the source in the message", () => {
   const { attributes } = build()
   expect(() => attributes({ src: "/a.png", alt: "", width: "50%" })).toThrow(
@@ -68,6 +80,10 @@ test("a width or height that is not a number of pixels throws with the source in
   expect(() => attributes({ src: "/a.png", alt: "", height: 0 })).toThrow(
     'image: <Img src="/a.png"> height 0 must be a number of pixels',
   )
+  expect(() => attributes({ src: "/a.png", alt: "", height: 0 })).toThrow(
+    expect.objectContaining({ code: "HAMUR_E6022" }),
+  )
+  expect(() => attributes({ alt: "" } as never)).toThrow(expect.objectContaining({ code: "HAMUR_E6021" }))
 })
 
 test('a missing alt logs once per src and leaves the attribute out; alt="" logs nothing', () => {
@@ -169,4 +185,84 @@ test("the preload link carries href, imagesrcset, imagesizes and fetchpriority, 
   expect(imagePreloadLink(attributes({ ...SNIPPET, preload: true }))).toEqual({ key: `image:${SRC}`, ...PRELOAD_LINK })
   const bare = imagePreloadLink({ src: "/a.png" })
   expect(bare).toEqual({ key: "image:/a.png", rel: "preload", as: "image", href: "/a.png" })
+})
+
+test("the preload link takes the img's crossorigin and referrerpolicy, in either spelling, so the image is fetched once", () => {
+  const { attributes } = build()
+  const link = (extra: Record<string, unknown>) => imagePreloadLink(attributes({ ...SNIPPET, preload: true, ...extra }))
+  expect(link({ crossorigin: "use-credentials", referrerpolicy: "no-referrer" })).toMatchObject({
+    crossorigin: "use-credentials",
+    referrerpolicy: "no-referrer",
+  })
+  expect(link({ crossOrigin: "anonymous", referrerPolicy: "origin" })).toMatchObject({
+    crossorigin: "anonymous",
+    referrerpolicy: "origin",
+  })
+  expect(link({ crossorigin: true }).crossorigin).toBe("anonymous")
+  expect(link({ crossorigin: "" }).crossorigin).toBe("anonymous")
+  expect(link({ crossorigin: false })).not.toHaveProperty("crossorigin")
+  expect(link({})).not.toHaveProperty("crossorigin")
+  expect(link({})).not.toHaveProperty("referrerpolicy")
+})
+
+class FakeImage {
+  static made: FakeImage[] = []
+  sizes = ""
+  srcset = ""
+  src = ""
+  onload: ((event: Event) => void) | null = null
+  onerror: ((event: Event) => void) | null = null
+  constructor() {
+    FakeImage.made.push(this)
+  }
+  fire(type: "load" | "error") {
+    const event = new Event(type)
+    Object.defineProperty(event, "target", { value: this })
+    ;(type === "load" ? this.onload : this.onerror)?.(event)
+  }
+}
+
+afterEach(() => {
+  delete (globalThis as { Image?: unknown }).Image
+  FakeImage.made = []
+})
+
+test("watchImage loads the src, srcset and sizes off the page and sends load once, also when the app's <img> fires too", () => {
+  ;(globalThis as { Image?: unknown }).Image = FakeImage
+  const calls: string[] = []
+  const states: boolean[] = []
+  const watched = createImgEvents(
+    () => ({ load: () => void calls.push("load"), error: () => void calls.push("error") }),
+    (value) => void states.push(value),
+  )
+  const { attributes } = build()
+  const attrs = attributes(SNIPPET)
+  const stop = watchImage(attrs, watched)
+  const [image] = FakeImage.made
+  expect(image).toMatchObject({ src: attrs.src, srcset: attrs.srcset, sizes: attrs.sizes })
+  image!.fire("load")
+  const own = new Event("load")
+  Object.defineProperty(own, "target", { value: { src: attrs.src } })
+  watched.load(own)
+  expect(calls).toEqual(["load"])
+  expect(states).toEqual([true])
+  stop()
+  expect(image!.onload).toBeNull()
+  expect(image!.onerror).toBeNull()
+})
+
+test("watchImage sends error, and does nothing without Image or a string src", () => {
+  const calls: string[] = []
+  const watched = createImgEvents(
+    () => ({ load: () => void calls.push("load"), error: () => void calls.push("error") }),
+    () => {},
+  )
+  watchImage({ src: "/a.png" }, watched)()
+  ;(globalThis as { Image?: unknown }).Image = FakeImage
+  watchImage({ src: new String("/a.png") }, watched)()
+  expect(FakeImage.made).toEqual([])
+  watchImage({ src: "/b.png", srcSet: "/b.png 1x" }, watched)
+  expect(FakeImage.made[0]).toMatchObject({ src: "/b.png", srcset: "/b.png 1x", sizes: "" })
+  FakeImage.made[0]!.fire("error")
+  expect(calls).toEqual(["error"])
 })
