@@ -1,13 +1,13 @@
 import type { AuthzDecisions } from "../shared/authz.ts"
 import { functionInputHash } from "../shared/function-hash.ts"
 import { parse, stringify, type FileParts } from "../shared/serialize.ts"
-import { EventStreamParser } from "../shared/sse.ts"
 import { asyncDataKey } from "./async-data.ts"
 import { buildHeaders, noteBuildHeader } from "./app-update.ts"
 import { mergeDecisions, noteCall, notePrincipal } from "./authz.ts"
 import { getBuildId, isPrerenderedData } from "./data.ts"
 import { fail } from "./action.ts"
 import { answeredError, createError, toHamurError } from "./error.ts"
+import { loadChunk } from "./chunk.ts"
 import {
   dropPrimedReads,
   getFunctionPage,
@@ -56,33 +56,6 @@ async function failed(response: Response): Promise<never> {
     throw createError({ status: response.status })
   }
   return failedWith(response, body)
-}
-
-/** A stream answer's body that ended without `event: end`: a dropped connection to a live query. */
-const cutStreams = new WeakSet<object>()
-
-/** The events of an `x-hamur-fn: stream` answer; leaving the loop cancels the body, and so the request. */
-async function* events(response: Response, signal: AbortSignal | undefined): AsyncGenerator<unknown, void, undefined> {
-  const reader = response.body!.pipeThrough(new TextDecoderStream("utf-8", { ignoreBOM: true })).getReader()
-  const parser = new EventStreamParser()
-  try {
-    for (;;) {
-      const { value, done } = await reader.read()
-      if (done) {
-        signal?.throwIfAborted()
-        const cut = createError({ status: 500, message: "The server function stream ended without its end event" })
-        cutStreams.add(cut)
-        throw cut
-      }
-      for (const { event, text } of parser.feed(value)) {
-        if (event === "end") return
-        if (event === "error") throw toHamurError(parse(text))
-        yield parse(text)
-      }
-    }
-  } finally {
-    await reader.cancel().catch(() => {})
-  }
 }
 
 const FILENAME = /filename\*=UTF-8''([^;\s]+)/i
@@ -148,7 +121,7 @@ async function answer(
     if (body.reads && epoch !== undefined) primeReads(body.reads, epoch)
     return body.value
   }
-  if (kind === "stream") return events(response, signal)
+  if (kind === "stream") return (await loadChunk(() => import("./function-stream.ts"))).events(response, signal)
   if (kind === "failure") return fail(response.status, (parse(await response.text()) as { failure: unknown }).failure)
   if (kind === "file") return fileOf(response)
   if (kind === "response") return response
@@ -406,6 +379,7 @@ async function liveValues(
   const answered = await clientChain(id, input, { signal }, options, undefined, false, undefined)
   if (typeof answered !== "object" || answered === null || !(Symbol.asyncIterator in answered))
     throw createError({ status: 500, message: `${options.label ?? options.url} is live but did not answer a stream` })
+  const { cutStreams } = await loadChunk(() => import("./function-stream.ts"))
   return (async function* () {
     try {
       yield* answered as AsyncIterable<unknown>

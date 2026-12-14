@@ -441,7 +441,7 @@
       "reason": "fault"
     }
   ],
-  "packages/hamur/src/shared/fetch.ts": [
+  "packages/hamur/src/shared/fetch-stream.ts": [
     {
       "message": "`$fetch.stream expected text/event-stream from ${url}, got ${type ? type.split(\";\")[0]!.trim() : \"no content type\"}`",
       "reason": "protocol"

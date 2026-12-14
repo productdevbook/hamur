@@ -1,3 +1,4 @@
+import { loadChunk } from "./chunk.ts"
 import {
   createFetchLoop,
   hookList,
@@ -24,6 +25,8 @@ export interface AppFetchOptions {
   baseURL?: string | (() => string | undefined)
 }
 
+const loadStream = () => loadChunk(() => import("../shared/fetch-stream.ts"))
+
 let clientBase: string | undefined
 
 /** Called by the client entry with `app.baseURL`, which the browser `$fetch` puts before URLs starting with `/`. */
@@ -48,7 +51,7 @@ export function droppingCache(base: $Fetch): $Fetch {
   const client = (async (url: string, options?: FetchOptions) => (await raw(url, options)).data) as $Fetch
   client.raw = raw
   client.create = (defaults, { fetch = client } = {}) => base.create(defaults, { fetch })
-  return withStream(client)
+  return withStream(client, loadStream)
 }
 
 /**
@@ -72,7 +75,7 @@ function markingNetwork(base: $Fetch): $Fetch {
   const client = (async (url: string, options?: FetchOptions) => (await raw(url, options)).data) as $Fetch
   client.raw = raw
   client.create = (defaults, { fetch = client } = {}) => base.create(defaults, { fetch })
-  return withStream(client)
+  return withStream(client, loadStream)
 }
 
 /** A client bound on its first call, so making one at module scope never reads the server side early. */

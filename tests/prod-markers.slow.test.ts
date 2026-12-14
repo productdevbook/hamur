@@ -819,6 +819,23 @@ describe("client features reach the client only when asked for", () => {
     expect(held.some((path) => about.has(path))).toBe(true)
   }, 180_000)
 
+  test("with no stream call, the event stream reader and its parser are one chunk, and a server function's stream reader another, that the entry's closure does not import", async () => {
+    const lazy = (built: { metafile: Bun.BuildMetafile; closure: Set<string> }, file: string) => {
+      const held = holders(built.metafile, file)
+      return { file, lazy: held.length > 0, static: held.filter((path) => built.closure.has(path)) }
+    }
+    const plain = await built("no-stream", "")
+    for (const file of ["shared/sse.ts", "shared/fetch-stream.ts"])
+      expect(lazy(plain, file)).toEqual({ file, lazy: true, static: [] })
+    const withFunction = await built("function-stream", "", {
+      "server/index.ts": `export { greet } from "./functions/greet.ts";\n`,
+      "server/functions/greet.ts": `import { defineHandler } from "hamur/server";\nexport const greet = defineHandler({ method: "GET", handler: () => "hello" });\n`,
+      "app/pages/about.ts": `import { greet } from "#server";\nexport default () => {\n  (globalThis as { greet?: unknown }).greet = greet;\n  return "about";\n};\n`,
+    })
+    for (const file of ["shared/fetch-stream.ts", "app/function-stream.ts"])
+      expect(lazy(withFunction, file)).toEqual({ file, lazy: true, static: [] })
+  }, 180_000)
+
   test("with app.pageTransition, app.viewTransition, app.keepalive, app.data.refreshOnFocus, app.offlineRetry and a rule that sets scripts on, the entry's closure holds every feature but shallow navigation, which only a run-time switch asks for", async () => {
     const { metafile, closure, texts } = await built(
       "on",

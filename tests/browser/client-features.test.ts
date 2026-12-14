@@ -319,3 +319,111 @@ browserDescribe("a server function's call code loads with the page that calls it
     })
   })
 })
+
+const STREAM_SERVER = `import { createEventStream, defineHandler } from "hamur/server";
+
+export const cfCount = defineHandler({
+  async *handler() {
+    for (let n = 1; n <= 3; n++) yield n;
+  },
+});
+
+export const getApiCfEvents = defineHandler({
+  route: "/api/cf-events",
+  method: "GET",
+  raw: true,
+  handler(_, { event }) {
+    const stream = createEventStream(event);
+    stream.push({ n: 1 });
+    stream.push({ n: 2 });
+    stream.close();
+    return stream.send();
+  },
+});
+`
+
+const STREAM_PAGE = `import { useState } from "react";
+import { $fetch } from "hamur/app";
+import { cfCount } from "#server";
+
+export default function CfStream() {
+  const [events, setEvents] = useState<string[]>([]);
+  const [values, setValues] = useState<number[]>([]);
+  return (
+    <main>
+      <h1>CF stream</h1>
+      <p>{\`CF events \${events.join(",") || "none"}\`}</p>
+      <p>{\`CF values \${values.join(",") || "none"}\`}</p>
+      <p>
+        <button
+          type="button"
+          onClick={async () => {
+            const seen: string[] = [];
+            for await (const event of $fetch.stream("/api/cf-events")) {
+              seen.push(String((event.data as { n: number }).n));
+              setEvents([...seen]);
+            }
+          }}
+        >
+          CF read events
+        </button>
+      </p>
+      <p>
+        <button
+          type="button"
+          onClick={async () => {
+            const seen: number[] = [];
+            for await (const value of (await cfCount()) as AsyncIterable<number>) {
+              seen.push(value);
+              setValues([...seen]);
+            }
+          }}
+        >
+          CF read values
+        </button>
+      </p>
+    </main>
+  );
+}
+`
+
+browserDescribe("the event stream readers load at the first stream", () => {
+  describe("conformance-react · a click that reads a stream", () => {
+    let server: Awaited<ReturnType<typeof previewChanged>> | undefined
+    beforeAll(async () => {
+      server = await previewChanged("react", "client-features-stream", async (root) => {
+        await writeFile(join(root, "server/data/cf-stream.ts"), STREAM_SERVER)
+        const door = join(root, "server/index.ts")
+        await writeFile(
+          door,
+          `${await readFile(door, "utf8")}export { cfCount, getApiCfEvents } from "./data/cf-stream.ts";\n`,
+        )
+        await writeFile(join(root, "app/pages/cf-stream.tsx"), STREAM_PAGE)
+      })
+    }, SERVER_TIMEOUT)
+    afterAll(() => void server?.stop())
+    const target = {
+      label: "react-client-features-stream",
+      origin: () => server!.origin,
+      output: () => server?.output() ?? "",
+    }
+
+    browserTest("$fetch.stream on a click receives its events", target, async (page) => {
+      await page.goto("/cf-stream")
+      await page.waitForPage("CF stream", "/cf-stream")
+      await page.click("CF read events")
+      await page.waitForText("CF events 1,2")
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
+
+    browserTest("a server function that returns an AsyncIterable reads its values", target, async (page) => {
+      await page.goto("/cf-stream")
+      await page.waitForPage("CF stream", "/cf-stream")
+      await page.click("CF read values")
+      await page.waitForText("CF values 1,2,3")
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
+  })
+})
