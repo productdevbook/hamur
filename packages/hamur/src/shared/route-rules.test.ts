@@ -9,6 +9,7 @@ import { createContext } from "../build/context.ts"
 import { createRouter } from "../router/index.ts"
 import { loadRedirects } from "../config/redirects.ts"
 import { validateConfig } from "../config/validate.ts"
+import { env } from "./env-ref.ts"
 import { ruleFiles } from "../presets/rule-files.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import { redirectKey, type ListedRedirect } from "./redirects.ts"
@@ -1039,6 +1040,25 @@ test("an absolute target with a param must write its host out; at run time a par
   const rules = createRouteRules({ "/a/:h": { proxy: "http:/:h/x" }, "/b/:h": { proxy: "https:///:h/x" } })
   expect(ruleTarget("http:/:h/x", rules.match("/a/evil.com"), "proxy")).toBe("http:/:h/x")
   expect(ruleTarget("https:///:h/x", rules.match("/b/evil.com"), "proxy")).toBe("https:///:h/x")
+})
+
+test("an env value may start a redirect or proxy target only; its params are checked against the key", () => {
+  const problems = (routeRules: unknown) => validateConfig({ routeRules } as never)
+  expect(
+    problems({
+      "/docs/**": { proxy: `${env("DOCS_URL")}/docs/**` },
+      "/p/:id": { redirect: { to: `${env("DOCS_URL")}/posts/:id`, status: 302 } },
+    }),
+  ).toEqual([])
+  expect(problems({ "/a/**": { rewrite: `${env("DOCS_URL")}/**` } })).toEqual([
+    'routeRules["/a/**"].rewrite reads env "DOCS_URL"; a rewrite target is an app path, written out',
+  ])
+  expect(problems({ "/b": { proxy: `https://a.example/${env("DOCS_URL")}` } })).toEqual([
+    'routeRules["/b"].proxy target "https://a.example/{env:DOCS_URL}" must start with its one env value',
+  ])
+  expect(problems({ "/c/:id": { proxy: `${env("DOCS_URL")}/:slug` } })).toEqual([
+    'routeRules["/c/:id"].proxy uses :slug, which the key does not define',
+  ])
 })
 
 test("a redirects file to with a control character fails naming its line; non-ASCII is percent-encoded", async () => {

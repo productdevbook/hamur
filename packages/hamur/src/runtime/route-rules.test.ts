@@ -5,6 +5,8 @@ import { invalidateRouteCache } from "../server/cache.ts"
 import type { HeadInput } from "../app/head.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { createAppHandler } from "./handler.ts"
+import { env } from "../shared/env-ref.ts"
+import { setEnvValues } from "./env.ts"
 
 const page = (name: string, path: string): LazyRoute => ({
   name,
@@ -462,4 +464,54 @@ test("a POST method key with cors answers the preflight that asks for POST", asy
     headers: { origin: "https://a.test", "access-control-request-method": "PUT" },
   })
   expect(other.headers.get("access-control-allow-origin")).toBeNull()
+})
+
+test("a redirect or proxy target that starts with env() reads the value app/env.ts read at start, per request", async () => {
+  const hits: string[] = []
+  const upstream = Bun.serve({ port: 0, fetch: (request) => (hits.push(request.url), new Response("docs")) })
+  servers.push(upstream)
+  const { get } = setup({
+    "/docs/**": { proxy: `${env("DOCS_URL")}/docs/**` },
+    "/install": { redirect: { to: `${env("DOCS_URL")}/install.sh`, status: 302 } },
+  })
+  try {
+    setEnvValues({ DOCS_URL: `http://127.0.0.1:${upstream.port}/` })
+    expect(await (await get("/docs/a/b?x=1")).text()).toBe("docs")
+    expect(hits).toEqual([`http://127.0.0.1:${upstream.port}/docs/a/b?x=1`])
+    const install = await get("/install")
+    expect([install.status, install.headers.get("location")]).toEqual([
+      302,
+      `http://127.0.0.1:${upstream.port}/install.sh`,
+    ])
+    setEnvValues({ DOCS_URL: "https://other.example.com" })
+    expect((await get("/install")).headers.get("location")).toBe("https://other.example.com/install.sh")
+  } finally {
+    setEnvValues({})
+  }
+})
+
+test("an env() target whose value is not an absolute http(s) URL answers 500 with HAMUR_E2482 and never shows the value", async () => {
+  const logged: string[] = []
+  const handler = createAppHandler({
+    routes,
+    adapter: { render: async (ctx) => ({ body: `<p>${ctx.route.name}</p>` }) },
+    rootId: "r",
+    errorPage: "E",
+    routeRules: { "/install": { redirect: `${env("DOCS_URL")}/install.sh` } },
+    writeLine: (_level, line) => logged.push(line),
+  })
+  try {
+    setEnvValues({ DOCS_URL: "file:///etc/secret-value" })
+    const response = await handler.fetch(new Request("http://localhost/install"))
+    expect(response.status).toBe(500)
+    expect(await response.text()).not.toContain("secret-value")
+    expect(logged.join("")).toContain(
+      JSON.stringify(
+        'Route rule "/install" redirect reads env "DOCS_URL", whose value is not an http or https URL',
+      ).slice(1, -1),
+    )
+    expect(logged.join("")).not.toContain("secret-value")
+  } finally {
+    setEnvValues({})
+  }
 })

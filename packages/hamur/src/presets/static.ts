@@ -20,7 +20,10 @@ const SERVER_ONLY_RULES = ["proxy", "cors", "swr", "cache"] as const
 const FILE_RULES = ["headers", "noindex", "redirect", "rewrite"] as const
 
 /** What a build for files only cannot serve, one line each. */
-export async function droppedByStatic(hamur: HamurContext): Promise<string[]> {
+export async function droppedByStatic(
+  hamur: HamurContext,
+  proxied: ReadonlySet<string> = new Set(),
+): Promise<string[]> {
   const { rootDir, server } = hamur.options
   const written = await prerenderedPaths(hamur)
   const lines: string[] = []
@@ -39,8 +42,10 @@ export async function droppedByStatic(hamur: HamurContext): Promise<string[]> {
     const constrained = hasConstraint(path)
     const scoped = method !== undefined || constrained || unconditionalRule(value) === undefined
     const entries: RouteRule[] = Array.isArray(value) ? value : [value]
-    const keys = (scoped ? [...FILE_RULES, ...SERVER_ONLY_RULES] : SERVER_ONLY_RULES).filter((key) =>
-      entries.some((rule) => rule[key] !== undefined && rule[key] !== false),
+    const keys = (scoped ? [...FILE_RULES, ...SERVER_ONLY_RULES] : SERVER_ONLY_RULES).filter(
+      (key) =>
+        entries.some((rule) => rule[key] !== undefined && rule[key] !== false) &&
+        !(key === "proxy" && proxied.has(pattern)),
     )
     if (keys.length)
       lines.push(
@@ -78,14 +83,14 @@ async function draftOnStatic(hamur: HamurContext): Promise<boolean> {
   return false
 }
 
-/** The warnings for what a files-only output drops: `isr` paths, `useDraftMode`, server routes, middleware and the rules only a server applies. */
-export async function warnStatic(hamur: HamurContext): Promise<void> {
+/** The warnings for what a files-only output drops: `isr` paths, `useDraftMode`, server routes, middleware and the rules only a server applies; `proxied` names the keys whose `proxy` the platform's own files carry. */
+export async function warnStatic(hamur: HamurContext, proxied: ReadonlySet<string> = new Set()): Promise<void> {
   const isr = await isrOnStatic(hamur)
   if (isr) buildLogger("hamur").warn(diagnostic("HAMUR_W2054", isr))
   if (await draftOnStatic(hamur)) buildLogger("hamur").warn(diagnostic("HAMUR_W2055", diagnostic("HAMUR_W2055", {})))
   if (hamur.options.site.tenants?.length)
     buildLogger("hamur").warn(diagnostic("HAMUR_W2056", diagnostic("HAMUR_W2056", {})))
-  const dropped = await droppedByStatic(hamur)
+  const dropped = await droppedByStatic(hamur, proxied)
   if (dropped.length)
     buildLogger("hamur").warn(diagnostic("HAMUR_W2057", diagnostic("HAMUR_W2057", { dropped: dropped.join("\n  ") })))
 }

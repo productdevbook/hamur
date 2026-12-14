@@ -63,6 +63,9 @@ the ActiveDay) and its cases in `src/calendar-heatmap/CalendarHeatmap.test.tsx`.
 `prompt-input` has its fixture in `src/prompt-input/fixtures.tsx` (a Root with an Input and a Submit,
 and helpers to type, press a key and place the caret) and its cases in
 `src/prompt-input/PromptInput.test.tsx`.
+`image-compare` has its fixture in `src/image-compare/fixtures.tsx` (a 200 by 100 Root with both
+layers, the Divider and a named Handle, a controlled variant, and pointer helpers that compute
+each point from the Root's box) and its cases in `src/image-compare/ImageCompare.test.tsx`.
 
 `menu` also has `src/menu/MenuFilterReorder.test.tsx` (BN-618): a reorder of the items under an empty filter
 query clears the highlight, the case of dom's `bindList` observer.

@@ -16,14 +16,15 @@ import {
   routeRuleKeys,
   ruleSegments,
   sortRouteRules,
+  targetParams,
   type Condition,
   type RouteRule,
   type RuleEntry,
 } from "../shared/route-rules.ts"
-import { assertWildcardHost, redirectTarget } from "../shared/url.ts"
+import { assertWildcardHost, redirectTarget, rewriteTarget } from "../shared/url.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
 import { vercelIsrRoutes, writeVercelIsr } from "./vercel-isr.ts"
-import { vercelProxyRoutes } from "./vercel-proxy.ts"
+import { buildTarget, cdnRules, type TargetKind } from "./cdn-rules.ts"
 import { serverBranches, branchRoutes, copyPublicBelowBase } from "./output.ts"
 
 /** The consumer group of the queue trigger, `_hamur/vercel/queue` encoded as `@vercel/build-utils`' `sanitizeConsumerName` writes it into a processed trigger, which a prebuilt output must carry itself. */
@@ -64,6 +65,70 @@ export function vercelSource(pattern: string, baseURL = "/"): string {
     else source += segment.kind === "one" ? "/[^/]+" : `/${escapeRegex(segment.text)}`
   }
   return `^${base}${source}${open ? "/?" : ""}$`
+}
+
+/** A segment the function fills into a target as it is: not `.` or `..` and without `\` or an encoded `/`, so a path it answers 400 matches no route. */
+const SAFE_SEGMENT = String.raw`(?!(?:\.|%2[eE]){1,2}(?:/|$))(?:[^/\\%]|%(?!2[fF]|5[cC])[0-9A-Fa-f]{2})+`
+
+/**
+ * A route rule pattern as a Vercel `src` regex that captures what the target fills: each `:name` and the `**` as a numbered group,
+ * which `params` and `rest` name as `$n`. A value the function would refuse (an empty segment before the last, a `.` or `..`
+ * segment, a `\` or an encoded `/`) does not match, so the function answers it.
+ */
+export function vercelCapture(
+  pattern: string,
+  baseURL = "/",
+): { src: string; rest: string; params: Record<string, string> } {
+  const base = escapeRegex(baseURL.replace(/\/+$/, ""))
+  const params: Record<string, string> = {}
+  let rest = ""
+  let group = 0
+  let source = ""
+  let open = true
+  for (const segment of ruleSegments(pattern)) {
+    if (segment.kind === "rest") {
+      rest = `$${++group}`
+      if (segment.name !== undefined) params[segment.name] = rest
+      source += `(?:/((?:${SAFE_SEGMENT}/)*(?:${SAFE_SEGMENT})?))?`
+      open = false
+    } else if (segment.kind === "one" && segment.name !== undefined) {
+      params[segment.name] = `$${++group}`
+      source += `/(${SAFE_SEGMENT})`
+    } else if (segment.kind === "optional") source += "(?:/[^/]+)?"
+    else source += segment.kind === "one" ? "/[^/]+" : `/${escapeRegex(segment.text)}`
+  }
+  return { src: `^${base}${source}${open ? "/?" : ""}$`, rest, params }
+}
+
+/**
+ * The routes after `{ handle: "filesystem" }` that answer a `redirect`, `rewrite` or `proxy` rule at the CDN (`cdnRules`): a redirect is
+ * `{ src, status, headers: { location } }`, a rewrite `{ src, dest, check: true }` with `app.baseURL` before the target, so a file
+ * of `static/` answers it and a miss goes on to the function, and a proxy `{ src, dest }`; `has` and `missing` carry a condition.
+ */
+export function vercelTargetRoutes(hamur: HamurContext, kinds: readonly TargetKind[]): unknown[] {
+  const { baseURL } = hamur.options.app
+  const base = baseURL.replace(/\/+$/, "")
+  return cdnRules(hamur, "vercel", vercelEntries)
+    .filter(({ kind }) => kinds.includes(kind))
+    .flatMap(({ key, kind, written }) =>
+      written.map(({ to, status, has, missing }) => {
+        const fills = to.includes("**") || targetParams(to).length > 0
+        const { src, rest, params } = fills
+          ? vercelCapture(key.pattern, baseURL)
+          : { src: vercelSource(key.pattern, baseURL), rest: "", params: {} }
+        const when = { ...(has ? { has } : {}), ...(missing ? { missing } : {}) }
+        if (kind === "redirect")
+          return {
+            src,
+            ...when,
+            status,
+            headers: { location: fillTarget(ruleRedirectTarget(to), rest, params, "file") },
+          }
+        if (kind === "rewrite")
+          return { src, ...when, dest: `${base}${fillTarget(rewriteTarget(to), rest, params, "file")}`, check: true }
+        return { src, ...when, dest: fillTarget(to, rest, params, "file") }
+      }),
+    )
 }
 
 /** A rule's `headers` and `noindex` as the platform files carry them; a `false` header cannot be removed there, so it is left out. */
@@ -146,11 +211,12 @@ function wildcardPrefix(to: string, at: number, kind: "Redirect" | "Proxy"): str
   return prefix
 }
 
-export function redirectOf(rule: RouteRule): { to: string; status: number } | undefined {
+/** A rule's redirect as a platform file writes it, a static `env()` value filled in; `undefined` for a target read from an env entry at server start. */
+export function redirectOf(rule: RouteRule, hamur: HamurContext, key = ""): { to: string; status: number } | undefined {
   if (!rule.redirect) return undefined
-  return typeof rule.redirect === "string"
-    ? { to: ruleRedirectTarget(rule.redirect), status: 307 }
-    : { to: ruleRedirectTarget(rule.redirect.to), status: rule.redirect.status ?? 307 }
+  const { to, status = 307 } = typeof rule.redirect === "string" ? { to: rule.redirect } : rule.redirect
+  const known = buildTarget(hamur, key, "redirect", to)
+  return known === undefined ? undefined : { to: ruleRedirectTarget(known), status }
 }
 
 const vercelCondition = (condition: Condition) =>
@@ -235,8 +301,8 @@ export function functionHeaderWarnings(hamur: HamurContext, preset: string): str
 
 /**
  * On Vercel: build assets immutable, then `headers`/`noindex` (least specific first, so a more specific value
- * is applied last), then files, then the function, which answers `redirect` rules itself so the request query is kept;
- * the `server.csp` directives a meta cannot hold go on files only.
+ * is applied last), then files, then the `redirect`, `rewrite` and `proxy` rules a route can answer as the function does
+ * (`vercelTargetRoutes`), then the function; the `server.csp` directives a meta cannot hold go on files only.
  */
 
 export function vercelRoutes(
@@ -274,8 +340,9 @@ export function vercelRoutes(
       continue: true,
     })
   routes.push({ handle: "filesystem" })
-  if (!files) {
-    routes.push(...vercelProxyRoutes(hamur, (pattern) => vercelSource(pattern, baseURL)))
+  if (files) routes.push(...vercelTargetRoutes(hamur, ["rewrite", "proxy"]))
+  else {
+    routes.push(...vercelTargetRoutes(hamur, ["redirect", "rewrite", "proxy"]))
     routes.push(...vercelIsrRoutes(hamur, (pattern) => vercelSource(pattern, baseURL)))
     for (const { pattern, hash } of functionRules(hamur).ordered)
       routes.push({ src: vercelSource(pattern, baseURL), dest: `/__hamur-${hash}` })
@@ -298,17 +365,20 @@ export function vercelRoutes(
   return routes
 }
 
-/** What `vercel-static` writes after the header routes and before the files: each unconditional `redirect` rule as a route, most specific first, `**` in `to` as `$1`. */
+/** What `vercel-static` writes after the header routes and before the files: each unconditional `redirect` rule as a route, most specific first, `**` in `to` as `$1`; a `rewrite` no route carries is named in a warning. */
 function vercelFileRoutes(hamur: HamurContext): unknown[] {
   const { baseURL } = hamur.options.app
   const log = buildLogger("hamur")
   const routes: unknown[] = []
   let literal = false
+  const rewritten = new Set(
+    cdnRules(hamur, "vercel", vercelEntries).flatMap(({ key, kind }) => (kind === "rewrite" ? [key.key] : [])),
+  )
   for (const { key, pattern, method, rule } of routeRuleKeys(hamur.routeRules).toReversed()) {
     if (method !== undefined || !rule || hasConstraint(pattern)) continue
-    if (typeof rule.rewrite === "string")
+    if (typeof rule.rewrite === "string" && !rewritten.has(key))
       log.warn(diagnostic("HAMUR_W2063", diagnostic("HAMUR_W2063", { key: JSON.stringify(key) })))
-    const redirect = redirectOf(rule)
+    const redirect = redirectOf(rule, hamur, key)
     if (!redirect) continue
     if (/(^|\/):[A-Za-z_]/.test(redirect.to)) {
       log.warn(

@@ -1,6 +1,6 @@
 /**
- * The divergences of Rating, RatingDisplay, AngleSlider, ColorSwatch, ColorSwatchPicker and
- * ColorPicker (BN-705, the color lane), by the reasons of `divergences.ts`. A name is a fragment of
+ * The divergences of Rating, RatingDisplay, AngleSlider, ImageCompare, ColorSwatch,
+ * ColorSwatchPicker and ColorPicker (BN-705, the color lane), by the reasons of `divergences.ts`. A name is a fragment of
  * the full test name.
  */
 
@@ -14,6 +14,7 @@ const customElementRef = [
   '<AngleSlider /> > markup > renders the Control and the Indicator with no role and no ARIA',
   '<AngleSlider /> > markup > renders each Marker as an aria-hidden div',
   '<AngleSlider /> > markup > renders the Value as an output for the input with aria-live off and the visible text',
+  '<ImageCompare /> > markup > renders every part as a div and the Root with no role',
 ]
 
 /** The test renders the Value's text from a children function (`noChildrenFunction` in `divergences.ts`): the part shows its default text unless the author wrote content. */
@@ -32,6 +33,8 @@ const noStateCallback = [
   "<AngleSlider /> > state > passes value, dragging and disabled to each part's className",
   "<AngleSlider /> > state > passes active and filled to a Marker's className",
   '<AngleSlider /> > pointer > passes dragging to the className while dragging',
+  '<ImageCompare /> > server rendering > ',
+  '<ImageCompare /> > markup > gives every part the value, the orientation, dragging and disabled as its state',
 ]
 
 /** A controlled key has no controlled mode (`noControlledMode` in `divergences.ts`): a `value` the author does not write back still changes. */
@@ -41,6 +44,7 @@ const noControlledMode = [
   // The development warning checks a controlled value; the web `value` is the default.
   '<ColorPicker /> > the value > shows an unparsable controlled value as null and warns in development',
   '<ColorPicker.Trigger /> and the popup > opening and closing > can be controlled with open and onOpenChange',
+  '<ImageCompare /> > value > follows a controlled value and keeps it when the parent does not take a change',
 ]
 
 /** A control has no hidden input (`noHiddenInput` in `divergences.ts`): there is no `inputRef` to focus. */
@@ -52,6 +56,8 @@ const noHiddenInput = [
 /** The AngleSlider Thumb's input is its own child (`thumbOwnInput` in `divergences.ts`): there is no `inputRef`, and `tabIndex` and the listeners written on the Thumb stay on it. */
 const thumbOwnInput = [
   '<AngleSlider /> > markup > forwards inputRef, tabIndex and the focus, blur and key handlers to the input',
+  '<ImageCompare /> > markup > renders one range input inside the Handle as the only slider, with no aria on the Handle',
+  '<ImageCompare /> > value text > names the input with aria-labelledby and describes it with aria-describedby of the Handle',
 ]
 
 /** The author's listeners on the part's ancestors run before the part's handling (`authorListenersFirst` in `divergences.ts`): the input's `stopPropagation()` of an arrow, Home or End comes after a parent's `keydown` ran. */

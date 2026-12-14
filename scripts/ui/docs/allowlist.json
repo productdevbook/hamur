@@ -1409,5 +1409,11 @@
     "angular:Root:onStop:missing": "`onStop` is a function input in Angular, not a `stop` output: whether the app gave one decides whether the Submit can stop a reply the app streams (`status`), which an always-subscribed output cannot say.",
     "web:KeyHint:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
     "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+  },
+  "image-compare": {
+    "angular:After:id:extra": "The layer is a target of the input's `aria-controls`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+    "angular:Before:id:extra": "The layer is a target of the input's `aria-controls`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+    "web:Handle:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "web:Handle:tabIndex:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   }
 }

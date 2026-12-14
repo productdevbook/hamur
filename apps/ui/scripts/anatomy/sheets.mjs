@@ -9010,3 +9010,69 @@ export function promptInputCover() {
     sendArrow(sx + t / 2, sy, 5),
   ])
 }
+
+// ════ Image Compare ══════════════════════════════════════════════════════════════════════════
+// Root a 3 : 2 frame, Before tinted from the start edge up to the position, After the rest,
+// the Divider a line at the position and the Handle a round grip on it, its arrows on the axis
+const compareArrows = (cx, cy, s) =>
+  path(
+    `M${f(cx - s * 0.4)} ${f(cy - s * 0.5)}L${f(cx - s)} ${f(cy)}L${f(cx - s * 0.4)} ${f(cy + s * 0.5)}M${f(cx + s * 0.4)} ${f(cy - s * 0.5)}L${f(cx + s)} ${f(cy)}L${f(cx + s * 0.4)} ${f(cy + s * 0.5)}`,
+    'tick ink',
+  )
+export function imageCompareDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 140 * S,
+    x0 = 84,
+    x1 = x0 + w,
+    top = 40,
+    split = x0 + w * 0.4,
+    cy = top + h / 2,
+    r = 14 * S
+  return frame({
+    name: 'Image Compare',
+    total: 5,
+    scale: S,
+    parts: [
+      ['Root', 'grid · touch-action'],
+      ['Before', 'clip-path · inline-start'],
+      ['After', 'clip-path · inline-end'],
+      ['Divider', 'aria-hidden · absolute'],
+      ['Handle', 'input type=range'],
+    ],
+    body: [
+      rect(x0, top, w, h, 4, 'part'),
+      rect(x0, top, split - x0, h, 0, 'part tintp'),
+      rect(split, top, x1 - split, h, 0, 'part muted'),
+      path(`M${f(split)} ${f(top)}V${f(top + h)}`, 'ink'),
+      circle(split, cy, r, 'part fw'),
+      compareArrows(split, cy, r * 0.55),
+      text(x0, top - 12, '--image-compare-position: 40%', 'dim start'),
+      dimH(x0, split, top + h + 24, top + h + 4, '40%'),
+      dimH(x0, x1, top + h + 48, top + h + 28, '336'),
+    ],
+    bals: [
+      [1, x1, top + 8],
+      [2, x0 + 30, top + 30],
+      [3, x1 - 30, top + h - 30],
+      [4, split, top + h - 20],
+      [5, split + r, cy],
+    ],
+  })
+}
+export function imageCompareCover() {
+  const w = 150,
+    h = 76,
+    x0 = 65,
+    top = 12,
+    split = x0 + w * 0.4,
+    cy = top + h / 2
+  return cover('Image Compare', [
+    rect(x0, top, w, h, 4, 'part'),
+    rect(x0, top, split - x0, h, 0, 'part tintp'),
+    rect(split, top, x0 + w - split, h, 0, 'part muted'),
+    path(`M${f(split)} ${f(top)}V${f(top + h)}`, 'ink'),
+    circle(split, cy, 10, 'part fw'),
+    compareArrows(split, cy, 5.5),
+  ])
+}

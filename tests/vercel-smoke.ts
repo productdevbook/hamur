@@ -131,6 +131,59 @@ await check(
   },
 )
 
+/** Whether Vercel answered without a function: no function region in `x-vercel-id` and no match on the catch-all. */
+const atCdn = (response: Response) =>
+  (response.headers.get("x-vercel-id") ?? "").split("::").filter(Boolean).length <= 2 &&
+  response.headers.get("x-matched-path") !== "/__hamur"
+
+await check(
+  "a ** redirect is answered by the CDN: /moved/y?b=2 answers 308 to /about/y?b=2 and no function ran",
+  async () => {
+    const response = await warm("/moved/y?b=2", (r) => r.status === 308)
+    if (!atCdn(response)) explain(response, "")
+    const url = new URL(response.headers.get("location") ?? "", base)
+    expectEqual(url.pathname + url.search, "/about/y?b=2", "location")
+    expectEqual(atCdn(response), true, "answered without a function")
+  },
+)
+
+await check(
+  "a rewrite to a file of static/ is answered by the CDN: /mirror/smoke.txt has /smoke.txt's body",
+  async () => {
+    const response = await warm("/mirror/smoke.txt", ok)
+    const body = await response.text()
+    if (!body.includes("hamur smoke file") || !atCdn(response)) explain(response, body)
+    expectIncludes(body, "hamur smoke file", "body")
+    expectEqual(atCdn(response), true, "answered without a function")
+  },
+)
+
+await check("a rewrite to a prerendered page answers its body: /mirror/about has /about's body", async () => {
+  const response = await warm("/mirror/about", ok)
+  const body = await response.text()
+  if (!body.includes('id="prerendered"')) explain(response, body)
+  expectIncludes(body, 'id="prerendered"', "body")
+})
+
+await check("a proxy with a path before ** is answered by the CDN: /extp/x has example.com's body", async () => {
+  const response = await warm("/extp/x", (r) => r.status < 500)
+  const body = await response.text()
+  if (!body.includes("Example Domain") || !atCdn(response)) explain(response, body)
+  expectIncludes(body, "Example Domain", "body")
+  expectEqual(atCdn(response), true, "answered without a function")
+})
+
+await check(
+  "a proxy whose target starts with a static env() value is answered by the CDN: /exte/ has example.com's body",
+  async () => {
+    const response = await warm("/exte/", ok)
+    const body = await response.text()
+    if (!body.includes("Example Domain") || !atCdn(response)) explain(response, body)
+    expectIncludes(body, "Example Domain", "body")
+    expectEqual(atCdn(response), true, "answered without a function")
+  },
+)
+
 await check("unknown path answers 404", async () => {
   expectEqual((await warm("/no-such-page", (r) => r.status === 404)).status, 404, "status")
 })

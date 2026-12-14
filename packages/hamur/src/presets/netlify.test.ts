@@ -444,11 +444,13 @@ describe("one entry per path in _redirects and _headers", () => {
     }
   })
 
-  test("a rewrite rule is a 200 line of _redirects on static only, and static writes the target's page at an exact source", async () => {
+  test("a rewrite rule is a 200 line of _redirects, after the redirects; static also writes the target's page at an exact source", async () => {
     const rules = { "/go": { redirect: "/about" }, "/old/**": { rewrite: "/new/**" }, "/legacy": { rewrite: "/about" } }
     const netlify = await built("netlify", rules)
     try {
-      expect(await Bun.file(join(netlify.root, "dist/_redirects")).text()).toBe("/go /about 307\n")
+      expect(await Bun.file(join(netlify.root, "dist/_redirects")).text()).toBe(
+        "/go /about 307\n/legacy /about 200\n/old/* /new/:splat 200\n/old /new/ 200\n",
+      )
     } finally {
       await netlify.cleanup()
     }
@@ -478,6 +480,61 @@ describe("one entry per path in _redirects and _headers", () => {
         `${SECURITY_BLOCK}/_hamur/*\n  Cache-Control: public, max-age=31536000, immutable\n\n/x\n  x-a: 2\n  x-b: 1\n\n/x/*\n  x-a: 1\n  x-b: 1\n\n/_version.json\n  cache-control: no-cache\n`,
       )
       expect(headers.split("\n").filter((line) => line === "/x")).toHaveLength(1)
+    } finally {
+      await app.cleanup()
+    }
+  })
+})
+
+describe("rewrite and proxy lines in _redirects", () => {
+  const rules = {
+    "/old": { redirect: "/about" },
+    "/docs/**": { rewrite: "/**" },
+    "/p/:id": { rewrite: "/posts/:id" },
+    "/up/**": { proxy: "https://up.example.com/v1/**" },
+    "/q": { rewrite: "/about?x=1" },
+    "/held/**": { proxy: "https://up.example.com/**", cors: true },
+  }
+
+  test("netlify answers a rewrite and an external proxy with 200 lines after the redirects; what the function must do stays out", async () => {
+    const app = await built("netlify", rules)
+    try {
+      expect(await Bun.file(join(app.root, "dist/_redirects")).text()).toBe(
+        [
+          "/old /about 307",
+          "/p/:id /posts/:id 200",
+          "/docs/* /:splat 200",
+          "/docs / 200",
+          "/up/* https://up.example.com/v1/:splat 200",
+          "/up https://up.example.com/v1/ 200",
+          "",
+        ].join("\n"),
+      )
+    } finally {
+      await app.cleanup()
+    }
+  })
+
+  test("cloudflare answers a rewrite with a 200 line and leaves every proxy to the worker", async () => {
+    const app = await built("cloudflare", rules)
+    try {
+      expect(await Bun.file(join(app.root, ".output/public/_redirects")).text()).toBe(
+        ["/old /about 307", "/p/:id /posts/:id 200", "/docs/* /:splat 200", "/docs / 200", ""].join("\n"),
+      )
+    } finally {
+      await app.cleanup()
+    }
+  })
+
+  test("a rewrite under an access rule, or behind a more specific redirect the function keeps, stays out", async () => {
+    const app = await built("netlify", {
+      "/docs/**": { rewrite: "/**" },
+      "/docs/private/**": { basicAuth: { username: "u", password: "p" } },
+      "/a/**": { rewrite: "/b/**" },
+      "/a/x": [{ when: { has: [{ type: "cookie", key: "beta" }] }, redirect: "/beta" }],
+    })
+    try {
+      expect(await Bun.file(join(app.root, "dist/_redirects")).exists()).toBe(false)
     } finally {
       await app.cleanup()
     }

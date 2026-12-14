@@ -104,6 +104,16 @@ await check("redirect keeps the query: /old?a=1 answers location /about?a=1", as
   expectEqual(url.pathname + url.search, "/about?a=1", "location")
 })
 
+await check("a rewrite line answers /mirror/about/ with the prerendered /about/", async () => {
+  const response = await warm("/mirror/about/", ok)
+  expectIncludes(await response.text(), 'id="prerendered"', "body")
+})
+
+await check("a proxy line with a path before ** answers /extp/x with example.com's body", async () => {
+  const response = await warm("/extp/x", (r) => r.status < 500)
+  expectIncludes(await response.text(), "Example Domain", "body")
+})
+
 await check("unknown path answers 404", async () => {
   expectEqual((await warm("/no-such-page", (r) => r.status === 404)).status, 404, "status")
 })
