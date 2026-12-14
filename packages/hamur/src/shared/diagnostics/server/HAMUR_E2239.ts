@@ -1,4 +1,4 @@
 export const HAMUR_E2239 = {
   code: "HAMUR_E2239",
-  message: 'Storage prefix {prefix} ends in "$", which marks metadata',
+  message: "The redis storage driver needs a redis:// or rediss:// url (got {got})",
 } as const

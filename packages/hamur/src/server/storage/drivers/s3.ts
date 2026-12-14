@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
+import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
 import { HEADER_MAX, unwrap, wrap, wrappedMeta } from "../envelope.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"
@@ -81,7 +81,7 @@ function credentialsFromEnv(options: Partial<S3Credentials>): S3Credentials {
     ["secretAccessKey", "SECRET_ACCESS_KEY"],
   ] as const) {
     if (!credentials[option])
-      throw new DiagnosticError(HAMUR_E2200, {
+      throw new DiagnosticError(HAMUR_E2172, {
         driver: "s3",
         option: `"${option}" (or S3_${name} / AWS_${name} in the environment)`,
       })

@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2261 } from "../../shared/diagnostics/server/HAMUR_E2261.ts"
+import { HAMUR_E2233 } from "../../shared/diagnostics/server/HAMUR_E2233.ts"
 import { normalizeKey } from "./keys.ts"
 import type { Storage } from "./index.ts"
 
@@ -26,7 +26,7 @@ export async function snapshot(storage: Storage, prefix = ""): Promise<Record<st
 
 /** Writes `data` below `prefix`, in one `setItems` for values and `setItemRaw` for an `ArrayBuffer`; items already in the storage stay. */
 export async function restoreSnapshot(storage: Storage, data: Record<string, unknown>, prefix = ""): Promise<void> {
-  if (typeof data !== "object" || data === null || Array.isArray(data)) throw new DiagnosticError(HAMUR_E2261, {})
+  if (typeof data !== "object" || data === null || Array.isArray(data)) throw new DiagnosticError(HAMUR_E2233, {})
   const base = normalizeKey(prefix, true)
   const head = base && `${base}:`
   const items: Array<{ key: string; value: unknown }> = []

@@ -1,4 +1,4 @@
 export const HAMUR_E2203 = {
   code: "HAMUR_E2203",
-  message: "vercel-runtime-cache runs only on Vercel Functions",
+  message: "netlify-blobs: {id} is not a valid Netlify deploy ID",
 } as const

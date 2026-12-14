@@ -178,10 +178,10 @@ describe("createStorageHandler routes", () => {
 
   test("authorize is required", () => {
     expect(() => createStorageHandler("x", {} as never)).toThrow(
-      new DiagnosticError("HAMUR_E2260", "createStorageHandler needs authorize"),
+      new DiagnosticError("HAMUR_E2232", "createStorageHandler needs authorize"),
     )
     expect(() => createStorageHandler("x", undefined as never)).toThrow(
-      new DiagnosticError("HAMUR_E2260", "createStorageHandler needs authorize"),
+      new DiagnosticError("HAMUR_E2232", "createStorageHandler needs authorize"),
     )
   })
 })
@@ -213,13 +213,13 @@ describe("http driver", () => {
   test("base must be an absolute URL", () => {
     expect(() => httpDriver({} as never)).toThrow(
       new DiagnosticError(
-        "HAMUR_E2200",
+        "HAMUR_E2172",
         "The http storage driver needs base, the absolute URL of a createStorageHandler route (got undefined)",
       ),
     )
     expect(() => httpDriver({ base: "/_storage" })).toThrow(
       new DiagnosticError(
-        "HAMUR_E2200",
+        "HAMUR_E2172",
         'The http storage driver needs base, the absolute URL of a createStorageHandler route (got "/_storage")',
       ),
     )

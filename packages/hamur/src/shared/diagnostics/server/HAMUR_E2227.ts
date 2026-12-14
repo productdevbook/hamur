@@ -1,4 +1,4 @@
 export const HAMUR_E2227 = {
   code: "HAMUR_E2227",
-  message: 'The netlify-blobs storage driver "name" is {bytes} bytes; Netlify Blobs allows at most {limit}',
+  message: "storage {name} encrypt needs env {key} (at least {min} characters)",
 } as const

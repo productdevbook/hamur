@@ -1,4 +1,4 @@
 export const HAMUR_E2210 = {
   code: "HAMUR_E2210",
-  message: '{what} "{key}" has a "." or ".." segment, which a URL cannot carry',
+  message: 'Storage key {key} ends in "$", which marks metadata',
 } as const

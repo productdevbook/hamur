@@ -214,15 +214,15 @@ describe("parseRedisUrl", () => {
 
   test("refuses another scheme, an invalid URL and a path that is not a database number", () => {
     expect(() => parseRedisUrl("http://localhost")).toThrow(
-      'HAMUR_E2267 The redis storage driver needs a redis:// or rediss:// url (got "http:")',
+      'HAMUR_E2239 The redis storage driver needs a redis:// or rediss:// url (got "http:")',
     )
     expect(() => parseRedisUrl("not a url")).toThrow(
-      "HAMUR_E2267 The redis storage driver needs a redis:// or rediss:// url (got an invalid URL)",
+      "HAMUR_E2239 The redis storage driver needs a redis:// or rediss:// url (got an invalid URL)",
     )
     expect(() => parseRedisUrl("redis://localhost/cache")).toThrow(
-      'HAMUR_E2269 The redis storage driver url path is a database number (got "/cache")',
+      'HAMUR_E2241 The redis storage driver url path is a database number (got "/cache")',
     )
-    expect(() => parseRedisUrl("redis://")).toThrow("HAMUR_E2268 The redis storage driver url has no host")
+    expect(() => parseRedisUrl("redis://")).toThrow("HAMUR_E2240 The redis storage driver url has no host")
     const bad = (() => {
       try {
         parseRedisUrl("redis://user:p%25ss%zz@host")
@@ -233,7 +233,7 @@ describe("parseRedisUrl", () => {
     expect(bad).toBeInstanceOf(DiagnosticError)
     expect(bad!.message).toBe(
       new DiagnosticError(
-        "HAMUR_E2266",
+        "HAMUR_E2238",
         "The redis storage driver url has a bad percent escape in its user or password",
       ).message,
     )

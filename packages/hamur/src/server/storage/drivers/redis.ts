@@ -1,6 +1,6 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2204 } from "../../../shared/diagnostics/server/HAMUR_E2204.ts"
-import { HAMUR_E2206 } from "../../../shared/diagnostics/server/HAMUR_E2206.ts"
+import { HAMUR_E2176 } from "../../../shared/diagnostics/server/HAMUR_E2176.ts"
+import { HAMUR_E2178 } from "../../../shared/diagnostics/server/HAMUR_E2178.ts"
 import type { Socket } from "node:net"
 import { requestStore } from "../../context.ts"
 import { workersEnv } from "../cloudflare.ts"
@@ -155,7 +155,7 @@ async function platform(kind?: "node" | "cloudflare"): Promise<Platform> {
       env: () => workersEnv("redis"),
     }
   } catch (error) {
-    if (kind === "cloudflare") throw new DiagnosticError(HAMUR_E2204, {}, { cause: error })
+    if (kind === "cloudflare") throw new DiagnosticError(HAMUR_E2176, {}, { cause: error })
     return { connect: nodeConnect, env: processEnv }
   }
 }
@@ -184,7 +184,7 @@ export function redisDriver(
     return new RespClient(parseRedisUrl(url), connect, { owner })
   }
   const connection = async (): Promise<RedisLink> => {
-    if (disposed) throw new DiagnosticError(HAMUR_E2206, { driver: "redis" })
+    if (disposed) throw new DiagnosticError(HAMUR_E2178, { driver: "redis" })
     if (redis) return redis
     linking ??= link().then(
       (made) => {

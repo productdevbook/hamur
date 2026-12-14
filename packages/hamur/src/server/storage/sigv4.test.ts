@@ -101,7 +101,7 @@ describe("signS3Request", () => {
     expect(stream.headers.get("x-amz-content-sha256")).toBe(UNSIGNED_PAYLOAD)
     expect(stream.headers.get("authorization")).toContain("SignedHeaders=content-length;host;")
     await expect(signS3Request(options, { method: "put", key: "big.bin", body: empty() })).rejects.toThrow(
-      'HAMUR_E2262 signS3Request needs a "content-length" header for a stream body (S3 refuses a chunked upload): PUT big.bin',
+      'HAMUR_E2234 signS3Request needs a "content-length" header for a stream body (S3 refuses a chunked upload): PUT big.bin',
     )
   })
 
@@ -137,7 +137,7 @@ describe("signS3Request", () => {
     expect(s3Url(options, "dir/a b+c:ç!*'()~.txt").pathname).toBe("/dir/a%20b%2Bc%3A%C3%A7%21%2A%27%28%29~.txt")
     expect(s3Url(options, "x", { b: "1+1", a: "=&" }).search).toBe("?a=%3D%26&b=1%2B1")
     expect(() => s3Url(options, "a/../b")).toThrow(
-      'HAMUR_E2210 S3 key "a/../b" has a "." or ".." segment, which a URL cannot carry',
+      'HAMUR_E2182 S3 key "a/../b" has a "." or ".." segment, which a URL cannot carry',
     )
     expect(() => s3Url(options, "./b")).toThrow(DiagnosticError)
   })
@@ -191,7 +191,7 @@ describe("presignS3", () => {
         presignS3(options, { method: "GET", key: "a", expiresIn: 60, query: { [name]: "1" } }),
       ).rejects.toThrow(
         new DiagnosticError(
-          "HAMUR_E2265",
+          "HAMUR_E2237",
           `presignS3 query cannot set "${name}": the X-Amz-* parameters are the signature's`,
         ),
       )
@@ -230,16 +230,16 @@ describe("presignS3", () => {
   test("expiresIn is 1 to 604800 whole seconds and contentLength a whole number of bytes", async () => {
     for (const expiresIn of [0, 604801, 1.5, Number.NaN]) {
       await expect(presignS3(options, { method: "GET", key: "a", expiresIn })).rejects.toThrow(
-        `HAMUR_E2263 presign expiresIn must be 1 to 604800 seconds (got ${expiresIn})`,
+        `HAMUR_E2235 presign expiresIn must be 1 to 604800 seconds (got ${expiresIn})`,
       )
     }
     await expect(presignS3(options, { method: "GET", key: "a", expiresIn: 0 })).rejects.toThrow(DiagnosticError)
     await expect(presignS3(options, { method: "PUT", key: "a", expiresIn: 60, contentLength: -1 })).rejects.toThrow(
-      "HAMUR_E2264 presignS3 contentLength must be a whole number of bytes (got -1)",
+      "HAMUR_E2236 presignS3 contentLength must be a whole number of bytes (got -1)",
     )
     expect(await presignS3(options, { method: "GET", key: "a", expiresIn: 604800 })).toContain("X-Amz-Expires=604800&")
     await expect(presignS3(options, { method: "GET", key: "a/../b", expiresIn: 60 })).rejects.toThrow(
-      'HAMUR_E2210 S3 key "a/../b" has a "." or ".." segment, which a URL cannot carry',
+      'HAMUR_E2182 S3 key "a/../b" has a "." or ".." segment, which a URL cannot carry',
     )
   })
 

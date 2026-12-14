@@ -1,13 +1,13 @@
-import { HAMUR_E2224 } from "../../../shared/diagnostics/server/HAMUR_E2224.ts"
-import { HAMUR_E2225 } from "../../../shared/diagnostics/server/HAMUR_E2225.ts"
+import { HAMUR_E2196 } from "../../../shared/diagnostics/server/HAMUR_E2196.ts"
+import { HAMUR_E2197 } from "../../../shared/diagnostics/server/HAMUR_E2197.ts"
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
+import { HAMUR_E2198 } from "../../../shared/diagnostics/server/HAMUR_E2198.ts"
+import { HAMUR_E2199 } from "../../../shared/diagnostics/server/HAMUR_E2199.ts"
 import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
-import { HAMUR_E2226 } from "../../../shared/diagnostics/server/HAMUR_E2226.ts"
-import { HAMUR_E2227 } from "../../../shared/diagnostics/server/HAMUR_E2227.ts"
-import { HAMUR_E2228 } from "../../../shared/diagnostics/server/HAMUR_E2228.ts"
-import { HAMUR_E2229 } from "../../../shared/diagnostics/server/HAMUR_E2229.ts"
-import { HAMUR_E2230 } from "../../../shared/diagnostics/server/HAMUR_E2230.ts"
-import { HAMUR_E2231 } from "../../../shared/diagnostics/server/HAMUR_E2231.ts"
+import { HAMUR_E2201 } from "../../../shared/diagnostics/server/HAMUR_E2201.ts"
+import { HAMUR_E2202 } from "../../../shared/diagnostics/server/HAMUR_E2202.ts"
+import { HAMUR_E2203 } from "../../../shared/diagnostics/server/HAMUR_E2203.ts"
 import { unwrap, wrap, wrappedMeta } from "../envelope.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"
@@ -35,7 +35,7 @@ interface BlobsContext {
   primaryRegion?: string
 }
 
-const bad = () => new DiagnosticError(HAMUR_E2225, {})
+const bad = () => new DiagnosticError(HAMUR_E2197, {})
 const KEY_LIMIT = 600
 const NAME_LIMIT = 64
 const RETRIES = 5
@@ -49,7 +49,7 @@ const encoder = new TextEncoder()
 const text = (value: unknown): value is string => typeof value === "string" && value !== ""
 
 function parseContext(raw: string | undefined): BlobsContext {
-  if (!raw) throw new DiagnosticError(HAMUR_E2224, {})
+  if (!raw) throw new DiagnosticError(HAMUR_E2196, {})
   let parsed: Record<string, unknown> | null
   try {
     const binary = atob(raw)
@@ -75,15 +75,15 @@ function environment(): string | undefined {
 const segment = (value: string) => encodeURIComponent(value).replace(/%3A/g, ":")
 
 function validateName(name: string): void {
-  if (name.includes("/") || name.includes("%2F")) throw new DiagnosticError(HAMUR_E2226, { name: JSON.stringify(name) })
+  if (name.includes("/") || name.includes("%2F")) throw new DiagnosticError(HAMUR_E2198, { name: JSON.stringify(name) })
   const bytes = encoder.encode(name).length
-  if (bytes > NAME_LIMIT) throw new DiagnosticError(HAMUR_E2227, { bytes, limit: NAME_LIMIT })
+  if (bytes > NAME_LIMIT) throw new DiagnosticError(HAMUR_E2199, { bytes, limit: NAME_LIMIT })
 }
 
 function validateKey(key: string): void {
-  if (key.startsWith("/") || key.startsWith("%2F")) throw new DiagnosticError(HAMUR_E2228, {})
+  if (key.startsWith("/") || key.startsWith("%2F")) throw new DiagnosticError(HAMUR_E2200, {})
   const bytes = encoder.encode(key).length
-  if (bytes > KEY_LIMIT) throw new DiagnosticError(HAMUR_E2229, { bytes, limit: KEY_LIMIT })
+  if (bytes > KEY_LIMIT) throw new DiagnosticError(HAMUR_E2201, { bytes, limit: KEY_LIMIT })
 }
 
 /** The wait before a retry, as `@netlify/blobs` computes it: 5 s, or until `X-RateLimit-Reset` (at least 1 s). */
@@ -103,7 +103,7 @@ export function netlifyBlobsDriver(
   sources: NetlifyBlobsSources = {},
 ): StorageDriver {
   if (!options || typeof options.name !== "string" || !options.name)
-    throw new DiagnosticError(HAMUR_E2200, { driver: "netlify-blobs", option: 'a "name"' })
+    throw new DiagnosticError(HAMUR_E2172, { driver: "netlify-blobs", option: 'a "name"' })
   validateName(options.name)
   const context = sources.context ?? environment
   const delay = sources.delay ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
@@ -143,11 +143,11 @@ export function netlifyBlobsDriver(
     let store = `site:${options.name}`
     let region: string | undefined
     if (options.deployScoped) {
-      if (!ctx.deployID) throw new DiagnosticError(HAMUR_E2230, { field: "deployID" })
-      if (!/^\w{1,24}$/.test(ctx.deployID)) throw new DiagnosticError(HAMUR_E2231, { id: JSON.stringify(ctx.deployID) })
+      if (!ctx.deployID) throw new DiagnosticError(HAMUR_E2202, { field: "deployID" })
+      if (!/^\w{1,24}$/.test(ctx.deployID)) throw new DiagnosticError(HAMUR_E2203, { id: JSON.stringify(ctx.deployID) })
       store = `deploy:${ctx.deployID}:${options.name}`
       if (ctx.edgeURL || ctx.uncachedEdgeURL) {
-        if (!ctx.primaryRegion) throw new DiagnosticError(HAMUR_E2230, { field: "primaryRegion" })
+        if (!ctx.primaryRegion) throw new DiagnosticError(HAMUR_E2202, { field: "primaryRegion" })
         region = ctx.primaryRegion
       } else region = "auto"
     }

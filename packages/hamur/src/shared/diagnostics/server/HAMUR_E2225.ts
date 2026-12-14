@@ -1,4 +1,4 @@
 export const HAMUR_E2225 = {
   code: "HAMUR_E2225",
-  message: "NETLIFY_BLOBS_CONTEXT is not the base64 JSON of an object with siteID and token",
+  message: 'storage {name} encrypt must be env("NAME"); a key in the config file ends up in the repository',
 } as const

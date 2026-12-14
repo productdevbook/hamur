@@ -1,4 +1,4 @@
 export const HAMUR_E2224 = {
   code: "HAMUR_E2224",
-  message: "netlify-blobs needs NETLIFY_BLOBS_CONTEXT (runs on Netlify)",
+  message: '{where} must be a string or env("NAME")',
 } as const

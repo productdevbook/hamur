@@ -1,4 +1,4 @@
 export const HAMUR_E2238 = {
   code: "HAMUR_E2238",
-  message: 'Storage key {key} ends in "$", which marks metadata',
+  message: "The redis storage driver url has a bad percent escape in its user or password",
 } as const

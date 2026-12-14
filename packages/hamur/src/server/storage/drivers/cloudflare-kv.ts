@@ -1,6 +1,6 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
-import { HAMUR_E2205 } from "../../../shared/diagnostics/server/HAMUR_E2205.ts"
+import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
+import { HAMUR_E2177 } from "../../../shared/diagnostics/server/HAMUR_E2177.ts"
 import { once } from "../../in-flight.ts"
 import { workersEnv } from "../cloudflare.ts"
 import { unwrap, wrap, wrappedMeta } from "../envelope.ts"
@@ -37,12 +37,12 @@ export function cloudflareKvDriver(
   env: () => Promise<Record<string, unknown>> = () => workersEnv("cloudflare-kv"),
 ): StorageDriver {
   if (!options || typeof options.binding !== "string" || !options.binding)
-    throw new DiagnosticError(HAMUR_E2200, { driver: "cloudflare-kv", option: 'a "binding"' })
+    throw new DiagnosticError(HAMUR_E2172, { driver: "cloudflare-kv", option: 'a "binding"' })
   const base = options.base ?? ""
   const kv = once(async () => {
     const found = (await env())[options.binding] as KVNamespace | undefined
     if (!found || typeof found.get !== "function")
-      throw new DiagnosticError(HAMUR_E2205, {
+      throw new DiagnosticError(HAMUR_E2177, {
         driver: "cloudflare-kv",
         kind: "KV",
         binding: options.binding,

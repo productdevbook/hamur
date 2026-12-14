@@ -1,6 +1,6 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
-import { HAMUR_E2205 } from "../../../shared/diagnostics/server/HAMUR_E2205.ts"
+import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
+import { HAMUR_E2177 } from "../../../shared/diagnostics/server/HAMUR_E2177.ts"
 import { once } from "../../in-flight.ts"
 import { workersEnv } from "../cloudflare.ts"
 import { unwrap, wrap, wrappedMeta } from "../envelope.ts"
@@ -38,12 +38,12 @@ export function cloudflareR2Driver(
   env: () => Promise<Record<string, unknown>> = () => workersEnv("cloudflare-r2"),
 ): StorageDriver {
   if (!options || typeof options.binding !== "string" || !options.binding)
-    throw new DiagnosticError(HAMUR_E2200, { driver: "cloudflare-r2", option: 'a "binding"' })
+    throw new DiagnosticError(HAMUR_E2172, { driver: "cloudflare-r2", option: 'a "binding"' })
   const base = options.base ?? ""
   const bucket = once(async () => {
     const found = (await env())[options.binding] as R2Bucket | undefined
     if (!found || typeof found.get !== "function" || typeof found.list !== "function") {
-      throw new DiagnosticError(HAMUR_E2205, {
+      throw new DiagnosticError(HAMUR_E2177, {
         driver: "cloudflare-r2",
         kind: "R2",
         binding: options.binding,

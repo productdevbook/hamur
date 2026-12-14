@@ -1,4 +1,4 @@
 export const HAMUR_E2202 = {
   code: "HAMUR_E2202",
-  message: "The {driver} storage driver runs only on Cloudflare Workers ({missing} is not available)",
+  message: "netlify-blobs deployScoped needs a {field} in NETLIFY_BLOBS_CONTEXT",
 } as const

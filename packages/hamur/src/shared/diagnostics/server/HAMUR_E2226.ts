@@ -1,4 +1,4 @@
 export const HAMUR_E2226 = {
   code: "HAMUR_E2226",
-  message: 'The netlify-blobs storage driver "name" must not contain forward slashes (got {name})',
+  message: "storage {name} encrypt takes at most {max} keys in env {key} (got {count})",
 } as const

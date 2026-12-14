@@ -1,4 +1,4 @@
 export const HAMUR_E2233 = {
   code: "HAMUR_E2233",
-  message: '{at} needs a "driver"',
+  message: "restoreSnapshot takes an object of keys to values",
 } as const

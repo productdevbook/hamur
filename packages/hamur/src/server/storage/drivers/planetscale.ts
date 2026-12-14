@@ -1,13 +1,13 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
-import { HAMUR_E2207 } from "../../../shared/diagnostics/server/HAMUR_E2207.ts"
-import { HAMUR_E2213 } from "../../../shared/diagnostics/server/HAMUR_E2213.ts"
-import { HAMUR_E2214 } from "../../../shared/diagnostics/server/HAMUR_E2214.ts"
-import { HAMUR_E2215 } from "../../../shared/diagnostics/server/HAMUR_E2215.ts"
-import { HAMUR_E2216 } from "../../../shared/diagnostics/server/HAMUR_E2216.ts"
-import { HAMUR_E2217 } from "../../../shared/diagnostics/server/HAMUR_E2217.ts"
-import { HAMUR_E2218 } from "../../../shared/diagnostics/server/HAMUR_E2218.ts"
-import { HAMUR_E2219 } from "../../../shared/diagnostics/server/HAMUR_E2219.ts"
+import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
+import { HAMUR_E2179 } from "../../../shared/diagnostics/server/HAMUR_E2179.ts"
+import { HAMUR_E2185 } from "../../../shared/diagnostics/server/HAMUR_E2185.ts"
+import { HAMUR_E2186 } from "../../../shared/diagnostics/server/HAMUR_E2186.ts"
+import { HAMUR_E2187 } from "../../../shared/diagnostics/server/HAMUR_E2187.ts"
+import { HAMUR_E2188 } from "../../../shared/diagnostics/server/HAMUR_E2188.ts"
+import { HAMUR_E2189 } from "../../../shared/diagnostics/server/HAMUR_E2189.ts"
+import { HAMUR_E2190 } from "../../../shared/diagnostics/server/HAMUR_E2190.ts"
+import { HAMUR_E2191 } from "../../../shared/diagnostics/server/HAMUR_E2191.ts"
 import { inFlight } from "../../in-flight.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 
@@ -71,7 +71,7 @@ function hex(bytes: Uint8Array): string {
 }
 const integer = (value: number | undefined): string => {
   if (value === undefined) return "NULL"
-  if (!Number.isSafeInteger(value)) throw new DiagnosticError(HAMUR_E2216, { value })
+  if (!Number.isSafeInteger(value)) throw new DiagnosticError(HAMUR_E2188, { value })
   return String(value)
 }
 const text = (cell: Cell): string => (cell === null ? "" : decoder.decode(cell))
@@ -107,7 +107,7 @@ function batches<T>(items: T[], weigh: (item: T) => number, count: number, bytes
 
 function parse(options: PlanetscaleDriverOptions): { endpoint: string; authorization: string } {
   if (!options || typeof options.url !== "string" || !options.url) {
-    throw new DiagnosticError(HAMUR_E2200, {
+    throw new DiagnosticError(HAMUR_E2172, {
       driver: "planetscale",
       option: 'a "url" (https://<username>:<password>@<host>)',
     })
@@ -116,13 +116,13 @@ function parse(options: PlanetscaleDriverOptions): { endpoint: string; authoriza
   try {
     url = new URL(options.url)
   } catch {
-    throw new DiagnosticError(HAMUR_E2213, {})
+    throw new DiagnosticError(HAMUR_E2185, {})
   }
   const local = url.protocol === "http:" && LOOPBACK.has(url.hostname)
   if (!SECURE.has(url.protocol) && !local) {
-    throw new DiagnosticError(HAMUR_E2214, { protocol: url.protocol, hostname: url.hostname })
+    throw new DiagnosticError(HAMUR_E2186, { protocol: url.protocol, hostname: url.hostname })
   }
-  if (!url.username || !url.password) throw new DiagnosticError(HAMUR_E2215, {})
+  if (!url.username || !url.password) throw new DiagnosticError(HAMUR_E2187, {})
   const user = decodeURIComponent(url.username)
   const password = decodeURIComponent(url.password)
   return {
@@ -143,7 +143,7 @@ export function planetscaleDriver(
 ): StorageDriver {
   const table = options?.table ?? "hamur_storage"
   if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(table))
-    throw new DiagnosticError(HAMUR_E2207, { driver: "planetscale", table: JSON.stringify(table) })
+    throw new DiagnosticError(HAMUR_E2179, { driver: "planetscale", table: JSON.stringify(table) })
   const { endpoint, authorization } = parse(options)
   const t = `\`${table}\``
   let ready = false
@@ -231,7 +231,7 @@ export function planetscaleDriver(
     const bytes = encoder.encode(key)
     const size = bytes.length + (key.endsWith("$") ? 0 : 1)
     if (size > MAX_KEY_BYTES) {
-      throw new DiagnosticError(HAMUR_E2217, { key: JSON.stringify(shown(key)), size, limit: MAX_KEY_BYTES })
+      throw new DiagnosticError(HAMUR_E2189, { key: JSON.stringify(shown(key)), size, limit: MAX_KEY_BYTES })
     }
     return hex(bytes)
   }
@@ -251,7 +251,7 @@ export function planetscaleDriver(
 
   function tuple(key: string, value: Uint8Array, expires: number | undefined, now: number): string {
     if (value.length > MAX_VALUE_BYTES) {
-      throw new DiagnosticError(HAMUR_E2218, {
+      throw new DiagnosticError(HAMUR_E2190, {
         key: JSON.stringify(shown(key)),
         size: value.length,
         limit: MAX_VALUE_BYTES,
@@ -291,7 +291,7 @@ export function planetscaleDriver(
           `INSERT INTO ${t} (\`key\`, \`value\`, \`expires\`, \`mtime\`) VALUES (${stored}, ${hex(encoder.encode("0"))}, ${integer(expires)}, ${integer(now)}) ON DUPLICATE KEY UPDATE \`key\` = \`key\``,
         )
         const [row] = await step(`SELECT \`value\`, \`expires\` FROM ${t} WHERE \`key\` = ${stored} FOR UPDATE`)
-        if (!row) throw new DiagnosticError(HAMUR_E2219, { key: JSON.stringify(key) })
+        if (!row) throw new DiagnosticError(HAMUR_E2191, { key: JSON.stringify(key) })
         const stamp = row.expires === null ? null : Number(text(row.expires))
         const expired = stamp !== null && stamp <= now
         const current = expired ? "0" : text(row.value!)

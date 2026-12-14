@@ -106,7 +106,7 @@ describe("github driver reads", () => {
     const kv = make()
     expect((await kv.getKeys("user", { maxDepth: 1 })).sort()).toEqual(["user:1.json"])
     await expect(kv.getKeys("user", { maxDepth: -1 })).rejects.toThrow(
-      "HAMUR_E2244 getKeys maxDepth must be a non-negative integer (got -1)",
+      "HAMUR_E2216 getKeys maxDepth must be a non-negative integer (got -1)",
     )
   })
 
@@ -136,7 +136,7 @@ describe("github driver reads", () => {
 
   test("a key ending in $ is refused by every read", async () => {
     const kv = make()
-    const message = 'HAMUR_E2238 Storage key "a:b$" ends in "$", which marks metadata'
+    const message = 'HAMUR_E2210 Storage key "a:b$" ends in "$", which marks metadata'
     await expect(kv.getItem("a:b$")).rejects.toThrow(message)
     await expect(kv.hasItem("a:b$")).rejects.toThrow(message)
     await expect(kv.getItemRaw("a:b$")).rejects.toThrow(message)
@@ -273,7 +273,7 @@ describe("github driver errors", () => {
   test("a missing repository, branch or directory", async () => {
     const hint = ' (a private repository needs a "token")'
     await expect(make({ repo: "acme/none" }).getKeys()).rejects.toThrow(
-      `HAMUR_E2211 github repository "acme/none", branch "main" or directory "content" not found${hint}`,
+      `HAMUR_E2183 github repository "acme/none", branch "main" or directory "content" not found${hint}`,
     )
     await expect(make({ branch: "nope", dir: "" }).getItem("a")).rejects.toThrow(
       `github repository "acme/site" or branch "nope" not found${hint}`,
@@ -301,10 +301,10 @@ describe("github driver errors", () => {
       const make = (dir?: string) =>
         createStorage(githubDriver({ repo: "acme/site", dir }, { api: truncated.url })).getKeys()
       await expect(make()).rejects.toThrow(
-        'HAMUR_E2212 github tree of "acme/site" at "main" is truncated by the API (over 100000 entries or 7 MB); set "dir" to a smaller directory of the repository',
+        'HAMUR_E2184 github tree of "acme/site" at "main" is truncated by the API (over 100000 entries or 7 MB); set "dir" to a smaller directory of the repository',
       )
       await expect(make("docs")).rejects.toThrow(
-        'HAMUR_E2212 github tree of "acme/site" at "main:docs" is truncated by the API (over 100000 entries or 7 MB); set "dir" to a smaller directory',
+        'HAMUR_E2184 github tree of "acme/site" at "main:docs" is truncated by the API (over 100000 entries or 7 MB); set "dir" to a smaller directory',
       )
     } finally {
       truncated.stop()
