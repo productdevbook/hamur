@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
+import { renameSync, writeFileSync } from "node:fs"
 import { mkdir, mkdtemp, readdir, rm, stat, truncate, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -6,6 +7,7 @@ import { COMPRESS_STEP, compressPublic } from "../presets/compress.ts"
 import { keyAndGzip, SIZE_MEMO_VERSION } from "./gzip-sizes.ts"
 import { MINIFY_STEP, minifyFile, withoutTrailer } from "./chunks.ts"
 import { createContentMemo, encodeEntry, memoKey, type ContentMemoOptions, type MemoStep } from "./memo.ts"
+import { replaceFile } from "../dev/replace-file.ts"
 import { createTrace } from "./trace.ts"
 
 const dirs: string[] = []
@@ -245,4 +247,34 @@ test("a failing write warns once and the build goes on", async () => {
   await memo.finish()
   expect(warnings).toHaveLength(1)
   expect(warnings[0]).toStartWith("Memo: not stored (")
+})
+
+test("on Windows an entry whose rename is refused is written in place, stays readable and warns of nothing", async () => {
+  const root = await scratch()
+  const held = Object.assign(new Error("EPERM: operation not permitted, rename"), { code: "EPERM" })
+  const refused: string[] = []
+  const replace = (from: string, to: string, data: Uint8Array) =>
+    replaceFile(from, to, data, "win32", {
+      rename: (source, target) => {
+        refused.push(target)
+        throw held
+      },
+      write: (target, contents) => writeFileSync(target, contents),
+      remove: (target) => void rm(target, { force: true }),
+      wait: async () => {},
+    })
+  const { memo, warnings } = memoIn(root, { replace })
+  const key = memoKey(MINIFY_STEP, {}, ["a"])
+  await memo.set(MINIFY_STEP, key, { parts: [encode("a")] })
+  expect(refused.length).toBeGreaterThan(0)
+  expect(decode((await memo.get(MINIFY_STEP, key))!.parts[0]!)).toBe("a")
+  expect(warnings).toEqual([])
+})
+
+test("a rename that works leaves the entry at its key", async () => {
+  const root = await scratch()
+  const { memo } = memoIn(root, { replace: async (from, to) => renameSync(from, to) })
+  const key = memoKey(MINIFY_STEP, {}, ["b"])
+  await memo.set(MINIFY_STEP, key, { parts: [encode("b")] })
+  expect(await readdir(join(root, "build/memo/minify", key.slice(0, 2)))).toEqual([key])
 })

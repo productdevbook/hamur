@@ -1,6 +1,7 @@
-import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from "node:fs/promises"
+import { mkdir, readdir, rm, stat, utimes, writeFile } from "node:fs/promises"
 import { dirname, join, relative } from "node:path"
 import { buildLogger } from "../log/index.ts"
+import { replaceFile } from "../dev/replace-file.ts"
 import { canonical } from "./build-cache.ts"
 import type { HamurContext } from "./context.ts"
 import type { BuildTrace, TraceArgs } from "./trace.ts"
@@ -131,6 +132,8 @@ export interface ContentMemoOptions {
   now?: () => number
   debug?: (message: string) => void
   warn?: (message: string) => void
+  /** Moves a written temporary file onto its key; `replaceFile` by default. */
+  replace?: (from: string, to: string, data: Uint8Array) => Promise<void>
 }
 
 export interface ContentMemo {
@@ -145,7 +148,7 @@ export interface ContentMemo {
 }
 
 export function createContentMemo(options: ContentMemoOptions): ContentMemo {
-  const { dir, from, limit = MEMO_LIMIT, floor = MEMO_FLOOR, now = Date.now } = options
+  const { dir, from, limit = MEMO_LIMIT, floor = MEMO_FLOOR, now = Date.now, replace = replaceFile } = options
   let started = options.started ?? now()
   const debug = options.debug ?? (() => {})
   const warn = options.warn ?? (() => {})
@@ -172,7 +175,7 @@ export function createContentMemo(options: ContentMemoOptions): ContentMemo {
     try {
       await mkdir(dirname(file), { recursive: true })
       await writeFile(temporary, data)
-      await rename(temporary, file)
+      await replace(temporary, file, data)
       return true
     } catch (error) {
       await rm(temporary, { force: true }).catch(() => {})
