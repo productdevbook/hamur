@@ -1,4 +1,6 @@
 import { createRedactor, type Redactor } from "./redact.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2462 } from "../shared/diagnostics/server/HAMUR_E2462.ts"
 
 export const LOG_LEVELS = { trace: 10, debug: 20, info: 30, warn: 40, error: 50, fatal: 60 } as const
 
@@ -184,7 +186,7 @@ class TreeRoot extends TreeLogger implements RootLogger {
   }
 
   setLevel(level: LogLevel | "silent"): void {
-    if (!isLogLevel(level)) throw new TypeError(`Unknown log level ${JSON.stringify(level)}`)
+    if (!isLogLevel(level)) throw new DiagnosticError(HAMUR_E2462, { level: JSON.stringify(level) })
     this.#root.level = level
     this.#root.rank = rankOf(level)
   }
@@ -204,7 +206,7 @@ class TreeRoot extends TreeLogger implements RootLogger {
 
 export function createLogger(options: LoggerOptions = {}): RootLogger {
   const level = options.level ?? "info"
-  if (!isLogLevel(level)) throw new TypeError(`Unknown log level ${JSON.stringify(level)}`)
+  if (!isLogLevel(level)) throw new DiagnosticError(HAMUR_E2462, { level: JSON.stringify(level) })
   const fallback = options.sink ? { sink: options.sink, errors: 0 } : undefined
   const redactor = createRedactor(options.redact)
   const root: Root = { level, rank: rankOf(level), sinks: fallback ? [fallback] : [], fallback, redactor }

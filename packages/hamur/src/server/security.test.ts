@@ -5,6 +5,7 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { readBody } from "./body.ts"
 import { parseCookies, serializeCookie } from "../shared/cookie.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { createEvent } from "./event.ts"
 import { getQuery } from "./utils.ts"
 
@@ -269,13 +270,13 @@ describe("prototype pollution through request input", () => {
 
 describe("cookie attributes", () => {
   test("names and attributes that could break the header are refused", () => {
-    expect(() => serializeCookie("a\r\nb", "v")).toThrow(TypeError)
-    expect(() => serializeCookie("a;b", "v")).toThrow(TypeError)
-    expect(() => serializeCookie("a", "v", { path: "/;Domain=evil" })).toThrow(TypeError)
-    expect(() => serializeCookie("a", "v", { domain: "x\r\ny" })).toThrow(TypeError)
-    expect(() => serializeCookie("a", "v", { sameSite: "lax\r\nx-injected: 1" as "lax" })).toThrow(TypeError)
+    expect(() => serializeCookie("a\r\nb", "v")).toThrow(DiagnosticError)
+    expect(() => serializeCookie("a;b", "v")).toThrow(DiagnosticError)
+    expect(() => serializeCookie("a", "v", { path: "/;Domain=evil" })).toThrow(DiagnosticError)
+    expect(() => serializeCookie("a", "v", { domain: "x\r\ny" })).toThrow(DiagnosticError)
+    expect(() => serializeCookie("a", "v", { sameSite: "lax\r\nx-injected: 1" as "lax" })).toThrow(DiagnosticError)
     expect(() => serializeCookie("a", "v", { sameSite: "bogus" as "lax" })).toThrow('Invalid cookie sameSite "bogus"')
-    expect(() => serializeCookie("a", "v", { sameSite: "__proto__" as "lax" })).toThrow(TypeError)
+    expect(() => serializeCookie("a", "v", { sameSite: "__proto__" as "lax" })).toThrow(DiagnosticError)
     expect(serializeCookie("a", "v", { sameSite: "Lax" as "lax" })).toBe("a=v; Path=/; SameSite=Lax")
     expect(serializeCookie("a", "v", { sameSite: "STRICT" as "lax" })).toBe("a=v; Path=/; SameSite=Strict")
     expect(serializeCookie("a", "v", { sameSite: "none", secure: true })).toBe("a=v; Path=/; Secure; SameSite=None")

@@ -1,4 +1,6 @@
 import { rewriteTarget, stripBase } from "./url.ts"
+import { DiagnosticError } from "./diagnostic-link.ts"
+import { HAMUR_E2469 } from "./diagnostics/server/HAMUR_E2469.ts"
 
 export type RerouteResult = string | URL | void | null | undefined
 
@@ -32,10 +34,10 @@ export function reroutePath(
   if (typeof result === "string" && !ABSOLUTE.test(result)) return result
   const url = typeof result === "string" ? new URL(result) : result
   if (url.origin !== origin)
-    throw new TypeError(`app/reroute.ts ${kind} returned ${url.href}, which is not on this origin`)
+    throw new DiagnosticError(HAMUR_E2469, { kind, href: url.href, problem: "is not on this origin" })
   const path = stripBase(url.pathname, baseURL)
   if (path === undefined)
-    throw new TypeError(`app/reroute.ts ${kind} returned ${url.href}, which is outside app.baseURL ${baseURL}`)
+    throw new DiagnosticError(HAMUR_E2469, { kind, href: url.href, problem: `is outside app.baseURL ${baseURL}` })
   return `${path}${url.search}`
 }
 

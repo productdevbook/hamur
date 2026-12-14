@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { redirectKey } from "../shared/redirects.ts"
 import { keepsQuery } from "../shared/route-rules.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { redirectTarget } from "../shared/url.ts"
 import { ConfigError, shownPath } from "./errors.ts"
 import type { ResolvedConfig } from "./types.ts"
@@ -64,7 +65,9 @@ export async function loadRedirects(options: RedirectOptions): Promise<RedirectE
     try {
       target = redirectTarget(to)
     } catch (error) {
-      throw new ConfigError("HAMUR_E0044", (error as Error).message, { at: place })
+      throw new ConfigError("HAMUR_E0044", error instanceof DiagnosticError ? error.text : (error as Error).message, {
+        at: place,
+      })
     }
     if (/[\x00-\x1f\x7f]/.test(target))
       throw new ConfigError("HAMUR_E0045", diagnostic("HAMUR_E0045", { to: JSON.stringify(to) }), { at: place })

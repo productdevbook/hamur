@@ -70,3 +70,12 @@ describe("functionSource and checkStandalone", () => {
     )
   })
 })
+
+test("a function with no source, or one that reads its closure, throws a coded error", () => {
+  expect(() => checkStandalone("function () { [native code] }", "head script")).toThrow(
+    /^HAMUR_E2467 head script has no source to inline/,
+  )
+  expect(() => checkStandalone("(el) => { el.title = outside }", "head script")).toThrow(
+    /^HAMUR_E2468 head script reads "outside" from its closure/,
+  )
+})

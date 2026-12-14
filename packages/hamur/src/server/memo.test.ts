@@ -6,6 +6,7 @@ import { cacheFork } from "./cache.ts"
 import { sharedRequestContext, type RequestStore } from "./context.ts"
 import { createEvent, type HamurEvent } from "./event.ts"
 import { $fetch, createFetch, setAppFetch } from "./fetch.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { clearMemo, memo, memoized } from "./memo.ts"
 
 const context = sharedRequestContext(() => new AsyncLocalStorage<RequestStore>())!
@@ -56,9 +57,9 @@ test("a rejection reaches every call that joined it and is dropped, so the next 
   expect(runs).toBe(2)
 })
 
-test("an argument the serializer refuses rejects with its TypeError", async () => {
+test("an argument the serializer refuses rejects with its coded error", async () => {
   const echo = memo((value: unknown) => value)
-  expect(await inRequest(newEvent(), () => echo(() => 1)).catch((error) => error)).toBeInstanceOf(TypeError)
+  expect(await inRequest(newEvent(), () => echo(() => 1)).catch((error) => error)).toBeInstanceOf(DiagnosticError)
 })
 
 test("clearMemo and a cache fork: a cleared memo runs again, and a fork starts with its own empty memo", async () => {
