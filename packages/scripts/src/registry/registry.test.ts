@@ -51,6 +51,7 @@ import tawk from "./tawk.ts"
 import usercentrics from "./usercentrics.ts"
 import xEmbed from "./x-embed.ts"
 import xPixel from "./x-pixel.ts"
+import { DiagnosticError } from "hamur/adapter"
 
 type Page = Record<string, any>
 
@@ -73,7 +74,7 @@ const invalid = (entry: ScriptRegistryEntry, input: unknown): string => {
   try {
     checkEntryInput(entry, input, `scripts: ${entry.name}`)
   } catch (error) {
-    return (error as Error).message
+    return error instanceof DiagnosticError ? error.text : (error as Error).message
   }
   throw new Error("the input passed")
 }
@@ -720,6 +721,9 @@ describe("remaining widgets, embeds and libraries", () => {
     expect(() => run(npm, { packageName: "lodash", registry: "cdnjs" })).toThrow(
       'scripts: npm needs version and file with registry "cdnjs"',
     )
+    expect(() => run(npm, { packageName: "lodash", registry: "cdnjs" })).toThrow(
+      expect.objectContaining({ code: "HAMUR_E6326" }),
+    )
     expect(invalid(npm, { packageName: "a b/../c" })).toBe(
       'scripts: npm.packageName "a b/../c" is not an npm package name',
     )
@@ -776,4 +780,16 @@ test("every file of src/registry is a built-in entry", async () => {
     const entry = ((await import(join(import.meta.dir, file))) as { default: ScriptRegistryEntry }).default
     expect(BUILT_IN).toContain(entry)
   }
+})
+
+test("an entry whose schema answers with a Promise throws HAMUR_E6318, and a bad input HAMUR_E6319", () => {
+  const asynchronous = {
+    schema: { "~standard": { version: 1, vendor: "test", validate: async () => ({ value: {} }) } },
+  }
+  expect(() => checkEntryInput(asynchronous as never, {}, "scripts: x")).toThrow(
+    expect.objectContaining({ code: "HAMUR_E6318" }),
+  )
+  expect(() => checkEntryInput(googleAnalytics, {}, "scripts: googleAnalytics")).toThrow(
+    expect.objectContaining({ code: "HAMUR_E6319" }),
+  )
 })

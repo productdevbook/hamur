@@ -13,6 +13,13 @@ import { createMatcher, type Matcher, type RouteTable } from "./match.ts"
 import { negotiateAll } from "./negotiate.ts"
 import { loadMessages, loadRouteMessages, messageStore } from "./messages.ts"
 import { createTranslators, type TextScope } from "./translate.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E5843 } from "hamur/diagnostics/i18n/HAMUR_E5843"
+import { HAMUR_E5842 } from "hamur/diagnostics/i18n/HAMUR_E5842"
+import { HAMUR_E5844 } from "hamur/diagnostics/i18n/HAMUR_E5844"
+import { HAMUR_E5845 } from "hamur/diagnostics/i18n/HAMUR_E5845"
+import { HAMUR_E5846 } from "hamur/diagnostics/i18n/HAMUR_E5846"
+import { HAMUR_E5847 } from "hamur/diagnostics/i18n/HAMUR_E5847"
 
 /** What the runtime reads from `#hamur/i18n/options` and `#hamur/i18n/routes`. */
 export interface I18nConfig extends RouteTable {
@@ -40,7 +47,7 @@ const scopedTranslators = new WeakMap<I18nRuntime, (code: HamurLocale, scope: Te
 
 export function configOf(runtime: I18nRuntime): I18nConfig {
   const config = configs.get(runtime)
-  if (!config) throw new Error("i18n: not an I18nRuntime of @hamur/i18n")
+  if (!config) throw new DiagnosticError(HAMUR_E5843, {})
   return config
 }
 
@@ -166,7 +173,7 @@ export function createI18nRuntime(config: I18nConfig): I18nRuntime {
   })
   const localeFor = (code: string): LocaleInfo => {
     const locale = byCode.get(code)
-    if (!locale) throw new Error(`i18n: "${code}" is not in i18n.locales`)
+    if (!locale) throw new DiagnosticError(HAMUR_E5842, { code })
     return locale
   }
   const firstSegment = (path: string) => /^\/?([^/?#]*)/.exec(path)![1]!
@@ -177,7 +184,7 @@ export function createI18nRuntime(config: I18nConfig): I18nRuntime {
     locale: defaultLocale,
     async setLocale(code) {
       localeFor(code)
-      throw new Error("i18n: setLocale needs the app's i18n (useApp().i18n)")
+      throw new DiagnosticError(HAMUR_E5844, { name: "setLocale" })
     },
     localeOf(path) {
       const segment = firstSegment(path)
@@ -195,7 +202,7 @@ export function createI18nRuntime(config: I18nConfig): I18nRuntime {
       }
       const location = to as I18nRouteLocation
       const name = routeBaseName(location.name)
-      if (!config.routes[name]) throw new Error(`i18n: no route named "${location.name}"`)
+      if (!config.routes[name]) throw new DiagnosticError(HAMUR_E5845, { name: location.name })
       return (
         matcher.buildPath(name, single ? config.defaultLocale : code, location.params) +
         queryString(location.query) +
@@ -214,10 +221,10 @@ export function createI18nRuntime(config: I18nConfig): I18nRuntime {
       return `/${segments.join("/")}${rest}`
     },
     absoluteLocalePath() {
-      throw new Error("i18n: absoluteLocalePath needs the app's i18n (useApp().i18n)")
+      throw new DiagnosticError(HAMUR_E5844, { name: "absoluteLocalePath" })
     },
     allLocalePaths() {
-      throw new Error("i18n: allLocalePaths needs the app's i18n (useApp().i18n)")
+      throw new DiagnosticError(HAMUR_E5844, { name: "allLocalePaths" })
     },
     routeBaseName,
     preferredLocaleList: () => negotiateAll((globalThis.navigator?.languages ?? []).join(","), config.locales),
@@ -265,7 +272,7 @@ export function forApp(
   options: AppLocaleOptions = {},
 ): I18nRuntime {
   const translatorOf = scopedTranslators.get(i18n)
-  if (!translatorOf) throw new Error("i18n: not an I18nRuntime of @hamur/i18n")
+  if (!translatorOf) throw new DiagnosticError(HAMUR_E5843, {})
   const config = configOf(i18n)
   const single = config.strategy === "no_prefix"
   const { domains } = config
@@ -318,7 +325,7 @@ export function forApp(
   }
   const originOf = (code: string, name: string): string => {
     const origin = domains?.[code] ?? siteConfigOf(app).url
-    if (origin === undefined) throw new Error("i18n: " + name + " needs site.url or locales[].domain")
+    if (origin === undefined) throw new DiagnosticError(HAMUR_E5846, { name })
     return origin.replace(/\/$/, "")
   }
   const absolute = (to: string | I18nRouteLocation, code: HamurLocale, name: string): string => {
@@ -349,7 +356,7 @@ export function forApp(
     },
     load(code) {
       const locale = known(code)
-      if (!locale) return Promise.reject(new Error(`i18n: "${code}" is not in i18n.locales`))
+      if (!locale) return Promise.reject(new DiagnosticError(HAMUR_E5842, { code }))
       return loadRoute(
         locale.code,
         route?.name ? routeBaseName(route.name) : matchers.get(i18n)?.matchPath(startPath)?.name,
@@ -357,9 +364,9 @@ export function forApp(
     },
     async setLocale(code) {
       const locale = known(code)
-      if (!locale) throw new Error(`i18n: "${code}" is not in i18n.locales`)
+      if (!locale) throw new DiagnosticError(HAMUR_E5842, { code })
       if (!single) {
-        if (!options.navigate) throw new Error("i18n: setLocale needs the app plugin's navigator")
+        if (!options.navigate) throw new DiagnosticError(HAMUR_E5847, {})
         return options.navigate(
           runtime.switchLocalePath(route ?? { path: startPath, params: {}, query: {}, hash: "" }, code),
         )

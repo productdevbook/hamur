@@ -169,7 +169,7 @@ export default defineModule<CssCompilers>({
         return compilers.sass.compile(file, code, lang === "sass" ? "indented" : "scss")
       if (lang === "less") return compilers.less.compile(file, code)
       if (lang === "styl" || lang === "stylus") return compilers.stylus.compile(file, code)
-      throw new Error(`@hamur/css compiles scss, sass, less, styl and stylus style blocks (got lang "${lang}")`)
+      throw new DiagnosticError("HAMUR_E5413", diagnostic("HAMUR_E5413", { lang }))
     })
   },
 })

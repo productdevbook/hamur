@@ -3,6 +3,8 @@ import { createSearchCollection, type SearchCollection } from "../runtime/search
 
 export type { SearchHit } from "../runtime/search.ts"
 export type { SearchOptions, SearchStatus } from "../runtime/search-store.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E5376 } from "hamur/diagnostics/content/HAMUR_E5376"
 
 export interface UseSearchCollectionOptions {
   /** Loads the index when the component mounts instead of on the first `search()`; default `false`. */
@@ -15,10 +17,7 @@ const collections = new Map<string, SearchCollection>()
 export function searchCollectionOf(name: string): SearchCollection {
   const searches = searchLoaders()
   const load = Object.hasOwn(searches, name) ? searches[name] : undefined
-  if (!load)
-    throw new Error(
-      `useSearchCollection(${JSON.stringify(name)}): add ${JSON.stringify(name)} to content.search.collections`,
-    )
+  if (!load) throw new DiagnosticError(HAMUR_E5376, { call: "useSearchCollection", name: JSON.stringify(name) })
   let collection = collections.get(name)
   if (!collection) collections.set(name, (collection = createSearchCollection(load)))
   return collection

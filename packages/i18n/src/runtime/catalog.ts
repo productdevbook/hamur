@@ -2,6 +2,10 @@ import type { HamurEvent } from "hamur/server"
 import type { HamurLocale } from "../types.ts"
 import { interpretCatalog, parseCatalog } from "./interpret.ts"
 import type { MessageStore } from "./messages.ts"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E5839 } from "hamur/diagnostics/i18n/HAMUR_E5839"
+import { HAMUR_E5840 } from "hamur/diagnostics/i18n/HAMUR_E5840"
+import { HAMUR_E5841 } from "hamur/diagnostics/i18n/HAMUR_E5841"
 
 /** The default export of the file `i18n.catalog` names. */
 export interface CatalogDefinition {
@@ -15,10 +19,10 @@ export const DEFAULT_TTL = 300
 
 /** The run-time catalog of `i18n.catalog`; checks `load` and `ttl` and returns the definition. */
 export function defineCatalog(definition: CatalogDefinition): CatalogDefinition {
-  if (typeof definition?.load !== "function") throw new TypeError("defineCatalog needs load(code, event)")
+  if (typeof definition?.load !== "function") throw new DiagnosticError(HAMUR_E5839, {})
   const { ttl } = definition
   if (ttl !== undefined && (typeof ttl !== "number" || !(ttl > 0) || !Number.isFinite(ttl)))
-    throw new TypeError("defineCatalog: ttl must be a positive number of seconds (got " + String(ttl) + ")")
+    throw new DiagnosticError(HAMUR_E5840, { shown: String(ttl) })
   return definition
 }
 
@@ -128,8 +132,7 @@ export function createCatalogCache(options: CatalogCacheOptions): CatalogCache {
       const expires = kept?.expires ?? now() + ttl * 1000
       if (!kept) {
         source = await withTimeout(definition.load(code, event as HamurEvent), timeout)
-        if (!isRecord(source))
-          throw new TypeError("load must return an object of message strings (got " + kindOf(source) + ")")
+        if (!isRecord(source)) throw new DiagnosticError(HAMUR_E5841, { kind: kindOf(source) })
       }
       const run = parseCatalog(source, syntax)
       for (const { key, reason } of run.skipped)

@@ -133,6 +133,8 @@ test("search refuses a bad limit and a non-string query", async () => {
   const collection = createSearchCollection(async () => ({ default: INDEX }))
   await expect(collection.search("a", { limit: -1 })).rejects.toThrow("search: limit must be a non-negative integer")
   await expect(collection.search(1 as never)).rejects.toThrow("search: the query is a string (got 1)")
+  await expect(collection.search("a", { limit: -1 })).rejects.toMatchObject({ code: "HAMUR_E5385" })
+  await expect(collection.search(1 as never)).rejects.toMatchObject({ code: "HAMUR_E5384" })
 })
 
 test("reset loads a loaded index again, a slow earlier load cannot replace it, and an idle one stays idle", async () => {

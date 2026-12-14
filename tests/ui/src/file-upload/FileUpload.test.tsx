@@ -1592,6 +1592,57 @@ describe('<FileUpload />', () => {
       expect(onValueChange).not.toHaveBeenCalled()
     })
 
+    it('leaves a paste of text and a picture of it into a textarea inside the Root to the textarea', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(
+        <Upload rootProps={{ onValueChange }} extra={<textarea data-testid="composer" />} />,
+      )
+      await user.click(screen.getByTestId('composer'))
+      const event = await paste(screen.getByTestId('composer'), {
+        ...filesPayload(makeFile('image.png')),
+        text: 'Q1\t1200\nQ2\t1350',
+      })
+      expect(event.defaultPrevented).toBe(false)
+      expect(onValueChange).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      { name: 'their names', text: 'report.pdf\rchart.png' },
+      { name: 'their paths', text: '/Users/me/report.pdf\nC:\\Users\\me\\chart.png' },
+      { name: 'their file URLs', text: 'file:///home/me/report.pdf\nfile:///home/me/chart.png' },
+    ])(
+      'adds files pasted into a textarea inside the Root when the text holds only $name',
+      async ({ text }) => {
+        const onValueChange = vi.fn()
+        const { user } = await render(
+          <Upload
+            rootProps={{ multiple: true, onValueChange }}
+            extra={<textarea data-testid="composer" />}
+          />,
+        )
+        await user.click(screen.getByTestId('composer'))
+        const report = makeFile('report.pdf', { type: 'application/pdf' })
+        const chart = makeFile('chart.png')
+        const event = await paste(screen.getByTestId('composer'), {
+          ...filesPayload(report, chart),
+          text,
+        })
+        expect(event.defaultPrevented).toBe(true)
+        expect(onValueChange.mock.calls[0][0]).toEqual([report, chart])
+      },
+    )
+
+    it('adds files pasted with text while the Dropzone is focused', async () => {
+      const onValueChange = vi.fn()
+      const { user } = await render(<Upload rootProps={{ onValueChange }} />)
+      await user.keyboard('{Tab}')
+      expect(dropzone()).toHaveFocus()
+      const picture = makeFile('image.png')
+      const event = await paste(dropzone(), { ...filesPayload(picture), text: 'Q1\t1200' })
+      expect(event.defaultPrevented).toBe(true)
+      expect(onValueChange.mock.calls[0][0]).toEqual([picture])
+    })
+
     it('adds a file pasted into a textarea inside a Dropzone with openOnPress={false}', async () => {
       const onValueChange = vi.fn()
       const { user } = await render(
