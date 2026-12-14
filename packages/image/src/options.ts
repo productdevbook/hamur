@@ -1,5 +1,6 @@
 import { resolve } from "node:path"
 import { checkDomain } from "./domains.ts"
+import { planSizes, type SizesInput } from "./runtime/sizes.ts"
 import type {
   ImageFit,
   ImageFormat,
@@ -46,6 +47,8 @@ export const DEFAULT_DENSITIES: number[] = [1, 2]
 export const SMALL_WIDTHS: number[] = [64, 128, 256, 384]
 export const DEFAULT_MAX_PIXELS = 50_000_000
 export const DEFAULT_MAX_BYTES = 26_214_400
+export const DEFAULT_ENDPOINT_PATH = "/_hamur/image/"
+export const DEFAULT_MAX_AGE = 3600
 
 const FORMATS: readonly ImageFormat[] = ["avif", "webp", "jpeg", "png"]
 const FITS: readonly ImageFit[] = ["cover", "contain", "fill", "inside", "outside"]
@@ -65,10 +68,12 @@ const TOP_KEYS = [
   "maxBytes",
   "prerender",
   "sources",
+  "endpoint",
 ]
 const SECRET_OPTIONS = ["key", "secret", "salt"]
 const MAX_WIDTH = 16384
 const SCREEN_NAME = /^[a-z0-9]+$/i
+const HEX_COLOR = /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
 
 export interface ResolveEnvironment {
   rootDir: string
@@ -121,6 +126,10 @@ function checkModifiers(at: string, value: unknown): ImageModifiers {
   for (const key of ["flip", "flop"])
     if (value[key] !== undefined && typeof value[key] !== "boolean")
       fail(`${at}.${key} must be true or false (got ${shown(value[key])})`)
+  if (value.background !== undefined && !(typeof value.background === "string" && HEX_COLOR.test(value.background)))
+    fail(`${at}.background must be a hex colour such as "#ffffff" (got ${shown(value.background)})`)
+  if (value.blur !== undefined && !(typeof value.blur === "number" && Number.isFinite(value.blur) && value.blur > 0))
+    fail(`${at}.blur must be a positive number (got ${shown(value.blur)})`)
   return value as ImageModifiers
 }
 
@@ -136,14 +145,13 @@ function resolveScreens(input: unknown): Record<string, number> {
   return screens
 }
 
-function resolveDensities(input: unknown): number[] {
+function resolveDensities(input: unknown, at = "image.densities"): number[] {
   if (input === undefined) return [...DEFAULT_DENSITIES]
-  if (!Array.isArray(input))
-    return fail(`image.densities must be an array of numbers from 1 to 4 (got ${shown(input)})`)
-  if (!input.length) fail("image.densities must list at least one density")
+  if (!Array.isArray(input)) return fail(`${at} must be an array of numbers from 1 to 4 (got ${shown(input)})`)
+  if (!input.length) fail(`${at} must list at least one density`)
   for (const density of input)
     if (typeof density !== "number" || !(density >= 1 && density <= 4))
-      fail(`image.densities must be numbers from 1 to 4 (got ${shown(density)})`)
+      fail(`${at} must be numbers from 1 to 4 (got ${shown(density)})`)
   return [...new Set(input as number[])].sort((a, b) => a - b)
 }
 
@@ -211,7 +219,9 @@ function resolveProviders(input: unknown, env: ResolveEnvironment): Record<strin
   for (const [key, entry] of Object.entries(input)) {
     const at = `image.providers.${key}`
     if (!isObject(entry)) return fail(`${at} must be an object (got ${shown(entry)})`)
-    onlyKeys(at, entry, ["provider", "options"])
+    onlyKeys(at, entry, ["provider", "options", "modifiers"])
+    const modifiers = entry.modifiers === undefined ? undefined : checkModifiers(`${at}.modifiers`, entry.modifiers)
+    const own = modifiers === undefined ? {} : { modifiers }
     const options = entry.options ?? {}
     if (!isObject(options)) return fail(`${at}.options must be an object (got ${shown(options)})`)
     for (const name of SECRET_OPTIONS) {
@@ -223,9 +233,9 @@ function resolveProviders(input: unknown, env: ResolveEnvironment): Record<strin
     const provider = (named ?? key) as string
     if (named !== undefined && /^\.{0,2}\/|\.[cm]?[jt]s$/.test(named)) {
       if (!env.exists(resolve(env.rootDir, named))) fail(`${at}.provider ${shown(named)} does not exist`)
-      providers[key] = { file: named, options }
+      providers[key] = { file: named, options, ...own }
     } else if (BUILT_IN_PROVIDERS.includes(provider)) {
-      providers[key] = { builtIn: provider, options }
+      providers[key] = { builtIn: provider, options, ...own }
     } else {
       fail(
         named === undefined
@@ -237,14 +247,18 @@ function resolveProviders(input: unknown, env: ResolveEnvironment): Record<strin
   return providers
 }
 
-function resolvePresets(input: unknown, providers: Record<string, ResolvedProvider>): Record<string, ImagePreset> {
+function resolvePresets(
+  input: unknown,
+  providers: Record<string, ResolvedProvider>,
+  screens: Record<string, number>,
+): Record<string, ImagePreset> {
   if (input === undefined) return {}
   if (!isObject(input)) return fail(`image.presets must be an object (got ${shown(input)})`)
   const presets: Record<string, ImagePreset> = {}
   for (const [name, entry] of Object.entries(input)) {
     const at = `image.presets.${name}`
     if (!isObject(entry)) return fail(`${at} must be an object (got ${shown(entry)})`)
-    onlyKeys(at, entry, ["provider", "modifiers"])
+    onlyKeys(at, entry, ["provider", "modifiers", "sizes", "densities"])
     const provider = entry.provider
     if (
       provider !== undefined &&
@@ -253,7 +267,22 @@ function resolvePresets(input: unknown, providers: Record<string, ResolvedProvid
       fail(`${at}.provider ${shown(provider)} is not "hamur", "none", a built-in provider or a key of image.providers`)
     }
     const modifiers = checkModifiers(`${at}.modifiers`, entry.modifiers ?? {})
-    presets[name] = { ...(provider === undefined ? {} : { provider: provider as string }), modifiers }
+    const sizes = entry.sizes
+    if (sizes !== undefined) {
+      if (typeof sizes !== "string" && !isObject(sizes))
+        fail(`${at}.sizes must be a string or an object (got ${shown(sizes)})`)
+      try {
+        planSizes(sizes as SizesInput, screens)
+      } catch (error) {
+        fail(`${at}.${(error as DiagnosticError).text.replace(/^image: /, "")}`)
+      }
+    }
+    presets[name] = {
+      ...(provider === undefined ? {} : { provider: provider as string }),
+      modifiers,
+      ...(sizes === undefined ? {} : { sizes: sizes as SizesInput }),
+      ...(entry.densities === undefined ? {} : { densities: resolveDensities(entry.densities, `${at}.densities`) }),
+    }
   }
   return presets
 }
@@ -277,6 +306,21 @@ function resolveSources(input: unknown): ResolvedImageOptions["sources"] {
   return { blob: { prefix } }
 }
 
+function resolveEndpoint(input: unknown): ResolvedImageOptions["endpoint"] {
+  if (input === undefined) return { path: DEFAULT_ENDPOINT_PATH, maxAge: DEFAULT_MAX_AGE }
+  if (!isObject(input)) return fail(`image.endpoint must be an object (got ${shown(input)})`)
+  onlyKeys("image.endpoint", input, ["path", "maxAge"])
+  const path = input.path ?? DEFAULT_ENDPOINT_PATH
+  if (!(typeof path === "string" && /^\/(?:[A-Za-z0-9._~-]+\/)+$/.test(path)))
+    fail(`image.endpoint.path ${shown(path)} must start and end with "/" and hold only path segments`)
+  if (path !== DEFAULT_ENDPOINT_PATH && path.startsWith("/_hamur/"))
+    fail(`image.endpoint.path ${shown(path)} is below /_hamur/, where Hamur serves its own files`)
+  const maxAge = input.maxAge ?? DEFAULT_MAX_AGE
+  if (!(typeof maxAge === "number" && Number.isInteger(maxAge) && maxAge >= 0))
+    fail(`image.endpoint.maxAge must be a whole number of seconds (got ${shown(maxAge)})`)
+  return { path: path as string, maxAge: maxAge as number }
+}
+
 /** The `image` key checked, with the defaults; every load error names the key. */
 export function resolveOptions(input: unknown, env: ResolveEnvironment): ResolvedImageOptions {
   if (input !== undefined && !isObject(input)) fail(`image must be an object (got ${shown(input)})`)
@@ -292,8 +336,8 @@ export function resolveOptions(input: unknown, env: ResolveEnvironment): Resolve
       `image.provider ${shown(provider)} is not "auto", "hamur", "none", a built-in provider or a key of image.providers`,
     )
   }
-  const presets = resolvePresets(image.presets, providers)
   const screens = resolveScreens(image.screens)
+  const presets = resolvePresets(image.presets, providers, screens)
   const densities = resolveDensities(image.densities)
   const widths = resolveWidths(image.widths, screens, densities)
   const format = resolveFormat(image.format)
@@ -317,6 +361,7 @@ export function resolveOptions(input: unknown, env: ResolveEnvironment): Resolve
       fail(`image.prerender[${i}] ${shown(path)} must start with "/"`)
   })
   const sources = resolveSources(image.sources)
+  const endpoint = resolveEndpoint(image.endpoint)
   return {
     provider,
     providers,
@@ -333,5 +378,6 @@ export function resolveOptions(input: unknown, env: ResolveEnvironment): Resolve
     maxBytes,
     prerender: [...(prerender as string[])],
     sources,
+    endpoint,
   }
 }

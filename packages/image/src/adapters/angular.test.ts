@@ -29,6 +29,7 @@ const PROPS = `src="/a.png" width="300" sizes="sm:100vw md:50vw" alt=""`
 const TEMPLATES = {
   Snippet: `<img hamurImg ${PROPS} />`,
   Passed: `<img hamurImg src="/a.png" width="300" sizes="sm:100vw md:50vw" alt="" fetchpriority="high" class="hero" />`,
+  SizesObject: `<img hamurImg src="/a.png" width="300" [sizes]="{ sm: '100vw', md: '50vw' }" alt="" />`,
   Picture: `<hamur-picture ${PROPS} format="webp" />`,
   PictureNone: `<hamur-picture ${PROPS} format="webp" provider="none" />`,
   Preload: `<img hamurImg ${PROPS} preload />`,
@@ -153,6 +154,10 @@ function normal(html: string): string {
 test("Img on an <img> renders the attributes of the vue entry", async () => {
   expect(normal((await angular(hosts.Snippet)).markup)).toBe(normal((await vue(VueImg, SNIPPET)).markup))
 }, 60_000)
+
+test("sizes bound to an object renders as its string form", async () => {
+  expect(normal((await angular(hosts.SizesObject)).markup)).toBe(normal((await angular(hosts.Snippet)).markup))
+})
 
 test("a template's own fetchpriority and class stay on the element beside the computed attributes", async () => {
   const props = { ...SNIPPET, width: "300", fetchpriority: "high", class: "hero" }

@@ -1,12 +1,15 @@
-import { defineComponent, h, onMounted, ref, type PropType, type VNodeChild } from "vue"
+import { defineComponent, h, onMounted, ref, shallowRef, watchEffect, type PropType, type VNodeChild } from "vue"
 import type { ImageMeta } from "hamur"
 import type { ImageFit, ImageFormat, ImageModifiers, HamurImagePreset, HamurImageProvider } from "../types.ts"
 import { useHead } from "@hamur/adapter-vue"
+import type { SizesInput } from "../runtime/sizes.ts"
 import {
   applyPlaceholder,
   createImgEvents,
   imagePreloadLink,
+  watchImage,
   type ImgAttributes,
+  type ImgPixels,
   type ImgState,
 } from "../runtime/img.ts"
 
@@ -22,9 +25,9 @@ export function createImg(attributes: ImgAttributes) {
     props: {
       src: { type: [String, Object] as PropType<string | ImageMeta>, required: true },
       alt: { type: String },
-      width: { type: [Number, String] as PropType<number | `${number}`> },
-      height: { type: [Number, String] as PropType<number | `${number}`> },
-      sizes: { type: String },
+      width: { type: [Number, String] as PropType<ImgPixels> },
+      height: { type: [Number, String] as PropType<ImgPixels> },
+      sizes: { type: [String, Object] as PropType<SizesInput> },
       densities: { type: Array as PropType<number[]> },
       format: { type: String as PropType<ImageFormat> },
       quality: { type: Number },
@@ -39,7 +42,7 @@ export function createImg(attributes: ImgAttributes) {
       preload: { type: Boolean },
       custom: { type: Function as PropType<(state: ImgState) => VNodeChild> },
     },
-    setup(props, { attrs, slots }) {
+    setup(props, { attrs, slots, expose }) {
       const isLoaded = ref(false)
       const events = createImgEvents(
         () => ({ load: (event) => call(attrs.onLoad, event), error: (event) => call(attrs.onError, event) }),
@@ -51,9 +54,15 @@ export function createImg(attributes: ImgAttributes) {
         return attributes({ ...own, ...rest })
       }
       if (props.preload) useHead(() => ({ link: [imagePreloadLink(resolve())] }))
-      let image: HTMLImageElement | null = null
+      const imgEl = shallowRef<HTMLImageElement | null>(null)
+      expose({ imgEl })
+      const mounted = ref(false)
       onMounted(() => {
-        if (image) events.replay(image)
+        mounted.value = true
+        if (imgEl.value) events.replay(imgEl.value)
+      })
+      watchEffect((onCleanup) => {
+        if (mounted.value && (props.custom ?? slots.default)) onCleanup(watchImage(resolve(), events))
       })
       return () => {
         const computed = resolve()
@@ -61,7 +70,7 @@ export function createImg(attributes: ImgAttributes) {
           ...applyPlaceholder(computed, props, isLoaded.value),
           onLoad: events.load,
           onError: events.error,
-          ref: (node: unknown) => (image = node as HTMLImageElement | null),
+          ref: (node: unknown) => (imgEl.value = node as HTMLImageElement | null),
         }
         const render = props.custom ?? slots.default
         if (render) return render({ imgAttrs, src: String(computed.src), isLoaded: isLoaded.value })

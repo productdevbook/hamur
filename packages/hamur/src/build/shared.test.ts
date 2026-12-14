@@ -72,7 +72,7 @@ test(
       "app/utils/secret.server.ts": `export const load = () => 1;`,
     })
     expect(message).toContain(
-      "app/utils/a.ts:1:22: app/utils/secret.server.ts is server-only (.server file) and cannot be imported from client code: app/pages/index.ts → app/utils/a.ts → app/utils/secret.server.ts",
+      "app/utils/a.ts:1:22: HAMUR_E1371 app/utils/secret.server.ts is server-only (.server file) and cannot be imported from client code: app/pages/index.ts → app/utils/a.ts → app/utils/secret.server.ts",
     )
     expect(message).toContain('import { load } from "./secret.server.ts";')
   },
@@ -300,7 +300,7 @@ test(
     })
     await linkPackages(app.root)
     expect(await run("client")).toContain(
-      "server/limits.ts:2: a function middleware file that client code imports may hold only imports",
+      "server/limits.ts:2: HAMUR_E1378 a function middleware file that client code imports may hold only imports",
     )
   },
   LOAD_TIMEOUT,
@@ -724,7 +724,7 @@ test(
         "app/utils/a.ts": `import "${marker}";\nexport const a = 1;`,
       })
       expect(message).toContain(
-        `app/utils/a.ts:1:8: app/utils/a.ts is server-only (server-only marker) and cannot be imported from client code: app/pages/index.ts → app/utils/a.ts`,
+        `app/utils/a.ts:1:8: HAMUR_E1371 app/utils/a.ts is server-only (server-only marker) and cannot be imported from client code: app/pages/index.ts → app/utils/a.ts`,
       )
     }
   },
@@ -800,7 +800,9 @@ test(
       },
       "server",
     )
-    expect(staticImport).toContain(`server/auth.ts:1:33: ${INTERNAL_MESSAGE}: server/index.ts → server/auth.ts`)
+    expect(staticImport).toContain(
+      `server/auth.ts:1:33: HAMUR_E1369 ${INTERNAL_MESSAGE}: server/index.ts → server/auth.ts`,
+    )
     const dynamicImport = await refused(
       {
         "app/pages/index.ts": `export default async () => String(await (await import("../utils/a.ts")).a());`,
@@ -835,7 +837,7 @@ test(
     const door = await serverMessage({
       "server/index.ts": `import { timingSafeEqual } from "hamur/server/internal";\nimport { defineServer } from "hamur/server";\nexport default defineServer({ plugins: [() => void timingSafeEqual] });`,
     })
-    expect(door).toContain(`server/index.ts:1:33: ${INTERNAL_MESSAGE}: server/index.ts`)
+    expect(door).toContain(`server/index.ts:1:33: HAMUR_E1369 ${INTERNAL_MESSAGE}: server/index.ts`)
     const imported = await serverMessage({
       "package.json": JSON.stringify({
         name: "fixture",
@@ -848,7 +850,7 @@ test(
     const relative = await serverMessage({
       "app/pages/index.ts": `import { timingSafeEqual } from "../../node_modules/hamur/src/server/internal.ts";\nexport default () => String(timingSafeEqual("a", "a"));`,
     })
-    expect(relative).toContain(`app/pages/index.ts:1:33: ${INTERNAL_MESSAGE}: app/pages/index.ts`)
+    expect(relative).toContain(`app/pages/index.ts:1:33: HAMUR_E1369 ${INTERNAL_MESSAGE}: app/pages/index.ts`)
   },
   LOAD_TIMEOUT,
 )

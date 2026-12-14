@@ -182,7 +182,7 @@ describe("the reroute file in the navigator", () => {
     matched: [],
   }
 
-  function open(routes: LazyRoute[], reroute: Reroute | undefined) {
+  function open(routes: LazyRoute[], reroute: Reroute | undefined, options: Partial<NavigatorOptions> = {}) {
     const shown: Shown[] = []
     setReroute(reroute)
     navigator = makeNavigator({
@@ -194,6 +194,7 @@ describe("the reroute file in the navigator", () => {
       adapter: {
         update: (ctx) => void shown.push({ route: ctx.route.name, path: ctx.route.path, mask: routeStateOf(ctx).mask }),
       },
+      ...options,
     })
     return { shown, navigator }
   }
@@ -262,6 +263,39 @@ describe("the reroute file in the navigator", () => {
     expect(logged).not.toEqual([])
   })
 
+  test("a target input maps under a redirect rule renders in place: like the server's target pass, a rewrite runs no redirect", async () => {
+    const { shown, navigator } = open(
+      [page("index", "/"), page("craft-post", "/craft/post/:slug")],
+      {
+        input: (url) => {
+          const match = /^\/post\/([^/]+)$/.exec(url.pathname)
+          if (url.hostname === "localhost" && match) return `/craft/post/${match[1]}`
+        },
+      },
+      {
+        paths: {
+          server: [],
+          public: [],
+          proxy: [],
+          redirect: ["/craft/**"],
+          redirectWhen: { "/craft/**": [{ redirect: true, missing: [{ type: "host", value: ".*craft.*" }] }] },
+        },
+      },
+    )
+    await navigator.navigate("/post/x")
+    expect(location.href).toBe("http://localhost/post/x")
+    expect(shown.at(-1)).toMatchObject({ route: "craft-post", path: "/craft/post/x", mask: "/post/x" })
+    expect(assigned).toEqual([])
+  })
+
+  test("prefetch takes the path input maps to: the target's chunks load, where an unmapped path is skipped", async () => {
+    const { navigator } = open([page("index", "/"), page("about", "/about")], {
+      input: (url) => (url.pathname === "/de/ueber-uns" ? "/about" : undefined),
+    })
+    expect(await navigator.prefetch("/de/ueber-uns")).toEqual({ type: "chunks" })
+    expect(await navigator.prefetch("/de/nichts")).toEqual({ type: "skipped" })
+  })
+
   test("navigate writes output first, then input maps it back: navigate(/tenants/acme/a) shows /a and renders the tenant page", async () => {
     const { shown, navigator } = open([page("index", "/"), page("tenant-a", "/tenants/:tenant/a")], {
       input: (url) => (url.pathname === "/a" ? "/tenants/acme/a" : undefined),
@@ -273,6 +307,44 @@ describe("the reroute file in the navigator", () => {
     await navigator.navigate("/tenants/acme/a?x=1")
     expect(location.href).toBe("http://localhost/a?x=1")
     expect(shown.at(-1)).toMatchObject({ route: "tenant-a", path: "/tenants/acme/a", mask: "/a?x=1" })
+  })
+})
+
+describe("a conditional redirect rule in the navigator", () => {
+  function open(redirectWhen: NonNullable<NavigatorOptions["paths"]>["redirectWhen"]) {
+    const updates: string[] = []
+    navigator = makeNavigator({
+      root,
+      routes: [page("index", "/"), page("craft", "/craft/:slug"), page("local", "/local/:slug")],
+      baseURL: "/",
+      payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+      adapter: { update: (ctx) => void updates.push(ctx.url.pathname) },
+      paths: { server: [], public: [], proxy: [], redirect: ["/craft/**", "/local/**"], redirectWhen },
+    })
+    return { updates, navigator }
+  }
+
+  test("a host condition that does not hold renders in place; one that holds loads the document, so the server redirects", async () => {
+    const { updates, navigator } = open({
+      "/craft/**": [{ redirect: true, has: [{ type: "host", value: ".*craft.*" }] }],
+      "/local/**": [{ redirect: true, has: [{ type: "host", value: "localhost" }] }],
+    })
+    await navigator.navigate("/craft/a")
+    expect(updates).toEqual(["/craft/a"])
+    expect(assigned).toEqual([])
+    await navigator.navigate("/local/a")
+    expect(assigned).toEqual(["http://localhost/local/a"])
+    expect(updates).toEqual(["/craft/a"])
+  })
+
+  test("a header or cookie condition is one the browser cannot read: the document loads", async () => {
+    const { updates, navigator } = open({
+      "/craft/**": [{ redirect: true, has: [{ type: "server" }] }],
+      "/local/**": [{ redirect: true, has: [{ type: "host", value: "localhost" }] }],
+    })
+    await navigator.navigate("/craft/a")
+    expect(assigned).toEqual(["http://localhost/craft/a"])
+    expect(updates).toEqual([])
   })
 })
 

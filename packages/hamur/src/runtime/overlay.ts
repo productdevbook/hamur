@@ -100,7 +100,7 @@ export function diagnosticCodeOf(error: unknown): string | undefined {
 
 /** `message` without the leading `<code> ` and the trailing `; see <url>` that `diagnostic()` wrote around its text. */
 export function withoutDiagnostic(message: string, code: string): string {
-  return message.replace(`${code} `, "").replace(new RegExp(`; see \\S+/errors/${code}$`), "")
+  return message.replace(`${code} `, "").replace(new RegExp(`; see \\S+/errors/${code}(?=\n|$)`), "")
 }
 
 export function overlayMarkup(info: OverlayInfo): string {

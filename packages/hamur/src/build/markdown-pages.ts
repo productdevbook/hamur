@@ -25,7 +25,7 @@ import { matches } from "./transform-chain.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { importPath, namespacePath, realPath } from "./paths.ts"
 import { scanLayeredMarkdownComponents } from "./layers.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
 const PROSE_FILE = /^Prose([A-Z][A-Za-z\d]*)$/
 const RENDER = join(import.meta.dir, "../markdown/render.ts")
@@ -146,8 +146,14 @@ export function checkHighlightLanguages(hamur: HamurContext): void {
   for (const key of ["langs", "excludeLangs"] as const) {
     ;(setting[key] ?? []).forEach((entry, index) => {
       if (!tokenizerLanguage(entry, extra))
-        throw new Error(
-          `markdown.highlight.${key}[${index}] ${JSON.stringify(entry)} is not a tokenizer language (have: ${[...LANGUAGES, ...extra].map((language) => language.name).join(", ")})`,
+        throw new DiagnosticError(
+          "HAMUR_E1432",
+          diagnostic("HAMUR_E1432", {
+            key,
+            index,
+            entry: JSON.stringify(entry),
+            have: [...LANGUAGES, ...extra].map((language) => language.name).join(", "),
+          }),
         )
     })
   }
@@ -179,7 +185,9 @@ async function parseWithAssets(
     const target = /^[~@]/.test(src) ? resolveAsset(hamur, src, dirname(file)) : resolve(dirname(file), src)
     if (!target || !(await Bun.file(target).exists())) {
       const line = source.split("\n").findIndex((text) => text.includes(`](${src}`) || text.includes(`](<${src}`))
-      throw new Error(`${shown}${line === -1 ? "" : `:${line + 1}`}: image ${src} not found`)
+      throw new DiagnosticError("HAMUR_E1433", diagnostic("HAMUR_E1433", { src }), {
+        at: `${shown}${line === -1 ? "" : `:${line + 1}`}`,
+      })
     }
     assets[src] = target
   }

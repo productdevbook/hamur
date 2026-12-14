@@ -40,7 +40,7 @@ import { buildLogger } from "../log/index.ts"
 import { existsSync } from "node:fs"
 import { sourcePackages } from "../adapter/source-packages.ts"
 import type { Adapter } from "../adapter/types.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { srcImportsKey } from "./island-imports.ts"
 import { adapterRoots } from "./island-plugins.ts"
 import { writeIslandReferences } from "./islands.ts"
@@ -1089,7 +1089,8 @@ async function pluginsDts(hamur: HamurContext): Promise<string> {
     names.add(declaredPluginName(text) ?? pluginName(src))
     if (!readable) continue
     for (const key of providedKeys(text)) {
-      if (APP_CONTEXT_KEYS.has(key)) throw new Error(diagnostic("HAMUR_E3053", { name: pluginName(src), key }))
+      if (APP_CONTEXT_KEYS.has(key))
+        throw new DiagnosticError("HAMUR_E3053", diagnostic("HAMUR_E3053", { name: pluginName(src), key }))
     }
     imports.push(`import type plugin_${provides.length} from ${q(typeImportPath(dir, src))};`)
     provides.push(`ProvidesOf<typeof plugin_${provides.length}>`)

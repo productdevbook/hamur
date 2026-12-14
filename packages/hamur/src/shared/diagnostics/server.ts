@@ -92,6 +92,8 @@ import { HAMUR_E2164 } from "./server/HAMUR_E2164.ts"
 import { HAMUR_E2165 } from "./server/HAMUR_E2165.ts"
 import { HAMUR_E2166 } from "./server/HAMUR_E2166.ts"
 import { HAMUR_E2169 } from "./server/HAMUR_E2169.ts"
+import { HAMUR_E2170 } from "./server/HAMUR_E2170.ts"
+import { HAMUR_E2171 } from "./server/HAMUR_E2171.ts"
 import { HAMUR_E2172 } from "./server/HAMUR_E2172.ts"
 import { HAMUR_E2173 } from "./server/HAMUR_E2173.ts"
 import { HAMUR_E2174 } from "./server/HAMUR_E2174.ts"
@@ -257,6 +259,8 @@ export {
   HAMUR_E2165,
   HAMUR_E2166,
   HAMUR_E2169,
+  HAMUR_E2170,
+  HAMUR_E2171,
   HAMUR_E2172,
   HAMUR_E2173,
   HAMUR_E2174,
@@ -1441,6 +1445,19 @@ export const DIAGNOSTICS = {
     cause:
       "The target of a redirect or a proxy route rule has `**` directly after the host, so the request's own path could extend the host and send it elsewhere.",
     fix: "Put a `/` before `**`.",
+  },
+  HAMUR_E2170: {
+    title: "A stage of hamur/pipeline is called outside the server's fetch",
+    message: HAMUR_E2170,
+    cause:
+      "A built-in stage such as `staticFiles()` was called, not by `pipeline()` inside the `fetch` of `defineServer`, so it has no `ctx` the server passed.",
+    fix: "Call the stage only from the `fetch` of `defineServer`, with the `ctx` the server passed it.",
+  },
+  HAMUR_E2171: {
+    title: "pipeline() is given something that is not a stage",
+    message: HAMUR_E2171,
+    cause: "An argument of `pipeline()` is not a function of `(request, ctx, next)`.",
+    fix: "Pass the built-in stages and your own stage functions.",
   },
   HAMUR_E2172: {
     title: "A storage driver is missing a required option",
