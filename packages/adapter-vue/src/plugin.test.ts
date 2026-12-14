@@ -5,7 +5,7 @@ import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { SourceMap } from "node:module"
 import { join } from "node:path"
-import { devOnlyTags, vueFeatureFlags, vuePlugin } from "./plugin.ts"
+import { appModuleId, devOnlyTags, vueFeatureFlags, vuePlugin } from "./plugin.ts"
 
 const dir = await mkdtemp(join(tmpdir(), "hamur-vue-plugin-"))
 await symlink(join(import.meta.dir, "../node_modules"), join(dir, "node_modules"))
@@ -544,4 +544,13 @@ describe("the devtools flag", () => {
     })) as string
     expect(code).toBe("if (true) {}")
   })
+})
+
+test("appModuleId names no module of a package or on another Windows drive than the app", () => {
+  const root = "C:\\Temp\\hamur-app-x\\app"
+  const appModule = appModuleId(root, `${root}\\.hamur`)
+  expect(appModule(`${root}\\components\\Z20.vue`)).toBe("components\\Z20.vue")
+  expect(appModule(`${root}\\node_modules\\vue\\index.mjs`)).toBeUndefined()
+  expect(appModule("D:\\a\\hamur\\hamur\\packages\\adapter-vue\\src\\index.ts")).toBeUndefined()
+  expect(appModule("D:\\a\\hamur\\hamur\\node_modules\\.bun\\vue@3.5.44\\node_modules\\vue\\index.mjs")).toBeUndefined()
 })

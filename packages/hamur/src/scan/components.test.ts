@@ -9,6 +9,7 @@ import {
   scanServerComponents,
   scanServerIslands,
 } from "./components.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 import { ScanError } from "./pages.ts"
 
 let dir: string | undefined
@@ -39,7 +40,7 @@ test("scans nested files with the adapter extensions, skipping tests, _ and . en
     "util.ts",
   ])
   const found = await scanComponents({ componentsDir: root, extensions: [".tsx", ".jsx"] })
-  expect(found.map(({ name, file }) => [name, file.slice(root.length + 1)])).toEqual([
+  expect(found.map(({ name, file }) => [name, posix(file.slice(root.length + 1))])).toEqual([
     ["Button", "Button.tsx"],
     ["BaseCard", "base/Card.tsx"],
     ["Base", "base/index.tsx"],
@@ -66,7 +67,7 @@ test("server-only components are the .server files with an adapter extension, na
     "Chart.client.tsx",
   ])
   const found = await scanServerComponents({ componentsDir: root, extensions: [".tsx", ".jsx"], rootDir: root })
-  expect(found.map(({ name, file }) => [name, file.slice(root.length + 1)]).sort()).toEqual([
+  expect(found.map(({ name, file }) => [name, posix(file.slice(root.length + 1))]).sort()).toEqual([
     ["CodeBlock", "code/Block.server.tsx"],
     ["Highlight", "Highlight.server.tsx"],
   ])
@@ -93,7 +94,7 @@ test("server islands are the files of app/server-islands with an adapter extensi
     rootDir: root,
     enabled: true,
   })
-  expect(found.map(({ name, file }) => [name, file.slice(root.length + 1)]).sort()).toEqual([
+  expect(found.map(({ name, file }) => [name, posix(file.slice(root.length + 1))]).sort()).toEqual([
     ["Cart", "app/server-islands/Cart.tsx"],
     ["UserMenu", "app/server-islands/user/Menu.tsx"],
   ])

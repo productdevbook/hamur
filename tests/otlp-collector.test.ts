@@ -7,7 +7,8 @@ import { dockerPath } from "./utils/docker.ts"
 
 const COLLECTOR_IMAGE =
   "otel/opentelemetry-collector@sha256:f6842984eafb35be5198d080e40ca3f6b3b45c6c2456318a41ce7f2fa71ba973"
-const hasDocker = dockerPath !== null
+// Docker on a Windows runner runs Windows containers, and the collector image is a Linux one.
+const hasDocker = dockerPath !== null && process.platform !== "win32"
 const TRACE_ID = "0af7651916cd43dd8448eb211c80319c"
 
 let fixture: Fixture | undefined

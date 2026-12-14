@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test"
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { compileCatalog } from "../compiler/compile.ts"
 import { linkPackages } from "../../../../tests/utils/app.ts"
@@ -80,7 +80,7 @@ test("files whose name is not a code are listed apart", async () => {
   })
   const { byCode, ignored } = await scanLocaleFiles([root], ["fr", "en"])
   expect([...byCode.keys()]).toEqual(["fr"])
-  expect(ignored.map((path) => path.split("/").pop())).toEqual(["Readme.json", "fr_FR.json"])
+  expect(ignored.map((path) => basename(path))).toEqual(["Readme.json", "fr_FR.json"])
 })
 
 test("the no-file and non-code-file warnings are logged once", async () => {

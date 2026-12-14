@@ -15,14 +15,17 @@ Bun.plugin({
   name: "hamur-scripts-svelte-server",
   setup(build) {
     build.onLoad(
-      { filter: /(adapter-svelte\/src|scripts\/src\/adapters)\/.*\.svelte\.ts$/, namespace: "file" },
+      { filter: /(adapter-svelte[\\/]src|scripts[\\/]src[\\/]adapters)[\\/].*\.svelte\.ts$/, namespace: "file" },
       async ({ path }) => ({
         contents: compileSvelteModule(path, await Bun.file(path).text(), "server"),
         loader: "js",
       }),
     )
     build.onLoad(
-      { filter: /(adapter-svelte\/src|scripts\/src\/adapters)\/(test\/)?[^/]*\.svelte$/, namespace: "file" },
+      {
+        filter: /(adapter-svelte[\\/]src|scripts[\\/]src[\\/]adapters)[\\/](test[\\/])?[^\\/]*\.svelte$/,
+        namespace: "file",
+      },
       async ({ path }) => ({
         contents: compileSvelte(path, await Bun.file(path).text(), "server").code,
         loader: "js",
