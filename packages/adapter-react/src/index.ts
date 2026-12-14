@@ -1268,7 +1268,11 @@ export function useOptimistic<T, A = PendingRun>(value: T, reduce: (current: T, 
 export function useError(): RouteError | undefined
 export function useError(): ErrorPageProps | undefined {
   const { store, initial } = useContext(ErrorContext)
-  return useSyncExternalStore(store ? store.subscribe : noopSubscribe, store ? store.get : () => initial, () => initial)
+  return useSyncExternalStore(
+    store ? store.subscribe : noopSubscribe,
+    store ? () => store.get() ?? initial : () => initial,
+    () => initial,
+  )
 }
 
 export function DefaultErrorPage({ error }: { error: ErrorPageProps }) {

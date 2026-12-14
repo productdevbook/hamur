@@ -721,7 +721,7 @@ export function useError(): ErrorPageProps | undefined {
   if (state.boundaryError) return state.boundaryError
   const stored = state.app.error?.get()
   if (stored) return stored
-  return state.tree.error ? state.route.error : undefined
+  return state.route.error
 }
 
 export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N> {

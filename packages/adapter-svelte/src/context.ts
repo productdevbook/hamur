@@ -172,7 +172,7 @@ export function interceptedRoute(page: AppState, slot: RenderTree): RouteValue {
 export function errorOf(state: AppState): ErrorPageProps | undefined {
   const stored = state.app.error?.get()
   if (stored) return stored
-  return state.tree.error ? state.route.error : undefined
+  return state.route.error
 }
 
 export function appSource(ctx: Parameters<typeof appState>[0]): Source<AppState> {

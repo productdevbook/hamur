@@ -2316,6 +2316,26 @@ describe("route boundaries", () => {
     )
     expect(root.body).toContain("<section>Boundary 404 Not Found Not Found function</section>")
   })
+
+  test("the layout above a not-found entry reads the error with useError()", async () => {
+    const error = { status: 404, message: "Not Found", statusText: "Not Found" }
+    const Chrome = ({ children }: HtmlProps) => `<div>${useError() ? "" : "<nav>nav</nav>"}${children}</div>`
+    const caught = {
+      id: ":not-found",
+      caught: "not-found",
+      component: Boundary,
+      props: { error, clearError: () => {} },
+    }
+    const missing = await render(context([{ id: "layout:default", component: Chrome }, caught]))
+    expect(missing.body).toBe("<div><section>Boundary 404 Not Found Not Found function</section></div>")
+    const found = await render(
+      context([
+        { id: "layout:default", component: Chrome },
+        { id: "p", component: () => "<p>ok</p>" },
+      ]),
+    )
+    expect(found.body).toBe("<div><nav>nav</nav><p>ok</p></div>")
+  })
 })
 
 describe("Link relative and useResolvedPath", () => {
