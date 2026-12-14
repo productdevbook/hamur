@@ -1558,20 +1558,20 @@ test("a filled segment the function refuses with 400 matches no CDN route, so th
   expect(one.test("/a/..")).toBe(false)
 })
 
-test("a redirect is a CDN route after the files when the route keeps what the function does with the query", () => {
-  expect(cdnRoutes({ "/install.sh": { redirect: { to: "https://example.com/install.sh", status: 302 } } })).toEqual([
-    { src: "^/install\\.sh/?$", status: 302, headers: { location: "https://example.com/install.sh" } },
+test("a redirect that keeps the request query is a CDN route after the files; Vercel appends the query, so one that drops it stays in the function", () => {
+  expect(cdnRoutes({ "/old/**": { redirect: { to: "/new/**", status: 308 } } })).toEqual([
+    { src: expect.stringMatching(/^\^\/old/), status: 308, headers: { location: "/new/$1" } },
   ])
-  expect(cdnRoutes({ "/old": { redirect: "/new" } })).toEqual([
-    { src: "^/old/?$", status: 307, headers: { location: "/new" } },
+  expect(cdnRoutes({ "/old/:id": { redirect: "https://example.com/new/:id" } })).toEqual([
+    { src: expect.any(String), status: 307, headers: { location: "https://example.com/new/$1" } },
   ])
-  expect(cdnRoutes({ "/old/**": { redirect: "/new/**?from=old" } })[0]?.headers).toEqual({
-    location: "/new/$1?from=old",
-  })
-  expect(cdnRoutes({ "/old/**": { redirect: "/new/**" } })).toEqual([])
-  expect(cdnRoutes({ "/old/:id": { redirect: "/new/:id" } })).toEqual([])
+  expect(cdnRoutes({ "/install.sh": { redirect: { to: "https://example.com/install.sh", status: 302 } } })).toEqual([])
+  expect(cdnRoutes({ "/old": { redirect: "/new" } })).toEqual([])
+  expect(cdnRoutes({ "/old/**": { redirect: "/new/**?from=old" } })).toEqual([])
   expect(cdnRoutes({ "/old/**": { redirect: "/new/**" }, "/old/special": { redirect: "/special" } })).toEqual([])
-  expect(cdnRoutes({ "/old": { redirect: "/new" }, "POST /old": { rateLimit: { limit: 1, window: 60 } } })).toEqual([])
+  expect(
+    cdnRoutes({ "/old/**": { redirect: "/new/**" }, "POST /old/x": { rateLimit: { limit: 1, window: 60 } } }),
+  ).toEqual([])
 })
 
 test("a same-origin rewrite is a CDN route that checks the files under app.baseURL and goes on to the function on a miss", () => {
@@ -1597,14 +1597,14 @@ test("CDN routes keep the function's order: redirects, then rewrites, then proxi
   const routes = cdnRoutes({
     "/**": { proxy: "https://up.example.com/**" },
     "/docs/**": { rewrite: "/**" },
-    "/docs/old": { redirect: { to: "/docs/new", status: 308 } },
+    "/docs/old/**": { redirect: { to: "/docs/new/**", status: 308 } },
   })
   expect(routes.map((route) => (route.status ? "redirect" : route.check ? "rewrite" : "proxy"))).toEqual([
     "redirect",
     "rewrite",
     "proxy",
   ])
-  expect(cdnRoutes({ "/**": { redirect: "/x/**" }, "/docs/**": { rewrite: "/**" } })).toEqual([])
+  expect(cdnRoutes({ "/**": { redirect: "/x" }, "/docs/**": { rewrite: "/**" } })).toEqual([])
 })
 
 test("a conditional key's target entries are CDN routes with has and missing when every entry can be written", () => {
@@ -1640,15 +1640,18 @@ test("a conditional key's target entries are CDN routes with has and missing whe
 })
 
 test("a target that starts with env() is a CDN route when the entry is static, and stays in the function when it is read at start", () => {
-  const rules = { "/docs/**": { proxy: "{env:DOCS_URL}/docs/**" }, "/install": { redirect: "{env:DOCS_URL}/install" } }
+  const rules = {
+    "/docs/**": { proxy: "{env:DOCS_URL}/docs/**" },
+    "/install/**": { redirect: "{env:DOCS_URL}/install/**" },
+  }
   expect(cdnRoutes(rules)).toEqual([])
   const known = cdnRoutes(rules, { env: { declarations: [], staticValues: { DOCS_URL: "https://docs.example.com/" } } })
   expect(known.map((route) => route.dest ?? (route.headers as Record<string, string>).location)).toEqual([
-    "https://docs.example.com/install",
+    "https://docs.example.com/install/$1",
     "https://docs.example.com/docs/$1",
   ])
   expect(() => cdnRoutes(rules, { env: { declarations: [], staticValues: { DOCS_URL: "docs.example.com" } } })).toThrow(
-    'HAMUR_E2482 Route rule "/docs/**" proxy reads env "DOCS_URL", whose value is not an absolute URL',
+    /^HAMUR_E2482 Route rule "\/(docs|install)\/\*\*" (proxy|redirect) reads env "DOCS_URL", whose value is not an absolute URL/,
   )
 })
 

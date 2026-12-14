@@ -94,7 +94,7 @@ function fits(platform: CdnPlatform, kind: TargetKind, to: string, segments: Rul
   if (!targetParams(to).every((name) => defined.includes(name))) return false
   const fills = to.includes("**") || targetParams(to).length > 0
   if (platform === "vercel" && fills && segments.some((segment) => segment.kind === "optional")) return false
-  if (kind === "redirect") return platform !== "vercel" || !keepsQuery(to) || to.includes("?")
+  if (kind === "redirect") return platform !== "vercel" || (keepsQuery(to) && !to.includes("?"))
   if (kind === "rewrite") return APP_PATH.test(to)
   if (platform === "cloudflare") return false
   return (platform === "vercel" ? VERCEL_PROXY : FILE_PROXY).test(to)

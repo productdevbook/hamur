@@ -136,11 +136,16 @@ const atCdn = (response: Response) =>
   (response.headers.get("x-vercel-id") ?? "").split("::").filter(Boolean).length <= 2 &&
   response.headers.get("x-matched-path") !== "/__hamur"
 
-await check("a literal redirect is answered by the CDN: /old answers 308 and no function ran", async () => {
-  const response = await warm("/old", (r) => r.status === 308)
-  if (!atCdn(response)) explain(response, "")
-  expectEqual(atCdn(response), true, "answered without a function")
-})
+await check(
+  "a ** redirect is answered by the CDN: /moved/y?b=2 answers 308 to /about/y?b=2 and no function ran",
+  async () => {
+    const response = await warm("/moved/y?b=2", (r) => r.status === 308)
+    if (!atCdn(response)) explain(response, "")
+    const url = new URL(response.headers.get("location") ?? "", base)
+    expectEqual(url.pathname + url.search, "/about/y?b=2", "location")
+    expectEqual(atCdn(response), true, "answered without a function")
+  },
+)
 
 await check(
   "a rewrite to a file of static/ is answered by the CDN: /mirror/smoke.txt has /smoke.txt's body",
