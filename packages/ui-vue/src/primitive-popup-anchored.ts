@@ -41,6 +41,8 @@ const mergeCapability = (own: RootCapability, extra: RootCapability): RootCapabi
       ...first,
       ...(second.wrap && { wrap: second.wrap }),
       ...(second.slot && { slot: second.slot }),
+      ...(second.end && { end: second.end }),
+      ...(second.element && { element: second.element }),
       attrs: (value) => second.attrs(first.attrs(value)),
       after: () => [...first.after(), ...second.after()],
     }

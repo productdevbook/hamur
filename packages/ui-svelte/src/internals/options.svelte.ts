@@ -45,6 +45,9 @@ export const provideOptionItem = (value: () => unknown) =>
 export const requireOptionItem = (name: string) =>
   context<{ readonly value: unknown }>(itemKey, name, 'Item', 'Item')
 
+/** The value of the item a part is in, or `undefined` outside one. */
+export const useOptionItem = () => getContext<{ readonly value: unknown } | undefined>(itemKey)
+
 /** An element that stays mounted through its exit: its `keepMounted` and `transitionStatus`. */
 export function useExit(visible: () => boolean, slotProps: () => Props, rest: () => Props): Hooked {
   let element = $state.raw<HTMLElement | null>(null)

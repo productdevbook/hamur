@@ -14,7 +14,7 @@
  *    instead.
  *    Solid gets one entry per build under its conditions (`mapSolidExports`), and its compiled
  *    builds are checked against the runtime's exports.
- * 3. Copies `LICENSE` and `README.md`.
+ * 3. Copies `LICENSE`, `NOTICE`, `README.md` and `CHANGELOG.md`.
  */
 import {
   existsSync,
@@ -364,11 +364,11 @@ if (undeclared.size > 0) {
 }
 if (isSolid) checkSolidRuntimeNames()
 manifest.files = readdirSync(dist)
-  .filter((name) => !['package.json', 'README.md', 'LICENSE', 'CHANGELOG.md'].includes(name) && !name.endsWith('.tsbuildinfo') && !name.startsWith('.'))
+  .filter((name) => !['package.json', 'README.md', 'LICENSE', 'NOTICE', 'CHANGELOG.md'].includes(name) && !name.endsWith('.tsbuildinfo') && !name.startsWith('.'))
   .sort()
 writeFileSync(resolve(dist, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`)
 
-for (const name of ['LICENSE', 'README.md', 'CHANGELOG.md']) {
+for (const name of ['LICENSE', 'NOTICE', 'README.md', 'CHANGELOG.md']) {
   if (existsSync(resolve(pkgDir, name))) copyFileSync(resolve(pkgDir, name), resolve(dist, name))
 }
 console.log(

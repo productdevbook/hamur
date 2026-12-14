@@ -154,7 +154,7 @@ const capability =
           instance,
           slot,
           tag: 'input',
-          ref: slot === 'input' ? setInput : undefined,
+          ref: slot === (inside ?? 'input') ? setInput : undefined,
         }),
       )
     let hidden: JSX.Element[] | undefined
@@ -186,3 +186,5 @@ const capability =
 
 export const formControl = capability()
 export const formattedControl = capability('input')
+/** `formControl` for a root whose control is inside it, with the hidden input of the given slot. */
+export const insideControl = (slot: string) => capability(slot)

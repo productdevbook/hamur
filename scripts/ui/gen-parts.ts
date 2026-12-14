@@ -99,6 +99,11 @@ export interface PartsSpec {
         /** Props of a popup root that are not options: the root's hook reads them (`inputRef`). */
         rootProps?: string[]
         /**
+         * Whether a popup root with a `root` slot takes its rest props from its hook's `rest()`
+         * (`{ tag, rest }`): its Field side, with `content.root` around its children.
+         */
+        rootRest?: boolean
+        /**
          * Options of a popup root the renderer supplies (a menu's `filter` and its parent link):
          * `keys` are not props of the root. The function (`from` relative to the generated files)
          * is called with the root's options and returns a getter of what the popup layer adds.
@@ -1370,6 +1375,75 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { MentionInputGroupProps, MentionInputGroupState, MentionInputGroupLabelProps, MentionInputGroupLabelState, MentionInputRowProps, MentionInputRowState } from '../types'",
       "export type { MentionInputSeparatorProps, MentionInputSeparatorState } from '../types'",
       "export type { ComboboxCollectionProps as MentionInputCollectionProps } from '../../combobox/types'",
+    ],
+  },
+  'phone-input': {
+    // The number's parts and the Trigger are its own; the picker's are the Combobox's, which find
+    // the Root by the family they share.
+    rootRest: true,
+    names: { control: 'Input' },
+    skip: [
+      'input',
+      'icon',
+      'status',
+      'empty',
+      'portal',
+      'positioner',
+      'popup',
+      'list',
+      'item',
+      'itemIndicator',
+      'group',
+      'groupLabel',
+      'separator',
+      'valueInput',
+      'countryInput',
+    ],
+    uid: ['control'],
+    rootProps: ['inputRef'],
+    rootOptions: {
+      from: '../phoneInputParts.svelte',
+      name: 'usePhoneInputRootOptions',
+      keys: [],
+    },
+    hooks: {
+      root: { from: '../phoneInputParts.svelte', name: 'usePhoneInputRoot' },
+      trigger: { from: '../phoneInputParts.svelte', name: 'usePhoneInputTrigger' },
+      control: { from: '../phoneInputParts.svelte', name: 'usePhoneInputInput' },
+      value: { from: '../phoneInputParts.svelte', name: 'usePhoneInputValue' },
+      flag: { from: '../phoneInputParts.svelte', name: 'usePhoneInputFlag' },
+      callingCode: { from: '../phoneInputParts.svelte', name: 'usePhoneInputCallingCode' },
+    },
+    content: {
+      root: { from: '../PhoneInputRootContent.svelte', name: 'PhoneInputRootContent' },
+      value: {
+        from: '../PhoneInputValueContent.svelte',
+        name: 'PhoneInputValueContent',
+        props: ['placeholder'],
+      },
+      flag: { from: '../PhoneInputFlagContent.svelte', name: 'PhoneInputFlagContent' },
+      callingCode: {
+        from: '../PhoneInputCallingCodeContent.svelte',
+        name: 'PhoneInputCallingCodeContent',
+      },
+    },
+    exports: [
+      "export { default as Icon } from '../../combobox/parts/ComboboxIcon.svelte'",
+      "export { default as Portal } from '../../combobox/parts/ComboboxPortal.svelte'",
+      "export { default as Positioner } from '../../combobox/parts/ComboboxPositioner.svelte'",
+      "export { default as Popup } from '../../combobox/parts/ComboboxPopup.svelte'",
+      "export { default as Search } from '../../combobox/ComboboxInput.svelte'",
+      "export { default as List } from '../../combobox/parts/ComboboxList.svelte'",
+      "export { default as Group } from '../../combobox/parts/ComboboxGroup.svelte'",
+      "export { default as GroupLabel } from '../../combobox/parts/ComboboxGroupLabel.svelte'",
+      "export { default as Separator } from '../../combobox/ComboboxSeparator.svelte'",
+      "export { default as Item } from '../../combobox/parts/ComboboxItem.svelte'",
+      "export { default as ItemIndicator } from '../../combobox/parts/ComboboxItemIndicator.svelte'",
+      "export { default as Empty } from '../../combobox/parts/ComboboxEmpty.svelte'",
+      "export { default as Status } from '../../combobox/parts/ComboboxStatus.svelte'",
+      "export type { PhoneInputRootProps, PhoneInputRootState, PhoneInputRootChangeEventReason, PhoneInputRootChangeEventDetails, PhoneInputRootCountryChangeEventReason, PhoneInputRootCountryChangeEventDetails } from '../types'",
+      "export type { PhoneInputRootInvalidEventReason, PhoneInputRootInvalidEventDetails, PhoneInputTriggerProps, PhoneInputTriggerState, PhoneInputInputProps, PhoneInputInputState } from '../types'",
+      "export type { PhoneInputValueProps, PhoneInputValueState, PhoneInputFlagProps, PhoneInputFlagState, PhoneInputCallingCodeProps, PhoneInputCallingCodeState } from '../types'",
     ],
   },
   select: {
