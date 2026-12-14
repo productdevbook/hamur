@@ -107,14 +107,15 @@ function exportTargets(value: unknown, into: string[]): void {
 
 const clean = (path: string) => path.replace(/^\.\//, "").replace(/\/+$/, "")
 
-/** The globs of what `files` and `exports` name, or `undefined` when neither can be read: then the whole directory is copied. */
+/**
+ * The globs of what `files` names with the targets of `exports`, `main`, `module` and `bin`, or `undefined` without `files`: then the whole directory is copied,
+ * since a module reaches files by relative `require` that no entry names.
+ */
 function keepGlobs(manifest: PackageJson): string[] | undefined {
-  const files = Array.isArray(manifest.files)
-    ? manifest.files.filter((entry): entry is string => typeof entry === "string" && !entry.startsWith("!"))
-    : undefined
-  if (files === undefined && manifest.exports === undefined) return undefined
+  if (!Array.isArray(manifest.files)) return undefined
+  const files = manifest.files.filter((entry): entry is string => typeof entry === "string" && !entry.startsWith("!"))
   const globs = ["package.json", "*.node", "**/*.node"]
-  for (const entry of files ?? []) globs.push(clean(entry), `${clean(entry)}/**`)
+  for (const entry of files) globs.push(clean(entry), `${clean(entry)}/**`)
   const targets: string[] = []
   exportTargets(manifest.exports, targets)
   for (const key of [manifest.main, manifest.module]) if (typeof key === "string") targets.push(key)
