@@ -236,8 +236,8 @@ test("each swap replaces the island chunk table with the incoming page's, so its
     await writeFile(left, `export default "left island";\n`)
     await writeFile(next, `export default "next island";\n`)
     const second = islandContext(stringify({ islands: true }, "payload"), {})
-    adoptIslandChunks(stringify({ islands: true, islandChunks: { "#hamur-chunk/islands/Left": left } }, "payload"))
-    adoptIslandChunks(stringify({ islands: true, islandChunks: { "#hamur-chunk/islands/Next": next } }, "payload"))
+    adoptIslandChunks(stringify({ islands: true, chunks: { "#hamur-chunk/islands/Left": left } }, "payload"))
+    adoptIslandChunks(stringify({ islands: true, chunks: { "#hamur-chunk/islands/Next": next } }, "payload"))
     const hydrated: unknown[] = []
     const island = (component: string) =>
       ({

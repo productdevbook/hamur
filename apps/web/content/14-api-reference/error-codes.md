@@ -266,6 +266,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0258](/errors/HAMUR_E0258) | A package added with hamur module add has no default export |  |
 | [HAMUR_W0259](/errors/HAMUR_W0259) | A route rule has an unknown key |  |
 | [HAMUR_E0260](/errors/HAMUR_E0260) | hamur migrate refuses a Qwik 1 app |  |
+| [HAMUR_W0261](/errors/HAMUR_W0261) | server.csp.directives connect-src does not allow the CDN |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -991,6 +992,149 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2239](/errors/HAMUR_E2239) | The redis url is not a redis url |  |
 | [HAMUR_E2240](/errors/HAMUR_E2240) | The redis url has no host |  |
 | [HAMUR_E2241](/errors/HAMUR_E2241) | The redis url path is not a database number |  |
+| [HAMUR_E2242](/errors/HAMUR_E2242) | HAMUR_KEY is not 32 bytes of base64 |  |
+| [HAMUR_E2243](/errors/HAMUR_E2243) | HAMUR_KEY holds more keys than the limit |  |
+| [HAMUR_E2244](/errors/HAMUR_E2244) | A call needs the app key and HAMUR_KEY is not set |  |
+| [HAMUR_E2245](/errors/HAMUR_E2245) | A basic auth realm is not a valid quoted string |  |
+| [HAMUR_E2246](/errors/HAMUR_E2246) | The verify option of an auth check is not a function |  |
+| [HAMUR_E2247](/errors/HAMUR_E2247) | An auth check is given credentials and verify |  |
+| [HAMUR_E2248](/errors/HAMUR_E2248) | An auth check is given neither credentials nor verify |  |
+| [HAMUR_E2249](/errors/HAMUR_E2249) | A basic auth username contains a colon |  |
+| [HAMUR_E2250](/errors/HAMUR_E2250) | A bearer token is empty |  |
+| [HAMUR_E2251](/errors/HAMUR_E2251) | jwksUri is not an https URL |  |
+| [HAMUR_E2252](/errors/HAMUR_E2252) | cacheTtl is not a positive number |  |
+| [HAMUR_E2253](/errors/HAMUR_E2253) | A JWT algorithm is not supported |  |
+| [HAMUR_E2254](/errors/HAMUR_E2254) | A JWK lacks a member the algorithm needs |  |
+| [HAMUR_E2255](/errors/HAMUR_E2255) | A JWT key lacks the usage of the call |  |
+| [HAMUR_E2256](/errors/HAMUR_E2256) | A JWT key is a PEM string |  |
+| [HAMUR_E2257](/errors/HAMUR_E2257) | A JWT key is of a type the calls do not take |  |
+| [HAMUR_E2258](/errors/HAMUR_E2258) | A JWK given to signJWT has no private part |  |
+| [HAMUR_E2259](/errors/HAMUR_E2259) | A JWK cannot be imported |  |
+| [HAMUR_E2260](/errors/HAMUR_E2260) | A JWT option is not a finite number of seconds |  |
+| [HAMUR_E2261](/errors/HAMUR_E2261) | signJWT is not given a payload object |  |
+| [HAMUR_E2262](/errors/HAMUR_E2262) | A JWT claim is set in the payload and as an option |  |
+| [HAMUR_E2263](/errors/HAMUR_E2263) | A JWT key does not fit the algorithm |  |
+| [HAMUR_E2264](/errors/HAMUR_E2264) | verifyJWT is not given algorithms |  |
+| [HAMUR_E2265](/errors/HAMUR_E2265) | A verifyJWT time option is not a number of seconds |  |
+| [HAMUR_E2266](/errors/HAMUR_E2266) | A seal purpose is not visible ASCII |  |
+| [HAMUR_E2267](/errors/HAMUR_E2267) | A seal purpose is reserved for Hamur |  |
+| [HAMUR_E2268](/errors/HAMUR_E2268) | sealFor is not given a hamur purpose |  |
+| [HAMUR_E2269](/errors/HAMUR_E2269) | sealFor is given a purpose that is not Hamur's |  |
+| [HAMUR_E2270](/errors/HAMUR_E2270) | A ttl is not a positive integer of seconds |  |
+| [HAMUR_E2271](/errors/HAMUR_E2271) | A password is shorter than the limit |  |
+| [HAMUR_E2272](/errors/HAMUR_E2272) | A session password is shorter than the limit |  |
+| [HAMUR_E2273](/errors/HAMUR_E2273) | More passwords than the limit |  |
+| [HAMUR_E2274](/errors/HAMUR_E2274) | A sealed value is too large |  |
+| [HAMUR_E2275](/errors/HAMUR_E2275) | More cookie secrets than the limit |  |
+| [HAMUR_E2276](/errors/HAMUR_E2276) | A cookie secret is shorter than the limit |  |
+| [HAMUR_E2277](/errors/HAMUR_E2277) | A session flash key is not a string |  |
+| [HAMUR_E2278](/errors/HAMUR_E2278) | A session flash value is undefined |  |
+| [HAMUR_E2279](/errors/HAMUR_E2279) | A session maxAge is below one second |  |
+| [HAMUR_E2280](/errors/HAMUR_E2280) | A session idleTimeout is below one second |  |
+| [HAMUR_E2281](/errors/HAMUR_E2281) | A session header is not a header name |  |
+| [HAMUR_E2282](/errors/HAMUR_E2282) | A session header name is reserved |  |
+| [HAMUR_E2283](/errors/HAMUR_E2283) | A stored session has no expiry |  |
+| [HAMUR_E2284](/errors/HAMUR_E2284) | A session storage is not mounted |  |
+| [HAMUR_E2285](/errors/HAMUR_E2285) | useSession is called twice with other options |  |
+| [HAMUR_E2286](/errors/HAMUR_E2286) | session.update is not given an object |  |
+| [HAMUR_E2287](/errors/HAMUR_E2287) | session.regenerate is not given an object |  |
+| [HAMUR_E2288](/errors/HAMUR_E2288) | A chunked cookie is signed |  |
+| [HAMUR_E2289](/errors/HAMUR_E2289) | An access token needs the request context |  |
+| [HAMUR_E2290](/errors/HAMUR_E2290) | Password hashing needs a server |  |
+| [HAMUR_E2291](/errors/HAMUR_E2291) | An argon2id hash is used off the bun preset |  |
+| [HAMUR_E2292](/errors/HAMUR_E2292) | signURL is not given an app path |  |
+| [HAMUR_E2293](/errors/HAMUR_E2293) | taint is given a short string |  |
+| [HAMUR_E2294](/errors/HAMUR_E2294) | A handler's authorize key is not valid |  |
+| [HAMUR_E2295](/errors/HAMUR_E2295) | defineEntities is given a key or a function it does not take |  |
+| [HAMUR_E2296](/errors/HAMUR_E2296) | Authorization is used in an app without policies |  |
+| [HAMUR_E2297](/errors/HAMUR_E2297) | The principal of defineEntities is not { type, id } or null |  |
+| [HAMUR_E2298](/errors/HAMUR_E2298) | An authorization check runs inside the code it waits for |  |
+| [HAMUR_E2299](/errors/HAMUR_E2299) | A check names an action the schema does not declare |  |
+| [HAMUR_E2300](/errors/HAMUR_E2300) | A check's resource or context does not fit the schema |  |
+| [HAMUR_E2301](/errors/HAMUR_E2301) | An entity type of the schema has no source |  |
+| [HAMUR_E2302](/errors/HAMUR_E2302) | An authorization check loaded too many entities |  |
+| [HAMUR_E2303](/errors/HAMUR_E2303) | An entity source returned something that is not a list of entities |  |
+| [HAMUR_E2304](/errors/HAMUR_E2304) | An entity source returned an entity the schema does not accept |  |
+| [HAMUR_E2305](/errors/HAMUR_E2305) | An entity's parent chain is too deep |  |
+| [HAMUR_E2306](/errors/HAMUR_E2306) | links of defineEntities did not return a list of template links |  |
+| [HAMUR_E2307](/errors/HAMUR_E2307) | A template link does not fit its template |  |
+| [HAMUR_E2308](/errors/HAMUR_E2308) | A name given to a table source is not an identifier |  |
+| [HAMUR_E2309](/errors/HAMUR_E2309) | A table source does not read an attribute as the schema declares it |  |
+| [HAMUR_E2310](/errors/HAMUR_E2310) | authorizedWhere has no table source for a resource type |  |
+| [HAMUR_E2311](/errors/HAMUR_E2311) | CORS credentials are allowed for every origin |  |
+| [HAMUR_E2312](/errors/HAMUR_E2312) | A CORS origin option is not valid |  |
+| [HAMUR_E2313](/errors/HAMUR_E2313) | A CORS method or header is not a token |  |
+| [HAMUR_E2314](/errors/HAMUR_E2314) | CORS maxAge is not a whole number of seconds |  |
+| [HAMUR_E2315](/errors/HAMUR_E2315) | A CORS preflight status is not 200 or 204 |  |
+| [HAMUR_E2316](/errors/HAMUR_E2316) | The csrf secret is too short |  |
+| [HAMUR_E2317](/errors/HAMUR_E2317) | The csrf session is not a useSession result |  |
+| [HAMUR_E2318](/errors/HAMUR_E2318) | An IP range does not parse |  |
+| [HAMUR_E2319](/errors/HAMUR_E2319) | ipRestriction has neither allow nor deny |  |
+| [HAMUR_E2320](/errors/HAMUR_E2320) | An ipRestriction list is not an array |  |
+| [HAMUR_E2321](/errors/HAMUR_E2321) | The ipRestriction allow list is empty |  |
+| [HAMUR_E2322](/errors/HAMUR_E2322) | rateLimit has no limit and window |  |
+| [HAMUR_E2323](/errors/HAMUR_E2323) | A rateLimit limit or window is out of range |  |
+| [HAMUR_E2324](/errors/HAMUR_E2324) | The rateLimit key is not ip, fingerprint or a function |  |
+| [HAMUR_E2325](/errors/HAMUR_E2325) | The rateLimit storage is not a mount name |  |
+| [HAMUR_E2326](/errors/HAMUR_E2326) | A rateLimit key function returned something that is not a string |  |
+| [HAMUR_E2327](/errors/HAMUR_E2327) | verifyTurnstile has no secret |  |
+| [HAMUR_E2328](/errors/HAMUR_E2328) | The Turnstile secret in runtimeConfig is not a string |  |
+| [HAMUR_E2329](/errors/HAMUR_E2329) | The Turnstile secret is empty |  |
+| [HAMUR_E2330](/errors/HAMUR_E2330) | An mcp tool, resource or prompt is not a handler |  |
+| [HAMUR_E2331](/errors/HAMUR_E2331) | An mcp tool, resource or prompt has a key of an endpoint |  |
+| [HAMUR_E2332](/errors/HAMUR_E2332) | An mcp option has the wrong type |  |
+| [HAMUR_E2333](/errors/HAMUR_E2333) | mcp.resourceMetadata is wrong |  |
+| [HAMUR_E2334](/errors/HAMUR_E2334) | An mcp resource has both or neither of uri and uriTemplate |  |
+| [HAMUR_E2335](/errors/HAMUR_E2335) | A field of an mcp resource is not a string |  |
+| [HAMUR_E2336](/errors/HAMUR_E2336) | The uriTemplate of an mcp resource is not supported |  |
+| [HAMUR_E2337](/errors/HAMUR_E2337) | Two mcp resources have the same uri |  |
+| [HAMUR_E2338](/errors/HAMUR_E2338) | The input schema of an mcp tool or prompt cannot be turned into JSON Schema |  |
+| [HAMUR_E2339](/errors/HAMUR_E2339) | The input of an mcp tool or prompt is not an object schema |  |
+| [HAMUR_E2340](/errors/HAMUR_E2340) | An argument of an mcp prompt is not a string schema |  |
+| [HAMUR_E2341](/errors/HAMUR_E2341) | An mcp tool has no description |  |
+| [HAMUR_E2342](/errors/HAMUR_E2342) | A schema of an mcp tool converts to something other than an object |  |
+| [HAMUR_E2343](/errors/HAMUR_E2343) | The annotations of an mcp tool are not an object |  |
+| [HAMUR_E2344](/errors/HAMUR_E2344) | The annotations of an mcp tool have an unknown key |  |
+| [HAMUR_E2345](/errors/HAMUR_E2345) | An x-mcp-header of an mcp tool is not valid |  |
+| [HAMUR_E2346](/errors/HAMUR_E2346) | An mcp resource handler returned a stream |  |
+| [HAMUR_E2347](/errors/HAMUR_E2347) | A feed date is not a date |  |
+| [HAMUR_E2348](/errors/HAMUR_E2348) | A feed URL is relative and site.url is not set |  |
+| [HAMUR_E2349](/errors/HAMUR_E2349) | A feed URL is not a URL |  |
+| [HAMUR_E2350](/errors/HAMUR_E2350) | An Atom item has no date |  |
+| [HAMUR_E2351](/errors/HAMUR_E2351) | An Atom feed lacks a field |  |
+| [HAMUR_E2352](/errors/HAMUR_E2352) | A feed format is not known |  |
+| [HAMUR_E2353](/errors/HAMUR_E2353) | An event stream field has a line break |  |
+| [HAMUR_E2354](/errors/HAMUR_E2354) | An event stream retry is not a number of milliseconds |  |
+| [HAMUR_E2355](/errors/HAMUR_E2355) | An event stream heartbeat is not a delay |  |
+| [HAMUR_E2356](/errors/HAMUR_E2356) | An event stream source yields something without data |  |
+| [HAMUR_E2357](/errors/HAMUR_E2357) | A stream type is not a string |  |
+| [HAMUR_E2358](/errors/HAMUR_E2358) | A stream was written something other than text or bytes |  |
+| [HAMUR_E2359](/errors/HAMUR_E2359) | A server.openapi path is not a path |  |
+| [HAMUR_E2360](/errors/HAMUR_E2360) | server.openapi.ui is not a UI option |  |
+| [HAMUR_E2361](/errors/HAMUR_E2361) | The OpenAPI UI and the document share a path |  |
+| [HAMUR_E2362](/errors/HAMUR_E2362) | server.openapi is not a config |  |
+| [HAMUR_E2363](/errors/HAMUR_E2363) | A server.openapi key is written by Hamur |  |
+| [HAMUR_E2364](/errors/HAMUR_E2364) | server.openapi.prerender is not a boolean |  |
+| [HAMUR_E2365](/errors/HAMUR_E2365) | A WebSocket topic is not a name |  |
+| [HAMUR_E2366](/errors/HAMUR_E2366) | A WebSocket topic uses Hamur's prefix |  |
+| [HAMUR_E2367](/errors/HAMUR_E2367) | The WebSocket origin option is not a rule |  |
+| [HAMUR_E2368](/errors/HAMUR_E2368) | A WebSocket origin entry is not an origin |  |
+| [HAMUR_E2369](/errors/HAMUR_E2369) | The websocket option is not an object of hooks |  |
+| [HAMUR_E2370](/errors/HAMUR_E2370) | A websocket option has an unknown key |  |
+| [HAMUR_E2371](/errors/HAMUR_E2371) | The WebSocket ping is not below the idle timeout |  |
+| [HAMUR_E2372](/errors/HAMUR_E2372) | The WebSocket maxBackpressure is not a size |  |
+| [HAMUR_E2373](/errors/HAMUR_E2373) | The WebSocket compress option is not a boolean |  |
+| [HAMUR_E2374](/errors/HAMUR_E2374) | The WebSocket durableName is not a function |  |
+| [HAMUR_E2375](/errors/HAMUR_E2375) | The WebSocket schema option is not an object |  |
+| [HAMUR_E2376](/errors/HAMUR_E2376) | A WebSocket peer sent a value it cannot send |  |
+| [HAMUR_E2377](/errors/HAMUR_E2377) | A WebSocket time is not a number of seconds |  |
+| [HAMUR_E2378](/errors/HAMUR_E2378) | A WebSocket hook is not a function |  |
+| [HAMUR_E2379](/errors/HAMUR_E2379) | A GraphQL resolver returned a value its enum does not have |  |
+| [HAMUR_E2380](/errors/HAMUR_E2380) | A GraphQL abstract type resolved to a type that is not a member |  |
+| [HAMUR_E2381](/errors/HAMUR_E2381) | A GraphQL abstract type cannot be resolved |  |
+| [HAMUR_E2382](/errors/HAMUR_E2382) | The GraphQL resolvers are not valid |  |
+| [HAMUR_E2383](/errors/HAMUR_E2383) | A GraphQL subscription field has no subscribe resolver |  |
+| [HAMUR_E2384](/errors/HAMUR_E2384) | A GraphQL list field returned something that is not a list |  |
 
 ## Client and shared app code (3001 – 3999)
 

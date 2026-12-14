@@ -349,11 +349,19 @@
   ],
   "packages/hamur/src/runtime/early-import.ts": [
     {
+      "message": "`[hamur] The chunk graph ${graph} did not load: ${reason instanceof Error ? reason.message : reason}`",
+      "reason": "protocol"
+    },
+    {
       "message": "`[hamur] The chunk ${specifier} is not in this build's chunk graph`",
       "reason": "protocol"
     }
   ],
   "packages/hamur/src/runtime/preload.ts": [
+    {
+      "message": "`[hamur] The chunk graph ${url} did not load: ${reason}`",
+      "reason": "protocol"
+    },
     {
       "message": "`[hamur] The chunk ${specifier} is not in this build's chunk graph`",
       "reason": "protocol"
@@ -420,208 +428,6 @@
     },
     {
       "message": "readAsset needs DEPLOY_URL, which Netlify sets for every deployment",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/authorize.ts": [
-    {
-      "message": "authorize must be an object literal; the build reads its action",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`authorize has no ${JSON.stringify(key)} (it takes: ${KEYS.join(\", \")})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "authorize.action must be a string literal",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "authorize.resource must be a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "authorize.context must be a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "authorize.denyStatus must be 403 or 404",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/check.ts": [
-    {
-      "message": "`${JSON.stringify(action)} is not an action of the authorization schema`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${caller} a ${resourceType}; action ${JSON.stringify(action)} applies to ${types.join(\", \") || \"no resource\"}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${caller} context = ${shown(given)}; the schema declares ${show(type)} for action ${JSON.stringify(action)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${caller.resource} ${refText(resource)}, which is not { type, id }`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/define.ts": [
-    {
-      "message": "`defineEntities has no ${JSON.stringify(key)}; it takes ${KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "principal must be a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "links must be a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`the entity source ${JSON.stringify(type)} must be a function`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "authorization needs policies and server/policies/entities.ts with defineEntities({ principal, sources })",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "principal of defineEntities must return { type, id }, both strings, or null",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "principal of defineEntities asked for the principal (getPrincipal or an authorization check), which waits for it; read the data without a check",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/entities.ts": [
-    {
-      "message": "`server/policies/entities.ts has no source for ${JSON.stringify(uid.type)}, an entity type of the schema with attributes or parents`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`authorization loaded more than ${MAX_ENTITIES} entities in one request`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entity source ${type} returned ${shown(returned)}, which is not a list of entities`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entity source ${type} returned a list of promises; await them with Promise.all`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entity source ${type} returned an entity with id = ${shown(id)}; an id is a string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entity source ${type} returned ${formatUid({ type, id })} more than once`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} ${what} ${JSON.stringify(name)} = ${shown(value)}; ${reason}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} a class of its own; an entity is a plain object`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} ${JSON.stringify(unknown)}; an entity has ${ENTITY_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} attrs = ${shown(attrs)}, which is not a plain object`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} parents = ${shown(listed)}, which is not an array`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} tags = ${shown(tagged)}, which is not a plain object`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} attribute ${JSON.stringify(name)}; the schema declares no such attribute`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} tag ${JSON.stringify(name)}; the schema declares no tags`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${returned} parent ${isRef(parent) ? formatUid(parent) : shown(parent)}; ${type} is in [${[...declared.ancestors].join(\", \")}]`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entity ${formatUid(walk.root)} has a parent chain deeper than ${MAX_DEPTH}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${PARTS[part]} ran an authorization check, which waits for it; read the data without a check`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/links.ts": [
-    {
-      "message": "`${origin} ${shown(links)}, which is not a list of template links`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${origin} a list of promises; await them with Promise.all`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "a template link is a plain object with template, principal and resource",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`template link names ${shown(link.template)}, which is not a template`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${named} has ${JSON.stringify(unknown)}; a link has ${KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${named} has no ${slot}, and the template has ?${slot}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${named} has a ${slot}, and the template has no ?${slot}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${named} has a ${slot} that is not { type, id }, both strings`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${named} has ${slot} ${formatUid(value)}; the schema declares no such entity`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/table.ts": [
-    {
-      "message": "`${what} ${JSON.stringify(name)} is not an identifier`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/authz/where.ts": [
-    {
-      "message": "`the tableEntities source for ${resource.name} does not read attribute ${JSON.stringify(name)} as the schema declares it, ${show(type)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${call} needs a tableEntities source for ${resourceType}; a function source cannot become SQL`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "outcome",
       "reason": "unreviewed"
     }
   ],
@@ -769,12 +575,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/chunked-cookie.ts": [
-    {
-      "message": "`setChunkedCookie cannot sign cookie \"${name}\": signed cookies cannot be chunked`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/config.ts": [
     {
       "message": "`useRuntimeConfig() needs the event before the first request on the ${server.preset ?? \"this\"} preset; pass the event, or read it in a server plugin`",
@@ -791,218 +591,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/cors.ts": [
-    {
-      "message": "handleCors: credentials cannot be used with origin \"*\"; list the allowed origins",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`handleCors: ${problem}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`handleCors: ${JSON.stringify(entry)} is not an origin like \"https://example.com\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`handleCors: invalid ${what} ${JSON.stringify(value)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "handleCors: maxAge must be a non-negative integer of seconds",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "handleCors: preflight.status must be 200 or 204",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/app-key.ts": [
-    {
-      "message": "HAMUR_KEY must be 32 bytes of base64",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`HAMUR_KEY holds at most ${MAX_KEYS} keys`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "APP_KEY_NOT_SET",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/basic-auth.ts": [
-    {
-      "message": "`${name} realm ${problem}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} verify must be a function`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} takes { username, password } or { verify }, not both`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} needs { username, password } or { verify }; neither may be empty`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} username must not contain \":\"`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/bearer.ts": [
-    {
-      "message": "requireBearerToken verify must be a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "requireBearerToken takes { token } or { verify }, not both",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "requireBearerToken needs { token } or { verify }; a token list must not be empty",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "requireBearerToken token must not be empty",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/jwks.ts": [
-    {
-      "message": "jwksUri must be an https URL",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "cacheTtl must be a positive number of seconds",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/jws.ts": [
-    {
-      "message": "`${caller} does not support the algorithm ${JSON.stringify(value)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "JWT key: an oct JWK needs k in base64url",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "JWT key: an RSA JWK needs n in base64url",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`JWT key: a ${use === \"sign\" ? \"signJWT\" : \"verifyJWT\"} key needs the \"${use}\" usage`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "JWT key: a string key is an HMAC secret; give a public or private key as a JsonWebKey or CryptoKey",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "JWT key must be a CryptoKey, a JsonWebKey, or an HMAC secret string or bytes",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "signJWT needs a private key: the JWK has no d",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`JWT key: the ${jwk.kty} JWK could not be imported for ${alg}: ${(error as Error).message}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/jwt.ts": [
-    {
-      "message": "`${caller} ${name} must be a finite number of seconds`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "signJWT needs a payload object",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`signJWT got ${claim} in the payload and ${option}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`signJWT: the key does not fit ${alg}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "verifyJWT needs options.algorithms, a list of the algorithms to accept",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "verifyJWT clockTolerance must be a non-negative number of seconds",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "verifyJWT maxAge must be a non-negative number of seconds",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/seal.ts": [
-    {
-      "message": "seal purpose must be 1 to 128 visible ASCII characters",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`seal purpose \"${purpose}\" is reserved for Hamur`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} needs a purpose, a string starting with \"hamur-\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "seal purpose must be 1 to 128 visible ASCII characters",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} purpose \"${purpose}\" is not reserved for Hamur; app values use seal`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "seal ttl must be a positive integer of seconds",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`seal needs a password of at least ${MIN_PASSWORD} characters`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`seal takes at most ${MAX_PASSWORDS} passwords`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "seal value is too large: sealed it would be over 1 MiB, which unseal refuses",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/signed-cookie.ts": [
-    {
-      "message": "`signed cookie takes at most ${MAX_SECRETS} secrets`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`signed cookie needs a secret of at least ${MIN_SECRET} characters`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/csrf.ts": [
-    {
-      "message": "csrf needs a secret of at least 32 characters",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "csrf session must be the awaited result of useSession(event, …)",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/draft-mode.ts": [
     {
       "message": "`useDraftMode maxAge must be a positive whole number of seconds (got ${String(maxAge)})`",
@@ -1014,36 +602,6 @@
     },
     {
       "message": "DRAFT_EVENT_MISSING",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/feed.ts": [
-    {
-      "message": "`feed: ${label} ${JSON.stringify(value instanceof Date ? \"Invalid Date\" : value)} is not a date`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`feed: ${what} \"${value}\" is relative and site.url is not set`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`feed: ${what} \"${value}\" is not a URL`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`feed: atom item \"${item.title}\" needs published or updated`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "feed: atom feed needs updated when it has no items",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "feed: atom feed needs link or site.url",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`feed: format \"${String(format)}\" must be \"rss\", \"atom\" or \"json\"`",
       "reason": "unreviewed"
     }
   ],
@@ -1075,56 +633,34 @@
   ],
   "packages/hamur/src/server/graphql/execute.ts": [
     {
-      "message": "`Enum \"${named.name}\" cannot represent value: ${JSON.stringify(value)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "typeof name === \"string\" ? `Runtime Object type \"${name}\" is not a possible type for \"${named.name}\" (field ${group.info.coordinate}).` : `Abstract type \"${named.name}\" must resolve to an Object type at runtime for field ${group.info.coordinate}; provide a __resolveType resolver or a string __typename on the value.`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`Cannot complete a value of the input type \"${named.name}\".`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Expected Iterable, but did not find one for field ${group.info.coordinate}.`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`The schema has no ${kind} root type.`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/hamur/src/server/graphql/printer.ts": [
     {
       "message": "`print: ${definition.kind} is not an executable definition`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/graphql/resolvers.ts": [
-    {
-      "message": "`Invalid GraphQL resolvers:\\n${problems.map((problem) => ` ${problem}`).join(\"\\n\")}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/server/graphql/schema.ts": [
     {
       "message": "`Unsupported compact GraphQL schema version ${String(compact.v)}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`Compact GraphQL schema root \"${name}\" is not an object type`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/server/graphql/subscribe.ts": [
     {
       "message": "A subscription operation selects no root field.",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The subscription field ${info.coordinate} has no subscribe resolver.`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/server/handler.ts": [
@@ -1134,34 +670,6 @@
     },
     {
       "message": "`The default export of ${file} is not a handler; give it a function of the event`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/identity.ts": [
-    {
-      "message": "an access token needs the request context: server.asyncContext: true in hamur.config.ts, and on cloudflare the nodejs_compat compatibility flag",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/ip-restriction.ts": [
-    {
-      "message": "`isIPInRange: ${JSON.stringify(cidr)} is not an IP range`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "NEEDS",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`ipRestriction ${key} must be an array of IP ranges`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`ipRestriction: ${JSON.stringify(entry)} is not an IP range`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "ipRestriction allow is empty; omit it to allow every address",
       "reason": "unreviewed"
     }
   ],
@@ -1185,124 +693,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/mcp/endpoint.ts": [
-    {
-      "message": "mcp needs a route",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp cannot be used with handler, input, output, raw, status, events, cache, prerender, batch, live, jsonRpc or websocket: its tools answer",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp needs method \"POST\"",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "metadataRouteError(route)",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp must be an object of tools, resources, prompts, instructions and resourceMetadata",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp.instructions must be a string",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "wrong",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp.tools must be an object of handlers made with defineHandler",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp.resources must be an object of { uri | uriTemplate, mimeType?, handler }",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "mcp.prompts must be an object of handlers made with defineHandler",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label} must be a handler made with defineHandler`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label} cannot have route, raw, websocket, batch, live, jsonRpc or mcp`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label} needs uri or uriTemplate, not both`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: ${key} must be a string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: mimeType must be a string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: ${parsed}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: ${key} ${JSON.stringify(written)} is already resource ${JSON.stringify(owner)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: its input schema has no ~standard.jsonSchema; use a library that implements Standard JSON Schema`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: input must be an object schema (MCP prompt arguments are an object)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: argument ${JSON.stringify(argument)} must be a string schema (MCP prompt arguments are strings)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`tool name ${JSON.stringify(name)} must be 1 to 128 characters of A-Z, a-z, 0-9, \"_\", \"-\", \".\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label} needs meta.description`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: its input schema has no ~standard.jsonSchema; use a library that implements Standard JSON Schema`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: input must be an object schema (MCP tool arguments are an object)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: its ${direction} schema's ~standard.jsonSchema.${direction} returned no object`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: annotations must be an object; it takes ${TOOL_ANNOTATION_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: annotations has no key ${JSON.stringify(key)}; it takes ${TOOL_ANNOTATION_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: x-mcp-header ${JSON.stringify(value)} at ${pointer || \"/\"} is invalid: ${reason}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`mcp resource ${JSON.stringify(entry.name)} returned a stream; a resource read answers one result`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/multipart.ts": [
     {
       "message": "onFile must return a File, a string or nothing",
@@ -1319,54 +709,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/openapi.ts": [
-    {
-      "message": "`server.openapi.${key} must start with \"/\", hold no \"?\" or \"#\"; got ${JSON.stringify(path)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`server.openapi.ui must be false, \"scalar\", \"swagger\" or { provider, path } (got ${JSON.stringify(ui)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "server.openapi.ui.path must differ from server.openapi.path",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "server.openapi must be true, false or an object",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`server.openapi.${key} cannot be set; Hamur writes it`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`server.openapi.prerender must be a boolean (got ${JSON.stringify(config.prerender)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/password/index.ts": [
-    {
-      "message": "NO_SERVER",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hashPassword needs a non-empty password",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hashPassword takes at most 4096 bytes",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "ARGON2_ELSEWHERE",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "ARGON2_ELSEWHERE",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/plugin.ts": [
     {
       "message": "definePlugin needs a function",
@@ -1380,28 +722,6 @@
     },
     {
       "message": "`${config.url === undefined ? \"REDIS_URL\" : \"server.pubsub.url\"} must be a redis:// or rediss:// URL`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/rate-limit.ts": [
-    {
-      "message": "RATE_LIMIT_NEEDS",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`rateLimit ${field} ${problem}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "rateLimit key must be \"ip\", \"fingerprint\" or a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "rateLimit storage must be the name of a storage mount",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`rateLimit key must return a string (got ${given === null ? \"null\" : typeof given})`",
       "reason": "unreviewed"
     }
   ],
@@ -1430,90 +750,6 @@
   "packages/hamur/src/server/routes.ts": [
     {
       "message": "`${route.fn.name}: route ${JSON.stringify(route.path)} has parameter ${JSON.stringify(missing)}, which input does not declare`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/session.ts": [
-    {
-      "message": "`A session password must be at least ${MIN_PASSWORD} characters`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`session.${method} key must be a string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "FLASH_UNDEFINED",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession needs a password of at least ${MIN_PASSWORD} characters`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession takes at most ${MAX_PASSWORDS} passwords`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession needs a password of at least ${MIN_PASSWORD} characters`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSession maxAge must be at least 1 second",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSession idleTimeout must be at least 1 second",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSession header must be a header name",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession header \"${header}\" is reserved; use a name of your own such as \"x-hamur-session\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSession with storage needs maxAge or idleTimeout; a stored session without one is never removed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession storage ${JSON.stringify(storage)} is not mounted${hint ? `; ${hint}` : \"\"}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession was already called for the cookie \"${first}\" in this request with other options`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession was already called for the cookie \"${name}\" in this request with other options`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "session.update takes an object",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "session.regenerate data must be an object",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "session.update takes an object",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "session.regenerate data must be an object",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/signed-url.ts": [
-    {
-      "message": "`signURL takes an app path that starts with \"/\" (got \"${String(path)}\")`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "signURL ttl must be a positive integer of seconds",
       "reason": "unreviewed"
     }
   ],
@@ -1559,38 +795,6 @@
     {
       "message": "redis protocol error: a reply arrived for no command",
       "reason": "protocol"
-    }
-  ],
-  "packages/hamur/src/server/stream.ts": [
-    {
-      "message": "`The event stream ${name} must be a string without CR, LF or NUL`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The event stream retry must be a non-negative integer of milliseconds; got ${String(retry)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`heartbeat must be false, 0 or an integer from 1 to ${MAX_DELAY} milliseconds; got ${String(value)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "createEventStream source must yield objects with data",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "createStream type must be a content type string",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "createStream write takes a string or a Uint8Array",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/taint.ts": [
-    {
-      "message": "taint needs a string of at least 8 characters",
-      "reason": "unreviewed"
     }
   ],
   "packages/hamur/src/server/task.ts": [
@@ -1655,24 +859,12 @@
   ],
   "packages/hamur/src/server/turnstile.ts": [
     {
-      "message": "`verifyTurnstile needs runtimeConfig.${DEFAULT_KEY}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`verifyTurnstile reads runtimeConfig.${DEFAULT_KEY}, which is a ${typeof read}, not a string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "verifyTurnstile secret must not be empty",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`siteverify answered ${response.status}`",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "siteverify answered JSON that is not an object",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/hamur/src/server/utils.ts": [
@@ -1706,72 +898,6 @@
     },
     {
       "message": "`fromWebHandler base must be a path that starts with \"/\" (got ${typeof base === \"string\" ? JSON.stringify(base) : kind(base)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/websocket.ts": [
-    {
-      "message": "`WebSocket topic must be a non-empty string of at most ${MAX_TOPIC_LENGTH} characters`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`topics starting \"${HAMUR_TOPICS}\" are Hamur's own`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`WebSocket option origin must be \"same\", \"any\", a list of origins or a function (got ${show(origin)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`WebSocket origin entry ${show(entry)} must be an origin such as \"https://app.example\" (scheme, host and port only)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "websocket must be an object of hooks",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket key \"${key}\" is not a key; use ${SOCKET_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket ping (${ping}) must be below idleTimeout (${idleTimeout}), or 0`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket maxBackpressure must be a positive integer of bytes (got ${show(maxBackpressure)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket compress must be true or false (got ${show(socket.compress)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket durableName must be a function (got ${show(socket.durableName)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket schema must be an object; use ${SCHEMA_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket schema key \"${key}\" is not a key; use ${SCHEMA_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket schema.${key} must be a Standard Schema`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "peer.send takes a string, ArrayBuffer or Uint8Array; set websocket.schema to send JSON values",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`websocket ${name} must be an integer from 0 to ${MAX_SECONDS} seconds (got ${show(value)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`WebSocket hook \"${name}\" must be a function`",
       "reason": "unreviewed"
     }
   ],

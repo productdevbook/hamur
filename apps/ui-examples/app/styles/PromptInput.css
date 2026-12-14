@@ -1,0 +1,166 @@
+/*
+ * PromptInput: a bordered composer whose textarea grows to six rows, with the Submit at its end.
+ * The Submit shows an arrow to send and a square to stop, by its `data-action`; it is never
+ * disabled natively, so `aria-disabled` dims it. The key description and the status region are
+ * visually hidden by the parts themselves.
+ */
+.prompt-input-chat {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(440px, 100vw - 48px);
+  height: 320px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.prompt-input-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  list-style: none;
+}
+.prompt-input-message {
+  max-width: 80%;
+  padding: 6px 10px;
+  background: var(--demo-hover);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prompt-input-message[data-role='user'] {
+  align-self: flex-end;
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.prompt-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px;
+  border-top: 1px solid var(--demo-border-strong);
+}
+.prompt-input-attachments {
+  width: min(440px, 100vw - 48px);
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+}
+.prompt-input-field {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  outline: 0;
+  resize: none;
+}
+.prompt-input-field::placeholder {
+  color: var(--demo-muted);
+}
+.prompt-input-field:focus-visible {
+  border-color: var(--demo-accent);
+}
+.prompt-input-submit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--demo-accent);
+  border-radius: 0;
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+  cursor: pointer;
+}
+.prompt-input-submit:focus-visible,
+.prompt-input .button:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.prompt-input-submit[aria-disabled='true'],
+.prompt-input .button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.prompt-input-submit svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.prompt-input-stop {
+  fill: currentColor !important;
+}
+.prompt-input-submit[data-action='send'] .prompt-input-stop,
+.prompt-input-submit[data-action='stop'] .prompt-input-send {
+  display: none;
+}
+.prompt-input-files {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.prompt-input-file-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prompt-input-file-list[data-empty] {
+  display: none;
+}
+.prompt-input-file {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 0 0 10px;
+  border: 1px solid var(--demo-border-strong);
+  font-size: 13px;
+}
+.prompt-input-file-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--demo-muted);
+  cursor: pointer;
+}
+.prompt-input-file-remove svg {
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+@media (forced-colors: active) {
+  .prompt-input-submit[aria-disabled='true'],
+  .prompt-input .button[aria-disabled='true'] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

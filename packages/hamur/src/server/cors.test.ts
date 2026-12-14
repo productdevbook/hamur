@@ -1,6 +1,7 @@
 import { describe, expect, spyOn, test } from "bun:test"
 import { handleCors, type CorsOptions } from "./cors.ts"
 import { createEvent } from "./event.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
@@ -167,21 +168,21 @@ describe("handleCors: preflight", () => {
 
 describe("handleCors: options", () => {
   test('credentials with origin "*" throws', () => {
-    expect(() => handleCors(event("GET"), { credentials: true })).toThrow(TypeError)
-    expect(() => handleCors(event("GET"), { origin: "*", credentials: true })).toThrow(TypeError)
+    expect(() => handleCors(event("GET"), { credentials: true })).toThrow(/^HAMUR_E2311 /)
+    expect(() => handleCors(event("GET"), { origin: "*", credentials: true })).toThrow(/^HAMUR_E2311 /)
   })
 
   test("an entry that is not an origin throws", () => {
     for (const origin of ["example.com", "ftp://a.test", "*.a.test", ["https://a.test", "*"]]) {
-      expect(() => handleCors(event("GET"), { origin: origin as string })).toThrow(TypeError)
+      expect(() => handleCors(event("GET"), { origin: origin as string })).toThrow(/^HAMUR_E2312 /)
     }
   })
 
   test("invalid methods, headers or maxAge throw", () => {
-    expect(() => handleCors(event("GET"), { methods: ["GET\r\nX: y"] })).toThrow(TypeError)
-    expect(() => handleCors(event("GET"), { headers: ["a b"] })).toThrow(TypeError)
-    expect(() => handleCors(event("GET"), { maxAge: -1 })).toThrow(TypeError)
-    expect(() => handleCors(event("GET"), { maxAge: 1.5 })).toThrow(TypeError)
+    expect(() => handleCors(event("GET"), { methods: ["GET\r\nX: y"] })).toThrow(/^HAMUR_E2313 /)
+    expect(() => handleCors(event("GET"), { headers: ["a b"] })).toThrow(/^HAMUR_E2313 /)
+    expect(() => handleCors(event("GET"), { maxAge: -1 })).toThrow(/^HAMUR_E2314 /)
+    expect(() => handleCors(event("GET"), { maxAge: 1.5 })).toThrow(/^HAMUR_E2314 /)
   })
 })
 
@@ -200,7 +201,7 @@ describe("handleCors: exposed headers, RegExp origins, preflight status", () => 
 
   test("an exposed header that is not a token throws", () => {
     expect(() => handleCors(event("GET"), { exposeHeaders: ["x\r\ny: z"] })).toThrow(
-      new TypeError('handleCors: invalid exposed header "x\\r\\ny: z"'),
+      new DiagnosticError("HAMUR_E2313", 'handleCors: invalid exposed header "x\\r\\ny: z"'),
     )
   })
 
@@ -222,14 +223,17 @@ describe("handleCors: exposed headers, RegExp origins, preflight status", () => 
 
   test("a RegExp not anchored at both ends throws", () => {
     expect(() => handleCors(event("GET"), { origin: [/example\.com$/] })).toThrow(
-      new TypeError("handleCors: origin /example\\.com$/ must start with ^ and end with $"),
+      new DiagnosticError("HAMUR_E2312", "handleCors: origin /example\\.com$/ must start with ^ and end with $"),
     )
     expect(() => handleCors(event("GET"), { origin: /^https:\/\/example\.com/ })).toThrow(
-      new TypeError("handleCors: origin /^https:\\/\\/example\\.com/ must start with ^ and end with $"),
+      new DiagnosticError(
+        "HAMUR_E2312",
+        "handleCors: origin /^https:\\/\\/example\\.com/ must start with ^ and end with $",
+      ),
     )
     for (const origin of [/^https:\/\/a\.test\$/, /^https:\/\/a\.test|evil\.test$/]) {
       expect(() => handleCors(event("GET"), { origin })).toThrow(
-        new TypeError(`handleCors: origin ${origin} must start with ^ and end with $`),
+        new DiagnosticError("HAMUR_E2312", `handleCors: origin ${origin} must start with ^ and end with $`),
       )
     }
     expect(simple({ origin: /^https:\/\/(a|b)\.test$/ }, "https://b.test").get("access-control-allow-origin")).toBe(
@@ -242,10 +246,10 @@ describe("handleCors: exposed headers, RegExp origins, preflight status", () => 
 
   test("a RegExp with the g or y flag throws", () => {
     expect(() => handleCors(event("GET"), { origin: [/^https:\/\/a\.test$/g] })).toThrow(
-      new TypeError("handleCors: origin /^https:\\/\\/a\\.test$/g must not use the g or y flag"),
+      new DiagnosticError("HAMUR_E2312", "handleCors: origin /^https:\\/\\/a\\.test$/g must not use the g or y flag"),
     )
     expect(() => handleCors(event("GET"), { origin: [/^https:\/\/a\.test$/y] })).toThrow(
-      new TypeError("handleCors: origin /^https:\\/\\/a\\.test$/y must not use the g or y flag"),
+      new DiagnosticError("HAMUR_E2312", "handleCors: origin /^https:\\/\\/a\\.test$/y must not use the g or y flag"),
     )
   })
 
@@ -273,7 +277,10 @@ describe("handleCors: exposed headers, RegExp origins, preflight status", () => 
 
   test("a RegExp with the v flag throws", () => {
     expect(() => handleCors(event("GET"), { origin: [new RegExp("^https://[[a-z]--[x]]\\.test$", "v")] })).toThrow(
-      new TypeError("handleCors: origin /^https:\\/\\/[[a-z]--[x]]\\.test$/v must not use the v flag"),
+      new DiagnosticError(
+        "HAMUR_E2312",
+        "handleCors: origin /^https:\\/\\/[[a-z]--[x]]\\.test$/v must not use the v flag",
+      ),
     )
   })
 
@@ -284,7 +291,7 @@ describe("handleCors: exposed headers, RegExp origins, preflight status", () => 
     ).toBe(200)
     expect(handleCors(preflight("https://a.test"), { preflight: {} })!.status).toBe(204)
     expect(() => handleCors(event("GET"), { preflight: { status: 201 as 200 } })).toThrow(
-      new TypeError("handleCors: preflight.status must be 200 or 204"),
+      new DiagnosticError("HAMUR_E2315", "handleCors: preflight.status must be 200 or 204"),
     )
   })
 })

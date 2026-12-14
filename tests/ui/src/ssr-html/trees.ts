@@ -107,6 +107,7 @@ import { monthRangePickerTree } from '../../../../packages/ui-dom/src/month-rang
 import { sidebarTree } from '../../../../packages/ui-dom/src/sidebar'
 import { lightboxTree } from '../../../../packages/ui-dom/src/lightbox'
 import { calendarHeatmapTree } from '../../../../packages/ui-dom/src/calendar-heatmap'
+import { promptInputTree } from '../../../../packages/ui-dom/src/prompt-input'
 import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
 import { timeRangePickerTree } from '../../../../packages/ui-dom/src/time-range-picker'
 import { yearPickerTree } from '../../../../packages/ui-dom/src/year-picker'
@@ -215,6 +216,7 @@ export const trees: Record<string, PartTree> = {
   sidebar: sidebarTree,
   lightbox: lightboxTree,
   'calendar-heatmap': calendarHeatmapTree,
+  'prompt-input': promptInputTree,
   'time-picker': timePickerTree,
   'time-range-picker': timeRangePickerTree,
   'date-time-field': dateTimeFieldTree,

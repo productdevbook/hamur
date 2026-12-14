@@ -6,16 +6,21 @@ interface Held {
   href: string
 }
 
-/** A file the trigger preloads once the page is idle, with its `integrity` under `build.sri`. */
+/** A file the trigger preloads once the page is idle, with its `integrity` under `build.sri`; `as: "fetch"` for the chunk graph's file, which is data and whose `fetch` checks it. */
 export interface PrefetchFile {
   url: string
   integrity?: string
+  as?: "fetch"
 }
 
-/** The function the trigger defines as `globalThis[name]`; `clicks` is the `HeldClicks` the entry hands to `start`. */
+/**
+ * The function the trigger defines as `globalThis[name]`; `clicks` is the `HeldClicks` the entry hands to `start`, `graph` the
+ * trigger's read of the chunk graph, which the entry's first read takes in place of its own.
+ */
 export interface StartFunction {
   (): Promise<void>
   clicks: { stop(): Held | undefined }
+  graph?: Promise<ChunkGraph>
 }
 
 /**
@@ -24,9 +29,11 @@ export interface StartFunction {
  * (`decideIntercept` without the page probe), with `rootId` only inside that root. A click is decided at `window` in the
  * bubble phase, after the app's handlers on the document and on `window` ran. After `load`, once the browser is idle and no resource
  * of the page finished in the last 500 ms, it adds a `modulepreload` for each of `prefetch` the document does not link yet, with
- * `crossOrigin`, its `integrity` and the script's nonce, unless the start began or the reader saves data (`canAutoPrefetch`'s rule):
+ * `crossOrigin`, its `integrity` and the script's nonce, and for a file `as: "fetch"` a `preload` with `crossorigin` always set, as the
+ * `fetch` that reads it, and no `integrity`, which Chromium ignores on it with a console warning, unless the start began or the reader
+ * saves data (`canAutoPrefetch`'s rule):
  * what the page loads after `load`, such as the content its visible tasks fetch, loads first. With
- * `graph`, the chunk graph's URL, it then imports the graph and adds one, in one task, for each chunk the names in the script's
+ * `graph`, the chunk graph's URL, it then reads the graph and adds one, in one task, for each chunk the names in the script's
  * `data-hamur-render` (a JSON array) reach through static and render imports, in the order `__hamur_render` links them and with the
  * `integrity` the import map lists: the levels of the page on screen, which its first navigation renders again. A failed import adds
  * none. The build writes this function's text, minified, into the document; it reads nothing outside itself.
@@ -151,28 +158,34 @@ export function startTrigger(
     const linked = new Set(
       Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]'), (link) => link.href),
     )
-    const add = ({ url, integrity }: PrefetchFile) => {
+    const add = ({ url, integrity, as }: PrefetchFile) => {
       const link = document.createElement("link")
-      link.rel = "modulepreload"
+      link.rel = as ? "preload" : "modulepreload"
+      if (as) link.as = as
       link.href = url
       if (linked.has(link.href)) return
       linked.add(link.href)
-      if (crossOrigin) link.setAttribute("crossorigin", crossOrigin)
-      if (integrity) link.integrity = integrity
+      if (crossOrigin || as) link.setAttribute("crossorigin", crossOrigin || "anonymous")
+      if (integrity && !as) link.integrity = integrity
       if (nonce) link.nonce = nonce
       document.head.appendChild(link)
     }
     for (const file of prefetch) add(file)
     if (!graph || !keys.length) return
-    import(graph).then(
-      ({ default: chunks }: { default: ChunkGraph }) => {
-        const integrity: Record<string, string> = {}
-        for (const map of Array.from(document.querySelectorAll('script[type="importmap"]'))) {
-          try {
-            const listed = (JSON.parse(map.textContent ?? "{}") as { integrity?: Record<string, string> }).integrity
-            for (const url in listed) integrity[url] ??= listed[url]!
-          } catch {}
-        }
+    const integrity: Record<string, string> = {}
+    for (const map of Array.from(document.querySelectorAll('script[type="importmap"]'))) {
+      try {
+        const listed = (JSON.parse(map.textContent ?? "{}") as { integrity?: Record<string, string> }).integrity
+        for (const url in listed) integrity[url] ??= listed[url]!
+      } catch {}
+    }
+    start.graph = fetch(graph, {
+      mode: "cors",
+      credentials: crossOrigin === "use-credentials" ? "include" : "same-origin",
+      ...(integrity[graph] ? { integrity: integrity[graph] } : {}),
+    }).then((response) => (response.ok ? (response.json() as Promise<ChunkGraph>) : Promise.reject()))
+    start.graph.then(
+      (chunks: ChunkGraph) => {
         const { keys: chunkKeys, render = {}, routes = {} } = chunks
         const mark = graph.indexOf("?")
         const query = mark < 0 ? "" : graph.slice(mark)

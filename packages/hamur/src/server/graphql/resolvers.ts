@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2382 } from "../../shared/diagnostics/server/HAMUR_E2382.ts"
 import type { ConstValueNode } from "./ast.ts"
 import type { HamurEvent } from "../event.ts"
 import type { GraphQLSchema } from "./schema.ts"
@@ -238,6 +240,6 @@ export async function loadResolvers(
   }
 
   if (problems.length > 0)
-    throw new Error(`Invalid GraphQL resolvers:\n${problems.map((problem) => `  ${problem}`).join("\n")}`)
+    throw new DiagnosticError(HAMUR_E2382, { problems: problems.map((problem) => `  ${problem}`).join("\n") })
   return loaded
 }

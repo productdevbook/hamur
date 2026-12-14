@@ -104,6 +104,7 @@ import { Tabs } from '../../src/tabs'
 import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
+import { PromptInput } from '../../src/prompt-input'
 import { TimeField } from '../../src/time-field'
 import { Toast } from '../../src/toast'
 import { Toggle } from '../../src/toggle'
@@ -948,6 +949,19 @@ export const compositions: Composition[] = [
       ),
   },
   { name: 'CalendarHeatmap', render: calendarHeatmap },
+  {
+    name: 'PromptInput',
+    render: () => [
+      h(PromptInput.Root, { history: ['first'] }, () => [
+        h(PromptInput.Input, { 'aria-label': 'Message', placeholder: 'Ask anything', maxRows: 6 }),
+        h(PromptInput.Submit),
+      ]),
+      h(PromptInput.Root, { submitMode: 'mod-enter', status: 'streaming' }, () => [
+        h(PromptInput.Input, { 'aria-label': 'Message', defaultValue: 'Draft' }),
+        h(PromptInput.Submit, null, () => 'Stop'),
+      ]),
+    ],
+  },
   { name: 'Lightbox', render: lightbox(false) },
   { name: 'Lightbox (open)', render: lightbox(true) },
   {

@@ -1,6 +1,8 @@
 import { observeLazyImport } from "../app/lazy-chunk.ts"
 import { setAssetAttributes, type CrossOrigin } from "../shared/csp.ts"
 import { appGlobal, chunkPrefix, scopedApp } from "../shared/app-id.ts"
+import { tableURL } from "./chunk-table.ts"
+import type { StartFunction } from "./start-trigger.ts"
 
 declare global {
   var __hamur_preload: ((specifier: string, withRoot?: boolean) => void) | undefined
@@ -43,25 +45,45 @@ interface LoadedGraph {
 
 type Load = (specifier: string) => Promise<unknown>
 
-let source: { specifier: string; load: Load } | undefined
+let source: { specifier: string; load: Load; credentials: RequestCredentials } | undefined
 let loaded: LoadedGraph | undefined
 let loading: Promise<LoadedGraph> | undefined
 let attempts = 0
 let failure: unknown
 let walkStatic: ((specifier: string) => void) | undefined
 
-/** The graph, imported at the first call; a failed import rejects every waiting call, and the next call imports it again, `GRAPH_ATTEMPTS` in all. */
+/** The chunk graph's file at `url`, read with `fetch` and the `integrity` the import map lists for it; any failure rejects with the chunk graph's error. */
+async function readGraph(url: string, credentials: RequestCredentials): Promise<ChunkGraph> {
+  const integrity = integrityOf(url)
+  let reason: unknown
+  try {
+    const response = await fetch(url, { mode: "cors", credentials, ...(integrity ? { integrity } : {}) })
+    if (response.ok) return (await response.json()) as ChunkGraph
+    reason = response.status
+  } catch (error) {
+    reason = error instanceof Error ? error.message : error
+  }
+  throw new Error(`[hamur] The chunk graph ${url} did not load: ${reason}`)
+}
+
+/**
+ * The graph, read at the first call, which takes the start trigger's read when it made one; a failed read rejects every waiting call,
+ * and the next call reads it again, `GRAPH_ATTEMPTS` in all.
+ */
 function loadGraph(): Promise<LoadedGraph> {
   if (loaded) return Promise.resolve(loaded)
   if (loading) return loading
   if (attempts >= GRAPH_ATTEMPTS) return Promise.reject(failure)
   attempts++
-  const { specifier, load } = source!
-  loading = load(specifier).then(
-    (module) => {
+  const { specifier, credentials } = source!
+  const url = (typeof document === "undefined" ? undefined : importMap().imports[specifier]) ?? specifier
+  const started =
+    attempts === 1
+      ? (globalThis as unknown as Record<string, StartFunction | undefined>)[appGlobal("_start")]?.graph
+      : undefined
+  loading = (started ? started.catch(() => readGraph(url, credentials)) : readGraph(url, credentials)).then(
+    (graph) => {
       loading = undefined
-      const graph = (module as { default: ChunkGraph }).default
-      const url = importMap().imports[specifier] ?? specifier
       const mark = url.indexOf("?")
       const query = mark < 0 ? "" : url.slice(mark)
       const path = mark < 0 ? url : url.slice(0, mark)
@@ -89,16 +111,26 @@ const positionIn = ({ index }: LoadedGraph, specifier: string): number | undefin
   return specifier.startsWith(prefix) ? index.get(specifier.slice(prefix.length)) : undefined
 }
 
+/** Whether the document's import map names `specifier`. */
+const mapped = (specifier: string): boolean =>
+  typeof document !== "undefined" && Object.hasOwn(importMap().imports, specifier)
+
 /**
- * Imports chunk `specifier`: by the specifier when the document's import map names it, else by the URL the chunk graph gives, the
- * graph URL's folder, `<file>.js` and its query, preloading the chunk's static imports as it imports it; without an installed graph
- * (`hamur dev`) by the specifier. It reports no chunk error: a key the graph does not list rejects with an `Error`, a failed import
- * with the browser's error.
+ * Imports chunk `specifier`: by the specifier when the document's import map names it, else by the URL the page's chunk table gives,
+ * else by the URL the chunk graph gives, the graph URL's folder, `<file>.js` and its query, preloading the chunk's static imports as it
+ * imports it; without an installed graph (`hamur dev`) by the specifier. Only the last loads the graph. It reports no chunk error: a key
+ * the graph does not list rejects with an `Error`, a failed import with the browser's error, a failed read of the graph with the chunk
+ * graph's error.
  */
 export function importChunk(specifier: string): Promise<unknown> {
   if (!source) return import(/* @hamur-ignore */ specifier)
   const { load } = source
-  if (typeof document !== "undefined" && Object.hasOwn(importMap().imports, specifier)) return load(specifier)
+  if (mapped(specifier)) return load(specifier)
+  const url = tableURL(specifier)
+  if (url !== undefined) {
+    if (loaded) walkStatic?.(specifier)
+    return load(url)
+  }
   return loadGraph().then((graph) => {
     const at = positionIn(graph, specifier)
     if (at === undefined) throw new Error(`[hamur] The chunk ${specifier} is not in this build's chunk graph`)
@@ -126,7 +158,7 @@ export function integrityOf(url: string): string | undefined {
   return typeof document === "undefined" ? undefined : importMap().integrity[url]
 }
 
-/** The chunk graph the build writes as a client file of its own; positions index `keys`. */
+/** The chunk graph the build writes as a JSON file of its own; positions index `keys`. */
 export interface ChunkGraph {
   /** Each chunk's `<key>`, the part of its specifier after `#<appId>-chunk/`, sorted; the entry is listed, last, only when `render` needs it. */
   keys: string[]
@@ -146,17 +178,20 @@ export interface ChunkGraph {
   css: Record<string, number>
 }
 
-/** A failed import of the chunk graph is tried again at a later call, up to this many imports in all. */
+/** A failed read of the chunk graph is tried again at a later call, up to this many reads in all. */
 const GRAPH_ATTEMPTS = 2
 
 /**
  * `__<appId>_preload(specifier, withRoot)` adds a `modulepreload` link for each chunk in the specifier's static closure, dependencies
- * first, then with `withRoot` for the chunk itself, each once per document. `__<appId>_import(specifier)` preloads the static closure the
- * same way and imports the chunk: a specifier the document's import map names directly, any other by the URL the chunk graph gives, the graph URL's folder, `<file>.js` and its query; it reports a chunk error.
- * Both, and `__<appId>_prefetch`, import the chunk graph `graph` at their first call and keep their calls, in order, until it is there;
- * when the import fails the kept calls are dropped and an import rejects. `__<appId>_render(names)` adds a `modulepreload` link for each
- * chunk the named routes reach through static and render imports, when `render` says the build wrote render imports. `load` imports a
- * specifier or URL.
+ * first, then with `withRoot` for the chunk itself, each once per document. `__<appId>_import(specifier)` imports the chunk as
+ * `importChunk` does and reports a chunk error; it preloads the static closure the same way, for a specifier the import map or the
+ * chunk table names only once the graph is loaded, since the document preloaded what its start imports; `__<appId>_prefetch` still
+ * scans the dynamic imports of such a chunk imported before the call, as of a chunk a call made before it preloaded.
+ * `__<appId>_preload`, `__<appId>_prefetch` and an `__<appId>_import` the map and the table miss read the chunk graph `graph` at their
+ * first call and keep their calls, in order, until it is there; when the read fails the kept calls are dropped and an import rejects.
+ * `__<appId>_render(names)` adds a `modulepreload` link for each chunk the named routes reach through static and render imports, when
+ * `render` says the build wrote render imports. `load` imports a specifier or URL; the graph is read with the credentials of
+ * `crossOrigin`, as a module script's.
  */
 export function installPreload(
   graph: string,
@@ -166,13 +201,14 @@ export function installPreload(
 ): void {
   const handled = new Set<number>()
   const requested = new Set<number>()
+  const importedEarly = new Set<string>()
   const scanned = new Set<number>()
   const prefetched = new Set<number>()
   const walkedRoots = new Set<number>()
   const rendered = new Set<number>()
   let nonce: string | null | undefined
   map = undefined
-  source = { specifier: graph, load }
+  source = { specifier: graph, load, credentials: crossOrigin === "use-credentials" ? "include" : "same-origin" }
   loaded = undefined
   loading = undefined
   attempts = 0
@@ -258,8 +294,12 @@ export function installPreload(
       walk(edgesOf, root, rendered, (at) => (keys[at] === "entry" ? undefined : preloadOnce(at)), true)
     }
   }
-  const walkPrefetch = (): void => {
+  const walkPrefetch = (early: readonly string[]): void => {
     const { graph } = loaded!
+    for (const specifier of early) {
+      const at = positionIn(loaded!, specifier)
+      if (at !== undefined && String(at) in graph.dynamic && !scanned.has(at)) requested.add(at)
+    }
     const roots = [...requested]
     requested.clear()
     for (const root of roots) {
@@ -285,12 +325,15 @@ export function installPreload(
   const globals = globalThis as Record<string, unknown>
   globals[appGlobal("_preload")] = preload
   globals[appGlobal("_import")] = (specifier: string): Promise<unknown> => {
-    preload(specifier)
+    if (loaded || !(mapped(specifier) || tableURL(specifier) !== undefined)) preload(specifier)
+    else importedEarly.add(specifier)
     return observeLazyImport(importChunk(specifier))
   }
   globals[appGlobal("_prefetch")] = () => {
     if (typeof document === "undefined") return
-    whenLoaded(walkPrefetch)
+    const early = [...importedEarly]
+    importedEarly.clear()
+    whenLoaded(() => walkPrefetch(early))
   }
   globals[appGlobal("_render")] = (names: string[]) => {
     if (!render || typeof document === "undefined") return
