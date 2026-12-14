@@ -52,6 +52,7 @@ export async function transportFiles(hamur: HamurContext): Promise<TransportFile
 /** `#hamur/transport`: imported by the server and the client entry, it registers every entry once at load. */
 export async function transportModule(hamur: HamurContext): Promise<string> {
   const files = await transportFiles(hamur)
+  if (!files.length && !hamur.options.dev) return "export {};\n"
   return [
     `import { setTransport } from ${q(SERIALIZE)};`,
     ...files.map(({ file }, i) => `import { transport as transport_${i} } from ${q(file)};`),
