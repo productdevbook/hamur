@@ -466,9 +466,13 @@ describe('<ImageCompare />', () => {
       const inner = screen.getByTestId('inner')
       const box = inner.getBoundingClientRect()
 
-      await pointer.press(inner, { x: box.left + 2, y: box.top + 2 })
+      const point = { x: box.left + 2, y: box.top + 2 }
+      await pointer.press(inner, point)
       expect(onValueChange).not.toHaveBeenCalled()
       expect(root()).not.toHaveAttribute('data-dragging')
+
+      await pointer.press(after(), point)
+      expect(onValueChange).toHaveBeenCalledTimes(1)
     })
 
     it('moves on the release of a touch tap, not on the press', async () => {

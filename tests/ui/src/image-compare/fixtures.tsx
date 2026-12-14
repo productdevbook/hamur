@@ -192,6 +192,11 @@ export const pointer = {
       clientY: point.y,
     })
   },
+  async press(target: Element, point: { x: number; y: number }, options: PointerOptions = {}) {
+    const unprevented = await pointer.down(target, point, options)
+    await pointer.up(point, options)
+    return unprevented
+  },
   async cancel(options: PointerOptions = {}) {
     const { pointerType = 'touch' } = options
     await fireEvent.pointerCancel(document.body, { pointerType, pointerId: 1, isPrimary: true })
