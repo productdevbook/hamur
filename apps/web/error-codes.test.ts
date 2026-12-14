@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
-import type { DiagnosticText } from "../../packages/hamur/src/shared/diagnostics/index.ts"
+import type { DiagnosticRow, DiagnosticText } from "../../packages/hamur/src/shared/diagnostics/index.ts"
 import { diagnosticURL } from "../../packages/hamur/src/shared/diagnostic-link.ts"
 import { DIAGNOSTICS, errorPage, markdownTitle } from "./build/error-pages.ts"
 import { docsEntries, siteEntries } from "./build/docs-loader.ts"
@@ -48,10 +48,17 @@ test("a generated page gives the code, title, package and range, the messages, t
       "",
     ].join("\n"),
   )
-  const page = errorPage("HAMUR_W6410")
-  expect(page).toContain("Warning `HAMUR_W6410` belongs to `@hamur/seo` (6401 – 6500).")
-  expect(page).not.toContain("## Message")
-  expect(page).toContain(`## Cause\n\n${DIAGNOSTICS.HAMUR_W6410!.cause}\n\n## Fix\n\n${DIAGNOSTICS.HAMUR_W6410!.fix}\n`)
+  const rows = DIAGNOSTICS as Record<string, DiagnosticRow>
+  const seo = rows.HAMUR_W6410!
+  rows.HAMUR_W6410 = { title: seo.title, cause: seo.cause, fix: seo.fix }
+  try {
+    const page = errorPage("HAMUR_W6410")
+    expect(page).toContain("Warning `HAMUR_W6410` belongs to `@hamur/seo` (6401 – 6500).")
+    expect(page).not.toContain("## Message")
+    expect(page).toContain(`## Cause\n\n${seo.cause}\n\n## Fix\n\n${seo.fix}\n`)
+  } finally {
+    rows.HAMUR_W6410 = seo
+  }
   expect(errorPage("HAMUR_E0001", "## Fix\n\nA longer fix.\n")).toBe(
     "# HAMUR_E0001: More than one adapter is installed\n\nMore than one adapter is installed. Error `HAMUR_E0001` belongs to `hamur`, config, environment and command line (0001 – 0999).\n\n## Fix\n\nA longer fix.\n",
   )

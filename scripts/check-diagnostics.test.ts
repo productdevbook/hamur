@@ -38,8 +38,10 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
+const PENDING_ALL = [...PENDING_PACKAGES, "alpine", "auth", "i18n"]
+
 const report = (root: string, pending: string[] = []) =>
-  checkDiagnostics(root, pending, false).map((v) => `${v.file}:${v.line} ${v.detail}`)
+  checkDiagnostics(root, pending, false, PENDING_ALL).map((v) => `${v.file}:${v.line} ${v.detail}`)
 
 const TWO_ROWS = table([
   'HAMUR_E0001: { title: "More than one adapter is installed", cause: "The cause.", fix: "The fix." }',
@@ -626,7 +628,7 @@ test("a code defined in two files fails, and so does a row outside the block of 
 
 const ALPINE = "packages/alpine/src/diagnostics.ts"
 const alpineText = (code: string) => `packages/alpine/src/diagnostics/${code}.ts`
-const WITHOUT_ALPINE = PENDING_PACKAGES.filter((name) => name !== "alpine")
+const WITHOUT_ALPINE = PENDING_ALL.filter((name) => name !== "alpine")
 const ALPINE_ROWS = table([
   'HAMUR_E5001: { title: "Alpine one", message: "{name} broke", cause: "The cause.", fix: "The fix." }',
   'HAMUR_W5002: { title: "Alpine two", message: "{name} is slow", cause: "The cause.", fix: "The fix." }',
@@ -661,7 +663,7 @@ test("a moved package's table holds its rows, a source imports the module of its
     ["HAMUR_E5001", `${DIR}/alpine.ts`, "alpine"],
     ["HAMUR_W5002", `${DIR}/alpine.ts`, "alpine"],
   ])
-  expect(readRows(root).rows.map((row) => row.file)).toEqual([`${DIR}/alpine.ts`, `${DIR}/alpine.ts`])
+  expect(readRows(root, PENDING_ALL).rows.map((row) => row.file)).toEqual([`${DIR}/alpine.ts`, `${DIR}/alpine.ts`])
 })
 
 test("a row whose message is one placeholder repeats no text, so a template with one hole is no use of it", () => {
@@ -757,7 +759,7 @@ test("PENDING_PACKAGES names packages of PACKAGE_BLOCKS that have no table yet",
     [ALPINE]: ALPINE_ROWS,
     "packages/alpine/src/a.ts": 'use("HAMUR_E5001", "HAMUR_W5002")\n',
   })
-  expect(moved(root, [...PENDING_PACKAGES, "nope"])).toEqual([
+  expect(moved(root, [...PENDING_ALL, "nope"])).toEqual([
     `${ALPINE}:1 is the table of @hamur/alpine; remove "alpine" from PENDING_PACKAGES in ${DIR}/blocks.ts`,
     `${DIR}/blocks.ts:1 "nope" is no package of PACKAGE_BLOCKS; remove it from PENDING_PACKAGES in ${DIR}/blocks.ts`,
   ])
