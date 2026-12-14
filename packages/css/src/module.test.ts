@@ -189,4 +189,7 @@ test("the adapters get preprocessStyle, which compiles a scss block relative to 
   await expect(preprocess({ lang: "foo", code: "", file: join(app.root, "app/Card.vue") })).rejects.toThrow(
     '@hamur/css compiles scss, sass, less, styl and stylus style blocks (got lang "foo")',
   )
+  await expect(preprocess({ lang: "foo", code: "", file: join(app.root, "app/Card.vue") })).rejects.toMatchObject({
+    code: "HAMUR_E5413",
+  })
 })

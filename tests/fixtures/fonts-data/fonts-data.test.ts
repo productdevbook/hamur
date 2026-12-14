@@ -56,7 +56,7 @@ describe("fonts-data build", () => {
   test("an unknown family throws with the resolved names", async () => {
     await withApp(async (app) => {
       expect(await app.json("/api/font-missing")).toEqual({
-        message: 'fonts: "Nope" is not a resolved family (Inter, Material Symbols Outlined)',
+        message: expect.stringContaining('fonts: "Nope" is not a resolved family (Inter, Material Symbols Outlined)'),
       })
     })
   }, 120_000)
