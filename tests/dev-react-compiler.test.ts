@@ -28,13 +28,13 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "hamur-dev-react-compiler-"))
   await cp(join(import.meta.dir, "fixtures/conformance-react"), root, { recursive: true })
   await writeFile(join(root, "app/pages/compiler-probe.tsx"), probe("compiler-one"))
-  await writeFile(
-    join(root, "hamur.config.ts"),
-    (await Bun.file(join(root, "hamur.config.ts")).text()).replace(
-      "experimental: { islands: true }",
-      "experimental: { islands: true, reactCompiler: true }",
-    ),
+  const config = await Bun.file(join(root, "hamur.config.ts")).text()
+  const withCompiler = config.replace(
+    'framework: "react",',
+    'framework: "react",\n  experimental: { reactCompiler: true },',
   )
+  expect(withCompiler).not.toBe(config)
+  await writeFile(join(root, "hamur.config.ts"), withCompiler)
   await linkPackages(root)
   const port = freePort()
   base = `http://localhost:${port}`
