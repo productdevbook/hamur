@@ -302,6 +302,7 @@ test("the tasks, dir, site, future, markdown and top-level defaults", () => {
     devStorage: {},
     scheduledTasks: {},
     appId: "hamur",
+    islands: false,
     logLevel: "info",
   })
 })

@@ -742,7 +742,7 @@ describe("stableChunks", () => {
         "app/islands/Counter.ts": `export default () => "counter";`,
         "app/pages/post.ts": `export const meta = { hydrate: "islands" };\nexport default () => "post";`,
       },
-      `export default { framework: "fake", experimental: { islands: true } };`,
+      `export default { framework: "fake", islands: true };`,
     )
     const urls = hamur.chunkURLs!
     const keys = islandChunkEntries(hamur).map(({ key }) => key)

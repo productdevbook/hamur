@@ -373,12 +373,12 @@ describe("islands · html with react and svelte islands", () => {
     expect(holding.some((file) => reached.has(file))).toBe(false)
   })
 
-  test("K113 · the old experimental.islands.libraries fails at load and names the new key", async () => {
+  test("K113 · the old islands.libraries fails at load and names the new key", async () => {
     await expect(
       buildFixture("islands-html-mixed", {
-        config: { experimental: { islands: { libraries: ["react", "svelte"] } } } as never,
+        config: { islands: { libraries: ["react", "svelte"] } } as never,
       }),
-    ).rejects.toThrow("experimental.islands.libraries moved to experimental.islandLibraries")
+    ).rejects.toThrow("islands.libraries moved to experimental.islandLibraries")
   })
 })
 

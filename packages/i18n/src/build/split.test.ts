@@ -97,14 +97,14 @@ const route = (name: string, file: string, extra: Partial<RouteRecord> = {}): Ro
   ...extra,
 })
 
-test("the island pages are the routes whose chain has meta.hydrate islands, by base name, under experimental.islands", () => {
+test("the island pages are the routes whose chain has meta.hydrate islands, by base name, under islands", () => {
   const routes = [
     route("shop", "shop.tsx", { hydrate: "islands", children: [route("shop-cart", "cart.tsx")] }),
     route("shop___fr", "shop.tsx", { hydrate: "islands" }),
     route("about", "about.tsx"),
     route("full", "full.tsx", { hydrate: "full" }),
   ]
-  const hamur = (islands: boolean) => ({ options: { experimental: { islands } }, routes }) as unknown as HamurContext
+  const hamur = (islands: boolean) => ({ options: { islands }, routes }) as unknown as HamurContext
   expect(islandPages(hamur(true))).toEqual(["shop", "shop-cart"])
   expect(islandPages(hamur(false))).toEqual([])
 })

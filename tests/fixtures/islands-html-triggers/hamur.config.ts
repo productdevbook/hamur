@@ -1,1 +1,1 @@
-export default { framework: "react", experimental: { islands: true, islandLibraries: ["html"] } }
+export default { framework: "react", islands: true, experimental: { islandLibraries: ["html"] } }

@@ -2,7 +2,7 @@ import i18n from "@hamur/i18n"
 
 export default {
   framework: "react",
-  experimental: { islands: true },
+  islands: true,
   modules: [i18n],
   site: { url: "https://islands.test" },
   i18n: {
