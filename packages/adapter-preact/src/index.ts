@@ -28,7 +28,13 @@ import {
   settledOf,
   requireApp,
 } from "hamur/adapter"
-import type { ComponentChildren, CSSProperties, FunctionComponent, TimeHTMLAttributes } from "preact"
+import type {
+  AnchorHTMLAttributes,
+  ComponentChildren,
+  CSSProperties,
+  FunctionComponent,
+  TimeHTMLAttributes,
+} from "preact"
 import {
   useCallback,
   useContext,
@@ -264,7 +270,7 @@ export type {
 
 export type { LinkDefaults, LinkSlot, UseLinkOptions } from "hamur/adapter"
 
-interface LinkBaseProps extends Record<string, unknown>, HamurLinkProps {
+interface LinkOwnProps extends HamurLinkProps {
   replace?: boolean
   prefetch?: boolean
   prefetchOn?: PrefetchOn
@@ -305,8 +311,13 @@ interface LinkBaseProps extends Record<string, unknown>, HamurLinkProps {
   children?: ComponentChildren | ((link: LinkSlot) => ComponentChildren)
 }
 
+interface LinkBaseProps extends Record<string, unknown>, LinkOwnProps {}
+
 /** `T` is the string `to`, which is checked against the route table. */
-export type LinkProps<T extends string = string> = LinkBaseProps & { to: CheckedTarget<T> | RouteLocation }
+export type LinkProps<T extends string = string> = LinkBaseProps &
+  Omit<AnchorHTMLAttributes<HTMLAnchorElement>, keyof LinkOwnProps | "href" | "children" | "ref"> & {
+    to: CheckedTarget<T> | RouteLocation
+  }
 
 type AppRef = ((element: HTMLAnchorElement | null) => void | (() => void)) | { current: HTMLAnchorElement | null }
 

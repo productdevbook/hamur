@@ -269,7 +269,7 @@ export type {
 
 export type { LinkDefaults, LinkSlot, UseLinkOptions } from "hamur/adapter"
 
-interface LinkBaseProps extends Record<string, unknown>, HamurLinkProps {
+interface LinkOwnProps extends HamurLinkProps {
   replace?: boolean
   prefetch?: boolean
   prefetchOn?: PrefetchOn
@@ -310,8 +310,13 @@ interface LinkBaseProps extends Record<string, unknown>, HamurLinkProps {
   children?: ReactNode | ((link: LinkSlot) => ReactNode)
 }
 
+interface LinkBaseProps extends Record<string, unknown>, LinkOwnProps {}
+
 /** `T` is the string `to`, which is checked against the route table. */
-export type LinkProps<T extends string = string> = LinkBaseProps & { to: CheckedTarget<T> | RouteLocation }
+export type LinkProps<T extends string = string> = LinkBaseProps &
+  Omit<ComponentPropsWithoutRef<"a">, keyof LinkOwnProps | "href" | "children"> & {
+    to: CheckedTarget<T> | RouteLocation
+  }
 
 type AppRef = ((element: HTMLAnchorElement | null) => void | (() => void)) | { current: HTMLAnchorElement | null }
 
