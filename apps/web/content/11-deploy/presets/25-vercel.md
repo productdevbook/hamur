@@ -1,6 +1,6 @@
 # Vercel
 
-The build writes `.vercel/output/`: `static/` for the files, one Node function for everything else, and `config.json` with routes. Immutable headers, `headers` and `noindex` rules become routes of `config.json`; the function applies every rule itself too. `redirect` rules are answered by the function, not by `config.json`, because a route there cannot keep the request query: `/old/x?a=1` under `"/old/**": { redirect: "/new/**" }` goes to `/new/x?a=1`. Deploy the prebuilt output.
+The build writes `.vercel/output/`: `static/` for the files, one Node function for everything else, and `config.json` with routes. Immutable headers, `headers` and `noindex` rules become routes of `config.json`; the function applies every rule itself too. After the static files, `config.json` answers the `redirect`, `rewrite` and `proxy` rules that a route answers as the function does, so a site of prerendered pages calls no function for them: a redirect to a literal target such as `"/install.sh": { redirect: { to: "https://example.com/install.sh", status: 302 } }`, a rewrite such as `"/docs/**": { rewrite: "/**" }`, which serves each prerendered page under `/docs/` from `static/`, and a proxy to an `https:` URL. A redirect whose `**` or `:name` keeps the request query stays in the function, because a route cannot carry the query: `/old/x?a=1` under `"/old/**": { redirect: "/new/**" }` goes to `/new/x?a=1`. [What each preset writes](/route-rules#what-each-preset-writes) lists what else keeps a rule in the function. Deploy the prebuilt output.
 
 ## Reference
 
@@ -16,7 +16,7 @@ The build writes `.vercel/output/`: `static/` for the files, one Node function f
 
 ```text
 .vercel/output/             Build Output API v3
-  config.json                routes: immutable headers, headers and noindex rules, proxy rewrites
+  config.json                routes: immutable headers, headers and noindex rules, redirect, rewrite and proxy rules
   static/                    the public files, under app.baseURL
   functions/
     __hamur.func/            one function for everything else (.vc-config.json, index.mjs)

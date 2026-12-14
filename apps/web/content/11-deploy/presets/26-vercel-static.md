@@ -1,6 +1,6 @@
 # Vercel, static
 
-`hamur generate` on a Vercel build (or `--preset vercel-static`) writes `.vercel/output/` with `static/` and `config.json` (`version: 3`) and no `functions/`. `headers` and `noindex` rules and your `redirect` rules are routes of `config.json`, because no function answers them. A route that redirects to a literal target drops the request query (`/old?a=1` goes to `/about`); a target with `**` keeps the path. A `redirect` target with a `:param`, a `rewrite` rule and the `redirects` file are not written, with a warning. Deploy it with `vercel deploy --prebuilt`.
+`hamur generate` on a Vercel build (or `--preset vercel-static`) writes `.vercel/output/` with `static/` and `config.json` (`version: 3`) and no `functions/`. `headers` and `noindex` rules and your `redirect` rules are routes of `config.json`, because no function answers them. A route that redirects to a literal target drops the request query (`/old?a=1` goes to `/about`); a target with `**` keeps the path. `rewrite` rules and `proxy` rules with an absolute `https:` target are routes after the files, as on [`vercel`](/deploy/presets/vercel), so `"/docs/**": { rewrite: "/**" }` serves each page under `/docs/` too. A `redirect` target with a `:param`, a `rewrite` that a route cannot carry and the `redirects` file are not written, with a warning. Deploy it with `vercel deploy --prebuilt`.
 
 ## Reference
 
@@ -16,7 +16,7 @@
 
 ```text
 .vercel/output/
-  config.json                version 3; headers, noindex and redirect rules as routes
+  config.json                version 3; headers, noindex, redirect, rewrite and proxy rules as routes
   static/                    the prerendered pages, under app.baseURL
 ```
 
@@ -39,6 +39,6 @@ None. `hamur generate` picks it when the build selects `vercel` (`VERCEL` is set
 ### Limits
 
 - Does not run: WebSockets and `server.syncedState`, `server.pubsub`, streamed answers, `server.metrics`, image transforms at run time, private `app/env.ts` entries read at run time, Durable Object classes.
-- It is the `static` output: server routes, `proxy`, `cors`, `swr` and `cache` rules and `server.fallbackProxy` are dropped with a warning.
+- It is the `static` output: server routes, the `proxy` rules no route carries, `cors`, `swr` and `cache` rules and `server.fallbackProxy` are dropped with a warning.
 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).

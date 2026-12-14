@@ -1471,59 +1471,200 @@ describe('vercel.runtime "bun"', () => {
   })
 })
 
-test("an absolute https proxy rule is a CDN route after the files; any other proxy rule stays in the function", () => {
-  const hamur = (routeRules: unknown) =>
-    ({
-      tasks: [],
-      routeRules,
-      options: {
-        app: { baseURL: "/", buildAssetsDir: "/_hamur/" },
-        routeRules: {},
-        scheduledTasks: {},
-        tasks: { runOnStart: [] },
-        server: { securityHeaders: {}, csp: resolveCsp(false) },
-      },
-    }) as unknown as HamurContext
-  const proxied = (routeRules: unknown) => {
-    const routes = vercelRoutes(hamur(routeRules)) as Array<Record<string, unknown>>
-    const from = routes.findIndex((route) => route.handle === "filesystem") + 1
-    return routes.slice(
-      from,
-      routes.findIndex((route) => route.dest === "/__hamur"),
-    )
-  }
-  expect(proxied({ "/docs/**": { proxy: "https://docs.example.com/**" } })).toEqual([
-    { src: "^/docs(?:/(.*))?$", dest: "https://docs.example.com/$1" },
-  ])
-  expect(proxied({ "/ext": { proxy: "https://example.com/" } })).toEqual([
+const ruleContext = (routeRules: unknown, extra: Record<string, unknown> = {}) =>
+  ({
+    tasks: [],
+    routeRules,
+    ...extra,
+    options: {
+      app: { baseURL: "/", buildAssetsDir: "/_hamur/" },
+      routeRules: {},
+      scheduledTasks: {},
+      tasks: { runOnStart: [] },
+      server: { securityHeaders: {}, csp: resolveCsp(false) },
+    },
+  }) as unknown as HamurContext
+
+/** The routes between `{ handle: "filesystem" }` and the function's catch-all. */
+const cdnRoutes = (routeRules: unknown, extra?: Record<string, unknown>) => {
+  const routes = vercelRoutes(ruleContext(routeRules, extra)) as Array<Record<string, unknown>>
+  const from = routes.findIndex((route) => route.handle === "filesystem") + 1
+  return routes.slice(
+    from,
+    routes.findIndex((route) => route.dest === "/__hamur"),
+  )
+}
+
+test("a proxy rule with an absolute https target is a CDN route after the files, with a path, ** and params; any other stays in the function", () => {
+  const destOf = (route: Record<string, unknown> | undefined) => route?.dest
+  expect(cdnRoutes({ "/ext": { proxy: "https://example.com/" } })).toEqual([
     { src: "^/ext/?$", dest: "https://example.com/" },
   ])
-  expect(proxied({ "/a/**": { proxy: "/internal/**" } })).toEqual([])
-  expect(proxied({ "/a": { proxy: "//other.example.com/x" } })).toEqual([])
-  expect(proxied({ "/a": { proxy: "http://example.com/" } })).toEqual([])
-  expect(proxied({ "/a/**": { proxy: "https://example.com/v1/**" } })).toEqual([])
-  expect(proxied({ "/a/**": { proxy: "https://example.com/**/x" } })).toEqual([])
-  expect(proxied({ "/a": { proxy: "https://example.com/?k=1" } })).toEqual([])
-  expect(proxied({ "/a/:id": { proxy: "https://example.com/:id" } })).toEqual([])
-  expect(proxied({ "GET /a": { proxy: "https://example.com/" } })).toEqual([])
-  expect(proxied({ "/a": { proxy: "https://example.com/", basicAuth: { username: "u", password: "p" } } })).toEqual([])
-  expect(proxied({ "/a": { proxy: "https://example.com/", headers: { "x-a": "1" } } })).toEqual([])
-  expect(proxied({ "/a": { proxy: "https://example.com/", cors: true } })).toEqual([])
+  expect(destOf(cdnRoutes({ "/docs/**": { proxy: "https://docs.example.com/**" } })[0])).toBe(
+    "https://docs.example.com/$1",
+  )
+  expect(destOf(cdnRoutes({ "/docs/**": { proxy: "https://x.example.com/docs/**" } })[0])).toBe(
+    "https://x.example.com/docs/$1",
+  )
+  expect(destOf(cdnRoutes({ "/a/:id": { proxy: "https://example.com/items/:id" } })[0])).toBe(
+    "https://example.com/items/$1",
+  )
+  expect(destOf(cdnRoutes({ "/a/:id/**": { proxy: "https://example.com/:id/files/**" } })[0])).toBe(
+    "https://example.com/$1/files/$2",
+  )
+  expect(cdnRoutes({ "/a/**": { proxy: "/internal/**" } })).toEqual([])
+  expect(cdnRoutes({ "/a": { proxy: "//other.example.com/x" } })).toEqual([])
+  expect(cdnRoutes({ "/a": { proxy: "http://example.com/" } })).toEqual([])
+  expect(cdnRoutes({ "/a": { proxy: "https://example.com/?k=1" } })).toEqual([])
+  expect(cdnRoutes({ "/a/:id?": { proxy: "https://example.com/:id" } })).toEqual([])
+  expect(cdnRoutes({ "GET /a": { proxy: "https://example.com/" } })).toEqual([])
+  expect(cdnRoutes({ "/a": { proxy: "https://example.com/", basicAuth: { username: "u", password: "p" } } })).toEqual(
+    [],
+  )
+  expect(cdnRoutes({ "/a": { proxy: "https://example.com/", headers: { "x-a": "1" } } })).toEqual([])
+  expect(cdnRoutes({ "/a": { proxy: "https://example.com/", cors: true } })).toEqual([])
   expect(
-    proxied({ "/**": { basicAuth: { username: "u", password: "p" } }, "/a": { proxy: "https://example.com/" } }),
+    cdnRoutes({ "/**": { basicAuth: { username: "u", password: "p" } }, "/a": { proxy: "https://example.com/" } }),
   ).toEqual([])
   expect(
-    proxied({
+    cdnRoutes({
       "/a/**": { proxy: "https://example.com/**" },
       "/a/private/**": { ipRestriction: { deny: ["1.2.3.4"] } },
     }),
   ).toEqual([])
-  expect(proxied({ "/a": { proxy: "https://example.com/" }, "/b": { headers: { "x-b": "1" } } })).toEqual([
+  expect(cdnRoutes({ "/a": { proxy: "https://example.com/" }, "/b": { headers: { "x-b": "1" } } })).toEqual([
     { src: "^/a/?$", dest: "https://example.com/" },
   ])
   expect(
-    proxied({ "/a/**": { proxy: "https://one.example.com/**" }, "/a/b": { proxy: "https://two.example.com/" } }).map(
+    cdnRoutes({ "/a/**": { proxy: "https://one.example.com/**" }, "/a/b": { proxy: "https://two.example.com/" } }).map(
       (route) => route.dest,
     ),
   ).toEqual(["https://two.example.com/", "https://one.example.com/$1"])
+})
+
+test("a filled segment the function refuses with 400 matches no CDN route, so the function answers it", () => {
+  const [route] = cdnRoutes({ "/docs/**": { proxy: "https://x.example.com/docs/**" } })
+  const src = new RegExp(String(route!.src))
+  const filled = (path: string) => src.exec(path)?.[1]
+  expect(filled("/docs/a/b")).toBe("a/b")
+  expect(filled("/docs/a/")).toBe("a/")
+  expect(src.test("/docs")).toBe(true)
+  for (const path of ["/docs/../admin", "/docs/a/../../x", "/docs/%2e%2E/x", "/docs/./x", "/docs/a//b", "/docs//x"])
+    expect([path, src.test(path)]).toEqual([path, false])
+  for (const path of ["/docs/a%2Fb", "/docs/a%5cb", "/docs/a\\b", "/docs/%zz"])
+    expect([path, src.test(path)]).toEqual([path, false])
+  const one = new RegExp(String(cdnRoutes({ "/a/:id": { proxy: "https://example.com/:id" } })[0]!.src))
+  expect(one.exec("/a/42")?.[1]).toBe("42")
+  expect(one.test("/a/..")).toBe(false)
+})
+
+test("a redirect is a CDN route after the files when the route keeps what the function does with the query", () => {
+  expect(cdnRoutes({ "/install.sh": { redirect: { to: "https://example.com/install.sh", status: 302 } } })).toEqual([
+    { src: "^/install\\.sh/?$", status: 302, headers: { location: "https://example.com/install.sh" } },
+  ])
+  expect(cdnRoutes({ "/old": { redirect: "/new" } })).toEqual([
+    { src: "^/old/?$", status: 307, headers: { location: "/new" } },
+  ])
+  expect(cdnRoutes({ "/old/**": { redirect: "/new/**?from=old" } })[0]?.headers).toEqual({
+    location: "/new/$1?from=old",
+  })
+  expect(cdnRoutes({ "/old/**": { redirect: "/new/**" } })).toEqual([])
+  expect(cdnRoutes({ "/old/:id": { redirect: "/new/:id" } })).toEqual([])
+  expect(cdnRoutes({ "/old/**": { redirect: "/new/**" }, "/old/special": { redirect: "/special" } })).toEqual([])
+  expect(cdnRoutes({ "/old": { redirect: "/new" }, "POST /old": { rateLimit: { limit: 1, window: 60 } } })).toEqual([])
+})
+
+test("a same-origin rewrite is a CDN route that checks the files under app.baseURL and goes on to the function on a miss", () => {
+  expect(cdnRoutes({ "/docs/**": { rewrite: "/**" } })).toEqual([
+    {
+      src: expect.stringMatching(/^\^\/docs/),
+      dest: "/$1",
+      check: true,
+    },
+  ])
+  expect(cdnRoutes({ "/blog/:slug": { rewrite: "/posts/:slug" } })[0]).toMatchObject({ dest: "/posts/$1", check: true })
+  expect(cdnRoutes({ "/a": { rewrite: "/b?x=1" } })).toEqual([])
+  expect(
+    cdnRoutes({ "/a/**": { rewrite: "/b/**" }, "/b/**": { basicAuth: { username: "u", password: "p" } } }),
+  ).toEqual([])
+  const based = ruleContext({ "/docs/**": { rewrite: "/**" } })
+  based.options.app.baseURL = "/app/"
+  const routes = vercelRoutes(based) as Array<Record<string, unknown>>
+  expect(routes.find((route) => route.check)).toMatchObject({ dest: "/app/$1" })
+})
+
+test("CDN routes keep the function's order: redirects, then rewrites, then proxies, each most specific first", () => {
+  const routes = cdnRoutes({
+    "/**": { proxy: "https://up.example.com/**" },
+    "/docs/**": { rewrite: "/**" },
+    "/docs/old": { redirect: { to: "/docs/new", status: 308 } },
+  })
+  expect(routes.map((route) => (route.status ? "redirect" : route.check ? "rewrite" : "proxy"))).toEqual([
+    "redirect",
+    "rewrite",
+    "proxy",
+  ])
+  expect(cdnRoutes({ "/**": { redirect: "/x/**" }, "/docs/**": { rewrite: "/**" } })).toEqual([])
+})
+
+test("a conditional key's target entries are CDN routes with has and missing when every entry can be written", () => {
+  const routes = cdnRoutes({
+    "/docs/**": [
+      { when: { has: [{ type: "host", value: "docs\\.example\\.com" }] }, rewrite: "/**" },
+      { proxy: "https://www.example.com/docs/**" },
+    ],
+  })
+  expect(routes).toEqual([
+    {
+      src: expect.any(String),
+      has: [{ type: "host", value: "^(?:docs\\.example\\.com)$" }],
+      dest: "/$1",
+      check: true,
+    },
+    {
+      src: expect.any(String),
+      missing: [{ type: "host", value: "^(?:docs\\.example\\.com)$" }],
+      dest: "https://www.example.com/docs/$1",
+    },
+  ])
+  expect(
+    cdnRoutes({
+      "/t/**": [
+        {
+          when: { has: [{ type: "host", value: "(?<tenant>[a-z]+)\\.example\\.com" }] },
+          proxy: "https://up.example.com/:tenant/**",
+        },
+      ],
+    }),
+  ).toEqual([])
+})
+
+test("a target that starts with env() is a CDN route when the entry is static, and stays in the function when it is read at start", () => {
+  const rules = { "/docs/**": { proxy: "{env:DOCS_URL}/docs/**" }, "/install": { redirect: "{env:DOCS_URL}/install" } }
+  expect(cdnRoutes(rules)).toEqual([])
+  const known = cdnRoutes(rules, { env: { declarations: [], staticValues: { DOCS_URL: "https://docs.example.com/" } } })
+  expect(known.map((route) => route.dest ?? (route.headers as Record<string, string>).location)).toEqual([
+    "https://docs.example.com/install",
+    "https://docs.example.com/docs/$1",
+  ])
+  expect(() => cdnRoutes(rules, { env: { declarations: [], staticValues: { DOCS_URL: "docs.example.com" } } })).toThrow(
+    'HAMUR_E2459 Route rule "/docs/**" proxy reads env "DOCS_URL", whose value is not an absolute URL',
+  )
+})
+
+test("vercel-static writes the rewrite and proxy routes after the files and warns for a rewrite no route carries", () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    const context = ruleContext({
+      "/docs/**": { rewrite: "/**" },
+      "/ext/**": { proxy: "https://example.com/**" },
+      "/q": { rewrite: "/b?x=1" },
+    })
+    const routes = vercelRoutes(context, new Map(), true) as Array<Record<string, unknown>>
+    const files = routes.findIndex((route) => route.handle === "filesystem")
+    expect(routes.slice(files + 1).map((route) => route.dest)).toEqual(["/$1", "https://example.com/$1"])
+    expect(routes.some((route) => route.dest === "/__hamur")).toBe(false)
+  } finally {
+    warn.mockRestore()
+  }
 })

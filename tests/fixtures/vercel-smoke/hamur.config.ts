@@ -1,3 +1,5 @@
+import { env } from "hamur"
+
 export default {
   framework: "html",
   preset: "vercel",
@@ -9,5 +11,8 @@ export default {
     "/old": { redirect: { to: "/about", status: 308 } },
     "/ext": { proxy: "https://example.com/" },
     "/moved/**": { redirect: { to: "/about/**", status: 308 } },
+    "/mirror/**": { rewrite: "/**" },
+    "/extp/**": { proxy: "https://example.com/docs/**" },
+    "/exte/**": { proxy: `${env("SMOKE_UPSTREAM")}/**` },
   },
 }
