@@ -455,6 +455,25 @@ export function svelteEsmEnv(): AdapterTransform {
   }
 }
 
+const FLAGS_MODULE = /[\\/]node_modules[\\/]svelte[\\/]src[\\/]internal[\\/]flags[\\/]index\.js$/
+const EXPORTED_LET = /^export let (\w+)\b/gm
+
+function keepFlags(source: string): string | undefined {
+  const names = [...source.matchAll(EXPORTED_LET)].map((match) => match[1])
+  if (!names.length) return undefined
+  const flags = `{ ${names.join(", ")} }`
+  return `${source}\nif (import.meta.hot) {\n  import.meta.hot.accept();\n  const kept = import.meta.hot.data.flags?.();\n  if (kept) (${flags} = kept);\n  import.meta.hot.data.flags = () => (${flags});\n}\n`
+}
+
+/** Bun's dev bundler can send svelte's flags module again in a hot update; evaluated anew, it would turn legacy mode off and re-run every component above it, and a legacy component then fails to mount. */
+export function svelteHotFlags(): AdapterTransform {
+  return {
+    name: "hamur-svelte-hot-flags",
+    filter: { id: FLAGS_MODULE },
+    transform: (code) => keepFlags(code),
+  }
+}
+
 export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
   const { target, dev, hmr, svelteAsync = false } = ctx
   const isAwait = (path: string) => path === AWAIT || (svelteAsync && sameFile(path, AWAIT))
