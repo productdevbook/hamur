@@ -43,7 +43,13 @@ export function typegenFixture(
 ): TypegenFixture {
   let root = ""
   const run = async (cmd: string[]) => {
-    const proc = Bun.spawn(cmd, { cwd: root, stdout: "pipe", stderr: "pipe", env: { ...process.env, NO_COLOR: "1" } })
+    // Windows runs no shebang: a script that is not Bun's own executable goes to Node.
+    const proc = Bun.spawn(process.platform === "win32" && cmd[0] !== process.execPath ? ["node", ...cmd] : cmd, {
+      cwd: root,
+      stdout: "pipe",
+      stderr: "pipe",
+      env: { ...process.env, NO_COLOR: "1" },
+    })
     const [stdout, stderr, code] = await Promise.all([
       new Response(proc.stdout).text(),
       new Response(proc.stderr).text(),

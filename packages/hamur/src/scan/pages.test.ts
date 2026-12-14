@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { buildPage, scanPages, scanRootNotFound } from "./pages.ts"
 import type { RouteRecord } from "./types.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const dirs: string[] = []
@@ -467,7 +468,7 @@ describe("route boundaries", () => {
     }
   }
   const errors = (routes: RouteRecord[], dir: string) =>
-    Object.fromEntries(flat(routes).map((route) => [route.name, route.error?.slice(dir.length + 1)]))
+    Object.fromEntries(flat(routes).map((route) => [route.name, posix(route.error?.slice(dir.length + 1))]))
 
   test("<page>.error covers the page and every route below it, and is not a route", async () => {
     const { dir, routes } = await boundaries([
@@ -581,7 +582,7 @@ describe("route templates", () => {
     }
   }
   const templates = (routes: RouteRecord[], dir: string) =>
-    Object.fromEntries(flat(routes).map((route) => [route.name, route.template?.slice(dir.length + 1)]))
+    Object.fromEntries(flat(routes).map((route) => [route.name, posix(route.template?.slice(dir.length + 1))]))
 
   test("a folder's _template is the template of the pages in that folder only, and is not a route", async () => {
     const { dir, routes } = await scan([
@@ -769,7 +770,7 @@ describe("not-found components", () => {
     }
   }
   const field = (routes: RouteRecord[], dir: string, key: "notFound" | "outletNotFound") =>
-    Object.fromEntries(flat(routes).map((route) => [route.name, route[key]?.slice(dir.length + 1)]))
+    Object.fromEntries(flat(routes).map((route) => [route.name, posix(route[key]?.slice(dir.length + 1))]))
 
   test("<page>.not-found and _not-found cover as the boundary files do, apart from the route boundaries, and are not routes", async () => {
     const { dir, routes } = await scan([
@@ -796,9 +797,11 @@ describe("not-found components", () => {
       "docs-a": "app/pages/docs.not-found.tsx",
     })
     expect(
-      flat(routes)
-        .find((route) => route.name === "shop-id")
-        ?.error?.slice(dir.length + 1),
+      posix(
+        flat(routes)
+          .find((route) => route.name === "shop-id")
+          ?.error?.slice(dir.length + 1),
+      ),
     ).toBe("app/pages/shop/[id].error.tsx")
   })
 
@@ -825,9 +828,11 @@ describe("not-found components", () => {
       about: undefined,
     })
     expect(
-      flat(routes)
-        .find((route) => route.name === "shop-a")
-        ?.notFound?.slice(dir.length + 1),
+      posix(
+        flat(routes)
+          .find((route) => route.name === "shop-a")
+          ?.notFound?.slice(dir.length + 1),
+      ),
     ).toBe("app/pages/shop/a.not-found.tsx")
   })
 
@@ -877,7 +882,7 @@ describe("pending components", () => {
     }
   }
   const pendings = (routes: RouteRecord[], dir: string) =>
-    Object.fromEntries(flat(routes).map((route) => [route.name, route.pending?.slice(dir.length + 1)]))
+    Object.fromEntries(flat(routes).map((route) => [route.name, posix(route.pending?.slice(dir.length + 1))]))
 
   test("<page>.pending and _pending cover as the boundary files do, apart from the other kinds, and are not routes", async () => {
     const { dir, routes } = await scan([
@@ -906,9 +911,11 @@ describe("pending components", () => {
       cart: "app/pages/(shop)/_pending.jsx",
     })
     expect(
-      flat(routes)
-        .find((route) => route.name === "dash-id")
-        ?.error?.slice(dir.length + 1),
+      posix(
+        flat(routes)
+          .find((route) => route.name === "dash-id")
+          ?.error?.slice(dir.length + 1),
+      ),
     ).toBe("app/pages/dash/[id].error.tsx")
   })
 
@@ -1241,7 +1248,7 @@ describe("folder config", () => {
   }
   const configs = (routes: RouteRecord[], dir: string) =>
     Object.fromEntries(
-      flat(routes).map((route) => [route.name, route.folderConfig?.map((file) => file.slice(dir.length + 1))]),
+      flat(routes).map((route) => [route.name, route.folderConfig?.map((file) => posix(file.slice(dir.length + 1)))]),
     )
 
   test("a folder's _meta covers its pages and everything below, outermost first, and is not a route", async () => {

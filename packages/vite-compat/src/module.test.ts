@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
-import { dirname, join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import type {
   BunPlugin,
   OnLoadArgs,
@@ -546,7 +546,7 @@ test("in hamur dev, two modules that watch each other's files do not touch each 
       name: "mutual",
       transform(this: any, _code: string, id: string) {
         const pairs: Record<string, string> = { "a.ts": "b.ts", "b.ts": "a.ts", "self.ts": "self.ts" }
-        const watched = pairs[id.split("/").pop()!]!
+        const watched = pairs[basename(id)]!
         this.addWatchFile(join(dirname(id), watched))
         return null
       },

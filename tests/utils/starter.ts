@@ -1,5 +1,6 @@
-import { mkdir, realpath, rm, symlink } from "node:fs/promises"
+import { mkdir, realpath, rm } from "node:fs/promises"
 import { join } from "node:path"
+import { link, linkBin } from "./links.ts"
 
 const REPO = join(import.meta.dir, "../..")
 const EXAMPLES = join(REPO, "examples")
@@ -23,21 +24,20 @@ const checkers: Record<string, { example: string; packages: string[]; bins: Reco
 
 // The linked node_modules is not an install: give `bun run` the binaries and @types/bun that an installed app has.
 export async function linkTooling(dir: string, library: string) {
-  await mkdir(join(dir, "node_modules/.bin"), { recursive: true })
-  await symlink(bin, join(dir, "node_modules/.bin/hamur"))
+  await linkBin(dir, "hamur", bin)
   const checker = checkers[library]
   if (checker) {
     const modules = join(EXAMPLES, checker.example, "node_modules")
     for (const name of checker.packages)
-      await symlink(await realpath(join(modules, name)), join(dir, "node_modules", name))
+      await link(await realpath(join(modules, name)), join(dir, "node_modules", name))
     for (const [name, target] of Object.entries(checker.bins))
-      await symlink(join(dir, "node_modules", target), join(dir, "node_modules/.bin", name))
+      await linkBin(dir, name, join(dir, "node_modules", target))
   } else {
-    await symlink(await realpath(join(REPO, "node_modules/typescript")), join(dir, "node_modules/typescript"))
-    await symlink(join(dir, "node_modules/typescript/bin/tsc"), join(dir, "node_modules/.bin/tsc"))
+    await link(await realpath(join(REPO, "node_modules/typescript")), join(dir, "node_modules/typescript"))
+    await linkBin(dir, "tsc", join(dir, "node_modules/typescript/bin/tsc"))
   }
   const types = join(dir, "node_modules/@types")
   await mkdir(types, { recursive: true })
   await rm(join(types, "bun"), { force: true })
-  await symlink(join(REPO, "node_modules/@types/bun"), join(types, "bun"))
+  await link(join(REPO, "node_modules/@types/bun"), join(types, "bun"))
 }

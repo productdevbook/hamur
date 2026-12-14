@@ -6,6 +6,7 @@ import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import pkg from "../packages/hamur/package.json" with { type: "json" }
 import { linkPackages } from "./utils/app.ts"
+import { posix } from "./utils/paths.ts"
 
 const STARTERS = join(import.meta.dir, "../packages/starters")
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
@@ -24,7 +25,8 @@ async function folders(dir: string): Promise<string[]> {
 /** `packages/starters` packed as npm packs it: every file under `package/`. */
 async function pack(): Promise<Uint8Array<ArrayBuffer>> {
   const files: Record<string, Uint8Array> = {}
-  for await (const path of new Bun.Glob("**/*").scan({ cwd: STARTERS, dot: true, onlyFiles: true })) {
+  for await (const entry of new Bun.Glob("**/*").scan({ cwd: STARTERS, dot: true, onlyFiles: true })) {
+    const path = posix(entry)
     // Bun.Archive writes a BunFile entry with no bytes; it needs the contents themselves.
     if (!path.split("/").includes("node_modules"))
       files["package/" + path] = await Bun.file(join(STARTERS, path)).bytes()
@@ -119,7 +121,8 @@ describe("each (starter, library) pair: init from the packed tarball, build, and
           )
           for (const path of ["AGENTS.md", ".vscode/settings.json", ".vscode/extensions.json"])
             expect(await Bun.file(join(dir, path)).exists(), path).toBe(true)
-          for await (const path of new Bun.Glob("**/*").scan({ cwd: dir, dot: true, onlyFiles: true })) {
+          for await (const entry of new Bun.Glob("**/*").scan({ cwd: dir, dot: true, onlyFiles: true })) {
+            const path = posix(entry)
             if (path === "AGENTS.md" || path.startsWith(".vscode/")) continue
             const written = await Bun.file(join(dir, path)).text()
             expect(written, path).toBe(

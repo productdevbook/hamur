@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { mountStorage, unmountStorage, type HamurError } from "hamur/server"
 import { DiagnosticError, diagnostic, sealFor } from "hamur/server/internal"
+import { posix } from "../../../../tests/utils/paths.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { event, mockAuthTemplates } from "../../test/oauth.ts"
 import { importsAuthName, sourceFiles } from "../build/single-use.ts"
@@ -249,7 +250,7 @@ test("the scan skips test files, declaration files, node_modules and dot folders
       await writeFile(join(dir, name), line)
     expect(
       sourceFiles(dir)
-        .map((file) => file.slice(dir.length + 1))
+        .map((file) => posix(file.slice(dir.length + 1)))
         .sort(),
     ).toEqual(["index.ts", "lib/link.ts"])
   } finally {

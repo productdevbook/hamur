@@ -32,19 +32,22 @@ import { compileSvelte, compileSvelteModule } from "./plugin.ts"
 Bun.plugin({
   name: "hamur-svelte-test",
   setup(build) {
-    build.onLoad({ filter: /adapter-svelte\/src\/.*\.svelte\.ts$/, namespace: "file" }, async ({ path }) => ({
+    build.onLoad({ filter: /adapter-svelte[\\/]src[\\/].*\.svelte\.ts$/, namespace: "file" }, async ({ path }) => ({
       contents: compileSvelteModule(path, await Bun.file(path).text(), "server"),
       loader: "js",
     }))
-    build.onLoad({ filter: /adapter-svelte\/src\/test\/Hydratable\.svelte$/, namespace: "file" }, async ({ path }) => ({
-      contents: compile(await Bun.file(path).text(), {
-        filename: path,
-        generate: "server",
-        experimental: { async: true },
-      }).js.code,
-      loader: "js",
-    }))
-    build.onLoad({ filter: /adapter-svelte\/src\/.*\.svelte$/, namespace: "file" }, async ({ path }) => ({
+    build.onLoad(
+      { filter: /adapter-svelte[\\/]src[\\/]test[\\/]Hydratable\.svelte$/, namespace: "file" },
+      async ({ path }) => ({
+        contents: compile(await Bun.file(path).text(), {
+          filename: path,
+          generate: "server",
+          experimental: { async: true },
+        }).js.code,
+        loader: "js",
+      }),
+    )
+    build.onLoad({ filter: /adapter-svelte[\\/]src[\\/].*\.svelte$/, namespace: "file" }, async ({ path }) => ({
       contents: compileSvelte(path, await Bun.file(path).text(), "server").code,
       loader: "js",
     }))
