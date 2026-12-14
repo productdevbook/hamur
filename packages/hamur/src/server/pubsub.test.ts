@@ -461,6 +461,7 @@ test("a coded failure of the storage driver while applying another instance's ca
     hub.send("hamur:ws:done", other({ t: "after" }))
     await local.next()
     await Bun.sleep(20)
+    expect(calls).toBeGreaterThan(0)
     expect(out.some((line) => line.includes('"phase":"cache"') && line.includes("HAMUR_E2171 driver down"))).toBe(true)
     expect(warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("dropped"))).toHaveLength(0)
   } finally {
