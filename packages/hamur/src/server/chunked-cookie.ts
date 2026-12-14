@@ -28,6 +28,8 @@ function splitEncoded(encoded: string, capacity: number): string[] {
     if (end < encoded.length) {
       if (encoded[end - 1] === "%") end -= 1
       else if (encoded[end - 2] === "%") end -= 2
+      // A UTF-8 continuation byte: a chunk ending inside a character would not decode.
+      while (/^%[89AB]/.test(encoded.slice(end, end + 2))) end -= 3
     }
     parts.push(encoded.slice(start, end))
     start = end
@@ -43,7 +45,7 @@ function splitEncoded(encoded: string, capacity: number): string[] {
 export function setChunkedCookie(event: HamurEvent, name: string, value: string, options?: CookieOptions): void {
   if (options && "signed" in options && (options as { signed?: unknown }).signed !== undefined)
     throw new DiagnosticError(HAMUR_E2288, { name })
-  const encoded = encodeURIComponent(value)
+  const encoded = encodeURIComponent(value.toWellFormed())
   const tooBig = () =>
     new TypeError(`cookie "${name}" would need more than ${CHUNKED_LIMIT} bytes; keep the data in a session store`)
   let parts: string[] = []
