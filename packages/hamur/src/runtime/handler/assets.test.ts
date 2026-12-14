@@ -191,7 +191,7 @@ test("a plugin without islands runs on every island page, and one with keys only
     OWN,
     I18N,
   ])
-  expect(islandPluginsOf({ ...islands, plugins: [] }, page({}))).toEqual([])
+  expect(islandPluginsOf({ ...pluginIslands, plugins: [] }, page({}))).toEqual([])
 })
 
 test("a link plugin runs where an island rendered a Link, or an on=only island of a library that reads the app holds markup the server never saw", () => {
