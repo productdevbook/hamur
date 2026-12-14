@@ -4,7 +4,7 @@ import type { AppContext } from "../app/app.ts"
 import { createAppUpdate } from "../app/app-update.ts"
 import { setBuildId } from "../app/data.ts"
 import type { AppHooks } from "../app/hooks.ts"
-import { serverFunctionStub } from "../app/server-function.ts"
+import { serverFunctionStub } from "../app/server-function-call.ts"
 import { defineHandler } from "./function.ts"
 import { createAppHandler } from "./handler.ts"
 

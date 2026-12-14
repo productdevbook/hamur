@@ -662,12 +662,12 @@ describe("a server without an mcp key holds no MCP code", () => {
 })
 
 /** The outputs the client entry reaches through `import` statements: what a page loads before any `import()`. */
-function staticClosure(metafile: Bun.BuildMetafile): Set<string> {
+function staticClosure(metafile: Bun.BuildMetafile, from?: string[]): Set<string> {
   const { outputs } = metafile
   const entry = Object.keys(outputs).find((path) => outputs[path]!.entryPoint === CLIENT_ENTRY_INPUT)
   expect(entry).toBeDefined()
   const seen = new Set<string>()
-  const queue = [entry!]
+  const queue = from ?? [entry!]
   while (queue.length) {
     const path = queue.pop()!
     if (seen.has(path)) continue
@@ -677,6 +677,14 @@ function staticClosure(metafile: Bun.BuildMetafile): Set<string> {
   }
   return seen
 }
+
+/** The outputs that hold bytes of the app's `<file>`. */
+const holdersOfApp = (metafile: Bun.BuildMetafile, file: string): string[] =>
+  Object.entries(metafile.outputs).flatMap(([path, output]) =>
+    Object.entries(output.inputs).some(([input, { bytesInOutput }]) => input.endsWith(file) && bytesInOutput > 0)
+      ? [path]
+      : [],
+  )
 
 /** The outputs that hold bytes of `hamur/src/<file>`. */
 const holders = (metafile: Bun.BuildMetafile, file: string): string[] =>
@@ -786,6 +794,65 @@ describe("client features reach the client only when asked for", () => {
         file,
         lazy: true,
         static: [],
+      })
+    }
+  }, 180_000)
+
+  test("a server function's call code is a chunk of the page that imports its file, and an app with no server function has none of it", async () => {
+    const call = "app/server-function-call.ts"
+    const plain = await built("no-function", "")
+    expect({
+      inputs: Object.keys(plain.metafile.inputs).filter((input) => input.endsWith(`hamur/src/${call}`)),
+    }).toEqual({ inputs: [] })
+
+    const { metafile, closure } = await built("function", "", {
+      "server/index.ts": `export { greet } from "./functions/greet.ts";\n`,
+      "server/functions/greet.ts": `import { defineHandler } from "hamur/server";\nexport const greet = defineHandler({ method: "GET", handler: () => "hello" });\n`,
+      "app/pages/about.ts": `import { greet } from "#server";\nexport default () => {\n  (globalThis as { greet?: unknown }).greet = greet;\n  return "about";\n};\n`,
+    })
+    const held = holders(metafile, call)
+    expect({ lazy: held.length > 0, static: held.filter((path) => closure.has(path)) }).toEqual({
+      lazy: true,
+      static: [],
+    })
+    const about = staticClosure(metafile, holdersOfApp(metafile, "app/pages/about.ts"))
+    expect(held.some((path) => about.has(path))).toBe(true)
+  }, 180_000)
+
+  test("with no stream call, the event stream reader and its parser are one chunk, and a server function's stream reader another, that the entry's closure does not import", async () => {
+    const lazy = (built: { metafile: Bun.BuildMetafile; closure: Set<string> }, file: string) => {
+      const held = holders(built.metafile, file)
+      return { file, lazy: held.length > 0, static: held.filter((path) => built.closure.has(path)) }
+    }
+    const plain = await built("no-stream", "")
+    for (const file of ["shared/sse.ts", "shared/fetch-stream.ts"])
+      expect(lazy(plain, file)).toEqual({ file, lazy: true, static: [] })
+    const withFunction = await built("function-stream", "", {
+      "server/index.ts": `export { greet } from "./functions/greet.ts";\n`,
+      "server/functions/greet.ts": `import { defineHandler } from "hamur/server";\nexport const greet = defineHandler({ method: "GET", handler: () => "hello" });\n`,
+      "app/pages/about.ts": `import { greet } from "#server";\nexport default () => {\n  (globalThis as { greet?: unknown }).greet = greet;\n  return "about";\n};\n`,
+    })
+    for (const file of ["shared/fetch-stream.ts", "app/function-stream.ts"])
+      expect(lazy(withFunction, file)).toEqual({ file, lazy: true, static: [] })
+  }, 180_000)
+
+  test("a live query's connection is a chunk of the page that imports its live function, and the entry's closure does not import it", async () => {
+    const { metafile, closure } = await built("live", "", {
+      "server/index.ts": `export { ticks } from "./functions/ticks.ts";\n`,
+      "server/functions/ticks.ts": `import { defineHandler } from "hamur/server";\nexport const ticks = defineHandler({\n  live: true,\n  async *handler() {\n    yield 1;\n  },\n});\n`,
+      "app/pages/live.ts": `import { ticks } from "#server";\nexport default () => {\n  (globalThis as { ticks?: unknown }).ticks = ticks;\n  return "live";\n};\n`,
+    })
+    const live = staticClosure(metafile, holdersOfApp(metafile, "app/pages/live.ts"))
+    for (const file of ["app/live-connection.ts", "app/server-function-live.ts", "app/function-stream.ts"]) {
+      const held = holders(metafile, file)
+      expect({
+        file,
+        static: held.filter((path) => closure.has(path)),
+        page: held.some((path) => live.has(path)),
+      }).toEqual({
+        file,
+        static: [],
+        page: true,
       })
     }
   }, 180_000)

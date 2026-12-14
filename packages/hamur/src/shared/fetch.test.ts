@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { DiagnosticError } from "./diagnostic-link.ts"
-import { createFetchLoop } from "./fetch.ts"
+import { createFetchLoop, withStream } from "./fetch.ts"
 
 const real = globalThis.fetch
 afterEach(() => {
@@ -89,5 +89,35 @@ describe("$fetch maxBytes", () => {
       new Response(null, { status: 204, headers: { "content-length": "100" } })) as unknown as typeof fetch
     expect(await $fetch("/x", { maxBytes: 0 })).toBeUndefined()
     expect(await $fetch("/x", { method: "HEAD", maxBytes: 0 })).toBeUndefined()
+  })
+})
+
+describe("$fetch.stream loads its reader at the first next()", () => {
+  test("a load that rejects makes the first next() reject with its error and sends no request", async () => {
+    let sent = 0
+    globalThis.fetch = (async () => (sent++, new Response(null, { status: 204 }))) as unknown as typeof fetch
+    const failed = new Error("Failed to fetch dynamically imported module")
+    const client = withStream(createFetchLoop(), () => Promise.reject(failed))
+    const iterator = client.stream("/events")[Symbol.asyncIterator]()
+    expect(await failure(iterator.next())).toBe(failed)
+    expect(sent).toBe(0)
+  })
+
+  test("the load runs once the generator is first read, not when stream is called", async () => {
+    let loads = 0
+    globalThis.fetch = (async () => new Response(null, { status: 204 })) as unknown as typeof fetch
+    const client = withStream(createFetchLoop(), () => (loads++, import("./fetch-stream.ts")))
+    const events = client.stream("/events")
+    expect(loads).toBe(0)
+    expect(await events[Symbol.asyncIterator]().next()).toEqual({ done: true, value: undefined })
+    expect(loads).toBe(1)
+  })
+
+  test("a client made with create reads through the load of the client it is built on", async () => {
+    globalThis.fetch = (async () => new Response(null, { status: 204 })) as unknown as typeof fetch
+    const failed = new Error("Importing a module script failed")
+    const base = withStream(createFetchLoop(), () => Promise.reject(failed))
+    const derived = base.create({ baseURL: "/api" }, { fetch: base })
+    expect(await failure(derived.stream("/events")[Symbol.asyncIterator]().next())).toBe(failed)
   })
 })

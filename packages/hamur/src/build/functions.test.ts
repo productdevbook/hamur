@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createContext } from "./context.ts"
-import { clientStubModule, parseFunctionExports } from "./functions.ts"
+import { clientStubModule, parseFunctionExports, type ServerFunctionExport } from "./functions.ts"
 
 const file = (options: string) =>
   `import { defineHandler } from "hamur/server";\nexport const y = defineHandler({ ${options}, handler: () => 1 });`
@@ -123,8 +123,40 @@ test("live implies GET, needs an async generator and refuses the keys of another
     "/",
   )
   expect(stub).toContain(
-    `__hamurFunction("0123456789abcdef", {"method":"GET","url":"/_hamur/fn/0123456789abcdef","label":"t.ts#ticks","live":true});`,
+    `__hamurLive("0123456789abcdef", {"method":"GET","url":"/_hamur/fn/0123456789abcdef","label":"t.ts#ticks","live":true});`,
   )
+})
+
+test("the client stub imports the live stub only for a file with a live export, and writes that export with it", () => {
+  const ticks: ServerFunctionExport = {
+    export: "ticks",
+    method: "GET",
+    id: "0123456789abcdef",
+    name: "t.ticks",
+    label: "t.ts#ticks",
+    live: true,
+  }
+  const now: ServerFunctionExport = {
+    export: "now",
+    method: "GET",
+    id: "fedcba9876543210",
+    name: "t.now",
+    label: "t.ts#now",
+  }
+  const mixed = clientStubModule({ file: "/a/server/t.ts", imports: [], exports: [ticks, now] }, "/")
+  expect(mixed).toMatch(/import \{ serverLiveStub as __hamurLive \} from "[^"]*app\/server-function-live\.ts";/)
+  expect(mixed).toMatch(/import \{ serverFunctionStub as __hamurFunction \} from "[^"]*app\/server-function-call\.ts";/)
+  expect(mixed).toContain(`export const ticks = /* @__PURE__ */ __hamurLive("0123456789abcdef"`)
+  expect(mixed).toContain(`export const now = /* @__PURE__ */ __hamurFunction("fedcba9876543210"`)
+
+  const livesOnly = clientStubModule({ file: "/a/server/t.ts", imports: [], exports: [ticks] }, "/")
+  expect(livesOnly).toContain("__hamurLive")
+  expect(livesOnly).not.toContain("__hamurFunction")
+
+  const plain = clientStubModule({ file: "/a/server/t.ts", imports: [], exports: [now] }, "/")
+  expect(plain).toContain("__hamurFunction")
+  expect(plain).not.toContain("__hamurLive")
+  expect(plain).not.toContain("server-function-live")
 })
 
 const routed = (head: string, handler: string) =>

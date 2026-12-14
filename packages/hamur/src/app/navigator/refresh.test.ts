@@ -3,7 +3,7 @@ import { stringify } from "../../shared/serialize.ts"
 import { createError } from "../error.ts"
 import { FEATURE_CHUNKS } from "../features.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
-import { serverFunctionStub } from "../server-function.ts"
+import { serverFunctionStub } from "../server-function-call.ts"
 import { asyncDataKey } from "../async-data.ts"
 import * as offlineRetryFeature from "../offline-retry.ts"
 import {

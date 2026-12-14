@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
 import { createAsyncData } from "./async-data.ts"
 import { createError } from "./error.ts"
-import { createLiveQuery, firstValueQuery } from "./live-query.ts"
+import { createLiveQuery } from "./live-connection.ts"
+import { firstValueQuery } from "./live-query.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 
 const KEY = "$fn:0123456789abcdef:00000000000000ff"

@@ -99,7 +99,8 @@ export interface ServerFunctionFile {
   imports: string[]
 }
 
-const STUB = join(import.meta.dir, "../app/server-function.ts")
+const STUB = join(import.meta.dir, "../app/server-function-call.ts")
+const LIVE_STUB = join(import.meta.dir, "../app/server-function-live.ts")
 const NAMING = join(import.meta.dir, "../runtime/function.ts")
 const IGNORED = /\.(test|spec)\.[^/]+$|\.d\.ts$/
 const q = JSON.stringify
@@ -1209,27 +1210,30 @@ export function clientStubModule(found: ServerFunctionFile, baseURL: string): st
     chain.length
       ? `[${[...chain.map(refName), ...(middleware !== undefined ? [`...(${middleware})`] : [])].join(", ")}]`
       : middleware
+  const stubbed = found.exports.filter(({ raw }) => !raw)
+  const hasLive = stubbed.some(({ live }) => live)
   return [
-    `import { serverFunctionStub as __hamurFunction } from ${q(importPath(found.file, STUB))};`,
+    ...(!hasLive || stubbed.some(({ live }) => !live)
+      ? [`import { serverFunctionStub as __hamurFunction } from ${q(importPath(found.file, STUB))};`]
+      : []),
+    ...(hasLive ? [`import { serverLiveStub as __hamurLive } from ${q(importPath(found.file, LIVE_STUB))};`] : []),
     ...refs.map(
       (ref) => `import { ${ref.exported} as ${refName(ref)} } from ${q(specifierFrom(found.file, ref.file))};`,
     ),
     ...found.imports,
-    ...found.exports
-      .filter(({ raw }) => !raw)
-      .map(({ export: exported, local, id, method, label, middleware, chain, batch, prerender, live }) => {
-        const name = local ?? exported
-        const options = q({
-          method,
-          url: functionURL(baseURL, id),
-          label,
-          ...(batch ? { batch } : {}),
-          ...(prerender ? { prerender } : {}),
-          ...(live ? { live } : {}),
-        })
-        const stubList = list(middleware, chain)
-        return `export const ${name} = /* @__PURE__ */ __hamurFunction(${q(id)}, ${stubList === undefined ? options : `{ ...${options}, middleware: ${stubList} }`});`
-      }),
+    ...stubbed.map(({ export: exported, local, id, method, label, middleware, chain, batch, prerender, live }) => {
+      const name = local ?? exported
+      const options = q({
+        method,
+        url: functionURL(baseURL, id),
+        label,
+        ...(batch ? { batch } : {}),
+        ...(prerender ? { prerender } : {}),
+        ...(live ? { live } : {}),
+      })
+      const stubList = list(middleware, chain)
+      return `export const ${name} = /* @__PURE__ */ ${live ? "__hamurLive" : "__hamurFunction"}(${q(id)}, ${stubList === undefined ? options : `{ ...${options}, middleware: ${stubList} }`});`
+    }),
     "",
   ].join("\n")
 }

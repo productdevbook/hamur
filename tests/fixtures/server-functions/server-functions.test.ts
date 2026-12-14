@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, spyOn, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
-import { serverFunctionStub } from "../../../packages/hamur/src/app/server-function.ts"
+import { serverFunctionStub } from "../../../packages/hamur/src/app/server-function-call.ts"
 import { parse, stringify } from "../../../packages/hamur/src/shared/serialize.ts"
 
 let fixture: Fixture

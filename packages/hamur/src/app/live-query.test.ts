@@ -1,15 +1,8 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { createError } from "./error.ts"
 import { redirect } from "./redirect.ts"
-import {
-  createLiveQuery,
-  firstValueQuery,
-  isLiveQuery,
-  LIVE_RETRY,
-  sharedLiveQuery,
-  signalledQuery,
-  type LiveQuery,
-} from "./live-query.ts"
+import { createLiveQuery, sharedLiveQuery, signalledQuery } from "./live-connection.ts"
+import { firstValueQuery, isLiveQuery, LIVE_RETRY, type LiveQuery } from "./live-query.ts"
 
 const restores: Array<() => void> = []
 afterEach(() => restores.splice(0).forEach((restore) => restore()))
