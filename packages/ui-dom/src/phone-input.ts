@@ -1051,6 +1051,9 @@ function phoneInputSlots(slot: (def: any) => any) {
       ...rootAttrs,
     },
     bind: (_: Element, part: Part) => {
+      // The api installs the handlers the first flush seeds the country through, and a renderer
+      // may bind the root before it reads the api.
+      void part.api
       const controller = controllerOf(viewOf(part).phone)
       controller.connect()
       controller.flush()
