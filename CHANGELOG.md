@@ -1,5 +1,108 @@
 # Changelog
 
+## 0.0.8 (2026-12-14)
+
+<details>
+<summary>Packages (28)</summary>
+
+| Package                | Version |
+| ---------------------- | ------- |
+| hamur                  | 0.0.8   |
+| @hamur/adapter-angular | 0.0.7   |
+| @hamur/adapter-html    | 0.0.8   |
+| @hamur/adapter-preact  | 0.0.7   |
+| @hamur/adapter-qwik    | 0.0.7   |
+| @hamur/adapter-react   | 0.0.7   |
+| @hamur/adapter-solid   | 0.0.8   |
+| @hamur/adapter-svelte  | 0.0.8   |
+| @hamur/adapter-vue     | 0.0.8   |
+| @hamur/auth            | 0.0.8   |
+| @hamur/blob            | 0.0.8   |
+| @hamur/content         | 0.0.8   |
+| @hamur/css             | 0.0.7   |
+| @hamur/db              | 0.0.8   |
+| @hamur/devtools        | 0.0.8   |
+| @hamur/fonts           | 0.0.7   |
+| @hamur/i18n            | 0.0.8   |
+| @hamur/icon            | 0.0.7   |
+| @hamur/image           | 0.0.8   |
+| @hamur/mail            | 0.0.8   |
+| @hamur/notifications   | 0.0.8   |
+| @hamur/og-image        | 0.0.8   |
+| @hamur/pwa             | 0.0.8   |
+| @hamur/scripts         | 0.0.7   |
+| @hamur/seo             | 0.0.8   |
+| @hamur/starters        | 0.0.8   |
+| @hamur/test-utils      | 0.0.8   |
+| create-hamur           | 0.0.8   |
+
+</details>
+
+Unchanged, and still the versions to install with it: @hamur/alpine 0.0.6, @hamur/fumadocs 0.0.5, @hamur/tailwind 0.0.6, @hamur/vite-compat 0.0.7.
+
+### 🚀 Features
+
+- Add @hamur/ui-nuxt, a Nuxt module for the UI library - in [#420](https://github.com/productdevbook/hamur/pull/420) ([08e572f](https://github.com/productdevbook/hamur/commit/08e572f95ebf01fca9cbdb774a68dd3e8a85cd04))
+- Release hamur ui 0.4.0 - in [#411](https://github.com/productdevbook/hamur/pull/411) ([5a5ab6c](https://github.com/productdevbook/hamur/commit/5a5ab6c45541e5bb62f99e3dbb87b770d4b1cbd7))
+- **hamur**:
+  - Refuse unreviewed entries in the plain-error lists - in [#458](https://github.com/productdevbook/hamur/pull/458) ([f0e4932](https://github.com/productdevbook/hamur/commit/f0e49325295b945535252c045fdc16d5dd29cabb))
+  - Answer route rules from the platform's own routes, with env targets - in [#461](https://github.com/productdevbook/hamur/pull/461) ([884c036](https://github.com/productdevbook/hamur/commit/884c0368bc4a0a5cf988972d3b1af73a60e2c679))
+  - `experimental.islands` and `experimental.offlineRetry` graduate to `islands` and `app.offlineRetry` - in [#457](https://github.com/productdevbook/hamur/pull/457) ([05fcd0f](https://github.com/productdevbook/hamur/commit/05fcd0f18198c2a10ebfe40c82e30404f171569d))
+  - Give the plain errors of shared, authz, log and storage a code - in [#455](https://github.com/productdevbook/hamur/pull/455) ([33da918](https://github.com/productdevbook/hamur/commit/33da9182847db6666d2ca4f1675aa9909c567d2c))
+  - Give the remaining plain errors of the server a code - in [#454](https://github.com/productdevbook/hamur/pull/454) ([6194b96](https://github.com/productdevbook/hamur/commit/6194b96e8edc8abfbe71ea4bc925a9f531271d68))
+  - Give the plain errors of the server's protocol handlers a code - in [#446](https://github.com/productdevbook/hamur/pull/446) ([e7456c1](https://github.com/productdevbook/hamur/commit/e7456c14ce1b59d22fe35cd16f57f24963c765a5))
+  - Give the plain errors of the server's access, CORS and route rules a code - in [#445](https://github.com/productdevbook/hamur/pull/445) ([c1db98a](https://github.com/productdevbook/hamur/commit/c1db98a1e8b3f382967df94b6faf88199b4f823f))
+  - Give the plain errors of the server's secrets and env a code - in [#444](https://github.com/productdevbook/hamur/pull/444) ([f56a208](https://github.com/productdevbook/hamur/commit/f56a208937e85fd6a95487d8bc28bb8684fadd46))
+  - Give the plain errors of the server's storage, cache and sessions a code - in [#443](https://github.com/productdevbook/hamur/pull/443) ([b355fa9](https://github.com/productdevbook/hamur/commit/b355fa9eecbb2fdd8e23e5fb85a5c008140effbd))
+  - Give the plain errors of the build and the import guard a code - in [#429](https://github.com/productdevbook/hamur/pull/429) ([6c341ec](https://github.com/productdevbook/hamur/commit/6c341ec17e53f84f51eaaa5bf2608d7fa903e19e))
+  - Give the plain errors of the modules a code - in [#428](https://github.com/productdevbook/hamur/pull/428) ([69f7e5e](https://github.com/productdevbook/hamur/commit/69f7e5e117b50a4d0a4acd902918b0c630d8fb97))
+  - Give the plain errors of the presets a code - in [#427](https://github.com/productdevbook/hamur/pull/427) ([dc57371](https://github.com/productdevbook/hamur/commit/dc57371b6ae51cae7e62a84df96355c968e7bd68))
+- **@hamur/adapter-react**: Run the React Compiler under hamur dev - in [#460](https://github.com/productdevbook/hamur/pull/460) ([af6dbab](https://github.com/productdevbook/hamur/commit/af6dbaba11913034c1a44a8c87d4d0546858b7ad))
+- **@hamur/image**:
+  - Add the aliyun, awsAmplify, builderio, caisy, cloudimage, directus, filerobot, flyimg and github image providers - in [#432](https://github.com/productdevbook/hamur/pull/432) ([86b29a5](https://github.com/productdevbook/hamur/commit/86b29a531a44f4c87fd5b94994289a9c221a1c9d))
+  - Add the sirv, strapi5, umbraco, unsplash, wagtail, edgeonePages and netlifyLargeMedia providers - in [#431](https://github.com/productdevbook/hamur/pull/431) ([69afead](https://github.com/productdevbook/hamur/commit/69afead79d131fef10a1b573ca76f509ed1df0b9))
+  - Presets with sizes, provider defaults, object sizes, endpoint options, getMeta, typed modifiers, background and blur - in [#437](https://github.com/productdevbook/hamur/pull/437) ([532f9a6](https://github.com/productdevbook/hamur/commit/532f9a6131275a8a7e534f05946eaa5b00200f1a))
+  - Add the glide, gumlet, hygraph, imageengine, picsum, prepr, prismic and shopify providers - in [#433](https://github.com/productdevbook/hamur/pull/433) ([77e1342](https://github.com/productdevbook/hamur/commit/77e1342bc2e69dc00cee8aaa64f93bb86880f661))
+
+### 🐞 Bug Fixes
+
+- **hamur**:
+  - Prerender a cloudflare app that imports cloudflare:workers - in [#466](https://github.com/productdevbook/hamur/pull/466) ([9cb5ee0](https://github.com/productdevbook/hamur/commit/9cb5ee0ae76664092f0eb8c93cb2a698948006a2))
+  - Keep the transport table and response status checks out of the production client - in [#463](https://github.com/productdevbook/hamur/pull/463) ([b009b4e](https://github.com/productdevbook/hamur/commit/b009b4ef5d808a6be04a1d43542994cedc3d0b58))
+  - Content pages with trailing slashes, and the error in layouts - in [#449](https://github.com/productdevbook/hamur/pull/449) ([4d014ec](https://github.com/productdevbook/hamur/commit/4d014ece92240fd3bc8361cb59c3462a5104bec7))
+  - Keep sideEffects in published packages, run islands in dev, and wake visible islands without a box - in [#451](https://github.com/productdevbook/hamur/pull/451) ([edb4705](https://github.com/productdevbook/hamur/commit/edb47054387485f3367cf141e2fd6ff4790c7274))
+  - Server CJS interop in split bundles, workspace externals, and imports in server and shared tsconfigs - in [#450](https://github.com/productdevbook/hamur/pull/450) ([d133703](https://github.com/productdevbook/hamur/commit/d133703b972bdac62803d9c8976bbb019d96ef3d))
+  - Migrate next leaves no load file for data a page only shows - in [#435](https://github.com/productdevbook/hamur/pull/435) ([c9fbab8](https://github.com/productdevbook/hamur/commit/c9fbab892753e53665ed9cc271bd0d82022f990b))
+  - Navigate in place to a rerouted path and past a redirect rule whose condition does not hold - in [#434](https://github.com/productdevbook/hamur/pull/434) ([c52ff42](https://github.com/productdevbook/hamur/commit/c52ff42f079e0a1feecc13cda7c931714e2d6f7b))
+  - Skip unchanged modules Bun re-sends in the first hot update - in [#441](https://github.com/productdevbook/hamur/pull/441) ([81e5eab](https://github.com/productdevbook/hamur/commit/81e5eab22673acadc240ca0fa58c32808332f518))
+  - Resolve a door re-export to .tsx, .jsx and the other server file forms - in [#436](https://github.com/productdevbook/hamur/pull/436) ([4a9eeb7](https://github.com/productdevbook/hamur/commit/4a9eeb7f6f0045034697bf3f90e821585ea0acc9))
+- **@hamur/adapter-preact**: Type Link's event handlers when to is not a literal - in [#447](https://github.com/productdevbook/hamur/pull/447) ([15782e9](https://github.com/productdevbook/hamur/commit/15782e9ebd32ac9a6758e5a07c1c17642c7a0599))
+- **@hamur/adapter-vue**: Keep a Vue component's state when an update re-runs it unchanged - in [#408](https://github.com/productdevbook/hamur/pull/408) ([eac1f59](https://github.com/productdevbook/hamur/commit/eac1f59d96b3dfd181ac4683a907f1553ceecea1))
+- **@hamur/image**: List the qualities an Img or Picture uses in the Vercel images.qualities - in [#430](https://github.com/productdevbook/hamur/pull/430) ([4f89908](https://github.com/productdevbook/hamur/commit/4f89908f8247d0e117256ba11ea0357935e57f94))
+
+### 🏎 Performance
+
+- **hamur**:
+  - Load the navigation code at its first use - in [#448](https://github.com/productdevbook/hamur/pull/448) ([d734297](https://github.com/productdevbook/hamur/commit/d734297b0ec7529ecc62a7462825ec408ce7242f))
+  - Preload what a document's start runs, and fetch the chunk graph at first need - in [#419](https://github.com/productdevbook/hamur/pull/419) ([bca09f2](https://github.com/productdevbook/hamur/commit/bca09f294ec29d92e53e04a3ff0b61bfd6e17096))
+  - Request the client's scripts at low priority so the first paint goes first - in [#439](https://github.com/productdevbook/hamur/pull/439) ([ed5e56a](https://github.com/productdevbook/hamur/commit/ed5e56a830183e4a3a268630b92e2ca345650099))
+  - Run a client plugin on an island page only when an island can read it - in [#410](https://github.com/productdevbook/hamur/pull/410) ([0643766](https://github.com/productdevbook/hamur/commit/064376691b1260d3a93b749a24a92cc1325eee85))
+
+### 💅 Refactors
+
+- **hamur**:
+  - Drop the list of texts from diagnostic rows and reject a text where a row has a message - in [#425](https://github.com/productdevbook/hamur/pull/425) ([dc12c50](https://github.com/productdevbook/hamur/commit/dc12c502f067bee2654191afd969cd15773e81c4))
+  - Give every build diagnostic one message - in [#424](https://github.com/productdevbook/hamur/pull/424) ([78eee0f](https://github.com/productdevbook/hamur/commit/78eee0fc713e607daebce8ff9e830f66ab40db1f))
+  - Give the module and package diagnostics one message each - in [#423](https://github.com/productdevbook/hamur/pull/423) ([544a1a8](https://github.com/productdevbook/hamur/commit/544a1a8cd326479867e918f543ba14285cd5b3ae))
+  - Give every config diagnostic one message - in [#422](https://github.com/productdevbook/hamur/pull/422) ([4620dc3](https://github.com/productdevbook/hamur/commit/4620dc30dbc39e3d338d72fa1efb4d9ca6790c5d))
+  - Move the Markdown runtime diagnostics to per-code constants and finish most build rows - in [#417](https://github.com/productdevbook/hamur/pull/417) ([ed7cc99](https://github.com/productdevbook/hamur/commit/ed7cc990fd558430c94c949bed033e5a0a654927))
+  - Move the adapter diagnostics to per-code text constants - in [#418](https://github.com/productdevbook/hamur/pull/418) ([5a998a4](https://github.com/productdevbook/hamur/commit/5a998a4e5cea7e57e917124b502edc16797bc0cb))
+  - Move the remaining runtime server diagnostics to per-code text constants - in [#415](https://github.com/productdevbook/hamur/pull/415) ([a1a8ba6](https://github.com/productdevbook/hamur/commit/a1a8ba680e32c4f763359af13fb4e5f769487193))
+  - Give the runtime rows of the server diagnostics per-code text constants - in [#413](https://github.com/productdevbook/hamur/pull/413) ([5cf4f12](https://github.com/productdevbook/hamur/commit/5cf4f12c061c4aea7eec136a9d0f37b1ab8c6fb5))
+  - Give runtime diagnostics per-code text constants and move the client block to them - in [#405](https://github.com/productdevbook/hamur/pull/405) ([f60e9d9](https://github.com/productdevbook/hamur/commit/f60e9d9698dfe178483855a56949dd3ee1fff843))
+
+##### [View changes on GitHub](https://github.com/productdevbook/hamur/compare/v0.0.7...v0.0.8)
+
 ## 0.0.7 (2026-12-13)
 
 <details>
