@@ -6,6 +6,7 @@ import { isHandlerReference, serverFunctionStub } from "./server-function.ts"
 import { defineHandler } from "../runtime/function.ts"
 import { createError, isHamurError, toHamurError } from "./error.ts"
 import { redirect } from "./redirect.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { FetchError } from "../shared/fetch.ts"
 import { markNetworkError, setOfflineRetry } from "./online.ts"
 import * as offlineRetry from "./offline-retry.ts"
@@ -750,8 +751,8 @@ describe("keys from the handler", () => {
     expect(urls).toEqual([`/_hamur/fn/0123456789abcdef/${asyncDataKey(getPost, { id: 1 }).split(":")[2]}.json`])
   })
 
-  test("an input the serializer refuses throws its TypeError at the call", () => {
-    expect(() => asyncDataKey(getPost, new File(["x"], "x.txt") as never)).toThrow(TypeError)
+  test("an input the serializer refuses throws its coded error at the call", () => {
+    expect(() => asyncDataKey(getPost, new File(["x"], "x.txt") as never)).toThrow(DiagnosticError)
     expect(() => asyncDataKey(getPost, (() => 1) as never)).toThrow("Cannot serialize a function at input")
   })
 

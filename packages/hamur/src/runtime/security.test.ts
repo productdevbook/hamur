@@ -14,7 +14,7 @@ import { eventHandler } from "../server/handler.ts"
 import { getQuery, sendRedirect } from "../server/utils.ts"
 import { resolveRuntimeConfig } from "./config.ts"
 import { setEnvValues } from "./env.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
 import { createAppHandler, type AppHandlerOptions, type LazyRoute } from "./handler.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
 
@@ -175,7 +175,7 @@ test("redirect targets: paths stay on this origin, http(s) URLs are kept, other 
     "data:text/html,x",
     "vbscript:x",
   ]) {
-    expect(() => redirectTarget(to)).toThrow(TypeError)
+    expect(() => redirectTarget(to)).toThrow(DiagnosticError)
   }
 })
 

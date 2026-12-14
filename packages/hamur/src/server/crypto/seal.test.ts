@@ -7,6 +7,7 @@ import { createEvent } from "../event.ts"
 import { openBytes, seal as sealSession, unseal as unsealSession, useSession } from "../session.ts"
 import { HAMUR_W2008 } from "../../shared/diagnostics/server/HAMUR_W2008.ts"
 import { APP_KEY_NOT_SET, configureAppKey, parseAppKey } from "./app-key.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { seal, sealFor, unseal, unsealFor } from "./seal.ts"
 
 const password = "a-seal-password-of-at-least-32-chars"
@@ -200,7 +201,7 @@ describe("seal and unseal", () => {
       )
     }
     await expect(seal({ user: { save() {} } }, { password })).rejects.toThrow(
-      new TypeError("Cannot serialize a function at value.user.save"),
+      new DiagnosticError("HAMUR_E2622", "Cannot serialize a function at value.user.save"),
     )
   })
 

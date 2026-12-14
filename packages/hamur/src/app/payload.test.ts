@@ -4,7 +4,7 @@ import { createHead } from "./head.ts"
 import { createState } from "./state.ts"
 import { definePayloadReducer, definePayloadReviver, payloadTypesOf, warnMissingReviver } from "./payload.ts"
 import { parse, setTransport, stringify } from "../shared/serialize.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
 const appContext = (): AppContext =>
   createAppContext({ state: createState(), config: { public: {} }, head: createHead() })
@@ -49,9 +49,9 @@ test("a name registered twice, or already in #hamur/transport, throws; a bad nam
     diagnostic("HAMUR_E3047", 'payload type "Decimal" is already registered'),
   )
   expect(() => definePayloadReducer(app, "x y", () => false)).toThrow(
-    new TypeError('payload type name "x y" must match /^[A-Za-z_$][\\w$]*$/'),
+    new DiagnosticError("HAMUR_E2620", 'payload type name "x y" must match /^[A-Za-z_$][\\w$]*$/'),
   )
-  expect(() => definePayloadReviver(app, "__proto__!", (data) => data)).toThrow(TypeError)
+  expect(() => definePayloadReviver(app, "__proto__!", (data) => data)).toThrow(DiagnosticError)
 })
 
 test("a payload type registered without a function fails with its code", () => {
