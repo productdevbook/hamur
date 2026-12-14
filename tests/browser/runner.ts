@@ -567,6 +567,7 @@ export class Page {
   /** The id of the element the app renders into (config `app.rootId`). */
   rootId = "__hamur"
   private loads = 0
+  private inFlight = new Set<string>()
   private listeners: Array<() => void>
 
   constructor(
@@ -593,11 +594,14 @@ export class Page {
         this.console.push({ level: entry.level, text: entry.text, url: entry.url })
       }),
       session.on("Network.requestWillBeSent", (params) => {
+        this.inFlight.add(params.requestId)
         this.requests.push(params.request.url)
         if (params.type === "Document") this.documents.push(params.request.url)
         if (/\/_bun\/client\/[^?#]*\.js(?:[?#]|$)/.test(params.request.url)) this.clientScripts.push(params.request.url)
       }),
+      session.on("Network.loadingFinished", (params) => void this.inFlight.delete(params.requestId)),
       session.on("Network.loadingFailed", (params) => {
+        this.inFlight.delete(params.requestId)
         if (String(params.errorText).includes("ERR_NETWORK_CHANGED")) recordNetworkChange()
       }),
       session.on("Page.loadEventFired", () => void this.loads++),
@@ -732,6 +736,26 @@ export class Page {
       },
       Boolean,
       "the client to start",
+    )
+  }
+
+  /**
+   * Waits until two idle periods of the page in a row pass with no request sent or in flight, so its idle work (the
+   * payload list, visible links' prefetches) is done; the second period covers idle work the first one queued. A
+   * request that never ends, such as an EventSource, keeps it waiting.
+   */
+  async waitForQuiet(timeout = WAIT): Promise<void> {
+    let quiet = 0
+    await this.waitFor(
+      async () => {
+        const sent = this.requests.length
+        await this.evaluate(`new Promise((resolve) => requestIdleCallback(() => resolve()))`)
+        quiet = this.inFlight.size === 0 && this.requests.length === sent ? quiet + 1 : 0
+        return quiet
+      },
+      (rounds) => rounds >= 2,
+      "two idle periods of the page with no request sent or in flight",
+      timeout,
     )
   }
 

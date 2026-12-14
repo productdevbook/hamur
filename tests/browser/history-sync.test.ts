@@ -9,6 +9,7 @@ browserDescribe("history.pushState and replaceState keep useRoute() in step", ()
       async (page) => {
         await page.goto("/app-info")
         await page.waitForText("Full path: /app-info")
+        await page.waitForQuiet()
         const requests = page.requests.length
         const key = await page.evaluate<string>(`history.state.hamurKey`)
         await page.evaluate(`history.replaceState({ mine: 1 }, "", "?page=2")`)
