@@ -277,8 +277,12 @@ function componentAt(masked: string): { open: number; close: number; body: numbe
   return body ? { open, close, body: close + body[0].length } : undefined
 }
 
-/** The edits that make the component read its props with `useData()`: `({ post }: Props)` becomes `const { post } = useData<Props>();`. */
-function propsToData(source: string, masked: string): { edits: Edit[]; data: boolean } | string {
+/** The edits that make the component read its props where `read` says: `({ post }: Props)` becomes the statements `read` writes for `{ post }` and `Props`. */
+function propsToData(
+  source: string,
+  masked: string,
+  read: (pattern: string, type: string | undefined) => string[],
+): { edits: Edit[]; data: boolean } | string {
   const component = componentAt(masked)
   if (!component) return "the page component is not a function declaration; read its props with `useData()` by hand"
   const { open, close, body } = component
@@ -304,14 +308,16 @@ function propsToData(source: string, masked: string): { edits: Edit[]; data: boo
       {
         start: body + 1,
         end: body + 1,
-        text: `\n${indent[1]}const ${source.slice(start, patternEnd)} = useData${typed ? `<${type}>` : ""}();`,
+        text: read(source.slice(start, patternEnd), typed ? type : undefined)
+          .map((line) => `\n${indent[1]}${line}`)
+          .join(""),
       },
     ],
     data: true,
   }
 }
 
-/** `getServerSideProps` becomes a `GET` handler of `server/`, a `<page>.load.ts` that calls it, and the page reads its props with `useData()`. */
+/** `getServerSideProps` becomes a `GET` handler of `server/`. A page that only shows props calls it with `useAsyncData`; one that returns `notFound` or `redirect` gets a `<page>.load.ts` that calls it and reads its props with `useData()`. */
 function serverSideProps(file: SourceFile): FixResult {
   const { source, masked, path } = file
   const at = exportsOf(masked).find((entry) => entry.name === "getServerSideProps")?.at ?? 0
@@ -376,7 +382,16 @@ function serverSideProps(file: SourceFile): FixResult {
     local.push(rewritten.edit)
     if (rewritten.needs) needs.add(rewritten.needs)
   }
-  const component = propsToData(source, masked)
+  const plain = needs.size === 0 && !used(masked, "data") && !used(masked, "error")
+  const component = propsToData(source, masked, (pattern, type) =>
+    plain
+      ? [
+          `const { data, error } = useAsyncData(${handler}, { params: useRoute().params, query: useRoute().search });`,
+          "if (error) throw error;",
+          `const ${pattern}${type === undefined ? "" : `: ${type}`} = data!;`,
+        ]
+      : [`const ${pattern} = useData${type === undefined ? "" : `<${type}>`}();`],
+  )
   if (typeof component === "string") return leave(component)
   const removed = wholeLines(source, at, declaration.end)
   if (removed.end > declaration.end && /^[ \t]*\r?\n/.test(source.slice(removed.end)))
@@ -402,10 +417,18 @@ function serverSideProps(file: SourceFile): FixResult {
   return {
     edits,
     left: [],
-    imports: component.data ? [{ from: REACT, name: "useData" }] : [],
+    imports: !component.data
+      ? []
+      : plain
+        ? [
+            { from: REACT, name: "useAsyncData" },
+            { from: REACT, name: "useRoute" },
+            { from: "#server", name: handler },
+          ]
+        : [{ from: REACT, name: "useData" }],
     unused,
     files: [
-      { path: `app/pages/${page}.load.ts`, text: loadText },
+      ...(plain ? [] : [{ path: `app/pages/${page}.load.ts`, text: loadText }]),
       { path: serverPath, text: serverText, door: [handler] },
     ],
   }
@@ -861,16 +884,16 @@ export const next: MigrationSource = {
     ...exported([
       {
         name: "getServerSideProps",
-        hamur: `${code("load")} (${code("x.load.ts")}) calling a ${code("GET")} handler`,
+        hamur: `${code("useAsyncData(handler, input)")} in the page`,
         status: "manual",
-        note: "the handler gets `{ params, query }`; `{ notFound: true }` and `{ redirect }` become `createError` and `redirect`",
+        note: "the handler gets `{ params, query }` and the page calls it with `useAsyncData`; `{ notFound: true }` and `{ redirect }` become `createError` and `redirect`, and a function that returns one keeps a `load` (`x.load.ts`) that calls the handler",
         transform: "serverSideProps",
       },
       {
         name: "async default",
-        hamur: `${code("load")} (${code("x.load.ts")})`,
+        hamur: `${code("useAsyncData(handler, input)")} in the page`,
         status: "manual",
-        note: "an async Server Component reads its data in a `load`, and renders what `useData()` returns",
+        note: "move the data read into a handler in `server/` and call it in the page with `useAsyncData`, with no `load`; only a component that calls `notFound()` or `redirect()`, or otherwise decides the response from its data, reads it in a `load` (`x.load.ts`) that calls the handler",
         files: /^(?:src\/)?app\/(?:.+\/)?(?:page|layout)\.[jt]sx?$|^app\/pages\/.+\.[jt]sx$/,
       },
       {
@@ -897,12 +920,18 @@ export const next: MigrationSource = {
         status: "manual",
         note: "beside `entries`, in the page's `x.load.ts`",
       },
-      ...["metadata", "generateMetadata"].map((name) => ({
-        name,
-        hamur: `${code("head")} (${code("x.load.ts")})`,
-        status: "manual" as const,
-        note: "a `head` beside `load` returns the page's head; Open Graph and Twitter tags go under `seo`",
-      })),
+      {
+        name: "metadata",
+        hamur: importedFrom("useHead", REACT),
+        status: "manual",
+        note: "a static `metadata` is `useHead` in the page; a root layout's is `app.head`, and `useSeoMeta` writes Open Graph and Twitter tags",
+      },
+      {
+        name: "generateMetadata",
+        hamur: importedFrom("useHead", REACT),
+        status: "manual",
+        note: "`useHead` in the page with the data of its `useAsyncData`; only a page that has a `load` returns it from a `head` beside the `load`",
+      },
       {
         name: "revalidate",
         hamur: code("isr"),
