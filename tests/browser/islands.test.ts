@@ -737,7 +737,7 @@ for (const [host, first, second] of [
             ),
           ).toBe("visible")
           expect(await page.evaluate<boolean>(`document.getElementById("react-counter") === null`)).toBe(true)
-          await page.evaluate(`document.querySelector('[library="react"]').scrollIntoView({ block: "center" })`)
+          await page.evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`)
           await page.waitFor(
             () =>
               page.evaluate<string | null>(
