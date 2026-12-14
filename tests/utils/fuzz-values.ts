@@ -105,7 +105,7 @@ function children(value: object): unknown[] {
 
 /**
  * Walks `value` as a tree, every shared value as often as it is reached: throws on a kind outside `kinds`, a cycle,
- * more than `maxDepth` levels or more than `maxSize` values. Each object, array or other object value is a level.
+ * more than `maxDepth` levels or more than `maxSize` values, an array's holes counted. Each object, array or other object value is a level.
  */
 export function walkTree(value: unknown, kinds: ReadonlySet<string>, maxDepth: number, maxSize: number): void {
   const open = new Set<object>()
@@ -118,6 +118,10 @@ export function walkTree(value: unknown, kinds: ReadonlySet<string>, maxDepth: n
     if (depth + 1 > maxDepth) throw new Error(`a value deeper than ${maxDepth}`)
     if (open.has(item)) throw new Error("a cycle")
     open.add(item)
+    if (Array.isArray(item)) {
+      const holes = item.length - Object.keys(item).filter((key) => String(Number(key)) === key).length
+      if ((size += holes) > maxSize) throw new Error(`an array of length ${item.length}`)
+    }
     for (const child of children(item)) visit(child, depth + 1)
     open.delete(item)
   }
