@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2445 } from "../shared/diagnostics/server/HAMUR_E2445.ts"
 /** An element `rewriteHTML` hands to a handler: the part of the runtime's `HTMLRewriter` element that every runtime that has one shares. */
 export interface RewriterElement {
   readonly tagName: string
@@ -39,8 +41,7 @@ interface RuntimeRewriter {
 /** Streams `response` through the runtime's `HTMLRewriter`, one `on(selector, handler)` per entry; bun and cloudflare only, which the build checks. */
 export function rewriteHTML(response: Response, handlers: Record<string, HTMLRewriterElementHandler>): Response {
   const Rewriter = (globalThis as { HTMLRewriter?: new () => RuntimeRewriter }).HTMLRewriter
-  if (!Rewriter)
-    throw new Error("rewriteHTML needs HTMLRewriter, which this runtime does not have (bun or cloudflare preset)")
+  if (!Rewriter) throw new DiagnosticError(HAMUR_E2445, {})
   let rewriter = new Rewriter()
   for (const [selector, handler] of Object.entries(handlers)) rewriter = rewriter.on(selector, handler)
   return rewriter.transform(response)

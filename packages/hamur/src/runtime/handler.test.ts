@@ -4393,7 +4393,9 @@ test('a route-rule cache hit adds cache;desc="hit", a route\'s own Server-Timing
       serverRoute("own", "/api/own", () => new Response("x", { headers: { "server-timing": "edge;dur=1" } })),
       serverRoute("app", "/api/app", (event) => {
         setServerTiming(event, "db", 3.14159, 'users "x"')
-        expect(() => setServerTiming(event, "bad name", 1)).toThrow(TypeError)
+        expect(() => setServerTiming(event, "bad name", 1)).toThrow(
+          diagnostic("HAMUR_E2422", 'setServerTiming: name must match /^[A-Za-z0-9_-]{1,32}$/ (got "bad name")'),
+        )
         for (let i = 0; i < 25; i++) setServerTiming(event, `n${i}`, i)
         return "ok"
       }),

@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2446 } from "../shared/diagnostics/server/HAMUR_E2446.ts"
 import { createRouter, parsePattern, splitPath } from "../router/index.ts"
 import { stripBase } from "../shared/url.ts"
 import { toEventHandler, type EventHandler } from "./handler.ts"
@@ -131,7 +133,9 @@ export function checkHandlerRoute(route: LazyServerRoute, input: unknown): void 
   if (!named) return
   const missing = routeParams(route.path).find((param) => !named.includes(param))
   if (missing !== undefined)
-    throw new TypeError(
-      `${route.fn.name}: route ${JSON.stringify(route.path)} has parameter ${JSON.stringify(missing)}, which input does not declare`,
-    )
+    throw new DiagnosticError(HAMUR_E2446, {
+      fn: route.fn.name,
+      path: JSON.stringify(route.path),
+      param: JSON.stringify(missing),
+    })
 }

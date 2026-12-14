@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2441 } from "../shared/diagnostics/server/HAMUR_E2441.ts"
+import { HAMUR_E2442 } from "../shared/diagnostics/server/HAMUR_E2442.ts"
 import { applyCacheInvalidation, setCacheBroadcast, type CacheInvalidation } from "./cache.ts"
 import { reportError, useLogger } from "./event.ts"
 import { MAX_MEMBERS, presenceReady, receivePresence, setPresenceRelay, type PresenceMember } from "./presence.ts"
@@ -34,6 +37,16 @@ export interface Pubsub {
   close(): void
 }
 
+/** The codes `applyCacheInvalidation` throws for a tag, mode or path another instance sent malformed. */
+const MALFORMED_CALL: ReadonlySet<string> = new Set([
+  "HAMUR_E2390",
+  "HAMUR_E2391",
+  "HAMUR_E2392",
+  "HAMUR_E2393",
+  "HAMUR_E2407",
+  "HAMUR_E2458",
+])
+
 /** The first retry after a lost connection; each next one waits twice as long, up to `MAX_RETRY`. */
 const FIRST_RETRY = 100
 const MAX_RETRY = 5000
@@ -49,11 +62,9 @@ const utf8 = new TextEncoder()
 /** The URL `server.pubsub` connects to, `url` else `REDIS_URL`; neither set fails the start. */
 export function pubsubUrl(config: { url?: string }, env: Record<string, string | undefined>): string {
   const url = config.url ?? env.REDIS_URL
-  if (!url) throw new Error("server.pubsub needs url or REDIS_URL")
+  if (!url) throw new DiagnosticError(HAMUR_E2441, {})
   if (!isRedisUrl(url))
-    throw new Error(
-      `${config.url === undefined ? "REDIS_URL" : "server.pubsub.url"} must be a redis:// or rediss:// URL`,
-    )
+    throw new DiagnosticError(HAMUR_E2442, { source: config.url === undefined ? "REDIS_URL" : "server.pubsub.url" })
   return url
 }
 
@@ -157,7 +168,8 @@ export function startPubsub(options: PubsubOptions): Pubsub {
       try {
         await applyCacheInvalidation(call, args)
       } catch (error) {
-        if (error instanceof TypeError) dropped(channel)
+        if (error instanceof TypeError || (error instanceof DiagnosticError && MALFORMED_CALL.has(error.code)))
+          dropped(channel)
         else await reportError(undefined, error, "cache", { handled: false })
       }
       return

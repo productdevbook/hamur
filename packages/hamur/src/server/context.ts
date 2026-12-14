@@ -1,3 +1,8 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2427 } from "../shared/diagnostics/server/HAMUR_E2427.ts"
+import { HAMUR_E2455 } from "../shared/diagnostics/server/HAMUR_E2455.ts"
+import { HAMUR_E2428 } from "../shared/diagnostics/server/HAMUR_E2428.ts"
+import { HAMUR_E2429 } from "../shared/diagnostics/server/HAMUR_E2429.ts"
 import type { HamurEvent } from "./event.ts"
 import type { CallIdentity } from "./identity.ts"
 import type { AsyncContext, TraceState } from "./telemetry/trace.ts"
@@ -23,13 +28,6 @@ export interface RequestStore {
 
 /** Why a handler runs without the request context: switched off, or its runtime has no `AsyncLocalStorage`. */
 export type NoContextReason = "off" | "missing"
-
-const OUTSIDE = "useEvent() was called outside a request"
-const MESSAGES: Record<NoContextReason, string> = {
-  off: "useEvent() needs the request context; set server.asyncContext: true in hamur.config.ts",
-  missing:
-    "useEvent() needs AsyncLocalStorage, which this runtime does not provide; on cloudflare add the nodejs_compat compatibility flag",
-}
 
 let context: AsyncContext<RequestStore> | undefined
 let fallback: NoContextReason | undefined
@@ -74,7 +72,9 @@ export function useEvent(): HamurEvent {
   const store = context?.getStore()
   if (store?.event) return store.event
   if (store?.task !== undefined)
-    throw new Error(`useEvent() was called in task ${JSON.stringify(store.task)}, which runs outside a request`)
+    throw new DiagnosticError(HAMUR_E2455, { call: "useEvent()", task: JSON.stringify(store.task) })
   const reason = store?.reason ?? (context ? undefined : fallback)
-  throw new Error(reason ? MESSAGES[reason] : OUTSIDE)
+  if (reason === "off") throw new DiagnosticError(HAMUR_E2428, { call: "useEvent()" })
+  if (reason === "missing") throw new DiagnosticError(HAMUR_E2429, { call: "useEvent()" })
+  throw new DiagnosticError(HAMUR_E2427, { call: "useEvent()" })
 }

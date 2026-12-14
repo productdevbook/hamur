@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2405 } from "../shared/diagnostics/server/HAMUR_E2405.ts"
+import { HAMUR_E2406 } from "../shared/diagnostics/server/HAMUR_E2406.ts"
 import {
   bodyBytes,
   cacheFork,
@@ -55,7 +58,7 @@ function entriesOf({
 function namesOf(value: unknown, field: string, check: (name: string) => string): string[] {
   if (value === undefined) return []
   if (!Array.isArray(value) || !value.every((item) => typeof item === "string"))
-    throw new TypeError(`${OWNER} ${field} must be an array of strings (got ${shown(value)})`)
+    throw new DiagnosticError(HAMUR_E2405, { owner: OWNER, field, got: shown(value) })
   return value.map(check)
 }
 
@@ -91,7 +94,7 @@ export async function cacheFetch({
   state,
 }: FetchCacheCall): Promise<BufferedAnswer | Response> {
   if (typeof options !== "object" || options === null)
-    throw new TypeError(`${OWNER} must be false or an object of cache options (got ${shown(options)})`)
+    throw new DiagnosticError(HAMUR_E2406, { owner: OWNER, got: shown(options) })
   const varies = [...new Set(namesOf(options.varies, "varies", (name) => name.toLowerCase()))].sort()
   const tags = namesOf(options.tags, "tags", (tag) => checkCacheTag(tag, false))
   for (const name of CREDENTIALS) if (headers.has(name) && !varies.includes(name)) throw sharedCredential(name)

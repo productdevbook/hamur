@@ -664,7 +664,7 @@ test("revalidatePath drops a concrete path for every query, a page by its patter
   expect(renders.count).toBe(23)
 
   await expect(revalidatePath("/blog/[id]", "page")).rejects.toThrow(
-    'revalidatePath("/blog/[id]", "page"): no page has that pattern',
+    diagnostic("HAMUR_E2392", 'revalidatePath("/blog/[id]", "page"): no page has that pattern'),
   )
 })
 
