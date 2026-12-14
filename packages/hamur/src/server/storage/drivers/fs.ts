@@ -37,6 +37,10 @@ const DEBOUNCE_MS = 50
 const ABSENT = "-"
 const KNOWN_TTL_MS = 10_000
 
+/** On Windows, `new URL(path, import.meta.url).pathname` gives `/C:/dir`, which `resolve` would read as `dir` of the current drive's `C:` folder. */
+export const driveBase = (base: string, platform: NodeJS.Platform = process.platform): string =>
+  platform === "win32" && /^\/[A-Za-z]:[\\/]/.test(base) ? base.slice(1) : base
+
 const digest = (bytes: Uint8Array) => createHash("sha1").update(bytes).digest("base64")
 
 const exists = (file: string) =>
@@ -65,7 +69,7 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
   const { readOnly = false, noClear = false, ignore = [] } = options
   if (!Array.isArray(ignore) || ignore.some((pattern) => typeof pattern !== "string"))
     throw new DiagnosticError(HAMUR_E2173, { driver: "fs", option: '"ignore"', kind: "a list of glob patterns" })
-  const base = resolve(options.base)
+  const base = resolve(driveBase(options.base))
   const dirMode = internals.private ? 0o700 : undefined
   const fileMode = internals.private ? 0o600 : undefined
   const ignored = ignoreMatcher(ignore)

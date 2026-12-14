@@ -1,7 +1,8 @@
 import { afterAll, expect, test } from "bun:test"
-import { cp, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { replaceFile } from "../packages/hamur/src/dev/replace-file.ts"
 import { freePort, linkPackages } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { cliEnv } from "./utils/cli-env.ts"
@@ -75,8 +76,9 @@ test("every file saved while the client bundles reaches the bundle, with no late
   await clientBundle(base, "three first")
 
   const save = async (name: string) => {
-    await writeFile(join(root!, "saved", name), source(name, "edited"))
-    await rename(join(root!, "saved", name), join(root!, `app/utils/${name}.ts`))
+    const contents = source(name, "edited")
+    await writeFile(join(root!, "saved", name), contents)
+    await replaceFile(join(root!, "saved", name), join(root!, `app/utils/${name}.ts`), contents)
   }
   await save("slow")
   await printed("bundling")

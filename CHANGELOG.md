@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.0.9 (2026-12-14)
+
+<details>
+<summary>Packages (17)</summary>
+
+| Package              | Version |
+| -------------------- | ------- |
+| hamur                | 0.0.9   |
+| @hamur/adapter-vue   | 0.0.9   |
+| @hamur/auth          | 0.0.9   |
+| @hamur/blob          | 0.0.9   |
+| @hamur/content       | 0.0.9   |
+| @hamur/db            | 0.0.9   |
+| @hamur/devtools      | 0.0.9   |
+| @hamur/i18n          | 0.0.9   |
+| @hamur/image         | 0.0.9   |
+| @hamur/mail          | 0.0.9   |
+| @hamur/notifications | 0.0.9   |
+| @hamur/og-image      | 0.0.9   |
+| @hamur/pwa           | 0.0.9   |
+| @hamur/seo           | 0.0.9   |
+| @hamur/starters      | 0.0.9   |
+| @hamur/test-utils    | 0.0.9   |
+| create-hamur         | 0.0.9   |
+
+</details>
+
+Unchanged, and still the versions to install with it: @hamur/adapter-angular 0.0.7, @hamur/adapter-html 0.0.8, @hamur/adapter-preact 0.0.7, @hamur/adapter-qwik 0.0.7, @hamur/adapter-react 0.0.7, @hamur/adapter-solid 0.0.8, @hamur/adapter-svelte 0.0.8, @hamur/alpine 0.0.6, @hamur/css 0.0.7, @hamur/fonts 0.0.7, @hamur/fumadocs 0.0.5, @hamur/icon 0.0.7, @hamur/scripts 0.0.7, @hamur/tailwind 0.0.6, @hamur/vite-compat 0.0.7.
+
+### 🐞 Bug Fixes
+
+- **hamur**:
+  - Replace files Windows holds open, and read a drive path from a URL - in [#473](https://github.com/productdevbook/hamur/pull/473) ([c747443](https://github.com/productdevbook/hamur/commit/c747443ed85aad617d0a886800354fe7252e116c))
+  - Bound a handler call's input, and fuzz its decoders - in [#470](https://github.com/productdevbook/hamur/pull/470) ([6d52044](https://github.com/productdevbook/hamur/commit/6d520449fc7fcb826722dc2452dba64e046d220c))
+- **@hamur/adapter-vue**: Import a file on another Windows drive by its absolute path - in [#472](https://github.com/productdevbook/hamur/pull/472) ([657635e](https://github.com/productdevbook/hamur/commit/657635ec344a3da6c0c98e96b6d3348848782283))
+
+### 🏎 Performance
+
+- **hamur**:
+  - Load the diagnostics table without a module per code, and publish one file per block - in [#475](https://github.com/productdevbook/hamur/pull/475) ([4580174](https://github.com/productdevbook/hamur/commit/4580174ba52efb61616835e2a1580b7b5c5a7cbb))
+  - Build the navigator's navigation-only parts in the engine chunk - in [#471](https://github.com/productdevbook/hamur/pull/471) ([d4ee759](https://github.com/productdevbook/hamur/commit/d4ee7594a231ba4b95b75a84bb5789b3a3532582))
+  - Load server function calls, event streams and live queries only where a page uses them - in [#468](https://github.com/productdevbook/hamur/pull/468) ([f06cc7f](https://github.com/productdevbook/hamur/commit/f06cc7f244e884fd9ca035a1860a8d820bd0b902))
+
+##### [View changes on GitHub](https://github.com/productdevbook/hamur/compare/v0.0.8...v0.0.9)
+
 ## 0.0.8 (2026-12-14)
 
 <details>

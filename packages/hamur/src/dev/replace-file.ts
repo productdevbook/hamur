@@ -2,7 +2,7 @@ import { renameSync, rmSync, writeFileSync } from "node:fs"
 
 export interface ReplaceIo {
   rename(from: string, to: string): void
-  write(file: string, contents: string): void
+  write(file: string, contents: string | Uint8Array): void
   remove(file: string): void
   wait(ms: number): Promise<void>
 }
@@ -24,7 +24,7 @@ const RETRY_MS = [5, 10, 20, 40]
 export async function replaceFile(
   from: string,
   to: string,
-  contents: string,
+  contents: string | Uint8Array,
   platform: NodeJS.Platform = process.platform,
   io: ReplaceIo = FILE_IO,
 ): Promise<void> {

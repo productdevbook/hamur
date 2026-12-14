@@ -1,6 +1,6 @@
 import { isUiFolder } from "../../scripts/lib/source.ts"
 import { publishedModules } from "../../scripts/published.ts"
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, sep } from "node:path"
 import { build } from "../../packages/hamur/src/build/build.ts"
@@ -10,6 +10,7 @@ import type { HamurConfig } from "../../packages/hamur/src/config/types.ts"
 import { getPreset } from "../../packages/hamur/src/presets/index.ts"
 import { stopProcess, track, trackDirectory } from "./processes.ts"
 import { link, linkOnce } from "./links.ts"
+import { removeDirectory } from "./remove.ts"
 import { freePort, startOnFreePort } from "./ports.ts"
 import { invokeLambda } from "./lambda.ts"
 import { serveWorkerd } from "./workerd.ts"
@@ -135,7 +136,7 @@ export async function createApp(
     await write(`node_modules/@hamur/adapter-fake/${file}`, content)
   await link(join(import.meta.dir, "../../packages/hamur"), join(root, "node_modules/hamur"))
   for (const [file, content] of Object.entries(files)) await write(file, content)
-  return { root, write, cleanup: () => rm(root, { recursive: true, force: true }) }
+  return { root, write, cleanup: () => removeDirectory(root) }
 }
 
 /** Files below `dir` (relative, `/`-separated) with a dot-segment outside `.well-known/`: what is kept out of every public output. */
@@ -317,11 +318,11 @@ export async function buildFixture(name: string, options: FixtureOptions = {}): 
       json: async (path) => (await fetch(path)).json(),
       close: async () => {
         await served?.stop()
-        await rm(root, { recursive: true, force: true })
+        await removeDirectory(root)
       },
     }
   } catch (error) {
-    await rm(root, { recursive: true, force: true })
+    await removeDirectory(root)
     throw error
   }
 }

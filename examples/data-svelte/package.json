@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@hamur/adapter-svelte": "^0.0.8",
-    "hamur": "^0.0.8"
+    "hamur": "^0.0.9"
   },
   "devDependencies": {
     "@tanstack/svelte-query": "^6.4.7",

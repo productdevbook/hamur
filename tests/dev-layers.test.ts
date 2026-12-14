@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { replaceFile } from "../packages/hamur/src/dev/replace-file.ts"
 import { doorFiles, linkPackages, writeDoorFiles } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { cliEnv } from "./utils/cli-env.ts"
@@ -119,7 +120,7 @@ test("saving a page in a layer outside the app by write and rename updates the c
   await clientBundle(origin, "layer page 1")
   for (const text of ["layer page 2", "layer page 3"]) {
     await writeFile(`${file}.tmp`, layerPage(text))
-    await rename(`${file}.tmp`, file)
+    await replaceFile(`${file}.tmp`, file, layerPage(text))
     await clientBundle(origin, text)
     expect(await (await fetch(`${origin}/from-layer`, { headers: { accept: "text/html" } })).text()).toContain(text)
   }
