@@ -2208,7 +2208,7 @@ test("hamur info prints a listed @hamur/* package out of step with hamur under W
 
 describe("hamur module add and hamur module search", () => {
   const dirs: string[] = []
-  const core = pkg.hamur.templateVersions["@hamur/i18n"].slice(1)
+  const range = pkg.hamur.templateVersions["@hamur/i18n"]
   let fakes: string
   let logs = 0
   let registry: ReturnType<typeof Bun.serve> | undefined
@@ -2217,8 +2217,8 @@ describe("hamur module add and hamur module search", () => {
   beforeAll(async () => {
     fakes = await mkdtemp(join(tmpdir(), "hamur-fake-pm-"))
     const script =
-      '#!/bin/sh\necho "$(pwd -P) $*" >> "$FAKE_LOG"\nawk \'{ print } /"dependencies": [{]/ { print "    \\"@hamur/i18n\\": \\"^' +
-      core +
+      '#!/bin/sh\necho "$(pwd -P) $*" >> "$FAKE_LOG"\nawk \'{ print } /"dependencies": [{]/ { print "    \\"@hamur/i18n\\": \\"' +
+      range +
       '\\"," }\' package.json > package.json.tmp && mv package.json.tmp package.json\nexit "${FAKE_EXIT:-0}"\n'
     await writeFile(join(fakes, "bun"), script, { mode: 0o755 })
     registry = Bun.serve({
@@ -2277,7 +2277,7 @@ describe("hamur module add and hamur module search", () => {
     expect(result.stdout).toContain('+import i18n from "@hamur/i18n"\n')
     expect(result.stdout).toContain('+export default defineConfig({ framework: "react", modules: [devtools, i18n] })\n')
     expect(result.stdout).toContain("--- package.json\n+++ package.json\n")
-    expect(result.stdout).toContain('+    "@hamur/i18n": "^' + core + '",\n')
+    expect(result.stdout).toContain('+    "@hamur/i18n": "' + range + '",\n')
     expect(await read(dir, "hamur.config.ts")).toBe(config)
     expect(await read(dir, "package.json")).toBe(manifest)
     expect(await Bun.file(log).exists()).toBe(false)
@@ -2293,7 +2293,7 @@ describe("hamur module add and hamur module search", () => {
     const listed =
       'import devtools from "@hamur/devtools"\nimport i18n from "@hamur/i18n"\nimport seo from "@hamur/seo"\n\nexport default defineConfig({ framework: "react", modules: [devtools, i18n, seo] })\n'
     expect(await read(dir, "hamur.config.ts")).toContain(listed)
-    expect(await read(dir, "package.json")).toContain('"@hamur/i18n": "^' + core + '"')
+    expect(await read(dir, "package.json")).toContain('"@hamur/i18n": "' + range + '"')
     const again = await hamur(["module", "add", "i18n", "@hamur/seo", "--no-install"], { cwd: dir, env: env() })
     expect(again.code, again.stderr).toBe(0)
     expect(again.stdout).toBe("@hamur/i18n is already in modules\n@hamur/seo is already in modules\n")
@@ -2389,8 +2389,8 @@ describe("hamur module add and hamur module search", () => {
     expect(result.code, result.stderr).toBe(0)
     expect(result.stdout).not.toContain("--- hamur.config.ts")
     expect(result.stdout).not.toContain("+import")
-    expect(result.stdout).toContain('+    "@hamur/vite-compat": "^')
-    expect(result.stdout).toContain('+    "@hamur/test-utils": "^')
+    expect(result.stdout).toContain(`+    "@hamur/vite-compat": "${pkg.hamur.templateVersions["@hamur/vite-compat"]}",`)
+    expect(result.stdout).toContain(`+    "@hamur/test-utils": "${pkg.hamur.templateVersions["@hamur/test-utils"]}",`)
     expect(result.stdout).toContain('import { mountSuspended } from "@hamur/test-utils/react"')
     expect(result.stdout).toContain('import { fromVite } from "@hamur/vite-compat"')
     expect(await read(dir, "hamur.config.ts")).toBe(config)
@@ -2403,7 +2403,7 @@ describe("hamur module add and hamur module search", () => {
     const result = await hamur(["module", "add", "test-utils", "--no-install"], { cwd: dir, env: env() })
     expect(result.code, result.stderr).toBe(0)
     const manifest = JSON.parse(await read(dir, "package.json")) as Record<string, Record<string, string>>
-    expect(manifest.devDependencies!["@hamur/test-utils"]).toStartWith("^")
+    expect(manifest.devDependencies!["@hamur/test-utils"]).toBe(pkg.hamur.templateVersions["@hamur/test-utils"])
     expect(manifest.dependencies!["@hamur/test-utils"]).toBeUndefined()
   })
 
@@ -2474,14 +2474,14 @@ describe("hamur module add and hamur module search", () => {
     expect(result.code, result.stderr).toBe(0)
     expect(result.stdout).toBe(
       "i18n  @hamur/i18n  " +
-        core +
+        range +
         "  Routing and messages for every library\n@acme/hamur-seo  1.0.0  Search things\n",
     )
     expect(requests).toEqual(["/-/v1/search?text=keywords:hamur-module+i18n&size=20"])
     const json = await hamur(["module", "search", "i18n", "--format", "json"], { cwd: dir, env: env() })
     expect(JSON.parse(json.stdout).result).toEqual({
       firstParty: [
-        { name: "i18n", package: "@hamur/i18n", version: core, description: "Routing and messages for every library" },
+        { name: "i18n", package: "@hamur/i18n", version: range, description: "Routing and messages for every library" },
       ],
       registry: [{ name: "@acme/hamur-seo", version: "1.0.0", description: "Search things" }],
     })
@@ -2499,7 +2499,7 @@ describe("hamur module add and hamur module search", () => {
     expect(result.code).toBe(0)
     expect(result.stdout).toBe(
       "i18n  @hamur/i18n  " +
-        core +
+        range +
         "  Routing and messages for every library\nnpm search unavailable: unexpected answer\n",
     )
   })
@@ -2512,7 +2512,7 @@ describe("hamur module add and hamur module search", () => {
     const result = await hamur(["module", "search", "i18n"], { cwd: dir, env: env({ npm_config_registry: url }) })
     expect(result.code, result.stderr).toBe(0)
     const lines = result.stdout.split("\n")
-    expect(lines[0]).toBe("i18n  @hamur/i18n  " + core + "  Routing and messages for every library")
+    expect(lines[0]).toBe("i18n  @hamur/i18n  " + range + "  Routing and messages for every library")
     expect(lines[1]).toStartWith("npm search unavailable: HAMUR_E0113 Cannot reach " + url)
 
     const json = await hamur(["module", "search", "i18n", "--format", "json"], {

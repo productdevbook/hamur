@@ -45,7 +45,7 @@ const PACKAGE_ERROR = /^(?:(?:\.\.\/)*node_modules\/(?:@hamur\/[\w-]+|hamur)\/.*
 type Json = Record<string, any>
 type Env = Record<string, string | undefined>
 
-/** An npm registry on a free port: the packages of `tarballs` come from there, every other one from npm, this repository's unreleased packages included. */
+/** An npm registry on a free port: the packages of `tarballs` come from there, every other one from npm. */
 export function serveRegistry(tarballs: string): {
   server: Bun.Server<undefined>
   version: string

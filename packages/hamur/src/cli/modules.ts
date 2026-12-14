@@ -63,7 +63,7 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
 
 const TEMPLATE_VERSIONS: Record<string, string> = pkg.hamur.templateVersions
 
-/** The range an app writes for a first-party package: `^` and its version at this core's release. */
+/** The range an app writes for a first-party package: its exact version at this core's release. */
 export const moduleRange = (name: string): string => TEMPLATE_VERSIONS[name]!
 
 export function findFirstPartyModule(name: string): FirstPartyModule | undefined {

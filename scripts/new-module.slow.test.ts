@@ -74,6 +74,7 @@ test("new-module.ts writes packages that pass the gates with no other edit", asy
   newModule(root, "demo-server", { serverOnly: true })
 
   const full = JSON.parse(readFileSync(join(root, "packages/demo/package.json"), "utf8"))
+  expect(full.version).toBe(JSON.parse(readFileSync(join(repo, "packages/hamur/package.json"), "utf8")).version)
   expect(Object.keys(full.exports)).toEqual([".", "./server", ...LIBRARIES.map((library) => `./${library}`)])
   expect(full.dependencies).toBeUndefined()
   expect(full.type).toBe("module")

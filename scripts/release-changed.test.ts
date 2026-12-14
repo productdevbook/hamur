@@ -5,13 +5,7 @@ import { basename, dirname, join, relative, resolve } from "node:path"
 import {
   breakNeeds,
   consumerBreaks,
-  coreReason,
-  importsInternal,
   internalEntries,
-  nextVersion,
-  packageCommits,
-  packedDifference,
-  peerOrder,
   moveExamples,
   rehearse,
   release,
@@ -56,92 +50,14 @@ function git(cwd: string, ...args: string[]): string {
   return proc.stdout.toString().trim()
 }
 
-const ENTRIES = ["hamur/server/internal", "hamur/test/internal"]
-
-describe("the two kinds", () => {
-  test("the internal entries are the core's exports keys whose last segment is internal, a third one included", () => {
-    const core = {
-      name: "hamur",
-      exports: { ".": "./a.ts", "./server/internal": "./b.ts", "./test/internal": "./c.ts", "./internals": "./d.ts" },
-    }
-    expect(internalEntries(core)).toEqual(ENTRIES)
-    const third = { ...core, exports: { ...core.exports, "./x/internal": "./e.ts" } }
-    expect(internalEntries(third)).toEqual([...ENTRIES, "hamur/x/internal"])
-    const dir = folder({ "src/a.ts": 'import { y } from "hamur/x/internal"\nexport const a = y\n' })
-    expect(coreReason("@hamur/x", dir, internalEntries(third))).toBe("imports hamur/x/internal")
-    expect(coreReason("@hamur/x", dir, internalEntries(core))).toBeUndefined()
-  })
-
-  test("a value of an internal entry makes a package core-versioned; a type, a comment or a string does not", () => {
-    const kind = (files: Record<string, string>) => coreReason("@hamur/x", folder(files), ENTRIES)
-    expect(kind({ "dist/a.js": 'import { sealFor } from "hamur/server/internal"\nexport const a = sealFor\n' })).toBe(
-      "imports hamur/server/internal",
-    )
-    expect(
-      kind({ "src/mount.ts": 'import { mountServer } from "hamur/test/internal"\nexport const m = mountServer\n' }),
-    ).toBe("imports hamur/test/internal")
-    expect(
-      kind({
-        "src/c.svelte":
-          '<script lang="ts">\n  import { cookieValues } from "hamur/server/internal"\n  cookieValues\n</script>\n',
-      }),
-    ).toBe("imports hamur/server/internal")
-    expect(
-      kind({ "src/types.ts": 'import type { PropsOf } from "hamur/test/internal"\nexport type P = PropsOf<1>\n' }),
-    ).toBeUndefined()
-    expect(
-      kind({
-        "src/note.ts":
-          '// import { sealFor } from "hamur/server/internal"\nexport const note = "hamur/server/internal"\n',
-      }),
-    ).toBeUndefined()
-    expect(
-      importsInternal(folder({ "templates/x.ts": 'import "hamur/server/internal/x"\n' }), ["templates"], ENTRIES),
-    ).toBe("hamur/server/internal")
-  })
-
-  test("hamur, create-hamur and @hamur/starters are core-versioned by name", () => {
-    const empty = folder({})
-    expect(coreReason("hamur", empty, ENTRIES)).toBe("")
-    expect(coreReason("create-hamur", empty, ENTRIES)).toBe("names hamur's version")
-    expect(coreReason("@hamur/starters", empty, ENTRIES)).toBe("names hamur's version")
-    expect(coreReason("@hamur/fonts", empty, ENTRIES)).toBeUndefined()
-  })
-})
-
-describe("packedDifference", () => {
-  const manifest = {
-    name: "@hamur/icon",
-    version: "0.0.3",
-    peerDependencies: { hamur: ">=0.0.3 <0.1.0", react: "^19" },
+test("the internal entries are the exports keys whose last segment is internal, a third one included", () => {
+  const core = {
+    name: "hamur",
+    exports: { ".": "./a.ts", "./server/internal": "./b.ts", "./test/internal": "./c.ts", "./internals": "./d.ts" },
   }
-  const tree = (pkg: unknown, index = "export const a = 1\n") =>
-    folder({ "package.json": json(pkg), "dist/index.js": index, "src/index.ts": "export const a = 1\n" })
-
-  test("equal trees, and trees that differ in version and first-party peer ranges only, give []", () => {
-    expect(packedDifference(tree(manifest), tree(manifest))).toEqual([])
-    const moved = { ...manifest, version: "0.0.4", peerDependencies: { hamur: ">=0.0.9 <0.1.0", react: "^19" } }
-    expect(packedDifference(tree(manifest), tree(moved))).toEqual([])
-  })
-
-  test("one byte, a first-party peer key, another peer's range and a file on one side are listed", () => {
-    expect(packedDifference(tree(manifest), tree(manifest, "export const a = 2\n"))).toEqual(["dist/index.js"])
-    const added = {
-      ...manifest,
-      peerDependencies: { ...manifest.peerDependencies, "@hamur/adapter-react": ">=0.0.1 <0.1.0" },
-    }
-    expect(packedDifference(tree(manifest), tree(added))).toEqual(["package.json"])
-    expect(
-      packedDifference(
-        tree(manifest),
-        tree({ ...manifest, peerDependencies: { ...manifest.peerDependencies, react: "^20" } }),
-      ),
-    ).toEqual(["package.json"])
-    const extra = tree(manifest)
-    write(extra, { "src/more.ts": "export {}\n" })
-    expect(packedDifference(tree(manifest), extra)).toEqual(["src/more.ts"])
-    expect(packedDifference(extra, tree(manifest))).toEqual(["src/more.ts"])
-  })
+  expect(internalEntries(core)).toEqual(["hamur/server/internal", "hamur/test/internal"])
+  const third = { ...core, exports: { ...core.exports, "./x/internal": "./e.ts" } }
+  expect(internalEntries(third)).toEqual(["hamur/server/internal", "hamur/test/internal", "hamur/x/internal"])
 })
 
 describe("removedExports", () => {
@@ -276,16 +192,6 @@ describe("consumerBreaks", () => {
   })
 })
 
-test("nextVersion follows the rows of the version table", () => {
-  expect(nextVersion("0.0.3", { breaking: false, feat: false })).toBe("0.0.4")
-  expect(nextVersion("0.0.3", { breaking: false, feat: true })).toBe("0.0.4")
-  expect(nextVersion("0.0.3", { breaking: true, feat: true })).toBe("0.1.0")
-  expect(nextVersion("0.3.2", { breaking: true, feat: false })).toBe("0.4.0")
-  expect(nextVersion("1.2.3", { breaking: false, feat: true })).toBe("1.3.0")
-  expect(nextVersion("1.2.3", { breaking: false, feat: false })).toBe("1.2.4")
-  expect(nextVersion("1.2.3", { breaking: true, feat: false })).toBe("2.0.0")
-})
-
 test("breakNeeds asks for a minor below 1.0 and a major from 1.0", () => {
   expect(breakNeeds("0.0.10", "0.0.9")).toEqual({ kind: "patch", next: "0.1.0" })
   expect(breakNeeds("0.1.0", "0.0.9")).toBeUndefined()
@@ -294,39 +200,7 @@ test("breakNeeds asks for a minor below 1.0 and a major from 1.0", () => {
   expect(breakNeeds("2.0.0", "1.4.0")).toBeUndefined()
 })
 
-test("peerOrder puts a peer before the package that names it, and stops at a cycle", () => {
-  expect(
-    peerOrder([
-      { name: "@hamur/fumadocs", peers: ["@hamur/adapter-react", "hamur"] },
-      { name: "@hamur/adapter-react", peers: ["hamur"] },
-      { name: "@hamur/icon", peers: ["hamur"] },
-    ]),
-  ).toEqual(["@hamur/adapter-react", "@hamur/fumadocs", "@hamur/icon"])
-  expect(() =>
-    peerOrder([
-      { name: "@hamur/a", peers: ["@hamur/b"] },
-      { name: "@hamur/b", peers: ["@hamur/a"] },
-    ]),
-  ).toThrow("The first-party peers of the independent packages form a cycle: @hamur/a → @hamur/b → @hamur/a")
-})
-
-test("a package's commits start after the commit that set its version, and a commit to its tests alone does not count", async () => {
-  const root = folder({ "packages/icon/package.json": json({ name: "@hamur/icon", version: "0.0.3" }) })
-  git(root, "init", "-q", "-b", "main")
-  git(root, "add", ".")
-  git(root, "commit", "-q", "-m", "chore: release v0.0.3")
-  write(root, { "packages/icon/src/index.test.ts": "test\n" })
-  git(root, "add", ".")
-  git(root, "commit", "-q", "-m", "feat(icon)!: only a test")
-  write(root, { "packages/icon/src/index.ts": "export const a = 1\n" })
-  git(root, "add", ".")
-  git(root, "commit", "-q", "-m", "fix(icon): a fix")
-  const commits = await packageCommits(root, "icon")
-  expect(commits.map((commit) => commit.subject)).toEqual(["fix(icon): a fix"])
-  expect(nextVersion("0.0.3", { breaking: commits.some((c) => c.breaking.length > 0), feat: false })).toBe("0.0.4")
-})
-
-test("moveExamples moves each ^ range of a released first-party package in the examples, the samples and bun.lock, and nothing else", () => {
+test("moveExamples writes the exact version of every first-party range in the examples, the samples and bun.lock, and nothing else", () => {
   const lock = (version: string, range: string) => `{
   "lockfileVersion": 2,
   "workspaces": {
@@ -339,7 +213,7 @@ test("moveExamples moves each ^ range of a released first-party package in the e
     "examples/site": {
       "name": "site",
       "dependencies": {
-        "@hamur/same": "^0.0.2",
+        "@hamur/same": "${range}",
         "hamur": "${range}",
         "react": "^0.0.2",
       },
@@ -350,7 +224,7 @@ test("moveExamples moves each ^ range of a released first-party package in the e
     },
     "packages/same": {
       "name": "@hamur/same",
-      "version": "0.0.2",
+      "version": "${version}",
       "peerDependencies": {
         "hamur": "workspace:*",
       },
@@ -364,6 +238,8 @@ test("moveExamples moves each ^ range of a released first-party package in the e
   const manifest = (dependencies: Record<string, string>, section = "dependencies") =>
     json({ name: "x", [section]: dependencies })
   const root = folder({
+    "packages/hamur/package.json": json({ name: "hamur", version: "0.0.2" }),
+    "packages/same/package.json": json({ name: "@hamur/same", version: "0.0.2" }),
     "examples/site/package.json": manifest({ "@hamur/same": "^0.0.2", hamur: "^0.0.2", react: "^0.0.2" }),
     "examples/linked/package.json": manifest(
       { hamur: "workspace:*", "@hamur/adapter-ui": "^0.0.2" },
@@ -372,11 +248,7 @@ test("moveExamples moves each ^ range of a released first-party package in the e
     "apps/web/samples/modules/package.json": manifest({ hamur: "^0.0.2" }, "peerDependencies"),
     "bun.lock": lock("0.0.2", "^0.0.2"),
   })
-  const versions = new Map([
-    ["hamur", "0.0.3"],
-    ["@hamur/same", "0.0.2"],
-  ])
-  const written = moveExamples(root, versions, new Set(["hamur"]))
+  const written = moveExamples(root, "0.0.3")
   expect(written.map((file) => relative(root, file))).toEqual([
     "examples/site/package.json",
     "apps/web/samples/modules/package.json",
@@ -384,17 +256,20 @@ test("moveExamples moves each ^ range of a released first-party package in the e
   ])
   const read = (file: string) => JSON.parse(readFileSync(join(root, file), "utf8"))
   expect(read("examples/site/package.json").dependencies).toEqual({
-    "@hamur/same": "^0.0.2",
-    hamur: "^0.0.3",
+    "@hamur/same": "0.0.3",
+    hamur: "0.0.3",
     react: "^0.0.2",
   })
   expect(read("examples/linked/package.json").devDependencies).toEqual({
     "@hamur/adapter-ui": "^0.0.2",
     hamur: "workspace:*",
   })
-  expect(read("apps/web/samples/modules/package.json").peerDependencies).toEqual({ hamur: "^0.0.3" })
-  expect(readFileSync(join(root, "bun.lock"), "utf8")).toBe(lock("0.0.3", "^0.0.3"))
-  expect(moveExamples(root, versions, new Set(["hamur"]))).toEqual([])
+  expect(read("apps/web/samples/modules/package.json").peerDependencies).toEqual({ hamur: "0.0.3" })
+  expect(readFileSync(join(root, "bun.lock"), "utf8")).toBe(lock("0.0.3", "0.0.3"))
+  expect(moveExamples(root, "0.0.3")).toEqual([])
+  moveExamples(root, "0.1.0")
+  expect(read("examples/site/package.json").dependencies.hamur).toBe("0.1.0")
+  expect(readFileSync(join(root, "bun.lock"), "utf8")).toBe(lock("0.1.0", "0.1.0"))
 })
 
 describe("a release against a registry", () => {
@@ -406,6 +281,7 @@ describe("a release against a registry", () => {
   let tarballs = ""
   const requests: string[] = []
   const before = process.env.npm_config_registry
+  const ALL = ["adapter-react", "fresh", "fumadocs", "hamur", "icon", "starters"]
 
   async function pack(dir: string): Promise<Published> {
     const out = Bun.spawnSync(["npm", "pack", "--silent", "--ignore-scripts", "--pack-destination", tarballs], {
@@ -427,7 +303,7 @@ describe("a release against a registry", () => {
   function lines(log: ReturnType<typeof spyOn>): string[] {
     return log.mock.calls
       .map((call: unknown[]) => String(call[0]))
-      .filter((line: string) => /^(?:hamur|@hamur\/\S+) \S+ (?:→|\(|unchanged)/.test(line))
+      .filter((line: string) => /^(?:hamur|@hamur\/\S+) \S+ (?:→|\(first release\))/.test(line))
   }
 
   async function quietly<T>(work: () => Promise<T>): Promise<{ value: T; lines: string[] }> {
@@ -442,9 +318,24 @@ describe("a release against a registry", () => {
     }
   }
 
-  const manifestOf = (name: string) =>
-    JSON.parse(readFileSync(join(root, "dist-publish", name, "package.json"), "utf8"))
+  const read = (file: string) => JSON.parse(readFileSync(join(root, file), "utf8"))
+  const manifestOf = (name: string) => read(join("dist-publish", name, "package.json"))
   const options = (version: string) => ({ root, version, docs, dryRun: true, skipGit: true, skipChecks: true })
+
+  function setVersion(dir: string, version: string): void {
+    const file = join(root, "packages", dir, "package.json")
+    writeFileSync(file, json({ ...JSON.parse(readFileSync(file, "utf8")), version }))
+  }
+
+  const plain = (name: string, version: string, peers: Record<string, string>) =>
+    json({
+      name,
+      version,
+      type: "module",
+      license: "MIT",
+      exports: { ".": "./src/index.ts" },
+      peerDependencies: peers,
+    })
 
   beforeAll(async () => {
     tarballs = folder({})
@@ -472,62 +363,60 @@ describe("a release against a registry", () => {
     })
     process.env.npm_config_registry = server.url.href
 
+    const tsconfig = json({
+      compilerOptions: {
+        target: "ESNext",
+        module: "ESNext",
+        moduleResolution: "bundler",
+        types: ["bun"],
+        strict: true,
+        skipLibCheck: true,
+        allowImportingTsExtensions: true,
+        noEmit: true,
+        paths: {
+          hamur: ["../packages/hamur/src/index.ts"],
+          "hamur/server/internal": ["../packages/hamur/src/server/internal.ts"],
+        },
+      },
+    })
     docs = folder({ "getting-started.md": "# Getting started\n" })
     root = folder({
-      "tsconfig/core.json": json({
-        compilerOptions: {
-          target: "ESNext",
-          module: "ESNext",
-          moduleResolution: "bundler",
-          types: ["bun"],
-          strict: true,
-          skipLibCheck: true,
-          allowImportingTsExtensions: true,
-          noEmit: true,
-          paths: {
-            hamur: ["../packages/hamur/src/index.ts"],
-            "hamur/server/internal": ["../packages/hamur/src/server/internal.ts"],
-          },
-        },
-      }),
+      "tsconfig/core.json": tsconfig,
+      "tsconfig/react.json": tsconfig,
       "packages/hamur/package.json": json({
         name: "hamur",
         version: "0.0.2",
         type: "module",
         license: "MIT",
         exports: { ".": "./src/index.ts", "./server/internal": "./src/server/internal.ts" },
+        hamur: { templateVersions: { hamur: "^0.0.2", "@hamur/adapter-react": "^0.0.2", react: "^19.3.0" } },
       }),
       "packages/hamur/src/index.ts": "export const version = 1\n",
       "packages/hamur/src/server/internal.ts": "export const secret = 2\n",
-      "packages/mod/package.json": json({
-        name: "@hamur/mod",
-        version: "0.0.2",
-        type: "module",
-        license: "MIT",
-        exports: { ".": "./src/index.ts" },
-        peerDependencies: { hamur: "workspace:*" },
+      "packages/adapter-react/package.json": plain("@hamur/adapter-react", "0.0.2", {
+        hamur: "workspace:*",
+        react: "^19.3.0",
       }),
-      "packages/mod/src/index.ts": 'import { secret } from "hamur/server/internal"\nexport const x = secret\n',
-      ...Object.fromEntries(
-        [
-          ["free", "0.0.2"],
-          ["fresh", "0.0.1"],
-          ["same", "0.0.2"],
-        ].flatMap(([dir, version]) => [
-          [
-            `packages/${dir}/package.json`,
-            json({
-              name: `@hamur/${dir}`,
-              version,
-              type: "module",
-              license: "MIT",
-              exports: { ".": "./src/index.ts" },
-              peerDependencies: { hamur: "workspace:*" },
-            }),
-          ],
-          [`packages/${dir}/src/index.ts`, `export const ${dir} = 1\n`],
-        ]),
-      ),
+      "packages/adapter-react/src/index.ts": "export const adapter = 1\n",
+      "packages/fumadocs/package.json": plain("@hamur/fumadocs", "0.0.2", {
+        "@hamur/adapter-react": "workspace:*",
+        hamur: "workspace:*",
+      }),
+      "packages/fumadocs/src/index.ts": "export const docs = 1\n",
+      "packages/icon/package.json": plain("@hamur/icon", "0.0.2", { hamur: "workspace:*" }),
+      "packages/icon/src/index.ts": "export const icon = 1\n",
+      "packages/fresh/package.json": plain("@hamur/fresh", "0.0.1", { hamur: "workspace:*" }),
+      "packages/fresh/src/index.ts": "export const fresh = 1\n",
+      "packages/starters/package.json": json({
+        name: "@hamur/starters",
+        version: "0.0.2",
+        license: "MIT",
+        files: ["*/"],
+      }),
+      "packages/starters/blog/react/package.json": json({
+        name: "{{name}}",
+        dependencies: { "@hamur/adapter-react": "^0.0.2", hamur: "^0.0.2", react: "^19.3.0" },
+      }),
     })
     symlinkSync(join(repo, "node_modules"), join(root, "node_modules"))
     write(root, { ".gitignore": "node_modules\ndist\ndist-publish\n" })
@@ -544,17 +433,26 @@ describe("a release against a registry", () => {
       { "src/index.ts": "export const version = 1\n", "src/server/internal.ts": "export const old = 1\n" },
     )
     await stub(
-      { name: "@hamur/mod", version: "0.0.2", exports: { ".": "./src/index.ts" } },
-      { "src/index.ts": "export const x = 1\n" },
+      {
+        name: "@hamur/adapter-react",
+        version: "0.0.2",
+        exports: { ".": "./src/index.ts" },
+        peerDependencies: { hamur: ">=0.0.2 <0.1.0", react: "^19.3.0" },
+      },
+      { "src/index.ts": "export const adapter = 1\n" },
     )
     await stub(
       {
-        name: "@hamur/free",
+        name: "@hamur/fumadocs",
         version: "0.0.2",
         exports: { ".": "./src/index.ts" },
-        peerDependencies: { hamur: "^0.0.2" },
+        peerDependencies: { "@hamur/adapter-react": ">=0.0.2 <0.1.0" },
       },
-      { "src/index.ts": "export const free = 1\n" },
+      { "src/index.ts": "export const docs = 1\n" },
+    )
+    await stub(
+      { name: "@hamur/icon", version: "0.0.2", exports: { ".": "./src/index.ts" } },
+      { "src/index.ts": "export const icon = 1\n" },
     )
   }, 60_000)
 
@@ -564,41 +462,97 @@ describe("a release against a registry", () => {
     await server?.stop(true)
   })
 
-  test("each package gets its kind and its version, and the lines say why", async () => {
+  test("every package is built at the release's version, one whose files did not change too, with every first-party range exact", async () => {
     const { value, lines } = await quietly(() => release(options("0.0.3")))
     expect(lines).toEqual([
-      "@hamur/free 0.0.2 → 0.0.3 (its peer hamur ^0.0.2 does not accept 0.0.3)",
-      "@hamur/fresh 0.0.1 (first release)",
+      "@hamur/adapter-react 0.0.2 → 0.0.3",
+      "@hamur/fresh 0.0.3 (first release)",
+      "@hamur/fumadocs 0.0.2 → 0.0.3",
       "hamur 0.0.2 → 0.0.3",
-      "@hamur/mod 0.0.2 → 0.0.3 (imports hamur/server/internal)",
-      "@hamur/same 0.0.2 (first release)",
+      "@hamur/icon 0.0.2 → 0.0.3",
+      "@hamur/starters 0.0.3 (first release)",
     ])
-    expect(value.map((dir) => basename(dir))).toEqual(["free", "fresh", "hamur", "mod", "same"])
-    expect(manifestOf("mod")).toMatchObject({ version: "0.0.3", peerDependencies: { hamur: "0.0.3" } })
-    expect(manifestOf("free")).toMatchObject({ version: "0.0.3", peerDependencies: { hamur: ">=0.0.3 <0.1.0" } })
-    expect(manifestOf("fresh")).toMatchObject({ version: "0.0.1", peerDependencies: { hamur: ">=0.0.3 <0.1.0" } })
-    expect(JSON.parse(readFileSync(join(root, "packages/free/package.json"), "utf8")).version).toBe("0.0.2")
-    await publish(join(root, "dist-publish/same"))
+    expect(value.map((dir) => basename(dir))).toEqual(ALL)
+    for (const name of ALL) expect(manifestOf(name).version, name).toBe("0.0.3")
+    expect(manifestOf("adapter-react").peerDependencies).toEqual({ hamur: "0.0.3", react: "^19.3.0" })
+    expect(manifestOf("fumadocs").peerDependencies).toEqual({ "@hamur/adapter-react": "0.0.3", hamur: "0.0.3" })
+    expect(manifestOf("hamur").hamur.templateVersions).toEqual({
+      hamur: "0.0.3",
+      "@hamur/adapter-react": "0.0.3",
+      "@hamur/fresh": "0.0.3",
+      "@hamur/fumadocs": "0.0.3",
+      "@hamur/icon": "0.0.3",
+      "@hamur/starters": "0.0.3",
+      react: "^19.3.0",
+    })
+    expect(read("dist-publish/starters/blog/react/package.json").dependencies).toEqual({
+      "@hamur/adapter-react": "0.0.3",
+      hamur: "0.0.3",
+      react: "^19.3.0",
+    })
+    expect(read("packages/fumadocs/package.json").version).toBe("0.0.2")
+    expect(read("packages/fresh/package.json").version).toBe("0.0.1")
+    expect(read("packages/starters/blog/react/package.json").dependencies.hamur).toBe("^0.0.2")
   }, 180_000)
 
-  test("a package whose packed files are those of its npm latest, and whose peers still hold, is not built into dist-publish", async () => {
-    const { value, lines } = await quietly(() => release(options("0.0.4")))
-    expect(lines).toContain("@hamur/same 0.0.2 unchanged")
-    expect(value.map((dir) => basename(dir))).not.toContain("same")
-    expect(readdirSync(join(root, "dist-publish"))).not.toContain("same")
+  test("the checkout and npm must agree, and every package must be newer than its npm latest", async () => {
+    try {
+      setVersion("icon", "0.0.5")
+      await expect(release(options("0.0.3"))).rejects.toThrow(
+        "@hamur/icon 0.0.5 in packages/icon/package.json is not on npm; finish the release that set it (run the release workflow of its tag again) first",
+      )
+      await stub(
+        { name: "@hamur/icon", version: "0.0.6", exports: { ".": "./src/index.ts" } },
+        { "src/index.ts": "export const icon = 1\n" },
+      )
+      setVersion("icon", "0.0.2")
+      await expect(release(options("0.0.3"))).rejects.toThrow(
+        "@hamur/icon is 0.0.2 in packages/icon/package.json and 0.0.6 on npm; they must agree before a release",
+      )
+      registry.set("@hamur/icon", registry.get("@hamur/icon")!.slice(0, 1))
+      setVersion("fumadocs", "0.0.3")
+      await stub(
+        {
+          name: "@hamur/fumadocs",
+          version: "0.0.3",
+          exports: { ".": "./src/index.ts" },
+          peerDependencies: { "@hamur/adapter-react": ">=0.0.2 <0.1.0" },
+        },
+        { "src/index.ts": "export const docs = 1\n" },
+      )
+      await expect(release(options("0.0.3"))).rejects.toThrow(
+        "@hamur/fumadocs 0.0.3 is not newer than 0.0.3, the latest @hamur/fumadocs on npm",
+      )
+    } finally {
+      git(root, "checkout", "--", "packages")
+      registry.set("@hamur/icon", registry.get("@hamur/icon")!.slice(0, 1))
+      registry.set("@hamur/fumadocs", registry.get("@hamur/fumadocs")!.slice(0, 1))
+    }
+    await expect(release(options("0.0.2"))).rejects.toThrow(
+      "hamur 0.0.2 is not newer than 0.0.2, the latest hamur on npm",
+    )
+  }, 60_000)
+
+  test("a patch that removes an export of any package is refused", async () => {
+    const published = registry.get("@hamur/icon")!
+    try {
+      registry.delete("@hamur/icon")
+      await stub(
+        { name: "@hamur/icon", version: "0.0.2", exports: { ".": "./src/index.ts" } },
+        { "src/index.ts": "export const icon = 1, gone = 2\n" },
+      )
+      await expect(quietly(() => release(options("0.0.3")))).rejects.toThrow(
+        "hamur 0.0.3 is a patch release, but @hamur/icon has a breaking change (removes @hamur/icon gone); release 0.1.0",
+      )
+      expect(read("packages/icon/package.json").version).toBe("0.0.2")
+    } finally {
+      registry.set("@hamur/icon", published)
+    }
   }, 180_000)
 
-  test("a published package whose range accepts the release and that imports a removed path stops a patch; a range that excludes a minor passes", async () => {
-    const dir = join(root, "packages/user")
+  test("a published package whose range accepts the release and that imports a removed path stops a patch, though the release publishes it again; a range that excludes a minor passes", async () => {
     write(root, {
-      "packages/user/package.json": json({
-        name: "@hamur/user",
-        version: "0.0.1",
-        type: "module",
-        license: "MIT",
-        exports: { ".": "./src/index.ts" },
-        peerDependencies: { hamur: "workspace:*" },
-      }),
+      "packages/user/package.json": plain("@hamur/user", "0.0.1", { hamur: "workspace:*" }),
       "packages/user/src/index.ts": "export const user = 1\n",
     })
     const publishUser = (range: string) =>
@@ -611,85 +565,55 @@ describe("a release against a registry", () => {
         },
         { "dist/index.js": 'import "hamur"\nimport "hamur/server/gone"\n' },
       )
+    const only = ["hamur", "user"]
     try {
       await publishUser(">=0.0.2")
-      await expect(quietly(() => release({ ...options("0.0.3"), only: ["hamur"] }))).rejects.toThrow(
+      await expect(quietly(() => release({ ...options("0.0.3"), only }))).rejects.toThrow(
         "@hamur/user 0.0.1 accepts hamur 0.0.3 and imports hamur/server/gone, which hamur 0.0.3 does not export; keep the path, or release the package again with a range that excludes hamur 0.0.3",
       )
       await publishUser(">=0.0.2 <0.1.0")
-      await quietly(() => release({ ...options("0.1.0"), only: ["hamur"] }))
-      await expect(quietly(() => release({ ...options("0.0.3"), only: ["hamur"] }))).rejects.toThrow(
+      const { lines } = await quietly(() => release({ ...options("0.1.0"), only }))
+      expect(lines).toEqual(["hamur 0.0.2 → 0.1.0", "@hamur/user 0.0.1 → 0.1.0"])
+      await expect(quietly(() => release({ ...options("0.0.3"), only }))).rejects.toThrow(
         "@hamur/user 0.0.1 accepts hamur 0.0.3 and imports hamur/server/gone",
       )
     } finally {
-      rmSync(dir, { recursive: true, force: true })
+      rmSync(join(root, "packages/user"), { recursive: true, force: true })
       registry.delete("@hamur/user")
     }
   }, 180_000)
 
-  test("the checkout and npm must agree, and hamur must be newer than its npm latest", async () => {
-    const file = join(root, "packages/free/package.json")
-    const text = readFileSync(file, "utf8")
-    try {
-      writeFileSync(file, text.replace('"version": "0.0.2"', '"version": "0.0.5"'))
-      await expect(release(options("0.0.3"))).rejects.toThrow(
-        "@hamur/free 0.0.5 in packages/free/package.json is not on npm; finish the release that set it (run the release workflow of its tag again) first",
-      )
-      await stub(
-        {
-          name: "@hamur/free",
-          version: "0.0.6",
-          exports: { ".": "./src/index.ts" },
-          peerDependencies: { hamur: "^0.0.2" },
-        },
-        { "src/index.ts": "export const free = 1\n" },
-      )
-      writeFileSync(file, text)
-      await expect(release(options("0.0.3"))).rejects.toThrow(
-        "@hamur/free is 0.0.2 in packages/free/package.json and 0.0.6 on npm; they must agree before a release",
-      )
-    } finally {
-      writeFileSync(file, text)
-      registry.set("@hamur/free", registry.get("@hamur/free")!.slice(0, 1))
-    }
-    await expect(release(options("0.0.2"))).rejects.toThrow(
-      "hamur 0.0.2 is not newer than 0.0.2, the latest hamur on npm",
-    )
-  }, 60_000)
-
-  test("a patch over a breaking commit of a core-versioned package is refused, and the same release as a minor passes", async () => {
-    write(root, {
-      "packages/mod/src/index.ts": 'import { secret } from "hamur/server/internal"\nexport const x = secret, y = 2\n',
-    })
+  test("a patch over a breaking commit under a package's directory is refused, and the same release as a minor passes", async () => {
+    write(root, { "packages/adapter-react/src/index.ts": "export const adapter = 1, location = 2\n" })
     git(root, "add", ".")
-    git(root, "commit", "-q", "-m", "feat(mod)!: add y in place of the default")
+    git(root, "commit", "-q", "-m", "feat(adapter-react)!: rename useRoute to useLocation")
     const sha = git(root, "rev-parse", "--short=7", "HEAD")
     await expect(quietly(() => release(options("0.0.3")))).rejects.toThrow(
-      `hamur 0.0.3 is a patch release, but @hamur/mod has a breaking change (${sha} feat(mod)!: add y in place of the default); release 0.1.0`,
+      `hamur 0.0.3 is a patch release, but @hamur/adapter-react has a breaking change (${sha} feat(adapter-react)!: rename useRoute to useLocation); release 0.1.0`,
     )
-    expect(JSON.parse(readFileSync(join(root, "packages/mod/package.json"), "utf8")).version).toBe("0.0.2")
+    expect(read("packages/adapter-react/package.json").version).toBe("0.0.2")
     const { lines } = await quietly(() => release(options("0.1.0")))
-    expect(lines).toContain("@hamur/mod 0.0.2 → 0.1.0 (imports hamur/server/internal)")
+    expect(lines).toContain("@hamur/adapter-react 0.0.2 → 0.1.0")
   }, 180_000)
 
-  test("a release moves the examples and bun.lock to the new versions and lists them in its git add line", async () => {
-    const lock = (version: string) => `{
+  test("a release writes the exact version into the examples and bun.lock and lists them in its git add line", async () => {
+    const lock = (version: string, range: string) => `{
   "lockfileVersion": 2,
   "workspaces": {
     "examples/site": {
       "name": "site",
       "dependencies": {
-        "@hamur/mod": "^${version}",
-        "hamur": "^${version}",
+        "@hamur/adapter-react": "${range}",
+        "hamur": "${range}",
         "react": "^0.0.2",
       },
     },
-    "packages/hamur": {
-      "name": "hamur",
+    "packages/adapter-react": {
+      "name": "@hamur/adapter-react",
       "version": "${version}",
     },
-    "packages/mod": {
-      "name": "@hamur/mod",
+    "packages/hamur": {
+      "name": "hamur",
       "version": "${version}",
     },
   },
@@ -698,9 +622,9 @@ describe("a release against a registry", () => {
     write(root, {
       "examples/site/package.json": json({
         name: "site",
-        dependencies: { "@hamur/mod": "^0.0.2", hamur: "^0.0.2", react: "^0.0.2" },
+        dependencies: { "@hamur/adapter-react": "^0.0.2", hamur: "^0.0.2", react: "^0.0.2" },
       }),
-      "bun.lock": lock("0.0.2"),
+      "bun.lock": lock("0.0.2", "^0.0.2"),
     })
     git(root, "add", ".")
     git(root, "commit", "-q", "-m", "chore: the examples")
@@ -715,50 +639,48 @@ describe("a release against a registry", () => {
       out.mockRestore()
     }
     try {
-      const site = JSON.parse(readFileSync(join(root, "examples/site/package.json"), "utf8"))
-      expect(site.dependencies).toEqual({ "@hamur/mod": "^0.1.0", hamur: "^0.1.0", react: "^0.0.2" })
-      expect(readFileSync(join(root, "bun.lock"), "utf8")).toBe(lock("0.1.0"))
+      expect(read("examples/site/package.json").dependencies).toEqual({
+        "@hamur/adapter-react": "0.1.0",
+        hamur: "0.1.0",
+        react: "^0.0.2",
+      })
+      expect(readFileSync(join(root, "bun.lock"), "utf8")).toBe(lock("0.1.0", "0.1.0"))
+      for (const dir of ALL) expect(read(`packages/${dir}/package.json`).version, dir).toBe("0.1.0")
+      expect(read("packages/hamur/package.json").hamur.templateVersions["@hamur/adapter-react"]).toBe("0.1.0")
       const add = printed.find((line) => line.startsWith("  git add "))!
-      expect(add.split(" ")).toEqual(expect.arrayContaining(["examples/site/package.json", "bun.lock"]))
+      expect(add.split(" ")).toEqual(
+        expect.arrayContaining([
+          "examples/site/package.json",
+          "bun.lock",
+          "packages/fumadocs/package.json",
+          "packages/starters/blog/react/package.json",
+        ]),
+      )
     } finally {
       git(root, "checkout", "--", ".")
       rmSync(join(root, "CHANGELOG.md"), { force: true })
     }
   }, 180_000)
 
-  test("--tag builds the packages whose version the tag changed, makes no request, and checks the tag and the internal entries", async () => {
-    git(root, "tag", "v0.0.2")
-    for (const dir of ["hamur", "mod"]) {
-      const file = join(root, "packages", dir, "package.json")
-      writeFileSync(file, readFileSync(file, "utf8").replace('"version": "0.0.2"', '"version": "0.0.3"'))
-    }
+  test("--tag builds every package, makes no request, and checks the tag and that every package has hamur's version", async () => {
+    for (const dir of ALL) setVersion(dir, "0.0.3")
     git(root, "commit", "-q", "-am", "chore: release v0.0.3")
     git(root, "tag", "v0.0.3")
-    await stub(
-      { name: "hamur", version: "0.0.3", exports: { ".": "./src/index.ts" } },
-      { "src/index.ts": "export const version = 1\n" },
-    )
     requests.length = 0
     const { value } = await quietly(() => releaseTag(root, "v0.0.3", docs))
-    expect(value.map((dir) => basename(dir))).toEqual(["hamur", "mod"])
-    expect(readdirSync(join(root, "dist-publish")).sort()).toEqual(["hamur", "mod"])
-    expect(manifestOf("mod").peerDependencies).toEqual({ hamur: "0.0.3" })
+    expect(value.map((dir) => basename(dir))).toEqual(ALL)
+    expect(readdirSync(join(root, "dist-publish")).sort()).toEqual(ALL)
+    expect(manifestOf("fumadocs").peerDependencies).toEqual({ "@hamur/adapter-react": "0.0.3", hamur: "0.0.3" })
     expect(requests).toEqual([])
 
     await expect(releaseTag(root, "v0.0.4", docs)).rejects.toThrow(
       "The tag is v0.0.4 and hamur is 0.0.3 in packages/hamur/package.json",
     )
-    for (const [dir, from, to] of [
-      ["hamur", "0.0.3", "0.0.4"],
-      ["mod", "0.0.3", "0.0.5"],
-    ] as const) {
-      const file = join(root, "packages", dir, "package.json")
-      writeFileSync(file, readFileSync(file, "utf8").replace(`"version": "${from}"`, `"version": "${to}"`))
-    }
+    for (const dir of ALL) setVersion(dir, dir === "fresh" ? "0.0.5" : "0.0.4")
     git(root, "commit", "-q", "-am", "chore: release v0.0.4")
     git(root, "tag", "v0.0.4")
-    await expect(quietly(() => releaseTag(root, "v0.0.4", docs))).rejects.toThrow(
-      "@hamur/mod 0.0.5 imports hamur/server/internal and hamur is 0.0.4; it must be released at hamur's version",
+    await expect(releaseTag(root, "v0.0.4", docs)).rejects.toThrow(
+      "@hamur/fresh is 0.0.5 in packages/fresh/package.json and hamur is 0.0.4; every package is released at hamur's version",
     )
   }, 180_000)
 
@@ -767,22 +689,16 @@ describe("a release against a registry", () => {
     const log = spyOn(console, "log").mockImplementation(() => {})
     try {
       await expect(rehearse(root)).rejects.toThrow(
-        "hamur 0.0.4 in packages/hamur/package.json is not on npm; finish the release that set it (run the release workflow of its tag again) first",
+        "@hamur/adapter-react 0.0.4 in packages/adapter-react/package.json is not on npm; finish the release that set it (run the release workflow of its tag again) first",
       )
       git(root, "tag", "-d", "v0.0.4")
-      writeFileSync(
-        join(root, "packages/mod/package.json"),
-        readFileSync(join(root, "packages/mod/package.json"), "utf8").replace(
-          '"version": "0.0.5"',
-          '"version": "0.0.4"',
-        ),
-      )
+      setVersion("fresh", "0.0.4")
       git(root, "commit", "-q", "-a", "--amend", "--no-edit")
       requests.length = 0
       const dirs = await rehearse(root, docs)
-      expect(dirs.map((dir) => basename(dir))).toEqual(["hamur", "mod"])
-      expect(manifestOf("hamur").version).toBe("0.0.4")
-      expect(manifestOf("mod")).toMatchObject({ version: "0.0.4", peerDependencies: { hamur: "0.0.4" } })
+      expect(dirs.map((dir) => basename(dir))).toEqual(ALL)
+      for (const name of ALL) expect(manifestOf(name).version, name).toBe("0.0.4")
+      expect(manifestOf("fumadocs").peerDependencies).toEqual({ "@hamur/adapter-react": "0.0.4", hamur: "0.0.4" })
       expect(requests).toEqual([])
     } finally {
       stdout.mockRestore()

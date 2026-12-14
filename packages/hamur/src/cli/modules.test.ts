@@ -21,10 +21,10 @@ describe("first-party module list", () => {
     (dir) => !dir.startsWith("adapter-") && dir !== "hamur" && peersOnHamur(dir),
   )
 
-  test("each module has its range in templateVersions, ^ and the version of its package.json", async () => {
+  test("each module has its range in templateVersions, the exact version of its package.json", async () => {
     for (const item of FIRST_PARTY_MODULES) {
       const { version } = (await Bun.file(join(packages, item.name, "package.json")).json()) as { version: string }
-      expect(moduleRange(item.package), item.package).toBe("^" + version)
+      expect(moduleRange(item.package), item.package).toBe(version)
     }
   })
 
