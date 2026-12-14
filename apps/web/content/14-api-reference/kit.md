@@ -218,20 +218,58 @@ interface Redactor {
 const REDACTED: "[redacted]"
 ```
 
-### `diagnostic`, `DiagnosticError`, `DiagnosticCode`
+### `diagnostic`, `DiagnosticError`, `DiagnosticCode`, `DiagnosticRow`, `DiagnosticText`, `DiagnosticValues`
 
-For Hamur's own packages (`@hamur/*` and the adapters): the diagnostic codes of every Hamur error and warning. `diagnostic(code, text)` returns `<code> <text>; see <docs URL>/errors/<code>`, the line a warning writes; `diagnostic(code, values)` returns the `message` of the code's row with each `{name}` replaced by `values.name`, the text an error or a warning passes on, and throws `diagnostic <code> needs "<name>"` when a value is missing; `new DiagnosticError(code, text, { at })` throws `[<at>: ]<code> <text>; see <docs URL>/errors/<code>` and keeps `code`, `text` and `at`, so a test or a tool matches `error.code`, not the message. `DiagnosticCode` is a key of Hamur's table of codes; a code outside the table is a type error, and `bun run check` refuses a code outside the package's own numbers. An app's own errors have no code.
+For Hamur's own packages (`@hamur/*` and the adapters): the diagnostic codes of every Hamur error and warning. `diagnostic(text, values)` takes a code's text constant, `{ code, message }`, and returns `<code> <message>; see <docs URL>/errors/<code>` with each `{name}` of the message replaced by `values.name`, the whole line, as a build file and a run-time file write it alike; `diagnostic(code, text)` returns `<code> <text>; see <docs URL>/errors/<code>`, the line a warning writes; `diagnostic(code, values)` returns the `message` of the code's row in Hamur's table with each `{name}` replaced by `values.name`, the text an error or a warning passes on. Both forms with values throw `diagnostic <code> needs "<name>"` when a value is missing. `new DiagnosticError(text, values, { at })` and `new DiagnosticError(code, text, { at })` throw `[<at>: ]<code> <text>; see <docs URL>/errors/<code>` and keep `code`, `text` and `at`, so a test or a tool matches `error.code`, not the message; `code` is any code of the form `HAMUR_E<digits>` or `HAMUR_W<digits>`, so a package's code, which Hamur's table does not list, is typed by its constant. `DiagnosticCode` is a key of Hamur's table of codes; a code outside the table is a type error, and `bun run check` refuses a code outside the package's own numbers. An app's own errors have no code.
+
+A first-party package's codes are rows of its own table, `src/diagnostics.ts`, typed with `DiagnosticRow` imported as a type, and exported as `@hamur/<dir>/diagnostics`; `hamur`'s CLI reads it for the title and fix of the package's codes. A source of the package imports the module of the code it writes, `src/diagnostics/HAMUR_<code>.ts`, which `bun scripts/check-diagnostics.ts --write` writes from the row: a `DiagnosticText`. `DiagnosticValues<Text>` is the object of the values the constant's message names.
 
 ```ts
+function diagnostic<Text extends DiagnosticText>(text: Text, values: DiagnosticValues<Text>): string
 function diagnostic(code: DiagnosticCode, text: string): string
 function diagnostic(code: DiagnosticCode, values: Readonly<Record<string, string | number>>): string
 class DiagnosticError extends Error {
-  readonly code: DiagnosticCode
+  readonly code: DiagnosticText["code"]
   readonly text: string
   readonly at?: string
+  constructor(text: DiagnosticText, values: DiagnosticValues<DiagnosticText>, options?: ErrorOptions & { at?: string })
   constructor(code: DiagnosticCode, text: string, options?: ErrorOptions & { at?: string })
 }
 type DiagnosticCode = "HAMUR_E0001" | "HAMUR_E0002" // and every other row of the table
+interface DiagnosticRow {
+  readonly title: string
+  readonly message?: string
+  readonly usage?: true
+  readonly cause: string
+  readonly fix: string
+  readonly retired?: true
+}
+interface DiagnosticText {
+  readonly code: `HAMUR_${"E" | "W"}${string}`
+  readonly message: string
+}
+type DiagnosticValues<Text> = { readonly [name: string]: string | number } // one key per {name} of Text's message
+```
+
+```ts
+import type { DiagnosticRow } from "hamur/kit"
+
+export const DIAGNOSTICS = {
+  HAMUR_E4610: {
+    title: "An Angular inject function or component of Hamur is used outside a Hamur app",
+    message: "{name} must be used inside a Hamur app",
+    cause: "…",
+    fix: "…",
+  },
+} as const satisfies Record<string, DiagnosticRow>
+```
+
+```ts
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E4610 } from "./diagnostics/HAMUR_E4610.ts"
+
+throw new DiagnosticError(HAMUR_E4610, { name: "injectRoute()" })
+// HAMUR_E4610 injectRoute() must be used inside a Hamur app; see https://server.hamur.dev/errors/HAMUR_E4610
 ```
 
 ### `writeAppKey`, `WriteAppKeyResult`

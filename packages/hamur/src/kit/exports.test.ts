@@ -1,6 +1,14 @@
 import { expect, test } from "bun:test"
 import * as kit from "hamur/kit"
-import { useHamur, type BuildOutputs, type HamurContext, type ResolvedConfig } from "hamur/kit"
+import {
+  useHamur,
+  type BuildOutputs,
+  type DiagnosticRow,
+  type DiagnosticText,
+  type DiagnosticValues,
+  type HamurContext,
+  type ResolvedConfig,
+} from "hamur/kit"
 
 test("hamur/kit exports the HamurContext type that useHamur returns", () => {
   const same: ReturnType<typeof useHamur> extends HamurContext
@@ -44,4 +52,25 @@ test("buildHamur refuses an unknown analyze mode and still calls the close hook 
     'hamur/kit: buildHamur() analyze must be "text", "html" or "json" (got "pdf")',
   )
   expect(called).toEqual(["close"])
+})
+
+test("hamur/kit's diagnostic and DiagnosticError take a package's text constant, whose code is not in Hamur's table", () => {
+  const HAMUR_E4610 = { code: "HAMUR_E4610", message: "{name} must be used inside a Hamur app" } as const
+  const values: DiagnosticValues<typeof HAMUR_E4610> = { name: "injectRoute()" }
+  const line =
+    "HAMUR_E4610 injectRoute() must be used inside a Hamur app; see https://server.hamur.dev/errors/HAMUR_E4610"
+  expect(kit.diagnostic(HAMUR_E4610, values)).toBe(line)
+  const error = new kit.DiagnosticError(HAMUR_E4610, values)
+  const code: DiagnosticText["code"] = error.code
+  expect([code, error.text, error.message]).toEqual([
+    "HAMUR_E4610",
+    "injectRoute() must be used inside a Hamur app",
+    line,
+  ])
+  const PACKAGE_CODE = { code: "HAMUR_W5299", message: "The blob test is slow" } as const satisfies DiagnosticText
+  expect(kit.diagnostic(PACKAGE_CODE, {})).toBe(
+    "HAMUR_W5299 The blob test is slow; see https://server.hamur.dev/errors/HAMUR_W5299",
+  )
+  const row: DiagnosticRow = { title: "A row", cause: "The cause.", fix: "The fix." }
+  expect(Object.keys(row)).toEqual(["title", "cause", "fix"])
 })

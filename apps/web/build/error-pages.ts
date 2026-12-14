@@ -1,14 +1,29 @@
 import { dirname, join } from "node:path"
-import type { DiagnosticCode, DiagnosticRow } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
+import type { DiagnosticRow } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 
 // The docs app is also built from a copy outside apps/web (versions.test.ts), where only the package specifier resolves.
 const hamurSrc = dirname(Bun.resolveSync("hamur", import.meta.dir))
-export const { DIAGNOSTICS } = (await import(
-  join(hamurSrc, "shared/diagnostics/index.ts")
-)) as typeof import("../../../packages/hamur/src/shared/diagnostics/index.ts")
-export const { BLOCKS } = (await import(
+const checker = (await import(
   join(hamurSrc, "../../../scripts/check-diagnostics.ts")
 )) as typeof import("../../../scripts/check-diagnostics.ts")
+export const { BLOCKS } = checker
+
+export const DIAGNOSTICS: Readonly<Record<string, DiagnosticRow>> = Object.fromEntries(
+  checker
+    .readRows(join(hamurSrc, "../../.."))
+    .rows.sort((a, b) => Number(a.code.slice("HAMUR_E".length)) - Number(b.code.slice("HAMUR_E".length)))
+    .map((row) => [
+      row.code,
+      {
+        title: row.title ?? "",
+        ...(row.message === undefined ? {} : { message: row.message }),
+        ...(row.usage ? { usage: true } : {}),
+        cause: row.cause ?? "",
+        fix: row.fix ?? "",
+        ...(row.retired ? { retired: true } : {}),
+      },
+    ]),
+)
 
 type Block = (typeof BLOCKS)[number]
 
@@ -37,8 +52,8 @@ export function ownerOf(block: Block): string {
 }
 
 /** The page at `/errors/<code>`: the heading, for a `usage` row the line that says the command exits with 2, the line of its package, then `override` (the Markdown of `content/errors/<code>.md`) or, without one, the message, cause and fix of its row. */
-export function errorPage(code: DiagnosticCode, override?: string): string {
-  const row: DiagnosticRow = DIAGNOSTICS[code]
+export function errorPage(code: string, override?: string): string {
+  const row = DIAGNOSTICS[code]!
   const kind = code.startsWith("HAMUR_W") ? "Warning" : "Error"
   const retired = row.retired ? " It is retired: nothing writes it any more." : ""
   const lines = [

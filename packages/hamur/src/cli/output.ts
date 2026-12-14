@@ -11,13 +11,8 @@ import {
   type LogRecord,
   type LogSink,
 } from "../log/index.ts"
-import { recordDiagnostic, rowOf, sameDiagnostic, toDiagnostic, type Diagnostic } from "./diagnostic.ts"
-import {
-  DIAGNOSTICS,
-  diagnostic as diagnosticText,
-  diagnosticURL,
-  type DiagnosticCode,
-} from "../shared/diagnostics/index.ts"
+import { recordDiagnostic, rowOf, sameDiagnostic, toDiagnostic, withRow, type Diagnostic } from "./diagnostic.ts"
+import { diagnostic as diagnosticText, diagnosticURL, type DiagnosticText } from "../shared/diagnostics/index.ts"
 import type { PromptIO } from "./prompt.ts"
 import type { Detection, OutputFormat } from "./reader.ts"
 import { drainAndExit } from "./exit.ts"
@@ -89,6 +84,7 @@ export interface CommandOutput extends Output {
   fail(error: unknown): number
   /** A child process writes this command's output from here on; this one writes nothing more to stdout. */
   handOff(): void
+  codes(): string[]
 }
 
 type Status = "ok" | "failed" | "action_required"
@@ -164,10 +160,11 @@ const PROGRESS_EVERY_MS = 100
 const grouped = (count: number) => count.toLocaleString("en-US")
 
 /** The failure block of a coded error: `error: [<at>: ]<code> <text>`, then its row's fix and page. */
-export function failureText(code: DiagnosticCode, text: string, at?: string): string {
+export function failureText(code: DiagnosticText["code"], text: string, at?: string): string {
+  const fix = rowOf(code)?.fix
   return [
     `error: ${at === undefined ? "" : `${at}: `}${code} ${text}`,
-    `  fix: ${DIAGNOSTICS[code].fix}`,
+    ...(fix === undefined ? [] : [`  fix: ${fix}`]),
     `  see: ${diagnosticURL(code)}`,
   ].join("\n")
 }
@@ -389,6 +386,7 @@ export function createOutput(options: {
     stopListening()
     releaseLogs()
     if (handedOff) return
+    diagnostics.splice(0, diagnostics.length, ...diagnostics.map(withRow))
     const status = statusOf(code)
     const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length
     const counts = {
@@ -535,6 +533,7 @@ export function createOutput(options: {
       words = given
       rootDir = resolve(root)
     },
+    codes: () => diagnostics.flatMap((diagnostic) => diagnostic.code ?? []),
     end(code) {
       if (ended !== undefined) return ended
       finish(code)
@@ -555,7 +554,7 @@ export function createOutput(options: {
         const block =
           diagnostic.docs === undefined
             ? `error: ${error instanceof Error ? error.message : String(error)}`
-            : failureText(diagnostic.code as DiagnosticCode, diagnostic.message, locationOf(diagnostic))
+            : failureText(diagnostic.code as DiagnosticText["code"], diagnostic.message, locationOf(diagnostic))
         io.err(useColor(io.stderr?.isTTY, env) ? `\x1b[31merror:\x1b[39m${block.slice("error:".length)}` : block)
         if (debug && error instanceof Error && error.stack) io.err(error.stack)
       }
