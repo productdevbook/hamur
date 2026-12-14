@@ -10,6 +10,8 @@ import type {
   RichJoin,
   Translator,
 } from "../types.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E5836 } from "hamur/diagnostics/i18n/HAMUR_E5836"
 
 export interface I18nRoute {
   path: string
@@ -66,7 +68,7 @@ export function currentLocale(i18n: I18nRuntime, path: string): CurrentLocale {
 
 export function i18nOf(app: AppContext): I18nRuntime {
   const i18n = (app as { i18n?: I18nRuntime }).i18n
-  if (!i18n) throw new Error('useI18n() needs the "@hamur/i18n" module: app.i18n is missing')
+  if (!i18n) throw new DiagnosticError(HAMUR_E5836, {})
   return i18n
 }
 

@@ -1,7 +1,9 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E5909 } from "./icon/HAMUR_E5909.ts"
+import { HAMUR_E5908 } from "./icon/HAMUR_E5908.ts"
 import { HAMUR_E5906 } from "./icon/HAMUR_E5906.ts"
 
-export { HAMUR_E5906 }
+export { HAMUR_E5906, HAMUR_E5908, HAMUR_E5909 }
 
 export const DIAGNOSTICS = {
   HAMUR_E5901: {
@@ -45,5 +47,17 @@ export const DIAGNOSTICS = {
     message: "icon name {name} is also the name of {origin}",
     cause: "Two custom icon files give one icon name.",
     fix: "Rename one.",
+  },
+  HAMUR_E5908: {
+    title: "loadIconCollections names a bad prefix",
+    message: HAMUR_E5908,
+    cause: "A prefix given to `loadIconCollections` is not the name of an Iconify collection.",
+    fix: "Pass collection prefixes such as `mdi`.",
+  },
+  HAMUR_E5909: {
+    title: "loadIconCollections finds no collection",
+    message: HAMUR_E5909,
+    cause: "A test loads an icon collection that is not installed in `node_modules`.",
+    fix: "Install `@iconify-json/<prefix>` as a dev dependency.",
   },
 } as const satisfies Record<string, DiagnosticRow>

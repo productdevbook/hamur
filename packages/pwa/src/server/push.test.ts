@@ -3,6 +3,7 @@ import { toBase64Url } from "hamur/server/internal"
 import { bytes, decryptPush, ecdhPrivateKey, readVapid, RFC, SUBSCRIPTION } from "../../test/push.ts"
 import { encryptPayload, importPublicKey, MAX_PAYLOAD, RECORD_SIZE } from "./encrypt.ts"
 import { generateVapidKeys, sendPush } from "./index.ts"
+import type { DiagnosticError } from "hamur/server/internal"
 
 const encoder = new TextEncoder()
 const LOCAL = { allowInsecureEndpoint: true } as const
@@ -174,6 +175,9 @@ describe("sendPush against a push service", () => {
     await expect(sendPush(subscription(201), "ü".repeat(1997), { ...LOCAL, vapid })).rejects.toThrow(
       "sendPush: the payload is 3994 bytes; a push message holds at most 3993",
     )
+    await expect(sendPush(subscription(201), "a".repeat(5000), { ...LOCAL, vapid })).rejects.toMatchObject({
+      code: "HAMUR_E6209",
+    })
     expect(seen).toHaveLength(1)
   })
 
@@ -256,7 +260,9 @@ describe("sendPush against a push service", () => {
         () => undefined,
         (thrown: Error) => thrown,
       )
-      expect(error?.message).toBe(message)
+      expect((error as DiagnosticError | undefined)?.text).toBe(message)
+      expect((error as DiagnosticError | undefined)?.code).toBe("HAMUR_E6208")
+      expect(error?.message).toContain(message)
       expect(error?.message).not.toContain(vapid.privateKey)
       expect(error?.message).not.toContain(RFC.auth)
     }
@@ -274,6 +280,9 @@ describe("sendPush against a push service", () => {
     await expect(sendPush(hanging, "x", { ...LOCAL, vapid, timeout: 50 })).rejects.toThrow(
       "sendPush: the push service did not answer within 50 ms",
     )
+    await expect(sendPush(hanging, "x", { ...LOCAL, vapid, timeout: 50 })).rejects.toMatchObject({
+      code: "HAMUR_E6210",
+    })
   })
 
   test("without allowInsecureEndpoint only https: endpoints on public hosts are accepted, before any request", async () => {
@@ -281,7 +290,7 @@ describe("sendPush against a push service", () => {
     const at = (endpoint: string) =>
       sendPush({ ...SUBSCRIPTION, endpoint }, "x", { vapid }).then(
         () => "sent",
-        (error: Error) => error.message,
+        (error: DiagnosticError) => error.text,
       )
     expect(await at(subscription(201).endpoint)).toBe("sendPush: subscription.endpoint must be an https: URL")
     const hosts: Array<[string, string]> = [

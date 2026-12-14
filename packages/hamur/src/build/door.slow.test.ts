@@ -50,6 +50,20 @@ const run = async (app: FakeApp, target: "client" | "server") =>
     )
 
 test(
+  "readDoor resolves an extensionless re-export to a .tsx file or a folder's index.tsx",
+  async () => {
+    const { doors } = await table({
+      "server/index.ts": `export { og } from "./api/og/og";\nexport * from "./cards";\n`,
+      "server/api/og/og.tsx": H + fn("og"),
+      "server/cards/index.tsx": H + fn("card"),
+    })
+    const entries = [...doors.values()][0]!
+    expect(entries.map(({ name }) => name).sort()).toEqual(["card", "og"])
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
   "readDoor follows named, renamed and star re-exports, nested barrels and import then export, and reads a local definition",
   async () => {
     const { doors } = await table({

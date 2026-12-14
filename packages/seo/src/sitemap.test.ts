@@ -433,6 +433,9 @@ describe("readSource", () => {
     const error = "sitemap source /_sitemap/posts answered a value that is not an array of entries"
     for (const value of [{ loc: "/a" }, "x", [1], [{ loc: 1 }], [{ title: "a" }], null]) {
       expect(() => readSource("/_sitemap/posts", value, context([])), JSON.stringify(value)).toThrow(error)
+      expect(() => readSource("/_sitemap/posts", value, context([]))).toThrow(
+        expect.objectContaining({ code: "HAMUR_E6418" }),
+      )
     }
   })
 

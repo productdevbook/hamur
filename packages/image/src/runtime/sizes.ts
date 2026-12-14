@@ -1,3 +1,6 @@
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6023 } from "hamur/diagnostics/image/HAMUR_E6023"
+
 export interface SizesPlan {
   /** The `sizes` attribute. */
   attribute: string
@@ -17,7 +20,7 @@ const text = (size: Size): string => `${size.value}${size.unit}`
 /** `[<screen>:]<size>` entries; the attribute lists the conditions largest first and each slot is the widest viewport of its range times its size. */
 export function planSizes(sizes: string, screens: Record<string, number>): SizesPlan {
   const fail = (message: string): never => {
-    throw new Error(`image: sizes ${JSON.stringify(sizes)}${message}`)
+    throw new DiagnosticError(HAMUR_E6023, { sizes: JSON.stringify(sizes), problem: message })
   }
   let base: Size | undefined
   const named = new Map<string, Size>()

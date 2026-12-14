@@ -746,8 +746,9 @@ picker result ignored), `syncInput` (the input's files rewritten from the value 
 (the attempts, queued while a folder is read or a `validate` is pending), `remove` (focus to the
 next remove button, else the previous, else the control), `clear`, `announce` and `getStatusProps`
 (the status region, the same text twice made a new mutation), `getRootProps` (paste of files while
-focus is inside, Field's focus and blur), the document listeners (`data-document-dragging` and the
-drop guard outside every Dropzone and editable field), `getControlElement` and `checkName`. Beside
+focus is inside, text winning in a text field when the clipboard also holds text other than the
+files' names, paths or an address, Field's focus and blur), the document listeners
+(`data-document-dragging` and the drop guard outside every Dropzone and editable field), `getControlElement` and `checkName`. Beside
 it: `FileUploadDropzoneController` (the entered-elements set, `dropEffect`, the verdict, the drop,
 a press that skips labels and controls inside), `FileUploadPreviewController` (one object URL per
 image file, revoked on change and unmount, at once once its Item unbinds), `readDataTransferFiles` (folders read in batches until

@@ -237,6 +237,17 @@ function moduleOf(reader: DoorReader, file: string): ParsedModule {
   return parsed
 }
 
+const RESOLVE_EXTENSIONS = [".tsx", ".jsx", ".mts", ".ts", ".mjs", ".js", ".cts", ".cjs", ".json"]
+
+/** Bun's resolver keeps the entries it listed, so a file created later is missed; a relative path is looked up here, in Bun's order. */
+export function pathFile(base: string): string | undefined {
+  return [
+    base,
+    ...RESOLVE_EXTENSIONS.map((extension) => `${base}${extension}`),
+    ...RESOLVE_EXTENSIONS.map((extension) => join(base, `index${extension}`)),
+  ].find((path) => existsSync(path) && statSync(path).isFile())
+}
+
 function resolveFrom(reader: DoorReader, importer: string, specifier: string): string {
   const shown = reader.shown(importer)
   if (!specifier.startsWith("."))
@@ -245,8 +256,8 @@ function resolveFrom(reader: DoorReader, importer: string, specifier: string): s
   let folders = searched.get(reader)
   if (!folders) searched.set(reader, (folders = new Set()))
   folders.add(dirname(base))
-  for (const candidate of [base, `${base}.ts`, join(base, "index.ts")])
-    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate
+  const file = pathFile(base)
+  if (file) return file
   throw new ScanError("HAMUR_E1149", diagnostic("HAMUR_E1149", { direction: "export", specifier: q(specifier) }), {
     at: shown,
   })
