@@ -1,5 +1,13 @@
-import { join, relative, sep } from "node:path"
-import { DiagnosticError, diagnostic, addServer, addTemplate, createResolver, type HamurContext } from "hamur/kit"
+import { join } from "node:path"
+import {
+  DiagnosticError,
+  diagnostic,
+  addServer,
+  addTemplate,
+  createResolver,
+  importPath,
+  type HamurContext,
+} from "hamur/kit"
 import type { StandardJSONSchemaV1 } from "hamur/server"
 import type { CollectionDefinition, ContentConfig } from "../types.ts"
 
@@ -161,14 +169,9 @@ export function restModule(config: ContentConfig, runtime: string): string {
   ].join("\n")
 }
 
-const posix = (path: string): string => path.split(sep).join("/")
-
-/** The generated door: the package door's handlers by relative path (a door follows only those), then the REST handlers. */
+/** The generated door: the package door's handlers by relative path (by absolute path from another Windows drive), then the REST handlers. */
 export function restDoor(config: ContentConfig, serverDir: string, doorDir: string, dev: boolean): string {
-  const from = (file: string) => {
-    const path = posix(relative(doorDir, join(serverDir, file)))
-    return JSON.stringify(path.startsWith(".") ? path : `./${path}`)
-  }
+  const from = (file: string) => JSON.stringify(importPath(join(doorDir, "door.ts"), join(serverDir, file)))
   return [
     `import { defineServer } from "hamur/server";`,
     `import { installStore } from ${from("install.ts")};`,

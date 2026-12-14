@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { cp, mkdir, mkdtemp, readdir, realpath, rm, symlink } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { publishedModules } from "../scripts/published.ts"
+import { link } from "./utils/links.ts"
 
 const EXAMPLES = join(import.meta.dir, "../examples")
 const names = [
@@ -34,18 +35,18 @@ async function copyExample(name: string): Promise<string> {
   const dir = join(parent, `${name}-${crypto.randomUUID().slice(0, 8)}`)
   await cp(source, dir, {
     recursive: true,
-    filter: (path) => !/(^|\/)(node_modules|\.output|\.hamur|\.data)$/.test(path),
+    filter: (path) => !/(^|[\\/])(node_modules|\.output|\.hamur|\.data)$/.test(path),
   })
   const modules = join(dir, "node_modules")
   await mkdir(modules)
   const published = await publishedModules()
   for (const entry of await readdir(join(source, "node_modules"))) {
-    if (entry === "hamur") await symlink(join(published, "hamur"), join(modules, entry))
+    if (entry === "hamur") await link(join(published, "hamur"), join(modules, entry))
     else if (entry === "@hamur") {
       await mkdir(join(modules, entry))
       for (const name of await readdir(join(source, "node_modules", entry)))
-        await symlink(join(published, entry, name), join(modules, entry, name))
-    } else await symlink(await realpath(join(source, "node_modules", entry)), join(modules, entry))
+        await link(join(published, entry, name), join(modules, entry, name))
+    } else await link(await realpath(join(source, "node_modules", entry)), join(modules, entry))
   }
   return dir
 }

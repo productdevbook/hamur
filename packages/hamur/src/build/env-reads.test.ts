@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, relative } from "node:path"
+import { posix, real } from "../../../../tests/utils/paths.ts"
 import { envReadMessage, envReadsStep, findEnvReads, scanEnvReads } from "./env-reads.ts"
 import { runChain, type ChainStep, type StepContext } from "./transform-chain.ts"
 
@@ -57,7 +58,7 @@ test("a bracketed read keeps its name after strings are blanked", () => {
 })
 
 test("findEnvReads reports a read the chunk of its input still holds, and none from a chunk without process.env", async () => {
-  const dir = await realpath(await mkdtemp(join(tmpdir(), "hamur-env-reads-")))
+  const dir = real(await mkdtemp(join(tmpdir(), "hamur-env-reads-")))
   try {
     const kept = join(dir, "kept.ts")
     const defined = join(dir, "defined.ts")
@@ -65,9 +66,14 @@ test("findEnvReads reports a read the chunk of its input still holds, and none f
     await writeFile(defined, `export const url = process.env.PUBLIC_URL;\n`)
     await writeFile(join(dir, "a.js"), `const key = process.env.API_KEY;\n`)
     await writeFile(join(dir, "b.js"), `const url = "https://example.test";\n`)
+    // Bun names an input from the working directory, and one on another Windows drive `../../C:/…`
+    const named = (file: string) => {
+      const path = relative(process.cwd(), file)
+      return /^[A-Za-z]:/.test(path) ? `../../${posix(path)}` : path
+    }
     const output = (input: string) => ({
       bytes: 0,
-      inputs: { [input]: { bytesInOutput: 0 } },
+      inputs: { [named(input)]: { bytesInOutput: 0 } },
       imports: [],
       exports: [],
     })
@@ -84,7 +90,7 @@ test("findEnvReads reports a read the chunk of its input still holds, and none f
 })
 
 test("hamur:env-reads warns once per location, at the line and column of the file as written", async () => {
-  const dir = await realpath(await mkdtemp(join(tmpdir(), "hamur-env-reads-")))
+  const dir = real(await mkdtemp(join(tmpdir(), "hamur-env-reads-")))
   try {
     const file = join(dir, "app/pages/index.ts")
     const source = `const a = process.env.API_KEY;\nconst b = process.env["TOKEN"];\n`

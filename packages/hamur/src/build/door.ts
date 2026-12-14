@@ -248,11 +248,19 @@ export function pathFile(base: string): string | undefined {
   ].find((path) => existsSync(path) && statSync(path).isFile())
 }
 
+const DRIVE = /^[A-Za-z]:[\\/]/
+
+/** The path a door's specifier names: relative to `importer`, or absolute, as `importPath` writes a file on another Windows drive; undefined for a package. */
+export function doorPath(importer: string, specifier: string): string | undefined {
+  if (specifier.startsWith(".")) return join(dirname(importer), specifier)
+  return DRIVE.test(specifier) || isAbsolute(specifier) ? specifier : undefined
+}
+
 function resolveFrom(reader: DoorReader, importer: string, specifier: string): string {
   const shown = reader.shown(importer)
-  if (!specifier.startsWith("."))
+  const base = doorPath(importer, specifier)
+  if (base === undefined)
     throw new ScanError("HAMUR_E1148", diagnostic("HAMUR_E1148", { specifier: q(specifier) }), { at: shown })
-  const base = join(dirname(importer), specifier)
   let folders = searched.get(reader)
   if (!folders) searched.set(reader, (folders = new Set()))
   folders.add(dirname(base))

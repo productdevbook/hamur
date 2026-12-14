@@ -23,24 +23,27 @@ const environment = testEnvironment()
 Bun.plugin({
   name: "hamur-image-svelte-server",
   setup(build) {
-    build.onLoad({ filter: /adapter-svelte\/src\/.*\.svelte\.ts$/, namespace: "file" }, async ({ path }) => ({
+    build.onLoad({ filter: /adapter-svelte[\\/]src[\\/].*\.svelte\.ts$/, namespace: "file" }, async ({ path }) => ({
       contents: compileSvelteModule(path, await Bun.file(path).text(), "server"),
       loader: "js",
     }))
-    build.onLoad({ filter: /adapter-svelte\/src\/.*\.svelte$/, namespace: "file" }, async ({ path }) => ({
+    build.onLoad({ filter: /adapter-svelte[\\/]src[\\/].*\.svelte$/, namespace: "file" }, async ({ path }) => ({
       contents: compileSvelte(path, await Bun.file(path).text(), "server").code,
       loader: "js",
     }))
     build.module("#hamur/image/options", () => ({ exports: { default: environment.options }, loader: "object" }))
     build.module("#hamur/image/sources", () => ({ exports: { default: environment.sources }, loader: "object" }))
     build.module("#hamur/image/providers", () => ({ exports: { default: environment.providers }, loader: "object" }))
-    build.onLoad({ filter: /packages\/image\/src\/adapters\/(test\/)?[^/]*\.svelte$/ }, async ({ path }) => ({
-      contents: compileSvelte(path, await Bun.file(path).text(), "server").code.replace(
-        /(from|import) ['"](svelte(?:\/[^'"]*)?)['"]/g,
-        (_, keyword: string, specifier: string) => `${keyword} "${Bun.resolveSync(specifier, adapter)}"`,
-      ),
-      loader: "js",
-    }))
+    build.onLoad(
+      { filter: /packages[\\/]image[\\/]src[\\/]adapters[\\/](test[\\/])?[^\\/]*\.svelte$/ },
+      async ({ path }) => ({
+        contents: compileSvelte(path, await Bun.file(path).text(), "server").code.replace(
+          /(from|import) ['"](svelte(?:\/[^'"]*)?)['"]/g,
+          (_, keyword: string, specifier: string) => `${keyword} "${Bun.resolveSync(specifier, adapter)}"`,
+        ),
+        loader: "js",
+      }),
+    )
   },
 })
 

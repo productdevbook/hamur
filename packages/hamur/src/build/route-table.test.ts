@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { utimes } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 import { createContext, rescanSources } from "./context.ts"
 
 const KIT = JSON.stringify(join(import.meta.dir, "../kit/index.ts"))
@@ -16,7 +17,7 @@ const summary = (
   routes.map((route) => ({
     name: route.name,
     path: route.path,
-    file: route.file.slice(root.length + 1),
+    file: posix(route.file.slice(root.length + 1)),
     children: summary(route.children as never, root),
   }))
 

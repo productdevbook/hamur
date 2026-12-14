@@ -1090,7 +1090,7 @@ describe("with no link resolver the seam costs the basic-react production client
     const withoutSeam: Bun.BunPlugin = {
       name: "c968-without-seam",
       setup(builder) {
-        builder.onLoad({ filter: /hamur\/src\/app\/link\.ts$/ }, async ({ path }) => {
+        builder.onLoad({ filter: /hamur[\\/]src[\\/]app[\\/]link\.ts$/ }, async ({ path }) => {
           const source = await readFile(path, "utf8")
           const contents = source.replace(SEAM, PASSTHROUGH)
           replaced ||= contents !== source

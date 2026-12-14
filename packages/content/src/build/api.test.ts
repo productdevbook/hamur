@@ -163,3 +163,14 @@ test("the generated door re-exports the package's handlers by relative path, the
     'export { contentRefresh } from "../../../../pkg/src/server/refresh.ts";',
   )
 })
+
+test("the generated door re-exports a package on another Windows drive by its absolute path", () => {
+  const door = restDoor(
+    CONFIG,
+    "D:\\a\\hamur\\hamur\\packages\\content\\src\\server",
+    "C:\\Temp\\hamur-app-x\\app\\.hamur\\content\\server",
+    false,
+  )
+  expect(door).toContain('import { installStore } from "D:/a/hamur/hamur/packages/content/src/server/install.ts";')
+  expect(door).toContain('export { contentQuery } from "D:/a/hamur/hamur/packages/content/src/server/endpoint.ts";')
+})

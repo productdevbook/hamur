@@ -6,11 +6,11 @@ import { registerSvelte } from "./svelte-plugin.ts"
 Bun.plugin({
   name: "hamur-svelte-adapter-client",
   setup(build) {
-    build.onLoad({ filter: /adapter-svelte\/src\/.*\.svelte\.ts$/, namespace: "file" }, async ({ path }) => ({
+    build.onLoad({ filter: /adapter-svelte[\\/]src[\\/].*\.svelte\.ts$/, namespace: "file" }, async ({ path }) => ({
       contents: compileSvelteModule(path, await Bun.file(path).text(), "client"),
       loader: "js",
     }))
-    build.onLoad({ filter: /adapter-svelte\/src\/.*\.svelte$/, namespace: "file" }, async ({ path }) => ({
+    build.onLoad({ filter: /adapter-svelte[\\/]src[\\/].*\.svelte$/, namespace: "file" }, async ({ path }) => ({
       contents: compileSvelte(path, await Bun.file(path).text(), "client").code,
       loader: "js",
     }))
