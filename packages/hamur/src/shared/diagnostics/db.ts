@@ -1,11 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E5528 } from "./db/HAMUR_E5528.ts"
-import { HAMUR_E5529 } from "./db/HAMUR_E5529.ts"
-import { HAMUR_E5534 } from "./db/HAMUR_E5534.ts"
-import { HAMUR_E5535 } from "./db/HAMUR_E5535.ts"
-import { HAMUR_E5537 } from "./db/HAMUR_E5537.ts"
-
-export { HAMUR_E5528, HAMUR_E5529, HAMUR_E5534, HAMUR_E5535, HAMUR_E5537 }
 
 export const DIAGNOSTICS = {
   HAMUR_E5501: {
@@ -178,13 +171,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5528: {
     title: "A db connection url reads an env variable that is not set",
-    message: HAMUR_E5528,
+    message: "db.connections.{name}.url reads env {variable}, which is not set",
     cause: '`db.connections.<name>.url` is `env("NAME")`, and the run has no `NAME`.',
     fix: "Set the variable in the environment.",
   },
   HAMUR_E5529: {
     title: "The app names a database that db.connections does not have",
-    message: HAMUR_E5529,
+    message: 'No database "{name}": set db.connections.{name} in hamur.config.ts',
     cause: "A call asks for a database by a name that is not a key of `db.connections`.",
     fix: "Set `db.connections.<name>` in `hamur.config.ts`, or use a name it has.",
   },
@@ -211,13 +204,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5534: {
     title: "Migrations of a d1 connection are run by the app",
-    message: HAMUR_E5534,
+    message: "db.connections.{name} uses d1; run wrangler d1 migrations apply or list",
     cause: "D1 migrations are applied by wrangler, so the app does not run them.",
     fix: "Run `wrangler d1 migrations apply`.",
   },
   HAMUR_E5535: {
     title: "db.transaction is used on d1",
-    message: HAMUR_E5535,
+    message: "transaction is not available on the d1 connector: D1 has no interactive transactions; use batch([...])",
     cause: "D1 has no interactive transactions.",
     fix: "Use `batch([...])`.",
   },
@@ -229,7 +222,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5537: {
     title: "A database is used after it was closed",
-    message: HAMUR_E5537,
+    message: 'Database "{name}" is closed',
     cause: "A call reached a `Database` whose `close()` already ran.",
     fix: "Do not use the database after `close()`.",
   },

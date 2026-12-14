@@ -1,8 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E0224 } from "./config/HAMUR_E0224.ts"
-import { HAMUR_E0226 } from "./config/HAMUR_E0226.ts"
-import { HAMUR_W0262 } from "./config/HAMUR_W0262.ts"
-import { HAMUR_W0263 } from "./config/HAMUR_W0263.ts"
 
 export const DIAGNOSTICS = {
   HAMUR_E0001: {
@@ -1493,7 +1489,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0224: {
     title: "hamur down --secret is not a valid secret",
-    message: HAMUR_E0224,
+    message: "hamur down --secret must be 16 to 128 characters of A-Z, a-z, 0-9, - and _",
     usage: true,
     cause: "The secret of `--secret` is shorter than 16 or longer than 128 characters, or holds another character.",
     fix: "Pass a secret of 16 to 128 characters of `A-Z a-z 0-9 - _`.",
@@ -1507,7 +1503,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0226: {
     title: "A hamur down option is invalid",
-    message: HAMUR_E0226,
+    message: "hamur down {option} must be {expected}{got}",
     usage: true,
     cause:
       "`--retry-after` is not a positive whole number, or an `--allow` value is not an IP address or a CIDR range.",
@@ -1748,14 +1744,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W0262: {
     title: "An experimental key graduated",
-    message: HAMUR_W0262,
+    message: "experimental.{key} is now {to}; rename it in hamur.config.ts",
     cause:
       "The config sets a key under `experimental` that has a key of its own now. The old name still works for one minor release.",
     fix: "Move the value to the new key the message names.",
   },
   HAMUR_W0263: {
     title: "An experimental key was removed",
-    message: HAMUR_W0263,
+    message: "experimental.{key} was removed in {version}: {replacement}",
     cause: "The config sets a key under `experimental` that Hamur removed. The key has no effect.",
     fix: "Remove the key from the config. The message says what replaces it.",
   },

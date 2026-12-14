@@ -1,4 +1,5 @@
-import { DiagnosticError, diagnostic } from "./diagnostics/index.ts"
+import { DiagnosticError } from "./diagnostic-link.ts"
+import { HAMUR_E0251 } from "./diagnostics/config/HAMUR_E0251.ts"
 import { HAMUR_E2086 } from "./diagnostics/server/HAMUR_E2086.ts"
 
 export const MIN_BUN = "1.4.4"
@@ -22,9 +23,7 @@ export function atLeast(version: string, minimum: string): boolean {
 
 /** The coded refusal of a Bun older than `MIN_BUN`, or `undefined` when `version` is new enough. */
 export function bunRefusal(version: string): DiagnosticError | undefined {
-  return atLeast(version, MIN_BUN)
-    ? undefined
-    : new DiagnosticError("HAMUR_E0251", diagnostic("HAMUR_E0251", { minimum: MIN_BUN, version }))
+  return atLeast(version, MIN_BUN) ? undefined : new DiagnosticError(HAMUR_E0251, { minimum: MIN_BUN, version })
 }
 
 /** The coded refusal of a Node older than `MIN_NODE`, or `undefined` when `version` is new enough. */

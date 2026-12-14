@@ -49,7 +49,7 @@ export function errorPage(code: DiagnosticCode, override?: string): string {
     "",
   ]
   if (override !== undefined) return `${lines.join("\n")}\n${override.trimStart()}`
-  const message = typeof row.message === "object" ? row.message.message : row.message
+  const { message } = row
   if (message !== undefined) {
     const shown = message.replace(/\{\{|\}\}|\{(\w+)\}/g, (match, name: string | undefined) =>
       name ? `<${name}>` : match[0]!,

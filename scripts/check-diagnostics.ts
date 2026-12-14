@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, relative } from "node:path"
 import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
 import { lineOf, packageDirs, sourceFiles } from "./lib/source.ts"
@@ -114,8 +114,8 @@ export interface Row {
   line: number
   title?: string
   message?: string
-  /** The identifier a row's `message` names, when it is not a string. */
-  constant?: string
+  /** Whether a source file imports the row's text from a module of its own. */
+  constant?: true
   cause?: string
   fix?: string
   retired: boolean
@@ -150,7 +150,7 @@ const template = (message: string): string =>
 
 /**
  * The rows of every block file of the table's folder, in the order of the files, the files that are no block, and what is
- * wrong with a row's text constant.
+ * wrong with a row's message.
  */
 export function readRows(root: string): { rows: Row[]; strays: string[]; problems: Violation[] } {
   const dir = join(root, TABLE_DIR)
@@ -167,35 +167,9 @@ export function readRows(root: string): { rows: Row[]; strays: string[]; problem
     if (JOINS.has(name)) continue
     const file = `${TABLE_DIR}/${name}.ts`
     if (!BLOCKS.some((block) => block.file === name)) strays.push(file)
-    else rows.push(...readTable(readFileSync(join(dir, `${name}.ts`), "utf8"), file, problems, root))
+    else rows.push(...readTable(readFileSync(join(dir, `${name}.ts`), "utf8"), file, problems))
   }
   return { rows, strays, problems }
-}
-
-interface TextConstant {
-  name: string
-  /** The module of its own a constant is imported from, when it is not written in the block file. */
-  file?: string
-  code?: string
-  message?: string
-  line: number
-}
-
-/** The `export const HAMUR_… = { code, message } as const` of a block file, by name. */
-function readConstants(kept: string, blank: string, before: number): Map<string, TextConstant> {
-  const constants = new Map<string, TextConstant>()
-  for (const match of blank.slice(0, before).matchAll(/\bexport\s+const\s+(HAMUR_\w+)\s*=\s*\{/g)) {
-    const body = match.index! + match[0].length
-    const end = blank.indexOf("}", body)
-    const fields = [kept.slice(body, end), blank.slice(body, end)] as const
-    constants.set(match[1]!, {
-      name: match[1]!,
-      code: field(...fields, "code"),
-      message: field(...fields, "message"),
-      line: lineOf(kept, match.index! + match[0].indexOf(match[1]!)),
-    })
-  }
-  return constants
 }
 
 /** A string field of a row, read where `blank` (strings blanked) shows it, so a word inside another field's text never matches. */
@@ -215,35 +189,11 @@ function field(kept: string, blank: string, name: string): string | undefined {
     : undefined
 }
 
-/** The constants a block file imports one per module, `import { HAMUR_… } from "./<block>/HAMUR_….ts"`, read from those modules. */
-function importedConstants(kept: string, blank: string, file: string, root: string): Map<string, TextConstant> {
-  const constants = new Map<string, TextConstant>()
-  for (const match of blank.matchAll(/\bimport\s*\{\s*(HAMUR_[EW]\d{4})\s*\}\s*from\s*/g)) {
-    const specifier = /^["'](\.\/[^"']+)["']/.exec(kept.slice(match.index! + match[0].length))?.[1]
-    if (!specifier) continue
-    const path = join(dirname(file), specifier)
-    if (!existsSync(join(root, path))) continue
-    const text = readFileSync(join(root, path), "utf8")
-    const own = readConstants(
-      mask(text, { jsx: false, keepStrings: true }),
-      mask(text, { jsx: false }),
-      text.length,
-    ).get(match[1]!)
-    if (own) constants.set(own.name, { ...own, file: path })
-  }
-  return constants
-}
-
-function readTable(text: string, file: string, problems: Violation[] = [], root?: string): Row[] {
+function readTable(text: string, file: string, problems: Violation[] = []): Row[] {
   const kept = mask(text, { jsx: false, keepStrings: true })
   const blank = mask(text, { jsx: false })
   const open = /\bDIAGNOSTICS\s*=\s*\{/.exec(blank)
   if (!open) return []
-  const constants = new Map([
-    ...(root === undefined ? [] : importedConstants(kept, blank, file, root)),
-    ...readConstants(kept, blank, open.index),
-  ])
-  const named = new Set<string>()
   const rows: Row[] = []
   const start = open.index + open[0].length
   const end = blank.indexOf("} as const", start)
@@ -260,42 +210,21 @@ function readTable(text: string, file: string, problems: Violation[] = [], root?
       const fields = [kept.slice(body, at), blank.slice(body, at)] as const
       const code = key[2]!
       const line = lineOf(kept, entry + key[0].indexOf(code))
-      const constant = /(?:^|[\s,{])message\s*:\s*([\w$]+)/.exec(fields[1])?.[1]
-      const own = constant === code ? constants.get(constant) : undefined
-      if (constant !== undefined) named.add(constant)
-      if (constant !== undefined && !own)
-        problems.push({
-          file,
-          line,
-          detail: `"${code}" has message: ${constant}; a row's message is a string or the constant named by its code`,
-        })
+      const named = /(?:^|[\s,{])message\s*:\s*([\w$]+)/.exec(fields[1])?.[1]
+      if (named !== undefined)
+        problems.push({ file, line, detail: `"${code}" has message: ${named}; a row's message is a string` })
       rows.push({
         code,
         file,
         line,
         title: field(...fields, "title"),
-        message: own ? own.message : field(...fields, "message"),
-        ...(constant !== undefined ? { constant } : {}),
+        message: field(...fields, "message"),
         cause: field(...fields, "cause"),
         fix: field(...fields, "fix"),
         retired: /\bretired\s*:\s*true\b/.test(fields[1]),
         usage: /\busage\s*:\s*true\b/.test(fields[1]),
       })
     }
-  }
-  for (const constant of constants.values()) {
-    if (constant.code !== constant.name)
-      problems.push({
-        file: constant.file ?? file,
-        line: constant.line,
-        detail: `the constant ${constant.name} has code "${constant.code ?? ""}"; a constant has the code it is named by`,
-      })
-    if (!named.has(constant.name))
-      problems.push({
-        file: constant.file ?? file,
-        line: constant.line,
-        detail: `the constant ${constant.name} is the message of no row`,
-      })
   }
   return rows
 }
@@ -478,6 +407,134 @@ export function plainCounts(list: PlainList): string[] {
   })
 }
 
+const TEXT_IMPORT = /\bfrom\s*(["'])[^"'\n]*\/diagnostics\/([\w-]+)\/(HAMUR_[EW]\d{4})(?:\.ts)?\1/g
+const TEXT_FILE = /^HAMUR_[EW]\d{4}\.ts$/
+const WRITE_HINT = "bun scripts/check-diagnostics.ts --write"
+const FORMAT_WIDTH = 120
+
+interface TextImport {
+  code: string
+  block: string
+  file: string
+  line: number
+}
+
+/** Every import of a code's text module, `<table folder>/<block>/<code>`, by a source file of a package. */
+function textImports(root: string): TextImport[] {
+  const found: TextImport[] = []
+  for (const dir of packageDirs(root)) {
+    for (const file of sourceFiles(join(dir, "src"))) {
+      const text = readFileSync(file, "utf8")
+      if (!text.includes("/diagnostics/")) continue
+      const path = relative(root, file).split("\\").join("/")
+      for (const match of text.matchAll(TEXT_IMPORT))
+        found.push({ code: match[3]!, block: match[2]!, file: path, line: lineOf(text, match.index!) })
+    }
+  }
+  return found
+}
+
+/** A string literal as the formatter writes it: double quotes, single ones when that escapes fewer. */
+function literal(text: string): string {
+  const doubles = text.split('"').length - 1
+  const singles = text.split("'").length - 1
+  const quote = doubles > singles ? "'" : '"'
+  const body = text.replace(/[\\\n\r\t"'\u0000-\u001f]/g, (char) =>
+    char === quote || char === "\\"
+      ? `\\${char}`
+      : char === "\n"
+        ? "\\n"
+        : char === "\r"
+          ? "\\r"
+          : char === "\t"
+            ? "\\t"
+            : char === '"' || char === "'"
+              ? char
+              : `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  )
+  return `${quote}${body}${quote}`
+}
+
+/** The module of a code's text, as the formatter leaves it: what a bundle imports so that it carries the codes it writes and none of the table. */
+export function textModule(code: string, message: string): string {
+  const text = literal(message)
+  const line = `  message: ${text},`
+  return `export const ${code} = {\n  code: "${code}",\n${line.length > FORMAT_WIDTH ? `  message:\n    ${text},` : line}\n} as const\n`
+}
+
+/** The text modules the sources import, by path, written from the rows. */
+function textModules(byCode: ReadonlyMap<string, Row>, imports: readonly TextImport[]): Map<string, string> {
+  const modules = new Map<string, string>()
+  for (const use of imports) {
+    const row = byCode.get(use.code)
+    if (row?.message !== undefined && row.file === `${TABLE_DIR}/${use.block}.ts`)
+      modules.set(`${TABLE_DIR}/${use.block}/${use.code}.ts`, textModule(use.code, row.message))
+  }
+  return modules
+}
+
+/** The text modules on disk, by path. */
+function textFiles(root: string): string[] {
+  const dir = join(root, TABLE_DIR)
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) =>
+      readdirSync(join(dir, entry.name))
+        .filter((name) => TEXT_FILE.test(name))
+        .map((name) => `${TABLE_DIR}/${entry.name}/${name}`),
+    )
+    .sort()
+}
+
+function checkTextModules(
+  root: string,
+  byCode: ReadonlyMap<string, Row>,
+  imports: readonly TextImport[],
+  add: (file: string, line: number, detail: string) => void,
+): void {
+  const expected = textModules(byCode, imports)
+  for (const use of imports) {
+    const row = byCode.get(use.code)
+    if (!row) continue
+    if (row.file !== `${TABLE_DIR}/${use.block}.ts`)
+      add(use.file, use.line, `${use.code} is imported from ${use.block}/, but its row is in ${row.file}`)
+    else if (row.message === undefined) add(use.file, use.line, `${use.code} is imported, but its row has no message`)
+  }
+  const reported = new Set<string>()
+  for (const use of imports) {
+    const path = `${TABLE_DIR}/${use.block}/${use.code}.ts`
+    const text = expected.get(path)
+    if (text === undefined || reported.has(path)) continue
+    reported.add(path)
+    const current = existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : undefined
+    if (current === undefined) add(path, 1, `is missing; run ${WRITE_HINT}`)
+    else if (current !== text) add(path, 1, `differs from the message of its row; run ${WRITE_HINT}`)
+  }
+  for (const path of textFiles(root))
+    if (!expected.has(path)) add(path, 1, `is imported by no file, or its row has no message; run ${WRITE_HINT}`)
+}
+
+/** Writes the text modules the sources import and removes the ones no source imports; the paths it changed. */
+export function writeTextModules(root: string): string[] {
+  const { rows } = readRows(root)
+  const byCode = new Map(rows.map((row) => [row.code, row]))
+  const expected = textModules(byCode, textImports(root))
+  const changed: string[] = []
+  for (const [path, text] of expected) {
+    if (existsSync(join(root, path)) && readFileSync(join(root, path), "utf8") === text) continue
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), text)
+    changed.push(path)
+  }
+  for (const path of textFiles(root))
+    if (!expected.has(path)) {
+      rmSync(join(root, path))
+      changed.push(path)
+    }
+  return changed
+}
+
 export function checkDiagnostics(root: string, pending: readonly string[] = PENDING, pages = true): Violation[] {
   const violations: Violation[] = []
   const add = (file: string, line: number, detail: string) => violations.push({ file, line, detail })
@@ -489,6 +546,11 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
     const first = byCode.get(row.code)
     if (first) add(row.file, row.line, `${row.code} is also defined in ${first.file}:${first.line}`)
     else byCode.set(row.code, row)
+  }
+  const imports = textImports(root)
+  for (const use of imports) {
+    const row = byCode.get(use.code)
+    if (row) row.constant = true
   }
   const texts = new Map<string, string>()
   for (const row of rows) if (row.message !== undefined) texts.set(template(row.message), row.code)
@@ -664,6 +726,8 @@ export function checkDiagnostics(root: string, pending: readonly string[] = PEND
       add(row.file, row.line, `"${row.code}" is used nowhere; set retired: true`)
   }
 
+  checkTextModules(root, byCode, imports, add)
+
   if (pages) {
     const pageDir = join(root, PAGES)
     const written = new Set(
@@ -697,6 +761,12 @@ if (import.meta.main) {
     const list = readPlainList(process.cwd())
     for (const line of plainCounts(list)) console.log(line)
     console.log(`total: ${Object.values(list).reduce((sum, entries) => sum + entries.length, 0)}`)
+    process.exit(0)
+  }
+  if (process.argv.includes("--write")) {
+    const changed = writeTextModules(process.cwd())
+    for (const path of changed) console.log(path)
+    console.log(`${changed.length} text modules written or removed`)
     process.exit(0)
   }
   const violations = [...checkDiagnostics(process.cwd()), ...checkPlainErrors(process.cwd())]

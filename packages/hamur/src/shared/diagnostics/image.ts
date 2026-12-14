@@ -1,35 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E6023 } from "./image/HAMUR_E6023.ts"
-import { HAMUR_E6022 } from "./image/HAMUR_E6022.ts"
-import { HAMUR_E6021 } from "./image/HAMUR_E6021.ts"
-import { HAMUR_E6020 } from "./image/HAMUR_E6020.ts"
-import { HAMUR_E6019 } from "./image/HAMUR_E6019.ts"
-import { HAMUR_E6018 } from "./image/HAMUR_E6018.ts"
-import { HAMUR_E6017 } from "./image/HAMUR_E6017.ts"
-import { HAMUR_E6016 } from "./image/HAMUR_E6016.ts"
-import { HAMUR_E6015 } from "./image/HAMUR_E6015.ts"
-import { HAMUR_E6014 } from "./image/HAMUR_E6014.ts"
-import { HAMUR_E6013 } from "./image/HAMUR_E6013.ts"
-import { HAMUR_E6012 } from "./image/HAMUR_E6012.ts"
-import { HAMUR_E6011 } from "./image/HAMUR_E6011.ts"
-import { HAMUR_E6010 } from "./image/HAMUR_E6010.ts"
-
-export {
-  HAMUR_E6010,
-  HAMUR_E6011,
-  HAMUR_E6012,
-  HAMUR_E6013,
-  HAMUR_E6014,
-  HAMUR_E6015,
-  HAMUR_E6016,
-  HAMUR_E6017,
-  HAMUR_E6018,
-  HAMUR_E6019,
-  HAMUR_E6020,
-  HAMUR_E6021,
-  HAMUR_E6022,
-  HAMUR_E6023,
-}
 
 export const DIAGNOSTICS = {
   HAMUR_E6001: {
@@ -92,85 +61,85 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6010: {
     title: "An image modifier is not an integer in range",
-    message: HAMUR_E6010,
+    message: "image: {key} must be an integer from 1 to {max} (got {value})",
     cause: "A modifier of the `hamur` image provider (`width`, `height`, `quality`) is not an integer in its range.",
     fix: "Use an integer in the range.",
   },
   HAMUR_E6011: {
     title: "A local image source starts with a reserved segment",
-    message: HAMUR_E6011,
+    message: 'image: the local source "/{path}" starts with a reserved segment',
     cause: "A local image path starts with `_http/` or `_https/`, which the `hamur` provider keeps for remote sources.",
     fix: "Rename the folder.",
   },
   HAMUR_E6012: {
     title: "The hamur provider does not make a format",
-    message: HAMUR_E6012,
+    message: "image: the hamur provider does not make {format}",
     cause: "A modifier asks the `hamur` provider for an image format it cannot encode.",
     fix: "Ask for `webp`, `avif`, `jpeg` or `png`.",
   },
   HAMUR_E6013: {
     title: "A height or fit has no width",
-    message: HAMUR_E6013,
+    message: "image: the hamur provider resizes by width; {what} needs width",
     cause: "The `hamur` provider resizes by width, and a `height` or `fit` was given without one.",
     fix: "Add `width`.",
   },
   HAMUR_E6014: {
     title: "An image rotation is not 90, 180 or 270",
-    message: HAMUR_E6014,
+    message: "image: rotate must be 90, 180 or 270 (got {value})",
     cause: "The `rotate` modifier has another value.",
     fix: "Use 90, 180 or 270.",
   },
   HAMUR_E6015: {
     title: "An image provider option is missing",
-    message: HAMUR_E6015,
+    message: "image.providers.{provider}.options.{key} is required",
     cause: "A provider of `image.providers` needs an option that is not set.",
     fix: "Set the option.",
   },
   HAMUR_E6016: {
     title: "An image source leaves its alias target",
-    message: HAMUR_E6016,
+    message: "image: {src} leaves its alias target",
     cause: "An image source under an alias of `image.domains` climbs out of the alias's target with `..`.",
     fix: "Write a path inside the target.",
   },
   HAMUR_E6017: {
     title: "An image preset is not configured",
-    message: HAMUR_E6017,
+    message: 'image: no preset named "{name}" (configured: {configured})',
     cause: "An image names a preset that `image.presets` does not define.",
     fix: "Use a configured preset, or add it to `image.presets`.",
   },
   HAMUR_E6018: {
     title: "An image provider is not configured",
-    message: HAMUR_E6018,
+    message: 'image: no provider named "{name}" (configured: {configured})',
     cause: "An image names a provider that `image.providers` does not define.",
     fix: "Use a configured provider, or add it to `image.providers`.",
   },
   HAMUR_E6019: {
     title: "An image provider has no getImage",
-    message: HAMUR_E6019,
+    message: 'image provider "{name}"{file} has no getImage',
     cause: "A custom image provider does not export `getImage`.",
     fix: "Export a `getImage` function from the provider file.",
   },
   HAMUR_E6020: {
     title: "An image provider does not support a modifier",
-    message: HAMUR_E6020,
+    message: 'image provider "{name}" does not support {key}',
     cause: "A modifier is given that the provider does not take.",
     fix: "Remove the modifier, or use a provider that supports it.",
   },
   HAMUR_E6021: {
     title: "Img has no src",
-    message: HAMUR_E6021,
+    message: "image: <Img> needs a src, a string or an ImageMeta",
     cause: "`<Img>` is rendered without a `src`, or with a `src` that is not a string or an `ImageMeta`.",
     fix: "Pass a string or an imported image.",
   },
   HAMUR_E6022: {
     title: "An Img size is not a number of pixels",
-    message: HAMUR_E6022,
+    message: "image: {label} {name} {value} must be a number of pixels",
     cause: "The `width` or `height` of `<Img>` is not a positive number of pixels.",
     fix: "Pass a positive number or a numeric string.",
   },
   HAMUR_E6023: {
     title: "An image sizes list is not valid",
-    message: HAMUR_E6023,
+    message: "image: sizes {sizes}{problem}",
     cause:
       "The `sizes` of an image names something other than `<n>vw`, `<n>px` or `<n>` per screen, uses an unknown screen, or repeats one.",
     fix: "Write `[<screen>:]<size>` entries with screens of `image.screens`.",

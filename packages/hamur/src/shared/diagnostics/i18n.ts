@@ -1,37 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E5850 } from "./i18n/HAMUR_E5850.ts"
-import { HAMUR_E5849 } from "./i18n/HAMUR_E5849.ts"
-import { HAMUR_E5848 } from "./i18n/HAMUR_E5848.ts"
-import { HAMUR_E5847 } from "./i18n/HAMUR_E5847.ts"
-import { HAMUR_E5846 } from "./i18n/HAMUR_E5846.ts"
-import { HAMUR_E5845 } from "./i18n/HAMUR_E5845.ts"
-import { HAMUR_E5844 } from "./i18n/HAMUR_E5844.ts"
-import { HAMUR_E5843 } from "./i18n/HAMUR_E5843.ts"
-import { HAMUR_E5842 } from "./i18n/HAMUR_E5842.ts"
-import { HAMUR_E5841 } from "./i18n/HAMUR_E5841.ts"
-import { HAMUR_E5840 } from "./i18n/HAMUR_E5840.ts"
-import { HAMUR_E5839 } from "./i18n/HAMUR_E5839.ts"
-import { HAMUR_E5838 } from "./i18n/HAMUR_E5838.ts"
-import { HAMUR_E5837 } from "./i18n/HAMUR_E5837.ts"
-import { HAMUR_E5836 } from "./i18n/HAMUR_E5836.ts"
-
-export {
-  HAMUR_E5836,
-  HAMUR_E5837,
-  HAMUR_E5838,
-  HAMUR_E5839,
-  HAMUR_E5840,
-  HAMUR_E5841,
-  HAMUR_E5842,
-  HAMUR_E5843,
-  HAMUR_E5844,
-  HAMUR_E5845,
-  HAMUR_E5846,
-  HAMUR_E5847,
-  HAMUR_E5848,
-  HAMUR_E5849,
-  HAMUR_E5850,
-}
 
 export const DIAGNOSTICS = {
   HAMUR_E5801: {
@@ -248,92 +215,92 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5836: {
     title: "useI18n runs without @hamur/i18n",
-    message: HAMUR_E5836,
+    message: 'useI18n() needs the "@hamur/i18n" module: app.i18n is missing',
     cause: "`useI18n` is called in an app that has no `app.i18n`: `@hamur/i18n` is not in `modules`.",
     fix: "Add `@hamur/i18n` to `modules`.",
   },
   HAMUR_E5837: {
     title: "useTranslation runs before the i18n app plugin",
-    message: HAMUR_E5837,
+    message: 'useTranslation(ctx) needs the "@hamur/i18n" module: its app plugin has not run',
     cause:
       "`useTranslation(ctx)` is called where the app plugin of `@hamur/i18n` has not run: the module is not in `modules`, or the call is outside a request.",
     fix: "Add `@hamur/i18n` to `modules`, and call it in a loader or a handler.",
   },
   HAMUR_E5838: {
     title: "The file of i18n.catalog has no defineCatalog default export",
-    message: HAMUR_E5838,
+    message: "the file of i18n.catalog must export default defineCatalog({{ … }})",
     cause: "The file `i18n.catalog` names does not default-export a `defineCatalog` definition with a `load` function.",
     fix: "Export `defineCatalog({ load })` as the default.",
   },
   HAMUR_E5839: {
     title: "defineCatalog has no load function",
-    message: HAMUR_E5839,
+    message: "defineCatalog needs load(code, event)",
     cause: "`defineCatalog` got a definition without a `load` function.",
     fix: "Write `load(code, event)`.",
   },
   HAMUR_E5840: {
     title: "defineCatalog ttl is not a positive number",
-    message: HAMUR_E5840,
+    message: "defineCatalog: ttl must be a positive number of seconds (got {shown})",
     cause: "The `ttl` of a catalog definition is not a finite number above 0.",
     fix: "Use a positive number of seconds.",
   },
   HAMUR_E5841: {
     title: "A catalog load returned something that is not an object",
-    message: HAMUR_E5841,
+    message: "load must return an object of message strings (got {kind})",
     cause: "The `load` of `defineCatalog` returned a value that is not an object of messages.",
     fix: "Return an object of message strings.",
   },
   HAMUR_E5842: {
     title: "A locale code is not in i18n.locales",
-    message: HAMUR_E5842,
+    message: 'i18n: "{code}" is not in i18n.locales',
     cause: "A locale code passed to the i18n runtime is not one of `i18n.locales`.",
     fix: "Use a code of `i18n.locales`.",
   },
   HAMUR_E5843: {
     title: "The value is not an i18n runtime",
-    message: HAMUR_E5843,
+    message: "i18n: not an I18nRuntime of @hamur/i18n",
     cause: "A function of `@hamur/i18n` got an object that the module did not create.",
     fix: "Pass `useApp().i18n`.",
   },
   HAMUR_E5844: {
     title: "An i18n function needs the app's i18n",
-    message: HAMUR_E5844,
+    message: "i18n: {name} needs the app's i18n (useApp().i18n)",
     cause: "The i18n runtime used was made without the app plugin, so it cannot do what the function needs.",
     fix: "Use the runtime of the app, `useApp().i18n`.",
   },
   HAMUR_E5845: {
     title: "A route name is not a localized route",
-    message: HAMUR_E5845,
+    message: 'i18n: no route named "{name}"',
     cause: "A localized path was asked for a route name that has no entry in the route table.",
     fix: "Use the name of a route of the app.",
   },
   HAMUR_E5846: {
     title: "An absolute locale path has no origin",
-    message: HAMUR_E5846,
+    message: "i18n: {name} needs site.url or locales[].domain",
     cause: "An absolute URL of a locale needs an origin, and neither `site.url` nor the `domain` of the locale is set.",
     fix: "Set `site.url` or `domain` in `i18n.locales`.",
   },
   HAMUR_E5847: {
     title: "setLocale has no navigator",
-    message: HAMUR_E5847,
+    message: "i18n: setLocale needs the app plugin's navigator",
     cause: "`setLocale` switches a prefixed locale by navigating, and the app plugin gave the runtime no navigator.",
     fix: "Call `setLocale` on the runtime of the running app.",
   },
   HAMUR_E5848: {
     title: "A route has no path in a locale",
-    message: HAMUR_E5848,
+    message: 'i18n: route "{name}" has no path in "{code}"',
     cause: "A path was built for a route and a locale where the route has no path.",
     fix: "Give the route a path in that locale, or ask for another locale.",
   },
   HAMUR_E5849: {
     title: "A localized route path is missing a param",
-    message: HAMUR_E5849,
+    message: 'i18n: route "{name}" needs the param "{param}"',
     cause: "A path was built for a route without a value for one of its params.",
     fix: "Pass the param.",
   },
   HAMUR_E5850: {
     title: "A locale's messages are not loaded",
-    message: HAMUR_E5850,
+    message: 'i18n: locale "{code}" is not loaded',
     cause: "A translator was asked for a locale whose messages are not in the store.",
     fix: "Load the locale first, or switch to a loaded one.",
   },

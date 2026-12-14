@@ -1,7 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E5706 } from "./fonts/HAMUR_E5706.ts"
-
-export { HAMUR_E5706 }
 
 export const DIAGNOSTICS = {
   HAMUR_E5701: {
@@ -33,7 +30,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5706: {
     title: "getFontData names a family that is not resolved",
-    message: HAMUR_E5706,
+    message: 'fonts: "{family}" is not a resolved family ({families})',
     cause: "`getFontData` was asked for a family that `fonts.families` did not resolve.",
     fix: "Name a family of `fonts.families`.",
   },

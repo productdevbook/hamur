@@ -1,8 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E4610 } from "./adapter-angular/HAMUR_E4610.ts"
-import { HAMUR_E4611 } from "./adapter-angular/HAMUR_E4611.ts"
-
-export { HAMUR_E4610, HAMUR_E4611 }
 
 export const DIAGNOSTICS = {
   HAMUR_E4601: {
@@ -70,14 +66,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E4610: {
     title: "An Angular inject function or component of Hamur is used outside a Hamur app",
-    message: HAMUR_E4610,
+    message: "{name} must be used inside a Hamur app",
     cause:
       "An inject function of `@hamur/adapter-angular` (`injectRoute`, `injectData`, \u2026), an `Island`, a `ServerIsland` or a `Link` to a named route runs in an injector or a component tree that Hamur did not create, so the app's providers are not there.",
     fix: "Call it in a page, layout or component that Hamur renders, in its constructor or a field initializer; in a test, render the component with `renderComponent` of `hamur/test`.",
   },
   HAMUR_E4611: {
     title: "A Angular Link to a named route is rendered in an island",
-    message: HAMUR_E4611,
+    message: 'Link to the route "{name}" cannot render in an island; give it a path',
     cause:
       "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
     fix: 'Give the `Link` a path, such as `to="/posts/1"`.',

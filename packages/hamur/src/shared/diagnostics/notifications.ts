@@ -1,7 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E6804 } from "./notifications/HAMUR_E6804.ts"
-
-export { HAMUR_E6804 }
 
 export const DIAGNOSTICS = {
   HAMUR_E6801: {
@@ -23,7 +20,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6804: {
     title: "A mail channel without @hamur/mail",
-    message: HAMUR_E6804,
+    message: "{place}the mail channel needs @hamur/mail in modules",
     cause: "The notification has a `mail` channel and the app has no `@hamur/mail` to send it.",
     fix: "Add `@hamur/mail` to `modules`, or remove the `mail` channel.",
   },

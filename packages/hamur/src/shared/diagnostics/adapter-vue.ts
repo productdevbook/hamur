@@ -1,8 +1,4 @@
 import type { DiagnosticRow } from "./row.ts"
-import { HAMUR_E4104 } from "./adapter-vue/HAMUR_E4104.ts"
-import { HAMUR_E4105 } from "./adapter-vue/HAMUR_E4105.ts"
-
-export { HAMUR_E4104, HAMUR_E4105 }
 
 export const DIAGNOSTICS = {
   HAMUR_E4101: {
@@ -27,14 +23,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E4104: {
     title: "A Vue hook or component of Hamur is used outside a Hamur app",
-    message: HAMUR_E4104,
+    message: "{name} must be used inside a Hamur app",
     cause:
       "A composable (`useRoute`, `useData`, `useHead`, \u2026) of `@hamur/adapter-vue`, an `Island`, a `ServerIsland` or a `Link` to a named route runs in a Vue tree that Hamur did not render, such as a root the app creates itself or a component rendered alone, so the app's context is not there.",
     fix: "Call it in a page, layout or component that Hamur renders; in a test, render the component with `renderComponent` of `hamur/test`.",
   },
   HAMUR_E4105: {
     title: "A Vue Link to a named route is rendered in an island",
-    message: HAMUR_E4105,
+    message: 'Link to the route "{name}" cannot render in an island; give it a path',
     cause:
       "An island renders apart from the app's route table, so a `Link` inside it cannot turn `{ name, params }` into a path.",
     fix: 'Give the `Link` a path, such as `to="/posts/1"`.',

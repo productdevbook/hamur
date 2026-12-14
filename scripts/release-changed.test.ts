@@ -175,6 +175,22 @@ describe("removedExports", () => {
     expect(removedExports(published, candidate)).toEqual(["hamur b", "hamur/kit"])
     expect(removedExports(candidate, candidate)).toEqual([])
   })
+
+  test("a key that a pattern of the candidate matches is kept, and a name its bundle no longer exports is removed", () => {
+    const published = folder({
+      "package.json": pkg({
+        "./diagnostics/server/HAMUR_E2004": conditions("./dist/src/shared/diagnostics/server/HAMUR_E2004.js"),
+        "./diagnostics/server/HAMUR_E2005": conditions("./dist/src/shared/diagnostics/server/HAMUR_E2005.js"),
+      }),
+      "dist/src/shared/diagnostics/server/HAMUR_E2004.js": "export const HAMUR_E2004 = 1\n",
+      "dist/src/shared/diagnostics/server/HAMUR_E2005.js": "export const HAMUR_E2005 = 1\n",
+    })
+    const candidate = folder({
+      "package.json": pkg({ "./diagnostics/server/*": conditions("./dist/diagnostics/server.js") }),
+      "dist/diagnostics/server.js": "export const HAMUR_E2004 = 1\n",
+    })
+    expect(removedExports(published, candidate)).toEqual(["hamur/diagnostics/server/HAMUR_E2005 HAMUR_E2005"])
+  })
 })
 
 test("nextVersion follows the rows of the version table", () => {

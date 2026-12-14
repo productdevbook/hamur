@@ -1,8 +1,16 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { checkDiagnostics, checkPlainErrors, PAGES, plainCounts, plainThrows } from "./check-diagnostics.ts"
+import {
+  checkDiagnostics,
+  checkPlainErrors,
+  PAGES,
+  plainCounts,
+  plainThrows,
+  textModule,
+  writeTextModules,
+} from "./check-diagnostics.ts"
 
 const roots: string[] = []
 const DIR = "packages/hamur/src/shared/diagnostics"
@@ -308,21 +316,22 @@ test("a literal brace in a message is {{ or }}, and a literal repeating it match
 })
 
 const CLIENT = `${DIR}/client.ts`
-const constant = (code: string, message: string) =>
-  `export const ${code} = {\n  code: "${code}",\n  message: ${JSON.stringify(message)},\n} as const\n`
+const text = (code: string) => `${DIR}/client/${code}.ts`
+const E3001 = textModule("HAMUR_E3001", "No route named {name}")
+const W3002 = textModule("HAMUR_W3002", "payload type {name} has no reviver")
+const TEXT_ROWS = table([
+  'HAMUR_E3001: { title: "One", message: "No route named {name}", cause: "The cause.", fix: "The fix." }',
+  'HAMUR_W3002: { title: "Two", message: "payload type {name} has no reviver", cause: "The cause.", fix: "The fix." }',
+])
 
-test("a row's message may name the constant of its code, whose text the check reads", () => {
+test("a source may import the text module of a row, which holds exactly the row's message", () => {
   const root = tree({
-    [CLIENT]: [
-      constant("HAMUR_E3001", "No route named {name}"),
-      constant("HAMUR_W3002", "payload type {name} has no reviver"),
-      table([
-        'HAMUR_E3001: { title: "One", message: HAMUR_E3001, cause: "The cause.", fix: "The fix." }',
-        'HAMUR_W3002: { title: "Two", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
-      ]),
-    ].join("\n"),
+    [CLIENT]: TEXT_ROWS,
+    [text("HAMUR_E3001")]: E3001,
+    [text("HAMUR_W3002")]: W3002,
     "packages/hamur/src/app/a.ts": [
-      'import { HAMUR_E3001, HAMUR_W3002 } from "../shared/diagnostics/client.ts"',
+      'import { HAMUR_E3001 } from "../shared/diagnostics/client/HAMUR_E3001.ts"',
+      'import { HAMUR_W3002 } from "hamur/diagnostics/client/HAMUR_W3002"',
       "throw new DiagnosticError(HAMUR_E3001, { name })",
       "warn(diagnostic(HAMUR_W3002, { name }))",
       "const text = `No route named ${name}`",
@@ -330,73 +339,58 @@ test("a row's message may name the constant of its code, whose text the check re
     ].join("\n"),
   })
   expect(report(root)).toEqual([
-    'packages/hamur/src/app/a.ts:4 repeats the text of HAMUR_E3001; call diagnostic("HAMUR_E3001", { … })',
-  ])
-})
-
-test("a block file may import each constant from a module of its own, whose text and code the check reads", () => {
-  const root = tree({
-    [`${DIR}/client/HAMUR_E3001.ts`]: constant("HAMUR_E3001", "No route named {name}"),
-    [`${DIR}/client/HAMUR_W3002.ts`]:
-      'export const HAMUR_W3002 = {\n  code: "HAMUR_W3009",\n  message: "Two",\n} as const\n',
-    [CLIENT]: [
-      'import { HAMUR_E3001 } from "./client/HAMUR_E3001.ts"',
-      'import { HAMUR_W3002 } from "./client/HAMUR_W3002.ts"',
-      "",
-      table([
-        'HAMUR_E3001: { title: "One", message: HAMUR_E3001, cause: "The cause.", fix: "The fix." }',
-        'HAMUR_W3002: { title: "Two", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
-      ]),
-    ].join("\n"),
-    "packages/hamur/src/app/a.ts": [
-      'import { HAMUR_E3001 } from "../shared/diagnostics/client/HAMUR_E3001.ts"',
-      'import { HAMUR_W3002 } from "../shared/diagnostics/client/HAMUR_W3002.ts"',
-      "throw new DiagnosticError(HAMUR_E3001, { name })",
-      "warn(diagnostic(HAMUR_W3002, {}))",
-      "const text = `No route named ${name}`",
-      "",
-    ].join("\n"),
-  })
-  expect(report(root)).toEqual([
-    `${DIR}/client/HAMUR_W3002.ts:1 the constant HAMUR_W3002 has code "HAMUR_W3009"; a constant has the code it is named by`,
     'packages/hamur/src/app/a.ts:5 repeats the text of HAMUR_E3001; call diagnostic("HAMUR_E3001", { … })',
   ])
 })
 
-test("a constant that is not its row's, has another code or is the message of no row fails", () => {
+test("a text module that is missing, differs, is imported by no file or has no message in its row fails", () => {
   const root = tree({
-    [CLIENT]: [
-      constant("HAMUR_E3001", "One {name}"),
-      'export const HAMUR_W3002 = {\n  code: "HAMUR_W3009",\n  message: "Two",\n} as const\n',
-      constant("HAMUR_E3004", "Four"),
-      table([
-        'HAMUR_E3001: { title: "One", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
-        'HAMUR_W3002: { title: "Two", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
-        'HAMUR_E3003: { title: "Three", message: "Three", cause: "The cause.", fix: "The fix." }',
-      ]),
+    [CLIENT]: table([
+      'HAMUR_E3001: { title: "One", message: "No route named {name}", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_W3002: { title: "Two", message: "payload type {name} has no reviver", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_E3003: { title: "Three", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_E3004: { title: "Four", message: "Four", cause: "The cause.", fix: "The fix." }',
+    ]),
+    [text("HAMUR_W3002")]: textModule("HAMUR_W3002", "an older text {name}"),
+    [text("HAMUR_E3004")]: textModule("HAMUR_E3004", "Four"),
+    "packages/hamur/src/app/a.ts": [
+      'import { HAMUR_E3001 } from "../shared/diagnostics/client/HAMUR_E3001.ts"',
+      'import { HAMUR_W3002 } from "../shared/diagnostics/client/HAMUR_W3002.ts"',
+      'import { HAMUR_E3003 } from "../shared/diagnostics/client/HAMUR_E3003.ts"',
+      'import { HAMUR_E3004 } from "../shared/diagnostics/server/HAMUR_E3004.ts"',
+      "use(HAMUR_E3001, HAMUR_W3002, HAMUR_E3003, HAMUR_E3004)",
+      "",
     ].join("\n"),
-    "packages/hamur/src/app/a.ts": 'use(HAMUR_E3001, HAMUR_W3002, "HAMUR_E3003")\n',
   })
   expect(report(root)).toEqual([
-    `${CLIENT}:17 "HAMUR_E3001" has message: HAMUR_W3002; a row's message is a string or the constant named by its code`,
-    `${CLIENT}:1 the constant HAMUR_E3001 is the message of no row`,
-    `${CLIENT}:6 the constant HAMUR_W3002 has code "HAMUR_W3009"; a constant has the code it is named by`,
-    `${CLIENT}:11 the constant HAMUR_E3004 is the message of no row`,
+    `packages/hamur/src/app/a.ts:3 HAMUR_E3003 is imported, but its row has no message`,
+    `packages/hamur/src/app/a.ts:4 HAMUR_E3004 is imported from server/, but its row is in ${CLIENT}`,
+    `${text("HAMUR_E3001")}:1 is missing; run bun scripts/check-diagnostics.ts --write`,
+    `${text("HAMUR_W3002")}:1 differs from the message of its row; run bun scripts/check-diagnostics.ts --write`,
+    `${text("HAMUR_E3004")}:1 is imported by no file, or its row has no message; run bun scripts/check-diagnostics.ts --write`,
   ])
+})
+
+test("a row whose message names an identifier fails", () => {
+  const root = tree({
+    [CLIENT]: table(['HAMUR_E3001: { title: "One", message: HAMUR_E3001, cause: "The cause.", fix: "The fix." }']),
+    "packages/hamur/src/app/a.ts": 'use("HAMUR_E3001")\n',
+  })
+  expect(report(root)).toEqual([`${CLIENT}:2 "HAMUR_E3001" has message: HAMUR_E3001; a row's message is a string`])
 })
 
 test("a constant is a use; an error constant written as a warning, a warning thrown and a text for a constant's row fail", () => {
   const root = tree({
-    [CLIENT]: [
-      constant("HAMUR_E3001", "One {name}"),
-      constant("HAMUR_W3002", "Two"),
-      table([
-        'HAMUR_E3001: { title: "One", message: HAMUR_E3001, cause: "The cause.", fix: "The fix." }',
-        'HAMUR_W3002: { title: "Two", message: HAMUR_W3002, cause: "The cause.", fix: "The fix." }',
-        'HAMUR_E3003: { title: "Three", cause: "The cause.", fix: "The fix." }',
-      ]),
-    ].join("\n"),
+    [CLIENT]: table([
+      'HAMUR_E3001: { title: "One", message: "One {name}", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_W3002: { title: "Two", message: "Two", cause: "The cause.", fix: "The fix." }',
+      'HAMUR_E3003: { title: "Three", cause: "The cause.", fix: "The fix." }',
+    ]),
+    [text("HAMUR_E3001")]: textModule("HAMUR_E3001", "One {name}"),
+    [text("HAMUR_W3002")]: textModule("HAMUR_W3002", "Two"),
     "packages/hamur/src/app/a.ts": [
+      'import { HAMUR_E3001 } from "../shared/diagnostics/client/HAMUR_E3001.ts"',
+      'import { HAMUR_W3002 } from "../shared/diagnostics/client/HAMUR_W3002.ts"',
       "warn(diagnostic(HAMUR_E3001, { name }))",
       "throw new DiagnosticError(HAMUR_W3002, {})",
       'throw new DiagnosticError("HAMUR_E3001", `One ${name}!`)',
@@ -407,12 +401,46 @@ test("a constant is a use; an error constant written as a warning, a warning thr
     ].join("\n"),
   })
   expect(report(root)).toEqual([
-    'packages/hamur/src/app/a.ts:2 "HAMUR_W3002" is a warning code; an error takes a HAMUR_E code',
-    "packages/hamur/src/app/a.ts:3 HAMUR_E3001 has its message in packages/hamur/src/shared/diagnostics/client.ts; pass its values, not a text",
-    "packages/hamur/src/app/a.ts:1 diagnostic(HAMUR_E3001, …) writes a warning; give it a HAMUR_W code, or throw new DiagnosticError(HAMUR_E3001, { … })",
-    "packages/hamur/src/app/a.ts:4 HAMUR_W3002 has its message in packages/hamur/src/shared/diagnostics/client.ts; pass its values, not a text",
-    `packages/hamur/src/app/a.ts:6 "HAMUR_E3009" is not in ${DIR}/`,
+    'packages/hamur/src/app/a.ts:4 "HAMUR_W3002" is a warning code; an error takes a HAMUR_E code',
+    "packages/hamur/src/app/a.ts:5 HAMUR_E3001 has its message in packages/hamur/src/shared/diagnostics/client.ts; pass its values, not a text",
+    "packages/hamur/src/app/a.ts:3 diagnostic(HAMUR_E3001, …) writes a warning; give it a HAMUR_W code, or throw new DiagnosticError(HAMUR_E3001, { … })",
+    "packages/hamur/src/app/a.ts:6 HAMUR_W3002 has its message in packages/hamur/src/shared/diagnostics/client.ts; pass its values, not a text",
+    `packages/hamur/src/app/a.ts:8 "HAMUR_E3009" is not in ${DIR}/`,
   ])
+})
+
+test("a text module is written as the formatter leaves it: the quote that escapes fewer, a long message on its own line", () => {
+  expect(textModule("HAMUR_E3001", "One {name}")).toBe(
+    'export const HAMUR_E3001 = {\n  code: "HAMUR_E3001",\n  message: "One {name}",\n} as const\n',
+  )
+  expect(textModule("HAMUR_E3001", 'The "url" is not a URL, or the driver\'s is\nwrong')).toContain(
+    "  message: 'The \"url\" is not a URL, or the driver\\'s is\\nwrong',\n",
+  )
+  expect(textModule("HAMUR_E3001", 'A "quoted" word, and \\ a backslash')).toContain(
+    "  message: 'A \"quoted\" word, and \\\\ a backslash',\n",
+  )
+  const long = "x".repeat(120)
+  expect(textModule("HAMUR_E3001", long)).toContain(`  message:\n    "${long}",\n`)
+})
+
+test("--write's function writes the text modules the sources import and removes the ones they do not", () => {
+  const root = tree({
+    [CLIENT]: TEXT_ROWS,
+    [text("HAMUR_W3002")]: "stale\n",
+    [text("HAMUR_E3004")]: "unused\n",
+    "packages/hamur/src/app/a.ts": [
+      'import { HAMUR_E3001 } from "../shared/diagnostics/client/HAMUR_E3001.ts"',
+      'import { HAMUR_W3002 } from "../shared/diagnostics/client/HAMUR_W3002.ts"',
+      "use(HAMUR_E3001, HAMUR_W3002)",
+      "",
+    ].join("\n"),
+  })
+  expect(writeTextModules(root)).toEqual([text("HAMUR_E3001"), text("HAMUR_W3002"), text("HAMUR_E3004")])
+  expect(readFileSync(join(root, text("HAMUR_E3001")), "utf8")).toBe(E3001)
+  expect(readFileSync(join(root, text("HAMUR_W3002")), "utf8")).toBe(W3002)
+  expect(existsSync(join(root, text("HAMUR_E3004")))).toBe(false)
+  expect(writeTextModules(root)).toEqual([])
+  expect(report(root)).toEqual([])
 })
 
 test("the tree passes", () => {
