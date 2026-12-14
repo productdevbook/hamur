@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { defineCachedFunction, revalidateTag, sha256 } from "./cache.ts"
 import { createEvent } from "./event.ts"
@@ -131,9 +132,9 @@ const other = (body: Record<string, unknown>) => JSON.stringify({ i: "another-in
 test("url falls back to REDIS_URL, neither fails the start, and the logged URL has no password", () => {
   expect(pubsubUrl({ url: "redis://a:6379" }, { REDIS_URL: "redis://b:6379" })).toBe("redis://a:6379")
   expect(pubsubUrl({}, { REDIS_URL: "redis://b:6379" })).toBe("redis://b:6379")
-  expect(() => pubsubUrl({}, {})).toThrow(new Error("server.pubsub needs url or REDIS_URL"))
+  expect(() => pubsubUrl({}, {})).toThrow(diagnostic("HAMUR_E2441", "server.pubsub needs url or REDIS_URL"))
   expect(() => pubsubUrl({}, { REDIS_URL: "http://b" })).toThrow(
-    new Error("REDIS_URL must be a redis:// or rediss:// URL"),
+    diagnostic("HAMUR_E2442", "REDIS_URL must be a redis:// or rediss:// URL"),
   )
   expect(shownUrl("redis://:secret@cache:6379/2")).toBe("redis://cache:6379/2")
   expect(shownUrl("rediss://user:secret@cache")).toBe("rediss://user@cache")

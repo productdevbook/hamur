@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { afterAll, describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -424,6 +425,9 @@ describe("onFile", () => {
       ["after", "kept"],
     ])
     const big = body([{ name: "a", value: new Uint8Array(100), filename: "a" }])
+    await expect(read(big, { onFile: () => 5 as never })).rejects.toThrow(
+      diagnostic("HAMUR_E2438", "onFile must return a File, a string or nothing"),
+    )
     expect(await fail(read(big, { maxFileSize: 50, onFile: () => "ignored" }))).toEqual({
       status: 413,
       message: 'File "a" is larger than 50 bytes',

@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { afterEach, expect, test } from "bun:test"
 import type { LazyRoute } from "../app/routes.ts"
 import type { RouteRule } from "../config/types.ts"
@@ -267,7 +268,9 @@ test('the token comes from server.revalidate.token as env("NAME") or from HAMUR_
 
 test("a missing or short token stops the start, and every request then answers 500", async () => {
   const short = app({ token: "short-token" })
-  await expect(short.handler.ready()).rejects.toThrow("server.revalidate token must be at least 32 characters (got 11)")
+  await expect(short.handler.ready()).rejects.toThrow(
+    diagnostic("HAMUR_E2444", "server.revalidate token must be at least 32 characters (got 11)"),
+  )
   expect((await short.get("/blog/a")).status).toBe(500)
   expect((await short.send({ tags: ["posts"] }, { token: "short-token" })).status).toBe(500)
 
@@ -279,11 +282,11 @@ test("a missing or short token stops the start, and every request then answers 5
 
   const noEnv = app({}, { runtime: { name: "cloudflare" }, lifetime: "request", startup: "request" })
   await expect(noEnv.handler.ready({})).rejects.toThrow(
-    "server.revalidate needs HAMUR_REVALIDATE_TOKEN or server.revalidate.token",
+    diagnostic("HAMUR_E2443", "server.revalidate needs HAMUR_REVALIDATE_TOKEN or server.revalidate.token"),
   )
 
   const shortEnv = app({}, { runtime: { name: "cloudflare" }, lifetime: "request", startup: "request" })
   await expect(shortEnv.handler.ready({ HAMUR_REVALIDATE_TOKEN: "abc" })).rejects.toThrow(
-    "server.revalidate token must be at least 32 characters (got 3)",
+    diagnostic("HAMUR_E2444", "server.revalidate token must be at least 32 characters (got 3)"),
   )
 })

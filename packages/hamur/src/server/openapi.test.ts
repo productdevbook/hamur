@@ -838,7 +838,7 @@ describe("a handler route is a projection of input and output", () => {
   test("an input that lacks a route parameter rejects the document", async () => {
     const input = fake({ input: { type: "object", properties: { include: { type: "string" } } } })
     await expect(build([handlerRoute("/v1/posts/:id", "GET", { method: "GET", input })])).rejects.toThrow(
-      'getPost: route "/v1/posts/:id" has parameter "id", which input does not declare',
+      diagnostic("HAMUR_E2446", 'getPost: route "/v1/posts/:id" has parameter "id", which input does not declare'),
     )
   })
 

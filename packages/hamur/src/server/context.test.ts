@@ -16,10 +16,15 @@ import { eventHandler } from "./handler.ts"
 import { definePlugin } from "./plugin.ts"
 import { rawRoutes, rootPlugins } from "../../../../tests/utils/route.ts"
 
-const OUTSIDE = "useEvent() was called outside a request"
-const OFF = "useEvent() needs the request context; set server.asyncContext: true in hamur.config.ts"
-const MISSING =
-  "useEvent() needs AsyncLocalStorage, which this runtime does not provide; on cloudflare add the nodejs_compat compatibility flag"
+const OUTSIDE = diagnostic("HAMUR_E2427", "useEvent() was called outside a request")
+const OFF = diagnostic(
+  "HAMUR_E2428",
+  "useEvent() needs the request context; set server.asyncContext: true in hamur.config.ts",
+)
+const MISSING = diagnostic(
+  "HAMUR_E2429",
+  "useEvent() needs AsyncLocalStorage, which this runtime does not provide; on cloudflare add the nodejs_compat compatibility flag",
+)
 
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve, Math.floor(Math.random() * 4)))
 const encoder = new TextEncoder()

@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { describe, expect, test } from "bun:test"
 import type { AdapterServerEntry } from "../adapter/types.ts"
 import { createError } from "../app/error.ts"
@@ -249,8 +250,15 @@ describe("eventHandler", () => {
         event(),
       ))!.text(),
     ).toBe("x")
-    expect(() => toEventHandler({}, "server/api/x.ts")).toThrow("server/api/x.ts")
-    expect(() => eventHandler({} as never)).toThrow(TypeError)
+    expect(() => toEventHandler({}, "server/api/x.ts")).toThrow(
+      diagnostic(
+        "HAMUR_E2434",
+        "The default export of server/api/x.ts is not a handler; give it a function of the event",
+      ),
+    )
+    expect(() => eventHandler({} as never)).toThrow(
+      diagnostic("HAMUR_E2433", "a handler needs a function or an object with a `handler` function"),
+    )
   })
 })
 

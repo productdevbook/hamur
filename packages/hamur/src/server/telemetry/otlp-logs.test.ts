@@ -212,6 +212,6 @@ test("a failed export is written to the log it was given, never to the sink itse
   await root.flush()
   expect(made.requests).toHaveLength(1)
   expect(own.records.map((item) => item.msg)).toEqual([
-    "logs: export failed: OTLP export dropped 1 log records: HTTP 400",
+    `logs: export failed: ${diagnostic("HAMUR_E2421", "OTLP export dropped 1 log records: HTTP 400")}`,
   ])
 })
