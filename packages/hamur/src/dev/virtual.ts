@@ -26,7 +26,7 @@ import {
 import { WEBMCP_APP, webmcpPageRecords, webmcpRecords } from "../build/modules/webmcp.ts"
 import { unknownVirtualModule, unlistedGenerator, virtualFileName } from "../build/vfs.ts"
 import { realPathOf } from "../build/paths.ts"
-import { replaceFile } from "./replace-file.ts"
+import { replaceFile } from "../server/storage/replace-file.ts"
 import { REGISTER_SW, registrationMode } from "../build/service-worker.ts"
 import {
   buildsIslandPages,

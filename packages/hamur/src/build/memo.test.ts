@@ -7,7 +7,7 @@ import { COMPRESS_STEP, compressPublic } from "../presets/compress.ts"
 import { keyAndGzip, SIZE_MEMO_VERSION } from "./gzip-sizes.ts"
 import { MINIFY_STEP, minifyFile, withoutTrailer } from "./chunks.ts"
 import { createContentMemo, encodeEntry, memoKey, type ContentMemoOptions, type MemoStep } from "./memo.ts"
-import { replaceFile } from "../dev/replace-file.ts"
+import { replaceFile } from "../server/storage/replace-file.ts"
 import { createTrace } from "./trace.ts"
 
 const dirs: string[] = []

@@ -81,6 +81,18 @@ test("a write in place that fails names the file", async () => {
   await expect(replaceFile(join(dir, "staged.ts"), target, "export {}", "win32", io)).rejects.toThrow(target)
 })
 
+test("on Windows a stored value that stays held is written in place as the same bytes", async () => {
+  const io = fakeIo(Infinity)
+  const bytes = new Uint8Array([48, 10, 1, 2])
+  const writes: unknown[] = []
+  await replaceFile("dir/.t.tmp", "dir/k.data", bytes, "win32", {
+    ...io,
+    write: (_file, contents) => void writes.push(contents),
+  })
+  expect(writes).toEqual([bytes])
+  expect(io.calls.filter((call) => call.startsWith("rename"))).toHaveLength(5)
+})
+
 test("a staged file replaces the file at its target", async () => {
   const dir = await mkdtemp(join(tmpdir(), "hamur-replace-"))
   dirs.push(dir)
