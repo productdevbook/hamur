@@ -127,6 +127,15 @@ describe("appModuleId", () => {
   })
 })
 
+test("appModuleId writes a Windows app file with / and names no package, build file or file on another drive", () => {
+  const root = "C:\\Temp\\hamur-app-x"
+  const id = appModuleId(root, `${root}\\.hamur`)
+  expect(id(`${root}\\app\\pages\\blog\\[slug].tsx`)).toBe("app/pages/blog/[slug].tsx")
+  expect(id(`${root}\\node_modules\\preact\\index.tsx`)).toBeUndefined()
+  expect(id(`${root}\\.hamur\\dev\\virtual\\x.tsx`)).toBeUndefined()
+  expect(id("D:\\a\\hamur\\packages\\adapter-preact\\src\\index.ts")).toBeUndefined()
+})
+
 /** Runs the entry's `transform` on the file the way the transform chain would. */
 async function load(rootDir: string, path: string, hmr = true): Promise<string> {
   const entry = preactPlugin({ target: "client", dev: true, hmr, rootDir, buildDir: join(rootDir, ".hamur") })

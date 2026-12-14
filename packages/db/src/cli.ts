@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, relative } from "node:path"
-import { DiagnosticError, diagnostic, useLogger, type HamurContext } from "hamur/kit"
+import { DiagnosticError, diagnostic, slashPath, useLogger, type HamurContext } from "hamur/kit"
 import { openDatabases } from "./build/databases.ts"
 import { loadMigrations } from "./build/migrations.ts"
 import { queueOptions } from "./build/queue.ts"
@@ -52,7 +52,7 @@ export async function runDbCommand(args: DbCommand, hamur: HamurContext): Promis
     const file = join(dir, `${next}_${name}.sql`)
     await mkdir(dir, { recursive: true })
     await writeFile(file, `-- ${name}\n`, { flag: "wx" })
-    out(`Created ${relative(hamur.options.rootDir, file)}`)
+    out(`Created ${slashPath(relative(hamur.options.rootDir, file))}`)
     return 0
   }
 

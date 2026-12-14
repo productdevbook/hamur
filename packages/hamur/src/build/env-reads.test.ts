@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
 import { posix, real } from "../../../../tests/utils/paths.ts"
-import { envReadMessage, envReadsStep, findEnvReads, scanEnvReads } from "./env-reads.ts"
+import { envReadMessage, envReadsStep, findEnvReads, scanEnvReads, sourceFile } from "./env-reads.ts"
 import { runChain, type ChainStep, type StepContext } from "./transform-chain.ts"
 
 test("finds a dotted and a bracketed read with its line and column, and skips NODE_ENV", () => {
@@ -126,4 +126,12 @@ test("hamur:env-reads warns once per location, at the line and column of the fil
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test("sourceFile reads a Windows path on its drive as a file, a namespace module as none", () => {
+  expect(sourceFile("C:\\app\\app\\pages\\index.ts")).toBe("C:\\app\\app\\pages\\index.ts")
+  expect(sourceFile("C:/app/app/pages/index.ts")).toBe("C:\\app\\app\\pages\\index.ts")
+  expect(sourceFile("C:\\app\\node_modules\\lib\\index.js")).toBeUndefined()
+  expect(sourceFile("hamur:routes")).toBeUndefined()
+  expect(sourceFile("hamur-virtual:C:/app/x.ts")).toBeUndefined()
 })

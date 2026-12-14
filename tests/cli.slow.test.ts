@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { realpathSync } from "node:fs"
 import { chmod, cp, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { networkInterfaces, tmpdir } from "node:os"
-import { join, relative } from "node:path"
+import { join, relative, resolve } from "node:path"
 import { archiveOutput, tarFiles } from "../packages/hamur/src/cli/archive.ts"
 import { failureText } from "../packages/hamur/src/cli/output.ts"
 import { createDevCertificate } from "../packages/hamur/src/dev/cert.ts"
@@ -707,7 +707,9 @@ for (const command of ["build", "dev", "preview", "typegen", "info"]) {
   test(`hamur ${command} <missing root> says the root is missing`, async () => {
     const result = await hamur([command, "/nonexistent"])
     expect(result.code).toBe(1)
-    expect(result.stderr).toBe(`${failureText("HAMUR_E0016", "Root directory not found: /nonexistent")}\n`)
+    expect(result.stderr).toBe(
+      `${failureText("HAMUR_E0016", `Root directory not found: ${resolve("/nonexistent")}`)}\n`,
+    )
   })
 }
 

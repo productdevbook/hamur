@@ -7,6 +7,7 @@ import {
   addTask,
   addTemplate,
   createResolver,
+  slashPath,
   useLogger,
   type HamurContext,
 } from "hamur/kit"
@@ -26,7 +27,7 @@ export interface MigrationDir {
 
 export const shown = (rootDir: string, path: string) => {
   const from = relative(rootDir, path)
-  return from.startsWith("..") || isAbsolute(from) ? path : from
+  return from.startsWith("..") || isAbsolute(from) ? path : slashPath(from)
 }
 
 /** The app's and each layer's `server/db/migrations` (`default` at its top, another connection in its own folder), then the modules' (`db:migrations:dirs`). */

@@ -16,6 +16,7 @@ import { PREVIEW_HOSTS_ENV, refuseHost, type HostOptions } from "../../dev/hosts
 import { isWildcardHost, networkUrls, serveOnPort } from "../../dev/listen.ts"
 import { ArchiveError, readArchiveFiles } from "../../shared/archive-fetch.ts"
 import { servePublic, type StaticFile } from "../../shared/static.ts"
+import { slashPath } from "../../shared/slash-path.ts"
 import { CliError, defineCommand, type OptionValues } from "../types.ts"
 import type { Output } from "../output.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
@@ -218,7 +219,7 @@ export async function startPreview(options: PreviewOptions): Promise<PreviewServ
   const preset = await builtPreset(info, config)
   if (config.app.cdnURL)
     out.line(
-      `[hamur] app.cdnURL is set: pages load their files from ${config.app.cdnURL}; upload ${relative(config.rootDir, builtPublicDir(preset.name, config))}${config.app.buildAssetsDir} there first`,
+      `[hamur] app.cdnURL is set: pages load their files from ${config.app.cdnURL}; upload ${slashPath(relative(config.rootDir, builtPublicDir(preset.name, config)))}${config.app.buildAssetsDir} there first`,
     )
   const { port } = options
   const hostname = options.host
