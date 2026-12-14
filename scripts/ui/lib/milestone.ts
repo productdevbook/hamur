@@ -84,7 +84,7 @@ export interface MilestoneUnit {
   seconds: number
 }
 
-export const FRAMEWORKS = ['react', 'vue', 'svelte', 'angular', 'solid']
+export const FRAMEWORKS = ['react', 'vue', 'svelte', 'angular', 'solid', 'html']
 /** Shards of `canary.ts --all` and `--all --neutral`: each `--shard i/n` is every n-th target. */
 export const CANARY_SHARDS = { canary: 3, 'canary-neutral': 10 }
 
@@ -131,6 +131,12 @@ export function milestoneUnits(): MilestoneUnit[] {
       step: 'test-all',
       command: [...TEST_ALL, '--only', `${QUICK_CHECKS},ui,ui-tests,docs-site`, '--jobs', '1'],
       seconds: 290,
+    },
+    {
+      name: 'test-all-docs-site-mcp',
+      step: 'test-all',
+      command: [...TEST_ALL, '--only', 'docs-site-mcp', '--jobs', '1'],
+      seconds: 400,
     },
     {
       name: 'test-all-jsdom-a',
@@ -197,8 +203,8 @@ export function milestoneUnits(): MilestoneUnit[] {
       })
   }
   const showcase = {
-    'showcase-check': [1250, 1370, 1280, 1380, 1300],
-    'showcase-ssr': [810, 770, 780, 830, 690],
+    'showcase-check': [1250, 1370, 1280, 1380, 1300, 1300],
+    'showcase-ssr': [810, 770, 780, 830, 690, 800],
   }
   for (const step of ['showcase-check', 'showcase-ssr'] as const)
     FRAMEWORKS.forEach((framework, i) =>

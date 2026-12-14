@@ -237,7 +237,7 @@ test('verify --merge reads the unit files and exits 1 until every unit has a pas
   const dir = mkdtempSync(join(tmpdir(), 'milestone-units-'))
   const empty = verify('--merge', dir)
   assert.equal(empty.status, 1)
-  assert.match(empty.stdout, /\| test-all \| not run \(10 of 10 units\)/)
+  assert.match(empty.stdout, /\| test-all \| not run \(11 of 11 units\)/)
   for (const u of units) writeFileSync(join(dir, `${u.name}.json`), JSON.stringify(result(u)))
   writeFileSync(join(dir, 'pack-check.reason'), 'stale reason')
   const ok = verify('--merge', dir)
