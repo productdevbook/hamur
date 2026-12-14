@@ -160,8 +160,8 @@ export class ComboboxRoot implements OnInit {
 export type ComboboxInputState = SlotStateOf<typeof PRIMITIVE, 'input'>
 
 @Directive({
-  selector: '[hamurComboboxInput], [hamurAutocompleteInput]',
-  exportAs: 'hamurComboboxInput, hamurAutocompleteInput',
+  selector: '[hamurComboboxInput], [hamurAutocompleteInput], [hamurPhoneInputSearch]',
+  exportAs: 'hamurComboboxInput, hamurAutocompleteInput, hamurPhoneInputSearch',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.data-popup-open]': "part.attr('data-popup-open')",
@@ -219,8 +219,9 @@ export class ComboboxInput {
 export type ComboboxItemState = SlotStateOf<typeof PRIMITIVE, 'item'>
 
 @Directive({
-  selector: '[hamurComboboxItem], [hamurAutocompleteItem], [hamurMentionInputItem]',
-  exportAs: 'hamurComboboxItem, hamurAutocompleteItem, hamurMentionInputItem',
+  selector:
+    '[hamurComboboxItem], [hamurAutocompleteItem], [hamurMentionInputItem], [hamurPhoneInputItem]',
+  exportAs: 'hamurComboboxItem, hamurAutocompleteItem, hamurMentionInputItem, hamurPhoneInputItem',
   providers: [provideComboboxItemContext],
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
@@ -400,8 +401,8 @@ export class ComboboxClear implements AfterContentInit {
 export type ComboboxStatusState = SlotStateOf<typeof PRIMITIVE, 'status'>
 
 @Directive({
-  selector: '[hamurComboboxStatus], [hamurAutocompleteStatus]',
-  exportAs: 'hamurComboboxStatus, hamurAutocompleteStatus',
+  selector: '[hamurComboboxStatus], [hamurAutocompleteStatus], [hamurPhoneInputStatus]',
+  exportAs: 'hamurComboboxStatus, hamurAutocompleteStatus, hamurPhoneInputStatus',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.role]': "part.attr('role')",
@@ -425,8 +426,10 @@ export class ComboboxStatus {
 export type ComboboxEmptyState = SlotStateOf<typeof PRIMITIVE, 'empty'>
 
 @Directive({
-  selector: '[hamurComboboxEmpty], [hamurAutocompleteEmpty], [hamurMentionInputEmpty]',
-  exportAs: 'hamurComboboxEmpty, hamurAutocompleteEmpty, hamurMentionInputEmpty',
+  selector:
+    '[hamurComboboxEmpty], [hamurAutocompleteEmpty], [hamurMentionInputEmpty], [hamurPhoneInputEmpty]',
+  exportAs:
+    'hamurComboboxEmpty, hamurAutocompleteEmpty, hamurMentionInputEmpty, hamurPhoneInputEmpty',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.role]': "part.attr('role')",
@@ -450,8 +453,8 @@ export class ComboboxEmpty {
 export type ComboboxIconState = SlotStateOf<typeof PRIMITIVE, 'icon'>
 
 @Directive({
-  selector: '[hamurComboboxIcon], [hamurAutocompleteIcon]',
-  exportAs: 'hamurComboboxIcon, hamurAutocompleteIcon',
+  selector: '[hamurComboboxIcon], [hamurAutocompleteIcon], [hamurPhoneInputIcon]',
+  exportAs: 'hamurComboboxIcon, hamurAutocompleteIcon, hamurPhoneInputIcon',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.aria-hidden]': "part.attr('aria-hidden')",
@@ -473,8 +476,9 @@ export type ComboboxPortalState = SlotStateOf<typeof PRIMITIVE, 'portal'>
 
 @Directive({
   selector:
-    'ng-template[hamurComboboxPortal], ng-template[hamurAutocompletePortal], ng-template[hamurMentionInputPortal]',
-  exportAs: 'hamurComboboxPortal, hamurAutocompletePortal, hamurMentionInputPortal',
+    'ng-template[hamurComboboxPortal], ng-template[hamurAutocompletePortal], ng-template[hamurMentionInputPortal], ng-template[hamurPhoneInputPortal]',
+  exportAs:
+    'hamurComboboxPortal, hamurAutocompletePortal, hamurMentionInputPortal, hamurPhoneInputPortal',
   providers: [providePopupPortal(() => ComboboxPortal)],
 })
 export class ComboboxPortal {
@@ -515,8 +519,8 @@ export class ComboboxBackdrop {
 export type ComboboxPositionerState = SlotStateOf<typeof PRIMITIVE, 'positioner'>
 
 @Directive({
-  selector: '[hamurComboboxPositioner], [hamurAutocompletePositioner]',
-  exportAs: 'hamurComboboxPositioner, hamurAutocompletePositioner',
+  selector: '[hamurComboboxPositioner], [hamurAutocompletePositioner], [hamurPhoneInputPositioner]',
+  exportAs: 'hamurComboboxPositioner, hamurAutocompletePositioner, hamurPhoneInputPositioner',
   providers: [providePopupPositioner(() => ComboboxPositioner)],
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
@@ -555,8 +559,10 @@ export class ComboboxPositioner {
 export type ComboboxPopupState = SlotStateOf<typeof PRIMITIVE, 'popup'>
 
 @Directive({
-  selector: '[hamurComboboxPopup], [hamurAutocompletePopup], [hamurMentionInputPopup]',
-  exportAs: 'hamurComboboxPopup, hamurAutocompletePopup, hamurMentionInputPopup',
+  selector:
+    '[hamurComboboxPopup], [hamurAutocompletePopup], [hamurMentionInputPopup], [hamurPhoneInputPopup]',
+  exportAs:
+    'hamurComboboxPopup, hamurAutocompletePopup, hamurMentionInputPopup, hamurPhoneInputPopup',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.role]': "part.attr('role')",
@@ -584,8 +590,9 @@ export class ComboboxPopup {
 export type ComboboxListState = SlotStateOf<typeof PRIMITIVE, 'list'>
 
 @Directive({
-  selector: '[hamurComboboxList], [hamurAutocompleteList], [hamurMentionInputList]',
-  exportAs: 'hamurComboboxList, hamurAutocompleteList, hamurMentionInputList',
+  selector:
+    '[hamurComboboxList], [hamurAutocompleteList], [hamurMentionInputList], [hamurPhoneInputList]',
+  exportAs: 'hamurComboboxList, hamurAutocompleteList, hamurMentionInputList, hamurPhoneInputList',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.role]': "part.attr('role')",
@@ -613,8 +620,8 @@ export class ComboboxList {
 export type ComboboxItemIndicatorState = SlotStateOf<typeof PRIMITIVE, 'itemIndicator'>
 
 @Directive({
-  selector: '[hamurComboboxItemIndicator]',
-  exportAs: 'hamurComboboxItemIndicator',
+  selector: '[hamurComboboxItemIndicator], [hamurPhoneInputItemIndicator]',
+  exportAs: 'hamurComboboxItemIndicator, hamurPhoneInputItemIndicator',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.aria-hidden]': "part.attr('aria-hidden')",
@@ -644,8 +651,10 @@ export class ComboboxItemIndicator implements AfterContentInit {
 export type ComboboxGroupState = SlotStateOf<typeof PRIMITIVE, 'group'>
 
 @Directive({
-  selector: '[hamurComboboxGroup], [hamurAutocompleteGroup], [hamurMentionInputGroup]',
-  exportAs: 'hamurComboboxGroup, hamurAutocompleteGroup, hamurMentionInputGroup',
+  selector:
+    '[hamurComboboxGroup], [hamurAutocompleteGroup], [hamurMentionInputGroup], [hamurPhoneInputGroup]',
+  exportAs:
+    'hamurComboboxGroup, hamurAutocompleteGroup, hamurMentionInputGroup, hamurPhoneInputGroup',
   providers: [provideComboboxGroupContext],
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
@@ -671,8 +680,9 @@ export type ComboboxGroupLabelState = SlotStateOf<typeof PRIMITIVE, 'groupLabel'
 
 @Directive({
   selector:
-    '[hamurComboboxGroupLabel], [hamurAutocompleteGroupLabel], [hamurMentionInputGroupLabel]',
-  exportAs: 'hamurComboboxGroupLabel, hamurAutocompleteGroupLabel, hamurMentionInputGroupLabel',
+    '[hamurComboboxGroupLabel], [hamurAutocompleteGroupLabel], [hamurMentionInputGroupLabel], [hamurPhoneInputGroupLabel]',
+  exportAs:
+    'hamurComboboxGroupLabel, hamurAutocompleteGroupLabel, hamurMentionInputGroupLabel, hamurPhoneInputGroupLabel',
   host: {
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.aria-hidden]': "part.attr('aria-hidden')",
