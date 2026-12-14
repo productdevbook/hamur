@@ -226,7 +226,7 @@ describe("csrf(event)", () => {
     await expect(csrf(event("GET"), { secret: "short" })).rejects.toThrow(TypeError)
     configureAppKey(undefined, { dev: false, warn: () => {} })
     await expect(csrf(event("GET"), undefined)).rejects.toThrow(
-      new Error("HAMUR_KEY is not set; run hamur create-key --env, or set it in the deployment"),
+      "HAMUR_E2244 HAMUR_KEY is not set; run hamur create-key --env, or set it in the deployment",
     )
   })
 

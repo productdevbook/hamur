@@ -991,6 +991,58 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2239](/errors/HAMUR_E2239) | The redis url is not a redis url |  |
 | [HAMUR_E2240](/errors/HAMUR_E2240) | The redis url has no host |  |
 | [HAMUR_E2241](/errors/HAMUR_E2241) | The redis url path is not a database number |  |
+| [HAMUR_E2242](/errors/HAMUR_E2242) | HAMUR_KEY is not 32 bytes of base64 |  |
+| [HAMUR_E2243](/errors/HAMUR_E2243) | HAMUR_KEY holds more keys than the limit |  |
+| [HAMUR_E2244](/errors/HAMUR_E2244) | A call needs the app key and HAMUR_KEY is not set |  |
+| [HAMUR_E2245](/errors/HAMUR_E2245) | A basic auth realm is not a valid quoted string |  |
+| [HAMUR_E2246](/errors/HAMUR_E2246) | The verify option of an auth check is not a function |  |
+| [HAMUR_E2247](/errors/HAMUR_E2247) | An auth check is given credentials and verify |  |
+| [HAMUR_E2248](/errors/HAMUR_E2248) | An auth check is given neither credentials nor verify |  |
+| [HAMUR_E2249](/errors/HAMUR_E2249) | A basic auth username contains a colon |  |
+| [HAMUR_E2250](/errors/HAMUR_E2250) | A bearer token is empty |  |
+| [HAMUR_E2251](/errors/HAMUR_E2251) | jwksUri is not an https URL |  |
+| [HAMUR_E2252](/errors/HAMUR_E2252) | cacheTtl is not a positive number |  |
+| [HAMUR_E2253](/errors/HAMUR_E2253) | A JWT algorithm is not supported |  |
+| [HAMUR_E2254](/errors/HAMUR_E2254) | A JWK lacks a member the algorithm needs |  |
+| [HAMUR_E2255](/errors/HAMUR_E2255) | A JWT key lacks the usage of the call |  |
+| [HAMUR_E2256](/errors/HAMUR_E2256) | A JWT key is a PEM string |  |
+| [HAMUR_E2257](/errors/HAMUR_E2257) | A JWT key is of a type the calls do not take |  |
+| [HAMUR_E2258](/errors/HAMUR_E2258) | A JWK given to signJWT has no private part |  |
+| [HAMUR_E2259](/errors/HAMUR_E2259) | A JWK cannot be imported |  |
+| [HAMUR_E2260](/errors/HAMUR_E2260) | A JWT option is not a finite number of seconds |  |
+| [HAMUR_E2261](/errors/HAMUR_E2261) | signJWT is not given a payload object |  |
+| [HAMUR_E2262](/errors/HAMUR_E2262) | A JWT claim is set in the payload and as an option |  |
+| [HAMUR_E2263](/errors/HAMUR_E2263) | A JWT key does not fit the algorithm |  |
+| [HAMUR_E2264](/errors/HAMUR_E2264) | verifyJWT is not given algorithms |  |
+| [HAMUR_E2265](/errors/HAMUR_E2265) | A verifyJWT time option is not a number of seconds |  |
+| [HAMUR_E2266](/errors/HAMUR_E2266) | A seal purpose is not visible ASCII |  |
+| [HAMUR_E2267](/errors/HAMUR_E2267) | A seal purpose is reserved for Hamur |  |
+| [HAMUR_E2268](/errors/HAMUR_E2268) | sealFor is not given a hamur purpose |  |
+| [HAMUR_E2269](/errors/HAMUR_E2269) | sealFor is given a purpose that is not Hamur's |  |
+| [HAMUR_E2270](/errors/HAMUR_E2270) | A ttl is not a positive integer of seconds |  |
+| [HAMUR_E2271](/errors/HAMUR_E2271) | A password is shorter than the limit |  |
+| [HAMUR_E2272](/errors/HAMUR_E2272) | A session password is shorter than the limit |  |
+| [HAMUR_E2273](/errors/HAMUR_E2273) | More passwords than the limit |  |
+| [HAMUR_E2274](/errors/HAMUR_E2274) | A sealed value is too large |  |
+| [HAMUR_E2275](/errors/HAMUR_E2275) | More cookie secrets than the limit |  |
+| [HAMUR_E2276](/errors/HAMUR_E2276) | A cookie secret is shorter than the limit |  |
+| [HAMUR_E2277](/errors/HAMUR_E2277) | A session flash key is not a string |  |
+| [HAMUR_E2278](/errors/HAMUR_E2278) | A session flash value is undefined |  |
+| [HAMUR_E2279](/errors/HAMUR_E2279) | A session maxAge is below one second |  |
+| [HAMUR_E2280](/errors/HAMUR_E2280) | A session idleTimeout is below one second |  |
+| [HAMUR_E2281](/errors/HAMUR_E2281) | A session header is not a header name |  |
+| [HAMUR_E2282](/errors/HAMUR_E2282) | A session header name is reserved |  |
+| [HAMUR_E2283](/errors/HAMUR_E2283) | A stored session has no expiry |  |
+| [HAMUR_E2284](/errors/HAMUR_E2284) | A session storage is not mounted |  |
+| [HAMUR_E2285](/errors/HAMUR_E2285) | useSession is called twice with other options |  |
+| [HAMUR_E2286](/errors/HAMUR_E2286) | session.update is not given an object |  |
+| [HAMUR_E2287](/errors/HAMUR_E2287) | session.regenerate is not given an object |  |
+| [HAMUR_E2288](/errors/HAMUR_E2288) | A chunked cookie is signed |  |
+| [HAMUR_E2289](/errors/HAMUR_E2289) | An access token needs the request context |  |
+| [HAMUR_E2290](/errors/HAMUR_E2290) | Password hashing needs a server |  |
+| [HAMUR_E2291](/errors/HAMUR_E2291) | An argon2id hash is used off the bun preset |  |
+| [HAMUR_E2292](/errors/HAMUR_E2292) | signURL is not given an app path |  |
+| [HAMUR_E2293](/errors/HAMUR_E2293) | taint is given a short string |  |
 
 ## Client and shared app code (3001 – 3999)
 

@@ -769,12 +769,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/chunked-cookie.ts": [
-    {
-      "message": "`setChunkedCookie cannot sign cookie \"${name}\": signed cookies cannot be chunked`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/config.ts": [
     {
       "message": "`useRuntimeConfig() needs the event before the first request on the ${server.preset ?? \"this\"} preset; pass the event, or read it in a server plugin`",
@@ -814,182 +808,6 @@
     },
     {
       "message": "handleCors: preflight.status must be 200 or 204",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/app-key.ts": [
-    {
-      "message": "HAMUR_KEY must be 32 bytes of base64",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`HAMUR_KEY holds at most ${MAX_KEYS} keys`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "APP_KEY_NOT_SET",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/basic-auth.ts": [
-    {
-      "message": "`${name} realm ${problem}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} verify must be a function`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} takes { username, password } or { verify }, not both`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} needs { username, password } or { verify }; neither may be empty`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} username must not contain \":\"`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/bearer.ts": [
-    {
-      "message": "requireBearerToken verify must be a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "requireBearerToken takes { token } or { verify }, not both",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "requireBearerToken needs { token } or { verify }; a token list must not be empty",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "requireBearerToken token must not be empty",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/jwks.ts": [
-    {
-      "message": "jwksUri must be an https URL",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "cacheTtl must be a positive number of seconds",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/jws.ts": [
-    {
-      "message": "`${caller} does not support the algorithm ${JSON.stringify(value)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "JWT key: an oct JWK needs k in base64url",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "JWT key: an RSA JWK needs n in base64url",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`JWT key: a ${use === \"sign\" ? \"signJWT\" : \"verifyJWT\"} key needs the \"${use}\" usage`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "JWT key: a string key is an HMAC secret; give a public or private key as a JsonWebKey or CryptoKey",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "JWT key must be a CryptoKey, a JsonWebKey, or an HMAC secret string or bytes",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "signJWT needs a private key: the JWK has no d",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`JWT key: the ${jwk.kty} JWK could not be imported for ${alg}: ${(error as Error).message}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/jwt.ts": [
-    {
-      "message": "`${caller} ${name} must be a finite number of seconds`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "signJWT needs a payload object",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`signJWT got ${claim} in the payload and ${option}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`signJWT: the key does not fit ${alg}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "verifyJWT needs options.algorithms, a list of the algorithms to accept",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "verifyJWT clockTolerance must be a non-negative number of seconds",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "verifyJWT maxAge must be a non-negative number of seconds",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/seal.ts": [
-    {
-      "message": "seal purpose must be 1 to 128 visible ASCII characters",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`seal purpose \"${purpose}\" is reserved for Hamur`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} needs a purpose, a string starting with \"hamur-\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "seal purpose must be 1 to 128 visible ASCII characters",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${name} purpose \"${purpose}\" is not reserved for Hamur; app values use seal`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "seal ttl must be a positive integer of seconds",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`seal needs a password of at least ${MIN_PASSWORD} characters`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`seal takes at most ${MAX_PASSWORDS} passwords`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "seal value is too large: sealed it would be over 1 MiB, which unseal refuses",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/crypto/signed-cookie.ts": [
-    {
-      "message": "`signed cookie takes at most ${MAX_SECRETS} secrets`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`signed cookie needs a secret of at least ${MIN_SECRET} characters`",
       "reason": "unreviewed"
     }
   ],
@@ -1134,12 +952,6 @@
     },
     {
       "message": "`The default export of ${file} is not a handler; give it a function of the event`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/identity.ts": [
-    {
-      "message": "an access token needs the request context: server.asyncContext: true in hamur.config.ts, and on cloudflare the nodejs_compat compatibility flag",
       "reason": "unreviewed"
     }
   ],
@@ -1345,28 +1157,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/server/password/index.ts": [
-    {
-      "message": "NO_SERVER",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hashPassword needs a non-empty password",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hashPassword takes at most 4096 bytes",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "ARGON2_ELSEWHERE",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "ARGON2_ELSEWHERE",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/plugin.ts": [
     {
       "message": "definePlugin needs a function",
@@ -1430,90 +1220,6 @@
   "packages/hamur/src/server/routes.ts": [
     {
       "message": "`${route.fn.name}: route ${JSON.stringify(route.path)} has parameter ${JSON.stringify(missing)}, which input does not declare`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/session.ts": [
-    {
-      "message": "`A session password must be at least ${MIN_PASSWORD} characters`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`session.${method} key must be a string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "FLASH_UNDEFINED",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession needs a password of at least ${MIN_PASSWORD} characters`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession takes at most ${MAX_PASSWORDS} passwords`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession needs a password of at least ${MIN_PASSWORD} characters`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSession maxAge must be at least 1 second",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSession idleTimeout must be at least 1 second",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSession header must be a header name",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession header \"${header}\" is reserved; use a name of your own such as \"x-hamur-session\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "useSession with storage needs maxAge or idleTimeout; a stored session without one is never removed",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession storage ${JSON.stringify(storage)} is not mounted${hint ? `; ${hint}` : \"\"}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession was already called for the cookie \"${first}\" in this request with other options`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`useSession was already called for the cookie \"${name}\" in this request with other options`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "session.update takes an object",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "session.regenerate data must be an object",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "session.update takes an object",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "session.regenerate data must be an object",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/signed-url.ts": [
-    {
-      "message": "`signURL takes an app path that starts with \"/\" (got \"${String(path)}\")`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "signURL ttl must be a positive integer of seconds",
       "reason": "unreviewed"
     }
   ],
@@ -1584,12 +1290,6 @@
     },
     {
       "message": "createStream write takes a string or a Uint8Array",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/taint.ts": [
-    {
-      "message": "taint needs a string of at least 8 characters",
       "reason": "unreviewed"
     }
   ],
