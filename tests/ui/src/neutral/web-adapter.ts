@@ -888,6 +888,18 @@ export async function mount(
       setTimeout(resolve, 0)
     })
   }
+  // A browser's frame is real: an open dialog waits for it, or a test that moves focus right after the render is pulled into the popup.
+  if (
+    !isJSDOM &&
+    !vi.isFakeTimers() &&
+    !harness.skipFrameWait &&
+    document.querySelector('[role="dialog"]')
+  ) {
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve)
+      setTimeout(resolve, 40)
+    })
+  }
   return {
     container,
     user: userEvent.setup(),
