@@ -5,13 +5,15 @@ import { buildClient } from "../../build/client.ts"
 import { createContext } from "../../build/context.ts"
 import { doorFiles, functionTableModule, metaWithoutRoute } from "../../build/functions.ts"
 import { serverEntryOptions } from "../../build/modules/server-entry.ts"
-import { defineHandler } from "../../runtime/function.ts"
+import { defineHandler, functionInternals } from "../../runtime/function.ts"
+import { createEvent, eventInternals } from "../event.ts"
 import { getOpenAPIDocument } from "../openapi.ts"
 import type { LazyServerRoute } from "../routes.ts"
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "../standard-schema.ts"
 import type { McpPromptMessage } from "./protocol.ts"
 import { installMcp } from "./endpoint.ts"
 import { MCP_PROTOCOL_VERSIONS } from "./protocol.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 type Schema = StandardSchemaV1 & StandardJSONSchemaV1
@@ -47,7 +49,7 @@ describe("mcp definition errors", () => {
   })
 
   test("the endpoint needs a route, POST and no answering key", () => {
-    expect(define({ mcp: { tools: {} } })).toThrow(new TypeError("mcp needs a route"))
+    expect(define({ mcp: { tools: {} } })).toThrow(new DiagnosticError("HAMUR_E2093", "mcp needs a route"))
     for (const key of [
       { handler: () => 1 },
       { input: plain },
@@ -62,18 +64,20 @@ describe("mcp definition errors", () => {
       { jsonRpc: { methods: {} } },
       { websocket: {} },
     ]) {
-      expect(define({ route: "/mcp", mcp: { tools: {} }, ...key })).toThrow(new TypeError(ANSWER))
+      expect(define({ route: "/mcp", mcp: { tools: {} }, ...key })).toThrow(new DiagnosticError("HAMUR_E2092", ANSWER))
     }
     for (const method of ["GET", "PUT"])
-      expect(define({ route: "/mcp", method, mcp: { tools: {} } })).toThrow(new TypeError('mcp needs method "POST"'))
+      expect(define({ route: "/mcp", method, mcp: { tools: {} } })).toThrow(
+        new DiagnosticError("HAMUR_E2091", 'mcp needs method "POST"'),
+      )
   })
 
   test("a tool must be a handler without a route-shaped key", () => {
     expect(toolsOf({ searchPosts: () => 1 })).toThrow(
-      new TypeError('mcp tool "searchPosts" must be a handler made with defineHandler'),
+      new DiagnosticError("HAMUR_E2330", 'mcp tool "searchPosts" must be a handler made with defineHandler'),
     )
     expect(toolsOf({ searchPosts: { handler: () => 1 } })).toThrow(
-      new TypeError('mcp tool "searchPosts" must be a handler made with defineHandler'),
+      new DiagnosticError("HAMUR_E2330", 'mcp tool "searchPosts" must be a handler made with defineHandler'),
     )
     const routed = defineHandler({ route: "/x", ...described, handler: () => 1 })
     const raw = defineHandler({ route: "/y", raw: true, handler: () => new Response() })
@@ -83,44 +87,57 @@ describe("mcp definition errors", () => {
     const mcp = defineHandler({ route: "/mcp2", mcp: { tools: {} } })
     for (const fn of [routed, raw, socket, batched, rpc, mcp])
       expect(toolsOf({ searchPosts: fn })).toThrow(
-        new TypeError('mcp tool "searchPosts" cannot have route, raw, websocket, batch, live, jsonRpc or mcp'),
+        new DiagnosticError(
+          "HAMUR_E2331",
+          'mcp tool "searchPosts" cannot have route, raw, websocket, batch, live, jsonRpc or mcp',
+        ),
       )
   })
 
   test("a tool needs meta.description", () => {
     expect(toolsOf({ searchPosts: defineHandler({ handler: () => 1 }) })).toThrow(
-      new TypeError('mcp tool "searchPosts" needs meta.description'),
+      new DiagnosticError("HAMUR_E2341", 'mcp tool "searchPosts" needs meta.description'),
     )
     expect(toolsOf({ searchPosts: defineHandler({ meta: { summary: "Search" }, handler: () => 1 }) })).toThrow(
-      new TypeError('mcp tool "searchPosts" needs meta.description'),
+      new DiagnosticError("HAMUR_E2341", 'mcp tool "searchPosts" needs meta.description'),
     )
   })
 
   test("a tool's input has a JSON Schema of type object", () => {
     expect(toolsOf({ searchPosts: tool({ input: plain }) })).toThrow(
-      new TypeError(
+      new DiagnosticError(
+        "HAMUR_E2338",
         'mcp tool "searchPosts": its input schema has no ~standard.jsonSchema; use a library that implements Standard JSON Schema',
       ),
     )
     for (const json of [{ type: "string" }, { type: "array", items: {} }, {}]) {
       expect(toolsOf({ searchPosts: tool({ input: schema(json) }) })).toThrow(
-        new TypeError('mcp tool "searchPosts": input must be an object schema (MCP tool arguments are an object)'),
+        new DiagnosticError(
+          "HAMUR_E2339",
+          'mcp tool "searchPosts": input must be an object schema (MCP tool arguments are an object)',
+        ),
       )
     }
   })
 
   test("a tool name follows the MCP tool name rule", () => {
     expect(toolsOf({ "my tool": tool() })).toThrow(
-      new TypeError('tool name "my tool" must be 1 to 128 characters of A-Z, a-z, 0-9, "_", "-", "."'),
+      new DiagnosticError(
+        "HAMUR_E1084",
+        'tool name "my tool" must be 1 to 128 characters of A-Z, a-z, 0-9, "_", "-", "."',
+      ),
     )
-    expect(toolsOf({ ["a".repeat(129)]: tool() })).toThrow(/^tool name "a+" must be 1 to 128 characters/)
+    expect(toolsOf({ ["a".repeat(129)]: tool() })).toThrow(/^HAMUR_E1084 tool name "a+" must be 1 to 128 characters/)
   })
 
   test("each broken x-mcp-header names its pointer and its reason", () => {
     const header = (properties: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
       toolsOf({ runQuery: tool({ input: schema({ type: "object", properties, ...extra }) }) })
     const invalid = (name: string, pointer: string, reason: string) =>
-      new TypeError(`mcp tool "runQuery": x-mcp-header ${JSON.stringify(name)} at ${pointer} is invalid: ${reason}`)
+      new DiagnosticError(
+        "HAMUR_E2345",
+        `mcp tool "runQuery": x-mcp-header ${JSON.stringify(name)} at ${pointer} is invalid: ${reason}`,
+      )
     expect(header({ region: { type: "string", "x-mcp-header": "Re gion" } })).toThrow(
       invalid("Re gion", "/properties/region", "the name must be an HTTP token"),
     )
@@ -157,9 +174,69 @@ describe("mcp definition errors", () => {
     expect(toolsOf({ runQuery: tool({ input }) })).not.toThrow()
   })
 
+  test("each option of mcp has the type it names", () => {
+    const shaped = (mcp: unknown, option: string, kind: string) =>
+      expect(define({ route: "/mcp", mcp })).toThrow(new DiagnosticError("HAMUR_E2332", `${option} must be ${kind}`))
+    shaped(1, "mcp", "an object of tools, resources, prompts, instructions and resourceMetadata")
+    shaped({ instructions: 1 }, "mcp.instructions", "a string")
+    shaped({ tools: 1 }, "mcp.tools", "an object of handlers made with defineHandler")
+    shaped({ resources: 1 }, "mcp.resources", "an object of { uri | uriTemplate, mimeType?, handler }")
+    shaped({ prompts: 1 }, "mcp.prompts", "an object of handlers made with defineHandler")
+  })
+
+  test("a schema whose JSON Schema conversion returns no object is refused", () => {
+    const broken = {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate: (value: unknown) => ({ value }),
+        jsonSchema: { input: () => null, output: () => null },
+      },
+    } as unknown as Schema
+    expect(toolsOf({ searchPosts: tool({ input: broken }) })).toThrow(
+      new DiagnosticError(
+        "HAMUR_E2342",
+        'mcp tool "searchPosts": its input schema\'s ~standard.jsonSchema.input returned no object',
+      ),
+    )
+  })
+
+  test("annotations that are not an object are refused", () => {
+    expect(toolsOf({ deletePost: { handler: tool(), annotations: 1 } })).toThrow(
+      new DiagnosticError(
+        "HAMUR_E2343",
+        'mcp tool "deletePost": annotations must be an object; it takes title, readOnlyHint, destructiveHint, idempotentHint, openWorldHint',
+      ),
+    )
+  })
+
+  test("a resource handler that returns a stream reaches the error hook as HAMUR_E2346", async () => {
+    const reports: unknown[] = []
+    const endpoint = define({
+      route: "/mcp",
+      mcp: { resources: { feed: { uri: "feed://all", handler: tool({ handler: () => new Response("x") }) } } },
+    })()
+    const event = createEvent(
+      new Request("http://localhost/mcp", {
+        method: "POST",
+        headers: { "content-type": "application/json", "mcp-protocol-version": "2025-11-25" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "resources/read", params: { uri: "feed://all" } }),
+      }),
+    )
+    eventInternals(event).telemetry = { report: async (error: unknown) => void reports.push(error) } as never
+    const { handler } = functionInternals(endpoint).options as unknown as {
+      handler: (input: unknown, context: { event: typeof event }) => Promise<Response>
+    }
+    await handler(undefined, { event })
+    expect(reports[0]).toEqual(
+      new DiagnosticError("HAMUR_E2346", 'mcp resource "feed" returned a stream; a resource read answers one result'),
+    )
+  })
+
   test("annotations take the keys of ToolAnnotations", () => {
     expect(toolsOf({ deletePost: { handler: tool(), annotations: { destructive: true } } })).toThrow(
-      new TypeError(
+      new DiagnosticError(
+        "HAMUR_E2344",
         'mcp tool "deletePost": annotations has no key "destructive"; it takes title, readOnlyHint, destructiveHint, idempotentHint, openWorldHint',
       ),
     )
@@ -183,28 +260,39 @@ describe("mcp definition errors", () => {
     const resourcesOf = (resources: Record<string, unknown>) => define({ route: "/mcp", mcp: { resources } })
     const read = tool()
     expect(resourcesOf({ post: { uri: "posts://1" } })).toThrow(
-      new TypeError('mcp resource "post" must be a handler made with defineHandler'),
+      new DiagnosticError("HAMUR_E2330", 'mcp resource "post" must be a handler made with defineHandler'),
     )
-    expect(resourcesOf({ post: read })).toThrow(new TypeError('mcp resource "post" needs uri or uriTemplate, not both'))
+    expect(resourcesOf({ post: read })).toThrow(
+      new DiagnosticError("HAMUR_E2334", 'mcp resource "post" needs uri or uriTemplate, not both'),
+    )
     expect(resourcesOf({ post: { uri: "posts://1", uriTemplate: "posts://{id}", handler: read } })).toThrow(
-      new TypeError('mcp resource "post" needs uri or uriTemplate, not both'),
+      new DiagnosticError("HAMUR_E2334", 'mcp resource "post" needs uri or uriTemplate, not both'),
     )
     expect(resourcesOf({ post: { uriTemplate: "posts://{+id}", handler: read } })).toThrow(
-      new TypeError('mcp resource "post": uriTemplate supports {name} expressions only (RFC 6570 level 1)'),
+      new DiagnosticError(
+        "HAMUR_E2336",
+        'mcp resource "post": uriTemplate supports {name} expressions only (RFC 6570 level 1)',
+      ),
     )
     expect(resourcesOf({ post: { uriTemplate: "posts://{a}-{b}", handler: read } })).toThrow(
-      new TypeError(
+      new DiagnosticError(
+        "HAMUR_E2336",
         'mcp resource "post": uriTemplate has two {name} expressions between one pair of "/"; give each its own path segment',
       ),
     )
     expect(
       resourcesOf({ post: { uri: "posts://1", handler: defineHandler({ route: "/p", handler: () => 1 }) } }),
-    ).toThrow(new TypeError('mcp resource "post" cannot have route, raw, websocket, batch, live, jsonRpc or mcp'))
+    ).toThrow(
+      new DiagnosticError(
+        "HAMUR_E2331",
+        'mcp resource "post" cannot have route, raw, websocket, batch, live, jsonRpc or mcp',
+      ),
+    )
     expect(resourcesOf({ a: { uri: "posts://1", handler: read }, b: { uri: "posts://1", handler: read } })).toThrow(
-      new TypeError('mcp resource "b": uri "posts://1" is already resource "a"'),
+      new DiagnosticError("HAMUR_E2337", 'mcp resource "b": uri "posts://1" is already resource "a"'),
     )
     expect(resourcesOf({ post: { uri: "posts://1", mimeType: 1, handler: read } })).toThrow(
-      new TypeError('mcp resource "post": mimeType must be a string'),
+      new DiagnosticError("HAMUR_E2335", 'mcp resource "post": mimeType must be a string'),
     )
     expect(
       resourcesOf({
@@ -217,17 +305,21 @@ describe("mcp definition errors", () => {
   test("a prompt is a handler whose input properties are string schemas", () => {
     const promptsOf = (prompts: Record<string, unknown>) => define({ route: "/mcp", mcp: { prompts } })
     expect(promptsOf({ review: () => "x" })).toThrow(
-      new TypeError('mcp prompt "review" must be a handler made with defineHandler'),
+      new DiagnosticError("HAMUR_E2330", 'mcp prompt "review" must be a handler made with defineHandler'),
     )
     expect(promptsOf({ review: tool({ input: plain }) })).toThrow(
-      new TypeError(
+      new DiagnosticError(
+        "HAMUR_E2338",
         'mcp prompt "review": its input schema has no ~standard.jsonSchema; use a library that implements Standard JSON Schema',
       ),
     )
     expect(
       promptsOf({ review: tool({ input: schema({ type: "object", properties: { count: { type: "number" } } }) }) }),
     ).toThrow(
-      new TypeError('mcp prompt "review": argument "count" must be a string schema (MCP prompt arguments are strings)'),
+      new DiagnosticError(
+        "HAMUR_E2340",
+        'mcp prompt "review": argument "count" must be a string schema (MCP prompt arguments are strings)',
+      ),
     )
     expect(
       promptsOf({
@@ -239,7 +331,7 @@ describe("mcp definition errors", () => {
 
   test("resourceMetadata is checked at definition", () => {
     expect(define({ route: "/mcp", mcp: { resourceMetadata: { authorizationServers: [] } } })).toThrow(
-      new TypeError("mcp.resourceMetadata.authorizationServers must list at least one https: URL"),
+      new DiagnosticError("HAMUR_E2333", "mcp.resourceMetadata.authorizationServers must list at least one https: URL"),
     )
     expect(
       define({
@@ -254,7 +346,12 @@ describe("mcp definition errors", () => {
         route: "/mcp/:tenant",
         mcp: { resourceMetadata: { authorizationServers: ["https://auth.example.com"] } },
       }),
-    ).toThrow(new TypeError('mcp.resourceMetadata needs a route without parameters or wildcards (got "/mcp/:tenant")'))
+    ).toThrow(
+      new DiagnosticError(
+        "HAMUR_E2333",
+        'mcp.resourceMetadata needs a route without parameters or wildcards (got "/mcp/:tenant")',
+      ),
+    )
     expect(define({ route: "/mcp/:tenant", mcp: {} })).not.toThrow()
   })
 
@@ -289,7 +386,8 @@ describe("mcp definition errors", () => {
     // @ts-expect-error a prompt argument is a string
     const refused = () => defineHandler({ route: "/mcp", mcp: { prompts: { counted } } })
     expect(refused).toThrow(
-      new TypeError(
+      new DiagnosticError(
+        "HAMUR_E2340",
         'mcp prompt "counted": argument "count" must be a string schema (MCP prompt arguments are strings)',
       ),
     )

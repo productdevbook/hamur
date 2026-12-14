@@ -111,7 +111,7 @@ test(
     expect(check([link])).toEqual({ decision: "allow", determining: ["pallet-lent"], errors: [] })
     expect(check([{ ...link, resource: pallet("p2") }]).decision).toBe("deny")
     expect(() => check([{ ...link, template: "pallet-owner" }])).toThrow(
-      'hamur/test: template link names "pallet-owner", which is not a template',
+      'hamur/test: HAMUR_E2307 template link names "pallet-owner", which is not a template',
     )
     for (const [links, shown] of [
       [link, JSON.stringify(link)],
@@ -119,7 +119,9 @@ test(
       ["", '""'],
       [null, "null"],
     ])
-      expect(() => check(links)).toThrow(`hamur/test: check.links is ${shown}, which is not a list of template links`)
+      expect(() => check(links)).toThrow(
+        `hamur/test: HAMUR_E2306 check.links is ${shown}, which is not a list of template links`,
+      )
   },
   TIMEOUT,
 )

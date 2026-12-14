@@ -223,7 +223,7 @@ describe("csrf(event)", () => {
   })
 
   test("a secret under 32 characters throws", async () => {
-    await expect(csrf(event("GET"), { secret: "short" })).rejects.toThrow(TypeError)
+    await expect(csrf(event("GET"), { secret: "short" })).rejects.toThrow(/^HAMUR_E2316 /)
     configureAppKey(undefined, { dev: false, warn: () => {} })
     await expect(csrf(event("GET"), undefined)).rejects.toThrow(
       "HAMUR_E2244 HAMUR_KEY is not set; run hamur create-key --env, or set it in the deployment",
@@ -369,9 +369,9 @@ describe("csrf(event) bound to a session", () => {
   test("a session option that is not an awaited useSession result throws", async () => {
     const e = request("POST", [await sessionCookie()])
     await expect(csrf(e, { secret: SECRET, session: useSession(e, { password: PASSWORD }) as never })).rejects.toThrow(
-      TypeError,
+      /^HAMUR_E2317 /,
     )
-    await expect(csrf(e, { secret: SECRET, session: { id: "x", data: {} } as never })).rejects.toThrow(TypeError)
+    await expect(csrf(e, { secret: SECRET, session: { id: "x", data: {} } as never })).rejects.toThrow(/^HAMUR_E2317 /)
   })
 
   test("CsrfOptions.session takes a Session of any data and nothing else", async () => {
@@ -382,7 +382,7 @@ describe("csrf(event) bound to a session", () => {
     // @ts-expect-error a number is not a session
     const wrong: CsrfOptions = { secret: SECRET, session: 3 }
     expect(await csrf(request("GET", []), options)).toMatch(/^[A-Za-z0-9_-]{86}$/)
-    await expect(csrf(request("GET", []), wrong)).rejects.toThrow(TypeError)
+    await expect(csrf(request("GET", []), wrong)).rejects.toThrow(/^HAMUR_E2317 /)
   })
 
   test("bound tokens interchange between Bun.CSRF and the fallback", async () => {

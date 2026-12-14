@@ -216,6 +216,86 @@ import { HAMUR_E2290 } from "./server/HAMUR_E2290.ts"
 import { HAMUR_E2291 } from "./server/HAMUR_E2291.ts"
 import { HAMUR_E2292 } from "./server/HAMUR_E2292.ts"
 import { HAMUR_E2293 } from "./server/HAMUR_E2293.ts"
+import { HAMUR_E2296 } from "./server/HAMUR_E2296.ts"
+import { HAMUR_E2297 } from "./server/HAMUR_E2297.ts"
+import { HAMUR_E2299 } from "./server/HAMUR_E2299.ts"
+import { HAMUR_E2301 } from "./server/HAMUR_E2301.ts"
+import { HAMUR_E2302 } from "./server/HAMUR_E2302.ts"
+import { HAMUR_E2305 } from "./server/HAMUR_E2305.ts"
+import { HAMUR_E2308 } from "./server/HAMUR_E2308.ts"
+import { HAMUR_E2309 } from "./server/HAMUR_E2309.ts"
+import { HAMUR_E2310 } from "./server/HAMUR_E2310.ts"
+import { HAMUR_E2311 } from "./server/HAMUR_E2311.ts"
+import { HAMUR_E2313 } from "./server/HAMUR_E2313.ts"
+import { HAMUR_E2314 } from "./server/HAMUR_E2314.ts"
+import { HAMUR_E2315 } from "./server/HAMUR_E2315.ts"
+import { HAMUR_E2316 } from "./server/HAMUR_E2316.ts"
+import { HAMUR_E2317 } from "./server/HAMUR_E2317.ts"
+import { HAMUR_E2318 } from "./server/HAMUR_E2318.ts"
+import { HAMUR_E2319 } from "./server/HAMUR_E2319.ts"
+import { HAMUR_E2320 } from "./server/HAMUR_E2320.ts"
+import { HAMUR_E2321 } from "./server/HAMUR_E2321.ts"
+import { HAMUR_E2322 } from "./server/HAMUR_E2322.ts"
+import { HAMUR_E2323 } from "./server/HAMUR_E2323.ts"
+import { HAMUR_E2324 } from "./server/HAMUR_E2324.ts"
+import { HAMUR_E2325 } from "./server/HAMUR_E2325.ts"
+import { HAMUR_E2326 } from "./server/HAMUR_E2326.ts"
+import { HAMUR_E2327 } from "./server/HAMUR_E2327.ts"
+import { HAMUR_E2328 } from "./server/HAMUR_E2328.ts"
+import { HAMUR_E2329 } from "./server/HAMUR_E2329.ts"
+import { HAMUR_E2330 } from "./server/HAMUR_E2330.ts"
+import { HAMUR_E2331 } from "./server/HAMUR_E2331.ts"
+import { HAMUR_E2332 } from "./server/HAMUR_E2332.ts"
+import { HAMUR_E2334 } from "./server/HAMUR_E2334.ts"
+import { HAMUR_E2335 } from "./server/HAMUR_E2335.ts"
+import { HAMUR_E2337 } from "./server/HAMUR_E2337.ts"
+import { HAMUR_E2338 } from "./server/HAMUR_E2338.ts"
+import { HAMUR_E2339 } from "./server/HAMUR_E2339.ts"
+import { HAMUR_E2340 } from "./server/HAMUR_E2340.ts"
+import { HAMUR_E2341 } from "./server/HAMUR_E2341.ts"
+import { HAMUR_E2342 } from "./server/HAMUR_E2342.ts"
+import { HAMUR_E2343 } from "./server/HAMUR_E2343.ts"
+import { HAMUR_E2344 } from "./server/HAMUR_E2344.ts"
+import { HAMUR_E2345 } from "./server/HAMUR_E2345.ts"
+import { HAMUR_E2346 } from "./server/HAMUR_E2346.ts"
+import { HAMUR_E2347 } from "./server/HAMUR_E2347.ts"
+import { HAMUR_E2348 } from "./server/HAMUR_E2348.ts"
+import { HAMUR_E2349 } from "./server/HAMUR_E2349.ts"
+import { HAMUR_E2350 } from "./server/HAMUR_E2350.ts"
+import { HAMUR_E2351 } from "./server/HAMUR_E2351.ts"
+import { HAMUR_E2352 } from "./server/HAMUR_E2352.ts"
+import { HAMUR_E2353 } from "./server/HAMUR_E2353.ts"
+import { HAMUR_E2354 } from "./server/HAMUR_E2354.ts"
+import { HAMUR_E2355 } from "./server/HAMUR_E2355.ts"
+import { HAMUR_E2356 } from "./server/HAMUR_E2356.ts"
+import { HAMUR_E2357 } from "./server/HAMUR_E2357.ts"
+import { HAMUR_E2358 } from "./server/HAMUR_E2358.ts"
+import { HAMUR_E2359 } from "./server/HAMUR_E2359.ts"
+import { HAMUR_E2360 } from "./server/HAMUR_E2360.ts"
+import { HAMUR_E2361 } from "./server/HAMUR_E2361.ts"
+import { HAMUR_E2362 } from "./server/HAMUR_E2362.ts"
+import { HAMUR_E2363 } from "./server/HAMUR_E2363.ts"
+import { HAMUR_E2364 } from "./server/HAMUR_E2364.ts"
+import { HAMUR_E2365 } from "./server/HAMUR_E2365.ts"
+import { HAMUR_E2366 } from "./server/HAMUR_E2366.ts"
+import { HAMUR_E2367 } from "./server/HAMUR_E2367.ts"
+import { HAMUR_E2368 } from "./server/HAMUR_E2368.ts"
+import { HAMUR_E2369 } from "./server/HAMUR_E2369.ts"
+import { HAMUR_E2370 } from "./server/HAMUR_E2370.ts"
+import { HAMUR_E2371 } from "./server/HAMUR_E2371.ts"
+import { HAMUR_E2372 } from "./server/HAMUR_E2372.ts"
+import { HAMUR_E2373 } from "./server/HAMUR_E2373.ts"
+import { HAMUR_E2374 } from "./server/HAMUR_E2374.ts"
+import { HAMUR_E2375 } from "./server/HAMUR_E2375.ts"
+import { HAMUR_E2376 } from "./server/HAMUR_E2376.ts"
+import { HAMUR_E2377 } from "./server/HAMUR_E2377.ts"
+import { HAMUR_E2378 } from "./server/HAMUR_E2378.ts"
+import { HAMUR_E2379 } from "./server/HAMUR_E2379.ts"
+import { HAMUR_E2380 } from "./server/HAMUR_E2380.ts"
+import { HAMUR_E2381 } from "./server/HAMUR_E2381.ts"
+import { HAMUR_E2382 } from "./server/HAMUR_E2382.ts"
+import { HAMUR_E2383 } from "./server/HAMUR_E2383.ts"
+import { HAMUR_E2384 } from "./server/HAMUR_E2384.ts"
 
 export {
   HAMUR_E2004,
@@ -435,6 +515,86 @@ export {
   HAMUR_E2291,
   HAMUR_E2292,
   HAMUR_E2293,
+  HAMUR_E2296,
+  HAMUR_E2297,
+  HAMUR_E2299,
+  HAMUR_E2301,
+  HAMUR_E2302,
+  HAMUR_E2305,
+  HAMUR_E2308,
+  HAMUR_E2309,
+  HAMUR_E2310,
+  HAMUR_E2311,
+  HAMUR_E2313,
+  HAMUR_E2314,
+  HAMUR_E2315,
+  HAMUR_E2316,
+  HAMUR_E2317,
+  HAMUR_E2318,
+  HAMUR_E2319,
+  HAMUR_E2320,
+  HAMUR_E2321,
+  HAMUR_E2322,
+  HAMUR_E2323,
+  HAMUR_E2324,
+  HAMUR_E2325,
+  HAMUR_E2326,
+  HAMUR_E2327,
+  HAMUR_E2328,
+  HAMUR_E2329,
+  HAMUR_E2330,
+  HAMUR_E2331,
+  HAMUR_E2332,
+  HAMUR_E2334,
+  HAMUR_E2335,
+  HAMUR_E2337,
+  HAMUR_E2338,
+  HAMUR_E2339,
+  HAMUR_E2340,
+  HAMUR_E2341,
+  HAMUR_E2342,
+  HAMUR_E2343,
+  HAMUR_E2344,
+  HAMUR_E2345,
+  HAMUR_E2346,
+  HAMUR_E2347,
+  HAMUR_E2348,
+  HAMUR_E2349,
+  HAMUR_E2350,
+  HAMUR_E2351,
+  HAMUR_E2352,
+  HAMUR_E2353,
+  HAMUR_E2354,
+  HAMUR_E2355,
+  HAMUR_E2356,
+  HAMUR_E2357,
+  HAMUR_E2358,
+  HAMUR_E2359,
+  HAMUR_E2360,
+  HAMUR_E2361,
+  HAMUR_E2362,
+  HAMUR_E2363,
+  HAMUR_E2364,
+  HAMUR_E2365,
+  HAMUR_E2366,
+  HAMUR_E2367,
+  HAMUR_E2368,
+  HAMUR_E2369,
+  HAMUR_E2370,
+  HAMUR_E2371,
+  HAMUR_E2372,
+  HAMUR_E2373,
+  HAMUR_E2374,
+  HAMUR_E2375,
+  HAMUR_E2376,
+  HAMUR_E2377,
+  HAMUR_E2378,
+  HAMUR_E2379,
+  HAMUR_E2380,
+  HAMUR_E2381,
+  HAMUR_E2382,
+  HAMUR_E2383,
+  HAMUR_E2384,
 }
 
 export const DIAGNOSTICS = {
@@ -1009,14 +1169,14 @@ export const DIAGNOSTICS = {
     title: "An option that takes a schema is given something that is not a Standard Schema",
     message: HAMUR_E2090,
     cause:
-      "`output` or an entry of `errors` of `defineHandler`, or the `propsSchema` of a server component, has no `~standard.validate` function.",
+      "`output` or an entry of `errors` of `defineHandler`, the `propsSchema` of a server component, or a key of `websocket.schema`, has no `~standard.validate` function.",
     fix: "Pass a schema from a library that implements Standard Schema, such as Valibot, Zod or ArkType.",
   },
   HAMUR_E2091: {
     title: "A handler option needs a method the handler does not have",
     message: HAMUR_E2091,
     cause:
-      "`cache`, `prerender`, `batch`, `jsonRpc`, `live` or `websocket` is set on a handler whose `method` is not the one that option answers.",
+      "`cache`, `prerender`, `batch`, `jsonRpc`, `mcp`, `live` or `websocket` is set on a handler whose `method` is not the one that option answers.",
     fix: "Set `method` to the one the message names, or remove the option.",
   },
   HAMUR_E2092: {
@@ -1029,7 +1189,7 @@ export const DIAGNOSTICS = {
   HAMUR_E2093: {
     title: "A handler option needs a route",
     message: HAMUR_E2093,
-    cause: "`status`, `events`, `jsonRpc` or `websocket` is set on a handler that has no `route`.",
+    cause: "`status`, `events`, `jsonRpc`, `mcp` or `websocket` is set on a handler that has no `route`.",
     fix: "Give the handler a `route`, or remove the option.",
   },
   HAMUR_E2094: {
@@ -2311,5 +2471,578 @@ export const DIAGNOSTICS = {
     message: HAMUR_E2293,
     cause: "`taint` is given a string of fewer than 8 characters, which would match too much.",
     fix: "Taint a longer string, or an object.",
+  },
+  HAMUR_E2294: {
+    title: "A handler's authorize key is not valid",
+    cause:
+      "The `authorize` key of `defineHandler` is not an object literal, has a key other than `action`, `resource`, `context` and `denyStatus`, or gives one of them a value of the wrong kind.",
+    fix: "Write `authorize` as an object literal with a string literal `action`, a `resource` function, optionally a `context` function and a `denyStatus` of 403 or 404.",
+  },
+  HAMUR_E2295: {
+    title: "defineEntities is given a key or a function it does not take",
+    cause:
+      "`defineEntities` of `server/policies/entities.ts` has a key other than `principal`, `sources` and `links`, or `principal`, `links` or an entity source is not a function.",
+    fix: "Give `defineEntities` only `principal`, `sources` and `links`, each a function (`sources` an object of functions).",
+  },
+  HAMUR_E2296: {
+    title: "Authorization is used in an app without policies",
+    message: HAMUR_E2296,
+    cause:
+      "`authorize`, `can`, `canEach`, `redact`, `explain`, `getPrincipal` or `authorizedWhere` ran in an app that has no policies and no `server/policies/entities.ts`.",
+    fix: "Add a `server/policies/` folder with the policy files and an `entities.ts` that exports `defineEntities({ principal, sources })`.",
+  },
+  HAMUR_E2297: {
+    title: "The principal of defineEntities is not { type, id } or null",
+    message: HAMUR_E2297,
+    cause:
+      "The `principal` function of `defineEntities` returned something other than `null` or an object with a string `type` and a string `id`.",
+    fix: "Return `null` when no one is signed in, else `{ type, id }` with both strings.",
+  },
+  HAMUR_E2298: {
+    title: "An authorization check runs inside the code it waits for",
+    cause:
+      "The `principal` function, an entity source or `links` of `defineEntities` ran an authorization check, or asked for the principal, while the check waits for it, which would never finish.",
+    fix: "Read the data in the resolver without a check: query the table directly instead of calling `authorize`, `can` or `getPrincipal`.",
+  },
+  HAMUR_E2299: {
+    title: "A check names an action the schema does not declare",
+    message: HAMUR_E2299,
+    cause:
+      "`authorize`, `can`, `canEach`, `explain` or `authorizedWhere` was given an action that the authorization schema does not declare.",
+    fix: "Use an action of the schema, or declare it there.",
+  },
+  HAMUR_E2300: {
+    title: "A check's resource or context does not fit the schema",
+    cause:
+      "The resource a check was given is not `{ type, id }`, is of a type the action does not apply to, or the context does not match the type the schema declares for the action.",
+    fix: "Pass a resource of a type the action applies to, as `{ type, id }` with both strings, and a context of the declared type.",
+  },
+  HAMUR_E2301: {
+    title: "An entity type of the schema has no source",
+    message: HAMUR_E2301,
+    cause:
+      "A policy read an entity whose type has attributes, tags or parents in the schema, and `sources` of `defineEntities` has no function for that type.",
+    fix: "Add a source for the type to `sources` of `defineEntities`.",
+  },
+  HAMUR_E2302: {
+    title: "An authorization check loaded too many entities",
+    message: HAMUR_E2302,
+    cause: "The entity sources were asked for more entities than one request may load.",
+    fix: "Narrow what the policies read, or list a resource with `authorizedWhere` instead of checking each one.",
+  },
+  HAMUR_E2303: {
+    title: "An entity source returned something that is not a list of entities",
+    cause:
+      "An entity source returned a value that is not a list, a list of promises, an entity whose `id` is not a string, or the same entity twice.",
+    fix: "Return a list of `{ id, attrs }` objects with unique string ids, awaited with `Promise.all` where each is read separately.",
+  },
+  HAMUR_E2304: {
+    title: "An entity source returned an entity the schema does not accept",
+    cause:
+      "An entity returned by a source has a key other than `id`, `attrs`, `parents` and `tags`, is not a plain object, has an attribute, tag or parent the schema does not declare, or a value of another type than the schema declares.",
+    fix: "Return entities as plain `{ id, attrs, parents?, tags? }` objects whose attributes, tags and parents match the schema.",
+  },
+  HAMUR_E2305: {
+    title: "An entity's parent chain is too deep",
+    message: HAMUR_E2305,
+    cause: "The parents an entity source returned lead through more levels than a check follows.",
+    fix: "Flatten the parent chain, or return the ancestors in `parents` directly.",
+  },
+  HAMUR_E2306: {
+    title: "links of defineEntities did not return a list of template links",
+    cause: "`links` of `defineEntities` returned something that is not a list, or a list of promises.",
+    fix: "Return an awaited list of `{ template, principal?, resource? }` objects.",
+  },
+  HAMUR_E2307: {
+    title: "A template link does not fit its template",
+    cause:
+      "A link returned by `links` of `defineEntities` is not a plain object, names a template the policies do not have, has a key other than `template`, `principal` and `resource`, gives a slot its template lacks or leaves one out, or names an entity the schema does not declare.",
+    fix: "Give each link the template's id and exactly the slots the template has, each an entity of the schema.",
+  },
+  HAMUR_E2308: {
+    title: "A name given to a table source is not an identifier",
+    message: HAMUR_E2308,
+    cause:
+      "The table, column or alias given to `tableEntities` or `authorizedWhere` is not a plain SQL identifier, optionally with one dot.",
+    fix: "Use a name of letters, digits and underscores that does not start with a digit.",
+  },
+  HAMUR_E2309: {
+    title: "A table source does not read an attribute as the schema declares it",
+    message: HAMUR_E2309,
+    cause:
+      "The `tableEntities` source of an entity type maps an attribute to a column of another kind than the schema declares for it, for example without a join for a set.",
+    fix: "Map the attribute with the entity and join the schema declares.",
+  },
+  HAMUR_E2310: {
+    title: "authorizedWhere has no table source for a resource type",
+    message: HAMUR_E2310,
+    cause:
+      "`authorizedWhere` was called for a resource type whose source in `defineEntities` is a function, which cannot become SQL.",
+    fix: "Give the type a `tableEntities` source, or check each resource with `can` instead.",
+  },
+  HAMUR_E2311: {
+    title: "CORS credentials are allowed for every origin",
+    message: HAMUR_E2311,
+    cause: '`handleCors`, or a route rule\'s `cors`, has `credentials: true` with no `origin` or with `origin: "*"`.',
+    fix: "List the allowed origins, or drop `credentials`.",
+  },
+  HAMUR_E2312: {
+    title: "A CORS origin option is not valid",
+    cause:
+      'An entry of `origin` is not an `http(s)` origin such as `https://example.com`, `"null"`, or a RegExp that starts with `^`, ends with `$` and has no `g`, `y` or `v` flag.',
+    fix: "Write each origin as `https://host[:port]`, or anchor the RegExp and drop its flags.",
+  },
+  HAMUR_E2313: {
+    title: "A CORS method or header is not a token",
+    message: HAMUR_E2313,
+    cause:
+      "An entry of `methods`, `headers` or `exposeHeaders` of `handleCors` is not a string of HTTP token characters.",
+    fix: "List header and method names only, without spaces, commas or line breaks.",
+  },
+  HAMUR_E2314: {
+    title: "CORS maxAge is not a whole number of seconds",
+    message: HAMUR_E2314,
+    cause: "`maxAge` of `handleCors` is negative, fractional or not a number.",
+    fix: "Give `maxAge` a whole number of seconds from 0.",
+  },
+  HAMUR_E2315: {
+    title: "A CORS preflight status is not 200 or 204",
+    message: HAMUR_E2315,
+    cause: "`preflight.status` of `handleCors` is another status.",
+    fix: "Use 200 or 204, or leave it out.",
+  },
+  HAMUR_E2316: {
+    title: "The csrf secret is too short",
+    message: HAMUR_E2316,
+    cause: "The `secret` given to `csrf` is not a string of at least 32 characters.",
+    fix: "Give a secret of at least 32 random characters, or leave it out to use a key derived from `HAMUR_KEY`.",
+  },
+  HAMUR_E2317: {
+    title: "The csrf session is not a useSession result",
+    message: HAMUR_E2317,
+    cause: "The `session` given to `csrf` is not what `await useSession(event, …)` returned.",
+    fix: "Await `useSession` and pass its result.",
+  },
+  HAMUR_E2318: {
+    title: "An IP range does not parse",
+    message: HAMUR_E2318,
+    cause: "`isIPInRange` or `ipRestriction` was given an address or a CIDR range that is not valid IPv4 or IPv6.",
+    fix: "Write the range as an address or as `address/prefix`.",
+  },
+  HAMUR_E2319: {
+    title: "ipRestriction has neither allow nor deny",
+    message: HAMUR_E2319,
+    cause: "`ipRestriction`, or a route rule's `ipRestriction`, has no `allow` and no `deny`.",
+    fix: "Give a list of ranges in `allow`, `deny` or both.",
+  },
+  HAMUR_E2320: {
+    title: "An ipRestriction list is not an array",
+    message: HAMUR_E2320,
+    cause: "`allow` or `deny` of `ipRestriction` is not an array.",
+    fix: "Give a list of IP ranges.",
+  },
+  HAMUR_E2321: {
+    title: "The ipRestriction allow list is empty",
+    message: HAMUR_E2321,
+    cause: "`allow` of `ipRestriction` is an empty array, which would refuse every address.",
+    fix: "Leave `allow` out to let every address the deny list passes through, or list the ranges.",
+  },
+  HAMUR_E2322: {
+    title: "rateLimit has no limit and window",
+    message: HAMUR_E2322,
+    cause: "`rateLimit` was called without an options object.",
+    fix: "Give `{ limit, window }`.",
+  },
+  HAMUR_E2323: {
+    title: "A rateLimit limit or window is out of range",
+    message: HAMUR_E2323,
+    cause:
+      "`limit` of `rateLimit` is not a whole number from 1 to 1000000, or `window` not a whole number of seconds from 1 to 86400.",
+    fix: "Give a whole number inside the range.",
+  },
+  HAMUR_E2324: {
+    title: "The rateLimit key is not ip, fingerprint or a function",
+    message: HAMUR_E2324,
+    cause: "`key` of `rateLimit` is another value.",
+    fix: 'Use `"ip"`, `"fingerprint"` or a function that returns the key.',
+  },
+  HAMUR_E2325: {
+    title: "The rateLimit storage is not a mount name",
+    message: HAMUR_E2325,
+    cause: "`storage` of `rateLimit` is not a non-empty string.",
+    fix: "Give the name of a storage mount, or leave it out for `ratelimit`.",
+  },
+  HAMUR_E2326: {
+    title: "A rateLimit key function returned something that is not a string",
+    message: HAMUR_E2326,
+    cause: "The `key` function of `rateLimit` returned `null` or a value that is not a string.",
+    fix: "Return a string, such as the user's id.",
+  },
+  HAMUR_E2327: {
+    title: "verifyTurnstile has no secret",
+    message: HAMUR_E2327,
+    cause: "`verifyTurnstile` was called without `secret`, and `runtimeConfig.turnstileSecretKey` is not set.",
+    fix: "Set `runtimeConfig.turnstileSecretKey`, or pass `secret`.",
+  },
+  HAMUR_E2328: {
+    title: "The Turnstile secret in runtimeConfig is not a string",
+    message: HAMUR_E2328,
+    cause: "`runtimeConfig.turnstileSecretKey` is set to a value that is not a string.",
+    fix: "Set it to the widget's secret key as a string.",
+  },
+  HAMUR_E2329: {
+    title: "The Turnstile secret is empty",
+    message: HAMUR_E2329,
+    cause: "The `secret` given to `verifyTurnstile` is an empty string.",
+    fix: "Pass the widget's secret key, or leave `secret` out to read `runtimeConfig.turnstileSecretKey`.",
+  },
+  HAMUR_E2330: {
+    title: "An mcp tool, resource or prompt is not a handler",
+    message: HAMUR_E2330,
+    cause:
+      "An entry of `mcp.tools`, `mcp.resources` (its `handler`) or `mcp.prompts` is not a value `defineHandler` returns.",
+    fix: "Make each tool, resource handler and prompt with `defineHandler`.",
+  },
+  HAMUR_E2331: {
+    title: "An mcp tool, resource or prompt has a key of an endpoint",
+    message: HAMUR_E2331,
+    cause:
+      "The handler of an `mcp` tool, resource or prompt sets `route`, `raw`, `websocket`, `batch`, `live`, `jsonRpc` or `mcp`, which would make it an endpoint of its own.",
+    fix: "Remove the option; the `mcp` endpoint answers for the handler.",
+  },
+  HAMUR_E2332: {
+    title: "An mcp option has the wrong type",
+    message: HAMUR_E2332,
+    cause:
+      "`mcp`, `mcp.instructions`, `mcp.tools`, `mcp.resources` or `mcp.prompts` is not the type the message names.",
+    fix: "Give the option the type the message names.",
+  },
+  HAMUR_E2333: {
+    title: "mcp.resourceMetadata is wrong",
+    cause:
+      "`mcp.resourceMetadata` is not an object of `authorizationServers` (at least one https: URL) and `scopesSupported` (strings), or the route of the endpoint has a parameter or a wildcard. The message names which.",
+    fix: "Fix the metadata as the message says, and give the endpoint a fixed route.",
+  },
+  HAMUR_E2334: {
+    title: "An mcp resource has both or neither of uri and uriTemplate",
+    message: HAMUR_E2334,
+    cause: "An entry of `mcp.resources` sets both `uri` and `uriTemplate`, or neither.",
+    fix: "Set exactly one of them.",
+  },
+  HAMUR_E2335: {
+    title: "A field of an mcp resource is not a string",
+    message: HAMUR_E2335,
+    cause: "The `uri`, `uriTemplate` or `mimeType` of an entry of `mcp.resources` is not a string.",
+    fix: "Write the field as a string.",
+  },
+  HAMUR_E2336: {
+    title: "The uriTemplate of an mcp resource is not supported",
+    cause:
+      "The `uriTemplate` of an entry of `mcp.resources` has an operator, a modifier, a list of variables or an unbalanced brace, or two variables in one path segment. Only `{name}` expressions of RFC 6570 level 1 are read.",
+    fix: "Write the template with `{name}` expressions only, each in its own path segment.",
+  },
+  HAMUR_E2337: {
+    title: "Two mcp resources have the same uri",
+    message: HAMUR_E2337,
+    cause: "Two entries of `mcp.resources` have the same `uri` or the same `uriTemplate`.",
+    fix: "Give each resource its own `uri` or `uriTemplate`.",
+  },
+  HAMUR_E2338: {
+    title: "The input schema of an mcp tool or prompt cannot be turned into JSON Schema",
+    message: HAMUR_E2338,
+    cause:
+      "The `input` of a tool or prompt of `mcp` is a Standard Schema without `~standard.jsonSchema`, so Hamur cannot tell the client its arguments.",
+    fix: "Use a schema library that implements Standard JSON Schema.",
+  },
+  HAMUR_E2339: {
+    title: "The input of an mcp tool or prompt is not an object schema",
+    message: HAMUR_E2339,
+    cause:
+      "The `input` schema of a tool or prompt of `mcp` does not describe an object, and MCP arguments are an object.",
+    fix: "Make `input` an object schema.",
+  },
+  HAMUR_E2340: {
+    title: "An argument of an mcp prompt is not a string schema",
+    message: HAMUR_E2340,
+    cause:
+      "A property of the `input` schema of a prompt of `mcp` is not a string, and MCP prompt arguments are strings.",
+    fix: "Make each property of the prompt's `input` a string schema.",
+  },
+  HAMUR_E2341: {
+    title: "An mcp tool has no description",
+    message: HAMUR_E2341,
+    cause:
+      "The handler of a tool of `mcp` has no `meta.description`, or it is empty. A client shows it to the model that picks the tool.",
+    fix: "Set `meta.description` on the handler.",
+  },
+  HAMUR_E2342: {
+    title: "A schema of an mcp tool converts to something other than an object",
+    message: HAMUR_E2342,
+    cause:
+      "`~standard.jsonSchema.input` or `~standard.jsonSchema.output` of a schema of a tool or prompt of `mcp` returned a value that is not an object.",
+    fix: "Fix the schema library's conversion, or use another schema.",
+  },
+  HAMUR_E2343: {
+    title: "The annotations of an mcp tool are not an object",
+    message: HAMUR_E2343,
+    cause: "`annotations` of an entry of `mcp.tools` is not an object.",
+    fix: "Write `annotations` as an object of the keys the message lists.",
+  },
+  HAMUR_E2344: {
+    title: "The annotations of an mcp tool have an unknown key",
+    message: HAMUR_E2344,
+    cause: "`annotations` of an entry of `mcp.tools` has a key that MCP does not define.",
+    fix: "Use only the keys the message lists.",
+  },
+  HAMUR_E2345: {
+    title: "An x-mcp-header of an mcp tool is not valid",
+    message: HAMUR_E2345,
+    cause:
+      "A property of the input schema of a tool of `mcp` has an `x-mcp-header` that breaks the rules of MCP: its name, where it sits, its type or a repeat. The message names which.",
+    fix: "Fix the `x-mcp-header` as the reason says.",
+  },
+  HAMUR_E2346: {
+    title: "An mcp resource handler returned a stream",
+    message: HAMUR_E2346,
+    cause: "The handler of an entry of `mcp.resources` returned a stream, and a resource read answers one result.",
+    fix: "Return the resource's contents as a value.",
+  },
+  HAMUR_E2347: {
+    title: "A feed date is not a date",
+    message: HAMUR_E2347,
+    cause:
+      "A date of the feed or of an item, such as `published` or `updated`, is not a `Date` or a string `new Date` can read.",
+    fix: "Give a valid `Date` or date string.",
+  },
+  HAMUR_E2348: {
+    title: "A feed URL is relative and site.url is not set",
+    message: HAMUR_E2348,
+    cause: "A link, image or enclosure of the feed is a relative URL, and `site.url` is not set to resolve it against.",
+    fix: "Set `site.url`, or write the URL in full.",
+  },
+  HAMUR_E2349: {
+    title: "A feed URL is not a URL",
+    message: HAMUR_E2349,
+    cause: "A link, image or enclosure of the feed is not a URL.",
+    fix: "Write a valid URL.",
+  },
+  HAMUR_E2350: {
+    title: "An Atom item has no date",
+    message: HAMUR_E2350,
+    cause: "An item of an Atom feed has neither `published` nor `updated`.",
+    fix: "Set `published` or `updated` on the item.",
+  },
+  HAMUR_E2351: {
+    title: "An Atom feed lacks a field",
+    message: HAMUR_E2351,
+    cause: "An Atom feed has no items and no `updated`, or has no `link` and no `site.url` to name its id.",
+    fix: "Set `updated`, `link` or `site.url` as the message says.",
+  },
+  HAMUR_E2352: {
+    title: "A feed format is not known",
+    message: HAMUR_E2352,
+    cause: "The `format` the feed callback returned is not `rss`, `atom` or `json`.",
+    fix: "Use one of the three formats, or leave `format` out for `rss`.",
+  },
+  HAMUR_E2353: {
+    title: "An event stream field has a line break",
+    message: HAMUR_E2353,
+    cause:
+      "The `id` or `event` of an event pushed to an event stream is not a string, or holds a CR, LF or NUL, which would end the field.",
+    fix: "Pass a string without those characters.",
+  },
+  HAMUR_E2354: {
+    title: "An event stream retry is not a number of milliseconds",
+    message: HAMUR_E2354,
+    cause: "The `retry` of an event pushed to an event stream is not a non-negative integer.",
+    fix: "Pass a non-negative integer of milliseconds.",
+  },
+  HAMUR_E2355: {
+    title: "An event stream heartbeat is not a delay",
+    message: HAMUR_E2355,
+    cause: "The `heartbeat` option of an event stream is not `false`, `0` or an integer from 1 to 2147483647.",
+    fix: "Set `heartbeat` to one of those.",
+  },
+  HAMUR_E2356: {
+    title: "An event stream source yields something without data",
+    message: HAMUR_E2356,
+    cause: "The iterable given to `createEventStream` yielded a value that is not an object with a `data` key.",
+    fix: "Yield `{ data, id?, event?, retry? }`.",
+  },
+  HAMUR_E2357: {
+    title: "A stream type is not a string",
+    message: HAMUR_E2357,
+    cause: "The `type` option of `createStream` is not a string.",
+    fix: "Pass a content type string such as `text/plain`.",
+  },
+  HAMUR_E2358: {
+    title: "A stream was written something other than text or bytes",
+    message: HAMUR_E2358,
+    cause: "`write` of a `createStream` writer was called with a value that is not a string or a `Uint8Array`.",
+    fix: "Write a string or a `Uint8Array`.",
+  },
+  HAMUR_E2359: {
+    title: "A server.openapi path is not a path",
+    message: HAMUR_E2359,
+    cause: "`server.openapi.path` or `server.openapi.ui.path` does not start with `/` or holds `?` or `#`.",
+    fix: "Write the path as `/name`.",
+  },
+  HAMUR_E2360: {
+    title: "server.openapi.ui is not a UI option",
+    message: HAMUR_E2360,
+    cause: '`server.openapi.ui` is not `false`, `"scalar"`, `"swagger"` or an object with a `provider` of those.',
+    fix: "Use one of the listed forms.",
+  },
+  HAMUR_E2361: {
+    title: "The OpenAPI UI and the document share a path",
+    message: HAMUR_E2361,
+    cause: "`server.openapi.ui.path` equals `server.openapi.path`, so one route would answer both.",
+    fix: "Give the UI its own path.",
+  },
+  HAMUR_E2362: {
+    title: "server.openapi is not a config",
+    message: HAMUR_E2362,
+    cause: "`server.openapi` is not `true`, `false` or an object.",
+    fix: "Set it to `true`, `false` or an object of options.",
+  },
+  HAMUR_E2363: {
+    title: "A server.openapi key is written by Hamur",
+    message: HAMUR_E2363,
+    cause: "`server.openapi` sets a key that Hamur fills in itself from the routes.",
+    fix: "Remove the key.",
+  },
+  HAMUR_E2364: {
+    title: "server.openapi.prerender is not a boolean",
+    message: HAMUR_E2364,
+    cause: "`server.openapi.prerender` is set to something other than `true` or `false`.",
+    fix: "Set it to `true` or `false`.",
+  },
+  HAMUR_E2365: {
+    title: "A WebSocket topic is not a name",
+    message: HAMUR_E2365,
+    cause:
+      "A topic given to `publish`, `subscribe` or `unsubscribe` is not a string, is empty or is longer than 256 characters.",
+    fix: "Use a non-empty string of at most 256 characters.",
+  },
+  HAMUR_E2366: {
+    title: "A WebSocket topic uses Hamur's prefix",
+    message: HAMUR_E2366,
+    cause: "App code published to a topic that starts with `hamur:`, which Hamur keeps for its own messages.",
+    fix: "Choose a topic name without that prefix.",
+  },
+  HAMUR_E2367: {
+    title: "The WebSocket origin option is not a rule",
+    message: HAMUR_E2367,
+    cause: '`origin` of a `websocket` is not `"same"`, `"any"`, an array or a function.',
+    fix: "Use one of the listed forms.",
+  },
+  HAMUR_E2368: {
+    title: "A WebSocket origin entry is not an origin",
+    message: HAMUR_E2368,
+    cause:
+      "An entry of the `origin` list of a `websocket` is not an origin: it has a path, a query, a trailing slash or no scheme.",
+    fix: "Write each entry as scheme, host and port only.",
+  },
+  HAMUR_E2369: {
+    title: "The websocket option is not an object of hooks",
+    message: HAMUR_E2369,
+    cause: "The `websocket` of a handler is not an object.",
+    fix: "Pass an object of hooks such as `{ open, message }`.",
+  },
+  HAMUR_E2370: {
+    title: "A websocket option has an unknown key",
+    message: HAMUR_E2370,
+    cause: "`websocket` or `websocket.schema` has a key the message does not list.",
+    fix: "Use only the keys the message lists.",
+  },
+  HAMUR_E2371: {
+    title: "The WebSocket ping is not below the idle timeout",
+    message: HAMUR_E2371,
+    cause:
+      "`ping` of a `websocket` is the same as or above `idleTimeout`, so a quiet peer would time out before it is pinged.",
+    fix: "Set `ping` below `idleTimeout`, or to 0.",
+  },
+  HAMUR_E2372: {
+    title: "The WebSocket maxBackpressure is not a size",
+    message: HAMUR_E2372,
+    cause: "`maxBackpressure` of a `websocket` is not a positive integer.",
+    fix: "Set it to a positive integer of bytes.",
+  },
+  HAMUR_E2373: {
+    title: "The WebSocket compress option is not a boolean",
+    message: HAMUR_E2373,
+    cause: "`compress` of a `websocket` is not `true` or `false`.",
+    fix: "Set it to `true` or `false`.",
+  },
+  HAMUR_E2374: {
+    title: "The WebSocket durableName is not a function",
+    message: HAMUR_E2374,
+    cause: "`durableName` of a `websocket` is set to something other than a function.",
+    fix: "Pass a function of the event that returns the name.",
+  },
+  HAMUR_E2375: {
+    title: "The WebSocket schema option is not an object",
+    message: HAMUR_E2375,
+    cause: "`websocket.schema` is not an object.",
+    fix: "Pass an object with `message`, `send` or both.",
+  },
+  HAMUR_E2376: {
+    title: "A WebSocket peer sent a value it cannot send",
+    message: HAMUR_E2376,
+    cause:
+      "`peer.send` was called with a value that is not a string, an `ArrayBuffer` or a `Uint8Array`, on a route without `websocket.schema`.",
+    fix: "Send a string or bytes, or set `websocket.schema` to send JSON values.",
+  },
+  HAMUR_E2377: {
+    title: "A WebSocket time is not a number of seconds",
+    message: HAMUR_E2377,
+    cause: "`idleTimeout` or `ping` of a `websocket` is not an integer from 0 to the maximum.",
+    fix: "Set it to an integer number of seconds in range.",
+  },
+  HAMUR_E2378: {
+    title: "A WebSocket hook is not a function",
+    message: HAMUR_E2378,
+    cause:
+      "`upgrade`, `open`, `message`, `close`, `error` or `drain` of a `websocket` is set to something other than a function.",
+    fix: "Pass a function.",
+  },
+  HAMUR_E2379: {
+    title: "A GraphQL resolver returned a value its enum does not have",
+    message: HAMUR_E2379,
+    cause: "A resolver returned a value for a field of an enum type, and the value is not one of the enum's values.",
+    fix: "Return one of the values the enum lists in the schema.",
+  },
+  HAMUR_E2380: {
+    title: "A GraphQL abstract type resolved to a type that is not a member",
+    message: HAMUR_E2380,
+    cause:
+      "`__resolveType` of an interface or union, or the `__typename` of a value, named an object type that does not implement the interface or belong to the union.",
+    fix: "Return the name of an object type of the interface or union.",
+  },
+  HAMUR_E2381: {
+    title: "A GraphQL abstract type cannot be resolved",
+    message: HAMUR_E2381,
+    cause:
+      "A field of an interface or union type returned a value with no `__resolveType` resolver for the type and no string `__typename`.",
+    fix: "Provide `__resolveType` for the type, or return values with a string `__typename`.",
+  },
+  HAMUR_E2382: {
+    title: "The GraphQL resolvers are not valid",
+    message: HAMUR_E2382,
+    cause:
+      "A file under `server/graphql/` does not match the schema: a type or field it defines is not in the schema, a root field has no resolver, a scalar is not made with `defineScalar`, or `context.ts` has no function as its default export. The message lists each problem.",
+    fix: "Fix each problem the message lists.",
+  },
+  HAMUR_E2383: {
+    title: "A GraphQL subscription field has no subscribe resolver",
+    message: HAMUR_E2383,
+    cause: "A subscription was run for a field that has no `subscribe` resolver.",
+    fix: "Add a `subscribe` resolver for the field.",
+  },
+  HAMUR_E2384: {
+    title: "A GraphQL list field returned something that is not a list",
+    message: HAMUR_E2384,
+    cause: "A resolver returned a string, or a value with no iterator, for a field whose type is a list.",
+    fix: "Return an array or another iterable for the field.",
   },
 } as const satisfies Record<string, DiagnosticRow>

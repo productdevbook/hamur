@@ -2,6 +2,8 @@ import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { createRenderer } from '#test-utils'
 import { FileUpload } from '@base-ui/react/file-upload'
+// Loading any action component sets React's action scope for the page, as the docs site does.
+import '@base-ui/react/button'
 import { PromptInput } from '@base-ui/react/prompt-input'
 import { act, fireEvent } from '@mui/internal-test-utils'
 import { Prompt, byId, caret, input, key, reasons, status, typeText } from './fixtures'
@@ -212,6 +214,39 @@ describe('PromptInput', () => {
       expect(onActionError).toHaveBeenCalledTimes(1)
       expect(byId('root')).toHaveAttribute('data-status', 'error')
       expect(input().value).toBe('Hello')
+    })
+
+    it('shows what the app writes inside the action while the action is still pending', async () => {
+      let finish!: () => void
+      const reply = new Promise<void>((resolve) => {
+        finish = resolve
+      })
+      function Chat() {
+        const [messages, setMessages] = React.useState<string[]>([])
+        return (
+          <div>
+            <p data-testid="messages">{messages.join(' ')}</p>
+            <Prompt
+              rootProps={{
+                submitAction: async (message: { text: string }) => {
+                  setMessages((current) => [...current, message.text])
+                  await reply
+                },
+              }}
+            />
+          </div>
+        )
+      }
+      await render(<Chat />)
+      await typeText(input(), 'Hello')
+      expect(byId('messages').textContent).toBe('')
+      await key(input(), 'Enter')
+      expect(byId('root')).toHaveAttribute('data-status', 'submitted')
+      expect(byId('messages').textContent).toBe('Hello')
+      await act(async () => {
+        finish()
+      })
+      expect(byId('root')).toHaveAttribute('data-status', 'ready')
     })
   })
 
