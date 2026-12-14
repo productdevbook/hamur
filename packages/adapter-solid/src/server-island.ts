@@ -3,9 +3,9 @@ import type { Component } from "solid-js"
 import { dynamic, isServer } from "@solidjs/web"
 import type { JSX } from "@solidjs/web"
 import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
-import { HAMUR_E4302 } from "hamur/diagnostics/adapter-solid/HAMUR_E4302"
 import { AppContext } from "./context.ts"
 import { settledIsland } from "./island-html.ts"
+import { HAMUR_E4302 } from "./diagnostics/HAMUR_E4302.ts"
 
 const ServerIslandElement = dynamic(() => SERVER_ISLAND_ELEMENT, { static: true }) as Component<Record<string, unknown>>
 

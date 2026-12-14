@@ -31,14 +31,6 @@ export const PACKAGE_BLOCKS: Readonly<Record<string, number>> = {
 }
 
 export const PENDING_PACKAGES: readonly string[] = [
-  "adapter-react",
-  "adapter-vue",
-  "adapter-svelte",
-  "adapter-solid",
-  "adapter-preact",
-  "adapter-html",
-  "adapter-angular",
-  "adapter-qwik",
   "alpine",
   "auth",
   "blob",

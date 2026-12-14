@@ -1,6 +1,6 @@
 import { _canSerialize } from "@qwik.dev/core/internal"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E4712 } from "hamur/diagnostics/adapter-qwik/HAMUR_E4712"
+import { HAMUR_E4712 } from "./diagnostics/HAMUR_E4712.ts"
 
 const describe = (value: unknown): string => {
   if (typeof value === "function") return "a function"

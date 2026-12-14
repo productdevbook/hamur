@@ -198,7 +198,7 @@ import { $fetch } from "hamur/app"
 import type { FetchOptions } from "hamur/app"
 import { deepToValue, hasReactive } from "./async-data.ts"
 import { defaultGetCachedData, keepCached, refreshCached, signalOf } from "hamur/adapter"
-import { HAMUR_E4104 } from "hamur/diagnostics/adapter-vue/HAMUR_E4104"
+import { HAMUR_E4104 } from "./diagnostics/HAMUR_E4104.ts"
 
 export {
   addRouteMiddleware,

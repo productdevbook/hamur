@@ -12,6 +12,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./adapter": "./src/adapter.ts",
+    "./diagnostics": "./src/diagnostics.ts",
     "./runtime/server": "./src/runtime/server.ts",
     "./runtime/client": "./src/runtime/client.ts",
     "./runtime/island": "./src/runtime/island.ts",

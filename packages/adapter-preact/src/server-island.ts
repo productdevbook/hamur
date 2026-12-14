@@ -2,9 +2,9 @@ import { h } from "preact"
 import type { ComponentChild } from "preact"
 import { useContext, useId, useState } from "preact/hooks"
 import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
-import { HAMUR_E4401 } from "hamur/diagnostics/adapter-preact/HAMUR_E4401"
 import { AppContextContext } from "./context.ts"
 import { settledIsland } from "./island-html.ts"
+import { HAMUR_E4401 } from "./diagnostics/HAMUR_E4401.ts"
 
 const isServer = typeof window === "undefined"
 const KEPT = { __html: "" }
