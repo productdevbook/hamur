@@ -106,12 +106,12 @@ export function createClicks(parent: ClicksState) {
       const below = stripBase(to.pathname, baseURL)
       if (below === undefined || (discovery && (discovery.routes !== state.routes || discovery.unread(below))))
         return false
-      if (hasRedirectRule(below, paths) || ruleRewrite(below, "", paths) !== undefined) return false
+      if (hasRedirectRule(below, paths, to) || ruleRewrite(below, "", paths) !== undefined) return false
       const match = matchPath(to.pathname)
       if (
         !match ||
         match.slots?.length ||
-        hasRedirectRule(match.path, paths) ||
+        hasRedirectRule(match.path, paths, to) ||
         match.chain.some((record) => record.islands || record.serverOnly) ||
         interceptOf(match)
       )
