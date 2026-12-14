@@ -6,7 +6,9 @@ import {
   diagnosticURL,
   type DiagnosticCode,
   type DiagnosticRow,
+  type DiagnosticText,
 } from "../shared/diagnostics/index.ts"
+import { packageOf, PENDING_PACKAGES } from "../shared/diagnostics/blocks.ts"
 import type { LogRecord } from "../log/index.ts"
 
 export interface Diagnostic {
@@ -36,19 +38,49 @@ const POSITIONED = /^([^\s:][^\n]*?):(\d+):(\d+): ([\s\S]*)$/
 const FIRST_POSITION = /^([^\s:][^\n]*?:\d+:\d+): /m
 const LOCATION = /^(.*?)(?::(\d+)(?::(\d+))?)?$/
 
+type Code = DiagnosticText["code"]
+
 const isCode = (code: string): code is DiagnosticCode => Object.hasOwn(DIAGNOSTICS, code)
 
-export const rowOf = (code: string): DiagnosticRow | undefined =>
-  isCode(code) ? (DIAGNOSTICS[code] as DiagnosticRow) : undefined
+const loaded = new Map<string, Promise<Readonly<Record<string, DiagnosticRow>>>>()
+const packageRows = new Map<string, Readonly<Record<string, DiagnosticRow>>>()
+
+async function readPackageRows(dir: string, rootDir: string): Promise<Readonly<Record<string, DiagnosticRow>>> {
+  try {
+    const table = (await import(Bun.resolveSync(`@hamur/${dir}/diagnostics`, rootDir))) as {
+      DIAGNOSTICS?: Record<string, DiagnosticRow>
+    }
+    return table.DIAGNOSTICS ?? {}
+  } catch {
+    return {}
+  }
+}
+
+export async function loadRows(codes: readonly string[], rootDir: string): Promise<void> {
+  const dirs = new Set(codes.flatMap((code) => packageOf(code) ?? []))
+  await Promise.all(
+    [...dirs].map(async (dir) => {
+      let rows = loaded.get(dir)
+      if (!rows) loaded.set(dir, (rows = readPackageRows(dir, rootDir)))
+      packageRows.set(dir, await rows)
+    }),
+  )
+}
+
+export function rowOf(code: string): DiagnosticRow | undefined {
+  const dir = packageOf(code)
+  if (dir === undefined) return isCode(code) ? (DIAGNOSTICS[code] as DiagnosticRow) : undefined
+  const row = packageRows.get(dir)?.[code]
+  if (row) return row
+  return PENDING_PACKAGES.includes(dir) && isCode(code) ? (DIAGNOSTICS[code] as DiagnosticRow) : undefined
+}
 
 /** A message in the form `[<at>: ]<code> <text>; see <url>`, the URL the code's own, with the source lines of a position under it. */
-export function parseDiagnosticMessage(
-  message: string,
-): { at?: string; code: DiagnosticCode; text: string } | undefined {
+export function parseDiagnosticMessage(message: string): { at?: string; code: Code; text: string } | undefined {
   const match = CODED.exec(message)
   if (!match) return undefined
-  const [, at, code, rest] = match
-  if (!isCode(code!)) return undefined
+  const [, at, found, rest] = match
+  const code = found as Code
   const marker = `; see ${diagnosticURL(code)}`
   let end = rest!.indexOf(marker)
   while (end !== -1 && !(rest!.length === end + marker.length || rest![end + marker.length] === "\n"))
@@ -69,18 +101,27 @@ function located(at: string, rootDir: string): Pick<Diagnostic, "file" | "line" 
 }
 
 /** Without a location of its own, the first `file:line:column: ` line of the text is the place. */
-function coded(code: DiagnosticCode, text: string, at: string | undefined, rootDir: string): Diagnostic {
-  const row = rowOf(code)!
+function coded(code: Code, text: string, at: string | undefined, rootDir: string): Diagnostic {
+  const row = rowOf(code)
   at ??= FIRST_POSITION.exec(text)?.[1]
   return {
     severity: code[6] === "W" ? "warning" : "error",
     code,
-    title: row.title,
+    ...(row ? { title: row.title } : {}),
     message: text,
     ...(at === undefined ? {} : located(at, rootDir)),
-    fix: row.fix,
+    ...(row ? { fix: row.fix } : {}),
     docs: diagnosticURL(code),
   }
+}
+
+export function withRow(diagnostic: Diagnostic): Diagnostic {
+  if (diagnostic.code === undefined || diagnostic.docs === undefined || diagnostic.title !== undefined)
+    return diagnostic
+  const row = rowOf(diagnostic.code)
+  if (!row) return diagnostic
+  const { severity, code, message, docs, ...place } = diagnostic
+  return { severity, code, title: row.title, message, ...place, fix: row.fix, docs }
 }
 
 /** A diagnostic of a row's code for a command that finds the problem itself; `at` is a file, with `:line:column` when it has them. */

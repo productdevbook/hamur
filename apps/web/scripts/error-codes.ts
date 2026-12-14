@@ -1,7 +1,5 @@
 import { join } from "node:path"
-import { DIAGNOSTICS } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
-import { BLOCKS } from "../../../scripts/check-diagnostics.ts"
-import { CORE_AREAS, digits, markdownTitle } from "../build/error-pages.ts"
+import { BLOCKS, CORE_AREAS, DIAGNOSTICS, digits, markdownTitle } from "../build/error-pages.ts"
 
 export const ERROR_CODES_PAGE = join(import.meta.dir, "../content/14-api-reference/error-codes.md")
 

@@ -104,7 +104,7 @@ export type {
 export { createRedactor, REDACTED } from "../log/redact.ts"
 export type { Redactor } from "../log/redact.ts"
 export { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
-export type { DiagnosticCode } from "../shared/diagnostics/index.ts"
+export type { DiagnosticCode, DiagnosticRow, DiagnosticText, DiagnosticValues } from "../shared/diagnostics/index.ts"
 export type { DevClient, HamurDevEvents } from "../shared/dev-channel.ts"
 export { definePreset } from "../presets/define.ts"
 export type { Preset, PresetContext, PresetFeatureLevel, PresetFeatures } from "../presets/index.ts"
