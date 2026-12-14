@@ -1409,6 +1409,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6021](/errors/HAMUR_E6021) | Img has no src |  |
 | [HAMUR_E6022](/errors/HAMUR_E6022) | An Img size is not a number of pixels |  |
 | [HAMUR_E6023](/errors/HAMUR_E6023) | An image sizes list is not valid |  |
+| [HAMUR_W6024](/errors/HAMUR_W6024) | An image quality is set from an expression on a Vercel build |  |
 
 ## @hamur/og-image (6101 – 6200)
 
