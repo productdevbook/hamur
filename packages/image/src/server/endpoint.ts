@@ -10,6 +10,7 @@ import {
   type OutputExtension,
 } from "./parse.ts"
 import { fetchRemote, type RemoteEnvironment } from "./remote.ts"
+import { IMAGE_ROUTE } from "../runtime/source.ts"
 
 export interface SourceSize {
   width: number
@@ -30,7 +31,7 @@ export interface ImageCache {
 }
 
 export interface EndpointEnvironment {
-  options: Pick<ImageRuntimeOptions, "baseURL" | "widths" | "domains" | "alias">
+  options: Pick<ImageRuntimeOptions, "baseURL" | "widths" | "domains" | "alias" | "path">
   /** `#hamur/image/sources`; a built server answers only the files it lists. */
   sources: ImageSources
   endpoint: ImageEndpointOptions
@@ -58,11 +59,10 @@ const NOT_MADE: Record<string, string> = { gif: "GIF", svg: "SVG", avif: "AVIF",
 /** The extensions `#hamur/image/sources` lists; a source with another one is not looked up. */
 const SOURCE_FILE = /\.(?:png|jpe?g|gif|webp|avif|svg)$/i
 const IMMUTABLE = "public, max-age=31536000, immutable"
-const HOUR = "public, max-age=3600"
 const PRIVATE = "private, no-store"
 const REMOTE_TIMEOUT = 10_000
 const REMOTE_CONNECT_TIMEOUT = 2_500
-/** How long a remote URL's source ETag is trusted without asking upstream, as long as `HOUR` lets a browser keep it. */
+/** How long a remote URL's source ETag is trusted without asking upstream, as long as the default `image.endpoint.maxAge` lets a browser keep it. */
 const REMOTE_FRESH = 3_600_000
 /** `@hamur/blob`'s pathname limit; the parser's segment checks are its other rules. */
 const MAX_BLOB_KEY_BYTES = 1024
@@ -201,13 +201,15 @@ interface Fetched {
 /** Throws the refusal of the access rule on the public file at `path`; true when a rule covers it. */
 export type SourceAccess = (path: string) => Promise<boolean>
 
-/** The `/_hamur/image/**` answer. Every 200 is bytes this endpoint encoded, never a source's own. An image has the access of its source. */
+/** The `/_hamur/image/**` answer, or the route of `image.endpoint.path`. Every 200 is bytes this endpoint encoded, never a source's own. An image has the access of its source. */
 export function createImageEndpoint(
   env: EndpointEnvironment,
 ): (request: Request, access?: SourceAccess) => Promise<Response> {
   const { options, sources, endpoint } = env
   const transform = env.transform ?? transformImage
-  const prefix = `${options.baseURL}_hamur/image/`
+  const route = options.path ?? IMAGE_ROUTE
+  const prefix = `${options.baseURL}${route}`
+  const shared = `public, max-age=${endpoint.maxAge ?? 3600}`
   const matchers = options.domains.map(compileDomain)
   const aliases = Object.values(options.alias).map((target) => new URL(target).href)
   const running = new Map<string, Promise<Uint8Array | ImageRefusal>>()
@@ -329,7 +331,12 @@ export function createImageEndpoint(
     const notFound = refuse(404, `source ${JSON.stringify(shown)} not found`)
     if (endpoint.blobPrefix !== undefined && shown.startsWith(endpoint.blobPrefix))
       return findBlob(shown.slice(endpoint.blobPrefix.length))
-    if (path.split("/").some((segment) => segment.startsWith(".")) || path.startsWith("_hamur/image/")) return notFound
+    if (
+      path.split("/").some((segment) => segment.startsWith(".")) ||
+      path.startsWith(IMAGE_ROUTE) ||
+      path.startsWith(route)
+    )
+      return notFound
 
     const asset = path.startsWith("_hamur/")
     if (asset ? !/\.(?:jpe?g|png|webp)$/i.test(path) : !SOURCE_FILE.test(path)) return notFound
@@ -413,7 +420,7 @@ export function createImageEndpoint(
     const headers = {
       "content-type": TYPES[parsed.extension],
       etag,
-      "cache-control": guarded ? PRIVATE : endpoint.dev ? "no-cache" : found.pinned ? IMMUTABLE : HOUR,
+      "cache-control": guarded ? PRIVATE : endpoint.dev ? "no-cache" : found.pinned ? IMMUTABLE : shared,
       "x-content-type-options": "nosniff",
     }
     if (matchesTag(incoming.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers })

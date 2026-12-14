@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { createElement, Fragment } from "react"
+import { createElement, createRef, Fragment } from "react"
 import { createHead, type RenderContext } from "hamur/adapter"
 import { withBase } from "hamur/app"
 import { render } from "../../../adapter-react/src/runtime/server.ts"
@@ -41,6 +41,12 @@ async function html(component: () => unknown, head: unknown = {}): Promise<strin
 
 test("the conformance snippet renders the attribute string of the other libraries", async () => {
   expect((await html(() => createElement(Img, SNIPPET))).toLowerCase()).toBe(`<img ${ATTRIBUTES}/>`)
+})
+
+test("sizes as an object renders as its string form", async () => {
+  expect((await html(() => createElement(Img, { ...SNIPPET, sizes: { sm: "100vw", md: "50vw" } }))).toLowerCase()).toBe(
+    `<img ${ATTRIBUTES}/>`,
+  )
 })
 
 test("fetchPriority and className are passed through", async () => {
@@ -110,4 +116,15 @@ test("Picture with preload preloads its first source with type", async () => {
   const head = createHead()
   await html(() => createElement(Picture, { ...PICTURE_SNIPPET, preload: true }), head)
   expect(preloadLink(head.render().head)).toMatchObject(PICTURE_PRELOAD_LINK)
+})
+
+test("a ref is the app's, not an attribute, and crossOrigin reaches the preload link", async () => {
+  const head = createHead()
+  const out = await html(
+    () =>
+      createElement(Img, { ...SNIPPET, preload: true, crossOrigin: "anonymous", ref: createRef<HTMLImageElement>() }),
+    head,
+  )
+  expect(out.toLowerCase()).toBe(`<img ${PRELOAD_ATTRIBUTES} crossorigin="anonymous"/>`)
+  expect(preloadLink(head.render().head)).toMatchObject({ ...PRELOAD_LINK, crossorigin: "anonymous" })
 })

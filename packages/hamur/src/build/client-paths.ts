@@ -1,4 +1,11 @@
-import { emptyClientPaths, hasPayloadFile, listedPath, type ClientPaths } from "../app/client-paths.ts"
+import {
+  emptyClientPaths,
+  hasPayloadFile,
+  listedPath,
+  type ClientCondition,
+  type ClientPaths,
+  type ClientRuleEntry,
+} from "../app/client-paths.ts"
 import { readSocketKeys, socketFraming } from "../presets/socket-routes.ts"
 import { overlaps } from "../presets/vercel-proxy.ts"
 import { parsePattern, type Segment } from "../router/index.ts"
@@ -15,8 +22,10 @@ import {
   routeRuleKeys,
   ruleSegments,
   samplePath,
+  type Condition,
   type RouteRule,
   type RouteRuleTable,
+  type RuleEntry,
 } from "../shared/route-rules.ts"
 import { payloadKey } from "../shared/payload-key.ts"
 import { isPublicPath, routeOfFile } from "../shared/static.ts"
@@ -103,6 +112,30 @@ const patternsWith = (rules: RouteRuleTable, key: "proxy" | "redirect") =>
       navigable(rules).flatMap(({ pattern, entries }) => (entries.some((entry) => entry[key]) ? [pattern] : [])),
     ),
   ].sort()
+
+const clientCondition = (condition: Condition): ClientCondition =>
+  condition.type === "host"
+    ? { type: "host", value: condition.value }
+    : condition.type === "query"
+      ? { type: "query", key: condition.key, ...(condition.value === undefined ? {} : { value: condition.value }) }
+      : { type: "server" }
+
+const clientEntry = ({ redirect, when }: RuleEntry): ClientRuleEntry => ({
+  ...(redirect ? { redirect: true as const } : {}),
+  ...(when?.has?.length ? { has: when.has.map(clientCondition) } : {}),
+  ...(when?.missing?.length ? { missing: when.missing.map(clientCondition) } : {}),
+})
+
+/** The entries of each `redirect` pattern whose one key is a conditional list, so the client tests the host and the query; header and cookie conditions are only marked. */
+function redirectWhen(rules: RouteRuleTable): Record<string, ClientRuleEntry[]> | undefined {
+  const found = new Map<string, ClientRuleEntry[] | undefined>()
+  for (const { pattern, entries, rule } of navigable(rules)) {
+    if (!entries.some((entry) => entry.redirect)) continue
+    found.set(pattern, rule || found.has(pattern) ? undefined : entries.map(clientEntry))
+  }
+  const listed = [...found].filter((pair): pair is [string, ClientRuleEntry[]] => pair[1] !== undefined)
+  return listed.length ? Object.fromEntries(listed.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : undefined
+}
 
 const navigable = (rules: RouteRuleTable) =>
   routeRuleKeys(rules).filter(({ method }) => method === undefined || method === "GET")
@@ -228,12 +261,14 @@ export function clientPaths(
     .filter(({ method }) => !method || method === "GET" || method === "HEAD")
     .map(({ path }) => path)
   const rewrite = rewritesOf(routeRules)
+  const when = redirectWhen(routeRules)
   const sockets = socketsOf(serverRoutes)
   return {
     server: [...new Set(server)].sort(),
     public: [...new Set(collapse(publicFiles, pages))].sort(),
     proxy: patternsWith(routeRules, "proxy"),
     redirect: patternsWith(routeRules, "redirect"),
+    ...(when ? { redirectWhen: when } : {}),
     ...(rewrite.length ? { rewrite } : {}),
     rules: appRules(routeRules),
     ...(sockets.length ? { sockets } : {}),

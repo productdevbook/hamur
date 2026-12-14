@@ -15,6 +15,7 @@ import { createPageProbe } from "../app/client-paths.ts"
 import { createLinkCheck } from "../app/link-check.ts"
 import { setLinkCheck } from "../app/link.ts"
 import { requestStore } from "../server/context.ts"
+import { rerouteInput } from "../shared/reroute.ts"
 import { bunRedis, startCron } from "../presets/bun.ts"
 import type { ScheduledTask } from "../server/cron.ts"
 import { useLogger } from "../server/event.ts"
@@ -150,6 +151,7 @@ export function listen(
         matchPage: createPageProbe(table, paths, baseURL),
         rendered: pageFile,
         report: warn,
+        reroute: (href) => rerouteInput(new URL(href, requestStore()?.event.url.origin ?? "http://localhost"), baseURL),
       }).check,
     )
   }
