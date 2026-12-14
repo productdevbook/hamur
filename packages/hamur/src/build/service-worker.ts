@@ -101,11 +101,11 @@ export function checkServiceWorkerRegistered(hamur: HamurContext): void {
 export function checkServiceWorkerConflict(hamur: HamurContext): void {
   const { srcDir, serviceWorker } = hamur.options
   const app = serviceWorkerEntry(srcDir) !== undefined
-  if (app && serviceWorker.generate !== false)
-    throw new Error("serviceWorker.generate and app/sw.ts both define the service worker; keep one")
+  if (app && serviceWorker.generate !== false) throw new DiagnosticError("HAMUR_E1382", diagnostic("HAMUR_E1382", {}))
   if ((app || serviceWorker.generate !== false) && findPublicFile(hamur.options, SERVICE_WORKER_FILE) !== undefined)
-    throw new Error(
-      `public/sw.js and ${app ? "app/sw.ts" : "serviceWorker.generate"} both define the service worker; keep one`,
+    throw new DiagnosticError(
+      "HAMUR_E1383",
+      diagnostic("HAMUR_E1383", { other: app ? "app/sw.ts" : "serviceWorker.generate" }),
     )
 }
 
@@ -127,8 +127,9 @@ function refusedImport(hamur: HamurContext, specifier: string, importer: string)
 /** Throws the build error for a static import the worker may not make. */
 export function checkServiceWorkerImport(hamur: HamurContext, specifier: string, importer: string): void {
   if (!refusedImport(hamur, specifier, importer)) return
-  throw new Error(
-    `app/sw.ts may import only #hamur/service-worker, files in app/sw/ and shared/, and packages other than hamur and its adapters; ${shownPath(hamur.options.rootDir, importer)} imports "${specifier}"`,
+  throw new DiagnosticError(
+    "HAMUR_E1384",
+    diagnostic("HAMUR_E1384", { importer: shownPath(hamur.options.rootDir, importer), specifier }),
   )
 }
 
@@ -149,8 +150,10 @@ export function serviceWorkerGuard(hamur: HamurContext): Bun.BunPlugin {
         }
         for (const { path: specifier, kind } of imports) {
           if (kind === "dynamic-import")
-            throw new Error(
-              `app/sw.ts: a service worker cannot load code with import(); ${shownPath(hamur.options.rootDir, path)} imports "${specifier}" dynamically`,
+            throw new DiagnosticError(
+              "HAMUR_E1385",
+              diagnostic("HAMUR_E1385", { file: shownPath(hamur.options.rootDir, path), specifier }),
+              { at: "app/sw.ts" },
             )
           if (STATIC_KINDS.has(kind)) checkServiceWorkerImport(hamur, specifier, path)
         }

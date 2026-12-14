@@ -173,11 +173,13 @@ test("a stage of its own wraps the stages after it and sees their answer", async
 
 test("pipeline() refuses what is not a stage, and a stage needs the ctx the server passed", () => {
   expect(() => pipeline(staticFiles(), "pages" as never)).toThrow(
-    "pipeline() argument 1 must be a stage, a function of (request, ctx, next) (got string)",
+    "HAMUR_E2171 pipeline() argument 1 must be a stage, a function of (request, ctx, next) (got string)",
   )
   expect(() =>
     staticFiles()(new Request("http://x/"), { event: {} as never, waitUntil: () => {} }, async () => new Response()),
-  ).toThrow("staticFiles() of hamur/pipeline runs only in the fetch of defineServer, with the ctx the server passed it")
+  ).toThrow(
+    "HAMUR_E2170 staticFiles() of hamur/pipeline runs only in the fetch of defineServer, with the ctx the server passed it",
+  )
 })
 
 const FORM_POST = {

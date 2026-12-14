@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { isPlainObject } from "../shared/merge.ts"
@@ -207,7 +208,7 @@ export function importsPlugin(rootDir: string): Bun.BunPlugin {
       build.onResolve({ filter: /^~[^/]/ }, ({ path, importer, kind }) => {
         if (kind !== "import-rule") return undefined
         const from = rootDir && importer ? slashPath(relative(rootDir, importer)) : importer
-        throw new Error(`${from}: remove the ~ from "${path}"`)
+        throw new DiagnosticError("HAMUR_E1388", diagnostic("HAMUR_E1388", { specifier: path }), { at: from })
       })
       build.onResolve({ filter: /^#/ }, ({ path, importer, kind }) => {
         if (kind !== "import-rule" || !importer) return undefined

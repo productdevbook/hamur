@@ -754,7 +754,8 @@ test("a route that cannot be written is reported by name, and failOnError: false
   const seeds = `routes: ["/api/hello", "/api/hello/sub"], concurrency: 1`
   const strict = await linked(files, `export default { framework: "fake", preset: "bun", prerender: { ${seeds} } };`)
   await expect(build(await createContext({ rootDir: strict.root }))).rejects.toThrow(
-    "Prerender failed for 1 route:\n  /api/hello/sub: cannot write api/hello/sub because api/hello is a file",
+    "Prerender failed for 1 route:\n  /api/hello/sub: " +
+      diagnostic("HAMUR_E1413", "cannot write api/hello/sub because api/hello is a file"),
   )
   const lenient = await linked(
     files,
@@ -765,8 +766,23 @@ test("a route that cannot be written is reported by name, and failOnError: false
     "[hamur] " +
       diagnostic(
         "HAMUR_W1213",
-        "Prerender failed for 1 route:\n  /api/hello/sub: cannot write api/hello/sub because api/hello is a file",
+        "Prerender failed for 1 route:\n  /api/hello/sub: " +
+          diagnostic("HAMUR_E1413", "cannot write api/hello/sub because api/hello is a file"),
       ),
+  )
+})
+
+test("a route written after one below it is reported by name", async () => {
+  const files = {
+    "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+    "/api/hello": `export default () => ({ a: 1 });`,
+    "/api/hello/sub": `export default () => ({ b: 2 });`,
+  }
+  const seeds = `routes: ["/api/hello/sub", "/api/hello"], concurrency: 1`
+  const strict = await linked(files, `export default { framework: "fake", preset: "bun", prerender: { ${seeds} } };`)
+  await expect(build(await createContext({ rootDir: strict.root }))).rejects.toThrow(
+    "Prerender failed for 1 route:\n  /api/hello: " +
+      diagnostic("HAMUR_E1414", "cannot write api/hello because api/hello/sub is written below it"),
   )
 })
 
@@ -1010,7 +1026,8 @@ test("a page whose payload script a render:html hook removed fails with the payl
     `export default { framework: "fake", preset: "static" };`,
   )
   await expect(quietBuild(root)).rejects.toThrow(
-    "Prerender failed for 1 route:\n  /: the prerendered page has no __hamur_payload script",
+    "Prerender failed for 1 route:\n  /: " +
+      diagnostic("HAMUR_E1415", "the prerendered page has no __hamur_payload script"),
   )
 })
 
@@ -1371,22 +1388,25 @@ const entriesError = (body: string) => failure(withEntries(body))
 
 test("an entry without a required param, an unknown param, a wrong type and a non-array fail the build naming the file", async () => {
   expect(await entriesError(`export const entries = () => [{ slg: "a" }];`)).toBe(
-    `entries of app/pages/blog/[slug].load.ts returned an entry without "slug"`,
+    diagnostic("HAMUR_E1401", `entries of app/pages/blog/[slug].load.ts returned an entry without "slug"`),
   )
   expect(await entriesError(`export const entries = () => [{ slug: "a", extra: "b" }];`)).toBe(
-    `entries of app/pages/blog/[slug].load.ts returned "extra", which /blog/:slug does not have`,
+    diagnostic(
+      "HAMUR_E1402",
+      `entries of app/pages/blog/[slug].load.ts returned "extra", which /blog/:slug does not have`,
+    ),
   )
   expect(await entriesError(`export const entries = () => [{ slug: 3 }];`)).toBe(
-    `entries of app/pages/blog/[slug].load.ts returned "slug": 3; a param is a string`,
+    diagnostic("HAMUR_E1403", `entries of app/pages/blog/[slug].load.ts returned "slug": 3; a param is a string`),
   )
   expect(await entriesError(`export const entries = () => ({ slug: "a" });`)).toBe(
-    `entries of app/pages/blog/[slug].load.ts must return an array of params (got object)`,
+    diagnostic("HAMUR_E1398", `entries of app/pages/blog/[slug].load.ts must return an array of params (got object)`),
   )
 })
 
 test("an entries export that throws fails the build naming the file", async () => {
   expect(await entriesError(`export const entries = () => { throw new Error("db is down"); };`)).toBe(
-    `entries of app/pages/blog/[slug].load.ts threw: db is down`,
+    diagnostic("HAMUR_E1397", `entries of app/pages/blog/[slug].load.ts threw: db is down`),
   )
 })
 
@@ -1397,7 +1417,10 @@ test("a param matcher that refuses an entry value fails the build", async () => 
     "app/pages/items/[id=integer].load.ts": `export const entries = () => [{ id: "1" }, { id: "x" }];`,
   })
   expect(message).toBe(
-    `entries of app/pages/items/[id=integer].load.ts returned "id": "x", which the matcher "integer" refuses`,
+    diagnostic(
+      "HAMUR_E1404",
+      `entries of app/pages/items/[id=integer].load.ts returned "id": "x", which the matcher "integer" refuses`,
+    ),
   )
 })
 
@@ -1594,23 +1617,38 @@ test("the static preset warns about an entry's query and writes no query file", 
 test("an entry's query names and values, a loader without searchKeys, a long query and a _search value fail the build", async () => {
   const docs = (entries: string, extra: Record<string, string> = {}) => failure(queryPages(entries, extra))
   expect(await docs(`export const entries = () => [{ component: "dialog", frameworks: "vue" }];`)).toBe(
-    `entries of app/pages/docs/[component].load.ts returned "frameworks", which is neither a param of /docs/:component nor a key of its searchKeys (framework)`,
+    diagnostic(
+      "HAMUR_E1405",
+      `entries of app/pages/docs/[component].load.ts returned "frameworks", which is neither a param of /docs/:component nor a key of its searchKeys (framework)`,
+    ),
   )
   expect(await docs(`export const entries = () => [{ component: "dialog", framework: 3 }];`)).toBe(
-    `entries of app/pages/docs/[component].load.ts returned "framework": 3; a query value is a string or an array of strings`,
+    diagnostic(
+      "HAMUR_E1406",
+      `entries of app/pages/docs/[component].load.ts returned "framework": 3; a query value is a string or an array of strings`,
+    ),
   )
   expect(
     await docs(`export const entries = () => [{ component: "dialog", framework: "vue" }];`, {
       "app/layouts/default.load.ts": `export const load = () => ({});`,
     }),
   ).toBe(
-    `entries of app/pages/docs/[component].load.ts lists a query, but app/layouts/default.load.ts declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none`,
+    diagnostic(
+      "HAMUR_E1407",
+      `entries of app/pages/docs/[component].load.ts lists a query, but app/layouts/default.load.ts declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none`,
+    ),
   )
   expect(await docs(`export const entries = () => [{ component: "dialog", framework: "v".repeat(230) }];`)).toBe(
-    `entries of app/pages/docs/[component].load.ts returned a query of 242 characters for /docs/dialog; a payload file's name is at most 200`,
+    diagnostic(
+      "HAMUR_E1409",
+      `entries of app/pages/docs/[component].load.ts returned a query of 242 characters for /docs/dialog; a payload file's name is at most 200`,
+    ),
   )
   expect(await docs(`export const entries = () => [{ component: "_search" }];`)).toBe(
-    `Prerender path /docs/_search holds the segment _search, which names the folder of a page's query files`,
+    diagnostic(
+      "HAMUR_E1408",
+      `Prerender path /docs/_search holds the segment _search, which names the folder of a page's query files`,
+    ),
   )
   expect(await docs(`export const entries = () => [{ component: "dialog" }];`)).toBe("")
 })
@@ -1916,12 +1954,18 @@ test("a throwing function and a result that is not a list of paths fail the buil
       return (error as Error).message
     }
   }
-  expect(await run(`() => { throw new Error("no list"); }`)).toBe("prerender.routes() threw: no list")
-  expect(await run(`() => "about"`)).toBe(
-    'prerender.routes() must return an array of paths starting with "/" (got "about")',
+  expect(await run(`() => { throw new Error("no list"); }`)).toBe(
+    diagnostic("HAMUR_E1410", "prerender.routes() threw: no list"),
   )
-  expect(await run(`async () => ["about"]`)).toBe('prerender.routes() returned "about"; each path starts with "/"')
-  expect(await run(`() => [3]`)).toBe('prerender.routes() returned 3; each path starts with "/"')
+  expect(await run(`() => "about"`)).toBe(
+    diagnostic("HAMUR_E1411", 'prerender.routes() must return an array of paths starting with "/" (got "about")'),
+  )
+  expect(await run(`async () => ["about"]`)).toBe(
+    diagnostic("HAMUR_E1412", 'prerender.routes() returned "about"; each path starts with "/"'),
+  )
+  expect(await run(`() => [3]`)).toBe(
+    diagnostic("HAMUR_E1412", 'prerender.routes() returned 3; each path starts with "/"'),
+  )
 })
 
 test("prerender.routes that is neither a list nor a function is refused", async () => {
