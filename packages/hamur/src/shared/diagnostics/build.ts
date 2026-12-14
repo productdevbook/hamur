@@ -1615,8 +1615,8 @@ export const DIAGNOSTICS = {
     title: "An env reference names an entry it may not read",
     message: "{path} reads env {name}, which {reason}",
     cause:
-      'A config value is `env("NAME")` and `NAME` is not an `app/env.ts` entry, or the value is under `runtimeConfig.public` and the entry is private or static, or it is under `app`, which the client bundle holds as written.',
-    fix: "Declare the variable in `app/env.ts`, mark it `public: true` for a key of `runtimeConfig.public`, or read a static entry from `import.meta.env`.",
+      'A config value is `env("NAME")` and `NAME` is not an `app/env.ts` entry, or the value is under `runtimeConfig.public` and the entry is private or static, or it is under `app`, which the client bundle holds as written; or `env("NAME")` is joined into a string other than a route rule\'s `redirect` or `proxy` target.',
+    fix: 'Declare the variable in `app/env.ts`, mark it `public: true` for a key of `runtimeConfig.public`, read a static entry from `import.meta.env`, or pass `env("NAME")` as the whole value.',
   },
   HAMUR_E1245: {
     title: "An app/app.config file is in the app",

@@ -1149,6 +1149,7 @@
 /errors/HAMUR_E2456
 /errors/HAMUR_E2457
 /errors/HAMUR_E2458
+/errors/HAMUR_E2459
 /errors/HAMUR_E3015
 /errors/HAMUR_E3018
 /errors/HAMUR_E3019

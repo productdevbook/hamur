@@ -54,7 +54,7 @@ type EnvValue<N extends string> = HamurEnv[N] // string before hamur typegen
 interface HamurEnv {} // one member per app/env.ts entry, written by hamur typegen
 ```
 
-An env reference: a config value read when the server starts from the `app/env.ts` entry `name` names, after its schema. It goes in `runtimeConfig`, in an option that holds a secret (a storage mount's options and `encrypt`, `tasks.http.token`, `server.revalidate.token`, `server.cdnPurge.<host>.token`, a route rule's `basicAuth.password`) and in a module's options. The build writes it into the server bundle as `{ "~env": "NAME" }`, never the value; on Bun and Node the server entry resolves it before it listens, on Cloudflare when the worker module loads.
+An env reference: a config value read when the server starts from the `app/env.ts` entry `name` names, after its schema. It goes in `runtimeConfig`, in an option that holds a secret (a storage mount's options and `encrypt`, `tasks.http.token`, `server.revalidate.token`, `server.cdnPurge.<host>.token`, a route rule's `basicAuth.password`) and in a module's options. The build writes it into the server bundle as `{ "~env": "NAME" }`, never the value; on Bun and Node the server entry resolves it before it listens, on Cloudflare when the worker module loads. Joined into a string it reads `{env:NAME}`, which a route rule's `redirect` or `proxy` target may start with: `` proxy: `${env("DOCS_URL")}/docs/**` `` (see [A target from the environment](/route-rules#a-target-from-the-environment)).
 
 ```ts
 // hamur.config.ts

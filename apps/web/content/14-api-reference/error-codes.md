@@ -1209,6 +1209,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2456](/errors/HAMUR_E2456) | noStore is called with no event |  |
 | [HAMUR_E2457](/errors/HAMUR_E2457) | useRuntimeConfig is read before the first request without an event |  |
 | [HAMUR_E2458](/errors/HAMUR_E2458) | A cache tag uses a prefix Hamur keeps |  |
+| [HAMUR_E2459](/errors/HAMUR_E2459) | A route rule target reads an env value that is not a URL |  |
 
 ## Client and shared app code (3001 – 3999)
 

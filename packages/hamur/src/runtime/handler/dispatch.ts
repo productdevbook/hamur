@@ -58,6 +58,8 @@ import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2111 } from "../../shared/diagnostics/server/HAMUR_E2111.ts"
 import { HAMUR_E2109 } from "../../shared/diagnostics/server/HAMUR_E2109.ts"
 import { HAMUR_E2110 } from "../../shared/diagnostics/server/HAMUR_E2110.ts"
+import { HAMUR_E2459 } from "../../shared/diagnostics/server/HAMUR_E2459.ts"
+import { fillEnvTarget } from "../../shared/env-ref.ts"
 import { MANIFEST_FILE, manifestBody, MANIFEST_TYPE, type WebAppManifest } from "../../shared/manifest.ts"
 import { isPrerender, hasNonce, carryMarks } from "../../shared/prerender.ts"
 import { redirectKey } from "../../shared/redirects.ts"
@@ -74,6 +76,7 @@ import {
 import type { SiteBase, SiteConfig } from "../../shared/site.ts"
 import { stripBase, rewriteTarget, type TrailingSlash } from "../../shared/url.ts"
 import { isWarmup } from "../../shared/warmup.ts"
+import { envValue } from "../env.ts"
 import { setFunctionFailure } from "../function.ts"
 import type { AppHandlerOptions, GraphQLEndpoint, RenderedPage, RenderPageOptions } from "./options.ts"
 import { ruleRequest } from "../rule-request.ts"
@@ -480,6 +483,22 @@ async function serve(
   return response
 }
 
+/** Fills a target's leading `{env:NAME}` from the value `app/env.ts` read at start, for the key whose rule set it. */
+const envTarget =
+  (matched: RouteRuleMatch, kind: "redirect" | "proxy") =>
+  (to: string): string =>
+    fillEnvTarget(
+      to,
+      envValue,
+      (name, reason) =>
+        new DiagnosticError(HAMUR_E2459, {
+          key: JSON.stringify(matched.matches.findLast((entry) => entry.rule[kind] !== undefined)?.pattern ?? ""),
+          kind,
+          name: JSON.stringify(name),
+          reason,
+        }),
+    )
+
 function platformRuntime(context: DispatchContext, platform: Pick<Platform, "env" | "ctx" | "caches">): RuntimeInfo {
   const { runtime } = context
   if (platform.env === undefined) return runtime
@@ -732,7 +751,7 @@ async function handle(
             return new Response(null, { status: listed.status, headers })
           }
           if (rule.redirect && !isData && !pass) {
-            const { to, status } = ruleRedirect(matched, url.search)!
+            const { to, status } = ruleRedirect(matched, url.search, envTarget(matched, "redirect"))!
             const headers = new Headers(corsHeaders(event.response.headers))
             headers.set("location", to)
             return new Response(null, { status, headers })
@@ -750,7 +769,12 @@ async function handle(
             api = true
             proxied.add(event)
             return withHeaders(
-              await proxy(event, ruleTarget(rule.proxy, matched, "proxy"), url, rule.bodyLimit),
+              await proxy(
+                event,
+                ruleTarget(rule.proxy, matched, "proxy", envTarget(matched, "proxy")),
+                url,
+                rule.bodyLimit,
+              ),
               corsHeaders(event.response.headers),
             )
           }
