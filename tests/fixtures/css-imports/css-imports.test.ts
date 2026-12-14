@@ -49,7 +49,9 @@ test('css-imports: the webpack form @import "~pkg/x.css" fails with the file and
   const failed = build({
     prepare: (root) => writeFile(join(root, "app/main.css"), `@import "~modern-normalize/modern-normalize.css";\n`),
   })
-  await expect(failed).rejects.toThrow('app/main.css:1: remove the ~ from "~modern-normalize/modern-normalize.css"')
+  await expect(failed).rejects.toThrow(
+    'app/main.css:1: HAMUR_E1388 remove the ~ from "~modern-normalize/modern-normalize.css"',
+  )
 }, 120_000)
 
 test('css-imports: @import "~/styles/a.css" fails with the file, the line and the import to write', async () => {

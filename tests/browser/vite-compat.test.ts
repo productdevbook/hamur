@@ -1,12 +1,14 @@
-import { afterAll, beforeAll, describe, expect } from "bun:test"
+import { afterEach, beforeEach, describe, expect } from "bun:test"
 import { join } from "node:path"
-import { browserDescribe, browserTest, dev, editFileAtomically, SERVER_TIMEOUT } from "./runner.ts"
+import { browserDescribe, browserTest, dev, editFileAtomically, SERVER_TIMEOUT, TEST_TIMEOUT } from "./runner.ts"
 
 const FILTERED = `{
   name: "x",
   resolveId: { filter: { id: /^virtual:/ }, handler: (id) => "\\0" + id },
   load: (id) => (id === "\\0virtual:made" ? 'import * as library from "LIBRARY"; export default typeof library;' : null),
 }`
+/** Each try on a fresh dev server: past 512 files Bun's dev server can read a file as stale and reload the page (oven-sh/bun#48078). */
+const TRIES_AFTER_A_FAILURE = 2
 /** Without hot updates a reload takes seconds. */
 const SHOWN_MS = 20_000
 /** `keeps`: an edit of the page leaves the modules it imports alone. */
@@ -37,7 +39,7 @@ browserDescribe("dev with a Vite plugin", () => {
     for (const { name, plugin, keeps, made } of PLUGINS)
       describe(`conformance-${library}, a plugin with ${name}`, () => {
         let server: Awaited<ReturnType<typeof dev>>
-        beforeAll(async () => {
+        beforeEach(async () => {
           server = await dev(library, async (root) => {
             const config = await Bun.file(join(root, "hamur.config.ts")).text()
             await Bun.write(
@@ -48,46 +50,52 @@ browserDescribe("dev with a Vite plugin", () => {
             await Bun.write(join(root, "app/pages", file), source(made))
           })
         }, SERVER_TIMEOUT)
-        afterAll(() => server?.stop())
+        afterEach(() => server?.stop())
         const target = {
           label: `${library}-vite-${name.replaceAll(" ", "-")}`,
           origin: () => server.origin,
           output: () => server?.output() ?? "",
         }
 
-        browserTest("the page hydrates, and edits of it and of a module it imports reach it", target, async (page) => {
-          const count = async () => Number(/Count (\d+)/.exec(await page.text())![1])
-          const click = async () => {
-            const before = await count()
-            await page.click(`Count ${before}`)
-            await page.waitForText(`Count ${before + 1}`)
-          }
-          const suffix = made ? "object" : "none"
-          await page.goto("/counter")
-          await click()
-          await page.waitForText(`Label: one, ${suffix}`)
+        browserTest(
+          "the page hydrates, and edits of it and of a module it imports reach it",
+          target,
+          async (page) => {
+            const count = async () => Number(/Count (\d+)/.exec(await page.text())![1])
+            const click = async () => {
+              const before = await count()
+              await page.click(`Count ${before}`)
+              await page.waitForText(`Count ${before + 1}`)
+            }
+            const suffix = made ? "object" : "none"
+            await page.goto("/counter")
+            await click()
+            await page.waitForText(`Label: one, ${suffix}`)
 
-          await editFileAtomically(server.root, join("app/pages", file), (text) =>
-            text.replace("<h1>Counter</h1>", "<h1>Edited</h1>"),
-          )
-          await page.waitFor(
-            () => page.heading(),
-            (heading) => heading === "Edited",
-            "the edited heading",
-            SHOWN_MS,
-          )
-          await page.settle()
-          if (keeps) {
-            expect(await count()).toBe(1)
-            expect(await page.evaluate("window.__labelRuns")).toBe(1)
-          }
-          await click()
+            await editFileAtomically(server.root, join("app/pages", file), (text) =>
+              text.replace("<h1>Counter</h1>", "<h1>Edited</h1>"),
+            )
+            await page.waitFor(
+              () => page.heading(),
+              (heading) => heading === "Edited",
+              "the edited heading",
+              SHOWN_MS,
+            )
+            await page.settle()
+            if (keeps) {
+              expect(await count()).toBe(1)
+              expect(await page.evaluate("window.__labelRuns")).toBe(1)
+            }
+            await click()
 
-          await editFileAtomically(server.root, "app/utils/label.ts", (text) => text.replace("one", "two"))
-          await page.waitForText(`Label: two, ${suffix}`, SHOWN_MS)
-          await page.settle()
-          await click()
-          expect(page.problems()).toEqual([])
-        })
+            await editFileAtomically(server.root, "app/utils/label.ts", (text) => text.replace("one", "two"))
+            await page.waitForText(`Label: two, ${suffix}`, SHOWN_MS)
+            await page.settle()
+            await click()
+            expect(page.problems()).toEqual([])
+          },
+          TEST_TIMEOUT,
+          TRIES_AFTER_A_FAILURE,
+        )
       })
 })

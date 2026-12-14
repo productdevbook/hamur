@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { existsSync } from "node:fs"
 import { dirname, isAbsolute, join } from "node:path"
 import { mapImport } from "./imports.ts"
@@ -205,9 +206,9 @@ export function cssImportsStep(rootDir: string): ChainStep {
       for (const entry of cssImportsOf(code)) {
         const specifier = entry.text
         if (/^~[^/]/.test(specifier))
-          throw new Error(
-            `${shownPath(rootDir, path)}:${code.slice(0, entry.start).split("\n").length}: remove the ~ from "${specifier}"`,
-          )
+          throw new DiagnosticError("HAMUR_E1388", diagnostic("HAMUR_E1388", { specifier }), {
+            at: `${shownPath(rootDir, path)}:${code.slice(0, entry.start).split("\n").length}`,
+          })
         const target = specifier.startsWith("#") ? mapImport(specifier, dir) : specifier
         let written = target
         if (isAbsolute(target)) written = importPath(path, target)

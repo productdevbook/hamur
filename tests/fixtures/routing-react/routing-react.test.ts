@@ -48,7 +48,9 @@ test("an unknown layout is a build warning and a 500 error page naming it", asyn
 
 test("the layout chunk is preloaded with the page", async () => {
   const html = await fixture.html("/admin?user=ada")
-  const preloads = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((match) => match[1]!)
+  const preloads = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)" fetchpriority="low">/g)].map(
+    (match) => match[1]!,
+  )
   const manifest = await Bun.file(`${fixture.root}/.output/server/manifest.json`).json()
   for (const js of manifest.layouts.admin.js) expect(preloads).toContain(js)
   expect(preloads).not.toContain(manifest.layouts.default.js.at(-1))
@@ -132,7 +134,7 @@ test("a loader error answers its status with the app's error page, ready to hydr
   expect(root(html)).toContain("Routing error page")
   expect(root(html)).toContain("418<!-- --> <!-- -->I&#x27;m a teapot")
   expect(payloadOf(html).error).toEqual({ status: 418, message: "I'm a teapot", route: "boom", url: "/boom" })
-  expect(html).toMatch(/<script type="module" src="\/_hamur\/[0-9a-f]{16}\.js"><\/script><\/body>/)
+  expect(html).toMatch(/<script type="module" src="\/_hamur\/[0-9a-f]{16}\.js" fetchpriority="low"><\/script><\/body>/)
 })
 
 test("a middleware redirect back to the URL being answered is a 500 error page, not a loop; another URL still redirects", async () => {
@@ -149,7 +151,9 @@ const htmlRequest = (path: string) => fixture.fetch(path, { headers: { accept: "
 test("appLayout renders the wide layout for pages without meta.layout, and its chunk is preloaded", async () => {
   const html = await fixture.html("/wide/x")
   expect(root(html)).toBe("<main><header>Wide layout</header><h1>Routing catch-all</h1></main>")
-  const preloads = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map((match) => match[1]!)
+  const preloads = [...html.matchAll(/<link rel="modulepreload" href="([^"]+)" fetchpriority="low">/g)].map(
+    (match) => match[1]!,
+  )
   const manifest = await Bun.file(`${fixture.root}/.output/server/manifest.json`).json()
   for (const js of manifest.layouts.wide.js) expect(preloads).toContain(js)
   expect(root(await fixture.html("/admin/x?user=ada"))).toBe(
@@ -177,7 +181,9 @@ test("meta.document renders the page in app/documents/<name>.html and the page h
   expect(html).toMatch(/<head>\n<meta charset="utf-8"[\s\S]*<\/head>\n<body class="embed">\n<div id="__hamur">/)
   expect(root(html)).toContain("<h1>Embedded page</h1>")
   expect(payloadOf(html).route).toBe("embed")
-  expect(html).toMatch(/<script type="module" src="\/_hamur\/[0-9a-f]{16}\.js"><\/script>\n<\/body>\n<\/html>\n$/)
+  expect(html).toMatch(
+    /<script type="module" src="\/_hamur\/[0-9a-f]{16}\.js" fetchpriority="low"><\/script>\n<\/body>\n<\/html>\n$/,
+  )
   expect(await fixture.html("/bare")).toStartWith("<!DOCTYPE html><html")
 })
 

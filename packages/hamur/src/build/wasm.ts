@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { dirname, join, relative, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
@@ -258,8 +259,13 @@ function moduleText(
   for (const [index, specifier] of modules.entries()) {
     const target = resolveAsset(hamur, specifier, dirname(file))
     if (!target)
-      throw new Error(
-        `${shownPath(rootDir, file)} imports ${q(specifier)}, which does not resolve from ${shownPath(rootDir, dirname(file))}/`,
+      throw new DiagnosticError(
+        "HAMUR_E1450",
+        diagnostic("HAMUR_E1450", {
+          file: shownPath(rootDir, file),
+          specifier: q(specifier),
+          dir: shownPath(rootDir, dirname(file)),
+        }),
       )
     lines.push(`import * as __wasmImport${index} from ${q(target)};`)
     object.push(`${q(specifier)}: __wasmImport${index}`)
@@ -317,9 +323,9 @@ export function wasmPlugin(
         if (fromFile && kind === "import-statement" && (await importsDefault(importer, path))) {
           if (side === "server" && build.config.target === "browser" && importer.split(sep).includes("node_modules"))
             return { path: namespacePath(rootDir, `${file}?module`), namespace: WASM_NAMESPACE }
-          throw new Error(
-            `${shownPath(rootDir, importer)}: ${q(path)} has no default export; import its exports by name, or use ?init or ?module`,
-          )
+          throw new DiagnosticError("HAMUR_E1451", diagnostic("HAMUR_E1451", { path: q(path) }), {
+            at: shownPath(rootDir, importer),
+          })
         }
         if (fromFile) addQueryImporter(hamur, file, importer)
         return { path: namespacePath(rootDir, file), namespace: WASM_NAMESPACE }

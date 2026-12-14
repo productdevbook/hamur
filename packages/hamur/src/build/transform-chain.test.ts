@@ -69,9 +69,15 @@ test("steps run in order, filter.code is tested on the code each one gets, and n
   expect(await runChain([step("same", (code) => code)], "const a = 1;\n", ctx)).toBeUndefined()
 })
 
+test("a transform that returns no code is refused", async () => {
+  await expect(runChain([step("empty", () => ({ loader: "ts" }) as never)], "x", ctx)).rejects.toThrow(
+    `HAMUR_E1393 transform "empty" returned no code for ${ctx.id}`,
+  )
+})
+
 test("a loader Bun does not have is refused", async () => {
   await expect(runChain([step("md", () => ({ code: "x", loader: "mdx" as Bun.Loader }))], "x", ctx)).rejects.toThrow(
-    `transform "md" returned loader "mdx"; use one of Bun's loaders (js, jsx, ts, tsx, css, json, text`,
+    `HAMUR_E1394 transform "md" returned loader "mdx"; use one of Bun's loaders (js, jsx, ts, tsx, css, json, text`,
   )
 })
 
@@ -229,7 +235,7 @@ test("a check of a plugin's result reads the file as written, and a check that r
     expect(sources).toEqual(["<script>const SOURCE = 1;</script>\n"])
     const changing = step("changing", (code) => code, { check: true })
     await expect(runChain([changing], "x", { ...ctx, id: file, path: file })).rejects.toThrow(
-      `hamur: chain check "changing" returned a result; a check never changes code`,
+      `HAMUR_E1392 hamur: chain check "changing" returned a result; a check never changes code`,
     )
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -353,7 +359,7 @@ test("hamur:css-imports rewrites #, bare and relative @imports, leaves url() alo
       ].join("\n"),
     )
     expect(await run(`@import "./local.css";\n`)).toBeUndefined()
-    expect(() => run(`a{}\n\n@import "~pkg/x.css";`)).toThrow('app/a.css:3: remove the ~ from "~pkg/x.css"')
+    expect(() => run(`a{}\n\n@import "~pkg/x.css";`)).toThrow('app/a.css:3: HAMUR_E1388 remove the ~ from "~pkg/x.css"')
   } finally {
     await rm(root, { recursive: true, force: true })
   }

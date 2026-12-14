@@ -79,7 +79,7 @@ test("a client file importing a server template fails the build", async () => {
     )
   }
   await expect(buildFixture("kit-react", { prepare })).rejects.toThrow(
-    "#hamur/server-secret is a server template; import it from server code only (app/pages/leak.tsx)",
+    "HAMUR_E1375 #hamur/server-secret is a server template; import it from server code only (app/pages/leak.tsx)",
   )
 }, 120_000)
 

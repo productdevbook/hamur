@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
+import { HAMUR_E2177 } from "../../../shared/diagnostics/server/HAMUR_E2177.ts"
 import { once } from "../../in-flight.ts"
 import { workersEnv } from "../cloudflare.ts"
 import { unwrap, wrap, wrappedMeta } from "../envelope.ts"
@@ -34,12 +37,17 @@ export function cloudflareKvDriver(
   env: () => Promise<Record<string, unknown>> = () => workersEnv("cloudflare-kv"),
 ): StorageDriver {
   if (!options || typeof options.binding !== "string" || !options.binding)
-    throw new TypeError('The cloudflare-kv storage driver needs a "binding"')
+    throw new DiagnosticError(HAMUR_E2172, { driver: "cloudflare-kv", option: 'a "binding"' })
   const base = options.base ?? ""
   const kv = once(async () => {
     const found = (await env())[options.binding] as KVNamespace | undefined
     if (!found || typeof found.get !== "function")
-      throw new Error(`The cloudflare-kv storage driver found no KV binding "${options.binding}" in env`)
+      throw new DiagnosticError(HAMUR_E2177, {
+        driver: "cloudflare-kv",
+        kind: "KV",
+        binding: options.binding,
+        hint: "",
+      })
     return found
   })
   const full = (key: string) => `${base}${key}`

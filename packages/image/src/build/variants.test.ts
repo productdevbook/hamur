@@ -136,6 +136,40 @@ test("collectImageUrls reads src, srcset, imagesrcset, a preload href and style 
   ])
 })
 
+test("sourceUrls carries the hamur provider's own quality, rotation and mirrors in the order of its URLs", () => {
+  expect(
+    sourceUrls(
+      "a.jpg",
+      [320, 200, "jpeg", "3f9a01c2"],
+      {
+        widths: [320],
+        format: ["webp"],
+        quality: 80,
+        providers: { hamur: { builtIn: "hamur", options: {}, modifiers: { quality: 60, rotate: 90, flop: true } } },
+      },
+      "/",
+    ),
+  ).toEqual(["/_hamur/image/flop,q_60,rot_90,v_3f9a01c2,w_320/a.jpg.webp"])
+})
+
+test("sourceUrls and collectImageUrls follow image.endpoint.path", () => {
+  expect(
+    sourceUrls(
+      "a.jpg",
+      [320, 200, "jpeg", "3f9a01c2"],
+      { widths: [320], format: ["webp"], endpoint: { path: "/img/", maxAge: 3600 } },
+      "/shop/",
+    ),
+  ).toEqual(["/shop/img/v_3f9a01c2,w_320/a.jpg.webp"])
+  expect(
+    collectImageUrls(
+      '<img src="/shop/img/w_320/a.jpg.webp"><img src="/shop/_hamur/image/w_320/b.jpg.webp">',
+      "/shop/",
+      "img/",
+    ),
+  ).toEqual(["/shop/img/w_320/a.jpg.webp"])
+})
+
 test("sourceUrls lists the widths up to the source's own, in each format the hamur provider makes", () => {
   expect(
     sourceUrls(

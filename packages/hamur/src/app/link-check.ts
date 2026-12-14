@@ -11,6 +11,8 @@ export interface LinkCheckOptions {
   /** The page file that is rendering the links now, as shown in the message; none leaves the message without it. */
   rendered(): string | undefined
   report(message: string): void
+  /** `input` of `app/reroute.ts` on a link's based path and query: the app path it maps to, or undefined. A path it maps is judged as that path. */
+  reroute?(href: string): string | undefined | Promise<string | undefined>
   /** `false` records the paths it sees without reporting them until `start()`; the browser's hydration render, which the server already checked. */
   active?: boolean
 }
@@ -39,10 +41,23 @@ export function createLinkCheck({
   matchPage,
   rendered,
   report,
+  reroute,
   active = true,
 }: LinkCheckOptions): LinkCheck {
   const seen = new Set<string>()
   let on = active
+  const answered = (path: string) =>
+    clientPathReason(path, paths, matchPage) !== "no-page" || hasRedirectRule(path, paths)
+  const warn = (path: string, file: string | undefined) =>
+    report(
+      diagnostic(HAMUR_W3014, {
+        path: JSON.stringify(path),
+        rendered: file ? ` (rendered by ${file})` : "",
+      }),
+    )
+  const judge = (path: string, mapped: string | undefined, file: string | undefined) => {
+    if (mapped === undefined || !answered(/^[^?#]*/.exec(mapped)![0])) warn(path, file)
+  }
   return {
     start() {
       on = true
@@ -51,15 +66,21 @@ export function createLinkCheck({
       const path = appPath(href, baseURL)
       if (path === undefined || seen.has(path)) return
       seen.add(path)
-      if (!on) return
-      if (clientPathReason(path, paths, matchPage) !== "no-page" || hasRedirectRule(path, paths)) return
+      if (!on || answered(path)) return
       const file = rendered()
-      report(
-        diagnostic(HAMUR_W3014, {
-          path: JSON.stringify(path),
-          rendered: file ? ` (rendered by ${file})` : "",
-        }),
-      )
+      if (!reroute) return warn(path, file)
+      let mapped: string | undefined | Promise<string | undefined>
+      try {
+        mapped = reroute(href)
+      } catch {
+        return
+      }
+      if (mapped instanceof Promise)
+        return void mapped.then(
+          (to) => judge(path, to, file),
+          () => {},
+        )
+      judge(path, mapped, file)
     },
   }
 }
