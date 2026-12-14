@@ -10,7 +10,7 @@ import { setRouteBase } from "../app/route-paths.ts"
 import { createState } from "../app/state.ts"
 import { logClient } from "../app/client-log.ts"
 import { isAppLink, linkPlugins, noteLinksWith } from "../app/island-link.ts"
-import { parse } from "../shared/serialize.ts"
+import { parse } from "../shared/serialize-read.ts"
 import { islandRoute, type IslandPayload, type SharedIslandContext } from "./islands.ts"
 
 /**

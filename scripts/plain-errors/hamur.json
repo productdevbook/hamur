@@ -489,7 +489,7 @@
       "reason": "fault"
     }
   ],
-  "packages/hamur/src/shared/serialize.ts": [
+  "packages/hamur/src/shared/serialize-read.ts": [
     {
       "message": "`Invalid deferred value id ${JSON.stringify(id) ?? String(id)}`",
       "reason": "protocol"
@@ -523,10 +523,6 @@
       "reason": "protocol"
     },
     {
-      "message": "`payload type \"${name}\" could not reduce the value at ${where()}: ${messageOf(error)}`",
-      "reason": "rethrow"
-    },
-    {
       "message": "`payload type \"${name}\" could not revive its data: ${messageOf(error)}`",
       "reason": "rethrow"
     },
@@ -537,6 +533,12 @@
     {
       "message": "`transport \"${name}\" is defined in ${files.get(name)} and ${file}`",
       "reason": "fault"
+    }
+  ],
+  "packages/hamur/src/shared/serialize-write.ts": [
+    {
+      "message": "`payload type \"${name}\" could not reduce the value at ${where()}: ${messageOf(error)}`",
+      "reason": "rethrow"
     }
   ]
 }

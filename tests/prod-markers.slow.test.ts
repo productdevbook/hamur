@@ -847,7 +847,7 @@ const DEV_STRINGS: Array<{ module: string; dev: string | RegExp }> = [
   { module: "app/route-context.ts", dev: " is created twice" },
   { module: "app/routes.ts", dev: /\?\{data:\{issues/ },
   { module: "runtime/client.ts", dev: "securitypolicyviolation" },
-  { module: "shared/serialize.ts", dev: /\.statusText,[\w$]+\?[\w$]+\.stack:/ },
+  { module: "shared/serialize-write.ts", dev: /\.statusText,[\w$]+\?[\w$]+\.stack:/ },
 ]
 
 describe("dev code read in place is absent from the production client of conformance-react", () => {

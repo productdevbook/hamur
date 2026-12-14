@@ -18,7 +18,7 @@ import type { ViewTransitionOption } from "../app/view-transition-option.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3077 } from "../shared/diagnostics/client/HAMUR_E3077.ts"
-import { parse } from "../shared/serialize.ts"
+import { parse } from "../shared/serialize-read.ts"
 import { appGlobal, chunkPrefix, payloadId } from "../shared/app-id.ts"
 import { setChunkTable, tableURL } from "./chunk-table.ts"
 

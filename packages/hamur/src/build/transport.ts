@@ -5,7 +5,7 @@ import { sourceDirs } from "./layers.ts"
 import { transportKeys } from "./typegen.ts"
 
 export const TRANSPORT_FILES = ["transport.ts", "transport.js", "transport.mjs"]
-const SERIALIZE = join(import.meta.dir, "../shared/serialize.ts")
+const SERIALIZE = join(import.meta.dir, "../shared/serialize-read.ts")
 const transpiler = new Bun.Transpiler({ loader: "ts" })
 const q = JSON.stringify
 

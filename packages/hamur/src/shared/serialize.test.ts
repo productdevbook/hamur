@@ -142,11 +142,13 @@ test("stack is dropped outside dev and kept when import.meta.dev is true", async
   const out = roundTrip(err)
   expect(Object.hasOwn(out, "stack")).toBe(false)
 
-  const file = `${import.meta.dir}/serialize.ts`
+  const file = `${import.meta.dir}/serialize-write.ts`
   const source = (await Bun.file(file).text()).replaceAll("(import.meta as { dev?: boolean }).dev", "true")
   const dir = `${(await import("node:os")).tmpdir()}/hamur-serialize-${crypto.randomUUID()}`
-  await Bun.write(`${dir}/serialize.ts`, source)
+  await Bun.write(`${dir}/serialize-write.ts`, source)
   for (const name of [
+    "serialize.ts",
+    "serialize-read.ts",
     "deferred.ts",
     "diagnostic-link.ts",
     "diagnostics/row.ts",

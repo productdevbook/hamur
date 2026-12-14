@@ -8,7 +8,7 @@ import { ISLAND_ELEMENT, LIBRARY_CHUNKS, SLOT_UID } from "../app/island.ts"
 import { islandFailed, noteIslandCall } from "../app/island-run.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { chunkPrefix } from "../shared/app-id.ts"
-import { parse } from "../shared/serialize.ts"
+import { parse } from "../shared/serialize-read.ts"
 import { contextWithoutApp, frozen, hydrateElement, type LoadIsland, type SharedIslandContext } from "./islands.ts"
 import { cssURL, importChunk } from "./preload.ts"
 
