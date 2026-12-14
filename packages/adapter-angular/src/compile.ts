@@ -7,6 +7,7 @@ import type ts from "typescript"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { sourcePackages } from "hamur/adapter/build"
 import { DiagnosticError, diagnostic } from "hamur/kit"
+import { commonRoot } from "./common-root.ts"
 import { readDefinition, selectorOf } from "./definition.ts"
 
 const COMPILE_ID = /^(?!.*[\\/]node_modules[\\/]).*\.[cm]?ts$/
@@ -215,10 +216,13 @@ function resolveAsOwn(
  * The package's components in the workspace, the library folders of the layers and the Angular packages linked in source are
  * outside the app, and Angular emits a reference to a symbol only inside the compiler's `rootDir`, which defaults to the app's
  * directory (`NG3004`): one that holds them all is its logical project, also as the last of the `rootDirs` the generated tsconfig lists.
+ * No folder holds two drives, so sources on two of them fail the build.
  */
 function workspaceRoot(ctx: AdapterBuildContext, base: ts.CompilerOptions): ts.CompilerOptions {
-  const { root } = angularSources(ctx)
-  if (root === real(ctx.rootDir)) return {}
+  const { packages } = angularSources(ctx)
+  const app = real(ctx.rootDir)
+  const root = commonRoot([app, ...[...(ctx.roots ?? []), ...ownFolder()].map(real), ...packages])
+  if (root === app) return {}
   return { rootDir: root, ...(base.rootDirs ? { rootDirs: [...base.rootDirs, root] } : {}) }
 }
 

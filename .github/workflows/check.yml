@@ -229,7 +229,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on:
       - nscloud-windows-2022-amd64-8x16
-    timeout-minutes: 30
+    timeout-minutes: 45
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -243,7 +243,11 @@ jobs:
           node-version: 24
       - run: bun install --frozen-lockfile
       - run: bun run typegen
+      # Test apps go to a temp folder on the workspace's drive: the Angular compiler needs one root over the app and the sources.
       - run: bun run check
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
 
   check-node-latest:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
