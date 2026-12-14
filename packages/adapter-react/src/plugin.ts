@@ -53,13 +53,36 @@ export function reactPlugin(ctx: AdapterBuildContext): AdapterTransform {
   }
 }
 
-/** `experimental.reactCompiler`: Bun's compiler for a production build; the server build says `"ssr"` because the cloudflare one targets `browser`. */
+/** `experimental.reactCompiler`: Bun's compiler over a build; the server build says `"ssr"` because the cloudflare one targets `browser`. */
 export function reactCompilerPlugin(ctx: AdapterBuildContext): BunPlugin {
   return {
     name: `hamur-react-compiler-${ctx.target}`,
     setup(build) {
       build.config.reactCompiler = true
       if (ctx.target === "server") build.config.reactCompilerOutputMode = "ssr"
+    },
+  }
+}
+
+/** `experimental.reactCompiler` in the dev client bundle, which Bun's dev bundler builds with no compiler option: each file goes through its own `Bun.build` with every import left for the bundler. */
+export function reactCompilerDevTransform(): AdapterTransform {
+  return {
+    name: "hamur-react-compiler-dev",
+    filter: { id: /\.[jt]sx$/ },
+    async transform(code, { id }) {
+      if (id.includes("/node_modules/")) return undefined
+      const result = await Bun.build({
+        entrypoints: [id],
+        files: { [id]: code },
+        target: "browser",
+        format: "esm",
+        external: ["*"],
+        reactCompiler: true,
+        reactCompilerOutputMode: "client",
+        jsx: { runtime: "automatic", importSource: "react", development: true },
+      })
+      if (!result.success) throw new AggregateError(result.logs, `React Compiler failed on ${id}`)
+      return await result.outputs[0]!.text()
     },
   }
 }

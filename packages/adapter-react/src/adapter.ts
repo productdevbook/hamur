@@ -1,6 +1,12 @@
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
 import { clientComponentModule, onlyIslandUses, serverComponentModule } from "hamur/adapter/build"
-import { reactCompilerPlugin, reactHydrationPlugin, reactLocatorPlugin, reactPlugin } from "./plugin.ts"
+import {
+  reactCompilerDevTransform,
+  reactCompilerPlugin,
+  reactHydrationPlugin,
+  reactLocatorPlugin,
+  reactPlugin,
+} from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
 import { markdownComponent } from "./markdown-page.ts"
 import { mdx } from "./mdx-page.ts"
@@ -16,10 +22,15 @@ export default defineAdapter({
   shells: true,
   islandUses: (source, _file, bindings) =>
     onlyIslandUses(source, { adapter: "@hamur/adapter-react", syntax: "markup", bindings }),
-  plugins: (ctx) => (ctx.reactCompiler && !ctx.dev ? [reactCompilerPlugin(ctx)] : []),
+  plugins: (ctx) => (ctx.reactCompiler && !(ctx.dev && ctx.target === "client") ? [reactCompilerPlugin(ctx)] : []),
   transforms: (ctx) =>
     ctx.dev
-      ? [reactLocatorPlugin(ctx), ...(ctx.target === "client" ? [reactHydrationPlugin()] : [])]
+      ? [
+          reactLocatorPlugin(ctx),
+          ...(ctx.target === "client"
+            ? [...(ctx.reactCompiler ? [reactCompilerDevTransform()] : []), reactHydrationPlugin()]
+            : []),
+        ]
       : [reactPlugin(ctx)],
   jsx: { runtime: "automatic", importSource: "react" },
   errorPage: "@hamur/adapter-react/error-page",

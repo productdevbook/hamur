@@ -631,7 +631,7 @@ Lets a Svelte component use `await` in its script or markup, on the server and i
 
 Default: `false`.
 
-- Runs Bun's React Compiler over the app's `.jsx` and `.tsx` files in `hamur build` (memoized client code, unmemoized server output); `hamur dev` runs the source as written.
+- Runs Bun's React Compiler over the app's `.jsx` and `.tsx` files in `hamur build` and `hamur dev` alike, with the same Bun compiler: memoized client code, unmemoized server output. A component that relies on the compiler, or a bug it exposes, shows in development as in production.
 - Needs the react adapter: `experimental.reactCompiler needs react as the framework or in experimental.islandLibraries (framework is "vue")`.
 
 ### `future`
