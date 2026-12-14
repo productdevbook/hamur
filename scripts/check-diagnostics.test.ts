@@ -448,7 +448,7 @@ test("listed plain throws pass, and a new one fails with its place", () => {
 
 test("a listed throw that is gone fails, and one message listed once covers one throw", () => {
   const root = tree({ "packages/a/src/x.ts": `throw new Error("one")\nthrow new Error("one")\n` })
-  const entry = { message: "one", reason: "unreviewed" as const }
+  const entry = { message: "one", reason: "fault" as const }
   expect(plainReport(root, { "packages/a/src/x.ts": [entry, entry], "packages/a/src/gone.ts": [entry] })).toEqual([
     'packages/a/src/gone.ts:1 "one" is listed but not thrown',
   ])
@@ -457,11 +457,14 @@ test("a listed throw that is gone fails, and one message listed once covers one 
   ])
 })
 
-test("a reason outside the four fails", () => {
+test("a reason outside the three fails, and unreviewed is not one", () => {
   const root = tree({ "packages/a/src/x.ts": `throw new Error("one")\n` })
   const list = { "packages/a/src/x.ts": [{ message: "one", reason: "later" as never }] }
   expect(plainReport(root, list)).toEqual([
-    'scripts/plain-errors/a.json:1 packages/a/src/x.ts: "one" has reason "later"; use fault, protocol, rethrow, unreviewed',
+    'scripts/plain-errors/a.json:1 packages/a/src/x.ts: "one" has reason "later"; use fault, protocol, rethrow',
+  ])
+  expect(plainReport(root, { "packages/a/src/x.ts": [{ message: "one", reason: "unreviewed" as never }] })).toEqual([
+    'scripts/plain-errors/a.json:1 packages/a/src/x.ts: "one" has reason "unreviewed"; use fault, protocol, rethrow',
   ])
 })
 
@@ -469,12 +472,12 @@ test("the counts group by package and reason", () => {
   expect(
     plainCounts({
       "packages/hamur/src/a.ts": [
-        { message: "a", reason: "unreviewed" },
+        { message: "a", reason: "protocol" },
         { message: "b", reason: "fault" },
       ],
-      "packages/db/src/a.ts": [{ message: "c", reason: "unreviewed" }],
+      "packages/db/src/a.ts": [{ message: "c", reason: "rethrow" }],
     }),
-  ).toEqual(["db: 1 (unreviewed 1)", "hamur: 2 (fault 1, unreviewed 1)"])
+  ).toEqual(["db: 1 (rethrow 1)", "hamur: 2 (fault 1, protocol 1)"])
 })
 
 test("a code defined in two files fails, and so does a row outside the block of its file", () => {

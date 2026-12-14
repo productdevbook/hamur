@@ -15,7 +15,7 @@ import {
   type RouteRule,
   type RuleEntry,
 } from "../shared/route-rules.ts"
-import { DRAFT_EVENT_MISSING } from "../server/draft-mode.ts"
+import { HAMUR_E2484 } from "../shared/diagnostics/server/HAMUR_E2484.ts"
 import { staticCandidates } from "../shared/static.ts"
 import type { HamurContext } from "./context.ts"
 import { doorTable } from "./functions.ts"
@@ -82,7 +82,7 @@ export async function holdsDraftMode(metafile: Bun.BuildMetafile, rootDir: strin
     )
     if (!holds) continue
     const file = resolve(outdir, path)
-    if (!existsSync(file) || (await Bun.file(file).text()).includes(DRAFT_EVENT_MISSING)) return true
+    if (!existsSync(file) || (await Bun.file(file).text()).includes(HAMUR_E2484.message)) return true
   }
   return false
 }

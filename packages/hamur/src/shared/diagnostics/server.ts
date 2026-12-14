@@ -393,6 +393,9 @@ import { HAMUR_E2478 } from "./server/HAMUR_E2478.ts"
 import { HAMUR_E2479 } from "./server/HAMUR_E2479.ts"
 import { HAMUR_E2480 } from "./server/HAMUR_E2480.ts"
 import { HAMUR_E2481 } from "./server/HAMUR_E2481.ts"
+import { HAMUR_E2482 } from "./server/HAMUR_E2482.ts"
+import { HAMUR_E2483 } from "./server/HAMUR_E2483.ts"
+import { HAMUR_E2484 } from "./server/HAMUR_E2484.ts"
 
 export {
   HAMUR_E2004,
@@ -789,6 +792,9 @@ export {
   HAMUR_E2479,
   HAMUR_E2480,
   HAMUR_E2481,
+  HAMUR_E2482,
+  HAMUR_E2483,
+  HAMUR_E2484,
 }
 
 export const DIAGNOSTICS = {
@@ -3854,5 +3860,24 @@ export const DIAGNOSTICS = {
     cause:
       "A value in a payload, an action argument or a server function result is a function, a symbol, a Promise or a class instance that no payload type reduces.",
     fix: "Return plain data, or add a payload type for the value in `app/transport.ts`.",
+  },
+  HAMUR_E2482: {
+    title: "A draft mode cookie lifetime is not usable",
+    message: HAMUR_E2482,
+    cause: "The `maxAge` passed to `enable()` of `useDraftMode` is not a whole number of seconds from 1 to 999999999.",
+    fix: "Pass a positive whole number of seconds, or leave `maxAge` out for one day.",
+  },
+  HAMUR_E2483: {
+    title: "Draft mode has no app key",
+    message: HAMUR_E2483,
+    cause: "`enable()` of `useDraftMode` signs the draft cookie, and the app has no `HAMUR_KEY`.",
+    fix: "Run `hamur create-key` and set `HAMUR_KEY` in the environment of the server.",
+  },
+  HAMUR_E2484: {
+    title: "Draft mode is used outside a request",
+    message: HAMUR_E2484,
+    cause:
+      "`enable()` of `useDraftMode` got an event that no app request handler is serving, such as one made by hand.",
+    fix: "Call `useDraftMode` with the event a route, middleware or handler receives.",
   },
 } as const satisfies Record<string, DiagnosticRow>

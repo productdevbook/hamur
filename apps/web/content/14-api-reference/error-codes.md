@@ -1234,6 +1234,9 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2479](/errors/HAMUR_E2479) | A payload type name is not valid |  |
 | [HAMUR_E2480](/errors/HAMUR_E2480) | A transport entry has no encode and decode |  |
 | [HAMUR_E2481](/errors/HAMUR_E2481) | A value cannot be serialized |  |
+| [HAMUR_E2482](/errors/HAMUR_E2482) | A draft mode cookie lifetime is not usable |  |
+| [HAMUR_E2483](/errors/HAMUR_E2483) | Draft mode has no app key |  |
+| [HAMUR_E2484](/errors/HAMUR_E2484) | Draft mode is used outside a request |  |
 
 ## Client and shared app code (3001 – 3999)
 
