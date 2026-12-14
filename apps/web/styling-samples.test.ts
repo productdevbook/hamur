@@ -5,11 +5,12 @@ import { join } from "node:path"
 import { build } from "../../packages/hamur/src/build/build.ts"
 import { createContext } from "../../packages/hamur/src/build/context.ts"
 import { linkPackages } from "../../tests/utils/app.ts"
+import { removeDirectory } from "../../tests/utils/remove.ts"
 
 const apps = join(import.meta.dir, "samples/styling/apps")
 const roots: string[] = []
 
-afterAll(() => Promise.all(roots.map((root) => rm(root, { recursive: true, force: true }))))
+afterAll(() => Promise.all(roots.map((root) => removeDirectory(root))))
 
 /** The third-party packages of a sample are installed in the temp copy, never in the repo (D3); Bun adds the peers it finds missing, so the React copy the adapter links goes back in afterwards. */
 async function install(root: string, dependencies: Record<string, string>): Promise<void> {

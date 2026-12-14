@@ -2,12 +2,13 @@ import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
 import { HAMUR_E2172, HAMUR_E2173, HAMUR_E2194, HAMUR_E2208 } from "../../../shared/diagnostics/texts/server.ts"
 import { createHash } from "node:crypto"
 import { mkdirSync, watch, type FSWatcher } from "node:fs"
-import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
+import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { HEADER_MAX } from "../envelope.ts"
 import { namedDriver, readOnlyError, type StorageDriver, type StorageEvent, type StorageMeta } from "../index.ts"
 import { globMatcher } from "../glob.ts"
 import { underPrefix } from "../keys.ts"
+import { replaceFile } from "../replace-file.ts"
 
 export interface FsDriverOptions {
   /** Directory of the mount, resolved against the working directory. */
@@ -266,7 +267,7 @@ export function fsDriver(options: FsDriverOptions, mount = "fs", internals: FsDr
       if (watchers.size) remember(file, digest(bytes))
       try {
         await writeFile(temp, bytes, { mode: fileMode })
-        await rename(temp, file)
+        await replaceFile(temp, file, bytes)
       } catch (error) {
         known.delete(file)
         throw error
