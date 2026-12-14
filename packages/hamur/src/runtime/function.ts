@@ -22,7 +22,6 @@ import { formToObject } from "../app/form.ts"
 import { isRedirect } from "../app/redirect.ts"
 import {
   CONTEXT_HEADER,
-  decodeSendContext,
   isFunctionMiddleware,
   type FunctionMiddleware,
   type FunctionResult,
@@ -45,7 +44,7 @@ import type { StandardSchemaV1, StandardTypedV1 } from "../server/standard-schem
 import { pumpEventStream } from "../server/stream.ts"
 import { authorizeHandler, checkAuthorizeKey, type HandlerAuthorize } from "../server/authz/authorize.ts"
 import { isPrerender, recordFunctionCall, sharedPrerenderRun } from "../shared/prerender.ts"
-import { SERVER_INPUT_TYPES } from "../app/payload.ts"
+import { BOUNDED_INPUT_TYPES, decodeSendContext } from "./function-input.ts"
 import { functionInputHash } from "../shared/function-hash.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { cacheHooks, keyAllow } from "../server/cache-key.ts"
@@ -1194,12 +1193,12 @@ export async function readFunctionInput(
   const { request } = event
   if (request.method !== "POST") {
     const text = new URL(request.url).searchParams.get("input")
-    return text === null ? undefined : decoded(() => parse(text, undefined, SERVER_INPUT_TYPES))
+    return text === null ? undefined : decoded(() => parse(text, undefined, BOUNDED_INPUT_TYPES))
   }
   assertBodyType(event, CALL_TYPES)
   if (mediaType(request) === "application/json") {
     const raw = await readBodyBytes(event, { maxBodySize })
-    return raw ? decoded(() => parse(new TextDecoder().decode(raw), undefined, SERVER_INPUT_TYPES)) : undefined
+    return raw ? decoded(() => parse(new TextDecoder().decode(raw), undefined, BOUNDED_INPUT_TYPES)) : undefined
   }
   const dropped: string[] = []
   const limits = formLimits(maxBodySize, options)
@@ -1215,7 +1214,7 @@ export async function readFunctionInput(
   if (request.headers.get("x-hamur-input") === "form-data") return form
   const text = form.get("input")
   if (typeof text !== "string") throw createError({ status: 400, message: "Invalid function input" })
-  return decoded(() => parse(text, filesOf(form, dropped), SERVER_INPUT_TYPES))
+  return decoded(() => parse(text, filesOf(form, dropped), BOUNDED_INPUT_TYPES))
 }
 
 /** What a handler returns that answers as `text/event-stream`. */

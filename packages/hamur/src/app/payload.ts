@@ -21,7 +21,6 @@ const registered = new WeakMap<AppContext, PayloadTypes>()
 export const SERVER_INPUT_TYPES: PayloadTypes = {
   reducers: new Map(),
   revivers: new Map(),
-  bounded: true,
   onMissing(name) {
     throw createError({
       status: 400,

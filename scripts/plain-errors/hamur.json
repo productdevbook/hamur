@@ -327,6 +327,24 @@
       "reason": "protocol"
     }
   ],
+  "packages/hamur/src/runtime/function-input.ts": [
+    {
+      "message": "`Serializer reference ${id} names a value still being read`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`Serializer references repeat more than ${MAX_INPUT_REPEATS} values`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`Serializer value nested deeper than ${MAX_INPUT_DEPTH}`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`Serializer value nested deeper than ${MAX_INPUT_DEPTH}`",
+      "reason": "protocol"
+    }
+  ],
   "packages/hamur/src/runtime/preload.ts": [
     {
       "message": "`[hamur] The chunk graph ${url} did not load: ${reason}`",
@@ -495,22 +513,6 @@
     {
       "message": "`Pending deferred value ${id as number} outside a page payload`",
       "reason": "fault"
-    },
-    {
-      "message": "`Serializer reference ${id} names a value still being read`",
-      "reason": "protocol"
-    },
-    {
-      "message": "`Serializer references repeat more than ${MAX_INPUT_REPEATS} values`",
-      "reason": "protocol"
-    },
-    {
-      "message": "`Serializer value nested deeper than ${MAX_INPUT_DEPTH}`",
-      "reason": "protocol"
-    },
-    {
-      "message": "`Serializer value nested deeper than ${MAX_INPUT_DEPTH}`",
-      "reason": "protocol"
     },
     {
       "message": "`Unknown serializer tag \"${tag}\"`",
