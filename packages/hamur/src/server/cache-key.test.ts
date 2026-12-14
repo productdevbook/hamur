@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { describe, expect, test } from "bun:test"
 import {
   allowedCookieHeader,
@@ -36,13 +37,14 @@ describe("cache key allowlists", () => {
       cookies: ["t"],
     })
     expect(() => keyAllow({ allowQuery: 1 }, "x")).toThrow(
-      new TypeError("x allowQuery must be true or an array of query names (got 1)"),
+      diagnostic("HAMUR_E2403", "x allowQuery must be true or an array of query names (got 1)"),
     )
     expect(() => keyAllow({ allowCookies: [1] }, "x")).toThrow(
-      new TypeError("x allowCookies must be an array of cookie names (got [1])"),
+      diagnostic("HAMUR_E2403", "x allowCookies must be an array of cookie names (got [1])"),
     )
     expect(() => keyAllow({ allowCookies: [], varies: ["COOKIE"] }, "x")).toThrow(
-      new TypeError(
+      diagnostic(
+        "HAMUR_E2404",
         'allowCookies and varies: ["cookie"] cannot be set together; allowCookies already keys on the named cookies',
       ),
     )

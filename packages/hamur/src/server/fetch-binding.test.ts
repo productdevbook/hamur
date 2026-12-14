@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { afterEach, describe, expect, test } from "bun:test"
 import { createEvent } from "./event.ts"
 import { createFetch } from "./fetch.ts"
@@ -106,13 +107,22 @@ describe("createFetch({ binding })", () => {
 
   test("on another preset binding throws", () => {
     const event = createEvent(new Request("http://localhost/"), { runtime: { name: "bun" } })
-    expect(() => createFetch({ binding: "API", event })).toThrow("createFetch binding needs the cloudflare preset")
+    expect(() => createFetch({ binding: "API", event })).toThrow(
+      diagnostic("HAMUR_E2430", "createFetch binding needs the cloudflare preset"),
+    )
     setRuntimePreset("node")
-    expect(() => createFetch({ binding: "API" })).toThrow("createFetch binding needs the cloudflare preset")
+    expect(() => createFetch({ binding: "API" })).toThrow(
+      diagnostic("HAMUR_E2430", "createFetch binding needs the cloudflare preset"),
+    )
   })
 
   test("a binding missing from the env names itself", async () => {
     const api = createFetch({ binding: "API", event: cloudflareEvent({ OTHER: {} }) })
-    await expect(api("/x")).rejects.toThrow('createFetch binding "API" is not in the env')
+    await expect(api("/x")).rejects.toThrow(
+      diagnostic(
+        "HAMUR_E2431",
+        'createFetch binding "API" is not in the env; declare it in services of the wrangler config',
+      ),
+    )
   })
 })

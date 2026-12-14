@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2438 } from "../shared/diagnostics/server/HAMUR_E2438.ts"
 import type { FileUpload, FormDataOptions } from "../app/action.ts"
 import { createError } from "../app/error.ts"
 import { alreadyRead, declaresMore, readFormData, requestBody, tooLarge, untilComplete } from "./body.ts"
@@ -402,8 +404,7 @@ export class MultipartForm {
         }
         const value = await this.handOver(part as PartHead & { filename: string }, onFile)
         if (value === undefined) continue
-        if (typeof value !== "string" && !(value instanceof Blob))
-          throw new TypeError("onFile must return a File, a string or nothing")
+        if (typeof value !== "string" && !(value instanceof Blob)) throw new DiagnosticError(HAMUR_E2438, {})
         this.entries.push([part.name, value])
       }
     } catch (error) {

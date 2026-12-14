@@ -1137,6 +1137,80 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2382](/errors/HAMUR_E2382) | The GraphQL resolvers are not valid |  |
 | [HAMUR_E2383](/errors/HAMUR_E2383) | A GraphQL subscription field has no subscribe resolver |  |
 | [HAMUR_E2384](/errors/HAMUR_E2384) | A GraphQL list field returned something that is not a list |  |
+| [HAMUR_E2385](/errors/HAMUR_E2385) | A cache profile is not defined |  |
+| [HAMUR_E2386](/errors/HAMUR_E2386) | A cache option is not a number of seconds |  |
+| [HAMUR_E2387](/errors/HAMUR_E2387) | maxEntrySize of a cache is not a positive integer |  |
+| [HAMUR_E2388](/errors/HAMUR_E2388) | maxResolveTime of a cache is not a number of seconds |  |
+| [HAMUR_E2389](/errors/HAMUR_E2389) | cacheLife is given something that is not a profile |  |
+| [HAMUR_E2390](/errors/HAMUR_E2390) | revalidateTag is given a mode it does not have |  |
+| [HAMUR_E2391](/errors/HAMUR_E2391) | revalidatePath is given a path or a type it cannot use |  |
+| [HAMUR_E2392](/errors/HAMUR_E2392) | revalidatePath names a pattern no page has |  |
+| [HAMUR_E2393](/errors/HAMUR_E2393) | revalidatePath is given a pattern where it takes a path |  |
+| [HAMUR_E2394](/errors/HAMUR_E2394) | A function argument is not a function |  |
+| [HAMUR_E2395](/errors/HAMUR_E2395) | integrity of a cache is not a non-empty string |  |
+| [HAMUR_E2396](/errors/HAMUR_E2396) | A cache with integrity has an anonymous function |  |
+| [HAMUR_E2397](/errors/HAMUR_E2397) | A cache has no maxAge |  |
+| [HAMUR_E2398](/errors/HAMUR_E2398) | The tags option of a cache is not a list of tags |  |
+| [HAMUR_E2399](/errors/HAMUR_E2399) | A cache hook returns something that is not a boolean |  |
+| [HAMUR_E2400](/errors/HAMUR_E2400) | A cache hook is not a function |  |
+| [HAMUR_E2401](/errors/HAMUR_E2401) | A cache option is not a boolean |  |
+| [HAMUR_E2402](/errors/HAMUR_E2402) | The base of a cache is not a mount name |  |
+| [HAMUR_E2403](/errors/HAMUR_E2403) | An allow list of a cache has the wrong type |  |
+| [HAMUR_E2404](/errors/HAMUR_E2404) | allowCookies and varies cookie are set together |  |
+| [HAMUR_E2405](/errors/HAMUR_E2405) | A list of a $fetch serverCache option is not an array of strings |  |
+| [HAMUR_E2406](/errors/HAMUR_E2406) | The serverCache option of $fetch is not an object |  |
+| [HAMUR_E2407](/errors/HAMUR_E2407) | A cache tag has characters it cannot have |  |
+| [HAMUR_E2408](/errors/HAMUR_E2408) | A define call has a key it does not take |  |
+| [HAMUR_E2409](/errors/HAMUR_E2409) | A schema is not a Standard Schema |  |
+| [HAMUR_E2410](/errors/HAMUR_E2410) | An enqueued payload is too large for Cloudflare Queues |  |
+| [HAMUR_E2411](/errors/HAMUR_E2411) | The queue binding of enqueue is not in the worker's env |  |
+| [HAMUR_E2412](/errors/HAMUR_E2412) | The delay of enqueue is not a whole number of seconds |  |
+| [HAMUR_E2413](/errors/HAMUR_E2413) | enqueue is given a delay the preset cannot keep |  |
+| [HAMUR_E2414](/errors/HAMUR_E2414) | enqueue is called while the server shuts down |  |
+| [HAMUR_E2415](/errors/HAMUR_E2415) | A key of defineListener is not valid |  |
+| [HAMUR_E2416](/errors/HAMUR_E2416) | An app event is emitted that is not declared |  |
+| [HAMUR_E2417](/errors/HAMUR_E2417) | The payload of an app event is refused by its schema |  |
+| [HAMUR_E2418](/errors/HAMUR_E2418) | The buckets of a metric are not in increasing order |  |
+| [HAMUR_E2419](/errors/HAMUR_E2419) | A metric name is not valid |  |
+| [HAMUR_E2420](/errors/HAMUR_E2420) | A metric name is used for two kinds of metric |  |
+| [HAMUR_E2421](/errors/HAMUR_E2421) | An OTLP export is dropped |  |
+| [HAMUR_E2422](/errors/HAMUR_E2422) | A Server-Timing name is not valid |  |
+| [HAMUR_E2423](/errors/HAMUR_E2423) | A Server-Timing duration is not a number |  |
+| [HAMUR_E2424](/errors/HAMUR_E2424) | readAsset is given something that is not an asset URL |  |
+| [HAMUR_E2425](/errors/HAMUR_E2425) | readAsset needs a variable the platform did not set |  |
+| [HAMUR_E2426](/errors/HAMUR_E2426) | The limit given to assertBodySize is not valid |  |
+| [HAMUR_E2427](/errors/HAMUR_E2427) | useEvent() is called outside a request |  |
+| [HAMUR_E2428](/errors/HAMUR_E2428) | A server call needs the request context, which is off |  |
+| [HAMUR_E2429](/errors/HAMUR_E2429) | The runtime has no AsyncLocalStorage |  |
+| [HAMUR_E2430](/errors/HAMUR_E2430) | A service binding of createFetch is used off Cloudflare |  |
+| [HAMUR_E2431](/errors/HAMUR_E2431) | A service binding of createFetch is not in the env |  |
+| [HAMUR_E2432](/errors/HAMUR_E2432) | A call needs a running app handler |  |
+| [HAMUR_E2433](/errors/HAMUR_E2433) | A handler is not a function or an object with a handler |  |
+| [HAMUR_E2434](/errors/HAMUR_E2434) | A file's default export is not a handler |  |
+| [HAMUR_E2435](/errors/HAMUR_E2435) | The key of withLock is empty |  |
+| [HAMUR_E2436](/errors/HAMUR_E2436) | The ttl of withLock is not a positive integer |  |
+| [HAMUR_E2437](/errors/HAMUR_E2437) | The storage of withLock cannot hold a lock |  |
+| [HAMUR_E2438](/errors/HAMUR_E2438) | onFile returns something that is not a file |  |
+| [HAMUR_E2439](/errors/HAMUR_E2439) | fromNodeHandler is given something that is not a function |  |
+| [HAMUR_E2440](/errors/HAMUR_E2440) | fromNodeHandler runs where there is no node:http |  |
+| [HAMUR_E2441](/errors/HAMUR_E2441) | server.pubsub has no URL |  |
+| [HAMUR_E2442](/errors/HAMUR_E2442) | The pubsub URL is not a redis URL |  |
+| [HAMUR_E2443](/errors/HAMUR_E2443) | server.revalidate has no token |  |
+| [HAMUR_E2444](/errors/HAMUR_E2444) | The token of server.revalidate is too short |  |
+| [HAMUR_E2445](/errors/HAMUR_E2445) | rewriteHTML runs where there is no HTMLRewriter |  |
+| [HAMUR_E2446](/errors/HAMUR_E2446) | A route has a parameter its input does not declare |  |
+| [HAMUR_E2447](/errors/HAMUR_E2447) | A SqlFragment is made outside Hamur |  |
+| [HAMUR_E2448](/errors/HAMUR_E2448) | A redirect status is not a redirect |  |
+| [HAMUR_E2449](/errors/HAMUR_E2449) | trustedHops is not an integer from 1 to 10 |  |
+| [HAMUR_E2450](/errors/HAMUR_E2450) | The etag of handleCacheHeaders is not quoted |  |
+| [HAMUR_E2451](/errors/HAMUR_E2451) | The modifiedTime of handleCacheHeaders is not a date |  |
+| [HAMUR_E2452](/errors/HAMUR_E2452) | fromWebHandler has no base for a route without a catch-all |  |
+| [HAMUR_E2453](/errors/HAMUR_E2453) | fromWebHandler is not given a fetch function |  |
+| [HAMUR_E2454](/errors/HAMUR_E2454) | The base of fromWebHandler is not a path |  |
+| [HAMUR_E2455](/errors/HAMUR_E2455) | A call needs an event in a task |  |
+| [HAMUR_E2456](/errors/HAMUR_E2456) | noStore is called with no event |  |
+| [HAMUR_E2457](/errors/HAMUR_E2457) | useRuntimeConfig is read before the first request without an event |  |
+| [HAMUR_E2458](/errors/HAMUR_E2458) | A cache tag uses a prefix Hamur keeps |  |
 | [HAMUR_E2459](/errors/HAMUR_E2459) | An entity is given twice to the authorizer |  |
 | [HAMUR_E2460](/errors/HAMUR_E2460) | A policy template has no value for a slot |  |
 | [HAMUR_E2461](/errors/HAMUR_E2461) | A value of a policy is not a Cedar value |  |

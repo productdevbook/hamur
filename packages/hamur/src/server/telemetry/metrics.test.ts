@@ -1,3 +1,4 @@
+import { DiagnosticError, diagnostic } from "../../shared/diagnostic-link.ts"
 import { afterEach, expect, jest, test } from "bun:test"
 import { createLogger, type LogRecord } from "../../log/index.ts"
 import {
@@ -81,13 +82,13 @@ test("the same name twice returns one instrument; another type, a bad name or ba
   const first = registry.counter("orders.created")
   expect(registry.counter("orders.created")).toBe(first)
   expect(() => registry.histogram("orders.created")).toThrow(
-    new TypeError('metric "orders.created" is a counter, not a histogram'),
+    diagnostic("HAMUR_E2420", 'metric "orders.created" is a counter, not a histogram'),
   )
   for (const name of ["", "1abc", "has space", "a".repeat(256), "ünits", "a:b"])
-    expect(() => registry.gauge(name)).toThrow(TypeError)
+    expect(() => registry.gauge(name)).toThrow(DiagnosticError)
   expect(() => registry.gauge("a/b-c_d.e")).not.toThrow()
   for (const buckets of [[], [1, 1], [2, 1], [Number.NaN]])
-    expect(() => registry.histogram(`h${buckets.length}${String(buckets[0])}`, { buckets })).toThrow(TypeError)
+    expect(() => registry.histogram(`h${buckets.length}${String(buckets[0])}`, { buckets })).toThrow(DiagnosticError)
   expect(registry.histogram("default.buckets").record).toBeFunction()
   expect(registry.snapshot().metrics.find((metric) => metric.name === "default.buckets")).toEqual({
     name: "default.buckets",
@@ -204,4 +205,14 @@ test("addMetricExporter gets a cumulative snapshot every interval and once at cl
   await settle()
   expect(seen).toHaveLength(3)
   expect(DEFAULT_BUCKETS).toHaveLength(14)
+})
+
+test("a bad metric name and bad buckets carry their codes", () => {
+  const registry = createMetricRegistry()
+  expect(() => registry.gauge("1abc")).toThrow(
+    diagnostic("HAMUR_E2419", 'metric name must match /^[A-Za-z][A-Za-z0-9_./-]{0,254}$/ (got "1abc")'),
+  )
+  expect(() => registry.histogram("h", { buckets: [2, 1] })).toThrow(
+    diagnostic("HAMUR_E2418", 'metric "h": buckets must be finite numbers in increasing order'),
+  )
 })

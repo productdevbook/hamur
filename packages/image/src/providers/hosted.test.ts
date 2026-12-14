@@ -36,6 +36,15 @@ const NAMES = [
   "wagtail",
   "edgeonePages",
   "netlifyLargeMedia",
+  "aliyun",
+  "awsAmplify",
+  "builderio",
+  "caisy",
+  "cloudimage",
+  "directus",
+  "filerobot",
+  "flyimg",
+  "github",
 ]
 const OTHER_HOSTS = [
   "ucarecdn.com",

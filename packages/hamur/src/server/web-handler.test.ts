@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { expect, test } from "bun:test"
 import { isHamurError } from "../app/error.ts"
 import { createEvent, type CreateEventOptions } from "./event.ts"
@@ -60,7 +61,10 @@ test("the remainder decides the base, under app.baseURL, with an id param before
   expect(await run("http://x/site/t/7/a%2Fb/c/", { id: "7", rest: ["a%2Fb", "c"] })).toBe("/a%2Fb/c/")
   expect(await run("http://x/site/api/hono", { path: [] })).toBe("/")
   await expect(run("http://x/site/api/exact", { id: "7" })).rejects.toThrow(
-    'fromWebHandler without base needs a catch-all route such as "/api/hono/**:path"; /site/api/exact matched a route without one, so pass { base }',
+    diagnostic(
+      "HAMUR_E2452",
+      'fromWebHandler without base needs a catch-all route such as "/api/hono/**:path"; /site/api/exact matched a route without one, so pass { base }',
+    ),
   )
 })
 
@@ -118,12 +122,18 @@ test("a declared body above server.maxBodySize is a 413 before the app runs", as
 
 test("fromWebHandler checks its arguments", () => {
   expect(() => fromWebHandler(undefined as never)).toThrow(
-    "fromWebHandler needs a fetch function (request, env, ctx) => Response or an app with one (got undefined)",
+    diagnostic(
+      "HAMUR_E2453",
+      "fromWebHandler needs a fetch function (request, env, ctx) => Response or an app with one (got undefined)",
+    ),
   )
   expect(() => fromWebHandler({} as never)).toThrow(
-    "fromWebHandler needs a fetch function (request, env, ctx) => Response or an app with one (got object)",
+    diagnostic(
+      "HAMUR_E2453",
+      "fromWebHandler needs a fetch function (request, env, ctx) => Response or an app with one (got object)",
+    ),
   )
   expect(() => fromWebHandler(() => new Response(), { base: "api" })).toThrow(
-    'fromWebHandler base must be a path that starts with "/" (got "api")',
+    diagnostic("HAMUR_E2454", 'fromWebHandler base must be a path that starts with "/" (got "api")'),
   )
 })

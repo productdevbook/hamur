@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { mkdtemp, rm } from "node:fs/promises"
@@ -231,7 +232,10 @@ test("a refused payload throws the schema's first issue and its path, and no lis
   ])
   const error = (await caught(emitAppEvent("order.paid", { orderId: "o1", total: "10" } as never))) as Error
   expect(error.message).toBe(
-    'emitAppEvent("order.paid"): the payload is refused by its schema: Expected number at total',
+    diagnostic(
+      "HAMUR_E2417",
+      'emitAppEvent("order.paid"): the payload is refused by its schema: Expected number at total',
+    ),
   )
   expect(ran).toBe(false)
 })
@@ -239,9 +243,11 @@ test("a refused payload throws the schema's first issue and its path, and no lis
 test("an event the build did not see rejects, and defineListener refuses an unknown key", async () => {
   install([])
   const error = (await caught(emitAppEvent("nope" as never, {} as never))) as Error
-  expect(error.message).toBe('emitAppEvent("nope"): not an app event; declare it in server/events.ts')
+  expect(error.message).toBe(
+    diagnostic("HAMUR_E2416", 'emitAppEvent("nope"): not an app event; declare it in server/events.ts'),
+  )
   expect(() => defineListener({ on: "x", run: () => {}, retries: 3 } as never)).toThrow(
-    'defineListener has no "retries"; it takes on, queue, run',
+    diagnostic("HAMUR_E2408", 'defineListener has no "retries"; it takes on, queue, run'),
   )
 })
 
@@ -317,3 +323,12 @@ test("emitAppEvent and a listener are typed by HamurAppEvents; a wrong payload, 
     expect(wrong.output).toContain("check.ts")
   }
 }, 120_000)
+
+test("a schema that is no Standard Schema and a listener without an event name are refused with their codes", () => {
+  expect(() => defineAppEvents({ x: {} as never })).toThrow(
+    diagnostic("HAMUR_E2409", 'the schema of app event "x" must be a Standard Schema'),
+  )
+  expect(() => defineListener({ on: 1, run: () => {} } as never)).toThrow(
+    diagnostic("HAMUR_E2415", "on must be an app event name"),
+  )
+})

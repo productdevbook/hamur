@@ -129,7 +129,7 @@ test("input validates the payload before run; a refusal rejects with 400 Validat
 
 test("defineTask refuses a key it does not take", () => {
   expect(() => defineTask({ meta: {}, run: () => {} } as never)).toThrow(
-    'defineTask has no "meta"; it takes description, input, run',
+    diagnostic("HAMUR_E2408", 'defineTask has no "meta"; it takes description, input, run'),
   )
 })
 
@@ -170,13 +170,13 @@ test("run executes outside the request: useEvent() and an in-process handler cal
     },
   )
   expect(await (await handler.fetch(new Request("http://localhost/seed"))).text()).toBe(
-    'useEvent() was called in task "db:seed", which runs outside a request',
+    diagnostic("HAMUR_E2455", 'useEvent() was called in task "db:seed", which runs outside a request'),
   )
   expect(await (await handler.fetch(new Request("http://localhost/report"))).text()).toBe(
     `DiagnosticError: ${diagnostic("HAMUR_E2097", 'posts.ts#getPost was called in task "report", which runs outside a request; move the shared code into a function both import')}`,
   )
   expect(((await caught(runTask("db:seed"))) as Error).message).toBe(
-    'useEvent() was called in task "db:seed", which runs outside a request',
+    diagnostic("HAMUR_E2455", 'useEvent() was called in task "db:seed", which runs outside a request'),
   )
 })
 
@@ -772,7 +772,9 @@ test("on cloudflare a message over 128 KB rejects at the call with its size and 
     ),
   })
   await handler.fetch(new Request("http://localhost/q"), { env: { [QUEUE]: queue.binding }, waitUntil: () => {} })
-  expect((error as Error).message).toBe("enqueue payload is 140 KB; Cloudflare Queues take 128 KB")
+  expect((error as Error).message).toBe(
+    diagnostic("HAMUR_E2410", "enqueue payload is 140 KB; Cloudflare Queues take 128 KB"),
+  )
   expect(queue.sent).toEqual([])
 })
 
@@ -786,7 +788,7 @@ test("an unknown name rejects with the 404 of runTask, a payload the serializer 
   )
   for (const delay of [50000, -1, 1.5]) {
     expect(((await caught(enqueue("echo", undefined, { delay }))) as Error).message).toBe(
-      `enqueue delay must be a whole number of seconds from 0 to 43200 (got ${delay})`,
+      diagnostic("HAMUR_E2412", `enqueue delay must be a whole number of seconds from 0 to 43200 (got ${delay})`),
     )
   }
   await tick()
@@ -809,7 +811,9 @@ test("delay without a queue rejects on cloudflare, vercel and netlify", async ()
   ]
   for (const [name, options, message] of cases) {
     app([entry("echo", defineTask({ run: () => {} }))], { runtime: { name }, ...options })
-    expect(((await caught(enqueue("echo", undefined, { delay: 5 }))) as Error).message).toBe(message)
+    expect(((await caught(enqueue("echo", undefined, { delay: 5 }))) as Error).message).toBe(
+      diagnostic("HAMUR_E2413", message),
+    )
   }
 })
 
@@ -937,7 +941,10 @@ test("an enqueue during the drain is refused with a warn line, never lost silent
   })
   await handler.ready()
   await handler.close()
-  const message = 'enqueue("echo") was refused: the server is shutting down (enqueue is not durable on the node preset)'
+  const message = diagnostic(
+    "HAMUR_E2414",
+    'enqueue("echo") was refused: the server is shutting down (enqueue is not durable on the node preset)',
+  )
   expect(((await caught(enqueue("echo", undefined))) as Error).message).toBe(message)
   expect(records.filter((record) => record.level === "warn").map((record) => record.msg)).toEqual([message])
 })
@@ -1020,7 +1027,10 @@ test("in the prerender a delay is refused, and the runs, cloudflare's with tasks
     }),
   )
   expect(((await caught(enqueue("late", 1, { delay: 5 }))) as Error).message).toBe(
-    "enqueue delay is refused during the prerender: the build ends before the run would start",
+    diagnostic(
+      "HAMUR_E2413",
+      "enqueue delay is refused during the prerender: the build ends before the run would start",
+    ),
   )
   await enqueue("late", 2)
   expect(seen).toEqual([])
@@ -1301,4 +1311,28 @@ test("a db queue row makes no record while it waits, then one per attempt with t
   expect(unread?.error).toBeInstanceOf(Error)
   expect(hooked.slice(1)).toEqual([[unread!.error, { name: "mail", trigger: "queue" }]])
   expect(byId(runs).size).toBe(2)
+})
+
+test("an input that is no Standard Schema is refused with its code", () => {
+  expect(() => defineTask({ input: {} as never, run: () => {} })).toThrow(
+    diagnostic("HAMUR_E2409", "input must be a Standard Schema"),
+  )
+})
+
+test("on cloudflare a queue binding the worker's env lacks rejects at the call with its code", async () => {
+  let error: unknown
+  const handler = app([entry("echo", defineTask({ run: () => {} }))], {
+    runtime: { name: "cloudflare" },
+    lifetime: "request",
+    startup: "request",
+    taskQueue: { binding: QUEUE },
+    serverRoutes: enqueueRoute(() => enqueue("echo", 1).catch((caught) => void (error = caught))),
+  })
+  await handler.fetch(new Request("http://localhost/q"), { env: {}, waitUntil: () => {} })
+  expect((error as Error).message).toBe(
+    diagnostic(
+      "HAMUR_E2411",
+      `enqueue needs the queue binding ${JSON.stringify(QUEUE)} (tasks.queue.binding), which is not in the worker's env`,
+    ),
+  )
 })

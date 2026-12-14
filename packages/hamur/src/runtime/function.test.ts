@@ -1267,7 +1267,7 @@ test("a GET function's cache takes shouldBypassCache and shouldInvalidateCache w
   expect((await body(await send("a"))).value).toBe(4)
   expect(() =>
     defineHandler({ method: "GET", cache: { maxAge: 1, shouldBypassCache: 1 as never }, handler: () => 1 }),
-  ).toThrow(new TypeError("defineHandler cache shouldBypassCache must be a function (got 1)"))
+  ).toThrow(diagnostic("HAMUR_E2400", "defineHandler cache shouldBypassCache must be a function (got 1)"))
 })
 
 test("noStore in a GET function's cache answers private, no-store and stores nothing", async () => {

@@ -1,10 +1,13 @@
+import { HAMUR_E2418 } from "../../shared/diagnostics/server/HAMUR_E2418.ts"
+import { HAMUR_E2419 } from "../../shared/diagnostics/server/HAMUR_E2419.ts"
+import { HAMUR_E2420 } from "../../shared/diagnostics/server/HAMUR_E2420.ts"
 import type { Logger } from "../../log/index.ts"
 import { timingSafeEqual } from "../crypto/timing-safe-equal.ts"
 import { createOtlpMetricExporter } from "./otlp-metrics.ts"
 import type { OtlpOptions } from "./otlp.ts"
 import { renderPrometheus } from "./prometheus.ts"
 import type { SpanAttributes } from "./trace.ts"
-import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { DiagnosticError, diagnostic } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W2040 } from "../../shared/diagnostics/server/HAMUR_W2040.ts"
 
 export type MetricAttributes = Record<string, string | number | boolean>
@@ -223,7 +226,7 @@ function checkBuckets(buckets: number[] | undefined, name: string): number[] {
     Array.isArray(buckets) &&
     buckets.length > 0 &&
     buckets.every((bound, i) => finite(bound) && (i === 0 || bound > buckets[i - 1]!))
-  if (!valid) throw new TypeError(`metric "${name}": buckets must be finite numbers in increasing order`)
+  if (!valid) throw new DiagnosticError(HAMUR_E2418, { name })
   return [...buckets]
 }
 
@@ -240,10 +243,10 @@ export function createMetricRegistry(now: () => number = Date.now): MetricRegist
 
   function instrument<T extends Instrument>(name: string, type: MetricType, make: () => T): T {
     if (typeof name !== "string" || !NAME.test(name))
-      throw new TypeError(`metric name must match ${NAME} (got ${JSON.stringify(name)})`)
+      throw new DiagnosticError(HAMUR_E2419, { pattern: String(NAME), got: JSON.stringify(name) })
     const existing = instruments.get(name)
     if (existing) {
-      if (existing.type !== type) throw new TypeError(`metric "${name}" is a ${existing.type}, not a ${type}`)
+      if (existing.type !== type) throw new DiagnosticError(HAMUR_E2420, { name, existing: existing.type, type })
       return existing as T
     }
     const made = make()

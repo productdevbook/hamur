@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -8,10 +9,15 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 
-const OUTSIDE = "useEvent() was called outside a request"
-const OFF = "useEvent() needs the request context; set server.asyncContext: true in hamur.config.ts"
-const MISSING =
-  "useEvent() needs AsyncLocalStorage, which this runtime does not provide; on cloudflare add the nodejs_compat compatibility flag"
+const OUTSIDE = diagnostic("HAMUR_E2427", "useEvent() was called outside a request")
+const OFF = diagnostic(
+  "HAMUR_E2428",
+  "useEvent() needs the request context; set server.asyncContext: true in hamur.config.ts",
+)
+const MISSING = diagnostic(
+  "HAMUR_E2429",
+  "useEvent() needs AsyncLocalStorage, which this runtime does not provide; on cloudflare add the nodejs_compat compatibility flag",
+)
 const COUNT = 100
 const CLI = join(import.meta.dir, "../../bin/hamur.ts")
 

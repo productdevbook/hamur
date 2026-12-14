@@ -1,3 +1,4 @@
+import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 import { afterAll, afterEach, beforeAll, beforeEach, expect, setSystemTime, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { createHooks } from "../hooks/index.ts"
@@ -186,8 +187,10 @@ test("maxAge may come from a profile or server.cache.defaults; without either it
   await fetch("/a", { serverCache: { profile: "minutes" } })
   expect(calls()).toBe(1)
   const error = await fetch("/b", { serverCache: {} }).catch((caught: Error) => caught)
-  expect(error).toBeInstanceOf(TypeError)
-  expect((error as Error).message).toBe("$fetch serverCache needs maxAge, a profile or server.cache.defaults.maxAge")
+  expect(error).toBeInstanceOf(DiagnosticError)
+  expect((error as Error).message).toBe(
+    diagnostic("HAMUR_E2397", "$fetch serverCache needs maxAge, a profile or server.cache.defaults.maxAge"),
+  )
   setCacheConfig({ defaults: { maxAge: 60 } })
   await fetch("/b", { serverCache: {} })
   await fetch("/b", { serverCache: {} })
@@ -261,15 +264,17 @@ test("tags and varies must be arrays of strings, and a tag follows the cache tag
   const message = (serverCache: unknown) =>
     fetch("/api/x", { serverCache: serverCache as false }).catch((caught: Error) => caught.message)
   expect(await message({ maxAge: 60, tags: "posts" })).toBe(
-    '$fetch serverCache tags must be an array of strings (got "posts")',
+    diagnostic("HAMUR_E2405", '$fetch serverCache tags must be an array of strings (got "posts")'),
   )
   expect(await message({ maxAge: 60, varies: [1] })).toBe(
-    "$fetch serverCache varies must be an array of strings (got [1])",
+    diagnostic("HAMUR_E2405", "$fetch serverCache varies must be an array of strings (got [1])"),
   )
   expect(await message({ maxAge: 60, tags: ["path:/x"] })).toBe(
-    'cache tag "path:/x" uses the reserved prefix "path:"; revalidatePath("/x") reaches it',
+    diagnostic("HAMUR_E2458", 'cache tag "path:/x" uses the reserved prefix "path:"; revalidatePath("/x") reaches it'),
   )
-  expect(await message(true)).toBe("$fetch serverCache must be false or an object of cache options (got true)")
+  expect(await message(true)).toBe(
+    diagnostic("HAMUR_E2406", "$fetch serverCache must be false or an object of cache options (got true)"),
+  )
 })
 
 test("an in-process call is keyed by the request's origin, so one host's answer never reaches another", async () => {

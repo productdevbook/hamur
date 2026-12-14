@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2450 } from "../shared/diagnostics/server/HAMUR_E2450.ts"
+import { HAMUR_E2451 } from "../shared/diagnostics/server/HAMUR_E2451.ts"
 import type { HamurEvent } from "./event.ts"
 import { validatorsMatch } from "./cache.ts"
 
@@ -18,16 +21,12 @@ export function handleCacheHeaders(event: HamurEvent, options: CacheHeadersOptio
   const headers = event.response.headers
   const { etag, modifiedTime, maxAge, cacheControls } = options
   if (etag !== undefined) {
-    if (typeof etag !== "string" || !QUOTED.test(etag))
-      throw new TypeError(`handleCacheHeaders etag must be quoted, such as "v1" or W/"v1" (got ${etag})`)
+    if (typeof etag !== "string" || !QUOTED.test(etag)) throw new DiagnosticError(HAMUR_E2450, { got: etag })
     headers.set("etag", etag)
   }
   if (modifiedTime !== undefined) {
     const time = new Date(modifiedTime)
-    if (Number.isNaN(time.getTime()))
-      throw new TypeError(
-        `handleCacheHeaders modifiedTime must be a Date, a timestamp or a date string (got ${String(modifiedTime)})`,
-      )
+    if (Number.isNaN(time.getTime())) throw new DiagnosticError(HAMUR_E2451, { got: String(modifiedTime) })
     headers.set("last-modified", time.toUTCString())
   }
   const controls = [...(cacheControls ?? []), ...(maxAge === undefined ? [] : [`max-age=${maxAge}`])]

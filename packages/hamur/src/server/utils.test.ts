@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { describe, expect, test } from "bun:test"
 import { stepsOf } from "../../../../tests/utils/steps.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
@@ -379,7 +380,7 @@ describe("headers and status", () => {
     expect(response.headers.get("location")).toBe("/login")
     expect(response.headers.getSetCookie()).toEqual(["a=1; Path=/"])
     expect(sendRedirect(e, "/x", 301).status).toBe(301)
-    expect(() => sendRedirect(e, "/x", 200)).toThrow(RangeError)
+    expect(() => sendRedirect(e, "/x", 200)).toThrow(diagnostic("HAMUR_E2448", "Invalid redirect status 200"))
     expect(sendRedirect(e, "/x\r\nset-cookie: a=b").headers.get("location")).toBe("/xset-cookie: a=b")
   })
 
@@ -403,7 +404,9 @@ describe("headers and status", () => {
       expect(() => sendRedirect(e, "javascript:alert(1)", { external: true })).toThrow(
         'Link target "javascript:…" blocked by app.linkProtocols',
       )
-      expect(() => sendRedirect(e, "/x", { status: 200 })).toThrow(RangeError)
+      expect(() => sendRedirect(e, "/x", { status: 200 })).toThrow(
+        diagnostic("HAMUR_E2448", "Invalid redirect status 200"),
+      )
     } finally {
       console.error = original
     }
@@ -545,7 +548,9 @@ describe("request IP and URL", () => {
   test("getRequestIP: trustedHops outside 1 to 10 or not an integer is a TypeError", () => {
     const e = event({ headers: { "x-forwarded-for": "10.0.0.1" } })
     for (const trustedHops of [0, 11, 1.5, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
-      expect(() => getRequestIP(e, { xForwardedFor: true, trustedHops })).toThrow(TypeError)
+      expect(() => getRequestIP(e, { xForwardedFor: true, trustedHops })).toThrow(
+        diagnostic("HAMUR_E2449", "trustedHops must be an integer from 1 to 10"),
+      )
     }
     expect(getRequestIP(e, { xForwardedFor: true, trustedHops: 10 })).toBe("10.0.0.1")
   })

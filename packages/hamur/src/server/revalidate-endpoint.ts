@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2443 } from "../shared/diagnostics/server/HAMUR_E2443.ts"
+import { HAMUR_E2444 } from "../shared/diagnostics/server/HAMUR_E2444.ts"
 import { createError, isHamurError } from "../app/error.ts"
 import { readBodyBytes } from "./body.ts"
 import { revalidatePath, revalidateTag, revalidationTag } from "./cache.ts"
@@ -44,11 +47,11 @@ export function revalidateToken(options: RevalidateOptions, env: Record<string, 
   if (token === undefined) {
     const fromEnv = env?.[REVALIDATE_TOKEN_ENV]
     if (typeof fromEnv !== "string" || fromEnv === "")
-      throw new Error(`server.revalidate needs ${REVALIDATE_TOKEN_ENV} or server.revalidate.token`)
+      throw new DiagnosticError(HAMUR_E2443, { env: REVALIDATE_TOKEN_ENV })
     value = fromEnv
   } else value = readSecret(token, "server.revalidate.token")
   if (value.length < MIN_TOKEN_LENGTH)
-    throw new Error(`server.revalidate token must be at least ${MIN_TOKEN_LENGTH} characters (got ${value.length})`)
+    throw new DiagnosticError(HAMUR_E2444, { min: MIN_TOKEN_LENGTH, got: value.length })
   return value
 }
 
@@ -111,7 +114,7 @@ async function answer(event: HamurEvent, token: string | undefined): Promise<Res
     for (const tag of asked.tags) checkCacheTag(tag, true)
     for (const { path, type } of asked.paths) revalidationTag(path, type)
   } catch (error) {
-    if (error instanceof TypeError) return failed(400, error.message)
+    if (error instanceof DiagnosticError) return failed(400, error.text)
     throw error
   }
   try {
