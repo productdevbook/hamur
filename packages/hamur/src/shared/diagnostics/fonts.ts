@@ -1,4 +1,7 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E5706 } from "./fonts/HAMUR_E5706.ts"
+
+export { HAMUR_E5706 }
 
 export const DIAGNOSTICS = {
   HAMUR_E5701: {
@@ -21,5 +24,17 @@ export const DIAGNOSTICS = {
     title: "A font problem is a warning",
     cause: "A font problem occurred and `fonts.throwOnError` is off. The message gives the problem.",
     fix: "Fix the problem the message names.",
+  },
+  HAMUR_E5705: {
+    title: "A stylesheet has an unterminated string",
+    message: "unterminated string on line {line}",
+    cause: "The font scan reads a stylesheet that has a string with no closing quote.",
+    fix: "Close the string.",
+  },
+  HAMUR_E5706: {
+    title: "getFontData names a family that is not resolved",
+    message: HAMUR_E5706,
+    cause: "`getFontData` was asked for a family that `fonts.families` did not resolve.",
+    fix: "Name a family of `fonts.families`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

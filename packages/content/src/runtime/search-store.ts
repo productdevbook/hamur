@@ -1,4 +1,7 @@
 import { searchIndex, type SearchHit, type SearchIndex } from "./search.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E5384 } from "hamur/diagnostics/content/HAMUR_E5384"
+import { HAMUR_E5385 } from "hamur/diagnostics/content/HAMUR_E5385"
 
 export type SearchStatus = "idle" | "loading" | "ready" | "error"
 
@@ -65,8 +68,8 @@ export function createSearchCollection(load: () => Promise<{ default: SearchInde
       ensure().catch(() => {})
     },
     async search(query, { limit = DEFAULT_LIMIT } = {}) {
-      if (typeof query !== "string") throw new TypeError(`search: the query is a string (got ${JSON.stringify(query)})`)
-      if (!Number.isSafeInteger(limit) || limit < 0) throw new TypeError("search: limit must be a non-negative integer")
+      if (typeof query !== "string") throw new DiagnosticError(HAMUR_E5384, { shown: JSON.stringify(query) })
+      if (!Number.isSafeInteger(limit) || limit < 0) throw new DiagnosticError(HAMUR_E5385, {})
       return searchIndex(await ensure(), query, limit)
     },
   }

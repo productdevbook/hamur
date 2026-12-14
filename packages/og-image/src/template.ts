@@ -1,4 +1,6 @@
 import type { DefaultProps } from "./templates/Default.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6122 } from "hamur/diagnostics/og-image/HAMUR_E6122"
 
 /** Typegen fills it, `OgTemplates[<Name>] = <the props of app/og/<Name>.ts>`; `Default` is the package's own. */
 export interface OgTemplates {
@@ -37,8 +39,7 @@ export type OgComponentProps<T> = T extends abstract new (...args: never) => { $
     : never
 
 export function defineOgTemplate<P>(render: OgTemplate<P>): OgTemplate<P> {
-  if (typeof render !== "function")
-    throw new TypeError("defineOgTemplate needs a function of the props that returns HTML")
+  if (typeof render !== "function") throw new DiagnosticError(HAMUR_E6122, {})
   return render
 }
 

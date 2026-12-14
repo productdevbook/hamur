@@ -21,6 +21,7 @@ test("a YouTube video id is checked before it goes into a URL", () => {
     expect(() => facadeModel(youtube({ videoId }))).toThrow(
       `scripts: YouTubePlayer videoId must be an 11-character YouTube video id (got ${JSON.stringify(videoId)})`,
     )
+    expect(() => facadeModel(youtube({ videoId }))).toThrow(expect.objectContaining({ code: "HAMUR_E6314" }))
   }
   expect(() => facadeModel(youtube({ videoId: 12345678901 as never }))).toThrow("(got 12345678901)")
 })
@@ -109,6 +110,7 @@ test("a trigger is one of the three names or a promise, and a click always loads
   expect(() => checkFacadeTrigger("GoogleMaps", "later")).toThrow(
     'scripts: GoogleMaps trigger must be "click", "visible", "mouseover" or a Promise (got "later")',
   )
+  expect(() => checkFacadeTrigger("GoogleMaps", "later")).toThrow(expect.objectContaining({ code: "HAMUR_E6315" }))
   expect(facadeEvents("click")).toEqual(["click"])
   expect(facadeEvents("mouseover")).toEqual(["mouseover", "click"])
   expect(facadeEvents("visible")).toBe("visible")
