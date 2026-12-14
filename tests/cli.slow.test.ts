@@ -1534,8 +1534,8 @@ describe("hamur upgrade", () => {
   const PACKAGE =
     '{\n  "name": "app",\n  "type": "module",\n  "dependencies": {\n    "@hamur/adapter-react": "^1.1.0",\n    "hamur": "^1.1.0",\n    "react": "^18.3.1",\n    "react-dom": "^18.3.1"\n  },\n  "devDependencies": {\n    "typescript": "^5.0.0"\n  }\n}\n'
   const upgraded = (version: string) =>
-    PACKAGE.replace('"@hamur/adapter-react": "^1.1.0"', '"@hamur/adapter-react": "^' + version + '"')
-      .replace('"hamur": "^1.1.0"', '"hamur": "^' + version + '"')
+    PACKAGE.replace('"@hamur/adapter-react": "^1.1.0"', '"@hamur/adapter-react": "' + version + '"')
+      .replace('"hamur": "^1.1.0"', '"hamur": "' + version + '"')
       .replace('"react": "^18.3.1"', '"react": "^19.3.0"')
       .replace('"react-dom": "^18.3.1"', '"react-dom": "^19.3.0"')
   const changelog = pkg.hamur.docsURL + "/changelog"
@@ -1642,8 +1642,8 @@ describe("hamur upgrade", () => {
         '-    "hamur": "^1.1.0",',
         '-    "react": "^18.3.1",',
         '-    "react-dom": "^18.3.1"',
-        '+    "@hamur/adapter-react": "^1.2.0",',
-        '+    "hamur": "^1.2.0",',
+        '+    "@hamur/adapter-react": "1.2.0",',
+        '+    "hamur": "1.2.0",',
         '+    "react": "^19.3.0",',
         '+    "react-dom": "^19.3.0"',
         "   },",
@@ -1758,11 +1758,10 @@ describe("hamur upgrade", () => {
 
   test("--to takes an exact version, whose adapter's peer range the library already meets", async () => {
     const { root, env } = await app()
-    expect(await hamur(["upgrade", root, "--to", "1.1.0", "--no-install"], { env: env() })).toEqual({
-      stdout: "Already on hamur 1.1.0\n",
-      stderr: "",
-      code: 0,
-    })
+    const exact = await hamur(["upgrade", root, "--to", "1.1.0", "--no-install"], { env: env() })
+    expect(exact.code, exact.stderr).toBe(0)
+    expect(exact.stdout).toStartWith("@hamur/adapter-react ^1.1.0 → 1.1.0\nhamur ^1.1.0 → 1.1.0\n")
+    await writeFile(join(root, "package.json"), PACKAGE)
     const unknown = await hamur(["upgrade", root, "--to", "9.9.9"], { env: env() })
     expect(unknown.code).toBe(1)
     expect(unknown.stderr).toBe(`${failureText("HAMUR_E0117", 'hamur has no version "9.9.9"')}\n`)
@@ -1804,7 +1803,7 @@ describe("hamur upgrade", () => {
     expect(result.code, result.stderr).toBe(0)
     expect(requests).toEqual(["/hamur", "/@hamur%2Fadapter-react"])
     expect(await Bun.file(join(root, "package.json")).text()).toBe(
-      upgraded("1.2.0").replace('"hamur": "^1.2.0",', '"@hamur/react": "^0.3.0",\n    "hamur": "^1.2.0",'),
+      upgraded("1.2.0").replace('"hamur": "1.2.0",', '"@hamur/react": "^0.3.0",\n    "hamur": "1.2.0",'),
     )
   })
 
@@ -1857,7 +1856,7 @@ describe("hamur upgrade", () => {
       'peerDependencies "hamur" is left as it is; check it\noverrides "hamur" is left as it is; check it\n',
     )
     expect(await Bun.file(join(root, "package.json")).text()).toBe(
-      '{\n  "optionalDependencies": { "hamur": "^1.2.0" },\n  "peerDependencies": { "hamur": "^1.1.0" },\n  "overrides": { "hamur": "1.1.0" }\n}\n',
+      '{\n  "optionalDependencies": { "hamur": "1.2.0" },\n  "peerDependencies": { "hamur": "^1.1.0" },\n  "overrides": { "hamur": "1.1.0" }\n}\n',
     )
   })
 
@@ -1882,7 +1881,7 @@ describe("hamur upgrade", () => {
   })
 })
 
-describe("hamur upgrade with a version of each package's own", () => {
+describe("hamur upgrade with one version for every package", () => {
   type Versions = Record<string, { hamur?: string; peers?: Record<string, string>; deprecated?: string }>
   const changelog = pkg.hamur.docsURL + "/changelog"
   let world: Record<string, Versions> = {}
@@ -1953,23 +1952,23 @@ describe("hamur upgrade with a version of each package's own", () => {
 
   const app = { hamur: "^0.0.9", "@hamur/adapter-react": "^0.0.4", "@hamur/auth": "^0.0.9" }
 
-  test("a patch of hamur moves each package to its newest version that accepts it, with no --major", async () => {
+  test("a patch of hamur moves each package to the target, or its newest version that accepts it, with no --major", async () => {
     world = standard()
     const result = await upgrade(app, ["--to", "0.0.10"])
     expect(result.code, result.stderr).toBe(0)
-    expect(result.after).toEqual({ hamur: "^0.0.10", "@hamur/adapter-react": "^0.0.5", "@hamur/auth": "^0.0.10" })
+    expect(result.after).toEqual({ hamur: "0.0.10", "@hamur/adapter-react": "0.0.5", "@hamur/auth": "0.0.10" })
     expect(result.stdout).toStartWith(
       "hamur 0.0.9 → 0.0.10\n@hamur/adapter-react 0.0.4 → 0.0.5\n@hamur/auth 0.0.9 → 0.0.10\n",
     )
   })
 
-  test("a package whose newest version still accepts the target keeps its range and prints no line", async () => {
+  test("a package whose newest version still accepts the target is written exact", async () => {
     world = standard()
     world["@hamur/adapter-react"] = { "0.0.4": { hamur: ">=0.0.4 <0.1.0" } }
     const result = await upgrade(app, ["--to", "0.0.10"])
     expect(result.code, result.stderr).toBe(0)
-    expect(result.after["@hamur/adapter-react"]).toBe("^0.0.4")
-    expect(result.stdout).not.toContain("@hamur/adapter-react")
+    expect(result.after["@hamur/adapter-react"]).toBe("0.0.4")
+    expect(result.stdout).toContain("@hamur/adapter-react ^0.0.4 → 0.0.4\n")
   })
 
   test("a new minor below 1.0 needs --major, and with it every package moves", async () => {
@@ -1985,7 +1984,7 @@ describe("hamur upgrade with a version of each package's own", () => {
     expect(refused.unchanged).toBe(true)
     const moved = await upgrade(app, ["--to", "0.1.0", "--major"])
     expect(moved.code, moved.stderr).toBe(0)
-    expect(moved.after).toEqual({ hamur: "^0.1.0", "@hamur/adapter-react": "^0.0.6", "@hamur/auth": "^0.1.0" })
+    expect(moved.after).toEqual({ hamur: "0.1.0", "@hamur/adapter-react": "0.0.6", "@hamur/auth": "0.1.0" })
   })
 
   test("a deprecated version and a prerelease are passed over", async () => {
@@ -1994,7 +1993,7 @@ describe("hamur upgrade with a version of each package's own", () => {
     world["@hamur/adapter-react"]!["0.0.8-rc.1"] = { hamur: ">=0.0.10 <0.1.0" }
     const result = await upgrade(app, ["--to", "0.0.10"])
     expect(result.code, result.stderr).toBe(0)
-    expect(result.after["@hamur/adapter-react"]).toBe("^0.0.5")
+    expect(result.after["@hamur/adapter-react"]).toBe("0.0.5")
   })
 
   test("no version that accepts the target exits 1 and changes nothing", async () => {
@@ -2046,6 +2045,63 @@ describe("hamur upgrade with a version of each package's own", () => {
     expect(breaking.unchanged).toBe(true)
   })
 
+  test("every package of the target moves to it exactly, and the lines name each move", async () => {
+    world = {
+      hamur: { "0.0.9": {}, "0.1.0": {} },
+      "@hamur/adapter-react": exact(["0.0.7", "0.1.0"]),
+      "@hamur/auth": exact(["0.0.9", "0.1.0"]),
+    }
+    const result = await upgrade({ hamur: "^0.0.9", "@hamur/adapter-react": "^0.0.7", "@hamur/auth": "^0.0.9" }, [
+      "--major",
+    ])
+    expect(result.code, result.stderr).toBe(0)
+    expect(result.after).toEqual({ hamur: "0.1.0", "@hamur/adapter-react": "0.1.0", "@hamur/auth": "0.1.0" })
+    expect(result.stdout).toStartWith(
+      "hamur 0.0.9 → 0.1.0\n@hamur/adapter-react 0.0.7 → 0.1.0\n@hamur/auth 0.0.9 → 0.1.0\n",
+    )
+  })
+
+  test("a range of the target's own version is rewritten exact, and the same app again is already on it", async () => {
+    world = { hamur: { "0.1.0": {} }, "@hamur/adapter-react": exact(["0.1.0"]) }
+    const first = await upgrade({ hamur: "^0.1.0", "@hamur/adapter-react": "^0.1.0" })
+    expect(first.code, first.stderr).toBe(0)
+    expect(first.after).toEqual({ hamur: "0.1.0", "@hamur/adapter-react": "0.1.0" })
+    expect(first.stdout).toStartWith("hamur ^0.1.0 → 0.1.0\n@hamur/adapter-react ^0.1.0 → 0.1.0\n")
+    const again = await upgrade({ hamur: "0.1.0", "@hamur/adapter-react": "0.1.0" })
+    expect(again.stdout).toBe("Already on hamur 0.1.0\n")
+    expect(again.unchanged).toBe(true)
+  })
+
+  test("--to 0.0.9 --major picks a package published before the target's own version", async () => {
+    world = {
+      hamur: { "0.0.9": {}, "0.1.0": {} },
+      "@hamur/adapter-react": { "0.0.7": { hamur: ">=0.0.8 <0.1.0" }, "0.1.0": { hamur: "0.1.0" } },
+    }
+    const result = await upgrade({ hamur: "^0.1.0", "@hamur/adapter-react": "^0.1.0" }, ["--to", "0.0.9", "--major"])
+    expect(result.code, result.stderr).toBe(0)
+    expect(result.after).toEqual({ hamur: "0.0.9", "@hamur/adapter-react": "0.0.7" })
+  })
+
+  test("a deprecated version of the target falls back to the newest version that accepts it", async () => {
+    world = {
+      hamur: { "0.0.9": {}, "0.1.0": {} },
+      "@hamur/adapter-react": {
+        "0.0.7": { hamur: ">=0.0.8 <0.2.0" },
+        "0.1.0": { hamur: "0.1.0", deprecated: "broken" },
+      },
+    }
+    const result = await upgrade({ hamur: "^0.0.9", "@hamur/adapter-react": "^0.0.7" }, ["--major"])
+    expect(result.code, result.stderr).toBe(0)
+    expect(result.after).toEqual({ hamur: "0.1.0", "@hamur/adapter-react": "0.0.7" })
+  })
+
+  test("create-hamur moves with the rest", async () => {
+    world = { hamur: { "0.1.0": {} }, "create-hamur": exact(["0.1.0"]) }
+    const result = await upgrade({ hamur: "^0.1.0", "create-hamur": "^0.1.0" })
+    expect(result.code, result.stderr).toBe(0)
+    expect(result.after).toEqual({ hamur: "0.1.0", "create-hamur": "0.1.0" })
+  })
+
   test("--dry-run prints the diff and changes nothing", async () => {
     world = standard()
     const root = await mkdtemp(join(tmpdir(), "hamur-upgrade-own-"))
@@ -2067,9 +2123,9 @@ describe("hamur upgrade with a version of each package's own", () => {
         '-    "hamur": "^0.0.9",',
         '-    "@hamur/adapter-react": "^0.0.4",',
         '-    "@hamur/auth": "^0.0.9"',
-        '+    "hamur": "^0.0.10",',
-        '+    "@hamur/adapter-react": "^0.0.5",',
-        '+    "@hamur/auth": "^0.0.10"',
+        '+    "hamur": "0.0.10",',
+        '+    "@hamur/adapter-react": "0.0.5",',
+        '+    "@hamur/auth": "0.0.10"',
         "   }",
         " }",
         "would change hamur 0.0.9 → 0.0.10",
@@ -2208,7 +2264,7 @@ test("hamur info prints a listed @hamur/* package out of step with hamur under W
 
 describe("hamur module add and hamur module search", () => {
   const dirs: string[] = []
-  const core = pkg.hamur.templateVersions["@hamur/i18n"].slice(1)
+  const core = pkg.hamur.templateVersions["@hamur/i18n"]
   let fakes: string
   let logs = 0
   let registry: ReturnType<typeof Bun.serve> | undefined
@@ -2217,7 +2273,7 @@ describe("hamur module add and hamur module search", () => {
   beforeAll(async () => {
     fakes = await mkdtemp(join(tmpdir(), "hamur-fake-pm-"))
     const script =
-      '#!/bin/sh\necho "$(pwd -P) $*" >> "$FAKE_LOG"\nawk \'{ print } /"dependencies": [{]/ { print "    \\"@hamur/i18n\\": \\"^' +
+      '#!/bin/sh\necho "$(pwd -P) $*" >> "$FAKE_LOG"\nawk \'{ print } /"dependencies": [{]/ { print "    \\"@hamur/i18n\\": \\"' +
       core +
       '\\"," }\' package.json > package.json.tmp && mv package.json.tmp package.json\nexit "${FAKE_EXIT:-0}"\n'
     await writeFile(join(fakes, "bun"), script, { mode: 0o755 })
@@ -2277,7 +2333,7 @@ describe("hamur module add and hamur module search", () => {
     expect(result.stdout).toContain('+import i18n from "@hamur/i18n"\n')
     expect(result.stdout).toContain('+export default defineConfig({ framework: "react", modules: [devtools, i18n] })\n')
     expect(result.stdout).toContain("--- package.json\n+++ package.json\n")
-    expect(result.stdout).toContain('+    "@hamur/i18n": "^' + core + '",\n')
+    expect(result.stdout).toContain('+    "@hamur/i18n": "' + core + '",\n')
     expect(await read(dir, "hamur.config.ts")).toBe(config)
     expect(await read(dir, "package.json")).toBe(manifest)
     expect(await Bun.file(log).exists()).toBe(false)
@@ -2293,7 +2349,7 @@ describe("hamur module add and hamur module search", () => {
     const listed =
       'import devtools from "@hamur/devtools"\nimport i18n from "@hamur/i18n"\nimport seo from "@hamur/seo"\n\nexport default defineConfig({ framework: "react", modules: [devtools, i18n, seo] })\n'
     expect(await read(dir, "hamur.config.ts")).toContain(listed)
-    expect(await read(dir, "package.json")).toContain('"@hamur/i18n": "^' + core + '"')
+    expect(await read(dir, "package.json")).toContain('"@hamur/i18n": "' + core + '"')
     const again = await hamur(["module", "add", "i18n", "@hamur/seo", "--no-install"], { cwd: dir, env: env() })
     expect(again.code, again.stderr).toBe(0)
     expect(again.stdout).toBe("@hamur/i18n is already in modules\n@hamur/seo is already in modules\n")
