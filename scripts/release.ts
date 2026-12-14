@@ -678,14 +678,25 @@ export async function declarations(root: string, pkgDir: string, outdir: string,
   }
 }
 
-/** The text modules are published as source, which a checker reads in place of a declaration for each code. */
+const TEXT_REFERENCE = /from\s*"(\.[^"]*\/diagnostics\/[\w-]+\/HAMUR_[EW]\d{4})(?:\.ts)?"/g
+
+/** The text modules are published as source, which a checker reads in place of a declaration for each code; a declaration that another one names stays. */
 function dropTextDeclarations(outdir: string): void {
-  const base = join(outdir, "types/src/shared/diagnostics")
+  const types = join(outdir, "types")
+  const base = join(types, "src/shared/diagnostics")
   if (!existsSync(base)) return
+  const named = new Set<string>()
+  for (const name of readdirSync(types, { recursive: true }) as string[]) {
+    if (!name.endsWith(".d.ts")) continue
+    const file = join(types, name)
+    for (const match of readFileSync(file, "utf8").matchAll(TEXT_REFERENCE))
+      named.add(resolve(dirname(file), `${match[1]}.d.ts`))
+  }
   for (const entry of readdirSync(base, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue
     const folder = join(base, entry.name)
-    for (const file of readdirSync(folder)) if (TEXT_DECLARATION.test(file)) rmSync(join(folder, file))
+    for (const file of readdirSync(folder))
+      if (TEXT_DECLARATION.test(file) && !named.has(join(folder, file))) rmSync(join(folder, file))
     if (!readdirSync(folder).length) rmSync(folder, { recursive: true })
   }
 }

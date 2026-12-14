@@ -125,7 +125,9 @@ test("the text modules of a code are exported as patterns that read source, with
   for (const [key, value] of patterns) {
     const block = key.slice("./diagnostics/".length, -"/*".length)
     const folder = join(dir, "src/shared/diagnostics", block)
-    const codes = readdirSync(folder).map((file) => basename(file, ".ts"))
+    const codes = readdirSync(folder)
+      .map((file) => basename(file, ".ts"))
+      .sort()
     expect(codes.length, key).toBeGreaterThan(0)
     expect(value, key).toEqual({
       types: `./src/shared/diagnostics/${block}/*.ts`,
@@ -135,20 +137,23 @@ test("the text modules of a code are exported as patterns that read source, with
       default: `./src/shared/diagnostics/${block}/*.ts`,
     })
     expect(Object.keys(await import(join(dir, value.node!))).sort(), key).toEqual(codes)
-    expect(existsSync(join(dir, "dist/types/src/shared/diagnostics", block)), key).toBe(false)
   }
   expect(readdirSync(join(dir, "dist/diagnostics")).length).toBe(patterns.length)
   expect(existsSync(join(dir, "dist/src/shared/diagnostics/server/HAMUR_E2004.js"))).toBe(false)
 })
 
-test("a published declaration names no text module of a code", () => {
+test("a text module that a published declaration names has its declaration", () => {
   const dir = publishDirs.find((path) => basename(path) === "hamur")!
   const types = join(dir, "dist/types")
-  const named = (readdirSync(types, { recursive: true }) as string[]).filter(
-    (name) =>
-      name.endsWith(".d.ts") && /diagnostics\/[\w-]+\/HAMUR_[EW]\d{4}/.test(readFileSync(join(types, name), "utf8")),
-  )
-  expect(named).toEqual([])
+  const missing: string[] = []
+  for (const name of readdirSync(types, { recursive: true }) as string[]) {
+    if (!name.endsWith(".d.ts")) continue
+    const text = readFileSync(join(types, name), "utf8")
+    for (const [, path] of text.matchAll(/from "(\.[^"]*\/diagnostics\/[\w-]+\/HAMUR_[EW]\d{4})(?:\.ts)?"/g)) {
+      if (!existsSync(resolve(types, dirname(name), `${path}.d.ts`))) missing.push(`${name} ${path}`)
+    }
+  }
+  expect(missing).toEqual([])
 })
 
 test("every relative import of a published source file names a file the package holds", () => {
@@ -460,7 +465,7 @@ test("every export of every published package has its declaration file", () => {
   for (const dir of publishDirs) {
     const exportsMap = manifest(basename(dir)).exports as Record<string, string | { types?: string }>
     for (const [key, value] of Object.entries(exportsMap)) {
-      const types = typeof value === "string" ? undefined : value.types
+      const types = typeof value === "string" || key.endsWith("/*") ? undefined : value.types
       if (types) expect(existsSync(join(dir, types)), `${basename(dir)} ${key}`).toBe(true)
     }
   }
