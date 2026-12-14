@@ -46,6 +46,7 @@ test("no registration within the wait rejects with the service worker message", 
 
 test("without navigator.serviceWorker it rejects at once with the same message", async () => {
   await expect(subscribeWith(undefined, KEY)).rejects.toThrow(NO_WORKER)
+  await expect(subscribeWith(undefined, KEY)).rejects.toMatchObject({ code: "HAMUR_E6207" })
   await expect(subscribePush(KEY)).rejects.toThrow(NO_WORKER)
 })
 

@@ -1,6 +1,9 @@
 import { DiagnosticError, fromBase64Url, privateAddress, toBase64Url } from "hamur/server/internal"
 import { encryptPayload, importPublicKey, MAX_PAYLOAD } from "./encrypt.ts"
 import { vapidAuthorization } from "./vapid.ts"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E6209 } from "hamur/diagnostics/pwa/HAMUR_E6209"
+import { HAMUR_E6210 } from "hamur/diagnostics/pwa/HAMUR_E6210"
 
 type Urgency = "very-low" | "low" | "normal" | "high"
 
@@ -35,7 +38,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const bytesOf = (value: unknown) => (typeof value === "string" ? fromBase64Url(value) : undefined)
 
 function fail(message: string): never {
-  throw new TypeError(`sendPush: ${message}`)
+  throw new DiagnosticError("HAMUR_E6208", `sendPush: ${message}`)
 }
 
 function subjectOf(subject: unknown): string {
@@ -107,9 +110,7 @@ export async function sendPush(
     fail(`payload must be a string, a Uint8Array or null (got ${typeOf(payload)})`)
   const plaintext = typeof payload === "string" ? encoder.encode(payload) : payload
   if (plaintext && plaintext.length > MAX_PAYLOAD)
-    throw new RangeError(
-      `sendPush: the payload is ${plaintext.length} bytes; a push message holds at most ${MAX_PAYLOAD}`,
-    )
+    throw new DiagnosticError(HAMUR_E6209, { bytes: plaintext.length, max: MAX_PAYLOAD })
 
   let authorization: string
   try {
@@ -138,8 +139,7 @@ export async function sendPush(
       ...(body ? { body } : {}),
     })
   } catch (error) {
-    if ((error as Error)?.name === "TimeoutError")
-      throw new Error(`sendPush: the push service did not answer within ${timeout} ms`)
+    if ((error as Error)?.name === "TimeoutError") throw new DiagnosticError(HAMUR_E6210, { timeout })
     throw error
   }
   await response.body?.cancel().catch(() => undefined)

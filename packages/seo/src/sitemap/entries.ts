@@ -1,5 +1,7 @@
 import type { SitemapEntry } from "../types.ts"
 import { resolveUrl, type SitemapUrl } from "./xml.ts"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E6418 } from "hamur/diagnostics/seo/HAMUR_E6418"
 
 export interface SourceContext {
   origin: string
@@ -31,7 +33,7 @@ export function readCount(path: string, answer: unknown): number {
     !Number.isInteger(answer.total) ||
     answer.total < 0
   ) {
-    throw new Error(`sitemap source ${path} answered a value that is not an array of entries`)
+    throw new DiagnosticError(HAMUR_E6418, { path })
   }
   return answer.total
 }
@@ -42,7 +44,7 @@ export function readRows(path: string, answer: unknown, limit: number): unknown[
 }
 
 export function readSource(path: string, answer: unknown, { origin, baseURL, warn }: SourceContext): SitemapUrl[] {
-  const bad = () => new Error(`sitemap source ${path} answered a value that is not an array of entries`)
+  const bad = () => new DiagnosticError(HAMUR_E6418, { path })
   if (!Array.isArray(answer)) throw bad()
   const said = new Set<string>()
   const siteOrigin = new URL(origin).origin

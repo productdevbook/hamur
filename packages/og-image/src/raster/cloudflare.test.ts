@@ -38,6 +38,12 @@ test("a failed screenshot or an answer that is no PNG fails the request, so noth
       env: { BROWSER: { quickAction: async () => new Response("quota", { status: 429 }) } },
     }),
   ).rejects.toThrow("og-image: /blog/a: Browser Rendering answered 429")
+  await expect(
+    failing(JOB, {
+      origin: "https://example.com",
+      env: { BROWSER: { quickAction: async () => new Response("quota", { status: 429 }) } },
+    }),
+  ).rejects.toMatchObject({ code: "HAMUR_E6118" })
   for (const answer of [
     new Response("<html>quota</html>", { headers: { "content-type": "text/html" } }),
     new Response("GIF89a", { headers: { "content-type": "image/png" } }),
@@ -53,6 +59,12 @@ test("a failed screenshot or an answer that is no PNG fails the request, so noth
       env: { BROWSER: { quickAction: async () => new Response(PNG, { headers: { "content-type": "image/jpeg" } }) } },
     }),
   ).rejects.toThrow("og-image: /blog/a: Browser Rendering answered image/jpeg, not a PNG")
+  await expect(
+    failing(JOB, {
+      origin: "https://example.com",
+      env: { BROWSER: { quickAction: async () => new Response(PNG, { headers: { "content-type": "image/jpeg" } }) } },
+    }),
+  ).rejects.toMatchObject({ code: "HAMUR_E6119" })
   const stuck = cloudflareRaster("BROWSER", { timeout: 10, warn: () => {} })
   await expect(
     stuck(JOB, { origin: "https://example.com", env: { BROWSER: { quickAction: () => new Promise(() => {}) } } }),
