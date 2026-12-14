@@ -166,7 +166,7 @@ Return a `Response` to end the request early:
 - The step does not call `next()`.
 - The request goes on as a request for the target, which runs its access rules, static files, origin check, `rewrite` and `proxy` rules, the request steps not entered yet, and then its handler route or page. The answer keeps the headers the step set on `event.response`.
 - A thrown `rewrite()` does the same.
-- A target must be an app path; an external one throws `TypeError: rewrite target must be an app path; use a proxy rule for https://example.com/x`.
+- A target must be an app path; an external one throws `HAMUR_E2476 rewrite target must be an app path; use a proxy rule for https://example.com/x`.
 - A request that is rewritten to a path it already visited, or a sixth time, answers 508 `Rewrite loop: /a → /b → /a`.
 - The browser sees such a rewrite only as the document it got: hydration renders the target and `useRoute().mask` is the address.
 - A mapping the browser must apply to its own navigations belongs in a `rewrite` rule or the reroute file, see [Rewrites](/route-rules#rewrites).

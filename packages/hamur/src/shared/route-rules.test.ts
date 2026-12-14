@@ -1218,3 +1218,12 @@ test("a narrower swr, cache or cache: false drops a broader isr, in a plain key 
   expect(ruleCache(ruleOf(rules, "/news"))).toEqual({ swr: true, maxAge: 60 })
   expect(createRouteRules(rules).variants("/account/x").map(ruleCache)).toEqual([undefined])
 })
+
+test("a routeRules key with a wrong method and a pattern the router cannot read throw a coded error", () => {
+  expect(() => createRouteRules({ "get /a": {} })).toThrow(
+    /^HAMUR_E2470 routeRules key "get \/a": the method is upper case, one of GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, then one space/,
+  )
+  expect(() => createRouteRules({ "blog/**": {} })).toThrow(
+    /^HAMUR_E2471 Route rule pattern "blog\/\*\*" must start with "\/"/,
+  )
+})

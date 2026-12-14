@@ -371,6 +371,29 @@ import { HAMUR_E2456 } from "./server/HAMUR_E2456.ts"
 import { HAMUR_E2457 } from "./server/HAMUR_E2457.ts"
 import { HAMUR_E2458 } from "./server/HAMUR_E2458.ts"
 import { HAMUR_E2459 } from "./server/HAMUR_E2459.ts"
+import { HAMUR_E2460 } from "./server/HAMUR_E2460.ts"
+import { HAMUR_E2461 } from "./server/HAMUR_E2461.ts"
+import { HAMUR_E2462 } from "./server/HAMUR_E2462.ts"
+import { HAMUR_E2463 } from "./server/HAMUR_E2463.ts"
+import { HAMUR_E2464 } from "./server/HAMUR_E2464.ts"
+import { HAMUR_E2465 } from "./server/HAMUR_E2465.ts"
+import { HAMUR_E2466 } from "./server/HAMUR_E2466.ts"
+import { HAMUR_E2467 } from "./server/HAMUR_E2467.ts"
+import { HAMUR_E2468 } from "./server/HAMUR_E2468.ts"
+import { HAMUR_E2469 } from "./server/HAMUR_E2469.ts"
+import { HAMUR_E2470 } from "./server/HAMUR_E2470.ts"
+import { HAMUR_E2471 } from "./server/HAMUR_E2471.ts"
+import { HAMUR_E2472 } from "./server/HAMUR_E2472.ts"
+import { HAMUR_E2473 } from "./server/HAMUR_E2473.ts"
+import { HAMUR_E2474 } from "./server/HAMUR_E2474.ts"
+import { HAMUR_E2475 } from "./server/HAMUR_E2475.ts"
+import { HAMUR_E2476 } from "./server/HAMUR_E2476.ts"
+import { HAMUR_E2477 } from "./server/HAMUR_E2477.ts"
+import { HAMUR_E2478 } from "./server/HAMUR_E2478.ts"
+import { HAMUR_E2479 } from "./server/HAMUR_E2479.ts"
+import { HAMUR_E2480 } from "./server/HAMUR_E2480.ts"
+import { HAMUR_E2481 } from "./server/HAMUR_E2481.ts"
+import { HAMUR_E2482 } from "./server/HAMUR_E2482.ts"
 
 export {
   HAMUR_E2004,
@@ -745,6 +768,29 @@ export {
   HAMUR_E2457,
   HAMUR_E2458,
   HAMUR_E2459,
+  HAMUR_E2460,
+  HAMUR_E2461,
+  HAMUR_E2462,
+  HAMUR_E2463,
+  HAMUR_E2464,
+  HAMUR_E2465,
+  HAMUR_E2466,
+  HAMUR_E2467,
+  HAMUR_E2468,
+  HAMUR_E2469,
+  HAMUR_E2470,
+  HAMUR_E2471,
+  HAMUR_E2472,
+  HAMUR_E2473,
+  HAMUR_E2474,
+  HAMUR_E2475,
+  HAMUR_E2476,
+  HAMUR_E2477,
+  HAMUR_E2478,
+  HAMUR_E2479,
+  HAMUR_E2480,
+  HAMUR_E2481,
+  HAMUR_E2482,
 }
 
 export const DIAGNOSTICS = {
@@ -3664,8 +3710,158 @@ export const DIAGNOSTICS = {
     fix: "Use another tag, and call the revalidation the message names to reach this one.",
   },
   HAMUR_E2459: {
-    title: "A route rule target reads an env value that is not a URL",
+    title: "An entity is given twice to the authorizer",
     message: HAMUR_E2459,
+    cause: "The entities given to the authorizer list one entity uid more than once.",
+    fix: "Give each entity once.",
+  },
+  HAMUR_E2460: {
+    title: "A policy template has no value for a slot",
+    message: HAMUR_E2460,
+    cause:
+      "A policy template that still has a `?principal` or `?resource` slot was evaluated or compiled to a condition, and no value was linked to the slot.",
+    fix: "Link every slot of the template to an entity before it is used.",
+  },
+  HAMUR_E2461: {
+    title: "A value of a policy is not a Cedar value",
+    message: HAMUR_E2461,
+    cause:
+      "The context or an entity attribute given to the authorizer holds a value Cedar has no type for, such as a function, a symbol, a number that is not a bigint or `undefined`.",
+    fix: "Give the authorizer booleans, bigints, strings, entity references, sets, records, decimals, IP addresses, dates or durations.",
+  },
+  HAMUR_E2462: {
+    title: "The logger is given a level it does not know",
+    message: HAMUR_E2462,
+    cause:
+      "`createLogger` or `setLevel` was given a level that is not `trace`, `debug`, `info`, `warn`, `error`, `fatal` or `silent`.",
+    fix: "Use one of the levels the logger lists.",
+  },
+  HAMUR_E2463: {
+    title: "A cookie with a __Host- or __Secure- prefix breaks the prefix rules",
+    message: HAMUR_E2463,
+    cause:
+      "A cookie whose name starts with `__Host-` or `__Secure-` is written without the attributes its prefix requires, so a browser would drop it.",
+    fix: "Write a `__Host-` cookie with `secure`, path `/` and no `domain`, and a `__Secure-` cookie with `secure`.",
+  },
+  HAMUR_E2464: {
+    title: "A cookie name is not valid",
+    message: HAMUR_E2464,
+    cause: "The name given to `setCookie` or `useCookie` has a character a cookie name cannot hold.",
+    fix: "Use a name of letters, digits and the symbols RFC 6265 allows in a token.",
+  },
+  HAMUR_E2465: {
+    title: "A cookie option is not valid",
+    message: HAMUR_E2465,
+    cause:
+      "`maxAge` is not a finite number, `domain` or `path` has a character a cookie attribute cannot hold, or `sameSite` is not `lax`, `strict` or `none`.",
+    fix: "Give the option a value the message names as valid.",
+  },
+  HAMUR_E2466: {
+    title: "The expires date of a cookie is not valid",
+    message: HAMUR_E2466,
+    cause: "The `expires` option is a `Date` that holds no time.",
+    fix: "Pass a valid `Date`, or use `maxAge`.",
+  },
+  HAMUR_E2467: {
+    title: "A function inlined into a page script has no source",
+    message: HAMUR_E2467,
+    cause: "A function given to run before hydration is bound or native, so it has no source text to put in the page.",
+    fix: "Pass a function written in place.",
+  },
+  HAMUR_E2468: {
+    title: "A function inlined into a page script reads its closure",
+    message: HAMUR_E2468,
+    cause:
+      "A function given to run before hydration reads a variable of the scope it was written in, and the page script has nothing but the page's globals.",
+    fix: "Read only the function's own parameters and the page's globals.",
+  },
+  HAMUR_E2469: {
+    title: "app/reroute.ts returns a URL outside the app",
+    message: HAMUR_E2469,
+    cause:
+      "The `input` or `output` function of `app/reroute.ts` returned a URL of another origin, or one outside `app.baseURL`.",
+    fix: "Return a path of the app, or a URL on its origin below `app.baseURL`.",
+  },
+  HAMUR_E2470: {
+    title: "A routeRules key starts with a method written wrongly",
+    message: HAMUR_E2470,
+    cause: "A key of `routeRules` starts with a method that is not one upper-case HTTP method followed by one space.",
+    fix: "Write the key as `GET /path`, with one of the methods the message lists.",
+  },
+  HAMUR_E2471: {
+    title: "A route rule pattern is not valid",
+    message: HAMUR_E2471,
+    cause:
+      "A pattern of `routeRules`, or one a module or the build was given, has a segment the router cannot read; the message says which.",
+    fix: "Change the pattern as the message says.",
+  },
+  HAMUR_E2472: {
+    title: "HAMUR_SITE_URL is not an origin",
+    message: HAMUR_E2472,
+    cause: "The `HAMUR_SITE_URL` environment variable holds something that is not an `http:` or `https:` origin.",
+    fix: "Set it to an origin such as `https://example.com`.",
+  },
+  HAMUR_E2473: {
+    title: "A response status code is not valid",
+    message: HAMUR_E2473,
+    cause: "`setResponseStatus` or a response was given a status that is not an integer from 200 to 599.",
+    fix: "Use a status from 200 to 599.",
+  },
+  HAMUR_E2474: {
+    title: "A response status text holds a control character",
+    message: HAMUR_E2474,
+    cause: "The status text given to `setResponseStatus` has a carriage return, a line feed or a NUL.",
+    fix: "Remove the control characters.",
+  },
+  HAMUR_E2475: {
+    title: "A redirect target has a scheme that is not http or https",
+    message: HAMUR_E2475,
+    cause:
+      "A redirect, from `redirect()` or a `redirect` route rule, names a target with a scheme other than `http:` or `https:`.",
+    fix: "Redirect to a path or an `http:` or `https:` URL.",
+  },
+  HAMUR_E2476: {
+    title: "A rewrite target is not a path of the app",
+    message: HAMUR_E2476,
+    cause: "A `rewrite` route rule names a target that is a URL or starts with `//`, not a path of the app.",
+    fix: "Rewrite to a path of the app, or use a `proxy` rule for another host.",
+  },
+  HAMUR_E2477: {
+    title: "defineStorageDriver is given no driver",
+    message: HAMUR_E2477,
+    cause: "`defineStorageDriver` was called without `driver`, or with an empty or non-string one.",
+    fix: "Give `driver` a package specifier or a path to the driver's file.",
+  },
+  HAMUR_E2478: {
+    title: "defineStorageDriver is given no presets",
+    message: HAMUR_E2478,
+    cause:
+      "`defineStorageDriver` was called without `presets`, with an empty list, or with an entry that is not a string.",
+    fix: "List the presets the driver runs on.",
+  },
+  HAMUR_E2479: {
+    title: "A payload type name is not valid",
+    message: HAMUR_E2479,
+    cause:
+      "A name given to `definePayloadReducer` or `definePayloadReviver`, or a key of `app/transport.ts`, is not an identifier.",
+    fix: "Use a name of letters, digits, `_` and `$` that does not start with a digit.",
+  },
+  HAMUR_E2480: {
+    title: "A transport entry has no encode and decode",
+    message: HAMUR_E2480,
+    cause: "An entry of `app/transport.ts` lacks `encode` or `decode`, or one of them is not a function.",
+    fix: "Give the entry both functions.",
+  },
+  HAMUR_E2481: {
+    title: "A value cannot be serialized",
+    message: HAMUR_E2481,
+    cause:
+      "A value in a payload, an action argument or a server function result is a function, a symbol, a Promise or a class instance that no payload type reduces.",
+    fix: "Return plain data, or add a payload type for the value in `app/transport.ts`.",
+  },
+  HAMUR_E2482: {
+    title: "A route rule target reads an env value that is not a URL",
+    message: HAMUR_E2482,
     cause:
       'A `redirect` or `proxy` target starts with `env("NAME")`, and the value of that entry is unset, not a string, not an absolute `http:` or `https:` URL, or has a query or a fragment. The message never shows the value.',
     fix: "Set the variable to a URL such as `https://docs.example.com`, or give the entry a `default` in `app/env.ts`.",

@@ -2,7 +2,7 @@ import { defineConfig } from "hamur"
 
 export default defineConfig({
   framework: "react",
-  experimental: { islands: true },
+  islands: true,
   app: { htmlLimitedBots: /facebookexternalhit|Slackbot|Twitterbot/i, streamTimeout: 5000 },
   routeRules: {
     "/report/**": { stream: false },

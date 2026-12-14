@@ -1238,7 +1238,7 @@ function deleteChunkedCookie(event: HamurEvent, name: string, options?: Omit<Coo
 
 @include samples/api/server-chunked-cookie.ts
 
-**Prefixes.** A name that starts with `__Host-` or `__Secure-` (matched without regard to case, as browsers do) is checked by name, since the browser enforces the same rules and drops a cookie that breaks them. `__Host-` needs `secure: true`, `path` `/` (or none) and no `domain`; `__Secure-` needs `secure: true`. Otherwise `setCookie`, `deleteCookie` and `useCookie` throw `TypeError: cookie "__Host-sid" needs secure, path "/" and no domain` or `TypeError: cookie "__Secure-x" needs secure`, with the name as given. The rule reads the options, not the request, so it is the same under `hamur dev` on `http://localhost`; browsers other than Safari accept a `Secure` cookie from `http://localhost`.
+**Prefixes.** A name that starts with `__Host-` or `__Secure-` (matched without regard to case, as browsers do) is checked by name, since the browser enforces the same rules and drops a cookie that breaks them. `__Host-` needs `secure: true`, `path` `/` (or none) and no `domain`; `__Secure-` needs `secure: true`. Otherwise `setCookie`, `deleteCookie` and `useCookie` throw `HAMUR_E2463 cookie "__Host-sid" needs secure, path "/" and no domain` or `HAMUR_E2463 cookie "__Secure-x" needs secure`, with the name as given. The rule reads the options, not the request, so it is the same under `hamur dev` on `http://localhost`; browsers other than Safari accept a `Secure` cookie from `http://localhost`.
 
 ### `createEventStream`, `EventStream`, `EventStreamOptions`, `EventPushOptions`, `EventStreamMessage`
 

@@ -2,6 +2,8 @@ import type { LikePart } from "./lexer.ts"
 import type { Expr, HeadScope, Policy, ScopeTarget } from "./parse.ts"
 import type { CedarType, ResolvedEntityType } from "./validate.ts"
 import { CedarSet, formatUid, kindOf, type EntityRef, type Value } from "./values.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2460 } from "../shared/diagnostics/server/HAMUR_E2460.ts"
 
 export type Comparison = "=" | "<" | "<=" | ">" | ">="
 
@@ -295,14 +297,14 @@ export function residual(policy: Policy, facts: Facts): Condition {
 
   const head = (scope: HeadScope): Condition => {
     const inside = (target: ScopeTarget) => {
-      if (target.kind === "slot") throw new Error(`the template has no value for ${target.name}`)
+      if (target.kind === "slot") throw new DiagnosticError(HAMUR_E2460, { name: target.name })
       return within({ type: target.type, id: target.id }, () => `resource in ${formatUid(target)}`)
     }
     switch (scope.kind) {
       case "any":
         return fixed(true)
       case "eq":
-        if (scope.entity.kind === "slot") throw new Error(`the template has no value for ${scope.entity.name}`)
+        if (scope.entity.kind === "slot") throw new DiagnosticError(HAMUR_E2460, { name: scope.entity.name })
         return scope.entity.type === resource.name ? { kind: "id", ids: [scope.entity.id] } : fixed(false)
       case "in":
         return inside(scope.entity)

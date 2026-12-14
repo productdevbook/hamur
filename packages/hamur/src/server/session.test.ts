@@ -20,6 +20,7 @@ import { memoryDriver } from "./storage/drivers/memory.ts"
 import { sendRedirect } from "./utils.ts"
 import { defineHandler } from "../runtime/function.ts"
 import type { LazyRoute } from "../app/routes.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 
 const password = "a-password-that-is-32-chars-long"
 const other = "another-password-of-32-characters"
@@ -2060,10 +2061,10 @@ describe("flash values", () => {
         const e = event()
         const session = await useSession(e, options)
         await expect(session.flash("save", (() => {}) as never)).rejects.toThrow(
-          new TypeError("Cannot serialize a function at flash.save"),
+          new DiagnosticError("HAMUR_E2481", "Cannot serialize a function at flash.save"),
         )
         await expect(session.flash("deep", { user: { save() {} } } as never)).rejects.toThrow(
-          new TypeError("Cannot serialize a function at flash.deep.user.save"),
+          new DiagnosticError("HAMUR_E2481", "Cannot serialize a function at flash.deep.user.save"),
         )
         expect(await session.consumeFlash("save")).toBeUndefined()
         await flushSessions(e)
@@ -2170,8 +2171,10 @@ describe("flash values", () => {
       () => undefined,
       (error: Error) => error,
     )
-    expect(failure).toBeInstanceOf(TypeError)
-    expect(failure!.message).toBe("Cannot serialize a function at session.data.save")
+    expect(failure).toBeInstanceOf(DiagnosticError)
+    expect(failure!.message).toBe(
+      new DiagnosticError("HAMUR_E2481", "Cannot serialize a function at session.data.save").message,
+    )
     expect(String(failure!.stack)).not.toContain(session.id)
     expect(await useStorage(STORE).getKeys()).toEqual([])
   })

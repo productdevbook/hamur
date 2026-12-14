@@ -1,4 +1,6 @@
 import { formatUid } from "../shared/authz.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2461 } from "../shared/diagnostics/server/HAMUR_E2461.ts"
 
 export interface EntityRef {
   readonly type: string
@@ -122,7 +124,7 @@ export function kindOf(value: Value): ValueKind {
     typeof (value as EntityRef).id === "string"
   )
     return "entity"
-  throw new TypeError(`${String(value)} is not a Cedar value`)
+  throw new DiagnosticError(HAMUR_E2461, { value: String(value) })
 }
 
 export { formatUid }

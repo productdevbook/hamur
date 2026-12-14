@@ -1,7 +1,7 @@
 import type { HamurContext } from "../build/context.ts"
 import { redirectEntries } from "../config/redirects.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2459 } from "../shared/diagnostics/server/HAMUR_E2459.ts"
+import { HAMUR_E2482 } from "../shared/diagnostics/server/HAMUR_E2482.ts"
 import { envTargetName, fillEnvTarget } from "../shared/env-ref.ts"
 import {
   hasConstraint,
@@ -74,7 +74,7 @@ export function buildTarget(hamur: HamurContext, key: string, kind: TargetKind, 
     to,
     (one) => values[one],
     (one, reason) =>
-      new DiagnosticError(HAMUR_E2459, { key: JSON.stringify(key), kind, name: JSON.stringify(one), reason }),
+      new DiagnosticError(HAMUR_E2482, { key: JSON.stringify(key), kind, name: JSON.stringify(one), reason }),
   )
 }
 

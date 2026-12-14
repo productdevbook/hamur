@@ -490,7 +490,7 @@ test("a redirect or proxy target that starts with env() reads the value app/env.
   }
 })
 
-test("an env() target whose value is not an absolute http(s) URL answers 500 with HAMUR_E2459 and never shows the value", async () => {
+test("an env() target whose value is not an absolute http(s) URL answers 500 with HAMUR_E2482 and never shows the value", async () => {
   const logged: string[] = []
   const handler = createAppHandler({
     routes,

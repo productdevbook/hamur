@@ -1,4 +1,8 @@
 import { markSettled, settledOf, type Settled } from "./deferred.ts"
+import { DiagnosticError } from "./diagnostic-link.ts"
+import { HAMUR_E2479 } from "./diagnostics/server/HAMUR_E2479.ts"
+import { HAMUR_E2480 } from "./diagnostics/server/HAMUR_E2480.ts"
+import { HAMUR_E2481 } from "./diagnostics/server/HAMUR_E2481.ts"
 
 type Segment = string | number | { entry: number } | { value: number } | { type: string }
 
@@ -68,7 +72,7 @@ let ambient: PayloadTypes | undefined
 
 export function assertPayloadTypeName(name: unknown): asserts name is string {
   if (typeof name !== "string" || !TYPE_NAME.test(name))
-    throw new TypeError(`payload type name ${JSON.stringify(name)} must match /^[A-Za-z_$][\\w$]*$/`)
+    throw new DiagnosticError(HAMUR_E2479, { name: JSON.stringify(name) })
 }
 
 export function isTransportType(name: string): boolean {
@@ -86,7 +90,7 @@ export function setTransport(sources: ReadonlyArray<readonly [file: string, tran
       const entry = entries![name]!
       if (files.has(name)) throw new Error(`transport "${name}" is defined in ${files.get(name)} and ${file}`)
       if (typeof entry?.encode !== "function" || typeof entry.decode !== "function")
-        throw new TypeError(`transport "${name}" in ${file} needs encode and decode functions`)
+        throw new DiagnosticError(HAMUR_E2480, { name, file })
       files.set(name, file)
       reducers.set(name, (value) => entry.encode(value))
       revivers.set(name, (data) => entry.decode(data))
@@ -286,7 +290,7 @@ function encodeTree(
 
   const where = () => formatPath(root, path.slice(0, depth))
   const fail = (what: string): never => {
-    throw new TypeError(`Cannot serialize ${what} at ${where()}`)
+    throw new DiagnosticError(HAMUR_E2481, { what, where: where() })
   }
 
   const encode = (v: unknown): unknown => {

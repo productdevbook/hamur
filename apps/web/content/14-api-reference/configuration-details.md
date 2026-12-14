@@ -600,19 +600,14 @@ Default: `[]`.
 
 ## Experiments and future defaults
 
-### `experimental.offlineRetry`
-
-Default: `false`.
-
-A navigation, prefetch or `useFetch` that failed on the network waits for `online` and tries again.
-
-### `experimental.islands`
+### `islands`
 
 Default: `false`.
 
 - `true` turns on island pages (`meta.hydrate: "islands"`), server islands (`app/server-islands/`) and `prerender: "shell"`.
 - See [Islands and streaming](/islands-and-streaming).
-- The object form `{ libraries }` fails at load: `experimental.islands.libraries moved to experimental.islandLibraries, and the islands of each library to app/islands/<library>/`.
+- The object form `{ libraries }` fails at load: `islands.libraries moved to experimental.islandLibraries, and the islands of each library to app/islands/<library>/`.
+- `experimental.islands` is the old name. It still loads, with the warning `HAMUR_W0262`, until the next minor release.
 
 ### `experimental.islandLibraries`
 
@@ -908,6 +903,12 @@ Default: `false`.
 - The default of `persistState` in `reloadApp`, so a reload Hamur starts (a chunk error, an app update, `usePwa().update()`) carries the app state over in `sessionStorage`: a `useState` value, a `Date` or a `Map` is back after the page has mounted.
 - Values reach plain `sessionStorage`, which is why it is off by default.
 - Reading the item back needs no key; see `reloadApp` in the app reference.
+
+### `app.offlineRetry`
+
+Default: `false`.
+
+A navigation, prefetch or `useFetch` that failed on the network waits for `online` and tries again. `experimental.offlineRetry` is the old name; it still loads, with the warning `HAMUR_W0262`, until the next minor release.
 
 ### `app.chunkErrors`
 

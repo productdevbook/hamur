@@ -11,6 +11,7 @@ import {
   appRuleNameProblems,
   configWarnings,
   isrCookieProblems,
+  moveExperimentalKeys,
   normalizePath,
   shellRuleProblems,
   stringModuleProblem,
@@ -778,10 +779,8 @@ test("each observability key names the bad value", () => {
 test("experimental is an object whose webmcp is a boolean; unknown keys warn with a hint", () => {
   expect(createDefaults(false).experimental).toEqual({
     webmcp: false,
-    offlineRetry: false,
     svelteAsync: false,
     reactCompiler: false,
-    islands: false,
     islandLibraries: [],
     runtimeBaseURL: false,
     mcp: false,
@@ -801,11 +800,9 @@ test("experimental is an object whose webmcp is a boolean; unknown keys warn wit
     `experimental.mcp must be a boolean (got "yes")`,
   ])
   expect(validateConfig({ experimental: { mcp: true } })).toEqual([])
-  expect(validateConfig({ experimental: { islands: "yes" } } as never)).toEqual([
-    `experimental.islands must be a boolean (got "yes")`,
-  ])
-  expect(validateConfig({ framework: "html", experimental: { islands: { libraries: ["react"] } } } as never)).toEqual([
-    "experimental.islands.libraries moved to experimental.islandLibraries, and the islands of each library to app/islands/<library>/",
+  expect(validateConfig({ islands: "yes" } as never)).toEqual([`islands must be a boolean (got "yes")`])
+  expect(validateConfig({ framework: "html", islands: { libraries: ["react"] } } as never)).toEqual([
+    "islands.libraries moved to experimental.islandLibraries, and the islands of each library to app/islands/<library>/",
   ])
   expect(
     validateConfig({
@@ -1683,7 +1680,7 @@ test('appId defaults to "hamur" and is lower-case letters, digits and "-", start
   ])
 })
 
-test('routeRules[...].prerender is true, false or "shell", and "shell" needs experimental.islands', () => {
+test('routeRules[...].prerender is true, false or "shell", and "shell" needs islands', () => {
   for (const prerender of [true, false, "shell"] as const)
     expect(validateConfig({ routeRules: { "/x": { prerender } } })).toEqual([])
   expect(validateConfig({ routeRules: { "/x": { prerender: "yes" } } } as never)).toEqual([
@@ -1697,8 +1694,8 @@ test('routeRules[...].prerender is true, false or "shell", and "shell" needs exp
   const react = { name: "react", shells: true }
   expect(shellRuleProblems(rules, true, react)).toEqual([])
   expect(shellRuleProblems(rules, false, react)).toEqual([
-    'routeRules["/product/**"].prerender: "shell" needs experimental.islands',
-    'routeRules["/list"].prerender: "shell" needs experimental.islands',
+    'routeRules["/product/**"].prerender: "shell" needs islands',
+    'routeRules["/list"].prerender: "shell" needs islands',
   ])
   expect(shellRuleProblems({ "/product": { prerender: "shell" } }, true, { name: "vue" })).toEqual([
     'routeRules["/product"].prerender: "shell" needs an adapter whose Await writes a held value as its fallback; vue does not, so its render would wait for the value',
@@ -2585,4 +2582,34 @@ test("build.sourcemap names what it was given in each of its five problems", () 
   expect(problems({ server: "none", serverSources: true })).toEqual([
     'build.sourcemap.serverSources is true but build.sourcemap.server is "none"',
   ])
+})
+
+test("moveExperimentalKeys moves a graduated key unless the new key is given, drops a removed key and warns once for each", () => {
+  const config = {
+    experimental: { islands: true, offlineRetry: true, mcp: true, gone: 1 },
+    app: { rootId: "a" },
+  } as never
+  expect(
+    moveExperimentalKeys(
+      config,
+      {} as never,
+      { islands: "islands", offlineRetry: "app.offlineRetry" },
+      {
+        gone: { version: "0.2", replacement: "use mcp" },
+      },
+    ),
+  ).toEqual([
+    diagnostic("HAMUR_W0262", "experimental.islands is now islands; rename it in hamur.config.ts"),
+    diagnostic("HAMUR_W0262", "experimental.offlineRetry is now app.offlineRetry; rename it in hamur.config.ts"),
+    diagnostic("HAMUR_W0263", "experimental.gone was removed in 0.2: use mcp"),
+  ])
+  expect(config as unknown).toEqual({
+    experimental: { mcp: true },
+    islands: true,
+    app: { rootId: "a", offlineRetry: true },
+  })
+  const kept = { experimental: { islands: true }, islands: false } as never
+  moveExperimentalKeys(kept, { islands: false } as never)
+  expect(kept as unknown).toEqual({ experimental: {}, islands: false })
+  expect(moveExperimentalKeys({} as never, {} as never)).toEqual([])
 })

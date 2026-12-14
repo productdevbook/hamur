@@ -7,6 +7,9 @@ import { NOINDEX } from "./robots.ts"
 import { rewriteQuery } from "./rewrite-query.ts"
 import { routeOfFile, staticCandidates } from "./static.ts"
 import { assertWildcardHost, redirectTarget, rewriteTarget } from "./url.ts"
+import { DiagnosticError } from "./diagnostic-link.ts"
+import { HAMUR_E2470 } from "./diagnostics/server/HAMUR_E2470.ts"
+import { HAMUR_E2471 } from "./diagnostics/server/HAMUR_E2471.ts"
 
 export { rewriteQuery }
 
@@ -253,16 +256,14 @@ export function finiteRouteRule(rule: RouteRule | RuleEntry[]): RouteRule | Rule
     : rule
 }
 
-/** A key's method and pattern; throws a `TypeError` for a key that starts with something other than one upper-case method and one space. */
+/** A key's method and pattern; throws a `DiagnosticError` for a key that starts with something other than one upper-case method and one space. */
 export function splitRuleKey(key: string): { method?: string; pattern: string } {
   const slash = key.indexOf("/")
   const head = slash === -1 ? key : key.slice(0, slash)
   if (!/\s/.test(head)) return { pattern: key }
   const method = head.slice(0, -1)
   if (slash !== -1 && head.endsWith(" ") && RULE_METHODS.includes(method)) return { method, pattern: key.slice(slash) }
-  throw new TypeError(
-    `routeRules key ${JSON.stringify(key)}: the method is upper case, one of ${RULE_METHODS.join(", ")}, then one space`,
-  )
+  throw new DiagnosticError(HAMUR_E2470, { key: JSON.stringify(key), methods: RULE_METHODS.join(", ") })
 }
 
 /** What is wrong with a `routeRules` key, its method or its pattern, or `undefined`. */
@@ -270,7 +271,7 @@ export function routeRuleKeyProblem(key: string): string | undefined {
   try {
     return routeRulePatternProblem(splitRuleKey(key).pattern)
   } catch (error) {
-    return (error as Error).message
+    return (error as DiagnosticError).text
   }
 }
 
@@ -280,10 +281,11 @@ export function routeRulePatternProblem(pattern: string): string | undefined {
   return typeof parsed === "string" ? parsed : undefined
 }
 
-/** A rule pattern's segments, each constraint compiled; throws a `TypeError` with the pattern's problem. */
+/** A rule pattern's segments, each constraint compiled; throws a `DiagnosticError` with the pattern's problem. */
 export function ruleSegments(pattern: string): RuleSegment[] {
   const parsed = parseRulePattern(pattern)
-  if (typeof parsed === "string") throw new TypeError(parsed)
+  if (typeof parsed === "string")
+    throw new DiagnosticError(HAMUR_E2471, { pattern, problem: parsed.slice(`Route rule pattern "${pattern}"`.length) })
   return parsed
 }
 
@@ -490,8 +492,6 @@ const methodApplies = (method: string | undefined, requested: string): boolean =
  */
 export function createRouteRules(rules: RouteRuleTable = {}): RouteRules {
   const compiled: Compiled[] = Object.entries(rules).map(([key, value]) => {
-    const problem = routeRuleKeyProblem(key)
-    if (problem) throw new TypeError(problem)
     const { method, pattern } = splitRuleKey(key)
     const segments = ruleSegments(pattern)
     const entries: RuleEntry[] = Array.isArray(value) ? value : [value as RuleEntry]

@@ -16,6 +16,9 @@ import type { SqliteDriverOptions } from "../server/storage/drivers/sqlite.ts"
 import type { VercelBlobDriverOptions } from "../server/storage/drivers/vercel-blob.ts"
 import type { EnvRef } from "../shared/env-ref.ts"
 import { driverFile } from "./built-in.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2477 } from "../shared/diagnostics/server/HAMUR_E2477.ts"
+import { HAMUR_E2478 } from "../shared/diagnostics/server/HAMUR_E2478.ts"
 
 type Leaf<T> = [T] extends [string | number | boolean]
   ? T | EnvRef<T>
@@ -145,10 +148,9 @@ export function defineStorageDriver<O extends object = {}>({
   driver,
   presets,
 }: StorageDriverDefinition): MountFunction<O> {
-  if (typeof driver !== "string" || driver === "")
-    throw new TypeError("defineStorageDriver needs driver, a path or a package specifier")
+  if (typeof driver !== "string" || driver === "") throw new DiagnosticError(HAMUR_E2477, {})
   if (!Array.isArray(presets) || !presets.length || !presets.every((preset) => typeof preset === "string"))
-    throw new TypeError(`defineStorageDriver(${JSON.stringify(driver)}) needs presets, the presets the driver runs on`)
+    throw new DiagnosticError(HAMUR_E2478, { driver: JSON.stringify(driver) })
   const list = [...presets]
   const mount = (options?: MountOptions<O>): StorageMount<MountOptions<O>> => ({
     driver,

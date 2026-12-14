@@ -1648,7 +1648,7 @@ test("a target that starts with env() is a CDN route when the entry is static, a
     "https://docs.example.com/docs/$1",
   ])
   expect(() => cdnRoutes(rules, { env: { declarations: [], staticValues: { DOCS_URL: "docs.example.com" } } })).toThrow(
-    'HAMUR_E2459 Route rule "/docs/**" proxy reads env "DOCS_URL", whose value is not an absolute URL',
+    'HAMUR_E2482 Route rule "/docs/**" proxy reads env "DOCS_URL", whose value is not an absolute URL',
   )
 })
 

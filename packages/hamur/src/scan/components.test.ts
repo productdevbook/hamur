@@ -99,7 +99,7 @@ test("server islands are the files of app/server-islands with an adapter extensi
   ])
 })
 
-test("a server island without experimental.islands, or two with one name, fail the scan", async () => {
+test("a server island without islands, or two with one name, fail the scan", async () => {
   const root = await tree(["app/server-islands/Cart.tsx"])
   const off = scanServerIslands({
     islandsDir: join(root, "app/server-islands"),
@@ -108,7 +108,7 @@ test("a server island without experimental.islands, or two with one name, fail t
     enabled: false,
   })
   await expect(off).rejects.toThrow(ScanError)
-  await expect(off).rejects.toThrow("app/server-islands/Cart.tsx needs experimental.islands")
+  await expect(off).rejects.toThrow("app/server-islands/Cart.tsx needs islands")
   await rm(root, { recursive: true, force: true })
   const twice = await tree(["app/server-islands/user/Menu.tsx", "app/server-islands/UserMenu.tsx"])
   await expect(

@@ -31,6 +31,8 @@ import { HAMUR_W1228 } from "./build/HAMUR_W1228.ts"
 import { HAMUR_W1238 } from "./build/HAMUR_W1238.ts"
 import { HAMUR_W1240 } from "./build/HAMUR_W1240.ts"
 import { HAMUR_W1241 } from "./build/HAMUR_W1241.ts"
+import { HAMUR_E1475 } from "./build/HAMUR_E1475.ts"
+import { HAMUR_E1476 } from "./build/HAMUR_E1476.ts"
 
 export {
   HAMUR_E1300,
@@ -65,6 +67,8 @@ export {
   HAMUR_W1238,
   HAMUR_W1240,
   HAMUR_W1241,
+  HAMUR_E1475,
+  HAMUR_E1476,
 }
 
 export const DIAGNOSTICS = {
@@ -715,10 +719,10 @@ export const DIAGNOSTICS = {
     fix: "Rename one.",
   },
   HAMUR_E1104: {
-    title: "A server island is used without experimental.islands",
-    message: "{file} needs experimental.islands",
-    cause: "A server island component is used and `experimental.islands` is not set.",
-    fix: "Set `experimental.islands`, or rename the file so it is not a server island.",
+    title: "A server island is used without islands",
+    message: "{file} needs islands",
+    cause: "A server island component is used and `islands` is not set.",
+    fix: "Set `islands`, or rename the file so it is not a server island.",
   },
   HAMUR_E1105: {
     title: "A server island name is too long",
@@ -856,10 +860,10 @@ export const DIAGNOSTICS = {
     fix: "Remove `meta.serverOnly`, or use an adapter that renders them.",
   },
   HAMUR_E1127: {
-    title: "meta.hydrate is set without experimental.islands",
-    message: "meta.hydrate in {shown} needs experimental.islands",
-    cause: "A page sets `meta.hydrate` and `experimental.islands` is not set.",
-    fix: "Set `experimental.islands`, or remove `meta.hydrate`.",
+    title: "meta.hydrate is set without islands",
+    message: "meta.hydrate in {shown} needs islands",
+    cause: "A page sets `meta.hydrate` and `islands` is not set.",
+    fix: "Set `islands`, or remove `meta.hydrate`.",
   },
   HAMUR_E1128: {
     title: "An island page needs an adapter that renders islands",
@@ -3135,5 +3139,18 @@ export const DIAGNOSTICS = {
     cause:
       'With `build.clientBundle: "inline"` the build found files in the assets folder that no page document inlines, such as an asset a module added, so they would not be served.',
     fix: 'Remove what adds the files, or use `build.clientBundle: "chunks"`.',
+  },
+  HAMUR_E1475: {
+    title: "An SVG file has an unterminated construct",
+    message: HAMUR_E1475,
+    cause:
+      "An SVG file read as an icon or a `?component` import has a comment, a CDATA section, a tag or an attribute that is not closed.",
+    fix: "Close the construct on the line the message names.",
+  },
+  HAMUR_E1476: {
+    title: "An SVG file is nested too deep",
+    message: HAMUR_E1476,
+    cause: "An SVG file has more nested elements than the reader accepts.",
+    fix: "Flatten the elements of the file.",
   },
 } as const satisfies Record<string, DiagnosticRow>

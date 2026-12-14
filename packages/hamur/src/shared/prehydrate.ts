@@ -1,3 +1,7 @@
+import { DiagnosticError } from "./diagnostic-link.ts"
+import { HAMUR_E2467 } from "./diagnostics/server/HAMUR_E2467.ts"
+import { HAMUR_E2468 } from "./diagnostics/server/HAMUR_E2468.ts"
+
 const KEYWORD_LIST =
   "arguments async await break case catch class const continue debugger default delete do else enum export extends false finally for from function get if import in instanceof let new null of return set static super switch this throw true try typeof var void while with yield"
 const BEFORE_EXPRESSION_LIST = "return typeof case do else in of new delete void throw instanceof yield await"
@@ -252,11 +256,7 @@ export function functionSource(fn: (...args: never[]) => unknown): string {
 
 /** Dev only: a function that reads a variable from its closure throws, since its script runs before hydration with nothing but the page's globals. */
 export function checkStandalone(source: string, subject: string): void {
-  if (/\{\s*\[native code\]\s*\}$/.test(source))
-    throw new Error(`${subject} has no source to inline (a bound or native function); pass a function written in place`)
+  if (/\{\s*\[native code\]\s*\}$/.test(source)) throw new DiagnosticError(HAMUR_E2467, { subject })
   const [name] = freeNames(source)
-  if (name !== undefined)
-    throw new Error(
-      `${subject} reads ${JSON.stringify(name)} from its closure; it runs as a standalone script before hydration`,
-    )
+  if (name !== undefined) throw new DiagnosticError(HAMUR_E2468, { subject, name: JSON.stringify(name) })
 }

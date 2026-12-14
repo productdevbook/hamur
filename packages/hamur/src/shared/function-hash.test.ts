@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { functionInputHash, sha256Hex } from "./function-hash.ts"
+import { DiagnosticError } from "./diagnostic-link.ts"
 import { stringify } from "./serialize.ts"
 
 const reference = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex")
@@ -23,6 +24,6 @@ describe("functionInputHash", () => {
 
   test("differs between inputs and refuses what stringify refuses", () => {
     expect(functionInputHash("a")).not.toBe(functionInputHash("b"))
-    expect(() => functionInputHash(() => 1)).toThrow(TypeError)
+    expect(() => functionInputHash(() => 1)).toThrow(DiagnosticError)
   })
 })

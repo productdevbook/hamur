@@ -58,7 +58,7 @@ import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2111 } from "../../shared/diagnostics/server/HAMUR_E2111.ts"
 import { HAMUR_E2109 } from "../../shared/diagnostics/server/HAMUR_E2109.ts"
 import { HAMUR_E2110 } from "../../shared/diagnostics/server/HAMUR_E2110.ts"
-import { HAMUR_E2459 } from "../../shared/diagnostics/server/HAMUR_E2459.ts"
+import { HAMUR_E2482 } from "../../shared/diagnostics/server/HAMUR_E2482.ts"
 import { fillEnvTarget } from "../../shared/env-ref.ts"
 import { MANIFEST_FILE, manifestBody, MANIFEST_TYPE, type WebAppManifest } from "../../shared/manifest.ts"
 import { isPrerender, hasNonce, carryMarks } from "../../shared/prerender.ts"
@@ -491,7 +491,7 @@ const envTarget =
       to,
       envValue,
       (name, reason) =>
-        new DiagnosticError(HAMUR_E2459, {
+        new DiagnosticError(HAMUR_E2482, {
           key: JSON.stringify(matched.matches.findLast((entry) => entry.rule[kind] !== undefined)?.pattern ?? ""),
           kind,
           name: JSON.stringify(name),
