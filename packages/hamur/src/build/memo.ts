@@ -1,7 +1,7 @@
 import { mkdir, readdir, rm, stat, utimes, writeFile } from "node:fs/promises"
 import { dirname, join, relative } from "node:path"
 import { buildLogger } from "../log/index.ts"
-import { replaceFile } from "../dev/replace-file.ts"
+import { replaceFile } from "../server/storage/replace-file.ts"
 import { canonical } from "./build-cache.ts"
 import type { HamurContext } from "./context.ts"
 import type { BuildTrace, TraceArgs } from "./trace.ts"
