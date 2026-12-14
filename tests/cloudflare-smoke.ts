@@ -148,6 +148,11 @@ await check("API /api/hello answers 200 JSON with its body", async () => {
   expectEqual(await response.json(), { hello: "cloudflare" }, "body")
 })
 
+await check("a rewrite answers /mirror/about/ with the prerendered /about/", async () => {
+  const response = await warm("/mirror/about/", ok)
+  expectIncludes(await response.text(), 'id="prerendered"', "body")
+})
+
 await check("unknown path answers 404", async () => {
   expectEqual((await warm("/no-such-page", (r) => r.status === 404)).status, 404, "status")
 })
