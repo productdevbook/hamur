@@ -178,9 +178,9 @@ sanitizeSvg('<path d="M0 0h24" onclick="x()"/><script>x()</script>')
 
 ### `diagnosticURL`, `DiagnosticCode`, `DiagnosticError`
 
-`diagnosticURL(code)` is the docs page of a diagnostic code, `https://server.hamur.dev/errors/<code>`; `DiagnosticCode` is the union of every code. An adapter's built-in error page links it under the message when the error has a `code`, behind `import.meta.dev`, so a production client holds neither the link nor the URL.
+`diagnosticURL(code)` is the docs page of a diagnostic code, `https://server.hamur.dev/errors/<code>`, for any code of the form `HAMUR_E<digits>` or `HAMUR_W<digits>` (`DiagnosticText["code"]` of `hamur/kit`), so an adapter's own code, which Hamur's table does not list, is linked as a core code is; `DiagnosticCode` is the union of the codes of Hamur's table. An adapter's built-in error page links it under the message when the error has a `code`, behind `import.meta.dev`, so a production client holds neither the link nor the URL.
 
-`DiagnosticError` is the class of `hamur/kit`, for an error an adapter's hook or component throws because of the app's code, on the server and in the browser. Its message is `[<at>: ]<code> <text>; see <url>`, and `[<at>: ]<code> <text>` in a production client, which holds no docs URL; `code`, `text` and `at` are the same everywhere. A client bundle that imports it holds none of Hamur's table of codes.
+`DiagnosticError` is the class of `hamur/kit`, for an error an adapter's hook or component throws because of the app's code, on the server and in the browser. Its message is `[<at>: ]<code> <text>; see <url>`, and `[<at>: ]<code> <text>` in a production client, which holds no docs URL; `code`, `text` and `at` are the same everywhere, and `code` is typed `DiagnosticText["code"]`, the code of the constant it was given. A client bundle that imports it holds none of Hamur's table of codes.
 
 ```ts
 import { DiagnosticError, diagnosticURL } from "hamur/adapter"
@@ -1011,7 +1011,10 @@ function isHandlerReference(value: unknown): boolean
 `requireApp(name, text)` is what an adapter's hook or component calls where its context lookup found no app: it throws a `DiagnosticError` with the adapter's own text constant (`HAMUR_E4001` of `hamur/diagnostics/adapter-react/HAMUR_E4001`), its `{name}` filled in as `<name>()`, such as `useRoute() must be used inside a Hamur app`.
 
 ```ts
-function requireApp(name: string, text: { readonly code: DiagnosticCode; readonly message: string }): never
+function requireApp(
+  name: string,
+  text: { readonly code: `HAMUR_${"E" | "W"}${string}`; readonly message: string },
+): never
 ```
 
 ```ts

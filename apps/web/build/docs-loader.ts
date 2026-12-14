@@ -2,7 +2,6 @@ import { readdir } from "node:fs/promises"
 import { basename, dirname, extname, join, relative } from "node:path"
 import type { ContentLoader } from "@hamur/content"
 import { parseMarkdown } from "hamur/markdown"
-import type { DiagnosticCode } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 import { DIAGNOSTICS, errorPage } from "./error-pages.ts"
 import { withPresetTier } from "./preset-tiers.ts"
 
@@ -127,7 +126,7 @@ export async function docsEntries(root: string): Promise<DocsEntry[]> {
 export async function siteEntries(root: string): Promise<SiteEntry[]> {
   const entries: SiteEntry[] = await docsEntries(root)
   const overrides = new Map(entries.map((entry) => [entry.path, entry]))
-  for (const code of Object.keys(DIAGNOSTICS) as DiagnosticCode[]) {
+  for (const code of Object.keys(DIAGNOSTICS)) {
     const path = `/errors/${code}`
     const override = overrides.get(path)
     if (override) override.body = errorPage(code, override.body)

@@ -1,6 +1,10 @@
-import { expect, test } from "bun:test"
-import { DIAGNOSTICS, diagnostic, diagnosticURL } from "../shared/diagnostics/index.ts"
-import { parseDiagnosticMessage, recordDiagnostic, toDiagnostic } from "./diagnostic.ts"
+import { afterAll, expect, test } from "bun:test"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { createApp } from "../../../../tests/utils/app.ts"
+import { DIAGNOSTICS, DiagnosticError, diagnostic, diagnosticURL } from "../shared/diagnostics/index.ts"
+import { loadRows, parseDiagnosticMessage, recordDiagnostic, toDiagnostic } from "./diagnostic.ts"
 import { CliError } from "./types.ts"
 import { ConfigError } from "../config/errors.ts"
 
@@ -93,4 +97,110 @@ test("the leading code decides which `; see` ends the message, so a list of othe
     code: "HAMUR_W1213",
     severity: "warning",
   })
+})
+
+const roots: string[] = []
+afterAll(async () => {
+  await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })))
+})
+
+async function withPackages(root: string, packages: Record<string, Record<string, string>>): Promise<void> {
+  for (const [dir, files] of Object.entries(packages))
+    for (const [file, text] of Object.entries(files)) {
+      const path = join(root, "node_modules/@hamur", dir, file)
+      await mkdir(dirname(path), { recursive: true })
+      await writeFile(path, text)
+    }
+}
+
+const tableEntry = (dir: string, rows: Record<string, { title: string; cause: string; fix: string }>) => ({
+  "package.json": JSON.stringify({
+    name: `@hamur/${dir}`,
+    version: "1.0.0",
+    type: "module",
+    exports: { "./diagnostics": "./diagnostics.js" },
+  }),
+  "diagnostics.js": `export const DIAGNOSTICS = ${JSON.stringify(rows)}\n`,
+})
+
+test("a package code takes the title and fix of its package's own table; a package without the entry gives the code, the message and docs", async () => {
+  const root = await mkdtemp(join(tmpdir(), "hamur-package-rows-"))
+  roots.push(root)
+  await withPackages(root, {
+    alpine: tableEntry("alpine", {
+      HAMUR_E5099: { title: "An Alpine test row", cause: "The test throws it.", fix: "Fix the Alpine test." },
+    }),
+    blob: {
+      "package.json": JSON.stringify({
+        name: "@hamur/blob",
+        version: "1.0.0",
+        type: "module",
+        exports: { ".": "./index.js" },
+      }),
+      "index.js": "export {}\n",
+    },
+  })
+  await loadRows(["HAMUR_E5099", "HAMUR_W5299", "HAMUR_E0018"], root)
+  const error = new DiagnosticError({ code: "HAMUR_E5099", message: "Alpine broke at {place}" } as const, {
+    place: "x",
+  })
+  expect(toDiagnostic(error, root)).toEqual({
+    severity: "error",
+    code: "HAMUR_E5099",
+    title: "An Alpine test row",
+    message: "Alpine broke at x",
+    fix: "Fix the Alpine test.",
+    docs: diagnosticURL("HAMUR_E5099"),
+  })
+  const line = diagnostic({ code: "HAMUR_W5299", message: "The blob test is slow" } as const, {})
+  expect(recordDiagnostic({ time: 0, bindings: {}, level: "warn", msg: line }, root)).toEqual({
+    severity: "warning",
+    code: "HAMUR_W5299",
+    message: "The blob test is slow",
+    docs: diagnosticURL("HAMUR_W5299"),
+  })
+})
+
+test("hamur build writes the fix of a package code from the package's own table", async () => {
+  const app = await createApp(
+    { "app/pages/index.ts": `export default () => "home";` },
+    [
+      'import { defineModule, DiagnosticError } from "hamur/kit"',
+      "export default {",
+      '  framework: "fake",',
+      "  modules: [",
+      "    defineModule({",
+      '      meta: { name: "css-test" },',
+      "      setup() {",
+      '        throw new DiagnosticError({ code: "HAMUR_E5498", message: "The css test module stops the build" } as const, {})',
+      "      },",
+      "    }),",
+      "  ],",
+      "}",
+      "",
+    ].join("\n"),
+  )
+  roots.push(app.root)
+  await withPackages(app.root, {
+    css: tableEntry("css", {
+      HAMUR_E5498: { title: "A css test row", cause: "The test module throws it.", fix: "Remove the css test module." },
+    }),
+  })
+  const proc = Bun.spawn(
+    [process.execPath, join(import.meta.dir, "../../bin/hamur.ts"), "build", app.root, "--format", "text"],
+    {
+      stdout: "pipe",
+      stderr: "pipe",
+      env: { ...process.env, NO_COLOR: "1" },
+    },
+  )
+  const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited])
+  expect(code).toBe(1)
+  expect(stderr).toContain(
+    [
+      "error: HAMUR_E5498 The css test module stops the build",
+      "  fix: Remove the css test module.",
+      `  see: ${diagnosticURL("HAMUR_E5498")}`,
+    ].join("\n"),
+  )
 })

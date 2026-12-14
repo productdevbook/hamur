@@ -14,14 +14,14 @@ export const DOCS_URL = "https://server.hamur.dev"
 
 // The production client test is written in place so the minifier folds it, and a chunk that imports these only from code the
 // build dropped carries no docs URL.
-export function diagnosticURL(code: DiagnosticCode): string {
+export function diagnosticURL(code: DiagnosticText["code"]): string {
   return `${import.meta.client && !import.meta.dev ? "" : DOCS_URL}/errors/${code}`
 }
 
 type Values = Readonly<Record<string, string | number>>
 
-const codeOf = (first: DiagnosticCode | DiagnosticText): DiagnosticCode =>
-  (typeof first === "string" ? first : first.code) as DiagnosticCode
+const codeOf = (first: DiagnosticCode | DiagnosticText): DiagnosticText["code"] =>
+  typeof first === "string" ? first : first.code
 
 const textOf = (first: DiagnosticCode | DiagnosticText, second: string | Values): string =>
   typeof first === "string" ? (second as string) : fill(first.code, first.message, second as Values)
@@ -43,7 +43,7 @@ export function diagnostic(first: DiagnosticCode | DiagnosticText, second: strin
  * client holds no docs URL, so there it is `[<at>: ]<code> <text>`.
  */
 export class DiagnosticError<Text extends DiagnosticText = DiagnosticText> extends Error {
-  readonly code: DiagnosticCode
+  readonly code: DiagnosticText["code"]
   readonly text: string
   readonly at?: string
   constructor(text: Text, values: DiagnosticValues<Text>, options?: ErrorOptions & { at?: string })
@@ -52,7 +52,7 @@ export class DiagnosticError<Text extends DiagnosticText = DiagnosticText> exten
     const { at, ...rest } = options ?? {}
     const code = codeOf(first)
     const text = textOf(first, second)
-    const line = import.meta.client && !import.meta.dev ? `${code} ${text}` : diagnostic(code, text)
+    const line = import.meta.client && !import.meta.dev ? `${code} ${text}` : diagnostic(code as DiagnosticCode, text)
     super(at ? `${at}: ${line}` : line, rest)
     this.code = code
     this.text = text

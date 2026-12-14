@@ -1,9 +1,10 @@
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import pkg from "../../package.json" with { type: "json" }
 import { loadConfig } from "../config/load.ts"
 import { CPU_PROF_ENV, cpuProfOf, runProfiled } from "./cpu-prof.ts"
 import { buildLogger, isLogLevel, LOG_LEVELS, setBuildLogLevel } from "../log/index.ts"
+import { loadRows, toDiagnostic } from "./diagnostic.ts"
 import { createOutput, processIo, type CommandOutput, type Io } from "./output.ts"
 import { chooseFormat, detectReader, isOutputFormat, OUTPUT_FORMATS } from "./reader.ts"
 import { findCommand, commands } from "./registry.ts"
@@ -180,6 +181,7 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
   const profiled = cpuProfOf()
   delete process.env[CPU_PROF_ENV]
   const previousLevel = buildLogger().level
+  let rootDir: string | undefined
   try {
     checkValues(argv, [
       ...(command.options.mode ? ["--mode"] : []),
@@ -206,7 +208,8 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
     const debug = values.debug === true
     const sub =
       positionals[0] !== undefined && command.subcommands?.includes(positionals[0]) ? positionals[0] : undefined
-    out.found(sub === undefined ? command.name : `${command.name} ${sub}`, commandRoot(command, positionals))
+    rootDir = resolve(commandRoot(command, positionals))
+    out.found(sub === undefined ? command.name : `${command.name} ${sub}`, rootDir)
     const most = command.positionals ?? 1
     if (positionals.length > most)
       throw new CliError("HAMUR_E0068", diagnostic("HAMUR_E0068", { argument: positionals[most]! }))
@@ -245,7 +248,14 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
       ...(command.profiles && profiled ? { cpuProf: profiled } : {}),
       out,
     })
+    await loadRows(out.codes(), rootDir)
     return result ?? 0
+  } catch (error) {
+    if (rootDir !== undefined) {
+      const code = toDiagnostic(error, rootDir).code
+      await loadRows(code === undefined ? out.codes() : [...out.codes(), code], rootDir)
+    }
+    throw error
   } finally {
     setBuildLogLevel(previousLevel)
   }
