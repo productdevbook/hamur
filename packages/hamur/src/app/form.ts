@@ -1,3 +1,4 @@
+import { MAX_INPUT_DEPTH } from "../shared/serialize.ts"
 import { createError } from "./error.ts"
 
 const MAX_INDEX = 1000
@@ -35,12 +36,8 @@ export function pathOf(name: string): Key[] {
       if (end < 0 || (!key && !keys.length)) return [name]
       flush()
       const inner = name.slice(i + 1, end)
-      if (/^\d+$/.test(inner)) {
-        const index = Number(inner)
-        if (index >= MAX_INDEX)
-          throw createError({ status: 400, message: `Form field index too large in ${JSON.stringify(name)}` })
-        keys.push(index)
-      } else if (inner) keys.push(inner)
+      if (/^\d+$/.test(inner)) keys.push(indexOf(inner, name))
+      else if (inner) keys.push(inner)
       else return [name]
       i = end + 1
     } else {
@@ -52,8 +49,22 @@ export function pathOf(name: string): Key[] {
   return keys.length ? keys : [name]
 }
 
-function set(target: Container, key: Key, value: unknown): void {
+function indexOf(text: string, name: string): number {
+  const index = Number(text)
+  if (index >= MAX_INDEX)
+    throw createError({ status: 400, message: `Form field index too large in ${JSON.stringify(name)}` })
+  return index
+}
+
+/** A key written after a dot is a string; on a list, one of digits is an index, with the limit of `a[n]`. */
+function keyOn(target: Container, key: Key, name: string): Key {
+  return Array.isArray(target) && typeof key === "string" && /^\d+$/.test(key) ? indexOf(key, name) : key
+}
+
+function set(target: Container, key: Key, value: unknown, name: string): void {
   if (Array.isArray(target) && typeof key === "number") target[key] = value
+  else if (Array.isArray(target) && key === "length")
+    throw createError({ status: 400, message: `Form field ${JSON.stringify(name)} sets the length of a list` })
   else Object.defineProperty(target, String(key), { value, enumerable: true, writable: true, configurable: true })
 }
 
@@ -90,25 +101,32 @@ export function decodeEntries(
     if (!keep(name, entry)) continue
     const value = decoded(prefix, entry)
     const path = pathOf(name)
+    if (path.length > MAX_INPUT_DEPTH - 2)
+      throw createError({
+        status: 400,
+        message: `Form field ${JSON.stringify(name)} nests deeper than ${MAX_INPUT_DEPTH}`,
+      })
     let target: Container = root
     for (let index = 0; index < path.length - 1; index++) {
-      const key = path[index]!
+      const key = keyOn(target, path[index]!, name)
       let next = get(target, key)
       if (typeof next !== "object" || next === null || next instanceof File) {
         next = typeof path[index + 1] === "number" ? [] : {}
-        set(target, key, next)
+        set(target, key, next, name)
       }
       target = next as Container
     }
-    const leaf = path[path.length - 1]!
+    const leaf = keyOn(target, path[path.length - 1]!, name)
     if (!seen.has(name)) {
       seen.add(name)
-      set(target, leaf, value)
+      set(target, leaf, value, name)
     } else if (repeated.has(name)) {
-      ;(get(target, leaf) as unknown[]).push(value)
+      const list = get(target, leaf)
+      if (Array.isArray(list)) list.push(value)
+      else set(target, leaf, list === undefined ? [value] : [list, value], name)
     } else {
       repeated.add(name)
-      set(target, leaf, [get(target, leaf), value])
+      set(target, leaf, [get(target, leaf), value], name)
     }
   }
   return root

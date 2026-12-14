@@ -243,6 +243,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "env",
       "error-page",
       "form-restore",
+      "function-input",
       "function-route",
       "function",
       "handler",

@@ -1,5 +1,5 @@
 import type { HamurEvent } from "../server/event.ts"
-import { parse, stringify } from "../shared/serialize.ts"
+import { stringify } from "../shared/serialize.ts"
 import type { Serialized } from "./serialized.ts"
 import { FORM_KEY } from "./form.ts"
 import type { LiveQuery } from "./live-query.ts"
@@ -161,21 +161,6 @@ function base64url(bytes: Uint8Array): string {
 /** `x-hamur-context`: base64url of `stringify(sendContext)`. */
 export function encodeSendContext(sendContext: Record<string, unknown>): string {
   return base64url(new TextEncoder().encode(stringify(sendContext, "sendContext")))
-}
-
-/** The `x-hamur-context` value as an object; `undefined` for a value that is not one. */
-export function decodeSendContext(text: string): Record<string, unknown> | undefined {
-  if (text.length > MAX_SEND_CONTEXT || !/^[A-Za-z0-9_-]*$/.test(text)) return undefined
-  try {
-    const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"))
-    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0))
-    const value = parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes))
-    if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype)
-      return undefined
-    return value as Record<string, unknown>
-  } catch {
-    return undefined
-  }
 }
 
 /** What the caller gets for a handler's return: a stream arrives as an `AsyncIterable`, a file or a `Response` as it is, the rest through the serializer. */
