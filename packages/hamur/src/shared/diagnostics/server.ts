@@ -92,33 +92,33 @@ import { HAMUR_E2164 } from "./server/HAMUR_E2164.ts"
 import { HAMUR_E2165 } from "./server/HAMUR_E2165.ts"
 import { HAMUR_E2166 } from "./server/HAMUR_E2166.ts"
 import { HAMUR_E2169 } from "./server/HAMUR_E2169.ts"
-import { HAMUR_E2502 } from "./server/HAMUR_E2502.ts"
-import { HAMUR_E2503 } from "./server/HAMUR_E2503.ts"
-import { HAMUR_E2505 } from "./server/HAMUR_E2505.ts"
-import { HAMUR_E2507 } from "./server/HAMUR_E2507.ts"
-import { HAMUR_E2508 } from "./server/HAMUR_E2508.ts"
-import { HAMUR_E2511 } from "./server/HAMUR_E2511.ts"
-import { HAMUR_E2514 } from "./server/HAMUR_E2514.ts"
-import { HAMUR_E2515 } from "./server/HAMUR_E2515.ts"
-import { HAMUR_E2516 } from "./server/HAMUR_E2516.ts"
-import { HAMUR_E2517 } from "./server/HAMUR_E2517.ts"
-import { HAMUR_E2519 } from "./server/HAMUR_E2519.ts"
-import { HAMUR_E2520 } from "./server/HAMUR_E2520.ts"
-import { HAMUR_E2521 } from "./server/HAMUR_E2521.ts"
-import { HAMUR_E2522 } from "./server/HAMUR_E2522.ts"
-import { HAMUR_E2523 } from "./server/HAMUR_E2523.ts"
-import { HAMUR_E2524 } from "./server/HAMUR_E2524.ts"
-import { HAMUR_E2525 } from "./server/HAMUR_E2525.ts"
-import { HAMUR_E2526 } from "./server/HAMUR_E2526.ts"
-import { HAMUR_E2527 } from "./server/HAMUR_E2527.ts"
-import { HAMUR_E2528 } from "./server/HAMUR_E2528.ts"
-import { HAMUR_E2529 } from "./server/HAMUR_E2529.ts"
-import { HAMUR_E2530 } from "./server/HAMUR_E2530.ts"
-import { HAMUR_E2531 } from "./server/HAMUR_E2531.ts"
-import { HAMUR_E2532 } from "./server/HAMUR_E2532.ts"
-import { HAMUR_E2533 } from "./server/HAMUR_E2533.ts"
-import { HAMUR_E2534 } from "./server/HAMUR_E2534.ts"
-import { HAMUR_E2535 } from "./server/HAMUR_E2535.ts"
+import { HAMUR_E2296 } from "./server/HAMUR_E2296.ts"
+import { HAMUR_E2297 } from "./server/HAMUR_E2297.ts"
+import { HAMUR_E2299 } from "./server/HAMUR_E2299.ts"
+import { HAMUR_E2301 } from "./server/HAMUR_E2301.ts"
+import { HAMUR_E2302 } from "./server/HAMUR_E2302.ts"
+import { HAMUR_E2305 } from "./server/HAMUR_E2305.ts"
+import { HAMUR_E2308 } from "./server/HAMUR_E2308.ts"
+import { HAMUR_E2309 } from "./server/HAMUR_E2309.ts"
+import { HAMUR_E2310 } from "./server/HAMUR_E2310.ts"
+import { HAMUR_E2311 } from "./server/HAMUR_E2311.ts"
+import { HAMUR_E2313 } from "./server/HAMUR_E2313.ts"
+import { HAMUR_E2314 } from "./server/HAMUR_E2314.ts"
+import { HAMUR_E2315 } from "./server/HAMUR_E2315.ts"
+import { HAMUR_E2316 } from "./server/HAMUR_E2316.ts"
+import { HAMUR_E2317 } from "./server/HAMUR_E2317.ts"
+import { HAMUR_E2318 } from "./server/HAMUR_E2318.ts"
+import { HAMUR_E2319 } from "./server/HAMUR_E2319.ts"
+import { HAMUR_E2320 } from "./server/HAMUR_E2320.ts"
+import { HAMUR_E2321 } from "./server/HAMUR_E2321.ts"
+import { HAMUR_E2322 } from "./server/HAMUR_E2322.ts"
+import { HAMUR_E2323 } from "./server/HAMUR_E2323.ts"
+import { HAMUR_E2324 } from "./server/HAMUR_E2324.ts"
+import { HAMUR_E2325 } from "./server/HAMUR_E2325.ts"
+import { HAMUR_E2326 } from "./server/HAMUR_E2326.ts"
+import { HAMUR_E2327 } from "./server/HAMUR_E2327.ts"
+import { HAMUR_E2328 } from "./server/HAMUR_E2328.ts"
+import { HAMUR_E2329 } from "./server/HAMUR_E2329.ts"
 
 export {
   HAMUR_E2004,
@@ -214,33 +214,33 @@ export {
   HAMUR_E2165,
   HAMUR_E2166,
   HAMUR_E2169,
-  HAMUR_E2502,
-  HAMUR_E2503,
-  HAMUR_E2505,
-  HAMUR_E2507,
-  HAMUR_E2508,
-  HAMUR_E2511,
-  HAMUR_E2514,
-  HAMUR_E2515,
-  HAMUR_E2516,
-  HAMUR_E2517,
-  HAMUR_E2519,
-  HAMUR_E2520,
-  HAMUR_E2521,
-  HAMUR_E2522,
-  HAMUR_E2523,
-  HAMUR_E2524,
-  HAMUR_E2525,
-  HAMUR_E2526,
-  HAMUR_E2527,
-  HAMUR_E2528,
-  HAMUR_E2529,
-  HAMUR_E2530,
-  HAMUR_E2531,
-  HAMUR_E2532,
-  HAMUR_E2533,
-  HAMUR_E2534,
-  HAMUR_E2535,
+  HAMUR_E2296,
+  HAMUR_E2297,
+  HAMUR_E2299,
+  HAMUR_E2301,
+  HAMUR_E2302,
+  HAMUR_E2305,
+  HAMUR_E2308,
+  HAMUR_E2309,
+  HAMUR_E2310,
+  HAMUR_E2311,
+  HAMUR_E2313,
+  HAMUR_E2314,
+  HAMUR_E2315,
+  HAMUR_E2316,
+  HAMUR_E2317,
+  HAMUR_E2318,
+  HAMUR_E2319,
+  HAMUR_E2320,
+  HAMUR_E2321,
+  HAMUR_E2322,
+  HAMUR_E2323,
+  HAMUR_E2324,
+  HAMUR_E2325,
+  HAMUR_E2326,
+  HAMUR_E2327,
+  HAMUR_E2328,
+  HAMUR_E2329,
 }
 
 export const DIAGNOSTICS = {
@@ -1356,227 +1356,227 @@ export const DIAGNOSTICS = {
       "The target of a redirect or a proxy route rule has `**` directly after the host, so the request's own path could extend the host and send it elsewhere.",
     fix: "Put a `/` before `**`.",
   },
-  HAMUR_E2500: {
+  HAMUR_E2294: {
     title: "A handler's authorize key is not valid",
     cause:
       "The `authorize` key of `defineHandler` is not an object literal, has a key other than `action`, `resource`, `context` and `denyStatus`, or gives one of them a value of the wrong kind.",
     fix: "Write `authorize` as an object literal with a string literal `action`, a `resource` function, optionally a `context` function and a `denyStatus` of 403 or 404.",
   },
-  HAMUR_E2501: {
+  HAMUR_E2295: {
     title: "defineEntities is given a key or a function it does not take",
     cause:
       "`defineEntities` of `server/policies/entities.ts` has a key other than `principal`, `sources` and `links`, or `principal`, `links` or an entity source is not a function.",
     fix: "Give `defineEntities` only `principal`, `sources` and `links`, each a function (`sources` an object of functions).",
   },
-  HAMUR_E2502: {
+  HAMUR_E2296: {
     title: "Authorization is used in an app without policies",
-    message: HAMUR_E2502,
+    message: HAMUR_E2296,
     cause:
       "`authorize`, `can`, `canEach`, `redact`, `explain`, `getPrincipal` or `authorizedWhere` ran in an app that has no policies and no `server/policies/entities.ts`.",
     fix: "Add a `server/policies/` folder with the policy files and an `entities.ts` that exports `defineEntities({ principal, sources })`.",
   },
-  HAMUR_E2503: {
+  HAMUR_E2297: {
     title: "The principal of defineEntities is not { type, id } or null",
-    message: HAMUR_E2503,
+    message: HAMUR_E2297,
     cause:
       "The `principal` function of `defineEntities` returned something other than `null` or an object with a string `type` and a string `id`.",
     fix: "Return `null` when no one is signed in, else `{ type, id }` with both strings.",
   },
-  HAMUR_E2504: {
+  HAMUR_E2298: {
     title: "An authorization check runs inside the code it waits for",
     cause:
       "The `principal` function, an entity source or `links` of `defineEntities` ran an authorization check, or asked for the principal, while the check waits for it, which would never finish.",
     fix: "Read the data in the resolver without a check: query the table directly instead of calling `authorize`, `can` or `getPrincipal`.",
   },
-  HAMUR_E2505: {
+  HAMUR_E2299: {
     title: "A check names an action the schema does not declare",
-    message: HAMUR_E2505,
+    message: HAMUR_E2299,
     cause:
       "`authorize`, `can`, `canEach`, `explain` or `authorizedWhere` was given an action that the authorization schema does not declare.",
     fix: "Use an action of the schema, or declare it there.",
   },
-  HAMUR_E2506: {
+  HAMUR_E2300: {
     title: "A check's resource or context does not fit the schema",
     cause:
       "The resource a check was given is not `{ type, id }`, is of a type the action does not apply to, or the context does not match the type the schema declares for the action.",
     fix: "Pass a resource of a type the action applies to, as `{ type, id }` with both strings, and a context of the declared type.",
   },
-  HAMUR_E2507: {
+  HAMUR_E2301: {
     title: "An entity type of the schema has no source",
-    message: HAMUR_E2507,
+    message: HAMUR_E2301,
     cause:
       "A policy read an entity whose type has attributes, tags or parents in the schema, and `sources` of `defineEntities` has no function for that type.",
     fix: "Add a source for the type to `sources` of `defineEntities`.",
   },
-  HAMUR_E2508: {
+  HAMUR_E2302: {
     title: "An authorization check loaded too many entities",
-    message: HAMUR_E2508,
+    message: HAMUR_E2302,
     cause: "The entity sources were asked for more entities than one request may load.",
     fix: "Narrow what the policies read, or list a resource with `authorizedWhere` instead of checking each one.",
   },
-  HAMUR_E2509: {
+  HAMUR_E2303: {
     title: "An entity source returned something that is not a list of entities",
     cause:
       "An entity source returned a value that is not a list, a list of promises, an entity whose `id` is not a string, or the same entity twice.",
     fix: "Return a list of `{ id, attrs }` objects with unique string ids, awaited with `Promise.all` where each is read separately.",
   },
-  HAMUR_E2510: {
+  HAMUR_E2304: {
     title: "An entity source returned an entity the schema does not accept",
     cause:
       "An entity returned by a source has a key other than `id`, `attrs`, `parents` and `tags`, is not a plain object, has an attribute, tag or parent the schema does not declare, or a value of another type than the schema declares.",
     fix: "Return entities as plain `{ id, attrs, parents?, tags? }` objects whose attributes, tags and parents match the schema.",
   },
-  HAMUR_E2511: {
+  HAMUR_E2305: {
     title: "An entity's parent chain is too deep",
-    message: HAMUR_E2511,
+    message: HAMUR_E2305,
     cause: "The parents an entity source returned lead through more levels than a check follows.",
     fix: "Flatten the parent chain, or return the ancestors in `parents` directly.",
   },
-  HAMUR_E2512: {
+  HAMUR_E2306: {
     title: "links of defineEntities did not return a list of template links",
     cause: "`links` of `defineEntities` returned something that is not a list, or a list of promises.",
     fix: "Return an awaited list of `{ template, principal?, resource? }` objects.",
   },
-  HAMUR_E2513: {
+  HAMUR_E2307: {
     title: "A template link does not fit its template",
     cause:
       "A link returned by `links` of `defineEntities` is not a plain object, names a template the policies do not have, has a key other than `template`, `principal` and `resource`, gives a slot its template lacks or leaves one out, or names an entity the schema does not declare.",
     fix: "Give each link the template's id and exactly the slots the template has, each an entity of the schema.",
   },
-  HAMUR_E2514: {
+  HAMUR_E2308: {
     title: "A name given to a table source is not an identifier",
-    message: HAMUR_E2514,
+    message: HAMUR_E2308,
     cause:
       "The table, column or alias given to `tableEntities` or `authorizedWhere` is not a plain SQL identifier, optionally with one dot.",
     fix: "Use a name of letters, digits and underscores that does not start with a digit.",
   },
-  HAMUR_E2515: {
+  HAMUR_E2309: {
     title: "A table source does not read an attribute as the schema declares it",
-    message: HAMUR_E2515,
+    message: HAMUR_E2309,
     cause:
       "The `tableEntities` source of an entity type maps an attribute to a column of another kind than the schema declares for it, for example without a join for a set.",
     fix: "Map the attribute with the entity and join the schema declares.",
   },
-  HAMUR_E2516: {
+  HAMUR_E2310: {
     title: "authorizedWhere has no table source for a resource type",
-    message: HAMUR_E2516,
+    message: HAMUR_E2310,
     cause:
       "`authorizedWhere` was called for a resource type whose source in `defineEntities` is a function, which cannot become SQL.",
     fix: "Give the type a `tableEntities` source, or check each resource with `can` instead.",
   },
-  HAMUR_E2517: {
+  HAMUR_E2311: {
     title: "CORS credentials are allowed for every origin",
-    message: HAMUR_E2517,
+    message: HAMUR_E2311,
     cause: '`handleCors`, or a route rule\'s `cors`, has `credentials: true` with no `origin` or with `origin: "*"`.',
     fix: "List the allowed origins, or drop `credentials`.",
   },
-  HAMUR_E2518: {
+  HAMUR_E2312: {
     title: "A CORS origin option is not valid",
     cause:
       'An entry of `origin` is not an `http(s)` origin such as `https://example.com`, `"null"`, or a RegExp that starts with `^`, ends with `$` and has no `g`, `y` or `v` flag.',
     fix: "Write each origin as `https://host[:port]`, or anchor the RegExp and drop its flags.",
   },
-  HAMUR_E2519: {
+  HAMUR_E2313: {
     title: "A CORS method or header is not a token",
-    message: HAMUR_E2519,
+    message: HAMUR_E2313,
     cause:
       "An entry of `methods`, `headers` or `exposeHeaders` of `handleCors` is not a string of HTTP token characters.",
     fix: "List header and method names only, without spaces, commas or line breaks.",
   },
-  HAMUR_E2520: {
+  HAMUR_E2314: {
     title: "CORS maxAge is not a whole number of seconds",
-    message: HAMUR_E2520,
+    message: HAMUR_E2314,
     cause: "`maxAge` of `handleCors` is negative, fractional or not a number.",
     fix: "Give `maxAge` a whole number of seconds from 0.",
   },
-  HAMUR_E2521: {
+  HAMUR_E2315: {
     title: "A CORS preflight status is not 200 or 204",
-    message: HAMUR_E2521,
+    message: HAMUR_E2315,
     cause: "`preflight.status` of `handleCors` is another status.",
     fix: "Use 200 or 204, or leave it out.",
   },
-  HAMUR_E2522: {
+  HAMUR_E2316: {
     title: "The csrf secret is too short",
-    message: HAMUR_E2522,
+    message: HAMUR_E2316,
     cause: "The `secret` given to `csrf` is not a string of at least 32 characters.",
     fix: "Give a secret of at least 32 random characters, or leave it out to use a key derived from `HAMUR_KEY`.",
   },
-  HAMUR_E2523: {
+  HAMUR_E2317: {
     title: "The csrf session is not a useSession result",
-    message: HAMUR_E2523,
+    message: HAMUR_E2317,
     cause: "The `session` given to `csrf` is not what `await useSession(event, …)` returned.",
     fix: "Await `useSession` and pass its result.",
   },
-  HAMUR_E2524: {
+  HAMUR_E2318: {
     title: "An IP range does not parse",
-    message: HAMUR_E2524,
+    message: HAMUR_E2318,
     cause: "`isIPInRange` or `ipRestriction` was given an address or a CIDR range that is not valid IPv4 or IPv6.",
     fix: "Write the range as an address or as `address/prefix`.",
   },
-  HAMUR_E2525: {
+  HAMUR_E2319: {
     title: "ipRestriction has neither allow nor deny",
-    message: HAMUR_E2525,
+    message: HAMUR_E2319,
     cause: "`ipRestriction`, or a route rule's `ipRestriction`, has no `allow` and no `deny`.",
     fix: "Give a list of ranges in `allow`, `deny` or both.",
   },
-  HAMUR_E2526: {
+  HAMUR_E2320: {
     title: "An ipRestriction list is not an array",
-    message: HAMUR_E2526,
+    message: HAMUR_E2320,
     cause: "`allow` or `deny` of `ipRestriction` is not an array.",
     fix: "Give a list of IP ranges.",
   },
-  HAMUR_E2527: {
+  HAMUR_E2321: {
     title: "The ipRestriction allow list is empty",
-    message: HAMUR_E2527,
+    message: HAMUR_E2321,
     cause: "`allow` of `ipRestriction` is an empty array, which would refuse every address.",
     fix: "Leave `allow` out to let every address the deny list passes through, or list the ranges.",
   },
-  HAMUR_E2528: {
+  HAMUR_E2322: {
     title: "rateLimit has no limit and window",
-    message: HAMUR_E2528,
+    message: HAMUR_E2322,
     cause: "`rateLimit` was called without an options object.",
     fix: "Give `{ limit, window }`.",
   },
-  HAMUR_E2529: {
+  HAMUR_E2323: {
     title: "A rateLimit limit or window is out of range",
-    message: HAMUR_E2529,
+    message: HAMUR_E2323,
     cause:
       "`limit` of `rateLimit` is not a whole number from 1 to 1000000, or `window` not a whole number of seconds from 1 to 86400.",
     fix: "Give a whole number inside the range.",
   },
-  HAMUR_E2530: {
+  HAMUR_E2324: {
     title: "The rateLimit key is not ip, fingerprint or a function",
-    message: HAMUR_E2530,
+    message: HAMUR_E2324,
     cause: "`key` of `rateLimit` is another value.",
     fix: 'Use `"ip"`, `"fingerprint"` or a function that returns the key.',
   },
-  HAMUR_E2531: {
+  HAMUR_E2325: {
     title: "The rateLimit storage is not a mount name",
-    message: HAMUR_E2531,
+    message: HAMUR_E2325,
     cause: "`storage` of `rateLimit` is not a non-empty string.",
     fix: "Give the name of a storage mount, or leave it out for `ratelimit`.",
   },
-  HAMUR_E2532: {
+  HAMUR_E2326: {
     title: "A rateLimit key function returned something that is not a string",
-    message: HAMUR_E2532,
+    message: HAMUR_E2326,
     cause: "The `key` function of `rateLimit` returned `null` or a value that is not a string.",
     fix: "Return a string, such as the user's id.",
   },
-  HAMUR_E2533: {
+  HAMUR_E2327: {
     title: "verifyTurnstile has no secret",
-    message: HAMUR_E2533,
+    message: HAMUR_E2327,
     cause: "`verifyTurnstile` was called without `secret`, and `runtimeConfig.turnstileSecretKey` is not set.",
     fix: "Set `runtimeConfig.turnstileSecretKey`, or pass `secret`.",
   },
-  HAMUR_E2534: {
+  HAMUR_E2328: {
     title: "The Turnstile secret in runtimeConfig is not a string",
-    message: HAMUR_E2534,
+    message: HAMUR_E2328,
     cause: "`runtimeConfig.turnstileSecretKey` is set to a value that is not a string.",
     fix: "Set it to the widget's secret key as a string.",
   },
-  HAMUR_E2535: {
+  HAMUR_E2329: {
     title: "The Turnstile secret is empty",
-    message: HAMUR_E2535,
+    message: HAMUR_E2329,
     cause: "The `secret` given to `verifyTurnstile` is an empty string.",
     fix: "Pass the widget's secret key, or leave `secret` out to read `runtimeConfig.turnstileSecretKey`.",
   },

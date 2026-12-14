@@ -1,6 +1,6 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2502 } from "../../shared/diagnostics/server/HAMUR_E2502.ts"
-import { HAMUR_E2503 } from "../../shared/diagnostics/server/HAMUR_E2503.ts"
+import { HAMUR_E2296 } from "../../shared/diagnostics/server/HAMUR_E2296.ts"
+import { HAMUR_E2297 } from "../../shared/diagnostics/server/HAMUR_E2297.ts"
 import type { Policy } from "../../authz/parse.ts"
 import type { CedarType, ResolvedEntityType } from "../../authz/validate.ts"
 import type { EntityRef, EntityTypeName } from "../../shared/authz.ts"
@@ -59,16 +59,16 @@ export function defineEntities(definition: EntitiesDefinition): EntitiesDefiniti
   for (const key of Object.keys(definition))
     if (!KEYS.includes(key))
       throw new DiagnosticError(
-        "HAMUR_E2501",
+        "HAMUR_E2295",
         `defineEntities has no ${JSON.stringify(key)}; it takes ${KEYS.join(", ")}`,
       )
   if (typeof definition.principal !== "function")
-    throw new DiagnosticError("HAMUR_E2501", "principal must be a function")
+    throw new DiagnosticError("HAMUR_E2295", "principal must be a function")
   if (definition.links !== undefined && typeof definition.links !== "function")
-    throw new DiagnosticError("HAMUR_E2501", "links must be a function")
+    throw new DiagnosticError("HAMUR_E2295", "links must be a function")
   for (const [type, source] of Object.entries(definition.sources))
     if (source !== undefined && typeof source !== "function")
-      throw new DiagnosticError("HAMUR_E2501", `the entity source ${JSON.stringify(type)} must be a function`)
+      throw new DiagnosticError("HAMUR_E2295", `the entity source ${JSON.stringify(type)} must be a function`)
   return definition
 }
 
@@ -100,7 +100,7 @@ export function setAuthz(next: AuthzModules | undefined): void {
 export const hasAuthz = (): boolean => modules !== undefined
 
 export function authzModules(): AuthzModules {
-  if (!modules) throw new DiagnosticError(HAMUR_E2502, {})
+  if (!modules) throw new DiagnosticError(HAMUR_E2296, {})
   return modules
 }
 
@@ -109,7 +109,7 @@ async function resolvePrincipal(event: HamurEvent): Promise<EntityRef | null> {
   const principal = await withinAuthz("principal", event, () => definition.principal(event))
   if (principal === null) return null
   if (typeof principal?.type !== "string" || typeof principal.id !== "string")
-    throw new DiagnosticError(HAMUR_E2503, {})
+    throw new DiagnosticError(HAMUR_E2297, {})
   return Object.freeze({ type: principal.type, id: principal.id })
 }
 
@@ -122,7 +122,7 @@ export async function setPrincipal(event: HamurEvent, principal: EntityRef): Pro
 export async function getPrincipal(event: HamurEvent): Promise<EntityRef | null> {
   if (requestStore()?.authz === "principal")
     throw new DiagnosticError(
-      "HAMUR_E2504",
+      "HAMUR_E2298",
       "principal of defineEntities asked for the principal (getPrincipal or an authorization check), which waits for it; read the data without a check",
     )
   return memoized(event, resolvePrincipal, "", () => resolvePrincipal(event))

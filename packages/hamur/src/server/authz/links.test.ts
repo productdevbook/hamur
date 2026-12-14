@@ -329,7 +329,7 @@ test("no cache stores an answer made with links", async () => {
   }
 })
 
-test("a links list that is not a list is HAMUR_E2512 and a link that fits no template HAMUR_E2513", async () => {
+test("a links list that is not a list is HAMUR_E2306 and a link that fits no template HAMUR_E2307", async () => {
   const codeOf = (run: Promise<unknown>) =>
     run.then(
       () => "",
@@ -337,8 +337,8 @@ test("a links list that is not a list is HAMUR_E2512 and a link that fits no tem
     )
   links = async () => undefined as never
   listed = false
-  expect(await codeOf(can(request(), "view", doc("open")))).toBe("HAMUR_E2512")
+  expect(await codeOf(can(request(), "view", doc("open")))).toBe("HAMUR_E2306")
   given({ template: "shared" })
   listed = false
-  expect(await codeOf(can(request(), "view", doc("open")))).toBe("HAMUR_E2513")
+  expect(await codeOf(can(request(), "view", doc("open")))).toBe("HAMUR_E2307")
 })

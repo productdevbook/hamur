@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { checkAuthorizeKey } from "./authorize.ts"
 
-test("an authorize key that is not valid is HAMUR_E2500", () => {
+test("an authorize key that is not valid is HAMUR_E2294", () => {
   const resource = () => ({ type: "Document", id: "1" })
   const wrong = [
     "view",
@@ -13,6 +13,6 @@ test("an authorize key that is not valid is HAMUR_E2500", () => {
     { action: "view", resource, context: 1 },
     { action: "view", resource, denyStatus: 500 },
   ]
-  for (const key of wrong) expect(() => checkAuthorizeKey(key)).toThrow(/^HAMUR_E2500 /)
+  for (const key of wrong) expect(() => checkAuthorizeKey(key)).toThrow(/^HAMUR_E2294 /)
   expect(() => checkAuthorizeKey({ action: "view", resource, denyStatus: 404 })).not.toThrow()
 })

@@ -4,7 +4,7 @@ import type { HamurContext } from "../build/context.ts"
 import { scanPublicFiles } from "../build/client-paths.ts"
 import { buildLogger } from "../log/index.ts"
 import { accessRuleOf, createRouteRules, everyRouteRule, type RouteRule } from "../shared/route-rules.ts"
-import { HAMUR_E2528 } from "../shared/diagnostics/server/HAMUR_E2528.ts"
+import { HAMUR_E2322 } from "../shared/diagnostics/server/HAMUR_E2322.ts"
 import { runtimeName } from "./index.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -119,7 +119,7 @@ export function functionRuleIgnored(hamur: HamurContext, preset: string): void {
 async function bundleHasStep(dir: string): Promise<boolean> {
   const files = await readdir(dir, { recursive: true }).catch(() => [] as string[])
   for (const file of files)
-    if (file.endsWith(".mjs") && (await Bun.file(join(dir, file)).text()).includes(HAMUR_E2528.message)) return true
+    if (file.endsWith(".mjs") && (await Bun.file(join(dir, file)).text()).includes(HAMUR_E2322.message)) return true
   return false
 }
 

@@ -1,4 +1,4 @@
-export const HAMUR_E2533 = {
-  code: "HAMUR_E2533",
+export const HAMUR_E2327 = {
+  code: "HAMUR_E2327",
   message: "verifyTurnstile needs runtimeConfig.{key}",
 } as const

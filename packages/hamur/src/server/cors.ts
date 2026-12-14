@@ -1,9 +1,9 @@
 import { useLogger, type HamurEvent } from "./event.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2517 } from "../shared/diagnostics/server/HAMUR_E2517.ts"
-import { HAMUR_E2519 } from "../shared/diagnostics/server/HAMUR_E2519.ts"
-import { HAMUR_E2520 } from "../shared/diagnostics/server/HAMUR_E2520.ts"
-import { HAMUR_E2521 } from "../shared/diagnostics/server/HAMUR_E2521.ts"
+import { HAMUR_E2311 } from "../shared/diagnostics/server/HAMUR_E2311.ts"
+import { HAMUR_E2313 } from "../shared/diagnostics/server/HAMUR_E2313.ts"
+import { HAMUR_E2314 } from "../shared/diagnostics/server/HAMUR_E2314.ts"
+import { HAMUR_E2315 } from "../shared/diagnostics/server/HAMUR_E2315.ts"
 import { HAMUR_W2005 } from "../shared/diagnostics/server/HAMUR_W2005.ts"
 
 export interface CorsOptions {
@@ -71,7 +71,7 @@ function patternProblem(pattern: RegExp): string | undefined {
 
 function matcher(origin: CorsOptions["origin"], credentials: boolean): { match: Matcher | "*"; loose: RegExp[] } {
   if (origin === undefined || origin === "*") {
-    if (credentials) throw new DiagnosticError(HAMUR_E2517, {})
+    if (credentials) throw new DiagnosticError(HAMUR_E2311, {})
     return { match: "*", loose: [] }
   }
   if (typeof origin === "function") return { match: (value) => (origin(value) === true ? value : undefined), loose: [] }
@@ -81,7 +81,7 @@ function matcher(origin: CorsOptions["origin"], credentials: boolean): { match: 
   for (const entry of list) {
     if (entry instanceof RegExp) {
       const problem = patternProblem(entry)
-      if (problem) throw new DiagnosticError("HAMUR_E2518", `handleCors: ${problem}`)
+      if (problem) throw new DiagnosticError("HAMUR_E2312", `handleCors: ${problem}`)
       patterns.push(entry)
       continue
     }
@@ -92,7 +92,7 @@ function matcher(origin: CorsOptions["origin"], credentials: boolean): { match: 
     const normalized = typeof entry === "string" && entry !== "*" ? serializedOrigin(entry) : undefined
     if (!normalized)
       throw new DiagnosticError(
-        "HAMUR_E2518",
+        "HAMUR_E2312",
         `handleCors: ${JSON.stringify(entry)} is not an origin like "https://example.com"`,
       )
     allowed.add(normalized)
@@ -116,7 +116,7 @@ function addVary(headers: Headers, name: string): void {
 function tokens(values: string[], what: string): string {
   for (const value of values)
     if (typeof value !== "string" || !TOKEN.test(value))
-      throw new DiagnosticError(HAMUR_E2519, { what, value: String(JSON.stringify(value)) })
+      throw new DiagnosticError(HAMUR_E2313, { what, value: String(JSON.stringify(value)) })
   return values.join(", ")
 }
 
@@ -148,10 +148,10 @@ export function corsPlan(options: CorsOptions = {}): CorsPlan {
   const methods = tokens(options.methods ?? DEFAULT_METHODS, "method")
   const allowHeaders = options.headers === undefined ? undefined : tokens(options.headers, "header")
   const { maxAge } = options
-  if (maxAge !== undefined && (!Number.isInteger(maxAge) || maxAge < 0)) throw new DiagnosticError(HAMUR_E2520, {})
+  if (maxAge !== undefined && (!Number.isInteger(maxAge) || maxAge < 0)) throw new DiagnosticError(HAMUR_E2314, {})
   const expose = options.exposeHeaders === undefined ? undefined : tokens(options.exposeHeaders, "exposed header")
   const status = options.preflight?.status ?? 204
-  if (status !== 200 && status !== 204) throw new DiagnosticError(HAMUR_E2521, {})
+  if (status !== 200 && status !== 204) throw new DiagnosticError(HAMUR_E2315, {})
   return { match, credentials, methods, allowHeaders, maxAge, expose, status, loose }
 }
 

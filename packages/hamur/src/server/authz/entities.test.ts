@@ -423,44 +423,44 @@ const codeOf = (run: Promise<unknown>) =>
   )
 
 describe("codes", () => {
-  test("a principal that is not { type, id } is HAMUR_E2503", async () => {
+  test("a principal that is not { type, id } is HAMUR_E2297", async () => {
     app({ principal: () => ({ type: "User", id: 7 }) as unknown as EntityRef })
-    expect(await codeOf(getPrincipal(request()))).toBe("HAMUR_E2503")
+    expect(await codeOf(getPrincipal(request()))).toBe("HAMUR_E2297")
   })
 
-  test("a principal resolver that asks for the principal is HAMUR_E2504", async () => {
+  test("a principal resolver that asks for the principal is HAMUR_E2298", async () => {
     app({ principal: (event) => getPrincipal(event) })
-    expect(await codeOf(getPrincipal(request()))).toBe("HAMUR_E2504")
+    expect(await codeOf(getPrincipal(request()))).toBe("HAMUR_E2298")
   })
 
-  test("an entity type with attributes and no source is HAMUR_E2507", async () => {
+  test("an entity type with attributes and no source is HAMUR_E2301", async () => {
     app({ sources: { Document: undefined as unknown as EntitySource } })
-    expect(await codeOf(can(request(), doc("1")))).toBe("HAMUR_E2507")
+    expect(await codeOf(can(request(), doc("1")))).toBe("HAMUR_E2301")
   })
 
-  test("more than 10000 entities are HAMUR_E2508", async () => {
+  test("more than 10000 entities are HAMUR_E2302", async () => {
     app()
     const entities = await requestEntities(request())
     await Promise.all(Array.from({ length: 10_000 }, (_, at) => entities.find(doc(`d${at}`))))
-    expect(await codeOf(entities.find(doc("one more")))).toBe("HAMUR_E2508")
+    expect(await codeOf(entities.find(doc("one more")))).toBe("HAMUR_E2302")
   })
 
-  test("a source that returns no list is HAMUR_E2509", async () => {
+  test("a source that returns no list is HAMUR_E2303", async () => {
     app({ sources: { Document: () => undefined as unknown as EntityData[] } })
-    expect(await codeOf(can(request(), doc("1")))).toBe("HAMUR_E2509")
+    expect(await codeOf(can(request(), doc("1")))).toBe("HAMUR_E2303")
   })
 
-  test("an entity the schema does not accept is HAMUR_E2510", async () => {
+  test("an entity the schema does not accept is HAMUR_E2304", async () => {
     app({
       sources: { Document: (ids) => ids.map((id) => document(id, { attrs: { owner: ADA, public: true, secret: 1 } })) },
     })
-    expect(await codeOf(can(request(), doc("1")))).toBe("HAMUR_E2510")
+    expect(await codeOf(can(request(), doc("1")))).toBe("HAMUR_E2304")
   })
 
-  test("a parent chain of 33 is HAMUR_E2511", async () => {
+  test("a parent chain of 33 is HAMUR_E2305", async () => {
     for (let at = 1; at < 33; at++) parents[`f${at}`] = `f${at + 1}`
     app({ sources: { Document: (ids) => ids.map((id) => document(id, { parents: [folder("f1")] })) } })
     const last = policies(`permit (principal, action, resource in Folder::"f33");`)
-    expect(await codeOf(can(request(), doc("1"), last))).toBe("HAMUR_E2511")
+    expect(await codeOf(can(request(), doc("1"), last))).toBe("HAMUR_E2305")
   })
 })

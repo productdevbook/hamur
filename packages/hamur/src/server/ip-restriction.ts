@@ -3,10 +3,10 @@ import type { ServerStep } from "../app/server-function.ts"
 import type { HamurEvent } from "./event.ts"
 import { getRequestIP } from "./utils.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2524 } from "../shared/diagnostics/server/HAMUR_E2524.ts"
-import { HAMUR_E2525 } from "../shared/diagnostics/server/HAMUR_E2525.ts"
-import { HAMUR_E2526 } from "../shared/diagnostics/server/HAMUR_E2526.ts"
-import { HAMUR_E2527 } from "../shared/diagnostics/server/HAMUR_E2527.ts"
+import { HAMUR_E2318 } from "../shared/diagnostics/server/HAMUR_E2318.ts"
+import { HAMUR_E2319 } from "../shared/diagnostics/server/HAMUR_E2319.ts"
+import { HAMUR_E2320 } from "../shared/diagnostics/server/HAMUR_E2320.ts"
+import { HAMUR_E2321 } from "../shared/diagnostics/server/HAMUR_E2321.ts"
 import { HAMUR_W2027 } from "../shared/diagnostics/server/HAMUR_W2027.ts"
 
 export interface IPRestrictionOptions {
@@ -95,7 +95,7 @@ function contains(range: Range, address: number[]): boolean {
 /** True when `ip` lies in `cidr`; an address that does not parse is in no range. A `cidr` that does not parse throws. */
 export function isIPInRange(ip: string, cidr: string): boolean {
   const range = parseRange(cidr)
-  if (!range) throw new DiagnosticError(HAMUR_E2524, { place: "isIPInRange", range: String(JSON.stringify(cidr)) })
+  if (!range) throw new DiagnosticError(HAMUR_E2318, { place: "isIPInRange", range: String(JSON.stringify(cidr)) })
   const address = typeof ip === "string" ? parseAddress(ip) : undefined
   return address !== undefined && contains(range, address)
 }
@@ -103,17 +103,17 @@ export function isIPInRange(ip: string, cidr: string): boolean {
 /** The parsed lists, or a `DiagnosticError` with the message the step and the rule (at load) report. */
 export function ipRestrictionPlan(options: IPRestrictionOptions): Plan {
   if (typeof options !== "object" || options === null || (options.allow === undefined && options.deny === undefined))
-    throw new DiagnosticError(HAMUR_E2525, {})
+    throw new DiagnosticError(HAMUR_E2319, {})
   const ranges = (key: "allow" | "deny", list: unknown): Range[] => {
-    if (!Array.isArray(list)) throw new DiagnosticError(HAMUR_E2526, { key })
+    if (!Array.isArray(list)) throw new DiagnosticError(HAMUR_E2320, { key })
     return list.map((entry) => {
       const range = parseRange(entry)
       if (!range)
-        throw new DiagnosticError(HAMUR_E2524, { place: "ipRestriction", range: String(JSON.stringify(entry)) })
+        throw new DiagnosticError(HAMUR_E2318, { place: "ipRestriction", range: String(JSON.stringify(entry)) })
       return range
     })
   }
-  if (Array.isArray(options.allow) && options.allow.length === 0) throw new DiagnosticError(HAMUR_E2527, {})
+  if (Array.isArray(options.allow) && options.allow.length === 0) throw new DiagnosticError(HAMUR_E2321, {})
   return {
     deny: options.deny === undefined ? [] : ranges("deny", options.deny),
     ...(options.allow === undefined ? {} : { allow: ranges("allow", options.allow) }),

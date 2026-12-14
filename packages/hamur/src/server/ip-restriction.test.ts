@@ -88,7 +88,7 @@ describe("isIPInRange", () => {
       "10.0.0.0/8/8",
     ]) {
       expect(() => isIPInRange("10.0.0.1", cidr)).toThrow(
-        new DiagnosticError("HAMUR_E2524", `isIPInRange: ${JSON.stringify(cidr)} is not an IP range`),
+        new DiagnosticError("HAMUR_E2318", `isIPInRange: ${JSON.stringify(cidr)} is not an IP range`),
       )
     }
   })
@@ -174,20 +174,20 @@ describe("ipRestriction", () => {
   test("bad options throw when the step is made", () => {
     const made = (options: unknown) => () => ipRestriction(options as IPRestrictionOptions)
     expect(made({ deny: ["10.0.0.0/33"] })).toThrow(
-      new DiagnosticError("HAMUR_E2524", 'ipRestriction: "10.0.0.0/33" is not an IP range'),
+      new DiagnosticError("HAMUR_E2318", 'ipRestriction: "10.0.0.0/33" is not an IP range'),
     )
     expect(made({ allow: ["10.0.0.0/8", "fe80::1%eth0"] })).toThrow(
-      new DiagnosticError("HAMUR_E2524", 'ipRestriction: "fe80::1%eth0" is not an IP range'),
+      new DiagnosticError("HAMUR_E2318", 'ipRestriction: "fe80::1%eth0" is not an IP range'),
     )
-    expect(made({ deny: [10] })).toThrow(new DiagnosticError("HAMUR_E2524", "ipRestriction: 10 is not an IP range"))
+    expect(made({ deny: [10] })).toThrow(new DiagnosticError("HAMUR_E2318", "ipRestriction: 10 is not an IP range"))
     expect(made({ allow: [] })).toThrow(
-      new DiagnosticError("HAMUR_E2527", "ipRestriction allow is empty; omit it to allow every address"),
+      new DiagnosticError("HAMUR_E2321", "ipRestriction allow is empty; omit it to allow every address"),
     )
     expect(made({ allow: "10.0.0.0/8" })).toThrow(
-      new DiagnosticError("HAMUR_E2526", "ipRestriction allow must be an array of IP ranges"),
+      new DiagnosticError("HAMUR_E2320", "ipRestriction allow must be an array of IP ranges"),
     )
-    expect(made({})).toThrow(new DiagnosticError("HAMUR_E2525", "ipRestriction needs { allow } or { deny }"))
-    expect(made(undefined)).toThrow(new DiagnosticError("HAMUR_E2525", "ipRestriction needs { allow } or { deny }"))
+    expect(made({})).toThrow(new DiagnosticError("HAMUR_E2319", "ipRestriction needs { allow } or { deny }"))
+    expect(made(undefined)).toThrow(new DiagnosticError("HAMUR_E2319", "ipRestriction needs { allow } or { deny }"))
     expect(made({ deny: [] })).not.toThrow()
   })
 })

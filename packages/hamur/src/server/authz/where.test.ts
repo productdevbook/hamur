@@ -228,7 +228,7 @@ test("a context, an alias, an identifier or a mapping that is wrong is refused",
     'authorizedWhere("view", "Document"): alias "d; --" is not an identifier',
   )
   expect(() => table({ table: 'a" b' })).toThrow(
-    new DiagnosticError("HAMUR_E2514", 'tableEntities table "a\\" b" is not an identifier'),
+    new DiagnosticError("HAMUR_E2308", 'tableEntities table "a\\" b" is not an identifier'),
   )
   const { title: _, ...attributes } = OPTIONS.attributes
   expect(await failure(where(when(`resource.title == "a"`), { Document: table({ attributes }) }))).toBe(
@@ -242,9 +242,9 @@ test("a table source or a name that cannot become SQL has its code", async () =>
       () => "",
       (error: { code?: string }) => error.code ?? "",
     )
-  expect(await codeOf(where(ANY, { Document: () => [] }))).toBe("HAMUR_E2516")
-  expect(await codeOf(where(ANY, { alias: "d; --" }))).toBe("HAMUR_E2514")
+  expect(await codeOf(where(ANY, { Document: () => [] }))).toBe("HAMUR_E2310")
+  expect(await codeOf(where(ANY, { alias: "d; --" }))).toBe("HAMUR_E2308")
   const { title: _, ...attributes } = OPTIONS.attributes
-  expect(await codeOf(where(when(`resource.title == "a"`), { Document: table({ attributes }) }))).toBe("HAMUR_E2515")
+  expect(await codeOf(where(when(`resource.title == "a"`), { Document: table({ attributes }) }))).toBe("HAMUR_E2309")
   expect(await codeOf(where(`${ANY}\nforbid (principal, action, resource in Workspace::"w");`))).toBe("HAMUR_E1264")
 })

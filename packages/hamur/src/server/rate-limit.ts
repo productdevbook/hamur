@@ -6,11 +6,11 @@ import { useStorage } from "./storage/index.ts"
 import { sha256Hex } from "./storage/sigv4.ts"
 import { getRequestIP } from "./utils.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2528 } from "../shared/diagnostics/server/HAMUR_E2528.ts"
-import { HAMUR_E2529 } from "../shared/diagnostics/server/HAMUR_E2529.ts"
-import { HAMUR_E2530 } from "../shared/diagnostics/server/HAMUR_E2530.ts"
-import { HAMUR_E2531 } from "../shared/diagnostics/server/HAMUR_E2531.ts"
-import { HAMUR_E2532 } from "../shared/diagnostics/server/HAMUR_E2532.ts"
+import { HAMUR_E2322 } from "../shared/diagnostics/server/HAMUR_E2322.ts"
+import { HAMUR_E2323 } from "../shared/diagnostics/server/HAMUR_E2323.ts"
+import { HAMUR_E2324 } from "../shared/diagnostics/server/HAMUR_E2324.ts"
+import { HAMUR_E2325 } from "../shared/diagnostics/server/HAMUR_E2325.ts"
+import { HAMUR_E2326 } from "../shared/diagnostics/server/HAMUR_E2326.ts"
 import { HAMUR_W2026 } from "../shared/diagnostics/server/HAMUR_W2026.ts"
 
 export type RateLimitKey =
@@ -88,12 +88,12 @@ async function count(
 
 /** A request step that counts each request in a fixed window and answers 429 above `limit`. */
 export function rateLimit(options: RateLimitOptions): ServerStep {
-  if (typeof options !== "object" || options === null) throw new DiagnosticError(HAMUR_E2528, {})
-  for (const [field, problem] of rateLimitProblems(options)) throw new DiagnosticError(HAMUR_E2529, { field, problem })
+  if (typeof options !== "object" || options === null) throw new DiagnosticError(HAMUR_E2322, {})
+  for (const [field, problem] of rateLimitProblems(options)) throw new DiagnosticError(HAMUR_E2323, { field, problem })
   const { key = "ip", storage } = options
-  if (key !== "ip" && key !== "fingerprint" && typeof key !== "function") throw new DiagnosticError(HAMUR_E2530, {})
+  if (key !== "ip" && key !== "fingerprint" && typeof key !== "function") throw new DiagnosticError(HAMUR_E2324, {})
   if (storage !== undefined && (typeof storage !== "string" || storage === ""))
-    throw new DiagnosticError(HAMUR_E2531, {})
+    throw new DiagnosticError(HAMUR_E2325, {})
   const scope = `step ${options.limit}/${options.window}`
   return async ({ event, input }) => {
     let text: string
@@ -101,7 +101,7 @@ export function rateLimit(options: RateLimitOptions): ServerStep {
     else {
       const given: unknown = await key({ event, input })
       if (typeof given !== "string")
-        throw new DiagnosticError(HAMUR_E2532, { got: given === null ? "null" : typeof given })
+        throw new DiagnosticError(HAMUR_E2326, { got: given === null ? "null" : typeof given })
       text = `fn:${given}`
     }
     const call = eventInternals(event).actionCall?.()

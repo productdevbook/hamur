@@ -25,7 +25,7 @@ export function linkTemplates(
   origin: string,
 ): AuthzSet["policies"][number][] {
   if (typeof links !== "object" || typeof (links as Iterable<unknown> | null)?.[Symbol.iterator] !== "function")
-    throw new DiagnosticError("HAMUR_E2512", `${origin} ${shown(links)}, which is not a list of template links`)
+    throw new DiagnosticError("HAMUR_E2306", `${origin} ${shown(links)}, which is not a list of template links`)
   let pending = false
   const list = Array.from(links as Iterable<unknown>, (link) => {
     if (link instanceof Promise) {
@@ -34,37 +34,37 @@ export function linkTemplates(
     }
     return link
   })
-  if (pending) throw new DiagnosticError("HAMUR_E2512", `${origin} a list of promises; await them with Promise.all`)
+  if (pending) throw new DiagnosticError("HAMUR_E2306", `${origin} a list of promises; await them with Promise.all`)
   const templates = new Map(set.policies.filter(({ policy }) => policy.template).map((entry) => [entry.id, entry]))
   return list.map((link) => {
     if (!isPlain(link))
       throw new DiagnosticError(
-        "HAMUR_E2513",
+        "HAMUR_E2307",
         "a template link is a plain object with template, principal and resource",
       )
     const template = templates.get(link.template as string)
     if (!template)
-      throw new DiagnosticError("HAMUR_E2513", `template link names ${shown(link.template)}, which is not a template`)
+      throw new DiagnosticError("HAMUR_E2307", `template link names ${shown(link.template)}, which is not a template`)
     const named = `template link of ${JSON.stringify(template.id)}`
     const unknown = Object.keys(link).find((key) => !KEYS.includes(key) && link[key] !== undefined)
     if (unknown !== undefined)
-      throw new DiagnosticError("HAMUR_E2513", `${named} has ${JSON.stringify(unknown)}; a link has ${KEYS.join(", ")}`)
+      throw new DiagnosticError("HAMUR_E2307", `${named} has ${JSON.stringify(unknown)}; a link has ${KEYS.join(", ")}`)
     const policy = { ...template.policy, template: false }
     for (const slot of SLOTS) {
       const value = link[slot]
       const open = targetOf(policy[slot])?.kind === "slot"
       if (value === undefined) {
-        if (open) throw new DiagnosticError("HAMUR_E2513", `${named} has no ${slot}, and the template has ?${slot}`)
+        if (open) throw new DiagnosticError("HAMUR_E2307", `${named} has no ${slot}, and the template has ?${slot}`)
         continue
       }
-      if (!open) throw new DiagnosticError("HAMUR_E2513", `${named} has a ${slot}, and the template has no ?${slot}`)
+      if (!open) throw new DiagnosticError("HAMUR_E2307", `${named} has a ${slot}, and the template has no ?${slot}`)
       if (!isRef(value))
-        throw new DiagnosticError("HAMUR_E2513", `${named} has a ${slot} that is not { type, id }, both strings`)
+        throw new DiagnosticError("HAMUR_E2307", `${named} has a ${slot} that is not { type, id }, both strings`)
       const type = set.entityTypes.get(value.type)
       // A forbid whose link names no entity of the schema would never hold.
       if (!type || (type.enum && !type.enum.includes(value.id)))
         throw new DiagnosticError(
-          "HAMUR_E2513",
+          "HAMUR_E2307",
           `${named} has ${slot} ${formatUid(value)}; the schema declares no such entity`,
         )
       policy[slot] = fill(policy[slot], value)

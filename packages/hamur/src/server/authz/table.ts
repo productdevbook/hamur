@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2514 } from "../../shared/diagnostics/server/HAMUR_E2514.ts"
+import { HAMUR_E2308 } from "../../shared/diagnostics/server/HAMUR_E2308.ts"
 import type { CedarType, ResolvedEntityType } from "../../authz/validate.ts"
 import type { EntityRef, EntityTypeName } from "../../shared/authz.ts"
 import { createSqlFragment, type SqlFragment } from "../sql-fragment.ts"
@@ -53,7 +53,7 @@ const POSTGRES_ID_TYPES: Record<string, { cast: string; holds(id: string): boole
 
 export function checkIdentifier(name: unknown, what: string): string {
   if (typeof name !== "string" || !IDENTIFIER.test(name))
-    throw new DiagnosticError(HAMUR_E2514, { what, name: String(JSON.stringify(name)) })
+    throw new DiagnosticError(HAMUR_E2308, { what, name: String(JSON.stringify(name)) })
   return name
 }
 

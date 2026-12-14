@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2505 } from "../../shared/diagnostics/server/HAMUR_E2505.ts"
+import { HAMUR_E2299 } from "../../shared/diagnostics/server/HAMUR_E2299.ts"
 import { keyOf, formatUid, uidKey, type CedarRecord } from "../../authz/values.ts"
 import { show } from "../../authz/validate.ts"
 import type { EntityRef } from "../../shared/authz.ts"
@@ -34,7 +34,7 @@ function resourceTypes(set: AuthzSet, action: string): string[] {
 }
 
 export function checkAction(set: AuthzSet, action: string): void {
-  if (!Object.hasOwn(set.actions, action)) throw new DiagnosticError(HAMUR_E2505, { action: JSON.stringify(action) })
+  if (!Object.hasOwn(set.actions, action)) throw new DiagnosticError(HAMUR_E2299, { action: JSON.stringify(action) })
 }
 
 export function checkResourceType(
@@ -48,7 +48,7 @@ export function checkResourceType(
   const types = resourceTypes(set, action)
   if (!types.includes(resourceType))
     throw new DiagnosticError(
-      "HAMUR_E2506",
+      "HAMUR_E2300",
       `${caller} a ${resourceType}; action ${JSON.stringify(action)} applies to ${types.join(", ") || "no resource"}`,
     )
 }
@@ -73,7 +73,7 @@ export function contextOf(set: AuthzSet, action: string, context: unknown, calle
   } catch (error) {
     if (!(error instanceof Mismatch)) throw error
     throw new DiagnosticError(
-      "HAMUR_E2506",
+      "HAMUR_E2300",
       `${caller} context = ${shown(given)}; the schema declares ${show(type)} for action ${JSON.stringify(action)}`,
     )
   }
@@ -86,7 +86,7 @@ export async function decide(event: HamurEvent, principal: EntityRef, request: C
   const { action, resource, caller } = request
   checkAction(set, action)
   if (!isRef(resource))
-    throw new DiagnosticError("HAMUR_E2506", `${caller.resource} ${refText(resource)}, which is not { type, id }`)
+    throw new DiagnosticError("HAMUR_E2300", `${caller.resource} ${refText(resource)}, which is not { type, id }`)
   const uid = { type: resource.type, id: resource.id }
   checkResourceType(set, action, principal, uid.type, caller.resource)
   const context = contextOf(set, action, request.context, caller.context)

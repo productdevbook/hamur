@@ -4,8 +4,8 @@ import { NoSqlForm, residual, type Condition, type Facts, type Known } from "../
 import { show, type ResolvedEntityType } from "../../authz/validate.ts"
 import { CedarSet, uidKey, type CedarRecord, type EntityRef, type Value } from "../../authz/values.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2515 } from "../../shared/diagnostics/server/HAMUR_E2515.ts"
-import { HAMUR_E2516 } from "../../shared/diagnostics/server/HAMUR_E2516.ts"
+import { HAMUR_E2309 } from "../../shared/diagnostics/server/HAMUR_E2309.ts"
+import { HAMUR_E2310 } from "../../shared/diagnostics/server/HAMUR_E2310.ts"
 import { HAMUR_E1264 } from "../../shared/diagnostics/build/HAMUR_E1264.ts"
 import type { HamurEvent } from "../event.ts"
 import { createSqlFragment, type SqlFragment } from "../sql-fragment.ts"
@@ -91,7 +91,7 @@ function factsOf(
       const element = type.kind === "set" ? type.element : type
       const entity = element.kind === "entity" ? element.name : undefined
       if (!mapped || (mapped.entity ?? entity) !== entity || (mapped.join && type.kind !== "set"))
-        throw new DiagnosticError(HAMUR_E2515, {
+        throw new DiagnosticError(HAMUR_E2309, {
           resource: resource.name,
           name: JSON.stringify(name),
           type: show(type),
@@ -307,7 +307,7 @@ export async function where(
   const { default: definition } = await authzModules().entities()
   const sources = definition.sources as Record<string, unknown>
   const table = Object.hasOwn(sources, resourceType) ? tableOf(sources[resourceType]) : undefined
-  if (!table) throw new DiagnosticError(HAMUR_E2516, { call, type: resourceType })
+  if (!table) throw new DiagnosticError(HAMUR_E2310, { call, type: resourceType })
   const alias = checkIdentifier(options.alias ?? table.table, `${call}: alias`)
 
   const principal = await getPrincipal(event)

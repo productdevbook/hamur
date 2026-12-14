@@ -26,9 +26,9 @@ import {
   type Value,
 } from "../../authz/values.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2507 } from "../../shared/diagnostics/server/HAMUR_E2507.ts"
-import { HAMUR_E2508 } from "../../shared/diagnostics/server/HAMUR_E2508.ts"
-import { HAMUR_E2511 } from "../../shared/diagnostics/server/HAMUR_E2511.ts"
+import { HAMUR_E2301 } from "../../shared/diagnostics/server/HAMUR_E2301.ts"
+import { HAMUR_E2302 } from "../../shared/diagnostics/server/HAMUR_E2302.ts"
+import { HAMUR_E2305 } from "../../shared/diagnostics/server/HAMUR_E2305.ts"
 import { requestStore, withinAuthz } from "../context.ts"
 import type { HamurEvent } from "../event.ts"
 import { memoized } from "../memo.ts"
@@ -255,7 +255,7 @@ export class RequestEntities {
     const source = Object.hasOwn(this.#sources, uid.type) ? this.#sources[uid.type] : undefined
     if (!type || !source) {
       if (type && (type.attributes.size || type.ancestors.size || type.tags))
-        throw new DiagnosticError(HAMUR_E2507, { type: JSON.stringify(uid.type) })
+        throw new DiagnosticError(HAMUR_E2301, { type: JSON.stringify(uid.type) })
       const exists = type !== undefined && (!type.enum || type.enum.includes(uid.id))
       this.#known.set(key, exists ? { uid, attrs: EMPTY, parents: [] } : undefined)
       return undefined
@@ -277,34 +277,34 @@ export class RequestEntities {
 
   async #read(type: string, source: Source, ids: ReadonlySet<string>): Promise<void> {
     this.#requested += ids.size
-    if (this.#requested > MAX_ENTITIES) throw new DiagnosticError(HAMUR_E2508, { max: MAX_ENTITIES })
+    if (this.#requested > MAX_ENTITIES) throw new DiagnosticError(HAMUR_E2302, { max: MAX_ENTITIES })
     const found = new Map<string, Entity>()
     const returned = await withinAuthz("source", this.#event, () =>
       source.call(this.#sources, [...ids], { event: this.#event }, this.#types.get(type)!),
     )
     if (typeof (returned as Iterable<unknown> | null | undefined)?.[Symbol.iterator] !== "function")
       throw new DiagnosticError(
-        "HAMUR_E2509",
+        "HAMUR_E2303",
         `entity source ${type} returned ${shown(returned)}, which is not a list of entities`,
       )
     for (const data of returned as Iterable<unknown>) {
       if (data instanceof Promise) {
         data.catch(() => {})
         throw new DiagnosticError(
-          "HAMUR_E2509",
+          "HAMUR_E2303",
           `entity source ${type} returned a list of promises; await them with Promise.all`,
         )
       }
       const id = isObject(data) ? data.id : undefined
       if (!isObject(data) || typeof id !== "string")
         throw new DiagnosticError(
-          "HAMUR_E2509",
+          "HAMUR_E2303",
           `entity source ${type} returned an entity with id = ${shown(id)}; an id is a string`,
         )
       if (!ids.has(id)) continue
       if (found.has(id))
         throw new DiagnosticError(
-          "HAMUR_E2509",
+          "HAMUR_E2303",
           `entity source ${type} returned ${formatUid({ type, id })} more than once`,
         )
       found.set(id, this.#entity(type, id, data))
@@ -327,7 +327,7 @@ export class RequestEntities {
         if (!(error instanceof Mismatch)) throw error
         const reason = error.notInteger ? "a Long is an integer" : `the schema declares ${show(expected)}`
         throw new DiagnosticError(
-          "HAMUR_E2510",
+          "HAMUR_E2304",
           `${returned} ${what} ${JSON.stringify(name)} = ${shown(value)}; ${reason}`,
         )
       }
@@ -335,39 +335,39 @@ export class RequestEntities {
 
     // A value of another shape must not read as absent: an absent fact can silence a forbid.
     if (!isPlain(data))
-      throw new DiagnosticError("HAMUR_E2510", `${returned} a class of its own; an entity is a plain object`)
+      throw new DiagnosticError("HAMUR_E2304", `${returned} a class of its own; an entity is a plain object`)
     const unknown = Object.keys(data).find((key) => !ENTITY_KEYS.includes(key) && data[key] !== undefined)
     if (unknown !== undefined)
       throw new DiagnosticError(
-        "HAMUR_E2510",
+        "HAMUR_E2304",
         `${returned} ${JSON.stringify(unknown)}; an entity has ${ENTITY_KEYS.join(", ")}`,
       )
     const { attrs, parents: listed = [], tags: tagged = {} } = data
     if (!isPlain(attrs))
-      throw new DiagnosticError("HAMUR_E2510", `${returned} attrs = ${shown(attrs)}, which is not a plain object`)
+      throw new DiagnosticError("HAMUR_E2304", `${returned} attrs = ${shown(attrs)}, which is not a plain object`)
     if (!Array.isArray(listed))
-      throw new DiagnosticError("HAMUR_E2510", `${returned} parents = ${shown(listed)}, which is not an array`)
+      throw new DiagnosticError("HAMUR_E2304", `${returned} parents = ${shown(listed)}, which is not an array`)
     if (!isPlain(tagged))
-      throw new DiagnosticError("HAMUR_E2510", `${returned} tags = ${shown(tagged)}, which is not a plain object`)
+      throw new DiagnosticError("HAMUR_E2304", `${returned} tags = ${shown(tagged)}, which is not a plain object`)
 
     for (const [name, value] of Object.entries(attrs))
       if (value !== undefined && !declared.attributes.has(name))
         throw new DiagnosticError(
-          "HAMUR_E2510",
+          "HAMUR_E2304",
           `${returned} attribute ${JSON.stringify(name)}; the schema declares no such attribute`,
         )
 
     const tags = new Map<string, Value>()
     for (const [name, value] of Object.entries(tagged)) {
       if (!declared.tags)
-        throw new DiagnosticError("HAMUR_E2510", `${returned} tag ${JSON.stringify(name)}; the schema declares no tags`)
+        throw new DiagnosticError("HAMUR_E2304", `${returned} tag ${JSON.stringify(name)}; the schema declares no tags`)
       tags.set(name, convert("tag")(name, value, declared.tags))
     }
 
     const parents = Array.from(listed, (parent: unknown) => {
       if (!isRef(parent) || !declared.ancestors.has(parent.type))
         throw new DiagnosticError(
-          "HAMUR_E2510",
+          "HAMUR_E2304",
           `${returned} parent ${isRef(parent) ? formatUid(parent) : shown(parent)}; ${type} is in [${[...declared.ancestors].join(", ")}]`,
         )
       return { type: parent.type, id: parent.id }
@@ -390,7 +390,7 @@ export class RequestEntities {
             next.push(parent)
           }
         if (next.length && depth > MAX_DEPTH)
-          throw new DiagnosticError(HAMUR_E2511, { entity: formatUid(walk.root), max: MAX_DEPTH })
+          throw new DiagnosticError(HAMUR_E2305, { entity: formatUid(walk.root), max: MAX_DEPTH })
         walk.level = next.filter((uid) => this.#hasParents(uid))
         if (walk.level.length) return true
         for (const key of walk.seen) this.#walked.add(key)
@@ -405,7 +405,7 @@ export async function requestEntities(event: HamurEvent): Promise<RequestEntitie
   const part = requestStore()?.authz
   if (part)
     throw new DiagnosticError(
-      "HAMUR_E2504",
+      "HAMUR_E2298",
       `${PARTS[part]} ran an authorization check, which waits for it; read the data without a check`,
     )
   return memoized(event, loadEntities, "", () => loadEntities(event))

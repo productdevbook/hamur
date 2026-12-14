@@ -167,7 +167,7 @@ describe("verifyTurnstile", () => {
 
   test("a secret that is empty, a number or a non-string config value throws its own error", async () => {
     await expect(verifyTurnstile(configured(), "tok", { siteverifyURL, secret: "" })).rejects.toThrow(
-      "HAMUR_E2535 verifyTurnstile secret must not be empty",
+      "HAMUR_E2329 verifyTurnstile secret must not be empty",
     )
     await expect(
       verifyTurnstile(configured(), "tok", { siteverifyURL, secret: 123 as unknown as string }),
@@ -175,7 +175,7 @@ describe("verifyTurnstile", () => {
     await expect(
       verifyTurnstile(eventFrom({ turnstileSecretKey: 42, public: {} }), "tok", { siteverifyURL }),
     ).rejects.toThrow(
-      "HAMUR_E2534 verifyTurnstile reads runtimeConfig.turnstileSecretKey, which is a number, not a string",
+      "HAMUR_E2328 verifyTurnstile reads runtimeConfig.turnstileSecretKey, which is a number, not a string",
     )
     setEnvValues({})
     await expect(verifyTurnstile(configured(), "tok", { siteverifyURL, secret: env("NOPE") })).rejects.toThrow(
@@ -194,7 +194,7 @@ describe("verifyTurnstile", () => {
 
   test("a missing secret throws without a call", async () => {
     await expect(verifyTurnstile(eventFrom({ public: {} }), "tok", { siteverifyURL })).rejects.toThrow(
-      "HAMUR_E2533 verifyTurnstile needs runtimeConfig.turnstileSecretKey",
+      "HAMUR_E2327 verifyTurnstile needs runtimeConfig.turnstileSecretKey",
     )
     expect(calls).toHaveLength(0)
   })

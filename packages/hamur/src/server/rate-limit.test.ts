@@ -116,7 +116,7 @@ describe("rateLimit", () => {
     const { step } = limited({ limit: 1, window: 60, key: () => 1 as unknown as string })
     const answer = await outcome(step, eventFrom({ address: "203.0.113.1" }))
     expect(answer.message).toBe(
-      new DiagnosticError("HAMUR_E2532", "rateLimit key must return a string (got number)").message,
+      new DiagnosticError("HAMUR_E2326", "rateLimit key must return a string (got number)").message,
     )
   })
 
@@ -140,21 +140,21 @@ describe("rateLimit", () => {
     const made = (options: unknown) => () => rateLimit(options as RateLimitOptions)
     for (const limit of [0, -1, 1.5, 1_000_001, Number.NaN, Infinity, "5", undefined])
       expect(made({ limit, window: 60 })).toThrow(
-        new DiagnosticError("HAMUR_E2529", "rateLimit limit must be an integer from 1 to 1000000"),
+        new DiagnosticError("HAMUR_E2323", "rateLimit limit must be an integer from 1 to 1000000"),
       )
     for (const window of [0, 86_401, 0.5, "60", undefined])
       expect(made({ limit: 5, window })).toThrow(
-        new DiagnosticError("HAMUR_E2529", "rateLimit window must be an integer of seconds from 1 to 86400"),
+        new DiagnosticError("HAMUR_E2323", "rateLimit window must be an integer of seconds from 1 to 86400"),
       )
     expect(made({ limit: 1, window: 1 })).not.toThrow()
     expect(made({ limit: 1_000_000, window: 86_400 })).not.toThrow()
     expect(made({ limit: 5, window: 60, key: "session" })).toThrow(
-      new DiagnosticError("HAMUR_E2530", 'rateLimit key must be "ip", "fingerprint" or a function'),
+      new DiagnosticError("HAMUR_E2324", 'rateLimit key must be "ip", "fingerprint" or a function'),
     )
     expect(made({ limit: 5, window: 60, storage: "" })).toThrow(
-      new DiagnosticError("HAMUR_E2531", "rateLimit storage must be the name of a storage mount"),
+      new DiagnosticError("HAMUR_E2325", "rateLimit storage must be the name of a storage mount"),
     )
-    expect(made(undefined)).toThrow(new DiagnosticError("HAMUR_E2528", "rateLimit needs { limit, window }"))
+    expect(made(undefined)).toThrow(new DiagnosticError("HAMUR_E2322", "rateLimit needs { limit, window }"))
   })
 
   test('key "fingerprint" counts per getRequestFingerprint(event), the address by default', async () => {
