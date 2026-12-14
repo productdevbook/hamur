@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { basename, dirname, relative, resolve, sep } from "node:path"
 import { importHook, withImportHooks } from "./import-hooks.ts"
 import { shownPath } from "../config/errors.ts"
@@ -199,9 +200,7 @@ export function scopeCss(text: string, options: ScopeOptions): ScopedSheet {
     if (!match) return segment
     const owner = rules.at(-1)
     if (owner === undefined)
-      throw new Error(
-        `${options.file}: composes is allowed only in a rule whose selector is one class, such as .a { composes: b }`,
-      )
+      throw new DiagnosticError("HAMUR_E1429", diagnostic("HAMUR_E1429", {}), { at: options.file })
     const value = match[1]!.trim()
     const from = FROM.exec(value)
     const names = (from ? from[1]! : value).split(/\s+/).filter(Boolean)
@@ -327,9 +326,9 @@ export function cssModulesPlugin(hamur: HamurContext, target: BuildTarget): Bun.
     const name = (local: string, from?: string) => {
       if (from === undefined) return scopedName(generateScopedName, rootDir, file, local)
       if (!/^\.\.?\//.test(from))
-        throw new Error(
-          `${shownPath(rootDir, file)}: composes ${local} from ${JSON.stringify(from)} needs a relative path such as "./other.module.css"`,
-        )
+        throw new DiagnosticError("HAMUR_E1430", diagnostic("HAMUR_E1430", { local, from: JSON.stringify(from) }), {
+          at: shownPath(rootDir, file),
+        })
       return scopedName(generateScopedName, rootDir, resolve(dirname(file), from), local)
     }
     return scopeCss(css, { name, file: shownPath(rootDir, file) })

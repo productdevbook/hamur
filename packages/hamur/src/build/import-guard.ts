@@ -1,7 +1,9 @@
 import { existsSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import type { HamurContext } from "./context.ts"
-import { formatPosition, shownPath } from "../config/errors.ts"
+import { shownPath } from "../config/errors.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
+import { PlacedError, placeOf } from "./error-place.ts"
 import { mapImport, type ScopeCache } from "./imports.ts"
 import { packageNames } from "./call-sites.ts"
 import { sourceDirs } from "./layers.ts"
@@ -263,6 +265,9 @@ export function serverOnlyFile(hamur: HamurContext): (file: string) => boolean {
   }
 }
 
+/** A file imports a module the build refuses from this side, or breaks a rule of the import guard. */
+export class ImportGuardError extends PlacedError {}
+
 /** What an import is refused for: the reason in the message, and where the refusal reads the module from. */
 interface Refusal {
   reason: string
@@ -280,8 +285,8 @@ interface Refusal {
   virtual?: string
   /** What imports it, when that is not the build's code: a server-only component's import graph. */
   from?: string
-  /** The message before the chain, when it is none of the rules above. */
-  message?: string
+  /** The import names a file the build replaces, but not by its last segment. */
+  replaced?: true
 }
 
 /** The guard's plugin and its chain steps: `functions` in group (0), `loadHeaders` in group (4), `importScan` a check. */
@@ -716,35 +721,53 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (!internal && links.at(-1) !== found.label) links.push(found.label)
     if (internal && found.virtual !== undefined) links.push(found.virtual)
     const only = found.only ?? side
-    const message = found.message
-      ? `${found.message}: ${links.join(" → ")}`
+    const chained = links.join(" → ")
+    const [code, text] = found.replaced
+      ? ([
+          "HAMUR_E1368",
+          diagnostic("HAMUR_E1368", {
+            label: found.label,
+            kind: found.reason,
+            specifier: JSON.stringify(found.specifier),
+            chain: chained,
+          }),
+        ] as const)
       : internal
-        ? `${found.label} is internal to Hamur and cannot be imported outside the hamur and @hamur/* packages: ${links.join(" → ")}`
+        ? (["HAMUR_E1369", diagnostic("HAMUR_E1369", { label: found.label, chain: chained })] as const)
         : found.rule
-          ? `${found.label} is refused by ${found.rule} and cannot be imported from ${target} code: ${links.join(" → ")}`
-          : `${found.label} is ${only}-only (${found.reason}) and cannot be imported from ${found.from ?? `${only === "server" ? "client" : "server"} code`}: ${links.join(" → ")}${found.reason === "server/" && !found.from ? `; client code reaches a handler through "#server"` : ""}`
-    if (found.virtual !== undefined) throw new Error(message)
+          ? ([
+              "HAMUR_E1370",
+              diagnostic("HAMUR_E1370", { label: found.label, rule: found.rule, target, chain: chained }),
+            ] as const)
+          : ([
+              "HAMUR_E1371",
+              diagnostic("HAMUR_E1371", {
+                label: found.label,
+                only,
+                reason: found.reason,
+                from: found.from ?? `${only === "server" ? "client" : "server"} code`,
+                chain: chained,
+                hint:
+                  found.reason === "server/" && !found.from ? `; client code reaches a handler through "#server"` : "",
+              }),
+            ] as const)
+    if (found.virtual !== undefined) throw new ImportGuardError(code, text)
     let position: ReturnType<typeof importPosition>
     try {
       position = found.importer ? importPosition(readFileSync(found.importer, "utf8"), found.specifier) : undefined
     } catch {}
-    throw new Error(
-      position
-        ? formatPosition(rootDir, message, { file: found.importer, ...position })
-        : `${shownPath(rootDir, found.importer ?? "")}: ${message}`.replace(/^: /, ""),
-    )
+    throw new ImportGuardError(code, text, placeOf(rootDir, found.importer, position))
   }
 
   /** The private env module is refused in client code by name, whatever `importProtection` lists. */
   function envRefusal(importer: string | undefined): never {
-    const message = `${JSON.stringify(ENV_PRIVATE)} is server-only; read a public variable from ${JSON.stringify(ENV_PUBLIC)}`
+    const text = diagnostic("HAMUR_E1372", { module: JSON.stringify(ENV_PRIVATE), public: JSON.stringify(ENV_PUBLIC) })
     let position: ReturnType<typeof importPosition>
     try {
       position =
         importer && isAbsolute(importer) ? importPosition(readFileSync(importer, "utf8"), ENV_PRIVATE) : undefined
     } catch {}
-    if (position) throw new Error(formatPosition(rootDir, message, { file: importer, ...position }))
-    throw new Error(importer ? `${shownPath(rootDir, importer)}: ${message}` : message)
+    throw new ImportGuardError("HAMUR_E1372", text, placeOf(rootDir, importer, position))
   }
 
   const baseDirs = [...srcDirs, ...sharedDirs]
@@ -824,8 +847,12 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       ? scanner.scan(readFileSync(entry.file, "utf8")).exports.filter((name) => name !== "default")
       : []
     if (named.length)
-      throw new Error(
-        `${shownPath(rootDir, entry.file)} exports ${named.map((name) => JSON.stringify(name)).join(", ")}; a client-only component exports only its default`,
+      throw new ImportGuardError(
+        "HAMUR_E1373",
+        diagnostic("HAMUR_E1373", {
+          file: shownPath(rootDir, entry.file),
+          names: named.map((name) => JSON.stringify(name)).join(", "),
+        }),
       )
     const { contents, extension } = hamur.adapter.clientComponent!.module({
       name: entry.name,
@@ -914,13 +941,18 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
 
     if (path === ENV_PRIVATE && target === "client") envRefusal(real ?? importer)
     if (path === SERVICE_WORKER_MODULE && real !== undefined && !isServiceWorkerFile(hamur.options, real)) {
-      throw new Error(
-        `${SERVICE_WORKER_MODULE} can be imported only by the service worker (app/sw.ts and app/sw/); ${shownPath(rootDir, real)} imports it`,
+      throw new ImportGuardError(
+        "HAMUR_E1374",
+        diagnostic("HAMUR_E1374", { module: SERVICE_WORKER_MODULE, importer: shownPath(rootDir, real) }),
       )
     }
     if (target === "client" && isServerTemplate(path)) {
-      throw new Error(
-        `${path} is a server template; import it from server code only (${real ? shownPath(rootDir, real) : (importer ?? "the build entry")})`,
+      throw new ImportGuardError(
+        "HAMUR_E1375",
+        diagnostic("HAMUR_E1375", {
+          path,
+          importer: real ? shownPath(rootDir, real) : (importer ?? "the build entry"),
+        }),
       )
     }
     if (target === "client" && path === AUTHZ_POLICIES_MODULE)
@@ -932,8 +964,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
 
     if (path === "#server") {
       const door = doorOf(doorDirs, real)
-      if (!isFile(door.door))
-        throw new Error(`#server needs ${door.shown}: create it and export the handlers the client may call`)
+      if (!isFile(door.door)) throw new ImportGuardError("HAMUR_E1376", diagnostic("HAMUR_E1376", { door: door.shown }))
       return { path: door.door }
     }
     if (
@@ -942,9 +973,9 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       mapped(path, resolveDir || rootDir) === path &&
       !doorDirs.some(({ specifier }) => specifier === path)
     ) {
-      throw new Error(
-        `${real ? `${shownPath(rootDir, real)}: ` : ""}${path} is not a door; import it by a relative path`,
-      )
+      throw new ImportGuardError("HAMUR_E1377", diagnostic("HAMUR_E1377", { path }), {
+        ...(real ? { at: shownPath(rootDir, real) } : {}),
+      })
     }
 
     const { file, label, specifierReason, denied } = verdictOf(path, resolveDir)
@@ -1001,9 +1032,9 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
         if (middleware === true) return undefined
         if (typeof middleware === "number") {
           const line = text.slice(0, middleware).split("\n").length
-          throw new Error(
-            `${shownPath(rootDir, file)}:${line}: a function middleware file that client code imports may hold only imports and \`export const <name> = defineMiddleware({ server, client })\`; move server code into server/utils`,
-          )
+          throw new ImportGuardError("HAMUR_E1378", diagnostic("HAMUR_E1378", {}), {
+            at: `${shownPath(rootDir, file)}:${line}`,
+          })
         }
       }
       if (reason) refusal({ reason, label, importer: real, specifier: path })
@@ -1092,7 +1123,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
         label,
         importer: isAbsolute(importer) ? importer : undefined,
         specifier,
-        message: `${label} is ${kind}, which the build replaces only where the import's last segment names its file, and ${JSON.stringify(specifier)} does not; import it by its path`,
+        replaced: true,
       })
     }
   }

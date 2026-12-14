@@ -18,6 +18,6 @@ test("an aliased import folds under its local name; a string or comment naming t
 test("a module without the import is not changed, a computed flag fails", () => {
   expect(foldFeatures(`export const a = feature("BETA");`, flags, false)).toBeUndefined()
   expect(() => foldFeatures(`import { feature } from "bun:bundle";\nfeature(name);`, flags, false)).toThrow(
-    `feature() takes one string literal, the name of a flag (got feature(name))`,
+    `HAMUR_E1387 feature() takes one string literal, the name of a flag (got feature(name))`,
   )
 })

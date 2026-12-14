@@ -185,7 +185,7 @@ describe("icon files", () => {
       await writeFile(join(root, "public/favicon.ico"), icoBytes)
     }
     await expect(build({ prepare: prepareBoth })).rejects.toThrow(
-      "public/favicon.ico and app/favicon.ico both exist; keep one",
+      "HAMUR_E1379 public/favicon.ico and app/favicon.ico both exist; keep one",
     )
   })
 })
@@ -315,7 +315,7 @@ describe("Open Graph and Twitter image files", () => {
       await writeFile(join(root, "app/opengraph-image.png"), Buffer.alloc(40))
     }
     await expect(build({ prepare: prepareBroken })).rejects.toThrow(
-      "app/opengraph-image.png: not a PNG file (no IHDR chunk)",
+      "app/opengraph-image.png: HAMUR_E1455 not a PNG file (no IHDR chunk)",
     )
   })
 })

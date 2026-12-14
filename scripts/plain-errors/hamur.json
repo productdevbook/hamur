@@ -73,724 +73,204 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/build/analyze.ts": [
-    {
-      "message": "`--insights ${file} is not JSON`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`--insights ${file} must hold an array of client reports or { \"reports\": [...] }`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/assets.ts": [
-    {
-      "message": "clashMessage(shownPath(hamur.options.rootDir, file), types)",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: Bun.Image could not decode the file${code ? ` (${code})` : \"\"}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${language} needs the @hamur/css module: install @hamur/css and ${library} and add \"@hamur/css\" to modules`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${importer ? `${shownPath(hamur.options.rootDir, importer)}: ` : \"\"}${JSON.stringify(path)} has no loader; add ${JSON.stringify(extension)} to build.assetsInclude for its URL, or import it with ?raw or ?url`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shownPath(hamur.options.rootDir, path)}:${use.line}:${use.column}: ${JSON.stringify(specifier)} cannot be imported with { type: \"sqlite\" } in code the client bundle reaches; the \"sqlite\" loader needs target \"bun\", so open the database in server code`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/build/build.ts": [
     {
-      "message": "refused.join(\"\\n\")",
-      "reason": "unreviewed"
+      "message": "hidden",
+      "reason": "rethrow"
     },
     {
-      "message": "`link checker found ${findings.length} error${findings.length === 1 ? \"\" : \"s\"} (prerender.failOnError)`",
-      "reason": "unreviewed"
+      "message": "refused.join(\"\\n\")",
+      "reason": "rethrow"
     },
     {
       "message": "ruleProblems.join(\"\\n\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "hidden",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/call-sites.ts": [
-    {
-      "message": "`${file}:${lineOf(source, match.index)}: defineMiddleware in client code is used without being called; ${MIDDLEWARE_RULE}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${file} exports ${hidden.join(\", \")} of \"hamur/app\" again, so the build cannot rewrite the calls in the modules that import it; import ${hidden.length > 1 ? \"them\" : \"it\"} from \"hamur/app\" where ${hidden.length > 1 ? \"they are\" : \"it is\"} called`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${file}:${lineOf(source, call.start)}: defineMiddleware in client code: ${part}; ${MIDDLEWARE_RULE}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${file}:${lineOf(source, check)}: a package module that client code imports and that defines function middleware may hold only imports and \\`export const <name> = defineMiddleware({ server, client })\\`; ${MIDDLEWARE_RULE}`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/hamur/src/build/chunks.ts": [
     {
       "message": "`The client chunk ${file} did not minify:\\n${result.logs.map(String).join(\"\\n\")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Two client chunks share the key ${key}: ${name(other)}, ${name(path)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "noVirtualOutput(output.metafile!, CLIENT_ENTRY_INPUT)",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     },
     {
       "message": "`The client chunk ${name(path)} holds the placeholder of a worker that was not built (${found[2]}).`",
-      "reason": "unreviewed"
+      "reason": "fault"
+    },
+    {
+      "message": "`Two client chunks share the key ${key}: ${name(other)}, ${name(path)}`",
+      "reason": "fault"
     },
     {
       "message": "`Two client chunks share the name ${file.renamed}: ${name(other)}, ${name(file.path)}`",
-      "reason": "unreviewed"
+      "reason": "fault"
+    },
+    {
+      "message": "noVirtualOutput(output.metafile!, CLIENT_ENTRY_INPUT)",
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/build/client-bundle.ts": [
     {
-      "message": "noVirtualOutput(metafile, CLIENT_ENTRY_INPUT)",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`build.clientBundle ${JSON.stringify(hamur.options.build.clientBundle)} cannot bundle the worker ${shown}: a worker URL loads a script file of its own; import it with ?worker&inline`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`The client chunk ${name} holds the placeholder of a worker that was not built (${found[2]}).`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
-      "message": "`build.clientBundle \"inline\" left files under ${hamur.options.app.buildAssetsDir} that no document inlines: ${shown.join(\", \")}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/client.ts": [
-    {
-      "message": "islandsBundleError(hamur)",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "MODULE_PRELOAD_ERROR",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "cssError",
-      "reason": "unreviewed"
+      "message": "noVirtualOutput(metafile, CLIENT_ENTRY_INPUT)",
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/build/css-modules.ts": [
     {
-      "message": "`${options.file}: composes is allowed only in a rule whose selector is one class, such as .a { composes: b }`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`${shownPath(rootDir, file)}: ${error.message}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shownPath(rootDir, file)}: composes ${local} from ${JSON.stringify(from)} needs a relative path such as \"./other.module.css\"`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/css-rules.ts": [
-    {
-      "message": "`${shownPath(rootDir, path)}:${code.slice(0, entry.start).split(\"\\n\").length}: remove the ~ from \"${specifier}\"`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/features.ts": [
-    {
-      "message": "`feature() takes one string literal, the name of a flag (got ${code.slice(call.start, call.close + 1)})`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/hamur/src/build/fixed-params.ts": [
     {
       "message": "The server build lost the fixed params placeholder.",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/build/graphql.ts": [
     {
       "message": "report",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/icons.ts": [
-    {
-      "message": "public/favicon.ico and app/favicon.ico both exist; keep one",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/image-size.ts": [
-    {
-      "message": "`${shown}: not a PNG file (no IHDR chunk)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: not a JPEG file (no SOF marker)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: not an ICO file (no image directory)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: not an SVG file (no <svg> element)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: no size reader for .${extension}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: not a PNG file (no IHDR chunk)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: not a GIF file (no header)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: not a JPEG file (no SOF marker)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: no size reader for .${extension}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: not a PNG file (no IHDR chunk)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: not a JPEG file (no SOF marker)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: not a GIF file (no header)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: not a WebP file (no VP8, VP8L or VP8X chunk)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: not an AVIF file (no ispe box)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: not an SVG file (no <svg> element)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: SVG has no size in pixels and no viewBox`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown}: no size reader for .${extension}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/import-guard.ts": [
-    {
-      "message": "message",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "position ? formatPosition(rootDir, message, { file: found.importer, ...position }) : `${shownPath(rootDir, found.importer ?? \"\")}: ${message}`.replace(/^: /, \"\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "formatPosition(rootDir, message, { file: importer, ...position })",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "importer ? `${shownPath(rootDir, importer)}: ${message}` : message",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shownPath(rootDir, entry.file)} exports ${named.map((name) => JSON.stringify(name)).join(\", \")}; a client-only component exports only its default`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${SERVICE_WORKER_MODULE} can be imported only by the service worker (app/sw.ts and app/sw/); ${shownPath(rootDir, real)} imports it`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${path} is a server template; import it from server code only (${real ? shownPath(rootDir, real) : (importer ?? \"the build entry\")})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`#server needs ${door.shown}: create it and export the handlers the client may call`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${real ? `${shownPath(rootDir, real)}: ` : \"\"}${path} is not a door; import it by a relative path`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shownPath(rootDir, file)}:${line}: a function middleware file that client code imports may hold only imports and \\`export const <name> = defineMiddleware({ server, client })\\`; move server code into server/utils`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/imports.ts": [
-    {
-      "message": "`${from}: remove the ~ from \"${path}\"`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/hamur/src/build/library.ts": [
     {
-      "message": "`${join(root, \"package.json\")} is missing or is not valid JSON`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`typescript in ${typescript} has no tsc binary`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`Bun.build failed for src/module.ts:\\n${result.logs.map(String).join(\"\\n\")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "src/lib does not exist; hamur package builds src/lib/**",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "src/lib has no files; hamur package builds src/lib/**",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`package.json needs \"${library}\" in peerDependencies; dist/ holds .${library} files`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/hamur/src/build/manifest.ts": [
     {
-      "message": "noVirtualOutput(metafile, CLIENT_ENTRY_INPUT)",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "noVirtualOutput(metafile, APP_MODULES_INPUT)",
-      "reason": "unreviewed"
+      "message": "`The client build produced no chunk for layout \"${layout.name}\" (${layout.file}).`",
+      "reason": "fault"
     },
     {
       "message": "`The client build produced no chunk for route \"${route.name}\" (${route.file}).`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The client build produced no chunk for the default of slot @${name} of \"${route.name}\" (${slot.default}).`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`The client build produced no chunk for the ${kind} of \"${route.name}\" (${file}).`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The client build produced no chunk for the folder config of \"${route.name}\" (${file}).`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The client build produced no chunk for the root not-found component (${notFound}).`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The client build produced no chunk for layout \"${layout.name}\" (${layout.file}).`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
       "message": "`The client build produced no chunk for the app root (${root}).`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
-      "message": "`The client build produced no chunk for the service worker registration script (${registration}).`",
-      "reason": "unreviewed"
+      "message": "`The client build produced no chunk for the default of slot @${name} of \"${route.name}\" (${slot.default}).`",
+      "reason": "fault"
+    },
+    {
+      "message": "`The client build produced no chunk for the folder config of \"${route.name}\" (${file}).`",
+      "reason": "fault"
     },
     {
       "message": "`The client build produced no chunk for the island ${island.key} (${island.file}).`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/markdown-pages.ts": [
-    {
-      "message": "`markdown.highlight.${key}[${index}] ${JSON.stringify(entry)} is not a tokenizer language (have: ${[...LANGUAGES, ...extra].map((language) => language.name).join(\", \")})`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
-      "message": "`${shown}${line === -1 ? \"\" : `:${line + 1}`}: image ${src} not found`",
-      "reason": "unreviewed"
+      "message": "`The client build produced no chunk for the root not-found component (${notFound}).`",
+      "reason": "fault"
+    },
+    {
+      "message": "`The client build produced no chunk for the service worker registration script (${registration}).`",
+      "reason": "fault"
+    },
+    {
+      "message": "noVirtualOutput(metafile, APP_MODULES_INPUT)",
+      "reason": "fault"
+    },
+    {
+      "message": "noVirtualOutput(metafile, CLIENT_ENTRY_INPUT)",
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/build/mdx.ts": [
     {
-      "message": "`${shown} is MDX; it needs ${MDX_PEER} in the app. Install it with: bun add -d ${MDX_PEER}@${MDX_RANGE}`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "`${shown}: MDX's output has no \"export default function ${CONTENT}\"`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/modules/reroute.ts": [
-    {
-      "message": "`${shown} exports load; it exports input and output only`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown} exports neither input nor output`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/build/prerender.ts": [
     {
-      "message": "`entries of ${shown(route)} threw: ${answer.threw}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} must return an array of params (got ${describe(given)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} must return an array of params (got ${describe(entry)} in the array)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned \"${name}\" next to params; an entry is { params, cacheKey }`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned cacheKey: ${show(key)}; a cacheKey is a string`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned an entry without \"${info.name}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned \"${name}\", which ${route.path} does not have`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned \"${info.name}\": ${JSON.stringify(value)}; a param is a string${info.array ? \" array\" : \"\"}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned \"${info.name}\": ${JSON.stringify(item)}, which the matcher \"${route.matchers![info.name]}\" refuses`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned \"${name}\", which is neither a param of ${route.path} nor a key of its searchKeys (${route.searchKeys.join(\", \")})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned \"${name}\": ${JSON.stringify(value)}; a query value is a string or an array of strings`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} lists a query, but ${shownFile(missing.file)} declares no searchKeys, so a URL with a query still runs load; export searchKeys = [] there if it reads none`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Prerender path ${path} holds the segment _search, which names the folder of a page's query files`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`entries of ${shown(route)} returned a query of ${length} characters for ${paths[index]}; a payload file's name is at most ${QUERY_FOLDER_MAX}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`prerender.routes() threw: ${error instanceof Error ? error.message : String(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`prerender.routes() must return an array of paths starting with \"/\" (got ${show(result)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`prerender.routes() returned ${show(path)}; each path starts with \"/\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "problems.join(\"\\n\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "lines.join(\"\\n\")",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cannot write ${name} because ${parent} is a file`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cannot write ${name} because ${inner} is written below it`",
-      "reason": "unreviewed"
+      "message": "[message, ...problems].join(\"\\n\")",
+      "reason": "rethrow"
     },
     {
       "message": "`cannot write ${name} outside the output`",
-      "reason": "unreviewed"
+      "reason": "fault"
     },
     {
-      "message": "`the prerendered page has no ${payloadId(options.appId)} script`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`prerender.cacheKey must return a string or undefined (got ${show(key)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`inputs() answered ${listed.status}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "[message, ...problems].join(\"\\n\")",
-      "reason": "unreviewed"
+      "message": "lines.join(\"\\n\")",
+      "reason": "rethrow"
     },
     {
       "message": "problems.join(\"\\n\")",
-      "reason": "unreviewed"
+      "reason": "rethrow"
+    },
+    {
+      "message": "problems.join(\"\\n\")",
+      "reason": "rethrow"
     }
   ],
   "packages/hamur/src/build/query.ts": [
     {
       "message": "`${shown}: ${answer.error ?? (errors.trim() || `the ${script ? \"script\" : \"CSS\"} build exited with ${code}`)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shownPath(rootDir, importer)}:${typed.line}:${typed.column}: use either ?${name} or with { type }, not both`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${importer ? `${shownPath(rootDir, importer)}: ` : \"\"}${adapterLabelOf(hamur)} has no svgComponent; import ${JSON.stringify(specifier)} for its URL`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${importer ? `${shownPath(hamur.options.rootDir, importer)}: ` : \"\"}${JSON.stringify(path)}: unknown query ?${query} (${UNKNOWN_LIST})`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/hamur/src/build/redirects.ts": [
     {
       "message": "problems.join(\"\\n\")",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/hamur/src/build/route-values.ts": [
     {
       "message": "`The client build produced no chunk for ${shownFile(rootDir, file)}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/build/server-bundles.ts": [
     {
       "message": "[...problems].join(\"\\n\")",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     }
   ],
   "packages/hamur/src/build/server-only-pages.ts": [
     {
       "message": "`${relative(hamur.options.rootDir, route.file)}: its headings were not read before its browser module was written`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/service-worker.ts": [
-    {
-      "message": "serviceWorker.generate and app/sw.ts both define the service worker; keep one",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`public/sw.js and ${app ? \"app/sw.ts\" : \"serviceWorker.generate\"} both define the service worker; keep one`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`app/sw.ts may import only #hamur/service-worker, files in app/sw/ and shared/, and packages other than hamur and its adapters; ${shownPath(hamur.options.rootDir, importer)} imports \"${specifier}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`app/sw.ts: a service worker cannot load code with import(); ${shownPath(hamur.options.rootDir, path)} imports \"${specifier}\" dynamically`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/build/shells.ts": [
     {
       "message": "The server build lost the shells placeholder.",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/source-date.ts": [
-    {
-      "message": "`SOURCE_DATE_EPOCH must be a whole number of seconds since 1970, at most ${MAX_EPOCH} (got ${JSON.stringify(value)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/storage-entry.ts": [
-    {
-      "message": "`Cannot find storage driver ${q(label)} for mount ${q(mount)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Storage driver ${q(label)} names both the built-in driver and the package ${q(label)}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/svg.ts": [
-    {
-      "message": "`${shown}: not an SVG file (no <svg> element)`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/transform-chain.ts": [
-    {
-      "message": "`hamur: chain check ${JSON.stringify(check.name)} returned a result; a check never changes code`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`transform ${JSON.stringify(step.name)} returned no code for ${ctx.id}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`transform ${JSON.stringify(step.name)} returned loader ${JSON.stringify(next.loader)}; use one of Bun's loaders (${LOADERS.join(\", \")})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/transforms.ts": [
-    {
-      "message": "`transform ${JSON.stringify(name)} failed on ${shownPath(rootDir, module)}: ${error instanceof Error ? error.message : String(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label} transforms(): ${JSON.stringify(name)} version must be a function (got ${version === null ? \"null\" : typeof version})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/transport.ts": [
-    {
-      "message": "`transport \"${key}\" is defined in ${owner} and ${shown}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/typegen-openapi.ts": [
-    {
-      "message": "`--openapi must be <name>=<source>@<baseURL> (got ${q(text)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`typescript.openapi name ${q(name)} must be lower-case letters, digits and \"-\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`typescript.openapi.${name}: ${shown} is not valid ${yaml ? \"YAML\" : \"JSON\"}: ${error instanceof Error ? error.message : String(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`typescript.openapi.${name}: GET ${source} failed: ${error instanceof Error ? error.message : String(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`typescript.openapi.${name}: GET ${source} answered ${response.status}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`typescript.openapi.${name}: ${entry.source} not found`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`typescript.openapi.${name}: openapi ${q(String(version))} is not supported; use an OpenAPI 3.0, 3.1 or 3.2 document`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`typescript.openapi.${name}: remote $ref ${q(node.$ref)} at ${pointer} is not supported; bundle the document first`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`typescript.openapi.${name}: the document is not an object`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/typegen.ts": [
-    {
-      "message": "diagnostic(\"HAMUR_E3053\", { name: pluginName(src), key })",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/version-file.ts": [
-    {
-      "message": "public/_version.json is the version file Hamur writes; rename it",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/vfs.ts": [
-    {
-      "message": "`Virtual module ids start with \"${PREFIX}\": got \"${id}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`A virtual module id has no empty, \".\" or \"..\" segment: got \"${id}\"`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/build/wasm.ts": [
     {
       "message": "`${shownPath(hamur.options.rootDir, file)}: ${(error as Error).message}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shownPath(rootDir, file)} imports ${q(specifier)}, which does not resolve from ${shownPath(rootDir, dirname(file))}/`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shownPath(rootDir, importer)}: ${q(path)} has no default export; import its exports by name, or use ?init or ?module`",
-      "reason": "unreviewed"
+      "reason": "rethrow"
     },
     {
       "message": "`${shownPath(rootDir, file)}: the server build has no outdir to copy the WebAssembly file to`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/build/web-manifest.ts": [
-    {
-      "message": "public/manifest.webmanifest and app.manifest both define the manifest; keep one",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/build/workers.ts": [
     {
-      "message": "formatPosition(rootDir, CLASSIC, { file: shown, ...position(code, classic.at) })",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${shown(file)} imports ${sheet ? shown(sheet) : \"CSS\"}; ${kind} has no document to style`",
-      "reason": "unreviewed"
+      "message": "`The client build holds the placeholder of an unknown worker (${key}).`",
+      "reason": "fault"
     },
     {
       "message": "`The worker build of ${shown(file)} wrote no output.`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The client build holds the placeholder of an unknown worker (${key}).`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Worker cycle: ${[...stack.slice(stack.indexOf(key)), key].map((step) => shown(keys.get(step)!)).join(\" → \")}`",
-      "reason": "unreviewed"
+      "reason": "fault"
     }
   ],
   "packages/hamur/src/dev/update-check.ts": [
@@ -827,16 +307,6 @@
     {
       "message": "`${prefix}${name} failed: ${reasonOf(error)}`",
       "reason": "rethrow"
-    }
-  ],
-  "packages/hamur/src/pipeline/stages.ts": [
-    {
-      "message": "`${name}() of hamur/pipeline runs only in the fetch of defineServer, with the ctx the server passed it`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`pipeline() argument ${index} must be a stage, a function of (request, ctx, next) (got ${stage === null ? \"null\" : typeof stage})`",
-      "reason": "unreviewed"
     }
   ],
   "packages/hamur/src/presets/access-rules.ts": [
@@ -2839,68 +2309,6 @@
       "reason": "unreviewed"
     }
   ],
-  "packages/hamur/src/shared/serialize.ts": [
-    {
-      "message": "`payload type name ${JSON.stringify(name)} must match /^[A-Za-z_$][\\\\w$]*$/`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`transport \"${name}\" is defined in ${files.get(name)} and ${file}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`transport \"${name}\" in ${file} needs encode and decode functions`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`payload type \"${value.name}\" could not revive its data: ${messageOf(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Cannot serialize ${what} at ${where()}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`payload type \"${name}\" could not reduce the value at ${where()}: ${messageOf(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`payload type \"${name}\" could not revive its data: ${messageOf(error)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Invalid deferred value id ${JSON.stringify(id) ?? String(id)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Pending deferred value ${id as number} outside a page payload`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Invalid deferred value state ${JSON.stringify(v[2]) ?? String(v[2])}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Invalid serializer reference ${JSON.stringify(id) ?? String(id)}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Unknown typed array \"${String(v[1])}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Unknown serializer tag \"${tag}\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Missing file part f${String(v[1])}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Unknown serializer tag \"${tag}\"`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/shared/site.ts": [
     {
       "message": "`HAMUR_SITE_URL ${JSON.stringify(rawUrl)} must be an origin such as \"https://example.com\"`",
@@ -2972,6 +2380,68 @@
     },
     {
       "message": "`hamur/test: the mount build of ${component} wrote no script`",
+      "reason": "fault"
+    }
+  ],
+  "packages/hamur/src/shared/serialize.ts": [
+    {
+      "message": "`Cannot serialize ${what} at ${where()}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid deferred value id ${JSON.stringify(id) ?? String(id)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid deferred value state ${JSON.stringify(v[2]) ?? String(v[2])}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Invalid serializer reference ${JSON.stringify(id) ?? String(id)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Missing file part f${String(v[1])}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Pending deferred value ${id as number} outside a page payload`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Unknown serializer tag \"${tag}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Unknown serializer tag \"${tag}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`Unknown typed array \"${String(v[1])}\"`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`payload type \"${name}\" could not reduce the value at ${where()}: ${messageOf(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`payload type \"${name}\" could not revive its data: ${messageOf(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`payload type \"${value.name}\" could not revive its data: ${messageOf(error)}`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`payload type name ${JSON.stringify(name)} must match /^[A-Za-z_$][\\\\w$]*$/`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`transport \"${name}\" in ${file} needs encode and decode functions`",
+      "reason": "unreviewed"
+    },
+    {
+      "message": "`transport \"${name}\" is defined in ${files.get(name)} and ${file}`",
       "reason": "fault"
     }
   ]

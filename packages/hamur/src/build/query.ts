@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { rename } from "node:fs/promises"
 import { basename, dirname, extname, join } from "node:path"
 import { shownPath } from "../config/errors.ts"
@@ -191,15 +192,17 @@ export function queryPlugin(
         if (WASM_FORMS.has(name) && extension !== "wasm") throw fail(importer, shown, `?${name} takes .wasm files`)
         const typed = read(importer, namespace, path)?.find((use) => use.type !== "file")
         if (typed)
-          throw new Error(
-            `${shownPath(rootDir, importer)}:${typed.line}:${typed.column}: use either ?${name} or with { type }, not both`,
-          )
+          throw new DiagnosticError("HAMUR_E1421", diagnostic("HAMUR_E1421", { name }), {
+            at: `${shownPath(rootDir, importer)}:${typed.line}:${typed.column}`,
+          })
         if (name === "meta" || name === "placeholder")
           return { path: namespacePath(rootDir, `${file}?${name}`), namespace: IMAGE_NAMESPACE }
         if (name === "component") {
           if (!hamur.adapter.svgComponent) {
-            throw new Error(
-              `${importer ? `${shownPath(rootDir, importer)}: ` : ""}${adapterLabelOf(hamur)} has no svgComponent; import ${JSON.stringify(specifier)} for its URL`,
+            throw new DiagnosticError(
+              "HAMUR_E1422",
+              diagnostic("HAMUR_E1422", { adapter: adapterLabelOf(hamur), specifier: JSON.stringify(specifier) }),
+              importer ? { at: shownPath(rootDir, importer) } : undefined,
             )
           }
           return { path: await svgModule(file) }
@@ -283,8 +286,10 @@ export function queryGuard(hamur: HamurContext): Bun.BunPlugin {
         const query = path.slice(path.indexOf("?") + 1)
         const name = query.split("&")[0]!
         if (CLAIMED.has(name)) return undefined
-        throw new Error(
-          `${importer ? `${shownPath(hamur.options.rootDir, importer)}: ` : ""}${JSON.stringify(path)}: unknown query ?${query} (${UNKNOWN_LIST})`,
+        throw new DiagnosticError(
+          "HAMUR_E1423",
+          diagnostic("HAMUR_E1423", { path: JSON.stringify(path), query, list: UNKNOWN_LIST }),
+          importer ? { at: shownPath(hamur.options.rootDir, importer) } : undefined,
         )
       })
     },
