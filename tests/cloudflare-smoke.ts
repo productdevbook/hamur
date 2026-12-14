@@ -141,6 +141,14 @@ await check("SSR page / answers 200 HTML with its body", async () => {
   expectIncludes(await response.text(), 'id="ssr"', "body")
 })
 
+await check("a prerendered page /static answers 200 HTML, and a rewrite answers /mirror/static with it", async () => {
+  for (const path of ["/static", "/mirror/static"]) {
+    const response = await warm(path, ok)
+    expectIncludes(response.headers.get("content-type") ?? "", "text/html", `${path} content-type`)
+    expectIncludes(await response.text(), 'id="prerendered"', `${path} body`)
+  }
+})
+
 await check("API /api/hello answers 200 JSON with its body", async () => {
   const response = await warm("/api/hello", ok)
   expectEqual(response.status, 200, "status")
