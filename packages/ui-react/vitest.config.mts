@@ -196,6 +196,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'lightbox',
   'calendar-heatmap',
   'prompt-input',
+  'image-compare',
 ])
 
 /** The public entries that are not components (no parts, no docs page of parts). */

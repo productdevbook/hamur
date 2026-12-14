@@ -1,0 +1,5 @@
+export { ImageCompareRoot as Root } from './ImageCompareRoot'
+export { ImageCompareBefore as Before } from './ImageCompareBefore'
+export { ImageCompareAfter as After } from './ImageCompareAfter'
+export { ImageCompareDivider as Divider } from './ImageCompareDivider'
+export { ImageCompareHandle as Handle } from './ImageCompareHandle'

@@ -413,6 +413,7 @@ const components = [
   'CascaderMultiple',
   'CascaderSearch',
   'CascaderLazy',
+  'ImageCompare',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -14911,6 +14912,50 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await treeAttributeIs(cascaderItem(tree, 'Asia'), 'data-loading', '', 'ArrowDown on Europe')
     await cascaderColumnsAre(tree, [['Europe', 'Asia', 'Antarctica'], ['Japan']], 'Asia loaded')
     return 'the columns are named by the label; a click on a parent loads its children into the next column; Paris is chosen in place with focus kept; the highlight on Asia loads its children while it shows data-loading'
+  },
+  async ImageCompare(page) {
+    const input = page.locator('.host input[type=range]')
+    const root = page.locator('.host .image-compare')
+    const position = () =>
+      root.evaluate((el) =>
+        (el as unknown as AngleNode).style.getPropertyValue('--image-compare-position'),
+      )
+    const percent = (value: number) =>
+      page.evaluate(
+        (n) =>
+          new Intl.NumberFormat(undefined, {
+            style: 'unit',
+            unit: 'percent',
+            unitDisplay: 'long',
+          }).format(n),
+        value,
+      )
+    await inputValueIs(input, '50', 'on mount')
+    await attributeIs(input, 'aria-label', 'Photo before and after editing', 'on mount')
+    await attributeIs(input, 'aria-valuetext', await percent(50), 'on mount')
+    await input.focus()
+    await page.keyboard.press('Home')
+    await inputValueIs(input, '0', 'Home')
+    await page.keyboard.press('Shift+ArrowRight')
+    await inputValueIs(input, '10', 'Shift+ArrowRight at 0')
+    await attributeIs(input, 'aria-valuetext', await percent(10), 'at 10')
+    await pressAt(root, 0.75, 0.5)
+    await inputValueIs(input, '75', 'a press at three quarters')
+    const at = await position()
+    if (at !== '75%') throw new Error(`75 writes --image-compare-position ${at}`)
+    const focused = await input.evaluate(
+      (el) =>
+        el ===
+        (globalThis as unknown as { document: { activeElement: unknown } }).document.activeElement,
+    )
+    if (!focused) throw new Error('a press on the comparison does not focus the input')
+    const box = (await root.boundingBox())!
+    await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.5)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.5, { steps: 4 })
+    await inputValueIs(input, '25', 'a drag to a quarter')
+    await page.mouse.up()
+    return 'named "Photo before and after editing", 50 ("50 percent"); Home 0, Shift+ArrowRight 10; a press at three quarters sets 75 and focuses; a drag from the Handle to a quarter 25'
   },
   async ImageCropper(page) {
     const host = page.locator('.host')

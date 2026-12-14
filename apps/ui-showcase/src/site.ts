@@ -4831,6 +4831,19 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'image-compare',
+    label: 'Image Compare',
+    group: 'Inputs',
+    blurb: 'Two layers stacked in one frame, with a divider dragged across to compare them.',
+    more: 'A press moves the divider there; a touch drags along the axis and the page still scrolls across it.',
+    parts: ['Root', 'Before', 'After', 'Divider', 'Handle'],
+    keys: [
+      ['← →', 'Moves the divider by one percent, mirrored right to left'],
+      ['Shift PageUp PageDown', 'Moves it by ten percent'],
+      ['Home End', 'Shows only the After or only the Before layer'],
+    ],
+  },
+  {
     id: 'image-cropper',
     label: 'Image Cropper',
     group: 'Inputs',
@@ -5497,6 +5510,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'image-compare',
   'prompt-input',
   'calendar-heatmap',
   'lightbox',
@@ -5506,7 +5520,6 @@ export const newComponents = new Set([
   'agent-avatar',
   'spotlight',
   'popconfirm',
-  'presence',
 ])
 
 /** `0` -> `01` */

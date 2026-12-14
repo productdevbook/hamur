@@ -2063,6 +2063,54 @@
       }
     }
   },
+  "image-compare": {
+    "core": 170,
+    "dom": 755,
+    "packages": {
+      "react-next": {
+        "lines": 325,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "vue": {
+        "lines": 175,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "svelte": {
+        "lines": 344,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "angular": {
+        "lines": 313,
+        "addEventListener": 2,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "solid": {
+        "lines": 413,
+        "addEventListener": 0,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      },
+      "web": {
+        "lines": 41,
+        "addEventListener": 1,
+        "setTimeout": 0,
+        "requestAnimationFrame": 0,
+        "eventKey": 0
+      }
+    }
+  },
   "image-cropper": {
     "core": 2050,
     "dom": 2986,
@@ -3649,7 +3697,7 @@
   },
   "prompt-input": {
     "core": 384,
-    "dom": 817,
+    "dom": 818,
     "packages": {
       "react-next": {
         "lines": 318,
@@ -6096,7 +6144,7 @@
     }
   },
   "internals": {
-    "core": 6966,
+    "core": 6972,
     "dom": 40202,
     "packages": {
       "react-next": {
@@ -6114,21 +6162,21 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 3393,
+        "lines": 3394,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
         "eventKey": 0
       },
       "angular": {
-        "lines": 4835,
+        "lines": 4836,
         "addEventListener": 5,
         "setTimeout": 1,
         "requestAnimationFrame": 1,
         "eventKey": 1
       },
       "solid": {
-        "lines": 4605,
+        "lines": 4606,
         "addEventListener": 8,
         "setTimeout": 0,
         "requestAnimationFrame": 1,

@@ -444,7 +444,11 @@ neutral suite in `src/calendar-heatmap/`. `prompt-input` (not upstream; spec: th
 prompt input research note) is `createParts` over dom's `promptInputPrimitive`, with the Input over
 `promptInputInputPrimitive` and `formControl` (`src/prompt-input/`); the Root renders the status
 region as its last child and the Input the key description after the textarea; its tests are the
-neutral suite in `src/prompt-input/`. Nothing else here differs from upstream's exports.
+neutral suite in `src/prompt-input/`. `image-compare` (not upstream; spec: the decision of the
+image compare research note) is `createParts` over dom's `imageComparePrimitive`
+(`src/image-compare/`); the Root passes the text direction and the Handle renders its
+`<input type="range">` after its children; its tests are the neutral suite in
+`src/image-compare/`. Nothing else here differs from upstream's exports.
 
 ## Generic renderer
 
