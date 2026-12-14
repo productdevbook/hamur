@@ -1,4 +1,4 @@
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { defineCachedFunction, revalidateTag, sha256 } from "./cache.ts"
 import { createEvent } from "./event.ts"
@@ -435,4 +435,37 @@ test("the join request goes out only once the presence channel is subscribed, an
   const subscriber = [...hub.clients].find((client) => client.commands.length)!
   expect(subscriber.commands).toContain("subscribe hamur:presence:room:10")
   stop.abort()
+})
+
+test("a coded failure of the storage driver while applying another instance's call is reported, not dropped", async () => {
+  const memory = memoryDriver()
+  const failure = new DiagnosticError("HAMUR_E2171", "driver down")
+  let calls = 0
+  const down = async (): Promise<never> => {
+    calls++
+    throw failure
+  }
+  Object.assign(memory, { setItem: down, increment: down })
+  mountStorage("cache", memory)
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  await hold("done")
+  const out: string[] = []
+  const write = spyOn(process.stdout, "write").mockImplementation((chunk) => (out.push(String(chunk)), true))
+  const log = spyOn(console, "error").mockImplementation((line) => void out.push(String(line)))
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  try {
+    const local = localPeers()
+    hub.send("hamur:cache:invalidate", other({ call: "revalidateTag", args: [["news"], "expire"] }))
+    hub.send("hamur:ws:done", other({ t: "after" }))
+    await local.next()
+    await Bun.sleep(20)
+    expect(out.some((line) => line.includes('"phase":"cache"') && line.includes("HAMUR_E2171 driver down"))).toBe(true)
+    expect(warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("dropped"))).toHaveLength(0)
+  } finally {
+    log.mockRestore()
+    write.mockRestore()
+    warn.mockRestore()
+  }
 })

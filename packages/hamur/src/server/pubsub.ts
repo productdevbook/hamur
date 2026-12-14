@@ -37,6 +37,16 @@ export interface Pubsub {
   close(): void
 }
 
+/** The codes `applyCacheInvalidation` throws for a tag, mode or path another instance sent malformed. */
+const MALFORMED_CALL: ReadonlySet<string> = new Set([
+  "HAMUR_E2390",
+  "HAMUR_E2391",
+  "HAMUR_E2392",
+  "HAMUR_E2393",
+  "HAMUR_E2407",
+  "HAMUR_E2458",
+])
+
 /** The first retry after a lost connection; each next one waits twice as long, up to `MAX_RETRY`. */
 const FIRST_RETRY = 100
 const MAX_RETRY = 5000
@@ -158,7 +168,8 @@ export function startPubsub(options: PubsubOptions): Pubsub {
       try {
         await applyCacheInvalidation(call, args)
       } catch (error) {
-        if (error instanceof TypeError || error instanceof DiagnosticError) dropped(channel)
+        if (error instanceof TypeError || (error instanceof DiagnosticError && MALFORMED_CALL.has(error.code)))
+          dropped(channel)
         else await reportError(undefined, error, "cache", { handled: false })
       }
       return

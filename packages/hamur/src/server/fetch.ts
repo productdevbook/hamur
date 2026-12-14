@@ -209,7 +209,7 @@ function bindingService(name: string, event: HamurEvent | undefined): ServiceBin
   needCloudflare(event)
   const env = (event?.runtime.env ?? useRuntimeEnv()) as unknown as Record<string, unknown> | undefined
   const service = env?.[name] as ServiceBinding | undefined
-  if (typeof service?.fetch !== "function") throw new DiagnosticError(HAMUR_E2431, { name: JSON.stringify(name) })
+  if (typeof service?.fetch !== "function") throw new DiagnosticError(HAMUR_E2431, { name })
   return service
 }
 
