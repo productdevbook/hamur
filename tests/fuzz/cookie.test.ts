@@ -1,5 +1,6 @@
 import { deleteCookie, getCookie, setCookie, withSetCookies } from "../../packages/hamur/src/server/cookie.ts"
 import { createEvent } from "../../packages/hamur/src/server/event.ts"
+import { parseCookies } from "../../packages/hamur/src/shared/cookie.ts"
 import { DiagnosticError } from "../../packages/hamur/src/shared/diagnostic-link.ts"
 import { fuzz, type Random } from "../utils/fuzz.ts"
 
@@ -97,5 +98,47 @@ fuzz("cookie", {
           `cookie ${JSON.stringify(name)} reads back ${JSON.stringify(read)}, not ${JSON.stringify(value)}`,
         )
     }
+  },
+})
+
+interface Header {
+  /** Pairs a browser sends, joined by `; `. */
+  pairs: Array<[name: string, value: string]>
+  /** Raw text put between the pairs at the given places. */
+  noise: Array<[at: number, text: string]>
+}
+
+const RAW = [...' ;=,"\t%\\', "%zz", "%E2", "%E2%82%AC", "é", "\xff", "__proto__", "constructor", "=="]
+const NAMES = ["a", "b", "__proto__", "constructor", "toString", "hasOwnProperty", "__Host-a", "c.0", "chunks-2"]
+
+fuzz("cookie-header", {
+  generate: (random) => ({
+    pairs: random.array(6, (r): [string, string] => [
+      r.bool() ? r.pick(NAMES) : r.string(TOKEN, 6) || "n",
+      r.string(VALUE, 10),
+    ]),
+    noise: random.int(0, 2) === 0 ? random.array(3, (r): [number, string] => [r.int(0, 6), r.string(RAW, 6)]) : [],
+  }),
+  check({ pairs, noise }: Header) {
+    const parts = pairs.map(([name, value]) => `${name}=${encodeURIComponent(value.toWellFormed())}`)
+    for (const [at, text] of noise) parts.splice(at, 0, text)
+    const header = parts.join("; ")
+    const cookies = parseCookies(header)
+    if (Object.getPrototypeOf(cookies) !== Object.prototype) throw new Error("the parsed cookies lost their prototype")
+    if (Object.keys(Object.prototype).length) throw new Error("parsing a cookie header wrote to Object.prototype")
+    const event = createEvent(new Request("http://localhost/", { headers: { cookie: header } }))
+    withSetCookies(header, [header])
+    if (noise.length) return
+    const first = new Map<string, string>()
+    for (const [name, value] of pairs) if (!first.has(name)) first.set(name, value.toWellFormed())
+    for (const [name, value] of first) {
+      const read = getCookie(event, name)
+      if (read !== value || cookies[name] !== value)
+        throw new Error(
+          `cookie ${JSON.stringify(name)} reads back ${JSON.stringify(read)}, not ${JSON.stringify(value)}`,
+        )
+    }
+    if (Object.keys(cookies).length !== first.size)
+      throw new Error(`read ${Object.keys(cookies).length} cookies, not ${first.size}`)
   },
 })
