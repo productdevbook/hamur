@@ -319,10 +319,6 @@ export function chunkGraph(
   return { ...graph, render: edges, routes }
 }
 
-/** The client file that holds `graph`, an ES module whose default export it is. */
-export const chunkGraphModule = (graph: ChunkGraph): string =>
-  `export default JSON.parse(${JSON.stringify(JSON.stringify(graph))});\n`
-
 /** The URLs that `code` loads with `import()` of a string literal. */
 export function dynamicImportURLs(code: string): string[] {
   const urls: string[] = []
@@ -785,7 +781,7 @@ export function withGraph(map: Record<string, string>, appId: string, url: strin
 }
 
 /**
- * Writes the chunk graph's file `<16 hex>.js` into `outdir` with `styles` and `css` from `css`, each CSS key and the URL of its file, and
+ * Writes the chunk graph's file `<16 hex>.json`, its JSON text, into `outdir` with `styles` and `css` from `css`, each CSS key and the URL of its file, and
  * adds it to `metafile`; returns its URL. It holds every chunk's file name, so it is written after the CSS files have theirs.
  */
 export async function writeChunkGraph(
@@ -804,10 +800,10 @@ export async function writeChunkGraph(
     styles,
     css: Object.fromEntries(Object.entries(css).map(([key, url]) => [key, positions.get(fileOf(url))!])),
   }
-  const text = chunkGraphModule(full)
-  const file = `${fileHash(text, hamur.options.build.hashSalt)}.js`
+  const text = JSON.stringify(full)
+  const file = `${fileHash(text, hamur.options.build.hashSalt)}.json`
   await writeFile(join(outdir, file), text)
-  metafile.outputs[`./${file}`] = { bytes: Buffer.byteLength(text), inputs: {}, imports: [], exports: ["default"] }
+  metafile.outputs[`./${file}`] = { bytes: Buffer.byteLength(text), inputs: {}, imports: [], exports: [] }
   return `${base}${file}`
 }
 

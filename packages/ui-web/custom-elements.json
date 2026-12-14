@@ -60850,6 +60850,385 @@
           }
         }
       ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/prompt-input/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-prompt-input",
+          "attributes": [
+            {
+              "name": "status",
+              "fieldName": "status",
+              "type": {
+                "text": "\"ready\" | \"submitted\" | \"streaming\" | \"error\""
+              },
+              "description": "The state of the reply: `submitted` and `streaming` turn the Submit into a stop button. Derived from `submitAction` when not given."
+            },
+            {
+              "name": "submit-mode",
+              "fieldName": "submitMode",
+              "type": {
+                "text": "\"auto\" | \"enter\" | \"mod-enter\" | \"none\""
+              },
+              "default": "\"auto\"",
+              "description": "Which keys send: `enter` (Shift+Enter breaks the line), `mod-enter` (Control or Command+Enter), `none` (only the Submit), or `auto`: `enter`, and on a touch device only the Submit."
+            },
+            {
+              "name": "stop-on-escape",
+              "fieldName": "stopOnEscape",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether Escape in the Input stops the reply."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "status",
+              "type": {
+                "text": "\"ready\" | \"submitted\" | \"streaming\" | \"error\""
+              },
+              "description": "The state of the reply: `submitted` and `streaming` turn the Submit into a stop button. Derived from `submitAction` when not given.",
+              "attribute": "status",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onSubmit",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when a message is sent, with its text and files. Call `details.cancel()` to keep the draft."
+            },
+            {
+              "kind": "field",
+              "name": "submitAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onSubmit` with the message and the details, which carry a `signal` a stop aborts. While its promise is pending, the status is `submitted`; when it rejects, the message is put back into an empty field."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `submitAction` fails. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
+              "name": "onStop",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired when the reply is stopped: a press of the Submit while busy, Escape with `stopOnEscape`, or `actionsRef.current.stop()`."
+            },
+            {
+              "kind": "field",
+              "name": "submitMode",
+              "type": {
+                "text": "\"auto\" | \"enter\" | \"mod-enter\" | \"none\""
+              },
+              "default": "\"auto\"",
+              "description": "Which keys send: `enter` (Shift+Enter breaks the line), `mod-enter` (Control or Command+Enter), `none` (only the Submit), or `auto`: `enter`, and on a touch device only the Submit.",
+              "attribute": "submit-mode",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "stopOnEscape",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether Escape in the Input stops the reply.",
+              "attribute": "stop-on-escape",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "history",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The user's earlier messages, oldest first: ArrowUp at the start of the Input recalls them, ArrowDown at the end goes back."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts the component adds: the Submit names, the key description and the announcements."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `submit()`, `stop()` and `insertText(text, { replace })`."
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Submit",
+          "tagName": "hamur-prompt-input-submit",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether sending is blocked, by Enter too: while files upload, for example."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether sending is blocked, by Enter too: while files upload, for example.",
+              "attribute": "disabled",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "KeyHint",
+          "tagName": "hamur-prompt-input-key-hint",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-prompt-input-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-prompt-input",
+          "declaration": {
+            "name": "Root",
+            "module": "src/prompt-input/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-prompt-input-submit",
+          "declaration": {
+            "name": "Submit",
+            "module": "src/prompt-input/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-prompt-input-key-hint",
+          "declaration": {
+            "name": "KeyHint",
+            "module": "src/prompt-input/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-prompt-input-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/prompt-input/index.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/prompt-input/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-prompt-input-input",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "name",
+              "fieldName": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted."
+            },
+            {
+              "name": "min-rows",
+              "fieldName": "minRows",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest height, in rows."
+            },
+            {
+              "name": "max-rows",
+              "fieldName": "maxRows",
+              "type": {
+                "text": "number"
+              },
+              "default": "null",
+              "description": "The largest height, in rows. Past it the textarea scrolls."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The id of the textarea element."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The value of the textarea. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "Identifies the field when a form is submitted.",
+              "attribute": "name",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "minRows",
+              "type": {
+                "text": "number"
+              },
+              "default": "1",
+              "description": "The smallest height, in rows.",
+              "attribute": "min-rows",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "maxRows",
+              "type": {
+                "text": "number"
+              },
+              "default": "null",
+              "description": "The largest height, in rows. Past it the textarea scrolls.",
+              "attribute": "max-rows",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onHeightChange",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Callback fired with the border-box height in CSS pixels after mount and after each change."
+            },
+            {
+              "kind": "field",
+              "name": "actionsRef",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "A ref to imperative actions: `updateHeight()` sizes the textarea again."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-prompt-input-input",
+          "declaration": {
+            "name": "Root",
+            "module": "src/prompt-input/index.ts"
+          }
+        }
+      ]
     }
   ]
 }

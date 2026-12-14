@@ -1,5 +1,6 @@
 import { ElementRef, effect, inject, signal, untracked } from '@angular/core'
 import type { TextareaAutosizeActions } from '@hamur/ui-core'
+import type { Primitive } from '@hamur/ui-core/primitive/index'
 import { injectModel } from '../internals/instanceModel'
 import { dropAuthoredAttributes } from '../internals/ownAttributes'
 import { injectRoot } from '../internals/primitive'
@@ -19,13 +20,16 @@ const actions = new WeakMap<object, { current: TextareaAutosizeActions | null }>
  * and handed to the primitive, which ignores it with a warning. The first text is the textarea's content: a text node on the server, its default
  * value in the browser, which a form reset restores.
  */
-export function injectTextareaAutosize(owner: Owner): PartHooks {
+export function injectTextareaAutosize(
+  owner: Owner,
+  primitive: Primitive = textareaAutosizePrimitive,
+): PartHooks {
   const element = inject<ElementRef<HTMLTextAreaElement>>(ElementRef).nativeElement
   const ssr = injectSsrState()
   const hydrating = untracked(ssr.hydrating)
   const authorRows = signal(hydrating ? undefined : (element.getAttribute('rows') ?? undefined))
   dropAuthoredAttributes('rows')
-  const root = injectRoot(textareaAutosizePrimitive)
+  const root = injectRoot(primitive)
   const text = injectModel(root, (_, options) =>
     String(options.value ?? options.defaultValue ?? ''),
   )

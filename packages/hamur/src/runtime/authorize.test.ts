@@ -362,10 +362,10 @@ describe("answers", () => {
   test("a resource of the wrong shape or type, and a source that throws, fail the call without running the handler", async () => {
     const name = "A server function authorize.resource returned"
     expect((await run({ ...rule, resource: () => ({ id: "42", title: "secret" }) }, "ada"))?.message).toBe(
-      `${name} { id: "42" }, which is not { type, id }`,
+      diagnostic("HAMUR_E2300", `${name} { id: "42" }, which is not { type, id }`),
     )
     expect((await run({ ...rule, resource: () => ({ type: "Folder", id: "1" }) }, "ada"))?.message).toBe(
-      `${name} a Folder; action "update" applies to Document`,
+      diagnostic("HAMUR_E2300", `${name} a Folder; action "update" applies to Document`),
     )
     broken = new Error("the database is gone")
     expect((await run(rule, "ada"))?.message).toBe("the database is gone")

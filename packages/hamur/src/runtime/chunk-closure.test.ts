@@ -5,6 +5,7 @@ const manifest = {
   entry: "/_hamur/entry.js",
   chunks: {
     urls: ["/_hamur/a.js", "/_hamur/b.js", "/_hamur/c.js", "/_hamur/d.js", "/_hamur/e.js"],
+    keys: ["a", "b", "c", "d", "e"],
     imports: [[1, 2], [3], [3], [], [3, 0]],
   },
 }
@@ -38,7 +39,10 @@ test("without a table the URLs are returned as they are, without repeats", () =>
 test("a chain longer than a call stack is walked", () => {
   const size = 50_000
   const urls = Array.from({ length: size }, (_, at) => `/_hamur/${String(at).padStart(5, "0")}.js`)
-  const chain = { entry: "", chunks: { urls, imports: urls.map((_, at) => (at + 1 < size ? [at + 1] : [])) } }
+  const chain = {
+    entry: "",
+    chunks: { urls, keys: urls.map(() => ""), imports: urls.map((_, at) => (at + 1 < size ? [at + 1] : [])) },
+  }
   const walked = chunkClosure(chain, [urls[0]!])
   expect(walked).toHaveLength(size)
   expect(walked[0]).toBe(urls[size - 1]!)

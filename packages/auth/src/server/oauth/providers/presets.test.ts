@@ -252,7 +252,10 @@ describe("each preset's authorize URL, default scopes and user mapping", () => {
       setEnvValues({})
       const unset = await run(make({ ...echo, clientId: env("GH_ID") }), event("/auth/github"))
       expect((unset as Error).message).toBe(
-        '@hamur/auth: oauthGitHub auth.oauth.github.clientId reads env "GH_ID", which is not set',
+        diagnostic(
+          "HAMUR_E2222",
+          '@hamur/auth: oauthGitHub auth.oauth.github.clientId reads env "GH_ID", which is not set',
+        ),
       )
       setEnvValues({ GH_ID: "from-env" })
       const { location } = await start(make({ ...echo, clientId: env("GH_ID") }), "/auth/github")

@@ -218,11 +218,11 @@ test("#hamur/islands starts the runtime with the app's own library by name, impo
   const text = islandsRuntimeModule(hamur(false))
   expect(text).not.toContain(`import "#hamur/chunk-graph";`)
   expect(text).toContain(
-    `startIslands({ libraries: ["react"], appLibraries: ["react"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, chunkGraph: () => import("#hamur/chunk-graph"), viewTransition: app.viewTransition });`,
+    `startIslands({ libraries: ["react"], appLibraries: ["react"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, chunkGraph: () => import(${JSON.stringify(join(import.meta.dir, "../runtime/island-chunk-graph.ts"))}), viewTransition: app.viewTransition });`,
   )
   expect(text).not.toContain(import.meta.path)
   expect(text).not.toContain("client-entry")
-  expect(islandsRuntimeModule(hamur(true))).not.toContain("#hamur/chunk-graph")
+  expect(islandsRuntimeModule(hamur(true))).not.toContain("chunk-graph")
 })
 
 test("#hamur/islands runs the app's plugins when one runs in the browser", () => {
@@ -338,7 +338,7 @@ test("the island plugin table gives each client plugin the islands whose input g
   ).toEqual([])
 })
 
-test("the client build's island entries are each island file, each built-in directive module, the swap module and the islands' app, only when islands are built", () => {
+test("the client build's island entries are each island file, each built-in directive module, the swap module, the islands' app and the chunk graph module, only when islands are built", () => {
   const hamur = (islands: boolean) =>
     ({
       routes: [post],
@@ -357,6 +357,7 @@ test("the client build's island entries are each island file, each built-in dire
     "island-directives/time",
     "swap",
     "island-app",
+    "chunk-graph",
   ])
   for (const entry of entries.slice(1)) expect(existsSync(entry.file), entry.file).toBe(true)
   expect(islandChunkEntries(hamur(false))).toEqual([])
@@ -393,7 +394,7 @@ test("#hamur/islands of an app whose islands are all of second libraries lists o
   } as unknown as HamurContext
   const text = islandsRuntimeModule(hamur)
   expect(text).toContain(
-    `startIslands({ libraries: ["svelte"], appLibraries: ["svelte"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, chunkGraph: () => import("#hamur/chunk-graph"), viewTransition: app.viewTransition });`,
+    `startIslands({ libraries: ["svelte"], appLibraries: ["svelte"], baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, chunkGraph: () => import(${JSON.stringify(join(import.meta.dir, "../runtime/island-chunk-graph.ts"))}), viewTransition: app.viewTransition });`,
   )
   expect(text).not.toContain(import.meta.path)
   expect(text).not.toContain("react-island")

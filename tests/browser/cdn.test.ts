@@ -66,6 +66,10 @@ browserDescribe("app.cdnURL", () => {
         expect(page.requests.filter((url) => url.startsWith(`${server!.origin}/_hamur/`))).toEqual([])
         expect(page.requests.some((url) => url.startsWith(`${cdnOrigin}/_hamur/`))).toBe(true)
         expect(served.filter((path) => !path.startsWith("/_hamur/"))).toEqual([])
+        const manifest = (await Bun.file(join(root!, ".output/server/manifest.json")).json()) as {
+          importMap: Record<string, string>
+        }
+        expect(served).toContain(new URL(manifest.importMap["#hamur-chunk/graph"]!).pathname)
         expect(await violations()).toEqual([])
         expect(page.problems()).toEqual([])
       },
@@ -111,7 +115,7 @@ browserDescribe("app.cdnURL", () => {
       async (page) => {
         await page.gotoScriptFree("/directives")
         const table = await page.evaluate<Record<string, string>>(
-          `JSON.parse(document.getElementById("__hamur_payload").textContent).islandChunks`,
+          `JSON.parse(document.getElementById("__hamur_payload").textContent).chunks`,
         )
         expect(Object.keys(table).length).toBeGreaterThan(0)
         for (const url of Object.values(table)) expect(url).toStartWith(`${cdnOrigin}/_hamur/`)

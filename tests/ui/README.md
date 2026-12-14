@@ -60,6 +60,9 @@ two shared groups through `src/neutral/calendarUnitSuite.tsx`. `time-picker` and
 `src/lightbox/Lightbox.test.tsx`. `calendar-heatmap` has its fixture in
 `src/calendar-heatmap/fixtures.tsx` (March 2026 from the Grid's layout, a Legend of five levels and
 the ActiveDay) and its cases in `src/calendar-heatmap/CalendarHeatmap.test.tsx`.
+`prompt-input` has its fixture in `src/prompt-input/fixtures.tsx` (a Root with an Input and a Submit,
+and helpers to type, press a key and place the caret) and its cases in
+`src/prompt-input/PromptInput.test.tsx`.
 
 `menu` also has `src/menu/MenuFilterReorder.test.tsx` (BN-618): a reorder of the items under an empty filter
 query clears the highlight, the case of dom's `bindList` observer.

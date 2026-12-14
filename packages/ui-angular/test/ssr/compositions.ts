@@ -84,6 +84,7 @@ import { InfiniteScroll } from '../../src/infinite-scroll'
 import { JsonTreeView } from '../../src/json-tree-view'
 import { MaskedInput } from '../../src/masked-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
+import { PromptInput } from '../../src/prompt-input'
 import { WeekCalendar } from '../../src/week-calendar'
 import { WeekPicker } from '../../src/week-picker'
 import { CurrencyInput } from '../../src/currency-input'
@@ -2167,6 +2168,19 @@ export const compositions: Record<string, Type<unknown>> = {
         placeholder="Write a message"
       ></textarea>
     </div>
+    <p>after</p>`,
+  ),
+  'prompt-input': root(
+    [PromptInput],
+    `
+    <form hamurPromptInputRoot [history]="['first']">
+      <textarea hamurPromptInputInput aria-label="Message" placeholder="Ask anything" [maxRows]="6"></textarea>
+      <button hamurPromptInputSubmit></button>
+    </form>
+    <form hamurPromptInputRoot submitMode="mod-enter" status="streaming">
+      <textarea hamurPromptInputInput aria-label="Message" defaultValue="Draft"></textarea>
+      <button hamurPromptInputSubmit>Stop</button>
+    </form>
     <p>after</p>`,
   ),
   'sortable-list': root(

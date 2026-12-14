@@ -6,6 +6,7 @@ import type { ChunkGraph } from "../../packages/hamur/src/runtime/preload.ts"
 import {
   browserDescribe,
   browserTest,
+  chunkGraphURL,
   doorId,
   eachPreview,
   editFile,
@@ -485,7 +486,7 @@ browserDescribe("stable client chunks through the import map", () => {
         })
         manifest = await Bun.file(join(server.root, ".output/server/manifest.json")).json()
         const graphURL = manifest.importMap["#hamur-chunk/graph"]!
-        const graph = ((await import(join(server.root, ".output/public", graphURL))) as { default: ChunkGraph }).default
+        const graph = (await Bun.file(join(server.root, ".output/public", graphURL)).json()) as ChunkGraph
         chunkFiles = new Set([
           ...Object.values(manifest.importMap),
           ...graph.files.map((file) => `${graphURL.slice(0, graphURL.lastIndexOf("/") + 1)}${file}.js`),
@@ -500,21 +501,30 @@ browserDescribe("stable client chunks through the import map", () => {
       const outsideChunks = async (page: Page) => (await scripts(page)).filter((path) => !chunkFiles.has(path))
       const mapped = (url: string) => Object.values(manifest.importMap).includes(url)
 
-      browserTest("hovering the About link fetches the about chunk", target, async (page) => {
-        await page.goto("/")
-        const about = manifest.routes.about!.js.at(-1)!
-        expect(await scripts(page)).not.toContain(about)
-        await page.evaluate(
-          `document.querySelector('a[href="/about"][data-hamur-prefetch="hover"]').dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))`,
-        )
-        await page.waitFor(
-          () => scripts(page),
-          (paths) => paths.includes(about),
-          `a request for ${about}`,
-        )
-        expect(await outsideChunks(page)).toEqual([])
-        expect(page.problems()).toEqual([])
-      })
+      browserTest(
+        "hovering the About link fetches the about chunk through the chunk graph, read once, and the click navigates",
+        target,
+        async (page) => {
+          await page.goto("/")
+          const about = manifest.routes.about!.js.at(-1)!
+          const graph = new URL(manifest.importMap["#hamur-chunk/graph"]!, server.origin).href
+          expect(await scripts(page)).not.toContain(about)
+          await page.evaluate(
+            `document.querySelector('a[href="/about"][data-hamur-prefetch="hover"]').dispatchEvent(new MouseEvent("mouseover", { bubbles: true }))`,
+          )
+          await page.waitFor(
+            () => scripts(page),
+            (paths) => paths.includes(about),
+            `a request for ${about}`,
+          )
+          await navigate(page, "/about")
+          await page.waitForPage("About", "/about")
+          expect(page.requests.filter((url) => url === graph)).toHaveLength(1)
+          expect(page.documents).toHaveLength(1)
+          expect(await outsideChunks(page)).toEqual([])
+          expect(page.problems()).toEqual([])
+        },
+      )
 
       const links = (page: Page) =>
         page.evaluate<string[]>(
@@ -557,27 +567,25 @@ browserDescribe("stable client chunks through the import map", () => {
       )
 
       browserTest(
-        "a chunk graph request that fails once costs the first page at most one reload, and the client then starts and navigates",
+        "a chunk graph read that fails once is read again at the next need, and the client navigates without a reload",
         target,
         async (page) => {
           const graph = manifest.importMap["#hamur-chunk/graph"]!
           const failing = await page.failRequests(graph, 1)
           await page.goto("/")
-          expect(failing.failed()).toBe(1)
-          // Whether import() fetches a URL whose modulepreload failed again, or reuses the failure, differs between Chromium builds.
-          const documents = page.documents.length
-          expect(documents).toBeLessThanOrEqual(2)
+          expect(page.documents).toHaveLength(1)
           await navigate(page, "/deps-a")
           await page.waitForPage("Deps A", "/deps-a")
           await page.waitForText("heavy 5 abc")
+          expect(failing.failed()).toBe(1)
           await navigate(page, "/")
           await page.waitForPage("Home", "/")
-          expect(page.documents).toHaveLength(documents)
+          expect(page.documents).toHaveLength(1)
         },
       )
 
       browserTest(
-        "a chunk graph that answers 404 is imported at most twice a document, reloads the page once and leaves the server-rendered page in place",
+        "a chunk graph that answers 404 rejects with its message, is read at most twice a document, and a navigation that needs it loads the target's document",
         target,
         async (page) => {
           const graph = manifest.importMap["#hamur-chunk/graph"]!
@@ -591,19 +599,25 @@ browserDescribe("stable client chunks through the import map", () => {
               .catch(() => {})
           })
           await page.session.send("Fetch.enable", { patterns: [{ urlPattern: `*${graph}*` }] })
-          await page.gotoScriptFree("/deps-a")
+          await page.goto("/")
+          expect(page.documents).toHaveLength(1)
+          expect(
+            await page.evaluate<string>(
+              `globalThis.__hamur_import("#hamur-chunk/0000ffff").then(() => "loaded", (error) => error.message)`,
+            ),
+          ).toBe(`[hamur] The chunk graph ${graph} did not load: 404`)
+          await navigate(page, "/deps-a")
           await page.waitFor(
             async () => page.documents.length,
             (count) => count === 2,
-            "the reload after the chunk error",
+            "the load of /deps-a after the chunk error",
           )
+          await page.waitForPage("Deps A", "/deps-a")
+          expect(await page.text()).toContain("heavy 5 abc")
           await Bun.sleep(1000)
           expect(page.documents).toHaveLength(2)
           expect(asked).toBeGreaterThan(0)
-          // Each of the two documents: its modulepreload request and two imports, which a Chromium build may answer from the failed preload.
-          expect(asked).toBeLessThanOrEqual(2 * 3)
-          expect(await page.heading()).toBe("Deps A")
-          expect(await page.text()).toContain("heavy 5 abc")
+          expect(asked).toBeLessThanOrEqual(2 * 2)
         },
       )
 
@@ -1202,6 +1216,97 @@ browserDescribe("back and forward show what the entry showed", () => {
     await page.waitForPage("Restore b", "/restore-b")
     expect(page.requests.slice(before)).toEqual([])
     expect(page.documents).toHaveLength(1)
+    expect(page.problems()).toEqual([])
+  })
+})
+
+const closureFiles: Record<string, string> = {
+  "hamur.config.ts": `export default { framework: "react", app: { link: { prefetch: false } } }\n`,
+  "app/components/Count.jsx": `import { useState } from "react"
+
+export default function Count({ label }) {
+  const [count, setCount] = useState(0)
+  return <button onClick={() => setCount(count + 1)}>{\`\${label} \${count}\`}</button>
+}
+`,
+  "app/pages/index.jsx": `import { Link } from "@hamur/adapter-react"
+import Count from "../components/Count.jsx"
+
+export default function Home() {
+  return (
+    <main>
+      <h1>Home</h1>
+      <Count label="count" />
+      <p>
+        <Link to="/about">About</Link>
+      </p>
+    </main>
+  )
+}
+`,
+  "app/components/Late.jsx": `import Count from "./Count.jsx"
+
+export default function Late() {
+  return <Count label="late" />
+}
+`,
+  "app/pages/lazy.jsx": `import { lazy, Suspense } from "react"
+
+const Late = lazy(() => import("../components/Late.jsx"))
+
+export default function Lazy() {
+  return (
+    <main>
+      <h1>Lazy</h1>
+      <Suspense fallback={<p>loading</p>}>
+        <Late />
+      </Suspense>
+    </main>
+  )
+}
+`,
+}
+
+browserDescribe("a document preloads what its start runs, and the chunk graph loads at its first need", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("basic-react", "preload-closure", async (root) => {
+      for (const [path, text] of Object.entries(closureFiles)) await Bun.write(join(root, path), text)
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "preload-closure-react", origin: () => server!.origin, output: () => server?.output() ?? "" }
+  const graphReads = (page: Page) => page.requests.filter((url) => url === chunkGraphURL(server!))
+
+  browserTest(
+    "basic-react · / hydrates without the chunk graph, and a click to a route outside its closure reads it once and renders",
+    target,
+    async (page) => {
+      await page.goto("/")
+      const linked = await page.evaluate<string[]>(
+        `[...document.querySelectorAll("link[href], script[src]")].map((node) => node.getAttribute("href") ?? node.getAttribute("src"))`,
+      )
+      expect(linked.length).toBeGreaterThan(1)
+      expect(linked).not.toContain(new URL(chunkGraphURL(server!)).pathname)
+      await page.click("count 0")
+      await page.waitForText("count 1")
+      expect(graphReads(page)).toEqual([])
+      await page.click("About")
+      await page.waitForPage("About", "/about")
+      expect(graphReads(page)).toHaveLength(1)
+      await page.click("Home")
+      await page.waitForPage("Home", "/")
+      expect(graphReads(page)).toHaveLength(1)
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest("basic-react · /lazy hydrates its lazy component once the graph is read", target, async (page) => {
+    await page.goto("/lazy")
+    await page.click("late 0")
+    await page.waitForText("late 1")
+    expect(graphReads(page)).toHaveLength(1)
     expect(page.problems()).toEqual([])
   })
 })

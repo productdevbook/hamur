@@ -24,6 +24,7 @@ const built = (publicPath: string): Manifest => ({
   routes: { index: { js: [`${publicPath}page-d.js`], css: [] } },
   chunks: {
     urls: [`${publicPath}chunk-c.js`, `${publicPath}page-d.js`, `${publicPath}shared-e.js`],
+    keys: ["c", "", "e"],
     imports: [[], [2], []],
   },
   importMap: { "#hamur/entry": `${publicPath}client-entry-a.js`, "#hamur-css/app": `${publicPath}chunk-b.css` },
@@ -116,6 +117,40 @@ test("a CDN moved at start keeps the build's origin, whose asset URLs the chunks
   expect(same.directives["img-src"]).toEqual(["'self'", "data:", "https://a.test"])
 })
 
+test("the client's fetch of the chunk graph reaches the CDN: an app's own default-src without its origin gets a connect-src made from it, an own connect-src stays", () => {
+  const cdn = ["https://cdn.test/_hamur/"]
+  const base = withFilesOrigin(resolveCsp({}) as ResolvedCsp, cdn)
+  expect(base.directives["connect-src"]).toBeUndefined()
+  expect(base.directives["default-src"]).toEqual(["'self'", "https://cdn.test"])
+  const own = withFilesOrigin(
+    resolveCsp({
+      directives: { "default-src": ["'self'", "https://api.test"], "script-src": ["'self'", "https://cdn.test"] },
+    }) as ResolvedCsp,
+    cdn,
+  )
+  expect(own.directives["default-src"]).toEqual(["'self'", "https://api.test"])
+  expect(own.directives["connect-src"]).toEqual(["'self'", "https://api.test", "https://cdn.test"])
+  expect(cspPolicy(own, { nonce: "abc" })).toContain("connect-src 'self' https://api.test https://cdn.test")
+  const none = withFilesOrigin(resolveCsp({ directives: { "default-src": ["'none'"] } }) as ResolvedCsp, cdn)
+  expect(none.directives["connect-src"]).toEqual(["https://cdn.test"])
+  for (const allowed of [["*"], ["https:"], ["'self'", "https://cdn.test/"]])
+    expect(
+      withFilesOrigin(resolveCsp({ directives: { "default-src": allowed } }) as ResolvedCsp, cdn).directives[
+        "connect-src"
+      ],
+      allowed.join(" "),
+    ).toBeUndefined()
+  const written = withFilesOrigin(
+    resolveCsp({
+      directives: { "default-src": ["'self'", "https://api.test"], "connect-src": ["'self'"] },
+    }) as ResolvedCsp,
+    cdn,
+  )
+  expect(written.directives["connect-src"]).toEqual(["'self'"])
+  const relative = resolveCsp({ directives: { "default-src": ["'self'", "https://api.test"] } }) as ResolvedCsp
+  expect(withFilesOrigin(relative, ["/_hamur/"])).toBe(relative)
+})
+
 test("a run-time base moves the policy's report endpoint and the manifest and favicon links the build wrote", () => {
   const csp = withReportBase(resolveCsp({ report: true }, "/_hamur/reports") as ResolvedCsp, "/", "/docs/")
   expect(csp.report).toBe("/docs/_hamur/reports")
@@ -156,6 +191,7 @@ test("pinManifest adds ?dpl=<id> to every URL of the build's files, the keys of 
     routes: { index: { js: [`/_hamur/page-d.js${q}`], css: [] } },
     chunks: {
       urls: [`/_hamur/chunk-c.js${q}`, `/_hamur/page-d.js${q}`, `/_hamur/shared-e.js${q}`],
+      keys: ["c", "", "e"],
       imports: [[], [2], []],
     },
     importMap: {
