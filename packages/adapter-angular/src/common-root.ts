@@ -1,4 +1,4 @@
-import { dirname, parse, relative, type PlatformPath } from "node:path"
+import { dirname, parse, relative, type posix } from "node:path"
 import { DiagnosticError, diagnostic } from "hamur/kit"
 
 const ABOVE = /^\.\.(?:[\\/]|$)/
@@ -6,7 +6,7 @@ const ABOVE = /^\.\.(?:[\\/]|$)/
 /** The nearest folder that holds every one of `dirs`; HAMUR_E4613 when two of them are on different drives, where no folder does. */
 export function commonRoot(
   dirs: readonly [string, ...string[]],
-  api: Pick<PlatformPath, "dirname" | "relative" | "parse"> = { dirname, relative, parse },
+  api: Pick<typeof posix, "dirname" | "relative" | "parse"> = { dirname, relative, parse },
 ): string {
   const [first, ...rest] = dirs
   const drive = (dir: string) => api.parse(dir).root
