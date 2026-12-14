@@ -1307,8 +1307,12 @@ function tsconfigs(hamur: HamurContext, wasm: boolean, imports: Record<string, s
         rel,
         file(["bun"], [rel(srcDir), shared, "./types"], pages, ["./types/layers", ...workerFiles, ...libraryFolders]),
       ),
-      server: file(["bun"], [rel(serverDir), shared, "./types-server"], { ...(wasm ? files : {}), conditions: server }),
-      shared: file([], [shared, "./types-shared"], wasm ? files : {}),
+      server: file(["bun"], [rel(serverDir), shared, "./types-server"], {
+        ...(wasm ? files : {}),
+        conditions: server,
+        imports,
+      }),
+      shared: file([], [shared, "./types-shared"], { ...(wasm ? files : {}), imports }),
       node: file(
         ["bun"],
         [
@@ -1346,7 +1350,7 @@ function islandJsx(adapter: Adapter): Record<string, unknown> {
 }
 
 /**
- * `paths` of the app and island projects for the `*` keys of the `imports` of the app's and each layer's `package.json` that name a folder (`"#app/*": "./app/*"`),
+ * `paths` of the app, server, shared and island projects for the `*` keys of the `imports` of the app's and each layer's `package.json` that name a folder (`"#app/*": "./app/*"`),
  * so a specifier without an extension (`#app/play`) resolves as Bun resolves it; TypeScript tries no extension for an `imports` target.
  * A key two roots share lists both folders, the app's first.
  */
