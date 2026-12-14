@@ -1,6 +1,6 @@
 import { localPath, REMOTE } from "../runtime/source.ts"
 import type { ImageFit, ImageProvider } from "../types.ts"
-import { JPG, option, withQuery } from "./shared.ts"
+import { hex, JPG, option, withQuery } from "./shared.ts"
 
 const FITS: Partial<Record<ImageFit, string>> = { cover: "crop", inside: "clip", contain: "fill", fill: "scale" }
 
@@ -9,7 +9,7 @@ export default {
   formats: ["webp", "jpeg", "png"],
   negotiates: true,
   fits: ["cover", "inside", "contain", "fill"],
-  modifiers: ["rotate", "flip", "flop"],
+  modifiers: ["rotate", "flip", "flop", "background"],
   getImage(src, { modifiers: m, options, baseURL }) {
     const query: string[] = []
     if (m.width !== undefined) query.push(`w=${m.width}`)
@@ -20,6 +20,7 @@ export default {
     if (m.rotate !== undefined) query.push(`or=${m.rotate}`)
     if (m.flip === true || m.flop === true)
       query.push(`flip=${m.flop === true ? "h" : ""}${m.flip === true ? "v" : ""}`)
+    if (m.background !== undefined) query.push(`bg=${hex(m.background)}`)
     if (REMOTE.test(src)) return withQuery(src, query)
     const origin = option("sanity", options, "origin", "https://cdn.sanity.io")
     const project = option("sanity", options, "projectId")

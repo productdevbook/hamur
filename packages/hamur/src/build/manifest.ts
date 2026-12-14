@@ -450,7 +450,10 @@ export function cssKeys(manifest: Manifest): Record<string, string> {
 }
 
 /** The error for a `.css` input that `#hamur/client-entry` reaches through static imports, or `undefined`. */
-export function entryCssError(metafile: Bun.BuildMetafile, rootDir: string): string | undefined {
+export function entryCssError(
+  metafile: Bun.BuildMetafile,
+  rootDir: string,
+): { dependency: string; importer: string } | undefined {
   const inputs = metafile.inputs
   const shown = (input: string) => {
     if (/^[\w-]+:/.test(input) && !isAbsolute(input)) return input
@@ -465,7 +468,7 @@ export function entryCssError(metafile: Bun.BuildMetafile, rootDir: string): str
     for (const dependency of inputs[importer]?.imports ?? []) {
       if (dependency.kind !== "import-statement" || dependency.external || seen.has(dependency.path)) continue
       if (dependency.path.endsWith(".css")) {
-        return `The client entry imports ${shown(dependency.path)} through ${shown(importer)}; import CSS from a plugin, layout or page.`
+        return { dependency: shown(dependency.path), importer: shown(importer) }
       }
       seen.add(dependency.path)
       queue.push(dependency.path)

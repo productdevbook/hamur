@@ -618,6 +618,29 @@ test(
   LOAD_TIMEOUT,
 )
 
+test(
+  "a minified split server runs a CommonJS module in its own chunk that reassigns what it required from a package the entry imports",
+  async () => {
+    const { app } = await built(
+      {
+        "/api/wrapped": `import { version } from "react";\nexport default async () => {\n  const { default: wrapped } = await import("wrapper");\n  return new Response(version + " " + wrapped());\n};`,
+        "node_modules/react/package.json": JSON.stringify({ name: "react", version: "19.0.0", main: "index.js" }),
+        "node_modules/react/index.js": `"use strict";\nif (process.env.NODE_ENV === "production") module.exports = require("./prod.js");\nelse module.exports = require("./dev.js");\n`,
+        "node_modules/react/prod.js": `"use strict";\nvar version = "19.0.0";\nexports.version = version;\n`,
+        "node_modules/react/dev.js": `"use strict";\nvar version = "19.0.0-dev";\nexports.version = version;\n`,
+        "node_modules/wrapper/package.json": JSON.stringify({ name: "wrapper", version: "1.0.0", main: "index.cjs" }),
+        "node_modules/wrapper/index.cjs": `let l = require("react");\nl = Object.assign({ wrapped: true }, l);\nmodule.exports = () => l.wrapped + " " + l.version;\n`,
+      },
+      `export default { framework: "fake", preset: "node", build: { minify: true } };`,
+    )
+    const served = await serveOutput(app.root, "node")
+    servers.push(served)
+    const response = await fetch(`${served.origin}/api/wrapped`)
+    expect([response.status, await response.text()]).toEqual([200, "19.0.0 true 19.0.0"])
+  },
+  LOAD_TIMEOUT,
+)
+
 const NOT_A_PATH = /^[a-z][a-z0-9+.-]*:/i
 
 /** Each `sources` entry of each map below `.output/server`, resolved against the map's folder, that names neither a file nor a virtual module. */

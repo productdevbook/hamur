@@ -318,6 +318,11 @@ test("Vercel qualities hold the default, image.quality and each preset's", () =>
   ).toEqual([60, 75, 90])
 })
 
+test("Vercel qualities hold the literals the app's source uses", () => {
+  expect(qualities(built({ quality: 60 }), [90, 40, 60])).toEqual([40, 60, 75, 90])
+  expect(vercelImages(built({}), [90]).qualities).toEqual([75, 90])
+})
+
 test("mergeImages keeps the app's array entries beside Hamur's and lets Hamur's scalars win", () => {
   const merged = mergeImages(
     { sizes: [1], remotePatterns: [{ hostname: "a" }], minimumCacheTTL: 60, extra: { a: 1 } },

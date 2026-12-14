@@ -1,3 +1,7 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2222 } from "../../shared/diagnostics/server/HAMUR_E2222.ts"
+import { HAMUR_E2223 } from "../../shared/diagnostics/server/HAMUR_E2223.ts"
+import { HAMUR_E2224 } from "../../shared/diagnostics/server/HAMUR_E2224.ts"
 import { envValue } from "../../runtime/env.ts"
 import { isEnvRef, type EnvRef } from "../../shared/env-ref.ts"
 
@@ -39,14 +43,15 @@ export type Secret = string | EnvRef<string>
 export function readEnvSecret(ref: EnvRef, where: string): string {
   const name = ref["~env"]
   const read = envValue(name)
-  const reads = `${where} reads env ${JSON.stringify(name)}`
-  if (read === undefined || read === null || read === "") throw new Error(`${reads}, which is not set`)
-  if (typeof read !== "string") throw new TypeError(`${reads}, which is ${typeOf(read)}, not a string`)
+  if (read === undefined || read === null || read === "")
+    throw new DiagnosticError(HAMUR_E2222, { where, name: JSON.stringify(name) })
+  if (typeof read !== "string")
+    throw new DiagnosticError(HAMUR_E2223, { where, name: JSON.stringify(name), type: typeOf(read) })
   return read
 }
 
 export function readSecret(secret: unknown, where: string): string {
   if (typeof secret === "string") return secret
   if (isEnvRef(secret)) return readEnvSecret(secret, where)
-  throw new TypeError(`${where} must be a string or env("NAME")`)
+  throw new DiagnosticError(HAMUR_E2224, { where })
 }

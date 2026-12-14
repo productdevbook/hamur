@@ -82,3 +82,20 @@ test("an input that throws answers 500", async () => {
   const response = await fixture.fetch("/boom", HTML)
   expect(response.status).toBe(500)
 })
+
+test("input maps /post/x to /craft/post/x, which renders with the mask: the redirect rule of the target is not asked", async () => {
+  const response = await fixture.fetch("/post/x", HTML)
+  expect(response.status).toBe(200)
+  const html = await response.text()
+  expect(html).toContain("<h1>Craft x</h1>")
+  expect(html).toContain("Mask /post/x")
+})
+
+test("a conditional redirect answers only where its condition holds", async () => {
+  const kept = await fixture.fetch("/craft/post/y", HTML)
+  expect(kept.status).toBe(200)
+  expect(await kept.text()).toContain("<h1>Craft y</h1>")
+  const moved = await fixture.fetch("/craft/post/gone", HTML)
+  expect(moved.status).toBe(307)
+  expect(moved.headers.get("location")).toBe("/about")
+})

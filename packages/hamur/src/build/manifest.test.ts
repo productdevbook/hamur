@@ -136,7 +136,7 @@ test.each([0, 16384])(
       minChunkSize,
     )
     await expect(run()).rejects.toThrow(
-      "The client entry imports node_modules/@hamur/adapter-fake/runtime.css through node_modules/@hamur/adapter-fake/runtime.js; import CSS from a plugin, layout or page.",
+      "HAMUR_E1441 The client entry imports node_modules/@hamur/adapter-fake/runtime.css through node_modules/@hamur/adapter-fake/runtime.js; import CSS from a plugin, layout or page.",
     )
   },
 )

@@ -55,7 +55,7 @@ test("app/app.<ext> renders as the outermost tree entry, with and without a layo
   const base = await listen(root)
   const home = await (await fetch(`${base}/`)).text()
   expect(home).toContain('<div id="__hamur"><div class=root>ROOT</div><div>LAYOUT</div><h1>home</h1></div>')
-  expect(home).toContain(`<link rel="modulepreload" href="${hamur.manifest.root!.js[0]}">`)
+  expect(home).toContain(`<link rel="modulepreload" href="${hamur.manifest.root!.js[0]}" fetchpriority="low">`)
   expect(await (await fetch(`${base}/bare`)).text()).toContain(
     '<div id="__hamur"><div class=root>ROOT</div><h1>bare</h1></div>',
   )

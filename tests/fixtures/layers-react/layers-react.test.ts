@@ -73,7 +73,7 @@ test("a layer's public/manifest.webmanifest and app.manifest both define the man
     },
     (error: unknown) => error,
   )
-  expect(String(clash)).toContain("public/manifest.webmanifest and app.manifest both define the manifest")
+  expect(String(clash)).toContain("HAMUR_E1380 public/manifest.webmanifest and app.manifest both define the manifest")
 })
 
 test("a layer's public/ file at a path addPublicAssets also gives is a collision", async () => {
