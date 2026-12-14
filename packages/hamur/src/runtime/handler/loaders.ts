@@ -23,6 +23,7 @@ import { HAMUR_E2108 } from "../../shared/diagnostics/server/HAMUR_E2108.ts"
 import { HAMUR_W2020 } from "../../shared/diagnostics/server/HAMUR_W2020.ts"
 import { keepsImports, memoImport } from "../../shared/memo-import.ts"
 import { addStaticRead, isPrerender, type EntriesAsk } from "../../shared/prerender.ts"
+import { slashPath } from "../../shared/slash-path.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { setFunctionFailure } from "../function.ts"
 import { failInProcess } from "./server-function.ts"
@@ -100,7 +101,9 @@ export async function entriesAnswer(context: LoadersContext, ask: EntriesAsk): P
 /** The load file of `route` from `app/` on, its name when the record has none. */
 export function loadFileOf(route: LoaderRoute): string {
   const file = (route as LazyRoute).loaderFile
-  return file ? file.slice(file.lastIndexOf("/app/") + 1) : route.name
+  if (!file) return route.name
+  const path = slashPath(file)
+  return path.slice(path.lastIndexOf("/app/") + 1)
 }
 
 /**

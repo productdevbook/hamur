@@ -1,4 +1,5 @@
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { slashPath } from "../shared/slash-path.ts"
 import { HAMUR_W2088 } from "../shared/diagnostics/texts/server.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 
@@ -11,7 +12,19 @@ interface Frame {
   line: string
 }
 
-const pathOf = (file: string) => file.replace(/^file:\/\//, "").replaceAll("\\", "/")
+function decoded(path: string): string {
+  try {
+    return decodeURI(path)
+  } catch {
+    return path
+  }
+}
+
+/** A frame's file as `/` segments: a `file://` URL decoded, the `/` before a drive letter dropped, the drive letter lower case. */
+const pathOf = (file: string) =>
+  slashPath(file.startsWith("file://") ? decoded(file.slice(7)) : file)
+    .replace(/^\/(?=[A-Za-z]:\/)/, "")
+    .replace(/^[A-Za-z]:/, (drive) => drive.toLowerCase())
 
 function userFrame(stack: string | undefined): Frame | undefined {
   const frames: Frame[] = []
@@ -103,7 +116,7 @@ export function staticReadValues(
 ): { file: string; what: string; at: string } {
   const frame = userFrame(stack)
   const named =
-    (frame && files.find((file) => frame.file.endsWith(file))) ??
+    (frame && files.find((file) => frame.file.endsWith(pathOf(file)))) ??
     files.at(-1) ??
     (frame ? fromApp(frame.file) : "a page load")
   const at = frame ? ` (at ${frame.name ? `${frame.name} ` : ""}${fromApp(frame.file)}:${frame.line})` : ""
