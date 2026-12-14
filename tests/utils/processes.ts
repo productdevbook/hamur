@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs"
+import { removeDirectorySync } from "./remove.ts"
 
 const directories = new Set<string>()
 const running = new Map<Bun.Subprocess, boolean>()
@@ -38,6 +38,6 @@ export function trackDirectory(dir: string): string {
 
 export function killTracked(): void {
   for (const [child, group] of running) signalTo(child, "SIGKILL", group)
-  for (const dir of directories) rmSync(dir, { recursive: true, force: true })
+  for (const dir of directories) removeDirectorySync(dir)
   directories.clear()
 }

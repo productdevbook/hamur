@@ -86,4 +86,12 @@ export const DIAGNOSTICS = {
       "A source package of the workspace has a component, directive, pipe, module or service, but its `package.json` names `@angular/core` only in `devDependencies` or not at all, so the adapter does not compile its files and the browser would run them without Angular's compiler.",
     fix: "Add `@angular/core` to the `peerDependencies` of that package.",
   },
+  HAMUR_E4613: {
+    title: "The Angular sources are on two drives",
+    message:
+      "The Angular compiler takes one rootDir and none holds both {first} and {second}, which are on different drives",
+    cause:
+      "The app, the library folders of its layers or the Angular packages it links in source are on more than one drive, and Angular emits a reference to a symbol only inside one `rootDir`.",
+    fix: "Build the app on the drive of the packages it links in source, or move them to the drive of the app.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
