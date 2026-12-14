@@ -950,20 +950,20 @@ describe("the API reference page", () => {
   })
 
   test.each([
-    [{ path: "docs" }, "HAMUR_E2629", 'server.openapi.path must start with "/", hold no "?" or "#"; got "docs"'],
+    [{ path: "docs" }, "HAMUR_E2359", 'server.openapi.path must start with "/", hold no "?" or "#"; got "docs"'],
     [
       { ui: "redoc" },
-      "HAMUR_E2630",
+      "HAMUR_E2360",
       'server.openapi.ui must be false, "scalar", "swagger" or { provider, path } (got "redoc")',
     ],
     [
       { path: "/api.json", ui: { provider: "scalar", path: "/api.json" } },
-      "HAMUR_E2631",
+      "HAMUR_E2361",
       "server.openapi.ui.path must differ from server.openapi.path",
     ],
-    [5, "HAMUR_E2632", "server.openapi must be true, false or an object"],
-    [{ paths: {} }, "HAMUR_E2633", "server.openapi.paths cannot be set; Hamur writes it"],
-    [{ prerender: "yes" }, "HAMUR_E2634", 'server.openapi.prerender must be a boolean (got "yes")'],
+    [5, "HAMUR_E2362", "server.openapi must be true, false or an object"],
+    [{ paths: {} }, "HAMUR_E2363", "server.openapi.paths cannot be set; Hamur writes it"],
+    [{ prerender: "yes" }, "HAMUR_E2364", 'server.openapi.prerender must be a boolean (got "yes")'],
   ])("refuses %p with its code", (config, code, message) => {
     expect(() => createOpenAPI(config as unknown as OpenAPIConfig)).toThrow(new DiagnosticError(code, message))
   })

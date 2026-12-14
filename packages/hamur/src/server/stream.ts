@@ -1,11 +1,11 @@
 import { createError, isHamurError } from "../app/error.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2623 } from "../shared/diagnostics/server/HAMUR_E2623.ts"
-import { HAMUR_E2624 } from "../shared/diagnostics/server/HAMUR_E2624.ts"
-import { HAMUR_E2625 } from "../shared/diagnostics/server/HAMUR_E2625.ts"
-import { HAMUR_E2626 } from "../shared/diagnostics/server/HAMUR_E2626.ts"
-import { HAMUR_E2627 } from "../shared/diagnostics/server/HAMUR_E2627.ts"
-import { HAMUR_E2628 } from "../shared/diagnostics/server/HAMUR_E2628.ts"
+import { HAMUR_E2353 } from "../shared/diagnostics/server/HAMUR_E2353.ts"
+import { HAMUR_E2354 } from "../shared/diagnostics/server/HAMUR_E2354.ts"
+import { HAMUR_E2355 } from "../shared/diagnostics/server/HAMUR_E2355.ts"
+import { HAMUR_E2356 } from "../shared/diagnostics/server/HAMUR_E2356.ts"
+import { HAMUR_E2357 } from "../shared/diagnostics/server/HAMUR_E2357.ts"
+import { HAMUR_E2358 } from "../shared/diagnostics/server/HAMUR_E2358.ts"
 import { eventInternals, reportError, type HamurEvent } from "./event.ts"
 import { markStreamBody } from "./telemetry/trace.ts"
 
@@ -45,7 +45,7 @@ const UNSAFE_FIELD = /[\r\n\0]/
 
 function field(name: string, value: unknown): string | undefined {
   if (value === undefined) return undefined
-  if (typeof value !== "string" || UNSAFE_FIELD.test(value)) throw new DiagnosticError(HAMUR_E2623, { name })
+  if (typeof value !== "string" || UNSAFE_FIELD.test(value)) throw new DiagnosticError(HAMUR_E2353, { name })
   return value
 }
 
@@ -53,7 +53,7 @@ function frame(data: unknown, { id, event, retry }: EventPushOptions): string {
   const idValue = field("id", id)
   const eventValue = field("event", event)
   if (retry !== undefined && !(Number.isInteger(retry) && retry >= 0)) {
-    throw new DiagnosticError(HAMUR_E2624, { value: String(retry) })
+    throw new DiagnosticError(HAMUR_E2354, { value: String(retry) })
   }
   const text = typeof data === "string" ? data : JSON.stringify(data)
   const lines = text
@@ -79,7 +79,7 @@ const MAX_DELAY = 2147483647
 function heartbeatOf(value: unknown): number {
   if (value === false || value === 0) return 0
   if (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_DELAY) return value
-  throw new DiagnosticError(HAMUR_E2625, { max: MAX_DELAY, value: String(value) })
+  throw new DiagnosticError(HAMUR_E2355, { max: MAX_DELAY, value: String(value) })
 }
 
 /** One event of the generator form, written as `push(data, { id, event, retry })` is. */
@@ -114,7 +114,7 @@ export function createEventStream(
 }
 
 function messageOf(value: unknown): { data: unknown; options: EventPushOptions } {
-  if (typeof value !== "object" || value === null || !("data" in value)) throw new DiagnosticError(HAMUR_E2626, {})
+  if (typeof value !== "object" || value === null || !("data" in value)) throw new DiagnosticError(HAMUR_E2356, {})
   const { data, id, event, retry } = value as EventStreamMessage
   return { data, options: { id, event, retry } }
 }
@@ -331,7 +331,7 @@ export function createStream(
   write: (s: StreamWriter) => void | Promise<void>,
   options: CreateStreamOptions = {},
 ): Response {
-  if (options.type !== undefined && typeof options.type !== "string") throw new DiagnosticError(HAMUR_E2627, {})
+  if (options.type !== undefined && typeof options.type !== "string") throw new DiagnosticError(HAMUR_E2357, {})
   const type = options.type ?? event.response.headers.get("content-type") ?? "application/octet-stream"
   const encoder = new TextEncoder()
   const signal = event.request.signal
@@ -384,7 +384,7 @@ export function createStream(
       : new Promise<void>((resolve) => waiting.push(resolve))
   const writer: StreamWriter = {
     write(chunk) {
-      if (typeof chunk !== "string" && !(chunk instanceof Uint8Array)) throw new DiagnosticError(HAMUR_E2628, {})
+      if (typeof chunk !== "string" && !(chunk instanceof Uint8Array)) throw new DiagnosticError(HAMUR_E2358, {})
       if (aborted || ended) return Promise.resolve()
       controller.enqueue(typeof chunk === "string" ? encoder.encode(chunk) : chunk)
       return ready()

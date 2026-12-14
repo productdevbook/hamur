@@ -11,12 +11,12 @@ import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_W2029 } from "../shared/diagnostics/server/HAMUR_W2029.ts"
 import { HAMUR_W2030 } from "../shared/diagnostics/server/HAMUR_W2030.ts"
 import { HAMUR_E2105 } from "../shared/diagnostics/server/HAMUR_E2105.ts"
-import { HAMUR_E2629 } from "../shared/diagnostics/server/HAMUR_E2629.ts"
-import { HAMUR_E2630 } from "../shared/diagnostics/server/HAMUR_E2630.ts"
-import { HAMUR_E2631 } from "../shared/diagnostics/server/HAMUR_E2631.ts"
-import { HAMUR_E2632 } from "../shared/diagnostics/server/HAMUR_E2632.ts"
-import { HAMUR_E2633 } from "../shared/diagnostics/server/HAMUR_E2633.ts"
-import { HAMUR_E2634 } from "../shared/diagnostics/server/HAMUR_E2634.ts"
+import { HAMUR_E2359 } from "../shared/diagnostics/server/HAMUR_E2359.ts"
+import { HAMUR_E2360 } from "../shared/diagnostics/server/HAMUR_E2360.ts"
+import { HAMUR_E2361 } from "../shared/diagnostics/server/HAMUR_E2361.ts"
+import { HAMUR_E2362 } from "../shared/diagnostics/server/HAMUR_E2362.ts"
+import { HAMUR_E2363 } from "../shared/diagnostics/server/HAMUR_E2363.ts"
+import { HAMUR_E2364 } from "../shared/diagnostics/server/HAMUR_E2364.ts"
 import { HAMUR_W2031 } from "../shared/diagnostics/server/HAMUR_W2031.ts"
 import { authzModules } from "./authz/define.ts"
 
@@ -100,7 +100,7 @@ const isObject = (value: unknown): value is JsonObject =>
 
 const checkPath = (key: string, path: unknown) => {
   if (typeof path !== "string" || !path.startsWith("/") || /[?#]/.test(path)) {
-    throw new DiagnosticError(HAMUR_E2629, { key, path: JSON.stringify(path) })
+    throw new DiagnosticError(HAMUR_E2359, { key, path: JSON.stringify(path) })
   }
 }
 
@@ -110,23 +110,23 @@ function resolveUI(config: OpenAPIConfig, path: string): false | OpenAPIUIOption
   const given = typeof ui === "string" ? { provider: ui } : ui
   const provider = isObject(given) ? given.provider : undefined
   if ((typeof ui !== "string" && !isObject(ui)) || (provider !== "scalar" && provider !== "swagger")) {
-    throw new DiagnosticError(HAMUR_E2630, { ui: JSON.stringify(ui) })
+    throw new DiagnosticError(HAMUR_E2360, { ui: JSON.stringify(ui) })
   }
   const uiPath = (given as { path?: unknown }).path ?? DEFAULT_UI_PATH
   checkPath("ui.path", uiPath)
-  if (uiPath === path) throw new DiagnosticError(HAMUR_E2631, {})
+  if (uiPath === path) throw new DiagnosticError(HAMUR_E2361, {})
   return { provider, path: uiPath as string }
 }
 
 function checkConfig(config: OpenAPIConfig): false | OpenAPIUIOptions {
-  if (!isObject(config)) throw new DiagnosticError(HAMUR_E2632, {})
+  if (!isObject(config)) throw new DiagnosticError(HAMUR_E2362, {})
   for (const key of RESERVED_KEYS) {
-    if (Object.hasOwn(config, key)) throw new DiagnosticError(HAMUR_E2633, { key })
+    if (Object.hasOwn(config, key)) throw new DiagnosticError(HAMUR_E2363, { key })
   }
   const path = config.path ?? DEFAULT_PATH
   checkPath("path", path)
   if (config.prerender !== undefined && typeof config.prerender !== "boolean") {
-    throw new DiagnosticError(HAMUR_E2634, { value: JSON.stringify(config.prerender) })
+    throw new DiagnosticError(HAMUR_E2364, { value: JSON.stringify(config.prerender) })
   }
   return resolveUI(config, path)
 }

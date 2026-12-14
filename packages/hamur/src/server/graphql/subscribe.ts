@@ -1,6 +1,6 @@
 import { isHamurError } from "../../app/error.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2653 } from "../../shared/diagnostics/server/HAMUR_E2653.ts"
+import { HAMUR_E2383 } from "../../shared/diagnostics/server/HAMUR_E2383.ts"
 import { reportError, useLogger, type HamurEvent } from "../event.ts"
 import { clearMemo } from "../memo.ts"
 import { toResponse } from "../handler.ts"
@@ -55,7 +55,7 @@ export async function createSourceEventStream(args: ExecuteArgs): Promise<AsyncI
       ? coerceArguments(run.types, info.def!, info.argumentNodes, run.variables)
       : info.staticArguments
     const subscribe = run.resolvers.subscribers?.get(info.coordinate)
-    if (!subscribe) throw new DiagnosticError(HAMUR_E2653, { coordinate: info.coordinate })
+    if (!subscribe) throw new DiagnosticError(HAMUR_E2383, { coordinate: info.coordinate })
     const stream = await subscribe(args.rootValue, values, run.context, resolveInfo(run, info, path))
     if (stream instanceof Error) throw stream
     if (!isAsyncIterable(stream))

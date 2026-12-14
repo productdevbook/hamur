@@ -139,7 +139,7 @@ test("a leave that throws still ends the waiting reads", async () => {
 
 test("the topic rule throws at the call", () => {
   expect(() => presence("", { id: "a" }, { signal: new AbortController().signal })).toThrow(
-    new DiagnosticError("HAMUR_E2635", "WebSocket topic must be a non-empty string of at most 256 characters"),
+    new DiagnosticError("HAMUR_E2365", "WebSocket topic must be a non-empty string of at most 256 characters"),
   )
 })
 

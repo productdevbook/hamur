@@ -53,7 +53,7 @@ describe("heartbeat values", () => {
     for (const heartbeat of [-1, 1.5, 2147483648, Infinity, NaN, "10"]) {
       expect(() => createEventStream(event, { heartbeat: heartbeat as number })).toThrow(
         new DiagnosticError(
-          "HAMUR_E2625",
+          "HAMUR_E2355",
           `heartbeat must be false, 0 or an integer from 1 to 2147483647 milliseconds; got ${String(heartbeat)}`,
         ),
       )
@@ -192,11 +192,11 @@ describe("push fields, backpressure and onClosed", () => {
     const stream = open()
     const body = stream.send().body!
     expect(() => stream.push("x", { id: "a\nb" })).toThrow(
-      new DiagnosticError("HAMUR_E2623", "The event stream id must be a string without CR, LF or NUL"),
+      new DiagnosticError("HAMUR_E2353", "The event stream id must be a string without CR, LF or NUL"),
     )
     expect(() => stream.push("x", { retry: -1 })).toThrow(
       new DiagnosticError(
-        "HAMUR_E2624",
+        "HAMUR_E2354",
         "The event stream retry must be a non-negative integer of milliseconds; got -1",
       ),
     )
@@ -356,7 +356,7 @@ describe("createStream", () => {
     expect(createStream(set, () => {}).headers.get("content-type")).toBe("application/x-ndjson")
     expect(createStream(set, () => {}, { type: "text/plain" }).headers.get("content-type")).toBe("text/plain")
     expect(() => createStream(eventOf(), () => {}, { type: 5 as unknown as string })).toThrow(
-      new DiagnosticError("HAMUR_E2627", "createStream type must be a content type string"),
+      new DiagnosticError("HAMUR_E2357", "createStream type must be a content type string"),
     )
   })
 
@@ -381,7 +381,7 @@ describe("createStream", () => {
       s.write(5 as unknown as string)
     })
     await expect(response.body!.getReader().read()).rejects.toThrow(
-      new DiagnosticError("HAMUR_E2628", "createStream write takes a string or a Uint8Array"),
+      new DiagnosticError("HAMUR_E2358", "createStream write takes a string or a Uint8Array"),
     )
   })
 
@@ -637,7 +637,7 @@ describe("the generator form of createEventStream", () => {
     expect((reports[0]!.error as Error).message).toBe("secret detail")
   })
 
-  test("a value without data reaches the error hook as HAMUR_E2626", async () => {
+  test("a value without data reaches the error hook as HAMUR_E2356", async () => {
     const reports: unknown[] = []
     const event = createEvent(new Request("http://localhost/"))
     eventInternals(event).telemetry = { report: async (error: unknown) => void reports.push(error) } as never
@@ -647,7 +647,7 @@ describe("the generator form of createEventStream", () => {
       }),
     )
     expect(reports[0]).toEqual(
-      new DiagnosticError("HAMUR_E2626", "createEventStream source must yield objects with data"),
+      new DiagnosticError("HAMUR_E2356", "createEventStream source must yield objects with data"),
     )
   })
 

@@ -949,14 +949,14 @@ function readResourceLiteral(
   const keys = keyedMembers(source, masked, start, end) ?? fail(shape)
   const uri = keys.find(({ key }) => key === "uri")
   const template = keys.find(({ key }) => key === "uriTemplate")
-  if (!uri === !template) return fail(diagnostic("HAMUR_E2604", { label }))
+  if (!uri === !template) return fail(diagnostic("HAMUR_E2334", { label }))
   const found = (uri ?? template)!
   const written = stringAt(source, found.start, found.end) ?? fail(shape)
   const parsed = found.key === "uriTemplate" ? parseUriTemplate(written) : undefined
   if (typeof parsed === "string") return fail(`${label}: ${parsed}`)
   const owner = owners.get(`${found.key} ${written}`)
   if (owner !== undefined)
-    return fail(diagnostic("HAMUR_E2607", { label, key: found.key, written: q(written), owner: q(owner) }))
+    return fail(diagnostic("HAMUR_E2337", { label, key: found.key, written: q(written), owner: q(owner) }))
   owners.set(`${found.key} ${written}`, name)
 }
 

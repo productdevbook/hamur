@@ -418,7 +418,7 @@ describe("cleanup", () => {
     expect(seen.map((error) => (error as Error).message)).toEqual(["The schema has no subscription root type."])
   })
 
-  test("a subscription field without a subscribe resolver ends the stream with HAMUR_E2653", async () => {
+  test("a subscription field without a subscribe resolver ends the stream with HAMUR_E2383", async () => {
     const schema = buildSchema([
       { file: "q.graphql", document: parse("type Query { ok: Boolean } type Subscription { tick: Int }") },
     ]).schema!
@@ -442,7 +442,7 @@ describe("cleanup", () => {
     })
     await response.text()
     expect(seen).toEqual([
-      new DiagnosticError("HAMUR_E2653", "The subscription field Subscription.tick has no subscribe resolver."),
+      new DiagnosticError("HAMUR_E2383", "The subscription field Subscription.tick has no subscribe resolver."),
     ])
   })
 
@@ -481,7 +481,7 @@ describe("resolvers", () => {
     const { errors } = (await response.json()) as { errors: { message: string }[] }
     expect(errors[0]!.message).toBe(
       new DiagnosticError(
-        "HAMUR_E2652",
+        "HAMUR_E2382",
         [
           "Invalid GraphQL resolvers:",
           '  a.resolver.ts: "Subscription.tick" is a subscription field; define it as { subscribe, resolve? }',

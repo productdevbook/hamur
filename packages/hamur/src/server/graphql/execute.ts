@@ -1,9 +1,9 @@
 import { isHamurError } from "../../app/error.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2649 } from "../../shared/diagnostics/server/HAMUR_E2649.ts"
-import { HAMUR_E2650 } from "../../shared/diagnostics/server/HAMUR_E2650.ts"
-import { HAMUR_E2651 } from "../../shared/diagnostics/server/HAMUR_E2651.ts"
-import { HAMUR_E2654 } from "../../shared/diagnostics/server/HAMUR_E2654.ts"
+import { HAMUR_E2379 } from "../../shared/diagnostics/server/HAMUR_E2379.ts"
+import { HAMUR_E2380 } from "../../shared/diagnostics/server/HAMUR_E2380.ts"
+import { HAMUR_E2381 } from "../../shared/diagnostics/server/HAMUR_E2381.ts"
+import { HAMUR_E2384 } from "../../shared/diagnostics/server/HAMUR_E2384.ts"
 import type {
   ArgumentNode,
   DirectiveNode,
@@ -552,7 +552,7 @@ function complete(run: Run, type: TypeRef, group: FieldGroup, path: Path, value:
     }
     case "enum":
       if (typeof value !== "string" || !named.values.has(value)) {
-        throw new DiagnosticError(HAMUR_E2649, { name: named.name, value: JSON.stringify(value) })
+        throw new DiagnosticError(HAMUR_E2379, { name: named.name, value: JSON.stringify(value) })
       }
       return value
     case "object":
@@ -564,12 +564,12 @@ function complete(run: Run, type: TypeRef, group: FieldGroup, path: Path, value:
         const runtime = typeof name === "string" ? run.schema.getType(name) : undefined
         if (runtime?.kind !== "object" || !run.schema.isSubType(named, runtime)) {
           throw typeof name === "string"
-            ? new DiagnosticError(HAMUR_E2650, {
+            ? new DiagnosticError(HAMUR_E2380, {
                 name,
                 abstract: named.name,
                 coordinate: group.info.coordinate,
               })
-            : new DiagnosticError(HAMUR_E2651, { name: named.name, coordinate: group.info.coordinate })
+            : new DiagnosticError(HAMUR_E2381, { name: named.name, coordinate: group.info.coordinate })
         }
         return executeObject(run, runtime, group, path, value)
       }
@@ -624,7 +624,7 @@ function completeList(
   value: unknown,
 ): MaybePromise<unknown> {
   if (typeof value === "string" || typeof (value as Iterable<unknown>)[Symbol.iterator] !== "function") {
-    throw new DiagnosticError(HAMUR_E2654, { coordinate: group.info.coordinate })
+    throw new DiagnosticError(HAMUR_E2384, { coordinate: group.info.coordinate })
   }
   const out: unknown[] = []
   let pending: Array<Promise<void>> | undefined

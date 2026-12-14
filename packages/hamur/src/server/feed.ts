@@ -1,11 +1,11 @@
 import type { HandlerContext } from "../runtime/function.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2617 } from "../shared/diagnostics/server/HAMUR_E2617.ts"
-import { HAMUR_E2618 } from "../shared/diagnostics/server/HAMUR_E2618.ts"
-import { HAMUR_E2619 } from "../shared/diagnostics/server/HAMUR_E2619.ts"
-import { HAMUR_E2620 } from "../shared/diagnostics/server/HAMUR_E2620.ts"
-import { HAMUR_E2621 } from "../shared/diagnostics/server/HAMUR_E2621.ts"
-import { HAMUR_E2622 } from "../shared/diagnostics/server/HAMUR_E2622.ts"
+import { HAMUR_E2347 } from "../shared/diagnostics/server/HAMUR_E2347.ts"
+import { HAMUR_E2348 } from "../shared/diagnostics/server/HAMUR_E2348.ts"
+import { HAMUR_E2349 } from "../shared/diagnostics/server/HAMUR_E2349.ts"
+import { HAMUR_E2350 } from "../shared/diagnostics/server/HAMUR_E2350.ts"
+import { HAMUR_E2351 } from "../shared/diagnostics/server/HAMUR_E2351.ts"
+import { HAMUR_E2352 } from "../shared/diagnostics/server/HAMUR_E2352.ts"
 import { cdata, escapeXml, resolveUrl } from "../shared/xml.ts"
 import { useSiteConfig } from "./config.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
@@ -82,7 +82,7 @@ function dateOf(value: string | Date | undefined, label: string): Date | undefin
   if (value === undefined) return undefined
   const date = value instanceof Date ? value : new Date(value)
   if (Number.isNaN(date.getTime()))
-    throw new DiagnosticError(HAMUR_E2617, {
+    throw new DiagnosticError(HAMUR_E2347, {
       label,
       value: JSON.stringify(value instanceof Date ? "Invalid Date" : value),
     })
@@ -92,9 +92,9 @@ function dateOf(value: string | Date | undefined, label: string): Date | undefin
 function resolver(origin: string | undefined, baseURL: string) {
   return (value: string, what: string): string => {
     if (SCHEME.test(value)) return value
-    if (origin === undefined) throw new DiagnosticError(HAMUR_E2618, { what, value })
+    if (origin === undefined) throw new DiagnosticError(HAMUR_E2348, { what, value })
     const url = resolveUrl(origin, baseURL, value)
-    if (url === undefined) throw new DiagnosticError(HAMUR_E2619, { what, value })
+    if (url === undefined) throw new DiagnosticError(HAMUR_E2349, { what, value })
     return url
   }
 }
@@ -222,7 +222,7 @@ const atomPerson = (person: FeedPerson | undefined): Lines =>
 function atom(feed: Resolved): string {
   const entries = feed.items.map((item) => {
     const date = item.updated ?? item.published
-    if (date === undefined) throw new DiagnosticError(HAMUR_E2620, { title: item.title })
+    if (date === undefined) throw new DiagnosticError(HAMUR_E2350, { title: item.title })
     return group("entry", {}, [
       text("id", item.id ?? item.link),
       text("title", item.title),
@@ -243,9 +243,9 @@ function atom(feed: Resolved): string {
     ])
   })
   const { updated } = feed
-  if (updated === undefined) throw new DiagnosticError(HAMUR_E2621, { what: "updated when it has no items" })
+  if (updated === undefined) throw new DiagnosticError(HAMUR_E2351, { what: "updated when it has no items" })
   const id = feed.link ?? feed.self
-  if (id === undefined) throw new DiagnosticError(HAMUR_E2621, { what: "link or site.url" })
+  if (id === undefined) throw new DiagnosticError(HAMUR_E2351, { what: "link or site.url" })
   return document(
     group(
       "feed",
@@ -318,7 +318,7 @@ export function feed(
     const input = await make(event)
     const format = input.format ?? "rss"
     const write = WRITERS[format]
-    if (write === undefined) throw new DiagnosticError(HAMUR_E2622, { format: String(format) })
+    if (write === undefined) throw new DiagnosticError(HAMUR_E2352, { format: String(format) })
     return new Response(write(resolve(event, input)), { headers: { "content-type": CONTENT_TYPES[format] } })
   }
 }

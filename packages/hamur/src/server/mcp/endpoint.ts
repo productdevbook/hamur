@@ -16,22 +16,22 @@ import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2091 } from "../../shared/diagnostics/server/HAMUR_E2091.ts"
 import { HAMUR_E2092 } from "../../shared/diagnostics/server/HAMUR_E2092.ts"
 import { HAMUR_E2093 } from "../../shared/diagnostics/server/HAMUR_E2093.ts"
-import { HAMUR_E2600 } from "../../shared/diagnostics/server/HAMUR_E2600.ts"
-import { HAMUR_E2601 } from "../../shared/diagnostics/server/HAMUR_E2601.ts"
-import { HAMUR_E2602 } from "../../shared/diagnostics/server/HAMUR_E2602.ts"
-import { HAMUR_E2604 } from "../../shared/diagnostics/server/HAMUR_E2604.ts"
-import { HAMUR_E2605 } from "../../shared/diagnostics/server/HAMUR_E2605.ts"
-import { HAMUR_E2607 } from "../../shared/diagnostics/server/HAMUR_E2607.ts"
-import { HAMUR_E2608 } from "../../shared/diagnostics/server/HAMUR_E2608.ts"
-import { HAMUR_E2609 } from "../../shared/diagnostics/server/HAMUR_E2609.ts"
+import { HAMUR_E2330 } from "../../shared/diagnostics/server/HAMUR_E2330.ts"
+import { HAMUR_E2331 } from "../../shared/diagnostics/server/HAMUR_E2331.ts"
+import { HAMUR_E2332 } from "../../shared/diagnostics/server/HAMUR_E2332.ts"
+import { HAMUR_E2334 } from "../../shared/diagnostics/server/HAMUR_E2334.ts"
+import { HAMUR_E2335 } from "../../shared/diagnostics/server/HAMUR_E2335.ts"
+import { HAMUR_E2337 } from "../../shared/diagnostics/server/HAMUR_E2337.ts"
+import { HAMUR_E2338 } from "../../shared/diagnostics/server/HAMUR_E2338.ts"
+import { HAMUR_E2339 } from "../../shared/diagnostics/server/HAMUR_E2339.ts"
 import { HAMUR_E1084 } from "../../shared/diagnostics/build/HAMUR_E1084.ts"
-import { HAMUR_E2610 } from "../../shared/diagnostics/server/HAMUR_E2610.ts"
-import { HAMUR_E2611 } from "../../shared/diagnostics/server/HAMUR_E2611.ts"
-import { HAMUR_E2612 } from "../../shared/diagnostics/server/HAMUR_E2612.ts"
-import { HAMUR_E2613 } from "../../shared/diagnostics/server/HAMUR_E2613.ts"
-import { HAMUR_E2614 } from "../../shared/diagnostics/server/HAMUR_E2614.ts"
-import { HAMUR_E2615 } from "../../shared/diagnostics/server/HAMUR_E2615.ts"
-import { HAMUR_E2616 } from "../../shared/diagnostics/server/HAMUR_E2616.ts"
+import { HAMUR_E2340 } from "../../shared/diagnostics/server/HAMUR_E2340.ts"
+import { HAMUR_E2341 } from "../../shared/diagnostics/server/HAMUR_E2341.ts"
+import { HAMUR_E2342 } from "../../shared/diagnostics/server/HAMUR_E2342.ts"
+import { HAMUR_E2343 } from "../../shared/diagnostics/server/HAMUR_E2343.ts"
+import { HAMUR_E2344 } from "../../shared/diagnostics/server/HAMUR_E2344.ts"
+import { HAMUR_E2345 } from "../../shared/diagnostics/server/HAMUR_E2345.ts"
+import { HAMUR_E2346 } from "../../shared/diagnostics/server/HAMUR_E2346.ts"
 import { TOOL_ANNOTATION_KEYS, type ToolAnnotations } from "../../shared/tool-annotations.ts"
 import { eventInternals, reportError, useLogger, type HamurEvent } from "../event.ts"
 import { INTERNAL_ERROR, INVALID_PARAMS, readBodyText } from "../json-rpc.ts"
@@ -147,7 +147,7 @@ function mcpOptions(options: McpHandlerOptions): HandlerOptions<unknown, unknown
     throw new DiagnosticError(HAMUR_E2091, { option: "mcp", method: "POST" })
   const endpoint = endpointOf(mcp)
   if (isObject(mcp) && mcp.resourceMetadata !== undefined && isDynamicRoute(route))
-    throw new DiagnosticError("HAMUR_E2603", metadataRouteError(route))
+    throw new DiagnosticError("HAMUR_E2333", metadataRouteError(route))
   return {
     ...options,
     method: "POST",
@@ -157,21 +157,21 @@ function mcpOptions(options: McpHandlerOptions): HandlerOptions<unknown, unknown
 
 function endpointOf(mcp: McpEndpoint): Endpoint {
   if (!isObject(mcp))
-    throw new DiagnosticError(HAMUR_E2602, {
+    throw new DiagnosticError(HAMUR_E2332, {
       option: "mcp",
       kind: "an object of tools, resources, prompts, instructions and resourceMetadata",
     })
   const { tools, resources, prompts, instructions, resourceMetadata } = mcp
   if (instructions !== undefined && typeof instructions !== "string")
-    throw new DiagnosticError(HAMUR_E2602, { option: "mcp.instructions", kind: "a string" })
+    throw new DiagnosticError(HAMUR_E2332, { option: "mcp.instructions", kind: "a string" })
   if (resourceMetadata !== undefined) {
     const wrong = resourceMetadataError(resourceMetadata)
-    if (wrong) throw new DiagnosticError("HAMUR_E2603", wrong)
+    if (wrong) throw new DiagnosticError("HAMUR_E2333", wrong)
   }
   const endpoint: Endpoint = instructions !== undefined ? { instructions } : {}
   if (tools !== undefined) {
     if (!isObject(tools))
-      throw new DiagnosticError(HAMUR_E2602, {
+      throw new DiagnosticError(HAMUR_E2332, {
         option: "mcp.tools",
         kind: "an object of handlers made with defineHandler",
       })
@@ -179,7 +179,7 @@ function endpointOf(mcp: McpEndpoint): Endpoint {
   }
   if (resources !== undefined) {
     if (!isObject(resources))
-      throw new DiagnosticError(HAMUR_E2602, {
+      throw new DiagnosticError(HAMUR_E2332, {
         option: "mcp.resources",
         kind: "an object of { uri | uriTemplate, mimeType?, handler }",
       })
@@ -187,7 +187,7 @@ function endpointOf(mcp: McpEndpoint): Endpoint {
   }
   if (prompts !== undefined) {
     if (!isObject(prompts))
-      throw new DiagnosticError(HAMUR_E2602, {
+      throw new DiagnosticError(HAMUR_E2332, {
         option: "mcp.prompts",
         kind: "an object of handlers made with defineHandler",
       })
@@ -203,9 +203,9 @@ function listedHandler(
 ): { fn: Handler<unknown, unknown>; options: HandlerOptions<unknown, unknown> & JsonObject } {
   const fn = value as Handler<unknown, unknown>
   const state = typeof fn === "function" ? functionInternals(fn) : undefined
-  if (!state) throw new DiagnosticError(HAMUR_E2600, { label })
+  if (!state) throw new DiagnosticError(HAMUR_E2330, { label })
   const options = state.options as unknown as HandlerOptions<unknown, unknown> & JsonObject
-  if (TOOL_REFUSED.some((key) => given(options[key]))) throw new DiagnosticError(HAMUR_E2601, { label })
+  if (TOOL_REFUSED.some((key) => given(options[key]))) throw new DiagnosticError(HAMUR_E2331, { label })
   return { fn, options }
 }
 
@@ -228,19 +228,19 @@ function resourcesOf(resources: JsonObject): McpResourceEntry[] {
     const label = `mcp resource ${JSON.stringify(name)}`
     const fields: JsonObject = isObject(entry) ? entry : {}
     const { uri, uriTemplate, mimeType } = fields
-    if ((uri === undefined) === (uriTemplate === undefined)) throw new DiagnosticError(HAMUR_E2604, { label })
+    if ((uri === undefined) === (uriTemplate === undefined)) throw new DiagnosticError(HAMUR_E2334, { label })
     const { fn, options } = listedHandler(label, fields.handler)
     const key = uri !== undefined ? "uri" : "uriTemplate"
     const written = uri ?? uriTemplate
-    if (typeof written !== "string") throw new DiagnosticError(HAMUR_E2605, { label, key })
+    if (typeof written !== "string") throw new DiagnosticError(HAMUR_E2335, { label, key })
     if (mimeType !== undefined && typeof mimeType !== "string")
-      throw new DiagnosticError(HAMUR_E2605, { label, key: "mimeType" })
+      throw new DiagnosticError(HAMUR_E2335, { label, key: "mimeType" })
     const parsed = key === "uriTemplate" ? parseUriTemplate(written) : undefined
-    if (typeof parsed === "string") throw new DiagnosticError("HAMUR_E2606", `${label}: ${parsed}`)
+    if (typeof parsed === "string") throw new DiagnosticError("HAMUR_E2336", `${label}: ${parsed}`)
     const template = parsed
     const owner = owners.get(key + " " + written)
     if (owner !== undefined)
-      throw new DiagnosticError(HAMUR_E2607, {
+      throw new DiagnosticError(HAMUR_E2337, {
         label,
         key,
         written: JSON.stringify(written),
@@ -262,13 +262,13 @@ function promptOf(name: string, entry: unknown): McpPromptEntry {
   const { fn, options } = listedHandler(label, entry)
   const { input } = options
   const schema: JsonObject | undefined = input === undefined ? { type: "object" } : jsonSchemaOf(input, "input", label)
-  if (schema === undefined) throw new DiagnosticError(HAMUR_E2608, { label })
-  if (schema.type !== "object") throw new DiagnosticError(HAMUR_E2609, { label, kind: "prompt" })
+  if (schema === undefined) throw new DiagnosticError(HAMUR_E2338, { label })
+  if (schema.type !== "object") throw new DiagnosticError(HAMUR_E2339, { label, kind: "prompt" })
   const required = Array.isArray(schema.required) ? schema.required : []
   const properties = isObject(schema.properties) ? schema.properties : {}
   const args = Object.entries(properties).map(([argument, property]) => {
     if (!isObject(property) || property.type !== "string")
-      throw new DiagnosticError(HAMUR_E2610, { label, argument: JSON.stringify(argument) })
+      throw new DiagnosticError(HAMUR_E2340, { label, argument: JSON.stringify(argument) })
     return {
       name: argument,
       ...(typeof property.description === "string" ? { description: property.description } : {}),
@@ -285,10 +285,10 @@ function toolOf(name: string, entry: unknown): McpTool {
   const { fn, options } = listedHandler(label, wrapped ? (entry as { handler: unknown }).handler : entry)
   const { meta, input, output, method } = options
   if (typeof meta?.description !== "string" || meta.description === "")
-    throw new DiagnosticError(HAMUR_E2611, { label })
+    throw new DiagnosticError(HAMUR_E2341, { label })
   const inputSchema = input === undefined ? { type: "object" } : jsonSchemaOf(input, "input", label)
-  if (inputSchema === undefined) throw new DiagnosticError(HAMUR_E2608, { label })
-  if (inputSchema.type !== "object") throw new DiagnosticError(HAMUR_E2609, { label, kind: "tool" })
+  if (inputSchema === undefined) throw new DiagnosticError(HAMUR_E2338, { label })
+  if (inputSchema.type !== "object") throw new DiagnosticError(HAMUR_E2339, { label, kind: "tool" })
   const outputSchema = output === undefined ? undefined : jsonSchemaOf(output, "output", label)
   const annotations =
     (wrapped ? annotationsOf((entry as { annotations?: unknown }).annotations, label) : undefined) ??
@@ -312,16 +312,16 @@ function jsonSchemaOf(schema: StandardSchemaV1, direction: "input" | "output", l
   const converter = (schema as unknown as StandardJSONSchemaV1)["~standard"]?.jsonSchema
   if (!isObject(converter) || typeof converter[direction] !== "function") return undefined
   const value: unknown = JSON.parse(JSON.stringify(converter[direction]({ target: "draft-2020-12" })))
-  if (!isObject(value)) throw new DiagnosticError(HAMUR_E2612, { label, direction })
+  if (!isObject(value)) throw new DiagnosticError(HAMUR_E2342, { label, direction })
   return value
 }
 
 function annotationsOf(value: unknown, label: string): ToolAnnotations | undefined {
   if (value === undefined) return undefined
-  if (!isObject(value)) throw new DiagnosticError(HAMUR_E2613, { label, keys: TOOL_ANNOTATION_KEYS.join(", ") })
+  if (!isObject(value)) throw new DiagnosticError(HAMUR_E2343, { label, keys: TOOL_ANNOTATION_KEYS.join(", ") })
   for (const key of Object.keys(value)) {
     if (!(TOOL_ANNOTATION_KEYS as readonly string[]).includes(key))
-      throw new DiagnosticError(HAMUR_E2614, {
+      throw new DiagnosticError(HAMUR_E2344, {
         label,
         key: JSON.stringify(key),
         keys: TOOL_ANNOTATION_KEYS.join(", "),
@@ -345,7 +345,7 @@ function paramHeaders(schema: JsonObject, label: string): ParamHeader[] {
   const check = (node: JsonObject, pointer: string, path: string[] | undefined) => {
     const value = node["x-mcp-header"]
     const invalid = (reason: string): never => {
-      throw new DiagnosticError(HAMUR_E2615, {
+      throw new DiagnosticError(HAMUR_E2345, {
         label,
         value: JSON.stringify(value),
         pointer: pointer || "/",
@@ -604,7 +604,7 @@ async function resourceContent(
   value: unknown,
 ): Promise<JsonObject> {
   if (value instanceof Response || isStreamResult(value) || value instanceof ReadableStream)
-    throw new DiagnosticError(HAMUR_E2616, { name: JSON.stringify(entry.name) })
+    throw new DiagnosticError(HAMUR_E2346, { name: JSON.stringify(entry.name) })
   if (typeof value === "string") return { uri, mimeType: entry.mimeType ?? "text/plain", text: value }
   if (value instanceof Blob)
     return {
