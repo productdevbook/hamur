@@ -492,6 +492,7 @@ jobs:
           name: hamur-browser-${{ matrix.shard }}
           path: /tmp/hamur-browser/**
           if-no-files-found: ignore
+          retention-days: 7
 
   webkit:
     needs: gate
