@@ -66,9 +66,8 @@ test("additionalData, a string or a function of the text and the path, is prepen
   expect(seen).toEqual(["h1\n  color: c\n", join(root, "app/main.styl")])
 })
 
-// stylus names a file it read `//?/C:/…` on Windows, which is neither a dependency path nor one a message can show relative
 test.skipIf(process.platform === "win32")(
-  "@import resolves through package.json imports, loadPaths and the file's folder, and the files read are the dependencies",
+  "@import resolves through package.json imports, loadPaths and the file's folder, and the files read are the dependencies (skipped on Windows: stylus names a file it read //?/C:/…)",
   async () => {
     const root = await app({
       "package.json": JSON.stringify({ imports: { "#app/*": "./app/*" } }),
@@ -90,7 +89,7 @@ test.skipIf(process.platform === "win32")(
 )
 
 test.skipIf(process.platform === "win32")(
-  "an error is reported at the imported file's own file, line and column",
+  "an error is reported at the imported file's own file, line and column (skipped on Windows: stylus names a file it read //?/C:/…)",
   async () => {
     const root = await app({
       "app/main.styl": `@import "styles/broken"\n`,

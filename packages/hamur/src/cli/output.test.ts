@@ -62,9 +62,8 @@ describe("one fake command in every format", () => {
     expect(JSON.parse(result.stdout).status).toBe("action_required")
   })
 
-  // Windows ends a process on SIGTERM with no handler run, so there is no exit 143.
   test.skipIf(process.platform === "win32")(
-    "SIGTERM in json writes the whole document, larger than a pipe holds, to a reader that is slow, and exits 143",
+    "SIGTERM in json writes the whole document, larger than a pipe holds, to a reader that is slow, and exits 143 (skipped on Windows: SIGTERM ends a process with no handler run)",
     async () => {
       const proc = Bun.spawn([process.execPath, COMMAND, "json", "big-sigterm"], {
         stdout: "pipe",
@@ -86,7 +85,7 @@ describe("one fake command in every format", () => {
   )
 
   test.skipIf(process.platform === "win32")(
-    "SIGTERM in agent writes the report at once, interrupted, and exits 143",
+    "SIGTERM in agent writes the report at once, interrupted, and exits 143 (skipped on Windows: SIGTERM ends a process with no handler run)",
     async () => {
       const result = await fake("agent", "sigterm")
       expect(result.code).toBe(143)
