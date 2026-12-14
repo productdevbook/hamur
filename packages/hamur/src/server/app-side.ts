@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2428 } from "../shared/diagnostics/server/HAMUR_E2428.ts"
 import { setServerSide, type ServerSide } from "../app/server-side.ts"
 import { renderedDecision } from "./authz/expose.ts"
 import { requestStore } from "./context.ts"
@@ -20,7 +22,7 @@ export const appServerSide: ServerSide = {
     const event = requestStore()?.event
     if (event) return queue(event, ...(args as string[]))
     if ((globalThis as Record<string, unknown>)[PRERENDER_GLOBAL])
-      throw new Error("prerenderRoutes() needs the request context; set server.asyncContext: true in hamur.config.ts")
+      throw new DiagnosticError(HAMUR_E2428, { call: "prerenderRoutes()" })
   },
 }
 

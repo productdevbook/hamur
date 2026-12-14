@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2430 } from "../shared/diagnostics/server/HAMUR_E2430.ts"
+import { HAMUR_E2431 } from "../shared/diagnostics/server/HAMUR_E2431.ts"
 import { reasonPhrase } from "../app/error.ts"
 import type { ForwardedCookies } from "./cookie.ts"
 import {
@@ -198,8 +201,7 @@ const serviceFetch =
 
 function needCloudflare(event: HamurEvent | undefined): void {
   const preset = event?.runtime.name ?? runtimePreset()
-  if (preset !== undefined && preset !== "cloudflare")
-    throw new TypeError("createFetch binding needs the cloudflare preset")
+  if (preset !== undefined && preset !== "cloudflare") throw new DiagnosticError(HAMUR_E2430, {})
 }
 
 /** The Cloudflare service binding `name`, read from the env on each call, since a module-scope client may be made before the env exists. */
@@ -207,10 +209,7 @@ function bindingService(name: string, event: HamurEvent | undefined): ServiceBin
   needCloudflare(event)
   const env = (event?.runtime.env ?? useRuntimeEnv()) as unknown as Record<string, unknown> | undefined
   const service = env?.[name] as ServiceBinding | undefined
-  if (typeof service?.fetch !== "function")
-    throw new TypeError(
-      `createFetch binding "${name}" is not in the env; declare it in services of the wrangler config`,
-    )
+  if (typeof service?.fetch !== "function") throw new DiagnosticError(HAMUR_E2431, { name: JSON.stringify(name) })
   return service
 }
 

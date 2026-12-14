@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2422 } from "../../shared/diagnostics/server/HAMUR_E2422.ts"
+import { HAMUR_E2423 } from "../../shared/diagnostics/server/HAMUR_E2423.ts"
 import { eventInternals, type HamurEvent } from "../event.ts"
 
 export const MAX_TIMING_ENTRIES = 20
@@ -45,9 +48,9 @@ export function setServerTiming(event: HamurEvent, name: string, duration: numbe
   const timing = eventInternals(event).timing
   if (!timing) return
   if (typeof name !== "string" || !NAME.test(name))
-    throw new TypeError(`setServerTiming: name must match ${NAME} (got ${JSON.stringify(name)})`)
+    throw new DiagnosticError(HAMUR_E2422, { pattern: String(NAME), got: JSON.stringify(name) })
   if (typeof duration !== "number" || !Number.isFinite(duration))
-    throw new TypeError(`setServerTiming: duration must be a finite number of ms (got ${String(duration)})`)
+    throw new DiagnosticError(HAMUR_E2423, { got: String(duration) })
   if (timing.entries.length >= MAX_TIMING_ENTRIES) return
   timing.entries.push(entry(name, duration, description === undefined ? undefined : String(description)))
 }

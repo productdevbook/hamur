@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2424 } from "../shared/diagnostics/server/HAMUR_E2424.ts"
+import { HAMUR_E2425 } from "../shared/diagnostics/server/HAMUR_E2425.ts"
 import { resolveStaticPath } from "../shared/static.ts"
 import { stripBase } from "../shared/url.ts"
 import { useEvent } from "./context.ts"
@@ -16,7 +19,7 @@ const notFound = () => new Response(null, { status: 404 })
 
 function decodeDataUrl(url: string): Response {
   const comma = url.indexOf(",")
-  if (comma === -1) throw new TypeError("readAsset(url): a data: URL needs a comma")
+  if (comma === -1) throw new DiagnosticError(HAMUR_E2424, { problem: "a data: URL needs a comma" })
   const header = url.slice(5, comma).split(";")
   const base64 = header.at(-1)?.toLowerCase() === "base64"
   const type = header[0] === "" || header[0]!.includes("=") ? "text/plain;charset=US-ASCII" : header[0]!
@@ -27,10 +30,10 @@ function decodeDataUrl(url: string): Response {
 
 /** Reads an imported asset URL as a `Response`; a missing file answers 404. */
 export async function readAsset(url: string): Promise<Response> {
-  if (typeof url !== "string") throw new TypeError("readAsset(url): url must be a string")
+  if (typeof url !== "string") throw new DiagnosticError(HAMUR_E2424, { problem: "url must be a string" })
   if (url.startsWith("data:")) return decodeDataUrl(url)
   if (!url.startsWith("/") || url.startsWith("//"))
-    throw new TypeError(`readAsset(url): ${JSON.stringify(url)} is not an asset URL`)
+    throw new DiagnosticError(HAMUR_E2424, { problem: `${JSON.stringify(url)} is not an asset URL` })
   const { pathname, search } = new URL(url, "http://asset.invalid")
   if (reader) {
     const below = stripBase(pathname, reader.baseURL)
@@ -48,7 +51,7 @@ export async function readAsset(url: string): Promise<Response> {
 function trustedOrigin(runtime: string, requestOrigin: string): string {
   const env = globalThis.process?.env ?? {}
   if (runtime === "vercel") {
-    if (!env.VERCEL_URL) throw new Error("readAsset needs VERCEL_URL, which Vercel sets for every deployment")
+    if (!env.VERCEL_URL) throw new DiagnosticError(HAMUR_E2425, { name: "VERCEL_URL", platform: "Vercel" })
     return `https://${env.VERCEL_URL}`
   }
   if (runtime === "netlify" || runtime === "netlify-edge") {
@@ -58,7 +61,7 @@ function trustedOrigin(runtime: string, requestOrigin: string): string {
         : (globalThis as { Netlify?: { env: { get(name: string): string | undefined } } }).Netlify?.env.get(
             "DEPLOY_URL",
           )
-    if (!deploy) throw new Error("readAsset needs DEPLOY_URL, which Netlify sets for every deployment")
+    if (!deploy) throw new DiagnosticError(HAMUR_E2425, { name: "DEPLOY_URL", platform: "Netlify" })
     return deploy
   }
   return requestOrigin

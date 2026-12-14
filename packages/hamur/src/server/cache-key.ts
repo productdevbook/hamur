@@ -1,3 +1,9 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2402 } from "../shared/diagnostics/server/HAMUR_E2402.ts"
+import { HAMUR_E2403 } from "../shared/diagnostics/server/HAMUR_E2403.ts"
+import { HAMUR_E2404 } from "../shared/diagnostics/server/HAMUR_E2404.ts"
+import { HAMUR_E2400 } from "../shared/diagnostics/server/HAMUR_E2400.ts"
+import { HAMUR_E2399 } from "../shared/diagnostics/server/HAMUR_E2399.ts"
 import type { CacheOptions } from "./cache.ts"
 import { parseCookies } from "../shared/cookie.ts"
 
@@ -67,10 +73,7 @@ export const isCacheBase = (value: unknown): value is string | string[] =>
 /** The mounts of `base`, fastest first; `cache` without one. */
 export function cacheBases(base: unknown, owner: string): string[] {
   if (base === undefined) return ["cache"]
-  if (!isCacheBase(base))
-    throw new TypeError(
-      `${owner} base must be a mount name or a non-empty array of distinct mount names (got ${shown(base)})`,
-    )
+  if (!isCacheBase(base)) throw new DiagnosticError(HAMUR_E2402, { owner, got: shown(base) })
   return typeof base === "string" ? [base] : base
 }
 
@@ -84,13 +87,20 @@ export function keyAllow(
 ): KeyAllow | undefined {
   const { allowQuery, allowCookies } = options
   if (allowQuery !== undefined && !isQueryAllowList(allowQuery))
-    throw new TypeError(`${who} allowQuery must be true or an array of query names (got ${shown(allowQuery)})`)
+    throw new DiagnosticError(HAMUR_E2403, {
+      who,
+      option: "allowQuery",
+      rule: "true or an array of query names",
+      got: shown(allowQuery),
+    })
   if (allowCookies !== undefined && !isCookieAllowList(allowCookies))
-    throw new TypeError(`${who} allowCookies must be an array of cookie names (got ${shown(allowCookies)})`)
-  if (cookieVaryConflict(allowCookies, options.varies))
-    throw new TypeError(
-      'allowCookies and varies: ["cookie"] cannot be set together; allowCookies already keys on the named cookies',
-    )
+    throw new DiagnosticError(HAMUR_E2403, {
+      who,
+      option: "allowCookies",
+      rule: "an array of cookie names",
+      got: shown(allowCookies),
+    })
+  if (cookieVaryConflict(allowCookies, options.varies)) throw new DiagnosticError(HAMUR_E2404, {})
   const query = allowedQueryNames(allowQuery as true | string[] | undefined)
   if (!query && allowCookies === undefined) return undefined
   return {
@@ -108,14 +118,13 @@ export function cacheHooks<Args extends unknown[], T>(
   for (const name of ["getMaxAge", "shouldBypassCache", "shouldInvalidateCache", "validate", ...more]) {
     const hook = (options as Record<string, unknown>)[name]
     if (hook !== undefined && typeof hook !== "function")
-      throw new TypeError(`${owner} ${name} must be a function (got ${shown(hook)})`)
+      throw new DiagnosticError(HAMUR_E2400, { owner, hook: name, got: shown(hook) })
   }
   const ask = async (name: "shouldBypassCache" | "shouldInvalidateCache", args: Args): Promise<boolean> => {
     const hook = options[name]
     if (!hook) return false
     const answer: unknown = await Reflect.apply(hook, undefined, args)
-    if (typeof answer !== "boolean")
-      throw new TypeError(`${owner} ${name} must return a boolean (got ${shown(answer)})`)
+    if (typeof answer !== "boolean") throw new DiagnosticError(HAMUR_E2399, { owner, hook: name, got: shown(answer) })
     return answer
   }
   return {
