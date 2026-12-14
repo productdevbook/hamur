@@ -19,7 +19,9 @@ export interface EnvRef<T = unknown> {
  * `` `${env("DOCS_URL")}/docs/**` ``, it is written `{env:DOCS_URL}`, which a route rule's `redirect` or `proxy` target may start with.
  */
 export function env<const N extends EnvName>(name: N): EnvRef<EnvValue<N>> {
-  return Object.freeze({ "~env": name, [Symbol.toPrimitive]: () => `{env:${name}}` })
+  return Object.freeze(
+    Object.defineProperty({ "~env": name }, Symbol.toPrimitive, { value: () => `{env:${name}}`, enumerable: false }),
+  )
 }
 
 const ENV_TARGET = /^\{env:([A-Za-z_][A-Za-z0-9_]*)\}/
