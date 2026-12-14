@@ -21,14 +21,16 @@ import { taintCheck } from "../../server/taint.ts"
 import { isPrerender, type RedirectPageProps } from "../../shared/prerender.ts"
 import { chunkClosure } from "../chunk-closure.ts"
 import {
+  chunkTable,
   islandAssets,
-  islandChunkTable,
   islandModules,
   islandPageRender,
   islandPayloadKeys,
+  islandPluginJs,
   islandPluginsOf,
   islandRoute,
   registrationOf,
+  tableIslandKeys,
 } from "./assets.ts"
 import { withCspMeta } from "../csp.ts"
 import {
@@ -101,7 +103,6 @@ export interface StandaloneContext {
     registered?: boolean,
   ) => Promise<DocumentPolicy>
   documentTags: (event: HamurEvent, head: string[], nonce: string | undefined, bare?: boolean) => string[]
-  withGraph: <T extends { js: string[] }>(assets: T) => T
   minifyBody: (html: string) => string
   payloadTag: (event: HamurEvent, url: URL, payload: unknown, nonce: string | undefined, app?: AppContext) => string
   lateSignedCookie: (url: URL) => (name: string) => void
@@ -204,7 +205,6 @@ export async function standaloneResponse(
     documentMode,
     documentPolicy,
     documentTags,
-    withGraph,
     minifyBody,
     payloadTag,
     lateSignedCookie,
@@ -296,19 +296,24 @@ export async function standaloneResponse(
     ...(islandPlugins ? { islandPlugins } : {}),
   })
   const documentHead = bare ? withoutPrehydrate(requestHead.render()) : requestHead.render()
-  const assets = withGraph({
-    entry: manifest.entry,
-    js: chunkClosure(manifest, manifest.app?.js ?? []),
-    css: manifest.css,
-  })
+  const roots = [...(manifest.app?.js ?? []), ...(manifest.plugins?.js ?? [])]
+  const assets = { entry: manifest.entry, js: chunkClosure(manifest, roots), css: manifest.css }
   const islands = island ? renderedIslands(app) : undefined
   const shipped =
     !bare && islands && (islands.keys.length > 0 || renderedServerIslands(app).length > 0) && manifest.islands
       ? islandAssets(manifest, manifest.islands, islands.keys, islands.lazy, islandPlugins)
       : undefined
   const islandChunks =
-    shipped && islands && manifest.islands ? islandChunkTable(manifest.islands, islands.keys, appId) : undefined
+    shipped && islands
+      ? chunkTable(
+          manifest,
+          islandPluginJs(manifest.islands!, islandPlugins ?? []),
+          tableIslandKeys(islands.keys, false),
+          appId,
+        )
+      : undefined
   const unscripted = !scripted && !shipped
+  const pageChunks = scripted ? chunkTable(manifest, roots, [], appId) : undefined
   const policy =
     mode &&
     (await documentPolicy(
@@ -350,7 +355,7 @@ export async function standaloneResponse(
               state: payload.state,
               config: payload.config,
               islands: true,
-              ...(islandChunks ? { islandChunks } : {}),
+              ...(islandChunks ? { chunks: islandChunks } : {}),
               ...(page.props ? { error: page.props } : {}),
               ...(islandPlugins?.length ? { plugins: islandPlugins } : {}),
               ...islandModules(
@@ -370,7 +375,7 @@ export async function standaloneResponse(
         ]
       : scripted
         ? [
-            payloadTag(event, url, payload, nonce, app),
+            payloadTag(event, url, pageChunks ? { ...payload, chunks: pageChunks } : payload, nonce, app),
             envScript(env, nonce, taintCheck(event, dev), appId),
             entryScript(manifest.entry, nonce, subresources),
             entryScript(manifest.registerSW ?? "", nonce, subresources),

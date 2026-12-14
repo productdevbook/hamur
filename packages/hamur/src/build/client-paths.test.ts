@@ -106,6 +106,39 @@ test("proxy and redirect list the route-rule patterns that set them, sorted, and
   expect(JSON.stringify(list)).not.toMatch(/secret|private|upstream|\/new/)
 })
 
+test("redirectWhen carries the entries of a conditional redirect list: host and query conditions whole, a header or cookie as a server condition, never a target", () => {
+  const list = clientPaths([], [], {
+    "/craft/**": [
+      { when: { missing: [{ type: "host", value: ".*craft.*" }] }, redirect: "https://craft.example.com/**" },
+    ],
+    "/beta": [
+      {
+        when: {
+          has: [
+            { type: "header", key: "x-secret-flag" },
+            { type: "query", key: "v", value: "[0-9]+" },
+          ],
+        },
+        swr: 60,
+      },
+      { when: { has: [{ type: "cookie", key: "session", value: "admin" }] }, redirect: "/hidden" },
+    ],
+    "/old": { redirect: "/new" },
+    "/both": [{ when: { has: [{ type: "query", key: "a" }] }, redirect: "/x" }],
+    "GET /both": [{ when: { has: [{ type: "query", key: "b" }] }, redirect: "/y" }],
+  })
+  expect(list.redirect).toEqual(["/beta", "/both", "/craft/**", "/old"])
+  expect(list.redirectWhen).toEqual({
+    "/beta": [
+      { has: [{ type: "server" }, { type: "query", key: "v", value: "[0-9]+" }] },
+      { redirect: true, has: [{ type: "server" }] },
+    ],
+    "/craft/**": [{ redirect: true, missing: [{ type: "host", value: ".*craft.*" }] }],
+  })
+  expect(JSON.stringify(list)).not.toMatch(/secret|session|admin|hidden|craft\.example/)
+  expect(clientPaths([], [], { "/old": { redirect: "/new" } })).not.toHaveProperty("redirectWhen")
+})
+
 test("rules list the patterns that set appLayout, with that key only", () => {
   const list = clientPaths([], [], {
     "/admin/**": {

@@ -1,6 +1,6 @@
 import { localPath, REMOTE } from "../runtime/source.ts"
 import type { ImageFit, ImageProvider } from "../types.ts"
-import { JPG, option } from "./shared.ts"
+import { hex, JPG, option } from "./shared.ts"
 import { setQuery } from "./set-query.ts"
 
 const FITS: Partial<Record<ImageFit, string>> = { cover: "crop", inside: "clip", contain: "fill", fill: "scale" }
@@ -10,7 +10,7 @@ export default {
   formats: ["avif", "webp", "jpeg", "png"],
   negotiates: true,
   fits: ["cover", "inside", "contain", "fill"],
-  modifiers: ["rotate", "flip", "flop"],
+  modifiers: ["rotate", "flip", "flop", "background", "blur"],
   getImage(src, { modifiers: m, options, baseURL }) {
     const query: string[] = []
     if (m.width !== undefined) query.push(`w=${m.width}`)
@@ -21,6 +21,8 @@ export default {
     if (m.rotate !== undefined) query.push(`rot=${360 - m.rotate}`)
     if (m.flip === true || m.flop === true)
       query.push(`flip=${m.flop === true ? "h" : ""}${m.flip === true ? "v" : ""}`)
+    if (m.background !== undefined) query.push(`bg=${hex(m.background)}`)
+    if (m.blur !== undefined) query.push(`blur=${m.blur}`)
     const url = REMOTE.test(src)
       ? src
       : `${option("prismic", options, "origin", "https://images.prismic.io")}/${localPath(src, baseURL)}`

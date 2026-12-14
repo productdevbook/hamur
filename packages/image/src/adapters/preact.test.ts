@@ -42,6 +42,10 @@ test("the conformance snippet renders the attribute string of the other librarie
   expect(await html(() => h(Img, SNIPPET))).toBe(`<img ${BARE_ATTRIBUTES}/>`)
 })
 
+test("sizes as an object renders as its string form", async () => {
+  expect(await html(() => h(Img, { ...SNIPPET, sizes: { sm: "100vw", md: "50vw" } }))).toBe(`<img ${BARE_ATTRIBUTES}/>`)
+})
+
 test("fetchpriority and class are passed through", async () => {
   const out = await html(() => h(Img, { ...SNIPPET, fetchpriority: "high", class: "hero" }))
   expect(out).toContain(' fetchpriority="high"')

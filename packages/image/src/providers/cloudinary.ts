@@ -1,6 +1,6 @@
 import { localPath, REMOTE } from "../runtime/source.ts"
 import type { ImageFit, ImageProvider } from "../types.ts"
-import { JPG, option } from "./shared.ts"
+import { hex, JPG, option } from "./shared.ts"
 
 const FITS: Partial<Record<ImageFit, string>> = { cover: "c_fill", inside: "c_fit", contain: "c_pad", fill: "c_scale" }
 
@@ -9,7 +9,7 @@ export default {
   formats: ["avif", "webp", "jpeg", "png"],
   negotiates: true,
   fits: ["cover", "inside", "contain", "fill"],
-  modifiers: ["rotate", "flip", "flop"],
+  modifiers: ["rotate", "flip", "flop", "background", "blur"],
   getImage(src, { modifiers: m, options, baseURL }) {
     const cloud = option("cloudinary", options, "cloudName")
     const origin = option("cloudinary", options, "origin", "https://res.cloudinary.com")
@@ -24,6 +24,11 @@ export default {
       m.rotate === undefined ? "" : String(m.rotate),
     ].filter(Boolean)
     if (angle.length) steps.push(`a_${angle.join(".")}`)
+    if (m.background !== undefined) {
+      const color = hex(m.background)
+      steps.push(`b_${color === m.background ? color : `rgb:${color}`}`)
+    }
+    if (m.blur !== undefined) steps.push(`e_blur:${m.blur}`)
     const transformation = steps.join(",")
     if (!REMOTE.test(src)) return `${origin}/${cloud}/image/upload/${transformation}/${localPath(src, baseURL)}`
     return `${origin}/${cloud}/image/fetch/${transformation}/${src.includes("?") ? encodeURIComponent(src) : src}`

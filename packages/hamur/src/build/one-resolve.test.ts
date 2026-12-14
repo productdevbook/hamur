@@ -766,7 +766,7 @@ async function walk(
   target: BuildTarget,
   starts: Start[],
   side: Side,
-): Promise<{ refused?: string; modules: string[] }> {
+): Promise<{ refused?: string; code?: string; modules: string[] }> {
   const { rootDir } = hamur.options
   const functions = serverOnlyGuard(hamur, target).functions
   const queue: Module[] = []
@@ -829,10 +829,16 @@ async function walk(
       }
     }
   } catch (error) {
-    return { refused: (error as Error).message, modules: [...seen] }
+    return {
+      refused: withoutCode((error as Error).message),
+      code: (error as { code?: string }).code,
+      modules: [...seen],
+    }
   }
   return { modules: [...seen] }
 }
+
+const withoutCode = (message: string) => message.replace(/HAMUR_[EW]\d+ /g, "").replace(/; see \S+/g, "")
 
 const DB = { "server/utils/db.ts": `export const db = "DB";\n` }
 const SECRET = { "app/utils/secret.server.ts": `export const secret = "S";\n` }
@@ -1093,7 +1099,7 @@ for (const { name, target, refused, root: make, starts } of CORPUS) {
       const fresh = await createContext({ rootDir: root })
       const built = await (target === "client" ? buildClient(fresh) : buildServer(fresh)).then(
         () => "",
-        (error: Error) => error.message,
+        (error: Error) => withoutCode(error.message),
       )
       if (old.refused) expect(built).toContain(old.refused.split("\n")[0]!)
       else expect(built).toBe("")
@@ -1116,6 +1122,7 @@ test(
     expect(now.refused).toContain(
       `app/islands/Counter.ts is an island, which the build replaces only where the import's last segment names its file, and "@widgets/counter-island" does not; import it by its path: app/pages/aliased.ts → app/islands/Counter.ts`,
     )
+    expect(now.code).toBe("HAMUR_E1368")
   },
   TIMEOUT,
 )

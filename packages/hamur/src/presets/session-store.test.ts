@@ -144,6 +144,6 @@ test("the cloudflare build reads the SESSION binding from the app's wrangler con
   const { result: failed, err } = await runWorker(missing, false)
   expect(failed.login).toBe(500)
   expect(err).toContain(
-    `msg: 'useSession storage "session" is not mounted; add a kv_namespaces entry with binding "SESSION" to the wrangler config, or set storage.session'`,
+    `msg: 'HAMUR_E2284 useSession storage "session" is not mounted; add a kv_namespaces entry with binding "SESSION" to the wrangler config, or set storage.session; see https://server.hamur.dev/errors/HAMUR_E2284'`,
   )
 }, 90_000)

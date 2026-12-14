@@ -1,6 +1,6 @@
 import { localPath, REMOTE } from "../runtime/source.ts"
 import type { ImageFit, ImageProvider } from "../types.ts"
-import { JPG, option, withQuery } from "./shared.ts"
+import { hex, JPG, option, withQuery } from "./shared.ts"
 
 const FITS: Partial<Record<ImageFit, string>> = { cover: "crop", inside: "contain", contain: "fill", fill: "stretch" }
 
@@ -9,7 +9,7 @@ export default {
   formats: ["avif", "webp", "jpeg", "png"],
   negotiates: false,
   fits: ["cover", "inside", "contain", "fill"],
-  modifiers: ["flip", "flop"],
+  modifiers: ["flip", "flop", "background", "blur"],
   getImage(src, { modifiers: m, options, baseURL }) {
     const query: string[] = []
     if (m.width !== undefined) query.push(`w=${m.width}`)
@@ -19,6 +19,8 @@ export default {
     if (m.quality !== undefined) query.push(`q=${m.quality}`)
     if (m.flip === true || m.flop === true)
       query.push(`flip=${m.flip === true && m.flop === true ? "both" : m.flip === true ? "v" : "h"}`)
+    if (m.background !== undefined) query.push(`bg=${hex(m.background)}`)
+    if (m.blur !== undefined) query.push(`blur=${m.blur}`)
     if (REMOTE.test(src)) return withQuery(src, query)
     const origin = options.origin === undefined ? "" : option("glide", options, "origin")
     return withQuery(

@@ -4,7 +4,7 @@ import { dirname, join } from "node:path"
 import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
-import { serverOnlyGuard } from "./import-guard.ts"
+import { ImportGuardError, serverOnlyGuard } from "./import-guard.ts"
 import { carriedHooks } from "./import-hooks.ts"
 import { runChain } from "./transform-chain.ts"
 
@@ -442,6 +442,98 @@ test.each([
         kind: "import-statement",
       }),
     ).toThrow(message)
+  },
+  LOAD_TIMEOUT,
+)
+
+async function guardRefusal(
+  files: Record<string, string>,
+  target: "client" | "server",
+  path: string,
+  from = PAGE,
+  config?: string,
+): Promise<ImportGuardError> {
+  const app = await createApp({ [PAGE]: `export default () => 1;`, ...files }, config)
+  apps.push(app)
+  await linkPackages(app.root)
+  const guard = serverOnlyGuard(await createContext({ rootDir: app.root }), target)
+  const [hook] = carriedHooks([guard.plugin])
+  const importer = join(app.root, from)
+  try {
+    hook!.resolve({ path, importer, resolveDir: dirname(importer), namespace: "file", kind: "import-statement" })
+  } catch (error) {
+    return error as ImportGuardError
+  }
+  throw new Error(`${path} was not refused`)
+}
+
+test.each([
+  ["HAMUR_E1369", "server", "hamur/server/internal", "is internal to Hamur", undefined],
+  ["HAMUR_E1370", "client", "pg", "is refused by importProtection.client.deny", `{ client: { deny: ["pg"] } }`],
+  ["HAMUR_E1371", "client", "node:fs", "is server-only (node built-in)", undefined],
+  ["HAMUR_E1372", "client", "#hamur/env/private", "is server-only; read a public variable from", undefined],
+  ["HAMUR_E1374", "client", "#hamur/service-worker", "can be imported only by the service worker", undefined],
+  ["HAMUR_E1376", "client", "#server", "#server needs server/index.ts", undefined],
+] as const)(
+  "the import guard refuses with %s: %s imports %s",
+  async (code, target, path, text, protection) => {
+    const error = await guardRefusal(
+      {},
+      target,
+      path,
+      PAGE,
+      protection && `export default { framework: "fake", build: { importProtection: ${protection} } };`,
+    )
+    expect(error).toBeInstanceOf(ImportGuardError)
+    expect(error.code).toBe(code)
+    expect(error.message).toContain(`${code} `)
+    expect(error.message).toContain(text)
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "a #server/ specifier that names no door is refused with HAMUR_E1377",
+  async () => {
+    const error = await guardRefusal(
+      { "server/q.ts": `export const q = 1;`, "server/utils/db.ts": `export const db = 1;` },
+      "server",
+      "#server/utils/db",
+      "server/q.ts",
+    )
+    expect(error.code).toBe("HAMUR_E1377")
+    expect(error.message).toContain(
+      "server/q.ts: HAMUR_E1377 #server/utils/db is not a door; import it by a relative path",
+    )
+  },
+  LOAD_TIMEOUT,
+)
+
+test(
+  "a refusal names the position of the import and shows its line",
+  async () => {
+    const app = await createApp({
+      [PAGE]: `import { db } from "../../server/utils/db.ts";\nexport default () => String(db);`,
+      "server/utils/db.ts": `export const db = 1;`,
+    })
+    apps.push(app)
+    const scan = serverOnlyGuard(await createContext({ rootDir: app.root, dev: true }), "client").importScan!
+    const file = join(app.root, PAGE)
+    const source = await Bun.file(file).text()
+    const failure = await runChain([scan], source, {
+      id: file,
+      path: file,
+      namespace: "file",
+      loader: "ts",
+      target: "client",
+      dev: true,
+      rootDir: app.root,
+      source,
+    }).catch((error: ImportGuardError) => error)
+    expect(failure).toBeInstanceOf(ImportGuardError)
+    expect((failure as ImportGuardError).code).toBe("HAMUR_E1371")
+    expect((failure as ImportGuardError).message).toStartWith("app/pages/index.ts:1:20: HAMUR_E1371 ")
+    expect((failure as ImportGuardError).message).toContain('1 | import { db } from "../../server/utils/db.ts";')
   },
   LOAD_TIMEOUT,
 )

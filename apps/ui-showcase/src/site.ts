@@ -1353,6 +1353,31 @@ const unsorted: ComponentInfo[] = [
     keys: [['Tab', 'Moves from the textarea to Send']],
   },
   {
+    id: 'prompt-input',
+    label: 'Prompt Input',
+    group: 'Inputs',
+    blurb: 'A chat composer that sends with Enter, streams the reply and stops it from the same button.',
+    more: 'submitAction runs the reply with a signal the Submit aborts; ArrowUp at the start brings back an earlier message.',
+    parts: ['Root', 'Input', 'Submit'],
+    keys: [
+      ['Enter', 'Sends the message'],
+      ['Shift+Enter', 'Inserts a line break'],
+      ['↑ ↓', 'At the start or end of the text, recalls an earlier message or the draft'],
+    ],
+  },
+  {
+    id: 'prompt-input-attachments',
+    label: 'Prompt Input Attachments',
+    group: 'Inputs',
+    blurb: 'A message with files, sent with Ctrl or Cmd+Enter while Enter breaks the line.',
+    more: 'A File Upload inside the Root adds its files to the message and is emptied once it is sent.',
+    parts: ['Root', 'Input', 'Submit'],
+    keys: [
+      ['Ctrl+Enter Cmd+Enter', 'Sends the message'],
+      ['Enter', 'Inserts a line break'],
+    ],
+  },
+  {
     id: 'password-input',
     label: 'Password Input',
     group: 'Inputs',
@@ -5472,6 +5497,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'prompt-input',
   'calendar-heatmap',
   'lightbox',
   'sidebar',
@@ -5481,7 +5507,6 @@ export const newComponents = new Set([
   'spotlight',
   'popconfirm',
   'presence',
-  'hotkeys',
 ])
 
 /** `0` -> `01` */

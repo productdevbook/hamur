@@ -1,4 +1,10 @@
 import { createError } from "../../app/error.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2245 } from "../../shared/diagnostics/server/HAMUR_E2245.ts"
+import { HAMUR_E2246 } from "../../shared/diagnostics/server/HAMUR_E2246.ts"
+import { HAMUR_E2247 } from "../../shared/diagnostics/server/HAMUR_E2247.ts"
+import { HAMUR_E2248 } from "../../shared/diagnostics/server/HAMUR_E2248.ts"
+import { HAMUR_E2249 } from "../../shared/diagnostics/server/HAMUR_E2249.ts"
 import type { ServerStep } from "../../app/server-function.ts"
 import type { HamurEvent } from "../event.ts"
 import { assertStaticRead, requestHeaders } from "../static-guard.ts"
@@ -23,20 +29,20 @@ export function realmProblem(realm: unknown): string | undefined {
 function checkOptions(options: BasicAuthOptions, name: string): string {
   const { realm = "Hamur" } = options
   const problem = realmProblem(realm)
-  if (problem) throw new TypeError(`${name} realm ${problem}`)
+  if (problem) throw new DiagnosticError(HAMUR_E2245, { name, problem })
   const given = options as { username?: unknown; password?: unknown; verify?: unknown }
   if (given.verify !== undefined) {
-    if (typeof given.verify !== "function") throw new TypeError(`${name} verify must be a function`)
+    if (typeof given.verify !== "function") throw new DiagnosticError(HAMUR_E2246, { name })
     if (given.username !== undefined || given.password !== undefined)
-      throw new TypeError(`${name} takes { username, password } or { verify }, not both`)
+      throw new DiagnosticError(HAMUR_E2247, { name, given: "username, password" })
   } else if (
     typeof given.username !== "string" ||
     given.username === "" ||
     given.password === undefined ||
     given.password === ""
   ) {
-    throw new TypeError(`${name} needs { username, password } or { verify }; neither may be empty`)
-  } else if (given.username.includes(":")) throw new TypeError(`${name} username must not contain ":"`)
+    throw new DiagnosticError(HAMUR_E2248, { name, given: "username, password", rule: "neither may be empty" })
+  } else if (given.username.includes(":")) throw new DiagnosticError(HAMUR_E2249, { name })
   return realm
 }
 

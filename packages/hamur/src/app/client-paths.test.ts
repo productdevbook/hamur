@@ -91,6 +91,45 @@ test("hasRedirectRule segments the path as the page router does, so an empty seg
   expect(hasRedirectRule("/old//x", list)).toBe(true)
 })
 
+test("a conditional redirect is tested against the host and the query of the URL, as the server tests the request", () => {
+  const paths: ClientPaths = {
+    ...emptyClientPaths(),
+    redirect: ["/craft/**", "/beta", "/sale"],
+    redirectWhen: {
+      "/craft/**": [{ redirect: true, missing: [{ type: "host", value: ".*craft.*" }] }],
+      "/beta": [{ redirect: true, has: [{ type: "query", key: "v", value: "[0-9]+" }] }],
+      "/sale": [{ has: [{ type: "query", key: "stay" }] }, { redirect: true }],
+    },
+  }
+  const at = (href: string) => new URL(href)
+  expect(hasRedirectRule("/craft/post/x", paths, at("https://craft.example.com/craft/post/x"))).toBe(false)
+  expect(hasRedirectRule("/craft/post/x", paths, at("https://example.com/craft/post/x"))).toBe(true)
+  expect(hasRedirectRule("/beta", paths, at("https://example.com/beta?v=12"))).toBe(true)
+  expect(hasRedirectRule("/beta", paths, at("https://example.com/beta?v=x&v=3"))).toBe(true)
+  expect(hasRedirectRule("/beta", paths, at("https://example.com/beta?v=x"))).toBe(false)
+  expect(hasRedirectRule("/beta", paths, at("https://example.com/beta"))).toBe(false)
+  expect(hasRedirectRule("/sale", paths, at("https://example.com/sale?stay"))).toBe(false)
+  expect(hasRedirectRule("/sale", paths, at("https://example.com/sale"))).toBe(true)
+})
+
+test("a header or cookie condition, or no URL, may hold: the server decides", () => {
+  const paths: ClientPaths = {
+    ...emptyClientPaths(),
+    redirect: ["/a", "/b", "/c"],
+    redirectWhen: {
+      "/a": [{ redirect: true, has: [{ type: "server" }] }],
+      "/b": [{ has: [{ type: "server" }] }, { redirect: true }],
+      "/c": [{ redirect: true, has: [{ type: "host", value: "a\\.example" }, { type: "server" }] }],
+    },
+  }
+  const url = new URL("https://b.example/a")
+  expect(hasRedirectRule("/a", paths, url)).toBe(true)
+  expect(hasRedirectRule("/b", paths, url)).toBe(true)
+  expect(hasRedirectRule("/c", paths, url)).toBe(false)
+  expect(hasRedirectRule("/c", paths, new URL("https://a.example/c"))).toBe(true)
+  expect(hasRedirectRule("/c", paths)).toBe(true)
+})
+
 test("no matching page is native", () => {
   expect(check([page("index", "/")])("/nothing")).toBe("no-page")
   expect(check([page("index", "/")])("/data.json")).toBe("no-page")

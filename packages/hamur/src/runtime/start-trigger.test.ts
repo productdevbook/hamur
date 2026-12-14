@@ -29,6 +29,7 @@ let importMapText = ""
 
 interface FakeLink {
   rel: string
+  as?: string
   href: string
   integrity: string
   nonce: string
@@ -495,7 +496,7 @@ test("nothing is preloaded under saveData, a 2g effectiveType, prefers-reduced-d
   expect(appended).toEqual([])
 })
 
-/** A chunk graph module and its chunks, each of which sets a probe when evaluated: `a` imports `b` statically and renders `c`, `c` imports
+/** A chunk graph file and its chunks, each of which sets a probe when evaluated: `a` imports `b` statically and renders `c`, `c` imports
  * `b`, the route `guide` is `a`, `layout:docs` is `d`, `x` is a route of another page, and the entry, last, renders `e`. */
 function graphFile(): string {
   const graph = {
@@ -509,8 +510,8 @@ function graphFile(): string {
     css: {},
   }
   for (const file of graph.files) writeFileSync(join(dir, `${file}.js`), "globalThis.__renderProbe = 1;\n")
-  writeFileSync(join(dir, "graph.js"), `export default ${JSON.stringify(graph)};\n`)
-  return pathToFileURL(join(dir, "graph.js")).href
+  writeFileSync(join(dir, "graph.json"), JSON.stringify(graph))
+  return pathToFileURL(join(dir, "graph.json")).href
 }
 
 /** The trigger's tag carries `value` as its `data-hamur-render`, or no attribute. */
@@ -529,16 +530,17 @@ async function idleWalk(): Promise<void> {
   await Bun.sleep(30)
 }
 
-test("at idle the graph is imported and its chunks are linked in __hamur_render's order, with the import map's integrity, the nonce and crossorigin; none is evaluated", async () => {
+test("at idle the graph is read and its chunks are linked in __hamur_render's order, with the import map's integrity, the nonce and crossorigin; none is evaluated", async () => {
   const graph = graphFile()
   const folder = graph.slice(0, graph.lastIndexOf("/") + 1)
   importMapText = JSON.stringify({ imports: {}, integrity: { [`${folder}fc.js`]: "sha384-Yw==" } })
   const names = ["guide", "app:root", "layout:docs", "missing"]
   render(names)
-  startTrigger(NAME, entry().url, "/docs/", null, [{ url: graph }], "anonymous", graph)
+  startTrigger(NAME, entry().url, "/docs/", null, [{ url: graph, as: "fetch" }], "anonymous", graph)
   await idleWalk()
   const trigger = appended.map((link) => link.href)
   expect(trigger[0]).toBe(graph)
+  expect(appended[0]).toMatchObject({ rel: "preload", as: "fetch", attributes: { crossorigin: "anonymous" } })
   const walked = appended.slice(1)
   expect(walked.map((link) => link.href.slice(folder.length))).toEqual(["fe.js", "fb.js", "fc.js", "fa.js", "fd.js"])
   for (const link of walked) {
@@ -548,6 +550,7 @@ test("at idle the graph is imported and its chunks are linked in __hamur_render'
     expect(link.integrity).toBe(link.href.endsWith("fc.js") ? "sha384-Yw==" : "")
   }
   expect(holder.__renderProbe).toBeUndefined()
+  expect((await (holder[NAME] as StartFunction).graph)?.keys).toEqual(["a", "b", "c", "d", "e", "x", "entry"])
 
   appended = []
   const { installPreload } = await import("./preload.ts")
@@ -573,9 +576,34 @@ test("the render walk links nothing without the attribute or with a null graph, 
   expect(appended.map((link) => link.href)).toEqual([graph, `${folder}fe.js`])
 })
 
-test("a failing graph import links nothing more and throws nothing", async () => {
+test("the graph's file is preloaded as a fetch with crossorigin, anonymous when the build sets none, and without the integrity Chromium ignores on it", () => {
+  startTrigger(NAME, entry().url, "/docs/", null, [{ url: "/_hamur/g.json", as: "fetch", integrity: "sha384-Zw==" }])
+  startTrigger(NAME, entry().url, "/docs/", null, [{ url: "/_hamur/h.json", as: "fetch" }], "use-credentials")
+  load()
+  for (const idle of idles) idle.run()
+  expect(
+    appended.map(({ rel, as, href, integrity, attributes }) => ({ rel, as, href, integrity, attributes })),
+  ).toEqual([
+    {
+      rel: "preload",
+      as: "fetch",
+      href: "http://localhost/_hamur/g.json",
+      integrity: "",
+      attributes: { crossorigin: "anonymous" },
+    },
+    {
+      rel: "preload",
+      as: "fetch",
+      href: "http://localhost/_hamur/h.json",
+      integrity: "",
+      attributes: { crossorigin: "use-credentials" },
+    },
+  ])
+})
+
+test("a failing graph read links nothing more and throws nothing", async () => {
   render(["guide"])
-  const missing = pathToFileURL(join(dir, "missing-graph.js")).href
+  const missing = pathToFileURL(join(dir, "missing-graph.json")).href
   startTrigger(NAME, entry().url, "/docs/", null, [{ url: missing }], null, missing)
   await idleWalk()
   expect(appended.map((link) => link.href)).toEqual([missing])
