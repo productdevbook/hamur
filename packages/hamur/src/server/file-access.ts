@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2432 } from "../shared/diagnostics/server/HAMUR_E2432.ts"
 import { isHamurError } from "../app/error.ts"
 import { isPrerender } from "../shared/prerender.ts"
 import { accessRuleOf, createAccessRules, type RouteRule, type RouteRuleTable } from "../shared/route-rules.ts"
@@ -89,7 +91,7 @@ export function setFileAccess(access: FileAccess | undefined): void {
 }
 
 function current(name: string): FileAccess | undefined {
-  if (!app) throw new TypeError(`${name} needs a running app handler`)
+  if (!app) throw new DiagnosticError(HAMUR_E2432, { call: name, hint: "" })
   return app.access
 }
 

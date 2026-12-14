@@ -367,228 +367,22 @@
       "reason": "protocol"
     }
   ],
-  "packages/hamur/src/server/after.ts": [
-    {
-      "message": "after takes a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "onDispose takes a function",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/app-events.ts": [
-    {
-      "message": "`the schema of app event ${JSON.stringify(name)} must be a Standard Schema`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`defineListener has no ${JSON.stringify(key)}; it takes ${LISTENER_KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "on must be an app event name",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "run must be a function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: not an app event; declare it in server/events.ts`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${label}: the payload is refused by its schema: ${issue.message}${where ? ` at ${where}` : \"\"}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/app-side.ts": [
-    {
-      "message": "prerenderRoutes() needs the request context; set server.asyncContext: true in hamur.config.ts",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/assets.ts": [
-    {
-      "message": "readAsset(url): a data: URL needs a comma",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "readAsset(url): url must be a string",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`readAsset(url): ${JSON.stringify(url)} is not an asset URL`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "readAsset needs VERCEL_URL, which Vercel sets for every deployment",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "readAsset needs DEPLOY_URL, which Netlify sets for every deployment",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/body.ts": [
-    {
-      "message": "`assertBodySize limit must be a positive integer of bytes (got ${limit})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "validate must be a Standard Schema or a function",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/cache-key.ts": [
-    {
-      "message": "`${owner} base must be a mount name or a non-empty array of distinct mount names (got ${shown(base)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${who} allowQuery must be true or an array of query names (got ${shown(allowQuery)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${who} allowCookies must be an array of cookie names (got ${shown(allowCookies)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "allowCookies and varies: [\"cookie\"] cannot be set together; allowCookies already keys on the named cookies",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${owner} ${name} must be a function (got ${shown(hook)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${owner} ${name} must return a boolean (got ${shown(answer)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/cache-tag.ts": [
-    {
-      "message": "problem",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/cache.ts": [
     {
-      "message": "`unknown cache profile ${JSON.stringify(name)} (known: ${Object.keys(cacheConfig.profiles).join(\", \")})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`Cache option ${name} must be a ${positive ? \"positive\" : \"non-negative\"} number of seconds`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${owner} maxEntrySize must be a positive integer of bytes (got ${typeof value === \"string\" ? JSON.stringify(value) : String(value)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`maxResolveTime must be a number of seconds, 0 or Infinity (got ${typeof value === \"string\" ? JSON.stringify(value) : String(value)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "noStore() needs an event outside a request",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`cacheLife profile must be a profile name or { maxAge } (got ${String(profile)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`revalidateTag mode must be \"expire\" or \"stale\" (got ${typeof mode === \"string\" ? JSON.stringify(mode) : String(mode)})`",
-      "reason": "unreviewed"
-    },
-    {
       "message": "revalidateTag takes a list of tags and a mode",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "expire takes a cache id, the key parts and a prefix flag",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "invalidateRouteCache takes an absolute URL",
-      "reason": "unreviewed"
+      "reason": "protocol"
     },
     {
       "message": "`${JSON.stringify(call)} is not a cache invalidation`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`revalidatePath takes an app path that starts with \"/\" (got ${describe(path)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`revalidatePath type must be \"page\" or \"layout\" (got ${describe(type)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`revalidatePath(${JSON.stringify(path)}, \"page\"): no page has that pattern`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "type === \"layout\" ? `revalidatePath(${JSON.stringify(path)}, \"layout\") takes a path prefix such as \"/blog\"` : `revalidatePath(${JSON.stringify(path)}) names a pattern; pass \"page\"`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${kind === \"handlers\" ? \"defineCachedHandler\" : \"defineCachedFunction\"} needs a function`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${owner} integrity must be a non-empty string (got ${shown(integrity)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${owner} integrity needs a named function: with integrity the name, not the source, tells caches apart, so it must be unique per integrity (got an anonymous function)`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${kind === \"fetch\" ? owner : `${kind === \"handlers\" ? \"defineCachedHandler\" : \"defineCachedFunction\"}(${name})`} needs maxAge, a profile or server.cache.defaults.maxAge`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "Cache option tags must be an array of tags or a function that returns one",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "Cache option tags must give an array of tags",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${owner} validate must return a boolean (got ${shown(ok)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`defineCachedHandler sendCacheControl must be a boolean (got ${typeof send === \"string\" ? JSON.stringify(send) : String(send)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`defineCachedHandler streamFill must be a boolean (got ${shown(streamFill)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`defineCachedHandler shouldCache must return a boolean (got ${shown(answer)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/config.ts": [
-    {
-      "message": "`useRuntimeConfig() needs the event before the first request on the ${server.preset ?? \"this\"} preset; pass the event, or read it in a server plugin`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/context.ts": [
-    {
-      "message": "`useEvent() was called in task ${JSON.stringify(store.task)}, which runs outside a request`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "reason ? MESSAGES[reason] : OUTSIDE",
-      "reason": "unreviewed"
+      "reason": "protocol"
     }
   ],
   "packages/hamur/src/server/draft-mode.ts": [
@@ -602,32 +396,6 @@
     },
     {
       "message": "DRAFT_EVENT_MISSING",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/fetch-cache.ts": [
-    {
-      "message": "`${OWNER} ${field} must be an array of strings (got ${shown(value)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${OWNER} must be false or an object of cache options (got ${shown(options)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/fetch.ts": [
-    {
-      "message": "createFetch binding needs the cloudflare preset",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`createFetch binding \"${name}\" is not in the env; declare it in services of the wrangler config`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/file-access.ts": [
-    {
-      "message": "`${name} needs a running app handler`",
       "reason": "unreviewed"
     }
   ],
@@ -661,106 +429,6 @@
     {
       "message": "A subscription operation selects no root field.",
       "reason": "fault"
-    }
-  ],
-  "packages/hamur/src/server/handler.ts": [
-    {
-      "message": "a handler needs a function or an object with a `handler` function",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`The default export of ${file} is not a handler; give it a function of the event`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/lock.ts": [
-    {
-      "message": "withLock key must be a non-empty string",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "withLock ttl must be a positive integer of seconds",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "problem",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/maintenance.ts": [
-    {
-      "message": "downText(problem)",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/multipart.ts": [
-    {
-      "message": "onFile must return a File, a string or nothing",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/node-handler.ts": [
-    {
-      "message": "`fromNodeHandler needs a function (req, res, next) (got ${handler === null ? \"null\" : typeof handler})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "fromNodeHandler runs on the bun and node presets only: this server entry has no node:http",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/plugin.ts": [
-    {
-      "message": "definePlugin needs a function",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/pubsub.ts": [
-    {
-      "message": "server.pubsub needs url or REDIS_URL",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`${config.url === undefined ? \"REDIS_URL\" : \"server.pubsub.url\"} must be a redis:// or rediss:// URL`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/revalidate-endpoint.ts": [
-    {
-      "message": "`server.revalidate needs ${REVALIDATE_TOKEN_ENV} or server.revalidate.token`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`server.revalidate token must be at least ${MIN_TOKEN_LENGTH} characters (got ${value.length})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/rewrite-html.ts": [
-    {
-      "message": "rewriteHTML needs HTMLRewriter, which this runtime does not have (bun or cloudflare preset)",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/route-rules.ts": [
-    {
-      "message": "getRouteRules({ path }) needs a running app handler; in a test, call matchRouteRules(routeRules, { path })",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/routes.ts": [
-    {
-      "message": "`${route.fn.name}: route ${JSON.stringify(route.path)} has parameter ${JSON.stringify(missing)}, which input does not declare`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/sql-fragment.ts": [
-    {
-      "message": "a SqlFragment is made by Hamur only",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "a SqlFragment is made by Hamur only",
-      "reason": "unreviewed"
     }
   ],
   "packages/hamur/src/server/storage/resp.ts": [
@@ -797,66 +465,6 @@
       "reason": "protocol"
     }
   ],
-  "packages/hamur/src/server/task.ts": [
-    {
-      "message": "`defineTask has no ${JSON.stringify(key)}; it takes ${KEYS.join(\", \")}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "input must be a Standard Schema",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`enqueue payload is ${Math.ceil(size / 1024)} KB; Cloudflare Queues take 128 KB`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`enqueue needs the queue binding ${JSON.stringify(binding)} (tasks.queue.binding), which is not in the worker's env`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`enqueue delay must be a whole number of seconds from 0 to ${MAX_DELAY} (got ${typeof delay === \"number\" ? delay : JSON.stringify(delay)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "refusal",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "message",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/telemetry/metrics.ts": [
-    {
-      "message": "`metric \"${name}\": buckets must be finite numbers in increasing order`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`metric name must match ${NAME} (got ${JSON.stringify(name)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`metric \"${name}\" is a ${existing.type}, not a ${type}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/telemetry/otlp.ts": [
-    {
-      "message": "`OTLP export dropped ${count} ${signal.noun}: ${result.reason}`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/telemetry/server-timing.ts": [
-    {
-      "message": "`setServerTiming: name must match ${NAME} (got ${JSON.stringify(name)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`setServerTiming: duration must be a finite number of ms (got ${String(duration)})`",
-      "reason": "unreviewed"
-    }
-  ],
   "packages/hamur/src/server/turnstile.ts": [
     {
       "message": "`siteverify answered ${response.status}`",
@@ -865,40 +473,6 @@
     {
       "message": "siteverify answered JSON that is not an object",
       "reason": "protocol"
-    }
-  ],
-  "packages/hamur/src/server/utils.ts": [
-    {
-      "message": "`Invalid redirect status ${status}`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "trustedHops must be an integer from 1 to 10",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/validators.ts": [
-    {
-      "message": "`handleCacheHeaders etag must be quoted, such as \"v1\" or W/\"v1\" (got ${etag})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`handleCacheHeaders modifiedTime must be a Date, a timestamp or a date string (got ${String(modifiedTime)})`",
-      "reason": "unreviewed"
-    }
-  ],
-  "packages/hamur/src/server/web-handler.ts": [
-    {
-      "message": "`fromWebHandler without base needs a catch-all route such as \"/api/hono/**:path\"; ${pathname} matched a route without one, so pass { base }`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`fromWebHandler needs a fetch function (request, env, ctx) => Response or an app with one (got ${kind(fetchFn)})`",
-      "reason": "unreviewed"
-    },
-    {
-      "message": "`fromWebHandler base must be a path that starts with \"/\" (got ${typeof base === \"string\" ? JSON.stringify(base) : kind(base)})`",
-      "reason": "unreviewed"
     }
   ],
   "packages/hamur/src/shared/cookie.ts": [

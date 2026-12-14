@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { expect, test } from "bun:test"
 import type { AdapterServerEntry } from "../adapter/types.ts"
 import { createAppHandler, type LazyRoute } from "../runtime/handler.ts"
@@ -167,7 +168,10 @@ test("on cloudflare the plugins run at the first request with the config resolve
     serverRoot: rootPlugins([plugin("config", (server) => void secrets.push(server.runtimeConfig.apiSecret))]),
   })
   expect(() => useRuntimeConfig()).toThrow(
-    "useRuntimeConfig() needs the event before the first request on the cloudflare preset; pass the event, or read it in a server plugin",
+    diagnostic(
+      "HAMUR_E2457",
+      "useRuntimeConfig() needs the event before the first request on the cloudflare preset; pass the event, or read it in a server plugin",
+    ),
   )
   await handler.fetch(new Request("http://localhost/"), { env: { HAMUR_API_SECRET: "from-worker-env", DB: {} } })
   await handler.fetch(new Request("http://localhost/"), { env: { HAMUR_API_SECRET: "second" } })

@@ -1,3 +1,4 @@
+import { DiagnosticError, diagnostic } from "../../shared/diagnostic-link.ts"
 import { expect, test } from "bun:test"
 import { createEvent } from "../event.ts"
 import {
@@ -29,8 +30,8 @@ test("setServerTiming formats one decimal and a quoted, escaped description", ()
 test("a bad name or duration throws a TypeError; the 21st entry is dropped; Hamur's own entries are not capped", () => {
   const event = eventOf(true)
   for (const name of ["bad name", "", "x".repeat(33), "a;b", "é"])
-    expect(() => setServerTiming(event, name, 1)).toThrow(TypeError)
-  expect(() => setServerTiming(event, "x", Number.NaN)).toThrow(TypeError)
+    expect(() => setServerTiming(event, name, 1)).toThrow(DiagnosticError)
+  expect(() => setServerTiming(event, "x", Number.NaN)).toThrow(DiagnosticError)
   for (let i = 0; i < MAX_TIMING_ENTRIES + 1; i++) setServerTiming(event, `e${i}`, i)
   addServerTiming(event, "total", 5)
   const names = serverTimingValue(event, null)!
@@ -59,4 +60,14 @@ test("HAMUR_SERVER_TIMING 1/true on, 0/false off, anything else keeps the config
   expect(resolveServerTiming(true, "false")).toBe(false)
   expect(resolveServerTiming(true, "yes")).toBe(true)
   expect(resolveServerTiming(undefined, undefined)).toBe(false)
+})
+
+test("a bad name or duration carries its code", () => {
+  const event = eventOf(true)
+  expect(() => setServerTiming(event, "bad name", 1)).toThrow(
+    diagnostic("HAMUR_E2422", 'setServerTiming: name must match /^[A-Za-z0-9_-]{1,32}$/ (got "bad name")'),
+  )
+  expect(() => setServerTiming(event, "x", Number.NaN)).toThrow(
+    diagnostic("HAMUR_E2423", "setServerTiming: duration must be a finite number of ms (got NaN)"),
+  )
 })

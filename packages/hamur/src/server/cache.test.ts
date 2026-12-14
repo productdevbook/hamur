@@ -1,3 +1,4 @@
+import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 import { afterEach, beforeEach, describe, expect, jest, setSystemTime, spyOn, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { createError, isHamurError } from "../app/error.ts"
@@ -165,9 +166,9 @@ describe("defineCachedFunction", () => {
   })
 
   test("rejects a maxAge that is not a positive number", () => {
-    expect(() => defineCachedFunction(async () => 1, { maxAge: 0 })).toThrow(TypeError)
-    expect(() => defineCachedFunction(async () => 1, { maxAge: Number.NaN })).toThrow(TypeError)
-    expect(() => defineCachedFunction(async () => 1, { maxAge: 1, staleMaxAge: -1 })).toThrow(TypeError)
+    expect(() => defineCachedFunction(async () => 1, { maxAge: 0 })).toThrow(DiagnosticError)
+    expect(() => defineCachedFunction(async () => 1, { maxAge: Number.NaN })).toThrow(DiagnosticError)
+    expect(() => defineCachedFunction(async () => 1, { maxAge: 1, staleMaxAge: -1 })).toThrow(DiagnosticError)
   })
 })
 
@@ -896,10 +897,10 @@ describe("maxResolveTime", () => {
 
   test("maxResolveTime must be a non-negative number of seconds, 0 or Infinity", () => {
     expect(() => cachedHandler(() => "x", { maxAge: 1, maxResolveTime: "30s" as never })).toThrow(
-      'maxResolveTime must be a number of seconds, 0 or Infinity (got "30s")',
+      diagnostic("HAMUR_E2388", 'maxResolveTime must be a number of seconds, 0 or Infinity (got "30s")'),
     )
     expect(() => defineCachedFunction(() => 1, { maxAge: 1, maxResolveTime: -1 })).toThrow(
-      "maxResolveTime must be a number of seconds, 0 or Infinity (got -1)",
+      diagnostic("HAMUR_E2388", "maxResolveTime must be a number of seconds, 0 or Infinity (got -1)"),
     )
     expect(() => cachedHandler(() => "x", { maxAge: 1, maxResolveTime: Infinity })).not.toThrow()
   })
@@ -1247,7 +1248,10 @@ describe("cache tags", () => {
 
   test("a tag is 1 to 256 printable ASCII characters without space or comma", async () => {
     const message = (tag: string) =>
-      `cache tag ${JSON.stringify(tag)} must be 1 to 256 printable ASCII characters without spaces or commas`
+      diagnostic(
+        "HAMUR_E2407",
+        `cache tag ${JSON.stringify(tag)} must be 1 to 256 printable ASCII characters without spaces or commas`,
+      )
     for (const tag of ["a,b", "a b", "", "x".repeat(257), "é", "tab\t"]) {
       expect(() => cacheTag(event("/"), tag)).toThrow(message(tag))
       await expect(revalidateTag(tag)).rejects.toThrow(message(tag))
@@ -1258,17 +1262,29 @@ describe("cache tags", () => {
 
   test("path:, route: and layout: are refused in tags and cacheTag and accepted by revalidateTag", async () => {
     expect(() => cacheTag(event("/"), "path:/x")).toThrow(
-      'cache tag "path:/x" uses the reserved prefix "path:"; revalidatePath("/x") reaches it',
+      diagnostic(
+        "HAMUR_E2458",
+        'cache tag "path:/x" uses the reserved prefix "path:"; revalidatePath("/x") reaches it',
+      ),
     )
     expect(() => defineCachedFunction(() => 1, { maxAge: 1, tags: ["layout:/blog"] })).toThrow(
-      'cache tag "layout:/blog" uses the reserved prefix "layout:"; revalidatePath("/blog", "layout") reaches it',
+      diagnostic(
+        "HAMUR_E2458",
+        'cache tag "layout:/blog" uses the reserved prefix "layout:"; revalidatePath("/blog", "layout") reaches it',
+      ),
     )
     expect(() => cachedHandler(() => 1, { maxAge: 1, tags: ["route:blog-slug"] })).toThrow(
-      'cache tag "route:blog-slug" uses the reserved prefix "route:"; revalidatePath(<page pattern>, "page") reaches it',
+      diagnostic(
+        "HAMUR_E2458",
+        'cache tag "route:blog-slug" uses the reserved prefix "route:"; revalidatePath(<page pattern>, "page") reaches it',
+      ),
     )
     const fn = defineCachedFunction(async () => 1, { maxAge: 1, base: freshBase(), tags: () => ["path:/y"] })
     await expect(fn()).rejects.toThrow(
-      'cache tag "path:/y" uses the reserved prefix "path:"; revalidatePath("/y") reaches it',
+      diagnostic(
+        "HAMUR_E2458",
+        'cache tag "path:/y" uses the reserved prefix "path:"; revalidatePath("/y") reaches it',
+      ),
     )
     at(0)
     await revalidateTag(["path:/x", "route:blog-slug", "layout:/blog"])
@@ -1277,7 +1293,7 @@ describe("cache tags", () => {
 
   test("revalidateTag refuses another mode and does nothing for []", async () => {
     await expect(revalidateTag("posts", { mode: "soft" as never })).rejects.toThrow(
-      'revalidateTag mode must be "expire" or "stale" (got "soft")',
+      diagnostic("HAMUR_E2390", 'revalidateTag mode must be "expire" or "stale" (got "soft")'),
     )
     await revalidateTag([])
     expect(await useStorage("cache").getKeys("tags")).toEqual([])
@@ -1314,7 +1330,7 @@ describe("revalidatePath", () => {
     await revalidatePath("/blog/[slug]", "page")
     expect(await moved("route:blog-slug")).toBe(true)
     await expect(revalidatePath("/blog/[id]", "page")).rejects.toThrow(
-      'revalidatePath("/blog/[id]", "page"): no page has that pattern',
+      diagnostic("HAMUR_E2392", 'revalidatePath("/blog/[id]", "page"): no page has that pattern'),
     )
   })
 
@@ -1326,21 +1342,21 @@ describe("revalidatePath", () => {
     expect((await useStorage("cache").getKeys("tags:")).filter((key) => !key.endsWith(":at"))).toHaveLength(1)
   })
 
-  test("a path that is no app path, a pattern without page, a pattern as layout and another type are TypeErrors", async () => {
+  test("a path that is no app path, a pattern without page, a pattern as layout and another type are coded errors", async () => {
     await expect(revalidatePath("blog")).rejects.toThrow(
-      'revalidatePath takes an app path that starts with "/" (got "blog")',
+      diagnostic("HAMUR_E2391", 'revalidatePath takes an app path that starts with "/" (got "blog")'),
     )
     await expect(revalidatePath("/blog?x=1")).rejects.toThrow(
-      'revalidatePath takes an app path that starts with "/" (got "/blog?x=1")',
+      diagnostic("HAMUR_E2391", 'revalidatePath takes an app path that starts with "/" (got "/blog?x=1")'),
     )
     await expect(revalidatePath("/blog/[slug]")).rejects.toThrow(
-      'revalidatePath("/blog/[slug]") names a pattern; pass "page"',
+      diagnostic("HAMUR_E2393", 'revalidatePath("/blog/[slug]") names a pattern; pass "page"'),
     )
     await expect(revalidatePath("/blog/[slug]", "layout")).rejects.toThrow(
-      'revalidatePath("/blog/[slug]", "layout") takes a path prefix such as "/blog"',
+      diagnostic("HAMUR_E2393", 'revalidatePath("/blog/[slug]", "layout") takes a path prefix such as "/blog"'),
     )
     await expect(revalidatePath("/blog", "route" as never)).rejects.toThrow(
-      'revalidatePath type must be "page" or "layout" (got "route")',
+      diagnostic("HAMUR_E2391", 'revalidatePath type must be "page" or "layout" (got "route")'),
     )
   })
 
@@ -1503,7 +1519,10 @@ describe("cache profiles and defaults", () => {
     setCacheConfig({ profiles: { blog: { maxAge: 300 } } })
     const fn = defineCachedFunction(async () => 1, { profile: "hourz" })
     await expect(fn()).rejects.toThrow(
-      'unknown cache profile "hourz" (known: seconds, minutes, hours, days, weeks, max, blog)',
+      diagnostic(
+        "HAMUR_E2385",
+        'unknown cache profile "hourz" (known: seconds, minutes, hours, days, weeks, max, blog)',
+      ),
     )
   })
 
@@ -1512,13 +1531,16 @@ describe("cache profiles and defaults", () => {
       return 1
     }, {})
     await expect(lonely()).rejects.toThrow(
-      "defineCachedFunction(getPosts) needs maxAge, a profile or server.cache.defaults.maxAge",
+      diagnostic(
+        "HAMUR_E2397",
+        "defineCachedFunction(getPosts) needs maxAge, a profile or server.cache.defaults.maxAge",
+      ),
     )
     const handler = cachedHandler(function getPage() {
       return "x"
     }, {})
     await expect(runHandler(handler, event("/p"))).rejects.toThrow(
-      "defineCachedHandler(getPage) needs maxAge, a profile or server.cache.defaults.maxAge",
+      diagnostic("HAMUR_E2397", "defineCachedHandler(getPage) needs maxAge, a profile or server.cache.defaults.maxAge"),
     )
 
     setCacheConfig({ defaults: { maxAge: 30 } })
@@ -1589,7 +1611,7 @@ describe("cache profiles and defaults", () => {
     expect(runs).toBe(2)
     at(40)
     expect(await text(handler, event("/obj", { waits }))).toBe("3")
-    expect(() => cacheLife(event("/x"), { maxAge: 0 })).toThrow(TypeError)
+    expect(() => cacheLife(event("/x"), { maxAge: 0 })).toThrow(DiagnosticError)
     expect(() => cacheLife(event("/x"), "nope")).toThrow('unknown cache profile "nope"')
   })
 
@@ -1891,7 +1913,7 @@ describe("sendCacheControl", () => {
     ] as const) {
       expect(() =>
         cachedHandler(() => "x", { maxAge: 10, base: freshBase(), sendCacheControl: value as never }),
-      ).toThrow(new TypeError(`defineCachedHandler sendCacheControl must be a boolean (got ${shown})`))
+      ).toThrow(diagnostic("HAMUR_E2401", `defineCachedHandler sendCacheControl must be a boolean (got ${shown})`))
     }
   })
 })
@@ -2000,22 +2022,26 @@ describe("allowQuery and allowCookies", () => {
   test("wrong values throw", () => {
     const base = freshBase()
     expect(() => cachedHandler(() => "x", { maxAge: 10, base, allowQuery: "page" as never })).toThrow(
-      new TypeError('defineCachedHandler allowQuery must be true or an array of query names (got "page")'),
+      diagnostic("HAMUR_E2403", 'defineCachedHandler allowQuery must be true or an array of query names (got "page")'),
     )
     expect(() => cachedHandler(() => "x", { maxAge: 10, base, allowQuery: false as never })).toThrow(
-      new TypeError("defineCachedHandler allowQuery must be true or an array of query names (got false)"),
+      diagnostic("HAMUR_E2403", "defineCachedHandler allowQuery must be true or an array of query names (got false)"),
     )
     expect(() => cachedHandler(() => "x", { maxAge: 10, base, allowQuery: ["a", ""] })).toThrow(
-      new TypeError('defineCachedHandler allowQuery must be true or an array of query names (got ["a",""])'),
+      diagnostic(
+        "HAMUR_E2403",
+        'defineCachedHandler allowQuery must be true or an array of query names (got ["a",""])',
+      ),
     )
     expect(() => cachedHandler(() => "x", { maxAge: 10, base, allowCookies: "theme" as never })).toThrow(
-      new TypeError('defineCachedHandler allowCookies must be an array of cookie names (got "theme")'),
+      diagnostic("HAMUR_E2403", 'defineCachedHandler allowCookies must be an array of cookie names (got "theme")'),
     )
     expect(() => cachedHandler(() => "x", { maxAge: 10, base, allowCookies: ["a b"] })).toThrow(
-      new TypeError('defineCachedHandler allowCookies must be an array of cookie names (got ["a b"])'),
+      diagnostic("HAMUR_E2403", 'defineCachedHandler allowCookies must be an array of cookie names (got ["a b"])'),
     )
     expect(() => cachedHandler(() => "x", { maxAge: 10, base, allowCookies: ["theme"], varies: ["Cookie"] })).toThrow(
-      new TypeError(
+      diagnostic(
+        "HAMUR_E2404",
         'allowCookies and varies: ["cookie"] cannot be set together; allowCookies already keys on the named cookies',
       ),
     )
@@ -2438,7 +2464,7 @@ describe("expire, resolveKeys and the cache hooks", () => {
       shouldBypassCache: (() => "yes") as never,
     })
     await expect(runHandler(handler, event("/n"))).rejects.toThrow(
-      new TypeError('defineCachedHandler shouldBypassCache must return a boolean (got "yes")'),
+      diagnostic("HAMUR_E2399", 'defineCachedHandler shouldBypassCache must return a boolean (got "yes")'),
     )
     const fn = defineCachedFunction(async () => 1, {
       maxAge: 60,
@@ -2446,19 +2472,19 @@ describe("expire, resolveKeys and the cache hooks", () => {
       shouldInvalidateCache: (async () => undefined) as never,
     })
     await expect(fn()).rejects.toThrow(
-      new TypeError("defineCachedFunction shouldInvalidateCache must return a boolean (got undefined)"),
+      diagnostic("HAMUR_E2399", "defineCachedFunction shouldInvalidateCache must return a boolean (got undefined)"),
     )
   })
 
   test("a hook that is not a function is a TypeError at definition", () => {
     expect(() => defineCachedFunction(async () => 1, { maxAge: 1, getMaxAge: 5 as never })).toThrow(
-      new TypeError("defineCachedFunction getMaxAge must be a function (got 5)"),
+      diagnostic("HAMUR_E2400", "defineCachedFunction getMaxAge must be a function (got 5)"),
     )
     expect(() => cachedHandler(() => "x", { maxAge: 1, shouldBypassCache: true as never })).toThrow(
-      new TypeError("defineCachedHandler shouldBypassCache must be a function (got true)"),
+      diagnostic("HAMUR_E2400", "defineCachedHandler shouldBypassCache must be a function (got true)"),
     )
     expect(() => cachedHandler(() => "x", { maxAge: 1, shouldInvalidateCache: "yes" as never })).toThrow(
-      new TypeError('defineCachedHandler shouldInvalidateCache must be a function (got "yes")'),
+      diagnostic("HAMUR_E2400", 'defineCachedHandler shouldInvalidateCache must be a function (got "yes")'),
     )
   })
 })
@@ -2554,7 +2580,7 @@ describe("validate, transform, serialize and shouldCache", () => {
       })
       expect(await silly()).toBe(1)
       await expect(silly()).rejects.toThrow(
-        new TypeError('defineCachedFunction validate must return a boolean (got "yes")'),
+        diagnostic("HAMUR_E2399", 'defineCachedFunction validate must return a boolean (got "yes")'),
       )
       answer = Promise.resolve(true)
       await expect(silly()).rejects.toThrow("defineCachedFunction validate must return a boolean")
@@ -2565,7 +2591,7 @@ describe("validate, transform, serialize and shouldCache", () => {
       const handler = cachedHandler(() => "x", { maxAge: 60, base: freshBase(), validate: (() => undefined) as never })
       await runHandler(handler, event("/q"))
       await expect(runHandler(handler, event("/q"))).rejects.toThrow(
-        new TypeError("defineCachedHandler validate must return a boolean (got undefined)"),
+        diagnostic("HAMUR_E2399", "defineCachedHandler validate must return a boolean (got undefined)"),
       )
     } finally {
       errors.mockRestore()
@@ -2793,22 +2819,22 @@ describe("validate, transform, serialize and shouldCache", () => {
 
   test("the new options that are not functions are a TypeError at definition", () => {
     expect(() => defineCachedFunction(async () => 1, { maxAge: 1, validate: 1 as never })).toThrow(
-      new TypeError("defineCachedFunction validate must be a function (got 1)"),
+      diagnostic("HAMUR_E2400", "defineCachedFunction validate must be a function (got 1)"),
     )
     expect(() => defineCachedFunction(async () => 1, { maxAge: 1, transform: "x" as never })).toThrow(
-      new TypeError('defineCachedFunction transform must be a function (got "x")'),
+      diagnostic("HAMUR_E2400", 'defineCachedFunction transform must be a function (got "x")'),
     )
     expect(() => defineCachedFunction(async () => 1, { maxAge: 1, serialize: true as never })).toThrow(
-      new TypeError("defineCachedFunction serialize must be a function (got true)"),
+      diagnostic("HAMUR_E2400", "defineCachedFunction serialize must be a function (got true)"),
     )
     expect(() => defineCachedFunction(async () => 1, { maxAge: 1, deserialize: {} as never })).toThrow(
-      new TypeError("defineCachedFunction deserialize must be a function (got {})"),
+      diagnostic("HAMUR_E2400", "defineCachedFunction deserialize must be a function (got {})"),
     )
     expect(() => cachedHandler(() => "x", { maxAge: 1, validate: 2 as never })).toThrow(
-      new TypeError("defineCachedHandler validate must be a function (got 2)"),
+      diagnostic("HAMUR_E2400", "defineCachedHandler validate must be a function (got 2)"),
     )
     expect(() => cachedHandler(() => "x", { maxAge: 1, shouldCache: false as never })).toThrow(
-      new TypeError("defineCachedHandler shouldCache must be a function (got false)"),
+      diagnostic("HAMUR_E2400", "defineCachedHandler shouldCache must be a function (got false)"),
     )
   })
 })
@@ -2937,10 +2963,10 @@ describe("maxEntrySize", () => {
 
   test("a value that is not a positive integer is a TypeError", () => {
     for (const value of [0, -1, 1.5, Number.NaN, "10" as never]) {
-      expect(() => cachedHandler(() => "x", { maxAge: 1, maxEntrySize: value })).toThrow(TypeError)
+      expect(() => cachedHandler(() => "x", { maxAge: 1, maxEntrySize: value })).toThrow(DiagnosticError)
     }
     expect(() => cachedHandler(() => "x", { maxAge: 1, maxEntrySize: 0 })).toThrow(
-      new TypeError("defineCachedHandler maxEntrySize must be a positive integer of bytes (got 0)"),
+      diagnostic("HAMUR_E2387", "defineCachedHandler maxEntrySize must be a positive integer of bytes (got 0)"),
     )
   })
 })
@@ -3247,7 +3273,7 @@ describe("streamFill", () => {
 
   test("a value that is not a boolean is a TypeError", () => {
     expect(() => cachedHandler(() => "x", { maxAge: 1, streamFill: "yes" as never })).toThrow(
-      new TypeError('defineCachedHandler streamFill must be a boolean (got "yes")'),
+      diagnostic("HAMUR_E2401", 'defineCachedHandler streamFill must be a boolean (got "yes")'),
     )
   })
 })
@@ -3529,7 +3555,8 @@ describe("multi-tier bases and integrity", () => {
 
   test("integrity without a function name is a TypeError, since the name then tells caches apart", () => {
     const message = (owner: string) =>
-      new TypeError(
+      diagnostic(
+        "HAMUR_E2396",
         `${owner} integrity needs a named function: with integrity the name, not the source, tells caches apart, so it must be unique per integrity (got an anonymous function)`,
       )
     expect(() => defineCachedFunction(async () => 1, { maxAge: 1, integrity: "v1" })).toThrow(
@@ -3668,22 +3695,25 @@ describe("multi-tier bases and integrity", () => {
 
   test("a base that is not a mount name or a non-empty list of distinct ones, and an empty integrity, are TypeErrors", () => {
     expect(() => defineCachedFunction(async () => 1, { maxAge: 1, base: [] })).toThrow(
-      new TypeError(
+      diagnostic(
+        "HAMUR_E2402",
         "defineCachedFunction base must be a mount name or a non-empty array of distinct mount names (got [])",
       ),
     )
     expect(() => cachedHandler(() => "x", { maxAge: 1, base: ["a", "a"] })).toThrow(
-      new TypeError(
+      diagnostic(
+        "HAMUR_E2402",
         'defineCachedHandler base must be a mount name or a non-empty array of distinct mount names (got ["a","a"])',
       ),
     )
     expect(() => defineCachedFunction(async () => 1, { maxAge: 1, base: 5 as never })).toThrow(
-      new TypeError(
+      diagnostic(
+        "HAMUR_E2402",
         "defineCachedFunction base must be a mount name or a non-empty array of distinct mount names (got 5)",
       ),
     )
     expect(() => defineCachedFunction(async () => 1, { maxAge: 1, integrity: "" })).toThrow(
-      new TypeError('defineCachedFunction integrity must be a non-empty string (got "")'),
+      diagnostic("HAMUR_E2395", 'defineCachedFunction integrity must be a non-empty string (got "")'),
     )
   })
 })
@@ -3694,7 +3724,7 @@ describe("noStore", () => {
   const context = () => sharedRequestContext(() => new AsyncLocalStorage<RequestStore>())!
 
   test("without an event outside a request it throws; on an event, or the request running now, it answers private, no-store", () => {
-    expect(() => noStore()).toThrow(new TypeError("noStore() needs an event outside a request"))
+    expect(() => noStore()).toThrow(diagnostic("HAMUR_E2456", "noStore() needs an event outside a request"))
     const plain = event("/plain")
     noStore(plain)
     expect([plain.response.headers.get("cache-control"), calledNoStore(plain)]).toEqual(["private, no-store", true])
@@ -4186,10 +4216,10 @@ describe("staleIfError", () => {
 
   test("staleIfError comes from server.cache.defaults and must be a non-negative number of seconds", async () => {
     expect(() => defineCachedFunction(async () => 1, { maxAge: 10, staleIfError: -1 })).toThrow(
-      new TypeError("Cache option staleIfError must be a non-negative number of seconds"),
+      diagnostic("HAMUR_E2386", "Cache option staleIfError must be a non-negative number of seconds"),
     )
     expect(() => defineCachedFunction(async () => 1, { maxAge: 10, staleIfError: "1h" as never })).toThrow(
-      new TypeError("Cache option staleIfError must be a non-negative number of seconds"),
+      diagnostic("HAMUR_E2386", "Cache option staleIfError must be a non-negative number of seconds"),
     )
     setCacheConfig({ defaults: { staleIfError: 100 } })
     try {
@@ -4304,4 +4334,13 @@ describe("fills across requests on Workers", () => {
     expect(await first).toBe("harry:1")
     expect(await fake.request().run(() => fn("harry"))).toBe("harry:2")
   })
+})
+
+test("cacheLife and the tags option refuse what they cannot use with their codes", () => {
+  expect(() => cacheLife(event("/x"), 5 as never)).toThrow(
+    diagnostic("HAMUR_E2389", "cacheLife profile must be a profile name or { maxAge } (got 5)"),
+  )
+  expect(() => defineCachedFunction(async () => 1, { maxAge: 1, tags: "x" as never })).toThrow(
+    diagnostic("HAMUR_E2398", "Cache option tags must be an array of tags or a function that returns one"),
+  )
 })
