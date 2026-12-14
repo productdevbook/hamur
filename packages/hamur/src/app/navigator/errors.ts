@@ -6,22 +6,10 @@ import { toPageError, type ErrorPageProps, type ErrorStore, type HamurError } fr
 import type { Head, HeadInput } from "../head.ts"
 import type { createHref } from "../location.ts"
 import type { GoOptions, HookChain, Navigator, NavigatorOptions } from "./index.ts"
-import {
-  boundaryTree,
-  errorRoute,
-  errorTree,
-  failureId,
-  matchedRouteName,
-  metaHeads,
-  type Covering,
-  type PageModule,
-  type ResolvedLayout,
-  type RouteTable,
-  type TableMatch,
-} from "../routes.ts"
+import { errorRoute, errorTree, matchedRouteName, type PageModule, type RouteTable } from "../routes.ts"
 import type { NavigatorState } from "./state.ts"
 
-/** What the error page and route boundaries read of `createNavigator`'s closure: the navigator state, which they read and write. */
+/** What the error page reads of `createNavigator`'s closure: the navigator state, which it reads and writes. */
 export interface ErrorsState {
   readonly app: NavigatorOptions["app"]
   readonly table: RouteTable
@@ -39,12 +27,9 @@ export interface ErrorsState {
   appPathname(url: URL): string
   syncHead(url: URL, loadHeads: HeadInput[], error?: boolean, files?: HeadInput): boolean
   pushErrorTitle(error: HamurError): void
-  dropErrorTitle(): void
   withEntry(route: ResolvedRoute): ResolvedRoute
-  withoutFormState(payload: Payload): Payload
   runUpdate(context: Parameters<AdapterClientEntry["update"]>[0]): ReturnType<AdapterClientEntry["update"]>
   routeHooks(next: HookChain | undefined): void
-  settleStyles(id: number, urls: string[]): void
   appError(error: unknown, source: AppErrorSource): void
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
   pageURL(): URL
@@ -65,12 +50,9 @@ export function createErrors(context: ErrorsState) {
     appPathname,
     syncHead,
     pushErrorTitle,
-    dropErrorTitle,
     withEntry,
-    withoutFormState,
     runUpdate,
     routeHooks,
-    settleStyles,
     appError,
     loadDocument,
     pageURL,
@@ -134,82 +116,6 @@ export function createErrors(context: ErrorsState) {
     return true
   }
 
-  /** The committed navigation to `url` failed in the route at `failing`: its boundary renders in its place, below the routes above it. */
-  async function showBoundary(
-    url: URL,
-    route: ResolvedRoute,
-    match: TableMatch,
-    modules: PageModule[],
-    [layout, rootComponent, boundaries]: [ResolvedLayout | undefined, unknown, (Covering | undefined)[]],
-    failing: number,
-    raw: unknown,
-    data: Record<string, unknown>,
-    loadHeads: HeadInput[],
-    css: string[],
-    id: number,
-  ): Promise<void> {
-    const error = toPageError(raw)
-    void app.hooks?.callHook("page:error", error).catch((hookError) => logClient("error", hookError))
-    const props: ErrorPageProps = { ...error.toJSON(), url: appPathname(url), route: route.name }
-    const boundary = { id: failureId(match.chain, failing, error.status), error: props }
-    state.shownPayload = withoutFormState({
-      ...payload,
-      route: route.name,
-      data,
-      serverRendered: false,
-      status: error.status,
-      prerendered: undefined,
-      boundary,
-    })
-    const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], true, match.chain.at(-1)?.files)
-    state.shownDuringUpdate = undefined
-    state.rendered = `${url.pathname}${url.search}`
-    state.errorPageRendered = true
-    let painted: ReturnType<AdapterClientEntry["update"]>
-    try {
-      painted = runUpdate({
-        url,
-        route,
-        tree: boundaryTree(match, modules, layout, rootComponent, boundaries, failing, props, errorStore.clear),
-        payload: state.shownPayload,
-        head: app.head,
-        app,
-        navigator: context.navigator,
-        baseURL: contextBase,
-        href: contextHref,
-        root,
-        setRootHTML,
-      })
-      if (state.shownDuringUpdate) throw state.shownDuringUpdate
-    } catch (paintError) {
-      state.shownDuringUpdate = undefined
-      return boundaryFailed(paintError, url)
-    }
-    if (painted) {
-      const mine = state.renders
-      const superseded = () => id !== state.counter || state.renders !== mine
-      try {
-        await painted
-      } catch (paintError) {
-        if (!superseded()) boundaryFailed(paintError, url)
-        return
-      }
-      if (superseded()) return
-    }
-    if (headChanged) (app.head as Partial<Head> | undefined)?.apply?.()
-    settleStyles(id, css)
-    setError(undefined)
-    dropErrorTitle()
-    routeHooks(undefined)
-  }
-
-  /** An error thrown while a boundary renders shows the app error page. */
-  function boundaryFailed(error: unknown, url: URL): void {
-    appError(error, "render")
-    logRenderFailure(error)
-    if (!showErrorPage(error, url)) loadDocument(url.href)
-  }
-
   // Never a full load on the first URL of the document: it would reload forever.
   function showErrorPage(raw: unknown, url: URL): boolean {
     try {
@@ -263,5 +169,5 @@ export function createErrors(context: ErrorsState) {
     },
   }
 
-  return { setError, showBoundary, showErrorPage, renderFailure, errorStore }
+  return { setError, showErrorPage, renderFailure, errorStore }
 }

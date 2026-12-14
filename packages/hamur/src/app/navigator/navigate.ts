@@ -1,77 +1,14 @@
 import type { ResolvedRoute } from "../../adapter/types.ts"
-import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2109 } from "../../shared/diagnostics/server/HAMUR_E2109.ts"
-import { rewriteQuery } from "../../shared/rewrite-query.ts"
-import { stripBase, rewriteTarget, appTarget } from "../../shared/url.ts"
-import { pageAnnouncement } from "../announcer.ts"
-import { reloadsOnNavigate } from "../app-update.ts"
-import { runtimeConfigOf } from "../app.ts"
-import {
-  CHUNK_FAILED_MESSAGE,
-  reloadedRecently,
-  chunkErrorsMode,
-  reserveChunkReload,
-  callChunkError,
-  isChunkError,
-} from "../chunk.ts"
-import { logShownError, logRenderFailure } from "../client-error.ts"
-import { localRoutes, chainHeads } from "../client-loader.ts"
-import { logClient } from "../client-log.ts"
-import { hasRedirectRule, ruleRewrite, nativeReason } from "../client-paths.ts"
-import { isPrerenderedData, type DataResult } from "../data.ts"
-import { noteBlocked } from "../dev-warn.ts"
-import { toPageError, createError } from "../error.ts"
-import { $fetch } from "../fetch.ts"
-import { deepActive } from "../focus.ts"
+import type { DataResult } from "../data.ts"
 import type { Head } from "../head.ts"
 import type { LoaderCacheEntry } from "../loader-cache.ts"
-import { withBase } from "../location.ts"
-import { runMiddleware } from "../middleware.ts"
-import { setNavigationTiming } from "../navigation.ts"
 import type { NavigateState } from "./navigate-state.ts"
 import type { EntryState } from "./history.ts"
 import type { HookChain, Attempt, GoOptions, PopControl } from "./index.ts"
-import {
-  redirectKey,
-  type HamurRedirect,
-  assertSameOrigin,
-  resolveRedirect,
-  redirectLoopError,
-  MAX_REWRITES,
-  rewriteLoopError,
-  type HamurRewrite,
-  rewriteAppPath,
-  redirect as redirectTo,
-  isRewrite,
-  type RedirectFlags,
-} from "../redirect.ts"
-import { reloadApp, saveReloadState } from "../reload.ts"
-import { createRouteContextValues, RouteContextUnavailableError } from "../route-context.ts"
-import {
-  type PageModule,
-  boundaryCatch,
-  refuseUnlisted,
-  resolveSearch,
-  toResolvedRoute,
-  type LazyRoute,
-  layoutName,
-  loadLayout,
-  loadAppRoot,
-  appRootOf,
-  loadBoundaries,
-  loadTemplates,
-  loadSlots,
-  type ResolvedLayout,
-  type Covering,
-  type LoadedSlot,
-  slotLoads,
-  slotInput,
-  metaHeads,
-  ownsDocument,
-  renderTree,
-} from "../routes.ts"
-import { fetchServerPage, setServerPageHTML } from "../server-component.ts"
-import { type Leaving, leavingFrom } from "../swap-targets.ts"
+import type { HamurRedirect, HamurRewrite, RedirectFlags } from "../redirect.ts"
+import type { PageModule, LazyRoute, ResolvedLayout, Covering, LoadedSlot } from "../routes.ts"
+import type { Leaving } from "../swap-targets.ts"
 import type { Swap } from "../transition.ts"
 import type { ViewTransitionHandle } from "../view-transition-option.ts"
 
@@ -223,6 +160,69 @@ export function createNavigate(context: NavigateState) {
     stopWatching,
     frame,
     dropped,
+    DiagnosticError,
+    rewriteQuery,
+    stripBase,
+    rewriteTarget,
+    appTarget,
+    pageAnnouncement,
+    reloadsOnNavigate,
+    runtimeConfigOf,
+    CHUNK_FAILED_MESSAGE,
+    reloadedRecently,
+    chunkErrorsMode,
+    reserveChunkReload,
+    callChunkError,
+    isChunkError,
+    logShownError,
+    logRenderFailure,
+    localRoutes,
+    chainHeads,
+    logClient,
+    hasRedirectRule,
+    ruleRewrite,
+    nativeReason,
+    isPrerenderedData,
+    noteBlocked,
+    toPageError,
+    createError,
+    $fetch,
+    deepActive,
+    withBase,
+    runMiddleware,
+    setNavigationTiming,
+    redirectKey,
+    assertSameOrigin,
+    resolveRedirect,
+    redirectLoopError,
+    MAX_REWRITES,
+    rewriteLoopError,
+    rewriteAppPath,
+    redirectTo,
+    isRewrite,
+    reloadApp,
+    saveReloadState,
+    createRouteContextValues,
+    RouteContextUnavailableError,
+    boundaryCatch,
+    refuseUnlisted,
+    resolveSearch,
+    toResolvedRoute,
+    layoutName,
+    loadLayout,
+    loadAppRoot,
+    appRootOf,
+    loadBoundaries,
+    loadTemplates,
+    loadSlots,
+    slotLoads,
+    slotInput,
+    metaHeads,
+    ownsDocument,
+    renderTree,
+    fetchServerPage,
+    setServerPageHTML,
+    leavingFrom,
     state,
   } = context
 

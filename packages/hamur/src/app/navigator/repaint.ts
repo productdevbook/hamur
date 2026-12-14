@@ -1,37 +1,33 @@
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
 import type { AppErrorSource } from "../../shared/client-reports.ts"
-import { runtimeConfigOf } from "../app.ts"
-import { logRenderFailure, logShownError } from "../client-error.ts"
-import { chainHeads, setRouteHeads } from "../client-loader.ts"
-import { toPageError } from "../error.ts"
-import { $fetch } from "../fetch.ts"
 import type { Head, HeadInput } from "../head.ts"
-import type { NavigatorHost } from "./host.ts"
+import type { BaseFunctions, NavigatorHost } from "./host.ts"
 import type { Attempt, Navigator, NavigatorOptions } from "./types.ts"
-import { createRouteContextValues } from "../route-context.ts"
-import {
-  appRootOf,
-  loadAppRoot,
-  loadBoundaries,
-  loadLayout,
-  loadSlots,
-  loadTemplates,
-  metaHeads,
-  renderTree,
-  resolveSearch,
-  toResolvedRoute,
-  type Covering,
-  type LayoutMap,
-  type LazyRoute,
-  type LoadedSlot,
-  type PageModule,
-  type ResolvedLayout,
-  type TableMatch,
-} from "../routes.ts"
+import type { Covering, LayoutMap, LazyRoute, LoadedSlot, PageModule, ResolvedLayout, TableMatch } from "../routes.ts"
 import type { NavigatorState } from "./state.ts"
 
 /** What repainting the page on screen and rebuilding a resumed one read of `createNavigator`'s closure: the navigator state, which they read and write. */
-export interface RepaintContext {
+export interface RepaintContext extends Pick<
+  BaseFunctions,
+  | "runtimeConfigOf"
+  | "logRenderFailure"
+  | "logShownError"
+  | "chainHeads"
+  | "setRouteHeads"
+  | "toPageError"
+  | "$fetch"
+  | "createRouteContextValues"
+  | "appRootOf"
+  | "loadAppRoot"
+  | "loadBoundaries"
+  | "loadLayout"
+  | "loadSlots"
+  | "loadTemplates"
+  | "metaHeads"
+  | "renderTree"
+  | "resolveSearch"
+  | "toResolvedRoute"
+> {
   readonly app: NavigatorOptions["app"]
   readonly navigator: Navigator
   readonly layouts: LayoutMap
@@ -82,6 +78,24 @@ export function createRepaint(parent: RepaintContext) {
     showErrorPage,
     loadDocument,
     navigationError,
+    runtimeConfigOf,
+    logRenderFailure,
+    logShownError,
+    chainHeads,
+    setRouteHeads,
+    toPageError,
+    $fetch,
+    createRouteContextValues,
+    appRootOf,
+    loadAppRoot,
+    loadBoundaries,
+    loadLayout,
+    loadSlots,
+    loadTemplates,
+    metaHeads,
+    renderTree,
+    resolveSearch,
+    toResolvedRoute,
     state,
   } = parent
   /** The rebuild of the resumed page's route every caller of `resumeShown` awaits; `undefined` in it when no route was rebuilt. */

@@ -1,16 +1,34 @@
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
-import { fetchData, getCacheDropper, isPrerenderedData, payloadURL, setCacheDropper, type DataResult } from "../data.ts"
+import {
+  fetchData,
+  fetchPayload,
+  getCacheDropper,
+  hasLoaders,
+  isPrerenderedData,
+  payloadURL,
+  setCacheDropper,
+  type DataResult,
+} from "../data.ts"
 import { dropPrimedReads, getFunctionPage, setFunctionPage, type FunctionPage } from "../function-page.ts"
-import { toPageError } from "../error.ts"
+import { createError, toPageError } from "../error.ts"
 import { logClient } from "../client-log.ts"
-import { reloadApp } from "../reload.ts"
+import { reloadApp, saveReloadState } from "../reload.ts"
 import { callAppError, logRenderFailure, logShownError, setRenderFailureHandler } from "../client-error.ts"
 import type { AppErrorSource } from "../../shared/client-reports.ts"
-import { redirectHold, statusNote } from "../client-loader.ts"
+import { chainHeads, localRoutes, redirectHold, setRouteHeads, statusNote } from "../client-loader.ts"
 import type { HeadInput } from "../head.ts"
-import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_W3001 } from "../../shared/diagnostics/client/HAMUR_W3001.ts"
 import { HAMUR_E3043 } from "../../shared/diagnostics/client/HAMUR_E3043.ts"
-import { createPageProbe, emptyClientPaths, nativeReason, type PageProbe } from "../client-paths.ts"
+import {
+  createPageProbe,
+  emptyClientPaths,
+  hasRedirectRule,
+  isEmptyPayload,
+  nativeReason,
+  ruleRewrite,
+  type PageProbe,
+} from "../client-paths.ts"
 import { createHref, locationHref, withBase, type RouteLocation } from "../location.ts"
 import { getReroute, rerouteInput, rerouteOrigin, rerouteOutput } from "../../shared/reroute.ts"
 import { resolveRelative, setLinkCheck } from "../link.ts"
@@ -18,16 +36,50 @@ import { createLinkCheck } from "../link-check.ts"
 import { matchRoute } from "../route-paths.ts"
 import { createLinkMarks } from "../link-pending.ts"
 import { runMiddleware } from "../middleware.ts"
+import { noteBlocked } from "../dev-warn.ts"
+import { $fetch } from "../fetch.ts"
+import { deepActive } from "../focus.ts"
+import { runtimeConfigOf } from "../app.ts"
+import { reloadsOnNavigate } from "../app-update.ts"
+import {
+  callChunkError,
+  CHUNK_FAILED_MESSAGE,
+  chunkErrorsMode,
+  isChunkError,
+  loadChunk,
+  reloadedRecently,
+  reserveChunkReload,
+} from "../chunk.ts"
+import { fetchServerPage, setServerPageHTML } from "../server-component.ts"
+import { leavingFrom, SWAP_BASE, targetsFromList, targetsFromRecords } from "../swap-targets.ts"
+import { rewriteQuery } from "../../shared/rewrite-query.ts"
 import { timed, timedEnd } from "../timing.ts"
-import { createRouteContextValues } from "../route-context.ts"
+import { createRouteContextValues, RouteContextUnavailableError } from "../route-context.ts"
 import { createDataCache, type PrefetchResult } from "../prefetch.ts"
-import { assertSameOrigin, isRewrite, redirect as redirectTo, resolveRedirect } from "../redirect.ts"
+import {
+  assertSameOrigin,
+  isRewrite,
+  MAX_REWRITES,
+  redirect as redirectTo,
+  redirectKey,
+  redirectLoopError,
+  resolveRedirect,
+  rewriteAppPath,
+  rewriteLoopError,
+} from "../redirect.ts"
 import { createRouteLookup, type AfterEachHook, type NavigationGuard, type RouterErrorHandler } from "../router-api.ts"
 import { MalformedPathError } from "../../router/index.ts"
-import { appTarget, externalTargetError, isExternal, slashForm, stripBase } from "../../shared/url.ts"
+import { appTarget, externalTargetError, isExternal, rewriteTarget, slashForm, stripBase } from "../../shared/url.ts"
 import {
+  boundaryCatch,
+  boundaryTree,
   createRouteTable,
   errorRoute,
+  failureId,
+  ownsDocument,
+  refuseUnlisted,
+  slotInput,
+  slotLoads,
   layoutName,
   appRootOf,
   loadAppRoot,
@@ -41,6 +93,7 @@ import {
   toResolvedRoute,
   resolveSearch,
   loadSlots,
+  loadPending,
   matchIntercept,
   type LazyRoute,
   type RouteTable,
@@ -51,9 +104,10 @@ import {
 import { searchCodecFor } from "../search-codec.ts"
 import { trimSearch, trimSearchSync } from "../search-query.ts"
 import type { StandardSchemaV1 } from "../../server/standard-schema.ts"
-import { createRouteAnnouncer, disposeAnnouncers } from "../announcer.ts"
+import { createRouteAnnouncer, disposeAnnouncers, pageAnnouncement } from "../announcer.ts"
 import { appHistory, isHashHistory } from "../history.ts"
-import { appRoots, bundleAppId, nearestRoot, scopedApp } from "../../shared/app-id.ts"
+import { appGlobal, appRoots, bundleAppId, chunkPrefix, nearestRoot, scopedApp } from "../../shared/app-id.ts"
+import { cspNonce, linkTakesNonce } from "../../shared/csp.ts"
 import { asyncDataKeys, type HandlerReference } from "../async-data.ts"
 import { automatically, isAutomatic, isOnline } from "../online.ts"
 import type { PageHookInfo } from "../hooks.ts"
@@ -68,13 +122,13 @@ import type { ShowPending } from "./pending.ts"
 import { createScrollFocus } from "./scroll-focus.ts"
 import { createForms } from "./forms.ts"
 import { createPrefetch, type PrefetchState } from "./prefetch.ts"
-import type { PagePrefetchContext } from "./page-prefetch.ts"
 import { createViewTransitions } from "./view-transition.ts"
 import { createRouteGuards } from "./route-guards.ts"
 import { createBlockers } from "./blockers.ts"
 import { createUnload } from "./unload.ts"
 import type { Run } from "./navigate.ts"
-import { createPayload, everyParam, underRuns } from "./payload.ts"
+import { createPayload, everyParam, loadedFor, ownParams, underRuns } from "./payload.ts"
+import { EMPTY_PAYLOAD } from "./payload-list.ts"
 import { createErrors } from "./errors.ts"
 import { createClicks } from "./clicks.ts"
 import {
@@ -87,10 +141,11 @@ import {
   type EntryState,
 } from "./history.ts"
 import { createSwap, sameParams } from "./swap.ts"
-import { createAssets } from "./assets.ts"
+import { createAssets, PREFETCHED_MARK } from "./assets.ts"
 import { setLayoutTarget } from "../page-layout.ts"
 import {
   setNavigationHookTarget,
+  setNavigationTiming,
   navigationHookTarget,
   type AfterNavigateHook,
   type BeforeNavigateHook,
@@ -99,8 +154,7 @@ import {
 } from "../navigation.ts"
 import { publicPathOf } from "../../shared/public-url.ts"
 import { createAttempts, register, runRouteHooks, stayChanged, type Registered } from "./attempts.ts"
-import type { NavigateState } from "./navigate-state.ts"
-import type { RepaintContext } from "./repaint.ts"
+import type { EngineHost } from "./engine.ts"
 import { createNavigatorState } from "./state.ts"
 import { createSlots } from "./slots.ts"
 import type {
@@ -412,8 +466,6 @@ export function createNavigator({
   const waiters = new Set<() => void>()
   const attemptsPart = createAttempts({
     app,
-    features,
-    navigation,
     dom,
     appId,
     routeAnnouncer,
@@ -422,7 +474,6 @@ export function createNavigator({
     waiters,
     afterHooks,
     beforeHooks,
-    navigateHooks,
     afterNavigateHooks,
     errorHandlers,
     prefetchChunkGraph: app.config.link?.prefetch === false ? noop : prefetchChunkGraph,
@@ -439,14 +490,11 @@ export function createNavigator({
     openAttempt,
     settle,
     beforeNavigate,
-    onNavigateHooks,
+    dispatchNavigation,
     afterNavigate,
     routeHooks,
     navigationError,
     restoreScreen,
-    startPending,
-    openPending,
-    holdPending,
     cancelPending,
   } = attemptsPart
   const loadType = (
@@ -564,13 +612,15 @@ export function createNavigator({
   const {
     readPart,
     readPayloadList,
+    withList,
+    searchLoaders,
+    narrowedSearch,
+    sourceKey,
+    payloadQuery,
+    middlewareApplies,
     localData,
-    loadSource,
-    primesAsync,
     otherFile,
     payloadSource,
-    staticSource,
-    readFile,
     heldPayloads,
     loaderCache,
     markDirty,
@@ -579,7 +629,6 @@ export function createNavigator({
     cacheTimes,
     cacheKey,
     commitRoutes,
-    keptRoutes,
     markChanged,
     heldModules,
     heldData,
@@ -596,8 +645,6 @@ export function createNavigator({
     subresource,
     documentParts,
     dom,
-    offlineRetry,
-    features,
     dataOptions,
     dataCache,
     marks,
@@ -611,47 +658,33 @@ export function createNavigator({
     state,
     now,
     noop,
-    askPage,
     isLayoutRecord,
     pageOf,
     loadModules,
-    pageModules,
     loaderChain,
   })
   /** A click while the first page hydrates stays a document load until `start` hands the clicks over or the page settled. */
   let takingClicks = !hydrated
   const appPathname = (url: URL): string => stripBase(url.pathname, baseURL) ?? url.pathname
   const {
-    preloadRender,
-    preloadIslands,
     targetCss,
     heldCss,
     stylesheet,
     addStyles,
     dropStyles,
     settleStyles,
-    prefetchDocument,
-    announcePrefetch,
-    prefetchStyles,
-    forwardPreloads,
     syncHead,
     pushErrorTitle,
     dropErrorTitle,
   } = createAssets({
     app,
-    appId,
-    dom,
     baseURL,
     trailingSlash,
     cssURL,
     subresource,
     prefetchPreloadTags,
-    state,
-    noop,
-    layoutOf,
     appPathname,
     appRule,
-    loadModules,
   })
 
   if (initialError) pushErrorTitle(toPageError(initialError))
@@ -720,20 +753,7 @@ export function createNavigator({
     state,
     layoutOf,
   })
-  const {
-    abortSwap,
-    stopWatching,
-    devWarn,
-    reducedMotion,
-    swapLevel,
-    transitionFor,
-    missingFeatures,
-    featuresFor,
-    collectTargets,
-    beginSwap,
-    watchRoot,
-    appear,
-  } = swapPart
+  const { abortSwap, devWarn, reducedMotion, swapLevel, missingFeatures, featuresFor, appear } = swapPart
 
   const { skipView, viewTransitionFor, startView } = createViewTransitions({
     dom,
@@ -808,7 +828,7 @@ export function createNavigator({
 
   const appError = (error: unknown, source: AppErrorSource) => callAppError(app, toPageError(error), source)
 
-  const { setError, showBoundary, showErrorPage, renderFailure, errorStore } = createErrors({
+  const { setError, showErrorPage, renderFailure, errorStore } = createErrors({
     app,
     table,
     payload,
@@ -825,12 +845,9 @@ export function createNavigator({
     appPathname,
     syncHead,
     pushErrorTitle,
-    dropErrorTitle,
     withEntry,
-    withoutFormState,
     runUpdate,
     routeHooks,
-    settleStyles,
     appError,
     loadDocument,
     pageURL,
@@ -910,7 +927,7 @@ export function createNavigator({
       if (id === state.counter && !settled()) setState({ state: "idle" })
       if (id === state.counter) restoreScreen()
       if (id === state.counter) state.unpainted = false
-      stopWatching(id)
+      engine?.stopWatching(id)
       if (id === state.counter) observeAgain(dropped.splice(0))
     }
   }
@@ -998,7 +1015,7 @@ export function createNavigator({
       : undefined
   }
 
-  const host: NavigatorHost & NavigateState & RepaintContext & PagePrefetchContext = {
+  const host: EngineHost = {
     app,
     adapter,
     root,
@@ -1091,24 +1108,14 @@ export function createNavigator({
     markChanged,
     interceptOf,
     showIntercept,
-    openPending,
-    startPending,
-    holdPending,
     showPending,
-    preloadRender,
-    preloadIslands,
     loadModules,
     resumeShown,
     layoutOf,
     loaderChain,
-    keptRoutes,
     pageModules,
     otherFile,
-    primesAsync,
     payloadSource,
-    staticSource,
-    loadSource,
-    readFile,
     localData,
     cacheTimes,
     cacheKey,
@@ -1117,7 +1124,6 @@ export function createNavigator({
     refreshHooks,
     announceSkipped,
     pageHook,
-    onNavigateHooks,
     afterNavigate,
     routeHooks,
     openAttempt,
@@ -1129,18 +1135,12 @@ export function createNavigator({
     dropStyles,
     settleStyles,
     syncHead,
-    showBoundary,
     setError,
     dropErrorTitle,
     endHydration,
     runUpdate,
-    transitionFor,
     swapLevel,
-    collectTargets,
-    beginSwap,
     abortSwap,
-    watchRoot,
-    stopWatching,
     frame,
     logClient,
     appTarget,
@@ -1173,6 +1173,48 @@ export function createNavigator({
     renderTree,
     metaHeads,
     pendingTree,
+    DiagnosticError,
+    rewriteQuery,
+    stripBase,
+    rewriteTarget,
+    pageAnnouncement,
+    reloadsOnNavigate,
+    runtimeConfigOf,
+    CHUNK_FAILED_MESSAGE,
+    reloadedRecently,
+    chunkErrorsMode,
+    reserveChunkReload,
+    callChunkError,
+    isChunkError,
+    loadChunk,
+    localRoutes,
+    chainHeads,
+    setRouteHeads,
+    hasRedirectRule,
+    ruleRewrite,
+    nativeReason,
+    hasLoaders,
+    noteBlocked,
+    createError,
+    $fetch,
+    deepActive,
+    withBase,
+    setNavigationTiming,
+    redirectKey,
+    redirectLoopError,
+    MAX_REWRITES,
+    rewriteLoopError,
+    rewriteAppPath,
+    saveReloadState,
+    RouteContextUnavailableError,
+    boundaryCatch,
+    refuseUnlisted,
+    slotLoads,
+    slotInput,
+    ownsDocument,
+    fetchServerPage,
+    setServerPageHTML,
+    leavingFrom,
     settled,
     pageFailed,
     clearDirty,
@@ -1184,28 +1226,50 @@ export function createNavigator({
     listen,
     screenHeads,
     isLayoutRecord,
-    prefetchDocument,
-    announcePrefetch,
-    prefetchStyles,
-    forwardPreloads,
+    appId,
+    subresource,
+    prefetchedMark: PREFETCHED_MARK,
+    appPathname,
+    stylesheet,
+    appGlobal,
+    chunkPrefix,
+    cspNonce,
+    linkTakesNonce,
+    navigation,
+    navigateHooks,
+    dispatchNavigation,
+    loadPending,
+    ownParams,
+    pageTransition,
+    layoutTransition,
+    devWarn,
+    reducedMotion,
+    diagnostic,
+    HAMUR_W3001,
+    targetsFromList,
+    targetsFromRecords,
+    SWAP_BASE,
+    errorStore,
+    failureId,
+    boundaryTree,
+    offlineRetry,
+    withList,
+    searchLoaders,
+    narrowedSearch,
+    sourceKey,
+    payloadQuery,
+    middlewareApplies,
+    fetchPayload,
+    isEmptyPayload,
+    EMPTY_PAYLOAD,
+    loadedFor,
   }
   type Engine = NonNullable<ClientFeatures["navigate"]>
-  let engine:
-    | {
-        navigate: ReturnType<Engine["createNavigate"]>
-        repaint: ReturnType<Engine["createRepaint"]>
-        prefetch: ReturnType<Engine["createPagePrefetch"]>["prefetch"]
-      }
-    | undefined
+  let engine: ReturnType<Engine["createEngine"]> | undefined
   /** The navigation parts, made once the entry installed them or their chunk loaded. */
   function engineOf(): NonNullable<typeof engine> | Promise<NonNullable<typeof engine>> {
     if (engine) return engine
-    const made = (module: Engine) =>
-      (engine ??= {
-        navigate: module.createNavigate(host),
-        repaint: module.createRepaint(host),
-        prefetch: module.createPagePrefetch(host).prefetch,
-      })
+    const made = (module: Engine) => (engine ??= module.createEngine(host))
     return features.navigate
       ? made(features.navigate)
       : featureOf(features, "navigate", FEATURE_CHUNKS.navigate).then(made)
@@ -1509,7 +1573,7 @@ export function createNavigator({
       loaderCache.drop()
       state.controller?.abort()
       abortSwap()
-      stopWatching()
+      engine?.stopWatching()
       linkMarks?.clear()
       dataCache.clear()
       heldPayloads.clear()
