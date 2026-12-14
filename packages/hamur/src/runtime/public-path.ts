@@ -2,7 +2,7 @@ import type { Manifest } from "../build/context.ts"
 import { CSP_BASE_POLICY } from "../config/defaults.ts"
 import type { ResolvedCsp } from "../config/types.ts"
 import { MANIFEST_FILE } from "../shared/manifest.ts"
-import { basePathOf, cdnURLOf, publicPathOf } from "../shared/public-url.ts"
+import { basePathOf, cdnURLOf, publicPathOf, sourcesAllow } from "../shared/public-url.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2119 } from "../shared/diagnostics/server/HAMUR_E2119.ts"
 import { HAMUR_E2120 } from "../shared/diagnostics/server/HAMUR_E2120.ts"
@@ -122,6 +122,8 @@ const asBase = (list: readonly string[] | undefined, name: string) => {
 /**
  * The policy with the origin of each absolute public path in `default-src`, `script-src`, `style-src` and `img-src` where the app's
  * `directives` left them as the base policy has them, and `script-src-elem` and `style-src-elem`, which the base policy lacks, made from those.
+ * Without a `connect-src`, one made from the app's own `default-src` and the origins it lacks, since the client reads the chunk graph
+ * with `fetch`; an app's own `connect-src` stays as written.
  * The server passes the build's prefix and the one it moved the files to: asset URLs inside the chunks keep the build's.
  */
 export function withFilesOrigin(csp: ResolvedCsp, publicPaths: ReadonlyArray<string | undefined>): ResolvedCsp {
@@ -130,6 +132,10 @@ export function withFilesOrigin(csp: ResolvedCsp, publicPaths: ReadonlyArray<str
   ]
   if (!origins.length) return csp
   const directives = { ...csp.directives }
+  const fallback = directives["default-src"]
+  const unreached = fallback ? origins.filter((origin) => !sourcesAllow(fallback, origin)) : []
+  if (!directives["connect-src"] && !asBase(fallback, "default-src") && unreached.length)
+    directives["connect-src"] = [...fallback!.filter((source) => source !== "'none'"), ...unreached]
   for (const [name, parent] of Object.entries(ELEMENT_DIRECTIVES))
     if (!directives[name] && asBase(directives[parent], parent)) directives[name] = [...directives[parent]!, ...origins]
   for (const name of FILE_DIRECTIVES)

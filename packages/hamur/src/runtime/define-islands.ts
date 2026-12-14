@@ -9,15 +9,8 @@ import { islandFailed, noteIslandCall } from "../app/island-run.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { chunkPrefix } from "../shared/app-id.ts"
 import { parse } from "../shared/serialize.ts"
-import {
-  contextWithoutApp,
-  frozen,
-  hydrateElement,
-  loadIslandChunk,
-  type LoadIsland,
-  type SharedIslandContext,
-} from "./islands.ts"
-import { cssURL } from "./preload.ts"
+import { contextWithoutApp, frozen, hydrateElement, type LoadIsland, type SharedIslandContext } from "./islands.ts"
+import { cssURL, importChunk } from "./preload.ts"
 
 export interface DefineIslandsOptions {
   /** The page's app: every island's `IslandContext.app`, so islands of every library share its state, config and head. */
@@ -64,7 +57,7 @@ const SERVER_ATTRIBUTES = ["uid", "ssr", SLOT_UID] as const
  */
 export function defineIslands(
   { app, appLibraries, baseURL = "/", server = [] }: DefineIslandsOptions,
-  load: LoadIsland = loadIslandChunk,
+  load: LoadIsland = (specifier) => importChunk(specifier) as Promise<{ default?: unknown }>,
 ): void {
   if (customElements.get(ISLAND_ELEMENT)) return
   const base = `${baseURL.replace(/\/+$/, "")}/`

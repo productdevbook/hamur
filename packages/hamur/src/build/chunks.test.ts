@@ -475,8 +475,10 @@ describe("the walked chunk graph against each chunk's closure", () => {
   async function walkedLinks(edges: ChunkEdges, calls: Call[]) {
     const graph: ChunkGraph = { ...edges, files: edges.keys, styles: [], css: {} }
     const added: Array<{ rel: string; href: string }> = []
-    const imports = { "#hamur-chunk/graph": "/g/graph.js" }
+    const imports = { "#hamur-chunk/graph": "/g/graph.json" }
     const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
+    const savedFetch = globalThis.fetch
+    globalThis.fetch = (async () => Response.json(graph)) as unknown as typeof fetch
     Object.defineProperty(globalThis, "document", {
       configurable: true,
       value: {
@@ -489,7 +491,7 @@ describe("the walked chunk graph against each chunk's closure", () => {
       },
     })
     try {
-      installPreload("#hamur-chunk/graph", false, async () => ({ default: graph }))
+      installPreload("#hamur-chunk/graph", false, async () => ({}))
       for (const call of calls) {
         if ("preload" in call) globalThis.__hamur_preload!(call.preload)
         else globalThis.__hamur_prefetch!()
@@ -498,6 +500,7 @@ describe("the walked chunk graph against each chunk's closure", () => {
     } finally {
       if (saved) Object.defineProperty(globalThis, "document", saved)
       else delete (globalThis as Record<string, unknown>).document
+      globalThis.fetch = savedFetch
       delete globalThis.__hamur_preload
       delete globalThis.__hamur_prefetch
     }
@@ -672,9 +675,9 @@ describe("stableChunks", () => {
     expect(Object.keys(first.manifest.importMap!)[0]).toBe("#hamur-chunk/entry")
     expect(Object.keys(first.hamur.chunkURLs!)[0]).toBe("#hamur-chunk/entry")
     expect(first.manifest.importMap!["#hamur-chunk/entry"]).toBe(first.manifest.entry)
-    const files = (await readdir(first.dir)).filter((file) => file.endsWith(".js"))
+    const files = (await readdir(first.dir)).filter((file) => /\.(js|json)$/.test(file))
     expect(files.map((file) => `/_hamur/${file}`).sort()).toEqual(Object.values(first.hamur.chunkURLs!).sort())
-    for (const file of files) expect(file).toMatch(/^[0-9a-f]{16}\.js$/)
+    for (const file of files) expect(file).toMatch(/^[0-9a-f]{16}\.(js|json)$/)
   }, 60_000)
 
   test("two pages of one text get a chunk each, so each keeps its own module state", async () => {
@@ -751,11 +754,9 @@ describe("stableChunks", () => {
       for (const dependency of meta.imports)
         if (dependency.kind === "import-statement" && dependency.path.endsWith(".js"))
           statics.add(specifierOf.get(`/_hamur/${dependency.path.replace(/^\.\//, "")}`)!)
-    const graph = (
-      (await import(join(hamur.options.outputDir, "public", manifest.importMap!["#hamur-chunk/graph"]!))) as {
-        default: ChunkGraph
-      }
-    ).default
+    const graph = (await Bun.file(
+      join(hamur.options.outputDir, "public", manifest.importMap!["#hamur-chunk/graph"]!),
+    ).json()) as ChunkGraph
     for (const key of keys) {
       const specifier = `#hamur-chunk/${key}`
       expect(urls[specifier], key).toBeDefined()
@@ -784,7 +785,7 @@ describe("stableChunks", () => {
     for (const specifier of bare) expect(manifest.importMap![specifier], specifier).toBe(hamur.chunkURLs![specifier]!)
   }, 60_000)
 
-  test("the chunk graph is a file of its own in the import map, the entry holds none of it, and import() of a page preloads", async () => {
+  test("the chunk graph is a JSON file of its own in the import map, the entry holds none of it, and import() of a page preloads", async () => {
     const { manifest, read, hamur } = await build({
       ...PAGES,
       "app/utils/lazy.ts": `import { shout } from "./shared.ts";\nexport const lazy = () => shout("lazy");\n`,
@@ -792,9 +793,10 @@ describe("stableChunks", () => {
     })
     const entry = await read(manifest.entry)
     const url = manifest.importMap!["#hamur-chunk/graph"]!
+    expect(url).toMatch(/^\/_hamur\/[0-9a-f]{16}\.json$/)
     const text = await read(url)
-    const graph = (await import(join(hamur.options.outputDir, "public", url))).default as ChunkGraph
-    expect(text).toBe(`export default JSON.parse(${JSON.stringify(JSON.stringify(graph))});\n`)
+    const graph = JSON.parse(text) as ChunkGraph
+    expect(text).toBe(JSON.stringify(graph))
     expect(hamur.chunkURLs!["#hamur-chunk/graph"]).toBe(url)
     const chunks = Object.keys(hamur.chunkURLs!).filter(
       (specifier) => specifier !== "#hamur-chunk/entry" && specifier !== "#hamur-chunk/graph",

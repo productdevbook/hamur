@@ -81,7 +81,7 @@ const renderPreloadOf = (page: Page) =>
   page.evaluate<string[]>(`(async () => {
     const names = JSON.parse(document.querySelector("script[data-hamur-render]")?.getAttribute("data-hamur-render") ?? "[]");
     const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports;
-    const graph = (await import(map["#hamur-chunk/graph"])).default;
+    const graph = await (await fetch(map["#hamur-chunk/graph"])).json();
     const seen = new Set();
     const visit = (at) => {
       if (seen.has(at)) return;
@@ -254,7 +254,12 @@ browserDescribe("qwik · runtime prefetch", () => {
       const linked = await page.evaluate<string[]>(
         `[...document.querySelectorAll('link[rel="modulepreload"]')].map((link) => link.href)`,
       )
-      expect(linked.toSorted()).toEqual(files.toSorted())
+      expect(linked.toSorted()).toEqual(files.filter((url) => url !== graph).toSorted())
+      expect(
+        await page.evaluate<Array<{ href: string; crossorigin: string | null }>>(
+          `[...document.querySelectorAll('link[rel="preload"][as="fetch"]')].map((link) => ({ href: link.href, crossorigin: link.getAttribute("crossorigin") }))`,
+        ),
+      ).toEqual([{ href: graph, crossorigin: "anonymous" }])
       const unsettled = await page.evaluate<string[]>(`(() => {
         const preloaded = new Set(${JSON.stringify(files)});
         const entries = performance.getEntriesByType("resource");

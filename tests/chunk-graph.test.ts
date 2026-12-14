@@ -14,7 +14,7 @@ afterAll(async () => {
   for (const root of roots) await rm(root, { recursive: true, force: true })
 })
 
-test("the production client of basic-react maps its chunk graph's own file, which names every other chunk's file, with its integrity under build.sri, and the entry holds none of it", async () => {
+test("the production client of basic-react maps its chunk graph's own JSON file, which names every other chunk's file, with its integrity under build.sri, and no JS file holds any of it", async () => {
   const root = await mkdtemp(join(tmpdir(), "hamur-chunk-graph-"))
   roots.push(root)
   await cp(join(import.meta.dir, "fixtures/basic-react"), root, {
@@ -29,13 +29,11 @@ test("the production client of basic-react maps its chunk graph's own file, whic
   const file = (url: string) => join(root, ".output/public", url)
 
   const url = manifest.importMap!["#hamur-chunk/graph"]!
-  expect(url).toMatch(/^\/_hamur\/[0-9a-f]{16}\.js$/)
-  const graph = ((await import(file(url))) as { default: ChunkGraph }).default
+  expect(url).toMatch(/^\/_hamur\/[0-9a-f]{16}\.json$/)
+  const graph = JSON.parse(await readFile(file(url), "utf8")) as ChunkGraph
   const files = (await readdir(join(root, ".output/public/_hamur"))).filter((name) => name.endsWith(".js"))
   expect(graph.files.map((name) => `${name}.js`).toSorted()).toEqual(
-    files
-      .filter((name) => name !== url.slice("/_hamur/".length) && name !== manifest.entry.slice("/_hamur/".length))
-      .toSorted(),
+    files.filter((name) => name !== manifest.entry.slice("/_hamur/".length)).toSorted(),
   )
   const mapped = Object.keys(manifest.importMap!)
     .filter((specifier) => /^#hamur-chunk\/(?!entry$|graph$)/.test(specifier))
@@ -55,8 +53,17 @@ test("the production client of basic-react maps its chunk graph's own file, whic
   const entry = await readFile(file(manifest.entry), "utf8")
   expect(entry).not.toContain("__HAMUR_CHUNK_GRAPH__")
   expect(entry).not.toContain("__HAMUR_DYNAMIC_IMPORTS__")
-  expect(entry).not.toContain('"imports":[[')
   for (const key of graph.keys) expect(entry).not.toContain(`"#hamur-chunk/${key}":[`)
+  for (const name of files) {
+    const code = await readFile(join(root, ".output/public/_hamur", name), "utf8")
+    expect(code, name).not.toContain('"imports":[[')
+    expect(code, name).not.toContain(url.slice("/_hamur/".length))
+  }
+
+  const keyed = manifest.chunks!.keys.flatMap((key, at) => (key ? [[key, manifest.chunks!.urls[at]!] as const] : []))
+  expect(manifest.chunks!.keys).toHaveLength(manifest.chunks!.urls.length)
+  expect(keyed.length).toBeGreaterThan(0)
+  for (const [key, chunkURL] of keyed) expect(`/_hamur/${graph.files[graph.keys.indexOf(key)]}.js`, key).toBe(chunkURL)
 }, 180_000)
 
 test("the import map of islands-only names no island chunk, directive, library entry, islands-runtime or swap, and the chunk graph's files name each", async () => {
@@ -72,7 +79,7 @@ test("the import map of islands-only names no island chunk, directive, library e
   await hamur.hooks.callHook("close")
   const manifest = JSON.parse(await readFile(join(root, ".output/server/manifest.json"), "utf8")) as Manifest
   const url = manifest.importMap!["#hamur-chunk/graph"]!
-  const graph = ((await import(join(root, ".output/public", url))) as { default: ChunkGraph }).default
+  const graph = JSON.parse(await readFile(join(root, ".output/public", url), "utf8")) as ChunkGraph
 
   const keys = islandChunkEntries(hamur).map(({ key }) => key)
   expect(keys).toContain("islands-runtime")

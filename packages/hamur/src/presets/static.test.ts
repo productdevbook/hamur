@@ -26,7 +26,7 @@ test("a prerendered island page's payload names the build's URL of each chunk it
   await hamur.hooks.callHook("close")
   const html = await readFile(join(root, ".output/public/visible/index.html"), "utf8")
   const text = html.match(/<script type="application\/json" id="__hamur_payload"[^>]*>(.*?)<\/script>/s)![1]!
-  const { islandChunks } = parse(text) as { islandChunks: Record<string, string> }
+  const { chunks: islandChunks } = parse(text) as { chunks: Record<string, string> }
   expect(Object.keys(islandChunks).sort()).toEqual(
     [
       ...["vue", "svelte", "solid", "html"].flatMap((library) => [
@@ -34,6 +34,7 @@ test("a prerendered island page's payload names the build's URL of each chunk it
         `#hamur-chunk/island-libraries/${library}`,
       ]),
       "#hamur-chunk/island-directives/visible",
+      "#hamur-chunk/chunk-graph",
       "#hamur-chunk/island-app",
       "#hamur-chunk/swap",
     ].sort(),

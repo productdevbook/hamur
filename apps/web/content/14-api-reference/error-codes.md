@@ -266,6 +266,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0258](/errors/HAMUR_E0258) | A package added with hamur module add has no default export |  |
 | [HAMUR_W0259](/errors/HAMUR_W0259) | A route rule has an unknown key |  |
 | [HAMUR_E0260](/errors/HAMUR_E0260) | hamur migrate refuses a Qwik 1 app |  |
+| [HAMUR_W0261](/errors/HAMUR_W0261) | server.csp.directives connect-src does not allow the CDN |  |
 
 ## Scan, build and dev (1001 – 1999)
 
