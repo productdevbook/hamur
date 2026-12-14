@@ -4,6 +4,8 @@ import type { HamurContext } from "../build/context.ts"
 import { doorTable, serverExports } from "../build/functions.ts"
 import type { ResolvedConfig, StorageMount } from "../config/types.ts"
 import { ruleProxyTarget, ruleRedirectTarget } from "./vercel-output.ts"
+import { buildTarget } from "./cdn-rules.ts"
+import { envTargetName } from "../shared/env-ref.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
 import { isrBypassToken } from "./vercel-isr.ts"
 import { basicAuthProblems, functionRuleIgnored, ipRestrictionProblems, rateLimitIgnored } from "./access-rules.ts"
@@ -29,6 +31,12 @@ import {
   type Preset,
   type PresetFeatures,
 } from "./index.ts"
+
+/** A target whose leading `env()` value the build does not know, with an origin in its place for the checks of its form. */
+const placeholderTarget = (to: string) => {
+  const name = envTargetName(to)
+  return name === undefined ? to : `https://env.invalid${to.slice(name.length + 6)}`
+}
 
 const PASSWORD = join(import.meta.dir, "../server/password")
 
@@ -228,9 +236,30 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
     (Array.isArray(value) ? value : [value]).map((one): [string, RouteRule] => [key, one]),
   )) {
     const to = typeof rule.redirect === "string" ? rule.redirect : rule.redirect ? rule.redirect.to : undefined
+    for (const [kind, target] of [
+      ["redirect", to],
+      ["proxy", rule.proxy],
+    ] as const) {
+      const name = typeof target === "string" ? envTargetName(target) : undefined
+      if (name === undefined) continue
+      if (!hamur.env?.declarations.some((declaration) => declaration.name === name))
+        problems.push(
+          `Route rule "${pattern}" ${kind} reads env ${JSON.stringify(name)}, which app/env.ts does not declare`,
+        )
+      else if (runtimeName(preset.name) === "static" && !Object.hasOwn(hamur.env?.staticValues ?? {}, name))
+        problems.push(
+          `Route rule "${pattern}" ${kind} reads env ${JSON.stringify(name)} at server start, and the ${preset.name} preset has no server; mark the entry static: true in app/env.ts so the build writes its value`,
+        )
+      else
+        try {
+          buildTarget(hamur, pattern, kind, target!)
+        } catch (error) {
+          problems.push(bareText(error))
+        }
+    }
     if (to !== undefined) {
       try {
-        ruleRedirectTarget(String(to))
+        ruleRedirectTarget(placeholderTarget(String(to)))
       } catch (error) {
         problems.push(`Route rule "${pattern}" redirect: ${bareText(error)}`)
       }
@@ -244,7 +273,7 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
     }
     if (rule.proxy === undefined) continue
     try {
-      ruleProxyTarget(String(rule.proxy))
+      ruleProxyTarget(placeholderTarget(String(rule.proxy)))
     } catch (error) {
       problems.push(`Route rule "${pattern}" proxy: ${bareText(error)}`)
     }

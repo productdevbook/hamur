@@ -1236,6 +1236,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2479](/errors/HAMUR_E2479) | A payload type name is not valid |  |
 | [HAMUR_E2480](/errors/HAMUR_E2480) | A transport entry has no encode and decode |  |
 | [HAMUR_E2481](/errors/HAMUR_E2481) | A value cannot be serialized |  |
+| [HAMUR_E2482](/errors/HAMUR_E2482) | A route rule target reads an env value that is not a URL |  |
 
 ## Client and shared app code (3001 – 3999)
 

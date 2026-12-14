@@ -393,6 +393,7 @@ import { HAMUR_E2478 } from "./server/HAMUR_E2478.ts"
 import { HAMUR_E2479 } from "./server/HAMUR_E2479.ts"
 import { HAMUR_E2480 } from "./server/HAMUR_E2480.ts"
 import { HAMUR_E2481 } from "./server/HAMUR_E2481.ts"
+import { HAMUR_E2482 } from "./server/HAMUR_E2482.ts"
 
 export {
   HAMUR_E2004,
@@ -789,6 +790,7 @@ export {
   HAMUR_E2479,
   HAMUR_E2480,
   HAMUR_E2481,
+  HAMUR_E2482,
 }
 
 export const DIAGNOSTICS = {
@@ -1190,9 +1192,11 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W2063: {
     title: "A route rule's rewrite is not written on vercel-static",
-    message: "Route rule {key} rewrite is not written: the vercel-static preset has no function to answer it",
-    cause: "A route rule's `rewrite` is not written on `vercel-static`, which has no function to answer it.",
-    fix: "Use a server preset, or remove the rewrite.",
+    message:
+      "Route rule {key} rewrite is not written: a Vercel route cannot carry it, and the vercel-static preset has no function to answer it",
+    cause:
+      "A route rule's `rewrite` cannot be a Vercel route: its target has a query or a param the key does not capture, an access rule may cover its paths or its target, or another rule of the same paths cannot be written. `vercel-static` has no function to answer it.",
+    fix: "Write the target as an app path that uses only the key's `**` and params, use a server preset, or remove the rewrite.",
   },
   HAMUR_W2064: {
     title: "A route rule's redirect cannot be written as a Vercel route",
@@ -3854,5 +3858,12 @@ export const DIAGNOSTICS = {
     cause:
       "A value in a payload, an action argument or a server function result is a function, a symbol, a Promise or a class instance that no payload type reduces.",
     fix: "Return plain data, or add a payload type for the value in `app/transport.ts`.",
+  },
+  HAMUR_E2482: {
+    title: "A route rule target reads an env value that is not a URL",
+    message: HAMUR_E2482,
+    cause:
+      'A `redirect` or `proxy` target starts with `env("NAME")`, and the value of that entry is unset, not a string, not an absolute `http:` or `https:` URL, or has a query or a fragment. The message never shows the value.',
+    fix: "Set the variable to a URL such as `https://docs.example.com`, or give the entry a `default` in `app/env.ts`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

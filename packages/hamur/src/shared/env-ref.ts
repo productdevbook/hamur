@@ -14,9 +14,58 @@ export interface EnvRef<T = unknown> {
   readonly "~value"?: T
 }
 
-/** Names the `app/env.ts` entry a config value is read from at server start. */
+/**
+ * Names the `app/env.ts` entry a config value is read from at server start. Joined into a string, as in
+ * `` `${env("DOCS_URL")}/docs/**` ``, it is written `{env:DOCS_URL}`, which a route rule's `redirect` or `proxy` target may start with.
+ */
 export function env<const N extends EnvName>(name: N): EnvRef<EnvValue<N>> {
-  return Object.freeze({ "~env": name })
+  return Object.freeze(
+    Object.defineProperty({ "~env": name }, Symbol.toPrimitive, { value: () => `{env:${name}}`, enumerable: false }),
+  )
+}
+
+const ENV_TARGET = /^\{env:([A-Za-z_][A-Za-z0-9_]*)\}/
+
+/** Every `{env:NAME}` in a string, as `env()` joined into it writes one. */
+export function envMarks(text: string): string[] {
+  return [...text.matchAll(/\{env:([^}]*)\}/g)].map((found) => found[1]!)
+}
+
+/** The entry a route rule target starts with, as `{env:NAME}`; `undefined` for a target without one. */
+export function envTargetName(to: string): string | undefined {
+  return ENV_TARGET.exec(to)?.[1]
+}
+
+/** Why `value` cannot start a target: it must be an absolute `http:` or `https:` URL without a query or a fragment. */
+export function envTargetProblem(value: unknown): string | undefined {
+  if (typeof value !== "string") return value === undefined ? "is unset" : "is not a string"
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return "is not an absolute URL"
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "is not an http or https URL"
+  if (url.search || url.hash || /[?#]/.test(value)) return "has a query or a fragment"
+  return undefined
+}
+
+/**
+ * The target with its leading `{env:NAME}` replaced by `read(NAME)` (one `/` between the value and a rest that starts with one);
+ * `onProblem` gets the name and the reason when the value is not an absolute `http(s)` URL, and its return is thrown.
+ */
+export function fillEnvTarget(
+  to: string,
+  read: (name: string) => unknown,
+  onProblem: (name: string, reason: string) => Error,
+): string {
+  const name = envTargetName(to)
+  if (name === undefined) return to
+  const value = read(name)
+  const problem = envTargetProblem(value)
+  if (problem !== undefined) throw onProblem(name, problem)
+  const rest = to.slice(name.length + 6)
+  return `${rest.startsWith("/") ? (value as string).replace(/\/+$/, "") : (value as string)}${rest}`
 }
 
 /** A plain object whose one key is `~env` holding a string: what `env()` returns, also after the build wrote it as JSON. */
@@ -41,6 +90,30 @@ export function envRefsOf(
   const proto = Object.getPrototypeOf(value)
   if (proto !== Object.prototype && proto !== null) return []
   return Object.entries(value).flatMap(([key, item]) => envRefsOf(item, [...keys, key], seen))
+}
+
+/** Every `{env:NAME}` in a string under `value`, with its keys from the top and its path, as `envRefsOf` gives a reference. */
+export function envMarksOf(
+  value: unknown,
+  keys: ReadonlyArray<string | number>,
+  seen = new WeakSet<object>(),
+): Array<{ path: string; keys: ReadonlyArray<string | number>; name: string }> {
+  if (typeof value === "string") return envMarks(value).map((name) => ({ path: pathOf(keys), keys, name }))
+  if (typeof value !== "object" || value === null || seen.has(value)) return []
+  seen.add(value)
+  if (Array.isArray(value)) return value.flatMap((item, index) => envMarksOf(item, [...keys, index], seen))
+  const proto = Object.getPrototypeOf(value)
+  if (proto !== Object.prototype && proto !== null) return []
+  return Object.entries(value).flatMap(([key, item]) => envMarksOf(item, [...keys, key], seen))
+}
+
+/** Whether `keys` lead to a route rule's `redirect` or `proxy` target, the one place a string may hold `{env:NAME}`. */
+export function isRuleTarget(keys: ReadonlyArray<string | number>): boolean {
+  const last = keys.at(-1)
+  return (
+    keys[0] === "routeRules" &&
+    (last === "proxy" || last === "redirect" || (last === "to" && keys.at(-2) === "redirect"))
+  )
 }
 
 const pathOf = (keys: ReadonlyArray<string | number>): string =>

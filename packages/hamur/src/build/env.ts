@@ -6,7 +6,7 @@ import { findPreset, runtimeName } from "../presets/index.ts"
 import type { EnvEntry } from "../config/env.ts"
 import { ConfigError, shownPath } from "../config/errors.ts"
 import type { ResolvedConfig } from "../config/types.ts"
-import { envRefsOf } from "../shared/env-ref.ts"
+import { envMarksOf, envRefsOf, isRuleTarget } from "../shared/env-ref.ts"
 import { EnvError, readEnv } from "../runtime/env.ts"
 import type { HamurContext } from "./context.ts"
 import { sourceDirs } from "./layers.ts"
@@ -277,6 +277,18 @@ export function envRefErrors(options: object, declarations: readonly EnvDeclarat
         errors.push(
           diagnostic("HAMUR_E1244", { path, name: q(name), reason: `is static; read import.meta.env.${name}` }),
         )
+    }
+    for (const { path, keys, name } of envMarksOf(value, [key])) {
+      if (!isRuleTarget(keys))
+        errors.push(
+          diagnostic("HAMUR_E1244", {
+            path,
+            name: q(name),
+            reason: "is joined into a string; only a route rule's redirect or proxy target starts with one",
+          }),
+        )
+      else if (!byName.has(name))
+        errors.push(diagnostic("HAMUR_E1244", { path, name: q(name), reason: "app/env.ts does not declare" }))
     }
   }
   return errors

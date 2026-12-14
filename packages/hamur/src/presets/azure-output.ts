@@ -79,7 +79,7 @@ function routeEntries(hamur: HamurContext): { routes: SwaRoute[]; warnings: stri
   }
   for (const [pattern, rule] of sortRouteRules(hamur.routeRules).toReversed()) {
     const headers = ruleHeaders(rule)
-    const redirect = redirectOf(rule)
+    const redirect = redirectOf(rule, hamur, pattern)
     if (!Object.keys(headers).length && !redirect) continue
     const paths = swaPaths(pattern, baseURL)
     if (!paths) {

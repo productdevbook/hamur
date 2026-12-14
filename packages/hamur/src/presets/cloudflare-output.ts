@@ -490,7 +490,7 @@ function ownRuleFile(hamur: HamurContext, name: "headers" | "redirects"): string
 /** Whether the rule lines plus the app's own `_headers` or `_redirects` pass Cloudflare's limits, past which it drops rules. */
 function ruleFilesOverflow(hamur: HamurContext): { headers: boolean; redirects: boolean } {
   const entries = routeRuleKeys(hamur.routeRules).flatMap(({ entries }) => entries)
-  if (!entries.some((entry) => entry.headers || entry.noindex || entry.redirect))
+  if (!entries.some((entry) => entry.headers || entry.noindex || entry.redirect || entry.rewrite))
     return { headers: false, redirects: false }
   const files = ruleFiles(hamur)
   const warnings = ruleFileWarnings({
@@ -531,6 +531,7 @@ export function runWorkerFirst(
     const others = ["cors", "proxy"].filter((kind) => entries.some((entry) => entry[kind as "cors" | "proxy"]))
     if (overflow.headers && entries.some((entry) => entry.headers || entry.noindex)) others.push("headers")
     if (overflow.redirects && entries.some((entry) => entry.redirect)) others.push("redirect")
+    if (overflow.redirects && entries.some((entry) => entry.rewrite)) others.push("rewrite")
     if (
       entries.some((entry) =>
         Object.entries(entry.headers ?? {}).some(

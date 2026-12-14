@@ -14,7 +14,7 @@ import type { TaskName } from "../server/task.ts"
 import { APP_ID_PATTERN } from "../shared/app-id.ts"
 import { HTML_LIMITED_BOTS } from "../shared/bots.ts"
 import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
-import { isEnvRef, type EnvRef } from "../shared/env-ref.ts"
+import { envMarks, envTargetName, isEnvRef, type EnvRef } from "../shared/env-ref.ts"
 import { isHydrationMismatchMode, type HydrationMismatchMode } from "../shared/hydration.ts"
 import type { WebAppManifest } from "../shared/manifest.ts"
 import { cdnURLError, cdnURLOf, originError } from "../shared/public-url.ts"
@@ -2599,8 +2599,20 @@ const REDIRECT_STATUS = [301, 302, 303, 307, 308]
 
 /** A `redirect`, `rewrite` or `proxy` target written with a host it does not spell out, and each `:name` it uses that neither the key nor a capture of the entry defines. */
 function targetProblems(name: string, value: unknown, path: string, scope: RuleScope, problems: string[]): void {
-  const to = typeof value === "string" ? value : isObject(value) && typeof value.to === "string" ? value.to : undefined
-  if (to === undefined) return
+  const given =
+    typeof value === "string" ? value : isObject(value) && typeof value.to === "string" ? value.to : undefined
+  if (given === undefined) return
+  const marks = envMarks(given)
+  if (marks.length) {
+    if (name === "rewrite")
+      return void problems.push(
+        `${path} reads env ${JSON.stringify(marks[0])}; a rewrite target is an app path, written out`,
+      )
+    if (marks.length > 1 || envTargetName(given) === undefined)
+      return void problems.push(`${path} target ${JSON.stringify(given)} must start with its one env value`)
+  }
+  const named = envTargetName(given)
+  const to = named === undefined ? given : `https://env.invalid${given.slice(named.length + 6)}`
   if (
     name !== "rewrite" &&
     /^(?:[A-Za-z][A-Za-z\d+.-]*:|[\\/]{2})/.test(to) &&

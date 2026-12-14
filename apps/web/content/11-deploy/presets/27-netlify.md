@@ -1,6 +1,6 @@
 # Netlify
 
-The build writes `dist/`, the folder to publish, with `_headers` and `_redirects`, and a self-contained function in `.netlify/v1/functions/server/`: `server.mjs` and `app/`, a copy of `.output/server/`, so the function needs nothing else from the project. Files win over the function. Set the publish directory to `dist`. Hamur writes no `netlify.toml`, and removes the `.netlify/functions-internal/server.mjs` an older build left.
+The build writes `dist/`, the folder to publish, with `_headers` and `_redirects`, and a self-contained function in `.netlify/v1/functions/server/`: `server.mjs` and `app/`, a copy of `.output/server/`, so the function needs nothing else from the project. Files win over the function. `_redirects` also answers the `rewrite` rules and the `proxy` rules with an absolute target that it answers as the function does, as `<from> <to> 200` lines, so Netlify serves `"/docs/**": { rewrite: "/**" }` from `dist/` and proxies without a function call; see [What each preset writes](/route-rules#what-each-preset-writes). Set the publish directory to `dist`. Hamur writes no `netlify.toml`, and removes the `.netlify/functions-internal/server.mjs` an older build left.
 
 ## Reference
 

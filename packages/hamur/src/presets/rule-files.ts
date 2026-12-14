@@ -18,6 +18,7 @@ import {
 } from "../shared/route-rules.ts"
 import { rewriteTarget, slashForm } from "../shared/url.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
+import { cdnRules, type CdnEntry, type CdnPlatform } from "./cdn-rules.ts"
 import {
   IMMUTABLE,
   ruleHeaders,
@@ -29,6 +30,13 @@ import {
   shellHeaders,
   functionHeaderWarnings,
 } from "./vercel-output.ts"
+
+/** The platform whose `_redirects` also carries `rewrite` and `proxy` rules the function would answer the same way; the static presets write their rewrites themselves. */
+function filePlatform(preset: string): CdnPlatform | undefined {
+  const runtime = runtimeName(preset)
+  if (runtime === "netlify" || runtime === "netlify-edge") return "netlify"
+  return runtime === "cloudflare" ? "cloudflare" : undefined
+}
 
 const unsafe = (subject: string, files: string): DiagnosticError =>
   new DiagnosticError("HAMUR_E2149", diagnostic("HAMUR_E2149", { subject, files }))
@@ -220,7 +228,7 @@ export function ruleFiles(hamur: HamurContext): {
   for (const [pattern, rule] of rules.toReversed()) {
     if (hasConstraint(pattern)) continue
     const redirect =
-      redirectOf(rule) ??
+      redirectOf(rule, hamur, pattern) ??
       (rewrites && typeof rule.rewrite === "string"
         ? { to: `${baseURL.replace(/\/+$/, "")}${rewriteTarget(rule.rewrite)}`, status: 200 }
         : undefined)
@@ -249,6 +257,18 @@ export function ruleFiles(hamur: HamurContext): {
         redirects.set(slashed.slice(0, -1), `${slashed.slice(0, -1)} ${slashed} 308`)
     }
   }
+  const platform = filePlatform(hamur.options.preset)
+  if (platform)
+    for (const { key, kind, written } of cdnRules(hamur, platform)) {
+      if (kind === "redirect") continue
+      const [{ to }] = written as [CdnEntry]
+      checkLine(to, kind)
+      const target = kind === "rewrite" ? `${base}${rewriteTarget(to)}` : to
+      for (const { path, rest, params } of platformPaths(key.pattern, baseURL, ":p").toReversed()) {
+        if (redirects.has(path) || listedPaths.has(path)) continue
+        redirects.set(path, `${path} ${fillTarget(target, rest, params, "file")} 200`)
+      }
+    }
   const fallback = `${baseURL.replace(/\/+$/, "")}/*`
   if (hamur.options.app.history === "hash" && !redirects.has(fallback))
     redirects.set(fallback, `${fallback} ${fallback.slice(0, -1)}index.html 200`)
