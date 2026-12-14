@@ -31,7 +31,7 @@ browserDescribe("version skew", () => {
     beforeAll(async () => {
       server = await previewFixture("server-islands-html", "skew-409", (root) =>
         editFile(root, "hamur.config.ts", (config) =>
-          config.replace("experimental:", "skewProtection: { keep: 1 }, experimental:"),
+          config.replace("islands:", "skewProtection: { keep: 1 }, islands:"),
         ),
       )
     }, SERVER_TIMEOUT)

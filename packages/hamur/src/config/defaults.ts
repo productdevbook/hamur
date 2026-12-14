@@ -296,6 +296,7 @@ export function createDefaults(dev: boolean): HamurConfig {
     experimental: sectionDefaults(EXPERIMENTAL_CONFIG),
     future: sectionDefaults(FUTURE_CONFIG),
     appId: topLevel.appId,
+    islands: topLevel.islands,
     react: sectionDefaults(REACT_CONFIG),
     markdown: sectionDefaults(MARKDOWN_CONFIG),
     serviceWorker: sectionDefaults(SERVICE_WORKER_CONFIG),

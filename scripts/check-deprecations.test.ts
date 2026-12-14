@@ -8,8 +8,8 @@ const roots: string[] = []
 const PAGE = "apps/web/content/16-deprecations.md"
 const HEADER =
   "| Id | Deprecated | Use instead | Since | Removed in | Opt in | Warns |\n|---|---|---|---|---|---|---|\n"
-const row = (id: string, cells: Partial<Record<"use" | "since" | "removed" | "opt" | "warns", string>> = {}) =>
-  `| \`${id}\` | old | ${cells.use ?? "new"} | ${cells.since ?? "1.0"} | ${cells.removed ?? "2.0"} | ${cells.opt ?? "–"} | ${cells.warns ?? "yes"} |\n`
+const row = (id: string, cells: Partial<Record<"old" | "use" | "since" | "removed" | "opt" | "warns", string>> = {}) =>
+  `| \`${id}\` | ${cells.old ?? "old"} | ${cells.use ?? "new"} | ${cells.since ?? "1.0"} | ${cells.removed ?? "2.0"} | ${cells.opt ?? "–"} | ${cells.warns ?? "yes"} |\n`
 const call = (id: string) => `if (import.meta.deprecations !== false) deprecate("${id}", "a is replaced by b");\n`
 
 function tree(source: Record<string, string>, page = ""): string {
@@ -102,6 +102,18 @@ test("8: each bad cell", () => {
     `${PAGE}:3 "cell-id": "Removed in" must be a major after Since, like 2.0, got "1.0"`,
     `${PAGE}:3 "cell-id": "Opt in" must be "–" or a flag like future.name, got "soon"`,
     `${PAGE}:3 "cell-id": "Warns" must be "yes" or "editor", got "maybe"`,
+  ])
+})
+
+test("an experimental key is removed in the minor after it moved, not a major", () => {
+  const root = tree(
+    { "a.ts": call("moved-ok") + call("moved-late") },
+    HEADER +
+      row("moved-ok", { old: "`experimental.a`", since: "0.1", removed: "0.2" }) +
+      row("moved-late", { old: "`experimental.b`", since: "0.1", removed: "1.0" }),
+  )
+  expect(report(root)).toEqual([
+    `${PAGE}:4 "moved-late": an experimental key is "Removed in" the minor after Since, 0.2, got "1.0"`,
   ])
 })
 

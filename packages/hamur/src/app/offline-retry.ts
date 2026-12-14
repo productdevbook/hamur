@@ -1,9 +1,9 @@
 import { hasWindow } from "./online.ts"
 
-/** `experimental.offlineRetry`: the first wait, the longest wait and the time after which a request gives up. */
+/** `app.offlineRetry`: the first wait, the longest wait and the time after which a request gives up. */
 export const OFFLINE_RETRY = { first: 1000, max: 30_000, giveUp: 300_000 } as const
 
-/** The waiting part of `experimental.offlineRetry`, which the client entry imports and hands to `start` only when it is on. */
+/** The waiting part of `app.offlineRetry`, which the client entry imports and hands to `start` only when it is on. */
 export interface OfflineRetry {
   retryOffline: typeof retryOffline
 }
@@ -30,7 +30,7 @@ function waitOnline(ms: number, signal: AbortSignal | undefined): Promise<void> 
 }
 
 /**
- * `experimental.offlineRetry`: runs `request`; when it fails with an error `isNetwork` accepts (and `signal` did not
+ * `app.offlineRetry`: runs `request`; when it fails with an error `isNetwork` accepts (and `signal` did not
  * abort), waits for the `online` event or the next delay (1, 2, 4 … 30 s) and runs it again, until it settles otherwise or
  * 5 min passed since the first failure, when the last error is thrown. An abort of `signal` ends the wait with its reason.
  */

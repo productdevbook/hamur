@@ -39,7 +39,7 @@ const adapter = (name: string, islandEntry?: string): Adapter => ({
   peers: [],
   ...(islandEntry ? { islandEntry } : {}),
 })
-const options = (islands: boolean) => ({ rootDir: "/app", experimental: { islands } }) as unknown as ResolvedConfig
+const options = (islands: boolean) => ({ rootDir: "/app", islands }) as unknown as ResolvedConfig
 const post: RouteRecord = {
   name: "post",
   path: "/post",
@@ -49,13 +49,13 @@ const post: RouteRecord = {
 }
 const about: RouteRecord = { name: "about", path: "/about", file: "/app/app/pages/about.tsx", children: [] }
 
-test("meta.hydrate needs experimental.islands, and an island page an adapter that renders islands", () => {
+test("meta.hydrate needs islands, and an island page an adapter that renders islands", () => {
   expect(() => checkIslandPages([about, post], adapter("react", "x"), options(false))).toThrow(
-    "meta.hydrate in app/pages/post.tsx needs experimental.islands",
+    "meta.hydrate in app/pages/post.tsx needs islands",
   )
   expect(() =>
     checkIslandPages([{ ...about, children: [{ ...post, hydrate: "full" }] }], adapter("react", "x"), options(false)),
-  ).toThrow("meta.hydrate in app/pages/post.tsx needs experimental.islands")
+  ).toThrow("meta.hydrate in app/pages/post.tsx needs islands")
   expect(() => checkIslandPages([post], adapter("vue"), options(true))).toThrow(
     `meta.hydrate: "islands" in app/pages/post.tsx needs islands, which the vue adapter does not render yet`,
   )
@@ -69,7 +69,7 @@ test("an island page under a config or route rule ssr that is not true fails the
     ({
       routes: [about, post],
       routeRules,
-      options: { rootDir: "/app", ssr, experimental: { islands: true } },
+      options: { rootDir: "/app", ssr, islands: true },
     }) as unknown as HamurContext
   const shown = 'meta.hydrate: "islands" in app/pages/post.tsx needs ssr'
   expect(() => checkIslandRules(hamur(false))).toThrow(`${shown}, but ssr is false`)
@@ -90,11 +90,11 @@ test("the root not-found component's meta.hydrate is read and checked as a page'
   const write = (meta: string) =>
     Bun.write(file, `export const meta = ${meta}\nexport default function NotFound() { return null }\n`)
   const config = (islands: boolean, ssr: boolean | "data-only" = true) =>
-    ({ rootDir, ssr, experimental: { islands } }) as unknown as ResolvedConfig
+    ({ rootDir, ssr, islands }) as unknown as ResolvedConfig
   await write(`{ hydrate: "islands" }`)
   expect(await scanStandaloneHydrate(file, adapter("react", "x"), config(true))).toBe("islands")
   await expect(scanStandaloneHydrate(file, adapter("react", "x"), config(false))).rejects.toThrow(
-    "meta.hydrate in app/pages/_not-found.tsx needs experimental.islands",
+    "meta.hydrate in app/pages/_not-found.tsx needs islands",
   )
   await expect(scanStandaloneHydrate(file, adapter("vue"), config(true))).rejects.toThrow(
     `meta.hydrate: "islands" in app/pages/_not-found.tsx needs islands, which the vue adapter does not render yet`,
@@ -131,11 +131,11 @@ test("the app error page's meta.hydrate is read and checked as a page's, and an 
   const write = (meta: string) =>
     Bun.write(file, `export const meta = ${meta}\nexport default function ErrorPage() { return null }\n`)
   const config = (islands: boolean, ssr: boolean | "data-only" = true) =>
-    ({ rootDir, ssr, experimental: { islands } }) as unknown as ResolvedConfig
+    ({ rootDir, ssr, islands }) as unknown as ResolvedConfig
   await write(`{ hydrate: "islands" }`)
   expect(await scanStandaloneHydrate(file, adapter("react", "x"), config(true))).toBe("islands")
   await expect(scanStandaloneHydrate(file, adapter("react", "x"), config(false))).rejects.toThrow(
-    "meta.hydrate in app/error.tsx needs experimental.islands",
+    "meta.hydrate in app/error.tsx needs islands",
   )
   await expect(scanStandaloneHydrate(file, adapter("vue"), config(true))).rejects.toThrow(
     `meta.hydrate: "islands" in app/error.tsx needs islands, which the vue adapter does not render yet`,
@@ -173,7 +173,7 @@ async function appWith(page: string) {
   await Bun.write(file, page)
   const hamur = {
     adapter: adapter("react", "@hamur/adapter-react/runtime/island"),
-    options: { buildDir: join(rootDir, ".hamur"), rootDir, experimental: { islands: true } },
+    options: { buildDir: join(rootDir, ".hamur"), rootDir, islands: true },
     routes: [],
   } as unknown as HamurContext
   return { hamur, file, rootDir }
@@ -192,7 +192,7 @@ test("an island page's client module holds its own stylesheets and meta.hydrate,
   expect(pageComponentFile(hamur, { ...post, file }, "server")).toBe(file)
   expect(
     pageComponentFile(
-      { ...hamur, options: { ...hamur.options, experimental: { islands: false } } } as HamurContext,
+      { ...hamur, options: { ...hamur.options, islands: false } } as HamurContext,
       { ...post, file },
       "client",
     ),
@@ -213,7 +213,7 @@ test("#hamur/islands starts the runtime with the app's own library by name, impo
       routes: [post],
       islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" }],
       adapter: adapter("react", import.meta.path),
-      options: { dev, rootDir: "/app", experimental: { islands: true } },
+      options: { dev, rootDir: "/app", islands: true },
     }) as unknown as HamurContext
   const text = islandsRuntimeModule(hamur(false))
   expect(text).not.toContain(`import "#hamur/chunk-graph";`)
@@ -231,7 +231,7 @@ test("#hamur/islands runs the app's plugins when one runs in the browser", () =>
       routes: [post],
       islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" }],
       adapter: adapter("react", import.meta.path),
-      options: { dev: false, rootDir: "/app", experimental: { islands: true } },
+      options: { dev: false, rootDir: "/app", islands: true },
       plugins,
     } as unknown as HamurContext)
   const client = withPlugins([
@@ -250,7 +250,7 @@ test("#hamur/islands names the plugins that add a link resolver, by the file add
     routes: [post],
     islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" }],
     adapter: adapter("react", import.meta.path),
-    options: { dev: false, rootDir: "/app", experimental: { islands: true } },
+    options: { dev: false, rootDir: "/app", islands: true },
     plugins: [
       { src: "/app/modules/i18n/plugin.ts", mode: "all", islands: { files: [], links: true } },
       { src: "/app/modules/seo/plugin.ts", mode: "all", islands: { files: [], links: false } },
@@ -263,7 +263,7 @@ test("the island plugin table gives each client plugin the islands whose input g
   const hamur = {
     routes: [post],
     adapter: adapter("react", import.meta.path),
-    options: { dev: false, rootDir: "/app", experimental: { islands: true } },
+    options: { dev: false, rootDir: "/app", islands: true },
     islands: [
       { name: "Static", key: "islands/Static", file: "/app/app/islands/Static.tsx" },
       { name: "Lazy", key: "islands/Lazy", file: "/app/app/islands/Lazy.tsx" },
@@ -344,7 +344,7 @@ test("the client build's island entries are each island file, each built-in dire
       routes: [post],
       islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" }],
       adapter: adapter("react", import.meta.path),
-      options: { rootDir: "/app", experimental: { islands } },
+      options: { rootDir: "/app", islands },
     }) as unknown as HamurContext
   const entries = islandChunkEntries(hamur(true))
   expect(entries.map((entry) => entry.key)).toEqual([
@@ -368,7 +368,7 @@ test("a module's directive is a client entry under its directive chunk key, and 
     routes: [post],
     islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" }],
     adapter: adapter("react", import.meta.path),
-    options: { rootDir: "/app", experimental: { islands: true } },
+    options: { rootDir: "/app", islands: true },
   } as unknown as HamurContext
   expect(islandDirectivesOption(hamur)).toEqual([])
   kitState(hamur).islandDirectives.push({ name: "hover", entry: "/mod/hover.ts", module: "hover" })
@@ -381,7 +381,7 @@ test("#hamur/islands of an app whose islands are all of second libraries lists o
   const hamur = {
     routes: [post],
     adapter: adapter("react", "/x/react-island.ts"),
-    options: { dev: false, rootDir: "/app", experimental: { islands: true } },
+    options: { dev: false, rootDir: "/app", islands: true },
     islands: [
       {
         name: "svelte/Like",
@@ -411,7 +411,7 @@ test("each used second library's island entry is a chunk entry beside the island
   }
   const hamur = (routes: RouteRecord[], islands: boolean) =>
     ({
-      options: { rootDir, buildDir: join(rootDir, ".hamur"), experimental: { islands } },
+      options: { rootDir, buildDir: join(rootDir, ".hamur"), islands },
       adapter: adapter("react", "x"),
       routes,
       islands: [island],
@@ -433,7 +433,7 @@ test("the libraries whose islands read the islands' app leave out each one whose
   const htmlApp = {
     routes: [post],
     adapter: html,
-    options: { dev: false, rootDir: "/app", experimental: { islands: true } },
+    options: { dev: false, rootDir: "/app", islands: true },
     islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.ts" }],
   } as unknown as HamurContext
   expect(islandAppLibraries(htmlApp)).toEqual([])
@@ -441,7 +441,7 @@ test("the libraries whose islands read the islands' app leave out each one whose
   const reactApp = {
     routes: [post],
     adapter: adapter("react", import.meta.path),
-    options: { dev: false, rootDir: "/app", experimental: { islands: true } },
+    options: { dev: false, rootDir: "/app", islands: true },
     islands: [
       { name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" },
       { name: "html/Clock", key: "islands/html/Clock", file: "/app/app/islands/html/Clock.ts", library: "html" },

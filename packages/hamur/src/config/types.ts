@@ -380,7 +380,12 @@ export interface HamurConfig extends ModuleOptionsConfig, ConfigInput<typeof TOP
   devServer?: ConfigInput<typeof DEV_SERVER_CONFIG>
   hooks?: HooksInput
   /** `runtimeBaseURL`: `HAMUR_APP_BASE_URL` replaces `app.baseURL` at server start, on a preset that serves its own files. `mcp`: the `mcp` key of `defineHandler` serves an MCP endpoint. */
-  experimental?: ConfigInput<typeof EXPERIMENTAL_CONFIG>
+  experimental?: ConfigInput<typeof EXPERIMENTAL_CONFIG> & {
+    /** @deprecated experimental-islands: use `islands`. */
+    islands?: boolean
+    /** @deprecated experimental-offline-retry: use `app.offlineRetry`. */
+    offlineRetry?: boolean
+  }
   future?: HamurFutureFlags
   /** `@hamur/adapter-react` only: `strictMode` (default `true`) wraps the app root in `StrictMode` in `hamur dev` and does nothing in a build; `identifierPrefix` is the `useId()` prefix of the server render and of the app root. */
   react?: ConfigInput<typeof REACT_CONFIG>

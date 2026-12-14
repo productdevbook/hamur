@@ -450,8 +450,8 @@ test("the client entry imports a client feature and hands it to start in feature
           viewTransition: true,
           keepalive: true,
           data: { refreshOnFocus: 5000 },
+          offlineRetry: true,
         },
-        experimental: { offlineRetry: true },
         routeRules: { "/legal": { scripts: false } },
       },
     })

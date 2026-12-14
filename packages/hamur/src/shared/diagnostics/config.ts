@@ -1,6 +1,8 @@
 import type { DiagnosticRow } from "./row.ts"
 import { HAMUR_E0224 } from "./config/HAMUR_E0224.ts"
 import { HAMUR_E0226 } from "./config/HAMUR_E0226.ts"
+import { HAMUR_W0262 } from "./config/HAMUR_W0262.ts"
+import { HAMUR_W0263 } from "./config/HAMUR_W0263.ts"
 
 export const DIAGNOSTICS = {
   HAMUR_E0001: {
@@ -1743,5 +1745,18 @@ export const DIAGNOSTICS = {
     cause:
       "`app.cdnURL` serves the client files, and the client reads the chunk graph's JSON file from there with `fetch`, which `connect-src` governs. Hamur adds the CDN's origin to a `connect-src` it makes, never to one the app writes.",
     fix: 'Add the origin of `app.cdnURL` to `server.csp.directives["connect-src"]`.',
+  },
+  HAMUR_W0262: {
+    title: "An experimental key graduated",
+    message: HAMUR_W0262,
+    cause:
+      "The config sets a key under `experimental` that has a key of its own now. The old name still works for one minor release.",
+    fix: "Move the value to the new key the message names.",
+  },
+  HAMUR_W0263: {
+    title: "An experimental key was removed",
+    message: HAMUR_W0263,
+    cause: "The config sets a key under `experimental` that Hamur removed. The key has no effect.",
+    fix: "Remove the key from the config. The message says what replaces it.",
   },
 } as const satisfies Record<string, DiagnosticRow>

@@ -213,7 +213,7 @@ export interface NavigatorOptions {
   readPart?: PartReader
   /** Config `app.data`: the client loader-data cache. */
   data?: DataCacheOptions
-  /** `experimental.offlineRetry`: a data request that failed with a network error waits for `online` and is sent again. */
+  /** `app.offlineRetry`: a data request that failed with a network error waits for `online` and is sent again. */
   offlineRetry?: boolean
   /** `false` (`hamur dev` without `devServer.prefetch`) turns visible prefetch off and makes hover and focus prefetch load chunks only. */
   dataPrefetch?: boolean

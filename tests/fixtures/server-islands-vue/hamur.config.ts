@@ -1,1 +1,1 @@
-export default { framework: "vue", experimental: { islands: true } }
+export default { framework: "vue", islands: true }

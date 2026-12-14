@@ -53,7 +53,7 @@ export function droppingCache(base: $Fetch): $Fetch {
 
 /**
  * `base`, with a GET or HEAD whose `fetch` rejected with a `TypeError` (not an abort) while the browser was offline
- * marked as a network error for `experimental.offlineRetry`; a CORS or body `TypeError` looks the same, so online it is not marked.
+ * marked as a network error for `app.offlineRetry`; a CORS or body `TypeError` looks the same, so online it is not marked.
  */
 function markingNetwork(base: $Fetch): $Fetch {
   const raw = (<T>(url: string, options?: FetchOptions) => {

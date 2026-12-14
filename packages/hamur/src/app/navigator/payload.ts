@@ -381,7 +381,7 @@ export function createPayload(context: PayloadState) {
     )
   }
 
-  /** `request`, waited out offline when `experimental.offlineRetry` is on. */
+  /** `request`, waited out offline when `app.offlineRetry` is on. */
   const retry = offlineRetry ? features.offlineRetry : undefined
   const sendData = (request: () => Promise<DataResult>, signal?: AbortSignal) =>
     retry ? retry.retryOffline(request, networkFailure, signal) : request()

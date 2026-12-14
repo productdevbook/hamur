@@ -548,6 +548,8 @@ export const APP_CONFIG = {
   }),
   /** The default of `reloadApp`'s `persistState`, so Hamur's own reloads carry the app state over in `sessionStorage`; reading it back needs no key. */
   restoreState: /* @__PURE__ */ flag(false),
+  /** A navigation, prefetch or `useFetch` that failed on the network waits for `online` and retries with backoff, up to 5 minutes. */
+  offlineRetry: /* @__PURE__ */ flag(false),
   /** What Hamur does after a chunk error: `"reload"` retries a navigation or start and then reloads, and checks for an app update after a lazy one; `"reload-immediate"` also reloads for a lazy one; `"manual"` reloads nothing and only calls `app:chunkError`. */
   chunkErrors: /* @__PURE__ */ oneOf(["reload", "reload-immediate", "manual"], "reload"),
   /** The route announcer region `#__hamur_announcer`; `false` creates none and announces nothing. */
@@ -1949,19 +1951,8 @@ const ISLAND_LIBRARIES = ["react", "preact", "vue", "svelte", "solid", "angular"
 /** The `experimental` section; a key comes in with its first reader. */
 export const EXPERIMENTAL_CONFIG = {
   webmcp: /* @__PURE__ */ flag(false),
-  offlineRetry: /* @__PURE__ */ flag(false),
   svelteAsync: /* @__PURE__ */ flag(false),
   reactCompiler: /* @__PURE__ */ flag(false),
-  islands: /* @__PURE__ */ key<boolean>({
-    default: false,
-    check(value, path, problems) {
-      if (isObject(value) && "libraries" in value)
-        problems.push(
-          `${path}.libraries moved to experimental.islandLibraries, and the islands of each library to app/islands/<library>/`,
-        )
-      else if (typeof value !== "boolean") problems.push(`${path} must be a boolean (got ${show(value)})`)
-    },
-  }),
   islandLibraries: /* @__PURE__ */ key<IslandLibraryName[]>({
     default: [],
     check(value, path, problems, config) {
@@ -2549,6 +2540,17 @@ export const TOP_LEVEL_CONFIG = {
     check(value, path, problems) {
       if (typeof value !== "string" || !APP_ID_PATTERN.test(value))
         problems.push(`${path} must be lower-case letters, digits and "-", starting with a letter (got ${show(value)})`)
+    },
+  }),
+  /** Island pages (`meta.hydrate: "islands"`), server islands (`app/server-islands/`) and `prerender: "shell"`. */
+  islands: /* @__PURE__ */ key<boolean>({
+    default: false,
+    check(value, path, problems) {
+      if (isObject(value) && "libraries" in value)
+        problems.push(
+          `${path}.libraries moved to experimental.islandLibraries, and the islands of each library to app/islands/<library>/`,
+        )
+      else if (typeof value !== "boolean") problems.push(`${path} must be a boolean (got ${show(value)})`)
     },
   }),
   /** The level of the build logger; `--log-level` and `HAMUR_LOG_LEVEL` win over it. The app's logger is `server.logLevel`. */
