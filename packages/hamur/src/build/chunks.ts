@@ -19,8 +19,6 @@ export { graphSpecifier }
 export const entrySpecifier = (appId: string): string => `${chunkPrefix(appId)}entry`
 /** The graph's key for the entry, listed last only when a module with render imports or a component file is bundled into it; every render walk starts there too. */
 export const ENTRY_KEY = "entry"
-export const MODULE_PRELOAD_ERROR = "build:client:config set modulePreload; Hamur preloads client chunks itself."
-
 export interface Edit {
   start: number
   end: number

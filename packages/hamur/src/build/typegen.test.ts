@@ -1139,3 +1139,25 @@ test("the app project maps the folder keys of package.json imports, so a layer's
   await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
   expect(await tsc(app, "tsconfig.app.json")).toEqual({ code: 0, errors: [] })
 })
+
+test("the server and shared projects map the folder keys of package.json imports, so #shared/<name> without an extension resolves there", async () => {
+  const app = await typegenApp(
+    {
+      "package.json": JSON.stringify({ name: "fixture", type: "module", imports: { "#shared/*": "./shared/*" } }),
+      "shared/format.ts": `export const unit: string = "kg";`,
+      "shared/label.ts": `import { unit } from "#shared/format";\nexport const label: string = \`1 \${unit}\`;`,
+      "server/total.ts": `import { label } from "#shared/label";\nexport const total: string = label;`,
+    },
+    "",
+  )
+  for (const file of ["tsconfig.server.json", "tsconfig.shared.json"]) {
+    const { compilerOptions } = (await Bun.file(join(app.root, ".hamur", file)).json()) as {
+      compilerOptions: { paths: Record<string, string[]> }
+    }
+    expect([file, compilerOptions.paths["#shared/*"]]).toEqual([file, ["../shared/*"]])
+  }
+  await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
+  await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
+  expect(await tsc(app, "tsconfig.server.json")).toEqual({ code: 0, errors: [] })
+  expect(await tsc(app, "tsconfig.shared.json")).toEqual({ code: 0, errors: [] })
+})

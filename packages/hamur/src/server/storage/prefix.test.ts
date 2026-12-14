@@ -99,21 +99,25 @@ test("a view of a view nests the prefixes", async () => {
 
 test("a key cannot leave the view and an empty key is refused", async () => {
   const { view } = setup()
-  await expect(view.getItem("../v:1")).rejects.toThrow('Invalid storage key "../v:1"')
-  await expect(view.setItem("", 1)).rejects.toThrow("A storage key must not be empty")
-  await expect(view.getKeys("..")).rejects.toThrow('Invalid storage key ".."')
-  await expect(view.setItem("a$", 1)).rejects.toThrow('Storage key "a$" ends in "$", which marks metadata')
-  await expect(view.clear("a$")).rejects.toThrow('Storage prefix "a$" ends in "$", which marks metadata')
+  await expect(view.getItem("../v:1")).rejects.toThrow('HAMUR_E2208 Invalid storage key "../v:1"')
+  await expect(view.setItem("", 1)).rejects.toThrow("HAMUR_E2209 A storage key must not be empty")
+  await expect(view.getKeys("..")).rejects.toThrow('HAMUR_E2208 Invalid storage key ".."')
+  await expect(view.setItem("a$", 1)).rejects.toThrow('HAMUR_E2210 Storage key "a$" ends in "$", which marks metadata')
+  await expect(view.clear("a$")).rejects.toThrow('HAMUR_E2211 Storage prefix "a$" ends in "$", which marks metadata')
 })
 
 test("a prefix that is empty after normalization or ends in $ is refused", () => {
   const parent = createStorage(memoryDriver())
-  expect(() => prefixStorage(parent, "")).toThrow('prefixStorage prefix "" is empty after normalization')
-  expect(() => prefixStorage(parent, "::/")).toThrow('prefixStorage prefix "::/" is empty after normalization')
-  expect(() => prefixStorage(parent, "users$")).toThrow(
-    'prefixStorage prefix "users$" ends in "$", which marks metadata',
+  expect(() => prefixStorage(parent, "")).toThrow('HAMUR_E2212 prefixStorage prefix "" is empty after normalization')
+  expect(() => prefixStorage(parent, "::/")).toThrow(
+    'HAMUR_E2212 prefixStorage prefix "::/" is empty after normalization',
   )
-  expect(() => prefixStorage(parent, "a:b$")).toThrow('prefixStorage prefix "a:b$" ends in "$", which marks metadata')
+  expect(() => prefixStorage(parent, "users$")).toThrow(
+    'HAMUR_E2213 prefixStorage prefix "users$" ends in "$", which marks metadata',
+  )
+  expect(() => prefixStorage(parent, "a:b$")).toThrow(
+    'HAMUR_E2213 prefixStorage prefix "a:b$" ends in "$", which marks metadata',
+  )
 })
 
 test("a prefix with separators is normalized", async () => {

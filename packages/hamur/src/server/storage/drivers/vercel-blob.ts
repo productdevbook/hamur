@@ -1,3 +1,7 @@
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
+import { HAMUR_E2192 } from "../../../shared/diagnostics/server/HAMUR_E2192.ts"
+import { HAMUR_E2193 } from "../../../shared/diagnostics/server/HAMUR_E2193.ts"
 import { HEADER_MAX, unwrap, wrap, wrappedMeta } from "../envelope.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"
@@ -31,10 +35,12 @@ function tokenFrom(connection: VercelBlobConnection): { token: string; storeId: 
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}
   const token = connection.token ?? env.BLOB_READ_WRITE_TOKEN
   if (!token)
-    throw new Error("The vercel-blob storage driver needs BLOB_READ_WRITE_TOKEN in the environment (runs on Vercel)")
+    throw new DiagnosticError(HAMUR_E2172, {
+      driver: "vercel-blob",
+      option: "BLOB_READ_WRITE_TOKEN in the environment (runs on Vercel)",
+    })
   const storeId = /^vercel_blob_rw_([A-Za-z0-9]+)_/.exec(token)?.[1]
-  if (!storeId)
-    throw new Error("BLOB_READ_WRITE_TOKEN is not a Vercel Blob read-write token (vercel_blob_rw_<store>_<secret>)")
+  if (!storeId) throw new DiagnosticError(HAMUR_E2192, {})
   return { token, storeId }
 }
 
@@ -56,9 +62,7 @@ export function vercelBlobDriver(
   connection: VercelBlobConnection = {},
 ): StorageDriver {
   if ((options as { access?: unknown }).access !== undefined) {
-    throw new TypeError(
-      'The vercel-blob storage driver has no "access" option: it stores private blobs only, since a public blob is served from a CDN cache that cannot be bypassed and a read could miss the last write. Use @hamur/blob for public files',
-    )
+    throw new DiagnosticError(HAMUR_E2193, {})
   }
   const { base = "" } = options
   const api = connection.api ?? API

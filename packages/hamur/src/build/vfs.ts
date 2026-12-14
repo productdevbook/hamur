@@ -1,3 +1,4 @@
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import type { BunPlugin } from "bun"
 import { basename, dirname, join, sep } from "node:path"
 import { importHook, withImportHooks } from "./import-hooks.ts"
@@ -229,7 +230,7 @@ export function createVfs(options: VfsOptions): Vfs {
 
   function assertId(id: string): void {
     if (!id.startsWith(PREFIX) || id.length === PREFIX.length) {
-      throw new Error(`Virtual module ids start with "${PREFIX}": got "${id}"`)
+      throw new DiagnosticError("HAMUR_E1443", diagnostic("HAMUR_E1443", { prefix: PREFIX, id }))
     }
     if (
       id
@@ -237,7 +238,7 @@ export function createVfs(options: VfsOptions): Vfs {
         .split("/")
         .some((segment) => segment === "" || segment === "." || segment === "..")
     )
-      throw new Error(`A virtual module id has no empty, "." or ".." segment: got "${id}"`)
+      throw new DiagnosticError("HAMUR_E1444", diagnostic("HAMUR_E1444", { id }))
   }
 
   const vfs: Vfs = {
