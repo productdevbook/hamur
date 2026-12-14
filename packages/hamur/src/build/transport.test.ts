@@ -53,6 +53,14 @@ test("the app's and the layers' transport files merge by key into #hamur/transpo
   )
 })
 
+test("without a transport file #hamur/transport is empty in a build and resets the table in hamur dev", async () => {
+  const { app: created, hamur } = await app({})
+  expect(await hamur.vfs.source("#hamur/transport", "client")).toBe("export {};\n")
+  expect(await hamur.vfs.source("#hamur/transport", "server")).toBe("export {};\n")
+  const dev = await createContext({ rootDir: created.root, dev: true })
+  expect(await dev.vfs.source("#hamur/transport", "client")).toContain("setTransport([]);")
+})
+
 test("a key in two transport files fails with both files", async () => {
   const { hamur } = await app(
     {
