@@ -1,1 +1,1 @@
-export default { framework: "svelte", experimental: { islands: true } }
+export default { framework: "svelte", islands: true }

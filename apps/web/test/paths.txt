@@ -1565,6 +1565,8 @@
 /errors/HAMUR_W0250
 /errors/HAMUR_W0259
 /errors/HAMUR_W0261
+/errors/HAMUR_W0262
+/errors/HAMUR_W0263
 /errors/HAMUR_W1183
 /errors/HAMUR_W1184
 /errors/HAMUR_W1185

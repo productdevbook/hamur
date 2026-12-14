@@ -1,1 +1,1 @@
-export default { framework: "svelte", experimental: { islands: true, islandLibraries: ["vue"] } }
+export default { framework: "svelte", islands: true, experimental: { islandLibraries: ["vue"] } }

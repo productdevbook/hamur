@@ -271,7 +271,7 @@ export interface HamurContext {
   clientComponents?: ComponentEntry[]
   /** `app/server-islands/**`, the components `/_hamur/islands/<Name>` renders. */
   serverIslands?: ComponentEntry[]
-  /** `app/islands/**` of the app and its layers: the framework's own under `experimental.islands` with an adapter `islandEntry`, and each library folder's. */
+  /** `app/islands/**` of the app and its layers: the framework's own under `islands` with an adapter `islandEntry`, and each library folder's. */
   islands?: IslandEntry[]
   /** The adapters of `experimental.islandLibraries`, in the order listed. */
   islandLibraries?: Adapter[]
@@ -437,7 +437,7 @@ function scanServerIslandFiles(options: ResolvedConfig, adapter: Adapter): Promi
     islandsDir: join(options.srcDir, "server-islands"),
     extensions: adapter.extensions,
     rootDir: options.rootDir,
-    enabled: !!options.experimental.islands,
+    enabled: !!options.islands,
     ignore: ignoreOf(options),
   })
 }

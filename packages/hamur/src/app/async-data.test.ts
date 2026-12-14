@@ -688,7 +688,7 @@ describe("pick", () => {
   })
 })
 
-describe("experimental.offlineRetry", () => {
+describe("app.offlineRetry", () => {
   test("a run whose $fetch failed with a network error waits for online and resumes; other errors and the server fail at once", async () => {
     setOfflineRetry(offlineRetry)
     try {

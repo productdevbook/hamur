@@ -1,1 +1,1 @@
-export default { framework: "preact", experimental: { islands: true } }
+export default { framework: "preact", islands: true }
