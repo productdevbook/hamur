@@ -1,4 +1,33 @@
 import type { DiagnosticRow } from "./row.ts"
+import { HAMUR_E5386 } from "./content/HAMUR_E5386.ts"
+import { HAMUR_E5385 } from "./content/HAMUR_E5385.ts"
+import { HAMUR_E5384 } from "./content/HAMUR_E5384.ts"
+import { HAMUR_E5383 } from "./content/HAMUR_E5383.ts"
+import { HAMUR_E5382 } from "./content/HAMUR_E5382.ts"
+import { HAMUR_E5381 } from "./content/HAMUR_E5381.ts"
+import { HAMUR_E5380 } from "./content/HAMUR_E5380.ts"
+import { HAMUR_E5379 } from "./content/HAMUR_E5379.ts"
+import { HAMUR_E5378 } from "./content/HAMUR_E5378.ts"
+import { HAMUR_E5377 } from "./content/HAMUR_E5377.ts"
+import { HAMUR_E5376 } from "./content/HAMUR_E5376.ts"
+import { HAMUR_E5375 } from "./content/HAMUR_E5375.ts"
+import { HAMUR_E5374 } from "./content/HAMUR_E5374.ts"
+
+export {
+  HAMUR_E5374,
+  HAMUR_E5375,
+  HAMUR_E5376,
+  HAMUR_E5377,
+  HAMUR_E5378,
+  HAMUR_E5379,
+  HAMUR_E5380,
+  HAMUR_E5381,
+  HAMUR_E5382,
+  HAMUR_E5383,
+  HAMUR_E5384,
+  HAMUR_E5385,
+  HAMUR_E5386,
+}
 
 export const DIAGNOSTICS = {
   HAMUR_E5301: {
@@ -452,5 +481,85 @@ export const DIAGNOSTICS = {
     message: "content: cannot fetch {shown} (the archive is larger than {maxBytes} bytes)",
     cause: "The repository archive that the server answered is larger than the download limit.",
     fix: "Use a smaller repository, or a subfolder of it.",
+  },
+  HAMUR_E5374: {
+    title: "useContentPage is called for a data collection",
+    message: HAMUR_E5374,
+    cause: "`useContentPage` reads the page of a path, and a data collection has entries without paths.",
+    fix: "Call it with a page collection.",
+  },
+  HAMUR_E5375: {
+    title: "ContentRenderer has no value",
+    message: HAMUR_E5375,
+    cause: "`ContentRenderer` is rendered without a `value` in dev.",
+    fix: "Pass the entry, or its body, as `value`.",
+  },
+  HAMUR_E5376: {
+    title: "A search collection is not in content.search.collections",
+    message: HAMUR_E5376,
+    cause:
+      "`useSearchCollection` or `searchCollection` names a collection that `content.search.collections` does not list.",
+    fix: "Add the collection to `content.search.collections`.",
+  },
+  HAMUR_E5377: {
+    title: "renderEntry is called with an entry of a data collection",
+    message: HAMUR_E5377,
+    cause: "`renderEntry` renders a Markdown body, and an entry of a data collection has none.",
+    fix: "Pass an entry of a page collection.",
+  },
+  HAMUR_E5378: {
+    title: "A live collection filter is not plain JSON",
+    message: HAMUR_E5378,
+    cause: "The filter of a live collection query holds a value that is not JSON, or refers to itself.",
+    fix: "Pass strings, finite numbers, booleans, null, arrays and plain objects.",
+  },
+  HAMUR_E5379: {
+    title: "A name is not a live collection",
+    message: HAMUR_E5379,
+    cause: "A live query names a collection that `content.config.ts` does not define as a live collection.",
+    fix: "Use the name of a live collection of `content.config.ts`.",
+  },
+  HAMUR_E5380: {
+    title: "refreshContent collections is not a list of names",
+    message: HAMUR_E5380,
+    cause: "`refreshContent` got `collections` that is not an array of strings.",
+    fix: "Pass an array of collection names.",
+  },
+  HAMUR_E5381: {
+    title: "refreshContent names an unknown collection",
+    message: HAMUR_E5381,
+    cause: "`refreshContent` names a collection that `content.config.ts` does not define.",
+    fix: "Use the name of a collection of `content.config.ts`.",
+  },
+  HAMUR_E5382: {
+    title: "useContentPage runs without @hamur/content",
+    message: HAMUR_E5382,
+    cause: "`useContentPage` is called and `@hamur/content` is not in `modules`.",
+    fix: "Add `@hamur/content` to `modules`.",
+  },
+  HAMUR_E5383: {
+    title: "The refresh request body is not valid",
+    message: HAMUR_E5383,
+    cause: "A request to the refresh route has a body that is not JSON of that shape.",
+    fix: "Send JSON with an optional array of collection names.",
+  },
+  HAMUR_E5384: {
+    title: "A search query is not a string",
+    message: HAMUR_E5384,
+    cause: "`search` got a query that is not a string.",
+    fix: "Pass a string.",
+  },
+  HAMUR_E5385: {
+    title: "A search limit is not a non-negative integer",
+    message: HAMUR_E5385,
+    cause: "`search` got a `limit` that is not a non-negative integer.",
+    fix: "Pass a non-negative integer.",
+  },
+  HAMUR_E5386: {
+    title: "A fromComponent schema is asked to validate at run time",
+    message: HAMUR_E5386,
+    cause:
+      "A schema made by `fromComponent` is validated at run time, and it is read only at build through `content.config.ts`.",
+    fix: "Use the schema only in `content.config.ts`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

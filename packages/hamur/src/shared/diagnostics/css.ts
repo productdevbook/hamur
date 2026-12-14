@@ -74,4 +74,10 @@ export const DIAGNOSTICS = {
     cause: "A PostCSS plugin does what Bun's CSS bundler already does, such as autoprefixing.",
     fix: "Remove the plugin.",
   },
+  HAMUR_E5413: {
+    title: "A style block has a language the module does not compile",
+    message: '@hamur/css compiles scss, sass, less, styl and stylus style blocks (got lang "{lang}")',
+    cause: 'A `<style lang="…">` block names a language other than `scss`, `sass`, `less`, `styl` or `stylus`.',
+    fix: "Use one of those languages, or plain CSS.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

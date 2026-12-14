@@ -22,6 +22,7 @@ import {
   type MiddlewareRef,
   type ServerExport,
   type ServerRoot,
+  pathFile,
 } from "./door.ts"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import {
@@ -302,17 +303,6 @@ export function doorTable(hamur: HamurContext): DoorTable {
 const withChain = (row: ServerFunctionExport, chains: DoorTable["chains"]): ServerFunctionExport => {
   const chain = chains.get(row.id)
   return chain ? { ...row, chain } : row
-}
-
-const RESOLVE_EXTENSIONS = [".tsx", ".jsx", ".mts", ".ts", ".mjs", ".js", ".cts", ".cjs", ".json"]
-
-/** Bun's resolver keeps the entries it listed, so a file created later is missed; a relative path is looked up here, in Bun's order. */
-function pathFile(base: string): string | undefined {
-  return [
-    base,
-    ...RESOLVE_EXTENSIONS.map((extension) => `${base}${extension}`),
-    ...RESOLVE_EXTENSIONS.map((extension) => join(base, `index${extension}`)),
-  ].find(isFile)
 }
 
 /** A virtual module has no directory, so `#hamur/server-root` names each import by the file its door resolves. */

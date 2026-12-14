@@ -15,6 +15,11 @@ test("a prefix that is not installed throws, naming the prefix and where it look
   )
 })
 
+test("a collection that is not installed throws HAMUR_E5909", () => {
+  expect(() => loadIconCollections(["lucide"])).toThrow(expect.objectContaining({ code: "HAMUR_E5909" }))
+})
+
 test("a name that is no collection prefix throws before any file is read", () => {
   expect(() => loadIconCollections(["../mdi"])).toThrow('loadIconCollections: "../mdi" is not a collection prefix')
+  expect(() => loadIconCollections(["../mdi"])).toThrow(expect.objectContaining({ code: "HAMUR_E5908" }))
 })

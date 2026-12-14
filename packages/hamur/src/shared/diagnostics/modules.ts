@@ -14,6 +14,7 @@ import { DIAGNOSTICS as ogImage } from "./og-image.ts"
 import { DIAGNOSTICS as pwa } from "./pwa.ts"
 import { DIAGNOSTICS as scripts } from "./scripts.ts"
 import { DIAGNOSTICS as seo } from "./seo.ts"
+import { DIAGNOSTICS as testUtils } from "./test-utils.ts"
 import { DIAGNOSTICS as viteCompat } from "./vite-compat.ts"
 import { DIAGNOSTICS as mail } from "./mail.ts"
 import { DIAGNOSTICS as notifications } from "./notifications.ts"
@@ -35,6 +36,7 @@ export const MODULES = /* @__PURE__ */ join(
   pwa,
   scripts,
   seo,
+  testUtils,
   viteCompat,
   mail,
   notifications,
