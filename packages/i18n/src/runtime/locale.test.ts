@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import type { AppContext } from "hamur/app"
 import { localizeRoutes } from "../build/routes.ts"
 import { resolveOptions } from "../options.ts"
-import { createI18nRuntime, domainRoute, forApp, missingCopyOf } from "./locale.ts"
+import { configOf, createI18nRuntime, domainRoute, forApp, missingCopyOf } from "./locale.ts"
 import { messageStore } from "./messages.ts"
 
 const options = resolveOptions({
@@ -44,6 +44,7 @@ test("localePath gives the same page in another locale", () => {
     "/fr/a-propos?a=1&a=2#top",
   )
   expect(() => i18n.localePath({ name: "x" }, "fr")).toThrow('i18n: no route named "x"')
+  expect(() => i18n.localePath({ name: "x" }, "fr")).toThrow(expect.objectContaining({ code: "HAMUR_E5845" }))
 })
 
 test("switchLocalePath uses the route name, else replaces the prefix of the path", () => {
@@ -165,6 +166,16 @@ test("under a prefix strategy locale follows the route and setLocale navigates t
   await runtime.setLocale("fr")
   expect(went).toEqual(["/fr/about"])
   await expect(runtime.setLocale("de" as never)).rejects.toThrow('i18n: "de" is not in i18n.locales')
+  await expect(runtime.setLocale("de" as never)).rejects.toMatchObject({ code: "HAMUR_E5842" })
+})
+
+test("setLocale under a prefix strategy without a navigator throws HAMUR_E5847", async () => {
+  const runtime = forApp(runtimeFor("prefix_and_default"), appContext(), false, { path: "/fr/about" })
+  await expect(runtime.setLocale("fr")).rejects.toMatchObject({ code: "HAMUR_E5847" })
+})
+
+test("a value that is no i18n runtime throws HAMUR_E5843", () => {
+  expect(() => configOf({} as never)).toThrow(expect.objectContaining({ code: "HAMUR_E5843" }))
 })
 
 test("under no_prefix the client starts from the payload's locale; setLocale writes the cookie, loads the chunk and refreshes once", async () => {
@@ -324,6 +335,9 @@ test("absoluteLocalePath without a code reads the current locale", () => {
   const runtime = forApp(i18n, app, false, { path: "/fr/a-propos" })
   expect(runtime.absoluteLocalePath("/about")).toBe("https://example.com/fr/a-propos")
   expect(() => runtime.absoluteLocalePath("/about", "de" as never)).toThrow('i18n: "de" is not in i18n.locales')
+  expect(() => runtime.absoluteLocalePath("/about", "de" as never)).toThrow(
+    expect.objectContaining({ code: "HAMUR_E5842" }),
+  )
 })
 
 test("with locales[].domain each locale answers on its own origin, over site.url", () => {
@@ -346,6 +360,8 @@ test("with neither site.url nor a domain both helpers throw their own name", () 
   )
   expect(() => runtime.allLocalePaths("/about")).toThrow("i18n: allLocalePaths needs site.url or locales[].domain")
   expect(() => i18n.absoluteLocalePath("/about", "fr")).toThrow("i18n: absoluteLocalePath needs the app's i18n")
+  expect(() => i18n.absoluteLocalePath("/about", "fr")).toThrow(expect.objectContaining({ code: "HAMUR_E5844" }))
+  expect(() => runtime.allLocalePaths("/about")).toThrow(expect.objectContaining({ code: "HAMUR_E5846" }))
 })
 
 test("allLocalePaths lists every locale's copy of a page and leaves a missing copy out", () => {

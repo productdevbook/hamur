@@ -107,7 +107,7 @@ export async function setupPlatform(options: ImageBuildOptions, hamur: HamurCont
       hamur.options.rootDir,
     )
     for (const file of used.dynamic)
-      useLogger("image").warn(diagnostic("HAMUR_W6010", diagnostic("HAMUR_W6010", { file })))
+      useLogger("image").warn(diagnostic("HAMUR_W6024", diagnostic("HAMUR_W6024", { file })))
     config.images = mergeImages(config.images, vercelImages(options, used.qualities))
   } else config.images = mergeImages(config.images, netlifyImages(options))
   hamur.hooks.hook("prerender:done", async () => {

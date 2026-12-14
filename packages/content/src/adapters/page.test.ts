@@ -19,6 +19,13 @@ test("the async data key is content:<collection>:<path>", () => {
 test("useContentPage on a data collection throws before any query", () => {
   expect(() => checkPageCollection("authors")).toThrow('useContentPage("authors"): a data collection has no paths')
   expect(() => checkPageCollection("docs")).not.toThrow()
+  expect(() => checkPageCollection("authors")).toThrow(expect.objectContaining({ code: "HAMUR_E5374" }))
+})
+
+test("pageSource throws HAMUR_E5382 until a source is set", async () => {
+  // @ts-expect-error a query string gives the module a fresh state, which TypeScript cannot resolve
+  const fresh = await import("../runtime/page-source.ts?unset")
+  expect(() => fresh.pageSource()).toThrow(expect.objectContaining({ code: "HAMUR_E5382" }))
 })
 
 test("the head gets seo, with title and description from the entry where seo has none", () => {

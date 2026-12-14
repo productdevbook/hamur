@@ -45,7 +45,7 @@ test(
       `{ quality: 60 }`,
     )
     expect(images.qualities).toEqual([55, 60, 75, 90])
-    expect(lines.filter((line) => line.includes("HAMUR_W6010"))).toEqual([])
+    expect(lines.filter((line) => line.includes("HAMUR_W6024"))).toEqual([])
   },
   TIMEOUT,
 )
@@ -58,7 +58,7 @@ test(
     })
     expect(images.qualities).toEqual([75])
     expect(lines).toContain(
-      `[image] ${diagnostic("HAMUR_W6010", diagnostic("HAMUR_W6010", { file: "app/components/Hero.tsx" }))}`,
+      `[image] ${diagnostic("HAMUR_W6024", diagnostic("HAMUR_W6024", { file: "app/components/Hero.tsx" }))}`,
     )
   },
   TIMEOUT,

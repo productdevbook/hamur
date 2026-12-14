@@ -42,10 +42,14 @@ test("a relative or non-http url throws", () => {
   expect(() => shareLinks({ url: "mailto:a@b.c", title })).toThrow(
     'shareLinks: url must be absolute (got "mailto:a@b.c")',
   )
+  expect(() => shareLinks({ url: "/a", title })).toThrow(expect.objectContaining({ code: "HAMUR_E6416" }))
 })
 
 test("a mastodon value that is not a host name throws", () => {
   expect(() => shareLinks({ url, title, mastodon: "https://x" })).toThrow(
     'shareLinks: mastodon must be a host name such as "mastodon.social" (got "https://x")',
+  )
+  expect(() => shareLinks({ url, title, mastodon: "https://x" })).toThrow(
+    expect.objectContaining({ code: "HAMUR_E6417" }),
   )
 })

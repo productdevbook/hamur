@@ -3,6 +3,8 @@ import { fallbackChain, type Fallback } from "./chain.ts"
 import { createFormatters, type FormatterTexts, type Formatters } from "./format.ts"
 import type { Catalog, Message, MessageStore } from "./messages.ts"
 import { renderRich, richText } from "./rich.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E5850 } from "hamur/diagnostics/i18n/HAMUR_E5850"
 
 export interface TranslatorSettings {
   defaultLocale: LocaleInfo
@@ -44,7 +46,7 @@ export function createTranslators(settings: TranslatorSettings): (locale: Locale
   }
 
   return (locale, scope) => {
-    if (!store.get(locale.code)) throw new Error(`i18n: locale "${locale.code}" is not loaded`)
+    if (!store.get(locale.code)) throw new DiagnosticError(HAMUR_E5850, { code: locale.code })
     let set = scope ? scoped.get(scope.owner) : shared
     if (!set) scoped.set(scope!.owner, (set = { formatters: new Map(), translators: new Map() }))
     const { formatters, translators } = set
