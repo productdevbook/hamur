@@ -147,7 +147,7 @@ export interface AdapterBuildContext {
   excluded?: string[]
   /** `experimental.svelteAsync`: the svelte adapter compiles with Svelte's `experimental.async`, the framework's files or `app/islands/svelte/`. */
   svelteAsync?: boolean
-  /** `experimental.reactCompiler`: the react adapter runs Bun's React Compiler in a production build. */
+  /** `experimental.reactCompiler`: the react adapter runs Bun's React Compiler in a build and under `hamur dev`. */
   reactCompiler?: boolean
   /** `react`: set in an app of the react adapter; `strictMode` is `false` in a build whatever the config says. */
   react?: { strictMode: boolean; identifierPrefix?: string }
