@@ -1,4 +1,4 @@
-import { followHotUpdates } from "./hot-updates.ts"
+import { followHotUpdates, skipUnchangedModules } from "./hot-updates.ts"
 
 /** How long a page waits for Bun's update after it was told its bundle is stale: the update and the answer come on two sockets. */
 export const STALE_GRACE_MS = 2000
@@ -24,6 +24,7 @@ export function checkClientBundle(socket: WebSocket): void {
   const script = [...document.scripts].find(({ src }) => src.includes("/_bun/client/"))?.src
   if (!script) return
   let updated = false
+  skipUnchangedModules(fetch(script).then((response) => (response.ok ? response.text() : "")))
   // Not in the client entry: Bun disposes a module that accepts itself twice, which throws when it has an `on` handler.
   const hot = followHotUpdates()
   if (import.meta.hot) import.meta.hot.on("bun:beforeUpdate", () => void (updated ||= !hot.idle()))
