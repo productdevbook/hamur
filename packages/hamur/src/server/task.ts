@@ -1,3 +1,11 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2408 } from "../shared/diagnostics/server/HAMUR_E2408.ts"
+import { HAMUR_E2409 } from "../shared/diagnostics/server/HAMUR_E2409.ts"
+import { HAMUR_E2410 } from "../shared/diagnostics/server/HAMUR_E2410.ts"
+import { HAMUR_E2411 } from "../shared/diagnostics/server/HAMUR_E2411.ts"
+import { HAMUR_E2412 } from "../shared/diagnostics/server/HAMUR_E2412.ts"
+import { HAMUR_E2413 } from "../shared/diagnostics/server/HAMUR_E2413.ts"
+import { HAMUR_E2414 } from "../shared/diagnostics/server/HAMUR_E2414.ts"
 import { createError, isHamurError } from "../app/error.ts"
 import type { Hooks } from "../hooks/index.ts"
 import type { Logger } from "../log/index.ts"
@@ -63,10 +71,10 @@ export function defineTask<P = undefined, R = unknown, In = P>(task: {
 }): Task<In, Awaited<R>> {
   for (const key of Object.keys(task)) {
     if (!KEYS.includes(key))
-      throw new TypeError(`defineTask has no ${JSON.stringify(key)}; it takes ${KEYS.join(", ")}`)
+      throw new DiagnosticError(HAMUR_E2408, { call: "defineTask", key: JSON.stringify(key), keys: KEYS.join(", ") })
   }
   if (task.input !== undefined && typeof task.input?.["~standard"]?.validate !== "function")
-    throw new TypeError("input must be a Standard Schema")
+    throw new DiagnosticError(HAMUR_E2409, { subject: "input", or: "" })
   return task as unknown as Task<In, Awaited<R>>
 }
 
@@ -586,16 +594,12 @@ async function workersEnv(): Promise<Record<string, unknown>> {
 
 function checkSize(message: QueueMessage): void {
   const size = new TextEncoder().encode(JSON.stringify(message)).byteLength
-  if (size > MESSAGE_LIMIT)
-    throw new Error(`enqueue payload is ${Math.ceil(size / 1024)} KB; Cloudflare Queues take 128 KB`)
+  if (size > MESSAGE_LIMIT) throw new DiagnosticError(HAMUR_E2410, { kb: Math.ceil(size / 1024) })
 }
 
 async function send(binding: string, message: QueueMessage, delay: number): Promise<void> {
   const queue = (await workersEnv())[binding] as QueueBinding | undefined
-  if (typeof queue?.send !== "function")
-    throw new Error(
-      `enqueue needs the queue binding ${JSON.stringify(binding)} (tasks.queue.binding), which is not in the worker's env`,
-    )
+  if (typeof queue?.send !== "function") throw new DiagnosticError(HAMUR_E2411, { binding: JSON.stringify(binding) })
   await queue.send(message, { contentType: "json", delaySeconds: delay })
 }
 
@@ -610,9 +614,9 @@ export function setQueueSender(send: QueueSender | undefined): void {
 
 /** Why `delay` cannot be kept in process here, or `undefined` where a timer is kept. */
 function delayRefusal(runtime: string): string | undefined {
-  if (table.prerender) return "enqueue delay is refused during the prerender: the build ends before the run would start"
+  if (table.prerender) return "is refused during the prerender: the build ends before the run would start"
   if (!FUNCTION_PRESETS.has(runtime)) return undefined
-  return `enqueue delay needs a queue on the ${runtime} preset: a function stops after its answer${QUEUE_PRESETS.has(runtime) ? "; set tasks.queue" : ""}`
+  return `needs a queue on the ${runtime} preset: a function stops after its answer${QUEUE_PRESETS.has(runtime) ? "; set tasks.queue" : ""}`
 }
 
 /** The platform's `waitUntil` of the request or of the task run this call is in; none on bun and node. */
@@ -635,9 +639,10 @@ export function prepareEnqueue<N extends TaskName>(
 ): () => Promise<void> {
   const delay = options.delay ?? 0
   if (!(typeof delay === "number" && Number.isInteger(delay) && delay >= 0 && delay <= MAX_DELAY)) {
-    throw new RangeError(
-      `enqueue delay must be a whole number of seconds from 0 to ${MAX_DELAY} (got ${typeof delay === "number" ? delay : JSON.stringify(delay)})`,
-    )
+    throw new DiagnosticError(HAMUR_E2412, {
+      max: MAX_DELAY,
+      got: typeof delay === "number" ? delay : JSON.stringify(delay),
+    })
   }
   if (!table.tasks.has(name)) throw notFound(name)
   const text = stringify(payload, "payload")
@@ -651,7 +656,7 @@ export function prepareEnqueue<N extends TaskName>(
   const sender = table.prerender ? undefined : queueSender
   if (sender) return () => sender(message, delay)
   const refusal = delay > 0 ? delayRefusal(runtime) : undefined
-  if (refusal) throw new Error(refusal)
+  if (refusal) throw new DiagnosticError(HAMUR_E2413, { problem: refusal })
   return async () => runInProcess(name, text, delay)
 }
 
@@ -659,9 +664,9 @@ function runInProcess(name: string, text: string, delay: number): void {
   const { runtime } = table
   const waitUntil = platformWaitUntil()
   if (!waitUntil && !table.prerender && drain.signal.aborted) {
-    const message = `enqueue(${JSON.stringify(name)}) was refused: the server is shutting down (enqueue is not durable on the ${runtime} preset)`
-    useLogger().child({ name: "hamur" }).warn(message)
-    throw new Error(message)
+    const refused = new DiagnosticError(HAMUR_E2414, { name: JSON.stringify(name), runtime })
+    useLogger().child({ name: "hamur" }).warn(refused.message)
+    throw refused
   }
   const runOptions: TaskRunOptions = { trigger: "enqueue", ...(waitUntil ? { waitUntil } : {}) }
   const id = crypto.randomUUID()

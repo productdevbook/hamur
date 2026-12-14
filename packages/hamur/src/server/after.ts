@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2394 } from "../shared/diagnostics/server/HAMUR_E2394.ts"
 import { currentRequestContext, requestStore, type RequestStore } from "./context.ts"
 import { eventInternals, reportError, type HamurEvent } from "./event.ts"
 import { keepIdentity } from "./identity.ts"
@@ -95,7 +97,7 @@ async function drained(state: AfterState): Promise<void> {
 
 /** Runs `fn` once the answer's body is fully sent, after the request's earlier after tasks; at once when it already was. */
 export function after(event: HamurEvent, fn: () => unknown): void {
-  if (typeof fn !== "function") throw new TypeError("after takes a function")
+  if (typeof fn !== "function") throw new DiagnosticError(HAMUR_E2394, { call: "after", verb: "takes" })
   const state = stateOf(event)
   const task = keepIdentity(fn)
   if (state.ended) return keep(event, run(state, event, task))
@@ -105,7 +107,7 @@ export function after(event: HamurEvent, fn: () => unknown): void {
 
 /** Runs `fn` once when the request ends: after the last chunk with no argument, or with the reason when the client left first. */
 export function onDispose(event: HamurEvent, fn: (reason?: unknown) => unknown): void {
-  if (typeof fn !== "function") throw new TypeError("onDispose takes a function")
+  if (typeof fn !== "function") throw new DiagnosticError(HAMUR_E2394, { call: "onDispose", verb: "takes" })
   const state = stateOf(event)
   const disposer = keepIdentity(fn)
   if (state.ended) return dispose(state, event, disposer)

@@ -1,7 +1,7 @@
 import { createError, type HamurError } from "../app/error.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E0224 } from "../shared/diagnostics/config/HAMUR_E0224.ts"
 import { HAMUR_E0226 } from "../shared/diagnostics/config/HAMUR_E0226.ts"
-import { fill } from "../shared/diagnostics/row.ts"
 import { getCookie, setCookie } from "./cookie.ts"
 import { sealFor, unsealFor } from "./crypto/seal.ts"
 import { timingSafeEqual } from "./crypto/timing-safe-equal.ts"
@@ -100,16 +100,14 @@ export function downProblem(payload: MaintenancePayload): DownProblem | undefine
   return undefined
 }
 
-const downText = (problem: DownProblem): string =>
-  "secret" in problem
-    ? fill(HAMUR_E0224.code, HAMUR_E0224.message, {})
-    : fill(HAMUR_E0226.code, HAMUR_E0226.message, problem)
+const downError = (problem: DownProblem): DiagnosticError =>
+  "secret" in problem ? new DiagnosticError(HAMUR_E0224, {}) : new DiagnosticError(HAMUR_E0226, problem)
 
 export const down = defineTask<MaintenancePayload | undefined>({
   async run(payload) {
     const given = payload ?? {}
     const problem = downProblem(given)
-    if (problem) throw new TypeError(downText(problem))
+    if (problem) throw downError(problem)
     const state: MaintenanceState = {
       since: new Date().toISOString(),
       ...(given.secret === undefined ? {} : { secretHash: await sha256Hex(given.secret) }),

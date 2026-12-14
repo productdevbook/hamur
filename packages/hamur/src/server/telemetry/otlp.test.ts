@@ -257,7 +257,9 @@ test("a timeout drops without a retry", async () => {
   const made = collector()
   made.answers.push(() => new Promise<Response>(() => {}))
   const { exporter: otlp } = exporter({ endpoint: made.url, timeout: 50 })
-  await expect(otlp!.export(spans(1), RESOURCE)).rejects.toThrow("OTLP export dropped 1 spans: timed out after 50 ms")
+  await expect(otlp!.export(spans(1), RESOURCE)).rejects.toThrow(
+    diagnostic("HAMUR_E2421", "OTLP export dropped 1 spans: timed out after 50 ms"),
+  )
   expect(made.requests).toHaveLength(1)
 })
 
@@ -319,7 +321,7 @@ test("the error of a drop carries no endpoint", async () => {
   made.answers.push(() => new Response("no", { status: 400 }))
   const { exporter: otlp } = exporter({ endpoint: `${made.url}/secret-path?token=abc` })
   const error = await otlp!.export(spans(1), RESOURCE).catch((e: Error) => e)
-  expect((error as Error).message).toBe("OTLP export dropped 1 spans: HTTP 400")
+  expect((error as Error).message).toBe(diagnostic("HAMUR_E2421", "OTLP export dropped 1 spans: HTTP 400"))
 })
 
 test("the resource", () => {
@@ -409,7 +411,7 @@ describe("retry on the fake clock", () => {
       await flush()
       expect(calls).toHaveLength(1)
       jest.advanceTimersByTime(1)
-      expect(await result).toBe(`OTLP export dropped 1 spans: HTTP ${status}`)
+      expect(await result).toBe(diagnostic("HAMUR_E2421", `OTLP export dropped 1 spans: HTTP ${status}`))
       expect(calls).toHaveLength(2)
       expect(calls[1]).toBe(calls[0])
     })
@@ -440,9 +442,9 @@ describe("retry on the fake clock", () => {
 
   test("a 400 and a 500 are not retried", async () => {
     answers.push(new Response("", { status: 400 }))
-    expect(await start()).toBe("OTLP export dropped 1 spans: HTTP 400")
+    expect(await start()).toBe(diagnostic("HAMUR_E2421", "OTLP export dropped 1 spans: HTTP 400"))
     answers.push(new Response("", { status: 500 }))
-    expect(await start()).toBe("OTLP export dropped 1 spans: HTTP 500")
+    expect(await start()).toBe(diagnostic("HAMUR_E2421", "OTLP export dropped 1 spans: HTTP 500"))
     expect(calls).toHaveLength(2)
   })
 })

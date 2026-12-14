@@ -256,7 +256,7 @@ export default {
     sent.length = 0
     const response = await call(140 * 1024)
     expect(response.status).toBe(500)
-    expect(await response.text()).toMatch(/^enqueue payload is \d+ KB; Cloudflare Queues take 128 KB$/)
+    expect(await response.text()).toMatch(/^HAMUR_E\d+ enqueue payload is \d+ KB; Cloudflare Queues take 128 KB; see /)
     expect(sent).toEqual([])
   })
 })

@@ -1,3 +1,20 @@
+import { HAMUR_E2385 } from "../shared/diagnostics/server/HAMUR_E2385.ts"
+import { HAMUR_E2386 } from "../shared/diagnostics/server/HAMUR_E2386.ts"
+import { HAMUR_E2387 } from "../shared/diagnostics/server/HAMUR_E2387.ts"
+import { HAMUR_E2388 } from "../shared/diagnostics/server/HAMUR_E2388.ts"
+import { HAMUR_E2456 } from "../shared/diagnostics/server/HAMUR_E2456.ts"
+import { HAMUR_E2389 } from "../shared/diagnostics/server/HAMUR_E2389.ts"
+import { HAMUR_E2390 } from "../shared/diagnostics/server/HAMUR_E2390.ts"
+import { HAMUR_E2391 } from "../shared/diagnostics/server/HAMUR_E2391.ts"
+import { HAMUR_E2392 } from "../shared/diagnostics/server/HAMUR_E2392.ts"
+import { HAMUR_E2393 } from "../shared/diagnostics/server/HAMUR_E2393.ts"
+import { HAMUR_E2394 } from "../shared/diagnostics/server/HAMUR_E2394.ts"
+import { HAMUR_E2395 } from "../shared/diagnostics/server/HAMUR_E2395.ts"
+import { HAMUR_E2396 } from "../shared/diagnostics/server/HAMUR_E2396.ts"
+import { HAMUR_E2397 } from "../shared/diagnostics/server/HAMUR_E2397.ts"
+import { HAMUR_E2398 } from "../shared/diagnostics/server/HAMUR_E2398.ts"
+import { HAMUR_E2399 } from "../shared/diagnostics/server/HAMUR_E2399.ts"
+import { HAMUR_E2401 } from "../shared/diagnostics/server/HAMUR_E2401.ts"
 import { createError } from "../app/error.ts"
 import { stringify } from "../shared/serialize.ts"
 import { matchesETag } from "../shared/static.ts"
@@ -39,7 +56,7 @@ import { watchForkReads } from "./static-guard.ts"
 import { getRequestURL } from "./utils.ts"
 import { requestHeaders } from "./static-guard.ts"
 import { inFlight, LiveSet, perOwner } from "./in-flight.ts"
-import { diagnostic } from "../shared/diagnostic-link.ts"
+import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 
 export interface CacheOptions<Args extends unknown[] = unknown[], T = unknown> {
   /** Seconds an entry is fresh; without it the `profile` or `server.cache.defaults.maxAge` gives it. */
@@ -169,9 +186,10 @@ export function withBypassStatus(response: Response, event: HamurEvent): Respons
 function profileOf(name: string): CacheProfile {
   const found = Object.hasOwn(cacheConfig.profiles, name) ? cacheConfig.profiles[name] : undefined
   if (!found)
-    throw new TypeError(
-      `unknown cache profile ${JSON.stringify(name)} (known: ${Object.keys(cacheConfig.profiles).join(", ")})`,
-    )
+    throw new DiagnosticError(HAMUR_E2385, {
+      name: JSON.stringify(name),
+      known: Object.keys(cacheConfig.profiles).join(", "),
+    })
   return found
 }
 
@@ -341,7 +359,7 @@ export function answeredNotModified(event: HamurEvent): boolean {
 
 function seconds(value: unknown, name: string, positive: boolean): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || (positive && value === 0)) {
-    throw new TypeError(`Cache option ${name} must be a ${positive ? "positive" : "non-negative"} number of seconds`)
+    throw new DiagnosticError(HAMUR_E2386, { name, kind: positive ? "positive" : "non-negative" })
   }
   return value
 }
@@ -349,9 +367,10 @@ function seconds(value: unknown, name: string, positive: boolean): number {
 /** A byte cap, a positive safe integer. */
 function entrySize(value: unknown, owner: string): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1) {
-    throw new TypeError(
-      `${owner} maxEntrySize must be a positive integer of bytes (got ${typeof value === "string" ? JSON.stringify(value) : String(value)})`,
-    )
+    throw new DiagnosticError(HAMUR_E2387, {
+      owner,
+      got: typeof value === "string" ? JSON.stringify(value) : String(value),
+    })
   }
   return value
 }
@@ -360,9 +379,7 @@ function entrySize(value: unknown, owner: string): number {
 function resolveTime(value: unknown): number | undefined {
   if (value === undefined) value = 30
   if (typeof value !== "number" || Number.isNaN(value) || value < 0) {
-    throw new TypeError(
-      `maxResolveTime must be a number of seconds, 0 or Infinity (got ${typeof value === "string" ? JSON.stringify(value) : String(value)})`,
-    )
+    throw new DiagnosticError(HAMUR_E2388, { got: typeof value === "string" ? JSON.stringify(value) : String(value) })
   }
   const ms = value * 1000
   return ms > 0 && ms <= 2147483647 ? ms : undefined
@@ -598,7 +615,7 @@ export function notePrerenderCheck(event: HamurEvent, name: string): void {
 /** The answer of `event` (default the request running now) and every cache it is computed for store nothing. */
 export function noStore(event?: HamurEvent): void {
   const target = event ?? requestStore()?.event
-  if (!target) throw new TypeError("noStore() needs an event outside a request")
+  if (!target) throw new DiagnosticError(HAMUR_E2456, { call: "noStore()" })
   const prerendered = callerChain(target).find((at) => isPrerender(at.request))
   if (prerendered)
     throw createError({ status: 500, message: `${appPath(prerendered)} called noStore() and cannot be prerendered` })
@@ -639,7 +656,7 @@ export function cacheLife(event: HamurEvent, profile: string | CacheProfile): vo
   if (typeof profile === "string") named = profileOf(profile)
   else {
     if (typeof profile !== "object" || profile === null)
-      throw new TypeError(`cacheLife profile must be a profile name or { maxAge } (got ${String(profile)})`)
+      throw new DiagnosticError(HAMUR_E2389, { got: String(profile) })
     seconds(profile.maxAge, "maxAge", true)
     if (profile.staleMaxAge !== undefined) seconds(profile.staleMaxAge, "staleMaxAge", false)
     if (profile.clientMaxAge !== undefined) seconds(profile.clientMaxAge, "clientMaxAge", false)
@@ -658,9 +675,7 @@ export function cacheLife(event: HamurEvent, profile: string | CacheProfile): vo
 export async function revalidateTag(tags: string | string[], options?: { mode?: "expire" | "stale" }): Promise<void> {
   const mode = options?.mode ?? "expire"
   if (mode !== "expire" && mode !== "stale")
-    throw new TypeError(
-      `revalidateTag mode must be "expire" or "stale" (got ${typeof mode === "string" ? JSON.stringify(mode) : String(mode)})`,
-    )
+    throw new DiagnosticError(HAMUR_E2390, { got: typeof mode === "string" ? JSON.stringify(mode) : String(mode) })
   const list = [...new Set((Array.isArray(tags) ? tags : [tags]).map((tag) => checkCacheTag(tag, true)))]
   if (!list.length) return
   await revalidateTags(list, mode, ["revalidateTag", [list, mode]])
@@ -786,20 +801,22 @@ const describe = (value: unknown) => (typeof value === "string" ? JSON.stringify
 /** The implicit tag `revalidatePath(path, type)` revalidates, `undefined` when that tag is left out; its `TypeError`s are `revalidatePath`'s. */
 export function revalidationTag(path: string, type?: "page" | "layout"): string | undefined {
   if (typeof path !== "string" || !path.startsWith("/") || /[?#]/.test(path))
-    throw new TypeError(`revalidatePath takes an app path that starts with "/" (got ${describe(path)})`)
+    throw new DiagnosticError(HAMUR_E2391, {
+      problem: `takes an app path that starts with "/" (got ${describe(path)})`,
+    })
   if (type !== undefined && type !== "page" && type !== "layout")
-    throw new TypeError(`revalidatePath type must be "page" or "layout" (got ${describe(type)})`)
+    throw new DiagnosticError(HAMUR_E2391, { problem: `type must be "page" or "layout" (got ${describe(type)})` })
   if (type === "page") {
     const name = pageRouteResolver?.(path)
-    if (name === undefined)
-      throw new TypeError(`revalidatePath(${JSON.stringify(path)}, "page"): no page has that pattern`)
+    if (name === undefined) throw new DiagnosticError(HAMUR_E2392, { path: JSON.stringify(path) })
     return routeTag(name)
   }
   if (path.includes("[")) {
-    throw new TypeError(
+    throw new DiagnosticError(
+      HAMUR_E2393,
       type === "layout"
-        ? `revalidatePath(${JSON.stringify(path)}, "layout") takes a path prefix such as "/blog"`
-        : `revalidatePath(${JSON.stringify(path)}) names a pattern; pass "page"`,
+        ? { args: `${JSON.stringify(path)}, "layout"`, problem: 'takes a path prefix such as "/blog"' }
+        : { args: JSON.stringify(path), problem: 'names a pattern; pass "page"' },
     )
   }
   const pathname = new URL(`http://app${path}`).pathname
@@ -837,7 +854,10 @@ export function createCache<T>(
   provider: CacheProvider = kind === "handlers" ? "cache:handlers" : "cache:functions",
 ) {
   if (typeof fn !== "function")
-    throw new TypeError(`${kind === "handlers" ? "defineCachedHandler" : "defineCachedFunction"} needs a function`)
+    throw new DiagnosticError(HAMUR_E2394, {
+      call: kind === "handlers" ? "defineCachedHandler" : "defineCachedFunction",
+      verb: "needs",
+    })
   if (options.maxAge !== undefined) seconds(options.maxAge, "maxAge", true)
   if (options.staleMaxAge !== undefined) seconds(options.staleMaxAge, "staleMaxAge", false)
   if (options.maxResolveTime !== undefined) resolveTime(options.maxResolveTime)
@@ -847,12 +867,9 @@ export function createCache<T>(
   const tiers = () => fixed ?? [providerMount(provider)]
   const { integrity } = options
   if (integrity !== undefined && (typeof integrity !== "string" || integrity === ""))
-    throw new TypeError(`${owner} integrity must be a non-empty string (got ${shown(integrity)})`)
+    throw new DiagnosticError(HAMUR_E2395, { owner, got: shown(integrity) })
   const name = label.replace(/[^\w$-]/g, "") || "anonymous"
-  if (integrity !== undefined && name === "anonymous")
-    throw new TypeError(
-      `${owner} integrity needs a named function: with integrity the name, not the source, tells caches apart, so it must be unique per integrity (got an anonymous function)`,
-    )
+  if (integrity !== undefined && name === "anonymous") throw new DiagnosticError(HAMUR_E2396, { owner })
   let settled: { config: typeof cacheConfig; value: Settled } | undefined
 
   /** The options with the profile and `server.cache.defaults` under them, read at the first call because the config reaches the runtime after the module defined the cache. */
@@ -860,9 +877,10 @@ export function createCache<T>(
     if (settled?.config === cacheConfig) return settled.value
     const found = cacheSettings(options)
     if (found.maxAge === undefined)
-      throw new TypeError(
-        `${kind === "fetch" ? owner : `${kind === "handlers" ? "defineCachedHandler" : "defineCachedFunction"}(${name})`} needs maxAge, a profile or server.cache.defaults.maxAge`,
-      )
+      throw new DiagnosticError(HAMUR_E2397, {
+        owner:
+          kind === "fetch" ? owner : `${kind === "handlers" ? "defineCachedHandler" : "defineCachedFunction"}(${name})`,
+      })
     seconds(found.maxAge, "maxAge", true)
     if (found.staleMaxAge !== undefined) seconds(found.staleMaxAge, "staleMaxAge", false)
     if (found.staleIfError !== undefined) seconds(found.staleIfError, "staleIfError", false)
@@ -1004,7 +1022,7 @@ export function createCache<T>(
   const optionTags = options.tags
   if (optionTags !== undefined && typeof optionTags !== "function") {
     if (!Array.isArray(optionTags))
-      throw new TypeError("Cache option tags must be an array of tags or a function that returns one")
+      throw new DiagnosticError(HAMUR_E2398, { rule: "be an array of tags or a function that returns one" })
     for (const tag of optionTags) checkCacheTag(tag, false)
   }
 
@@ -1017,7 +1035,7 @@ export function createCache<T>(
     if (optionTags === undefined) return []
     const list: unknown =
       typeof optionTags === "function" ? await Reflect.apply(optionTags, undefined, args) : optionTags
-    if (!Array.isArray(list)) throw new TypeError("Cache option tags must give an array of tags")
+    if (!Array.isArray(list)) throw new DiagnosticError(HAMUR_E2398, { rule: "give an array of tags" })
     return list.map((tag) => checkCacheTag(tag, false))
   }
 
@@ -1097,7 +1115,7 @@ export function createCache<T>(
         fail(error)
         return undefined
       }
-      if (typeof ok !== "boolean") throw new TypeError(`${owner} validate must return a boolean (got ${shown(ok)})`)
+      if (typeof ok !== "boolean") throw new DiagnosticError(HAMUR_E2399, { owner, hook: "validate", got: shown(ok) })
       if (!ok) return undefined
     }
     return found
@@ -1964,9 +1982,10 @@ export function cachedHandler<T>(
   const inner = toEventHandler(typeof input === "function" ? input : eventHandler(input), "defineCachedHandler")
   const send = options.sendCacheControl
   if (send !== undefined && typeof send !== "boolean")
-    throw new TypeError(
-      `defineCachedHandler sendCacheControl must be a boolean (got ${typeof send === "string" ? JSON.stringify(send) : String(send)})`,
-    )
+    throw new DiagnosticError(HAMUR_E2401, {
+      option: "sendCacheControl",
+      got: typeof send === "string" ? JSON.stringify(send) : String(send),
+    })
   const cache = createCache<Produced>(
     "handlers",
     inner.handler,
@@ -1984,7 +2003,7 @@ export function cachedHandler<T>(
   if (options.maxEntrySize !== undefined) entrySize(options.maxEntrySize, "defineCachedHandler")
   const { streamFill } = options
   if (streamFill !== undefined && typeof streamFill !== "boolean")
-    throw new TypeError(`defineCachedHandler streamFill must be a boolean (got ${shown(streamFill)})`)
+    throw new DiagnosticError(HAMUR_E2401, { option: "streamFill", got: shown(streamFill) })
 
   /** `shouldCache` on a copy of the response, so the hook may read its body; a throw or a non-boolean is a `cache` error and counts as `false`. */
   async function shouldCache(response: Response, event: HamurEvent): Promise<boolean> {
@@ -1994,7 +2013,11 @@ export function cachedHandler<T>(
     try {
       const answer: unknown = await Reflect.apply(hook, undefined, [probe, event])
       if (typeof answer !== "boolean")
-        throw new TypeError(`defineCachedHandler shouldCache must return a boolean (got ${shown(answer)})`)
+        throw new DiagnosticError(HAMUR_E2399, {
+          owner: "defineCachedHandler",
+          hook: "shouldCache",
+          got: shown(answer),
+        })
       return answer
     } catch (error) {
       failOf(event)(error)

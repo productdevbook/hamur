@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -148,7 +149,8 @@ describe("withLock", () => {
       setServerRuntimeConfig(undefined, "cloudflare")
       let runs = 0
       await expect(withLock("job", async () => runs++)).rejects.toThrow(
-        new Error(
+        diagnostic(
+          "HAMUR_E2437",
           'withLock needs an atomic increment; storage "data" uses fs on the cloudflare preset; mount it on redis, db or sqlite',
         ),
       )
@@ -165,19 +167,27 @@ describe("withLock", () => {
     await unmountStorage("data")
     mountStorage("data", { ...memoryDriver() })
     await expect(withLock("job", async () => 1)).rejects.toThrow(
-      'withLock needs an atomic increment; storage "data" uses custom on the node preset; mount it on redis, db or sqlite',
+      diagnostic(
+        "HAMUR_E2437",
+        'withLock needs an atomic increment; storage "data" uses custom on the node preset; mount it on redis, db or sqlite',
+      ),
     )
     await expect(withLock("job", async () => 1, { storage: "nowhere" })).rejects.toThrow(
-      'withLock needs an atomic increment; storage "nowhere" is not mounted; mount it on redis, db or sqlite',
+      diagnostic(
+        "HAMUR_E2437",
+        'withLock needs an atomic increment; storage "nowhere" is not mounted; mount it on redis, db or sqlite',
+      ),
     )
   })
 
   test("a key or ttl it cannot use throws a TypeError", async () => {
     mountStorage("data", memoryDriver())
-    await expect(withLock("", async () => 1)).rejects.toThrow(new TypeError("withLock key must be a non-empty string"))
+    await expect(withLock("", async () => 1)).rejects.toThrow(
+      diagnostic("HAMUR_E2435", "withLock key must be a non-empty string"),
+    )
     for (const ttl of [0, -1, 1.5, Number.NaN])
       await expect(withLock("job", async () => 1, { ttl })).rejects.toThrow(
-        new TypeError("withLock ttl must be a positive integer of seconds"),
+        diagnostic("HAMUR_E2436", "withLock ttl must be a positive integer of seconds"),
       )
   })
 })

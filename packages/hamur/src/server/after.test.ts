@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import type { LazyRoute } from "../app/routes.ts"
@@ -246,8 +247,8 @@ test("with a platform waitUntil the after tasks and an async disposer are handed
 
 test("after and onDispose take a function", () => {
   const event = createEvent(new Request("http://localhost/"))
-  expect(() => after(event, "x" as never)).toThrow(new TypeError("after takes a function"))
-  expect(() => onDispose(event, 1 as never)).toThrow(new TypeError("onDispose takes a function"))
+  expect(() => after(event, "x" as never)).toThrow(diagnostic("HAMUR_E2394", "after takes a function"))
+  expect(() => onDispose(event, 1 as never)).toThrow(diagnostic("HAMUR_E2394", "onDispose takes a function"))
 })
 
 test("an open stream of a request without after work does not delay the handler's close", async () => {

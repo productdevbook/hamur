@@ -1,6 +1,7 @@
+import { HAMUR_E2421 } from "../../shared/diagnostics/server/HAMUR_E2421.ts"
 import type { Logger } from "../../log/index.ts"
 import type { ReadonlySpan, SpanAttributes, SpanAttributeValue, SpanExporter } from "./trace.ts"
-import { diagnostic } from "../../shared/diagnostic-link.ts"
+import { DiagnosticError, diagnostic } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W2038 } from "../../shared/diagnostics/server/HAMUR_W2038.ts"
 import { HAMUR_W2039 } from "../../shared/diagnostics/server/HAMUR_W2039.ts"
 
@@ -236,7 +237,7 @@ export function createOtlpPost(
       await sleep(retryDelay(result.response))
       result = await attempt(body)
     }
-    if (!result.ok) throw new Error(`OTLP export dropped ${count} ${signal.noun}: ${result.reason}`)
+    if (!result.ok) throw new DiagnosticError(HAMUR_E2421, { count, noun: signal.noun, reason: result.reason })
   }
 }
 
