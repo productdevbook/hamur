@@ -34,6 +34,7 @@ const noRender = [
 
 /** The adapter has no `renderToString` (`serverRendering`): the server side is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const serverRendering = [
+  'PromptInput > server render > ',
   '<CurrencyInput /> > server and hydration > hydrates Accounting with no mismatch',
   '<CurrencyInput /> > server and hydration > hydrates Outside with no mismatch',
   '<CurrencyInput /> > server and hydration > hydrates Price with no mismatch',

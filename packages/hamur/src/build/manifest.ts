@@ -307,7 +307,9 @@ function reachedValues(
   }
 }
 
-/** Every file in `named` and every file they reach through static imports but `entry`, in chunk specifier order, with the positions of each one's direct static imports. */
+const CHUNK_MARK = "-chunk/"
+
+/** Every file in `named` and every file they reach through static imports but `entry`, in chunk specifier order, with the chunk key of each and the positions of each one's direct static imports. */
 function chunkTable(
   outputs: Bun.BuildMetafile["outputs"],
   named: Set<string>,
@@ -332,6 +334,10 @@ function chunkTable(
   const position = new Map(paths.map((path, at) => [path, at]))
   return {
     urls: paths.map(url),
+    keys: paths.map((path) => {
+      const specifier = specifiers.get(url(path))
+      return specifier === undefined ? "" : specifier.slice(specifier.indexOf(CHUNK_MARK) + CHUNK_MARK.length)
+    }),
     imports: paths.map((path) => {
       const edges: number[] = []
       for (const dependency of outputs[path]?.imports ?? []) {
@@ -386,7 +392,7 @@ export function entryImports(
   return out
 }
 
-/** The `integrity` value of each JS and CSS file of the client build by URL, hashed from the file in `outdir` after every rename and rewrite. */
+/** The `integrity` value of each JS and CSS file of the client build and of the chunk graph's file by URL, hashed from the file in `outdir` after every rename and rewrite. */
 export async function clientIntegrity(
   metafile: Bun.BuildMetafile,
   outdir: string,
@@ -395,7 +401,7 @@ export async function clientIntegrity(
 ): Promise<Record<string, string>> {
   const integrity: Record<string, string> = {}
   for (const path of Object.keys(metafile.outputs).sort()) {
-    if (!/\.(?:js|css)$/.test(path)) continue
+    if (!/\.(?:js|css|json)$/.test(path)) continue
     const name = path.replace(/^\.\//, "")
     integrity[`${publicPath}${name}`] = `${algorithm}-${createHash(algorithm)
       .update(await readFile(join(outdir, name)))

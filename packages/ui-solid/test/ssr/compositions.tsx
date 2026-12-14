@@ -101,6 +101,7 @@ import { Switch } from '../../src/switch'
 import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
+import { PromptInput } from '../../src/prompt-input'
 import { Tabs } from '../../src/tabs'
 import { TimeField } from '../../src/time-field'
 import { Timer } from '../../src/timer'
@@ -1458,6 +1459,21 @@ export const compositions: Record<string, Composition> = {
           defaultValue={'one\ntwo\nthree'}
         />
       </Field.Root>
+    ),
+  },
+  PromptInput: {
+    covers: ['prompt-input'],
+    render: () => (
+      <>
+        <PromptInput.Root history={['first']}>
+          <PromptInput.Input aria-label="Message" placeholder="Ask anything" maxRows={6} />
+          <PromptInput.Submit />
+        </PromptInput.Root>
+        <PromptInput.Root submitMode="mod-enter" status="streaming">
+          <PromptInput.Input aria-label="Message" defaultValue="Draft" />
+          <PromptInput.Submit>Stop</PromptInput.Submit>
+        </PromptInput.Root>
+      </>
     ),
   },
   Marquee: {

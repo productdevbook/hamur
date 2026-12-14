@@ -41,7 +41,7 @@ const MARKS = ["--global-mark", "--main-mark", "--about-mark"]
 /** Each CSS key of the chunk graph the build wrote, and the URL of its file. */
 async function graphCss(root: string, manifest: Manifest): Promise<Record<string, string>> {
   const url = manifest.importMap!["#hamur-chunk/graph"]!
-  const graph = (await import(join(root, ".output/public", url))).default as ChunkGraph
+  const graph = (await Bun.file(join(root, ".output/public", url)).json()) as ChunkGraph
   return Object.fromEntries(Object.entries(graph.css).map(([key, at]) => [key, `/_hamur/${graph.styles[at]}.css`]))
 }
 
@@ -208,6 +208,7 @@ describe("records of their own files and the chunk table", () => {
     expect(manifest.routes).toEqual({ a: { js: ["/_hamur/a.js"], css: [] } })
     expect(manifest.chunks).toEqual({
       urls: ["/_hamur/a.js", "/_hamur/app.js", "/_hamur/b.js", "/_hamur/c.js", "/_hamur/d.js"],
+      keys: ["", "", "", "", ""],
       imports: [[2, 3], [], [4], [4], []],
     })
     expect(chunkClosure(manifest, manifest.routes.a!.js)).toEqual([
@@ -246,6 +247,32 @@ describe("records of their own files and the chunk table", () => {
       "/_hamur/shared.js",
       "/_hamur/a.js",
     ])
+  })
+
+  test("chunks.keys holds by position each file's chunk key, the specifier after #<appId>-chunk/, and an empty key for a file without one", () => {
+    const outputs: Outputs = {
+      "./entry.js": output([["./app.js", "import-statement"]], CLIENT_ENTRY_INPUT),
+      "./app.js": output([["./shared.js", "import-statement"]], APP_MODULES_INPUT),
+      "./a.js": output([["./shared.js", "import-statement"]], "/app/pages/a.ts"),
+      "./shared.js": output([]),
+    }
+    const manifest = createManifest({
+      metafile: { inputs: {}, outputs },
+      routes: [page("a")],
+      publicPath: "/_hamur/",
+      chunkURLs: {
+        "#my-chunk-chunk/entry": "/_hamur/entry.js",
+        "#my-chunk-chunk/1a2b3c4d": "/_hamur/a.js",
+        "#my-chunk-chunk/islands/vue/Card": "/_hamur/shared.js",
+      },
+    })
+    const { urls, keys } = manifest.chunks!
+    expect(keys).toHaveLength(urls.length)
+    expect(Object.fromEntries(urls.map((url, at) => [url, keys[at]]))).toEqual({
+      "/_hamur/a.js": "1a2b3c4d",
+      "/_hamur/shared.js": "islands/vue/Card",
+      "/_hamur/app.js": "",
+    })
   })
 
   test("foreignIslands holds what reaches an island reference: a dynamic import, a slot's page under its owner, a not-found component apart from its page; a dynamic import of another page is that page's", () => {

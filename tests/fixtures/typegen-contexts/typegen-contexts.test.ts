@@ -84,6 +84,37 @@ test("Bun in shared/ fails in the shared project, while URL, console, fetch and 
   expect(result.output.trim().split("\n")).toHaveLength(1)
 }, 120_000)
 
+test("a package that uses Buffer, imported from shared/, fails in the shared project alone until a prepare:types hook gives it Bun's types", async () => {
+  await mkdir(join(root, "node_modules/encode-kit"), { recursive: true })
+  await Bun.write(
+    join(root, "node_modules/encode-kit/package.json"),
+    JSON.stringify({ name: "encode-kit", type: "module", exports: "./index.ts" }),
+  )
+  await Bun.write(
+    join(root, "node_modules/encode-kit/index.ts"),
+    `export const encode = (text: string): string => Buffer.from(text).toString("base64")\n`,
+  )
+  await Bun.write(
+    join(root, "shared/encoded.ts"),
+    `import { encode } from "encode-kit"\nexport const token = encode("x")\n`,
+  )
+  const without = await tsc()
+  expect(without.code).not.toBe(0)
+  expect(without.output.trim()).toStartWith(
+    "node_modules/encode-kit/index.ts(1,49): error TS2591: Cannot find name 'Buffer'.",
+  )
+  expect(without.output.trim().split("\n")).toHaveLength(1)
+  await Bun.write(
+    join(root, "hamur.config.ts"),
+    (await source("hamur.config.ts")).replace(
+      `contexts.server.include.push("../tools")`,
+      `contexts.server.include.push("../tools")\n      contexts.shared.compilerOptions.types = [...(contexts.shared.compilerOptions.types ?? []), "bun"]`,
+    ),
+  )
+  expect((await run([process.execPath, join(REPO, "packages/hamur/bin/hamur.ts"), "typegen", root])).code).toBe(0)
+  expect(await tsc()).toEqual({ output: "", code: 0 })
+}, 120_000)
+
 test("a folder a prepare:types hook adds to the server context is checked there, with Bun's types", async () => {
   await Bun.write(join(root, "tools/seed.ts"), `${await source("tools/seed.ts")}export const wrong: string = rows;\n`)
   const result = await tsc()

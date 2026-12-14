@@ -23,7 +23,7 @@ export default defineModule<ImageOptions>({
     setupRuntime(options, hamur)
     setupEndpoint(options, hamur)
     setupVariants(options, hamur)
-    setupPlatform(options, hamur)
+    await setupPlatform(options, hamur)
     setupTypes(options)
   },
 })

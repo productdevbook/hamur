@@ -3,8 +3,10 @@ import type { Expr, Policy } from "../../authz/parse.ts"
 import { NoSqlForm, residual, type Condition, type Facts, type Known } from "../../authz/residual.ts"
 import { show, type ResolvedEntityType } from "../../authz/validate.ts"
 import { CedarSet, uidKey, type CedarRecord, type EntityRef, type Value } from "../../authz/values.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2309 } from "../../shared/diagnostics/server/HAMUR_E2309.ts"
+import { HAMUR_E2310 } from "../../shared/diagnostics/server/HAMUR_E2310.ts"
 import { HAMUR_E1264 } from "../../shared/diagnostics/build/HAMUR_E1264.ts"
-import { fill } from "../../shared/diagnostics/row.ts"
 import type { HamurEvent } from "../event.ts"
 import { createSqlFragment, type SqlFragment } from "../sql-fragment.ts"
 import { candidatesOf, checkAction, checkResourceType, contextOf } from "./check.ts"
@@ -89,9 +91,11 @@ function factsOf(
       const element = type.kind === "set" ? type.element : type
       const entity = element.kind === "entity" ? element.name : undefined
       if (!mapped || (mapped.entity ?? entity) !== entity || (mapped.join && type.kind !== "set"))
-        throw new Error(
-          `the tableEntities source for ${resource.name} does not read attribute ${JSON.stringify(name)} as the schema declares it, ${show(type)}`,
-        )
+        throw new DiagnosticError(HAMUR_E2309, {
+          resource: resource.name,
+          name: JSON.stringify(name),
+          type: show(type),
+        })
       return { ...attribute, joined: mapped.join !== undefined }
     },
     reaches: (type) =>
@@ -303,8 +307,7 @@ export async function where(
   const { default: definition } = await authzModules().entities()
   const sources = definition.sources as Record<string, unknown>
   const table = Object.hasOwn(sources, resourceType) ? tableOf(sources[resourceType]) : undefined
-  if (!table)
-    throw new Error(`${call} needs a tableEntities source for ${resourceType}; a function source cannot become SQL`)
+  if (!table) throw new DiagnosticError(HAMUR_E2310, { call, type: resourceType })
   const alias = checkIdentifier(options.alias ?? table.table, `${call}: alias`)
 
   const principal = await getPrincipal(event)
@@ -332,19 +335,21 @@ export async function where(
         if (condition.kind !== "const" || condition.value) conditions[entry.policy.effect].add(entry.id, condition)
       } catch (error) {
         if (error instanceof NoSqlForm)
-          return fill(HAMUR_E1264.code, HAMUR_E1264.message, {
-            action: JSON.stringify(action),
-            type: JSON.stringify(resourceType),
-            id: JSON.stringify(entry.id),
-            source: entry.source,
-            use: error.message,
-          })
+          return {
+            unsupported: {
+              action: JSON.stringify(action),
+              type: JSON.stringify(resourceType),
+              id: JSON.stringify(entry.id),
+              source: entry.source,
+              use: error.message,
+            },
+          }
         throw error
       }
     }
     return { permit: conditions.permit.list(), forbid: conditions.forbid.list() }
   })
-  if (typeof outcome === "string") throw new Error(outcome)
+  if (outcome.unsupported) throw new DiagnosticError(HAMUR_E1264, outcome.unsupported)
 
   const { permit, forbid } = outcome
   if (!permit.length || forbid.some(isConst(true))) return constant("(1 = 0)")

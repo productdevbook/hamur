@@ -142,6 +142,7 @@ test("the core's early chunk importer is in the head, before the container, with
   expect(found!.index).toBeLessThan(html.indexOf("</head>"))
   expect(found![2]).toContain('"__hamur_import"')
   expect(found![2]).toContain('"#hamur-chunk/"')
+  expect(found![2]).toContain('"__hamur_payload"')
   const globals = globalThis as Record<string, unknown>
   delete globals.__hamur_import
   new Function(found![2]!)()

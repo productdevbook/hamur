@@ -19,6 +19,7 @@ import { reportLazyChunk } from "../app/lazy-chunk-report.ts"
 import { setLayoutTarget } from "../app/page-layout.ts"
 import { setOfflineRetry } from "../app/online.ts"
 import { cssURL, integrityOf } from "./preload.ts"
+import { setChunkTable } from "./chunk-table.ts"
 import type { AuthzDecisions } from "../shared/authz.ts"
 import type { CrossOrigin } from "../shared/csp.ts"
 import { createAppUpdate } from "../app/app-update.ts"
@@ -508,8 +509,16 @@ function reviveAfterPlugins(app: AppContext, payload: Payload): void {
 
 const logError = (error: unknown) => logClient("error", error)
 
-/** The production entry's `#hamur/app-modules` import; `undefined` when it failed twice with a chunk error. Without the modules `start` never runs, so the `clicks` of `holdClicks` are released. */
+/** The payload `loadAppModules` read, with the text it read it from, which `start` takes when the document still holds that text. */
+let readEarly: { text: string | null | undefined; read: ReturnType<typeof readPayload> } | undefined
+
+/**
+ * The production entry's `#hamur/app-modules` import, once the payload's chunk table is set; `undefined` when it failed twice with a
+ * chunk error. Without the modules `start` never runs, so the `clicks` of `holdClicks` are released.
+ */
 export async function loadAppModules<T>(load: () => Promise<T>, clicks?: HeldClicks): Promise<T | undefined> {
+  readEarly = { text: document.getElementById(payloadId())?.textContent, read: readPayload() }
+  setChunkTable(readEarly.read.payload.chunks as Record<string, string> | undefined)
   try {
     return await loadChunk(load)
   } catch (error) {
@@ -590,7 +599,11 @@ async function startApp(
   }: ClientOptions,
   painted: Promise<void>,
 ): Promise<void> {
-  const { payload, deferred, pending } = readPayload()
+  const early = readEarly
+  readEarly = undefined
+  const { payload, deferred, pending } =
+    early && early.text === document.getElementById(payloadId())?.textContent ? early.read : readPayload()
+  setChunkTable(payload.chunks as Record<string, string> | undefined)
   const loadErrorPage = resumes ? (errorPage as (() => Promise<PageModule>) | undefined) : undefined
   if (resumes) errorPage = undefined
   if (typeof payload.baseURL === "string") baseURL = payload.baseURL

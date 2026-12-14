@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test"
 import { createError } from "../app/error.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { createEvent, eventInternals } from "./event.ts"
 import { createEventStream, createStream, openEventStream } from "./stream.ts"
 
@@ -51,7 +52,10 @@ describe("heartbeat values", () => {
     const event = createEvent(new Request("http://localhost/"))
     for (const heartbeat of [-1, 1.5, 2147483648, Infinity, NaN, "10"]) {
       expect(() => createEventStream(event, { heartbeat: heartbeat as number })).toThrow(
-        "heartbeat must be false, 0 or an integer from 1 to 2147483647",
+        new DiagnosticError(
+          "HAMUR_E2355",
+          `heartbeat must be false, 0 or an integer from 1 to 2147483647 milliseconds; got ${String(heartbeat)}`,
+        ),
       )
     }
     expect(() => createEventStream(event, { heartbeat: 2147483647 }).close()).not.toThrow()
@@ -184,9 +188,18 @@ describe("push fields, backpressure and onClosed", () => {
     stream.close()
   })
 
-  test("an id or event with CR, LF or NUL and a bad retry throw TypeError and write nothing", async () => {
+  test("an id or event with CR, LF or NUL and a bad retry throw a coded error and write nothing", async () => {
     const stream = open()
     const body = stream.send().body!
+    expect(() => stream.push("x", { id: "a\nb" })).toThrow(
+      new DiagnosticError("HAMUR_E2353", "The event stream id must be a string without CR, LF or NUL"),
+    )
+    expect(() => stream.push("x", { retry: -1 })).toThrow(
+      new DiagnosticError(
+        "HAMUR_E2354",
+        "The event stream retry must be a non-negative integer of milliseconds; got -1",
+      ),
+    )
     for (const options of [
       { id: "a\nb" },
       { id: "a\rb" },
@@ -197,7 +210,7 @@ describe("push fields, backpressure and onClosed", () => {
       { retry: Number.NaN },
       { retry: "5" as unknown as number },
     ]) {
-      expect(() => stream.push("x", options)).toThrow(TypeError)
+      expect(() => stream.push("x", options)).toThrow(DiagnosticError)
     }
     void stream.push("ok")
     expect(await readAll(body, "\n\n")).toBe("data: ok\n\n")
@@ -343,7 +356,7 @@ describe("createStream", () => {
     expect(createStream(set, () => {}).headers.get("content-type")).toBe("application/x-ndjson")
     expect(createStream(set, () => {}, { type: "text/plain" }).headers.get("content-type")).toBe("text/plain")
     expect(() => createStream(eventOf(), () => {}, { type: 5 as unknown as string })).toThrow(
-      new TypeError("createStream type must be a content type string"),
+      new DiagnosticError("HAMUR_E2357", "createStream type must be a content type string"),
     )
   })
 
@@ -361,6 +374,15 @@ describe("createStream", () => {
       await s.write(new Uint8Array([100]))
     })
     expect(await textOf(response)).toBe("abcd")
+  })
+
+  test("write refuses a value that is not a string or a Uint8Array", async () => {
+    const response = createStream(eventOf(), async (s) => {
+      s.write(5 as unknown as string)
+    })
+    await expect(response.body!.getReader().read()).rejects.toThrow(
+      new DiagnosticError("HAMUR_E2358", "createStream write takes a string or a Uint8Array"),
+    )
   })
 
   test("write waits while the body's desiredSize is not positive", async () => {
@@ -613,6 +635,20 @@ describe("the generator form of createEventStream", () => {
       { phase: "stream", handled: false, masked: { status: 409, message: "Taken" } },
     ])
     expect((reports[0]!.error as Error).message).toBe("secret detail")
+  })
+
+  test("a value without data reaches the error hook as HAMUR_E2356", async () => {
+    const reports: unknown[] = []
+    const event = createEvent(new Request("http://localhost/"))
+    eventInternals(event).telemetry = { report: async (error: unknown) => void reports.push(error) } as never
+    await textOf(
+      createEventStream(event, async function* () {
+        yield { value: 2 } as never
+      }),
+    )
+    expect(reports[0]).toEqual(
+      new DiagnosticError("HAMUR_E2356", "createEventStream source must yield objects with data"),
+    )
   })
 
   test("a value without data, or a bad id, writes event: error and runs finally", async () => {

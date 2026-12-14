@@ -160,12 +160,13 @@ export interface Manifest {
   /** The route names, `layout:<name>`, `<name>:not-found` (a route's not-found components) and `:not-found` (the root not-found page), held only on a miss or a failure, and `root` (the app root, plugins and error page) whose module graph, dynamic imports included, reaches an island of a library folder: such a page is buffered and loads `islands-runtime`. */
   foreignIslands?: string[]
   /**
-   * Every client JS file a record's `js` names and every file those import statically, in chunk specifier order, and by position the positions
-   * of the files each one imports statically, direct imports only; the entry is not listed. A record's `js` lists its own files, and
-   * `chunkClosure` adds what they import. Absent in dev.
+   * Every client JS file a record's `js` names and every file those import statically, in chunk specifier order, and by position the chunk
+   * key of each (its specifier after `#<appId>-chunk/`, `""` for a file with none) and the positions of the files each one imports
+   * statically, direct imports only; the entry is not listed. A record's `js` lists its own files, and `chunkClosure` adds what they import.
+   * Absent in dev.
    */
-  chunks?: { urls: string[]; imports: number[][] }
-  /** The document's import map: the entry, the chunk graph, each chunk some chunk imports with a static import, the island chunks and `app.importMap`, the entry first; absent in dev. Every other chunk resolves through the chunk graph. */
+  chunks?: { urls: string[]; keys: string[]; imports: number[][] }
+  /** The document's import map: the entry, the chunk graph's file, each chunk some chunk imports with a static import and `app.importMap`, the entry first; absent in dev. Every other chunk resolves through the page's chunk table or the chunk graph. */
   importMap?: Record<string, string>
   /** The text of each stylesheet of at most `build.inlineStyles` bytes by its URL, which the document writes as `<style data-hamur-href>`; only with that key. */
   inline?: Record<string, string>

@@ -1736,4 +1736,12 @@ export const DIAGNOSTICS = {
       "The folder has `@builder.io/qwik-city` in `dependencies` or `devDependencies`, which is Qwik 1; `hamur migrate qwik-city` reads Qwik 2.",
     fix: "Run `bunx @qwik.dev/core@2.0.0-rc.6 migrate-v2` in the app, then run `hamur migrate qwik-city` again.",
   },
+  HAMUR_W0261: {
+    title: "server.csp.directives connect-src does not allow the CDN",
+    message:
+      'server.csp.directives["connect-src"] does not allow {origin}, the origin of app.cdnURL: the client reads the chunk graph from there with fetch, and a blocked read reloads the page',
+    cause:
+      "`app.cdnURL` serves the client files, and the client reads the chunk graph's JSON file from there with `fetch`, which `connect-src` governs. Hamur adds the CDN's origin to a `connect-src` it makes, never to one the app writes.",
+    fix: 'Add the origin of `app.cdnURL` to `server.csp.directives["connect-src"]`.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

@@ -956,6 +956,17 @@ for the opening transition from the Trigger's thumbnail), `getLightboxKeyAction`
 `+`, `-`, `0` and the pan steps while zoomed) and the swipe (`getLightboxSwipeRelease`,
 `shouldLightboxSwipeClose`, `getLightboxDismissProgress`). `test/lightbox.test.ts` covers them.
 
+## Prompt Input
+
+`prompt-input.ts` holds the decisions of Prompt Input, a component upstream does not have: the
+message, status, submit-mode and detail types, the texts (`DEFAULT_PROMPT_INPUT_LABELS`,
+`getPromptInputLabels`, the key description by mode and platform), the key mode (`auto` is
+`mod-enter` on a coarse pointer), `getPromptInputKeyAction` (send, stop, line break or nothing, and
+never while an input method composes), the status from `submitAction`, the Submit's action and
+availability, the history step (`stepPromptInputHistory`, ArrowUp only at the start, ArrowDown only
+at the end, the draft kept) and its announcements, and the warning for a second File Upload.
+`test/prompt-input.test.ts` covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:
