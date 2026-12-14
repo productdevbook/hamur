@@ -778,6 +778,18 @@ describe("client features reach the client only when asked for", () => {
     }
   }, 180_000)
 
+  test("the navigator's navigations, repaints and page prefetches are a chunk the entry's closure does not import", async () => {
+    const { metafile, closure } = await built("navigate", "")
+    for (const file of ["app/navigator/navigate.ts", "app/navigator/repaint.ts", "app/navigator/page-prefetch.ts"]) {
+      const held = holders(metafile, file)
+      expect({ file, lazy: held.length > 0, static: held.filter((path) => closure.has(path)) }).toEqual({
+        file,
+        lazy: true,
+        static: [],
+      })
+    }
+  }, 180_000)
+
   test("with app.pageTransition, app.viewTransition, app.keepalive, app.data.refreshOnFocus, experimental.offlineRetry and a rule that sets scripts on, the entry's closure holds every feature but shallow navigation, which only a run-time switch asks for", async () => {
     const { metafile, closure, texts } = await built(
       "on",

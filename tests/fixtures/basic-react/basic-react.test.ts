@@ -45,3 +45,17 @@ test("static assets are served by the built handler", async () => {
   expect(response.status).toBe(200)
   expect(response.headers.get("content-type")).toContain("javascript")
 })
+
+test("the scripts / loads at start, the entry and its modulepreloads, stay within 175500 bytes gzip", async () => {
+  const html = await fixture.html("/")
+  const urls = new Set(
+    [
+      ...html.matchAll(/<(?:script type="module" src|link rel="modulepreload" href)="(\/_hamur\/[0-9a-f]{16}\.js)"/g),
+    ].map((match) => match[1]!),
+  )
+  let gzip = 0
+  for (const url of urls) gzip += Bun.gzipSync(await (await fixture.fetch(url)).bytes()).length
+  console.log(`basic-react start scripts: ${urls.size} files, ${gzip} B gzip`)
+  expect(urls.size).toBeGreaterThan(1)
+  expect(gzip).toBeLessThanOrEqual(175500)
+})

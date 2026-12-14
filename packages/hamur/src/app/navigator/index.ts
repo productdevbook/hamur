@@ -58,7 +58,7 @@ import { asyncDataKeys, type HandlerReference } from "../async-data.ts"
 import { automatically, isAutomatic, isOnline } from "../online.ts"
 import type { PageHookInfo } from "../hooks.ts"
 import { isViewTransitionCall } from "../view-transition-option.ts"
-import { featureOf, FEATURE_CHUNKS } from "../features.ts"
+import { featureOf, FEATURE_CHUNKS, type ClientFeatures } from "../features.ts"
 import { trustedHTML } from "../trusted.ts"
 import type { NavigatorHost } from "./host.ts"
 import type { Refresh } from "./refresh.ts"
@@ -67,12 +67,13 @@ import type { ShowIntercept } from "./intercept.ts"
 import type { ShowPending } from "./pending.ts"
 import { createScrollFocus } from "./scroll-focus.ts"
 import { createForms } from "./forms.ts"
-import { createPagePrefetch, createPrefetch, type PagePrefetchContext, type PrefetchState } from "./prefetch.ts"
+import { createPrefetch, type PrefetchState } from "./prefetch.ts"
+import type { PagePrefetchContext } from "./page-prefetch.ts"
 import { createViewTransitions } from "./view-transition.ts"
 import { createRouteGuards } from "./route-guards.ts"
 import { createBlockers } from "./blockers.ts"
 import { createUnload } from "./unload.ts"
-import { createNavigate, type Run } from "./navigate.ts"
+import type { Run } from "./navigate.ts"
 import { createPayload, everyParam, underRuns } from "./payload.ts"
 import { createErrors } from "./errors.ts"
 import { createClicks } from "./clicks.ts"
@@ -99,7 +100,7 @@ import {
 import { publicPathOf } from "../../shared/public-url.ts"
 import { createAttempts, register, runRouteHooks, stayChanged, type Registered } from "./attempts.ts"
 import type { NavigateState } from "./navigate-state.ts"
-import { createRepaint, type RepaintContext } from "./repaint.ts"
+import type { RepaintContext } from "./repaint.ts"
 import { createNavigatorState } from "./state.ts"
 import { createSlots } from "./slots.ts"
 import type {
@@ -890,7 +891,19 @@ export function createNavigator({
     if (options.linkBefore) run.attempt.linkBefore = options.linkBefore
     state.attempt = run.attempt
     try {
-      await navigate(id, to, options, popstate, pop, steps, run)
+      let parts = engineOf()
+      if (parts instanceof Promise)
+        try {
+          parts = await parts
+        } catch (error) {
+          if (id !== state.counter) return
+          logClient("error", error)
+          state.unloading = true
+          if (popstate) return loadDocument(entries.location, "reload")
+          const url = new URL(to, appLocation())
+          return loadDocument(options.rewrite ? options.mask! : url.href, options.replace ? "replace" : "assign")
+        }
+      await parts.navigate(id, to, options, popstate, pop, steps, run)
     } finally {
       run.ended.abort()
       settle(run.attempt, run.attempt.error !== undefined ? { error: run.attempt.error } : { quiet: true })
@@ -1177,9 +1190,27 @@ export function createNavigator({
     prefetchStyles,
     forwardPreloads,
   }
-  const navigate = createNavigate(host)
-  const repaintPart = createRepaint(host)
-  const prefetchPart = createPagePrefetch(host)
+  type Engine = NonNullable<ClientFeatures["navigate"]>
+  let engine:
+    | {
+        navigate: ReturnType<Engine["createNavigate"]>
+        repaint: ReturnType<Engine["createRepaint"]>
+        prefetch: ReturnType<Engine["createPagePrefetch"]>["prefetch"]
+      }
+    | undefined
+  /** The navigation parts, made once the entry installed them or their chunk loaded. */
+  function engineOf(): NonNullable<typeof engine> | Promise<NonNullable<typeof engine>> {
+    if (engine) return engine
+    const made = (module: Engine) =>
+      (engine ??= {
+        navigate: module.createNavigate(host),
+        repaint: module.createRepaint(host),
+        prefetch: module.createPagePrefetch(host).prefetch,
+      })
+    return features.navigate
+      ? made(features.navigate)
+      : featureOf(features, "navigate", FEATURE_CHUNKS.navigate).then(made)
+  }
 
   /** The intercepting route of `match` from the page on screen, whose chain holds the route's owner; `undefined` without the intercepts feature. */
   function interceptOf(match: TableMatch): Intercepted | undefined {
@@ -1190,23 +1221,44 @@ export function createNavigator({
   }
 
   function prefetch(...args: Parameters<PrefetchState["prefetch"]>): Promise<PrefetchResult> {
-    return prefetchPart.prefetch(...args)
+    const parts = engineOf()
+    return parts instanceof Promise
+      ? parts.then(
+          (loaded) => loaded.prefetch(...args),
+          (error: unknown): PrefetchResult => ({ type: "error", error: toPageError(error) }),
+        )
+      : parts.prefetch(...args)
   }
 
   function repaint(...args: Parameters<NavigatorHost["repaint"]>): Promise<boolean> {
-    return repaintPart.repaint(...args)
+    const parts = engineOf()
+    return parts instanceof Promise
+      ? parts.then((loaded) => loaded.repaint.repaint(...args))
+      : parts.repaint.repaint(...args)
   }
 
   function screenHeads(...args: Parameters<NavigatorHost["screenHeads"]>): Promise<HeadInput[]> {
-    return repaintPart.screenHeads(...args)
+    const parts = engineOf()
+    return parts instanceof Promise
+      ? parts.then((loaded) => loaded.repaint.screenHeads(...args))
+      : parts.repaint.screenHeads(...args)
   }
 
   function pageFailed(raw: unknown): void {
-    repaintPart.pageFailed(raw)
+    const parts = engineOf()
+    if (parts instanceof Promise)
+      void parts.then(
+        (loaded) => loaded.repaint.pageFailed(raw),
+        (error) => logClient("error", error),
+      )
+    else parts.repaint.pageFailed(raw)
   }
 
   function resumeShown(record?: Attempt): Promise<void> {
-    return repaintPart.resumeShown(record)
+    const parts = engineOf()
+    return parts instanceof Promise
+      ? parts.then((loaded) => loaded.repaint.resumeShown(record))
+      : parts.repaint.resumeShown(record)
   }
 
   function pageHook(name: "page:start" | "page:finish", route: ResolvedRoute, info: PageHookInfo): void {
