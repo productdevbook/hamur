@@ -476,6 +476,7 @@ export class PromptInputController {
         this.context as never,
         'block',
         () => this.options.submitAction && this.runAction,
+        true,
       )
       this.runner.request(message, details as never)
     }
