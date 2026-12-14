@@ -440,7 +440,11 @@ child `(item, index)` once per index it keeps rendered; its tests are the neutra
 `src/lightbox/`. `calendar-heatmap` (not upstream; spec: the decision of the calendar heatmap research
 note) is `createParts` over dom's `calendarHeatmapPrimitive` (`src/calendar-heatmap/`); the Grid
 calls its function child with the layout and ActiveDay with the day it shows; its tests are the
-neutral suite in `src/calendar-heatmap/`. Nothing else here differs from upstream's exports.
+neutral suite in `src/calendar-heatmap/`. `prompt-input` (not upstream; spec: the decision of the
+prompt input research note) is `createParts` over dom's `promptInputPrimitive`, with the Input over
+`promptInputInputPrimitive` and `formControl` (`src/prompt-input/`); the Root renders the status
+region as its last child and the Input the key description after the textarea; its tests are the
+neutral suite in `src/prompt-input/`. Nothing else here differs from upstream's exports.
 
 ## Generic renderer
 

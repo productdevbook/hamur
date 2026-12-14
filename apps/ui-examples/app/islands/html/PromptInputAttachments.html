@@ -1,0 +1,44 @@
+<div class="stack">
+  <hamur-prompt-input submit-mode="mod-enter">
+    <form class="prompt-input prompt-input-attachments">
+      <hamur-file-upload class="prompt-input-files" multiple>
+        <hamur-file-upload-list class="prompt-input-file-list">
+          <template>
+            <hamur-file-upload-item class="prompt-input-file">
+              <hamur-file-upload-item-name class="prompt-input-file-name"></hamur-file-upload-item-name>
+              <hamur-file-upload-item-remove>
+                <button type="button" class="prompt-input-file-remove">
+                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                    <path d="M4 4l8 8M12 4l-8 8" />
+                  </svg>
+                </button>
+              </hamur-file-upload-item-remove>
+            </hamur-file-upload-item>
+          </template>
+        </hamur-file-upload-list>
+        <hamur-file-upload-trigger>
+          <button type="button" class="button">Attach</button>
+        </hamur-file-upload-trigger>
+      </hamur-file-upload>
+      <hamur-prompt-input-input>
+        <textarea class="prompt-input-field" aria-label="Message" placeholder="Describe the files"></textarea>
+      </hamur-prompt-input-input>
+      <hamur-prompt-input-submit>
+        <button class="button">Send</button>
+      </hamur-prompt-input-submit>
+    </form>
+  </hamur-prompt-input>
+  <p class="muted" id="sent">Nothing sent yet</p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/file-upload'
+  import '@hamur/ui-web/prompt-input'
+
+  // A function is not an attribute, so it is a property.
+  document.querySelector('hamur-prompt-input').onSubmit = (message) => {
+    const names = message.files.map((file) => file.name).join(', ')
+    document.querySelector('#sent').textContent =
+      `Sent: ${message.text || '(no text)'}${names ? ` with ${names}` : ''}`
+  }
+</script>
