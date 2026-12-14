@@ -83,8 +83,8 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
     splitting: target !== "browser" || !!branched,
     // Workers resolve "workerd" and "worker" before "browser", which UI libraries map to their client builds
     ...(conditions.length ? { conditions } : {}),
-    // keepNames: defineCachedFunction reads `fn.name`, which the syntax pass drops from a function expression
-    minify: options.build.minify ? { whitespace: true, syntax: true, identifiers: false, keepNames: true } : false,
+    // No syntax pass: Bun 1.4.5 turns a reassigned `let x = require("react")` into an assignment to the binding a chunk imports, a TypeError at run time
+    minify: options.build.minify ? { whitespace: true, syntax: false, identifiers: false, keepNames: true } : false,
     naming: {
       entry: branched ? "[dir]/[name].mjs" : "index.mjs",
       // The prerender keeps the first build's chunks loaded in this process, and Bun's chunk hash leaves out the names a chunk imports
