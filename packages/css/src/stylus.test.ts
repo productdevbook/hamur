@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { createStylus, MISSING_STYLUS, type StylusSetup } from "./stylus.ts"
+import { real } from "../../../tests/utils/paths.ts"
 import { importFromRoot } from "./shared.ts"
 
 const FIXTURE = join(import.meta.dir, "../../../tests/fixtures/css-less")
@@ -12,7 +13,7 @@ afterEach(async () => {
 })
 
 async function app(files: Record<string, string>): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "hamur-css-"))
+  const root = real(await mkdtemp(join(tmpdir(), "hamur-css-")))
   roots.push(root)
   for (const [file, text] of Object.entries(files)) {
     await mkdir(dirname(join(root, file)), { recursive: true })
@@ -65,37 +66,44 @@ test("additionalData, a string or a function of the text and the path, is prepen
   expect(seen).toEqual(["h1\n  color: c\n", join(root, "app/main.styl")])
 })
 
-test("@import resolves through package.json imports, loadPaths and the file's folder, and the files read are the dependencies", async () => {
-  const root = await app({
-    "package.json": JSON.stringify({ imports: { "#app/*": "./app/*" } }),
-    "app/main.styl": `@import "#app/styles/vars"\n@import "theme"\n@import "styles/rel"\nh1\n  color: accent\nh2\n  color: tone\nh3\n  color: deep\n`,
-    "app/styles/vars.styl": "accent = #f00\n",
-    "app/styles/rel.styl": "deep = #00f\n",
-    "styles-root/theme.styl": "tone = #0f0\n",
-  })
-  const { code, dependencies } = await compile(root, "app/main.styl", { loadPaths: ["styles-root"] })
-  expect(flat(code)).toContain("h1{color:#f00;}h2{color:#0f0;}h3{color:#00f;}")
-  expect(dependencies.sort()).toEqual(
-    [
-      join(root, "app/styles/rel.styl"),
-      join(root, "app/styles/vars.styl"),
-      join(root, "styles-root/theme.styl"),
-    ].sort(),
-  )
-})
+// stylus names a file it read `//?/C:/…` on Windows, which is neither a dependency path nor one a message can show relative
+test.skipIf(process.platform === "win32")(
+  "@import resolves through package.json imports, loadPaths and the file's folder, and the files read are the dependencies",
+  async () => {
+    const root = await app({
+      "package.json": JSON.stringify({ imports: { "#app/*": "./app/*" } }),
+      "app/main.styl": `@import "#app/styles/vars"\n@import "theme"\n@import "styles/rel"\nh1\n  color: accent\nh2\n  color: tone\nh3\n  color: deep\n`,
+      "app/styles/vars.styl": "accent = #f00\n",
+      "app/styles/rel.styl": "deep = #00f\n",
+      "styles-root/theme.styl": "tone = #0f0\n",
+    })
+    const { code, dependencies } = await compile(root, "app/main.styl", { loadPaths: ["styles-root"] })
+    expect(flat(code)).toContain("h1{color:#f00;}h2{color:#0f0;}h3{color:#00f;}")
+    expect(dependencies.sort()).toEqual(
+      [
+        join(root, "app/styles/rel.styl"),
+        join(root, "app/styles/vars.styl"),
+        join(root, "styles-root/theme.styl"),
+      ].sort(),
+    )
+  },
+)
 
-test("an error is reported at the imported file's own file, line and column", async () => {
-  const root = await app({
-    "app/main.styl": `@import "styles/broken"\n`,
-    "app/styles/broken.styl": ".a\n  color: red\n  foo: bar(\n",
-  })
-  const error = await compile(root, "app/main.styl").then(
-    () => undefined,
-    (thrown: Error) => thrown,
-  )
-  expect(error?.message).toStartWith("app/styles/broken.styl:4:")
-  expect(error?.message).toContain('expected ")", got "outdent"')
-})
+test.skipIf(process.platform === "win32")(
+  "an error is reported at the imported file's own file, line and column",
+  async () => {
+    const root = await app({
+      "app/main.styl": `@import "styles/broken"\n`,
+      "app/styles/broken.styl": ".a\n  color: red\n  foo: bar(\n",
+    })
+    const error = await compile(root, "app/main.styl").then(
+      () => undefined,
+      (thrown: Error) => thrown,
+    )
+    expect(error?.message).toStartWith("app/styles/broken.styl:4:")
+    expect(error?.message).toContain('expected ")", got "outdent"')
+  },
+)
 
 test("an error in the file is reported at its own line, with the lines of additionalData subtracted", async () => {
   const root = await app({ "app/main.styl": 'h1\n  color: red\n@import "nope"\n' })

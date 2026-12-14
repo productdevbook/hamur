@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { createLess, MISSING_LESS, type LessSetup } from "./less.ts"
+import { posix, real } from "../../../tests/utils/paths.ts"
 import { importFromRoot } from "./shared.ts"
 
 const FIXTURE = join(import.meta.dir, "../../../tests/fixtures/css-less")
@@ -12,7 +13,7 @@ afterEach(async () => {
 })
 
 async function app(files: Record<string, string>): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "hamur-css-"))
+  const root = real(await mkdtemp(join(tmpdir(), "hamur-css-")))
   roots.push(root)
   for (const [file, text] of Object.entries(files)) {
     await mkdir(dirname(join(root, file)), { recursive: true })
@@ -77,12 +78,10 @@ test("@import resolves through package.json imports, loadPaths and the file's fo
   })
   const { code, dependencies } = await compile(root, "app/main.less", { loadPaths: ["styles-root"] })
   expect(flat(code)).toContain("h1{color:orange;}h2{color:teal;}h3{color:navy;}")
-  expect(dependencies.sort()).toEqual(
-    [
-      join(root, "app/styles/rel.less"),
-      join(root, "app/styles/vars.less"),
-      join(root, "styles-root/theme.less"),
-    ].sort(),
+  expect(dependencies.map(posix).sort()).toEqual(
+    [join(root, "app/styles/rel.less"), join(root, "app/styles/vars.less"), join(root, "styles-root/theme.less")]
+      .map(posix)
+      .sort(),
   )
 })
 

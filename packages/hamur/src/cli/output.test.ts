@@ -62,32 +62,39 @@ describe("one fake command in every format", () => {
     expect(JSON.parse(result.stdout).status).toBe("action_required")
   })
 
-  test("SIGTERM in json writes the whole document, larger than a pipe holds, to a reader that is slow, and exits 143", async () => {
-    const proc = Bun.spawn([process.execPath, COMMAND, "json", "big-sigterm"], {
-      stdout: "pipe",
-      stderr: "ignore",
-      env: { PATH: process.env.PATH ?? "" },
-    })
-    const reader = proc.stdout.getReader()
-    const chunks: Uint8Array[] = []
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      chunks.push(value)
-      await Bun.sleep(5)
-    }
-    const document = JSON.parse(Buffer.concat(chunks).toString("utf8"))
-    expect(await proc.exited).toBe(143)
-    expect([document.exitCode, document.result.rows.length]).toEqual([143, 20_000])
-  })
+  // Windows ends a process on SIGTERM with no handler run, so there is no exit 143.
+  test.skipIf(process.platform === "win32")(
+    "SIGTERM in json writes the whole document, larger than a pipe holds, to a reader that is slow, and exits 143",
+    async () => {
+      const proc = Bun.spawn([process.execPath, COMMAND, "json", "big-sigterm"], {
+        stdout: "pipe",
+        stderr: "ignore",
+        env: { PATH: process.env.PATH ?? "" },
+      })
+      const reader = proc.stdout.getReader()
+      const chunks: Uint8Array[] = []
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        chunks.push(value)
+        await Bun.sleep(5)
+      }
+      const document = JSON.parse(Buffer.concat(chunks).toString("utf8"))
+      expect(await proc.exited).toBe(143)
+      expect([document.exitCode, document.result.rows.length]).toEqual([143, 20_000])
+    },
+  )
 
-  test("SIGTERM in agent writes the report at once, interrupted, and exits 143", async () => {
-    const result = await fake("agent", "sigterm")
-    expect(result.code).toBe(143)
-    const lines = result.stdout.trimEnd().split("\n")
-    expect(lines[0]).toMatch(/^hamur seo audit: failed\. 2 warnings\. interrupted by SIGTERM after \d+\.\d s\.$/)
-    expect(lines).toContain("hamur seo audit: 2 pages, 1 finding")
-  })
+  test.skipIf(process.platform === "win32")(
+    "SIGTERM in agent writes the report at once, interrupted, and exits 143",
+    async () => {
+      const result = await fake("agent", "sigterm")
+      expect(result.code).toBe(143)
+      const lines = result.stdout.trimEnd().split("\n")
+      expect(lines[0]).toMatch(/^hamur seo audit: failed\. 2 warnings\. interrupted by SIGTERM after \d+\.\d s\.$/)
+      expect(lines).toContain("hamur seo audit: 2 pages, 1 finding")
+    },
+  )
 })
 
 describe("the agent report", () => {

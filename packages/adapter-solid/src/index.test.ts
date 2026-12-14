@@ -34,7 +34,7 @@ import { compileSolid, serverPortal } from "./plugin.ts"
 Bun.plugin({
   name: "hamur-solid-test",
   setup(build) {
-    build.onLoad({ filter: /adapter-solid\/src\/test\/.*\.tsx$/ }, async ({ path }) => ({
+    build.onLoad({ filter: /adapter-solid[\\/]src[\\/]test[\\/].*\.tsx$/ }, async ({ path }) => ({
       contents: await compileSolid(path, await Bun.file(path).text(), "server"),
       loader: "js",
     }))

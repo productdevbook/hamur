@@ -1,6 +1,6 @@
 import { isUiFolder } from "../../scripts/lib/source.ts"
 import { publishedModules } from "../../scripts/published.ts"
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, sep } from "node:path"
 import { build } from "../../packages/hamur/src/build/build.ts"
@@ -9,6 +9,7 @@ import { staticPreviewHandler } from "../../packages/hamur/src/cli/commands/prev
 import type { HamurConfig } from "../../packages/hamur/src/config/types.ts"
 import { getPreset } from "../../packages/hamur/src/presets/index.ts"
 import { stopProcess, track, trackDirectory } from "./processes.ts"
+import { link, linkOnce } from "./links.ts"
 import { freePort, startOnFreePort } from "./ports.ts"
 import { invokeLambda } from "./lambda.ts"
 import { serveWorkerd } from "./workerd.ts"
@@ -132,7 +133,7 @@ export async function createApp(
   )
   for (const [file, content] of Object.entries(ADAPTER_FILES))
     await write(`node_modules/@hamur/adapter-fake/${file}`, content)
-  await symlink(join(import.meta.dir, "../../packages/hamur"), join(root, "node_modules/hamur"))
+  await link(join(import.meta.dir, "../../packages/hamur"), join(root, "node_modules/hamur"))
   for (const [file, content] of Object.entries(files)) await write(file, content)
   return { root, write, cleanup: () => rm(root, { recursive: true, force: true }) }
 }
@@ -178,11 +179,10 @@ export async function linkPackages(root: string): Promise<void> {
   const modules = join(root, "node_modules")
   const published = await publishedModules()
   await mkdir(join(modules, "@hamur"), { recursive: true })
-  const link = (target: string, path: string) => symlink(target, path).catch(() => {})
-  await link(join(published, "hamur"), join(modules, "hamur"))
+  await linkOnce(join(published, "hamur"), join(modules, "hamur"))
   for (const dir of await readdir(join(REPO, "packages"))) {
     if (dir === "hamur" || isUiFolder(join(REPO, "packages", dir))) continue
-    await link(join(published, "@hamur", dir), join(modules, "@hamur", dir))
+    await linkOnce(join(published, "@hamur", dir), join(modules, "@hamur", dir))
     if (!dir.startsWith("adapter-")) continue
     const adapter = join(REPO, "packages", dir)
     for (const entry of await readdir(join(adapter, "node_modules")).catch(() => [] as string[])) {
@@ -191,15 +191,15 @@ export async function linkPackages(root: string): Promise<void> {
       if (entry.startsWith("@")) {
         await mkdir(join(modules, entry), { recursive: true })
         for (const name of await readdir(join(adapter, "node_modules", entry)))
-          await link(join(adapter, "node_modules", entry, name), join(modules, entry, name))
+          await linkOnce(join(adapter, "node_modules", entry, name), join(modules, entry, name))
         continue
       }
-      await link(join(adapter, "node_modules", entry), join(modules, entry))
+      await linkOnce(join(adapter, "node_modules", entry), join(modules, entry))
     }
   }
   const config = await readFile(join(root, "hamur.config.ts"), "utf8").catch(() => "")
   if (/\bframework:\s*["']angular["']|\bislandLibraries:[^\]]*["']angular["']/.test(config))
-    await link(join(REPO, "packages/adapter-angular/node_modules/typescript"), join(modules, "typescript"))
+    await linkOnce(join(REPO, "packages/adapter-angular/node_modules/typescript"), join(modules, "typescript"))
 }
 
 export interface ServedOutput {

@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { createSass, importFromRoot, MISSING_SASS, type SassSetup } from "./sass.ts"
+import { real } from "../../../tests/utils/paths.ts"
 
 const FIXTURE = join(import.meta.dir, "../../../tests/fixtures/css-sass")
 const roots: string[] = []
@@ -11,7 +12,7 @@ afterEach(async () => {
 })
 
 async function app(files: Record<string, string>): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "hamur-css-"))
+  const root = real(await mkdtemp(join(tmpdir(), "hamur-css-")))
   roots.push(root)
   for (const [file, text] of Object.entries(files)) {
     await mkdir(dirname(join(root, file)), { recursive: true })
