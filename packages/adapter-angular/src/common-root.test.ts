@@ -19,9 +19,7 @@ test("the root of folders on one drive is the nearest folder that holds them", (
 })
 
 test("folders on two drives fail with HAMUR_E4613 naming both drives", () => {
-  const error = catching(() =>
-    commonRoot(["C:\\Temp\\app", "D:\\a\\hamur\\packages\\adapter-angular"], win32),
-  )
+  const error = catching(() => commonRoot(["C:\\Temp\\app", "D:\\a\\hamur\\packages\\adapter-angular"], win32))
   expect(error.message).toStartWith("HAMUR_E4613 ")
   expect(error.message).toContain("C:\\")
   expect(error.message).toContain("D:\\")
