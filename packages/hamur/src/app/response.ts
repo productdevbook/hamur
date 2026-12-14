@@ -17,7 +17,7 @@ export function unsealResponse(app: AppContext): void {
 /** Writes the response status of the request being rendered; does nothing on the client. */
 export function setResponseStatus(app: AppContext, status: number, statusText?: string): void {
   const { event } = app
-  if (!event) return
+  if (import.meta.client || !event) return
   const notice = sealed.get(app)
   if (notice) {
     notice(`setResponseStatus(${status}) after the response started streaming`)
