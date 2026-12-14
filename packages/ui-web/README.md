@@ -29,7 +29,7 @@ the date fields `date-field`, `date-time-field`, `time-field`, `month-field` and
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
-`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; and of wave 5 (BN-707), the lists `virtualizer`,
+`year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; and of wave 5 (BN-707), the lists `virtualizer`,
 `infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list` and `data-table`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
@@ -738,6 +738,11 @@ what the input would.
   `getLevel`, `getAriaValueText` and `labels` are properties; `valuechange` and `highlightchange`
   report the changes. A LegendItem's `level` is its key. A Caption cannot be written inside the
   `<table>` in HTML (the parser moves it out), so `labels.grid` names the grid.
+- **Prompt Input.** `<hamur-prompt-input>` wraps a `<form>`, `<hamur-prompt-input-input>` a
+  `<textarea>` and `<hamur-prompt-input-submit>` a `<button>`. `onSubmit`, `submitAction`,
+  `onActionError`, `onStop`, `history` and `labels` are properties of the Root. The Input adds the
+  key description (`<hamur-prompt-input-key-hint>`) after its textarea and the Root the status region
+  (`<hamur-prompt-input-status>`) as the form's last child.
 - **TransferList.** `items` is a property of the Root. Each side's List renders its `<template>`
   once per item the side shows and gives every `<hamur-transfer-list-item>` in a copy the item as
   its `value`; an ItemText with no children shows the item's label, and a server template's copies

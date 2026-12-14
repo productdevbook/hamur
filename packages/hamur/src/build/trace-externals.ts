@@ -8,7 +8,9 @@ interface PackageJson {
   name?: string
   version?: string
   dependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
   optionalDependencies?: Record<string, string>
+  peerDependencies?: Record<string, string>
   exports?: unknown
   files?: unknown
   main?: unknown
@@ -57,6 +59,46 @@ function findPackage(name: string, from: string): string | undefined {
   }
 }
 
+const readManifest = async (dir: string): Promise<PackageJson | undefined> =>
+  JSON.parse(await readFile(join(dir, "package.json"), "utf8").catch(() => "null")) ?? undefined
+
+/**
+ * A package that is not reachable from `rootDir`, as a dependency of a dependency is not under an isolated install (Bun's `node_modules/.bun`, pnpm),
+ * is looked up from the real folder of the nearest package of the app's dependency graph that depends on it.
+ */
+async function findDependency(name: string, rootDir: string): Promise<string | undefined> {
+  const app = await readManifest(rootDir)
+  if (!app) return undefined
+  const queue = [
+    { dir: rootDir, names: Object.keys({ ...app.dependencies, ...app.devDependencies, ...app.optionalDependencies }) },
+  ]
+  const seen = new Set<string>()
+  for (const { dir, names } of queue) {
+    if (names.includes(name)) {
+      const found = findPackage(name, dir)
+      if (found) return found
+    }
+    for (const dependency of names) {
+      const found = findPackage(dependency, dir)
+      if (!found) continue
+      const real = await realpath(found)
+      if (seen.has(real)) continue
+      seen.add(real)
+      const manifest = await readManifest(real)
+      if (manifest)
+        queue.push({
+          dir: real,
+          names: Object.keys({
+            ...manifest.dependencies,
+            ...manifest.optionalDependencies,
+            ...manifest.peerDependencies,
+          }),
+        })
+    }
+  }
+  return undefined
+}
+
 function exportTargets(value: unknown, into: string[]): void {
   if (typeof value === "string") into.push(value)
   else if (Array.isArray(value)) for (const item of value) exportTargets(item, into)
@@ -65,14 +107,15 @@ function exportTargets(value: unknown, into: string[]): void {
 
 const clean = (path: string) => path.replace(/^\.\//, "").replace(/\/+$/, "")
 
-/** The globs of what `files` and `exports` name, or `undefined` when neither can be read: then the whole directory is copied. */
+/**
+ * The globs of what `files` names with the targets of `exports`, `main`, `module` and `bin`, or `undefined` without `files`: then the whole directory is copied,
+ * since a module reaches files by relative `require` that no entry names.
+ */
 function keepGlobs(manifest: PackageJson): string[] | undefined {
-  const files = Array.isArray(manifest.files)
-    ? manifest.files.filter((entry): entry is string => typeof entry === "string" && !entry.startsWith("!"))
-    : undefined
-  if (files === undefined && manifest.exports === undefined) return undefined
+  if (!Array.isArray(manifest.files)) return undefined
+  const files = manifest.files.filter((entry): entry is string => typeof entry === "string" && !entry.startsWith("!"))
   const globs = ["package.json", "*.node", "**/*.node"]
-  for (const entry of files ?? []) globs.push(clean(entry), `${clean(entry)}/**`)
+  for (const entry of files) globs.push(clean(entry), `${clean(entry)}/**`)
   const targets: string[] = []
   exportTargets(manifest.exports, targets)
   for (const key of [manifest.main, manifest.module]) if (typeof key === "string") targets.push(key)
@@ -131,7 +174,7 @@ async function place(
   parent: string | undefined,
   optional: boolean,
 ): Promise<{ dest: string; version: string } | undefined> {
-  const found = findPackage(name, from)
+  const found = findPackage(name, from) ?? (parent === undefined ? await findDependency(name, from) : undefined)
   if (!found) {
     if (!optional) buildLogger("hamur").warn(diagnostic("HAMUR_W1225", diagnostic("HAMUR_W1225", { name, from })))
     return undefined

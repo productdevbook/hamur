@@ -69,6 +69,7 @@ import { treesBuilders } from './trees'
 import { sidebarBuilders } from './sidebar'
 import { lightboxBuilders } from './lightbox'
 import { calendarHeatmapBuilders } from './calendar-heatmap'
+import { promptInputBuilders } from './prompt-input'
 import { emojiPickerBuilders } from './emoji-picker'
 
 /**
@@ -736,5 +737,6 @@ export const builders: Record<string, WebBuilder> = {
   ...sidebarBuilders(),
   ...lightboxBuilders(),
   ...calendarHeatmapBuilders(),
+  ...promptInputBuilders(),
   ...emojiPickerBuilders(),
 }

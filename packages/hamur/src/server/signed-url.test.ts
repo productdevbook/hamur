@@ -36,7 +36,7 @@ describe("signURL", () => {
 
   test("a path that is not an app path throws the TypeError", async () => {
     await expect(signURL("https://x")).rejects.toThrow(
-      new TypeError('signURL takes an app path that starts with "/" (got "https://x")'),
+      'HAMUR_E2292 signURL takes an app path that starts with "/" (got "https://x")',
     )
     for (const path of ["//evil.example/a", "/\\evil.example/a", "unsubscribe"])
       await expect(signURL(path)).rejects.toThrow(`signURL takes an app path that starts with "/" (got "${path}")`)

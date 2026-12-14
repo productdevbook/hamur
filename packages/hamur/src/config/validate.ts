@@ -11,6 +11,7 @@ import { BUILTIN_CACHE_PROFILES, PROFILE_NAME } from "../server/cache-profile.ts
 import { isRedisUrl } from "../server/storage/resp.ts"
 import { DRIVER_FUNCTIONS, isStorageMount, mountLayers } from "../storage/built-in.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
+import { cdnURLOf, sourcesAllow } from "../shared/public-url.ts"
 import {
   cachesAnswers,
   cookieKeyConflicts,
@@ -952,6 +953,10 @@ export function configWarnings(config: HamurConfig): string[] {
       if (CSP_DIRECTIVE_NAME.test(name) && !CSP_DIRECTIVES.has(name))
         warnings.push(diagnostic("HAMUR_W0192", diagnostic("HAMUR_W0192", { name: JSON.stringify(name) })))
   }
+  const cdn = cdnURLOf(at("app.cdnURL"))
+  const connect = isObject(directives) ? directives["connect-src"] : undefined
+  if (cdn && at("server.csp") && Array.isArray(connect) && !sourcesAllow(connect, new URL(cdn).origin))
+    warnings.push(diagnostic("HAMUR_W0261", diagnostic("HAMUR_W0261", { origin: new URL(cdn).origin })))
   warnings.push(...routeRuleWarnings(at("routeRules")))
   return warnings
 }

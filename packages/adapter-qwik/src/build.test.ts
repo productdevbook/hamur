@@ -152,8 +152,9 @@ test("a page that imports one component from an export * barrel of three lists t
 
 test("the chunk graph holds the render edges and the chunk of the index route", async () => {
   expect(graphUrl).toBeDefined()
-  const text = await (await fixture.fetch(graphUrl!)).text()
-  const graph = JSON.parse(JSON.parse(text.slice(text.indexOf("(") + 1, text.lastIndexOf(")")))) as {
+  const response = await fixture.fetch(graphUrl!)
+  expect(response.headers.get("content-type")).toContain("application/json")
+  const graph = (await response.json()) as {
     render?: Record<string, number[]>
     routes?: Record<string, number>
   }

@@ -405,7 +405,7 @@ test("app/reroute.ts that exports neither input nor output, or exports load, fai
     "app/reroute.ts": "export const x = 1;\n",
   })
   await expect((await createContext({ rootDir: app.root })).vfs.source("#hamur/reroute", "client")).rejects.toThrow(
-    "app/reroute.ts exports neither input nor output",
+    "HAMUR_E1435 app/reroute.ts exports neither input nor output",
   )
   await app.cleanup()
 
@@ -414,7 +414,7 @@ test("app/reroute.ts that exports neither input nor output, or exports load, fai
     "app/reroute.ts": "export function input() {}\nexport function load() {}\n",
   })
   await expect((await createContext({ rootDir: app.root })).vfs.source("#hamur/reroute", "client")).rejects.toThrow(
-    "app/reroute.ts exports load; it exports input and output only",
+    "HAMUR_E1434 app/reroute.ts exports load; it exports input and output only",
   )
 })
 

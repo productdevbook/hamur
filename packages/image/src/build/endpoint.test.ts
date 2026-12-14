@@ -139,3 +139,24 @@ test(
   },
   TIMEOUT,
 )
+
+test(
+  "image.endpoint gives the endpoint its max-age and a generated door with its path as the route",
+  async () => {
+    const { app, endpoint } = await endpointOf("bun", false, `{ endpoint: { path: "/img/", maxAge: 60 } }`)
+    expect(endpoint).toMatchObject({ dev: false, maxAge: 60 })
+    const hamur = await createContext({ rootDir: app.root, dev: false })
+    const templates: { filename: string; getContents: (hamur: unknown, module: unknown) => string }[] = []
+    await hamur.hooks.callHook("templates:extend", templates as never)
+    const handler = templates
+      .find((entry) => entry.filename === "image/server/handler.ts")!
+      .getContents(hamur, { importPath: () => "./answer.ts" })
+    expect(handler).toContain('route: "/img/**:path",')
+    expect(handler).toContain("answerImage(event)")
+    expect(templates.find((entry) => entry.filename === "image/server/door.ts")!.getContents(hamur, {})).toBe(
+      'export { imageEndpoint } from "./handler.ts";\n',
+    )
+    expect((await endpointOf("bun", false)).endpoint).not.toHaveProperty("maxAge")
+  },
+  TIMEOUT,
+)

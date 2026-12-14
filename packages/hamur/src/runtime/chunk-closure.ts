@@ -4,7 +4,8 @@ type Chunks = NonNullable<Manifest["chunks"]>
 
 const positions = new WeakMap<Chunks, Map<string, number>>()
 
-function positionsOf(chunks: Chunks): Map<string, number> {
+/** The position of each URL of `chunks`. */
+export function positionsOf(chunks: Chunks): Map<string, number> {
   let found = positions.get(chunks)
   if (!found) positions.set(chunks, (found = new Map(chunks.urls.map((url, at) => [url, at]))))
   return found

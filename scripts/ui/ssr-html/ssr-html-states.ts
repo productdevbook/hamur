@@ -1281,6 +1281,40 @@ expectedLogs['currency-input'] = [
       'the Symbol placed outside starts its enter transition when it binds, as the five do in their effects after hydrating',
   },
 ]
+knownDivergences['prompt-input'] = [
+  {
+    framework: 'web',
+    attribute: 'id',
+    reason:
+      "the textarea's and the key description's ids are generated: the Input writes them when it upgrades; the server template has none",
+  },
+  {
+    framework: 'web',
+    attribute: 'aria-describedby',
+    reason:
+      'the Input points the textarea at its key description by that generated id when it upgrades',
+  },
+]
+expectedLogs['prompt-input'] = [
+  {
+    match: /^textarea: the upgrade wrote (style|name|disabled|aria-describedby) again$/,
+    states: () => true,
+    reason:
+      "the Input binds the textarea as a form control: it is sized to its rows, takes its name and disabled state, and is pointed at the key description's generated id, which the five do in their effects after hydrating",
+  },
+  {
+    match: /^button: the upgrade wrote aria-label again$/,
+    states: () => true,
+    reason:
+      "the Submit reads its own text when it binds, and a Submit with text drops the default name it had on the server, as the five do in their effects after hydrating",
+  },
+  {
+    match: /^hamur-prompt-input-key-hint: the upgrade wrote data-starting-style again$/,
+    states: () => true,
+    reason:
+      'the key description starts its enter transition when it binds, as the five do in their effects after hydrating',
+  },
+]
 expectedLogs['textarea-autosize'] = [
   {
     match: /^textarea: the upgrade wrote style again$/,
@@ -2546,6 +2580,8 @@ export const residues: Record<string, Residue> = {
   // A Caption, the month header row, one row per weekday with its header and its days over three
   // months, the Legend with five items and the ActiveDay (`calendarHeatmapTree`).
   'calendar-heatmap': {},
+  // An Input with its key description and a Submit with its text (`promptInputTree`).
+  'prompt-input': {},
   // An open panel with a position and a size, every part, and a closed one for its Trigger.
   'floating-panel': {
     fixed: { defaultPosition: { x: 40, y: 30 }, defaultSize: { width: 320, height: 240 } },

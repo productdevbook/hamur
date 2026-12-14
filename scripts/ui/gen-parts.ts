@@ -466,6 +466,8 @@ const COMPONENTS = [
   'sidebar-menu-item',
   'lightbox',
   'calendar-heatmap',
+  'prompt-input',
+  'prompt-input-input',
 ] as const
 
 /**
@@ -628,6 +630,8 @@ const WEB_COMPONENTS: readonly string[] = [
   'sidebar-menu-item',
   'lightbox',
   'calendar-heatmap',
+  'prompt-input',
+  'prompt-input-input',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -1023,6 +1027,28 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
         name: 'CalendarHeatmapActiveDayContent',
       },
     },
+  },
+  'prompt-input': {
+    skip: ['keyHint', 'status'],
+    typedRef: ['submit'],
+    hooks: { submit: { from: '../promptInputParts.svelte', name: 'usePromptInputSubmit' } },
+    content: {
+      root: { from: '../PromptInputRootContent.svelte', name: 'PromptInputRootContent' },
+    },
+  },
+  'prompt-input-input': {
+    component: 'PromptInput',
+    root: 'Input',
+    sync: true,
+    typedRef: true,
+    before: {
+      from: '../promptInputParts.svelte',
+      name: 'usePromptInputInputOptions',
+      authored: true,
+      rest: true,
+    },
+    hooks: { root: { from: '../promptInputParts.svelte', name: 'usePromptInputInput' } },
+    after: { from: '../PromptInputKeyHint.svelte', name: 'PromptInputKeyHint' },
   },
   lightbox: {
     skip: ['viewport'],
@@ -4791,6 +4817,51 @@ const ANGULAR_NAMES: Record<
         'spellCheck',
         'dirName',
       ],
+    },
+  },
+  'prompt-input': {
+    root: {
+      hooks: { from: '../promptInputParts', name: 'injectPromptInputRoot' },
+      skipOptions: ['onSubmit', 'onStop'],
+      inputs: {
+        onSubmit: {
+          type: "NonNullable<Options['onSubmit']> | undefined",
+          initial: 'undefined',
+          doc: 'Called when a message is sent, with its text and files. Call `eventDetails.cancel()` to keep the draft.',
+        },
+        onStop: {
+          type: "NonNullable<Options['onStop']> | undefined",
+          initial: 'undefined',
+          doc: 'Called when the reply is stopped. Without it, the Submit stops only a pending `submitAction`.',
+        },
+      },
+    },
+    submit: { hooks: { from: '../promptInputParts', name: 'injectPromptInputSubmit' } },
+    keyHint: { skip: true },
+    status: { skip: true },
+  },
+  'prompt-input-input': {
+    root: {
+      class: 'PromptInputInput',
+      selector: 'textarea[hamurPromptInputInput]',
+      exportAs: 'hamurPromptInputInput',
+      autoFocus: true,
+      hooks: { from: '../promptInputParts', name: 'injectPromptInputInput' },
+      skipOptions: ['actionsRef'],
+      types: { onHeightChange: 'number' },
+      host: { '[attr.rows]': 'ownRows()' },
+      injected: {
+        ownRows: {
+          from: '../../textarea-autosize/textareaAutosizeParts',
+          name: 'injectOwnRows',
+          owner: true,
+        },
+        updateHeight: {
+          from: '../../textarea-autosize/textareaAutosizeParts',
+          name: 'injectUpdateHeight',
+          owner: true,
+        },
+      },
     },
   },
   'masked-input': {
@@ -9459,6 +9530,12 @@ const SHARED_MODULES: Record<
     types: 'search-field',
     dir: 'search-field/input',
     webModule: 'src/search-field/index.ts',
+  },
+  'prompt-input-input': {
+    module: 'prompt-input',
+    types: 'prompt-input',
+    dir: 'prompt-input/input',
+    webModule: 'src/prompt-input/index.ts',
   },
   'color-picker-area': {
     module: 'color-picker',

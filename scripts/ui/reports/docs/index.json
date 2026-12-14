@@ -1260,6 +1260,23 @@
       "issues": []
     },
     {
+      "id": "prompt-input",
+      "component": "PromptInput",
+      "parts": 3,
+      "props": 29,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "qr-code",
       "component": "QrCode",
       "parts": 5,

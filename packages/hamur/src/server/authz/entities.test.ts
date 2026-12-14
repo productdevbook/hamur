@@ -4,6 +4,7 @@ import type { PolicyEntry } from "../../authz/evaluate.ts"
 import { parsePolicies } from "../../authz/parse.ts"
 import { parseSchema } from "../../authz/schema.ts"
 import { resolveSchema } from "../../authz/validate.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { defineHandler } from "../../runtime/function.ts"
 import type { EntityRef } from "../../shared/authz.ts"
 import { sharedRequestContext, type RequestStore } from "../context.ts"
@@ -58,14 +59,16 @@ function app({ principal = () => ADA, sources = {} }: Setup = {}) {
     ...sources,
   }
   const recorded = Object.fromEntries(
-    Object.entries(all).map(([type, source]): [string, EntitySource] => [
-      type,
-      async (ids, ctx) => {
-        ;(calls[type] ??= []).push([...ids])
-        await Bun.sleep(1)
-        return source(ids, ctx)
-      },
-    ]),
+    Object.entries(all)
+      .filter(([, source]) => source)
+      .map(([type, source]): [string, EntitySource] => [
+        type,
+        async (ids, ctx) => {
+          ;(calls[type] ??= []).push([...ids])
+          await Bun.sleep(1)
+          return source(ids, ctx)
+        },
+      ]),
   )
   setAuthz({
     engine: () => import("./check.ts"),
@@ -96,7 +99,7 @@ async function can(event: HamurEvent, resource: EntityRef, entries = ANY): Promi
 const failure = (run: Promise<unknown>) =>
   run.then(
     () => "",
-    (error: Error) => error.message,
+    (error: Error) => (error instanceof DiagnosticError ? error.text : error.message),
   )
 
 afterEach(() => {
@@ -410,5 +413,54 @@ describe("limits", () => {
     expect(await failure(can(request(), doc("42"), last))).toBe(
       `entity Document::"42" has a parent chain deeper than 32`,
     )
+  })
+})
+
+const codeOf = (run: Promise<unknown>) =>
+  run.then(
+    () => "",
+    (error: { code?: string }) => error.code ?? "",
+  )
+
+describe("codes", () => {
+  test("a principal that is not { type, id } is HAMUR_E2297", async () => {
+    app({ principal: () => ({ type: "User", id: 7 }) as unknown as EntityRef })
+    expect(await codeOf(getPrincipal(request()))).toBe("HAMUR_E2297")
+  })
+
+  test("a principal resolver that asks for the principal is HAMUR_E2298", async () => {
+    app({ principal: (event) => getPrincipal(event) })
+    expect(await codeOf(getPrincipal(request()))).toBe("HAMUR_E2298")
+  })
+
+  test("an entity type with attributes and no source is HAMUR_E2301", async () => {
+    app({ sources: { Document: undefined as unknown as EntitySource } })
+    expect(await codeOf(can(request(), doc("1")))).toBe("HAMUR_E2301")
+  })
+
+  test("more than 10000 entities are HAMUR_E2302", async () => {
+    app()
+    const entities = await requestEntities(request())
+    await Promise.all(Array.from({ length: 10_000 }, (_, at) => entities.find(doc(`d${at}`))))
+    expect(await codeOf(entities.find(doc("one more")))).toBe("HAMUR_E2302")
+  })
+
+  test("a source that returns no list is HAMUR_E2303", async () => {
+    app({ sources: { Document: () => undefined as unknown as EntityData[] } })
+    expect(await codeOf(can(request(), doc("1")))).toBe("HAMUR_E2303")
+  })
+
+  test("an entity the schema does not accept is HAMUR_E2304", async () => {
+    app({
+      sources: { Document: (ids) => ids.map((id) => document(id, { attrs: { owner: ADA, public: true, secret: 1 } })) },
+    })
+    expect(await codeOf(can(request(), doc("1")))).toBe("HAMUR_E2304")
+  })
+
+  test("a parent chain of 33 is HAMUR_E2305", async () => {
+    for (let at = 1; at < 33; at++) parents[`f${at}`] = `f${at + 1}`
+    app({ sources: { Document: (ids) => ids.map((id) => document(id, { parents: [folder("f1")] })) } })
+    const last = policies(`permit (principal, action, resource in Folder::"f33");`)
+    expect(await codeOf(can(request(), doc("1"), last))).toBe("HAMUR_E2305")
   })
 })

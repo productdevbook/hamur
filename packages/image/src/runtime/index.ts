@@ -10,6 +10,7 @@ const image: ImageApi = createImage({ options, sources, providers })
 
 export const getImage: ImageApi["getImage"] = image.getImage
 export const getSizes: ImageApi["getSizes"] = image.getSizes
+export const getMeta: ImageApi["getMeta"] = image.getMeta
 export const imgAttributes = createImgAttributes(image)
 export const pictureAttributes = createPictureAttributes(imgAttributes, { options, providers })
 export type { PictureAttributes, PictureOptions, PictureParts } from "./picture.ts"

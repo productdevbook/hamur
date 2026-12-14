@@ -1,3 +1,13 @@
+import { HAMUR_E2196 } from "../../../shared/diagnostics/server/HAMUR_E2196.ts"
+import { HAMUR_E2197 } from "../../../shared/diagnostics/server/HAMUR_E2197.ts"
+import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
+import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
+import { HAMUR_E2198 } from "../../../shared/diagnostics/server/HAMUR_E2198.ts"
+import { HAMUR_E2199 } from "../../../shared/diagnostics/server/HAMUR_E2199.ts"
+import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
+import { HAMUR_E2201 } from "../../../shared/diagnostics/server/HAMUR_E2201.ts"
+import { HAMUR_E2202 } from "../../../shared/diagnostics/server/HAMUR_E2202.ts"
+import { HAMUR_E2203 } from "../../../shared/diagnostics/server/HAMUR_E2203.ts"
 import { unwrap, wrap, wrappedMeta } from "../envelope.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"
@@ -25,8 +35,7 @@ interface BlobsContext {
   primaryRegion?: string
 }
 
-const MISSING = "netlify-blobs needs NETLIFY_BLOBS_CONTEXT (runs on Netlify)"
-const BAD = "NETLIFY_BLOBS_CONTEXT is not the base64 JSON of an object with siteID and token"
+const bad = () => new DiagnosticError(HAMUR_E2197, {})
 const KEY_LIMIT = 600
 const NAME_LIMIT = 64
 const RETRIES = 5
@@ -40,17 +49,17 @@ const encoder = new TextEncoder()
 const text = (value: unknown): value is string => typeof value === "string" && value !== ""
 
 function parseContext(raw: string | undefined): BlobsContext {
-  if (!raw) throw new Error(MISSING)
+  if (!raw) throw new DiagnosticError(HAMUR_E2196, {})
   let parsed: Record<string, unknown> | null
   try {
     const binary = atob(raw)
     parsed = JSON.parse(decoder.decode(Uint8Array.from(binary, (char) => char.charCodeAt(0))))
   } catch {
-    throw new Error(BAD)
+    throw bad()
   }
-  if (!parsed || typeof parsed !== "object" || !text(parsed.token) || !text(parsed.siteID)) throw new Error(BAD)
+  if (!parsed || typeof parsed !== "object" || !text(parsed.token) || !text(parsed.siteID)) throw bad()
   for (const field of ["edgeURL", "uncachedEdgeURL", "apiURL", "deployID", "primaryRegion"]) {
-    if (parsed[field] !== undefined && !text(parsed[field])) throw new Error(BAD)
+    if (parsed[field] !== undefined && !text(parsed[field])) throw bad()
   }
   return parsed as unknown as BlobsContext
 }
@@ -66,23 +75,15 @@ function environment(): string | undefined {
 const segment = (value: string) => encodeURIComponent(value).replace(/%3A/g, ":")
 
 function validateName(name: string): void {
-  if (name.includes("/") || name.includes("%2F"))
-    throw new TypeError(
-      `The netlify-blobs storage driver "name" must not contain forward slashes (got ${JSON.stringify(name)})`,
-    )
+  if (name.includes("/") || name.includes("%2F")) throw new DiagnosticError(HAMUR_E2198, { name: JSON.stringify(name) })
   const bytes = encoder.encode(name).length
-  if (bytes > NAME_LIMIT)
-    throw new TypeError(
-      `The netlify-blobs storage driver "name" is ${bytes} bytes; Netlify Blobs allows at most ${NAME_LIMIT}`,
-    )
+  if (bytes > NAME_LIMIT) throw new DiagnosticError(HAMUR_E2199, { bytes, limit: NAME_LIMIT })
 }
 
 function validateKey(key: string): void {
-  if (key.startsWith("/") || key.startsWith("%2F"))
-    throw new TypeError("netlify-blobs keys must not start with a forward slash")
+  if (key.startsWith("/") || key.startsWith("%2F")) throw new DiagnosticError(HAMUR_E2200, {})
   const bytes = encoder.encode(key).length
-  if (bytes > KEY_LIMIT)
-    throw new TypeError(`netlify-blobs key is ${bytes} bytes; Netlify Blobs allows at most ${KEY_LIMIT}`)
+  if (bytes > KEY_LIMIT) throw new DiagnosticError(HAMUR_E2201, { bytes, limit: KEY_LIMIT })
 }
 
 /** The wait before a retry, as `@netlify/blobs` computes it: 5 s, or until `X-RateLimit-Reset` (at least 1 s). */
@@ -102,7 +103,7 @@ export function netlifyBlobsDriver(
   sources: NetlifyBlobsSources = {},
 ): StorageDriver {
   if (!options || typeof options.name !== "string" || !options.name)
-    throw new TypeError('The netlify-blobs storage driver needs a "name"')
+    throw new DiagnosticError(HAMUR_E2172, { driver: "netlify-blobs", option: 'a "name"' })
   validateName(options.name)
   const context = sources.context ?? environment
   const delay = sources.delay ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
@@ -142,13 +143,11 @@ export function netlifyBlobsDriver(
     let store = `site:${options.name}`
     let region: string | undefined
     if (options.deployScoped) {
-      if (!ctx.deployID) throw new Error("netlify-blobs deployScoped needs a deployID in NETLIFY_BLOBS_CONTEXT")
-      if (!/^\w{1,24}$/.test(ctx.deployID))
-        throw new Error(`netlify-blobs: ${JSON.stringify(ctx.deployID)} is not a valid Netlify deploy ID`)
+      if (!ctx.deployID) throw new DiagnosticError(HAMUR_E2202, { field: "deployID" })
+      if (!/^\w{1,24}$/.test(ctx.deployID)) throw new DiagnosticError(HAMUR_E2203, { id: JSON.stringify(ctx.deployID) })
       store = `deploy:${ctx.deployID}:${options.name}`
       if (ctx.edgeURL || ctx.uncachedEdgeURL) {
-        if (!ctx.primaryRegion)
-          throw new Error("netlify-blobs deployScoped needs a primaryRegion in NETLIFY_BLOBS_CONTEXT")
+        if (!ctx.primaryRegion) throw new DiagnosticError(HAMUR_E2202, { field: "primaryRegion" })
         region = ctx.primaryRegion
       } else region = "auto"
     }

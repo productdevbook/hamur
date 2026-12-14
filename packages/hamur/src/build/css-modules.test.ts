@@ -1,7 +1,10 @@
-import { expect, test } from "bun:test"
+import { afterEach, expect, test } from "bun:test"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { buildClient } from "./client.ts"
+import { createContext } from "./context.ts"
 import {
   camelCase,
   classMap,
@@ -113,7 +116,7 @@ test("scopeCss reads composes of this file, of another file and of global, and r
 
 test("composes outside a rule of one class is an error", () => {
   expect(() => scope(".a .b { composes: c }")).toThrow(
-    "app/a.module.css: composes is allowed only in a rule whose selector is one class, such as .a { composes: b }",
+    "app/a.module.css: HAMUR_E1429 composes is allowed only in a rule whose selector is one class, such as .a { composes: b }",
   )
 })
 
@@ -172,3 +175,19 @@ test("moduleSource exports the map by default and each identifier key by name", 
     `import "./a.css-module.css";\nexport const box = "b1";\nexport const myClass = "m1";\nexport default {"box": "b1", "my-class": "m1", "myClass": "m1", "default": "d1", "class": "c1"};\n`,
   )
 })
+
+const apps: FakeApp[] = []
+afterEach(async () => {
+  await Promise.all(apps.splice(0).map((app) => app.cleanup()))
+})
+
+test("composes from a package path fails the client build with a code", async () => {
+  const app = await createApp({
+    "app/pages/index.ts": `import styles from "../a.module.css";\nexport default () => styles.a;`,
+    "app/a.module.css": `.a { composes: b from "pkg/other.module.css"; }\n`,
+  })
+  apps.push(app)
+  await expect(buildClient(await createContext({ rootDir: app.root }))).rejects.toThrow(
+    'HAMUR_E1430 composes b from "pkg/other.module.css" needs a relative path',
+  )
+}, 120_000)

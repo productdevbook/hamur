@@ -1,4 +1,11 @@
 import { createError, isHamurError } from "../app/error.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2353 } from "../shared/diagnostics/server/HAMUR_E2353.ts"
+import { HAMUR_E2354 } from "../shared/diagnostics/server/HAMUR_E2354.ts"
+import { HAMUR_E2355 } from "../shared/diagnostics/server/HAMUR_E2355.ts"
+import { HAMUR_E2356 } from "../shared/diagnostics/server/HAMUR_E2356.ts"
+import { HAMUR_E2357 } from "../shared/diagnostics/server/HAMUR_E2357.ts"
+import { HAMUR_E2358 } from "../shared/diagnostics/server/HAMUR_E2358.ts"
 import { eventInternals, reportError, type HamurEvent } from "./event.ts"
 import { markStreamBody } from "./telemetry/trace.ts"
 
@@ -38,8 +45,7 @@ const UNSAFE_FIELD = /[\r\n\0]/
 
 function field(name: string, value: unknown): string | undefined {
   if (value === undefined) return undefined
-  if (typeof value !== "string" || UNSAFE_FIELD.test(value))
-    throw new TypeError(`The event stream ${name} must be a string without CR, LF or NUL`)
+  if (typeof value !== "string" || UNSAFE_FIELD.test(value)) throw new DiagnosticError(HAMUR_E2353, { name })
   return value
 }
 
@@ -47,7 +53,7 @@ function frame(data: unknown, { id, event, retry }: EventPushOptions): string {
   const idValue = field("id", id)
   const eventValue = field("event", event)
   if (retry !== undefined && !(Number.isInteger(retry) && retry >= 0)) {
-    throw new TypeError(`The event stream retry must be a non-negative integer of milliseconds; got ${String(retry)}`)
+    throw new DiagnosticError(HAMUR_E2354, { value: String(retry) })
   }
   const text = typeof data === "string" ? data : JSON.stringify(data)
   const lines = text
@@ -73,9 +79,7 @@ const MAX_DELAY = 2147483647
 function heartbeatOf(value: unknown): number {
   if (value === false || value === 0) return 0
   if (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_DELAY) return value
-  throw new TypeError(
-    `heartbeat must be false, 0 or an integer from 1 to ${MAX_DELAY} milliseconds; got ${String(value)}`,
-  )
+  throw new DiagnosticError(HAMUR_E2355, { max: MAX_DELAY, value: String(value) })
 }
 
 /** One event of the generator form, written as `push(data, { id, event, retry })` is. */
@@ -110,8 +114,7 @@ export function createEventStream(
 }
 
 function messageOf(value: unknown): { data: unknown; options: EventPushOptions } {
-  if (typeof value !== "object" || value === null || !("data" in value))
-    throw new TypeError("createEventStream source must yield objects with data")
+  if (typeof value !== "object" || value === null || !("data" in value)) throw new DiagnosticError(HAMUR_E2356, {})
   const { data, id, event, retry } = value as EventStreamMessage
   return { data, options: { id, event, retry } }
 }
@@ -328,8 +331,7 @@ export function createStream(
   write: (s: StreamWriter) => void | Promise<void>,
   options: CreateStreamOptions = {},
 ): Response {
-  if (options.type !== undefined && typeof options.type !== "string")
-    throw new TypeError("createStream type must be a content type string")
+  if (options.type !== undefined && typeof options.type !== "string") throw new DiagnosticError(HAMUR_E2357, {})
   const type = options.type ?? event.response.headers.get("content-type") ?? "application/octet-stream"
   const encoder = new TextEncoder()
   const signal = event.request.signal
@@ -382,8 +384,7 @@ export function createStream(
       : new Promise<void>((resolve) => waiting.push(resolve))
   const writer: StreamWriter = {
     write(chunk) {
-      if (typeof chunk !== "string" && !(chunk instanceof Uint8Array))
-        throw new TypeError("createStream write takes a string or a Uint8Array")
+      if (typeof chunk !== "string" && !(chunk instanceof Uint8Array)) throw new DiagnosticError(HAMUR_E2358, {})
       if (aborted || ended) return Promise.resolve()
       controller.enqueue(typeof chunk === "string" ? encoder.encode(chunk) : chunk)
       return ready()

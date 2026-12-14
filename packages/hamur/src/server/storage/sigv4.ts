@@ -1,3 +1,10 @@
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2182 } from "../../shared/diagnostics/server/HAMUR_E2182.ts"
+import { HAMUR_E2234 } from "../../shared/diagnostics/server/HAMUR_E2234.ts"
+import { HAMUR_E2235 } from "../../shared/diagnostics/server/HAMUR_E2235.ts"
+import { HAMUR_E2236 } from "../../shared/diagnostics/server/HAMUR_E2236.ts"
+import { HAMUR_E2237 } from "../../shared/diagnostics/server/HAMUR_E2237.ts"
+
 export interface S3Credentials {
   bucket: string
   /** Default `us-east-1`. */
@@ -138,7 +145,7 @@ async function signCanonical(
 export function s3Url(options: S3Credentials, key: string, query: Record<string, string> = {}): URL {
   const segments = key.split("/")
   if (segments.some((segment) => segment === "." || segment === ".."))
-    throw new TypeError(`S3 key "${key}" has a "." or ".." segment, which a URL cannot carry`)
+    throw new DiagnosticError(HAMUR_E2182, { what: "S3 key", key })
   const url = new URL(options.endpoint || `https://s3.${options.region || "us-east-1"}.amazonaws.com`)
   const root = url.pathname.replace(/\/+$/, "")
   const path = key ? `/${segments.map(uriEncode).join("/")}` : ""
@@ -176,9 +183,7 @@ export async function signS3Request(options: S3Credentials, request: S3Request):
   const headers = new Headers(request.headers)
   const body = request.body ?? null
   if (body instanceof ReadableStream && !headers.has("content-length")) {
-    throw new TypeError(
-      `signS3Request needs a "content-length" header for a stream body (S3 refuses a chunked upload): ${request.method.toUpperCase()} ${request.key}`,
-    )
+    throw new DiagnosticError(HAMUR_E2234, { method: request.method.toUpperCase(), key: request.key })
   }
   const hash = await payloadHash(body)
   headers.set("x-amz-content-sha256", hash)
@@ -214,14 +219,13 @@ const MAX_EXPIRES_IN = 604800
 export async function presignS3(options: S3Credentials, request: S3PresignRequest): Promise<string> {
   const { expiresIn, contentLength } = request
   if (!Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > MAX_EXPIRES_IN) {
-    throw new RangeError(`presign expiresIn must be 1 to ${MAX_EXPIRES_IN} seconds (got ${expiresIn})`)
+    throw new DiagnosticError(HAMUR_E2235, { max: MAX_EXPIRES_IN, got: expiresIn })
   }
   if (contentLength !== undefined && !(Number.isSafeInteger(contentLength) && contentLength >= 0)) {
-    throw new RangeError(`presignS3 contentLength must be a whole number of bytes (got ${contentLength})`)
+    throw new DiagnosticError(HAMUR_E2236, { got: contentLength })
   }
   const reserved = Object.keys(request.query ?? {}).find((name) => /^x-amz-/i.test(name))
-  if (reserved !== undefined)
-    throw new RangeError(`presignS3 query cannot set "${reserved}": the X-Amz-* parameters are the signature's`)
+  if (reserved !== undefined) throw new DiagnosticError(HAMUR_E2237, { name: reserved })
   const headers: [string, string][] = []
   if (request.contentType !== undefined) headers.push(["content-type", request.contentType])
   if (contentLength !== undefined) headers.push(["content-length", String(contentLength)])
