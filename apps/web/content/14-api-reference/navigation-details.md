@@ -107,7 +107,7 @@ An object, such as `{ visibility: true, interaction: true }`, turns on several. 
 - A hover, focus, tap or `router.prefetch(to)` that reads a prerendered page's data file also preloads the chunks and stylesheets of the islands of other libraries that file names, those that start at once; `"visibility"` and `"render"` do not, and the click does. Every trigger also reads the params list of a page with `dynamicParams = false`.
 - `router.prefetch(to)` always runs; `{ data: false }` loads the chunks only. [`useRouter`](/api-reference/adapters#userouter) lists its results.
 - A link to a page the browser loads as a document adds one `<link rel="prefetch" as="document">` instead.
-- A production build also prefetches, when idle, the chunks that the page on screen loads with `import()`, as `<link rel="prefetch">`, once per file. It sets `crossorigin` where `app.crossOrigin` does.
+- A production build also prefetches, when idle, the chunks that the page on screen loads with `import()`, as `<link rel="prefetch">`, once per file, unless `app.link.prefetch` is `false`. It sets `crossorigin` where `app.crossOrigin` does.
 - `hamur dev` prefetches chunks only, on hover, focus and tap, unless `devServer.prefetch` is `true`.
 - A hand-written link takes `data-hamur-prefetch` with `hover`, `visible`, `tap` or `render`, also when it is added later; an empty value means `hover visible tap`.
 

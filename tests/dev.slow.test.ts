@@ -684,7 +684,7 @@ test("the client build in dev refuses server/ code with the import chain, in the
       })
       const encoded = answer.text.match(/atob\("([^"]+)"\)/)?.[1] ?? ""
       expect(Buffer.from(encoded, "base64").toString("utf8")).toContain(chain)
-      expect(log()).toContain(`app/utils/a.ts:1:20: ${chain}`)
+      expect(log()).toContain(`app/utils/a.ts:1:20: HAMUR_E1371 ${chain}`)
     },
   )
 }, 40_000)
@@ -1236,7 +1236,7 @@ test("an unknown import query is a build error in the terminal with the one list
     async () => output,
     (text) =>
       text.includes(
-        `app/pages/sized.ts: "../q.png?size": unknown query ?size (?raw, ?url, ?inline, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm)`,
+        `app/pages/sized.ts: HAMUR_E1423 "../q.png?size": unknown query ?size (?raw, ?url, ?inline, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm)`,
       ),
     "the build error",
   )
@@ -1258,7 +1258,7 @@ test("importing a .scss file that no plugin compiles is a build error in the ter
     async () => output,
     (text) =>
       text.includes(
-        `app/main.scss: Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`,
+        `app/main.scss: HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`,
       ),
     "the build error",
   )

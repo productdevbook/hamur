@@ -1,7 +1,6 @@
-import { fromBase64Url, privateAddress, toBase64Url } from "hamur/server/internal"
+import { DiagnosticError, fromBase64Url, privateAddress, toBase64Url } from "hamur/server/internal"
 import { encryptPayload, importPublicKey, MAX_PAYLOAD } from "./encrypt.ts"
 import { vapidAuthorization } from "./vapid.ts"
-import { DiagnosticError } from "hamur/server/internal"
 import { HAMUR_E6209 } from "hamur/diagnostics/pwa/HAMUR_E6209"
 import { HAMUR_E6210 } from "hamur/diagnostics/pwa/HAMUR_E6210"
 
@@ -116,7 +115,8 @@ export async function sendPush(
   try {
     authorization = await vapidAuthorization(endpoint, subject, vapidPublic!, toBase64Url(bytesOf(vapid.privateKey)!))
   } catch (error) {
-    if (error instanceof TypeError) fail("vapid.privateKey must be a base64url P-256 private key")
+    if (error instanceof TypeError || error instanceof DiagnosticError)
+      fail("vapid.privateKey must be a base64url P-256 private key")
     throw error
   }
   const headers = new Headers({ authorization, ttl: String(ttl), urgency })

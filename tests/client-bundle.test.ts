@@ -58,6 +58,15 @@ test('build.clientBundle "inline" writes index.html with the JS and CSS inline, 
   }
 }, 120_000)
 
+test('build.clientBundle "single" fails on an app with islands, which each load a chunk of their own', async () => {
+  await expect(
+    buildFixture("islands-html", {
+      preset: "static",
+      config: { build: { clientBundle: "single" } },
+    }),
+  ).rejects.toThrow('HAMUR_E1440 build.clientBundle "single" cannot build islands')
+}, 120_000)
+
 test('build.clientBundle "single" fails on a worker imported by URL, which needs a script file of its own', async () => {
   const prepare = async (root: string) => {
     await writeFile(join(root, "app/worker.ts"), "postMessage(1);\n")
@@ -73,6 +82,6 @@ test('build.clientBundle "single" fails on a worker imported by URL, which needs
       prepare,
     }),
   ).rejects.toThrow(
-    'build.clientBundle "single" cannot bundle the worker app/worker.ts: a worker URL loads a script file of its own; import it with ?worker&inline',
+    'HAMUR_E1439 build.clientBundle "single" cannot bundle the worker app/worker.ts: a worker URL loads a script file of its own; import it with ?worker&inline',
   )
 }, 120_000)

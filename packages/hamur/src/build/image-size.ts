@@ -1,3 +1,13 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E1455 } from "../shared/diagnostics/build/HAMUR_E1455.ts"
+import { HAMUR_E1456 } from "../shared/diagnostics/build/HAMUR_E1456.ts"
+import { HAMUR_E1457 } from "../shared/diagnostics/build/HAMUR_E1457.ts"
+import { HAMUR_E1458 } from "../shared/diagnostics/build/HAMUR_E1458.ts"
+import { HAMUR_E1459 } from "../shared/diagnostics/build/HAMUR_E1459.ts"
+import { HAMUR_E1460 } from "../shared/diagnostics/build/HAMUR_E1460.ts"
+import { HAMUR_E1461 } from "../shared/diagnostics/build/HAMUR_E1461.ts"
+import { HAMUR_E1462 } from "../shared/diagnostics/build/HAMUR_E1462.ts"
+import { HAMUR_E1463 } from "../shared/diagnostics/build/HAMUR_E1463.ts"
 export interface ImageSize {
   width: number
   height: number
@@ -124,27 +134,26 @@ export function iconSizes(bytes: Uint8Array, extension: string, shown: string): 
   switch (extension.toLowerCase()) {
     case "png": {
       const size = pngSize(bytes)
-      if (!size) throw new Error(`${shown}: not a PNG file (no IHDR chunk)`)
+      if (!size) throw new DiagnosticError(HAMUR_E1455, {}, { at: shown })
       return sizeList([size])
     }
     case "jpg":
     case "jpeg": {
       const size = jpegSize(bytes)
-      if (!size) throw new Error(`${shown}: not a JPEG file (no SOF marker)`)
+      if (!size) throw new DiagnosticError(HAMUR_E1456, {}, { at: shown })
       return sizeList([size])
     }
     case "ico": {
       const sizes = icoSizes(bytes)
-      if (!sizes) throw new Error(`${shown}: not an ICO file (no image directory)`)
+      if (!sizes) throw new DiagnosticError(HAMUR_E1457, {}, { at: shown })
       return sizeList(sizes)
     }
     case "svg": {
-      if (!SVG_ROOT.test(new TextDecoder().decode(bytes)))
-        throw new Error(`${shown}: not an SVG file (no <svg> element)`)
+      if (!SVG_ROOT.test(new TextDecoder().decode(bytes))) throw new DiagnosticError(HAMUR_E1458, {}, { at: shown })
       return "any"
     }
     default:
-      throw new Error(`${shown}: no size reader for .${extension}`)
+      throw new DiagnosticError(HAMUR_E1463, { extension }, { at: shown })
   }
 }
 
@@ -160,10 +169,10 @@ export function imageSize(bytes: Uint8Array, extension: string, shown: string): 
           ? jpegSize(bytes)
           : undefined
   if (size) return size
-  if (kind === "png") throw new Error(`${shown}: not a PNG file (no IHDR chunk)`)
-  if (kind === "gif") throw new Error(`${shown}: not a GIF file (no header)`)
-  if (kind === "jpg" || kind === "jpeg") throw new Error(`${shown}: not a JPEG file (no SOF marker)`)
-  throw new Error(`${shown}: no size reader for .${extension}`)
+  if (kind === "png") throw new DiagnosticError(HAMUR_E1455, {}, { at: shown })
+  if (kind === "gif") throw new DiagnosticError(HAMUR_E1459, {}, { at: shown })
+  if (kind === "jpg" || kind === "jpeg") throw new DiagnosticError(HAMUR_E1456, {}, { at: shown })
+  throw new DiagnosticError(HAMUR_E1463, { extension }, { at: shown })
 }
 
 /** The EXIF `Orientation` (1 to 8) of a JPEG's `APP1` segment, `undefined` when there is none. */
@@ -309,39 +318,39 @@ export function readImageMeta(bytes: Uint8Array, extension: string, shown = "ima
   switch (extension.toLowerCase()) {
     case "png": {
       const size = pngSize(bytes)
-      if (!size) throw new Error(`${shown}: not a PNG file (no IHDR chunk)`)
+      if (!size) throw new DiagnosticError(HAMUR_E1455, {}, { at: shown })
       return { ...size, format: "png" }
     }
     case "jpg":
     case "jpeg": {
       const size = jpegSize(bytes)
-      if (!size) throw new Error(`${shown}: not a JPEG file (no SOF marker)`)
+      if (!size) throw new DiagnosticError(HAMUR_E1456, {}, { at: shown })
       const turned = (jpegOrientation(bytes) ?? 1) >= 5
       return { width: turned ? size.height : size.width, height: turned ? size.width : size.height, format: "jpeg" }
     }
     case "gif": {
       const size = gifSize(bytes)
-      if (!size) throw new Error(`${shown}: not a GIF file (no header)`)
+      if (!size) throw new DiagnosticError(HAMUR_E1459, {}, { at: shown })
       return { ...size, format: "gif", ...(gifFrames(bytes) > 1 ? { animated: true as const } : {}) }
     }
     case "webp": {
       const size = webpSize(bytes)
-      if (!size) throw new Error(`${shown}: not a WebP file (no VP8, VP8L or VP8X chunk)`)
+      if (!size) throw new DiagnosticError(HAMUR_E1460, {}, { at: shown })
       return { ...size, format: "webp", ...(webpAnimated(bytes) ? { animated: true as const } : {}) }
     }
     case "avif": {
       const size = avifSize(bytes)
-      if (!size) throw new Error(`${shown}: not an AVIF file (no ispe box)`)
+      if (!size) throw new DiagnosticError(HAMUR_E1461, {}, { at: shown })
       return { ...size, format: "avif" }
     }
     case "svg": {
       const text = new TextDecoder().decode(bytes)
-      if (!SVG_ROOT.test(text)) throw new Error(`${shown}: not an SVG file (no <svg> element)`)
+      if (!SVG_ROOT.test(text)) throw new DiagnosticError(HAMUR_E1458, {}, { at: shown })
       const size = svgSize(text)
-      if (!size) throw new Error(`${shown}: SVG has no size in pixels and no viewBox`)
+      if (!size) throw new DiagnosticError(HAMUR_E1462, {}, { at: shown })
       return { ...size, format: "svg" }
     }
     default:
-      throw new Error(`${shown}: no size reader for .${extension}`)
+      throw new DiagnosticError(HAMUR_E1463, { extension }, { at: shown })
   }
 }

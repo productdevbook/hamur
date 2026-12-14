@@ -195,6 +195,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'sidebar',
   'lightbox',
   'calendar-heatmap',
+  'prompt-input',
 ])
 
 /** The public entries that are not components (no parts, no docs page of parts). */

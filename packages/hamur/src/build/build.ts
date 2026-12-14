@@ -69,7 +69,7 @@ import { STATIC_HINT, staticWouldDo } from "./static-hint.ts"
 import { cachedPaths } from "./warm.ts"
 import { diagnostic as link } from "../shared/diagnostic-link.ts"
 import { HAMUR_W1238 } from "../shared/diagnostics/build/HAMUR_W1238.ts"
-import { diagnostic } from "../shared/diagnostics/index.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
 function routePaths(routes: RouteRecord[]): string[] {
   return routes.flatMap((route) => [...(route.pathless ? [] : [route.path]), ...routePaths(route.children)])
@@ -259,8 +259,9 @@ async function checkLinksPass(hamur: HamurContext, preset: Preset, debug: boolea
   }))
   log.warn(diagnostic("HAMUR_W1201", formatLinkFindings(findings)))
   if (hamur.options.prerender.failOnError)
-    throw new Error(
-      `link checker found ${findings.length} error${findings.length === 1 ? "" : "s"} (prerender.failOnError)`,
+    throw new DiagnosticError(
+      "HAMUR_E1436",
+      diagnostic("HAMUR_E1436", { count: findings.length, plural: findings.length === 1 ? "" : "s" }),
     )
 }
 

@@ -1,5 +1,5 @@
 import { useStorage, type Storage } from "hamur/server"
-import { storageMountDriver, storageMounts } from "hamur/server/internal"
+import { refusedKeyText, storageMountDriver, storageMounts } from "hamur/server/internal"
 
 /** The keys one answer lists at most. */
 export const KEYS_MAX = 1000
@@ -156,8 +156,13 @@ export const literal = (request: Request, name: string): boolean =>
   new URL(request.url).pathname.endsWith(`/_hamur/devtools/api/${name}`)
 
 /** A failed storage call: a refused key or a read-only mount is the caller's (400), anything else 500. */
-const storageFailure = (error: unknown): Response =>
-  failure(error instanceof Error ? error.message : String(error), error instanceof TypeError ? 400 : 500)
+const storageFailure = (error: unknown): Response => {
+  const refused = refusedKeyText(error)
+  return failure(
+    refused ?? (error instanceof Error ? error.message : String(error)),
+    refused !== undefined || error instanceof TypeError ? 400 : 500,
+  )
+}
 
 /** `GET api/storage/mounts`: every mount with its driver; each one listed is watched from then on. */
 export async function answerMounts(request: Request, push: StoragePush = postToRunner): Promise<Response> {
