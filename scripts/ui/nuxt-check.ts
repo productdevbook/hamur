@@ -501,6 +501,7 @@ async function checkFixture(browser: Browser) {
   cpSync(join(EXAMPLES, 'assets'), join(examples, 'assets'), { recursive: true })
   cpSync(join(EXAMPLES, 'play.ts'), join(examples, 'play.ts'))
   cpSync(join(EXAMPLES, 'examples.css'), join(examples, 'examples.css'))
+  cpSync(join(EXAMPLES, 'styles'), join(examples, 'styles'), { recursive: true })
   // The compare page's dialog takes the page's props, so it has no page alone.
   const names = readdirSync(join(examples, 'islands/vue'))
     .filter(
