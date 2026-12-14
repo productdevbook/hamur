@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test"
 import { createError } from "../app/error.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import type { DiagnosticCode } from "../shared/diagnostics/index.ts"
 import { setServerRuntimeConfig } from "./config.ts"
 import { createEvent, type HamurEvent } from "./event.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
@@ -88,7 +89,7 @@ test.each([
   [{ maxBackpressure: 1.5 }, "websocket maxBackpressure must be a positive integer of bytes (got 1.5)", "HAMUR_E2372"],
   [{ drain: 1 }, 'WebSocket hook "drain" must be a function', "HAMUR_E2378"],
 ])("%j throws a coded error with its message", (options, message, code) => {
-  expect(() => checkSocket(options as never)).toThrow(new DiagnosticError(code, message))
+  expect(() => checkSocket(options as never)).toThrow(new DiagnosticError(code as DiagnosticCode, message))
 })
 
 const textSchema: StandardSchemaV1<{ text: string }> = {
@@ -108,7 +109,7 @@ test.each([
   [{ message: {} }, "websocket schema.message must be a Standard Schema", "HAMUR_E2090"],
   [{ send: 1 }, "websocket schema.send must be a Standard Schema", "HAMUR_E2090"],
 ])("schema %j throws a coded error with its message", (schema, message, code) => {
-  expect(() => checkSocket({ schema } as never)).toThrow(new DiagnosticError(code, message))
+  expect(() => checkSocket({ schema } as never)).toThrow(new DiagnosticError(code as DiagnosticCode, message))
 })
 
 test("with schema a text frame is parsed and validated before message; a bad frame reaches error as a 400 and the socket stays open", async () => {

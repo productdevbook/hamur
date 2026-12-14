@@ -6,6 +6,7 @@ import { resolveCsp } from "../config/defaults.ts"
 import { setServerLogger } from "./event.ts"
 import { eventHandler, type EventHandler, type HandlerMeta } from "./handler.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import type { DiagnosticCode } from "../shared/diagnostics/index.ts"
 import { createOpenAPI, getOpenAPIDocument, type OpenAPIConfig } from "./openapi.ts"
 import type { LazyServerRoute } from "./routes.ts"
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from "./standard-schema.ts"
@@ -965,7 +966,9 @@ describe("the API reference page", () => {
     [{ paths: {} }, "HAMUR_E2363", "server.openapi.paths cannot be set; Hamur writes it"],
     [{ prerender: "yes" }, "HAMUR_E2364", 'server.openapi.prerender must be a boolean (got "yes")'],
   ])("refuses %p with its code", (config, code, message) => {
-    expect(() => createOpenAPI(config as unknown as OpenAPIConfig)).toThrow(new DiagnosticError(code, message))
+    expect(() => createOpenAPI(config as unknown as OpenAPIConfig)).toThrow(
+      new DiagnosticError(code as DiagnosticCode, message),
+    )
   })
 
   test("ui and prerender never reach the document", async () => {
