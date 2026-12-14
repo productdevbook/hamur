@@ -41,6 +41,8 @@ import type {
   Linked,
   PartContext,
   PartTree,
+  Primitive,
+  PrimitiveOptions,
   ResolvedOptions,
 } from '@hamur/ui-core/primitive/index'
 import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
@@ -787,7 +789,7 @@ type BaseSlot = {
  * to its Root's instance (`root`). Its keys are the Root controller's, after the element's other
  * handlers; its text is the message's.
  */
-export const promptInputInputPrimitive = /* @__PURE__ */ definePrimitive({
+const promptInputInputDefinition = /* @__PURE__ */ definePrimitive({
   name: 'prompt-input-input',
   options: promptInputInputOptions,
   uses: base.uses as never,
@@ -851,6 +853,14 @@ export const promptInputInputPrimitive = /* @__PURE__ */ definePrimitive({
     }
   },
 })
+
+/** The cast to `never` of `uses` leaves the definition's types `never`; the options are the element's and the Root link. */
+export const promptInputInputPrimitive = promptInputInputDefinition as Primitive<
+  typeof promptInputInputOptions & PrimitiveOptions<typeof textareaAutosizePrimitive>,
+  never,
+  never,
+  never
+>
 
 /** The element each part renders as (`scripts/ui/gen-parts.ts`). */
 export const promptInputInputTags = { root: 'textarea' } as const
