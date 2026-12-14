@@ -22,17 +22,18 @@ const groups: Record<string, () => Promise<{ default: typeof tr }>> = {
   '44': () => import('@hamur/phone-data/groups/44'),
   '49': () => import('@hamur/phone-data/groups/49'),
 }
-const loadMetadata = (callingCode: string) => groups[callingCode]?.().then((module) => module.default)
+const loadMetadata = (callingCode: string) =>
+  groups[callingCode]?.().then((module) => module.default)
 ```
 
-| Module | What it holds | Raw | gzip | brotli |
-| --- | --- | --- | --- | --- |
-| `@hamur/phone-data` | Every region and non-geographic code, with formats | 115,426 | 13,967 | 12,175 |
-| `@hamur/phone-data/codes` | Every region's calling code and prefixes, and the main region of each shared code: enough for the picker and `+` detection | 17,263 | 2,039 | 1,656 |
-| `@hamur/phone-data/<REGION>` (`/TR`, `/DE`) | The whole group of the region's calling code | median 465 | 192 | 149 |
-| `@hamur/phone-data/US`, `/CA` and the other `+1` regions | The `+1` group: 25 regions | 5,470 | 808 | 708 |
-| `@hamur/phone-data/GB`, `/GG`, `/IM`, `/JE` | The `+44` group | 2,517 | 702 | 651 |
-| `@hamur/phone-data/groups/<code>` (`/groups/44`) | The same group by calling code, for `loadMetadata` | | | |
+| Module                                                   | What it holds                                                                                                              | Raw        | gzip   | brotli |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------- | ------ | ------ |
+| `@hamur/phone-data`                                      | Every region and non-geographic code, with formats                                                                         | 115,426    | 13,967 | 12,175 |
+| `@hamur/phone-data/codes`                                | Every region's calling code and prefixes, and the main region of each shared code: enough for the picker and `+` detection | 17,263     | 2,039  | 1,656  |
+| `@hamur/phone-data/<REGION>` (`/TR`, `/DE`)              | The whole group of the region's calling code                                                                               | median 465 | 192    | 149    |
+| `@hamur/phone-data/US`, `/CA` and the other `+1` regions | The `+1` group: 25 regions                                                                                                 | 5,470      | 808    | 708    |
+| `@hamur/phone-data/GB`, `/GG`, `/IM`, `/JE`              | The `+44` group                                                                                                            | 2,517      | 702    | 651    |
+| `@hamur/phone-data/groups/<code>` (`/groups/44`)         | The same group by calling code, for `loadMetadata`                                                                         |            |        |        |
 
 Sizes are of the data as JSON, measured by `scripts/generate.ts` (gzip level 9, brotli quality 11). Loading every group
 one by one costs 39,494 bytes of brotli against 12,175 for the whole set: load the whole set when a form takes numbers from

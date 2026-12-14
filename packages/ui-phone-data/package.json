@@ -2,29 +2,32 @@
   "name": "@hamur/phone-data",
   "version": "0.4.0",
   "description": "Telephone numbering data for every region, one module per calling code, generated from Google's libphonenumber metadata: calling codes, prefixes, possible lengths and formats.",
-  "license": "MIT AND Apache-2.0",
   "keywords": [
-    "phone",
-    "phone-number",
     "e164",
     "libphonenumber",
-    "phone-input"
+    "phone",
+    "phone-input",
+    "phone-number"
   ],
+  "homepage": "https://hamur.dev",
+  "bugs": {
+    "url": "https://github.com/productdevbook/hamur/issues"
+  },
+  "license": "MIT AND Apache-2.0",
   "author": "productdevbook",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/productdevbook/hamur.git",
     "directory": "packages/ui-phone-data"
   },
-  "homepage": "https://hamur.dev",
-  "bugs": {
-    "url": "https://github.com/productdevbook/hamur/issues"
-  },
   "type": "module",
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./*": "./src/data/*.ts"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "generate": "bun scripts/generate.ts",
@@ -37,8 +40,5 @@
     "libphonenumber-js": "1.13.18",
     "tsdown": "latest",
     "typescript": "npm:@typescript/typescript6@6.0.2"
-  },
-  "publishConfig": {
-    "access": "public"
   }
 }
