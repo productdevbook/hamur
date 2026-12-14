@@ -3,7 +3,6 @@ export default {
   preset: "cloudflare",
   cloudflare: { websocket: "durable" },
   routeRules: {
-    "/about": { prerender: true },
     "/mirror/**": { rewrite: "/**" },
   },
 }
