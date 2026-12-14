@@ -674,6 +674,12 @@ export class FileUploadController {
     if (files.length === 0) {
       return
     }
+    if (
+      isTextField(getTarget(event) as Element | null) &&
+      hasPastedText(event.clipboardData, files)
+    ) {
+      return
+    }
     event.preventDefault()
     this.add(files, REASONS.inputPaste, event)
   }
@@ -1311,6 +1317,62 @@ function isEditable(target: Element | null) {
   }
   return (
     closest(target, 'input,textarea,select,[contenteditable=""],[contenteditable="true"]') != null
+  )
+}
+
+const TEXT_INPUT_TYPES = new Set([
+  '',
+  'text',
+  'search',
+  'url',
+  'tel',
+  'email',
+  'password',
+  'number',
+])
+
+function isTextField(target: Element | null) {
+  if (!target) {
+    return false
+  }
+  if ((target as HTMLElement).isContentEditable) {
+    return true
+  }
+  const tag = target.localName
+  if (tag !== 'textarea' && tag !== 'input') {
+    return false
+  }
+  const field = target as HTMLInputElement | HTMLTextAreaElement
+  if (field.readOnly || field.disabled) {
+    return false
+  }
+  return (
+    tag === 'textarea' || TEXT_INPUT_TYPES.has((target.getAttribute('type') ?? '').toLowerCase())
+  )
+}
+
+const LOCATION_PATTERN = /^(?:https?|file|blob|data):\S+$/i
+
+/**
+ * Whether the clipboard's `text/plain` is text of its own rather than a label of the pasted files:
+ * a file manager's copy can carry the files' names or paths, and a copied image its address.
+ */
+function hasPastedText(data: DataTransfer | null, files: readonly File[]) {
+  const text = data?.getData('text/plain') ?? ''
+  const lines = text
+    .split(/\r\n|\r|\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+  if (lines.length === 0) {
+    return false
+  }
+  const names = files.map((file) => file.name).filter((name) => name !== '')
+  return lines.some(
+    (line) =>
+      !LOCATION_PATTERN.test(line) &&
+      !names.some(
+        (name) => line === name || line.endsWith(`/${name}`) || line.endsWith(`\\${name}`),
+      ),
   )
 }
 

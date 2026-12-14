@@ -1,5 +1,7 @@
 import type { StandardSchemaV1 } from "hamur/server"
 import type { ScriptRegistryEntry } from "../types.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6318 } from "hamur/diagnostics/scripts/HAMUR_E6318"
 
 /** One key of a registry input: `check` returns what is wrong after the key's name (`"UA-1" is not …`), or nothing. */
 export interface InputField {
@@ -121,8 +123,8 @@ export function inputSchema<I>(fields: Record<string, InputField>): StandardSche
  */
 export function checkEntryInput<I>(entry: ScriptRegistryEntry<I>, input: unknown, label: string): I {
   const result = entry.schema["~standard"].validate(input)
-  if (result instanceof Promise) throw new Error(`${label}: the schema of a registry entry must validate synchronously`)
+  if (result instanceof Promise) throw new DiagnosticError(HAMUR_E6318, { label })
   const issue = result.issues?.[0]
-  if (issue) throw new Error(`${label}${issue.path?.length ? "." : " "}${issue.message}`)
+  if (issue) throw new DiagnosticError("HAMUR_E6319", `${label}${issue.path?.length ? "." : " "}${issue.message}`)
   return (result as StandardSchemaV1.SuccessResult<I>).value
 }

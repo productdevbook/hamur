@@ -97,6 +97,9 @@ describe("the tokenizer", () => {
 
   test("an unterminated string is an error naming its line", () => {
     expect(() => scanCss("a {\n  font-family: 'Unterminated }")).toThrow("unterminated string on line 2")
+    expect(() => scanCss("a {\n  font-family: 'Unterminated }")).toThrow(
+      expect.objectContaining({ code: "HAMUR_E5705" }),
+    )
   })
 })
 

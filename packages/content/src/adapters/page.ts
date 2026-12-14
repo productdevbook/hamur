@@ -3,6 +3,8 @@ import type { CollectionItem } from "../index.ts"
 import { rawPath } from "../runtime/raw-path.ts"
 import { pageSource } from "../runtime/page-source.ts"
 import type { PageEntry, PageFields } from "../types.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E5374 } from "hamur/diagnostics/content/HAMUR_E5374"
 
 /** What `useContentPage(N)` finds: the page fields of the collection's item type, `PageEntry` while typegen has written none. */
 export type ContentPage<N extends string> = Extract<CollectionItem<N>, PageFields>
@@ -13,7 +15,7 @@ export const pageKey = (collection: string, path: string): string => `content:${
 export function checkPageCollection(collection: string): void {
   const { types } = pageSource()
   if (Object.hasOwn(types, collection) && types[collection] === "data")
-    throw new Error(`useContentPage(${JSON.stringify(collection)}): a data collection has no paths`)
+    throw new DiagnosticError(HAMUR_E5374, { collection: JSON.stringify(collection) })
 }
 
 /** The entry of `collection` whose `path` is `path`; `null` (a value the payload keeps) when there is none. */

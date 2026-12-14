@@ -39,4 +39,5 @@ test("ipx strips the app's baseURL and a trailing slash of the origin", () => {
 
 test("ipx needs options.origin", () => {
   expect(() => url("/a.jpg", {}, {})).toThrow("image.providers.ipx.options.origin is required")
+  expect(() => url("/a.jpg", {}, {})).toThrow(expect.objectContaining({ code: "HAMUR_E6015" }))
 })

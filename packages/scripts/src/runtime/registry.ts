@@ -15,6 +15,8 @@ import { checkEntryInput } from "./input-schema.ts"
 import { specOf, type TriggerSpec } from "./triggers.ts"
 import { checkWarmup } from "./warmup.ts"
 import { checkTrigger, createInstance, resolveScript, type ResolvedScript, type ScriptInstance } from "./script.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6322 } from "hamur/diagnostics/scripts/HAMUR_E6322"
 
 const registries = new WeakMap<AppContext, Map<string, ScriptInstance<any>>>()
 
@@ -98,9 +100,11 @@ export function scriptOf<T>(app: AppContext, input: string | ScriptInput, option
   const found = instances.get(script.key) as ScriptInstance<T> | undefined
   if (found) {
     if (found.src !== script.src)
-      throw new Error(
-        `scripts: key ${JSON.stringify(script.key)} is used for ${JSON.stringify(found.src)} and ${JSON.stringify(script.src)}; a key names one script`,
-      )
+      throw new DiagnosticError(HAMUR_E6322, {
+        key: JSON.stringify(script.key),
+        first: JSON.stringify(found.src),
+        second: JSON.stringify(script.src),
+      })
     return { instance: found, script, trigger, warmup }
   }
   const instance = createInstance<T>(app, script, trigger, options.use)

@@ -6,6 +6,11 @@ import {
   type TestPage,
 } from "hamur/test"
 import { componentMocks, firstValue, isRouteStub, mockComponentFile, mountServer } from "hamur/test/internal"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6501 } from "hamur/diagnostics/test-utils/HAMUR_E6501"
+import { HAMUR_E6502 } from "hamur/diagnostics/test-utils/HAMUR_E6502"
+import { HAMUR_E6503 } from "hamur/diagnostics/test-utils/HAMUR_E6503"
+import { HAMUR_E6504 } from "hamur/diagnostics/test-utils/HAMUR_E6504"
 
 export type Library = "react" | "vue" | "preact" | "svelte" | "solid"
 
@@ -30,7 +35,6 @@ export type RenderSuspendedOptionsOf<P> = Omit<RenderComponentOptions, "props"> 
 const LIBRARIES = new Set<string>(["react", "vue", "preact", "svelte", "solid"])
 const WAIT = 10_000
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
-const VALUE = `@hamur/test-utils: mountSuspended needs a module path such as "app/components/Counter.vue"; a component value cannot be sent to the browser`
 const FRAMES =
   "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => resolve(true), 50))))"
 const READY = `(async () => {
@@ -98,7 +102,7 @@ function jsonProps(props: unknown): Record<string, unknown> {
     typeof props !== "object" || props === null || Array.isArray(props)
       ? "props is not an object"
       : jsonProblem(props, "props", new Set())
-  if (problem) throw new Error(`@hamur/test-utils: mountSuspended props must be JSON values; ${problem}`)
+  if (problem) throw new DiagnosticError(HAMUR_E6501, { problem })
   return props as Record<string, unknown>
 }
 
@@ -121,19 +125,17 @@ export async function mount<P>(
   const stub = isRouteStub(component) ? component : undefined
   if (stub) {
     const value = firstValue(stub.routes)
-    if (value !== undefined)
-      throw new Error(
-        `@hamur/test-utils: mountSuspended needs module paths in createRouteStub; ${JSON.stringify(value)} has a component value`,
-      )
-  } else if (typeof component !== "string") throw new Error(VALUE)
+    if (value !== undefined) throw new DiagnosticError(HAMUR_E6502, { value: JSON.stringify(value) })
+  } else if (typeof component !== "string") throw new DiagnosticError(HAMUR_E6503, {})
   const props = jsonProps(options.props ?? {})
   const server = await mountServer()
   if (server.framework !== library) throw entryError(server.framework)
   for (const { label, replacement } of componentMocks().values()) {
     if (typeof replacement === "function") {
-      throw new Error(
-        `@hamur/test-utils: mountSuspended cannot send the factory of mockComponent(${JSON.stringify(label)}) to the browser; pass a module path: mockComponent(${JSON.stringify(label)}, "test/mocks/${mockName(label)}${extensions[library]}")`,
-      )
+      throw new DiagnosticError(HAMUR_E6504, {
+        label: JSON.stringify(label),
+        file: `${mockName(label)}${extensions[library]}`,
+      })
     }
   }
   const url = await server.document({

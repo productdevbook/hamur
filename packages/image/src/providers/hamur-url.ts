@@ -1,5 +1,11 @@
 import { localPath, REMOTE } from "../runtime/source.ts"
 import type { ImageFormat, ImageProvider, ImageSources } from "../types.ts"
+import { DiagnosticError } from "hamur/adapter"
+import { HAMUR_E6010 } from "hamur/diagnostics/image/HAMUR_E6010"
+import { HAMUR_E6011 } from "hamur/diagnostics/image/HAMUR_E6011"
+import { HAMUR_E6012 } from "hamur/diagnostics/image/HAMUR_E6012"
+import { HAMUR_E6013 } from "hamur/diagnostics/image/HAMUR_E6013"
+import { HAMUR_E6014 } from "hamur/diagnostics/image/HAMUR_E6014"
 
 const SOURCE_FORMATS = new Map<string, ImageFormat>([
   ["jpg", "jpeg"],
@@ -22,8 +28,7 @@ function extensionOf(path: string): string {
 }
 
 function integer(key: string, value: number, max: number): string {
-  if (!Number.isInteger(value) || value < 1 || value > max)
-    throw new Error(`image: ${key} must be an integer from 1 to ${max} (got ${value})`)
+  if (!Number.isInteger(value) || value < 1 || value > max) throw new DiagnosticError(HAMUR_E6010, { key, max, value })
   return `${key}_${value}`
 }
 
@@ -47,8 +52,7 @@ export function createHamurProvider(sources: ImageSources): ImageProvider {
         query = url.search
       } else {
         const path = localPath(src, baseURL)
-        if (path.startsWith("_https/") || path.startsWith("_http/"))
-          throw new Error(`image: the local source "/${path}" starts with a reserved segment`)
+        if (path.startsWith("_https/") || path.startsWith("_http/")) throw new DiagnosticError(HAMUR_E6011, { path })
         own = extensionOf(path)
         source = path
         if (!path.startsWith("_hamur/")) v = sources[`/${path}`]?.[3]
@@ -56,12 +60,10 @@ export function createHamurProvider(sources: ImageSources): ImageProvider {
       const sourceFormat = SOURCE_FORMATS.get(own)
       if (sourceFormat === undefined) return src
       const extension = EXTENSIONS.get(m.format ?? sourceFormat)
-      if (extension === undefined) throw new Error(`image: the hamur provider does not make ${m.format}`)
+      if (extension === undefined) throw new DiagnosticError(HAMUR_E6012, { format: String(m.format) })
       const parts: string[] = []
       if (m.width === undefined && (m.fit !== undefined || m.height !== undefined)) {
-        throw new Error(
-          `image: the hamur provider resizes by width; ${m.fit === undefined ? "height" : `fit "${m.fit}"`} needs width`,
-        )
+        throw new DiagnosticError(HAMUR_E6013, { what: m.fit === undefined ? "height" : `fit "${m.fit}"` })
       }
       const boxed = m.fit !== undefined && m.height !== undefined
       if (boxed) parts.push(`fit_${m.fit}`)
@@ -70,7 +72,7 @@ export function createHamurProvider(sources: ImageSources): ImageProvider {
       if (boxed) parts.push(integer("h", m.height!, MAX_SIZE))
       if (m.quality !== undefined) parts.push(integer("q", m.quality, 100))
       if (m.rotate !== undefined) {
-        if (!ROTATIONS.includes(m.rotate)) throw new Error(`image: rotate must be 90, 180 or 270 (got ${m.rotate})`)
+        if (!ROTATIONS.includes(m.rotate)) throw new DiagnosticError(HAMUR_E6014, { value: m.rotate })
         parts.push(`rot_${m.rotate}`)
       }
       if (v !== undefined) parts.push(`v_${v}`)
