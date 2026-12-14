@@ -137,6 +137,7 @@ interface Effect {
   run: () => Cleanup
   last: unknown[] | undefined
   cleanup: Cleanup
+  removed: boolean
 }
 
 export type Effects = ReturnType<typeof createEffects>
@@ -162,7 +163,7 @@ export function createEffects(isHeld?: () => boolean) {
       do {
         again = false
         for (const effect of Array.from(list)) {
-          if (!list.includes(effect)) continue
+          if (effect.removed) continue
           const next = effect.deps()
           if (effect.last && next.every((value, index) => Object.is(value, effect.last![index]))) {
             continue
@@ -180,11 +181,12 @@ export function createEffects(isHeld?: () => boolean) {
   }
   // `first`: runs before the effects already added, as a child's effect runs before its parent's.
   const add = (deps: () => unknown[], run: () => Cleanup, first = false): (() => void) => {
-    const effect: Effect = { deps, run, last: undefined, cleanup: undefined }
+    const effect: Effect = { deps, run, last: undefined, cleanup: undefined, removed: false }
     if (first) list.unshift(effect)
     else list.push(effect)
     flush()
     return () => {
+      effect.removed = true
       const index = list.indexOf(effect)
       if (index !== -1) list.splice(index, 1)
       const cleanup = effect.cleanup
@@ -193,7 +195,10 @@ export function createEffects(isHeld?: () => boolean) {
     }
   }
   const dispose = () => {
-    for (const effect of list.splice(0).reverse()) effect.cleanup?.()
+    for (const effect of list.splice(0).reverse()) {
+      effect.removed = true
+      effect.cleanup?.()
+    }
   }
   // A part leaving runs no pass of its own: the effects of the parts still bound would run on a
   // state that is half torn down (an `open` popup losing its elements).
