@@ -28,7 +28,15 @@ import { unknownVirtualModule, unlistedGenerator, virtualFileName } from "../bui
 import { realPathOf } from "../build/paths.ts"
 import { replaceFile } from "./replace-file.ts"
 import { REGISTER_SW, registrationMode } from "../build/service-worker.ts"
-import { serverIslandsImport, serverIslandsOption } from "../build/islands.ts"
+import {
+  buildsIslandPages,
+  devIslandModulesFile,
+  islandAppLibraries,
+  ownIslandLibrary,
+  serverIslandsImport,
+  serverIslandsOption,
+  usedIslandLibraries,
+} from "../build/islands.ts"
 import { kitState } from "../kit/context.ts"
 import { modulePackages } from "../kit/module.ts"
 import { devModes } from "./modes.ts"
@@ -44,7 +52,8 @@ import {
   devEventNameProblem,
   type DevChannelTarget,
 } from "../shared/dev-channel.ts"
-import { appGlobal, payloadId, scopedApp } from "../shared/app-id.ts"
+import { appGlobal, chunkPrefix, payloadId, scopedApp } from "../shared/app-id.ts"
+import { LIBRARY_CHUNKS } from "../app/island-keys.ts"
 
 const RUNTIME_CLIENT = join(import.meta.dir, "../runtime/client.ts")
 const RUNTIME_OVERLAY = join(import.meta.dir, "../runtime/overlay.ts")
@@ -53,6 +62,9 @@ const RUNTIME_DEV_CONSOLE = join(import.meta.dir, "../runtime/dev-console.ts")
 const RUNTIME_CLIENT_APP = join(import.meta.dir, "../app/client-app.ts")
 const RUNTIME_CHUNK = join(import.meta.dir, "../app/chunk.ts")
 const ADAPTER_DEV = join(import.meta.dir, "../adapter/dev.ts")
+const RUNTIME_ISLANDS = join(import.meta.dir, "../runtime/islands.ts")
+const ISLAND_HOT = join(import.meta.dir, "../runtime/island-hot.ts")
+const SERIALIZE = join(import.meta.dir, "../shared/serialize.ts")
 const q = JSON.stringify
 
 /** What the runner stores on a WebSocket it upgraded for the reload channel: the reload number the page was built with. */
@@ -60,6 +72,8 @@ export interface ReloadSocketData {
   reload: string | null
   /** The page has no payload script, so it is script-free and reloads on any server rebuild. */
   bare: boolean
+  /** An island page: it reloads on a server rebuild too, but takes an edit of its island files as a hot update. */
+  islands?: boolean
   /** Opened with `?devtools=1`: it gets only messages sent to `"devtools"`, never a reload. */
   devtools?: boolean
 }
@@ -85,8 +99,8 @@ export interface DevVirtual {
   reloadCount(): number
   /** How many open pages run the client bundle, and so take Bun's hot updates. */
   clientPages(): number
-  /** Makes every open script-free page reload. */
-  reloadBare(): void
+  /** Makes every open script-free page reload, and every island page unless `islandsOnly`: the edit changed island files alone, which their hot update shows. */
+  reloadBare(islandsOnly?: boolean): void
   /** Tells every open page whether the server is rebuilding or failed to, for the badge. */
   status(state: "ok" | "building" | "failed"): void
   /** Sends a `{ type: "custom" }` message text to every page that loaded the client entry, or with `"devtools"` to every devtools socket. */
@@ -244,7 +258,7 @@ export function createDevVirtual(
   function socketLines(withApp: boolean): string[] {
     return [
       `  const channel = globalThis[${q(CHANNEL_KEY)}] ??= { listeners: new Map(), send() {} };`,
-      `  const reload = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + ${q(`${RELOAD_ENDPOINT}?stamp=${reloads}`)} + (bare ? "&bare=1" : ""));`,
+      `  const reload = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + ${q(`${RELOAD_ENDPOINT}?stamp=${reloads}`)} + (bare ? "&bare=1" : "")${withApp ? ` + (islandPage ? "&islands=1" : "")` : ""});`,
       `  channel.send = (text) => { if (reload.readyState === 1) reload.send(text); };`,
       ...(hamur.options.devServer.console === false
         ? []
@@ -314,6 +328,51 @@ export function createDevVirtual(
     ].join("\n")
   }
 
+  function islandImports(): string[] {
+    if (!buildsIslandPages(hamur)) return []
+    return [
+      `import { startIslands } from ${q(RUNTIME_ISLANDS)};`,
+      `import { trackedEntry } from ${q(ISLAND_HOT)};`,
+      `import { parse as parsePayload } from ${q(SERIALIZE)};`,
+      `import islandModules from ${q(devIslandModulesFile(hamur))};`,
+    ]
+  }
+
+  function islandPageLines(): string[] {
+    return buildsIslandPages(hamur)
+      ? [`  const islandPage = payloadText !== undefined && parsePayload(payloadText || "{}")?.islands === true;`]
+      : [`  const islandPage = false;`]
+  }
+
+  /**
+   * An island page starts the islands runtime instead of the app. Its island chunks are the modules of `devIslandModulesFile`,
+   * and each library's island entry is `trackedEntry`, so an island module's hot update mounts its islands again.
+   */
+  function startIslandLines(): string[] {
+    if (!buildsIslandPages(hamur)) return []
+    const libraries = [...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)].map(({ name }) => name)
+    const prefix = chunkPrefix(appId)
+    const options = [
+      `libraries: ${q(libraries)}`,
+      `appLibraries: ${q(islandAppLibraries(hamur))}`,
+      "baseURL: app.baseURL",
+      "buildAssetsDir: app.buildAssetsDir",
+      ...serverIslandsOption(hamur),
+      "viewTransition: app.viewTransition",
+      "plugins",
+    ]
+    return [
+      `  if (islandPage) {`,
+      `    const loadIsland = (specifier) => {`,
+      `      const key = specifier.startsWith(${q(prefix)}) ? specifier.slice(${prefix.length}) : specifier;`,
+      `      if (!Object.hasOwn(islandModules, key)) return Promise.reject(new Error(\`[hamur] \${specifier} is not an island chunk of this app\`));`,
+      `      return key.startsWith(${q(LIBRARY_CHUNKS)}) ? islandModules[key]().then(trackedEntry) : islandModules[key]();`,
+      `    };`,
+      `    startIslands({ ${options.join(", ")} }, loadIsland);`,
+      `  }`,
+    ]
+  }
+
   async function clientEntry(): Promise<string> {
     if (!hamur.options.app.scripts) return reloadOnly()
     const adapterEntry = Bun.resolveSync(hamur.adapter.clientEntry, hamur.options.rootDir)
@@ -332,6 +391,7 @@ export function createDevVirtual(
       ...reportsImport(hamur),
       ...webmcpImport(hamur),
       ...serverIslandsImport(hamur),
+      ...islandImports(),
       ...(registrationMode(hamur) === false ? [] : [`import ${q(REGISTER_SW)};`]),
       ...featureImports(hamur),
       ...routerImports(hamur),
@@ -353,17 +413,19 @@ export function createDevVirtual(
       `  state.started = true;`,
       `  setChunkErrors(app.chunkErrors);`,
       `  installOverlay(${q(openInEditorEndpoint(hamur.options.app.baseURL))});`,
-      `  const bare = !document.getElementById(${q(PAYLOAD_ID)});`,
+      `  const payloadText = document.getElementById(${q(PAYLOAD_ID)})?.textContent;`,
+      ...islandPageLines(),
+      `  const bare = payloadText === undefined || islandPage;`,
       ...indicatorLines(),
       ...socketLines(true),
       ...(holds
         ? [
-            `  const clicks = document.getElementById(${q(PAYLOAD_ID)}) ? holdClicks(app.baseURL, ${q(hamur.options.app.history === "hash")}${scopedApp(appId) ? ", app.rootId" : ""}) : undefined;`,
+            `  const clicks = !bare ? holdClicks(app.baseURL, ${q(hamur.options.app.history === "hash")}${scopedApp(appId) ? ", app.rootId" : ""}) : undefined;`,
           ]
         : []),
       ...(hamur.options.devServer.timing ? [`  installTiming();`] : []),
       `  const devtoolsAdapter = installDevWarnings(installDevtoolsHook(adapter), ${q(hamur.options.devServer.slowWarning)});`,
-      `  if (document.getElementById(${q(PAYLOAD_ID)})) start(${objectLines(
+      `  if (!bare) start(${objectLines(
         [
           "routes",
           "layouts",
@@ -408,6 +470,7 @@ export function createDevVirtual(
         ],
         "  ",
       )})${hamur.options.devServer.ssrLogs ? `.then(() => printSsrLogs(getClientApp()?.hooks))` : ""}.catch((error) => reportError(error));`,
+      ...startIslandLines(),
       `}`,
       "",
     ].join("\n")
@@ -500,13 +563,14 @@ export function createDevVirtual(
       for (const socket of sockets) socket.send(reloadMessage(String(reloads)))
     },
     reloadCount: () => reloads,
-    clientPages: () => [...sockets].filter((socket) => !socket.data.bare).length,
+    clientPages: () => [...sockets].filter((socket) => !socket.data.bare || socket.data.islands).length,
     status(state) {
       const message = JSON.stringify({ type: "status", state })
       for (const socket of sockets) socket.send(message)
     },
-    reloadBare() {
-      for (const socket of sockets) if (socket.data.bare) socket.send(reloadMessage())
+    reloadBare(islandsOnly = false) {
+      for (const socket of sockets)
+        if (socket.data.bare && !(islandsOnly && socket.data.islands)) socket.send(reloadMessage())
     },
     broadcast(text, to = "pages") {
       if (to === "devtools") for (const socket of devtoolsSockets) socket.send(text)

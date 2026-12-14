@@ -54,7 +54,7 @@ browserDescribe("an island the host page makes again", () => {
       await Bun.sleep(300)
       expect(page.requests.includes(chunk)).toBe(false)
       expect(await live(page)).toEqual(kept)
-      await page.evaluate(`document.querySelector(${JSON.stringify(ISLAND)}).scrollIntoView({ block: "center" })`)
+      await page.evaluate(`document.getElementById("html-counter").scrollIntoView({ block: "center" })`)
       await page.waitFor(
         () =>
           page.evaluate<string | null>(

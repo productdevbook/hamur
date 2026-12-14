@@ -769,7 +769,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W2016](/errors/HAMUR_W2016) | A data-only page sits on a page without scripts |  |
 | [HAMUR_W2017](/errors/HAMUR_W2017) | A partial name is used twice on one page |  |
 | [HAMUR_W2018](/errors/HAMUR_W2018) | useAsyncData redirects after the response started streaming |  |
-| [HAMUR_W2019](/errors/HAMUR_W2019) | Island pages do not hydrate under hamur dev |  |
+| [HAMUR_W2019](/errors/HAMUR_W2019) | Island pages do not hydrate under hamur dev | retired |
 | [HAMUR_W2020](/errors/HAMUR_W2020) | A load with blocking = false redirects or sets the status |  |
 | [HAMUR_W2021](/errors/HAMUR_W2021) | A static page reads the request |  |
 | [HAMUR_W2022](/errors/HAMUR_W2022) | A page has an inline script that the hash policy does not allow |  |
