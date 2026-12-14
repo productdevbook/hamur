@@ -1,11 +1,13 @@
 import { createError, isHamurError } from "../app/error.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2353 } from "../shared/diagnostics/server/HAMUR_E2353.ts"
-import { HAMUR_E2354 } from "../shared/diagnostics/server/HAMUR_E2354.ts"
-import { HAMUR_E2355 } from "../shared/diagnostics/server/HAMUR_E2355.ts"
-import { HAMUR_E2356 } from "../shared/diagnostics/server/HAMUR_E2356.ts"
-import { HAMUR_E2357 } from "../shared/diagnostics/server/HAMUR_E2357.ts"
-import { HAMUR_E2358 } from "../shared/diagnostics/server/HAMUR_E2358.ts"
+import {
+  HAMUR_E2353,
+  HAMUR_E2354,
+  HAMUR_E2355,
+  HAMUR_E2356,
+  HAMUR_E2357,
+  HAMUR_E2358,
+} from "../shared/diagnostics/texts/server.ts"
 import { eventInternals, reportError, type HamurEvent } from "./event.ts"
 import { markStreamBody } from "./telemetry/trace.ts"
 

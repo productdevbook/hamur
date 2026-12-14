@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2233 } from "../../shared/diagnostics/server/HAMUR_E2233.ts"
+import { HAMUR_E2233 } from "../../shared/diagnostics/texts/server.ts"
 import { normalizeKey } from "./keys.ts"
 import type { Storage } from "./index.ts"
 

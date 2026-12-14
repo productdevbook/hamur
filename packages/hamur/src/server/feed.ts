@@ -1,11 +1,13 @@
 import type { HandlerContext } from "../runtime/function.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2347 } from "../shared/diagnostics/server/HAMUR_E2347.ts"
-import { HAMUR_E2348 } from "../shared/diagnostics/server/HAMUR_E2348.ts"
-import { HAMUR_E2349 } from "../shared/diagnostics/server/HAMUR_E2349.ts"
-import { HAMUR_E2350 } from "../shared/diagnostics/server/HAMUR_E2350.ts"
-import { HAMUR_E2351 } from "../shared/diagnostics/server/HAMUR_E2351.ts"
-import { HAMUR_E2352 } from "../shared/diagnostics/server/HAMUR_E2352.ts"
+import {
+  HAMUR_E2347,
+  HAMUR_E2348,
+  HAMUR_E2349,
+  HAMUR_E2350,
+  HAMUR_E2351,
+  HAMUR_E2352,
+} from "../shared/diagnostics/texts/server.ts"
 import { cdata, escapeXml, resolveUrl } from "../shared/xml.ts"
 import { useSiteConfig } from "./config.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"

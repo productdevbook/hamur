@@ -1,7 +1,5 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2204 } from "../../../shared/diagnostics/server/HAMUR_E2204.ts"
-import { HAMUR_E2205 } from "../../../shared/diagnostics/server/HAMUR_E2205.ts"
-import { HAMUR_E2206 } from "../../../shared/diagnostics/server/HAMUR_E2206.ts"
+import { HAMUR_E2204, HAMUR_E2205, HAMUR_E2206 } from "../../../shared/diagnostics/texts/server.ts"
 import { keyedLock } from "../../in-flight.ts"
 import { namedDriver, type StorageDriver, type StorageEvent, type StorageMeta } from "../index.ts"
 

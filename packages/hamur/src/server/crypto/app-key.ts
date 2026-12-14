@@ -1,8 +1,5 @@
 import { diagnostic, DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2242 } from "../../shared/diagnostics/server/HAMUR_E2242.ts"
-import { HAMUR_E2243 } from "../../shared/diagnostics/server/HAMUR_E2243.ts"
-import { HAMUR_E2244 } from "../../shared/diagnostics/server/HAMUR_E2244.ts"
-import { HAMUR_W2008 } from "../../shared/diagnostics/server/HAMUR_W2008.ts"
+import { HAMUR_E2242, HAMUR_E2243, HAMUR_E2244, HAMUR_W2008 } from "../../shared/diagnostics/texts/server.ts"
 import { toBase64Url } from "./base64url.ts"
 
 const MAX_KEYS = 8

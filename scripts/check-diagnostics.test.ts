@@ -364,7 +364,7 @@ test("a text module that is missing, differs, is imported by no file or has no m
   })
   expect(report(root)).toEqual([
     `packages/hamur/src/app/a.ts:3 HAMUR_E3003 is imported, but its row has no message`,
-    `packages/hamur/src/app/a.ts:4 HAMUR_E3004 is imported from server/, but its row is in ${CLIENT}`,
+    `packages/hamur/src/app/a.ts:4 HAMUR_E3004 is imported from server, but its row is in ${CLIENT}`,
     `${text("HAMUR_E3001")}:1 is missing; run bun scripts/check-diagnostics.ts --write`,
     `${text("HAMUR_W3002")}:1 differs from the message of its row; run bun scripts/check-diagnostics.ts --write`,
     `${text("HAMUR_E3004")}:1 is imported by no file, or its row has no message; run bun scripts/check-diagnostics.ts --write`,
@@ -421,6 +421,65 @@ test("a text module is written as the formatter leaves it: the quote that escape
   )
   const long = "x".repeat(120)
   expect(textModule("HAMUR_E3001", long)).toContain(`  message:\n    "${long}",\n`)
+})
+
+test("a file of src/server imports the block's text module, and no other file does", () => {
+  const SERVER = "packages/hamur/src/server/a.ts"
+  const root = tree({
+    [CLIENT]: TEXT_ROWS,
+    [`${DIR}/texts/client.ts`]: [E3001, W3002].join("\n"),
+    [SERVER]: [
+      'import { HAMUR_E3001, HAMUR_W3002 } from "../shared/diagnostics/texts/client.ts"',
+      "throw new DiagnosticError(HAMUR_E3001, { name })",
+      "warn(diagnostic(HAMUR_W3002, { name }))",
+      "",
+    ].join("\n"),
+    "packages/hamur/src/server/b.ts": [
+      'import { HAMUR_E3001 } from "../shared/diagnostics/client/HAMUR_E3001.ts"',
+      "throw new DiagnosticError(HAMUR_E3001, { name })",
+      "",
+    ].join("\n"),
+    [text("HAMUR_E3001")]: E3001,
+    "packages/hamur/src/app/a.ts": [
+      'import { HAMUR_W3002 } from "../shared/diagnostics/texts/client.ts"',
+      "warn(diagnostic(HAMUR_W3002, { name }))",
+      "",
+    ].join("\n"),
+    "packages/hamur/src/app/a.test.ts": [
+      'import { HAMUR_E3001 } from "../shared/diagnostics/texts/client.ts"',
+      "use(HAMUR_E3001)",
+      "",
+    ].join("\n"),
+  })
+  expect(report(root)).toEqual([
+    "packages/hamur/src/app/a.ts:1 HAMUR_W3002 is imported from texts/client, which only a file of src/server imports",
+    "packages/hamur/src/server/b.ts:1 HAMUR_E3001 is imported from its own module; a file of src/server imports texts/client",
+  ])
+})
+
+test("a block's text module holds the codes its files import, sorted, and a missing or stale one fails", () => {
+  const files = {
+    [CLIENT]: TEXT_ROWS,
+    "packages/hamur/src/server/a.ts": [
+      'import { HAMUR_W3002, HAMUR_E3001 } from "../shared/diagnostics/texts/client.ts"',
+      "use(HAMUR_E3001, HAMUR_W3002)",
+      "",
+    ].join("\n"),
+  }
+  expect(report(tree(files))).toEqual([
+    `${DIR}/texts/client.ts:1 is missing; run bun scripts/check-diagnostics.ts --write`,
+  ])
+  expect(report(tree({ ...files, [`${DIR}/texts/client.ts`]: [E3001, W3002].join("\n") }))).toEqual([])
+  expect(report(tree({ ...files, [`${DIR}/texts/client.ts`]: E3001 }))).toEqual([
+    `${DIR}/texts/client.ts:1 differs from the message of its row; run bun scripts/check-diagnostics.ts --write`,
+  ])
+  expect(
+    report(
+      tree({ ...files, [`${DIR}/texts/server.ts`]: E3001, [`${DIR}/texts/client.ts`]: [E3001, W3002].join("\n") }),
+    ),
+  ).toEqual([
+    `${DIR}/texts/server.ts:1 is imported by no file, or its row has no message; run bun scripts/check-diagnostics.ts --write`,
+  ])
 })
 
 test("--write's function writes the text modules the sources import and removes the ones they do not", () => {

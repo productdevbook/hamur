@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2428 } from "../shared/diagnostics/server/HAMUR_E2428.ts"
+import { HAMUR_E2428 } from "../shared/diagnostics/texts/server.ts"
 import { setServerSide, type ServerSide } from "../app/server-side.ts"
 import { renderedDecision } from "./authz/expose.ts"
 import { requestStore } from "./context.ts"

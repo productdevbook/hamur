@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2275 } from "../../shared/diagnostics/server/HAMUR_E2275.ts"
-import { HAMUR_E2276 } from "../../shared/diagnostics/server/HAMUR_E2276.ts"
+import { HAMUR_E2275, HAMUR_E2276 } from "../../shared/diagnostics/texts/server.ts"
 import { useAppKey } from "./app-key.ts"
 import { fromBase64Url, toBase64Url } from "./base64url.ts"
 import { derivedKey } from "./master-key.ts"

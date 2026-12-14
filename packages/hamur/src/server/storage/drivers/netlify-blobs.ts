@@ -1,13 +1,15 @@
-import { HAMUR_E2196 } from "../../../shared/diagnostics/server/HAMUR_E2196.ts"
-import { HAMUR_E2197 } from "../../../shared/diagnostics/server/HAMUR_E2197.ts"
+import {
+  HAMUR_E2196,
+  HAMUR_E2197,
+  HAMUR_E2172,
+  HAMUR_E2198,
+  HAMUR_E2199,
+  HAMUR_E2200,
+  HAMUR_E2201,
+  HAMUR_E2202,
+  HAMUR_E2203,
+} from "../../../shared/diagnostics/texts/server.ts"
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2172 } from "../../../shared/diagnostics/server/HAMUR_E2172.ts"
-import { HAMUR_E2198 } from "../../../shared/diagnostics/server/HAMUR_E2198.ts"
-import { HAMUR_E2199 } from "../../../shared/diagnostics/server/HAMUR_E2199.ts"
-import { HAMUR_E2200 } from "../../../shared/diagnostics/server/HAMUR_E2200.ts"
-import { HAMUR_E2201 } from "../../../shared/diagnostics/server/HAMUR_E2201.ts"
-import { HAMUR_E2202 } from "../../../shared/diagnostics/server/HAMUR_E2202.ts"
-import { HAMUR_E2203 } from "../../../shared/diagnostics/server/HAMUR_E2203.ts"
 import { unwrap, wrap, wrappedMeta } from "../envelope.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"
 import { underPrefix } from "../keys.ts"

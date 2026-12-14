@@ -1,20 +1,22 @@
 import { createError } from "../app/error.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2090 } from "../shared/diagnostics/server/HAMUR_E2090.ts"
-import { HAMUR_E2365 } from "../shared/diagnostics/server/HAMUR_E2365.ts"
-import { HAMUR_E2366 } from "../shared/diagnostics/server/HAMUR_E2366.ts"
-import { HAMUR_E2367 } from "../shared/diagnostics/server/HAMUR_E2367.ts"
-import { HAMUR_E2368 } from "../shared/diagnostics/server/HAMUR_E2368.ts"
-import { HAMUR_E2369 } from "../shared/diagnostics/server/HAMUR_E2369.ts"
-import { HAMUR_E2370 } from "../shared/diagnostics/server/HAMUR_E2370.ts"
-import { HAMUR_E2371 } from "../shared/diagnostics/server/HAMUR_E2371.ts"
-import { HAMUR_E2372 } from "../shared/diagnostics/server/HAMUR_E2372.ts"
-import { HAMUR_E2373 } from "../shared/diagnostics/server/HAMUR_E2373.ts"
-import { HAMUR_E2374 } from "../shared/diagnostics/server/HAMUR_E2374.ts"
-import { HAMUR_E2375 } from "../shared/diagnostics/server/HAMUR_E2375.ts"
-import { HAMUR_E2376 } from "../shared/diagnostics/server/HAMUR_E2376.ts"
-import { HAMUR_E2377 } from "../shared/diagnostics/server/HAMUR_E2377.ts"
-import { HAMUR_E2378 } from "../shared/diagnostics/server/HAMUR_E2378.ts"
+import {
+  HAMUR_E2090,
+  HAMUR_E2365,
+  HAMUR_E2366,
+  HAMUR_E2367,
+  HAMUR_E2368,
+  HAMUR_E2369,
+  HAMUR_E2370,
+  HAMUR_E2371,
+  HAMUR_E2372,
+  HAMUR_E2373,
+  HAMUR_E2374,
+  HAMUR_E2375,
+  HAMUR_E2376,
+  HAMUR_E2377,
+  HAMUR_E2378,
+} from "../shared/diagnostics/texts/server.ts"
 import { serverPreset } from "./config.ts"
 import { eventInternals, eventStage, reportError, useLogger, type HamurEvent } from "./event.ts"
 import { errorJson } from "./handler.ts"

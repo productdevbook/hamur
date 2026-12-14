@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2445 } from "../shared/diagnostics/server/HAMUR_E2445.ts"
+import { HAMUR_E2445 } from "../shared/diagnostics/texts/server.ts"
 /** An element `rewriteHTML` hands to a handler: the part of the runtime's `HTMLRewriter` element that every runtime that has one shares. */
 export interface RewriterElement {
   readonly tagName: string

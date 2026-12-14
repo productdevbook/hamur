@@ -1,10 +1,6 @@
 import { useLogger, type HamurEvent } from "./event.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2311 } from "../shared/diagnostics/server/HAMUR_E2311.ts"
-import { HAMUR_E2313 } from "../shared/diagnostics/server/HAMUR_E2313.ts"
-import { HAMUR_E2314 } from "../shared/diagnostics/server/HAMUR_E2314.ts"
-import { HAMUR_E2315 } from "../shared/diagnostics/server/HAMUR_E2315.ts"
-import { HAMUR_W2005 } from "../shared/diagnostics/server/HAMUR_W2005.ts"
+import { HAMUR_E2311, HAMUR_E2313, HAMUR_E2314, HAMUR_E2315, HAMUR_W2005 } from "../shared/diagnostics/texts/server.ts"
 
 export interface CorsOptions {
   /**

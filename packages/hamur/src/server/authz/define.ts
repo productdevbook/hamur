@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2296 } from "../../shared/diagnostics/server/HAMUR_E2296.ts"
-import { HAMUR_E2297 } from "../../shared/diagnostics/server/HAMUR_E2297.ts"
+import { HAMUR_E2296, HAMUR_E2297 } from "../../shared/diagnostics/texts/server.ts"
 import type { Policy } from "../../authz/parse.ts"
 import type { CedarType, ResolvedEntityType } from "../../authz/validate.ts"
 import type { EntityRef, EntityTypeName } from "../../shared/authz.ts"

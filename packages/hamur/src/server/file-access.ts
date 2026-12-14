@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2432 } from "../shared/diagnostics/server/HAMUR_E2432.ts"
+import { HAMUR_E2432 } from "../shared/diagnostics/texts/server.ts"
 import { isHamurError } from "../app/error.ts"
 import { isPrerender } from "../shared/prerender.ts"
 import { accessRuleOf, createAccessRules, type RouteRule, type RouteRuleTable } from "../shared/route-rules.ts"

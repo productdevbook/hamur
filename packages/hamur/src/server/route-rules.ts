@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2432 } from "../shared/diagnostics/server/HAMUR_E2432.ts"
+import { HAMUR_E2432 } from "../shared/diagnostics/texts/server.ts"
 import { isPlainObject } from "../shared/merge.ts"
 import { resolveRouteRules, type RouteRule, type RouteRuleQuery, type RouteRules } from "../shared/route-rules.ts"
 import { parseCookies } from "../shared/cookie.ts"

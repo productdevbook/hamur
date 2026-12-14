@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2433 } from "../shared/diagnostics/server/HAMUR_E2433.ts"
-import { HAMUR_E2434 } from "../shared/diagnostics/server/HAMUR_E2434.ts"
+import { HAMUR_E2433, HAMUR_E2434 } from "../shared/diagnostics/texts/server.ts"
 import { reasonPhrase, statusText, type HamurError } from "../app/error.ts"
 import type { HamurEvent } from "./event.ts"
 import { isHtmlString } from "./html.ts"

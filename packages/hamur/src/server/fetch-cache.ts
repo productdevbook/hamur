@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2405 } from "../shared/diagnostics/server/HAMUR_E2405.ts"
-import { HAMUR_E2406 } from "../shared/diagnostics/server/HAMUR_E2406.ts"
+import { HAMUR_E2405, HAMUR_E2406 } from "../shared/diagnostics/texts/server.ts"
 import {
   bodyBytes,
   cacheFork,

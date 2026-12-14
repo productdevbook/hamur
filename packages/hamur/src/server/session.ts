@@ -1,18 +1,20 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2271 } from "../shared/diagnostics/server/HAMUR_E2271.ts"
-import { HAMUR_E2272 } from "../shared/diagnostics/server/HAMUR_E2272.ts"
-import { HAMUR_E2273 } from "../shared/diagnostics/server/HAMUR_E2273.ts"
-import { HAMUR_E2277 } from "../shared/diagnostics/server/HAMUR_E2277.ts"
-import { HAMUR_E2278 } from "../shared/diagnostics/server/HAMUR_E2278.ts"
-import { HAMUR_E2279 } from "../shared/diagnostics/server/HAMUR_E2279.ts"
-import { HAMUR_E2280 } from "../shared/diagnostics/server/HAMUR_E2280.ts"
-import { HAMUR_E2281 } from "../shared/diagnostics/server/HAMUR_E2281.ts"
-import { HAMUR_E2282 } from "../shared/diagnostics/server/HAMUR_E2282.ts"
-import { HAMUR_E2283 } from "../shared/diagnostics/server/HAMUR_E2283.ts"
-import { HAMUR_E2284 } from "../shared/diagnostics/server/HAMUR_E2284.ts"
-import { HAMUR_E2285 } from "../shared/diagnostics/server/HAMUR_E2285.ts"
-import { HAMUR_E2286 } from "../shared/diagnostics/server/HAMUR_E2286.ts"
-import { HAMUR_E2287 } from "../shared/diagnostics/server/HAMUR_E2287.ts"
+import {
+  HAMUR_E2271,
+  HAMUR_E2272,
+  HAMUR_E2273,
+  HAMUR_E2277,
+  HAMUR_E2278,
+  HAMUR_E2279,
+  HAMUR_E2280,
+  HAMUR_E2281,
+  HAMUR_E2282,
+  HAMUR_E2283,
+  HAMUR_E2284,
+  HAMUR_E2285,
+  HAMUR_E2286,
+  HAMUR_E2287,
+} from "../shared/diagnostics/texts/server.ts"
 import { deleteChunkedCookie, getChunkedCookie, setChunkedCookie } from "./chunked-cookie.ts"
 import { replaceSetCookie } from "./cookie.ts"
 import { serializeCookie, TOKEN, type CookieOptions } from "../shared/cookie.ts"

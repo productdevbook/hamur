@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2424 } from "../shared/diagnostics/server/HAMUR_E2424.ts"
-import { HAMUR_E2425 } from "../shared/diagnostics/server/HAMUR_E2425.ts"
+import { HAMUR_E2424, HAMUR_E2425 } from "../shared/diagnostics/texts/server.ts"
 import { resolveStaticPath } from "../shared/static.ts"
 import { stripBase } from "../shared/url.ts"
 import { useEvent } from "./context.ts"

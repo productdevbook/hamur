@@ -1,6 +1,6 @@
 import { useLogger, type HamurEvent } from "./event.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
-import { HAMUR_W2034 } from "../shared/diagnostics/server/HAMUR_W2034.ts"
+import { HAMUR_W2034 } from "../shared/diagnostics/texts/server.ts"
 
 const NONCE = /^[A-Za-z0-9+/_-]{22,}={0,2}$/
 

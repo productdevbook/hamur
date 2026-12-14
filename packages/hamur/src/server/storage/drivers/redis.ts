@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2176 } from "../../../shared/diagnostics/server/HAMUR_E2176.ts"
-import { HAMUR_E2178 } from "../../../shared/diagnostics/server/HAMUR_E2178.ts"
+import { HAMUR_E2176, HAMUR_E2178 } from "../../../shared/diagnostics/texts/server.ts"
 import type { Socket } from "node:net"
 import { requestStore } from "../../context.ts"
 import { workersEnv } from "../cloudflare.ts"

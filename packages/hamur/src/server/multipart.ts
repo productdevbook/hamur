@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2438 } from "../shared/diagnostics/server/HAMUR_E2438.ts"
+import { HAMUR_E2438 } from "../shared/diagnostics/texts/server.ts"
 import type { FileUpload, FormDataOptions } from "../app/action.ts"
 import { createError } from "../app/error.ts"
 import { alreadyRead, declaresMore, readFormData, requestBody, tooLarge, untilComplete } from "./body.ts"

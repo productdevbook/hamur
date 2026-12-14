@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2457 } from "../shared/diagnostics/server/HAMUR_E2457.ts"
+import { HAMUR_E2457 } from "../shared/diagnostics/texts/server.ts"
 import type { HamurRuntimeConfig } from "../app/registry.ts"
 import { isPrerender } from "../shared/prerender.ts"
 import { resolveSite, siteBase, siteOfConfig, type SiteConfig } from "../shared/site.ts"

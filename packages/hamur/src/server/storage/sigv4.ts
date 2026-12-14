@@ -1,9 +1,11 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2182 } from "../../shared/diagnostics/server/HAMUR_E2182.ts"
-import { HAMUR_E2234 } from "../../shared/diagnostics/server/HAMUR_E2234.ts"
-import { HAMUR_E2235 } from "../../shared/diagnostics/server/HAMUR_E2235.ts"
-import { HAMUR_E2236 } from "../../shared/diagnostics/server/HAMUR_E2236.ts"
-import { HAMUR_E2237 } from "../../shared/diagnostics/server/HAMUR_E2237.ts"
+import {
+  HAMUR_E2182,
+  HAMUR_E2234,
+  HAMUR_E2235,
+  HAMUR_E2236,
+  HAMUR_E2237,
+} from "../../shared/diagnostics/texts/server.ts"
 
 export interface S3Credentials {
   bucket: string

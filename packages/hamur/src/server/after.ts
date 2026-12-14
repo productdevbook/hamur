@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2394 } from "../shared/diagnostics/server/HAMUR_E2394.ts"
+import { HAMUR_E2394 } from "../shared/diagnostics/texts/server.ts"
 import { currentRequestContext, requestStore, type RequestStore } from "./context.ts"
 import { eventInternals, reportError, type HamurEvent } from "./event.ts"
 import { keepIdentity } from "./identity.ts"

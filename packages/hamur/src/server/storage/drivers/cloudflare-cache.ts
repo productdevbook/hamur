@@ -1,6 +1,5 @@
 import { DiagnosticError } from "../../../shared/diagnostic-link.ts"
-import { HAMUR_E2173 } from "../../../shared/diagnostics/server/HAMUR_E2173.ts"
-import { HAMUR_E2174 } from "../../../shared/diagnostics/server/HAMUR_E2174.ts"
+import { HAMUR_E2173, HAMUR_E2174 } from "../../../shared/diagnostics/texts/server.ts"
 import { once } from "../../in-flight.ts"
 import { unwrap, wrap, wrappedMeta } from "../envelope.ts"
 import { namedDriver, type StorageDriver } from "../index.ts"

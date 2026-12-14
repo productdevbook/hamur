@@ -408,18 +408,25 @@ export function plainCounts(list: PlainList): string[] {
 }
 
 const TEXT_IMPORT = /\bfrom\s*(["'])[^"'\n]*\/diagnostics\/([\w-]+)\/(HAMUR_[EW]\d{4})(?:\.ts)?\1/g
+const BLOCK_IMPORT =
+  /\bimport\s*(?:type\s+)?\{([^}]*)\}\s*from\s*(["'])[^"'\n]*\/diagnostics\/texts\/([\w-]+)(?:\.ts)?\2/g
 const TEXT_FILE = /^HAMUR_[EW]\d{4}\.ts$/
 const WRITE_HINT = "bun scripts/check-diagnostics.ts --write"
 const FORMAT_WIDTH = 120
+/** The one folder whose files are only ever in a server bundle, so each reads its codes from one module of the block. */
+const SERVER_DIR = "packages/hamur/src/server/"
+const TEXTS_DIR = `${TABLE_DIR}/texts`
 
 interface TextImport {
   code: string
   block: string
   file: string
   line: number
+  /** Imported from the block's module `texts/<block>` rather than the module of its own. */
+  grouped: boolean
 }
 
-/** Every import of a code's text module, `<table folder>/<block>/<code>`, by a source file of a package. */
+/** Every import of a code's text, from its module `<table folder>/<block>/<code>` or the block's `texts/<block>`, by a source file of a package. */
 function textImports(root: string): TextImport[] {
   const found: TextImport[] = []
   for (const dir of packageDirs(root)) {
@@ -428,7 +435,17 @@ function textImports(root: string): TextImport[] {
       if (!text.includes("/diagnostics/")) continue
       const path = relative(root, file).split("\\").join("/")
       for (const match of text.matchAll(TEXT_IMPORT))
-        found.push({ code: match[3]!, block: match[2]!, file: path, line: lineOf(text, match.index!) })
+        found.push({
+          code: match[3]!,
+          block: match[2]!,
+          file: path,
+          line: lineOf(text, match.index!),
+          grouped: false,
+        })
+      for (const match of text.matchAll(BLOCK_IMPORT))
+        for (const name of match[1]!.split(",").map((part) => part.trim().split(/\s+/)[0]!))
+          if (/^HAMUR_[EW]\d{4}$/.test(name))
+            found.push({ code: name, block: match[3]!, file: path, line: lineOf(text, match.index!), grouped: true })
     }
   }
   return found
@@ -462,14 +479,24 @@ export function textModule(code: string, message: string): string {
   return `export const ${code} = {\n  code: "${code}",\n${line.length > FORMAT_WIDTH ? `  message:\n    ${text},` : line}\n} as const\n`
 }
 
-/** The text modules the sources import, by path, written from the rows. */
+/** The text modules the sources import, by path, written from the rows: one for each code a source imports from its own, one for each block a source imports from. */
 function textModules(byCode: ReadonlyMap<string, Row>, imports: readonly TextImport[]): Map<string, string> {
   const modules = new Map<string, string>()
+  const grouped = new Map<string, Set<string>>()
   for (const use of imports) {
     const row = byCode.get(use.code)
-    if (row?.message !== undefined && row.file === `${TABLE_DIR}/${use.block}.ts`)
-      modules.set(`${TABLE_DIR}/${use.block}/${use.code}.ts`, textModule(use.code, row.message))
+    if (row?.message === undefined || row.file !== `${TABLE_DIR}/${use.block}.ts`) continue
+    if (use.grouped) grouped.set(use.block, (grouped.get(use.block) ?? new Set()).add(use.code))
+    else modules.set(`${TABLE_DIR}/${use.block}/${use.code}.ts`, textModule(use.code, row.message))
   }
+  for (const [block, codes] of grouped)
+    modules.set(
+      `${TEXTS_DIR}/${block}.ts`,
+      [...codes]
+        .sort()
+        .map((code) => textModule(code, byCode.get(code)!.message!))
+        .join("\n"),
+    )
   return modules
 }
 
@@ -481,7 +508,7 @@ function textFiles(root: string): string[] {
     .filter((entry) => entry.isDirectory())
     .flatMap((entry) =>
       readdirSync(join(dir, entry.name))
-        .filter((name) => TEXT_FILE.test(name))
+        .filter((name) => (entry.name === "texts" ? name.endsWith(".ts") : TEXT_FILE.test(name)))
         .map((name) => `${TABLE_DIR}/${entry.name}/${name}`),
     )
     .sort()
@@ -496,14 +523,28 @@ function checkTextModules(
   const expected = textModules(byCode, imports)
   for (const use of imports) {
     const row = byCode.get(use.code)
+    const library = !TEST_FILE.test(use.file)
+    const server = use.file.startsWith(SERVER_DIR)
+    if (library && use.grouped && !server)
+      add(
+        use.file,
+        use.line,
+        `${use.code} is imported from texts/${use.block}, which only a file of src/server imports`,
+      )
+    else if (library && !use.grouped && server)
+      add(
+        use.file,
+        use.line,
+        `${use.code} is imported from its own module; a file of src/server imports texts/${use.block}`,
+      )
     if (!row) continue
     if (row.file !== `${TABLE_DIR}/${use.block}.ts`)
-      add(use.file, use.line, `${use.code} is imported from ${use.block}/, but its row is in ${row.file}`)
+      add(use.file, use.line, `${use.code} is imported from ${use.block}, but its row is in ${row.file}`)
     else if (row.message === undefined) add(use.file, use.line, `${use.code} is imported, but its row has no message`)
   }
   const reported = new Set<string>()
   for (const use of imports) {
-    const path = `${TABLE_DIR}/${use.block}/${use.code}.ts`
+    const path = use.grouped ? `${TEXTS_DIR}/${use.block}.ts` : `${TABLE_DIR}/${use.block}/${use.code}.ts`
     const text = expected.get(path)
     if (text === undefined || reported.has(path)) continue
     reported.add(path)

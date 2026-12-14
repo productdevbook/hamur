@@ -1,10 +1,12 @@
 import { createError } from "../../app/error.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2245 } from "../../shared/diagnostics/server/HAMUR_E2245.ts"
-import { HAMUR_E2246 } from "../../shared/diagnostics/server/HAMUR_E2246.ts"
-import { HAMUR_E2247 } from "../../shared/diagnostics/server/HAMUR_E2247.ts"
-import { HAMUR_E2248 } from "../../shared/diagnostics/server/HAMUR_E2248.ts"
-import { HAMUR_E2249 } from "../../shared/diagnostics/server/HAMUR_E2249.ts"
+import {
+  HAMUR_E2245,
+  HAMUR_E2246,
+  HAMUR_E2247,
+  HAMUR_E2248,
+  HAMUR_E2249,
+} from "../../shared/diagnostics/texts/server.ts"
 import type { ServerStep } from "../../app/server-function.ts"
 import type { HamurEvent } from "../event.ts"
 import { assertStaticRead, requestHeaders } from "../static-guard.ts"

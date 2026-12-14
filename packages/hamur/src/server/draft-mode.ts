@@ -1,7 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2483 } from "../shared/diagnostics/server/HAMUR_E2483.ts"
-import { HAMUR_E2484 } from "../shared/diagnostics/server/HAMUR_E2484.ts"
-import { HAMUR_E2485 } from "../shared/diagnostics/server/HAMUR_E2485.ts"
+import { HAMUR_E2483, HAMUR_E2484, HAMUR_E2485 } from "../shared/diagnostics/texts/server.ts"
 import { deleteCookie, setCookie } from "./cookie.ts"
 import type { CookieOptions } from "../shared/cookie.ts"
 import { peekAppKey } from "./crypto/app-key.ts"

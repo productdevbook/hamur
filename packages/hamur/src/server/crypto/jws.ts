@@ -1,11 +1,13 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2253 } from "../../shared/diagnostics/server/HAMUR_E2253.ts"
-import { HAMUR_E2254 } from "../../shared/diagnostics/server/HAMUR_E2254.ts"
-import { HAMUR_E2255 } from "../../shared/diagnostics/server/HAMUR_E2255.ts"
-import { HAMUR_E2256 } from "../../shared/diagnostics/server/HAMUR_E2256.ts"
-import { HAMUR_E2257 } from "../../shared/diagnostics/server/HAMUR_E2257.ts"
-import { HAMUR_E2258 } from "../../shared/diagnostics/server/HAMUR_E2258.ts"
-import { HAMUR_E2259 } from "../../shared/diagnostics/server/HAMUR_E2259.ts"
+import {
+  HAMUR_E2253,
+  HAMUR_E2254,
+  HAMUR_E2255,
+  HAMUR_E2256,
+  HAMUR_E2257,
+  HAMUR_E2258,
+  HAMUR_E2259,
+} from "../../shared/diagnostics/texts/server.ts"
 import { fromBase64Url, toBase64Url } from "./base64url.ts"
 
 export type JWTAlgorithm =

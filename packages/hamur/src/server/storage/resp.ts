@@ -1,8 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2238 } from "../../shared/diagnostics/server/HAMUR_E2238.ts"
-import { HAMUR_E2239 } from "../../shared/diagnostics/server/HAMUR_E2239.ts"
-import { HAMUR_E2240 } from "../../shared/diagnostics/server/HAMUR_E2240.ts"
-import { HAMUR_E2241 } from "../../shared/diagnostics/server/HAMUR_E2241.ts"
+import { HAMUR_E2238, HAMUR_E2239, HAMUR_E2240, HAMUR_E2241 } from "../../shared/diagnostics/texts/server.ts"
 
 /** A reply: bulk strings are bytes, simple strings text, RESP3 maps and sets flat arrays (as RESP2 sends them), and an error inside an array a `RedisError`. */
 export type RespValue = string | number | bigint | boolean | null | Uint8Array | RedisError | RespValue[]

@@ -1,9 +1,5 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2402 } from "../shared/diagnostics/server/HAMUR_E2402.ts"
-import { HAMUR_E2403 } from "../shared/diagnostics/server/HAMUR_E2403.ts"
-import { HAMUR_E2404 } from "../shared/diagnostics/server/HAMUR_E2404.ts"
-import { HAMUR_E2400 } from "../shared/diagnostics/server/HAMUR_E2400.ts"
-import { HAMUR_E2399 } from "../shared/diagnostics/server/HAMUR_E2399.ts"
+import { HAMUR_E2402, HAMUR_E2403, HAMUR_E2404, HAMUR_E2400, HAMUR_E2399 } from "../shared/diagnostics/texts/server.ts"
 import type { CacheOptions } from "./cache.ts"
 import { parseCookies } from "../shared/cookie.ts"
 

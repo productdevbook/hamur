@@ -6,12 +6,14 @@ import { useStorage } from "./storage/index.ts"
 import { sha256Hex } from "./storage/sigv4.ts"
 import { getRequestIP } from "./utils.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2322 } from "../shared/diagnostics/server/HAMUR_E2322.ts"
-import { HAMUR_E2323 } from "../shared/diagnostics/server/HAMUR_E2323.ts"
-import { HAMUR_E2324 } from "../shared/diagnostics/server/HAMUR_E2324.ts"
-import { HAMUR_E2325 } from "../shared/diagnostics/server/HAMUR_E2325.ts"
-import { HAMUR_E2326 } from "../shared/diagnostics/server/HAMUR_E2326.ts"
-import { HAMUR_W2026 } from "../shared/diagnostics/server/HAMUR_W2026.ts"
+import {
+  HAMUR_E2322,
+  HAMUR_E2323,
+  HAMUR_E2324,
+  HAMUR_E2325,
+  HAMUR_E2326,
+  HAMUR_W2026,
+} from "../shared/diagnostics/texts/server.ts"
 
 export type RateLimitKey =
   "ip" | "fingerprint" | ((args: { event: HamurEvent; input: unknown }) => string | Promise<string>)
