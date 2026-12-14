@@ -5,12 +5,12 @@
   import { applyPlaceholder } from "../runtime/img.ts"
   import { picturePreloadLink, type PictureOptions } from "../runtime/picture.ts"
 
-  type Props = PictureOptions & { fetchpriority?: "high" | "low" | "auto" } & Omit<
+  type Props = PictureOptions & { fetchpriority?: "high" | "low" | "auto"; imgEl?: HTMLImageElement | null } & Omit<
       HTMLImgAttributes,
       keyof PictureOptions | "srcset" | "fetchpriority"
     >
 
-  let { onload, onerror, ...props }: Props = $props()
+  let { onload, onerror, imgEl = $bindable(null), ...props }: Props = $props()
   let isLoaded = $state(false)
   const parts = $derived(pictureAttributes(props))
   const img = $derived({
@@ -28,12 +28,12 @@
 </script>
 
 {#if parts.sources.length === 0}
-  <img {...img} />
+  <img {...img} bind:this={imgEl} />
 {:else}
   <picture>
     {#each parts.sources as source (source.type)}
       <source {...source} />
     {/each}
-    <img {...img} />
+    <img {...img} bind:this={imgEl} />
   </picture>
 {/if}

@@ -51,9 +51,10 @@ const CHUNK_MESSAGES = [
   "Importing a module script failed",
   "Failed to load module script",
   "is not in this build's chunk graph",
+  "[hamur] The chunk graph ",
 ]
 
-/** An `Error` from a failed dynamic `import()` of a client chunk, by the browsers' messages, or of a chunk another build's document names. */
+/** An `Error` from a failed dynamic `import()` of a client chunk, by the browsers' messages, of a chunk another build's document names, or of the chunk graph's file. */
 export function isChunkError(error: unknown): error is Error {
   return (
     error instanceof Error && !isHamurError(error) && CHUNK_MESSAGES.some((message) => error.message.includes(message))

@@ -6,6 +6,7 @@ export type {
   ImageFit,
   ImageFormat,
   ImageModifiers,
+  ImageModifiersOf,
   ImageOptions,
   ImageProvider,
   ImageProviderContext,

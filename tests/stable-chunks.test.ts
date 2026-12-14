@@ -12,7 +12,7 @@ const FIXTURES = join(import.meta.dir, "fixtures")
 const LIBRARIES = ["react", "preact", "solid", "vue", "svelte", "html"]
 const HASHED_IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*["'`][^"'`]*\/_hamur\/[0-9a-f]{16}\.js/
 const ISLAND_SPECIFIER =
-  /^#hamur-chunk\/(islands\/|island-directives\/|island-libraries\/|islands-runtime$|island-app$|swap$)/
+  /^#hamur-chunk\/(islands\/|island-directives\/|island-libraries\/|islands-runtime$|island-app$|chunk-graph$|swap$)/
 
 interface Snapshot {
   files: Map<string, string>
@@ -37,8 +37,9 @@ async function buildOnce(root: string, minChunkSize = 0): Promise<Snapshot> {
   }
 }
 
-const js = (snapshot: Snapshot) => [...snapshot.files.keys()].filter((file) => file.endsWith(".js"))
-const others = (snapshot: Snapshot) => [...snapshot.files.keys()].filter((file) => !/\.js(\.map)?$/.test(file))
+const js = (snapshot: Snapshot) => [...snapshot.files.keys()].filter((file) => /\.(?:js|json)$/.test(file))
+const others = (snapshot: Snapshot) =>
+  [...snapshot.files.keys()].filter((file) => !/\.(?:js(?:\.map)?|json)$/.test(file))
 
 describe.each([0, 16384])(
   "one page edit renames one client chunk and the chunk graph's file (minChunkSize %d)",

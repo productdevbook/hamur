@@ -9,7 +9,7 @@
 | `app/**/route.*` | `defineHandler({ route, raw: true })` | manual | `app/api/hello/route.ts:1` | no | each exported method becomes a handler with that `method`, exported from `server/index.ts` |
 | `app/**/page.*` | `app/pages/blog/[slug].tsx` | same | `app/blog/[slug]/page.tsx:1` | done | – |
 | `notFound` | `notFound` (`hamur/app`) | same | `app/blog/[slug]/page.tsx:1` | done | – |
-| `async default` | `load` (`x.load.ts`) | manual | `app/pages/blog/[slug].tsx:5` | no | an async Server Component reads its data in a `load`, and renders what `useData()` returns |
+| `async default` | `useAsyncData(handler, input)` in the page | manual | `app/pages/blog/[slug].tsx:5` | no | move the data read into a handler in `server/` and call it in the page with `useAsyncData`, with no `load`; only a component that calls `notFound()` or `redirect()`, or otherwise decides the response from its data, reads it in a `load` (`x.load.ts`) that calls the handler |
 | `app/**/layout.*` | `app/pages/blog.tsx` | manual | `app/blog/layout.tsx:1` | no | a folder's layout is its parent page, which renders `Outlet`; the folder's own page is then its `index` |
 | `app/**/loading.*` | `app/pages/blog/_pending.tsx` | same | `app/blog/loading.tsx:1` | done | – |
 | `app/**/page.*` | `app/pages/blog/index.tsx` | same | `app/blog/page.tsx:1` | done | – |
@@ -19,7 +19,7 @@
 | `"use client"` | – | none | `app/global-error.tsx:1` | done | remove it; every component renders on the server and hydrates in the browser |
 | `app/global-error.*` | `app/error.tsx` | manual | `app/global-error.tsx:1` | done | the app error page; Hamur writes `<html>` and `<body>`, and `reset` and `retry` are `clearError()` |
 | `app/layout.*` | `app/layouts/default.tsx` | manual | `app/layout.tsx:1` | no | Hamur writes `<html>` and `<body>`; the layout renders what was inside `<body>` |
-| `metadata` | `head` (`x.load.ts`) | manual | `app/layout.tsx:4` | no | a `head` beside `load` returns the page's head; Open Graph and Twitter tags go under `seo` |
+| `metadata` | `useHead` (`@hamur/adapter-react`) | manual | `app/layout.tsx:4` | no | a static `metadata` is `useHead` in the page; a root layout's is `app.head`, and `useSeoMeta` writes Open Graph and Twitter tags |
 | `app/not-found.*` | `app/pages/_not-found.tsx` | same | `app/not-found.tsx:1` | done | – |
 | `next/link` | `Link` (`@hamur/adapter-react`) | same | `app/not-found.tsx:1` | done | – |
 | `app/page.*` | `app/pages/index.tsx` | same | `app/page.tsx:1` | done | – |

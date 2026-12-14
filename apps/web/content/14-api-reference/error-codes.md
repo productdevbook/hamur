@@ -266,6 +266,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0258](/errors/HAMUR_E0258) | A package added with hamur module add has no default export |  |
 | [HAMUR_W0259](/errors/HAMUR_W0259) | A route rule has an unknown key |  |
 | [HAMUR_E0260](/errors/HAMUR_E0260) | hamur migrate refuses a Qwik 1 app |  |
+| [HAMUR_W0261](/errors/HAMUR_W0261) | server.csp.directives connect-src does not allow the CDN |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -638,6 +639,113 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1365](/errors/HAMUR_E1365) | A row of a module's routeRuleKeys is not an object |  |
 | [HAMUR_E1366](/errors/HAMUR_E1366) | A service worker is built but no page registers it |  |
 | [HAMUR_E1367](/errors/HAMUR_E1367) | addAppPlugin is given islands for a plugin that runs only on the server |  |
+| [HAMUR_E1368](/errors/HAMUR_E1368) | An import names a file the build replaces without its full path |  |
+| [HAMUR_E1369](/errors/HAMUR_E1369) | Code outside Hamur imports an internal entry |  |
+| [HAMUR_E1370](/errors/HAMUR_E1370) | An import is refused by an importProtection list |  |
+| [HAMUR_E1371](/errors/HAMUR_E1371) | Server code is imported from client code, or the reverse |  |
+| [HAMUR_E1372](/errors/HAMUR_E1372) | Client code imports the private env module |  |
+| [HAMUR_E1373](/errors/HAMUR_E1373) | A client-only component exports more than its default |  |
+| [HAMUR_E1374](/errors/HAMUR_E1374) | The service worker module is imported outside the service worker |  |
+| [HAMUR_E1375](/errors/HAMUR_E1375) | Client code imports a server template |  |
+| [HAMUR_E1376](/errors/HAMUR_E1376) | #server is imported and the door file is missing |  |
+| [HAMUR_E1377](/errors/HAMUR_E1377) | A #server/ specifier names no door |  |
+| [HAMUR_E1378](/errors/HAMUR_E1378) | A middleware file client code imports holds server code |  |
+| [HAMUR_E1379](/errors/HAMUR_E1379) | public and app both hold a favicon |  |
+| [HAMUR_E1380](/errors/HAMUR_E1380) | public and app both define the web manifest |  |
+| [HAMUR_E1381](/errors/HAMUR_E1381) | The app holds the version file Hamur writes |  |
+| [HAMUR_E1382](/errors/HAMUR_E1382) | serviceWorker.generate and app/sw.ts both define the service worker |  |
+| [HAMUR_E1383](/errors/HAMUR_E1383) | public/sw.js and another service worker both define the service worker |  |
+| [HAMUR_E1384](/errors/HAMUR_E1384) | The service worker imports a module it may not |  |
+| [HAMUR_E1385](/errors/HAMUR_E1385) | The service worker loads code with import() |  |
+| [HAMUR_E1386](/errors/HAMUR_E1386) | SOURCE_DATE_EPOCH is not a valid time |  |
+| [HAMUR_E1387](/errors/HAMUR_E1387) | feature() is called with something other than a string literal |  |
+| [HAMUR_E1388](/errors/HAMUR_E1388) | A CSS import starts with ~ |  |
+| [HAMUR_E1389](/errors/HAMUR_E1389) | Two files define one transport |  |
+| [HAMUR_E1390](/errors/HAMUR_E1390) | A storage driver cannot be found |  |
+| [HAMUR_E1391](/errors/HAMUR_E1391) | A storage driver names both a built-in driver and a package |  |
+| [HAMUR_E1392](/errors/HAMUR_E1392) | A chain check returned a result |  |
+| [HAMUR_E1393](/errors/HAMUR_E1393) | A transform returned no code |  |
+| [HAMUR_E1394](/errors/HAMUR_E1394) | A transform returned a loader Bun does not have |  |
+| [HAMUR_E1395](/errors/HAMUR_E1395) | A transform failed on a module |  |
+| [HAMUR_E1396](/errors/HAMUR_E1396) | The version of a transform is not a function |  |
+| [HAMUR_E1397](/errors/HAMUR_E1397) | A prerender entries function throws |  |
+| [HAMUR_E1398](/errors/HAMUR_E1398) | A prerender entries function does not return an array of params |  |
+| [HAMUR_E1399](/errors/HAMUR_E1399) | A prerender entry holds a key next to params |  |
+| [HAMUR_E1400](/errors/HAMUR_E1400) | A prerender entry has a cacheKey that is not a string |  |
+| [HAMUR_E1401](/errors/HAMUR_E1401) | A prerender entry lacks a param of the page |  |
+| [HAMUR_E1402](/errors/HAMUR_E1402) | A prerender entry names a param the page does not have |  |
+| [HAMUR_E1403](/errors/HAMUR_E1403) | A prerender entry holds a param of the wrong type |  |
+| [HAMUR_E1404](/errors/HAMUR_E1404) | A prerender entry holds a param its matcher refuses |  |
+| [HAMUR_E1405](/errors/HAMUR_E1405) | A prerender entry holds a key that is neither a param nor a search key |  |
+| [HAMUR_E1406](/errors/HAMUR_E1406) | A prerender entry holds a query value of the wrong type |  |
+| [HAMUR_E1407](/errors/HAMUR_E1407) | A prerender entry lists a query for a page that declares no searchKeys |  |
+| [HAMUR_E1408](/errors/HAMUR_E1408) | A prerender path holds the segment _search |  |
+| [HAMUR_E1409](/errors/HAMUR_E1409) | A prerender query is too long for a file name |  |
+| [HAMUR_E1410](/errors/HAMUR_E1410) | prerender.routes() throws |  |
+| [HAMUR_E1411](/errors/HAMUR_E1411) | prerender.routes() does not return an array |  |
+| [HAMUR_E1412](/errors/HAMUR_E1412) | prerender.routes() returns a path that does not start with / |  |
+| [HAMUR_E1413](/errors/HAMUR_E1413) | A prerendered file would sit below a file |  |
+| [HAMUR_E1414](/errors/HAMUR_E1414) | A prerendered file would sit above other files |  |
+| [HAMUR_E1415](/errors/HAMUR_E1415) | A prerendered page has no payload script |  |
+| [HAMUR_E1416](/errors/HAMUR_E1416) | prerender.cacheKey returns something other than a string |  |
+| [HAMUR_E1417](/errors/HAMUR_E1417) | defineMiddleware is used without being called in client code |  |
+| [HAMUR_E1418](/errors/HAMUR_E1418) | A module re-exports a helper of hamur/app |  |
+| [HAMUR_E1419](/errors/HAMUR_E1419) | defineMiddleware in client code holds server code |  |
+| [HAMUR_E1420](/errors/HAMUR_E1420) | A package module that defines function middleware holds other code |  |
+| [HAMUR_E1421](/errors/HAMUR_E1421) | An import has a query and a type attribute |  |
+| [HAMUR_E1422](/errors/HAMUR_E1422) | The adapter has no svgComponent |  |
+| [HAMUR_E1423](/errors/HAMUR_E1423) | An import has a query Hamur does not know |  |
+| [HAMUR_E1424](/errors/HAMUR_E1424) | A file is imported with two types |  |
+| [HAMUR_E1425](/errors/HAMUR_E1425) | Bun.Image could not decode a file |  |
+| [HAMUR_E1426](/errors/HAMUR_E1426) | A stylesheet needs the css module |  |
+| [HAMUR_E1427](/errors/HAMUR_E1427) | A file has no loader |  |
+| [HAMUR_E1428](/errors/HAMUR_E1428) | The client bundle imports a sqlite database |  |
+| [HAMUR_E1429](/errors/HAMUR_E1429) | composes is used outside a single-class rule |  |
+| [HAMUR_E1430](/errors/HAMUR_E1430) | composes from names a package or absolute path |  |
+| [HAMUR_E1431](/errors/HAMUR_E1431) | MDX is imported and the compiler is missing |  |
+| [HAMUR_E1432](/errors/HAMUR_E1432) | A highlight language is not a tokenizer language |  |
+| [HAMUR_E1433](/errors/HAMUR_E1433) | A Markdown page names an image that does not exist |  |
+| [HAMUR_E1434](/errors/HAMUR_E1434) | The reroute file exports load |  |
+| [HAMUR_E1435](/errors/HAMUR_E1435) | The reroute file exports neither input nor output |  |
+| [HAMUR_E1436](/errors/HAMUR_E1436) | The link checker found broken links |  |
+| [HAMUR_E1437](/errors/HAMUR_E1437) | An insights file is not JSON |  |
+| [HAMUR_E1438](/errors/HAMUR_E1438) | An insights file holds no list of reports |  |
+| [HAMUR_E1439](/errors/HAMUR_E1439) | build.clientBundle cannot bundle a worker URL |  |
+| [HAMUR_E1440](/errors/HAMUR_E1440) | build.clientBundle cannot build islands |  |
+| [HAMUR_E1441](/errors/HAMUR_E1441) | The client entry imports CSS |  |
+| [HAMUR_E1442](/errors/HAMUR_E1442) | A build:client:config hook sets modulePreload |  |
+| [HAMUR_E1443](/errors/HAMUR_E1443) | A virtual module id lacks the prefix |  |
+| [HAMUR_E1444](/errors/HAMUR_E1444) | A virtual module id has an empty or dot segment |  |
+| [HAMUR_E1445](/errors/HAMUR_E1445) | hamur package finds no valid package.json |  |
+| [HAMUR_E1446](/errors/HAMUR_E1446) | The typescript package has no tsc binary |  |
+| [HAMUR_E1447](/errors/HAMUR_E1447) | hamur package finds no src/lib folder |  |
+| [HAMUR_E1448](/errors/HAMUR_E1448) | hamur package finds no files in src/lib |  |
+| [HAMUR_E1449](/errors/HAMUR_E1449) | A library the package ships is not a peer dependency |  |
+| [HAMUR_E1450](/errors/HAMUR_E1450) | A WebAssembly module imports something that does not resolve |  |
+| [HAMUR_E1451](/errors/HAMUR_E1451) | A WebAssembly file is imported as a default |  |
+| [HAMUR_E1452](/errors/HAMUR_E1452) | A worker is created as a classic worker |  |
+| [HAMUR_E1453](/errors/HAMUR_E1453) | A worker imports CSS |  |
+| [HAMUR_E1454](/errors/HAMUR_E1454) | Workers create each other in a cycle |  |
+| [HAMUR_E1455](/errors/HAMUR_E1455) | A file is not a PNG |  |
+| [HAMUR_E1456](/errors/HAMUR_E1456) | A file is not a JPEG |  |
+| [HAMUR_E1457](/errors/HAMUR_E1457) | A file is not an ICO |  |
+| [HAMUR_E1458](/errors/HAMUR_E1458) | A file is not an SVG |  |
+| [HAMUR_E1459](/errors/HAMUR_E1459) | A file is not a GIF |  |
+| [HAMUR_E1460](/errors/HAMUR_E1460) | A file is not a WebP |  |
+| [HAMUR_E1461](/errors/HAMUR_E1461) | A file is not an AVIF |  |
+| [HAMUR_E1462](/errors/HAMUR_E1462) | An SVG has no size |  |
+| [HAMUR_E1463](/errors/HAMUR_E1463) | No size reader exists for an image type |  |
+| [HAMUR_E1464](/errors/HAMUR_E1464) | --openapi is not name=source@baseURL |  |
+| [HAMUR_E1465](/errors/HAMUR_E1465) | A typescript.openapi name is not a lower-case name |  |
+| [HAMUR_E1466](/errors/HAMUR_E1466) | An OpenAPI document is not valid JSON or YAML |  |
+| [HAMUR_E1467](/errors/HAMUR_E1467) | An OpenAPI document cannot be fetched |  |
+| [HAMUR_E1468](/errors/HAMUR_E1468) | An OpenAPI document answers with an error |  |
+| [HAMUR_E1469](/errors/HAMUR_E1469) | An OpenAPI file does not exist |  |
+| [HAMUR_E1470](/errors/HAMUR_E1470) | An OpenAPI document has an unsupported version |  |
+| [HAMUR_E1471](/errors/HAMUR_E1471) | An OpenAPI document has a remote $ref |  |
+| [HAMUR_E1472](/errors/HAMUR_E1472) | An OpenAPI document is not an object |  |
+| [HAMUR_E1473](/errors/HAMUR_E1473) | The listing of a function's inputs fails during the prerender |  |
+| [HAMUR_E1474](/errors/HAMUR_E1474) | build.clientBundle "inline" leaves files no document inlines |  |
 
 ## Server (2001 – 2999)
 
@@ -812,6 +920,130 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2167](/errors/HAMUR_E2167) | A key of the app's staticwebapp.config.json has the wrong type |  |
 | [HAMUR_E2168](/errors/HAMUR_E2168) | The app's web.config has more than one system.webServer element |  |
 | [HAMUR_E2169](/errors/HAMUR_E2169) | A route rule target has ** right after its host |  |
+| [HAMUR_E2170](/errors/HAMUR_E2170) | A stage of hamur/pipeline is called outside the server's fetch |  |
+| [HAMUR_E2171](/errors/HAMUR_E2171) | pipeline() is given something that is not a stage |  |
+| [HAMUR_E2172](/errors/HAMUR_E2172) | A storage driver is missing a required option |  |
+| [HAMUR_E2173](/errors/HAMUR_E2173) | A storage driver option has the wrong value |  |
+| [HAMUR_E2174](/errors/HAMUR_E2174) | A storage driver runs only on Cloudflare Workers |  |
+| [HAMUR_E2175](/errors/HAMUR_E2175) | vercel-runtime-cache runs only on Vercel Functions |  |
+| [HAMUR_E2176](/errors/HAMUR_E2176) | The redis driver has no sockets on Cloudflare |  |
+| [HAMUR_E2177](/errors/HAMUR_E2177) | A Cloudflare binding of a storage driver is not in the environment |  |
+| [HAMUR_E2178](/errors/HAMUR_E2178) | A storage driver is used after dispose |  |
+| [HAMUR_E2179](/errors/HAMUR_E2179) | A SQL storage table name is not a plain identifier |  |
+| [HAMUR_E2180](/errors/HAMUR_E2180) | The azure-blob driver has both accountKey and sasToken |  |
+| [HAMUR_E2181](/errors/HAMUR_E2181) | The azure-blob accountKey is not base64 |  |
+| [HAMUR_E2182](/errors/HAMUR_E2182) | A storage key has a dot segment a URL cannot carry |  |
+| [HAMUR_E2183](/errors/HAMUR_E2183) | A GitHub path is not found |  |
+| [HAMUR_E2184](/errors/HAMUR_E2184) | A GitHub tree is too large |  |
+| [HAMUR_E2185](/errors/HAMUR_E2185) | The planetscale url is not a URL |  |
+| [HAMUR_E2186](/errors/HAMUR_E2186) | The planetscale url has an unsupported scheme |  |
+| [HAMUR_E2187](/errors/HAMUR_E2187) | The planetscale url has no credentials |  |
+| [HAMUR_E2188](/errors/HAMUR_E2188) | A planetscale storage value is not a safe integer |  |
+| [HAMUR_E2189](/errors/HAMUR_E2189) | A planetscale storage key is too long |  |
+| [HAMUR_E2190](/errors/HAMUR_E2190) | A planetscale storage value is too large |  |
+| [HAMUR_E2191](/errors/HAMUR_E2191) | A planetscale row was removed during an increment |  |
+| [HAMUR_E2192](/errors/HAMUR_E2192) | BLOB_READ_WRITE_TOKEN is not a Vercel Blob token |  |
+| [HAMUR_E2193](/errors/HAMUR_E2193) | The vercel-blob driver has no access option |  |
+| [HAMUR_E2194](/errors/HAMUR_E2194) | A file of the fs driver is not in its format |  |
+| [HAMUR_E2195](/errors/HAMUR_E2195) | A stored item is not in the storage format |  |
+| [HAMUR_E2196](/errors/HAMUR_E2196) | NETLIFY_BLOBS_CONTEXT is not set |  |
+| [HAMUR_E2197](/errors/HAMUR_E2197) | NETLIFY_BLOBS_CONTEXT cannot be read |  |
+| [HAMUR_E2198](/errors/HAMUR_E2198) | A netlify-blobs store name has a slash |  |
+| [HAMUR_E2199](/errors/HAMUR_E2199) | A netlify-blobs store name is too long |  |
+| [HAMUR_E2200](/errors/HAMUR_E2200) | A netlify-blobs key starts with a slash |  |
+| [HAMUR_E2201](/errors/HAMUR_E2201) | A netlify-blobs key is too long |  |
+| [HAMUR_E2202](/errors/HAMUR_E2202) | netlify-blobs deployScoped needs a field of the context |  |
+| [HAMUR_E2203](/errors/HAMUR_E2203) | The Netlify deploy ID is not valid |  |
+| [HAMUR_E2204](/errors/HAMUR_E2204) | An overlay mount has no layers |  |
+| [HAMUR_E2205](/errors/HAMUR_E2205) | An overlay layer has no driver |  |
+| [HAMUR_E2206](/errors/HAMUR_E2206) | An overlay layer names a driver this build lacks |  |
+| [HAMUR_E2207](/errors/HAMUR_E2207) | A storage key is not a string |  |
+| [HAMUR_E2208](/errors/HAMUR_E2208) | A storage key has a dot segment |  |
+| [HAMUR_E2209](/errors/HAMUR_E2209) | A storage key is empty |  |
+| [HAMUR_E2210](/errors/HAMUR_E2210) | A storage key ends in the metadata mark |  |
+| [HAMUR_E2211](/errors/HAMUR_E2211) | A storage prefix ends in the metadata mark |  |
+| [HAMUR_E2212](/errors/HAMUR_E2212) | A prefixStorage prefix is empty |  |
+| [HAMUR_E2213](/errors/HAMUR_E2213) | A prefixStorage prefix ends in the metadata mark |  |
+| [HAMUR_E2214](/errors/HAMUR_E2214) | A storage ttl is not a positive number |  |
+| [HAMUR_E2215](/errors/HAMUR_E2215) | watch got no function |  |
+| [HAMUR_E2216](/errors/HAMUR_E2216) | A getKeys maxDepth is not a count |  |
+| [HAMUR_E2217](/errors/HAMUR_E2217) | setItemRaw got no bytes |  |
+| [HAMUR_E2218](/errors/HAMUR_E2218) | setMeta got no object |  |
+| [HAMUR_E2219](/errors/HAMUR_E2219) | setMeta of a key without an item |  |
+| [HAMUR_E2220](/errors/HAMUR_E2220) | increment got no integer |  |
+| [HAMUR_E2221](/errors/HAMUR_E2221) | increment got no safe integer |  |
+| [HAMUR_E2222](/errors/HAMUR_E2222) | A secret reads an env value that is not set |  |
+| [HAMUR_E2223](/errors/HAMUR_E2223) | A secret reads an env value that is not a string |  |
+| [HAMUR_E2224](/errors/HAMUR_E2224) | A secret is neither a string nor env |  |
+| [HAMUR_E2225](/errors/HAMUR_E2225) | A storage encrypt is not env |  |
+| [HAMUR_E2226](/errors/HAMUR_E2226) | A storage encrypt has too many keys |  |
+| [HAMUR_E2227](/errors/HAMUR_E2227) | A storage encrypt key is missing or short |  |
+| [HAMUR_E2228](/errors/HAMUR_E2228) | A storage encrypt is on an overlay layer |  |
+| [HAMUR_E2229](/errors/HAMUR_E2229) | A storage encrypt is on a driver that reads files it did not write |  |
+| [HAMUR_E2230](/errors/HAMUR_E2230) | implementStorageDriver got no function |  |
+| [HAMUR_E2231](/errors/HAMUR_E2231) | createStorageHandler names a mount without a driver |  |
+| [HAMUR_E2232](/errors/HAMUR_E2232) | createStorageHandler has no authorize |  |
+| [HAMUR_E2233](/errors/HAMUR_E2233) | restoreSnapshot got no object |  |
+| [HAMUR_E2234](/errors/HAMUR_E2234) | A signed S3 stream body has no content-length |  |
+| [HAMUR_E2235](/errors/HAMUR_E2235) | A presigned S3 expiry is out of range |  |
+| [HAMUR_E2236](/errors/HAMUR_E2236) | A presigned S3 content length is not a size |  |
+| [HAMUR_E2237](/errors/HAMUR_E2237) | A presigned S3 query has a reserved name |  |
+| [HAMUR_E2238](/errors/HAMUR_E2238) | The redis url has a bad percent escape |  |
+| [HAMUR_E2239](/errors/HAMUR_E2239) | The redis url is not a redis url |  |
+| [HAMUR_E2240](/errors/HAMUR_E2240) | The redis url has no host |  |
+| [HAMUR_E2241](/errors/HAMUR_E2241) | The redis url path is not a database number |  |
+| [HAMUR_E2242](/errors/HAMUR_E2242) | HAMUR_KEY is not 32 bytes of base64 |  |
+| [HAMUR_E2243](/errors/HAMUR_E2243) | HAMUR_KEY holds more keys than the limit |  |
+| [HAMUR_E2244](/errors/HAMUR_E2244) | A call needs the app key and HAMUR_KEY is not set |  |
+| [HAMUR_E2245](/errors/HAMUR_E2245) | A basic auth realm is not a valid quoted string |  |
+| [HAMUR_E2246](/errors/HAMUR_E2246) | The verify option of an auth check is not a function |  |
+| [HAMUR_E2247](/errors/HAMUR_E2247) | An auth check is given credentials and verify |  |
+| [HAMUR_E2248](/errors/HAMUR_E2248) | An auth check is given neither credentials nor verify |  |
+| [HAMUR_E2249](/errors/HAMUR_E2249) | A basic auth username contains a colon |  |
+| [HAMUR_E2250](/errors/HAMUR_E2250) | A bearer token is empty |  |
+| [HAMUR_E2251](/errors/HAMUR_E2251) | jwksUri is not an https URL |  |
+| [HAMUR_E2252](/errors/HAMUR_E2252) | cacheTtl is not a positive number |  |
+| [HAMUR_E2253](/errors/HAMUR_E2253) | A JWT algorithm is not supported |  |
+| [HAMUR_E2254](/errors/HAMUR_E2254) | A JWK lacks a member the algorithm needs |  |
+| [HAMUR_E2255](/errors/HAMUR_E2255) | A JWT key lacks the usage of the call |  |
+| [HAMUR_E2256](/errors/HAMUR_E2256) | A JWT key is a PEM string |  |
+| [HAMUR_E2257](/errors/HAMUR_E2257) | A JWT key is of a type the calls do not take |  |
+| [HAMUR_E2258](/errors/HAMUR_E2258) | A JWK given to signJWT has no private part |  |
+| [HAMUR_E2259](/errors/HAMUR_E2259) | A JWK cannot be imported |  |
+| [HAMUR_E2260](/errors/HAMUR_E2260) | A JWT option is not a finite number of seconds |  |
+| [HAMUR_E2261](/errors/HAMUR_E2261) | signJWT is not given a payload object |  |
+| [HAMUR_E2262](/errors/HAMUR_E2262) | A JWT claim is set in the payload and as an option |  |
+| [HAMUR_E2263](/errors/HAMUR_E2263) | A JWT key does not fit the algorithm |  |
+| [HAMUR_E2264](/errors/HAMUR_E2264) | verifyJWT is not given algorithms |  |
+| [HAMUR_E2265](/errors/HAMUR_E2265) | A verifyJWT time option is not a number of seconds |  |
+| [HAMUR_E2266](/errors/HAMUR_E2266) | A seal purpose is not visible ASCII |  |
+| [HAMUR_E2267](/errors/HAMUR_E2267) | A seal purpose is reserved for Hamur |  |
+| [HAMUR_E2268](/errors/HAMUR_E2268) | sealFor is not given a hamur purpose |  |
+| [HAMUR_E2269](/errors/HAMUR_E2269) | sealFor is given a purpose that is not Hamur's |  |
+| [HAMUR_E2270](/errors/HAMUR_E2270) | A ttl is not a positive integer of seconds |  |
+| [HAMUR_E2271](/errors/HAMUR_E2271) | A password is shorter than the limit |  |
+| [HAMUR_E2272](/errors/HAMUR_E2272) | A session password is shorter than the limit |  |
+| [HAMUR_E2273](/errors/HAMUR_E2273) | More passwords than the limit |  |
+| [HAMUR_E2274](/errors/HAMUR_E2274) | A sealed value is too large |  |
+| [HAMUR_E2275](/errors/HAMUR_E2275) | More cookie secrets than the limit |  |
+| [HAMUR_E2276](/errors/HAMUR_E2276) | A cookie secret is shorter than the limit |  |
+| [HAMUR_E2277](/errors/HAMUR_E2277) | A session flash key is not a string |  |
+| [HAMUR_E2278](/errors/HAMUR_E2278) | A session flash value is undefined |  |
+| [HAMUR_E2279](/errors/HAMUR_E2279) | A session maxAge is below one second |  |
+| [HAMUR_E2280](/errors/HAMUR_E2280) | A session idleTimeout is below one second |  |
+| [HAMUR_E2281](/errors/HAMUR_E2281) | A session header is not a header name |  |
+| [HAMUR_E2282](/errors/HAMUR_E2282) | A session header name is reserved |  |
+| [HAMUR_E2283](/errors/HAMUR_E2283) | A stored session has no expiry |  |
+| [HAMUR_E2284](/errors/HAMUR_E2284) | A session storage is not mounted |  |
+| [HAMUR_E2285](/errors/HAMUR_E2285) | useSession is called twice with other options |  |
+| [HAMUR_E2286](/errors/HAMUR_E2286) | session.update is not given an object |  |
+| [HAMUR_E2287](/errors/HAMUR_E2287) | session.regenerate is not given an object |  |
+| [HAMUR_E2288](/errors/HAMUR_E2288) | A chunked cookie is signed |  |
+| [HAMUR_E2289](/errors/HAMUR_E2289) | An access token needs the request context |  |
+| [HAMUR_E2290](/errors/HAMUR_E2290) | Password hashing needs a server |  |
+| [HAMUR_E2291](/errors/HAMUR_E2291) | An argon2id hash is used off the bun preset |  |
+| [HAMUR_E2292](/errors/HAMUR_E2292) | signURL is not given an app path |  |
+| [HAMUR_E2293](/errors/HAMUR_E2293) | taint is given a short string |  |
 
 ## Client and shared app code (3001 – 3999)
 
@@ -1300,6 +1532,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6021](/errors/HAMUR_E6021) | Img has no src |  |
 | [HAMUR_E6022](/errors/HAMUR_E6022) | An Img size is not a number of pixels |  |
 | [HAMUR_E6023](/errors/HAMUR_E6023) | An image sizes list is not valid |  |
+| [HAMUR_W6024](/errors/HAMUR_W6024) | An image quality is set from an expression on a Vercel build |  |
 
 ## @hamur/og-image (6101 – 6200)
 

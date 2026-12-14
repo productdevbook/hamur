@@ -1,12 +1,13 @@
 import type { ImageMeta } from "hamur"
-import type { ImageFormat, ImageProvider, ImageRuntimeOptions } from "../types.ts"
-import { imagePreloadLink, type ImagePreloadLink, type ImgAttributes, type ImgOptions } from "./img.ts"
+import type { ImageFormat, ImageProvider, ImageProviderChoice, ImageRuntimeOptions } from "../types.ts"
+import { imagePreloadLink, type ImagePreloadLink, type ImgAttributes, type ImgCommonOptions } from "./img.ts"
 
 /** `Img`'s props, with a list of formats for the `<source>` elements and the format of the `<img>`. */
-export type PictureOptions = Omit<ImgOptions, "format"> & {
-  format?: ImageFormat | ImageFormat[]
-  legacyFormat?: ImageFormat
-}
+export type PictureOptions = Omit<ImgCommonOptions, "format"> &
+  ImageProviderChoice & {
+    format?: ImageFormat | ImageFormat[]
+    legacyFormat?: ImageFormat
+  }
 
 export interface PictureParts {
   sources: { type: string; srcset: string; sizes?: string }[]
@@ -25,7 +26,8 @@ export function picturePreloadLink(parts: PictureParts): ImagePreloadLink {
   return imagePreloadLink(parts.img, parts.sources[0])
 }
 
-const PNG = /\.png$/i
+const TRANSPARENT = /\.(?:png|webp|gif)$/i
+const ALPHA_FORMATS = ["png", "webp", "gif"]
 
 /** The `<source>` attributes and the `<img>` attributes of a `<picture>`; every adapter only renders them. */
 export function createPictureAttributes(img: ImgAttributes, env: PictureEnvironment): PictureAttributes {
@@ -33,7 +35,8 @@ export function createPictureAttributes(img: ImgAttributes, env: PictureEnvironm
     const { format, legacyFormat, ...rest } = props as PictureOptions & Record<string, unknown>
     const src = (rest as { src?: string | ImageMeta }).src
     const path = (typeof src === "string" ? src : (src?.src ?? "")).split(/[?#]/)[0]!
-    const legacy: ImageFormat = legacyFormat ?? (PNG.test(path) ? "png" : "jpeg")
+    const alpha = typeof src === "object" && src !== null ? ALPHA_FORMATS.includes(src.format) : TRANSPARENT.test(path)
+    const legacy: ImageFormat = legacyFormat ?? (alpha ? "png" : "jpeg")
     const attributes = img({ ...rest, format: legacy })
 
     const preset =

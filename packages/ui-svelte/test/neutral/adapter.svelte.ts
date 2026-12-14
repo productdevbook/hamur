@@ -16,6 +16,7 @@ import { Combobox } from '../../src/combobox'
 import { Lightbox } from '../../src/lightbox'
 import { Spotlight } from '../../src/spotlight'
 import { MentionInput } from '../../src/mention-input'
+import { PromptInput } from '../../src/prompt-input'
 import { SortableList } from '../../src/sortable-list'
 import { Virtualizer } from '../../src/virtualizer'
 import {
@@ -441,6 +442,9 @@ const adapter: NodeAdapter = {
             : (element: unknown) => {
                 value.current = element
               }
+      } else if (name === 'onSubmit' && type === PromptInput.Root) {
+        // PromptInput.Root's `onSubmit` is its option (the message), not the form's native submit.
+        out[name] = value
       } else if (/^on[A-Z]/.test(name) && (typeof type === 'string' || DOM_EVENT.test(name))) {
         out[name === 'onDoubleClick' ? 'ondblclick' : name.toLowerCase()] = value
       } else if (CONVERTED_PROPS.has(name) && typeof type !== 'string') {

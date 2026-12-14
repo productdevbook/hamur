@@ -514,7 +514,7 @@ test("on a hash page with build.sri, a useHead modulepreload of a build chunk (a
   )
   expect(text).toContain('<link rel="modulepreload" href="/elsewhere.js" data-hamur-head>')
   expect(text).toContain(
-    '<script type="module" src="/_hamur/e.js" integrity="sha384-ZQ==" crossorigin="anonymous"></script>',
+    '<script type="module" src="/_hamur/e.js" integrity="sha384-ZQ==" crossorigin="anonymous" fetchpriority="low"></script>',
   )
 })
 

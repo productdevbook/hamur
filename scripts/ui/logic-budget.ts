@@ -205,6 +205,7 @@ const NEW_COMPONENTS = [
   'sidebar',
   'lightbox',
   'calendar-heatmap',
+  'prompt-input',
   'signature-pad',
   'sortable-list',
   'splitter',

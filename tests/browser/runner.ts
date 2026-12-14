@@ -957,7 +957,7 @@ export async function chunkFileNames(root: string): Promise<Set<string>> {
     importMap: Record<string, string>
   }
   const graphURL = manifest.importMap["#hamur-chunk/graph"]!
-  const graph = ((await import(join(root, ".output/public", graphURL))) as { default: { files: string[] } }).default
+  const graph = (await Bun.file(join(root, ".output/public", graphURL)).json()) as { files: string[] }
   return new Set([
     ...Object.values(manifest.importMap).map((url) => url.split("/").at(-1)!),
     ...graph.files.map((file) => `${file}.js`),

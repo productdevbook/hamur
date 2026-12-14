@@ -150,8 +150,14 @@ describe("hashPassword and verifyPassword", () => {
   })
 
   test("an empty password or more than 4096 UTF-8 bytes throws in hashPassword and is false in verifyPassword", async () => {
-    await expect(hashPassword("")).rejects.toThrow(new TypeError("hashPassword needs a non-empty password"))
-    await expect(hashPassword("ü".repeat(2049))).rejects.toThrow(new TypeError("hashPassword takes at most 4096 bytes"))
+    await expect(hashPassword("")).rejects.toMatchObject({
+      status: 400,
+      message: "hashPassword needs a non-empty password",
+    })
+    await expect(hashPassword("ü".repeat(2049))).rejects.toMatchObject({
+      status: 400,
+      message: "hashPassword takes at most 4096 bytes",
+    })
     const longest = "a".repeat(4096)
     const hash = await hashPassword(longest)
     expect(await verifyPassword(hash, longest)).toBe(true)
@@ -205,11 +211,11 @@ describe("hashPassword and verifyPassword", () => {
     expect(needsRehash(NODE_HASH)).toBe(true)
     configurePasswordHash(DEFAULT, subtleBackend)
     await expect(verifyPassword(hash, "Amélie")).rejects.toThrow(
-      new Error("argon2id hashes verify only on the bun preset"),
+      "HAMUR_E2291 argon2id hashes verify only on the bun preset",
     )
     configurePasswordHash(DEFAULT, jsBackend)
     await expect(verifyPassword(hash, "Amélie")).rejects.toThrow(
-      new Error("argon2id hashes verify only on the bun preset"),
+      "HAMUR_E2291 argon2id hashes verify only on the bun preset",
     )
     configurePasswordHash(DEFAULT, bunBackend)
     expect(await verifyPassword(hash, "Amélie")).toBe(true)
@@ -218,7 +224,7 @@ describe("hashPassword and verifyPassword", () => {
 
   test("on static, where there is no server, both throw", async () => {
     configurePasswordHash(DEFAULT, undefined)
-    const message = "hashPassword and verifyPassword need a server; the static preset has none"
+    const message = "HAMUR_E2290 hashPassword and verifyPassword need a server; the static preset has none"
     await expect(hashPassword(PASSWORD)).rejects.toThrow(message)
     await expect(verifyPassword(NODE_HASH, PASSWORD)).rejects.toThrow(message)
   })

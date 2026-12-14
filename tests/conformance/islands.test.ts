@@ -35,9 +35,9 @@ const importMap = (html: string) =>
   ).imports
 const payloadOf = (html: string) =>
   /<script type="application\/json" id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(html)?.[1]
-/** The island chunk table of an island page's payload: each chunk its islands load and the URL of its file. */
+/** The chunk table of an island page's payload: each chunk its islands load and the URL of its file. */
 const islandChunks = (html: string) =>
-  (JSON.parse(payloadOf(html) ?? "{}") as { islandChunks?: Record<string, string> }).islandChunks ?? {}
+  (JSON.parse(payloadOf(html) ?? "{}") as { chunks?: Record<string, string> }).chunks ?? {}
 /** The URL of the file of island chunk `key`, from the build's manifest. */
 const islandChunkURL = async (app: Fixture, key: string) => {
   const manifest = (await Bun.file(join(app.root, ".output/server/manifest.json")).json()) as Manifest

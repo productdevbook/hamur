@@ -92,6 +92,130 @@ import { HAMUR_E2164 } from "./server/HAMUR_E2164.ts"
 import { HAMUR_E2165 } from "./server/HAMUR_E2165.ts"
 import { HAMUR_E2166 } from "./server/HAMUR_E2166.ts"
 import { HAMUR_E2169 } from "./server/HAMUR_E2169.ts"
+import { HAMUR_E2170 } from "./server/HAMUR_E2170.ts"
+import { HAMUR_E2171 } from "./server/HAMUR_E2171.ts"
+import { HAMUR_E2172 } from "./server/HAMUR_E2172.ts"
+import { HAMUR_E2173 } from "./server/HAMUR_E2173.ts"
+import { HAMUR_E2174 } from "./server/HAMUR_E2174.ts"
+import { HAMUR_E2175 } from "./server/HAMUR_E2175.ts"
+import { HAMUR_E2176 } from "./server/HAMUR_E2176.ts"
+import { HAMUR_E2177 } from "./server/HAMUR_E2177.ts"
+import { HAMUR_E2178 } from "./server/HAMUR_E2178.ts"
+import { HAMUR_E2179 } from "./server/HAMUR_E2179.ts"
+import { HAMUR_E2180 } from "./server/HAMUR_E2180.ts"
+import { HAMUR_E2181 } from "./server/HAMUR_E2181.ts"
+import { HAMUR_E2182 } from "./server/HAMUR_E2182.ts"
+import { HAMUR_E2183 } from "./server/HAMUR_E2183.ts"
+import { HAMUR_E2184 } from "./server/HAMUR_E2184.ts"
+import { HAMUR_E2185 } from "./server/HAMUR_E2185.ts"
+import { HAMUR_E2186 } from "./server/HAMUR_E2186.ts"
+import { HAMUR_E2187 } from "./server/HAMUR_E2187.ts"
+import { HAMUR_E2188 } from "./server/HAMUR_E2188.ts"
+import { HAMUR_E2189 } from "./server/HAMUR_E2189.ts"
+import { HAMUR_E2190 } from "./server/HAMUR_E2190.ts"
+import { HAMUR_E2191 } from "./server/HAMUR_E2191.ts"
+import { HAMUR_E2192 } from "./server/HAMUR_E2192.ts"
+import { HAMUR_E2193 } from "./server/HAMUR_E2193.ts"
+import { HAMUR_E2194 } from "./server/HAMUR_E2194.ts"
+import { HAMUR_E2195 } from "./server/HAMUR_E2195.ts"
+import { HAMUR_E2196 } from "./server/HAMUR_E2196.ts"
+import { HAMUR_E2197 } from "./server/HAMUR_E2197.ts"
+import { HAMUR_E2198 } from "./server/HAMUR_E2198.ts"
+import { HAMUR_E2199 } from "./server/HAMUR_E2199.ts"
+import { HAMUR_E2200 } from "./server/HAMUR_E2200.ts"
+import { HAMUR_E2201 } from "./server/HAMUR_E2201.ts"
+import { HAMUR_E2202 } from "./server/HAMUR_E2202.ts"
+import { HAMUR_E2203 } from "./server/HAMUR_E2203.ts"
+import { HAMUR_E2204 } from "./server/HAMUR_E2204.ts"
+import { HAMUR_E2205 } from "./server/HAMUR_E2205.ts"
+import { HAMUR_E2206 } from "./server/HAMUR_E2206.ts"
+import { HAMUR_E2207 } from "./server/HAMUR_E2207.ts"
+import { HAMUR_E2208 } from "./server/HAMUR_E2208.ts"
+import { HAMUR_E2209 } from "./server/HAMUR_E2209.ts"
+import { HAMUR_E2210 } from "./server/HAMUR_E2210.ts"
+import { HAMUR_E2211 } from "./server/HAMUR_E2211.ts"
+import { HAMUR_E2212 } from "./server/HAMUR_E2212.ts"
+import { HAMUR_E2213 } from "./server/HAMUR_E2213.ts"
+import { HAMUR_E2214 } from "./server/HAMUR_E2214.ts"
+import { HAMUR_E2215 } from "./server/HAMUR_E2215.ts"
+import { HAMUR_E2216 } from "./server/HAMUR_E2216.ts"
+import { HAMUR_E2217 } from "./server/HAMUR_E2217.ts"
+import { HAMUR_E2218 } from "./server/HAMUR_E2218.ts"
+import { HAMUR_E2219 } from "./server/HAMUR_E2219.ts"
+import { HAMUR_E2220 } from "./server/HAMUR_E2220.ts"
+import { HAMUR_E2221 } from "./server/HAMUR_E2221.ts"
+import { HAMUR_E2222 } from "./server/HAMUR_E2222.ts"
+import { HAMUR_E2223 } from "./server/HAMUR_E2223.ts"
+import { HAMUR_E2224 } from "./server/HAMUR_E2224.ts"
+import { HAMUR_E2225 } from "./server/HAMUR_E2225.ts"
+import { HAMUR_E2226 } from "./server/HAMUR_E2226.ts"
+import { HAMUR_E2227 } from "./server/HAMUR_E2227.ts"
+import { HAMUR_E2228 } from "./server/HAMUR_E2228.ts"
+import { HAMUR_E2229 } from "./server/HAMUR_E2229.ts"
+import { HAMUR_E2230 } from "./server/HAMUR_E2230.ts"
+import { HAMUR_E2231 } from "./server/HAMUR_E2231.ts"
+import { HAMUR_E2232 } from "./server/HAMUR_E2232.ts"
+import { HAMUR_E2233 } from "./server/HAMUR_E2233.ts"
+import { HAMUR_E2234 } from "./server/HAMUR_E2234.ts"
+import { HAMUR_E2235 } from "./server/HAMUR_E2235.ts"
+import { HAMUR_E2236 } from "./server/HAMUR_E2236.ts"
+import { HAMUR_E2237 } from "./server/HAMUR_E2237.ts"
+import { HAMUR_E2238 } from "./server/HAMUR_E2238.ts"
+import { HAMUR_E2239 } from "./server/HAMUR_E2239.ts"
+import { HAMUR_E2240 } from "./server/HAMUR_E2240.ts"
+import { HAMUR_E2241 } from "./server/HAMUR_E2241.ts"
+import { HAMUR_E2242 } from "./server/HAMUR_E2242.ts"
+import { HAMUR_E2243 } from "./server/HAMUR_E2243.ts"
+import { HAMUR_E2244 } from "./server/HAMUR_E2244.ts"
+import { HAMUR_E2245 } from "./server/HAMUR_E2245.ts"
+import { HAMUR_E2246 } from "./server/HAMUR_E2246.ts"
+import { HAMUR_E2247 } from "./server/HAMUR_E2247.ts"
+import { HAMUR_E2248 } from "./server/HAMUR_E2248.ts"
+import { HAMUR_E2249 } from "./server/HAMUR_E2249.ts"
+import { HAMUR_E2250 } from "./server/HAMUR_E2250.ts"
+import { HAMUR_E2251 } from "./server/HAMUR_E2251.ts"
+import { HAMUR_E2252 } from "./server/HAMUR_E2252.ts"
+import { HAMUR_E2253 } from "./server/HAMUR_E2253.ts"
+import { HAMUR_E2254 } from "./server/HAMUR_E2254.ts"
+import { HAMUR_E2255 } from "./server/HAMUR_E2255.ts"
+import { HAMUR_E2256 } from "./server/HAMUR_E2256.ts"
+import { HAMUR_E2257 } from "./server/HAMUR_E2257.ts"
+import { HAMUR_E2258 } from "./server/HAMUR_E2258.ts"
+import { HAMUR_E2259 } from "./server/HAMUR_E2259.ts"
+import { HAMUR_E2260 } from "./server/HAMUR_E2260.ts"
+import { HAMUR_E2261 } from "./server/HAMUR_E2261.ts"
+import { HAMUR_E2262 } from "./server/HAMUR_E2262.ts"
+import { HAMUR_E2263 } from "./server/HAMUR_E2263.ts"
+import { HAMUR_E2264 } from "./server/HAMUR_E2264.ts"
+import { HAMUR_E2265 } from "./server/HAMUR_E2265.ts"
+import { HAMUR_E2266 } from "./server/HAMUR_E2266.ts"
+import { HAMUR_E2267 } from "./server/HAMUR_E2267.ts"
+import { HAMUR_E2268 } from "./server/HAMUR_E2268.ts"
+import { HAMUR_E2269 } from "./server/HAMUR_E2269.ts"
+import { HAMUR_E2270 } from "./server/HAMUR_E2270.ts"
+import { HAMUR_E2271 } from "./server/HAMUR_E2271.ts"
+import { HAMUR_E2272 } from "./server/HAMUR_E2272.ts"
+import { HAMUR_E2273 } from "./server/HAMUR_E2273.ts"
+import { HAMUR_E2274 } from "./server/HAMUR_E2274.ts"
+import { HAMUR_E2275 } from "./server/HAMUR_E2275.ts"
+import { HAMUR_E2276 } from "./server/HAMUR_E2276.ts"
+import { HAMUR_E2277 } from "./server/HAMUR_E2277.ts"
+import { HAMUR_E2278 } from "./server/HAMUR_E2278.ts"
+import { HAMUR_E2279 } from "./server/HAMUR_E2279.ts"
+import { HAMUR_E2280 } from "./server/HAMUR_E2280.ts"
+import { HAMUR_E2281 } from "./server/HAMUR_E2281.ts"
+import { HAMUR_E2282 } from "./server/HAMUR_E2282.ts"
+import { HAMUR_E2283 } from "./server/HAMUR_E2283.ts"
+import { HAMUR_E2284 } from "./server/HAMUR_E2284.ts"
+import { HAMUR_E2285 } from "./server/HAMUR_E2285.ts"
+import { HAMUR_E2286 } from "./server/HAMUR_E2286.ts"
+import { HAMUR_E2287 } from "./server/HAMUR_E2287.ts"
+import { HAMUR_E2288 } from "./server/HAMUR_E2288.ts"
+import { HAMUR_E2289 } from "./server/HAMUR_E2289.ts"
+import { HAMUR_E2290 } from "./server/HAMUR_E2290.ts"
+import { HAMUR_E2291 } from "./server/HAMUR_E2291.ts"
+import { HAMUR_E2292 } from "./server/HAMUR_E2292.ts"
+import { HAMUR_E2293 } from "./server/HAMUR_E2293.ts"
 
 export {
   HAMUR_E2004,
@@ -187,6 +311,130 @@ export {
   HAMUR_E2165,
   HAMUR_E2166,
   HAMUR_E2169,
+  HAMUR_E2170,
+  HAMUR_E2171,
+  HAMUR_E2172,
+  HAMUR_E2173,
+  HAMUR_E2174,
+  HAMUR_E2175,
+  HAMUR_E2176,
+  HAMUR_E2177,
+  HAMUR_E2178,
+  HAMUR_E2179,
+  HAMUR_E2180,
+  HAMUR_E2181,
+  HAMUR_E2182,
+  HAMUR_E2183,
+  HAMUR_E2184,
+  HAMUR_E2185,
+  HAMUR_E2186,
+  HAMUR_E2187,
+  HAMUR_E2188,
+  HAMUR_E2189,
+  HAMUR_E2190,
+  HAMUR_E2191,
+  HAMUR_E2192,
+  HAMUR_E2193,
+  HAMUR_E2194,
+  HAMUR_E2195,
+  HAMUR_E2196,
+  HAMUR_E2197,
+  HAMUR_E2198,
+  HAMUR_E2199,
+  HAMUR_E2200,
+  HAMUR_E2201,
+  HAMUR_E2202,
+  HAMUR_E2203,
+  HAMUR_E2204,
+  HAMUR_E2205,
+  HAMUR_E2206,
+  HAMUR_E2207,
+  HAMUR_E2208,
+  HAMUR_E2209,
+  HAMUR_E2210,
+  HAMUR_E2211,
+  HAMUR_E2212,
+  HAMUR_E2213,
+  HAMUR_E2214,
+  HAMUR_E2215,
+  HAMUR_E2216,
+  HAMUR_E2217,
+  HAMUR_E2218,
+  HAMUR_E2219,
+  HAMUR_E2220,
+  HAMUR_E2221,
+  HAMUR_E2222,
+  HAMUR_E2223,
+  HAMUR_E2224,
+  HAMUR_E2225,
+  HAMUR_E2226,
+  HAMUR_E2227,
+  HAMUR_E2228,
+  HAMUR_E2229,
+  HAMUR_E2230,
+  HAMUR_E2231,
+  HAMUR_E2232,
+  HAMUR_E2233,
+  HAMUR_E2234,
+  HAMUR_E2235,
+  HAMUR_E2236,
+  HAMUR_E2237,
+  HAMUR_E2238,
+  HAMUR_E2239,
+  HAMUR_E2240,
+  HAMUR_E2241,
+  HAMUR_E2242,
+  HAMUR_E2243,
+  HAMUR_E2244,
+  HAMUR_E2245,
+  HAMUR_E2246,
+  HAMUR_E2247,
+  HAMUR_E2248,
+  HAMUR_E2249,
+  HAMUR_E2250,
+  HAMUR_E2251,
+  HAMUR_E2252,
+  HAMUR_E2253,
+  HAMUR_E2254,
+  HAMUR_E2255,
+  HAMUR_E2256,
+  HAMUR_E2257,
+  HAMUR_E2258,
+  HAMUR_E2259,
+  HAMUR_E2260,
+  HAMUR_E2261,
+  HAMUR_E2262,
+  HAMUR_E2263,
+  HAMUR_E2264,
+  HAMUR_E2265,
+  HAMUR_E2266,
+  HAMUR_E2267,
+  HAMUR_E2268,
+  HAMUR_E2269,
+  HAMUR_E2270,
+  HAMUR_E2271,
+  HAMUR_E2272,
+  HAMUR_E2273,
+  HAMUR_E2274,
+  HAMUR_E2275,
+  HAMUR_E2276,
+  HAMUR_E2277,
+  HAMUR_E2278,
+  HAMUR_E2279,
+  HAMUR_E2280,
+  HAMUR_E2281,
+  HAMUR_E2282,
+  HAMUR_E2283,
+  HAMUR_E2284,
+  HAMUR_E2285,
+  HAMUR_E2286,
+  HAMUR_E2287,
+  HAMUR_E2288,
+  HAMUR_E2289,
+  HAMUR_E2290,
+  HAMUR_E2291,
+  HAMUR_E2292,
+  HAMUR_E2293,
 }
 
 export const DIAGNOSTICS = {
@@ -1301,5 +1549,767 @@ export const DIAGNOSTICS = {
     cause:
       "The target of a redirect or a proxy route rule has `**` directly after the host, so the request's own path could extend the host and send it elsewhere.",
     fix: "Put a `/` before `**`.",
+  },
+  HAMUR_E2170: {
+    title: "A stage of hamur/pipeline is called outside the server's fetch",
+    message: HAMUR_E2170,
+    cause:
+      "A built-in stage such as `staticFiles()` was called, not by `pipeline()` inside the `fetch` of `defineServer`, so it has no `ctx` the server passed.",
+    fix: "Call the stage only from the `fetch` of `defineServer`, with the `ctx` the server passed it.",
+  },
+  HAMUR_E2171: {
+    title: "pipeline() is given something that is not a stage",
+    message: HAMUR_E2171,
+    cause: "An argument of `pipeline()` is not a function of `(request, ctx, next)`.",
+    fix: "Pass the built-in stages and your own stage functions.",
+  },
+  HAMUR_E2172: {
+    title: "A storage driver is missing a required option",
+    message: HAMUR_E2172,
+    cause:
+      "A storage mount config leaves out an option its driver requires, and the environment variable that stands in for it, if the message names one, is not set.",
+    fix: "Set the option in the mount's config under `storage`, or set the environment variable the message names.",
+  },
+  HAMUR_E2173: {
+    title: "A storage driver option has the wrong value",
+    message: HAMUR_E2173,
+    cause: "An option of a storage mount config is not of the type or in the range the driver takes.",
+    fix: "Give the option a value of the kind the message names.",
+  },
+  HAMUR_E2174: {
+    title: "A storage driver runs only on Cloudflare Workers",
+    message: HAMUR_E2174,
+    cause:
+      "A mount uses a Cloudflare storage driver in a process that has no Workers runtime, so the module or global it reads is missing.",
+    fix: "Use the driver on the `cloudflare` preset, or mount another driver for this preset.",
+  },
+  HAMUR_E2175: {
+    title: "vercel-runtime-cache runs only on Vercel Functions",
+    message: HAMUR_E2175,
+    cause: "A mount uses the `vercel-runtime-cache` driver where Vercel's runtime cache is not available.",
+    fix: "Use the driver on the `vercel` preset, or mount another driver elsewhere.",
+  },
+  HAMUR_E2176: {
+    title: "The redis driver has no sockets on Cloudflare",
+    message: HAMUR_E2176,
+    cause: "A `redis` mount on the `cloudflare` preset could not import `cloudflare:sockets`.",
+    fix: "Turn on the Workers `nodejs_compat` flag of the wrangler config, or mount another driver.",
+  },
+  HAMUR_E2177: {
+    title: "A Cloudflare binding of a storage driver is not in the environment",
+    message: HAMUR_E2177,
+    cause:
+      "The `binding` option of a Cloudflare storage mount names a binding that the Worker's environment does not hold.",
+    fix: "Declare the binding in the wrangler config, or fix the `binding` option.",
+  },
+  HAMUR_E2178: {
+    title: "A storage driver is used after dispose",
+    message: HAMUR_E2178,
+    cause: "The app called a storage method after the driver was disposed.",
+    fix: "Do not use the storage after `dispose`, or mount the driver again.",
+  },
+  HAMUR_E2179: {
+    title: "A SQL storage table name is not a plain identifier",
+    message: HAMUR_E2179,
+    cause: "The `table` option of a `sqlite` or `planetscale` mount has characters other than letters, digits and `_`.",
+    fix: "Use a table name of letters, digits and `_`.",
+  },
+  HAMUR_E2180: {
+    title: "The azure-blob driver has both accountKey and sasToken",
+    message: HAMUR_E2180,
+    cause: "The `azure-blob` mount sets both `accountKey` and `sasToken`.",
+    fix: "Keep one of them.",
+  },
+  HAMUR_E2181: {
+    title: "The azure-blob accountKey is not base64",
+    message: HAMUR_E2181,
+    cause: "The `accountKey` of an `azure-blob` mount, or `AZURE_STORAGE_KEY`, holds characters that base64 does not.",
+    fix: "Copy the account key from the Azure portal as it is.",
+  },
+  HAMUR_E2182: {
+    title: "A storage key has a dot segment a URL cannot carry",
+    message: HAMUR_E2182,
+    cause:
+      "A key given to the `s3` or `azure-blob` driver holds a `.` or `..` path segment, which a URL would resolve away.",
+    fix: "Rename the key so no segment is `.` or `..`.",
+  },
+  HAMUR_E2183: {
+    title: "A GitHub path is not found",
+    message: HAMUR_E2183,
+    cause:
+      "The `github` storage driver asked the API for a repository, branch or tree that it answers with 404, which GitHub also does for a private repository without access.",
+    fix: "Check `repo`, `branch` and `dir`, and set `token` for a private repository.",
+  },
+  HAMUR_E2184: {
+    title: "A GitHub tree is too large",
+    message: HAMUR_E2184,
+    cause: "The tree of the repository holds more than the API lists in one answer.",
+    fix: "Set `dir` to a smaller directory.",
+  },
+  HAMUR_E2185: {
+    title: "The planetscale url is not a URL",
+    message: HAMUR_E2185,
+    cause: "The `url` option of a `planetscale` mount cannot be parsed as a URL.",
+    fix: "Give `url` as `https://<username>:<password>@<host>`.",
+  },
+  HAMUR_E2186: {
+    title: "The planetscale url has an unsupported scheme",
+    message: HAMUR_E2186,
+    cause:
+      "The `url` option of a `planetscale` mount is not `https://` or `mysql://`, or is `http://` for a host other than localhost.",
+    fix: "Use an `https://` url.",
+  },
+  HAMUR_E2187: {
+    title: "The planetscale url has no credentials",
+    message: HAMUR_E2187,
+    cause: "The `url` option of a `planetscale` mount has no username or no password.",
+    fix: "Put the username and password in the url.",
+  },
+  HAMUR_E2188: {
+    title: "A planetscale storage value is not a safe integer",
+    message: HAMUR_E2188,
+    cause: "A number the driver writes to an integer column, such as an expiry, is not a safe integer.",
+    fix: "Pass a ttl that gives a finite, safe integer.",
+  },
+  HAMUR_E2189: {
+    title: "A planetscale storage key is too long",
+    message: HAMUR_E2189,
+    cause: "A key is longer than the key column holds.",
+    fix: "Shorten the key.",
+  },
+  HAMUR_E2190: {
+    title: "A planetscale storage value is too large",
+    message: HAMUR_E2190,
+    cause: "A value is larger than a single statement can carry.",
+    fix: "Store a smaller value, or keep large values in a blob store.",
+  },
+  HAMUR_E2191: {
+    title: "A planetscale row was removed during an increment",
+    message: HAMUR_E2191,
+    cause: "Another writer removed the row between the read and the write of `increment`.",
+    fix: "Do not remove a counter while it is incremented, or retry the call.",
+  },
+  HAMUR_E2192: {
+    title: "BLOB_READ_WRITE_TOKEN is not a Vercel Blob token",
+    message: HAMUR_E2192,
+    cause: "The token a `vercel-blob` mount reads does not start with `vercel_blob_rw_` and a store id.",
+    fix: "Use the read-write token of the Blob store from the Vercel dashboard.",
+  },
+  HAMUR_E2193: {
+    title: "The vercel-blob driver has no access option",
+    message: HAMUR_E2193,
+    cause: "A `vercel-blob` mount sets `access`.",
+    fix: "Remove `access`, or use `@hamur/blob` for public files.",
+  },
+  HAMUR_E2194: {
+    title: "A file of the fs driver is not in its format",
+    message: HAMUR_E2194,
+    cause: "A file below the `base` of an `fs` mount was not written by the driver, or was changed after.",
+    fix: "Point `base` to a directory that only the storage writes.",
+  },
+  HAMUR_E2195: {
+    title: "A stored item is not in the storage format",
+    message: HAMUR_E2195,
+    cause: "The value a driver returned for a key is not the envelope that Hamur writes.",
+    fix: "Clear the key, or point the mount to a store that only the storage writes.",
+  },
+  HAMUR_E2196: {
+    title: "NETLIFY_BLOBS_CONTEXT is not set",
+    message: HAMUR_E2196,
+    cause: "A `netlify-blobs` mount ran where Netlify sets no `NETLIFY_BLOBS_CONTEXT`.",
+    fix: "Use the driver on the `netlify` preset, or mount another driver elsewhere.",
+  },
+  HAMUR_E2197: {
+    title: "NETLIFY_BLOBS_CONTEXT cannot be read",
+    message: HAMUR_E2197,
+    cause:
+      "The variable is not base64 of a JSON object with a string `siteID` and `token`, or one of its other fields is not a string.",
+    fix: "Leave the variable as Netlify sets it.",
+  },
+  HAMUR_E2198: {
+    title: "A netlify-blobs store name has a slash",
+    message: HAMUR_E2198,
+    cause: "The `name` option of a `netlify-blobs` mount holds `/` or `%2F`.",
+    fix: "Use a name without a slash.",
+  },
+  HAMUR_E2199: {
+    title: "A netlify-blobs store name is too long",
+    message: HAMUR_E2199,
+    cause: "The `name` option of a `netlify-blobs` mount is longer than Netlify allows.",
+    fix: "Shorten the name.",
+  },
+  HAMUR_E2200: {
+    title: "A netlify-blobs key starts with a slash",
+    message: HAMUR_E2200,
+    cause: "A key given to a `netlify-blobs` mount starts with `/` or `%2F`.",
+    fix: "Remove the leading slash.",
+  },
+  HAMUR_E2201: {
+    title: "A netlify-blobs key is too long",
+    message: HAMUR_E2201,
+    cause: "A key is longer than Netlify allows.",
+    fix: "Shorten the key.",
+  },
+  HAMUR_E2202: {
+    title: "netlify-blobs deployScoped needs a field of the context",
+    message: HAMUR_E2202,
+    cause: "A `netlify-blobs` mount with `deployScoped` ran where the context has no `deployID` or `primaryRegion`.",
+    fix: "Use `deployScoped` only on a Netlify deploy, or leave it out.",
+  },
+  HAMUR_E2203: {
+    title: "The Netlify deploy ID is not valid",
+    message: HAMUR_E2203,
+    cause: "The `deployID` of NETLIFY_BLOBS_CONTEXT is not an id Netlify issues.",
+    fix: "Leave the variable as Netlify sets it.",
+  },
+  HAMUR_E2204: {
+    title: "An overlay mount has no layers",
+    message: HAMUR_E2204,
+    cause: "An `overlay` mount config has no `layers`, or an empty list.",
+    fix: "Give `layers` at least one mount config.",
+  },
+  HAMUR_E2205: {
+    title: "An overlay layer has no driver",
+    message: HAMUR_E2205,
+    cause: "A layer of an `overlay` mount is not an object with a `driver` name.",
+    fix: "Give the layer a `driver`.",
+  },
+  HAMUR_E2206: {
+    title: "An overlay layer names a driver this build lacks",
+    message: HAMUR_E2206,
+    cause: "The `driver` of an `overlay` layer is not a driver the build includes.",
+    fix: "Use a driver name from the storage page.",
+  },
+  HAMUR_E2207: {
+    title: "A storage key is not a string",
+    message: HAMUR_E2207,
+    cause: "A storage method was called with a key that is not a string.",
+    fix: "Pass the key as a string.",
+  },
+  HAMUR_E2208: {
+    title: "A storage key has a dot segment",
+    message: HAMUR_E2208,
+    cause: "A storage key has a `.` or `..` segment or a NUL character, which could walk out of a driver's base.",
+    fix: "Remove the segment from the key.",
+  },
+  HAMUR_E2209: {
+    title: "A storage key is empty",
+    message: HAMUR_E2209,
+    cause: "A storage method was called with a key that is empty after normalization.",
+    fix: "Give a key with at least one segment.",
+  },
+  HAMUR_E2210: {
+    title: "A storage key ends in the metadata mark",
+    message: HAMUR_E2210,
+    cause: "A key ends in `$`, which the storage keeps for the metadata of an item.",
+    fix: "Rename the key, or use `getMeta` and `setMeta`.",
+  },
+  HAMUR_E2211: {
+    title: "A storage prefix ends in the metadata mark",
+    message: HAMUR_E2211,
+    cause: "A prefix given to `getKeys` or `clear` ends in `$`.",
+    fix: "Rename the prefix.",
+  },
+  HAMUR_E2212: {
+    title: "A prefixStorage prefix is empty",
+    message: HAMUR_E2212,
+    cause: "`prefixStorage` got a prefix that normalizes to nothing.",
+    fix: "Give a prefix with at least one segment.",
+  },
+  HAMUR_E2213: {
+    title: "A prefixStorage prefix ends in the metadata mark",
+    message: HAMUR_E2213,
+    cause: "`prefixStorage` got a prefix that ends in `$`.",
+    fix: "Rename the prefix.",
+  },
+  HAMUR_E2214: {
+    title: "A storage ttl is not a positive number",
+    message: HAMUR_E2214,
+    cause: "`setItem` or `increment` got a `ttl` that is not a finite number above 0.",
+    fix: "Pass `ttl` in seconds, above 0.",
+  },
+  HAMUR_E2215: {
+    title: "watch got no function",
+    message: HAMUR_E2215,
+    cause: "`watch` was called with something other than a function.",
+    fix: "Pass a callback.",
+  },
+  HAMUR_E2216: {
+    title: "A getKeys maxDepth is not a count",
+    message: HAMUR_E2216,
+    cause: "`maxDepth` of `getKeys` is not an integer of 0 or more.",
+    fix: "Pass a whole number of 0 or more.",
+  },
+  HAMUR_E2217: {
+    title: "setItemRaw got no bytes",
+    message: HAMUR_E2217,
+    cause: "`setItemRaw` was called with a value that is not a `Uint8Array`.",
+    fix: "Pass a `Uint8Array`.",
+  },
+  HAMUR_E2218: {
+    title: "setMeta got no object",
+    message: HAMUR_E2218,
+    cause: "`setMeta` was called with a value that is not an object.",
+    fix: "Pass an object.",
+  },
+  HAMUR_E2219: {
+    title: "setMeta of a key without an item",
+    message: HAMUR_E2219,
+    cause: "`setMeta` was called for a key that holds no item.",
+    fix: "Write the item with `setItem` first.",
+  },
+  HAMUR_E2220: {
+    title: "increment got no integer",
+    message: HAMUR_E2220,
+    cause: "The `by` of `increment` is not an integer.",
+    fix: "Pass a whole number.",
+  },
+  HAMUR_E2221: {
+    title: "increment got no safe integer",
+    message: HAMUR_E2221,
+    cause: "The `by` of `increment` is an integer outside the safe range.",
+    fix: "Pass a number between `Number.MIN_SAFE_INTEGER` and `Number.MAX_SAFE_INTEGER`.",
+  },
+  HAMUR_E2222: {
+    title: "A secret reads an env value that is not set",
+    message: HAMUR_E2222,
+    cause:
+      'A secret option, such as one of a storage mount or its `encrypt`, is `env("NAME")` and the entry of `app/env.ts` is not set.',
+    fix: "Set the variable the message names.",
+  },
+  HAMUR_E2223: {
+    title: "A secret reads an env value that is not a string",
+    message: HAMUR_E2223,
+    cause: 'The `env("NAME")` of a secret option reads an entry that is not a string.',
+    fix: "Make the entry a string.",
+  },
+  HAMUR_E2224: {
+    title: "A secret is neither a string nor env",
+    message: HAMUR_E2224,
+    cause: 'An option that holds a secret got something other than text or `env("NAME")`.',
+    fix: 'Give the option as text or `env("NAME")`.',
+  },
+  HAMUR_E2225: {
+    title: "A storage encrypt is not env",
+    message: HAMUR_E2225,
+    cause: 'The `encrypt` option of a storage mount is a string, not `env("NAME")`.',
+    fix: 'Write the key in an environment variable and give `encrypt: env("NAME")`.',
+  },
+  HAMUR_E2226: {
+    title: "A storage encrypt has too many keys",
+    message: HAMUR_E2226,
+    cause: "The environment entry of `encrypt` lists more keys than the storage reads.",
+    fix: "Keep the newest keys and drop the rest.",
+  },
+  HAMUR_E2227: {
+    title: "A storage encrypt key is missing or short",
+    message: HAMUR_E2227,
+    cause: "The environment entry of `encrypt` is not set, or a key in it is shorter than the minimum.",
+    fix: "Set the entry to a key of at least the length the message names.",
+  },
+  HAMUR_E2228: {
+    title: "A storage encrypt is on an overlay layer",
+    message: HAMUR_E2228,
+    cause: "A layer of an `overlay` mount has `encrypt`.",
+    fix: "Move `encrypt` to the mount.",
+  },
+  HAMUR_E2229: {
+    title: "A storage encrypt is on a driver that reads files it did not write",
+    message: HAMUR_E2229,
+    cause:
+      "`encrypt` is set on a mount of a driver that reads a directory or a repository that the storage does not write.",
+    fix: "Remove `encrypt`, or mount a driver the storage writes.",
+  },
+  HAMUR_E2230: {
+    title: "implementStorageDriver got no function",
+    message: HAMUR_E2230,
+    cause: "`implementStorageDriver` was called with something other than a factory function.",
+    fix: "Pass the factory.",
+  },
+  HAMUR_E2231: {
+    title: "createStorageHandler names a mount without a driver",
+    message: HAMUR_E2231,
+    cause: "`createStorageHandler` was given a mount that has no driver of its own, such as the server assets.",
+    fix: "Name a mount that has a driver.",
+  },
+  HAMUR_E2232: {
+    title: "createStorageHandler has no authorize",
+    message: HAMUR_E2232,
+    cause: "`createStorageHandler` was called without an `authorize` function.",
+    fix: "Pass `authorize`; it decides who may read and write.",
+  },
+  HAMUR_E2233: {
+    title: "restoreSnapshot got no object",
+    message: HAMUR_E2233,
+    cause: "`restoreSnapshot` was called with a value that is not an object.",
+    fix: "Pass the object `snapshot` returned.",
+  },
+  HAMUR_E2234: {
+    title: "A signed S3 stream body has no content-length",
+    message: HAMUR_E2234,
+    cause: "`signS3Request` got a stream body without a `content-length` header.",
+    fix: "Set the header, or pass the body as bytes.",
+  },
+  HAMUR_E2235: {
+    title: "A presigned S3 expiry is out of range",
+    message: HAMUR_E2235,
+    cause: "`expiresIn` of `presignS3` is not a whole number from 1 to the S3 maximum.",
+    fix: "Pass a whole number of seconds in range.",
+  },
+  HAMUR_E2236: {
+    title: "A presigned S3 content length is not a size",
+    message: HAMUR_E2236,
+    cause: "`contentLength` of `presignS3` is negative or not a whole number.",
+    fix: "Pass the size in bytes.",
+  },
+  HAMUR_E2237: {
+    title: "A presigned S3 query has a reserved name",
+    message: HAMUR_E2237,
+    cause: "`query` of `presignS3` has a name that starts with `X-Amz-`.",
+    fix: "Rename the parameter.",
+  },
+  HAMUR_E2238: {
+    title: "The redis url has a bad percent escape",
+    message: HAMUR_E2238,
+    cause: "The user or the password of the `url` of a `redis` mount has a `%` that is not an escape.",
+    fix: "Escape `%` as `%25` in the url.",
+  },
+  HAMUR_E2239: {
+    title: "The redis url is not a redis url",
+    message: HAMUR_E2239,
+    cause: "The `url` of a `redis` mount cannot be parsed, or does not start with `redis://` or `rediss://`.",
+    fix: "Give `url` as `redis://` or `rediss://`.",
+  },
+  HAMUR_E2240: {
+    title: "The redis url has no host",
+    message: HAMUR_E2240,
+    cause: "The `url` of a `redis` mount has no host.",
+    fix: "Put the host in the url.",
+  },
+  HAMUR_E2241: {
+    title: "The redis url path is not a database number",
+    message: HAMUR_E2241,
+    cause: "The path of the `url` of a `redis` mount is not a whole database number.",
+    fix: "Use `/0`, `/1` and so on, or no path.",
+  },
+  HAMUR_E2242: {
+    title: "HAMUR_KEY is not 32 bytes of base64",
+    message: HAMUR_E2242,
+    cause:
+      "An entry of `HAMUR_KEY`, or of `HAMUR_DEV_KEY`, is not base64 or base64url text of 32 bytes. The message never shows the value.",
+    fix: "Make a key with `hamur create-key` and set it as `HAMUR_KEY`.",
+  },
+  HAMUR_E2243: {
+    title: "HAMUR_KEY holds more keys than the limit",
+    message: HAMUR_E2243,
+    cause: "`HAMUR_KEY` lists more comma-separated keys than the limit.",
+    fix: "Keep the current key and the keys still needed to open older values, and remove the rest.",
+  },
+  HAMUR_E2244: {
+    title: "A call needs the app key and HAMUR_KEY is not set",
+    message: HAMUR_E2244,
+    cause: "A call that needs the app key ran where `HAMUR_KEY` is not set: a built server, or a production prerender.",
+    fix: "Run `hamur create-key --env`, or set `HAMUR_KEY` in the deployment.",
+  },
+  HAMUR_E2245: {
+    title: "A basic auth realm is not a valid quoted string",
+    message: HAMUR_E2245,
+    cause:
+      "The `realm` option of `requireBasicAuth` or `basicAuth` is not a string, or holds a character a quoted header value cannot carry.",
+    fix: 'Give a `realm` of printable Latin-1 characters without `"` or `\\`.',
+  },
+  HAMUR_E2246: {
+    title: "The verify option of an auth check is not a function",
+    message: HAMUR_E2246,
+    cause: "The `verify` option of `requireBasicAuth`, `basicAuth` or `requireBearerToken` is not a function.",
+    fix: "Give `verify` a function, or use the credentials option.",
+  },
+  HAMUR_E2247: {
+    title: "An auth check is given credentials and verify",
+    message: HAMUR_E2247,
+    cause:
+      "The options of `requireBasicAuth`, `basicAuth` or `requireBearerToken` hold both the credentials and `verify`.",
+    fix: "Keep one of the two.",
+  },
+  HAMUR_E2248: {
+    title: "An auth check is given neither credentials nor verify",
+    message: HAMUR_E2248,
+    cause:
+      "The options of `requireBasicAuth`, `basicAuth` or `requireBearerToken` hold neither the credentials nor `verify`, or the credentials are empty.",
+    fix: "Give the credentials, not empty, or a `verify` function.",
+  },
+  HAMUR_E2249: {
+    title: "A basic auth username contains a colon",
+    message: HAMUR_E2249,
+    cause:
+      "The `username` of `requireBasicAuth` or `basicAuth` holds a `:`, which the header cannot tell from the end of the name.",
+    fix: "Use a username without `:`.",
+  },
+  HAMUR_E2250: {
+    title: "A bearer token is empty",
+    message: HAMUR_E2250,
+    cause: "A `token` of `requireBearerToken` is an empty string.",
+    fix: "Give a token of at least one character.",
+  },
+  HAMUR_E2251: {
+    title: "jwksUri is not an https URL",
+    message: HAMUR_E2251,
+    cause: "The `jwksUri` of a JWT key set is not a URL, or is not https; `http` is allowed for a local host only.",
+    fix: "Give an `https:` URL.",
+  },
+  HAMUR_E2252: {
+    title: "cacheTtl is not a positive number",
+    message: HAMUR_E2252,
+    cause: "The `cacheTtl` of a JWT key set is not a finite number above zero.",
+    fix: "Give a number of seconds above zero.",
+  },
+  HAMUR_E2253: {
+    title: "A JWT algorithm is not supported",
+    message: HAMUR_E2253,
+    cause: "`signJWT` or `verifyJWT` is given an `alg` that is not one of the supported algorithms, such as `none`.",
+    fix: "Use one of the algorithms the JWT page lists.",
+  },
+  HAMUR_E2254: {
+    title: "A JWK lacks a member the algorithm needs",
+    message: HAMUR_E2254,
+    cause: "A JsonWebKey of an `oct` or RSA key has no `k` or `n`, or it is not base64url.",
+    fix: "Give the JWK its `k` or `n` as base64url.",
+  },
+  HAMUR_E2255: {
+    title: "A JWT key lacks the usage of the call",
+    message: HAMUR_E2255,
+    cause: "A `CryptoKey` given to `signJWT` or `verifyJWT` was not made for signing or verifying.",
+    fix: "Import the key with the `sign` usage for `signJWT` and `verify` for `verifyJWT`.",
+  },
+  HAMUR_E2256: {
+    title: "A JWT key is a PEM string",
+    message: HAMUR_E2256,
+    cause:
+      "A string key that starts with `-----BEGIN` is given to `signJWT` or `verifyJWT`, which read a string as an HMAC secret.",
+    fix: "Import the PEM key as a `CryptoKey`, or give it as a JsonWebKey.",
+  },
+  HAMUR_E2257: {
+    title: "A JWT key is of a type the calls do not take",
+    message: HAMUR_E2257,
+    cause: "The key given to `signJWT` or `verifyJWT` is not a `CryptoKey`, a JsonWebKey, a string or bytes.",
+    fix: "Give one of the key forms the message lists.",
+  },
+  HAMUR_E2258: {
+    title: "A JWK given to signJWT has no private part",
+    message: HAMUR_E2258,
+    cause: "The JsonWebKey given to `signJWT` for an RSA or EC key is a public key.",
+    fix: "Give the private JWK, with `d`.",
+  },
+  HAMUR_E2259: {
+    title: "A JWK cannot be imported",
+    message: HAMUR_E2259,
+    cause: "The runtime refused to import the JsonWebKey for the algorithm; `reason` is its message.",
+    fix: "Give a well-formed JWK of the type the algorithm needs.",
+  },
+  HAMUR_E2260: {
+    title: "A JWT option is not a finite number of seconds",
+    message: HAMUR_E2260,
+    cause: "`expiresIn` or `notBefore` of `signJWT` is not a finite number.",
+    fix: "Give a number of seconds.",
+  },
+  HAMUR_E2261: {
+    title: "signJWT is not given a payload object",
+    message: HAMUR_E2261,
+    cause: "The payload given to `signJWT` is not an object.",
+    fix: "Give an object of claims.",
+  },
+  HAMUR_E2262: {
+    title: "A JWT claim is set in the payload and as an option",
+    message: HAMUR_E2262,
+    cause: "`signJWT` is given a claim in the payload and the option that sets the same claim.",
+    fix: "Set the claim in one place.",
+  },
+  HAMUR_E2263: {
+    title: "A JWT key does not fit the algorithm",
+    message: HAMUR_E2263,
+    cause: "The key given to `signJWT` is of another type than the algorithm needs.",
+    fix: "Give a key of the type of `alg`.",
+  },
+  HAMUR_E2264: {
+    title: "verifyJWT is not given algorithms",
+    message: HAMUR_E2264,
+    cause: "`verifyJWT` is called without `options.algorithms`, or with an empty list.",
+    fix: "Give the algorithms to accept; never take the one the token names.",
+  },
+  HAMUR_E2265: {
+    title: "A verifyJWT time option is not a number of seconds",
+    message: HAMUR_E2265,
+    cause: "`clockTolerance` or `maxAge` of `verifyJWT` is not a finite number of zero or more.",
+    fix: "Give a number of seconds of zero or more.",
+  },
+  HAMUR_E2266: {
+    title: "A seal purpose is not visible ASCII",
+    message: HAMUR_E2266,
+    cause:
+      "The `purpose` of a seal call is empty, longer than 128 characters or holds a character that is not visible ASCII.",
+    fix: "Give a purpose of 1 to 128 visible ASCII characters.",
+  },
+  HAMUR_E2267: {
+    title: "A seal purpose is reserved for Hamur",
+    message: HAMUR_E2267,
+    cause: "The `purpose` of `seal` or `unseal` starts with `hamur-`, which Hamur's own sealed values use.",
+    fix: "Use a purpose of your own.",
+  },
+  HAMUR_E2268: {
+    title: "sealFor is not given a hamur purpose",
+    message: HAMUR_E2268,
+    cause: "`sealFor` or `unsealFor` is called without a `purpose`, or with one that is not a string.",
+    fix: "Give a purpose that starts with `hamur-`.",
+  },
+  HAMUR_E2269: {
+    title: "sealFor is given a purpose that is not Hamur's",
+    message: HAMUR_E2269,
+    cause: "The `purpose` of `sealFor` or `unsealFor` does not start with `hamur-`, or is the default purpose.",
+    fix: "Use `seal` and `unseal` for the app's own values.",
+  },
+  HAMUR_E2270: {
+    title: "A ttl is not a positive integer of seconds",
+    message: HAMUR_E2270,
+    cause:
+      "The `ttl` of `seal` or `signURL` is not a positive integer, or reaches past the last date a timestamp holds.",
+    fix: "Give a whole number of seconds above zero.",
+  },
+  HAMUR_E2271: {
+    title: "A password is shorter than the limit",
+    message: HAMUR_E2271,
+    cause: "The password of `seal` or `useSession` is missing, is not a string, or is shorter than the limit.",
+    fix: "Give a password of at least the length the message names, or leave it out to use `HAMUR_KEY`.",
+  },
+  HAMUR_E2272: {
+    title: "A session password is shorter than the limit",
+    message: HAMUR_E2272,
+    cause: "The password given to the session `seal` is missing, is not a string, or is shorter than the limit.",
+    fix: "Give a password of at least the length the message names.",
+  },
+  HAMUR_E2273: {
+    title: "More passwords than the limit",
+    message: HAMUR_E2273,
+    cause: "The password list of `seal` or `useSession` is longer than the limit.",
+    fix: "Keep the current password and the ones still needed to open older values.",
+  },
+  HAMUR_E2274: {
+    title: "A sealed value is too large",
+    message: HAMUR_E2274,
+    cause: "The value given to `seal` would be longer than 1 MiB sealed.",
+    fix: "Seal less data, and keep the rest in a store.",
+  },
+  HAMUR_E2275: {
+    title: "More cookie secrets than the limit",
+    message: HAMUR_E2275,
+    cause: "The `secret` list of a signed cookie is longer than the limit.",
+    fix: "Keep the current secret and the ones still needed to read older cookies.",
+  },
+  HAMUR_E2276: {
+    title: "A cookie secret is shorter than the limit",
+    message: HAMUR_E2276,
+    cause: "The `secret` of a signed cookie is missing, is not a string, or is shorter than the limit.",
+    fix: "Give a secret of at least the length the message names, or leave it out to use `HAMUR_KEY`.",
+  },
+  HAMUR_E2277: {
+    title: "A session flash key is not a string",
+    message: HAMUR_E2277,
+    cause: "A `session.flash` call is given a key that is not a string.",
+    fix: "Give a string key.",
+  },
+  HAMUR_E2278: {
+    title: "A session flash value is undefined",
+    message: HAMUR_E2278,
+    cause: "`session.flash` is called with `undefined`, which the payload cannot hold.",
+    fix: "Give a value, or leave the call out.",
+  },
+  HAMUR_E2279: {
+    title: "A session maxAge is below one second",
+    message: HAMUR_E2279,
+    cause: "The `maxAge` of `useSession` is not a finite number of 1 or more.",
+    fix: "Give a number of seconds of 1 or more.",
+  },
+  HAMUR_E2280: {
+    title: "A session idleTimeout is below one second",
+    message: HAMUR_E2280,
+    cause: "The `idleTimeout` of `useSession` is not an integer of 1 or more.",
+    fix: "Give a whole number of seconds of 1 or more.",
+  },
+  HAMUR_E2281: {
+    title: "A session header is not a header name",
+    message: HAMUR_E2281,
+    cause: "The `header` option of `useSession` is not a valid header name.",
+    fix: "Give a name of letters, digits and `-`.",
+  },
+  HAMUR_E2282: {
+    title: "A session header name is reserved",
+    message: HAMUR_E2282,
+    cause: "The `header` option of `useSession` names a header the server uses itself.",
+    fix: "Use a name of your own, such as `x-hamur-session`.",
+  },
+  HAMUR_E2283: {
+    title: "A stored session has no expiry",
+    message: HAMUR_E2283,
+    cause: "`useSession` is given `storage` and neither `maxAge` nor `idleTimeout`.",
+    fix: "Give one of them.",
+  },
+  HAMUR_E2284: {
+    title: "A session storage is not mounted",
+    message: HAMUR_E2284,
+    cause: "The `storage` option of `useSession` names a storage that no mount provides.",
+    fix: "Mount the storage as the message says, or name one that is mounted.",
+  },
+  HAMUR_E2285: {
+    title: "useSession is called twice with other options",
+    message: HAMUR_E2285,
+    cause: "`useSession` ran twice in one request for one cookie with different options.",
+    fix: "Call it with the same options, or give each session its own `name`.",
+  },
+  HAMUR_E2286: {
+    title: "session.update is not given an object",
+    message: HAMUR_E2286,
+    cause: "`session.update` is called with something that is not an object, or with an array.",
+    fix: "Give an object of the keys to change.",
+  },
+  HAMUR_E2287: {
+    title: "session.regenerate is not given an object",
+    message: HAMUR_E2287,
+    cause: "The `data` option of `session.regenerate` is not an object, or is an array.",
+    fix: "Give an object.",
+  },
+  HAMUR_E2288: {
+    title: "A chunked cookie is signed",
+    message: HAMUR_E2288,
+    cause: "`setChunkedCookie` is given the `signed` option.",
+    fix: "Leave `signed` out; seal the value first with `seal`.",
+  },
+  HAMUR_E2289: {
+    title: "An access token needs the request context",
+    message: HAMUR_E2289,
+    cause: "A call that runs as one caller ran where Hamur keeps no request context.",
+    fix: "Set `server.asyncContext: true` in `hamur.config.ts`, and on cloudflare the `nodejs_compat` compatibility flag.",
+  },
+  HAMUR_E2290: {
+    title: "Password hashing needs a server",
+    message: HAMUR_E2290,
+    cause: "`hashPassword` or `verifyPassword` ran in a build whose preset has no server.",
+    fix: "Use a preset with a server.",
+  },
+  HAMUR_E2291: {
+    title: "An argon2id hash is used off the bun preset",
+    message: HAMUR_E2291,
+    cause: "`server.passwordHash` is `argon2id`, or a stored hash is argon2id, and the preset is not bun.",
+    fix: "Use the bun preset, or `pbkdf2-sha256`.",
+  },
+  HAMUR_E2292: {
+    title: "signURL is not given an app path",
+    message: HAMUR_E2292,
+    cause: "The path given to `signURL` does not start with `/`, or is a URL of another origin.",
+    fix: "Give a path of the app that starts with `/`.",
+  },
+  HAMUR_E2293: {
+    title: "taint is given a short string",
+    message: HAMUR_E2293,
+    cause: "`taint` is given a string of fewer than 8 characters, which would match too much.",
+    fix: "Taint a longer string, or an object.",
   },
 } as const satisfies Record<string, DiagnosticRow>

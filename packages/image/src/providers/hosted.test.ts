@@ -29,6 +29,13 @@ const NAMES = [
   "prepr",
   "prismic",
   "shopify",
+  "sirv",
+  "strapi5",
+  "umbraco",
+  "unsplash",
+  "wagtail",
+  "edgeonePages",
+  "netlifyLargeMedia",
 ]
 const OTHER_HOSTS = [
   "ucarecdn.com",

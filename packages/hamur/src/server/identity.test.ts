@@ -58,3 +58,17 @@ test("a stream and an after task keep the identity of the call that made them", 
   await new Promise((resolve) => setTimeout(resolve, 10))
   expect(seen).toEqual(["bo", "bo", undefined, "bo"])
 })
+
+test("withIdentity outside a request context throws a coded error", () => {
+  const script = `import { createEvent } from "${import.meta.dir}/event.ts"
+import { withIdentity } from "${import.meta.dir}/identity.ts"
+try {
+  withIdentity(createEvent(new Request("http://localhost/")), {}, () => 1)
+} catch (error) {
+  console.log(error.code, error.message)
+}`
+  const run = Bun.spawnSync([process.execPath, "-e", script])
+  expect(run.stdout.toString()).toStartWith(
+    "HAMUR_E2289 HAMUR_E2289 an access token needs the request context: server.asyncContext: true",
+  )
+})
