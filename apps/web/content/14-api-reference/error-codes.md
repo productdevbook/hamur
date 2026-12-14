@@ -1080,6 +1080,61 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2327](/errors/HAMUR_E2327) | verifyTurnstile has no secret |  |
 | [HAMUR_E2328](/errors/HAMUR_E2328) | The Turnstile secret in runtimeConfig is not a string |  |
 | [HAMUR_E2329](/errors/HAMUR_E2329) | The Turnstile secret is empty |  |
+| [HAMUR_E2330](/errors/HAMUR_E2330) | An mcp tool, resource or prompt is not a handler |  |
+| [HAMUR_E2331](/errors/HAMUR_E2331) | An mcp tool, resource or prompt has a key of an endpoint |  |
+| [HAMUR_E2332](/errors/HAMUR_E2332) | An mcp option has the wrong type |  |
+| [HAMUR_E2333](/errors/HAMUR_E2333) | mcp.resourceMetadata is wrong |  |
+| [HAMUR_E2334](/errors/HAMUR_E2334) | An mcp resource has both or neither of uri and uriTemplate |  |
+| [HAMUR_E2335](/errors/HAMUR_E2335) | A field of an mcp resource is not a string |  |
+| [HAMUR_E2336](/errors/HAMUR_E2336) | The uriTemplate of an mcp resource is not supported |  |
+| [HAMUR_E2337](/errors/HAMUR_E2337) | Two mcp resources have the same uri |  |
+| [HAMUR_E2338](/errors/HAMUR_E2338) | The input schema of an mcp tool or prompt cannot be turned into JSON Schema |  |
+| [HAMUR_E2339](/errors/HAMUR_E2339) | The input of an mcp tool or prompt is not an object schema |  |
+| [HAMUR_E2340](/errors/HAMUR_E2340) | An argument of an mcp prompt is not a string schema |  |
+| [HAMUR_E2341](/errors/HAMUR_E2341) | An mcp tool has no description |  |
+| [HAMUR_E2342](/errors/HAMUR_E2342) | A schema of an mcp tool converts to something other than an object |  |
+| [HAMUR_E2343](/errors/HAMUR_E2343) | The annotations of an mcp tool are not an object |  |
+| [HAMUR_E2344](/errors/HAMUR_E2344) | The annotations of an mcp tool have an unknown key |  |
+| [HAMUR_E2345](/errors/HAMUR_E2345) | An x-mcp-header of an mcp tool is not valid |  |
+| [HAMUR_E2346](/errors/HAMUR_E2346) | An mcp resource handler returned a stream |  |
+| [HAMUR_E2347](/errors/HAMUR_E2347) | A feed date is not a date |  |
+| [HAMUR_E2348](/errors/HAMUR_E2348) | A feed URL is relative and site.url is not set |  |
+| [HAMUR_E2349](/errors/HAMUR_E2349) | A feed URL is not a URL |  |
+| [HAMUR_E2350](/errors/HAMUR_E2350) | An Atom item has no date |  |
+| [HAMUR_E2351](/errors/HAMUR_E2351) | An Atom feed lacks a field |  |
+| [HAMUR_E2352](/errors/HAMUR_E2352) | A feed format is not known |  |
+| [HAMUR_E2353](/errors/HAMUR_E2353) | An event stream field has a line break |  |
+| [HAMUR_E2354](/errors/HAMUR_E2354) | An event stream retry is not a number of milliseconds |  |
+| [HAMUR_E2355](/errors/HAMUR_E2355) | An event stream heartbeat is not a delay |  |
+| [HAMUR_E2356](/errors/HAMUR_E2356) | An event stream source yields something without data |  |
+| [HAMUR_E2357](/errors/HAMUR_E2357) | A stream type is not a string |  |
+| [HAMUR_E2358](/errors/HAMUR_E2358) | A stream was written something other than text or bytes |  |
+| [HAMUR_E2359](/errors/HAMUR_E2359) | A server.openapi path is not a path |  |
+| [HAMUR_E2360](/errors/HAMUR_E2360) | server.openapi.ui is not a UI option |  |
+| [HAMUR_E2361](/errors/HAMUR_E2361) | The OpenAPI UI and the document share a path |  |
+| [HAMUR_E2362](/errors/HAMUR_E2362) | server.openapi is not a config |  |
+| [HAMUR_E2363](/errors/HAMUR_E2363) | A server.openapi key is written by Hamur |  |
+| [HAMUR_E2364](/errors/HAMUR_E2364) | server.openapi.prerender is not a boolean |  |
+| [HAMUR_E2365](/errors/HAMUR_E2365) | A WebSocket topic is not a name |  |
+| [HAMUR_E2366](/errors/HAMUR_E2366) | A WebSocket topic uses Hamur's prefix |  |
+| [HAMUR_E2367](/errors/HAMUR_E2367) | The WebSocket origin option is not a rule |  |
+| [HAMUR_E2368](/errors/HAMUR_E2368) | A WebSocket origin entry is not an origin |  |
+| [HAMUR_E2369](/errors/HAMUR_E2369) | The websocket option is not an object of hooks |  |
+| [HAMUR_E2370](/errors/HAMUR_E2370) | A websocket option has an unknown key |  |
+| [HAMUR_E2371](/errors/HAMUR_E2371) | The WebSocket ping is not below the idle timeout |  |
+| [HAMUR_E2372](/errors/HAMUR_E2372) | The WebSocket maxBackpressure is not a size |  |
+| [HAMUR_E2373](/errors/HAMUR_E2373) | The WebSocket compress option is not a boolean |  |
+| [HAMUR_E2374](/errors/HAMUR_E2374) | The WebSocket durableName is not a function |  |
+| [HAMUR_E2375](/errors/HAMUR_E2375) | The WebSocket schema option is not an object |  |
+| [HAMUR_E2376](/errors/HAMUR_E2376) | A WebSocket peer sent a value it cannot send |  |
+| [HAMUR_E2377](/errors/HAMUR_E2377) | A WebSocket time is not a number of seconds |  |
+| [HAMUR_E2378](/errors/HAMUR_E2378) | A WebSocket hook is not a function |  |
+| [HAMUR_E2379](/errors/HAMUR_E2379) | A GraphQL resolver returned a value its enum does not have |  |
+| [HAMUR_E2380](/errors/HAMUR_E2380) | A GraphQL abstract type resolved to a type that is not a member |  |
+| [HAMUR_E2381](/errors/HAMUR_E2381) | A GraphQL abstract type cannot be resolved |  |
+| [HAMUR_E2382](/errors/HAMUR_E2382) | The GraphQL resolvers are not valid |  |
+| [HAMUR_E2383](/errors/HAMUR_E2383) | A GraphQL subscription field has no subscribe resolver |  |
+| [HAMUR_E2384](/errors/HAMUR_E2384) | A GraphQL list field returned something that is not a list |  |
 
 ## Client and shared app code (3001 – 3999)
 
