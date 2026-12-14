@@ -349,7 +349,7 @@ export async function where(
     }
     return { permit: conditions.permit.list(), forbid: conditions.forbid.list() }
   })
-  if ("unsupported" in outcome) throw new DiagnosticError(HAMUR_E1264, outcome.unsupported)
+  if (outcome.unsupported) throw new DiagnosticError(HAMUR_E1264, outcome.unsupported)
 
   const { permit, forbid } = outcome
   if (!permit.length || forbid.some(isConst(true))) return constant("(1 = 0)")
