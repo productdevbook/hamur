@@ -10,6 +10,7 @@ import type {
   ResolvedProvider,
 } from "./types.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6001 } from "./diagnostics/HAMUR_E6001.ts"
 
 export const BUILT_IN_PROVIDERS: readonly string[] = [
   "hamur",
@@ -99,7 +100,7 @@ export interface ResolveEnvironment {
 }
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E6001", message)
+  throw new DiagnosticError(HAMUR_E6001, { text: message })
 }
 
 function shown(value: unknown): string {

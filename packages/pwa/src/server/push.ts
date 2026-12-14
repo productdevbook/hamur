@@ -1,8 +1,9 @@
 import { DiagnosticError, fromBase64Url, privateAddress, toBase64Url } from "hamur/server/internal"
 import { encryptPayload, importPublicKey, MAX_PAYLOAD } from "./encrypt.ts"
 import { vapidAuthorization } from "./vapid.ts"
-import { HAMUR_E6209 } from "hamur/diagnostics/pwa/HAMUR_E6209"
-import { HAMUR_E6210 } from "hamur/diagnostics/pwa/HAMUR_E6210"
+import { HAMUR_E6209 } from "../diagnostics/HAMUR_E6209.ts"
+import { HAMUR_E6210 } from "../diagnostics/HAMUR_E6210.ts"
+import { HAMUR_E6208 } from "../diagnostics/HAMUR_E6208.ts"
 
 type Urgency = "very-low" | "low" | "normal" | "high"
 
@@ -37,7 +38,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const bytesOf = (value: unknown) => (typeof value === "string" ? fromBase64Url(value) : undefined)
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E6208", `sendPush: ${message}`)
+  throw new DiagnosticError(HAMUR_E6208, { text: `sendPush: ${message}` })
 }
 
 function subjectOf(subject: unknown): string {

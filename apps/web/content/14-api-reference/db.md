@@ -348,3 +348,7 @@ The body of `hamur db`: the core CLI makes the context (the dev config, or the p
 | `hamur db new <name> [--connection <name>] [root]`                       | `Created server/db/migrations/0003_add_index.sql`, a file holding `-- add_index`                                           |
 
 A failure exits 1 with its message. `migrate` and `status` on a d1 connection print `db.connections.default uses d1; run wrangler d1 migrations apply or list` and go on. `new` takes a-z, 0-9 and `_` only: `Migration name "Add users!" may hold only a-z, 0-9 and _`. Without the module: `hamur db needs @hamur/db (bun add @hamur/db, then add it to modules)`.
+
+## `@hamur/db/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

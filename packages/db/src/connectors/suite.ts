@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createSqlFragment } from "hamur/server/internal"
-import { HAMUR_E5535 } from "hamur/diagnostics/db/HAMUR_E5535"
+import { HAMUR_E5535 } from "../diagnostics/HAMUR_E5535.ts"
 import { createDatabase } from "../runtime/database.ts"
 import type { Connector } from "../runtime/connector.ts"
 import type { Database, Dialect } from "../types.ts"

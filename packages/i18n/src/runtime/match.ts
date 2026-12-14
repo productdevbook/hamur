@@ -1,7 +1,7 @@
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5845 } from "hamur/diagnostics/i18n/HAMUR_E5845"
-import { HAMUR_E5848 } from "hamur/diagnostics/i18n/HAMUR_E5848"
-import { HAMUR_E5849 } from "hamur/diagnostics/i18n/HAMUR_E5849"
+import { HAMUR_E5845 } from "../diagnostics/HAMUR_E5845.ts"
+import { HAMUR_E5848 } from "../diagnostics/HAMUR_E5848.ts"
+import { HAMUR_E5849 } from "../diagnostics/HAMUR_E5849.ts"
 
 export type MixedPart = string | { param: string; optional?: true }
 

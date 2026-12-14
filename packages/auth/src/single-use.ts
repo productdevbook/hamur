@@ -1,6 +1,6 @@
 import type { DiagnosticError } from "hamur/kit"
-import { HAMUR_E5103 } from "hamur/diagnostics/auth/HAMUR_E5103"
-import { HAMUR_E5122 } from "hamur/diagnostics/auth/HAMUR_E5122"
+import { HAMUR_E5103 } from "./diagnostics/HAMUR_E5103.ts"
+import { HAMUR_E5122 } from "./diagnostics/HAMUR_E5122.ts"
 
 /** The `session` mount as the single-use check sees it; `undefined` when there is none. */
 export type SingleUseMount = { driver: string; encrypt: boolean } | undefined

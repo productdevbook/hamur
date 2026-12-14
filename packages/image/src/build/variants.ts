@@ -5,10 +5,13 @@ import { createImageEndpoint, readFromDirs, type ImageCache } from "../server/en
 import type { ImageBuildOptions, ImageFormat, ImageSources, ResolvedImageOptions } from "../types.ts"
 import { providersUsed, transformsAtRunTime } from "./endpoint.ts"
 import { normalizedBase, readSources } from "./runtime.ts"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
 import { accessRuleOf, hasPlatformFiles } from "hamur/server/internal"
 import { isRefusal, parseImagePath } from "../server/parse.ts"
 import { IMAGE_ROUTE } from "../runtime/source.ts"
+import { HAMUR_E6003 } from "../diagnostics/HAMUR_E6003.ts"
+import { HAMUR_E6004 } from "../diagnostics/HAMUR_E6004.ts"
+import { HAMUR_E6008 } from "../diagnostics/HAMUR_E6008.ts"
 
 const ATTRIBUTE = /\s(src|srcset|imagesrcset|href|style)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi
 const STYLE_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/gi
@@ -124,8 +127,7 @@ export function setupVariants(options: ImageBuildOptions, hamur: HamurContext): 
       const matched = Object.entries(sources).filter(
         ([key, source]) => !source[4] && TRANSFORMABLE.test(key) && new Bun.Glob(path).match(key.slice(1)),
       )
-      if (!matched.length && !isGlob(path))
-        throw new DiagnosticError("HAMUR_E6003", diagnostic("HAMUR_E6003", { entry: JSON.stringify(entry) }))
+      if (!matched.length && !isGlob(path)) throw new DiagnosticError(HAMUR_E6003, { entry: JSON.stringify(entry) })
       for (const [key, source] of matched)
         for (const url of sourceUrls(key.slice(1), source, options, baseURL))
           if (!where.has(url)) where.set(url, "image.prerender")
@@ -141,15 +143,12 @@ export function setupVariants(options: ImageBuildOptions, hamur: HamurContext): 
       const source = `/${parsed.path.split("/").map(encodeURIComponent).join("/")}`
       const found = ruleOf(source, alone ? undefined : `/${variant.slice(baseURL.length)}`)
       if (found)
-        throw new DiagnosticError(
-          "HAMUR_E6008",
-          diagnostic("HAMUR_E6008", {
-            pattern: JSON.stringify(found.pattern),
-            key: found.key,
-            source,
-            where: where.get(url)!,
-          }),
-        )
+        throw new DiagnosticError(HAMUR_E6008, {
+          pattern: JSON.stringify(found.pattern),
+          key: found.key,
+          source,
+          where: where.get(url)!,
+        })
     }
 
     Bun.Image.backend = "bun"
@@ -195,7 +194,7 @@ export function setupVariants(options: ImageBuildOptions, hamur: HamurContext): 
     }
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, urls.length) }, work))
     const failed = failures.find((message) => message !== undefined)
-    if (failed !== undefined) throw new DiagnosticError("HAMUR_E6004", failed)
+    if (failed !== undefined) throw new DiagnosticError(HAMUR_E6004, { text: failed })
     urls.forEach((url, i) =>
       emitPublicAsset(`/${new URL(url, "http://localhost").pathname.slice(baseURL.length)}`, bytes[i]!),
     )

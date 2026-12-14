@@ -2,6 +2,7 @@ import { diagnostic, useLogger } from "hamur/kit"
 import { createMatcher } from "../runtime/match.ts"
 import type { I18nSetup } from "../types.ts"
 import { routeTableOf } from "./routes.ts"
+import { HAMUR_W5834 } from "../diagnostics/HAMUR_W5834.ts"
 
 /** On a static preset the one URL of a page under `no_prefix` is written in the default locale only. */
 export const noPrefixPrerenderWarning = (defaultLocale: string): string =>
@@ -28,7 +29,7 @@ export const setupPrerender: I18nSetup = (options, hamur) => {
       if (seeds.size === 0 || warned) return
       warned = true
       useLogger("hamur").warn(
-        diagnostic("HAMUR_W5834", noPrefixPrerenderWarning(options.defaultLocale).replace(/^\[hamur\] /, "")),
+        diagnostic(HAMUR_W5834, { text: noPrefixPrerenderWarning(options.defaultLocale).replace(/^\[hamur\] /, "") }),
       )
     })
     return

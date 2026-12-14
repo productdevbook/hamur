@@ -1,6 +1,7 @@
 import { DiagnosticError, isEnvRef } from "hamur/kit"
 import { urlProblem } from "hamur/server/internal"
 import type { NotificationsConfig } from "./types.ts"
+import { HAMUR_E6801 } from "./diagnostics/HAMUR_E6801.ts"
 
 const KEYS = ["queue", "webhook", "table", "connection"]
 const WEBHOOK_KEYS = ["url", "secret"]
@@ -14,7 +15,7 @@ export interface ResolvedNotificationsOptions {
 }
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E6801", message)
+  throw new DiagnosticError(HAMUR_E6801, { text: message })
 }
 
 const shown = (value: unknown): string => (typeof value === "function" ? "a function" : String(JSON.stringify(value)))

@@ -1,5 +1,6 @@
 import type { RobotsConfig, RobotsGroup } from "../types.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6403 } from "../diagnostics/HAMUR_E6403.ts"
 
 export interface ResolvedRobots {
   groups: RobotsGroup[]
@@ -15,7 +16,7 @@ const GROUP_KEYS = ["userAgent", "allow", "disallow", "crawlDelay"]
 const show = (value: unknown): string => JSON.stringify(value) ?? String(value)
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E6403", message)
+  throw new DiagnosticError(HAMUR_E6403, { text: message })
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

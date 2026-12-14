@@ -28,6 +28,9 @@ import { appPath } from "../oauth/handler.ts"
 import { decodeCBOR } from "./cbor.ts"
 import { ALGORITHMS, coseToJWK, importJWK, verifySignature, type WebAuthnAlgorithm } from "./cose.ts"
 import { AT, BE, BS, parseAuthenticatorData, readHeader, UP, UV, type AuthenticatorData } from "./data.ts"
+import { HAMUR_E5110 } from "../../diagnostics/HAMUR_E5110.ts"
+import { HAMUR_E5111 } from "../../diagnostics/HAMUR_E5111.ts"
+import { HAMUR_E5112 } from "../../diagnostics/HAMUR_E5112.ts"
 
 export type { WebAuthnAlgorithm } from "./cose.ts"
 
@@ -195,13 +198,12 @@ async function readStep(event: HamurEvent): Promise<Record<string, unknown>> {
 
 function descriptors(list: unknown, from: string): Array<{ type: "public-key"; id: string; transports?: string[] }> {
   if (!Array.isArray(list))
-    throw new DiagnosticError("HAMUR_E5112", `${from} must return an array of { id, transports? }`)
+    throw new DiagnosticError(HAMUR_E5112, { text: `${from} must return an array of { id, transports? }` })
   return list.map((entry) => {
     if (!isRecord(entry) || typeof entry.id !== "string" || !fromBase64Url(entry.id))
-      throw new DiagnosticError(
-        "HAMUR_E5112",
-        `${from} must return an array of { id, transports? } with a base64url id`,
-      )
+      throw new DiagnosticError(HAMUR_E5112, {
+        text: `${from} must return an array of { id, transports? } with a base64url id`,
+      })
     const transports = transportsOf(entry.transports)
     return { type: "public-key" as const, id: entry.id, ...(transports ? { transports } : {}) }
   })
@@ -285,10 +287,9 @@ const bytesField = (fields: Record<string, unknown>, key: string): Uint8Array<Ar
 function verificationOf(given: WebAuthnUserVerification | undefined, name: string): WebAuthnUserVerification {
   const value = given ?? "preferred"
   if (!VERIFICATIONS.includes(value))
-    throw new DiagnosticError(
-      "HAMUR_E5110",
-      `${name} userVerification must be "required", "preferred" or "discouraged" (got ${JSON.stringify(value)})`,
-    )
+    throw new DiagnosticError(HAMUR_E5110, {
+      text: `${name} userVerification must be "required", "preferred" or "discouraged" (got ${JSON.stringify(value)})`,
+    })
   return value
 }
 
@@ -313,17 +314,15 @@ export function webAuthnRegister(
 ): (input: unknown, ctx: HandlerContext) => Promise<unknown> {
   const userVerification = verificationOf(options.userVerification, "webAuthnRegister")
   if (typeof options.onSuccess !== "function")
-    throw new DiagnosticError("HAMUR_E5111", "webAuthnRegister needs onSuccess")
+    throw new DiagnosticError(HAMUR_E5111, { text: "webAuthnRegister needs onSuccess" })
   if (options.getUserHandle && !options.validateUser)
-    throw new DiagnosticError(
-      "HAMUR_E5111",
-      "webAuthnRegister getUserHandle needs validateUser: a user handle is looked up only for a userName validateUser accepted",
-    )
+    throw new DiagnosticError(HAMUR_E5111, {
+      text: "webAuthnRegister getUserHandle needs validateUser: a user handle is looked up only for a userName validateUser accepted",
+    })
   if (options.excludeCredentials && !options.validateUser)
-    throw new DiagnosticError(
-      "HAMUR_E5111",
-      "webAuthnRegister excludeCredentials needs validateUser: an account's credentials are listed only for a userName validateUser accepted",
-    )
+    throw new DiagnosticError(HAMUR_E5111, {
+      text: "webAuthnRegister excludeCredentials needs validateUser: an account's credentials are listed only for a userName validateUser accepted",
+    })
 
   return async (_input, { event }) => {
     const { route, cookie, body } = await stepContext(event, "webAuthnRegister")
@@ -345,10 +344,9 @@ export function webAuthnRegister(
           userHandle = await options.getUserHandle(event, given.userName)
           const bytes = userHandle === undefined ? undefined : fromBase64Url(userHandle)
           if (userHandle !== undefined && !(bytes && bytes.length > 0 && bytes.length <= MAX_HANDLE))
-            throw new DiagnosticError(
-              "HAMUR_E5112",
-              `webAuthnRegister getUserHandle must return a base64url user handle of 1 to ${MAX_HANDLE} bytes, or undefined`,
-            )
+            throw new DiagnosticError(HAMUR_E5112, {
+              text: `webAuthnRegister getUserHandle must return a base64url user handle of 1 to ${MAX_HANDLE} bytes, or undefined`,
+            })
         }
         if (options.excludeCredentials)
           exclude = descriptors(
@@ -449,9 +447,9 @@ export function webAuthnAuthenticate(
 ): (input: unknown, ctx: HandlerContext) => Promise<unknown> {
   const userVerification = verificationOf(options.userVerification, "webAuthnAuthenticate")
   if (typeof options.getCredential !== "function")
-    throw new DiagnosticError("HAMUR_E5111", "webAuthnAuthenticate needs getCredential")
+    throw new DiagnosticError(HAMUR_E5111, { text: "webAuthnAuthenticate needs getCredential" })
   if (typeof options.onSuccess !== "function")
-    throw new DiagnosticError("HAMUR_E5111", "webAuthnAuthenticate needs onSuccess")
+    throw new DiagnosticError(HAMUR_E5111, { text: "webAuthnAuthenticate needs onSuccess" })
 
   return async (_input, { event }) => {
     const { route, cookie, body } = await stepContext(event, "webAuthnAuthenticate")

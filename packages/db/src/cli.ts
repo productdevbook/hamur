@@ -1,12 +1,20 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, relative } from "node:path"
-import { DiagnosticError, diagnostic, useLogger, type HamurContext } from "hamur/kit"
+import { DiagnosticError, useLogger, type HamurContext } from "hamur/kit"
 import { openDatabases } from "./build/databases.ts"
 import { loadMigrations } from "./build/migrations.ts"
 import { queueOptions } from "./build/queue.ts"
 import { resolvedOptions } from "./module.ts"
 import { compareIds, migrate, migrationStatus } from "./runtime/migrate.ts"
 import { createQueueTable } from "./runtime/queue.ts"
+import { HAMUR_E5501 } from "./diagnostics/HAMUR_E5501.ts"
+import { HAMUR_E5502 } from "./diagnostics/HAMUR_E5502.ts"
+import { HAMUR_E5503 } from "./diagnostics/HAMUR_E5503.ts"
+import { HAMUR_E5504 } from "./diagnostics/HAMUR_E5504.ts"
+import { HAMUR_E5522 } from "./diagnostics/HAMUR_E5522.ts"
+import { HAMUR_E5523 } from "./diagnostics/HAMUR_E5523.ts"
+import { HAMUR_E5524 } from "./diagnostics/HAMUR_E5524.ts"
+import { HAMUR_E5534 } from "./diagnostics/HAMUR_E5534.ts"
 
 export { tableProblem } from "./build/tables.ts"
 
@@ -27,22 +35,20 @@ const MIGRATION_NAME = /^[a-z0-9_]+$/
  */
 export async function runDbCommand(args: DbCommand, hamur: HamurContext): Promise<number> {
   const options = resolvedOptions.get(hamur)
-  if (!options) throw new DiagnosticError("HAMUR_E5501", diagnostic("HAMUR_E5501", {}))
+  if (!options) throw new DiagnosticError(HAMUR_E5501, {})
   const { connection, out } = args
   if (connection !== undefined && !Object.hasOwn(options.connections, connection)) {
-    throw new DiagnosticError("HAMUR_E5502", diagnostic("HAMUR_E5502", { name: connection }))
+    throw new DiagnosticError(HAMUR_E5502, { name: connection })
   }
   const names = connection === undefined ? Object.keys(options.connections) : [connection]
   const all = await loadMigrations(hamur, options)
 
   if (args.command === "new") {
     const { name } = args
-    if (name === undefined) throw new DiagnosticError("HAMUR_E5503", diagnostic("HAMUR_E5503", {}))
-    if (!MIGRATION_NAME.test(name))
-      throw new DiagnosticError("HAMUR_E5504", diagnostic("HAMUR_E5504", { name: JSON.stringify(name) }))
+    if (name === undefined) throw new DiagnosticError(HAMUR_E5503, {})
+    if (!MIGRATION_NAME.test(name)) throw new DiagnosticError(HAMUR_E5504, { name: JSON.stringify(name) })
     const target = connection ?? "default"
-    if (!Object.hasOwn(options.connections, target))
-      throw new DiagnosticError("HAMUR_E5502", diagnostic("HAMUR_E5502", { name: target }))
+    if (!Object.hasOwn(options.connections, target)) throw new DiagnosticError(HAMUR_E5502, { name: target })
     const last = (all[target] ?? [])
       .map((migration) => migration.id)
       .sort(compareIds)
@@ -60,7 +66,7 @@ export async function runDbCommand(args: DbCommand, hamur: HamurContext): Promis
   try {
     for (const name of names) {
       if (options.connections[name]!.connector === "d1") {
-        out(diagnostic("HAMUR_E5534", { name }))
+        out(new DiagnosticError(HAMUR_E5534, { name }).text)
         continue
       }
       const list = all[name] ?? []
@@ -108,7 +114,7 @@ const firstLine = (text: string | null) => (text ?? "").split("\n", 1)[0]
 export async function runQueueCommand(args: QueueCommand, hamur: HamurContext): Promise<number> {
   const options = resolvedOptions.get(hamur)
   const queue = queueOptions(hamur)
-  if (!options || !queue) throw new DiagnosticError("HAMUR_E5522", diagnostic("HAMUR_E5522", {}))
+  if (!options || !queue) throw new DiagnosticError(HAMUR_E5522, {})
   const databases = openDatabases(hamur, options)
   try {
     const table = createQueueTable(() => databases.use(queue.connection), queue)
@@ -117,15 +123,9 @@ export async function runQueueCommand(args: QueueCommand, hamur: HamurContext): 
       const id = args.id ?? ""
       const retried = await table.retry(id)
       if (retried.state === "missing")
-        throw new DiagnosticError(
-          "HAMUR_E5523",
-          diagnostic("HAMUR_E5523", { id: JSON.stringify(id), table: queue.table }),
-        )
+        throw new DiagnosticError(HAMUR_E5523, { id: JSON.stringify(id), table: queue.table })
       if (retried.state === "locked")
-        throw new DiagnosticError(
-          "HAMUR_E5524",
-          diagnostic("HAMUR_E5524", { id: JSON.stringify(id), until: new Date(retried.until).toISOString() }),
-        )
+        throw new DiagnosticError(HAMUR_E5524, { id: JSON.stringify(id), until: new Date(retried.until).toISOString() })
       args.out(`Task run ${id} is due again`)
       return 0
     }

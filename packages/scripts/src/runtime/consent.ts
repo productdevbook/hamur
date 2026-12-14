@@ -3,8 +3,8 @@ import type { PostConsentTrigger, ScriptConsent } from "../types.ts"
 import { idle } from "./script.ts"
 import { describeTrigger } from "./triggers.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6324 } from "hamur/diagnostics/scripts/HAMUR_E6324"
-import { HAMUR_E6325 } from "hamur/diagnostics/scripts/HAMUR_E6325"
+import { HAMUR_E6324 } from "../diagnostics/HAMUR_E6324.ts"
+import { HAMUR_E6325 } from "../diagnostics/HAMUR_E6325.ts"
 
 /** What a registry entry with a consent API is told; Google's maps it to Consent Mode v2. */
 export interface ConsentListener {

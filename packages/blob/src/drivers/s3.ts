@@ -2,6 +2,7 @@ import { DiagnosticError } from "hamur/server/internal"
 import { presignS3, signS3Request, type S3Credentials } from "hamur/server"
 import { firstPart, invalidUpload, uploadNotFound, type OpenDriver } from "../runtime/driver.ts"
 import type { BlobDriver, BlobListItem, BlobObject, BlobUploadedPart, BlobWrite, ResolvedBlobDriver } from "../types.ts"
+import { HAMUR_E5208 } from "../diagnostics/HAMUR_E5208.ts"
 
 type S3Config = Extract<ResolvedBlobDriver, { driver: "s3" }>
 
@@ -52,10 +53,9 @@ export const openS3Driver: OpenDriver<S3Config> = (config, secret) => {
       values[option] = secret(option, config[option]) ?? env[`S3_${name}`] ?? env[`AWS_${name}`]
     for (const option of ["bucket", "accessKeyId", "secretAccessKey"] as const) {
       if (!values[option])
-        throw new DiagnosticError(
-          "HAMUR_E5208",
-          `The s3 blob driver needs blob.${option} (or S3_${OPTION_ENV[option]} / AWS_${OPTION_ENV[option]} in the environment)`,
-        )
+        throw new DiagnosticError(HAMUR_E5208, {
+          text: `The s3 blob driver needs blob.${option} (or S3_${OPTION_ENV[option]} / AWS_${OPTION_ENV[option]} in the environment)`,
+        })
     }
     return (resolved = {
       ...(values as unknown as S3Credentials),

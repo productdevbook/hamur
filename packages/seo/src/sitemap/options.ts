@@ -1,5 +1,6 @@
 import type { SitemapConfig } from "../types.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6402 } from "../diagnostics/HAMUR_E6402.ts"
 
 export const MAX_CHUNK_SIZE = 50_000
 
@@ -14,7 +15,7 @@ const KEYS = ["sources", "exclude", "chunkSize"]
 const show = (value: unknown): string => JSON.stringify(value) ?? String(value)
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E6402", message)
+  throw new DiagnosticError(HAMUR_E6402, { text: message })
 }
 
 export function resolveSitemap(input: unknown): ResolvedSitemap | undefined {

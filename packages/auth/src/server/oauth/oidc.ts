@@ -18,6 +18,7 @@ import {
   type OAuthTokens,
 } from "./handler.ts"
 import { idTokenClaims } from "./providers/preset.ts"
+import { HAMUR_E5110 } from "../../diagnostics/HAMUR_E5110.ts"
 
 export interface OAuthOIDCOptions {
   /** The OpenID provider's issuer; its discovery document is read from `<issuer>/.well-known/openid-configuration`. */
@@ -233,11 +234,13 @@ async function verifyIDToken(
 export function oauthOIDC(options: OAuthOIDCOptions): (input: unknown, ctx: HandlerContext) => Promise<unknown> {
   const { issuer } = options
   if (!isHttps(issuer))
-    throw new DiagnosticError("HAMUR_E5110", `oauthOIDC issuer must be an https URL (got ${JSON.stringify(issuer)})`)
+    throw new DiagnosticError(HAMUR_E5110, {
+      text: `oauthOIDC issuer must be an https URL (got ${JSON.stringify(issuer)})`,
+    })
   if (options.scope !== undefined && !isStrings(options.scope))
-    throw new DiagnosticError("HAMUR_E5110", "oauthOIDC scope must be an array of strings")
+    throw new DiagnosticError(HAMUR_E5110, { text: "oauthOIDC scope must be an array of strings" })
   if (options.audiences !== undefined && !isStrings(options.audiences))
-    throw new DiagnosticError("HAMUR_E5110", "oauthOIDC audiences must be an array of strings")
+    throw new DiagnosticError(HAMUR_E5110, { text: "oauthOIDC audiences must be an array of strings" })
   const given = options.scope ?? ["openid", "profile", "email"]
   const scope = given.includes("openid") ? given : ["openid", ...given]
   const audiences = options.audiences ?? []

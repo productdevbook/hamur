@@ -3,8 +3,8 @@ import { wrapperDocument } from "../document.ts"
 import { isPng, type RasterJob, type RuntimeRaster } from "./job.ts"
 import { createLimit, LOAD_TIMEOUT, loadTimeoutMessage, MAX_RENDERS, withTimeout } from "./limit.ts"
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E6118 } from "hamur/diagnostics/og-image/HAMUR_E6118"
-import { HAMUR_E6119 } from "hamur/diagnostics/og-image/HAMUR_E6119"
+import { HAMUR_E6118 } from "../diagnostics/HAMUR_E6118.ts"
+import { HAMUR_E6119 } from "../diagnostics/HAMUR_E6119.ts"
 
 /** What the rasteriser uses of a Browser Rendering binding. */
 export interface BrowserBinding {

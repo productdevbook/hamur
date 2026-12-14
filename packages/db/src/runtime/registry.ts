@@ -1,6 +1,6 @@
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E5528 } from "hamur/diagnostics/db/HAMUR_E5528"
-import { HAMUR_E5529 } from "hamur/diagnostics/db/HAMUR_E5529"
+import { HAMUR_E5528 } from "../diagnostics/HAMUR_E5528.ts"
+import { HAMUR_E5529 } from "../diagnostics/HAMUR_E5529.ts"
 import type { Database, ResolvedConnection, Secret } from "../types.ts"
 import type { ClientLoader, OpenConnector } from "./connector.ts"
 import { createDatabase } from "./database.ts"

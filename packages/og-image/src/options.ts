@@ -1,5 +1,6 @@
 import type { OgImageOptions } from "./index.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6101 } from "./diagnostics/HAMUR_E6101.ts"
 
 export interface ResolvedOgImageOptions {
   template: string
@@ -24,7 +25,7 @@ export const isSide = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_SIDE
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E6101", message)
+  throw new DiagnosticError(HAMUR_E6101, { text: message })
 }
 
 /** `ogImage` with its defaults; the first wrong value throws. */

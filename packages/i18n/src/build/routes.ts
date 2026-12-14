@@ -15,6 +15,13 @@ import {
 import { parsePattern, type RouteTable, type Segment } from "../runtime/match.ts"
 import type { ResolvedI18nOptions } from "../types.ts"
 import { localeAccessRules } from "./access.ts"
+import { HAMUR_E5816 } from "../diagnostics/HAMUR_E5816.ts"
+import { HAMUR_E5817 } from "../diagnostics/HAMUR_E5817.ts"
+import { HAMUR_E5818 } from "../diagnostics/HAMUR_E5818.ts"
+import { HAMUR_E5819 } from "../diagnostics/HAMUR_E5819.ts"
+import { HAMUR_E5820 } from "../diagnostics/HAMUR_E5820.ts"
+import { HAMUR_E5821 } from "../diagnostics/HAMUR_E5821.ts"
+import { HAMUR_W5832 } from "../diagnostics/HAMUR_W5832.ts"
 
 const SEPARATOR = "___"
 
@@ -80,39 +87,33 @@ export function localizeRoutes(routes: RouteRecord[], options: ResolvedI18nOptio
   const originals = flatten(routes)
   for (const { record } of originals) {
     if (record.name.includes(SEPARATOR))
-      throw new DiagnosticError(
-        "HAMUR_E5816",
-        diagnostic("HAMUR_E5816", { record: record.name, shown: shown(record.file) }),
-      )
+      throw new DiagnosticError(HAMUR_E5816, { record: record.name, shown: shown(record.file) })
   }
   const byName = new Map(originals.map(({ record }) => [record.name, record]))
   const codes = new Set<string>(options.locales.map((locale) => locale.code))
   for (const [name, paths] of Object.entries(options.pages)) {
     const record = byName.get(name)
-    if (!record) throw new DiagnosticError("HAMUR_E5817", diagnostic("HAMUR_E5817", { name }))
+    if (!record) throw new DiagnosticError(HAMUR_E5817, { name })
     const own = parsePattern(record.path)
     for (const [code, path] of Object.entries(paths ?? {})) {
-      if (!codes.has(code)) throw new DiagnosticError("HAMUR_E5818", diagnostic("HAMUR_E5818", { name, code }))
+      if (!codes.has(code)) throw new DiagnosticError(HAMUR_E5818, { name, code })
       if (path === false) continue
       let segments: Segment[]
       try {
         if (typeof path !== "string") throw new Error("not a string")
         segments = parsePattern(path)
       } catch {
-        throw new DiagnosticError("HAMUR_E5819", diagnostic("HAMUR_E5819", { name, code, path: JSON.stringify(path) }))
+        throw new DiagnosticError(HAMUR_E5819, { name, code, path: JSON.stringify(path) })
       }
       if (signature(segments) !== signature(own)) {
         const names = paramsOf(own).map((param) => param.name)
-        throw new DiagnosticError(
-          "HAMUR_E5820",
-          diagnostic("HAMUR_E5820", {
-            name,
-            code,
-            path: JSON.stringify(path),
-            record: record.path,
-            names: names.length ? names.join(", ") : "none",
-          }),
-        )
+        throw new DiagnosticError(HAMUR_E5820, {
+          name,
+          code,
+          path: JSON.stringify(path),
+          record: record.path,
+          names: names.length ? names.join(", ") : "none",
+        })
       }
     }
   }
@@ -196,16 +197,13 @@ export function localizeRoutes(routes: RouteRecord[], options: ResolvedI18nOptio
     const related =
       other && (other.ancestors.includes(entry.record.name) || entry.ancestors.includes(other.record.name))
     if (other && !related && entry.record.name.includes(SEPARATOR)) {
-      throw new DiagnosticError(
-        "HAMUR_E5821",
-        diagnostic("HAMUR_E5821", {
-          path: entry.record.path,
-          name: entry.record.name,
-          otherPath: other.record.path,
-          otherName: other.record.name,
-          shown: shown(other.record.file),
-        }),
-      )
+      throw new DiagnosticError(HAMUR_E5821, {
+        path: entry.record.path,
+        name: entry.record.name,
+        otherPath: other.record.path,
+        otherName: other.record.name,
+        shown: shown(other.record.file),
+      })
     }
     if (!other) seen.set(shape, entry)
   }
@@ -285,5 +283,5 @@ export function setupRoutes(options: ResolvedI18nOptions, hamur: HamurContext): 
     typeof prerender.routes === "function" ||
     (prerender.routes ?? []).includes("/")
   if ((options.strategy === "prefix_except_default" || options.strategy === "prefix_and_default") && prerendered)
-    useLogger("hamur").warn(diagnostic("HAMUR_W5832", diagnostic("HAMUR_W5832", {})))
+    useLogger("hamur").warn(diagnostic(HAMUR_W5832, {}))
 }

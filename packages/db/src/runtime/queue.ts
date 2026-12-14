@@ -1,5 +1,6 @@
 import { DiagnosticError } from "hamur/server/internal"
 import type { Database, Dialect, Transaction } from "../types.ts"
+import { HAMUR_E5526 } from "../diagnostics/HAMUR_E5526.ts"
 
 /** `tasks.queue: { driver: "db" }` with its defaults filled. */
 export interface QueueOptions {
@@ -108,7 +109,7 @@ export function createQueueTable(
 ): QueueTable {
   const { table, maxAttempts } = options
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(table))
-    throw new DiagnosticError("HAMUR_E5526", `Invalid queue table name ${JSON.stringify(table)}`)
+    throw new DiagnosticError(HAMUR_E5526, { text: `Invalid queue table name ${JSON.stringify(table)}` })
   let ready: Promise<Database> | undefined
 
   const quote = (dialect: Dialect, name: string) => (dialect === "mysql" ? `\`${name}\`` : `"${name}"`)

@@ -5,6 +5,9 @@ import { ensureBlob, type BlobSize } from "../server/ensure.ts"
 import type { BlobDriver, BlobObject, BlobUploadedPart } from "../types.ts"
 import { invalidUpload, uploadNotFound } from "./driver.ts"
 import { checkContentType, checkMetadata, checkPathname, withRandomSuffix } from "./store.ts"
+import { HAMUR_E5207 } from "../diagnostics/HAMUR_E5207.ts"
+import { HAMUR_E5210 } from "../diagnostics/HAMUR_E5210.ts"
+import { HAMUR_E5211 } from "../diagnostics/HAMUR_E5211.ts"
 
 export interface MultipartUploadOptions {
   /** The step, the `:action` param of the route: `create`, `upload`, `complete` or `abort`. */
@@ -153,7 +156,7 @@ const warned = new Set<string>()
 
 function uploadSecret(event: HamurEvent, option: MultipartUploadOptions["secret"]): string {
   if (typeof option !== "string" && !isEnvRef(option))
-    throw new DiagnosticError("HAMUR_E5207", 'handleMultipartUpload secret must be a string or env("NAME")')
+    throw new DiagnosticError(HAMUR_E5207, { text: 'handleMultipartUpload secret must be a string or env("NAME")' })
   const key = typeof option === "string" ? "secret" : `env ${JSON.stringify(option["~env"])}`
   let value: string | undefined
   try {
@@ -179,17 +182,15 @@ export function createMultipartUpload(
   return async function handleMultipartUpload(event, options) {
     const { action, direct = false, expiresIn = 900 } = options
     if (!direct && preset !== null && BODY_LIMITS[preset]) {
-      throw new DiagnosticError(
-        "HAMUR_E5210",
-        `handleMultipartUpload on the ${preset} preset needs direct: true: a part of at least 5 MiB ${BODY_LIMITS[preset]}`,
-      )
+      throw new DiagnosticError(HAMUR_E5210, {
+        text: `handleMultipartUpload on the ${preset} preset needs direct: true: a part of at least 5 MiB ${BODY_LIMITS[preset]}`,
+      })
     }
     const backend = await driver()
     if (direct && backend.name !== "s3")
-      throw new DiagnosticError(
-        "HAMUR_E5211",
-        `handleMultipartUpload direct: true needs the s3 driver (blob.driver is "${backend.name}")`,
-      )
+      throw new DiagnosticError(HAMUR_E5211, {
+        text: `handleMultipartUpload direct: true needs the s3 driver (blob.driver is "${backend.name}")`,
+      })
 
     const method =
       action === "upload"

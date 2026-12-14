@@ -4,7 +4,7 @@ import { rawPath } from "../runtime/raw-path.ts"
 import { pageSource } from "../runtime/page-source.ts"
 import type { PageEntry, PageFields } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5374 } from "hamur/diagnostics/content/HAMUR_E5374"
+import { HAMUR_E5374 } from "../diagnostics/HAMUR_E5374.ts"
 
 /** What `useContentPage(N)` finds: the page fields of the collection's item type, `PageEntry` while typegen has written none. */
 export type ContentPage<N extends string> = Extract<CollectionItem<N>, PageFields>

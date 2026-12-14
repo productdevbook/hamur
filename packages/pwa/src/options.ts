@@ -1,5 +1,6 @@
 import type { PwaIcons, PwaOptions } from "./types.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6201 } from "./diagnostics/HAMUR_E6201.ts"
 
 export const DEFAULT_SIZES = [192, 512]
 const ICON_KEYS = ["source", "maskable", "sizes", "apple"]
@@ -15,7 +16,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E6201", message)
+  throw new DiagnosticError(HAMUR_E6201, { text: message })
 }
 
 function resolveIcons(value: unknown): ResolvedPwaOptions["icons"] {

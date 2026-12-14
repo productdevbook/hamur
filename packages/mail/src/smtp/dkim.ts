@@ -1,5 +1,5 @@
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E6715 } from "hamur/diagnostics/mail/HAMUR_E6715"
+import { HAMUR_E6715 } from "../diagnostics/HAMUR_E6715.ts"
 import { base64Lines } from "../mime.ts"
 import { messageText } from "./client.ts"
 

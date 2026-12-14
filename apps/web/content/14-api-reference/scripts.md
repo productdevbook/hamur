@@ -580,3 +580,7 @@ useScriptGoogleAnalytics({ id: "G-ABCDEF1234" }, { trigger: consent.for("analyti
 ```
 
 **html.** A page rendered in the browser runs the entry's setup; on a document's first load an html page does not run there, so the recorded script is started without the entry's setup and `use`. An entry that needs its setup on the first load of an html app goes in `scripts.registry`.
+
+## `@hamur/scripts/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

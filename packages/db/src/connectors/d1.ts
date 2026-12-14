@@ -1,7 +1,7 @@
 /// <reference path="../env.d.ts" />
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E5534 } from "hamur/diagnostics/db/HAMUR_E5534"
-import { HAMUR_E5535 } from "hamur/diagnostics/db/HAMUR_E5535"
+import { HAMUR_E5534 } from "../diagnostics/HAMUR_E5534.ts"
+import { HAMUR_E5535 } from "../diagnostics/HAMUR_E5535.ts"
 import { outsideWorker } from "hamur/server"
 import {
   insertId,
@@ -11,6 +11,9 @@ import {
   type ConnectorSession,
 } from "../runtime/connector.ts"
 import type { RunResult } from "../types.ts"
+import { HAMUR_E5527 } from "../diagnostics/HAMUR_E5527.ts"
+import { HAMUR_E5532 } from "../diagnostics/HAMUR_E5532.ts"
+import { HAMUR_E5533 } from "../diagnostics/HAMUR_E5533.ts"
 
 interface D1Result {
   results?: Record<string, unknown>[]
@@ -36,10 +39,9 @@ async function workersEnv(name: string, binding: string | undefined): Promise<Re
     return ((await import(specifier)) as { env: Record<string, unknown> }).env
   } catch {
     if (import.meta.dev) {
-      throw new DiagnosticError(
-        "HAMUR_E5532",
-        `db.connections.${name} uses d1, which hamur dev reaches only through the app's wrangler; set db.connections.${name}.dev to a bun-sqlite connection`,
-      )
+      throw new DiagnosticError(HAMUR_E5532, {
+        text: `db.connections.${name} uses d1, which hamur dev reaches only through the app's wrangler; set db.connections.${name}.dev to a bun-sqlite connection`,
+      })
     }
     return outsideWorker(`db.connections.${name} uses the d1 binding ${JSON.stringify(binding)}`)
   }
@@ -113,13 +115,12 @@ export default async function openD1(
   { name, binding }: ConnectorOptions,
   env: () => Promise<Record<string, unknown>> = () => workersEnv(name, binding),
 ): Promise<Connector> {
-  if (!binding) throw new DiagnosticError("HAMUR_E5527", "The d1 connector needs a binding")
+  if (!binding) throw new DiagnosticError(HAMUR_E5527, { text: "The d1 connector needs a binding" })
   const db = (await env())[binding] as D1Database | undefined
   if (!db || typeof db.prepare !== "function" || typeof db.batch !== "function") {
-    throw new DiagnosticError(
-      "HAMUR_E5533",
-      `The d1 connector found no D1 binding "${binding}" in env (db.connections.${name}.binding; declare it in d1_databases of the wrangler config)`,
-    )
+    throw new DiagnosticError(HAMUR_E5533, {
+      text: `The d1 connector found no D1 binding "${binding}" in env (db.connections.${name}.binding; declare it in d1_databases of the wrangler config)`,
+    })
   }
   const statement = (text: string, params: unknown[]) => {
     const prepared = db.prepare(text)

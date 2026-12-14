@@ -6,6 +6,8 @@ import { hostSource, parseDomain, pathSource } from "../domains.ts"
 import type { ImageBuildOptions, ImageFormat } from "../types.ts"
 import { providersUsed } from "./endpoint.ts"
 import { usedQualities } from "./qualities.ts"
+import { HAMUR_E6009 } from "../diagnostics/HAMUR_E6009.ts"
+import { HAMUR_W6024 } from "../diagnostics/HAMUR_W6024.ts"
 
 const MIME: Partial<Record<ImageFormat, string>> = { avif: "image/avif", webp: "image/webp" }
 const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|avif|svg)$/i
@@ -106,8 +108,7 @@ export async function setupPlatform(options: ImageBuildOptions, hamur: HamurCont
       [hamur.options.srcDir, ...hamur.options.layers.map((layer) => layer.srcDir)],
       hamur.options.rootDir,
     )
-    for (const file of used.dynamic)
-      useLogger("image").warn(diagnostic("HAMUR_W6024", diagnostic("HAMUR_W6024", { file })))
+    for (const file of used.dynamic) useLogger("image").warn(diagnostic(HAMUR_W6024, { file }))
     config.images = mergeImages(config.images, vercelImages(options, used.qualities))
   } else config.images = mergeImages(config.images, netlifyImages(options))
   hamur.hooks.hook("prerender:done", async () => {
@@ -117,10 +118,12 @@ export async function setupPlatform(options: ImageBuildOptions, hamur: HamurCont
       const path = `/${file.split(sep).map(encodeURIComponent).join("/")}`
       const found = ruleOf(path)
       if (found)
-        throw new DiagnosticError(
-          "HAMUR_E6009",
-          diagnostic("HAMUR_E6009", { pattern: JSON.stringify(found.pattern), key: found.key, path, service }),
-        )
+        throw new DiagnosticError(HAMUR_E6009, {
+          pattern: JSON.stringify(found.pattern),
+          key: found.key,
+          path,
+          service,
+        })
     }
   })
 }

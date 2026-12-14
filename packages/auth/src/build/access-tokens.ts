@@ -1,7 +1,10 @@
 import { resolve } from "node:path"
-import { DiagnosticError, addTemplate, diagnostic, hasModule, type HamurContext, type VirtualModule } from "hamur/kit"
+import { DiagnosticError, addTemplate, hasModule, type HamurContext, type VirtualModule } from "hamur/kit"
 import type { ResolvedAuthOptions } from "../types.ts"
 import { moduleEntry } from "./module-entry.ts"
+import { HAMUR_E5101 } from "../diagnostics/HAMUR_E5101.ts"
+import { HAMUR_E5108 } from "../diagnostics/HAMUR_E5108.ts"
+import { HAMUR_E5109 } from "../diagnostics/HAMUR_E5109.ts"
 
 const TABLE = {
   table: "access_tokens",
@@ -17,17 +20,16 @@ export function setupAccessTokens({ accessTokens }: ResolvedAuthOptions, hamur: 
   if (!accessTokens) return
   let cli: string
   hamur.hooks.hook("modules:done", () => {
-    if (!hasModule("@hamur/db")) throw new DiagnosticError("HAMUR_E5108", diagnostic("HAMUR_E5108", {}))
+    if (!hasModule("@hamur/db")) throw new DiagnosticError(HAMUR_E5108, {})
     cli = moduleEntry(hamur, "db", "@hamur/db/cli")
     const { rootDir } = hamur.options
     let user: string
     try {
       user = Bun.resolveSync(resolve(rootDir, accessTokens.user), rootDir)
     } catch {
-      throw new DiagnosticError(
-        "HAMUR_E5101",
-        `Cannot find auth.accessTokens.user ${JSON.stringify(accessTokens.user)}`,
-      )
+      throw new DiagnosticError(HAMUR_E5101, {
+        text: `Cannot find auth.accessTokens.user ${JSON.stringify(accessTokens.user)}`,
+      })
     }
     const db = moduleEntry(hamur, "db", "@hamur/db/server")
     contents = (module) => `export const accessTokens = {
@@ -39,6 +41,6 @@ export function setupAccessTokens({ accessTokens }: ResolvedAuthOptions, hamur: 
   hamur.hooks.hook("build:before", async () => {
     const { tableProblem } = (await import(cli)) as { tableProblem: TableProblem }
     const problem = await tableProblem(hamur, TABLE)
-    if (problem) throw new DiagnosticError("HAMUR_E5109", diagnostic("HAMUR_E5109", { problem }))
+    if (problem) throw new DiagnosticError(HAMUR_E5109, { problem })
   })
 }

@@ -2,6 +2,7 @@ import { isAppPath } from "./runtime/targets.ts"
 import { OAUTH_PROVIDERS, providerKeys } from "./server/oauth/providers/catalog.ts"
 import type { AuthLinkPurpose, ResolvedAuthOptions } from "./types.ts"
 import { DiagnosticError, isEnvRef } from "hamur/kit"
+import { HAMUR_E5101 } from "./diagnostics/HAMUR_E5101.ts"
 
 export const DEFAULT_MAX_AGE = 604_800
 
@@ -23,7 +24,7 @@ const TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
 const MIN_PASSWORD = 32
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E5101", message)
+  throw new DiagnosticError(HAMUR_E5101, { text: message })
 }
 
 function shown(value: unknown): string {

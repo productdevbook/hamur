@@ -13,6 +13,13 @@ import { dbStorage } from "../storage/define.ts"
 import type { DbStorageOptions } from "../storage/driver.ts"
 import { asBun, clientFile, clientLoaders, devConnections, LOADERS } from "./databases.ts"
 import type { DbSetup, ResolvedConnection } from "../types.ts"
+import { HAMUR_E5512 } from "../diagnostics/HAMUR_E5512.ts"
+import { HAMUR_E5513 } from "../diagnostics/HAMUR_E5513.ts"
+import { HAMUR_E5514 } from "../diagnostics/HAMUR_E5514.ts"
+import { HAMUR_E5515 } from "../diagnostics/HAMUR_E5515.ts"
+import { HAMUR_E5516 } from "../diagnostics/HAMUR_E5516.ts"
+import { HAMUR_E5517 } from "../diagnostics/HAMUR_E5517.ts"
+import { HAMUR_W5520 } from "../diagnostics/HAMUR_W5520.ts"
 
 const SERVER = "@hamur/db/server"
 const PRERENDER_CONNECTIONS = "__HAMUR_DB_PRERENDER__"
@@ -55,24 +62,18 @@ async function declaredD1Bindings(rootDir: string, env: string | undefined): Pro
     try {
       parsed = Bun.JSONC.parse(await file.text())
     } catch (error) {
-      throw new DiagnosticError(
-        "HAMUR_E5512",
-        diagnostic("HAMUR_E5512", { name, error: error instanceof Error ? error.message : String(error) }),
-      )
+      throw new DiagnosticError(HAMUR_E5512, { name, error: error instanceof Error ? error.message : String(error) })
     }
-    if (!isObject(parsed)) throw new DiagnosticError("HAMUR_E5513", diagnostic("HAMUR_E5513", { name }))
+    if (!isObject(parsed)) throw new DiagnosticError(HAMUR_E5513, { name })
     config = parsed
     break
   }
   const envs = isObject(config.env) ? config.env : {}
   if (env !== undefined && !(Object.hasOwn(envs, env) && isObject(envs[env]))) {
-    throw new DiagnosticError(
-      "HAMUR_E5514",
-      diagnostic("HAMUR_E5514", {
-        env: JSON.stringify(env),
-        envs: Object.keys(envs).sort().join(", ") || "none",
-      }),
-    )
+    throw new DiagnosticError(HAMUR_E5514, {
+      env: JSON.stringify(env),
+      envs: Object.keys(envs).sort().join(", ") || "none",
+    })
   }
   const chosen = env !== undefined ? { ...config, ...(envs[env] as Record<string, unknown>) } : config
   const databases = Array.isArray(chosen.d1_databases) ? chosen.d1_databases : []
@@ -132,7 +133,7 @@ export const setupConnections: DbSetup = (options, hamur) => {
         ? [`Cannot find database client ${JSON.stringify(client)} for ${at}`]
         : [],
     )
-  if (missing.length) throw new DiagnosticError("HAMUR_E5515", missing.join("\n"))
+  if (missing.length) throw new DiagnosticError(HAMUR_E5515, { text: missing.join("\n") })
   const clients = Object.fromEntries(
     Object.entries(served).flatMap(([name, { client }]) =>
       client === undefined ? [] : [[name, clientFile(rootDir, client)!]],
@@ -141,7 +142,7 @@ export const setupConnections: DbSetup = (options, hamur) => {
 
   for (const [name, connection] of Object.entries(connections)) {
     if (typeof connection.url === "string" && hasPassword(connection.url))
-      useLogger("hamur").warn(diagnostic("HAMUR_W5520", diagnostic("HAMUR_W5520", { name })))
+      useLogger("hamur").warn(diagnostic(HAMUR_W5520, { name }))
   }
 
   const protection = hamur.options.build.importProtection
@@ -175,7 +176,7 @@ export const setupConnections: DbSetup = (options, hamur) => {
       )
     }
   }
-  if (unknown.length) throw new DiagnosticError("HAMUR_E5516", unknown.join("\n"))
+  if (unknown.length) throw new DiagnosticError(HAMUR_E5516, { text: unknown.join("\n") })
 
   // The prerender runs the built server in this process; its dev connections are handed over here so the bundle holds neither them nor their connectors.
   if (!dev) {
@@ -221,6 +222,6 @@ export const setupConnections: DbSetup = (options, hamur) => {
         }
       }
     }
-    if (problems.length) throw new DiagnosticError("HAMUR_E5517", problems.join("\n"))
+    if (problems.length) throw new DiagnosticError(HAMUR_E5517, { text: problems.join("\n") })
   })
 }

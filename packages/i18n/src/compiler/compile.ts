@@ -1,6 +1,8 @@
 import { compileMf2Catalog } from "./mf2.ts"
 import { MessageSyntaxError, parseMessage, type MessageNode } from "./parse.ts"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E5807 } from "../diagnostics/HAMUR_E5807.ts"
+import { HAMUR_E5808 } from "../diagnostics/HAMUR_E5808.ts"
 
 export type ArgKind = "text" | "number" | "date" | "select"
 
@@ -74,7 +76,7 @@ export function compileCatalog(
       nodes = parseMessage(source)
     } catch (error) {
       if (error instanceof MessageSyntaxError)
-        throw new DiagnosticError("HAMUR_E5807", error.message, { at: where(key) })
+        throw new DiagnosticError(HAMUR_E5807, { text: error.message }, { at: where(key) })
       throw error
     }
     const kinds: Record<string, ArgKind> = {}
@@ -82,9 +84,13 @@ export function compileCatalog(
       const known = kinds[name]
       if (known === undefined || known === "text") kinds[name] = kind
       else if (kind !== "text" && known !== kind)
-        throw new DiagnosticError("HAMUR_E5808", diagnostic("HAMUR_E5808", { name: q(name), known, kind }), {
-          at: where(key),
-        })
+        throw new DiagnosticError(
+          HAMUR_E5808,
+          { name: q(name), known, kind },
+          {
+            at: where(key),
+          },
+        )
     }
     const ref = (name: string) => {
       helpers.g = true

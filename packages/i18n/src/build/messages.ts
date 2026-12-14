@@ -9,6 +9,13 @@ import type { I18nSetup, ResolvedI18nOptions } from "../types.ts"
 import { routeTableOf } from "./routes.ts"
 import { keepMatcher, readClientInputs } from "./drop.ts"
 import { islandPages, planIslands, planSplit, type SplitKeys, type SplitPlan } from "./split.ts"
+import { HAMUR_E5809 } from "../diagnostics/HAMUR_E5809.ts"
+import { HAMUR_E5810 } from "../diagnostics/HAMUR_E5810.ts"
+import { HAMUR_E5811 } from "../diagnostics/HAMUR_E5811.ts"
+import { HAMUR_E5812 } from "../diagnostics/HAMUR_E5812.ts"
+import { HAMUR_E5813 } from "../diagnostics/HAMUR_E5813.ts"
+import { HAMUR_E5835 } from "../diagnostics/HAMUR_E5835.ts"
+import { HAMUR_W5831 } from "../diagnostics/HAMUR_W5831.ts"
 
 export interface LocaleFiles {
   /** Locale code to its files, the highest priority first. */
@@ -72,22 +79,29 @@ export function flattenMessages(value: unknown, file: string): Record<string, st
     for (const [name, child] of Object.entries(node)) {
       const key = prefix + name
       if (name === "")
-        throw new DiagnosticError("HAMUR_E5809", diagnostic("HAMUR_E5809", { key: JSON.stringify(key) }), {
-          at: file,
-        })
+        throw new DiagnosticError(
+          HAMUR_E5809,
+          { key: JSON.stringify(key) },
+          {
+            at: file,
+          },
+        )
       if (name.includes("."))
-        throw new DiagnosticError("HAMUR_E5835", diagnostic("HAMUR_E5835", { key: JSON.stringify(key) }), {
-          at: file,
-        })
+        throw new DiagnosticError(
+          HAMUR_E5835,
+          { key: JSON.stringify(key) },
+          {
+            at: file,
+          },
+        )
       if (typeof child === "string") out[key] = child
       else if (child !== null && typeof child === "object" && !Array.isArray(child))
         walk(child as Record<string, unknown>, `${key}.`)
-      else
-        throw new DiagnosticError("HAMUR_E5810", diagnostic("HAMUR_E5810", { key: JSON.stringify(key) }), { at: file })
+      else throw new DiagnosticError(HAMUR_E5810, { key: JSON.stringify(key) }, { at: file })
     }
   }
   if (value === null || typeof value !== "object" || Array.isArray(value))
-    throw new DiagnosticError("HAMUR_E5811", diagnostic("HAMUR_E5811", {}), { at: file })
+    throw new DiagnosticError(HAMUR_E5811, {}, { at: file })
   walk(value as Record<string, unknown>, "")
   return out
 }
@@ -112,15 +126,23 @@ export async function mergeLocaleFiles(files: string[], rootDir: string): Promis
     try {
       json = JSON.parse(text)
     } catch (error) {
-      throw new DiagnosticError("HAMUR_E5812", diagnostic("HAMUR_E5812", { as: (error as Error).message }), {
-        at: file,
-      })
+      throw new DiagnosticError(
+        HAMUR_E5812,
+        { as: (error as Error).message },
+        {
+          at: file,
+        },
+      )
     }
     const twice = duplicateKey(text)
     if (twice)
-      throw new DiagnosticError("HAMUR_E5813", diagnostic("HAMUR_E5813", { twice: JSON.stringify(twice) }), {
-        at: file,
-      })
+      throw new DiagnosticError(
+        HAMUR_E5813,
+        { twice: JSON.stringify(twice) },
+        {
+          at: file,
+        },
+      )
     for (const [key, message] of Object.entries(flattenMessages(json, file))) {
       if (Object.hasOwn(messages, key)) continue
       messages[key] = message
@@ -159,7 +181,7 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
   const warn = (text: string) => {
     if (warned.has(text)) return
     warned.add(text)
-    log.warn(diagnostic("HAMUR_W5831", diagnostic("HAMUR_W5831", { text })))
+    log.warn(diagnostic(HAMUR_W5831, { text }))
   }
   const { byCode, ignored } = await scanLocaleFiles(
     [rootDir, ...layers.map((layer) => layer.rootDir)],

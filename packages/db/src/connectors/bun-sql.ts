@@ -9,6 +9,7 @@ import {
   type TransactionSession,
 } from "../runtime/connector.ts"
 import type { Dialect } from "../types.ts"
+import { HAMUR_E5531 } from "../diagnostics/HAMUR_E5531.ts"
 
 const ADAPTER: Record<string, Dialect> = { postgres: "postgres", mysql: "mysql", mariadb: "mysql", sqlite: "sqlite" }
 
@@ -18,10 +19,9 @@ export default async function openBunSql({ name, dialect, url }: ConnectorOption
   const adapter = String(sql.options.adapter ?? "postgres")
   if (ADAPTER[adapter] !== dialect) {
     await sql.close()
-    throw new DiagnosticError(
-      "HAMUR_E5531",
-      `db.connections.${name} is dialect ${dialect} but its url is ${adapter}:; set db.connections.${name}.dialect`,
-    )
+    throw new DiagnosticError(HAMUR_E5531, {
+      text: `db.connections.${name} is dialect ${dialect} but its url is ${adapter}:; set db.connections.${name}.dialect`,
+    })
   }
   const sessionOf = (client: SQL): ConnectorSession => {
     const bind = (params: unknown[]) =>

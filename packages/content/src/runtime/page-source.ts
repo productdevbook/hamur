@@ -1,7 +1,7 @@
 import type { CollectionQueryBuilder } from "./query.ts"
 import type { PageEntry } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5382 } from "hamur/diagnostics/content/HAMUR_E5382"
+import { HAMUR_E5382 } from "../diagnostics/HAMUR_E5382.ts"
 
 export interface PageSource {
   /** `queryCollection`, handed over so the adapters import no `#hamur/content/*` module an app without the content module lacks. */

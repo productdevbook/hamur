@@ -16,7 +16,7 @@ import { specOf, type TriggerSpec } from "./triggers.ts"
 import { checkWarmup } from "./warmup.ts"
 import { checkTrigger, createInstance, resolveScript, type ResolvedScript, type ScriptInstance } from "./script.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6322 } from "hamur/diagnostics/scripts/HAMUR_E6322"
+import { HAMUR_E6322 } from "../diagnostics/HAMUR_E6322.ts"
 
 const registries = new WeakMap<AppContext, Map<string, ScriptInstance<any>>>()
 

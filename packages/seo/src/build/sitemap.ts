@@ -4,6 +4,8 @@ import { clean, sitemapPaths } from "../sitemap/paths.ts"
 import { resolveSitemap, type ResolvedSitemap } from "../sitemap/options.ts"
 import { slashForm } from "hamur/server/internal"
 import { yieldToApp } from "./own.ts"
+import { HAMUR_E6408 } from "../diagnostics/HAMUR_E6408.ts"
+import { HAMUR_W6411 } from "../diagnostics/HAMUR_W6411.ts"
 
 const PATH = "/sitemap.xml"
 export const PART_ROUTE = "/sitemap-:n.xml"
@@ -39,7 +41,7 @@ export function setupSitemap(served: ResolvedSitemap | undefined, hamur: HamurCo
   }
   const { baseURL } = hamur.options.app
   if (served && hamur.options.site.url === undefined && !process.env.HAMUR_SITE_URL)
-    useLogger("seo").warn(diagnostic("HAMUR_W6411", diagnostic("HAMUR_W6411", { path: PATH })))
+    useLogger("seo").warn(diagnostic(HAMUR_W6411, { path: PATH }))
 
   hamur.hooks.hook("server:extend", (records) => {
     if (!own.served()) return
@@ -47,7 +49,7 @@ export function setupSitemap(served: ResolvedSitemap | undefined, hamur: HamurCo
       if (
         !records.some((record) => record.path === source && (record.method === undefined || record.method === "GET"))
       ) {
-        throw new DiagnosticError("HAMUR_E6408", diagnostic("HAMUR_E6408", { index, source: JSON.stringify(source) }))
+        throw new DiagnosticError(HAMUR_E6408, { index, source: JSON.stringify(source) })
       }
     })
   })

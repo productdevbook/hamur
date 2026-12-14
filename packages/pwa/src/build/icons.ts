@@ -1,6 +1,10 @@
 import { readFile, stat } from "node:fs/promises"
 import { readImageMeta } from "hamur/kit"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6202 } from "../diagnostics/HAMUR_E6202.ts"
+import { HAMUR_E6203 } from "../diagnostics/HAMUR_E6203.ts"
+import { HAMUR_E6204 } from "../diagnostics/HAMUR_E6204.ts"
+import { HAMUR_E6205 } from "../diagnostics/HAMUR_E6205.ts"
 
 export const APPLE_SIZE = 180
 
@@ -21,7 +25,7 @@ export async function readSource(
     if (!(await stat(file)).isFile()) throw new Error("not a file")
     bytes = new Uint8Array(await readFile(file))
   } catch {
-    throw new DiagnosticError("HAMUR_E6202", diagnostic("HAMUR_E6202", { at }))
+    throw new DiagnosticError(HAMUR_E6202, { at })
   }
   let size: { width: number; height: number } | undefined
   for (const format of FORMATS) {
@@ -30,14 +34,10 @@ export async function readSource(
       break
     } catch {}
   }
-  if (!size) throw new DiagnosticError("HAMUR_E6203", diagnostic("HAMUR_E6203", { at }))
-  if (size.width !== size.height)
-    throw new DiagnosticError("HAMUR_E6204", diagnostic("HAMUR_E6204", { at, width: size.width, height: size.height }))
+  if (!size) throw new DiagnosticError(HAMUR_E6203, { at })
+  if (size.width !== size.height) throw new DiagnosticError(HAMUR_E6204, { at, width: size.width, height: size.height })
   if (size.width < largest)
-    throw new DiagnosticError(
-      "HAMUR_E6205",
-      diagnostic("HAMUR_E6205", { at, width: size.width, height: size.height, largest }),
-    )
+    throw new DiagnosticError(HAMUR_E6205, { at, width: size.width, height: size.height, largest })
   return bytes
 }
 

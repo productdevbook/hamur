@@ -11,7 +11,8 @@
     "./vue": "./src/vue/index.ts",
     "./preact": "./src/preact/index.ts",
     "./svelte": "./src/svelte/index.ts",
-    "./solid": "./src/solid/index.ts"
+    "./solid": "./src/solid/index.ts",
+    "./diagnostics": "./src/diagnostics.ts"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

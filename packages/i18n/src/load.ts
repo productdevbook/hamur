@@ -11,7 +11,7 @@ import {
   routeLoadOf,
 } from "./runtime/locale.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5837 } from "hamur/diagnostics/i18n/HAMUR_E5837"
+import { HAMUR_E5837 } from "./diagnostics/HAMUR_E5837.ts"
 
 /**
  * The translator of the locale a `load` renders in, on both sides. On the server `ctx.event.context.locale`, as

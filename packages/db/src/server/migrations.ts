@@ -1,6 +1,6 @@
 /// <reference path="../env.d.ts" />
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E5534 } from "hamur/diagnostics/db/HAMUR_E5534"
+import { HAMUR_E5534 } from "../diagnostics/HAMUR_E5534.ts"
 import { migrations } from "#hamur/db/migrations"
 import type { Logger } from "hamur/server"
 import { migrate } from "../runtime/migrate.ts"

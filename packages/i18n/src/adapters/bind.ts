@@ -11,7 +11,7 @@ import type {
   Translator,
 } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5836 } from "hamur/diagnostics/i18n/HAMUR_E5836"
+import { HAMUR_E5836 } from "../diagnostics/HAMUR_E5836.ts"
 
 export interface I18nRoute {
   path: string

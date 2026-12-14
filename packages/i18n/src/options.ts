@@ -1,5 +1,6 @@
 import type { HamurLocale, I18nOptions, LocaleInfo, LocaleInput, ResolvedI18nOptions } from "./types.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E5806 } from "./diagnostics/HAMUR_E5806.ts"
 
 export const CODE = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/
 const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/
@@ -12,7 +13,7 @@ export const catalogMissing = (catalog: unknown): string =>
 export const BASE_URL_REMOVED = "i18n.baseUrl was removed: set site.url (HAMUR_SITE_URL at run time)"
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E5806", message)
+  throw new DiagnosticError(HAMUR_E5806, { text: message })
 }
 
 function resolveLocale(entry: string | LocaleInput, index: number): LocaleInfo {

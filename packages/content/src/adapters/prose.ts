@@ -4,7 +4,7 @@ import type { MdRoot } from "hamur/markdown"
 import { prose as files } from "#hamur/markdown-components"
 import type { PageFields } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5375 } from "hamur/diagnostics/content/HAMUR_E5375"
+import { HAMUR_E5375 } from "../diagnostics/HAMUR_E5375.ts"
 
 const pascal = (tag: string): string => `Prose${tag[0]!.toUpperCase()}${tag.slice(1)}`
 const INTERNAL = /^\/(?!\/)/

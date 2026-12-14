@@ -7,7 +7,7 @@ import type { OgTemplateContext } from "../template.ts"
 import { renderOgComponent } from "./component.ts"
 import type { OgRouteTemplate } from "./route.ts"
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E6117 } from "hamur/diagnostics/og-image/HAMUR_E6117"
+import { HAMUR_E6117 } from "../diagnostics/HAMUR_E6117.ts"
 
 /** A template of `#hamur/og-image/templates` as the route calls it; a component renders through the adapter for `request.page`. */
 export async function loadTemplate(

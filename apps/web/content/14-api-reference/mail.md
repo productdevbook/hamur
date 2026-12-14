@@ -209,3 +209,7 @@ The tab calls these functions with `ctx.rpc` (they run in `hamur dev` only):
 | `mail:render`    | `{ template, props? }` | `{ html, text }`; nothing is sent. An unknown template rejects `No mail template "<name>"`, props that are not an object `props must be a JSON object` |
 
 The server side of `mail:render` is the route `POST <app.baseURL>_hamur/devtools/api/mail/render` that the module's door adds in `hamur dev` only, behind the devtools' dev data route rule, since templates render in the SSR process. The devtools socket carries the event `devtools:mail` with `{ messages }`, the same list as `mail:list`, each time the outbox directory changes.
+
+## `@hamur/mail/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

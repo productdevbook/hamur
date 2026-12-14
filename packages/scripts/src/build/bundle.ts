@@ -1,8 +1,10 @@
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
-import { DiagnosticError, addWatchFile, diagnostic, emitFile, useLogger, type HamurContext } from "hamur/kit"
+import { DiagnosticError, addWatchFile, emitFile, useLogger, type HamurContext } from "hamur/kit"
 import { bundleURLs, configuredScripts, type ResolvedScriptsOptions } from "../options.ts"
 import type { BundledScript, ScriptRegistryEntry } from "../types.ts"
+import { HAMUR_E6305 } from "../diagnostics/HAMUR_E6305.ts"
+import { HAMUR_E6306 } from "../diagnostics/HAMUR_E6306.ts"
 
 export type Fetch = (input: string, init: RequestInit) => Promise<Response>
 
@@ -212,19 +214,13 @@ export async function bundleScripts(
     const result = results[index]!
     if (result instanceof DownloadError) {
       if (!options.fallback)
-        throw new DiagnosticError(
-          "HAMUR_E6305",
-          diagnostic("HAMUR_E6305", { url: JSON.stringify(url), result: result.message }),
-        )
+        throw new DiagnosticError(HAMUR_E6305, { url: JSON.stringify(url), result: result.message })
       options.warn(`could not bundle ${url}: ${result.message}; the remote URL is used`)
       continue
     }
     for (const pin of options.pins?.[url] ?? []) {
       if (!matchesIntegrity(pin, result.bytes))
-        throw new DiagnosticError(
-          "HAMUR_E6306",
-          diagnostic("HAMUR_E6306", { url: JSON.stringify(url), pin: JSON.stringify(pin) }),
-        )
+        throw new DiagnosticError(HAMUR_E6306, { url: JSON.stringify(url), pin: JSON.stringify(pin) })
     }
     files.push(result.file)
     const rewrite = options.rewrites?.[url]

@@ -1,5 +1,7 @@
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E5383 } from "hamur/diagnostics/content/HAMUR_E5383"
+import { HAMUR_E5380 } from "../diagnostics/HAMUR_E5380.ts"
+import { HAMUR_E5381 } from "../diagnostics/HAMUR_E5381.ts"
+import { HAMUR_E5383 } from "../diagnostics/HAMUR_E5383.ts"
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value)
@@ -24,7 +26,7 @@ export function parseRefreshBody(text: string): { collections?: string[] } {
   return collections === undefined ? {} : { collections: collections as string[] }
 }
 
-const REFUSALS = new Set<string>(["HAMUR_E5380", "HAMUR_E5381", "HAMUR_E5383"])
+const REFUSALS = new Set<string>([HAMUR_E5380.code, HAMUR_E5381.code, HAMUR_E5383.code])
 
 /** A refresh the client asked wrongly: the route answers it with 400. */
 export const isRefreshRefusal = (error: unknown): boolean =>

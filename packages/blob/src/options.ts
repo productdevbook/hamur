@@ -1,6 +1,7 @@
 import type { ResolvedBlobDriver, Secret } from "./types.ts"
 import { DiagnosticError, isEnvRef } from "hamur/kit"
 import { DRIVER_NAMES, DRIVERS, S3_SECRETS, type BlobDriverName } from "./table.ts"
+import { HAMUR_E5201 } from "./diagnostics/HAMUR_E5201.ts"
 
 export { DRIVERS }
 
@@ -20,7 +21,7 @@ export interface ResolvedBlobOptions {
 }
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E5201", message)
+  throw new DiagnosticError(HAMUR_E5201, { text: message })
 }
 
 function shown(value: unknown): string {

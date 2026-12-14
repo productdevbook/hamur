@@ -1,5 +1,6 @@
 import type { LlmsConfig } from "../types.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6404 } from "../diagnostics/HAMUR_E6404.ts"
 
 export interface ResolvedLlms {
   title?: string
@@ -12,7 +13,7 @@ const KEYS = ["title", "description", "exclude"]
 const show = (value: unknown): string => JSON.stringify(value) ?? String(value)
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E6404", message)
+  throw new DiagnosticError(HAMUR_E6404, { text: message })
 }
 
 /** `seo.llms`, off by default; `undefined` when it is off. */

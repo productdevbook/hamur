@@ -5,7 +5,6 @@ import {
   addTemplate,
   addTypeTemplate,
   createResolver,
-  diagnostic,
   DiagnosticError,
   hasModule,
   useInstalledModules,
@@ -15,6 +14,7 @@ import type { ResolvedNotificationsOptions } from "../options.ts"
 import { COLUMNS } from "../table.ts"
 import type { NotificationChannel } from "../types.ts"
 import { notificationTypes, readNotifications, scanNotifications, type NotificationRecord } from "./scan.ts"
+import { HAMUR_E6809 } from "../diagnostics/HAMUR_E6809.ts"
 
 const SERVER = "@hamur/notifications/server"
 /** The presets that publish; `hamur dev` runs on Bun whatever the preset. */
@@ -66,7 +66,7 @@ export function setupNotifications(options: ResolvedNotificationsOptions, hamur:
     const { tableProblem } = (await import(Bun.resolveSync("@hamur/db/cli", dbDir))) as { tableProblem: TableProblem }
     if (await tableProblem(hamur, { connection, table, columns: [] })) read({ ...support, db: false })
     const problem = await tableProblem(hamur, { connection, table, columns: COLUMNS })
-    if (problem) throw new DiagnosticError("HAMUR_E6809", diagnostic("HAMUR_E6809", { problem }))
+    if (problem) throw new DiagnosticError(HAMUR_E6809, { problem })
   })
   hamur.hooks.hook("dev:change", (change) => {
     if (serverDirs.some((dir) => !relative(join(dir, "notifications"), change.file).startsWith("..")))

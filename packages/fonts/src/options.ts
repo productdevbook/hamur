@@ -2,6 +2,7 @@ import { isAbsolute, resolve } from "node:path"
 import { SYSTEM_METRICS } from "./build/fallbacks.ts"
 import type { FontDefaults, FontDisplay, FontFormat, FontProvider, FontStyle, FontWeight } from "./types.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E5701 } from "./diagnostics/HAMUR_E5701.ts"
 
 export const BUILT_IN_PROVIDERS = ["local", "npm", "google", "bunny", "fontshare", "fontsource", "googleicons", "adobe"]
 export const FALLBACK_SYSTEM_FONTS = Object.keys(SYSTEM_METRICS)
@@ -96,7 +97,7 @@ const shown = (value: unknown): string =>
 const list = (values: readonly string[]): string => values.join(", ")
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E5701", message)
+  throw new DiagnosticError(HAMUR_E5701, { text: message })
 }
 
 /** A path of the config: a `package.json` `imports` key, an absolute path or a path from the app root. */

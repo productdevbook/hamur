@@ -18,6 +18,8 @@ import { publicUrlsKept } from "./public-url.ts"
 import { setupProviders } from "./providers.ts"
 import type { FontFaceData, FontProvider } from "../types.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E5703 } from "../diagnostics/HAMUR_E5703.ts"
+import { HAMUR_W5704 } from "../diagnostics/HAMUR_W5704.ts"
 
 /** The `fonts:css` transform, which writes the `@font-face` rules of the families a stylesheet names. */
 export function setupScan(
@@ -30,8 +32,8 @@ export function setupScan(
   const { srcDir, publicDir, layers, app } = hamur.options
   const roots = [{ srcDir, publicDir }, ...layers]
   const report = (message: string) => {
-    if (options.throwOnError) throw new DiagnosticError("HAMUR_E5703", message)
-    log.warn(diagnostic("HAMUR_W5704", message.replace(/^\[fonts\] /, "")))
+    if (options.throwOnError) throw new DiagnosticError(HAMUR_E5703, { text: message })
+    log.warn(diagnostic(HAMUR_W5704, { text: message.replace(/^\[fonts\] /, "") }))
   }
   const fontsDir = fontsDirOf(options.cache, hamur)
   const files = createFontFiles(join(fontsDir, "files"), report, options.cache)

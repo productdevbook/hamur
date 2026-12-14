@@ -1,5 +1,6 @@
 import type { LinkCheckerConfig, LinkRuleId } from "../types.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6401 } from "../diagnostics/HAMUR_E6401.ts"
 
 export type LinkLevel = "error" | "warning"
 
@@ -31,7 +32,7 @@ const FORMATS = ["json", "markdown", "html"]
 const show = (value: unknown): string => JSON.stringify(value) ?? String(value)
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E6401", message)
+  throw new DiagnosticError(HAMUR_E6401, { text: message })
 }
 
 /** `seo.linkChecker`, `true` when unset; `undefined` when it is `false`. */

@@ -1,6 +1,6 @@
 /// <reference path="../env.d.ts" />
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E6713 } from "hamur/diagnostics/mail/HAMUR_E6713"
+import { HAMUR_E6713 } from "../diagnostics/HAMUR_E6713.ts"
 import { baseURL, dev, reuse, siteUrl, transport, transports } from "#hamur/mail/config"
 import { useLogger, useSiteConfig, withSpan, type HamurEvent } from "hamur/server"
 import type { MailSender } from "../transport.ts"

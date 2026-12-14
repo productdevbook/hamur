@@ -1,5 +1,6 @@
 import type { Dialect, DbConfig, ResolvedConnection, ResolvedDbOptions, Secret } from "./types.ts"
 import { DiagnosticError, isEnvRef } from "hamur/kit"
+import { HAMUR_E5505 } from "./diagnostics/HAMUR_E5505.ts"
 
 /** Each connector and the presets it runs on (`static` runs the server only at build, on Bun). */
 export const CONNECTORS: Record<ResolvedConnection["connector"], { presets: string[] }> = {
@@ -17,7 +18,7 @@ const BINDING = /^[A-Za-z_$][A-Za-z0-9_$]*$/
 const KEYS = new Set(["migrate", "connections"])
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E5505", message)
+  throw new DiagnosticError(HAMUR_E5505, { text: message })
 }
 
 function shown(value: unknown): string {

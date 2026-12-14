@@ -2,6 +2,7 @@ import { DiagnosticError, isEnvRef } from "hamur/kit"
 import { asciiDomain, parseAddress } from "./address.ts"
 import { TRANSPORT_TABLE, TRANSPORTS, type MailTransportType, type TransportRow } from "./table.ts"
 import type { MailDkim, MailTransport, ParsedAddress } from "./types.ts"
+import { HAMUR_E6701 } from "./diagnostics/HAMUR_E6701.ts"
 
 export { TRANSPORTS }
 
@@ -22,7 +23,7 @@ export interface ResolvedMailOptions {
 }
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E6701", message)
+  throw new DiagnosticError(HAMUR_E6701, { text: message })
 }
 
 function shown(value: unknown): string {

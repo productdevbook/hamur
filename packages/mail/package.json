@@ -10,7 +10,8 @@
     ".": "./src/index.ts",
     "./server": "./src/server/index.ts",
     "./devtools": "./src/devtools.ts",
-    "./test": "./src/test.ts"
+    "./test": "./src/test.ts",
+    "./diagnostics": "./src/diagnostics.ts"
   },
   "peerDependencies": {
     "hamur": "workspace:*"

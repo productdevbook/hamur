@@ -7,6 +7,8 @@ import { htmlToText } from "../html.ts"
 import { writeMime } from "../mime.ts"
 import type { MailSender, OutgoingMail } from "../transport.ts"
 import type { MailMessage, MailResult, ParsedAddress, RenderedMail } from "../types.ts"
+import { HAMUR_E6711 } from "../diagnostics/HAMUR_E6711.ts"
+import { HAMUR_E6712 } from "../diagnostics/HAMUR_E6712.ts"
 
 /** Headers `sendMail` writes itself, each with the option that sets it where there is one. */
 const OWN_HEADERS: Record<string, string | undefined> = {
@@ -82,7 +84,8 @@ function shown(value: unknown): string {
 function addresses(field: "to" | "cc" | "bcc", value: unknown): ParsedAddress[] {
   return addressList(value).map((item, at) => {
     const parsed = parseAddress(item)
-    if (!parsed) throw new DiagnosticError("HAMUR_E6711", `sendMail ${field}[${at}] ${shown(item)} is not an address`)
+    if (!parsed)
+      throw new DiagnosticError(HAMUR_E6711, { text: `sendMail ${field}[${at}] ${shown(item)} is not an address` })
     return parsed
   })
 }
@@ -90,33 +93,31 @@ function addresses(field: "to" | "cc" | "bcc", value: unknown): ParsedAddress[] 
 function single(field: "from" | "replyTo", value: unknown): ParsedAddress | undefined {
   if (value === undefined) return undefined
   const parsed = parseAddress(value)
-  if (!parsed) throw new DiagnosticError("HAMUR_E6711", `sendMail ${field} ${shown(value)} is not an address`)
+  if (!parsed) throw new DiagnosticError(HAMUR_E6711, { text: `sendMail ${field} ${shown(value)} is not an address` })
   return parsed
 }
 
 function checkHeaders(headers: unknown): Record<string, string> {
   if (headers === undefined) return {}
   if (!isObject(headers))
-    throw new DiagnosticError("HAMUR_E6711", `sendMail headers must be an object (got ${shown(headers)})`)
+    throw new DiagnosticError(HAMUR_E6711, { text: `sendMail headers must be an object (got ${shown(headers)})` })
   const checked: Record<string, string> = {}
   for (const [name, value] of Object.entries(headers)) {
     if (!HEADER_NAME.test(name))
-      throw new DiagnosticError("HAMUR_E6711", `sendMail headers[${JSON.stringify(name)}] is not a header name`)
+      throw new DiagnosticError(HAMUR_E6711, { text: `sendMail headers[${JSON.stringify(name)}] is not a header name` })
     const lower = name.toLowerCase()
     if (Object.hasOwn(OWN_HEADERS, lower)) {
       const option = OWN_HEADERS[lower]
-      throw new DiagnosticError(
-        "HAMUR_E6711",
-        `sendMail headers cannot set ${JSON.stringify(lower)}; ${option ? `use the ${option} option` : "Hamur writes it"}`,
-      )
+      throw new DiagnosticError(HAMUR_E6711, {
+        text: `sendMail headers cannot set ${JSON.stringify(lower)}; ${option ? `use the ${option} option` : "Hamur writes it"}`,
+      })
     }
     if (typeof value !== "string")
-      throw new DiagnosticError(
-        "HAMUR_E6711",
-        `sendMail headers[${JSON.stringify(name)}] must be a string (got ${shown(value)})`,
-      )
+      throw new DiagnosticError(HAMUR_E6711, {
+        text: `sendMail headers[${JSON.stringify(name)}] must be a string (got ${shown(value)})`,
+      })
     if (CONTROL.test(value))
-      throw new DiagnosticError("HAMUR_E6711", `sendMail headers[${JSON.stringify(name)}] holds a line break`)
+      throw new DiagnosticError(HAMUR_E6711, { text: `sendMail headers[${JSON.stringify(name)}] holds a line break` })
     checked[name] = value
   }
   return checked
@@ -125,20 +126,24 @@ function checkHeaders(headers: unknown): Record<string, string> {
 function checkAttachments(value: unknown): Array<Record<string, unknown>> {
   if (value === undefined) return []
   if (!Array.isArray(value))
-    throw new DiagnosticError("HAMUR_E6711", `sendMail attachments must be an array (got ${shown(value)})`)
+    throw new DiagnosticError(HAMUR_E6711, { text: `sendMail attachments must be an array (got ${shown(value)})` })
   return value.map((attachment: unknown, at) => {
     const label = `sendMail attachments[${at}]`
     if (!isObject(attachment))
-      throw new DiagnosticError("HAMUR_E6711", `${label} must be an object (got ${shown(attachment)})`)
+      throw new DiagnosticError(HAMUR_E6711, { text: `${label} must be an object (got ${shown(attachment)})` })
     const { filename, content, contentType, cid } = attachment
     if (typeof filename !== "string" || filename === "")
-      throw new DiagnosticError("HAMUR_E6711", `${label}.filename must be a non-empty string (got ${shown(filename)})`)
+      throw new DiagnosticError(HAMUR_E6711, {
+        text: `${label}.filename must be a non-empty string (got ${shown(filename)})`,
+      })
     if (!(typeof content === "string" || content instanceof Uint8Array || content instanceof Blob))
-      throw new DiagnosticError("HAMUR_E6711", `${label}.content must be a Uint8Array, Blob or string`)
+      throw new DiagnosticError(HAMUR_E6711, { text: `${label}.content must be a Uint8Array, Blob or string` })
     if (contentType !== undefined && (typeof contentType !== "string" || !isContentType(contentType)))
-      throw new DiagnosticError("HAMUR_E6711", `${label}.contentType ${shown(contentType)} is not a content type`)
+      throw new DiagnosticError(HAMUR_E6711, {
+        text: `${label}.contentType ${shown(contentType)} is not a content type`,
+      })
     if (cid !== undefined && (typeof cid !== "string" || cid.length > MAX_PART_VALUE || !CONTENT_ID.test(cid)))
-      throw new DiagnosticError("HAMUR_E6711", `${label}.cid ${shown(cid)} is not a content id`)
+      throw new DiagnosticError(HAMUR_E6711, { text: `${label}.cid ${shown(cid)} is not a content id` })
     return attachment
   })
 }
@@ -149,20 +154,20 @@ function checkMessage(message: Record<string, unknown>) {
   const cc = addresses("cc", message.cc)
   const bcc = addresses("bcc", message.bcc)
   if (!to.length && !cc.length && !bcc.length)
-    throw new DiagnosticError("HAMUR_E6711", "sendMail needs to (got no address)")
+    throw new DiagnosticError(HAMUR_E6711, { text: "sendMail needs to (got no address)" })
   const from = single("from", message.from)
   const replyTo = single("replyTo", message.replyTo)
   const { subject } = message
   if (typeof subject !== "string")
-    throw new DiagnosticError("HAMUR_E6711", `sendMail subject must be a string (got ${shown(subject)})`)
-  if (CONTROL.test(subject)) throw new DiagnosticError("HAMUR_E6711", "sendMail subject holds a line break")
+    throw new DiagnosticError(HAMUR_E6711, { text: `sendMail subject must be a string (got ${shown(subject)})` })
+  if (CONTROL.test(subject)) throw new DiagnosticError(HAMUR_E6711, { text: "sendMail subject holds a line break" })
   for (const key of ["html", "text"] as const) {
     if (message[key] !== undefined && typeof message[key] !== "string")
-      throw new DiagnosticError("HAMUR_E6711", `sendMail ${key} must be a string (got ${shown(message[key])})`)
+      throw new DiagnosticError(HAMUR_E6711, { text: `sendMail ${key} must be a string (got ${shown(message[key])})` })
   }
   const tags = message.tags ?? []
   if (!Array.isArray(tags) || tags.some((tag) => typeof tag !== "string"))
-    throw new DiagnosticError("HAMUR_E6711", `sendMail tags must be an array of strings (got ${shown(tags)})`)
+    throw new DiagnosticError(HAMUR_E6711, { text: `sendMail tags must be an array of strings (got ${shown(tags)})` })
   return {
     to,
     cc,
@@ -241,19 +246,18 @@ export function createSendMail(deps: SendMailDeps) {
   ): Promise<MailResult> {
     const queued = options.queue ?? deps.queue
     if (!queued && options.delay !== undefined)
-      throw new DiagnosticError("HAMUR_E6711", "sendMail delay needs queue: true")
+      throw new DiagnosticError(HAMUR_E6711, { text: "sendMail delay needs queue: true" })
     const input: Record<string, unknown> = isObject(message) ? message : {}
     const hasTemplate = input.template !== undefined
     if (!hasTemplate && input.html === undefined)
-      throw new DiagnosticError("HAMUR_E6711", "sendMail needs template or html (got neither)")
+      throw new DiagnosticError(HAMUR_E6711, { text: "sendMail needs template or html (got neither)" })
     if (hasTemplate && input.html !== undefined)
-      throw new DiagnosticError("HAMUR_E6711", "sendMail takes template or html, not both")
+      throw new DiagnosticError(HAMUR_E6711, { text: "sendMail takes template or html, not both" })
     checkMessage(input)
     if (hasTemplate && !deps.templates.includes(input.template as string))
-      throw new DiagnosticError(
-        "HAMUR_E6712",
-        `No mail template ${JSON.stringify(input.template)} (templates: ${[...deps.templates].sort().join(", ")})`,
-      )
+      throw new DiagnosticError(HAMUR_E6712, {
+        text: `No mail template ${JSON.stringify(input.template)} (templates: ${[...deps.templates].sort().join(", ")})`,
+      })
 
     const event = deps.event()
     const ready: MailMessage = {
@@ -274,7 +278,7 @@ export function createSendMail(deps: SendMailDeps) {
 
     const checked = checkMessage(ready as unknown as Record<string, unknown>)
     if (typeof ready.html !== "string")
-      throw new DiagnosticError("HAMUR_E6711", `sendMail html must be a string (got ${shown(ready.html)})`)
+      throw new DiagnosticError(HAMUR_E6711, { text: `sendMail html must be a string (got ${shown(ready.html)})` })
     const attachments = await Promise.all(
       checked.attachments.map(async (attachment) => ({
         filename: attachment.filename as string,

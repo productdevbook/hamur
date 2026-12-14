@@ -365,3 +365,7 @@ What a custom render of `Img` receives, exported from `@hamur/image/react`, `/pr
 ### `ImgProps`
 
 The props type of `Img` in `@hamur/image/react`, `/preact`, `/solid` and `/html`: `ImgOptions` (`src`, `alt`, `width`, `height`, `sizes`, `densities`, `format`, `quality`, `fit`, `modifiers`, `provider`, `preset`, `loading`, `preload`, `placeholder`, `placeholderClass`), the library's priority prop (`fetchPriority` in React, `fetchpriority` elsewhere), the custom render (`children` in React, Preact and Solid, `custom` in html), `ref` (React, Preact) and the attributes of its `<img>` element (`[attribute: string]: unknown` in html). The Vue component declares the same props; the Svelte component takes them from `HTMLImgAttributes`.
+
+## `@hamur/image/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

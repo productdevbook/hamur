@@ -3,6 +3,7 @@ import { singleUse } from "#hamur/auth/single-use"
 import { createError, useStorage, type HamurEvent } from "hamur/server"
 import { sealFor, storageMountDriver, unsealFor, DiagnosticError } from "hamur/server/internal"
 import { singleUseProblem } from "../single-use.ts"
+import { HAMUR_E5110 } from "../diagnostics/HAMUR_E5110.ts"
 
 const DEFAULT_TTL = 900
 // the seal purpose is at most 128 characters, 17 of them "hamur-auth-token:"
@@ -30,10 +31,9 @@ const spent = () => createError({ status: 400, message: "Token expired or alread
 
 function sealPurpose(purpose: unknown, name: string): `hamur-auth-token:${string}` {
   if (typeof purpose !== "string" || !PURPOSE.test(purpose))
-    throw new DiagnosticError(
-      "HAMUR_E5110",
-      `${name} purpose must be 1 to 111 visible ASCII characters (got ${shown(purpose)})`,
-    )
+    throw new DiagnosticError(HAMUR_E5110, {
+      text: `${name} purpose must be 1 to 111 visible ASCII characters (got ${shown(purpose)})`,
+    })
   return `hamur-auth-token:${purpose}` as const
 }
 
@@ -64,10 +64,9 @@ export async function createAuthToken(event: HamurEvent, options: AuthTokenOptio
   const purpose = sealPurpose(options?.purpose, "createAuthToken")
   const ttl = options.ttl ?? DEFAULT_TTL
   if (!Number.isSafeInteger(ttl) || ttl <= 0)
-    throw new DiagnosticError(
-      "HAMUR_E5110",
-      `createAuthToken ttl must be a positive integer of seconds (got ${shown(ttl)})`,
-    )
+    throw new DiagnosticError(HAMUR_E5110, {
+      text: `createAuthToken ttl must be a positive integer of seconds (got ${shown(ttl)})`,
+    })
   const value: Sealed = { id: crypto.randomUUID(), ttl, data: options.data }
   return sealFor(value, { purpose, ttl })
 }

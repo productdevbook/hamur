@@ -26,6 +26,8 @@ import {
 import { holdsEmoji, type OgFontData } from "./fonts.ts"
 import type { OgImageOptions } from "./index.ts"
 import { resolveOptions, runtimeRasteriser, runtimeWarnings } from "./options.ts"
+import { HAMUR_E6107 } from "./diagnostics/HAMUR_E6107.ts"
+import { HAMUR_W6110 } from "./diagnostics/HAMUR_W6110.ts"
 
 export default defineModule<OgImageOptions>({
   meta: { name: "og-image", configKey: "ogImage" },
@@ -124,7 +126,7 @@ export default defineModule<OgImageOptions>({
       if (options.fonts.length > 0) hamur.hooks.hook("build:before", async () => void (await fontSource().base()))
       hamur.hooks.hook("build:before", () => {
         for (const warning of runtimeWarnings(options.runtime, preset))
-          useLogger("hamur").warn(diagnostic("HAMUR_W6110", warning.replace(/^\[og-image\] /, "")))
+          useLogger("hamur").warn(diagnostic(HAMUR_W6110, { text: warning.replace(/^\[og-image\] /, "") }))
       })
       const binding = rasteriser === "cloudflare" && options.runtime !== false ? options.runtime.cloudflare : undefined
       if (binding !== undefined) {
@@ -134,7 +136,7 @@ export default defineModule<OgImageOptions>({
             existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined,
             binding,
           )
-          if (problem) throw new DiagnosticError("HAMUR_E6107", problem)
+          if (problem) throw new DiagnosticError(HAMUR_E6107, { text: problem })
         })
       }
     }

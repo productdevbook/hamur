@@ -2,6 +2,7 @@ import { isAbsolute, resolve } from "node:path"
 import { NAME_PATTERN } from "./name.ts"
 import type { IconDefaults, IconOptions } from "./types.ts"
 import { DiagnosticError, isEnvRef } from "hamur/kit"
+import { HAMUR_E5901 } from "./diagnostics/HAMUR_E5901.ts"
 
 const OPTION_KEYS = [
   "provider",
@@ -65,7 +66,7 @@ const isPositiveInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value > 0
 
 function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E5901", message)
+  throw new DiagnosticError(HAMUR_E5901, { text: message })
 }
 
 function checkKeys(input: Record<string, unknown>, allowed: string[], at: string): void {

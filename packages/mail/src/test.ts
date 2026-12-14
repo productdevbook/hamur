@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path"
 import { useTestContext } from "hamur/test"
 import { useTestLoader } from "hamur/test/internal"
 import { byTime } from "./transports/outbox.ts"
+import { HAMUR_E6716 } from "./diagnostics/HAMUR_E6716.ts"
 
 /** One `.json` of the outbox. */
 export interface MailRecord {
@@ -35,8 +36,10 @@ async function outboxDir(options: SentMailOptions | undefined): Promise<string> 
     return join((await useTestLoader()).hamur.options.buildDir, "mail")
   } catch (error) {
     throw new DiagnosticError(
-      "HAMUR_E6716",
-      "@hamur/mail/test: no outbox to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
+      HAMUR_E6716,
+      {
+        text: "@hamur/mail/test: no outbox to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
+      },
       { cause: error },
     )
   }
