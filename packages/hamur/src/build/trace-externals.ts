@@ -8,7 +8,9 @@ interface PackageJson {
   name?: string
   version?: string
   dependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
   optionalDependencies?: Record<string, string>
+  peerDependencies?: Record<string, string>
   exports?: unknown
   files?: unknown
   main?: unknown
@@ -55,6 +57,46 @@ function findPackage(name: string, from: string): string | undefined {
     if (existsSync(join(candidate, "package.json"))) return candidate
     if (dirname(dir) === dir) return undefined
   }
+}
+
+const readManifest = async (dir: string): Promise<PackageJson | undefined> =>
+  JSON.parse(await readFile(join(dir, "package.json"), "utf8").catch(() => "null")) ?? undefined
+
+/**
+ * A package that is not reachable from `rootDir`, as a dependency of a dependency is not under an isolated install (Bun's `node_modules/.bun`, pnpm),
+ * is looked up from the real folder of the nearest package of the app's dependency graph that depends on it.
+ */
+async function findDependency(name: string, rootDir: string): Promise<string | undefined> {
+  const app = await readManifest(rootDir)
+  if (!app) return undefined
+  const queue = [
+    { dir: rootDir, names: Object.keys({ ...app.dependencies, ...app.devDependencies, ...app.optionalDependencies }) },
+  ]
+  const seen = new Set<string>()
+  for (const { dir, names } of queue) {
+    if (names.includes(name)) {
+      const found = findPackage(name, dir)
+      if (found) return found
+    }
+    for (const dependency of names) {
+      const found = findPackage(dependency, dir)
+      if (!found) continue
+      const real = await realpath(found)
+      if (seen.has(real)) continue
+      seen.add(real)
+      const manifest = await readManifest(real)
+      if (manifest)
+        queue.push({
+          dir: real,
+          names: Object.keys({
+            ...manifest.dependencies,
+            ...manifest.optionalDependencies,
+            ...manifest.peerDependencies,
+          }),
+        })
+    }
+  }
+  return undefined
 }
 
 function exportTargets(value: unknown, into: string[]): void {
@@ -131,7 +173,7 @@ async function place(
   parent: string | undefined,
   optional: boolean,
 ): Promise<{ dest: string; version: string } | undefined> {
-  const found = findPackage(name, from)
+  const found = findPackage(name, from) ?? (parent === undefined ? await findDependency(name, from) : undefined)
   if (!found) {
     if (!optional) buildLogger("hamur").warn(diagnostic("HAMUR_W1225", diagnostic("HAMUR_W1225", { name, from })))
     return undefined

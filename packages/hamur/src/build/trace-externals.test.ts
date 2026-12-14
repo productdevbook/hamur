@@ -221,6 +221,46 @@ describe("the trace", () => {
     }
   })
 
+  test("a dependency of a dependency under an isolated install is found from the package that depends on it, with its own dependencies", async () => {
+    const root = await mkdtemp(join(tmpdir(), "hamur-trace-"))
+    const write = (file: string, content: string) =>
+      mkdir(join(root, file, ".."), { recursive: true }).then(() => writeFile(join(root, file), content))
+    const store = (name: string, version: string) =>
+      `node_modules/.bun/${name.replace("/", "+")}@${version}/node_modules`
+    const link = async (target: string, path: string) => {
+      await mkdir(join(root, path, ".."), { recursive: true })
+      await symlink(join(root, target), join(root, path))
+    }
+    try {
+      await write("package.json", JSON.stringify({ name: "app", dependencies: { "@db/client": "1.0.0" } }))
+      await write(
+        `${store("@db/client", "1.0.0")}/@db/client/package.json`,
+        JSON.stringify({ name: "@db/client", version: "1.0.0", dependencies: { engine: "2.0.0" } }),
+      )
+      await write(
+        `${store("engine", "2.0.0")}/engine/package.json`,
+        JSON.stringify({ name: "engine", version: "2.0.0", optionalDependencies: { "engine-linux": "2.0.0" } }),
+      )
+      await write(`${store("engine", "2.0.0")}/engine/index.js`, "module.exports = 1")
+      await write(
+        `${store("engine-linux", "2.0.0")}/engine-linux/package.json`,
+        JSON.stringify({ name: "engine-linux", version: "2.0.0" }),
+      )
+      await link(`${store("@db/client", "1.0.0")}/@db/client`, "node_modules/@db/client")
+      await link(`${store("engine", "2.0.0")}/engine`, `${store("@db/client", "1.0.0")}/engine`)
+      await link(`${store("engine-linux", "2.0.0")}/engine-linux`, `${store("engine", "2.0.0")}/engine-linux`)
+      await traceExternals(root, join(root, "out"), ["engine"], [])
+      expect(existsSync(join(root, "out/node_modules/engine/index.js"))).toBe(true)
+      expect(existsSync(join(root, "out/node_modules/engine-linux/package.json"))).toBe(true)
+      expect(JSON.parse(await readFile(join(root, "out/package.json"), "utf8"))).toEqual({
+        type: "module",
+        dependencies: { engine: "2.0.0" },
+      })
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   test("a dependency in a different version is nested below the package that needs it, and scoped packages are copied", async () => {
     const root = await mkdtemp(join(tmpdir(), "hamur-trace-"))
     const write = (file: string, content: string) =>
