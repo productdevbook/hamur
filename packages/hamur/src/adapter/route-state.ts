@@ -1,6 +1,6 @@
 import type { ErrorPageProps, HamurError } from "../app/error.ts"
 import type { RenderMode, RouteState } from "./api.ts"
-import type { ResolvedRoute } from "./types.ts"
+import type { RenderEntry, ResolvedRoute } from "./types.ts"
 
 const base = new WeakMap<object, RenderMode>()
 
@@ -14,13 +14,14 @@ interface StateSource {
   route?: Pick<ResolvedRoute, "state" | "key" | "navigationType" | "mask">
   app?: { error?: { get(): ErrorPageProps | undefined } }
   payload?: Record<string, unknown>
-  tree?: { error?: HamurError; components?: readonly { caught?: unknown; props?: Record<string, unknown> }[] }
+  tree?: { error?: HamurError; components?: readonly Pick<RenderEntry, "id" | "caught" | "props">[] }
 }
 
 /**
  * `status`, `error` and `renderMode` of `useRoute()` for one render, with the history entry's `state`, `key` and
  * `navigationType` of `route` and its `mask`. `error` is the error page's, else the error of the entry that shows a caught
- * error (a route boundary or a not-found component), which the layout and the pages above it read as well. `status` is the error page's status while one
+ * error (a route boundary or a not-found component), which the layout and the pages above it read as well, unless a render
+ * caught it (`payload.boundary.render`), after the levels above had rendered without it. `status` is the error page's status while one
  * is shown, else the `status` the payload carries (a loader's `data(…, { status })`), else 200; a status a component
  * sets is not reflected. `renderMode` is `"prerendered"` for a payload marked by the prerender; otherwise it is `"spa"` for
  * the shell of a page load that was not server rendered and `"ssr"` for one that was, which a later client navigation of the
@@ -45,7 +46,9 @@ export function routeStateOf({ route, app, payload, tree }: StateSource): RouteS
       (typeof error.toJSON === "function"
         ? { ...error.toJSON(), url: failedURL(payload) }
         : { status, message: error.message, url: failedURL(payload) }))
-    : (tree?.components?.find((entry) => entry.caught)?.props?.error as ErrorPageProps | undefined)
+    : (payload?.boundary as { render?: unknown } | undefined)?.render === true
+      ? undefined
+      : (tree?.components?.find((entry) => entry.caught)?.props?.error as ErrorPageProps | undefined)
   return {
     status,
     error: props,

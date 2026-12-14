@@ -3,6 +3,7 @@ import { Outlet, injectError, injectHead } from "@hamur/adapter-angular"
 
 @Component({
   imports: [Outlet],
+  exportAs: "conformanceLayout",
   template: `<div>
     <header>Conformance</header>
     @if (error(); as shown) {

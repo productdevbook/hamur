@@ -104,7 +104,7 @@ function reportCaught(
  * What the page level `entry` renders after its own render or a level below threw: its not-found component for a
  * 404, else its route boundary, with the `id` and `caught` of the entry in that place; `undefined` when none covers it or the error
  * is a redirect or `fatal`, and the adapter rethrows. On the server it sets the answer's status and `payload.boundary` while
- * the body is still a string.
+ * the body is still a string, `render: true` marking it caught by a render.
  */
 export function routeBoundary(
   ctx: RenderContext | ClientContext,
@@ -126,7 +126,7 @@ export function routeBoundary(
   if (ctx.app.event && !shellSent.has(ctx.app)) {
     setResponseStatus(ctx.app, masked.status, masked.statusText)
     ctx.payload.status = props.status
-    ctx.payload.boundary = { id, error: props }
+    ctx.payload.boundary = { id, error: props, render: true }
   }
   return { component, error: props, id, caught: kind }
 }

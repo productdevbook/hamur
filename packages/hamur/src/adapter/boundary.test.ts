@@ -71,7 +71,7 @@ test("a 404 renders the not-found component with the <route>:not-found id, any o
     caught: "not-found",
     error: { status: 404, route: "dash-broken" },
   })
-  expect(ctx.payload.boundary).toMatchObject({ id: "shop-id:not-found", error: { status: 404 } })
+  expect(ctx.payload.boundary).toMatchObject({ id: "shop-id:not-found", error: { status: 404 }, render: true })
   expect(routeBoundary(context(app()), covered, createError({ status: 403 }))).toMatchObject({
     component: "ShopError",
     id: "shop-id:error",

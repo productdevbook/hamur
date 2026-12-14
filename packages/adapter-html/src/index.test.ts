@@ -2322,7 +2322,7 @@ describe("route boundaries", () => {
     const Chrome = ({ children }: HtmlProps) => `<div>${useError() ? "" : "<nav>nav</nav>"}${children}</div>`
     const caught = {
       id: ":not-found",
-      caught: "not-found",
+      caught: "not-found" as const,
       component: Boundary,
       props: { error, clearError: () => {} },
     }
