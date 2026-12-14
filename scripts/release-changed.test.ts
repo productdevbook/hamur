@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import {
   breakNeeds,
+  consumerBreaks,
   coreReason,
   importsInternal,
   internalEntries,
@@ -190,6 +191,88 @@ describe("removedExports", () => {
       "dist/diagnostics/server.js": "export const HAMUR_E2004 = 1\n",
     })
     expect(removedExports(published, candidate)).toEqual(["hamur/diagnostics/server/HAMUR_E2005 HAMUR_E2005"])
+  })
+})
+
+describe("consumerBreaks", () => {
+  const table = (rows: Record<string, string>) =>
+    `export const DIAGNOSTICS = {\n${Object.entries(rows)
+      .map(
+        ([code, message]) => `  ${code}: { title: "t", message: ${JSON.stringify(message)}, cause: "c", fix: "f" },\n`,
+      )
+      .join("")}} as const\n`
+  const core = (version: string, exports: Record<string, unknown>, rows: Record<string, string>) =>
+    folder({
+      "package.json": json({ name: "hamur", version, exports }),
+      "src/shared/diagnostics/server.ts": table(rows),
+    })
+  const consumer = (name: string, version: string, files: Record<string, string>) => ({
+    name,
+    version,
+    dir: folder({ "package.json": json({ name, version }), ...files }),
+  })
+  const angular = () =>
+    consumer("@hamur/adapter-angular", "0.0.7", {
+      "dist/index.js":
+        'import { HAMUR_E4610 } from "hamur/diagnostics/adapter-angular/HAMUR_E4610"\nexport { HAMUR_E4610 }\n',
+    })
+  const kept = { ".": "./dist/index.js", "./kit": "./dist/kit.js", "./diagnostics/*": "./dist/diagnostics/*.js" }
+  const rows = { HAMUR_E2001: "Preset {label} {problem}" }
+
+  test("a subpath the candidate dropped is named, and the others are not", () => {
+    const published = core("0.0.8", kept, rows)
+    const candidate = core("0.0.9", { ".": "./dist/index.js", "./kit": "./dist/kit.js" }, rows)
+    const found = consumer("@hamur/fonts", "0.0.4", {
+      "src/index.ts":
+        'import "hamur"\nimport "hamur/kit"\nimport "hamur/gone"\nimport type {} from "hamur/types-only"\n',
+    })
+    expect(consumerBreaks(candidate, published, [found])).toEqual([
+      "@hamur/fonts 0.0.4 accepts hamur 0.0.9 and imports hamur/gone, which hamur 0.0.9 does not export; keep the path, or release the package again with a range that excludes hamur 0.0.9",
+    ])
+  })
+
+  test("a null target of a longer pattern is not exported", () => {
+    const published = core("0.0.8", kept, rows)
+    const candidate = core("0.0.9", { ...kept, "./diagnostics/adapter-angular/*": null }, rows)
+    expect(consumerBreaks(candidate, published, [angular()])).toEqual([
+      "@hamur/adapter-angular 0.0.7 accepts hamur 0.0.9 and imports hamur/diagnostics/adapter-angular/HAMUR_E4610, which hamur 0.0.9 does not export; keep the path, or release the package again with a range that excludes hamur 0.0.9",
+    ])
+  })
+
+  test("a code the candidate lacks, and one whose row gained a placeholder", () => {
+    const published = core("0.0.8", kept, { ...rows, HAMUR_E2002: "Spec {spec}" })
+    const candidate = core("0.0.9", kept, { HAMUR_E2001: "Preset {label} {problem} {file}" })
+    const i18n = consumer("@hamur/i18n", "0.0.8", {
+      "src/index.ts":
+        'import { diagnostic } from "hamur/kit"\ndiagnostic("HAMUR_E2001", { label, problem })\ndiagnostic("HAMUR_E2002", { spec })\n',
+    })
+    expect(consumerBreaks(candidate, published, [i18n])).toEqual([
+      "@hamur/i18n 0.0.8 accepts hamur 0.0.9 and fills HAMUR_E2001 with {label}, {problem}; its message in hamur 0.0.9 names {label}, {problem}, {file}",
+      "@hamur/i18n 0.0.8 accepts hamur 0.0.9 and writes HAMUR_E2002 through hamur's table, which hamur 0.0.9 does not hold",
+    ])
+  })
+
+  test("a code the package's own table defines is not read from hamur", () => {
+    const published = core("0.0.8", kept, rows)
+    const candidate = core("0.0.9", kept, rows)
+    const own = consumer("@hamur/auth", "0.0.2", {
+      "src/diagnostics.ts": 'export const DIAGNOSTICS = {\n  HAMUR_E5101: { message: "x" },\n} as const\n',
+      "src/index.ts": 'fail("HAMUR_E5101")\n',
+    })
+    expect(consumerBreaks(candidate, published, [own])).toEqual([])
+  })
+
+  test("@hamur/adapter-angular 0.0.7 holds against a candidate that keeps every 0.0.8 key", () => {
+    const published = core("0.0.8", kept, rows)
+    expect(consumerBreaks(core("0.0.9", kept, rows), published, [angular()])).toEqual([])
+  })
+
+  test("a 0.1.0 candidate without ./diagnostics/* breaks the package whose range was widened", () => {
+    const published = core("0.0.8", kept, rows)
+    const candidate = core("0.1.0", { ".": "./dist/index.js" }, rows)
+    expect(consumerBreaks(candidate, published, [angular()])).toEqual([
+      "@hamur/adapter-angular 0.0.7 accepts hamur 0.1.0 and imports hamur/diagnostics/adapter-angular/HAMUR_E4610, which hamur 0.1.0 does not export; keep the path, or release the package again with a range that excludes hamur 0.1.0",
+    ])
   })
 })
 
@@ -503,6 +586,45 @@ describe("a release against a registry", () => {
     expect(lines).toContain("@hamur/same 0.0.2 unchanged")
     expect(value.map((dir) => basename(dir))).not.toContain("same")
     expect(readdirSync(join(root, "dist-publish"))).not.toContain("same")
+  }, 180_000)
+
+  test("a published package whose range accepts the release and that imports a removed path stops a patch; a range that excludes a minor passes", async () => {
+    const dir = join(root, "packages/user")
+    write(root, {
+      "packages/user/package.json": json({
+        name: "@hamur/user",
+        version: "0.0.1",
+        type: "module",
+        license: "MIT",
+        exports: { ".": "./src/index.ts" },
+        peerDependencies: { hamur: "workspace:*" },
+      }),
+      "packages/user/src/index.ts": "export const user = 1\n",
+    })
+    const publishUser = (range: string) =>
+      stub(
+        {
+          name: "@hamur/user",
+          version: "0.0.1",
+          exports: { ".": "./src/index.ts" },
+          peerDependencies: { hamur: range },
+        },
+        { "dist/index.js": 'import "hamur"\nimport "hamur/server/gone"\n' },
+      )
+    try {
+      await publishUser(">=0.0.2")
+      await expect(quietly(() => release({ ...options("0.0.3"), only: ["hamur"] }))).rejects.toThrow(
+        "@hamur/user 0.0.1 accepts hamur 0.0.3 and imports hamur/server/gone, which hamur 0.0.3 does not export; keep the path, or release the package again with a range that excludes hamur 0.0.3",
+      )
+      await publishUser(">=0.0.2 <0.1.0")
+      await quietly(() => release({ ...options("0.1.0"), only: ["hamur"] }))
+      await expect(quietly(() => release({ ...options("0.0.3"), only: ["hamur"] }))).rejects.toThrow(
+        "@hamur/user 0.0.1 accepts hamur 0.0.3 and imports hamur/server/gone",
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+      registry.delete("@hamur/user")
+    }
   }, 180_000)
 
   test("the checkout and npm must agree, and hamur must be newer than its npm latest", async () => {

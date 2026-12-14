@@ -8,6 +8,7 @@ import {
   realpathSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -19,6 +20,7 @@ import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 import { registryURL, type Registry } from "../packages/hamur/src/cli/upgrade.ts"
 import { SOURCE_CONDITION } from "../packages/hamur/src/build/source-condition.ts"
 import { packageDirs, readPackageJson } from "./lib/source.ts"
+import { readRows } from "./check-diagnostics.ts"
 
 export interface ReleaseOptions {
   root: string
@@ -769,25 +771,28 @@ export function importsInternal(publishDir: string, files: string[], entries: st
   return undefined
 }
 
-function fileImportsInternal(file: string, entries: string[]): string | undefined {
-  const text = readFileSync(file, "utf8")
-  if (!entries.some((entry) => text.includes(entry))) return undefined
+function specifiersOf(file: string, text: string): string[] {
   const component = /\.(?:vue|svelte)$/.test(file)
   const transpiler = new Bun.Transpiler({
     loader: component || /\.[cm]?tsx$|\.jsx$/.test(file) ? "tsx" : /\.[cm]?ts$/.test(file) ? "ts" : "js",
   })
   const blocks = component ? [...text.matchAll(SCRIPT_BLOCK)].map((block) => block[1]!) : [text]
+  const paths: string[] = []
   for (const code of blocks) {
-    let paths: string[]
     try {
-      paths = transpiler.scanImports(code).map(({ path }) => path)
+      paths.push(...transpiler.scanImports(code).map(({ path }) => path))
     } catch {
       continue
     }
-    const found = entries.find((entry) => paths.some((path) => path === entry || path.startsWith(`${entry}/`)))
-    if (found) return found
   }
-  return undefined
+  return paths
+}
+
+function fileImportsInternal(file: string, entries: string[]): string | undefined {
+  const text = readFileSync(file, "utf8")
+  if (!entries.some((entry) => text.includes(entry))) return undefined
+  const paths = specifiersOf(file, text)
+  return entries.find((entry) => paths.some((path) => path === entry || path.startsWith(`${entry}/`)))
 }
 
 /** Why a package is released at `hamur`'s version (`""` for `hamur`), or `undefined` for an independent package. */
@@ -1010,18 +1015,25 @@ function exportTarget(value: unknown): string | undefined {
   return undefined
 }
 
-/** The value an `exports` map gives `key`, itself or the pattern key (`./diagnostics/server/*`) that matches it. */
+/** The value an `exports` map gives `key`, itself or the longest pattern key (`./diagnostics/server/*`) that matches it. */
 function exportOf(exportsMap: Json | undefined, key: string): unknown {
   if (!exportsMap) return undefined
   if (key in exportsMap) return exportsMap[key]
+  let best: { head: number; value: unknown } | undefined
   for (const [pattern, value] of Object.entries(exportsMap)) {
     const star = pattern.indexOf("*")
     if (star === -1) continue
     const head = pattern.slice(0, star)
     const tail = pattern.slice(star + 1)
-    if (key.length > head.length + tail.length && key.startsWith(head) && key.endsWith(tail)) return value
+    if (
+      key.length > head.length + tail.length &&
+      key.startsWith(head) &&
+      key.endsWith(tail) &&
+      head.length > (best?.head ?? -1)
+    )
+      best = { head: head.length, value }
   }
-  return undefined
+  return best?.value
 }
 
 /** What the published package exports and the candidate does not: a key as its specifier, a name as `<specifier> <export>`; sorted. */
@@ -1045,6 +1057,117 @@ export function removedExports(published: string, candidate: string): string[] {
     for (const name of exportNames(published, target)) if (!kept.has(name)) removed.push(`${specifier} ${name}`)
   }
   return removed.sort()
+}
+
+export interface Consumer {
+  name: string
+  version: string
+  dir: string
+}
+
+const CODE_LITERAL = /["'`](HAMUR_[EW]\d{4})["'`]/g
+const OWN_ROW = /\b(HAMUR_[EW]\d{4})["']?\s*:/g
+const PLACEHOLDER = /\{(\w+)\}/g
+
+function specifierKey(specifier: string): string {
+  return specifier === "hamur" ? "." : `.${specifier.slice("hamur".length)}`
+}
+
+function resolves(exportsMap: unknown, key: string): boolean {
+  if (typeof exportsMap === "string") return key === "."
+  if (!exportsMap || typeof exportsMap !== "object") return false
+  const map = exportsMap as Json
+  const keys = Object.keys(map)
+  const subpaths = keys.some((name) => name.startsWith("."))
+  const value = subpaths ? exportOf(map, key) : key === "." ? map : undefined
+  return value !== undefined && value !== null
+}
+
+function rowsOf(dir: string): Map<string, string> {
+  const root = mkdtempSync(join(tmpdir(), "hamur-rows-"))
+  try {
+    mkdirSync(join(root, "packages"))
+    symlinkSync(realpathSync(dir), join(root, "packages/hamur"), "dir")
+    return new Map(readRows(root).rows.map((row) => [row.code, row.message ?? ""]))
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+const placeholdersOf = (message: string): string[] => [
+  ...new Set([...message.matchAll(PLACEHOLDER)].map((match) => `{${match[1]}}`)),
+]
+
+/**
+ * What a published package that accepts the candidate `hamur` still reads of it: every `hamur` specifier it imports must resolve
+ * through the candidate's `exports`, and every code it writes through `hamur`'s table must be a row of the candidate with the
+ * placeholders the row of `published` has.
+ */
+export function consumerBreaks(candidate: string, published: string, consumers: readonly Consumer[]): string[] {
+  const manifest = (dir: string) => JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Json
+  const next = manifest(candidate)
+  const rows = rowsOf(candidate)
+  const before = rowsOf(published)
+  const lines: string[] = []
+  for (const consumer of consumers) {
+    const head = `${consumer.name} ${consumer.version} accepts hamur ${next.version}`
+    const specifiers = new Set<string>()
+    const literals = new Set<string>()
+    const own = new Set<string>()
+    for (const dir of ["dist", "src", "templates"]) {
+      const base = join(consumer.dir, dir)
+      if (!existsSync(base)) continue
+      for (const name of (readdirSync(base, { recursive: true }) as string[]).sort()) {
+        if (!SCANNED.test(name) || /\.d\.[cm]?ts$/.test(name)) continue
+        const text = readFileSync(join(base, name), "utf8")
+        for (const path of specifiersOf(name, text))
+          if (path === "hamur" || path.startsWith("hamur/")) specifiers.add(path)
+        if (text.includes("DIAGNOSTICS")) for (const match of text.matchAll(OWN_ROW)) own.add(match[1]!)
+        for (const match of text.matchAll(CODE_LITERAL)) literals.add(match[1]!)
+      }
+    }
+    const codes = new Set([...literals].filter((code) => !own.has(code)))
+    for (const specifier of [...specifiers].sort())
+      if (!resolves(next.exports, specifierKey(specifier)))
+        lines.push(
+          `${head} and imports ${specifier}, which hamur ${next.version} does not export; keep the path, or release the package again with a range that excludes hamur ${next.version}`,
+        )
+    for (const code of [...codes].sort()) {
+      const message = rows.get(code)
+      if (message === undefined) {
+        lines.push(`${head} and writes ${code} through hamur's table, which hamur ${next.version} does not hold`)
+        continue
+      }
+      const was = placeholdersOf(before.get(code) ?? message)
+      const now = placeholdersOf(message)
+      if (was.join(", ") !== now.join(", "))
+        lines.push(
+          `${head} and fills ${code} with ${was.join(", ")}; its message in hamur ${next.version} names ${now.join(", ")}`,
+        )
+    }
+  }
+  return lines
+}
+
+/** The npm `latest` of every first-party package this release does not publish whose `hamur` peer accepts `version`, extracted. */
+async function consumersOf(
+  names: readonly string[],
+  released: ReadonlySet<string>,
+  version: string,
+  docs: ReadonlyMap<string, Json | undefined>,
+  registry: Registry,
+  scratch: string,
+): Promise<Consumer[]> {
+  const consumers: Consumer[] = []
+  for (const name of names) {
+    if (name === "hamur" || released.has(name)) continue
+    const doc = docs.has(name) ? docs.get(name) : await registryDocument(registry, name)
+    const latest = latestOf(doc)
+    const range = latest ? doc!.versions[latest]?.peerDependencies?.hamur : undefined
+    if (typeof range !== "string" || !Bun.semver.satisfies(version, range)) continue
+    consumers.push({ name, version: latest!, dir: await downloaded(doc!, latest!, scratch) })
+  }
+  return consumers
 }
 
 /** The version after `latest` for a change: a breaking one is a minor below 1.0 and a major from 1.0, a `feat` a minor from 1.0. */
@@ -1310,7 +1433,19 @@ async function publishCopies(options: ReleaseOptions, all: string[], dirs: strin
       built.set(name, current)
       writeManifest(current, versions, reasons.has(name))
     }
-    if (hamurLatest) await checkBreaks(root, version, hamurLatest, built, reasons, docs, scratch)
+    if (hamurLatest) {
+      await checkBreaks(root, version, hamurLatest, built, reasons, docs, scratch)
+      const core = built.get("hamur")
+      if (core && released.has("hamur")) {
+        const consumers = await consumersOf(all.map(nameOf), released, version, docs, registry, scratch)
+        const lines = consumerBreaks(
+          core.publishDir,
+          await downloaded(docs.get("hamur")!, hamurLatest, scratch),
+          consumers,
+        )
+        if (lines.length) fail(lines.join("\n"))
+      }
+    }
     return await finish(options, all, dirs, workspace, decisions, written)
   } finally {
     rmSync(scratch, { recursive: true, force: true })
