@@ -1,11 +1,11 @@
 import { createError } from "../../app/error.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2418 } from "../../shared/diagnostics/server/HAMUR_E2418.ts"
-import { HAMUR_E2419 } from "../../shared/diagnostics/server/HAMUR_E2419.ts"
-import { HAMUR_E2420 } from "../../shared/diagnostics/server/HAMUR_E2420.ts"
-import { HAMUR_E2421 } from "../../shared/diagnostics/server/HAMUR_E2421.ts"
-import { HAMUR_E2422 } from "../../shared/diagnostics/server/HAMUR_E2422.ts"
-import { HAMUR_E2423 } from "../../shared/diagnostics/server/HAMUR_E2423.ts"
+import { HAMUR_E2260 } from "../../shared/diagnostics/server/HAMUR_E2260.ts"
+import { HAMUR_E2261 } from "../../shared/diagnostics/server/HAMUR_E2261.ts"
+import { HAMUR_E2262 } from "../../shared/diagnostics/server/HAMUR_E2262.ts"
+import { HAMUR_E2263 } from "../../shared/diagnostics/server/HAMUR_E2263.ts"
+import { HAMUR_E2264 } from "../../shared/diagnostics/server/HAMUR_E2264.ts"
+import { HAMUR_E2265 } from "../../shared/diagnostics/server/HAMUR_E2265.ts"
 import { getCookie } from "../cookie.ts"
 import { useLogger, type HamurEvent } from "../event.ts"
 import { assertStaticRead, requestHeaders } from "../static-guard.ts"
@@ -83,7 +83,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 function finiteSeconds(value: unknown, name: string, caller: string): number | undefined {
   if (value === undefined) return undefined
-  if (typeof value !== "number" || !Number.isFinite(value)) throw new DiagnosticError(HAMUR_E2418, { caller, name })
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new DiagnosticError(HAMUR_E2260, { caller, name })
   return value
 }
 
@@ -98,16 +98,16 @@ const CLAIM_OPTIONS = [
 
 /** RFC 7519 §7.1: a compact JWS with the claims as its payload. */
 export async function signJWT(payload: JWTPayload, key: JWTKey, options: SignJWTOptions): Promise<string> {
-  if (!isObject(payload)) throw new DiagnosticError(HAMUR_E2419, {})
+  if (!isObject(payload)) throw new DiagnosticError(HAMUR_E2261, {})
   const alg = algorithmOption(options?.alg, "signJWT")
   for (const [claim, option] of CLAIM_OPTIONS) {
     if (payload[claim] !== undefined && options[option] !== undefined && options[option] !== false)
-      throw new DiagnosticError(HAMUR_E2420, { claim, option })
+      throw new DiagnosticError(HAMUR_E2262, { claim, option })
   }
   const expiresIn = finiteSeconds(options.expiresIn, "expiresIn", "signJWT")
   const notBefore = finiteSeconds(options.notBefore, "notBefore", "signJWT")
   const cryptoKey = await keyFor(key, alg, "sign")
-  if (!cryptoKey) throw new DiagnosticError(HAMUR_E2421, { alg })
+  if (!cryptoKey) throw new DiagnosticError(HAMUR_E2263, { alg })
   const now = Math.floor(Date.now() / 1000)
   const claims: JWTPayload = { iat: now, ...payload }
   if (expiresIn !== undefined) claims.exp = now + expiresIn
@@ -163,16 +163,16 @@ function decode(token: unknown): Decoded {
 
 function verifyOptions(options: VerifyJWTOptions | undefined): { algorithms: JWTAlgorithm[]; tolerance: number } {
   const given = options?.algorithms
-  if (!options || !Array.isArray(given) || given.length === 0) throw new DiagnosticError(HAMUR_E2422, {})
+  if (!options || !Array.isArray(given) || given.length === 0) throw new DiagnosticError(HAMUR_E2264, {})
   const algorithms = given.map((alg) => algorithmOption(alg, "verifyJWT"))
   const tolerance = options.clockTolerance ?? 0
   if (typeof tolerance !== "number" || !(tolerance >= 0) || !Number.isFinite(tolerance))
-    throw new DiagnosticError(HAMUR_E2423, { option: "clockTolerance" })
+    throw new DiagnosticError(HAMUR_E2265, { option: "clockTolerance" })
   if (
     options.maxAge !== undefined &&
     (typeof options.maxAge !== "number" || !(options.maxAge >= 0) || !Number.isFinite(options.maxAge))
   )
-    throw new DiagnosticError(HAMUR_E2423, { option: "maxAge" })
+    throw new DiagnosticError(HAMUR_E2265, { option: "maxAge" })
   return { algorithms, tolerance }
 }
 

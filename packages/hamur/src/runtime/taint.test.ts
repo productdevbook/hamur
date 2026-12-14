@@ -359,7 +359,7 @@ test("an Error's name, message and statusText go through the check", () => {
 })
 
 test("a string under 8 characters is a TypeError", () => {
-  expect(() => taint("short", "pin")).toThrow("HAMUR_E2451 taint needs a string of at least 8 characters")
+  expect(() => taint("short", "pin")).toThrow("HAMUR_E2293 taint needs a string of at least 8 characters")
 })
 
 test("a string server middleware tainted is refused in an swr page fill, and nothing is stored", async () => {

@@ -69,6 +69,6 @@ try {
 }`
   const run = Bun.spawnSync([process.execPath, "-e", script])
   expect(run.stdout.toString()).toStartWith(
-    "HAMUR_E2447 HAMUR_E2447 an access token needs the request context: server.asyncContext: true",
+    "HAMUR_E2289 HAMUR_E2289 an access token needs the request context: server.asyncContext: true",
   )
 })

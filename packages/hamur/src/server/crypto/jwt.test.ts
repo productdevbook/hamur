@@ -371,10 +371,10 @@ describe("signJWT and verifyJWT", () => {
 
   test("a payload claim and its option is a TypeError", async () => {
     await expect(signJWT({ exp: 1 }, SECRET, { alg: "HS256", expiresIn: 60 })).rejects.toThrow(
-      "HAMUR_E2420 signJWT got exp in the payload and expiresIn",
+      "HAMUR_E2262 signJWT got exp in the payload and expiresIn",
     )
     await expect(signJWT({ aud: "a" }, SECRET, { alg: "HS256", audience: "b" })).rejects.toThrow(
-      "HAMUR_E2420 signJWT got aud in the payload and audience",
+      "HAMUR_E2262 signJWT got aud in the payload and audience",
     )
   })
 
@@ -474,13 +474,13 @@ describe("signJWT and verifyJWT", () => {
   test("algorithms is required and never holds none", async () => {
     const token = await signJWT({}, SECRET, { alg: "HS256" })
     await expect(verifyJWT(token, SECRET, {} as never)).rejects.toThrow(
-      "HAMUR_E2422 verifyJWT needs options.algorithms, a list of the algorithms to accept",
+      "HAMUR_E2264 verifyJWT needs options.algorithms, a list of the algorithms to accept",
     )
     await expect(verifyJWT(token, SECRET, { algorithms: ["none" as never] })).rejects.toThrow(
-      'HAMUR_E2411 verifyJWT does not support the algorithm "none"',
+      'HAMUR_E2253 verifyJWT does not support the algorithm "none"',
     )
     await expect(signJWT({}, SECRET, { alg: "none" as never })).rejects.toThrow(
-      'HAMUR_E2411 signJWT does not support the algorithm "none"',
+      'HAMUR_E2253 signJWT does not support the algorithm "none"',
     )
   })
 
@@ -521,7 +521,7 @@ describe("signJWT and verifyJWT", () => {
     }
     const token = await forge({ alg: "HS256" }, { sub: "admin" }, hmacWith(encoder.encode(pem)))
     await expect(verifyJWT(token, pem, { algorithms: ["RS256", "HS256"] })).rejects.toThrow(
-      "HAMUR_E2414 JWT key: a string key is an HMAC secret; give a public or private key as a JsonWebKey or CryptoKey",
+      "HAMUR_E2256 JWT key: a string key is an HMAC secret; give a public or private key as a JsonWebKey or CryptoKey",
     )
   })
 
@@ -632,7 +632,7 @@ describe("claims", () => {
     expect((await verify(await sign({ nbf: now }))).nbf).toBe(now)
     expect((await verify(await sign({ nbf: now + 30 }), { clockTolerance: 30 })).nbf).toBe(now + 30)
     await expect(verify(await sign({}), { clockTolerance: -1 })).rejects.toThrow(
-      "HAMUR_E2423 verifyJWT clockTolerance must be a non-negative number of seconds",
+      "HAMUR_E2265 verifyJWT clockTolerance must be a non-negative number of seconds",
     )
   })
 
@@ -947,12 +947,12 @@ describe("JWKS", () => {
       "http://127.0.0.2/jwks",
     ]) {
       await expect(verifyJWT(t, { jwksUri }, { algorithms: ["ES256"] })).rejects.toThrow(
-        "HAMUR_E2409 jwksUri must be an https URL",
+        "HAMUR_E2251 jwksUri must be an https URL",
       )
     }
     await expect(
       verifyJWT(t, { jwksUri: "https://example.com/jwks", cacheTtl: 0 }, { algorithms: ["ES256"] }),
-    ).rejects.toThrow("HAMUR_E2410 cacheTtl must be a positive number of seconds")
+    ).rejects.toThrow("HAMUR_E2252 cacheTtl must be a positive number of seconds")
   })
 })
 
@@ -1025,16 +1025,16 @@ describe("coded errors of a key and of the options", () => {
 
   test("a JWK without the member its type needs is refused", async () => {
     await expect(signJWT({}, { kty: "oct" }, { alg: "HS256" })).rejects.toThrow(
-      "HAMUR_E2412 JWT key: an oct JWK needs k in base64url",
+      "HAMUR_E2254 JWT key: an oct JWK needs k in base64url",
     )
     await expect(signJWT({}, { kty: "RSA", e: "AQAB", d: "AQAB" }, { alg: "RS256" })).rejects.toThrow(
-      "HAMUR_E2412 JWT key: an RSA JWK needs n in base64url",
+      "HAMUR_E2254 JWT key: an RSA JWK needs n in base64url",
     )
   })
 
   test("a CryptoKey without the usage of the call is refused", async () => {
     await expect(signJWT({}, await hmacKey("verify"), { alg: "HS256" })).rejects.toThrow(
-      'HAMUR_E2413 JWT key: a signJWT key needs the "sign" usage',
+      'HAMUR_E2255 JWT key: a signJWT key needs the "sign" usage',
     )
     const token = await signJWT({}, SECRET, { alg: "HS256" })
     const error = await failure(verifyJWT(token, await hmacKey("sign"), { algorithms: ["HS256"] }))
@@ -1042,18 +1042,18 @@ describe("coded errors of a key and of the options", () => {
   })
 
   test("a key that is no CryptoKey, JWK, string or bytes is refused", async () => {
-    await expect(signJWT({}, 5 as never, { alg: "HS256" })).rejects.toThrow(coded("HAMUR_E2415"))
+    await expect(signJWT({}, 5 as never, { alg: "HS256" })).rejects.toThrow(coded("HAMUR_E2257"))
   })
 
   test("signJWT needs the private part of an RSA JWK", async () => {
     await expect(signJWT({}, A2_PUBLIC, { alg: "RS256" })).rejects.toThrow(
-      "HAMUR_E2416 signJWT needs a private key: the JWK has no d",
+      "HAMUR_E2258 signJWT needs a private key: the JWK has no d",
     )
   })
 
   test("a JWK the runtime cannot import is coded for signJWT and a key failure for verifyJWT", async () => {
     const broken: JsonWebKey = { kty: "EC", crv: "P-256", x: "AA", y: "AA", d: "AA" }
-    await expect(signJWT({}, broken, { alg: "ES256" })).rejects.toThrow(coded("HAMUR_E2417"))
+    await expect(signJWT({}, broken, { alg: "ES256" })).rejects.toThrow(coded("HAMUR_E2259"))
     await expect(signJWT({}, broken, { alg: "ES256" })).rejects.toThrow("the EC JWK could not be imported for ES256")
     const token = await forge({ alg: "ES256" }, { sub: "x" }, async () => new Uint8Array(64))
     const error = await failure(verifyJWT(token, broken, { algorithms: ["ES256"] }))
@@ -1063,22 +1063,22 @@ describe("coded errors of a key and of the options", () => {
 
   test("expiresIn and notBefore are finite numbers", async () => {
     await expect(signJWT({}, SECRET, { alg: "HS256", expiresIn: Infinity })).rejects.toThrow(
-      "HAMUR_E2418 signJWT expiresIn must be a finite number of seconds",
+      "HAMUR_E2260 signJWT expiresIn must be a finite number of seconds",
     )
     await expect(signJWT({}, SECRET, { alg: "HS256", notBefore: "1" as never })).rejects.toThrow(
-      "HAMUR_E2418 signJWT notBefore must be a finite number of seconds",
+      "HAMUR_E2260 signJWT notBefore must be a finite number of seconds",
     )
   })
 
   test("signJWT takes a payload object", async () => {
     await expect(signJWT("x" as never, SECRET, { alg: "HS256" })).rejects.toThrow(
-      "HAMUR_E2419 signJWT needs a payload object",
+      "HAMUR_E2261 signJWT needs a payload object",
     )
   })
 
   test("a key of another type than the algorithm is refused", async () => {
     await expect(signJWT({}, A1_KEY, { alg: "RS256" })).rejects.toThrow(
-      "HAMUR_E2421 signJWT: the key does not fit RS256",
+      "HAMUR_E2263 signJWT: the key does not fit RS256",
     )
   })
 })

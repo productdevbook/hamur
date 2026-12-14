@@ -192,7 +192,7 @@ test("only the indexes 0 and 1 are chunks: sid.01 is neither read nor deleted", 
 test("signed options throw", () => {
   const e = event()
   expect(() => setChunkedCookie(e, "n", "v", { signed: true } as never)).toThrow(
-    'HAMUR_E2446 setChunkedCookie cannot sign cookie "n": signed cookies cannot be chunked',
+    'HAMUR_E2288 setChunkedCookie cannot sign cookie "n": signed cookies cannot be chunked',
   )
   expect(lines(e)).toEqual([])
 })

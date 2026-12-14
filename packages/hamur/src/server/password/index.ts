@@ -1,7 +1,7 @@
 import { createError } from "../../app/error.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2448 } from "../../shared/diagnostics/server/HAMUR_E2448.ts"
-import { HAMUR_E2449 } from "../../shared/diagnostics/server/HAMUR_E2449.ts"
+import { HAMUR_E2290 } from "../../shared/diagnostics/server/HAMUR_E2290.ts"
+import { HAMUR_E2291 } from "../../shared/diagnostics/server/HAMUR_E2291.ts"
 import { decodePhcB64, encodePhcB64 } from "../crypto/phc.ts"
 import { timingSafeEqual } from "../crypto/timing-safe-equal.ts"
 import { useLogger } from "../event.ts"
@@ -54,7 +54,7 @@ export function configurePasswordHash(next: PasswordHashConfig, given: PasswordB
 }
 
 function computes(): PasswordBackend {
-  if (!backend) throw new DiagnosticError(HAMUR_E2448, {})
+  if (!backend) throw new DiagnosticError(HAMUR_E2290, {})
   return backend
 }
 
@@ -135,7 +135,7 @@ export async function hashPassword(password: string): Promise<string> {
   if (bytes.length > MAX_BYTES) throw createError({ status: 400, message: "hashPassword takes at most 4096 bytes" })
   const impl = computes()
   if (config.algorithm === "argon2id") {
-    if (!impl.argon2id) throw new DiagnosticError(HAMUR_E2449, {})
+    if (!impl.argon2id) throw new DiagnosticError(HAMUR_E2291, {})
     return impl.argon2id.hash(normalized)
   }
   const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES))
@@ -148,7 +148,7 @@ export async function verifyPassword(hash: string, password: string): Promise<bo
   const impl = computes()
   if (typeof hash !== "string") return unreadable(hash)
   if (hash.startsWith("$argon2id$")) {
-    if (!impl.argon2id) throw new DiagnosticError(HAMUR_E2449, {})
+    if (!impl.argon2id) throw new DiagnosticError(HAMUR_E2291, {})
     if (!readArgon2id(hash)) return unreadable(hash)
     if (!passwordBytes(password, true)) return false
     try {

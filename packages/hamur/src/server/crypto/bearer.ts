@@ -1,9 +1,9 @@
 import { createError } from "../../app/error.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2404 } from "../../shared/diagnostics/server/HAMUR_E2404.ts"
-import { HAMUR_E2405 } from "../../shared/diagnostics/server/HAMUR_E2405.ts"
-import { HAMUR_E2406 } from "../../shared/diagnostics/server/HAMUR_E2406.ts"
-import { HAMUR_E2408 } from "../../shared/diagnostics/server/HAMUR_E2408.ts"
+import { HAMUR_E2246 } from "../../shared/diagnostics/server/HAMUR_E2246.ts"
+import { HAMUR_E2247 } from "../../shared/diagnostics/server/HAMUR_E2247.ts"
+import { HAMUR_E2248 } from "../../shared/diagnostics/server/HAMUR_E2248.ts"
+import { HAMUR_E2250 } from "../../shared/diagnostics/server/HAMUR_E2250.ts"
 import type { HamurEvent } from "../event.ts"
 import { assertStaticRead, requestHeaders } from "../static-guard.ts"
 import { readSecret, type Secret } from "../storage/secrets.ts"
@@ -25,11 +25,11 @@ function fail(event: HamurEvent, status: 400 | 401, challenge: string): never {
 export async function requireBearerToken(event: HamurEvent, options: BearerTokenOptions): Promise<string> {
   const given = options as { token?: Secret | Secret[]; verify?: unknown }
   if (given.verify !== undefined) {
-    if (typeof given.verify !== "function") throw new DiagnosticError(HAMUR_E2404, { name: "requireBearerToken" })
+    if (typeof given.verify !== "function") throw new DiagnosticError(HAMUR_E2246, { name: "requireBearerToken" })
     if (given.token !== undefined)
-      throw new DiagnosticError(HAMUR_E2405, { name: "requireBearerToken", given: "token" })
+      throw new DiagnosticError(HAMUR_E2247, { name: "requireBearerToken", given: "token" })
   } else if (given.token === undefined || (Array.isArray(given.token) && given.token.length === 0)) {
-    throw new DiagnosticError(HAMUR_E2406, {
+    throw new DiagnosticError(HAMUR_E2248, {
       name: "requireBearerToken",
       given: "token",
       rule: "a token list must not be empty",
@@ -41,7 +41,7 @@ export async function requireBearerToken(event: HamurEvent, options: BearerToken
           .flat()
           .map((secret, index) => readSecret(secret, `requireBearerToken token[${index}]`))
       : undefined
-  if (expected?.some((token) => token === "")) throw new DiagnosticError(HAMUR_E2408, { name: "requireBearerToken" })
+  if (expected?.some((token) => token === "")) throw new DiagnosticError(HAMUR_E2250, { name: "requireBearerToken" })
   assertStaticRead(event, 'the header "authorization"')
   const header = requestHeaders(event.request).get("authorization")
   if (header === null || !SCHEME.test(header)) return fail(event, 401, "Bearer")

@@ -211,11 +211,11 @@ describe("hashPassword and verifyPassword", () => {
     expect(needsRehash(NODE_HASH)).toBe(true)
     configurePasswordHash(DEFAULT, subtleBackend)
     await expect(verifyPassword(hash, "Amélie")).rejects.toThrow(
-      "HAMUR_E2449 argon2id hashes verify only on the bun preset",
+      "HAMUR_E2291 argon2id hashes verify only on the bun preset",
     )
     configurePasswordHash(DEFAULT, jsBackend)
     await expect(verifyPassword(hash, "Amélie")).rejects.toThrow(
-      "HAMUR_E2449 argon2id hashes verify only on the bun preset",
+      "HAMUR_E2291 argon2id hashes verify only on the bun preset",
     )
     configurePasswordHash(DEFAULT, bunBackend)
     expect(await verifyPassword(hash, "Amélie")).toBe(true)
@@ -224,7 +224,7 @@ describe("hashPassword and verifyPassword", () => {
 
   test("on static, where there is no server, both throw", async () => {
     configurePasswordHash(DEFAULT, undefined)
-    const message = "HAMUR_E2448 hashPassword and verifyPassword need a server; the static preset has none"
+    const message = "HAMUR_E2290 hashPassword and verifyPassword need a server; the static preset has none"
     await expect(hashPassword(PASSWORD)).rejects.toThrow(message)
     await expect(verifyPassword(NODE_HASH, PASSWORD)).rejects.toThrow(message)
   })

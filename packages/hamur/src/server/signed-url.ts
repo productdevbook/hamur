@@ -1,7 +1,7 @@
 import { createError } from "../app/error.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2428 } from "../shared/diagnostics/server/HAMUR_E2428.ts"
-import { HAMUR_E2450 } from "../shared/diagnostics/server/HAMUR_E2450.ts"
+import { HAMUR_E2270 } from "../shared/diagnostics/server/HAMUR_E2270.ts"
+import { HAMUR_E2292 } from "../shared/diagnostics/server/HAMUR_E2292.ts"
 import { useAppKey } from "./crypto/app-key.ts"
 import { fromBase64Url, toBase64Url } from "./crypto/base64url.ts"
 import { derivedKey } from "./crypto/master-key.ts"
@@ -42,11 +42,11 @@ const EXPIRES_PATTERN = /^[0-9]{1,15}$/
 
 export async function signURL(path: string, options: { ttl?: number; purpose?: string } = {}): Promise<string> {
   const url = typeof path === "string" && path.startsWith("/") ? new URL(path, ORIGIN) : undefined
-  if (url?.origin !== ORIGIN) throw new DiagnosticError(HAMUR_E2450, { path: String(path) })
+  if (url?.origin !== ORIGIN) throw new DiagnosticError(HAMUR_E2292, { path: String(path) })
   const ttl = options.ttl ?? DEFAULT_TTL
   const expires = Math.floor(Date.now() / 1000) + ttl
   if (!(Number.isSafeInteger(ttl) && ttl > 0 && expires <= MAX_EXPIRES))
-    throw new DiagnosticError(HAMUR_E2428, { name: "signURL" })
+    throw new DiagnosticError(HAMUR_E2270, { name: "signURL" })
   url.searchParams.delete("signature")
   url.searchParams.set("expires", String(expires))
   const key = await macKey(useAppKey()[0]!, options.purpose ?? "")

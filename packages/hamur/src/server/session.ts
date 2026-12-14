@@ -1,18 +1,18 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2429 } from "../shared/diagnostics/server/HAMUR_E2429.ts"
-import { HAMUR_E2430 } from "../shared/diagnostics/server/HAMUR_E2430.ts"
-import { HAMUR_E2431 } from "../shared/diagnostics/server/HAMUR_E2431.ts"
-import { HAMUR_E2435 } from "../shared/diagnostics/server/HAMUR_E2435.ts"
-import { HAMUR_E2436 } from "../shared/diagnostics/server/HAMUR_E2436.ts"
-import { HAMUR_E2437 } from "../shared/diagnostics/server/HAMUR_E2437.ts"
-import { HAMUR_E2438 } from "../shared/diagnostics/server/HAMUR_E2438.ts"
-import { HAMUR_E2439 } from "../shared/diagnostics/server/HAMUR_E2439.ts"
-import { HAMUR_E2440 } from "../shared/diagnostics/server/HAMUR_E2440.ts"
-import { HAMUR_E2441 } from "../shared/diagnostics/server/HAMUR_E2441.ts"
-import { HAMUR_E2442 } from "../shared/diagnostics/server/HAMUR_E2442.ts"
-import { HAMUR_E2443 } from "../shared/diagnostics/server/HAMUR_E2443.ts"
-import { HAMUR_E2444 } from "../shared/diagnostics/server/HAMUR_E2444.ts"
-import { HAMUR_E2445 } from "../shared/diagnostics/server/HAMUR_E2445.ts"
+import { HAMUR_E2271 } from "../shared/diagnostics/server/HAMUR_E2271.ts"
+import { HAMUR_E2272 } from "../shared/diagnostics/server/HAMUR_E2272.ts"
+import { HAMUR_E2273 } from "../shared/diagnostics/server/HAMUR_E2273.ts"
+import { HAMUR_E2277 } from "../shared/diagnostics/server/HAMUR_E2277.ts"
+import { HAMUR_E2278 } from "../shared/diagnostics/server/HAMUR_E2278.ts"
+import { HAMUR_E2279 } from "../shared/diagnostics/server/HAMUR_E2279.ts"
+import { HAMUR_E2280 } from "../shared/diagnostics/server/HAMUR_E2280.ts"
+import { HAMUR_E2281 } from "../shared/diagnostics/server/HAMUR_E2281.ts"
+import { HAMUR_E2282 } from "../shared/diagnostics/server/HAMUR_E2282.ts"
+import { HAMUR_E2283 } from "../shared/diagnostics/server/HAMUR_E2283.ts"
+import { HAMUR_E2284 } from "../shared/diagnostics/server/HAMUR_E2284.ts"
+import { HAMUR_E2285 } from "../shared/diagnostics/server/HAMUR_E2285.ts"
+import { HAMUR_E2286 } from "../shared/diagnostics/server/HAMUR_E2286.ts"
+import { HAMUR_E2287 } from "../shared/diagnostics/server/HAMUR_E2287.ts"
 import { deleteChunkedCookie, getChunkedCookie, setChunkedCookie } from "./chunked-cookie.ts"
 import { replaceSetCookie } from "./cookie.ts"
 import { serializeCookie, TOKEN, type CookieOptions } from "../shared/cookie.ts"
@@ -92,7 +92,7 @@ const validPasswords = (list: readonly unknown[]): boolean =>
 /** `1.<salt>.<iv>.<AES-GCM ciphertext and tag>`, base64url; the cookie name is the additional data. */
 export async function seal(value: unknown, password: string | readonly string[], name: string): Promise<string> {
   const list = typeof password === "string" ? [password] : Array.from(password)
-  if (!validPasswords(list)) throw new DiagnosticError(HAMUR_E2430, { min: MIN_PASSWORD })
+  if (!validPasswords(list)) throw new DiagnosticError(HAMUR_E2272, { min: MIN_PASSWORD })
   return sealText(JSON.stringify(value), list[0]!, VERSION, HKDF_INFO, encoder.encode(name))
 }
 
@@ -216,12 +216,12 @@ function openFlash(value: unknown): Flash {
 }
 
 function checkFlashKey(method: string, key: unknown): asserts key is string {
-  if (typeof key !== "string") throw new DiagnosticError(HAMUR_E2435, { method })
+  if (typeof key !== "string") throw new DiagnosticError(HAMUR_E2277, { method })
 }
 
 /** A value the serializer refuses throws at the call, naming `flash.<key>`, whichever kind of session it is. What is kept is the serialized copy, so later changes to the caller's object change nothing. */
 function copyFlashValue(key: string, value: unknown): unknown {
-  if (value === undefined) throw new DiagnosticError(HAMUR_E2436, {})
+  if (value === undefined) throw new DiagnosticError(HAMUR_E2278, {})
   return (parse(stringify(Object.fromEntries([[key, value]]), "flash")) as Flash)[key]
 }
 
@@ -476,23 +476,23 @@ export function useSession<
   const { password, maxAge, idleTimeout, storage } = options
   const given: unknown = password === undefined ? useAppKey() : typeof password === "string" ? [password] : password
   if (!Array.isArray(given) || given.length === 0)
-    throw new DiagnosticError(HAMUR_E2429, { name: "useSession", min: MIN_PASSWORD })
-  if (given.length > MAX_PASSWORDS) throw new DiagnosticError(HAMUR_E2431, { name: "useSession", max: MAX_PASSWORDS })
+    throw new DiagnosticError(HAMUR_E2271, { name: "useSession", min: MIN_PASSWORD })
+  if (given.length > MAX_PASSWORDS) throw new DiagnosticError(HAMUR_E2273, { name: "useSession", max: MAX_PASSWORDS })
   const list: string[] = Array.from(given as unknown[]) as string[]
-  if (!validPasswords(list)) throw new DiagnosticError(HAMUR_E2429, { name: "useSession", min: MIN_PASSWORD })
+  if (!validPasswords(list)) throw new DiagnosticError(HAMUR_E2271, { name: "useSession", min: MIN_PASSWORD })
   const listKey = JSON.stringify(list)
-  if (maxAge !== undefined && !(maxAge >= 1 && Number.isFinite(maxAge))) throw new DiagnosticError(HAMUR_E2437, {})
+  if (maxAge !== undefined && !(maxAge >= 1 && Number.isFinite(maxAge))) throw new DiagnosticError(HAMUR_E2279, {})
   if (idleTimeout !== undefined && !(Number.isInteger(idleTimeout) && idleTimeout >= 1))
-    throw new DiagnosticError(HAMUR_E2438, {})
+    throw new DiagnosticError(HAMUR_E2280, {})
   if (options.header !== undefined && !(typeof options.header === "string" && TOKEN.test(options.header)))
-    throw new DiagnosticError(HAMUR_E2439, {})
+    throw new DiagnosticError(HAMUR_E2281, {})
   const header = options.header?.toLowerCase()
-  if (header !== undefined && reservedHeader(header)) throw new DiagnosticError(HAMUR_E2440, { header })
+  if (header !== undefined && reservedHeader(header)) throw new DiagnosticError(HAMUR_E2282, { header })
   if (storage !== undefined) {
-    if (maxAge === undefined && idleTimeout === undefined) throw new DiagnosticError(HAMUR_E2441, {})
+    if (maxAge === undefined && idleTimeout === undefined) throw new DiagnosticError(HAMUR_E2283, {})
     const hint = unmountedHint(storage)
     if (hint !== undefined)
-      throw new DiagnosticError(HAMUR_E2442, {
+      throw new DiagnosticError(HAMUR_E2284, {
         storage: JSON.stringify(storage),
         hint: hint ? `; ${hint}` : "",
       })
@@ -505,7 +505,7 @@ export function useSession<
       : "hamur-session")
   if (options.name === undefined) {
     const first = defaultNames.get(event)
-    if (first !== undefined && first !== name) throw new DiagnosticError(HAMUR_E2443, { cookie: first })
+    if (first !== undefined && first !== name) throw new DiagnosticError(HAMUR_E2285, { cookie: first })
     defaultNames.set(event, name)
   }
   let byName = sessions.get(event)
@@ -520,7 +520,7 @@ export function useSession<
       cached.cookie !== cookieKey(cookie) ||
       cached.storage !== storage
     ) {
-      throw new DiagnosticError(HAMUR_E2443, { cookie: name })
+      throw new DiagnosticError(HAMUR_E2285, { cookie: name })
     }
     return cached.session as Promise<Session<T, F>>
   }
@@ -576,14 +576,14 @@ async function load<T extends SessionData, F extends Flash>(
     },
     async update(patch) {
       if (typeof patch !== "object" || patch === null || Array.isArray(patch))
-        throw new DiagnosticError(HAMUR_E2444, {})
+        throw new DiagnosticError(HAMUR_E2286, {})
       const copy = merge({}, patch)
       return serial(() => write({ ...state, data: merge(state.data, copy) }))
     },
     async regenerate(options) {
       const replace = options?.data
       if (replace !== undefined && (typeof replace !== "object" || replace === null || Array.isArray(replace)))
-        throw new DiagnosticError(HAMUR_E2445, {})
+        throw new DiagnosticError(HAMUR_E2287, {})
       const copy = replace === undefined ? undefined : merge({}, replace)
       return serial(() => {
         const now = Date.now()
@@ -754,14 +754,14 @@ async function loadStored<T extends SessionData, F extends Flash>(
     },
     async update(patch) {
       if (typeof patch !== "object" || patch === null || Array.isArray(patch))
-        throw new DiagnosticError(HAMUR_E2444, {})
+        throw new DiagnosticError(HAMUR_E2286, {})
       const copy = merge({}, patch)
       return serial("update", () => write({ ...state, data: merge(state.data, copy) }))
     },
     async regenerate(options) {
       const replace = options?.data
       if (replace !== undefined && (typeof replace !== "object" || replace === null || Array.isArray(replace)))
-        throw new DiagnosticError(HAMUR_E2445, {})
+        throw new DiagnosticError(HAMUR_E2287, {})
       const copy = replace === undefined ? undefined : merge({}, replace)
       return serial("regenerate", () => {
         const now = Date.now()

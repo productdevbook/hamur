@@ -1,6 +1,6 @@
 import { createError } from "../app/error.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E2451 } from "../shared/diagnostics/server/HAMUR_E2451.ts"
+import { HAMUR_E2293 } from "../shared/diagnostics/server/HAMUR_E2293.ts"
 import { noteTaint } from "../shared/prerender.ts"
 import type { TaintCheck } from "../shared/serialize.ts"
 import { requestStore } from "./context.ts"
@@ -20,7 +20,7 @@ let anyObject = false
 export function taint(value: object | string, message: string): void {
   noteTaint()
   if (typeof value === "string") {
-    if (value.length < 8) throw new DiagnosticError(HAMUR_E2451, {})
+    if (value.length < 8) throw new DiagnosticError(HAMUR_E2293, {})
     const context = requestStore()?.event?.context
     let strings = processStrings
     if (context) {
