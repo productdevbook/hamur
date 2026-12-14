@@ -4,7 +4,7 @@ import seo from "@hamur/seo"
 
 export default {
   framework: "react",
-  experimental: { islands: true },
+  islands: true,
   modules: [i18n, content, seo],
   site: { url: "https://island-plugins.test", name: "Island plugins" },
   i18n: {

@@ -1,1 +1,1 @@
-export default { framework: "angular", experimental: { islands: true, islandLibraries: ["vue"] } }
+export default { framework: "angular", islands: true, experimental: { islandLibraries: ["vue"] } }

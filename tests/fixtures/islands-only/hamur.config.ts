@@ -1,4 +1,5 @@
 export default {
   framework: "react",
-  experimental: { islands: true, islandLibraries: ["vue", "svelte", "solid", "html"] },
+  islands: true,
+  experimental: { islandLibraries: ["vue", "svelte", "solid", "html"] },
 }

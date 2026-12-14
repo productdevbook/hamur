@@ -80,14 +80,14 @@ const everyRoute = (routes: RouteRecord[]): RouteRecord[] =>
  * where a page's `meta.rules` or a new file can add one.
  */
 function configuredFeatures(hamur: HamurContext): Array<keyof ClientFeatures> {
-  const { app, experimental, dev } = hamur.options
+  const { app, dev } = hamur.options
   const routes = dev ? [] : everyRoute(hamur.routes)
   return [
     ...(asksTransition(app, {}) ? (["transitions"] as const) : []),
     ...(asksViewTransition(app.viewTransition, undefined, undefined) ? (["viewTransitions"] as const) : []),
     ...(asksKeepAlive({}, app.keepalive) ? (["keepAlive"] as const) : []),
     ...(asksKeepAlive({}, app.keepalive) && hamur.adapter.keepAliveOutlet ? (["keepAliveOutlet"] as const) : []),
-    ...(experimental.offlineRetry ? (["offlineRetry"] as const) : []),
+    ...(app.offlineRetry ? (["offlineRetry"] as const) : []),
     ...(dev || Object.keys(appRules(hamur.routeRules)).length ? (["routeRules"] as const) : []),
     ...(typeof app.data.refreshOnFocus === "number" ||
     app.data.refreshOnReconnect ||
@@ -126,9 +126,9 @@ export const featureOption = (hamur: HamurContext): string[] => {
   ]
 }
 
-/** `offlineRetry: true` for `start` when `experimental.offlineRetry` is on. */
+/** `offlineRetry: true` for `start` when `app.offlineRetry` is on. */
 export const offlineRetryOption = (hamur: HamurContext): string[] =>
-  hamur.options.experimental.offlineRetry ? ["offlineRetry: true"] : []
+  hamur.options.app.offlineRetry ? ["offlineRetry: true"] : []
 
 export const webmcpOption = (hamur: HamurContext): string[] => (usesWebmcp(hamur) ? ["webmcp"] : [])
 

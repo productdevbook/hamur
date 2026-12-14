@@ -48,3 +48,10 @@ test("a parse error names the text as shown", () => {
   expect(() => sanitizeSvg("<path d='M0", "mdi:home")).toThrow("mdi:home: unterminated <path> tag on line 1")
   expect(() => sanitizeSvg("<path d='M0")).toThrow("svg: unterminated <path> tag on line 1")
 })
+
+test("an unterminated tag and a file nested too deep throw a coded error", () => {
+  expect(() => sanitizeSvg("<path d='M0", "mdi:home")).toThrow(
+    /^HAMUR_E1475 mdi:home: unterminated <path> tag on line 1/,
+  )
+  expect(() => sanitizeSvg("<g>".repeat(300), "deep.svg")).toThrow(/^HAMUR_E1476 deep.svg: nested too deep on line 1/)
+})

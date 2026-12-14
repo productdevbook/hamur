@@ -1,6 +1,6 @@
 export default {
   framework: "angular",
-  experimental: { islands: true },
+  islands: true,
   app: { head: { titleTemplate: "%s · Conformance" } },
   runtimeConfig: { public: { site: "Conformance", theme: "dark" } },
   routeRules: {

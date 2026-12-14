@@ -784,7 +784,7 @@ test("an unknown name rejects with the 404 of runTask, a payload the serializer 
   const missing = await caught(enqueue("ech", undefined))
   expect(isHamurError(missing) && [missing.status, missing.message]).toEqual([404, 'Task "ech" not found'])
   expect(((await caught(enqueue("echo", { fn: () => {} }))) as Error).message).toBe(
-    "Cannot serialize a function at payload.fn",
+    diagnostic("HAMUR_E2481", "Cannot serialize a function at payload.fn"),
   )
   for (const delay of [50000, -1, 1.5]) {
     expect(((await caught(enqueue("echo", undefined, { delay }))) as Error).message).toBe(

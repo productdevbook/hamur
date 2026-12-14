@@ -39,7 +39,7 @@ interface KnownPageMeta {
   scripts?: false
   /** A server-only page: its code is left out of the client build and its markup never hydrates; a literal the build reads. */
   serverOnly?: true
-  /** `"islands"` makes an island page, whose document hydrates only the `Island`s it renders; needs `experimental.islands`; a literal the build reads. */
+  /** `"islands"` makes an island page, whose document hydrates only the `Island`s it renders; needs `islands`; a literal the build reads. */
   hydrate?: "full" | "islands"
   /** What an invalid query does: `"error"` answers 400, `"strip"` drops the keys the issues name and validates again. */
   searchError?: "error" | "strip"

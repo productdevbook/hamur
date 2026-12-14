@@ -267,6 +267,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W0259](/errors/HAMUR_W0259) | A route rule has an unknown key |  |
 | [HAMUR_E0260](/errors/HAMUR_E0260) | hamur migrate refuses a Qwik 1 app |  |
 | [HAMUR_W0261](/errors/HAMUR_W0261) | server.csp.directives connect-src does not allow the CDN |  |
+| [HAMUR_W0262](/errors/HAMUR_W0262) | An experimental key graduated |  |
+| [HAMUR_W0263](/errors/HAMUR_W0263) | An experimental key was removed |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -375,7 +377,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1101](/errors/HAMUR_E1101) | A middleware alias is the name of another middleware | retired |
 | [HAMUR_E1102](/errors/HAMUR_E1102) | Two server-only components have one name |  |
 | [HAMUR_E1103](/errors/HAMUR_E1103) | Two components have one name |  |
-| [HAMUR_E1104](/errors/HAMUR_E1104) | A server island is used without experimental.islands |  |
+| [HAMUR_E1104](/errors/HAMUR_E1104) | A server island is used without islands |  |
 | [HAMUR_E1105](/errors/HAMUR_E1105) | A server island name is too long |  |
 | [HAMUR_E1106](/errors/HAMUR_E1106) | Two server islands have one name |  |
 | [HAMUR_E1107](/errors/HAMUR_E1107) | An island path holds invalid characters |  |
@@ -398,7 +400,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1124](/errors/HAMUR_E1124) | Two server routes differ only in param names |  |
 | [HAMUR_E1125](/errors/HAMUR_E1125) | Two server routes have one path and method |  |
 | [HAMUR_E1126](/errors/HAMUR_E1126) | A server-only page needs an adapter that renders server-only components |  |
-| [HAMUR_E1127](/errors/HAMUR_E1127) | meta.hydrate is set without experimental.islands |  |
+| [HAMUR_E1127](/errors/HAMUR_E1127) | meta.hydrate is set without islands |  |
 | [HAMUR_E1128](/errors/HAMUR_E1128) | An island page needs an adapter that renders islands |  |
 | [HAMUR_E1129](/errors/HAMUR_E1129) | app/routes.ts returns a malformed route record |  |
 | [HAMUR_E1130](/errors/HAMUR_E1130) | app/routes.ts fails to load |  |
@@ -746,6 +748,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1472](/errors/HAMUR_E1472) | An OpenAPI document is not an object |  |
 | [HAMUR_E1473](/errors/HAMUR_E1473) | The listing of a function's inputs fails during the prerender |  |
 | [HAMUR_E1474](/errors/HAMUR_E1474) | build.clientBundle "inline" leaves files no document inlines |  |
+| [HAMUR_E1475](/errors/HAMUR_E1475) | An SVG file has an unterminated construct |  |
+| [HAMUR_E1476](/errors/HAMUR_E1476) | An SVG file is nested too deep |  |
 
 ## Server (2001 – 2999)
 
@@ -1209,6 +1213,29 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2456](/errors/HAMUR_E2456) | noStore is called with no event |  |
 | [HAMUR_E2457](/errors/HAMUR_E2457) | useRuntimeConfig is read before the first request without an event |  |
 | [HAMUR_E2458](/errors/HAMUR_E2458) | A cache tag uses a prefix Hamur keeps |  |
+| [HAMUR_E2459](/errors/HAMUR_E2459) | An entity is given twice to the authorizer |  |
+| [HAMUR_E2460](/errors/HAMUR_E2460) | A policy template has no value for a slot |  |
+| [HAMUR_E2461](/errors/HAMUR_E2461) | A value of a policy is not a Cedar value |  |
+| [HAMUR_E2462](/errors/HAMUR_E2462) | The logger is given a level it does not know |  |
+| [HAMUR_E2463](/errors/HAMUR_E2463) | A cookie with a __Host- or __Secure- prefix breaks the prefix rules |  |
+| [HAMUR_E2464](/errors/HAMUR_E2464) | A cookie name is not valid |  |
+| [HAMUR_E2465](/errors/HAMUR_E2465) | A cookie option is not valid |  |
+| [HAMUR_E2466](/errors/HAMUR_E2466) | The expires date of a cookie is not valid |  |
+| [HAMUR_E2467](/errors/HAMUR_E2467) | A function inlined into a page script has no source |  |
+| [HAMUR_E2468](/errors/HAMUR_E2468) | A function inlined into a page script reads its closure |  |
+| [HAMUR_E2469](/errors/HAMUR_E2469) | app/reroute.ts returns a URL outside the app |  |
+| [HAMUR_E2470](/errors/HAMUR_E2470) | A routeRules key starts with a method written wrongly |  |
+| [HAMUR_E2471](/errors/HAMUR_E2471) | A route rule pattern is not valid |  |
+| [HAMUR_E2472](/errors/HAMUR_E2472) | HAMUR_SITE_URL is not an origin |  |
+| [HAMUR_E2473](/errors/HAMUR_E2473) | A response status code is not valid |  |
+| [HAMUR_E2474](/errors/HAMUR_E2474) | A response status text holds a control character |  |
+| [HAMUR_E2475](/errors/HAMUR_E2475) | A redirect target has a scheme that is not http or https |  |
+| [HAMUR_E2476](/errors/HAMUR_E2476) | A rewrite target is not a path of the app |  |
+| [HAMUR_E2477](/errors/HAMUR_E2477) | defineStorageDriver is given no driver |  |
+| [HAMUR_E2478](/errors/HAMUR_E2478) | defineStorageDriver is given no presets |  |
+| [HAMUR_E2479](/errors/HAMUR_E2479) | A payload type name is not valid |  |
+| [HAMUR_E2480](/errors/HAMUR_E2480) | A transport entry has no encode and decode |  |
+| [HAMUR_E2481](/errors/HAMUR_E2481) | A value cannot be serialized |  |
 
 ## Client and shared app code (3001 – 3999)
 

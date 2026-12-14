@@ -1,5 +1,7 @@
 import { diagnostic as linkDiagnostic } from "../shared/diagnostic-link.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { HAMUR_W0262 } from "../shared/diagnostics/config/HAMUR_W0262.ts"
+import { HAMUR_W0263 } from "../shared/diagnostics/config/HAMUR_W0263.ts"
 import { HAMUR_W2005 } from "../shared/diagnostics/server/HAMUR_W2005.ts"
 import { suggest } from "../shared/suggest.ts"
 import type { HamurHooks } from "../build/context.ts"
@@ -99,6 +101,7 @@ export const CONFIG_KEYS = [
   "tasks",
   "devServer",
   "hooks",
+  "islands",
   "experimental",
   "future",
   "appId",
@@ -258,6 +261,15 @@ const FUTURE_KEYS = Object.keys(FUTURE_CONFIG) as (keyof typeof FUTURE_CONFIG)[]
 
 /** The keys of `HamurConfig.experimental`. */
 const EXPERIMENTAL_KEYS = Object.keys(EXPERIMENTAL_CONFIG) as (keyof typeof EXPERIMENTAL_CONFIG)[]
+
+/** Keys that graduated: the key under `experimental` and the key that took its place. The old name still loads for one minor release. */
+export const EXPERIMENTAL_MOVED: Readonly<Record<string, string>> = {
+  islands: "islands",
+  offlineRetry: "app.offlineRetry",
+}
+
+/** Keys that were removed: the key under `experimental`, then the version that removed it and what replaces it. */
+export const EXPERIMENTAL_REMOVED: Readonly<Record<string, { version: string; replacement: string }>> = {}
 
 /** The problems of `site`. */
 function siteProblems(config: HamurConfig): string[] {
@@ -478,6 +490,7 @@ export function validateConfig(config: HamurConfig): string[] {
   sectionProblems("future", FUTURE_CONFIG, future, config as Record<string, unknown>, problems)
 
   topLevelProblems("appId", config as Record<string, unknown>, problems)
+  topLevelProblems("islands", config as Record<string, unknown>, problems)
 
   closedSectionProblems("react", REACT_CONFIG, config.react, config as Record<string, unknown>, problems)
   closedSectionProblems("typescript", TYPESCRIPT_CONFIG, config.typescript, config as Record<string, unknown>, problems)
@@ -795,7 +808,7 @@ function folderConfigOf(pattern: string, pagesFolder: string): string {
 }
 
 /**
- * A `prerender: "shell"` rule outside `experimental.islands`, under an adapter whose `Await` cannot hold a value, or
+ * A `prerender: "shell"` rule outside `islands`, under an adapter whose `Await` cannot hold a value, or
  * with its own `cache-control`, checked at build once the pages' `meta.rules` are in the table.
  */
 export function shellRuleProblems(
@@ -808,7 +821,7 @@ export function shellRuleProblems(
     if (!shells.length) return []
     const at = `routeRules[${JSON.stringify(pattern)}]`
     const problems: string[] = []
-    if (!islands) problems.push(`${at}.prerender: "shell" needs experimental.islands`)
+    if (!islands) problems.push(`${at}.prerender: "shell" needs islands`)
     if (adapter.shells !== true)
       problems.push(
         `${at}.prerender: "shell" needs an adapter whose Await writes a held value as its fallback; ${adapter.name} does not, so its render would wait for the value`,
@@ -912,6 +925,46 @@ export function unknownRuleKeyLines(rules: unknown, moduleKeys: Iterable<string>
     }
   }
   return lines
+}
+
+/**
+ * Moves each graduated key of `config.experimental` to its new key, unless `given` (the config before the defaults) sets the new
+ * key, and drops each removed key; returns one warning per key found. Run before `validateConfig`, so a moved value is checked as
+ * the new key.
+ */
+export function moveExperimentalKeys(
+  config: HamurConfig,
+  given: HamurConfig,
+  moved: Readonly<Record<string, string>> = EXPERIMENTAL_MOVED,
+  removed: Readonly<Record<string, { version: string; replacement: string }>> = EXPERIMENTAL_REMOVED,
+): string[] {
+  const group = config.experimental as Record<string, unknown> | undefined
+  if (!isObject(group)) return []
+  const rest = { ...group }
+  const warnings: string[] = []
+  const valueAt = (source: unknown, path: string): unknown =>
+    path.split(".").reduce<unknown>((value, key) => (isObject(value) ? value[key] : undefined), source)
+  for (const [key, to] of Object.entries(moved)) {
+    if (rest[key] === undefined) continue
+    if (valueAt(given, to) === undefined) {
+      const path = to.split(".")
+      let target = config as Record<string, unknown>
+      for (const part of path.slice(0, -1)) {
+        target[part] = { ...(target[part] as object) }
+        target = target[part] as Record<string, unknown>
+      }
+      target[path.at(-1)!] = rest[key]
+    }
+    delete rest[key]
+    warnings.push(linkDiagnostic(HAMUR_W0262, { key, to }))
+  }
+  for (const [key, { version, replacement }] of Object.entries(removed)) {
+    if (rest[key] === undefined) continue
+    delete rest[key]
+    warnings.push(linkDiagnostic(HAMUR_W0263, { key, version, replacement }))
+  }
+  config.experimental = rest as HamurConfig["experimental"]
+  return warnings
 }
 
 /** Lines that do not stop a load: a key that was removed, an unknown experimental key. */

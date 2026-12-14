@@ -44,7 +44,7 @@ const records = (routes: RouteRecord[]): RouteRecord[] =>
   ])
 
 /**
- * The islands of `app/islands/` of the app and every layer: the framework's own under `experimental.islands` with an adapter that
+ * The islands of `app/islands/` of the app and every layer: the framework's own under `islands` with an adapter that
  * renders islands, and those of each library folder of `experimental.islandLibraries`.
  */
 export function scanIslandFiles(
@@ -52,7 +52,7 @@ export function scanIslandFiles(
   adapter: Adapter,
   libraries: readonly Adapter[] = [],
 ): Promise<IslandEntry[]> {
-  const own = options.experimental.islands && adapter.islandEntry !== undefined
+  const own = options.islands && adapter.islandEntry !== undefined
   if (!own && !libraries.length) return Promise.resolve([])
   return scanIslands({
     islandsDirs: sourceDirs(options).map(({ srcDir }) => join(srcDir, "islands")),
@@ -107,12 +107,12 @@ export function islandAppLibraries(hamur: HamurContext): string[] {
     .filter((name) => adapters.find((adapter) => adapter.name === name)?.islandApp !== false)
 }
 
-/** `meta.hydrate` needs `experimental.islands`, and an island page an adapter with `islandEntry`. */
+/** `meta.hydrate` needs `islands`, and an island page an adapter with `islandEntry`. */
 export function checkIslandPages(routes: RouteRecord[], adapter: Adapter, options: ResolvedConfig): void {
   for (const route of records(routes)) {
     if (route.hydrate === undefined) continue
     const shown = relative(options.rootDir, route.file)
-    if (!options.experimental.islands) throw new ScanError("HAMUR_E1127", diagnostic("HAMUR_E1127", { shown }))
+    if (!options.islands) throw new ScanError("HAMUR_E1127", diagnostic("HAMUR_E1127", { shown }))
     if (route.hydrate === "islands" && !adapter.islandEntry)
       throw new ScanError("HAMUR_E1128", diagnostic("HAMUR_E1128", { shown, adapter: adapter.name }))
   }
@@ -128,7 +128,7 @@ export async function scanStandaloneHydrate(
   const shown = relative(options.rootDir, file)
   const { hydrate } = metaLiteralsOf(file, await Bun.file(file).text(), shown)
   if (hydrate === undefined) return undefined
-  if (!options.experimental.islands) throw new ScanError("HAMUR_E1127", diagnostic("HAMUR_E1127", { shown }))
+  if (!options.islands) throw new ScanError("HAMUR_E1127", diagnostic("HAMUR_E1127", { shown }))
   if (hydrate === "islands" && !adapter.islandEntry)
     throw new ScanError("HAMUR_E1128", diagnostic("HAMUR_E1128", { shown, adapter: adapter.name }))
   return hydrate
@@ -136,7 +136,7 @@ export async function scanStandaloneHydrate(
 
 /** An island page is its server render, so neither the config nor a route rule may turn its ssr off. */
 export function checkIslandRules(hamur: HamurContext): void {
-  if (!hamur.options.experimental.islands) return
+  if (!hamur.options.islands) return
   for (const [file, hydrate] of [
     [hamur.notFound, hamur.notFoundHydrate],
     [hamur.errorPage, hamur.errorPageHydrate],
@@ -172,23 +172,21 @@ export function checkIslandRules(hamur: HamurContext): void {
 
 /** Whether `route` is built as an island page. */
 export function isIslandPage(hamur: HamurContext, route: RouteRecord): boolean {
-  return (
-    route.hydrate === "islands" && !!hamur.options?.experimental?.islands && hamur.adapter?.islandEntry !== undefined
-  )
+  return route.hydrate === "islands" && !!hamur.options?.islands && hamur.adapter?.islandEntry !== undefined
 }
 
 /** Whether the root not-found component renders as an island page. */
 export const isIslandNotFound = (hamur: HamurContext): boolean =>
   hamur.notFound !== undefined &&
   hamur.notFoundHydrate === "islands" &&
-  !!hamur.options?.experimental?.islands &&
+  !!hamur.options?.islands &&
   hamur.adapter?.islandEntry !== undefined
 
 /** Whether the app error page renders as an island page. */
 export const isIslandErrorPage = (hamur: HamurContext): boolean =>
   hamur.errorPage !== undefined &&
   hamur.errorPageHydrate === "islands" &&
-  !!hamur.options?.experimental?.islands &&
+  !!hamur.options?.islands &&
   hamur.adapter?.islandEntry !== undefined
 
 /** Whether the client build holds an island page. */

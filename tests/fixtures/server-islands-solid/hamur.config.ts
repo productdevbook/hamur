@@ -1,1 +1,1 @@
-export default { framework: "solid", experimental: { islands: true } }
+export default { framework: "solid", islands: true }

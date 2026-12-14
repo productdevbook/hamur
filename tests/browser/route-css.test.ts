@@ -190,7 +190,7 @@ const inlinedSheets = (page: Page) =>
 async function inlineConfig(root: string): Promise<void> {
   const file = join(root, "hamur.config.ts")
   const source = await Bun.file(file).text()
-  await Bun.write(file, source.replace("  experimental:", "  build: { inlineStyles: 100000 },\n  experimental:"))
+  await Bun.write(file, source.replace("  islands:", "  build: { inlineStyles: 100000 },\n  islands:"))
 }
 
 browserDescribe("inlined route CSS", () => {

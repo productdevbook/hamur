@@ -6,7 +6,7 @@ import seo from "@hamur/seo"
 export default defineConfig({
   framework: "react",
   preset: "node",
-  experimental: { islands: true },
+  islands: true,
   modules: [image, content, seo],
   app: { baseURL: "/docs/", trailingSlash: "redirect" },
   routeRules: {

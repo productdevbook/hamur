@@ -97,7 +97,14 @@ export type DeclaredOnce = [
   Expect<Equal<Pick<PrerenderConfig, "format">, { format?: "directory" | "file" | "preserve" }>>,
   Expect<Equal<ResolvedConfig["prerender"]["workers"], number | "auto">>,
   Expect<Equal<Pick<ResolvedConfig["prerender"], "routes">, Pick<PrerenderConfig, "routes">>>,
-  Expect<Equal<keyof NonNullable<HamurConfig["experimental"]>, keyof typeof EXPERIMENTAL_CONFIG>>,
+  Expect<
+    Equal<
+      Exclude<keyof NonNullable<HamurConfig["experimental"]>, "islands" | "offlineRetry">,
+      keyof typeof EXPERIMENTAL_CONFIG
+    >
+  >,
+  Expect<Equal<NonNullable<NonNullable<HamurConfig["app"]>["offlineRetry"]>, boolean>>,
+  Expect<Equal<ResolvedConfig["app"]["offlineRetry"], boolean>>,
   Expect<Equal<keyof ResolvedConfig["experimental"], keyof typeof EXPERIMENTAL_CONFIG>>,
   Expect<Equal<ResolvedConfig["experimental"]["islandLibraries"], IslandLibraryName[]>>,
   Expect<Equal<keyof NonNullable<HamurConfig["react"]>, keyof typeof REACT_CONFIG>>,
@@ -220,6 +227,7 @@ export type DeclaredOnce = [
         devStorage?: Record<string, StorageMount>
         scheduledTasks?: Record<string, TaskName | TaskName[]>
         appId?: string
+        islands?: boolean
         logLevel?: LogLevel | "silent"
       }
     >
@@ -245,6 +253,7 @@ export type DeclaredOnce = [
         devStorage: Record<string, StorageMount>
         scheduledTasks: Record<string, string | string[]>
         appId: string
+        islands: boolean
         logLevel: LogLevel | "silent"
       }
     >

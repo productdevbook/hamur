@@ -243,7 +243,11 @@ test("the status checks are those of hamur/server's setResponseStatus", async ()
   } as never
   const response = await createAppHandler({ routes: [route("index", "/")], adapter, rootId: "r" }).fetch(page("/"))
   expect(response.status).toBe(200)
-  expect(errors.map((error) => (error as Error).constructor.name)).toEqual(["RangeError", "RangeError", "TypeError"])
+  expect(errors.map((error) => (error as Error).constructor.name)).toEqual([
+    "DiagnosticError",
+    "DiagnosticError",
+    "DiagnosticError",
+  ])
 })
 
 test("a component's write wins over its loader's, and an error page's status wins over both", async () => {

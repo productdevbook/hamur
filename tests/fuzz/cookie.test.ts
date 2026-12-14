@@ -1,5 +1,6 @@
 import { deleteCookie, getCookie, setCookie, withSetCookies } from "../../packages/hamur/src/server/cookie.ts"
 import { createEvent } from "../../packages/hamur/src/server/event.ts"
+import { DiagnosticError } from "../../packages/hamur/src/shared/diagnostic-link.ts"
 import { fuzz, type Random } from "../utils/fuzz.ts"
 
 interface Written {
@@ -74,8 +75,8 @@ fuzz("cookie", {
       try {
         setCookie(event, name, value, options)
       } catch (error) {
-        // An invalid name or attribute is refused with a TypeError, and nothing is written.
-        if (error instanceof TypeError) continue
+        // An invalid name or attribute is refused with a coded error, and nothing is written.
+        if (error instanceof DiagnosticError) continue
         throw error
       }
       if (rewrite !== undefined) setCookie(event, name, rewrite, options)

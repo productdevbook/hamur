@@ -119,7 +119,7 @@ const MAX_ISLAND_NAME = 115
 
 /**
  * The server islands, `<islandsDir>/**` with one of `extensions`, named as `componentName` names the path; any such file without
- * `experimental.islands` (`enabled`) and two files with one name are errors naming the files from `rootDir`.
+ * `islands` (`enabled`) and two files with one name are errors naming the files from `rootDir`.
  */
 export async function scanServerIslands({
   islandsDir,

@@ -790,10 +790,10 @@ describe("client features reach the client only when asked for", () => {
     }
   }, 180_000)
 
-  test("with app.pageTransition, app.viewTransition, app.keepalive, app.data.refreshOnFocus, experimental.offlineRetry and a rule that sets scripts on, the entry's closure holds every feature but shallow navigation, which only a run-time switch asks for", async () => {
+  test("with app.pageTransition, app.viewTransition, app.keepalive, app.data.refreshOnFocus, app.offlineRetry and a rule that sets scripts on, the entry's closure holds every feature but shallow navigation, which only a run-time switch asks for", async () => {
     const { metafile, closure, texts } = await built(
       "on",
-      `app: { pageTransition: { name: "page" }, viewTransition: true, keepalive: true, data: { refreshOnFocus: 1000 } }, experimental: { offlineRetry: true }, routeRules: { "/legal": { scripts: false } }`,
+      `app: { pageTransition: { name: "page" }, viewTransition: true, keepalive: true, data: { refreshOnFocus: 1000 }, offlineRetry: true }, routeRules: { "/legal": { scripts: false } }`,
     )
     expect(holders(metafile, "app/navigator/shallow.ts").filter((path) => closure.has(path))).toEqual([])
     for (const file of [

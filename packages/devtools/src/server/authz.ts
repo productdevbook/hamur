@@ -105,6 +105,11 @@ export async function answerExplain(
   try {
     return answer(await explain(event, principal, action, resource, context))
   } catch (error) {
-    return failure(error instanceof Error ? error.message : String(error), error instanceof TypeError ? 400 : 500)
+    return failure(
+      error instanceof Error ? error.message : String(error),
+      error instanceof TypeError || (error as { text?: unknown }).text?.toString().endsWith(" is not a Cedar value")
+        ? 400
+        : 500,
+    )
   }
 }

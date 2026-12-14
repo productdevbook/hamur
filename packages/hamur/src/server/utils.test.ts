@@ -5,6 +5,7 @@ import type { StandardSchemaV1 } from "./standard-schema.ts"
 import { isIncompleteBody, readBody, readBodyBytes, readFormData, readValidatedBody } from "./body.ts"
 import { deleteCookie, getCookie, setCookie } from "./cookie.ts"
 import { parseCookies, serializeCookie } from "../shared/cookie.ts"
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { cachedHandler } from "./cache.ts"
 import { createEvent, type CreateEventOptions } from "./event.ts"
 import { eventHandler, runHandler, toResponse } from "./handler.ts"
@@ -349,8 +350,8 @@ describe("headers and status", () => {
     setResponseStatus(e, 201, "Created it")
     expect(toResponse({}, e).status).toBe(201)
     expect(toResponse({}, e).statusText).toBe("Created it")
-    expect(() => setResponseStatus(e, 99)).toThrow(RangeError)
-    expect(() => setResponseStatus(e, 200, "a\r\nb")).toThrow(TypeError)
+    expect(() => setResponseStatus(e, 99)).toThrow(DiagnosticError)
+    expect(() => setResponseStatus(e, 200, "a\r\nb")).toThrow(DiagnosticError)
   })
 
   test("getRequestHeaders returns lower-case names and joins repeated values with a comma", () => {
@@ -463,11 +464,11 @@ describe("cookies", () => {
   })
 
   test("serialize refuses names and attributes that would inject", () => {
-    expect(() => serializeCookie("a b", "x")).toThrow(TypeError)
-    expect(() => serializeCookie("a;b", "x")).toThrow(TypeError)
-    expect(() => serializeCookie("a", "x", { path: "/; Domain=evil" })).toThrow(TypeError)
-    expect(() => serializeCookie("a", "x", { domain: "a.com\r\nx" })).toThrow(TypeError)
-    expect(() => serializeCookie("a", "x", { maxAge: Number.NaN })).toThrow(TypeError)
+    expect(() => serializeCookie("a b", "x")).toThrow(DiagnosticError)
+    expect(() => serializeCookie("a;b", "x")).toThrow(DiagnosticError)
+    expect(() => serializeCookie("a", "x", { path: "/; Domain=evil" })).toThrow(DiagnosticError)
+    expect(() => serializeCookie("a", "x", { domain: "a.com\r\nx" })).toThrow(DiagnosticError)
+    expect(() => serializeCookie("a", "x", { maxAge: Number.NaN })).toThrow(DiagnosticError)
   })
 
   test("setCookie replaces the same name, keeps others; deleteCookie expires it", () => {

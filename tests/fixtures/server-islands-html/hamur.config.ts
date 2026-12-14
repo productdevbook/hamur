@@ -1,1 +1,1 @@
-export default { framework: "html", experimental: { islands: true } }
+export default { framework: "html", islands: true }

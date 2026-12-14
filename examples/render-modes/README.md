@@ -16,7 +16,7 @@ One app per UI library, `react/`, `preact/`, `vue/`, `svelte/`, `solid/` and `ht
 | `/server-island`      | a server island in its own request                                                  | `app/server-islands/Cart` and `ServerIsland`                                            |
 | `/shell` (react only) | partial prerendering: a stored shell, then the deferred value and the server island | `meta.rules: { prerender: "shell" }`                                                    |
 
-Island pages, server islands and the shell need `experimental.islands`, which each `hamur.config.ts` sets. Server islands seal their props with the app key, so run the built server with `HAMUR_KEY` set; `hamur create-key` prints one. Only react builds `/shell`: the other adapters' `Await` does not yet write a held value as its fallback, and the build refuses the rule for them.
+Island pages, server islands and the shell need `islands`, which each `hamur.config.ts` sets. Server islands seal their props with the app key, so run the built server with `HAMUR_KEY` set; `hamur create-key` prints one. Only react builds `/shell`: the other adapters' `Await` does not yet write a held value as its fallback, and the build refuses the rule for them.
 
 ## Build it
 
