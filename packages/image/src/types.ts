@@ -1,3 +1,5 @@
+import type { SizesInput } from "./runtime/sizes.ts"
+
 export type ImageFormat = "avif" | "webp" | "jpeg" | "png"
 export type ImageFit = "cover" | "contain" | "fill" | "inside" | "outside"
 
@@ -16,6 +18,10 @@ export interface ImageModifiers {
   flip?: boolean
   /** Mirror about the y-axis. */
   flop?: boolean
+  /** A hex colour (`#fff`, `#ffffff`) behind transparent pixels and the padding of `fit: "contain"`. */
+  background?: string
+  /** The blur radius in the service's own scale. */
+  blur?: number
   /** A provider's own keys. */
   [provider: string]: string | number | boolean | undefined
 }
@@ -42,7 +48,7 @@ export interface ImageProvider {
   getImage(src: string, ctx: ImageProviderContext): string
 }
 
-/** Provider name → `true`, filled by typegen. */
+/** Provider name → the keys its `modifiers` lists (`string` for a custom provider), filled by typegen. */
 export interface HamurImageProviders {}
 /** Preset name → `true`, filled by typegen. */
 export interface HamurImagePresets {}
@@ -51,6 +57,34 @@ export interface HamurImagePresets {}
 export type HamurImageProvider = keyof HamurImageProviders extends never ? string : keyof HamurImageProviders & string
 /** A preset of `image.presets`; `string` while typegen has not run. */
 export type HamurImagePreset = keyof HamurImagePresets extends never ? string : keyof HamurImagePresets & string
+
+type CommonModifier = "width" | "height" | "fit" | "format" | "quality"
+
+/** `ImageModifiersOf` over the registry `R`. */
+export type ModifiersIn<R, P extends string> = [keyof R] extends [never]
+  ? ImageModifiers
+  : [keyof R & string] extends [P]
+    ? ImageModifiers
+    : P extends keyof R
+      ? R[P] extends string
+        ? string extends R[P]
+          ? ImageModifiers
+          : { [K in CommonModifier | R[P]]?: ImageModifiers[K] }
+        : ImageModifiers
+      : ImageModifiers
+
+/** `ImageProviderChoice` over the registry `R`. */
+export type ProviderChoiceIn<R> =
+  | { provider?: undefined; modifiers?: ImageModifiers }
+  | ([keyof R] extends [never]
+      ? { provider: string; modifiers?: ImageModifiers }
+      : { [P in keyof R & string]: { provider: P; modifiers?: ModifiersIn<R, P> } }[keyof R & string])
+
+/** The modifiers `provider` takes: the common ones and those it lists. Every key for a custom provider, for more than one provider and while typegen has not run. */
+export type ImageModifiersOf<P extends string> = ModifiersIn<HamurImageProviders, P>
+
+/** `modifiers` typed by the `provider` beside it; every key when none is named. */
+export type ImageProviderChoice = ProviderChoiceIn<HamurImageProviders>
 
 export interface ImageSizes {
   src: string
@@ -64,11 +98,17 @@ export interface ImageProviderConfig {
   /** A built-in provider name (default: the key) or the path of a custom provider file. */
   provider?: string
   options?: Record<string, unknown>
+  /** The modifiers every image of this provider starts from; a preset's and the call's win key by key. */
+  modifiers?: ImageModifiers
 }
 
 export interface ImagePreset {
   provider?: string
   modifiers: ImageModifiers
+  /** `getSizes`' `sizes` when the call gives none. */
+  sizes?: SizesInput
+  /** `getSizes`' `densities` when the call gives none. */
+  densities?: number[]
 }
 
 export interface ImageOptions {
@@ -96,6 +136,8 @@ export interface ImageOptions {
   maxBytes?: number
   prerender?: string[]
   sources?: { blob?: { prefix: string } }
+  /** The `hamur` provider's route: `path` (default `"/_hamur/image/"`) and the `max-age` in seconds of an answer whose URL is not pinned (default 3600). */
+  endpoint?: { path?: string; maxAge?: number }
 }
 
 export interface ResolvedProvider {
@@ -104,6 +146,7 @@ export interface ResolvedProvider {
   /** The custom provider's file as written in the config. */
   file?: string
   options: Record<string, unknown>
+  modifiers?: ImageModifiers
 }
 
 export interface ResolvedImageOptions {
@@ -123,6 +166,7 @@ export interface ResolvedImageOptions {
   maxBytes: number
   prerender: string[]
   sources: { blob?: { prefix: string } }
+  endpoint: { path: string; maxAge: number }
 }
 
 declare const resolvedName: unique symbol
@@ -140,7 +184,7 @@ export interface ImageRuntimeOptions {
   baseURL: string
   /** Never `auto`: the build wrote the name it resolved to. */
   provider: string
-  providers: Record<string, { file?: string; options: Record<string, unknown> }>
+  providers: Record<string, { file?: string; options: Record<string, unknown>; modifiers?: ImageModifiers }>
   presets: Record<string, ImagePreset>
   screens: Record<string, number>
   densities: number[]
@@ -149,6 +193,8 @@ export interface ImageRuntimeOptions {
   quality?: number
   domains: string[]
   alias: Record<string, string>
+  /** The `hamur` route below `baseURL`, `image.endpoint.path` without its leading `/`; default `"_hamur/image/"`. */
+  path?: string
   /** Where the `hamur` provider transforms at build, which reads no blob: `providers` are the keys naming it. */
   blobUntransformed?: { prefix: string; providers: string[] }
 }
@@ -169,6 +215,8 @@ export interface ImageEndpointOptions {
   maxBytes: number
   /** `image.sources.blob.prefix`. */
   blobPrefix?: string
+  /** `image.endpoint.maxAge`; default 3600. */
+  maxAge?: number
 }
 
 /** Declared here, since `@hamur/image` does not depend on `@hamur/blob`. */

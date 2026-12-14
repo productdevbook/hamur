@@ -1,6 +1,6 @@
 import { localPath, REMOTE } from "../runtime/source.ts"
 import type { ImageFit, ImageProvider } from "../types.ts"
-import { JPG, option, withQuery } from "./shared.ts"
+import { hex, JPG, option, withQuery } from "./shared.ts"
 
 const FITS: Record<ImageFit, string> = {
   cover: "crop",
@@ -15,7 +15,7 @@ export default {
   formats: ["avif", "webp", "jpeg", "png"],
   negotiates: true,
   fits: ["cover", "inside", "contain", "fill", "outside"],
-  modifiers: [],
+  modifiers: ["background"],
   getImage(src, { modifiers: m, options, baseURL }) {
     const query: string[] = []
     if (m.width !== undefined) query.push(`w=${m.width}`)
@@ -23,6 +23,7 @@ export default {
     if (m.fit !== undefined) query.push(`mode=${FITS[m.fit]}`)
     query.push(`format=${m.format === undefined ? "auto" : JPG[m.format]}`)
     if (m.quality !== undefined) query.push(`q=${m.quality}`)
+    if (m.background !== undefined) query.push(`bg=${hex(m.background)}`)
     if (REMOTE.test(src)) return withQuery(src, query)
     return withQuery(`${option("gumlet", options, "origin")}/${localPath(src, baseURL)}`, query)
   },

@@ -40,11 +40,11 @@ test("with a nonce, the import map, the payload, the entry script, each modulepr
     `<script type="application/json" id="__hamur_payload" nonce="${N}">`,
   )
   expect(entryScript("/_hamur/entry-1.js", N)).toBe(
-    `<script type="module" src="/_hamur/entry-1.js" nonce="${N}"></script>`,
+    `<script type="module" src="/_hamur/entry-1.js" nonce="${N}" fetchpriority="low"></script>`,
   )
   expect(assetTags(assets, N)).toEqual([
-    `<link rel="modulepreload" href="/_hamur/entry-1.js" nonce="${N}">`,
-    `<link rel="modulepreload" href="/_hamur/a.js" nonce="${N}">`,
+    `<link rel="modulepreload" href="/_hamur/entry-1.js" nonce="${N}" fetchpriority="low">`,
+    `<link rel="modulepreload" href="/_hamur/a.js" nonce="${N}" fetchpriority="low">`,
     `<link rel="stylesheet" href="/_hamur/app.css" nonce="${N}">`,
     `<link rel="stylesheet" href="/_hamur/route.css" nonce="${N}" data-hamur-css>`,
   ])
@@ -57,8 +57,10 @@ test("without a nonce every tag is what it was", () => {
     `<script type="importmap">{"imports":{"#hamur-chunk/entry":"/_hamur/entry-1.js"}}</script>`,
   )
   expect(payloadScript({ route: "index" })).toStartWith(`<script type="application/json" id="__hamur_payload">`)
-  expect(entryScript("/_hamur/entry-1.js")).toBe(`<script type="module" src="/_hamur/entry-1.js"></script>`)
-  expect(assetTags(assets)[0]).toBe(`<link rel="modulepreload" href="/_hamur/entry-1.js">`)
+  expect(entryScript("/_hamur/entry-1.js")).toBe(
+    `<script type="module" src="/_hamur/entry-1.js" fetchpriority="low"></script>`,
+  )
+  expect(assetTags(assets)[0]).toBe(`<link rel="modulepreload" href="/_hamur/entry-1.js" fetchpriority="low">`)
   expect(assetTags(assets).slice(2)).toEqual([
     `<link rel="stylesheet" href="/_hamur/app.css">`,
     `<link rel="stylesheet" href="/_hamur/route.css" data-hamur-css>`,
@@ -76,16 +78,16 @@ test("integrity and crossorigin go on the entry script, each modulepreload and e
   }
   const subresources = { integrity, crossOrigin: "anonymous" as const }
   expect(entryScript("/_hamur/entry-1.js", N, subresources)).toBe(
-    `<script type="module" src="/_hamur/entry-1.js" nonce="${N}" integrity="sha384-ZW50cnk=" crossorigin="anonymous"></script>`,
+    `<script type="module" src="/_hamur/entry-1.js" nonce="${N}" integrity="sha384-ZW50cnk=" crossorigin="anonymous" fetchpriority="low"></script>`,
   )
   expect(assetTags(assets, undefined, false, subresources)).toEqual([
-    `<link rel="modulepreload" href="/_hamur/entry-1.js" integrity="sha384-ZW50cnk=" crossorigin="anonymous">`,
-    `<link rel="modulepreload" href="/_hamur/a.js" integrity="sha384-YQ==" crossorigin="anonymous">`,
+    `<link rel="modulepreload" href="/_hamur/entry-1.js" integrity="sha384-ZW50cnk=" crossorigin="anonymous" fetchpriority="low">`,
+    `<link rel="modulepreload" href="/_hamur/a.js" integrity="sha384-YQ==" crossorigin="anonymous" fetchpriority="low">`,
     `<link rel="stylesheet" href="/_hamur/app.css" integrity="sha384-Y3Nz" crossorigin="anonymous">`,
     `<link rel="stylesheet" href="/_hamur/route.css" crossorigin="anonymous" data-hamur-css>`,
   ])
   expect(assetTags(assets, undefined, false, { crossOrigin: "use-credentials" })[0]).toBe(
-    `<link rel="modulepreload" href="/_hamur/entry-1.js" crossorigin="use-credentials">`,
+    `<link rel="modulepreload" href="/_hamur/entry-1.js" crossorigin="use-credentials" fetchpriority="low">`,
   )
   expect(importMapTag(importMapText(imports, integrity))).toBe(
     `<script type="importmap">{"imports":{"#hamur-chunk/entry":"/_hamur/entry-1.js"},"integrity":{"/_hamur/entry-1.js":"sha384-ZW50cnk=","/_hamur/a.js":"sha384-YQ==","/_hamur/app.css":"sha384-Y3Nz","/_hamur/other.js":"sha384-b3RoZXI="}}</script>`,
