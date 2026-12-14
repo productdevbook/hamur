@@ -5,11 +5,12 @@ import { join } from "node:path"
 import { build } from "../../packages/hamur/src/build/build.ts"
 import { createContext } from "../../packages/hamur/src/build/context.ts"
 import { linkPackages } from "../../tests/utils/app.ts"
+import { removeDirectory } from "../../tests/utils/remove.ts"
 
 const sample = join(import.meta.dir, "samples/nuxt-ui")
 const roots: string[] = []
 
-afterAll(() => Promise.all(roots.map((root) => rm(root, { recursive: true, force: true }))))
+afterAll(() => Promise.all(roots.map((root) => removeDirectory(root))))
 
 /** The third-party packages of the sample are installed in the temp copy, never in the repo; the Vue copy the adapter links goes back in afterwards, so Nuxt UI and the adapter share one. */
 async function install(root: string, dependencies: Record<string, string>): Promise<void> {
