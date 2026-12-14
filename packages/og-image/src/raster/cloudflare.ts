@@ -2,6 +2,9 @@ import { useLogger } from "hamur/server"
 import { wrapperDocument } from "../document.ts"
 import { isPng, type RasterJob, type RuntimeRaster } from "./job.ts"
 import { createLimit, LOAD_TIMEOUT, loadTimeoutMessage, MAX_RENDERS, withTimeout } from "./limit.ts"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E6118 } from "hamur/diagnostics/og-image/HAMUR_E6118"
+import { HAMUR_E6119 } from "hamur/diagnostics/og-image/HAMUR_E6119"
 
 /** What the rasteriser uses of a Browser Rendering binding. */
 export interface BrowserBinding {
@@ -24,11 +27,11 @@ export async function quickScreenshot(browser: BrowserBinding, job: RasterJob, o
   const html = wrapperDocument({ html: job.html, width: job.width, height: job.height, origin, baseURL: job.baseURL })
   const answer = await browser.quickAction("screenshot", { html, viewport: { width: job.width, height: job.height } })
   const response = answer instanceof Response ? answer : new Response(answer as BodyInit)
-  if (!response.ok) throw new Error(`og-image: ${job.page}: Browser Rendering answered ${response.status}`)
+  if (!response.ok) throw new DiagnosticError(HAMUR_E6118, { page: job.page, status: response.status })
   const type = response.headers.get("content-type")
   const bytes = new Uint8Array(await response.arrayBuffer())
   if ((type !== null && !/^image\/png\s*(?:;|$)/i.test(type)) || !isPng(bytes))
-    throw new Error(`og-image: ${job.page}: Browser Rendering answered ${type ?? "no content-type"}, not a PNG`)
+    throw new DiagnosticError(HAMUR_E6119, { page: job.page, type: type ?? "no content-type" })
   return bytes
 }
 

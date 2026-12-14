@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test"
 import { renderOgComponent, withoutHydrationMarkers } from "./component.ts"
+import { DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E6117 } from "hamur/diagnostics/og-image/HAMUR_E6117"
 
 test("the hydration aids of the renderers are removed, the text and its entities are kept", () => {
   expect(
@@ -7,6 +9,12 @@ test("the hydration aids of the renderers are removed, the text and its entities
       '<!--[--><h1 _hk=00 style="color:red">A &lt;!-- b</h1><!--]--><p _hk="i0-1">x</p><i _hk>y</i>',
     ),
   ).toBe('<h1 style="color:red">A &lt;!-- b</h1><p>x</p><i>y</i>')
+})
+
+test("HAMUR_E6117 is the error of a component template without renderComponent", () => {
+  const error = new DiagnosticError(HAMUR_E6117, { name: "Post" })
+  expect(error.code).toBe("HAMUR_E6117")
+  expect(error.text).toContain('the component template "Post" needs')
 })
 
 test("a component renders through the adapter's renderComponent for the page, as a root of its own", async () => {
