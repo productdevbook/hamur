@@ -243,7 +243,8 @@ export const DIAGNOSTICS = {
   HAMUR_W3014: {
     title: "A link matches no page or server route",
     message: HAMUR_W3014,
-    cause: "A `Link` target matches no page and no server route.",
+    cause:
+      "A `Link` target matches no page and no server route, nor does the path the reroute file's `input` maps it to.",
     fix: "Fix the path, or add the route.",
   },
   HAMUR_E3015: {

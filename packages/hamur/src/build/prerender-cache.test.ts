@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostics/index.ts"
 import { afterEach, expect, test } from "bun:test"
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -126,6 +127,14 @@ test("a changed server bundle re-renders every page", async () => {
   expect(after).not.toBe(before)
 })
 
+test("a prerender.cacheKey that returns a number fails the build", async () => {
+  reset()
+  const { root } = await app(files, config("{ cache: true, cacheKey: () => 1 }"))
+  await expect(generate(root)).rejects.toThrow(
+    diagnostic("HAMUR_E1416", "prerender.cacheKey must return a string or undefined (got 1)"),
+  )
+})
+
 test("a path whose cacheKey is undefined is rendered every time", async () => {
   reset()
   const { root } = await app(
@@ -224,10 +233,13 @@ test("an entry's cacheKey must be a string, and an entry with params has no othe
     }
   }
   expect(await failure(`[{ params: { slug: "a" }, cacheKey: 1 }]`)).toBe(
-    `entries of app/pages/blog/[slug].load.ts returned cacheKey: 1; a cacheKey is a string`,
+    diagnostic("HAMUR_E1400", `entries of app/pages/blog/[slug].load.ts returned cacheKey: 1; a cacheKey is a string`),
   )
   expect(await failure(`[{ params: { slug: "a" }, extra: "x" }]`)).toBe(
-    `entries of app/pages/blog/[slug].load.ts returned "extra" next to params; an entry is { params, cacheKey }`,
+    diagnostic(
+      "HAMUR_E1399",
+      `entries of app/pages/blog/[slug].load.ts returned "extra" next to params; an entry is { params, cacheKey }`,
+    ),
   )
 })
 

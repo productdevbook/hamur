@@ -7,7 +7,7 @@ export default {
   formats: ["webp", "png"],
   negotiates: true,
   fits: [],
-  modifiers: [],
+  modifiers: ["blur"],
   getImage(src, { modifiers: m, options, baseURL }) {
     if (REMOTE.test(src)) return src
     const origin = option("bunny", options, "origin")
@@ -16,6 +16,7 @@ export default {
     if (m.height !== undefined) query.push(`height=${m.height}`)
     if (m.format !== undefined) query.push(`format=${m.format}`)
     if (m.quality !== undefined) query.push(`quality=${m.quality}`)
+    if (m.blur !== undefined) query.push(`blur=${m.blur}`)
     return withQuery(`${origin}/${localPath(src, baseURL)}`, query)
   },
 } satisfies ImageProvider

@@ -20,9 +20,10 @@ const PACKAGES = {
     dependencies: { "native-dep": "^1.0.0" },
     optionalDependencies: { "absent-optional": "^1.0.0" },
   }),
-  "node_modules/native-ish/index.js": `import dep from "native-dep";\nimport { plus } from "./plus.js";\nexport default () => "native-ish" + plus + dep;\n`,
+  "node_modules/native-ish/index.js": `import dep from "native-dep";\nimport { plus } from "./plus.js";\nimport { tail } from "./vendor/tail.js";\nexport default () => "native-ish" + plus + dep + tail;\n`,
   "node_modules/native-ish/plus.js": `export const plus = "+";\n`,
-  "node_modules/native-ish/secret.txt": "not exported",
+  "node_modules/native-ish/vendor/tail.js": `export const tail = "!";\n`,
+  "node_modules/native-ish/notes.txt": "not exported",
   "node_modules/native-dep/package.json": JSON.stringify({
     name: "native-dep",
     version: "1.0.1",
@@ -57,12 +58,13 @@ describe("traced externals", () => {
     await app?.cleanup()
   })
 
-  test("the package is copied with its dependency; exports limits the copy; the optional dependency that is absent is skipped", () => {
+  test("the package without files is copied whole with its dependency, a file no export names included; the optional dependency that is absent is skipped", () => {
     const modules = join(alone, ".output/server/node_modules")
     expect(existsSync(join(modules, "native-ish/index.js"))).toBe(true)
     expect(existsSync(join(modules, "native-ish/package.json"))).toBe(true)
     expect(existsSync(join(modules, "native-ish/plus.js"))).toBe(true)
-    expect(existsSync(join(modules, "native-ish/secret.txt"))).toBe(false)
+    expect(existsSync(join(modules, "native-ish/vendor/tail.js"))).toBe(true)
+    expect(existsSync(join(modules, "native-ish/notes.txt"))).toBe(true)
     expect(existsSync(join(modules, "native-dep/index.js"))).toBe(true)
     expect(existsSync(join(modules, "absent-optional"))).toBe(false)
   })
@@ -85,7 +87,7 @@ describe("traced externals", () => {
       const served = await serveOutput(alone, "bun")
       try {
         const response = await fetch(`${served.origin}/api/native`)
-        expect([response.status, await response.text()]).toEqual([200, "native-ish+dep"])
+        expect([response.status, await response.text()]).toEqual([200, "native-ish+dep!"])
       } finally {
         await served.stop()
       }
@@ -102,7 +104,7 @@ describe("traced externals", () => {
       const served = await serveOutput(nodeAlone, "node")
       try {
         const response = await fetch(`${served.origin}/api/native`)
-        expect([response.status, await response.text()]).toEqual([200, "native-ish+dep"])
+        expect([response.status, await response.text()]).toEqual([200, "native-ish+dep!"])
       } finally {
         await served.stop()
         await rm(nodeAlone, { recursive: true, force: true })
@@ -199,7 +201,7 @@ describe("the trace", () => {
     }
   })
 
-  test("a `files` entry that ends in a slash keeps its directory", async () => {
+  test("a `files` entry that ends in a slash keeps its directory, and a file that files does not name is left out", async () => {
     const root = await mkdtemp(join(tmpdir(), "hamur-trace-"))
     try {
       await mkdir(join(root, "node_modules/split/cjs"), { recursive: true })
@@ -214,8 +216,50 @@ describe("the trace", () => {
       )
       await writeFile(join(root, "node_modules/split/index.js"), `module.exports = require("./cjs/split.js")`)
       await writeFile(join(root, "node_modules/split/cjs/split.js"), "module.exports = 1")
+      await writeFile(join(root, "node_modules/split/secret.txt"), "not in files")
       await traceExternals(root, join(root, "out"), ["split"], [])
       expect(existsSync(join(root, "out/node_modules/split/cjs/split.js"))).toBe(true)
+      expect(existsSync(join(root, "out/node_modules/split/secret.txt"))).toBe(false)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  test("a dependency of a dependency under an isolated install is found from the package that depends on it, with its own dependencies", async () => {
+    const root = await mkdtemp(join(tmpdir(), "hamur-trace-"))
+    const write = (file: string, content: string) =>
+      mkdir(join(root, file, ".."), { recursive: true }).then(() => writeFile(join(root, file), content))
+    const store = (name: string, version: string) =>
+      `node_modules/.bun/${name.replace("/", "+")}@${version}/node_modules`
+    const link = async (target: string, path: string) => {
+      await mkdir(join(root, path, ".."), { recursive: true })
+      await symlink(join(root, target), join(root, path))
+    }
+    try {
+      await write("package.json", JSON.stringify({ name: "app", dependencies: { "@db/client": "1.0.0" } }))
+      await write(
+        `${store("@db/client", "1.0.0")}/@db/client/package.json`,
+        JSON.stringify({ name: "@db/client", version: "1.0.0", dependencies: { engine: "2.0.0" } }),
+      )
+      await write(
+        `${store("engine", "2.0.0")}/engine/package.json`,
+        JSON.stringify({ name: "engine", version: "2.0.0", optionalDependencies: { "engine-linux": "2.0.0" } }),
+      )
+      await write(`${store("engine", "2.0.0")}/engine/index.js`, "module.exports = 1")
+      await write(
+        `${store("engine-linux", "2.0.0")}/engine-linux/package.json`,
+        JSON.stringify({ name: "engine-linux", version: "2.0.0" }),
+      )
+      await link(`${store("@db/client", "1.0.0")}/@db/client`, "node_modules/@db/client")
+      await link(`${store("engine", "2.0.0")}/engine`, `${store("@db/client", "1.0.0")}/engine`)
+      await link(`${store("engine-linux", "2.0.0")}/engine-linux`, `${store("engine", "2.0.0")}/engine-linux`)
+      await traceExternals(root, join(root, "out"), ["engine"], [])
+      expect(existsSync(join(root, "out/node_modules/engine/index.js"))).toBe(true)
+      expect(existsSync(join(root, "out/node_modules/engine-linux/package.json"))).toBe(true)
+      expect(JSON.parse(await readFile(join(root, "out/package.json"), "utf8"))).toEqual({
+        type: "module",
+        dependencies: { engine: "2.0.0" },
+      })
     } finally {
       await rm(root, { recursive: true, force: true })
     }

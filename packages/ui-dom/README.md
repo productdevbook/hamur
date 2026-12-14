@@ -863,6 +863,17 @@ writes the offsets as CSS variables (`--lightbox-pan-x`, `--lightbox-pan-y`, `--
 `getLightboxValueText` the Value's text, and `LightboxHandle` (Dialog's handle, the payload being
 the index) `createLightboxHandle`. `test/primitive/lightbox.test.ts` covers it.
 
+## Prompt Input
+
+`prompt-input` exports `promptInputPrimitive` (Root form, Submit, and the key description and
+status slots), `promptInputInputPrimitive` (Textarea Autosize's definition with a `root` option),
+their tags, `promptInputKeyHint` and `promptInputTree`. The controller sends on the form's submit,
+clears the field, runs `submitAction` through decision 210's runner with a signal a stop aborts,
+puts the text and files back when it fails into an untouched field, walks the history and announces
+in the status region. A File Upload inside the Root is found through `file-upload-link`, which
+`file-upload` registers its roots in, so its files are sent and cleared with the text.
+`test/primitive/prompt-input.test.ts` covers it.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and

@@ -38,6 +38,23 @@ test("a source other than PNG gets jpeg, and legacyFormat overrides it", () => {
   ).toEndWith("b.jpg.png")
 })
 
+test("a WebP or GIF source, by its name or its ImageMeta format, keeps its transparency in a png img", () => {
+  const picture = testPictureAttributes({ rich: webpAndAvif })
+  expect(String(picture({ src: "/c.webp", alt: "", width: 100, format: "avif", provider: "rich" }).img.src)).toBe(
+    "/x/128/c.webp.png",
+  )
+  expect(String(picture({ src: "/c.GIF", alt: "", width: 100, format: "avif", provider: "rich" }).img.src)).toBe(
+    "/x/128/c.GIF.png",
+  )
+  const meta: ImageMeta = { src: "/_hamur/c-1", width: 100, height: 100, format: "webp" }
+  expect(String(picture({ src: meta, alt: "", width: 100, format: "avif", provider: "rich" }).img.src)).toBe(
+    "/x/100/_hamur/c-1.png",
+  )
+  expect(String(picture({ src: { ...meta, format: "jpeg" }, alt: "", width: 100, provider: "rich" }).img.src)).toBe(
+    "/x/100/_hamur/c-1.jpeg",
+  )
+})
+
 test("the list keeps its order, drops the legacy format and the formats the provider cannot make", () => {
   const picture = testPictureAttributes({ rich: webpAndAvif })
   const types = (format: unknown) =>

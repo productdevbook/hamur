@@ -12,6 +12,6 @@ test("anything else fails with the value it got", () => {
   expect(sourceDateEpoch({ SOURCE_DATE_EPOCH: "8640000000000" })).toBe(8_640_000_000_000)
   for (const value of ["1.5", "-1", " 1", "abc", "8640000000001", "9999999999999999999"])
     expect(() => sourceDateEpoch({ SOURCE_DATE_EPOCH: value })).toThrow(
-      `SOURCE_DATE_EPOCH must be a whole number of seconds since 1970, at most 8640000000000 (got ${JSON.stringify(value)})`,
+      `HAMUR_E1386 SOURCE_DATE_EPOCH must be a whole number of seconds since 1970, at most 8640000000000 (got ${JSON.stringify(value)})`,
     )
 })

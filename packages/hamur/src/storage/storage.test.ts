@@ -128,10 +128,10 @@ test("the server entry names a driver that is not built in by its label, and one
       },
     }) as unknown as HamurContext
   expect(() => storageEntry(view(join(rootDir, "no-such-driver.ts")))).toThrow(
-    'Cannot find storage driver "./no-such-driver.ts" for mount "data"',
+    'HAMUR_E1390 Cannot find storage driver "./no-such-driver.ts" for mount "data"',
   )
   expect(() => storageEntry(view("no-such-package-1952"))).toThrow(
-    'Cannot find storage driver "no-such-package-1952" for mount "data"',
+    'HAMUR_E1390 Cannot find storage driver "no-such-package-1952" for mount "data"',
   )
 })
 
@@ -144,6 +144,6 @@ test("a package named like a built-in driver beside that built-in fails the serv
     },
   } as unknown as HamurContext
   expect(() => storageEntry(hamur)).toThrow(
-    'Storage driver "redis" names both the built-in driver and the package "redis"',
+    'HAMUR_E1391 Storage driver "redis" names both the built-in driver and the package "redis"',
   )
 })

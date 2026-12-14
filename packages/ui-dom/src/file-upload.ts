@@ -59,6 +59,7 @@ import {
 import { warn } from '@hamur/ui-utils/warn'
 import { INTERACTIVE_SELECTOR } from './interactive'
 import { Timeout } from './popups/timeout'
+import { linkFileUpload } from './file-upload-link'
 import type { FieldLike } from './primitive/fieldControl'
 import { GroupFieldLink } from './primitive/groupField'
 import type { GroupFieldInput, GroupFieldKind } from './primitive/groupField'
@@ -1815,6 +1816,29 @@ function createApi(context: Writer): Omit<FileUploadApi, 'fieldScope'> {
     },
     attachRoot(element, part) {
       controller.setRootElement(element)
+      const unlink = linkFileUpload({
+        element,
+        files: () => view().value,
+        pending: () => view().processing,
+        write(files, event) {
+          const current = view().value
+          context.change('value', files.slice(), {
+            reason: REASONS.none,
+            event,
+            shared: createFileUploadChangeDetails(REASONS.none, event, {
+              added: files.filter((file) => !current.includes(file)),
+              removed: current.filter((file) => !files.includes(file)),
+            }),
+          })
+        },
+        watch: (fn) =>
+          instance.watch((tracker) => {
+            const state = instance.view(tracker).state as unknown as FileUploadView
+            void state.value
+            void state.processing
+            fn()
+          }),
+      })
       let disabled = isDisabled(view(), options())
       const sync = () => {
         checkFileUploadProps(fileUploadModel(view(), options()))
@@ -1830,6 +1854,7 @@ function createApi(context: Writer): Omit<FileUploadApi, 'fieldScope'> {
       // A Root bound again (StrictMode) takes up its input again, which revives the controller.
       if (input) controller.syncInput(input)
       return () => {
+        unlink()
         stop?.()
         controller.setRootElement(null)
         // The instance is destroyed later than its Root unmounts: the document stops being

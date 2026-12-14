@@ -675,9 +675,9 @@
     "to": 11858
   },
   "next-react/file-upload": {
-    "decision": "183",
-    "from": 17932,
-    "to": 29106
+    "decision": "219",
+    "from": 28618,
+    "to": 29099
   },
   "next-react/floating-panel": {
     "decision": "183",
@@ -1115,9 +1115,9 @@
     "to": 12100
   },
   "vue/file-upload": {
-    "decision": "183",
-    "from": 17700,
-    "to": 30628
+    "decision": "219",
+    "from": 30354,
+    "to": 30829
   },
   "vue/floating-panel": {
     "decision": "183",
@@ -1560,9 +1560,9 @@
     "to": 12237
   },
   "svelte/file-upload": {
-    "decision": "183",
-    "from": 20066,
-    "to": 30499
+    "decision": "219",
+    "from": 30455,
+    "to": 30894
   },
   "svelte/floating-panel": {
     "decision": "183",
@@ -1990,9 +1990,9 @@
     "to": 14322
   },
   "angular/file-upload": {
-    "decision": "257",
-    "from": 36198,
-    "to": 36695
+    "decision": "219",
+    "from": 36695,
+    "to": 37146
   },
   "angular/focus-trap": {
     "decision": "257",
@@ -2345,9 +2345,9 @@
     "to": 12019
   },
   "solid/file-upload": {
-    "decision": "183",
-    "from": 18809,
-    "to": 29828
+    "decision": "219",
+    "from": 29853,
+    "to": 30321
   },
   "solid/floating-panel": {
     "decision": "183",
@@ -3053,5 +3053,10 @@
     "decision": "257",
     "from": 113374,
     "to": 115549
+  },
+  "web/file-upload": {
+    "decision": "219",
+    "from": 34557,
+    "to": 35002
   }
 }

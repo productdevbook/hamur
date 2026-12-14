@@ -107,7 +107,10 @@ export default { framework: "fake", preset: "bun", modules: [auth], auth: { oaut
       const unset = await fetch(`${bare.origin}/auth/x`, { redirect: "manual" })
       expect(unset.status).toBe(500)
       const deadline = performance.now() + 2_000
-      const expected = '@hamur/auth: oauthX auth.oauth.x.clientId reads env "X_CLIENT_ID", which is not set'
+      const expected = diagnostic(
+        "HAMUR_E2222",
+        '@hamur/auth: oauthX auth.oauth.x.clientId reads env "X_CLIENT_ID", which is not set',
+      )
       while (!logged(bare).includes(expected) && performance.now() < deadline) await Bun.sleep(25)
       expect(logged(bare)).toContain(expected)
     },

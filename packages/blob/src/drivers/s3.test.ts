@@ -111,7 +111,7 @@ test("presign checks expiresIn, the method, the pathname and the type before sig
   const blob = s3Store()
   for (const expiresIn of [0, 604801, 1.5]) {
     await expect(blob.presign("a", { method: "GET", expiresIn })).rejects.toThrow(
-      new RangeError(`presign expiresIn must be 1 to 604800 seconds (got ${expiresIn})`),
+      diagnostic("HAMUR_E2235", `presign expiresIn must be 1 to 604800 seconds (got ${expiresIn})`),
     )
   }
   expect(await blob.presign("a", { method: "GET", expiresIn: 604800 })).toContain("X-Amz-Expires=604800&")

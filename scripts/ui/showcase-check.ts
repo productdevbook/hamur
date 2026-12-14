@@ -448,6 +448,8 @@ const components = [
   'CalendarHeatmap',
   'CalendarHeatmapRange',
   'CalendarHeatmapControlled',
+  'PromptInput',
+  'PromptInputAttachments',
   'Splitter',
   'Sidebar',
   'SidebarRight',
@@ -12038,6 +12040,67 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host').getByRole('button', { name: 'Clear' }).click()
     await textIs(summary, 'No days selected', 'Clear')
     return 'the page holds the range: two clicks choose Feb 2 to Feb 6 and the sum follows, Enter then Escape cancels with a status, Clear empties it'
+  },
+  async PromptInput(page) {
+    const host = page.locator('.host')
+    const field = host.getByRole('textbox', { name: 'Message' })
+    const submit = host.locator('.prompt-input-submit')
+    const status = host.locator('form [role=status]')
+    const message = host.locator('.prompt-input-message')
+    await attributeIs(submit, 'aria-label', 'Send message', 'on mount')
+    await attributeIs(submit, 'aria-disabled', 'true', 'an empty field')
+    const hint = await field.evaluate((node) =>
+      (node.getAttribute('aria-describedby') ?? '')
+        .split(/\s+/)
+        .map((id) => node.ownerDocument.getElementById(id)?.textContent?.trim())
+        .join(' '),
+    )
+    if (!hint.includes('Enter to send')) throw new Error(`the field is described as "${hint}"`)
+    await field.click()
+    await page.keyboard.type('Hello')
+    await attributeIs(submit, 'aria-disabled', null, 'typing')
+    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.type('there')
+    await page.keyboard.press('Enter')
+    await textIs(message.nth(1), 'Hello\nthere', 'Enter')
+    await until(page, () => field.inputValue(), '', () => 'Enter did not clear the field')
+    await attributeIs(submit, 'data-action', 'stop', 'while the reply streams')
+    await attributeIs(submit, 'aria-label', 'Stop response', 'while the reply streams')
+    if (!(await isFocused(field))) throw new Error('the field lost focus on Enter')
+    await submit.click()
+    await attributeIs(submit, 'data-action', 'send', 'Stop')
+    await textIs(status, 'Stopped', 'Stop')
+    const partial = (await message.nth(2).textContent())?.trim() ?? ''
+    if (partial.endsWith('markup.')) throw new Error(`the reply kept streaming after Stop: "${partial}"`)
+    await field.focus()
+    await page.keyboard.press('ArrowUp')
+    await until(page, () => field.inputValue(), 'Hello\nthere', () => 'ArrowUp did not recall the message')
+    await page.keyboard.press('Control+End')
+    await page.keyboard.press('ArrowDown')
+    await until(page, () => field.inputValue(), '', () => 'ArrowDown did not bring back the draft')
+    return 'an empty field disables Send; Shift+Enter breaks the line, Enter sends, clears and keeps focus, the Submit turns into Stop response; Stop ends the reply and announces it; ArrowUp recalls the message and ArrowDown the empty draft'
+  },
+  async PromptInputAttachments(page) {
+    const host = page.locator('.host')
+    const field = host.getByRole('textbox', { name: 'Message' })
+    const sent = host.locator('p.muted').last()
+    await textIs(sent, 'Nothing sent yet', 'on mount')
+    await host.locator('input[type=file]').setInputFiles({
+      name: 'notes.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('notes'),
+    })
+    await textIs(host.locator('.prompt-input-file-name'), 'notes.txt', 'a picked file')
+    await field.click()
+    await page.keyboard.type('Read this')
+    await page.keyboard.press('Enter')
+    await until(page, () => field.inputValue(), 'Read this\n', () => 'Enter did not break the line')
+    await textIs(sent, 'Nothing sent yet', 'Enter')
+    await page.keyboard.press('Control+Enter')
+    await textIs(sent, 'Sent: Read this\n with notes.txt', 'Control+Enter')
+    await until(page, () => field.inputValue(), '', () => 'Control+Enter did not clear the field')
+    await until(page, () => host.locator('.prompt-input-file').count(), 0, () => 'the files were not cleared')
+    return 'in mod-enter mode Enter breaks the line; Control+Enter sends the text with the picked file and clears both'
   },
   async Lightbox(page) {
     const box = await lightboxOpen(page, 'Sand dunes under a clear sky', '2 of 5')

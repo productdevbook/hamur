@@ -1,4 +1,11 @@
 import { createError } from "../../app/error.ts"
+import { DiagnosticError } from "../../shared/diagnostic-link.ts"
+import { HAMUR_E2260 } from "../../shared/diagnostics/server/HAMUR_E2260.ts"
+import { HAMUR_E2261 } from "../../shared/diagnostics/server/HAMUR_E2261.ts"
+import { HAMUR_E2262 } from "../../shared/diagnostics/server/HAMUR_E2262.ts"
+import { HAMUR_E2263 } from "../../shared/diagnostics/server/HAMUR_E2263.ts"
+import { HAMUR_E2264 } from "../../shared/diagnostics/server/HAMUR_E2264.ts"
+import { HAMUR_E2265 } from "../../shared/diagnostics/server/HAMUR_E2265.ts"
 import { getCookie } from "../cookie.ts"
 import { useLogger, type HamurEvent } from "../event.ts"
 import { assertStaticRead, requestHeaders } from "../static-guard.ts"
@@ -76,8 +83,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 function finiteSeconds(value: unknown, name: string, caller: string): number | undefined {
   if (value === undefined) return undefined
-  if (typeof value !== "number" || !Number.isFinite(value))
-    throw new TypeError(`${caller} ${name} must be a finite number of seconds`)
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new DiagnosticError(HAMUR_E2260, { caller, name })
   return value
 }
 
@@ -92,16 +98,16 @@ const CLAIM_OPTIONS = [
 
 /** RFC 7519 §7.1: a compact JWS with the claims as its payload. */
 export async function signJWT(payload: JWTPayload, key: JWTKey, options: SignJWTOptions): Promise<string> {
-  if (!isObject(payload)) throw new TypeError("signJWT needs a payload object")
+  if (!isObject(payload)) throw new DiagnosticError(HAMUR_E2261, {})
   const alg = algorithmOption(options?.alg, "signJWT")
   for (const [claim, option] of CLAIM_OPTIONS) {
     if (payload[claim] !== undefined && options[option] !== undefined && options[option] !== false)
-      throw new TypeError(`signJWT got ${claim} in the payload and ${option}`)
+      throw new DiagnosticError(HAMUR_E2262, { claim, option })
   }
   const expiresIn = finiteSeconds(options.expiresIn, "expiresIn", "signJWT")
   const notBefore = finiteSeconds(options.notBefore, "notBefore", "signJWT")
   const cryptoKey = await keyFor(key, alg, "sign")
-  if (!cryptoKey) throw new TypeError(`signJWT: the key does not fit ${alg}`)
+  if (!cryptoKey) throw new DiagnosticError(HAMUR_E2263, { alg })
   const now = Math.floor(Date.now() / 1000)
   const claims: JWTPayload = { iat: now, ...payload }
   if (expiresIn !== undefined) claims.exp = now + expiresIn
@@ -157,17 +163,16 @@ function decode(token: unknown): Decoded {
 
 function verifyOptions(options: VerifyJWTOptions | undefined): { algorithms: JWTAlgorithm[]; tolerance: number } {
   const given = options?.algorithms
-  if (!options || !Array.isArray(given) || given.length === 0)
-    throw new TypeError("verifyJWT needs options.algorithms, a list of the algorithms to accept")
+  if (!options || !Array.isArray(given) || given.length === 0) throw new DiagnosticError(HAMUR_E2264, {})
   const algorithms = given.map((alg) => algorithmOption(alg, "verifyJWT"))
   const tolerance = options.clockTolerance ?? 0
   if (typeof tolerance !== "number" || !(tolerance >= 0) || !Number.isFinite(tolerance))
-    throw new TypeError("verifyJWT clockTolerance must be a non-negative number of seconds")
+    throw new DiagnosticError(HAMUR_E2265, { option: "clockTolerance" })
   if (
     options.maxAge !== undefined &&
     (typeof options.maxAge !== "number" || !(options.maxAge >= 0) || !Number.isFinite(options.maxAge))
   )
-    throw new TypeError("verifyJWT maxAge must be a non-negative number of seconds")
+    throw new DiagnosticError(HAMUR_E2265, { option: "maxAge" })
   return { algorithms, tolerance }
 }
 
@@ -176,6 +181,7 @@ async function verificationKey(key: JWTKey, alg: JWTAlgorithm): Promise<CryptoKe
   try {
     return await keyFor(key, alg, "verify")
   } catch (error) {
+    if (error instanceof DiagnosticError) throw new JWTError("key", error.text.replace(/^JWT (key: )?/, ""))
     if (error instanceof TypeError) throw new JWTError("key", error.message.replace(/^JWT (key: )?/, ""))
     throw error
   }

@@ -404,3 +404,73 @@ test("an import the codemod adds is written with the quotes and the semicolon th
   )
   expect(after("app/pages/other.tsx")).toStartWith('import { Link } from "@hamur/adapter-react";\n')
 })
+
+const SERVER_SIDE_PAGE = (body: string, extra = "") =>
+  `${extra}export const getServerSideProps = async ({ params }) => {\n${body}\n};\n\nexport default function Post({ post }: { post: string }) {\n  return <h1>{post}</h1>;\n}\n`
+
+test("getServerSideProps that returns only props becomes a handler the page calls with useAsyncData, with no load file", async () => {
+  const { changes } = await plan({
+    "pages/posts/[id].tsx": SERVER_SIDE_PAGE("  return { props: { post: String(params.id) } };"),
+  })
+  expect(changes.map((change) => change.to).sort()).toEqual([
+    "app/pages/posts/[id].tsx",
+    "server/index.ts",
+    "server/pages/posts/[id].ts",
+  ])
+  const page = changes.find((change) => change.to === "app/pages/posts/[id].tsx")!.after
+  expect(page).toContain(
+    "const { data, error } = useAsyncData(loadPostsId, { params: useRoute().params, query: useRoute().search });",
+  )
+  expect(page).toContain("if (error) throw error;")
+  expect(page).toContain("const { post }: { post: string } = data!;")
+  expect(page).not.toContain("useData")
+  expect(page).toMatch(/import \{[^}]*\buseAsyncData\b[^}]*\} from "@hamur\/adapter-react"/)
+  expect(page).toMatch(/import \{[^}]*\buseRoute\b[^}]*\} from "@hamur\/adapter-react"/)
+  expect(page).toContain('import { loadPostsId } from "#server"')
+  const handler = changes.find((change) => change.to === "server/pages/posts/[id].ts")!.after
+  expect(handler).toContain("return { post: String(params.id) };")
+  expect(handler).toContain('export const loadPostsId = defineHandler({ method: "GET", handler: getServerSideProps });')
+})
+
+test("getServerSideProps that returns notFound or redirect keeps a load that calls the handler, and the page reads useData", async () => {
+  for (const body of [
+    '  if (params.id === "0") return { notFound: true };\n  return { props: { post: String(params.id) } };',
+    '  if (params.id === "old") return { redirect: { destination: "/posts/1", permanent: true } };\n  return { props: { post: String(params.id) } };',
+  ]) {
+    const { changes } = await plan({ "pages/posts/[id].tsx": SERVER_SIDE_PAGE(body) })
+    expect(changes.map((change) => change.to).sort()).toEqual([
+      "app/pages/posts/[id].load.ts",
+      "app/pages/posts/[id].tsx",
+      "server/index.ts",
+      "server/pages/posts/[id].ts",
+    ])
+    const page = changes.find((change) => change.to === "app/pages/posts/[id].tsx")!.after
+    expect(page).toContain("const { post } = useData<{ post: string }>();")
+    expect(page).not.toContain("useAsyncData")
+    expect(changes.find((change) => change.to === "app/pages/posts/[id].load.ts")!.after).toContain(
+      "loadPostsId({ params, query })",
+    )
+  }
+})
+
+test("a page that already uses data or error keeps the load, so the names useAsyncData writes cannot clash", async () => {
+  const { changes } = await plan({
+    "pages/posts/[id].tsx": SERVER_SIDE_PAGE(
+      "  return { props: { post: String(params.id) } };",
+      "const data = [];\n\n",
+    ),
+  })
+  expect(changes.map((change) => change.to)).toContain("app/pages/posts/[id].load.ts")
+  expect(changes.find((change) => change.to === "app/pages/posts/[id].tsx")!.after).not.toContain("useAsyncData")
+})
+
+test("the report says an async Server Component calls a handler with useAsyncData, and metadata is useHead", () => {
+  const rows = (name: string) => next.rows.filter((row) => row.match.kind === "export" && row.match.name === name)
+  for (const name of ["async default", "getServerSideProps"]) {
+    const [row] = rows(name)
+    expect(row!.hamur).toContain("useAsyncData(handler, input)")
+    expect(row!.note).toContain("`load`")
+    expect(row!.note).not.toContain("`useData()` returns")
+  }
+  for (const name of ["metadata", "generateMetadata"]) expect(rows(name)[0]!.hamur).toContain("useHead")
+})

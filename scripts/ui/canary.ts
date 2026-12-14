@@ -293,6 +293,7 @@ const TEST_FILES: Record<string, RegExp> = {
   sidebar: /^(Sidebar|sidebar\.)/,
   lightbox: /^(Lightbox|lightbox\.)/,
   'calendar-heatmap': /^(CalendarHeatmap|calendar-heatmap\.)/,
+  'prompt-input': /^(PromptInput|prompt-input\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
