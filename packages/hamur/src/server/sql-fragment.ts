@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2447 } from "../shared/diagnostics/server/HAMUR_E2447.ts"
 /** The key `@hamur/db` recognises a fragment by; not `Symbol.for`, so no app can make it. */
 export const sqlFragment: unique symbol = Symbol("sqlFragment")
 
@@ -17,14 +19,14 @@ class Fragment implements SqlFragment {
   readonly #build: Build
 
   constructor(token: symbol, build: Build, dialect: Dialect | undefined) {
-    if (token !== maker) throw new TypeError("a SqlFragment is made by Hamur only")
+    if (token !== maker) throw new DiagnosticError(HAMUR_E2447, {})
     this.dialect = dialect
     this.#build = build
     Object.freeze(this)
   }
 
   [sqlFragment](dialect: Dialect, firstIndex: number): { text: string; values: Value[] } {
-    if (!(#build in this)) throw new TypeError("a SqlFragment is made by Hamur only")
+    if (!(#build in this)) throw new DiagnosticError(HAMUR_E2447, {})
     return this.#build(dialect, firstIndex)
   }
 }

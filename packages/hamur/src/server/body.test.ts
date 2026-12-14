@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
@@ -209,7 +210,7 @@ describe("assertBodySize", () => {
   test("a limit that is not a positive integer throws", () => {
     for (const limit of [0, -1, 1.5, Number.NaN])
       expect(() => assertBodySize(post("x"), limit)).toThrow(
-        `assertBodySize limit must be a positive integer of bytes (got ${limit})`,
+        diagnostic("HAMUR_E2426", `assertBodySize limit must be a positive integer of bytes (got ${limit})`),
       )
   })
 })

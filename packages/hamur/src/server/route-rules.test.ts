@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { expect, test } from "bun:test"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
 import { createAppHandler } from "../runtime/handler.ts"
@@ -247,7 +248,10 @@ test("matchRouteRules takes cookies as given and the host from the host header, 
 test("getRouteRules({ path }) reads the cookie header, freezes the rule and, without a running app handler, throws pointing at matchRouteRules", () => {
   setAppRouteRules(undefined)
   expect(() => getRouteRules({ path: "/x" })).toThrow(
-    "getRouteRules({ path }) needs a running app handler; in a test, call matchRouteRules(routeRules, { path })",
+    diagnostic(
+      "HAMUR_E2432",
+      "getRouteRules({ path }) needs a running app handler; in a test, call matchRouteRules(routeRules, { path })",
+    ),
   )
   createAppHandler({
     routes: [],

@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2407 } from "../shared/diagnostics/server/HAMUR_E2407.ts"
+import { HAMUR_E2458 } from "../shared/diagnostics/server/HAMUR_E2458.ts"
 const TAG = /^[\x21-\x2b\x2d-\x7e]{1,256}$/
 const RESERVED = ["path:", "route:", "layout:"] as const
 
@@ -9,21 +12,31 @@ const reaches = (prefix: (typeof RESERVED)[number], rest: string) =>
       : `revalidatePath(<page pattern>, "page")`
 
 /** Why `tag` is not a cache tag, `undefined` when it is; `reserved` allows Hamur's own prefixes, as `revalidateTag` does. */
-export function cacheTagProblem(tag: unknown, reserved: boolean): string | undefined {
-  if (typeof tag !== "string" || !TAG.test(tag)) {
-    return `cache tag ${typeof tag === "string" ? JSON.stringify(tag) : String(tag)} must be 1 to 256 printable ASCII characters without spaces or commas`
-  }
+function tagError(tag: unknown, reserved: boolean): DiagnosticError | undefined {
+  if (typeof tag !== "string" || !TAG.test(tag))
+    return new DiagnosticError(HAMUR_E2407, {
+      tag: typeof tag === "string" ? JSON.stringify(tag) : String(tag),
+    })
   if (reserved) return undefined
   const prefix = RESERVED.find((name) => tag.startsWith(name))
   return (
     prefix &&
-    `cache tag ${JSON.stringify(tag)} uses the reserved prefix "${prefix}"; ${reaches(prefix, tag.slice(prefix.length))} reaches it`
+    new DiagnosticError(HAMUR_E2458, {
+      tag: JSON.stringify(tag),
+      prefix: `"${prefix}"`,
+      reaches: reaches(prefix, tag.slice(prefix.length)),
+    })
   )
 }
 
+/** The text of why `tag` is not a cache tag, `undefined` when it is. */
+export function cacheTagProblem(tag: unknown, reserved: boolean): string | undefined {
+  return tagError(tag, reserved)?.text
+}
+
 export function checkCacheTag(tag: unknown, reserved: boolean): string {
-  const problem = cacheTagProblem(tag, reserved)
-  if (problem) throw new TypeError(problem)
+  const problem = tagError(tag, reserved)
+  if (problem) throw problem
   return tag as string
 }
 

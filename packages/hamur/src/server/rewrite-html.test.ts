@@ -1,3 +1,4 @@
+import { diagnostic } from "../shared/diagnostic-link.ts"
 import { expect, test } from "bun:test"
 import { rewriteHTML } from "./rewrite-html.ts"
 
@@ -23,7 +24,10 @@ test("without a global HTMLRewriter it throws", () => {
   ;(globalThis as { HTMLRewriter?: unknown }).HTMLRewriter = undefined
   try {
     expect(() => rewriteHTML(page(), {})).toThrow(
-      "rewriteHTML needs HTMLRewriter, which this runtime does not have (bun or cloudflare preset)",
+      diagnostic(
+        "HAMUR_E2445",
+        "rewriteHTML needs HTMLRewriter, which this runtime does not have (bun or cloudflare preset)",
+      ),
     )
   } finally {
     ;(globalThis as { HTMLRewriter?: unknown }).HTMLRewriter = saved

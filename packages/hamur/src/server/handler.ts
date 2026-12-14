@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2433 } from "../shared/diagnostics/server/HAMUR_E2433.ts"
+import { HAMUR_E2434 } from "../shared/diagnostics/server/HAMUR_E2434.ts"
 import { reasonPhrase, statusText, type HamurError } from "../app/error.ts"
 import type { HamurEvent } from "./event.ts"
 import { isHtmlString } from "./html.ts"
@@ -44,8 +47,7 @@ export interface ValidationIssue {
 export function eventHandler<T>(input: HandlerFunction<T> | HandlerObject<T>): EventHandler<T> {
   if (isEventHandler(input)) return input as EventHandler<T>
   const definition = typeof input === "function" ? { handler: input } : { ...input }
-  if (typeof definition.handler !== "function")
-    throw new TypeError("a handler needs a function or an object with a `handler` function")
+  if (typeof definition.handler !== "function") throw new DiagnosticError(HAMUR_E2433, {})
   return Object.assign(definition, { [BRAND]: true as const })
 }
 
@@ -57,7 +59,7 @@ export function isEventHandler(value: unknown): value is EventHandler {
 export function toEventHandler(value: unknown, file: string): EventHandler {
   if (isEventHandler(value)) return value
   if (typeof value === "function") return eventHandler(value as HandlerFunction)
-  throw new TypeError(`The default export of ${file} is not a handler; give it a function of the event`)
+  throw new DiagnosticError(HAMUR_E2434, { file })
 }
 
 const JSON_TYPE = "application/json; charset=utf-8"

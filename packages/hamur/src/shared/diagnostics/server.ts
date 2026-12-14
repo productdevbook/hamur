@@ -296,6 +296,80 @@ import { HAMUR_E2381 } from "./server/HAMUR_E2381.ts"
 import { HAMUR_E2382 } from "./server/HAMUR_E2382.ts"
 import { HAMUR_E2383 } from "./server/HAMUR_E2383.ts"
 import { HAMUR_E2384 } from "./server/HAMUR_E2384.ts"
+import { HAMUR_E2385 } from "./server/HAMUR_E2385.ts"
+import { HAMUR_E2386 } from "./server/HAMUR_E2386.ts"
+import { HAMUR_E2387 } from "./server/HAMUR_E2387.ts"
+import { HAMUR_E2388 } from "./server/HAMUR_E2388.ts"
+import { HAMUR_E2389 } from "./server/HAMUR_E2389.ts"
+import { HAMUR_E2390 } from "./server/HAMUR_E2390.ts"
+import { HAMUR_E2391 } from "./server/HAMUR_E2391.ts"
+import { HAMUR_E2392 } from "./server/HAMUR_E2392.ts"
+import { HAMUR_E2393 } from "./server/HAMUR_E2393.ts"
+import { HAMUR_E2394 } from "./server/HAMUR_E2394.ts"
+import { HAMUR_E2395 } from "./server/HAMUR_E2395.ts"
+import { HAMUR_E2396 } from "./server/HAMUR_E2396.ts"
+import { HAMUR_E2397 } from "./server/HAMUR_E2397.ts"
+import { HAMUR_E2398 } from "./server/HAMUR_E2398.ts"
+import { HAMUR_E2399 } from "./server/HAMUR_E2399.ts"
+import { HAMUR_E2400 } from "./server/HAMUR_E2400.ts"
+import { HAMUR_E2401 } from "./server/HAMUR_E2401.ts"
+import { HAMUR_E2402 } from "./server/HAMUR_E2402.ts"
+import { HAMUR_E2403 } from "./server/HAMUR_E2403.ts"
+import { HAMUR_E2404 } from "./server/HAMUR_E2404.ts"
+import { HAMUR_E2405 } from "./server/HAMUR_E2405.ts"
+import { HAMUR_E2406 } from "./server/HAMUR_E2406.ts"
+import { HAMUR_E2407 } from "./server/HAMUR_E2407.ts"
+import { HAMUR_E2408 } from "./server/HAMUR_E2408.ts"
+import { HAMUR_E2409 } from "./server/HAMUR_E2409.ts"
+import { HAMUR_E2410 } from "./server/HAMUR_E2410.ts"
+import { HAMUR_E2411 } from "./server/HAMUR_E2411.ts"
+import { HAMUR_E2412 } from "./server/HAMUR_E2412.ts"
+import { HAMUR_E2413 } from "./server/HAMUR_E2413.ts"
+import { HAMUR_E2414 } from "./server/HAMUR_E2414.ts"
+import { HAMUR_E2415 } from "./server/HAMUR_E2415.ts"
+import { HAMUR_E2416 } from "./server/HAMUR_E2416.ts"
+import { HAMUR_E2417 } from "./server/HAMUR_E2417.ts"
+import { HAMUR_E2418 } from "./server/HAMUR_E2418.ts"
+import { HAMUR_E2419 } from "./server/HAMUR_E2419.ts"
+import { HAMUR_E2420 } from "./server/HAMUR_E2420.ts"
+import { HAMUR_E2421 } from "./server/HAMUR_E2421.ts"
+import { HAMUR_E2422 } from "./server/HAMUR_E2422.ts"
+import { HAMUR_E2423 } from "./server/HAMUR_E2423.ts"
+import { HAMUR_E2424 } from "./server/HAMUR_E2424.ts"
+import { HAMUR_E2425 } from "./server/HAMUR_E2425.ts"
+import { HAMUR_E2426 } from "./server/HAMUR_E2426.ts"
+import { HAMUR_E2427 } from "./server/HAMUR_E2427.ts"
+import { HAMUR_E2428 } from "./server/HAMUR_E2428.ts"
+import { HAMUR_E2429 } from "./server/HAMUR_E2429.ts"
+import { HAMUR_E2430 } from "./server/HAMUR_E2430.ts"
+import { HAMUR_E2431 } from "./server/HAMUR_E2431.ts"
+import { HAMUR_E2432 } from "./server/HAMUR_E2432.ts"
+import { HAMUR_E2433 } from "./server/HAMUR_E2433.ts"
+import { HAMUR_E2434 } from "./server/HAMUR_E2434.ts"
+import { HAMUR_E2435 } from "./server/HAMUR_E2435.ts"
+import { HAMUR_E2436 } from "./server/HAMUR_E2436.ts"
+import { HAMUR_E2437 } from "./server/HAMUR_E2437.ts"
+import { HAMUR_E2438 } from "./server/HAMUR_E2438.ts"
+import { HAMUR_E2439 } from "./server/HAMUR_E2439.ts"
+import { HAMUR_E2440 } from "./server/HAMUR_E2440.ts"
+import { HAMUR_E2441 } from "./server/HAMUR_E2441.ts"
+import { HAMUR_E2442 } from "./server/HAMUR_E2442.ts"
+import { HAMUR_E2443 } from "./server/HAMUR_E2443.ts"
+import { HAMUR_E2444 } from "./server/HAMUR_E2444.ts"
+import { HAMUR_E2445 } from "./server/HAMUR_E2445.ts"
+import { HAMUR_E2446 } from "./server/HAMUR_E2446.ts"
+import { HAMUR_E2447 } from "./server/HAMUR_E2447.ts"
+import { HAMUR_E2448 } from "./server/HAMUR_E2448.ts"
+import { HAMUR_E2449 } from "./server/HAMUR_E2449.ts"
+import { HAMUR_E2450 } from "./server/HAMUR_E2450.ts"
+import { HAMUR_E2451 } from "./server/HAMUR_E2451.ts"
+import { HAMUR_E2452 } from "./server/HAMUR_E2452.ts"
+import { HAMUR_E2453 } from "./server/HAMUR_E2453.ts"
+import { HAMUR_E2454 } from "./server/HAMUR_E2454.ts"
+import { HAMUR_E2455 } from "./server/HAMUR_E2455.ts"
+import { HAMUR_E2456 } from "./server/HAMUR_E2456.ts"
+import { HAMUR_E2457 } from "./server/HAMUR_E2457.ts"
+import { HAMUR_E2458 } from "./server/HAMUR_E2458.ts"
 
 export {
   HAMUR_E2004,
@@ -595,6 +669,80 @@ export {
   HAMUR_E2382,
   HAMUR_E2383,
   HAMUR_E2384,
+  HAMUR_E2385,
+  HAMUR_E2386,
+  HAMUR_E2387,
+  HAMUR_E2388,
+  HAMUR_E2389,
+  HAMUR_E2390,
+  HAMUR_E2391,
+  HAMUR_E2392,
+  HAMUR_E2393,
+  HAMUR_E2394,
+  HAMUR_E2395,
+  HAMUR_E2396,
+  HAMUR_E2397,
+  HAMUR_E2398,
+  HAMUR_E2399,
+  HAMUR_E2400,
+  HAMUR_E2401,
+  HAMUR_E2402,
+  HAMUR_E2403,
+  HAMUR_E2404,
+  HAMUR_E2405,
+  HAMUR_E2406,
+  HAMUR_E2407,
+  HAMUR_E2408,
+  HAMUR_E2409,
+  HAMUR_E2410,
+  HAMUR_E2411,
+  HAMUR_E2412,
+  HAMUR_E2413,
+  HAMUR_E2414,
+  HAMUR_E2415,
+  HAMUR_E2416,
+  HAMUR_E2417,
+  HAMUR_E2418,
+  HAMUR_E2419,
+  HAMUR_E2420,
+  HAMUR_E2421,
+  HAMUR_E2422,
+  HAMUR_E2423,
+  HAMUR_E2424,
+  HAMUR_E2425,
+  HAMUR_E2426,
+  HAMUR_E2427,
+  HAMUR_E2428,
+  HAMUR_E2429,
+  HAMUR_E2430,
+  HAMUR_E2431,
+  HAMUR_E2432,
+  HAMUR_E2433,
+  HAMUR_E2434,
+  HAMUR_E2435,
+  HAMUR_E2436,
+  HAMUR_E2437,
+  HAMUR_E2438,
+  HAMUR_E2439,
+  HAMUR_E2440,
+  HAMUR_E2441,
+  HAMUR_E2442,
+  HAMUR_E2443,
+  HAMUR_E2444,
+  HAMUR_E2445,
+  HAMUR_E2446,
+  HAMUR_E2447,
+  HAMUR_E2448,
+  HAMUR_E2449,
+  HAMUR_E2450,
+  HAMUR_E2451,
+  HAMUR_E2452,
+  HAMUR_E2453,
+  HAMUR_E2454,
+  HAMUR_E2455,
+  HAMUR_E2456,
+  HAMUR_E2457,
+  HAMUR_E2458,
 }
 
 export const DIAGNOSTICS = {
@@ -3044,5 +3192,470 @@ export const DIAGNOSTICS = {
     message: HAMUR_E2384,
     cause: "A resolver returned a string, or a value with no iterator, for a field whose type is a list.",
     fix: "Return an array or another iterable for the field.",
+  },
+  HAMUR_E2385: {
+    title: "A cache profile is not defined",
+    message: HAMUR_E2385,
+    cause: "A cache option or `cacheLife` names a profile that is neither built in nor in `server.cache.profiles`.",
+    fix: "Use one of the profiles the message lists, or define it in `server.cache.profiles`.",
+  },
+  HAMUR_E2386: {
+    title: "A cache option is not a number of seconds",
+    message: HAMUR_E2386,
+    cause:
+      "`maxAge`, `staleMaxAge`, `clientMaxAge` or another lifetime of a cache is not a finite number of seconds in the range the message names.",
+    fix: "Give the option a number of seconds in that range.",
+  },
+  HAMUR_E2387: {
+    title: "maxEntrySize of a cache is not a positive integer",
+    message: HAMUR_E2387,
+    cause: "`maxEntrySize` of a cache is not a positive safe integer of bytes.",
+    fix: "Set `maxEntrySize` to a positive integer of bytes, or remove it.",
+  },
+  HAMUR_E2388: {
+    title: "maxResolveTime of a cache is not a number of seconds",
+    message: HAMUR_E2388,
+    cause: "`maxResolveTime` of a cache is not a number, or is negative.",
+    fix: "Set `maxResolveTime` to a number of seconds, `0` or `Infinity`.",
+  },
+  HAMUR_E2389: {
+    title: "cacheLife is given something that is not a profile",
+    message: HAMUR_E2389,
+    cause: "The argument of `cacheLife` is neither the name of a profile nor an object with `maxAge`.",
+    fix: "Pass a profile name, or an object such as `{ maxAge: 60 }`.",
+  },
+  HAMUR_E2390: {
+    title: "revalidateTag is given a mode it does not have",
+    message: HAMUR_E2390,
+    cause: 'The `mode` option of `revalidateTag` is neither `"expire"` nor `"stale"`.',
+    fix: 'Use `"expire"` or `"stale"`, or leave `mode` out for `"expire"`.',
+  },
+  HAMUR_E2391: {
+    title: "revalidatePath is given a path or a type it cannot use",
+    message: HAMUR_E2391,
+    cause:
+      'The path of `revalidatePath` is not an app path starting with `/` that has no query or hash, or its `type` is neither `"page"` nor `"layout"`.',
+    fix: 'Pass an app path such as `/blog/hello`, and `"page"` or `"layout"` as the type.',
+  },
+  HAMUR_E2392: {
+    title: "revalidatePath names a pattern no page has",
+    message: HAMUR_E2392,
+    cause: '`revalidatePath(path, "page")` was given a route pattern that none of the app\'s pages has.',
+    fix: "Pass the pattern exactly as a page's route is written, such as `/blog/[slug]`.",
+  },
+  HAMUR_E2393: {
+    title: "revalidatePath is given a pattern where it takes a path",
+    message: HAMUR_E2393,
+    cause:
+      'A path with a `[param]` segment was passed without the `"page"` type, or with the `"layout"` type, which takes a path prefix.',
+    fix: 'Pass the pattern with `"page"`, or a path prefix such as `/blog` with `"layout"`.',
+  },
+  HAMUR_E2394: {
+    title: "A function argument is not a function",
+    message: HAMUR_E2394,
+    cause:
+      "The argument of `after`, `onDispose`, `definePlugin`, `defineCachedFunction` or `defineCachedHandler` is not a function.",
+    fix: "Pass a function.",
+  },
+  HAMUR_E2395: {
+    title: "integrity of a cache is not a non-empty string",
+    message: HAMUR_E2395,
+    cause: "`integrity` of a cached function or handler is not a non-empty string.",
+    fix: "Set `integrity` to a non-empty string, or remove it.",
+  },
+  HAMUR_E2396: {
+    title: "A cache with integrity has an anonymous function",
+    message: HAMUR_E2396,
+    cause:
+      "`integrity` is set on a cached function or handler that has no name, so nothing tells its entries apart from another anonymous function's.",
+    fix: "Give the function a name that is unique among the functions with the same `integrity`.",
+  },
+  HAMUR_E2397: {
+    title: "A cache has no maxAge",
+    message: HAMUR_E2397,
+    cause:
+      "A cached function, handler or `$fetch` call has no `maxAge`, no profile and no `server.cache.defaults.maxAge` to take one from.",
+    fix: "Set `maxAge` or a profile in the options, or `server.cache.defaults.maxAge` in `hamur.config.ts`.",
+  },
+  HAMUR_E2398: {
+    title: "The tags option of a cache is not a list of tags",
+    message: HAMUR_E2398,
+    cause: "`tags` of a cache is not an array of tags or a function, or the function did not return an array.",
+    fix: "Give `tags` an array of tags, or a function that returns one.",
+  },
+  HAMUR_E2399: {
+    title: "A cache hook returns something that is not a boolean",
+    message: HAMUR_E2399,
+    cause:
+      "`shouldBypassCache`, `shouldInvalidateCache`, `validate` or `shouldCache` of a cache returned a value that is not `true` or `false`.",
+    fix: "Return a boolean from the hook.",
+  },
+  HAMUR_E2400: {
+    title: "A cache hook is not a function",
+    message: HAMUR_E2400,
+    cause:
+      "`getMaxAge`, `shouldBypassCache`, `shouldInvalidateCache` or `validate` of a cache is set to something other than a function.",
+    fix: "Set the hook to a function, or remove it.",
+  },
+  HAMUR_E2401: {
+    title: "A cache option is not a boolean",
+    message: HAMUR_E2401,
+    cause:
+      "`sendCacheControl` or `streamFill` of `defineCachedHandler` is set to something other than `true` or `false`.",
+    fix: "Set the option to `true` or `false`.",
+  },
+  HAMUR_E2402: {
+    title: "The base of a cache is not a mount name",
+    message: HAMUR_E2402,
+    cause: "`base` of a cache is not a storage mount name or a non-empty array of distinct mount names.",
+    fix: "Set `base` to the name of a mount, or an array of distinct names.",
+  },
+  HAMUR_E2403: {
+    title: "An allow list of a cache has the wrong type",
+    message: HAMUR_E2403,
+    cause:
+      "`allowQuery` of a cache is neither `true` nor an array of query names, or `allowCookies` is not an array of cookie names.",
+    fix: "Set the option as the message says.",
+  },
+  HAMUR_E2404: {
+    title: "allowCookies and varies cookie are set together",
+    message: HAMUR_E2404,
+    cause: "A cache sets `allowCookies` and also lists `cookie` in `varies`, which would key on every cookie.",
+    fix: "Keep `allowCookies`, which keys on the named cookies, and remove `cookie` from `varies`.",
+  },
+  HAMUR_E2405: {
+    title: "A list of a $fetch serverCache option is not an array of strings",
+    message: HAMUR_E2405,
+    cause: "`varies` or `tags` of the `serverCache` option of a `$fetch` call is not an array of strings.",
+    fix: "Give the option an array of strings.",
+  },
+  HAMUR_E2406: {
+    title: "The serverCache option of $fetch is not an object",
+    message: HAMUR_E2406,
+    cause: "The `serverCache` option of a `$fetch` call is neither `false` nor an object of cache options.",
+    fix: "Pass `false`, or an object such as `{ maxAge: 60 }`.",
+  },
+  HAMUR_E2407: {
+    title: "A cache tag has characters it cannot have",
+    message: HAMUR_E2407,
+    cause:
+      "A tag given to a cache, a route rule or `revalidateTag` is not 1 to 256 printable ASCII characters without spaces or commas.",
+    fix: "Use a tag of printable ASCII characters, with no spaces or commas.",
+  },
+  HAMUR_E2408: {
+    title: "A define call has a key it does not take",
+    message: HAMUR_E2408,
+    cause: "`defineTask` or `defineListener` was given an object with a key it does not take.",
+    fix: "Remove the key, or fix its spelling.",
+  },
+  HAMUR_E2409: {
+    title: "A schema is not a Standard Schema",
+    message: HAMUR_E2409,
+    cause:
+      "The `input` of a task, a schema of `defineAppEvents` or the `validate` of a body read is not a Standard Schema.",
+    fix: "Pass a schema from a library that implements Standard Schema.",
+  },
+  HAMUR_E2410: {
+    title: "An enqueued payload is too large for Cloudflare Queues",
+    message: HAMUR_E2410,
+    cause: "The payload of `enqueue`, with the task name, is over the 128 KB a Cloudflare Queues message holds.",
+    fix: "Send less data: store it and enqueue its key.",
+  },
+  HAMUR_E2411: {
+    title: "The queue binding of enqueue is not in the worker's env",
+    message: HAMUR_E2411,
+    cause: "`tasks.queue.binding` names a binding that the deployed worker does not have.",
+    fix: "Declare the queue in the `queues.producers` of the wrangler config under that binding name.",
+  },
+  HAMUR_E2412: {
+    title: "The delay of enqueue is not a whole number of seconds",
+    message: HAMUR_E2412,
+    cause: "`delay` of `enqueue` is not an integer from 0 to the longest delay Cloudflare Queues allow.",
+    fix: "Pass a whole number of seconds within the range.",
+  },
+  HAMUR_E2413: {
+    title: "enqueue is given a delay the preset cannot keep",
+    message: HAMUR_E2413,
+    cause:
+      "`enqueue` has a `delay` during the prerender, or on a function preset with no queue configured, where nothing waits for the run.",
+    fix: "Remove the delay, or set `tasks.queue` where the message says.",
+  },
+  HAMUR_E2414: {
+    title: "enqueue is called while the server shuts down",
+    message: HAMUR_E2414,
+    cause:
+      "`enqueue` was called after the server began to drain, on a preset that keeps no queue, so the run would be lost.",
+    fix: "Call `enqueue` before the server stops, or use a preset with a queue.",
+  },
+  HAMUR_E2415: {
+    title: "A key of defineListener is not valid",
+    message: HAMUR_E2415,
+    cause: "`on` of `defineListener` is not an app event name, or `run` is not a function.",
+    fix: "Set `on` to the name of an app event and `run` to a function.",
+  },
+  HAMUR_E2416: {
+    title: "An app event is emitted that is not declared",
+    message: HAMUR_E2416,
+    cause: "`emitAppEvent` was given a name that `server/events.ts` does not declare.",
+    fix: "Declare the event in `server/events.ts` with `defineAppEvents`, or fix the name.",
+  },
+  HAMUR_E2417: {
+    title: "The payload of an app event is refused by its schema",
+    message: HAMUR_E2417,
+    cause: "The payload given to `emitAppEvent` does not match the schema the event was declared with.",
+    fix: "Emit a payload that matches the schema, or change the schema.",
+  },
+  HAMUR_E2418: {
+    title: "The buckets of a metric are not in increasing order",
+    message: HAMUR_E2418,
+    cause: "`buckets` of a histogram is empty, holds a number that is not finite, or is not in increasing order.",
+    fix: "List finite bucket bounds in increasing order.",
+  },
+  HAMUR_E2419: {
+    title: "A metric name is not valid",
+    message: HAMUR_E2419,
+    cause: "The name given to a counter, gauge or histogram is not a string of the form the message names.",
+    fix: "Start the name with a letter and use letters, digits, `_`, `.`, `/` or `-`, at most 255 characters.",
+  },
+  HAMUR_E2420: {
+    title: "A metric name is used for two kinds of metric",
+    message: HAMUR_E2420,
+    cause: "A metric name already made as one kind of instrument was asked for as another.",
+    fix: "Use another name for the second metric.",
+  },
+  HAMUR_E2421: {
+    title: "An OTLP export is dropped",
+    message: HAMUR_E2421,
+    cause:
+      "The OTLP endpoint refused or did not answer an export, and the retries ran out, so the spans, logs or metrics of that batch are lost.",
+    fix: "Check the endpoint, the headers and the network of the OTLP exporter in the config.",
+  },
+  HAMUR_E2422: {
+    title: "A Server-Timing name is not valid",
+    message: HAMUR_E2422,
+    cause: "The name given to `setServerTiming` is not a token of the form the message names.",
+    fix: "Use a name of the form the message shows.",
+  },
+  HAMUR_E2423: {
+    title: "A Server-Timing duration is not a number",
+    message: HAMUR_E2423,
+    cause: "The duration given to `setServerTiming` is not a finite number.",
+    fix: "Pass a finite number of milliseconds.",
+  },
+  HAMUR_E2424: {
+    title: "readAsset is given something that is not an asset URL",
+    message: HAMUR_E2424,
+    cause:
+      "The argument of `readAsset` is not a string, is a `data:` URL without a comma, or is not an absolute path of the app's assets.",
+    fix: "Pass the URL an asset import gave.",
+  },
+  HAMUR_E2425: {
+    title: "readAsset needs a variable the platform did not set",
+    message: HAMUR_E2425,
+    cause: "`readAsset` ran on Vercel or Netlify where the variable that holds the deployment's address is missing.",
+    fix: "Run on the platform's deployment, or set the variable.",
+  },
+  HAMUR_E2426: {
+    title: "The limit given to assertBodySize is not valid",
+    message: HAMUR_E2426,
+    cause: "The `limit` of `assertBodySize` is not a positive integer.",
+    fix: "Pass a positive integer of bytes.",
+  },
+  HAMUR_E2427: {
+    title: "useEvent() is called outside a request",
+    message: HAMUR_E2427,
+    cause:
+      "`useEvent()` ran where no request runs: module scope, a server plugin, a timer started outside a request, or a WebSocket hook after the upgrade.",
+    fix: "Call it inside a request, or pass the event where the function takes one.",
+  },
+  HAMUR_E2428: {
+    title: "A server call needs the request context, which is off",
+    message: HAMUR_E2428,
+    cause: "`server.asyncContext` is `false`, so `useEvent()` and the calls that find the request through it cannot.",
+    fix: "Set `server.asyncContext` to `true`, or pass the event.",
+  },
+  HAMUR_E2429: {
+    title: "The runtime has no AsyncLocalStorage",
+    message: HAMUR_E2429,
+    cause: "The runtime the server runs on does not provide `AsyncLocalStorage`, which the request context needs.",
+    fix: "On Cloudflare add the `nodejs_compat` compatibility flag; elsewhere pass the event.",
+  },
+  HAMUR_E2430: {
+    title: "A service binding of createFetch is used off Cloudflare",
+    message: HAMUR_E2430,
+    cause: "`createFetch` was given a `binding`, which only the cloudflare preset has.",
+    fix: "Remove `binding` on the other presets, or build for cloudflare.",
+  },
+  HAMUR_E2431: {
+    title: "A service binding of createFetch is not in the env",
+    message: HAMUR_E2431,
+    cause: "`createFetch` names a service binding that the worker's env does not have.",
+    fix: "Declare the service in the wrangler config under that name.",
+  },
+  HAMUR_E2432: {
+    title: "A call needs a running app handler",
+    message: HAMUR_E2432,
+    cause: "`getRouteRules({ path })` or a file-access call ran where no app handler runs, such as a test.",
+    fix: "Run it inside the app, or in a test call the matching function the message names.",
+  },
+  HAMUR_E2433: {
+    title: "A handler is not a function or an object with a handler",
+    message: HAMUR_E2433,
+    cause:
+      "`defineHandler` or `defineEventHandler` was given something that is not a function or an object with a `handler` function.",
+    fix: "Pass a function of the event, or an object with a `handler` function.",
+  },
+  HAMUR_E2434: {
+    title: "A file's default export is not a handler",
+    message: HAMUR_E2434,
+    cause: "A file that must export a handler has a default export that is not one.",
+    fix: "Export a function of the event, or a handler made with `defineHandler`, as the default.",
+  },
+  HAMUR_E2435: {
+    title: "The key of withLock is empty",
+    message: HAMUR_E2435,
+    cause: "The `key` given to `withLock` is not a non-empty string.",
+    fix: "Pass a non-empty string.",
+  },
+  HAMUR_E2436: {
+    title: "The ttl of withLock is not a positive integer",
+    message: HAMUR_E2436,
+    cause: "The `ttl` option of `withLock` is not a positive integer.",
+    fix: "Pass a positive integer of seconds.",
+  },
+  HAMUR_E2437: {
+    title: "The storage of withLock cannot hold a lock",
+    message: HAMUR_E2437,
+    cause:
+      "`withLock` needs an atomic `increment`, and its storage mount is not mounted, has `encrypt`, or uses a driver that is not atomic across instances.",
+    fix: "Mount the storage on `redis`, `db` or `sqlite`, as the message says.",
+  },
+  HAMUR_E2438: {
+    title: "onFile returns something that is not a file",
+    message: HAMUR_E2438,
+    cause: "The `onFile` callback of a multipart read returned a value that is not a `File`, a string or `undefined`.",
+    fix: "Return a `File` or a string, or nothing to skip the file.",
+  },
+  HAMUR_E2439: {
+    title: "fromNodeHandler is given something that is not a function",
+    message: HAMUR_E2439,
+    cause: "The argument of `fromNodeHandler` is not a function.",
+    fix: "Pass a Node middleware of `(req, res, next)`.",
+  },
+  HAMUR_E2440: {
+    title: "fromNodeHandler runs where there is no node:http",
+    message: HAMUR_E2440,
+    cause: "`fromNodeHandler` ran in a server entry that was built for a preset without `node:http`.",
+    fix: "Use it on the bun or node preset, or `fromWebHandler` elsewhere.",
+  },
+  HAMUR_E2441: {
+    title: "server.pubsub has no URL",
+    message: HAMUR_E2441,
+    cause: "`server.pubsub` is on and neither `url` nor the `REDIS_URL` environment variable is set.",
+    fix: "Set `server.pubsub.url` or `REDIS_URL`.",
+  },
+  HAMUR_E2442: {
+    title: "The pubsub URL is not a redis URL",
+    message: HAMUR_E2442,
+    cause: "`server.pubsub.url` or `REDIS_URL` does not start with `redis://` or `rediss://`.",
+    fix: "Use a `redis://` or `rediss://` URL.",
+  },
+  HAMUR_E2443: {
+    title: "server.revalidate has no token",
+    message: HAMUR_E2443,
+    cause: "`server.revalidate` is on and neither the environment variable nor `token` gives it a token.",
+    fix: "Set the environment variable or `server.revalidate.token`.",
+  },
+  HAMUR_E2444: {
+    title: "The token of server.revalidate is too short",
+    message: HAMUR_E2444,
+    cause: "The token of `server.revalidate` is shorter than the minimum.",
+    fix: "Use a longer token.",
+  },
+  HAMUR_E2445: {
+    title: "rewriteHTML runs where there is no HTMLRewriter",
+    message: HAMUR_E2445,
+    cause: "`rewriteHTML` ran on a runtime that has no `HTMLRewriter`.",
+    fix: "Use it on the bun or cloudflare preset.",
+  },
+  HAMUR_E2446: {
+    title: "A route has a parameter its input does not declare",
+    message: HAMUR_E2446,
+    cause: "The path of a route has a `:param` segment that the `input` of its handler has no key for.",
+    fix: "Add the parameter to `input`, or take it out of the path.",
+  },
+  HAMUR_E2447: {
+    title: "A SqlFragment is made outside Hamur",
+    message: HAMUR_E2447,
+    cause: "Code constructed a `SqlFragment` or called it with a value Hamur did not make.",
+    fix: "Build SQL with the `sql` tag, which makes the fragment.",
+  },
+  HAMUR_E2448: {
+    title: "A redirect status is not a redirect",
+    message: HAMUR_E2448,
+    cause: "The `status` given to `sendRedirect` is not an integer from 300 to 399.",
+    fix: "Use a 3xx status such as 301, 302, 307 or 308.",
+  },
+  HAMUR_E2449: {
+    title: "trustedHops is not an integer from 1 to 10",
+    message: HAMUR_E2449,
+    cause: "`trustedHops` of `getRequestIP` is not an integer from 1 to 10.",
+    fix: "Pass the number of proxies in front of the server, from 1 to 10.",
+  },
+  HAMUR_E2450: {
+    title: "The etag of handleCacheHeaders is not quoted",
+    message: HAMUR_E2450,
+    cause: "The `etag` given to `handleCacheHeaders` is not a quoted entity tag.",
+    fix: 'Quote the value: `"v1"` or `W/"v1"`.',
+  },
+  HAMUR_E2451: {
+    title: "The modifiedTime of handleCacheHeaders is not a date",
+    message: HAMUR_E2451,
+    cause: "The `modifiedTime` given to `handleCacheHeaders` does not make a valid date.",
+    fix: "Pass a `Date`, a timestamp or a date string.",
+  },
+  HAMUR_E2452: {
+    title: "fromWebHandler has no base for a route without a catch-all",
+    message: HAMUR_E2452,
+    cause:
+      "`fromWebHandler` was given no `base`, and the route that matched has no catch-all segment to take the app's path from.",
+    fix: "Use a catch-all route such as `/api/hono/**:path`, or pass `{ base }`.",
+  },
+  HAMUR_E2453: {
+    title: "fromWebHandler is not given a fetch function",
+    message: HAMUR_E2453,
+    cause: "The argument of `fromWebHandler` is neither a `fetch` function nor an object with one.",
+    fix: "Pass `app.fetch` or the app itself.",
+  },
+  HAMUR_E2454: {
+    title: "The base of fromWebHandler is not a path",
+    message: HAMUR_E2454,
+    cause: "`base` of `fromWebHandler` is not a string starting with `/`.",
+    fix: "Pass a path such as `/api/hono`.",
+  },
+  HAMUR_E2455: {
+    title: "A call needs an event in a task",
+    message: HAMUR_E2455,
+    cause: "`useEvent()` ran in the `run` of a task, which has no request and so no event.",
+    fix: "Pass what the task needs as its payload, or move the shared code into a function both import.",
+  },
+  HAMUR_E2456: {
+    title: "noStore is called with no event",
+    message: HAMUR_E2456,
+    cause: "`noStore()` was called without an event where no request runs.",
+    fix: "Call it inside a request, or pass the event.",
+  },
+  HAMUR_E2457: {
+    title: "useRuntimeConfig is read before the first request without an event",
+    message: HAMUR_E2457,
+    cause:
+      "`useRuntimeConfig()` was called with no event on a preset that learns the config from its first request, before any request arrived.",
+    fix: "Pass the event, or read the config in a server plugin.",
+  },
+  HAMUR_E2458: {
+    title: "A cache tag uses a prefix Hamur keeps",
+    message: HAMUR_E2458,
+    cause: "A tag of a cache starts with `path:`, `route:` or `layout:`, which `revalidatePath` sets.",
+    fix: "Use another tag, and call the revalidation the message names to reach this one.",
   },
 } as const satisfies Record<string, DiagnosticRow>

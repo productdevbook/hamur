@@ -1,3 +1,6 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2439 } from "../shared/diagnostics/server/HAMUR_E2439.ts"
+import { HAMUR_E2440 } from "../shared/diagnostics/server/HAMUR_E2440.ts"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { declaresMore, tooLarge } from "./body.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
@@ -21,12 +24,9 @@ export function registerNodeBridge(run: NodeBridge): void {
 /** A handler body that runs `handler` over an `IncomingMessage` and a `ServerResponse` made from the event; `undefined` where it called `next()`, so the request goes on from the step the route sits in. */
 export function fromNodeHandler(handler: NodeHandler): (event: HamurEvent) => Promise<Response | undefined> {
   if (typeof handler !== "function")
-    throw new TypeError(
-      `fromNodeHandler needs a function (req, res, next) (got ${handler === null ? "null" : typeof handler})`,
-    )
+    throw new DiagnosticError(HAMUR_E2439, { got: handler === null ? "null" : typeof handler })
   return async (event) => {
-    if (!bridge)
-      throw new TypeError("fromNodeHandler runs on the bun and node presets only: this server entry has no node:http")
+    if (!bridge) throw new DiagnosticError(HAMUR_E2440, {})
     const { request } = event
     if (
       request.body !== null &&

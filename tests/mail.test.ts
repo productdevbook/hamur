@@ -188,7 +188,7 @@ for (const library of LIBRARIES) {
 
     test("useEvent() in a template sent in a task throws the task's message", async () => {
       expect(await (await app.fetch("/mail/task?template=Event")).text()).toBe(
-        'useEvent() was called in task "mail", which runs outside a request',
+        diagnostic("HAMUR_E2455", 'useEvent() was called in task "mail", which runs outside a request'),
       )
     })
 

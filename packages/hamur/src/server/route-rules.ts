@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2432 } from "../shared/diagnostics/server/HAMUR_E2432.ts"
 import { isPlainObject } from "../shared/merge.ts"
 import { resolveRouteRules, type RouteRule, type RouteRuleQuery, type RouteRules } from "../shared/route-rules.ts"
 import { parseCookies } from "../shared/cookie.ts"
@@ -30,9 +32,10 @@ export function getRouteRules(
 ): Readonly<RouteRule> {
   if (!("request" in input)) {
     if (!app)
-      throw new TypeError(
-        "getRouteRules({ path }) needs a running app handler; in a test, call matchRouteRules(routeRules, { path })",
-      )
+      throw new DiagnosticError(HAMUR_E2432, {
+        call: "getRouteRules({ path })",
+        hint: "; in a test, call matchRouteRules(routeRules, { path })",
+      })
     const headers = new Headers(input.headers)
     return frozenCopy(
       resolveRouteRules(app.rules, { ...input, cookies: parseCookies(headers.get("cookie")), headers }).rule,

@@ -1,3 +1,5 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2457 } from "../shared/diagnostics/server/HAMUR_E2457.ts"
 import type { HamurRuntimeConfig } from "../app/registry.ts"
 import { isPrerender } from "../shared/prerender.ts"
 import { resolveSite, siteBase, siteOfConfig, type SiteConfig } from "../shared/site.ts"
@@ -34,9 +36,7 @@ export function freezeRuntimeConfig<T>(value: T): T {
 export function useRuntimeConfig(event?: HamurEvent): ServerRuntimeConfig {
   if (event) return (eventInternals(event).runtimeConfig ?? { public: {} }) as ServerRuntimeConfig
   if (server.config) return server.config
-  throw new Error(
-    `useRuntimeConfig() needs the event before the first request on the ${server.preset ?? "this"} preset; pass the event, or read it in a server plugin`,
-  )
+  throw new DiagnosticError(HAMUR_E2457, { preset: server.preset ?? "this" })
 }
 
 const NO_SITE = resolveSite(siteBase(undefined, "production"), {}, "")

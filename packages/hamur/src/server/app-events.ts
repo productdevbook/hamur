@@ -1,3 +1,9 @@
+import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E2409 } from "../shared/diagnostics/server/HAMUR_E2409.ts"
+import { HAMUR_E2408 } from "../shared/diagnostics/server/HAMUR_E2408.ts"
+import { HAMUR_E2415 } from "../shared/diagnostics/server/HAMUR_E2415.ts"
+import { HAMUR_E2416 } from "../shared/diagnostics/server/HAMUR_E2416.ts"
+import { HAMUR_E2417 } from "../shared/diagnostics/server/HAMUR_E2417.ts"
 import type { Logger } from "../log/index.ts"
 import { useLogger } from "./event.ts"
 import type { StandardSchemaV1 } from "./standard-schema.ts"
@@ -41,7 +47,7 @@ const LISTENER_KEYS = ["on", "queue", "run"]
 export function defineAppEvents<E extends Record<string, StandardSchemaV1>>(events: E): AppEvents<E> {
   for (const [name, schema] of Object.entries(events)) {
     if (typeof schema?.["~standard"]?.validate !== "function")
-      throw new TypeError(`the schema of app event ${JSON.stringify(name)} must be a Standard Schema`)
+      throw new DiagnosticError(HAMUR_E2409, { subject: `the schema of app event ${JSON.stringify(name)}`, or: "" })
   }
   return { events }
 }
@@ -54,10 +60,14 @@ export function defineListener<N extends AppEventName>(listener: {
 }): Listener<N> {
   for (const key of Object.keys(listener)) {
     if (!LISTENER_KEYS.includes(key))
-      throw new TypeError(`defineListener has no ${JSON.stringify(key)}; it takes ${LISTENER_KEYS.join(", ")}`)
+      throw new DiagnosticError(HAMUR_E2408, {
+        call: "defineListener",
+        key: JSON.stringify(key),
+        keys: LISTENER_KEYS.join(", "),
+      })
   }
-  if (typeof listener.on !== "string") throw new TypeError("on must be an app event name")
-  if (typeof listener.run !== "function") throw new TypeError("run must be a function")
+  if (typeof listener.on !== "string") throw new DiagnosticError(HAMUR_E2415, { key: "on", rule: "an app event name" })
+  if (typeof listener.run !== "function") throw new DiagnosticError(HAMUR_E2415, { key: "run", rule: "a function" })
   return listener as unknown as Listener<N>
 }
 
@@ -109,12 +119,12 @@ function at(path: StandardSchemaV1.Issue["path"]): string {
 export async function emitAppEvent<N extends AppEventName>(name: N, payload: AppEventPayload<N>): Promise<void> {
   const label = `emitAppEvent(${JSON.stringify(name)})`
   const schema = (await loadSchemas()).get(name)
-  if (!schema) throw new Error(`${label}: not an app event; declare it in server/events.ts`)
+  if (!schema) throw new DiagnosticError(HAMUR_E2416, { label })
   const result = await schema["~standard"].validate(payload)
   if (result.issues) {
     const issue = result.issues[0]!
     const where = at(issue.path)
-    throw new Error(`${label}: the payload is refused by its schema: ${issue.message}${where ? ` at ${where}` : ""}`)
+    throw new DiagnosticError(HAMUR_E2417, { label, reason: issue.message, where: where ? ` at ${where}` : "" })
   }
   const value = result.value
   const log = useLogger()
