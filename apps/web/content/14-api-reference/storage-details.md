@@ -356,7 +356,7 @@ export const findUser = memo((id: number) => db.users.find(id))
 ## Fetch cache
 
 - On the server, `serverCache` keeps the answer of a `$fetch` `GET` or `HEAD` call in the `cache:functions` mount (`cache` when it is not mounted), so later calls, from any request, skip the upstream until the entry is stale. It takes `maxAge`, `swr`, `staleMaxAge`, `profile`, `tags`, `maxResolveTime`, `staleIfError` and `varies`, resolved as every cache's: `server.cache.defaults`, then the `profile`, then the fields.
-- Without a `maxAge` from one of them the call throws `TypeError: $fetch serverCache needs maxAge, a profile or server.cache.defaults.maxAge`.
+- Without a `maxAge` from one of them the call throws `$fetch serverCache needs maxAge, a profile or server.cache.defaults.maxAge`.
 - The option is called `serverCache` because `cache` is `fetch`'s own field. In the browser it is ignored, so a file shared with the client compiles and runs.
 
 ```ts
@@ -469,11 +469,11 @@ const getPost = defineCachedFunction(
 - A mount that fails to read is a `cache` error and the next mount is read; one that fails to write is a `cache` error and the others are still written. `invalidate` and `expire` act on every mount even when one fails, then throw the first failure.
 - Without `maxEntrySize`, the cap is half the `maxBytes` of the smallest `memory` mount in the list.
 - The `isr` seed marker of a prerendered path is kept in the last mount, so a new instance with an empty first mount does not put the build's answer back after an `invalidate`.
-- A `base` that is not a mount name or a non-empty list of distinct names is `TypeError: defineCachedFunction base must be a mount name or a non-empty array of distinct mount names (got [])`, and a config error for a rule.
+- A `base` that is not a mount name or a non-empty list of distinct names is `defineCachedFunction base must be a mount name or a non-empty array of distinct mount names (got [])`, and a config error for a rule.
 - Each storage key holds a short hash of the function's source, so a deploy that changes the function misses the entries the old code wrote, and one that does not keeps them.
 - `integrity` replaces that source with a string of your own: changing it misses every older entry, and keeping it keeps the entries across edits that do not change what is cached. The key then holds the function's name in place of its source, so the function must be named (`async function getPost()`, not an arrow passed inline), and the name must be unique among the caches that share an `integrity`: two `getPost` functions with `integrity: "v2"` share entries.
-- An anonymous function is `TypeError: defineCachedFunction integrity needs a named function: with integrity the name, not the source, tells caches apart, so it must be unique per integrity (got an anonymous function)`.
-- An empty or non-string value is `TypeError: defineCachedFunction integrity must be a non-empty string (got "")`.
+- An anonymous function is `defineCachedFunction integrity needs a named function: with integrity the name, not the source, tells caches apart, so it must be unique per integrity (got an anonymous function)`.
+- An empty or non-string value is `defineCachedFunction integrity must be a non-empty string (got "")`.
 
 ## Range requests
 
@@ -510,7 +510,7 @@ export const getPrices = defineCachedFunction(() => fetchPrices(), { maxAge: 60,
 ```
 
 - The old entry is never served when it was removed (`invalidate`, `shouldInvalidateCache`, `invalidateRouteCache`), when one of its tags was revalidated with the default `"expire"` mode, or when its key was written, removed or expired, or one of its tags revalidated, while the fill ran.
-- An entry `expire()` marked is still served on error within the window. On a rule, set it in `cache` (`routeRules: { "/prices": { cache: { maxAge: 60, staleIfError: 3600 } } }`) or in `server.cache.defaults`; a value that is not a non-negative number is a `TypeError` in code and a config error for a rule: `routeRules["/prices"].cache.staleIfError must be a non-negative number of seconds (got "1h")`.
+- An entry `expire()` marked is still served on error within the window. On a rule, set it in `cache` (`routeRules: { "/prices": { cache: { maxAge: 60, staleIfError: 3600 } } }`) or in `server.cache.defaults`; a value that is not a non-negative number is an error in code and a config error for a rule: `routeRules["/prices"].cache.staleIfError must be a non-negative number of seconds (got "1h")`.
 
 @include samples/server/cached-function.ts
 
@@ -565,13 +565,13 @@ curl -X POST https://example.com/_hamur/revalidate \
 - The body runs [`revalidateTag`](/api-reference/server#cachetag-revalidatetag) for `tags` and [`revalidatePath`](/api-reference/server#revalidatepath) for each entry of `paths`, a path or `{ path, type }`, and the endpoint answers `200` with `{ "revalidated": true, "now": <ms> }`.
 - Every tag and path is checked before any is revalidated.
 
-| Status | When                                                                                                                                                                                                                                                                                                                                                                   |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `401`  | no `Authorization: Bearer <token>`, or another token: `{ "error": "Unauthorized" }` with `WWW-Authenticate: Bearer`. The token is compared in constant time                                                                                                                                                                                                            |
-| `405`  | another method than `POST`, with `Allow: POST`                                                                                                                                                                                                                                                                                                                         |
-| `400`  | a body that is not `{ tags?, paths? }`, with the message `Expected { tags?: string[], paths?: Array<string \| { path: string, type?: "page" \| "layout" }> }`, more than 1000 tags and paths together (`Expected at most 1000 tags and paths in one request (got 1002)`), or a tag or path that `revalidateTag` or `revalidatePath` refuses, with its `TypeError` text |
-| `413`  | a body over `server.maxBodySize`                                                                                                                                                                                                                                                                                                                                       |
-| `500`  | the tag index could not be written; the error is reported to the `error` hook as a `cache` error                                                                                                                                                                                                                                                                       |
+| Status | When                                                                                                                                                                                                                                                                                                                                                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `401`  | no `Authorization: Bearer <token>`, or another token: `{ "error": "Unauthorized" }` with `WWW-Authenticate: Bearer`. The token is compared in constant time                                                                                                                                                                                                        |
+| `405`  | another method than `POST`, with `Allow: POST`                                                                                                                                                                                                                                                                                                                     |
+| `400`  | a body that is not `{ tags?, paths? }`, with the message `Expected { tags?: string[], paths?: Array<string \| { path: string, type?: "page" \| "layout" }> }`, more than 1000 tags and paths together (`Expected at most 1000 tags and paths in one request (got 1002)`), or a tag or path that `revalidateTag` or `revalidatePath` refuses, with the error's text |
+| `413`  | a body over `server.maxBodySize`                                                                                                                                                                                                                                                                                                                                   |
+| `500`  | the tag index could not be written; the error is reported to the `error` hook as a `cache` error                                                                                                                                                                                                                                                                   |
 
 The endpoint answers before server middleware, reads no cookie and so skips the origin check, and its answers carry `Cache-Control: no-store`.
 
@@ -597,7 +597,7 @@ routeRules: { "/blog/**": { cache: { maxAge: 60, allowQuery: ["page"], allowCook
 
 - `allowQuery: ["page"]` keys on those names only, sorted by name, with each name's values in request order, and removes every other parameter from the URL the render sees. `?page=2&utm=x` and `?utm=y&page=2` share one entry, and the handler reads only `page`. `allowQuery: []` keys on the path alone.
 - `allowCookies: ["theme"]` lets only those cookies reach the render and joins them to the key, so two visitors with the same `theme` and different sessions share one entry and the handler never sees the session. The answer gets `Vary: Cookie`, on `GET` and `HEAD` alike.
-- `allowCookies` with `varies` naming `cookie` is refused: `TypeError: allowCookies and varies: ["cookie"] cannot be set together; allowCookies already keys on the named cookies`, and for a rule the config error `routeRules["/x"].cache: allowCookies and varies: ["cookie"] cannot be set together`. A rule's bad value is `routeRules["/x"].cache.allowQuery must be true or an array of query names` or `routeRules["/x"].cache.allowCookies must be an array of cookie names`.
+- `allowCookies` with `varies` naming `cookie` is refused: `allowCookies and varies: ["cookie"] cannot be set together; allowCookies already keys on the named cookies`, and for a rule the config error `routeRules["/x"].cache: allowCookies and varies: ["cookie"] cannot be set together`. A rule's bad value is `routeRules["/x"].cache.allowQuery must be true or an array of query names` or `routeRules["/x"].cache.allowCookies must be an array of cookie names`.
 - `allowCookies` with a rule that tests a cookie in `when` is the same conflict and is a config error. `isr` with `allowCookies` (or `varies` naming `cookie`) is a build error on vercel and netlify, whose CDN keeps the page and ignores `Vary`: use `swr` or `cache`, or drop `allowCookies`.
 - A request with `authorization` still bypasses the cache unless `varies` names it.
 - On vercel an `isr` rule's `cache.allowQuery` list, sorted, is the prerender config's `allowQuery` with `__isr_route`.
