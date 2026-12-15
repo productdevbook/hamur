@@ -2258,6 +2258,31 @@ test("a header read in a helper the handler calls counts, and the same page with
   expect(error).not.toContain("/y:")
 })
 
+test("a page without ensureStatic that called the handler first does not hide its header read from an ensureStatic page", async () => {
+  const handler = `export const reader = defineHandler({ method: "GET", handler: (_input: void, { event }) => getRequestHeader(event, "authorization") ?? null });`
+  const { root } = await app(
+    {
+      ...staticPage(READ, handler),
+      "app/pages/a.ts": `export const meta = { rules: { prerender: true } };\nexport default () => "<h1>a</h1>";`,
+      "app/pages/a.load.ts": `${READ} globalThis.prerenderOrder = ["a"];`,
+      "app/pages/x.load.ts": `${READ} globalThis.prerenderOrder?.push("x");`,
+    },
+    `export default { framework: "fake", preset: "bun", prerender: { concurrency: 1 } };`,
+  )
+  const order = globalThis as { prerenderOrder?: string[] }
+  const error = await build(await createContext({ rootDir: root })).then(
+    () => "",
+    (thrown) => String(thrown),
+  )
+  const loaded = order.prerenderOrder
+  delete order.prerenderOrder
+  expect(loaded).toEqual(["a", "x"])
+  expect(error).toContain(
+    '/x: app/pages/x.load.ts reads the header "authorization"; a static page cannot read the request',
+  )
+  expect(error).not.toContain("/a:")
+})
+
 test("a load that reads event.request.headers directly fails the build", async () => {
   const { root } = await app(
     staticPage(`export const load = ({ event }) => ({ cookie: event.request.headers.get("cookie") });`),

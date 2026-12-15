@@ -416,6 +416,7 @@ Default: `true`.
 - A `useAsyncData` key and a `useFetch` `key` option you chose are never shared.
 - A call is not kept, and so runs for each page, when it fails, calls `taint()`, changes the status, a header or a cookie of the response, or returns a value that would not come back as it was (an `Error` inside it).
 - A `GET` handler that reads the request URL to answer shares the first page's answer; set `false` for it.
+- The loads of an `ensureStatic` page take only a value another such page's load made, so another page's call never hides a read of the request from the check; a call both kinds of page make can run once for each kind.
 
 ### `prerender.errorPages`
 

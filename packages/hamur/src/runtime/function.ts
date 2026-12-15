@@ -472,8 +472,11 @@ export function defineHandler(
   const invoke = async (input: unknown, event: HamurEvent) => {
     try {
       if (!options.batch)
-        return await sharedPrerenderRun(event, sharedKey(state, options.method, input), () =>
-          runServerFunction(call as never, input, event),
+        return await sharedPrerenderRun(
+          event,
+          sharedKey(state, options.method, input),
+          () => runServerFunction(call as never, input, event),
+          () => eventInternals(event).staticGuard,
         )
       const [outcome] = await runBatchFunction(call as never, [input], event)
       if ("error" in outcome!) throw outcome.error

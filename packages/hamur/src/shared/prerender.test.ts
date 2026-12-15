@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test"
 import { taint } from "../server/taint.ts"
 import {
+  addStaticRead,
+  collectStaticReads,
   createSharedData,
   entriesAsk,
   isMarkedNotFound,
@@ -184,6 +186,56 @@ describe("sharedPrerenderRun", () => {
       await sharedPrerenderRun(page(), "k", async () => (runs++, 1))
       expect(runs).toBe(2)
     }
+  })
+
+  test("a guarded caller takes no value of an unguarded one; its own value serves every caller", async () => {
+    const calls = count()
+    const guard = () => {}
+    const run = calls.run(() => "nav")
+    await sharedPrerenderRun(page(), "k", run)
+    expect(await sharedPrerenderRun(page(), "k", run, () => guard)).toBe("nav")
+    expect(calls.runs()).toBe(2)
+    await sharedPrerenderRun(page(), "k", run, () => guard)
+    await sharedPrerenderRun(page(), "k", run)
+    expect(calls.runs()).toBe(2)
+    run1.clear()
+    await sharedPrerenderRun(page(), "k", run, () => guard)
+    await sharedPrerenderRun(page(), "k", run)
+    expect(calls.runs()).toBe(3)
+  })
+
+  test("a guarded call that read the request, or outlived its guard, is not kept", async () => {
+    const calls = count()
+    const guard = () => {}
+    const reading = page()
+    collectStaticReads(reading.request)
+    await sharedPrerenderRun(
+      reading,
+      "read",
+      calls.run(() => addStaticRead(reading.request, "reads the cookie")),
+      () => guard,
+    )
+    await sharedPrerenderRun(
+      page(),
+      "read",
+      calls.run(() => true),
+      () => guard,
+    )
+    expect(calls.runs()).toBe(2)
+    let current: (() => void) | undefined = guard
+    await sharedPrerenderRun(
+      page(),
+      "late",
+      calls.run(() => void (current = undefined)),
+      () => current,
+    )
+    await sharedPrerenderRun(
+      page(),
+      "late",
+      calls.run(() => undefined),
+      () => guard,
+    )
+    expect(calls.runs()).toBe(4)
   })
 
   test("a value that does not come back as it was (an Error, a function) is not kept", async () => {

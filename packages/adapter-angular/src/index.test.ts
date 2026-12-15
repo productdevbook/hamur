@@ -1050,6 +1050,26 @@ describe("route boundaries, @boundary, not-found and pending entries", () => {
     )
   })
 
+  test("injectError() follows the app's error store on the error page alone, and the tree on any other page", async () => {
+    const last = { status: 500, message: "last", url: "/" }
+    const missing = { status: 404, message: "missing", url: "/" }
+    const app = Object.assign(makeApp(), { error: { get: () => last, subscribe: () => () => {} } }) as never
+    const source = (tree: object) =>
+      ({ app, route: route(), tree, payload: {}, baseURL: "/", href: (to: string) => withBase(to, "/") }) as never
+    const read = (state: ReturnType<typeof createState>) =>
+      runInInjectionContext(Injector.create({ providers: hamurProviders(app, state, () => {}) }), () =>
+        errorApi.injectError(),
+      )
+    const page = createState(source({ components: [] }))
+    const error = read(page)
+    expect(error()).toBeNull()
+    page.write(source({ components: [{ id: ":not-found", caught: "not-found", props: { error: missing } }] }))
+    expect(error()).toEqual(missing)
+    page.write(source({ components: [] }))
+    expect(error()).toBeNull()
+    expect(read(createState(source({ components: [], error: new Error("last") })))()).toEqual(last)
+  })
+
   test("@boundary renders its @error block with the error, and the render goes on", async () => {
     const body = await bodyOf([{ id: "boundary", component: await page("pages/boundary") }])
     expect(body).toContain("Boundary</h1>")
