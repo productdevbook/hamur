@@ -207,6 +207,7 @@ const NEW_COMPONENTS = [
   'calendar-heatmap',
   'prompt-input',
   'image-compare',
+  'phone-input',
   'signature-pad',
   'sortable-list',
   'splitter',

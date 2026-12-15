@@ -31,6 +31,7 @@ export const PACKAGES = [
   'ui-web',
   'ui-mcp',
   'ui-emoji-data',
+  'ui-phone-data',
 ]
 
 type Json = Record<string, any>

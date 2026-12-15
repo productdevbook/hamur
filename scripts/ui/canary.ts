@@ -150,7 +150,10 @@ const VUE_PRIMITIVE_ROOT: Target = {
 const VUE_SEGMENT_FIELD_ROOT: Target = {
   file: 'packages/ui-vue/src/segment-field.ts',
   insertAfter: /setup\(instance, props, attrs, expose\) \{\n/,
-  tests: ['packages/ui-vue/test/segment-field-idioms.test.ts', 'packages/ui-vue/test/dateField.test.ts'],
+  tests: [
+    'packages/ui-vue/test/segment-field-idioms.test.ts',
+    'packages/ui-vue/test/dateField.test.ts',
+  ],
 }
 const VUE_CALENDAR_ROOT: Target = {
   file: 'packages/ui-vue/src/calendar-primitive.ts',
@@ -286,7 +289,8 @@ const TEST_FILES: Record<string, RegExp> = {
   'textarea-autosize': /^(TextareaAutosize|textarea-autosize\.)/,
   'week-calendar': /^(WeekCalendar|weekCalendar\.|week-calendar\.)/,
   'week-picker': /^(WeekPicker|weekPicker\.|week-picker\.)/,
-  'time-picker': /^(TimePicker|timePicker\.|time-picker\.|datePicker\.|date-picker\.|picker-idioms\.)/,
+  'time-picker':
+    /^(TimePicker|timePicker\.|time-picker\.|datePicker\.|date-picker\.|picker-idioms\.)/,
   'time-range-picker':
     /^(TimeRangePicker|time-range-picker\.|timePicker\.|time-picker\.|datePicker\.|date-picker\.)/,
   'sortable-list': /^(SortableList|sortable-list\.)/,
@@ -295,6 +299,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'calendar-heatmap': /^(CalendarHeatmap|calendar-heatmap\.)/,
   'prompt-input': /^(PromptInput|prompt-input\.)/,
   'image-compare': /^(ImageCompare|image-compare\.)/,
+  'phone-input': /^(PhoneInput|phone-input\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
@@ -911,10 +916,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/internals/calendar/calendar.tsx',
       'CalendarRoot',
     ),
-    'year-calendar': react(
-      'packages/ui-react/src/internals/calendar/calendar.tsx',
-      'CalendarRoot',
-    ),
+    'year-calendar': react('packages/ui-react/src/internals/calendar/calendar.tsx', 'CalendarRoot'),
     'year-range-calendar': react(
       'packages/ui-react/src/internals/calendar/calendar.tsx',
       'CalendarRoot',
@@ -923,10 +925,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/month-field/root/MonthFieldRoot.tsx',
       'MonthFieldRoot',
     ),
-    'year-field': react(
-      'packages/ui-react/src/year-field/root/YearFieldRoot.tsx',
-      'YearFieldRoot',
-    ),
+    'year-field': react('packages/ui-react/src/year-field/root/YearFieldRoot.tsx', 'YearFieldRoot'),
     'month-picker': react(
       'packages/ui-react/src/month-picker/root/MonthPickerRoot.tsx',
       'MonthPickerRoot',
@@ -1006,19 +1005,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     carousel: react('packages/ui-react/src/carousel/root/CarouselRoot.tsx', 'CarouselRoot'),
     'grid-list': react('packages/ui-react/src/grid-list/root/GridListRoot.tsx', 'GridListRoot'),
     splitter: react('packages/ui-react/src/splitter/root/SplitterRoot.tsx', 'SplitterRoot'),
-    'data-table': react(
-      'packages/ui-react/src/data-table/root/DataTableRoot.tsx',
-      'DataTableRoot',
-    ),
+    'data-table': react('packages/ui-react/src/data-table/root/DataTableRoot.tsx', 'DataTableRoot'),
     stepper: react('packages/ui-react/src/stepper/root/StepperRoot.tsx', 'StepperRoot'),
-    breadcrumb: react(
-      'packages/ui-react/src/breadcrumb/root/BreadcrumbRoot.tsx',
-      'BreadcrumbRoot',
-    ),
-    'tags-input': react(
-      'packages/ui-react/src/tags-input/root/TagsInputRoot.tsx',
-      'TagsInputRoot',
-    ),
+    breadcrumb: react('packages/ui-react/src/breadcrumb/root/BreadcrumbRoot.tsx', 'BreadcrumbRoot'),
+    'tags-input': react('packages/ui-react/src/tags-input/root/TagsInputRoot.tsx', 'TagsInputRoot'),
     'tag-group': react('packages/ui-react/src/tag-group/root/TagGroupRoot.tsx', 'TagGroupRoot'),
     editable: react('packages/ui-react/src/editable/root/EditableRoot.tsx', 'EditableRoot'),
     cascader: react('packages/ui-react/src/cascader/root/CascaderRoot.tsx', 'CascaderRoot'),
@@ -1121,10 +1111,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       'packages/ui-react/src/popconfirm/trigger/PopconfirmTrigger.tsx',
       'PopconfirmTriggerPart',
     ),
-    spotlight: react(
-      'packages/ui-react/src/spotlight/popup/SpotlightPopup.tsx',
-      'SpotlightPopup',
-    ),
+    spotlight: react('packages/ui-react/src/spotlight/popup/SpotlightPopup.tsx', 'SpotlightPopup'),
   },
   vue: {
     switch: { file: 'packages/ui-vue/src/primitive.ts', insertAfter: VUE_PARTS_ROOT_SETUP },
@@ -1174,7 +1161,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       insertAfter: VUE_PARTS_ROOT_SETUP,
       tests: ['packages/ui-vue/test/checkbox-idioms.test.ts'],
     },
-    'checkbox-group': { file: 'packages/ui-vue/src/primitive.ts', insertAfter: VUE_PARTS_ROOT_SETUP },
+    'checkbox-group': {
+      file: 'packages/ui-vue/src/primitive.ts',
+      insertAfter: VUE_PARTS_ROOT_SETUP,
+    },
     radio: {
       file: 'packages/ui-vue/src/primitive.ts',
       insertAfter: VUE_PARTS_ROOT_SETUP,
@@ -1339,7 +1329,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/switch/parts/SwitchRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
-    field: { file: 'packages/ui-svelte/src/field/parts/FieldRoot.svelte', insertAfter: SVELTE_SCRIPT },
+    field: {
+      file: 'packages/ui-svelte/src/field/parts/FieldRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
     fieldset: {
       file: 'packages/ui-svelte/src/fieldset/parts/FieldsetRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
@@ -1997,9 +1990,7 @@ function quickFile(adapter: Adapter, component: string, neutral: boolean): strin
       neutral ? /\.test\.tsx$/ : /\.test\.tsx?$/,
     )
     return prefer(
-      upstream.length
-        ? upstream
-        : testFilesUnder(`tests/ui/src/${dir}`, /\.test\.tsx$/),
+      upstream.length ? upstream : testFilesUnder(`tests/ui/src/${dir}`, /\.test\.tsx$/),
     )
   }
   return prefer(testFilters(adapter, component).filter((file) => !file.endsWith('/')))

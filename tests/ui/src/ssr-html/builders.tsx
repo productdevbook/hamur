@@ -67,6 +67,7 @@ import { Lightbox } from '@base-ui/react/lightbox'
 import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
 import { PromptInput } from '@base-ui/react/prompt-input'
 import { ImageCompare } from '@base-ui/react/image-compare'
+import { PhoneInput } from '@base-ui/react/phone-input'
 import { Tabs } from '@base-ui/react/tabs'
 import { TagGroup } from '@base-ui/react/tag-group'
 import { TagsInput } from '@base-ui/react/tags-input'
@@ -447,6 +448,7 @@ const components: Record<string, unknown> = {
   CalendarHeatmap,
   PromptInput,
   ImageCompare,
+  PhoneInput,
 }
 
 for (const [id, tree] of Object.entries(trees)) {

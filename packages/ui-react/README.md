@@ -448,7 +448,10 @@ neutral suite in `src/prompt-input/`. `image-compare` (not upstream; spec: the d
 image compare research note) is `createParts` over dom's `imageComparePrimitive`
 (`src/image-compare/`); the Root passes the text direction and the Handle renders its
 `<input type="range">` after its children; its tests are the neutral suite in
-`src/image-compare/`. Nothing else here differs from upstream's exports.
+`src/image-compare/`. `phone-input` (not upstream; spec: the decision of the phone input
+research note) is `anchoredPopupParts` over dom's `phoneInputPrimitive` with a group element of its
+own (`src/phone-input/`); the picker's parts are the Combobox's; its tests are the neutral suite in
+`src/phone-input/`. Nothing else here differs from upstream's exports.
 
 ## Generic renderer
 

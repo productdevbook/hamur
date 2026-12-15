@@ -61,19 +61,55 @@ export function useRootOptions(options: () => Props, uid: string) {
   useIdScope(uid)
   const field = useFieldContext()
   const generated = useLabelableId({ id: () => options().id })
+  const rendering = useRootRendering()
+  return () => ({
+    id: generated.value,
+    name: field.name ?? options().name,
+    renderer: { rendering: rendering() },
+  })
+}
+
+/**
+ * The renderer's `rendering` flag (`useRootCommit` clears it): each read of the root's options
+ * starts a render and returns the flag's getter.
+ */
+export function useRootRendering() {
   const render = new RenderState()
   setContext(renderKey, render)
+  const read = () => render.rendering
   return () => {
     if (BROWSER) {
       render.rendering = true
       render.version = ++render.count
     }
-    return {
-      id: generated.value,
-      name: field.name ?? options().name,
-      renderer: { rendering: () => render.rendering },
-    }
+    return read
   }
+}
+
+/**
+ * The runtime's commit after each render of the root (`useRootOptions`' `rendering` flag), and,
+ * while a controlled popup is open, a render flushed after each press or key.
+ */
+export function useRootCommit(instance: AnyInstance) {
+  const api = instance.api as unknown as ComboboxRuntime
+  const render = getContext<RenderState>(renderKey)
+  $effect(() => {
+    void render.version
+    render.rendering = false
+    api.commit()
+  })
+  const open = useSelect(instance, (state, current) => state.open && current.open !== undefined)
+  $effect(() => {
+    if (!open.value) return undefined
+    const end = () => render.rendering && ((render.version = ++render.count), flushSync())
+    const begin = () => ((render.rendering = true), queueMicrotask(end))
+    const listen = (method: 'addEventListener' | 'removeEventListener') => {
+      for (const type of ['click', 'keydown'])
+        (document[method](type, begin, true), document[method](type, end))
+    }
+    listen('addEventListener')
+    return () => listen('removeEventListener')
+  })
 }
 
 /**
@@ -115,27 +151,10 @@ export function useRootLink(kind: ComboboxKind, instance: AnyInstance, options: 
   if (instance.host.env === 'server') link.write(untrack(() => input) as never)
   else {
     $effect.pre(() => link.write(input as never))
-    const render = getContext<RenderState>(renderKey)
-    $effect(() => {
-      void render.version
-      render.rendering = false
-      api.commit()
-    })
+    useRootCommit(instance)
     $effect(() => {
       void [fieldValue.value, options().disabled]
       link.sync(input as never)
-    })
-    const open = useSelect(instance, (state, current) => state.open && current.open !== undefined)
-    $effect(() => {
-      if (!open.value) return undefined
-      const end = () => render.rendering && ((render.version = ++render.count), flushSync())
-      const begin = () => ((render.rendering = true), queueMicrotask(end))
-      const listen = (method: 'addEventListener' | 'removeEventListener') => {
-        for (const type of ['click', 'keydown'])
-          (document[method](type, begin, true), document[method](type, end))
-      }
-      listen('addEventListener')
-      return () => listen('removeEventListener')
     })
   }
 

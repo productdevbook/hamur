@@ -937,6 +937,12 @@ same on the server and on the client.
 renders its `<input type="range">` after its children (`ImageCompareHandleContent.svelte`) with the
 Handle's `aria-*` names, `getAriaValueText` and `inputRef` moved onto it.
 
+`phone-input` is not in upstream. Its Root, Trigger, Input, Value, Flag and CallingCode are generated
+over dom's `phoneInputPrimitive` (`bun scripts/ui/gen-parts.ts phone-input --framework svelte`),
+with the hooks in `src/phone-input/phoneInputParts.svelte.ts`: the Root is a popup root with its own
+group element (`rootRest`) and renders the hidden inputs after its children
+(`PhoneInputRootContent.svelte`); the picker's parts are the Combobox's.
+
 `data-table` is not in upstream; the spec is `docs/design/log/data-table.md` and the neutral suite
 `tests/ui/src/data-table/`. Its parts are generated over dom's `dataTablePrimitive`
 (`bun scripts/ui/gen-parts.ts data-table --framework svelte`) in `src/data-table/parts/`, one instance

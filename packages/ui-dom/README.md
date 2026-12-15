@@ -886,6 +886,17 @@ keys, writes `aria-controls` to both layers and warns a tick after it binds with
 direction is an internal `direction` option the adapters pass. `test/primitive/image-compare.test.ts`
 covers it.
 
+## Phone Input
+
+`phone-input` exports `PhoneInputController`, which runs the number's Input on Masked Input's
+`FormattedInputController` with a phone model (typed, pasted, dropped and autofilled text, the `+`
+written with no country, the country following a typed or pasted calling code and an outside value,
+never a deletion, `loadMetadata` once per calling code), and `phoneInputPrimitive`: Combobox's popup
+parts (`comboboxUses`, `comboboxApi`) with the country as the selection and the search inside the
+popup, plus the Root (`root`, a group), the Input (`control`, the Field's control), Value, Flag,
+CallingCode and the hidden inputs of the number and the region. `ComboboxKind.field` lets a kind
+keep the Combobox's Field link off its parts. `test/phone-input.test.ts` covers the controller.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and
