@@ -151,7 +151,8 @@ export type PageScriptLibrary = "html" | "react"
 export async function addPageScripts(root: string, library: PageScriptLibrary, config = ""): Promise<void> {
   const write = (path: string, text: string) => Bun.write(`${root}/app/${path}`, text)
   await write("components/copy.ts", COPY)
-  await Bun.write(`${root}/server/index.ts`, VISITOR)
+  await Bun.write(`${root}/server/visitor.ts`, VISITOR)
+  await Bun.write(`${root}/server/index.ts`, 'export { visitor } from "./visitor.ts";\n')
   if (library === "html")
     await write(
       "components/copy-button.ts",
