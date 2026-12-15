@@ -584,12 +584,47 @@ cd repo
   })
 })
 
-test("the three deploy smoke tests run on main for the same changes", () => {
-  const pushes = ["cloudflare-smoke.yml", "netlify-smoke.yml", "vercel.yml"].map(
-    (name) =>
-      (workflows.find(({ file }) => file === name)!.workflow.on as Record<string, { paths: string[] }>).push!.paths,
-  )
-  expect(pushes[0]![0]).toBe("**")
-  expect(pushes[0]).toContain("!apps/**")
-  for (const paths of pushes) expect(paths).toEqual(pushes[0]!)
+describe("the deploy smoke tests", () => {
+  const deploys = ["cloudflare-smoke.yml", "netlify-smoke.yml", "vercel.yml"]
+  const release = workflows.find(({ file }) => file === "release.yml")!.workflow
+  const gate = release.jobs.build!.steps.find(
+    ({ name }) => name === "Require a green deploy of this commit to each platform",
+  )!
+
+  test("run every night, on a release commit, by hand, and on a pull request that changes a preset", () => {
+    for (const name of deploys) {
+      const on = workflows.find(({ file }) => file === name)!.workflow.on as Record<string, { paths: string[] }>
+      expect(Object.keys(on).sort(), name).toEqual(["pull_request", "push", "schedule", "workflow_dispatch"])
+      expect(on.push, name).toEqual({ branches: ["main"], paths: ["packages/hamur/package.json"] } as never)
+      expect(on.pull_request!.paths, name).toContain("packages/hamur/src/presets/**")
+      expect(on.pull_request!.paths, name).toContain(`.github/workflows/${name}`)
+      expect(on.pull_request!.paths, name).not.toContain("packages/hamur/src/build/**")
+    }
+  })
+
+  test("must all be green on the commit of a tag before it is released", async () => {
+    expect(gate.if).toBe("github.ref_type == 'tag'")
+    const run = async (green: string[]) => {
+      const dir = await mkdtemp(join(tmpdir(), "hamur-workflow-"))
+      try {
+        await writeFile(
+          join(dir, "gh"),
+          `#!/usr/bin/env bash\ncase " ${green.join(" ")} " in *" $4 "*) echo 1 ;; *) echo 0 ;; esac\n`,
+        )
+        await chmod(join(dir, "gh"), 0o755)
+        const proc = Bun.spawn(["bash", "-e", "-c", gate.run!], {
+          env: { ...process.env, GITHUB_SHA: "abc", PATH: `${dir}${delimiter}${process.env.PATH}` },
+          stdout: "pipe",
+        })
+        const [log, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
+        return { log, code }
+      } finally {
+        await rm(dir, { recursive: true, force: true })
+      }
+    }
+    expect(await run(deploys)).toEqual({ log: "", code: 0 })
+    const { log, code } = await run(["cloudflare-smoke.yml"])
+    expect(code).toBe(1)
+    expect(log).toContain("not passed on abc: netlify-smoke.yml vercel.yml;")
+  })
 })

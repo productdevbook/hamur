@@ -88,7 +88,7 @@ page you changed.
 ## CI for a fork
 
 The `check` workflow runs your pull request after a maintainer approves it, because it comes from a fork. The deploy smoke tests
-(Cloudflare, Netlify, Vercel) need secrets and are skipped for forks; they run on `main` after the merge.
+(Cloudflare, Netlify, Vercel) need secrets and are skipped for forks; they run on `main` every night and before a release.
 
 ## Browser checks
 

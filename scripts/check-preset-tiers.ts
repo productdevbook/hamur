@@ -24,7 +24,7 @@ const matrixPresets = (check: string): string[] => {
   return match ? match[1]!.replaceAll(/["',]/g, " ").split(/\s+/).filter(Boolean) : []
 }
 
-/** What a smoke workflow does when its secrets are empty: a push to `main` of the repository fails, a pull request from a fork skips. */
+/** What a smoke workflow does when its secrets are empty: a run on `main` of the repository fails, a pull request from a fork skips. */
 function secretViolations(root: string, file: string): string[] {
   const text = workflowText(root, file)
   if (text === undefined) return []
@@ -34,12 +34,12 @@ function secretViolations(root: string, file: string): string[] {
   if (at === -1) return [`${file}: no step runs when ${flag} is not 'true'`]
   const step = text.slice(at).split("\n      - ")[0]!
   const errors: string[] = []
-  if (!/::error::[A-Z_]+(?: or [A-Z_]+)? is empty; the [\w -]+ deploy of a push to main cannot be skipped/.test(step))
+  if (!/::error::[A-Z_]+(?: or [A-Z_]+)? is empty; the [\w -]+ deploy of main cannot be skipped/.test(step))
     errors.push(
-      `${file}: the ${flag} step must print "::error::<SECRET> is empty; the <platform> deploy of a push to main cannot be skipped" on a push to main`,
+      `${file}: the ${flag} step must print "::error::<SECRET> is empty; the <platform> deploy of main cannot be skipped" on main`,
     )
   if (!/exit 1/.test(step) || !step.includes("productdevbook/hamur") || !step.includes("refs/heads/main"))
-    errors.push(`${file}: the ${flag} step skips on a push to main of productdevbook/hamur; it must fail there`)
+    errors.push(`${file}: the ${flag} step skips on main of productdevbook/hamur; it must fail there`)
   return errors
 }
 
