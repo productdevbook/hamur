@@ -60,8 +60,10 @@ export const HrefKey: InjectionKey<RenderContext["href"]> = Symbol("hamur-href")
 export const DataKey: InjectionKey<ShallowRef<Record<string, unknown>>> = Symbol("hamur-data")
 export const EntryKey: InjectionKey<() => string> = Symbol("hamur-entry")
 export interface ErrorSource {
-  store?: ErrorStore
-  initial?: ErrorPageProps
+  /** Set below an error page and in an island's root; any other page reads `shown` alone, as the navigator empties the store only after that page rendered. */
+  readonly store?: ErrorStore
+  /** The error of the tree on screen. */
+  readonly shown: ShallowRef<ErrorPageProps | undefined>
 }
 
 export const ErrorKey: InjectionKey<ErrorSource> = Symbol("hamur-error")
@@ -140,7 +142,7 @@ const Entry = defineComponent({
       provide(RouteKey, own)
       watchEffect(() => void Object.assign(own, props.route ?? {}))
     }
-    if (props.caught) provide(ErrorKey, { initial: (props.entryProps as { error: ErrorPageProps }).error })
+    if (props.caught) provide(ErrorKey, { shown: shallowRef((props.entryProps as { error: ErrorPageProps }).error) })
     const outlet = shallowRef(slots.default)
     onBeforeUpdate(() => void (outlet.value = slots.default))
     provide(OutletKey, outlet)
@@ -307,16 +309,21 @@ export interface HamurRoot {
   update(ctx: Source): Promise<void>
 }
 
-export function createRoot(ctx: Source): HamurRoot {
+const shownError = (ctx: Source) => routeStateOf({ payload: ctx.payload, tree: ctx.tree }).error
+
+export function createRoot(ctx: Source, island = false): HamurRoot {
   const route = shallowReactive(routeValue(ctx))
   const router = routerOf(ctx.navigator, ctx.baseURL, ctx)
   const tree: ShallowRef<RenderTree> = shallowRef(ctx.tree)
   const data = shallowRef(dataOf(ctx))
   const submitted = shallowRef(submittedOf(ctx))
   const navigation = navigationOf(ctx.navigator)
+  const shown = shallowRef(shownError(ctx))
   const error: ErrorSource = {
-    store: ctx.app.error,
-    initial: routeStateOf({ payload: ctx.payload, tree: ctx.tree }).error,
+    get store() {
+      return island || tree.value.error ? ctx.app.error : undefined
+    },
+    shown,
   }
   const painting = createPainting()
   let current = ctx
@@ -356,6 +363,7 @@ export function createRoot(ctx: Source): HamurRoot {
       Object.assign(route, routeValue(next))
       data.value = dataOf(next)
       submitted.value = submittedOf(next)
+      shown.value = shownError(next)
       current = next
       tree.value = next.tree
       await nextTick()
@@ -399,6 +407,6 @@ export function createIslandRoot(
     href,
     tree: { components: [{ id: ISLAND_ENTRY, component: entry, props: own }] },
   })
-  const root = createRoot(source(props))
+  const root = createRoot(source(props), true)
   return { ...root, setProps: (own) => root.update(source(own)) }
 }
