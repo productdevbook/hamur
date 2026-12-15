@@ -113,8 +113,9 @@ for (const framework of ["react", "vue"] as const) {
         await writeFile(path, change(await readFile(path, "utf8")))
       }
     }
-    const answersAsFresh = async (before: string[]) => {
-      const want = await expected()
+    /** `known` is what a fresh start answered for the same files before. */
+    const answersAsFresh = async (before: string[], known?: string[]) => {
+      const want = known ?? (await expected())
       expect(want).not.toEqual(before)
       let got: string[] = []
       await until(
@@ -197,10 +198,11 @@ for (const framework of ["react", "vue"] as const) {
         await edit(util, (text) =>
           `import { ${name} } from "#${other}"\n${text}`.replace(/(\$\{x \+ )/, `\${${name}(1)}$1`),
         )
+        const unedited = before
         before = await answersAsFresh(before)
         expect(await fromUnits()).toBe(false)
         await edit(util, () => original)
-        before = await answersAsFresh(before)
+        before = await answersAsFresh(before, unedited)
         expect(await fromUnits()).toBe(false)
 
         const load = [...plan.files.keys()].find((file) => file.endsWith(".load.ts"))!

@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os"
 import { dirname, join, sep } from "node:path"
 import { build } from "../../packages/hamur/src/build/build.ts"
-import { createContext } from "../../packages/hamur/src/build/context.ts"
+import { createContext, type HamurContext } from "../../packages/hamur/src/build/context.ts"
 import { staticPreviewHandler } from "../../packages/hamur/src/cli/commands/preview.ts"
 import type { HamurConfig } from "../../packages/hamur/src/config/types.ts"
 import { getPreset } from "../../packages/hamur/src/presets/index.ts"
@@ -268,61 +268,127 @@ async function serveOutputOn(
   throw new Error(`${runtime} .output/server/index.mjs did not answer on ${origin}:\n${text}`)
 }
 
-/** Copies `tests/fixtures/<name>` to a temp dir, builds it there and serves the built handler in process; a preset that builds files only (`static`) is served from `.output/public/` like `hamur preview` does. */
-export async function buildFixture(name: string, options: FixtureOptions = {}): Promise<Fixture> {
+/** Copies `tests/fixtures/<name>` to a temp dir with the packages it needs. */
+async function copyFixture(name: string): Promise<string> {
   const root = trackDirectory(await mkdtemp(join(tmpdir(), `hamur-fixture-${name}-`)))
   try {
     await cp(join(FIXTURES, name), root, {
       recursive: true,
       filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
-    const overrides: HamurConfig = {
-      ...(options.preset ? { preset: options.preset } : {}),
-      ...(options.framework ? { framework: options.framework } : {}),
-      ...options.config,
-    }
     await linkPackages(root)
+    return root
+  } catch (error) {
+    await removeDirectory(root)
+    throw error
+  }
+}
+
+const overridesOf = (options: FixtureOptions): HamurConfig => ({
+  ...(options.preset ? { preset: options.preset } : {}),
+  ...(options.framework ? { framework: options.framework } : {}),
+  ...options.config,
+})
+
+/** Serves the build in `<root>/.output`: in process, or with `serve`; a preset that builds files only (`static`) is served from `.output/public/` like `hamur preview` does. */
+async function openOutput(
+  root: string,
+  { preset, app }: HamurContext["options"],
+  serve: FixtureOptions["serve"],
+): Promise<Omit<Fixture, "root">> {
+  const served = serve === "workerd" ? await serveWorkerd(root) : serve ? await serveOutput(root, serve) : undefined
+  const files = getPreset(preset).prerender
+    ? staticPreviewHandler(
+        join(root, ".output/public"),
+        app.baseURL,
+        `${app.buildAssetsDir.replace(/^\/+|\/+$/g, "")}/`,
+      )
+    : undefined
+  const mod = served || files ? undefined : await import(join(root, ".output/server/index.mjs"))
+  const fetch = (path: string, init?: RequestInit) => {
+    const request = () => new Request(new URL(path, "http://localhost"), init)
+    return (
+      served
+        ? globalThis.fetch(new URL(path, served.origin), init)
+        : files
+          ? files(request())
+          : mod.handler
+            ? invokeLambda(mod.handler, request())
+            : mod.default.fetch(request())
+    ) as Promise<Response>
+  }
+  return {
+    fetch,
+    html: async (path) => (await fetch(path, { headers: { accept: "text/html" } })).text(),
+    json: async (path) => (await fetch(path)).json(),
+    close: async () => served?.stop(),
+  }
+}
+
+/** Copies `tests/fixtures/<name>` to a temp dir, builds it there and serves it. */
+export async function buildFixture(name: string, options: FixtureOptions = {}): Promise<Fixture> {
+  const root = await copyFixture(name)
+  try {
     await options.prepare?.(root)
-    const hamur = await createContext({ rootDir: root, overrides })
+    const hamur = await createContext({ rootDir: root, overrides: overridesOf(options) })
     await build(hamur)
-    const served =
-      options.serve === "workerd"
-        ? await serveWorkerd(root)
-        : options.serve
-          ? await serveOutput(root, options.serve)
-          : undefined
-    const files = getPreset(hamur.options.preset).prerender
-      ? staticPreviewHandler(
-          join(root, ".output/public"),
-          hamur.options.app.baseURL,
-          `${hamur.options.app.buildAssetsDir.replace(/^\/+|\/+$/g, "")}/`,
-        )
-      : undefined
-    const mod = served || files ? undefined : await import(join(root, ".output/server/index.mjs"))
-    const fetch = (path: string, init?: RequestInit) => {
-      const request = () => new Request(new URL(path, "http://localhost"), init)
-      return (
-        served
-          ? globalThis.fetch(new URL(path, served.origin), init)
-          : files
-            ? files(request())
-            : mod.handler
-              ? invokeLambda(mod.handler, request())
-              : mod.default.fetch(request())
-      ) as Promise<Response>
-    }
+    const opened = await openOutput(root, hamur.options, options.serve)
     return {
       root,
-      fetch,
-      html: async (path) => (await fetch(path, { headers: { accept: "text/html" } })).text(),
-      json: async (path) => (await fetch(path)).json(),
+      ...opened,
       close: async () => {
-        await served?.stop()
+        await opened.close()
         await removeDirectory(root)
       },
     }
   } catch (error) {
     await removeDirectory(root)
     throw error
+  }
+}
+
+export interface WorkspaceFixture extends Fixture {
+  /** The modules with code in the client bundle, as `Bun.build` names them. */
+  clientModules: string[]
+}
+
+export interface FixtureWorkspace {
+  /** Builds the fixture with `options`, or takes the build an earlier call made with the same ones, and serves it; `root` is the folder that holds its `.output`. */
+  open(options?: Omit<FixtureOptions, "prepare">): Promise<WorkspaceFixture>
+  close(): Promise<void>
+}
+
+interface WorkspaceBuild {
+  root: string
+  options: HamurContext["options"]
+  clientModules: string[]
+}
+
+/** One copy of `tests/fixtures/<name>` for a test file that needs several builds of it: the compilers' caches hold from one build to the next. */
+export function fixtureWorkspace(name: string): FixtureWorkspace {
+  const copy = copyFixture(name)
+  const builds = new Map<string, Promise<WorkspaceBuild>>()
+  const make = async (overrides: HamurConfig, index: number): Promise<WorkspaceBuild> => {
+    const rootDir = await copy
+    const root = join(rootDir, ".builds", String(index))
+    const clientModules: string[] = []
+    const hamur = await createContext({ rootDir, overrides: { ...overrides, outputDir: join(root, ".output") } })
+    hamur.hooks.hook("build:manifest", (_manifest, { metafile }) => {
+      for (const { inputs } of Object.values(metafile.outputs))
+        for (const [path, { bytesInOutput }] of Object.entries(inputs)) if (bytesInOutput > 0) clientModules.push(path)
+    })
+    await build(hamur)
+    return { root, options: hamur.options, clientModules }
+  }
+  return {
+    async open({ serve, ...options } = {}) {
+      const overrides = overridesOf(options)
+      const key = JSON.stringify(overrides)
+      let made = builds.get(key)
+      if (!made) builds.set(key, (made = make(overrides, builds.size)))
+      const { root, options: resolved, clientModules } = await made
+      return { root, clientModules, ...(await openOutput(root, resolved, serve)) }
+    },
+    close: async () => removeDirectory(await copy),
   }
 }

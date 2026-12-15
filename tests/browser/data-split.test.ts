@@ -173,10 +173,14 @@ browserDescribe("K75 on the static preset", () => {
       let server: Awaited<ReturnType<typeof generateAndPreview>> | undefined
       beforeAll(
         async () =>
-          void (server = await generateAndPreview(library, "k75-static", (root) =>
-            editFile(root, "hamur.config.ts", (source) =>
-              source.replace("export default {", "export default {\n  prerender: { failOnError: false },"),
-            ),
+          void (server = await generateAndPreview(
+            library,
+            "k75-static",
+            (root) =>
+              editFile(root, "hamur.config.ts", (source) =>
+                source.replace("export default {", "export default {\n  prerender: { failOnError: false },"),
+              ),
+            ["k75"],
           )),
         SERVER_TIMEOUT,
       )

@@ -4,6 +4,7 @@ import { jsxOf } from "../../packages/hamur/src/build/source-scan.ts"
 import { addModule } from "../../packages/hamur/src/cli/config-edit.ts"
 import type { HamurConfig } from "../../packages/hamur/src/config/types.ts"
 import { buildFixture, type Fixture } from "../utils/app.ts"
+import { keepPages } from "../utils/pages.ts"
 import { linkFixtureDeps } from "../utils/vite-compat.ts"
 
 export type ConformanceLibrary = "react" | "vue" | "preact" | "svelte" | "solid" | "html"
@@ -159,6 +160,10 @@ export function moduleFixture(
   const built = buildFixture(`conformance-${library}`, {
     config: def.config,
     prepare: async (root) => {
+      await keepPages(
+        root,
+        def.checks.map(({ path }) => path.split(/[/?]/)[1]!),
+      )
       const config = join(root, "hamur.config.ts")
       await writeFile(config, addModule(await readFile(config, "utf8"), def.module, jsxOf(config)))
       if (def.fixtureDeps) await linkFixtureDeps(root, def.fixtureDeps)

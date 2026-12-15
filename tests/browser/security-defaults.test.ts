@@ -64,10 +64,15 @@ browserDescribe("K51 · security defaults", () => {
       const target = { label: `${library}-k51`, origin: () => server!.origin, output: () => server?.output() ?? "" }
 
       beforeAll(async () => {
-        server = await previewChanged(library, "k51", async (root) => {
-          await writeDoorFiles(root, { "middleware csp": CSP_MIDDLEWARE })
-          await Bun.write(join(root, "public/k51-form.html"), form("/api/echo"))
-        })
+        server = await previewChanged(
+          library,
+          "k51",
+          async (root) => {
+            await writeDoorFiles(root, { "middleware csp": CSP_MIDDLEWARE })
+            await Bun.write(join(root, "public/k51-form.html"), form("/api/echo"))
+          },
+          ["async", "form"],
+        )
         other = Bun.serve({
           port: 0,
           hostname: "127.0.0.1",
