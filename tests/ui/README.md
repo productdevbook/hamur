@@ -66,6 +66,10 @@ and helpers to type, press a key and place the caret) and its cases in
 `image-compare` has its fixture in `src/image-compare/fixtures.tsx` (a 200 by 100 Root with both
 layers, the Divider and a named Handle, a controlled variant, and pointer helpers that compute
 each point from the Root's box) and its cases in `src/image-compare/ImageCompare.test.tsx`.
+`phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
+its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
+regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,
+click and read the hidden input) and its cases in `src/phone-input/PhoneInput.test.tsx`.
 
 `menu` also has `src/menu/MenuFilterReorder.test.tsx` (BN-618): a reorder of the items under an empty filter
 query clears the highlight, the case of dom's `bindList` observer.

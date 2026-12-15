@@ -414,6 +414,7 @@ const components = [
   'CascaderSearch',
   'CascaderLazy',
   'ImageCompare',
+  'PhoneInput',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -1134,7 +1135,8 @@ const weekTriggerFocused = (page: Page, step: string) =>
 
 // Pagination. A control is found by its name ("Page 4", "Next page"), the current page by
 // aria-current; the range reads the Items and the Ellipsis in order ("1 … 4 5 6 … 10").
-const pager = (page: Page) => page.locator(isHtml() ? '.host hamur-pagination' : '.host nav').first()
+const pager = (page: Page) =>
+  page.locator(isHtml() ? '.host hamur-pagination' : '.host nav').first()
 const pagerControl = (page: Page, name: string) => pager(page).locator(`[aria-label="${name}"]`)
 const pagerRange = (page: Page) =>
   pager(page)
@@ -1696,7 +1698,9 @@ interface PadNode {
 }
 const padControl = (page: Page) => page.locator('.host [role=application]').first()
 const padPaths = (page: Page) =>
-  page.locator(isHtml() ? '.host [role=application] svg path' : '.host [role=application] > svg path')
+  page.locator(
+    isHtml() ? '.host [role=application] svg path' : '.host [role=application] > svg path',
+  )
 /** Draws one stroke across the pad, `width` CSS px wide, in 12 moves. */
 async function drawStroke(page: Page, width = 200) {
   const box = (await padControl(page).boundingBox())!
@@ -3614,8 +3618,7 @@ async function mediaVolume(root: Scope) {
 }
 const mediaNoError = async (root: Scope, step: string) => {
   const error = isHtml() ? '.media-player-error:not([hidden])' : '.media-player-error'
-  if (await root.locator(error).count())
-    throw new Error(`${step}: the Error is rendered`)
+  if (await root.locator(error).count()) throw new Error(`${step}: the Error is rendered`)
   await attributeIs(root, 'data-error', null, step)
 }
 // Mention Input: the popup is portalled, so the listbox is read from the page.
@@ -3924,7 +3927,11 @@ const lightboxOf = (page: Page) => {
     value: dialog.locator('.lightbox-value'),
     viewport: dialog.locator('.lightbox-viewport'),
     status: dialog.locator('[role=status]'),
-    image: dialog.locator('.lightbox-slide[data-current] img.lightbox-image, .lightbox-slide[data-current] .lightbox-image img').first(),
+    image: dialog
+      .locator(
+        '.lightbox-slide[data-current] img.lightbox-image, .lightbox-slide[data-current] .lightbox-image img',
+      )
+      .first(),
     control: (name: string) => dialog.getByRole('button', { name, exact: true }),
     /** Next, or ArrowRight where the example hides the arrows (a narrow screen swipes instead). */
     async next() {
@@ -3963,7 +3970,12 @@ async function lightboxOpen(page: Page, name: string, value: string) {
   await box.dialog.waitFor({ timeout: 3000 })
   await attributeIs(box.dialog, 'aria-modal', 'true', `open from ${name}`)
   await textIs(box.value, value, `open from ${name}`)
-  await until(page, () => isFocused(box.dialog), true, () => 'the Popup does not have focus on open')
+  await until(
+    page,
+    () => isFocused(box.dialog),
+    true,
+    () => 'the Popup does not have focus on open',
+  )
   return box
 }
 /** Closes the viewer with `close` and checks focus went back to the Trigger named `name`. */
@@ -3977,7 +3989,9 @@ async function lightboxClosed(page: Page, name: string, step: string) {
   )
 }
 const zoomOf = (image: Scope) =>
-  image.evaluate((node) => Number((node as HTMLElement).style.getPropertyValue('--lightbox-zoom') || 1))
+  image.evaluate((node) =>
+    Number((node as HTMLElement).style.getPropertyValue('--lightbox-zoom') || 1),
+  )
 const interactions: Record<string, (page: Page) => Promise<string>> = {
   async Switch(page) {
     const root = page.locator('.host [role=switch]').first()
@@ -9084,7 +9098,11 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
         throw new Error(
           `${name}: the button is ${size?.width} by ${size?.height}, expected 32 by 32`,
         )
-      await visuallyHiddenBox(button.locator(isHtml() ? 'hamur-visually-hidden' : 'span'), name, name)
+      await visuallyHiddenBox(
+        button.locator(isHtml() ? 'hamur-visually-hidden' : 'span'),
+        name,
+        name,
+      )
       const text = (await button.textContent())?.trim()
       if (text !== name) throw new Error(`${name}: the button's text is "${text}"`)
     }
@@ -10626,7 +10644,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const trigger = pickerTrigger(page)
     await labelIs(trigger, 'Choose time', 'the empty trigger', page)
     const columns = page.locator('[role=dialog] [role=listbox]')
-    const columnNames = () => columns.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
+    const columnNames = () =>
+      columns.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
     const option = (column: string, text: string) =>
       page.locator(`[role=dialog] [role=listbox][aria-label="${column}"] [role=option]`, {
         hasText: new RegExp(`^\\s*${text}\\s*$`),
@@ -11968,7 +11987,9 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const grid = page.locator('.host [role=grid]')
     const name = await grid.evaluate((node) => {
       const id = node.getAttribute('aria-labelledby')
-      return id ? node.ownerDocument.getElementById(id)?.textContent?.trim() : node.getAttribute('aria-label')
+      return id
+        ? node.ownerDocument.getElementById(id)?.textContent?.trim()
+        : node.getAttribute('aria-label')
     })
     if (name !== 'Contributions in the last year') throw new Error(`the grid is named "${name}"`)
     const today = heatmapCell(page, '2026-03-10')
@@ -11980,7 +12001,9 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (!/^(\d+ contributions?|No data) on Tuesday, March 10, 2026/.test(label ?? ''))
       throw new Error(`today is named "${label}"`)
     const described = await today.evaluate((node) =>
-      node.ownerDocument.getElementById(node.getAttribute('aria-describedby') ?? '')?.textContent?.trim(),
+      node.ownerDocument
+        .getElementById(node.getAttribute('aria-describedby') ?? '')
+        ?.textContent?.trim(),
     )
     if (!described) throw new Error('today is not described by a LegendItem')
     await heatmapKey(page, '2026-03-10', 'ArrowUp', '2026-03-09')
@@ -11991,16 +12014,25 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const focusedName = await heatmapCell(page, '2026-02-07').getAttribute('aria-label')
     await textIs(active, focusedName ?? '', 'the ActiveDay after PageUp')
     await page.keyboard.press('Control+End')
-    await until(page, () => isFocused(today), true, () => 'Ctrl+End did not focus the range end')
+    await until(
+      page,
+      () => isFocused(today),
+      true,
+      () => 'Ctrl+End did not focus the range end',
+    )
     if (!isHtml) {
       await heatmapCell(page, '2026-03-03').hover()
       const tip = page.locator('.tooltip')
       await tip.waitFor({ timeout: 3000 })
-      await textIs(tip, (await heatmapCell(page, '2026-03-03').getAttribute('aria-label')) ?? '', 'the Tooltip on hover')
+      await textIs(
+        tip,
+        (await heatmapCell(page, '2026-03-03').getAttribute('aria-label')) ?? '',
+        'the Tooltip on hover',
+      )
       await page.mouse.move(5, 5)
       await tip.waitFor({ state: 'detached', timeout: 3000 })
     }
-    return 'one tab stop on today, named by its value and date and described by its level; the arrows move a day and a week, End the week end, PageUp a month and Ctrl+End the range end; ActiveDay and the Tooltip show the cell\'s name'
+    return "one tab stop on today, named by its value and date and described by its level; the arrows move a day and a week, End the week end, PageUp a month and Ctrl+End the range end; ActiveDay and the Tooltip show the cell's name"
   },
   async CalendarHeatmapRange(page) {
     const grid = page.locator('.host [role=grid]')
@@ -12010,7 +12042,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const today = heatmapCell(page, '2026-03-10')
     await attributeIs(today, 'tabindex', '0', 'on mount')
     const size = (await today.boundingBox())!
-    if (size.width < 24 || size.height < 24) throw new Error(`a cell is ${size.width} by ${size.height}`)
+    if (size.width < 24 || size.height < 24)
+      throw new Error(`a cell is ${size.width} by ${size.height}`)
     await heatmapKey(page, '2026-03-10', 'ArrowDown', '2026-03-17')
     await heatmapKey(page, '2026-03-17', 'ArrowRight', '2026-03-18')
     await heatmapKey(page, '2026-03-18', 'Control+Home', '2026-01-01')
@@ -12023,8 +12056,14 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
   async CalendarHeatmapControlled(page) {
     const summary = page.locator('.host p.muted').last()
     const before = (await summary.textContent())?.trim() ?? ''
-    if (!/deploys from Mar 2 to Mar 6$/.test(before)) throw new Error(`on mount the page reads "${before}"`)
-    await attributeIs(heatmapCell(page, '2026-03-02'), 'aria-selected', 'true', 'the controlled value')
+    if (!/deploys from Mar 2 to Mar 6$/.test(before))
+      throw new Error(`on mount the page reads "${before}"`)
+    await attributeIs(
+      heatmapCell(page, '2026-03-02'),
+      'aria-selected',
+      'true',
+      'the controlled value',
+    )
     await heatmapCell(page, '2026-02-02').click()
     await heatmapCell(page, '2026-02-06').click()
     await until(
@@ -12033,7 +12072,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       true,
       () => 'two clicks did not choose Feb 2 to Feb 6',
     )
-    await attributeIs(heatmapCell(page, '2026-03-02'), 'aria-selected', 'false', 'after the new range')
+    await attributeIs(
+      heatmapCell(page, '2026-03-02'),
+      'aria-selected',
+      'false',
+      'after the new range',
+    )
     await heatmapCell(page, '2026-01-12').focus()
     await page.keyboard.press('Enter')
     await page.keyboard.press('Escape')
@@ -12064,7 +12108,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.type('there')
     await page.keyboard.press('Enter')
     await textIs(message.nth(1), 'Hello\nthere', 'Enter')
-    await until(page, () => field.inputValue(), '', () => 'Enter did not clear the field')
+    await until(
+      page,
+      () => field.inputValue(),
+      '',
+      () => 'Enter did not clear the field',
+    )
     await attributeIs(submit, 'data-action', 'stop', 'while the reply streams')
     await attributeIs(submit, 'aria-label', 'Stop response', 'while the reply streams')
     if (!(await isFocused(field))) throw new Error('the field lost focus on Enter')
@@ -12072,13 +12121,24 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(submit, 'data-action', 'send', 'Stop')
     await textIs(status, 'Stopped', 'Stop')
     const partial = (await message.nth(2).textContent())?.trim() ?? ''
-    if (partial.endsWith('markup.')) throw new Error(`the reply kept streaming after Stop: "${partial}"`)
+    if (partial.endsWith('markup.'))
+      throw new Error(`the reply kept streaming after Stop: "${partial}"`)
     await field.focus()
     await page.keyboard.press('ArrowUp')
-    await until(page, () => field.inputValue(), 'Hello\nthere', () => 'ArrowUp did not recall the message')
+    await until(
+      page,
+      () => field.inputValue(),
+      'Hello\nthere',
+      () => 'ArrowUp did not recall the message',
+    )
     await page.keyboard.press('Control+End')
     await page.keyboard.press('ArrowDown')
-    await until(page, () => field.inputValue(), '', () => 'ArrowDown did not bring back the draft')
+    await until(
+      page,
+      () => field.inputValue(),
+      '',
+      () => 'ArrowDown did not bring back the draft',
+    )
     return 'an empty field disables Send; Shift+Enter breaks the line, Enter sends, clears and keeps focus, the Submit turns into Stop response; Stop ends the reply and announces it; ArrowUp recalls the message and ArrowDown the empty draft'
   },
   async PromptInputAttachments(page) {
@@ -12095,19 +12155,38 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await field.click()
     await page.keyboard.type('Read this')
     await page.keyboard.press('Enter')
-    await until(page, () => field.inputValue(), 'Read this\n', () => 'Enter did not break the line')
+    await until(
+      page,
+      () => field.inputValue(),
+      'Read this\n',
+      () => 'Enter did not break the line',
+    )
     await textIs(sent, 'Nothing sent yet', 'Enter')
     await page.keyboard.press('Control+Enter')
     await textIs(sent, 'Sent: Read this\n with notes.txt', 'Control+Enter')
-    await until(page, () => field.inputValue(), '', () => 'Control+Enter did not clear the field')
-    await until(page, () => host.locator('.prompt-input-file').count(), 0, () => 'the files were not cleared')
+    await until(
+      page,
+      () => field.inputValue(),
+      '',
+      () => 'Control+Enter did not clear the field',
+    )
+    await until(
+      page,
+      () => host.locator('.prompt-input-file').count(),
+      0,
+      () => 'the files were not cleared',
+    )
     return 'in mod-enter mode Enter breaks the line; Control+Enter sends the text with the picked file and clears both'
   },
   async Lightbox(page) {
     const box = await lightboxOpen(page, 'Sand dunes under a clear sky', '2 of 5')
     await page.keyboard.press('ArrowRight')
     await textIs(box.value, '3 of 5', 'ArrowRight')
-    await textIs(box.status, 'Image 3 of 5: A glacier between dark peaks', 'the status after ArrowRight')
+    await textIs(
+      box.status,
+      'Image 3 of 5: A glacier between dark peaks',
+      'the status after ArrowRight',
+    )
     await page.keyboard.press('ArrowLeft')
     await textIs(box.value, '2 of 5', 'ArrowLeft')
     await box.next()
@@ -12120,10 +12199,20 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(zoomIn, 'aria-disabled', 'false', 'once the image has loaded')
     await zoomIn.click()
     await attributeIs(box.dialog, 'data-zoomed', '', 'Zoom in')
-    await until(page, () => zoomOf(box.image), 1.5, (got) => `Zoom in: the zoom is ${got}, not 1.5`)
+    await until(
+      page,
+      () => zoomOf(box.image),
+      1.5,
+      (got) => `Zoom in: the zoom is ${got}, not 1.5`,
+    )
     await box.dialog.focus()
     await page.keyboard.press('+')
-    await until(page, () => zoomOf(box.image), 2, (got) => `+: the zoom is ${got}, not 2`)
+    await until(
+      page,
+      () => zoomOf(box.image),
+      2,
+      (got) => `+: the zoom is ${got}, not 2`,
+    )
     const panOf = () =>
       box.image.evaluate((node) => {
         const style = (node as HTMLElement).style
@@ -12133,24 +12222,49 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await textIs(box.value, '3 of 5', 'ArrowRight while zoomed keeps the item')
     const before = await panOf()
     await page.keyboard.press('ArrowDown')
-    await until(page, async () => (await panOf()) !== before, true, () => 'ArrowDown while zoomed did not pan')
+    await until(
+      page,
+      async () => (await panOf()) !== before,
+      true,
+      () => 'ArrowDown while zoomed did not pan',
+    )
     const panned = await panOf()
     const imageBox = (await box.image.boundingBox())!
     await page.mouse.move(imageBox.x + imageBox.width / 2, imageBox.y + imageBox.height / 2)
     await page.mouse.down()
-    await page.mouse.move(imageBox.x + imageBox.width / 2 + 60, imageBox.y + imageBox.height / 2 + 30, { steps: 6 })
+    await page.mouse.move(
+      imageBox.x + imageBox.width / 2 + 60,
+      imageBox.y + imageBox.height / 2 + 30,
+      { steps: 6 },
+    )
     await page.mouse.up()
-    await until(page, async () => (await panOf()) !== panned, true, () => 'a drag while zoomed did not pan')
+    await until(
+      page,
+      async () => (await panOf()) !== panned,
+      true,
+      () => 'a drag while zoomed did not pan',
+    )
     await page.keyboard.press('0')
     await attributeIs(box.dialog, 'data-zoomed', null, '0')
     const viewportBox = (await box.viewport.boundingBox())!
-    await page.mouse.dblclick(viewportBox.x + viewportBox.width / 2, viewportBox.y + viewportBox.height / 2)
+    await page.mouse.dblclick(
+      viewportBox.x + viewportBox.width / 2,
+      viewportBox.y + viewportBox.height / 2,
+    )
     await attributeIs(box.dialog, 'data-zoomed', '', 'a double click')
-    await page.mouse.dblclick(viewportBox.x + viewportBox.width / 2, viewportBox.y + viewportBox.height / 2)
+    await page.mouse.dblclick(
+      viewportBox.x + viewportBox.width / 2,
+      viewportBox.y + viewportBox.height / 2,
+    )
     await attributeIs(box.dialog, 'data-zoomed', null, 'a second double click')
     await box.dialog.getByRole('button', { name: 'Show image 5' }).click()
     await textIs(box.value, '5 of 5', 'the fifth Thumbnail')
-    await attributeIs(box.dialog.getByRole('button', { name: 'Show image 5' }), 'aria-current', 'true', 'the fifth Thumbnail')
+    await attributeIs(
+      box.dialog.getByRole('button', { name: 'Show image 5' }),
+      'aria-current',
+      'true',
+      'the fifth Thumbnail',
+    )
     await box.dialog.focus()
     await page.keyboard.press('Escape')
     await lightboxClosed(page, 'A forest after rain', 'Escape')
@@ -12170,7 +12284,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       media.muted = true
       void media.play().catch(() => undefined)
     })
-    await until(page, () => video.evaluate((node) => (node as HTMLVideoElement).paused), false, () => 'the video did not play')
+    await until(
+      page,
+      () => video.evaluate((node) => (node as HTMLVideoElement).paused),
+      false,
+      () => 'the video did not play',
+    )
     await box.next()
     await textIs(box.value, '3 of 3', 'Next past the video')
     await until(
@@ -14956,6 +15075,58 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await inputValueIs(input, '25', 'a drag to a quarter')
     await page.mouse.up()
     return 'named "Photo before and after editing", 50 ("50 percent"); Home 0, Shift+ArrowRight 10; a press at three quarters sets 75 and focuses; a drag from the Handle to a quarter 25'
+  },
+  async PhoneInput(page) {
+    const root = page.locator('.host .phone-input')
+    const input = page.locator('.host .phone-input-input')
+    const trigger = page.locator('.host .phone-input-trigger')
+    const hidden = page.locator('.host input[name=phone]')
+    const dialog = page.locator('[role=dialog]')
+    const numberIs = (want: string, step: string) =>
+      until(
+        page,
+        async () =>
+          (await hidden.count())
+            ? await hidden.inputValue()
+            : await root.evaluate((el) => (el as unknown as { value: string }).value),
+        want,
+        (got) => `${step}: the number is ${got}, expected ${want}`,
+      )
+    await attributeIs(root, 'role', 'group', 'on mount')
+    await attributeIs(input, 'type', 'tel', 'on mount')
+    await attributeIs(trigger, 'role', 'combobox', 'on mount')
+    await attributeIs(trigger, 'aria-haspopup', 'dialog', 'on mount')
+    await attributeIs(root, 'data-country', 'US', 'on mount')
+    await input.click()
+    await page.keyboard.type('5551234567')
+    await numberIs('+15551234567', 'typing 5551234567 in the United States')
+    await attributeIs(root, 'data-possible', '', 'typing 5551234567')
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.insertText('+49 30 123456')
+    await numberIs('+4930123456', 'inserting +49 30 123456')
+    await attributeIs(root, 'data-country', 'DE', 'inserting +49 30 123456')
+    await trigger.click()
+    await dialog.waitFor({ timeout: 3000 })
+    const count = await dialog.locator('[role=option]').count()
+    if (count !== 12) throw new Error(`${count} countries, expected 12`)
+    await page.keyboard.type('turk', { delay: 30 })
+    await page.waitForFunction(
+      () => document.querySelectorAll('[role=dialog] [role=option]').length === 1,
+      undefined,
+      { timeout: 3000 },
+    )
+    await page.locator('[role=option]', { hasText: 'Türkiye' }).click()
+    await dialog.waitFor({ state: 'detached', timeout: 3000 })
+    await attributeIs(root, 'data-country', 'TR', 'choosing Türkiye')
+    await numberIs('+9030123456', 'choosing Türkiye keeps the national digits')
+    const back = await trigger.evaluate(
+      (el) =>
+        el ===
+        (globalThis as unknown as { document: { activeElement: unknown } }).document.activeElement,
+    )
+    if (!back) throw new Error('focus did not return to the Trigger')
+    return 'a group with a tel Input and a combobox Trigger that opens a dialog; 5551234567 gives +15551234567 in the United States; +49 30 123456 moves the country to DE; the picker lists 12 countries, "turk" leaves Türkiye, which keeps the digits (+9030123456) and returns focus to the Trigger'
   },
   async ImageCropper(page) {
     const host = page.locator('.host')

@@ -106,6 +106,8 @@ import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
+import { PhoneInput } from '../../src/phone-input'
+import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { TimeField } from '../../src/time-field'
 import { Toast } from '../../src/toast'
 import { Toggle } from '../../src/toggle'
@@ -977,6 +979,58 @@ export const compositions: Composition[] = [
         h(ImageCompare.After, null, () => 'After'),
         h(ImageCompare.Handle, { 'aria-label': 'Comparison' }),
       ]),
+    ],
+  },
+  {
+    name: 'PhoneInput',
+    render: () => [
+      h(Field.Root, { name: 'phone' }, () => [
+        h(Field.Label, null, () => 'Phone'),
+        h(
+          PhoneInput.Root,
+          { metadata: phoneMetadata, locale: 'en', defaultValue: '+905321234567' },
+          () => [
+            h(PhoneInput.Trigger, { 'aria-label': 'Country' }, () => [
+              h(PhoneInput.Flag),
+              h(PhoneInput.CallingCode),
+              h(PhoneInput.Icon),
+            ]),
+            h(PhoneInput.Input),
+            h(PhoneInput.Portal, null, () =>
+              h(PhoneInput.Positioner, null, () =>
+                h(PhoneInput.Popup, null, () => [
+                  h(PhoneInput.Search, { 'aria-label': 'Search countries' }),
+                  h(PhoneInput.Empty, null, () => 'No country found'),
+                  h(PhoneInput.List, null, (region: string) =>
+                    h(PhoneInput.Item, { key: region, value: region }, () => [
+                      h(PhoneInput.Flag),
+                      region,
+                      h(PhoneInput.CallingCode),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          ],
+        ),
+      ]),
+      h(
+        PhoneInput.Root,
+        {
+          metadata: phoneMetadata,
+          locale: 'en',
+          defaultCountry: 'TR',
+          name: 'tel',
+          countryName: 'country',
+        },
+        () => [
+          h(PhoneInput.Trigger, { 'aria-label': 'Country' }, () =>
+            h(PhoneInput.Value, { placeholder: 'Country' }),
+          ),
+          h(PhoneInput.CallingCode),
+          h(PhoneInput.Input, { 'aria-label': 'Phone' }),
+        ],
+      ),
     ],
   },
   { name: 'Lightbox', render: lightbox(false) },

@@ -9,16 +9,16 @@
       "gzip": 17671
     },
     "alert-dialog": {
-      "min": 134421,
-      "gzip": 39035
+      "min": 134546,
+      "gzip": 39065
     },
     "angle-slider": {
       "min": 80929,
       "gzip": 25987
     },
     "autocomplete": {
-      "min": 311881,
-      "gzip": 88455
+      "min": 311952,
+      "gzip": 88479
     },
     "avatar": {
       "min": 40596,
@@ -45,8 +45,8 @@
       "gzip": 26902
     },
     "cascader": {
-      "min": 284469,
-      "gzip": 82082
+      "min": 284594,
+      "gzip": 82107
     },
     "checkbox": {
       "min": 76216,
@@ -65,8 +65,8 @@
       "gzip": 17303
     },
     "color-picker": {
-      "min": 349807,
-      "gzip": 102824
+      "min": 349932,
+      "gzip": 102849
     },
     "color-swatch": {
       "min": 81120,
@@ -77,16 +77,16 @@
       "gzip": 31994
     },
     "combobox": {
-      "min": 314542,
-      "gzip": 89288
+      "min": 314613,
+      "gzip": 89313
     },
     "composite": {
       "min": 71050,
       "gzip": 22121
     },
     "context-menu": {
-      "min": 328048,
-      "gzip": 90824
+      "min": 328173,
+      "gzip": 90856
     },
     "csp-provider": {
       "min": 16791,
@@ -105,28 +105,28 @@
       "gzip": 30452
     },
     "date-picker": {
-      "min": 372735,
-      "gzip": 104714
+      "min": 372860,
+      "gzip": 104739
     },
     "date-range-picker": {
-      "min": 373843,
-      "gzip": 105004
+      "min": 373968,
+      "gzip": 105029
     },
     "date-time-field": {
       "min": 98265,
       "gzip": 30500
     },
     "dialog": {
-      "min": 134049,
-      "gzip": 38952
+      "min": 134174,
+      "gzip": 38984
     },
     "direction-provider": {
       "min": 15404,
       "gzip": 5651
     },
     "drawer": {
-      "min": 208055,
-      "gzip": 58793
+      "min": 208180,
+      "gzip": 58821
     },
     "editable": {
       "min": 77580,
@@ -149,8 +149,8 @@
       "gzip": 29099
     },
     "floating-panel": {
-      "min": 162477,
-      "gzip": 46841
+      "min": 162602,
+      "gzip": 46867
     },
     "focus-trap": {
       "min": 53597,
@@ -189,8 +189,8 @@
       "gzip": 64216
     },
     "lightbox": {
-      "min": 184860,
-      "gzip": 54023
+      "min": 184985,
+      "gzip": 54052
     },
     "listbox": {
       "min": 116351,
@@ -213,12 +213,12 @@
       "gzip": 44311
     },
     "mention-input": {
-      "min": 321925,
-      "gzip": 91579
+      "min": 321996,
+      "gzip": 91604
     },
     "menu": {
-      "min": 332574,
-      "gzip": 92378
+      "min": 332699,
+      "gzip": 92408
     },
     "menubar": {
       "min": 82281,
@@ -245,20 +245,20 @@
       "gzip": 30602
     },
     "month-picker": {
-      "min": 372740,
-      "gzip": 104720
+      "min": 372865,
+      "gzip": 104744
     },
     "month-range-calendar": {
       "min": 130301,
       "gzip": 38267
     },
     "month-range-picker": {
-      "min": 373848,
-      "gzip": 105009
+      "min": 373973,
+      "gzip": 105033
     },
     "navigation-menu": {
-      "min": 211574,
-      "gzip": 61376
+      "min": 211622,
+      "gzip": 61382
     },
     "number-field": {
       "min": 99598,
@@ -280,21 +280,25 @@
       "min": 63795,
       "gzip": 20190
     },
+    "phone-input": {
+      "min": 374142,
+      "gzip": 106168
+    },
     "popconfirm": {
-      "min": 211123,
-      "gzip": 61511
+      "min": 211248,
+      "gzip": 61538
     },
     "popover": {
-      "min": 206471,
-      "gzip": 60199
+      "min": 206596,
+      "gzip": 60224
     },
     "presence": {
       "min": 35835,
       "gzip": 12073
     },
     "preview-card": {
-      "min": 168514,
-      "gzip": 50240
+      "min": 168562,
+      "gzip": 50251
     },
     "progress": {
       "min": 39961,
@@ -349,16 +353,16 @@
       "gzip": 38593
     },
     "select": {
-      "min": 262867,
-      "gzip": 76313
+      "min": 262992,
+      "gzip": 76349
     },
     "separator": {
       "min": 30513,
       "gzip": 10637
     },
     "sidebar": {
-      "min": 203749,
-      "gzip": 58822
+      "min": 203874,
+      "gzip": 58846
     },
     "signature-pad": {
       "min": 79652,
@@ -381,8 +385,8 @@
       "gzip": 22177
     },
     "spotlight": {
-      "min": 335753,
-      "gzip": 95227
+      "min": 335901,
+      "gzip": 95271
     },
     "stepper": {
       "min": 108942,
@@ -413,20 +417,20 @@
       "gzip": 30498
     },
     "time-picker": {
-      "min": 318271,
-      "gzip": 91506
+      "min": 318396,
+      "gzip": 91532
     },
     "time-range-picker": {
-      "min": 319378,
-      "gzip": 91786
+      "min": 319503,
+      "gzip": 91813
     },
     "timer": {
       "min": 74261,
       "gzip": 23238
     },
     "toast": {
-      "min": 128335,
-      "gzip": 39261
+      "min": 128383,
+      "gzip": 39271
     },
     "toggle": {
       "min": 70519,
@@ -441,12 +445,12 @@
       "gzip": 21791
     },
     "tooltip": {
-      "min": 174224,
-      "gzip": 51766
+      "min": 174343,
+      "gzip": 51799
     },
     "tour": {
-      "min": 206933,
-      "gzip": 60853
+      "min": 207058,
+      "gzip": 60877
     },
     "transfer-list": {
       "min": 164603,
@@ -457,8 +461,8 @@
       "gzip": 43166
     },
     "tree-select": {
-      "min": 331161,
-      "gzip": 94240
+      "min": 331286,
+      "gzip": 94265
     },
     "unstable-carousel-controls": {
       "min": 2098,
@@ -485,8 +489,8 @@
       "gzip": 38740
     },
     "week-picker": {
-      "min": 306492,
-      "gzip": 87936
+      "min": 306617,
+      "gzip": 87962
     },
     "year-calendar": {
       "min": 128637,
@@ -497,16 +501,16 @@
       "gzip": 30581
     },
     "year-picker": {
-      "min": 372736,
-      "gzip": 104721
+      "min": 372861,
+      "gzip": 104746
     },
     "year-range-calendar": {
       "min": 128669,
       "gzip": 38055
     },
     "year-range-picker": {
-      "min": 373844,
-      "gzip": 105010
+      "min": 373969,
+      "gzip": 105035
     }
   },
   "vue": {
@@ -519,16 +523,16 @@
       "gzip": 17717
     },
     "alert-dialog": {
-      "min": 140894,
-      "gzip": 41176
+      "min": 141019,
+      "gzip": 41212
     },
     "angle-slider": {
       "min": 83371,
       "gzip": 26866
     },
     "autocomplete": {
-      "min": 329976,
-      "gzip": 94247
+      "min": 330121,
+      "gzip": 94288
     },
     "avatar": {
       "min": 40501,
@@ -555,8 +559,8 @@
       "gzip": 27643
     },
     "cascader": {
-      "min": 379613,
-      "gzip": 107384
+      "min": 379812,
+      "gzip": 107428
     },
     "checkbox": {
       "min": 76491,
@@ -575,8 +579,8 @@
       "gzip": 19006
     },
     "color-picker": {
-      "min": 366268,
-      "gzip": 107364
+      "min": 366467,
+      "gzip": 107410
     },
     "color-swatch": {
       "min": 60295,
@@ -587,16 +591,16 @@
       "gzip": 32180
     },
     "combobox": {
-      "min": 337542,
-      "gzip": 96559
+      "min": 337687,
+      "gzip": 96601
     },
     "composite": {
       "min": 73380,
       "gzip": 22894
     },
     "context-menu": {
-      "min": 334587,
-      "gzip": 93273
+      "min": 334786,
+      "gzip": 93327
     },
     "csp-provider": {
       "min": 19103,
@@ -615,28 +619,28 @@
       "gzip": 31349
     },
     "date-picker": {
-      "min": 393900,
-      "gzip": 111845
+      "min": 394099,
+      "gzip": 111894
     },
     "date-range-picker": {
-      "min": 394333,
-      "gzip": 111905
+      "min": 394532,
+      "gzip": 111955
     },
     "date-time-field": {
       "min": 101278,
       "gzip": 31511
     },
     "dialog": {
-      "min": 143822,
-      "gzip": 41966
+      "min": 143947,
+      "gzip": 42002
     },
     "direction-provider": {
       "min": 16939,
       "gzip": 6160
     },
     "drawer": {
-      "min": 215849,
-      "gzip": 61277
+      "min": 215974,
+      "gzip": 61310
     },
     "editable": {
       "min": 81613,
@@ -659,8 +663,8 @@
       "gzip": 30829
     },
     "floating-panel": {
-      "min": 171018,
-      "gzip": 49540
+      "min": 171143,
+      "gzip": 49572
     },
     "focus-trap": {
       "min": 54117,
@@ -699,8 +703,8 @@
       "gzip": 67429
     },
     "lightbox": {
-      "min": 192782,
-      "gzip": 56441
+      "min": 192907,
+      "gzip": 56477
     },
     "listbox": {
       "min": 116921,
@@ -723,16 +727,16 @@
       "gzip": 46630
     },
     "mention-input": {
-      "min": 349734,
-      "gzip": 99693
+      "min": 349879,
+      "gzip": 99738
     },
     "menu": {
-      "min": 337036,
-      "gzip": 94602
+      "min": 337235,
+      "gzip": 94667
     },
     "menubar": {
-      "min": 352361,
-      "gzip": 98355
+      "min": 352560,
+      "gzip": 98405
     },
     "meter": {
       "min": 38074,
@@ -751,20 +755,20 @@
       "gzip": 31499
     },
     "month-picker": {
-      "min": 393711,
-      "gzip": 111807
+      "min": 393910,
+      "gzip": 111856
     },
     "month-range-calendar": {
       "min": 134030,
       "gzip": 39937
     },
     "month-range-picker": {
-      "min": 394280,
-      "gzip": 111908
+      "min": 394479,
+      "gzip": 111960
     },
     "navigation-menu": {
-      "min": 225797,
-      "gzip": 65602
+      "min": 225919,
+      "gzip": 65635
     },
     "number-field": {
       "min": 99581,
@@ -786,21 +790,25 @@
       "min": 67197,
       "gzip": 21317
     },
+    "phone-input": {
+      "min": 388035,
+      "gzip": 110620
+    },
     "popconfirm": {
-      "min": 220233,
-      "gzip": 64481
+      "min": 220432,
+      "gzip": 64530
     },
     "popover": {
-      "min": 215869,
-      "gzip": 63267
+      "min": 216068,
+      "gzip": 63320
     },
     "presence": {
       "min": 32539,
       "gzip": 11035
     },
     "preview-card": {
-      "min": 180781,
-      "gzip": 54121
+      "min": 180903,
+      "gzip": 54155
     },
     "progress": {
       "min": 39466,
@@ -855,16 +863,16 @@
       "gzip": 39161
     },
     "select": {
-      "min": 288558,
-      "gzip": 83961
+      "min": 288757,
+      "gzip": 84017
     },
     "separator": {
       "min": 30222,
       "gzip": 10642
     },
     "sidebar": {
-      "min": 203849,
-      "gzip": 58924
+      "min": 203974,
+      "gzip": 58948
     },
     "signature-pad": {
       "min": 84449,
@@ -887,8 +895,8 @@
       "gzip": 23027
     },
     "spotlight": {
-      "min": 364292,
-      "gzip": 103671
+      "min": 364514,
+      "gzip": 103740
     },
     "stepper": {
       "min": 111870,
@@ -919,20 +927,20 @@
       "gzip": 31537
     },
     "time-picker": {
-      "min": 418426,
-      "gzip": 118728
+      "min": 418625,
+      "gzip": 118778
     },
     "time-range-picker": {
-      "min": 419030,
-      "gzip": 118868
+      "min": 419229,
+      "gzip": 118916
     },
     "timer": {
       "min": 76306,
       "gzip": 24438
     },
     "toast": {
-      "min": 139866,
-      "gzip": 42910
+      "min": 139914,
+      "gzip": 42922
     },
     "toggle": {
       "min": 72762,
@@ -947,12 +955,12 @@
       "gzip": 22100
     },
     "tooltip": {
-      "min": 186622,
-      "gzip": 55685
+      "min": 186815,
+      "gzip": 55736
     },
     "tour": {
-      "min": 215269,
-      "gzip": 63742
+      "min": 215468,
+      "gzip": 63787
     },
     "transfer-list": {
       "min": 166669,
@@ -963,8 +971,8 @@
       "gzip": 44265
     },
     "tree-select": {
-      "min": 344816,
-      "gzip": 98699
+      "min": 345015,
+      "gzip": 98745
     },
     "unstable-carousel-controls": {
       "min": 2098,
@@ -991,8 +999,8 @@
       "gzip": 46684
     },
     "week-picker": {
-      "min": 431499,
-      "gzip": 119785
+      "min": 431698,
+      "gzip": 119832
     },
     "year-calendar": {
       "min": 133937,
@@ -1003,16 +1011,16 @@
       "gzip": 31483
     },
     "year-picker": {
-      "min": 393703,
-      "gzip": 111809
+      "min": 393902,
+      "gzip": 111859
     },
     "year-range-calendar": {
       "min": 133963,
       "gzip": 39909
     },
     "year-range-picker": {
-      "min": 394273,
-      "gzip": 111909
+      "min": 394472,
+      "gzip": 111962
     }
   },
   "svelte": {
@@ -1025,16 +1033,16 @@
       "gzip": 18457
     },
     "alert-dialog": {
-      "min": 144846,
-      "gzip": 41035
+      "min": 144971,
+      "gzip": 41062
     },
     "angle-slider": {
       "min": 88309,
       "gzip": 27381
     },
     "autocomplete": {
-      "min": 326216,
-      "gzip": 90413
+      "min": 326364,
+      "gzip": 90444
     },
     "avatar": {
       "min": 45134,
@@ -1061,8 +1069,8 @@
       "gzip": 27780
     },
     "cascader": {
-      "min": 310038,
-      "gzip": 86445
+      "min": 310163,
+      "gzip": 86474
     },
     "checkbox": {
       "min": 78418,
@@ -1081,8 +1089,8 @@
       "gzip": 18173
     },
     "color-picker": {
-      "min": 371311,
-      "gzip": 105895
+      "min": 371436,
+      "gzip": 105921
     },
     "color-swatch": {
       "min": 66557,
@@ -1093,16 +1101,16 @@
       "gzip": 29930
     },
     "combobox": {
-      "min": 342067,
-      "gzip": 94534
+      "min": 342215,
+      "gzip": 94554
     },
     "composite": {
       "min": 75951,
       "gzip": 23075
     },
     "context-menu": {
-      "min": 332469,
-      "gzip": 90274
+      "min": 332594,
+      "gzip": 90308
     },
     "csp-provider": {
       "min": 16057,
@@ -1121,28 +1129,28 @@
       "gzip": 32037
     },
     "date-picker": {
-      "min": 426277,
-      "gzip": 110138
+      "min": 426402,
+      "gzip": 110164
     },
     "date-range-picker": {
-      "min": 428682,
-      "gzip": 109760
+      "min": 428807,
+      "gzip": 109791
     },
     "date-time-field": {
       "min": 105183,
       "gzip": 32120
     },
     "dialog": {
-      "min": 144715,
-      "gzip": 41013
+      "min": 144840,
+      "gzip": 41043
     },
     "direction-provider": {
       "min": 14494,
       "gzip": 5273
     },
     "drawer": {
-      "min": 220333,
-      "gzip": 61252
+      "min": 220458,
+      "gzip": 61284
     },
     "editable": {
       "min": 84167,
@@ -1165,8 +1173,8 @@
       "gzip": 30894
     },
     "floating-panel": {
-      "min": 175512,
-      "gzip": 49148
+      "min": 175637,
+      "gzip": 49176
     },
     "focus-trap": {
       "min": 57966,
@@ -1205,8 +1213,8 @@
       "gzip": 63833
     },
     "lightbox": {
-      "min": 202935,
-      "gzip": 56928
+      "min": 203060,
+      "gzip": 56963
     },
     "listbox": {
       "min": 121070,
@@ -1229,12 +1237,12 @@
       "gzip": 46592
     },
     "mention-input": {
-      "min": 336972,
-      "gzip": 94022
+      "min": 337120,
+      "gzip": 94059
     },
     "menu": {
-      "min": 341117,
-      "gzip": 92655
+      "min": 341242,
+      "gzip": 92686
     },
     "menubar": {
       "min": 85230,
@@ -1257,20 +1265,20 @@
       "gzip": 32132
     },
     "month-picker": {
-      "min": 426434,
-      "gzip": 109314
+      "min": 426559,
+      "gzip": 109345
     },
     "month-range-calendar": {
       "min": 145157,
       "gzip": 41152
     },
     "month-range-picker": {
-      "min": 428692,
-      "gzip": 109773
+      "min": 428817,
+      "gzip": 109803
     },
     "navigation-menu": {
-      "min": 223813,
-      "gzip": 63286
+      "min": 223861,
+      "gzip": 63298
     },
     "number-field": {
       "min": 106352,
@@ -1292,21 +1300,25 @@
       "min": 70324,
       "gzip": 21561
     },
+    "phone-input": {
+      "min": 382424,
+      "gzip": 106529
+    },
     "popconfirm": {
-      "min": 220355,
-      "gzip": 63074
+      "min": 220480,
+      "gzip": 63098
     },
     "popover": {
-      "min": 216417,
-      "gzip": 61891
+      "min": 216542,
+      "gzip": 61916
     },
     "presence": {
       "min": 40464,
       "gzip": 13211
     },
     "preview-card": {
-      "min": 177969,
-      "gzip": 52111
+      "min": 178017,
+      "gzip": 52124
     },
     "progress": {
       "min": 45500,
@@ -1361,16 +1373,16 @@
       "gzip": 39232
     },
     "select": {
-      "min": 284452,
-      "gzip": 79931
+      "min": 284577,
+      "gzip": 79961
     },
     "separator": {
       "min": 34205,
       "gzip": 11472
     },
     "sidebar": {
-      "min": 216956,
-      "gzip": 60144
+      "min": 217081,
+      "gzip": 60170
     },
     "signature-pad": {
       "min": 88291,
@@ -1393,8 +1405,8 @@
       "gzip": 23061
     },
     "spotlight": {
-      "min": 352129,
-      "gzip": 98249
+      "min": 352354,
+      "gzip": 98300
     },
     "stepper": {
       "min": 118953,
@@ -1425,20 +1437,20 @@
       "gzip": 32103
     },
     "time-picker": {
-      "min": 347358,
-      "gzip": 95201
+      "min": 347483,
+      "gzip": 95230
     },
     "time-range-picker": {
-      "min": 349802,
-      "gzip": 95166
+      "min": 349927,
+      "gzip": 95195
     },
     "timer": {
       "min": 86669,
       "gzip": 25683
     },
     "toast": {
-      "min": 145250,
-      "gzip": 42799
+      "min": 145298,
+      "gzip": 42820
     },
     "toggle": {
       "min": 48491,
@@ -1453,12 +1465,12 @@
       "gzip": 22646
     },
     "tooltip": {
-      "min": 183970,
-      "gzip": 53508
+      "min": 184089,
+      "gzip": 53544
     },
     "tour": {
-      "min": 221372,
-      "gzip": 62718
+      "min": 221497,
+      "gzip": 62744
     },
     "transfer-list": {
       "min": 173151,
@@ -1469,8 +1481,8 @@
       "gzip": 44233
     },
     "tree-select": {
-      "min": 344456,
-      "gzip": 96126
+      "min": 344581,
+      "gzip": 96155
     },
     "unstable-carousel-controls": {
       "min": 2098,
@@ -1497,8 +1509,8 @@
       "gzip": 41397
     },
     "week-picker": {
-      "min": 320747,
-      "gzip": 89700
+      "min": 320872,
+      "gzip": 89730
     },
     "year-calendar": {
       "min": 143282,
@@ -1509,16 +1521,16 @@
       "gzip": 32112
     },
     "year-picker": {
-      "min": 426425,
-      "gzip": 109315
+      "min": 426550,
+      "gzip": 109346
     },
     "year-range-calendar": {
       "min": 143326,
       "gzip": 41004
     },
     "year-range-picker": {
-      "min": 428683,
-      "gzip": 109774
+      "min": 428808,
+      "gzip": 109804
     }
   },
   "angular": {
@@ -1531,16 +1543,16 @@
       "gzip": 20250
     },
     "alert-dialog": {
-      "min": 158676,
-      "gzip": 44223
+      "min": 158801,
+      "gzip": 44255
     },
     "angle-slider": {
       "min": 102544,
       "gzip": 30554
     },
     "autocomplete": {
-      "min": 368945,
-      "gzip": 98428
+      "min": 370550,
+      "gzip": 98892
     },
     "avatar": {
       "min": 49736,
@@ -1567,8 +1579,8 @@
       "gzip": 30878
     },
     "cascader": {
-      "min": 345480,
-      "gzip": 93600
+      "min": 345605,
+      "gzip": 93625
     },
     "checkbox": {
       "min": 122706,
@@ -1587,8 +1599,8 @@
       "gzip": 19893
     },
     "color-picker": {
-      "min": 414421,
-      "gzip": 114102
+      "min": 414546,
+      "gzip": 114126
     },
     "color-swatch": {
       "min": 66793,
@@ -1599,16 +1611,16 @@
       "gzip": 35589
     },
     "combobox": {
-      "min": 366973,
-      "gzip": 98620
+      "min": 368585,
+      "gzip": 98817
     },
     "composite": {
       "min": 83920,
       "gzip": 25336
     },
     "context-menu": {
-      "min": 372337,
-      "gzip": 97261
+      "min": 372462,
+      "gzip": 97293
     },
     "csp-provider": {
       "min": 39956,
@@ -1627,28 +1639,28 @@
       "gzip": 42060
     },
     "date-picker": {
-      "min": 488055,
-      "gzip": 128443
+      "min": 488180,
+      "gzip": 128467
     },
     "date-range-picker": {
-      "min": 497072,
-      "gzip": 129753
+      "min": 497197,
+      "gzip": 129775
     },
     "date-time-field": {
       "min": 144005,
       "gzip": 41235
     },
     "dialog": {
-      "min": 157210,
-      "gzip": 44117
+      "min": 157335,
+      "gzip": 44145
     },
     "direction-provider": {
       "min": 37644,
       "gzip": 12695
     },
     "drawer": {
-      "min": 234008,
-      "gzip": 63763
+      "min": 234133,
+      "gzip": 63791
     },
     "editable": {
       "min": 111530,
@@ -1671,8 +1683,8 @@
       "gzip": 37146
     },
     "floating-panel": {
-      "min": 190196,
-      "gzip": 52558
+      "min": 190321,
+      "gzip": 52583
     },
     "focus-trap": {
       "min": 63886,
@@ -1711,8 +1723,8 @@
       "gzip": 75697
     },
     "lightbox": {
-      "min": 223762,
-      "gzip": 60656
+      "min": 223887,
+      "gzip": 60690
     },
     "listbox": {
       "min": 153962,
@@ -1735,12 +1747,12 @@
       "gzip": 53062
     },
     "mention-input": {
-      "min": 393120,
-      "gzip": 105426
+      "min": 394720,
+      "gzip": 105663
     },
     "menu": {
-      "min": 370559,
-      "gzip": 97346
+      "min": 370684,
+      "gzip": 97376
     },
     "menubar": {
       "min": 91405,
@@ -1763,20 +1775,20 @@
       "gzip": 41220
     },
     "month-picker": {
-      "min": 491142,
-      "gzip": 129034
+      "min": 491267,
+      "gzip": 129057
     },
     "month-range-calendar": {
       "min": 192961,
       "gzip": 50430
     },
     "month-range-picker": {
-      "min": 500110,
-      "gzip": 129908
+      "min": 500235,
+      "gzip": 129932
     },
     "navigation-menu": {
-      "min": 238221,
-      "gzip": 66437
+      "min": 238269,
+      "gzip": 66446
     },
     "number-field": {
       "min": 119654,
@@ -1798,21 +1810,25 @@
       "min": 79636,
       "gzip": 24041
     },
+    "phone-input": {
+      "min": 446209,
+      "gzip": 119702
+    },
     "popconfirm": {
-      "min": 235299,
-      "gzip": 66503
+      "min": 235424,
+      "gzip": 66528
     },
     "popover": {
-      "min": 231114,
-      "gzip": 65244
+      "min": 231239,
+      "gzip": 65268
     },
     "presence": {
       "min": 44359,
       "gzip": 14623
     },
     "preview-card": {
-      "min": 190549,
-      "gzip": 55170
+      "min": 190597,
+      "gzip": 55184
     },
     "progress": {
       "min": 51246,
@@ -1867,16 +1883,16 @@
       "gzip": 49056
     },
     "select": {
-      "min": 305008,
-      "gzip": 84265
+      "min": 305133,
+      "gzip": 84299
     },
     "separator": {
       "min": 37957,
       "gzip": 12791
     },
     "sidebar": {
-      "min": 232085,
-      "gzip": 61983
+      "min": 232210,
+      "gzip": 62007
     },
     "signature-pad": {
       "min": 115016,
@@ -1899,8 +1915,8 @@
       "gzip": 24713
     },
     "spotlight": {
-      "min": 379054,
-      "gzip": 104908
+      "min": 379478,
+      "gzip": 105000
     },
     "stepper": {
       "min": 136859,
@@ -1931,20 +1947,20 @@
       "gzip": 41231
     },
     "time-picker": {
-      "min": 522690,
-      "gzip": 136021
+      "min": 522815,
+      "gzip": 136047
     },
     "time-range-picker": {
-      "min": 534063,
-      "gzip": 137162
+      "min": 534188,
+      "gzip": 137187
     },
     "timer": {
       "min": 92873,
       "gzip": 27318
     },
     "toast": {
-      "min": 154522,
-      "gzip": 45232
+      "min": 154570,
+      "gzip": 45242
     },
     "toggle": {
       "min": 80938,
@@ -1959,12 +1975,12 @@
       "gzip": 24072
     },
     "tooltip": {
-      "min": 197053,
-      "gzip": 56950
+      "min": 197168,
+      "gzip": 56982
     },
     "tour": {
-      "min": 237906,
-      "gzip": 66828
+      "min": 238031,
+      "gzip": 66857
     },
     "transfer-list": {
       "min": 208230,
@@ -1975,8 +1991,8 @@
       "gzip": 60387
     },
     "tree-select": {
-      "min": 437346,
-      "gzip": 118320
+      "min": 437471,
+      "gzip": 118345
     },
     "unstable-carousel-controls": {
       "min": 2098,
@@ -2007,8 +2023,8 @@
       "gzip": 60915
     },
     "week-picker": {
-      "min": 383413,
-      "gzip": 102096
+      "min": 383538,
+      "gzip": 102120
     },
     "year-calendar": {
       "min": 192491,
@@ -2019,16 +2035,16 @@
       "gzip": 41204
     },
     "year-picker": {
-      "min": 490771,
-      "gzip": 128957
+      "min": 490896,
+      "gzip": 128980
     },
     "year-range-calendar": {
       "min": 192448,
       "gzip": 50379
     },
     "year-range-picker": {
-      "min": 499739,
-      "gzip": 129905
+      "min": 499864,
+      "gzip": 129929
     }
   },
   "solid": {
@@ -2041,16 +2057,16 @@
       "gzip": 18257
     },
     "alert-dialog": {
-      "min": 140738,
-      "gzip": 40868
+      "min": 140863,
+      "gzip": 40902
     },
     "angle-slider": {
-      "min": 79205,
-      "gzip": 25589
+      "min": 79212,
+      "gzip": 25598
     },
     "autocomplete": {
-      "min": 316897,
-      "gzip": 90198
+      "min": 316968,
+      "gzip": 90224
     },
     "avatar": {
       "min": 42834,
@@ -2077,12 +2093,12 @@
       "gzip": 27248
     },
     "cascader": {
-      "min": 307056,
-      "gzip": 88775
+      "min": 307181,
+      "gzip": 88803
     },
     "checkbox": {
-      "min": 74890,
-      "gzip": 23538
+      "min": 74897,
+      "gzip": 23546
     },
     "checkbox-group": {
       "min": 52203,
@@ -2097,8 +2113,8 @@
       "gzip": 17760
     },
     "color-picker": {
-      "min": 354031,
-      "gzip": 103875
+      "min": 354163,
+      "gzip": 103904
     },
     "color-swatch": {
       "min": 82413,
@@ -2109,24 +2125,24 @@
       "gzip": 31933
     },
     "combobox": {
-      "min": 322273,
-      "gzip": 91895
+      "min": 322344,
+      "gzip": 91916
     },
     "composite": {
       "min": 73943,
       "gzip": 22883
     },
     "context-menu": {
-      "min": 323967,
-      "gzip": 89738
+      "min": 324092,
+      "gzip": 89767
     },
     "csp-provider": {
       "min": 34930,
       "gzip": 11963
     },
     "currency-input": {
-      "min": 110593,
-      "gzip": 33863
+      "min": 110587,
+      "gzip": 33866
     },
     "data-table": {
       "min": 114632,
@@ -2137,40 +2153,40 @@
       "gzip": 30813
     },
     "date-picker": {
-      "min": 381390,
-      "gzip": 107356
+      "min": 381515,
+      "gzip": 107381
     },
     "date-range-picker": {
-      "min": 382674,
-      "gzip": 107277
+      "min": 382799,
+      "gzip": 107303
     },
     "date-time-field": {
       "min": 99693,
       "gzip": 30870
     },
     "dialog": {
-      "min": 140296,
-      "gzip": 40776
+      "min": 140421,
+      "gzip": 40805
     },
     "direction-provider": {
       "min": 32766,
       "gzip": 11228
     },
     "drawer": {
-      "min": 214328,
-      "gzip": 60533
+      "min": 214453,
+      "gzip": 60562
     },
     "editable": {
       "min": 78908,
       "gzip": 24143
     },
     "emoji-picker": {
-      "min": 103032,
-      "gzip": 31124
+      "min": 103039,
+      "gzip": 31133
     },
     "field": {
-      "min": 76572,
-      "gzip": 23714
+      "min": 76579,
+      "gzip": 23722
     },
     "fieldset": {
       "min": 38374,
@@ -2181,8 +2197,8 @@
       "gzip": 30321
     },
     "floating-panel": {
-      "min": 170917,
-      "gzip": 49100
+      "min": 171042,
+      "gzip": 49131
     },
     "focus-trap": {
       "min": 55220,
@@ -2213,16 +2229,16 @@
       "gzip": 23186
     },
     "input": {
-      "min": 50988,
-      "gzip": 16703
+      "min": 50995,
+      "gzip": 16712
     },
     "json-tree-view": {
       "min": 232194,
       "gzip": 65991
     },
     "lightbox": {
-      "min": 192384,
-      "gzip": 55902
+      "min": 192509,
+      "gzip": 55931
     },
     "listbox": {
       "min": 115776,
@@ -2237,24 +2253,24 @@
       "gzip": 23818
     },
     "masked-input": {
-      "min": 92420,
-      "gzip": 28678
+      "min": 92414,
+      "gzip": 28681
     },
     "media-player": {
-      "min": 150069,
-      "gzip": 44832
+      "min": 150076,
+      "gzip": 44839
     },
     "mention-input": {
-      "min": 332443,
-      "gzip": 94630
+      "min": 332514,
+      "gzip": 94655
     },
     "menu": {
-      "min": 328266,
-      "gzip": 91256
+      "min": 328391,
+      "gzip": 91286
     },
     "menubar": {
-      "min": 337482,
-      "gzip": 93695
+      "min": 337607,
+      "gzip": 93725
     },
     "meter": {
       "min": 40377,
@@ -2273,28 +2289,28 @@
       "gzip": 30903
     },
     "month-picker": {
-      "min": 381398,
-      "gzip": 107366
+      "min": 381523,
+      "gzip": 107392
     },
     "month-range-calendar": {
       "min": 134696,
       "gzip": 39885
     },
     "month-range-picker": {
-      "min": 382682,
-      "gzip": 107292
+      "min": 382807,
+      "gzip": 107317
     },
     "navigation-menu": {
-      "min": 217559,
-      "gzip": 62927
+      "min": 217607,
+      "gzip": 62939
     },
     "number-field": {
-      "min": 98433,
-      "gzip": 31010
+      "min": 98440,
+      "gzip": 31017
     },
     "otp-field": {
-      "min": 77479,
-      "gzip": 24648
+      "min": 77486,
+      "gzip": 24656
     },
     "overflow-list": {
       "min": 64149,
@@ -2305,24 +2321,28 @@
       "gzip": 24593
     },
     "password-input": {
-      "min": 62521,
-      "gzip": 20042
+      "min": 62528,
+      "gzip": 20048
+    },
+    "phone-input": {
+      "min": 379140,
+      "gzip": 108094
     },
     "popconfirm": {
-      "min": 216156,
-      "gzip": 62902
+      "min": 216281,
+      "gzip": 62931
     },
     "popover": {
-      "min": 211316,
-      "gzip": 61551
+      "min": 211441,
+      "gzip": 61580
     },
     "presence": {
       "min": 37711,
       "gzip": 12546
     },
     "preview-card": {
-      "min": 174126,
-      "gzip": 51800
+      "min": 174174,
+      "gzip": 51815
     },
     "progress": {
       "min": 41768,
@@ -2333,16 +2353,16 @@
       "gzip": 16180
     },
     "prompt-input": {
-      "min": 85163,
-      "gzip": 27102
+      "min": 85170,
+      "gzip": 27107
     },
     "qr-code": {
       "min": 76921,
       "gzip": 24582
     },
     "radio": {
-      "min": 98149,
-      "gzip": 30135
+      "min": 98156,
+      "gzip": 30144
     },
     "radio-group": {
       "min": 79224,
@@ -2369,24 +2389,24 @@
       "gzip": 20520
     },
     "search-field": {
-      "min": 68036,
-      "gzip": 21538
+      "min": 68043,
+      "gzip": 21545
     },
     "segment-group": {
-      "min": 126740,
-      "gzip": 38530
+      "min": 126747,
+      "gzip": 38539
     },
     "select": {
-      "min": 272613,
-      "gzip": 79465
+      "min": 272738,
+      "gzip": 79495
     },
     "separator": {
       "min": 32429,
       "gzip": 11118
     },
     "sidebar": {
-      "min": 205717,
-      "gzip": 59166
+      "min": 205842,
+      "gzip": 59190
     },
     "signature-pad": {
       "min": 82308,
@@ -2397,8 +2417,8 @@
       "gzip": 12640
     },
     "slider": {
-      "min": 94838,
-      "gzip": 29798
+      "min": 94845,
+      "gzip": 29806
     },
     "sortable-list": {
       "min": 100905,
@@ -2409,16 +2429,16 @@
       "gzip": 22694
     },
     "spotlight": {
-      "min": 348407,
-      "gzip": 98907
+      "min": 348555,
+      "gzip": 98956
     },
     "stepper": {
       "min": 110604,
       "gzip": 32524
     },
     "switch": {
-      "min": 62065,
-      "gzip": 20176
+      "min": 62072,
+      "gzip": 20185
     },
     "tabs": {
       "min": 95354,
@@ -2433,28 +2453,28 @@
       "gzip": 41415
     },
     "textarea-autosize": {
-      "min": 59588,
-      "gzip": 19516
+      "min": 59595,
+      "gzip": 19522
     },
     "time-field": {
       "min": 99604,
       "gzip": 30869
     },
     "time-picker": {
-      "min": 326013,
-      "gzip": 93361
+      "min": 326138,
+      "gzip": 93385
     },
     "time-range-picker": {
-      "min": 327296,
-      "gzip": 93646
+      "min": 327421,
+      "gzip": 93671
     },
     "timer": {
       "min": 79350,
       "gzip": 24700
     },
     "toast": {
-      "min": 136244,
-      "gzip": 41615
+      "min": 136292,
+      "gzip": 41626
     },
     "toggle": {
       "min": 72191,
@@ -2469,12 +2489,12 @@
       "gzip": 22460
     },
     "tooltip": {
-      "min": 180329,
-      "gzip": 53442
+      "min": 180448,
+      "gzip": 53478
     },
     "tour": {
-      "min": 214329,
-      "gzip": 62765
+      "min": 214454,
+      "gzip": 62789
     },
     "transfer-list": {
       "min": 165110,
@@ -2485,8 +2505,8 @@
       "gzip": 43324
     },
     "tree-select": {
-      "min": 346086,
-      "gzip": 98418
+      "min": 346211,
+      "gzip": 98442
     },
     "unstable-carousel-controls": {
       "min": 2098,
@@ -2517,8 +2537,8 @@
       "gzip": 40560
     },
     "week-picker": {
-      "min": 312066,
-      "gzip": 89460
+      "min": 312191,
+      "gzip": 89483
     },
     "year-calendar": {
       "min": 133893,
@@ -2529,16 +2549,16 @@
       "gzip": 30884
     },
     "year-picker": {
-      "min": 381391,
-      "gzip": 107369
+      "min": 381516,
+      "gzip": 107395
     },
     "year-range-calendar": {
       "min": 133937,
       "gzip": 39764
     },
     "year-range-picker": {
-      "min": 382675,
-      "gzip": 107294
+      "min": 382800,
+      "gzip": 107320
     }
   },
   "web": {
@@ -2551,16 +2571,16 @@
       "gzip": 19593
     },
     "alert-dialog": {
-      "min": 141940,
-      "gzip": 40781
+      "min": 142065,
+      "gzip": 40805
     },
     "angle-slider": {
       "min": 90318,
       "gzip": 28334
     },
     "autocomplete": {
-      "min": 317160,
-      "gzip": 90004
+      "min": 317244,
+      "gzip": 90044
     },
     "avatar": {
       "min": 47583,
@@ -2587,8 +2607,8 @@
       "gzip": 27613
     },
     "cascader": {
-      "min": 312503,
-      "gzip": 89328
+      "min": 312628,
+      "gzip": 89360
     },
     "checkbox": {
       "min": 83259,
@@ -2607,8 +2627,8 @@
       "gzip": 18806
     },
     "color-picker": {
-      "min": 361471,
-      "gzip": 105644
+      "min": 361596,
+      "gzip": 105680
     },
     "color-swatch": {
       "min": 66957,
@@ -2619,16 +2639,16 @@
       "gzip": 34069
     },
     "combobox": {
-      "min": 323691,
-      "gzip": 91839
+      "min": 323775,
+      "gzip": 91880
     },
     "composite": {
       "min": 77946,
       "gzip": 23758
     },
     "context-menu": {
-      "min": 321743,
-      "gzip": 88761
+      "min": 321868,
+      "gzip": 88792
     },
     "csp-provider": {
       "min": 40038,
@@ -2647,28 +2667,28 @@
       "gzip": 37723
     },
     "date-picker": {
-      "min": 410491,
-      "gzip": 116005
+      "min": 410616,
+      "gzip": 116034
     },
     "date-range-picker": {
-      "min": 410641,
-      "gzip": 116055
+      "min": 410766,
+      "gzip": 116087
     },
     "date-time-field": {
       "min": 125396,
       "gzip": 37777
     },
     "dialog": {
-      "min": 141756,
-      "gzip": 40750
+      "min": 141881,
+      "gzip": 40780
     },
     "direction-provider": {
       "min": 37905,
       "gzip": 12419
     },
     "drawer": {
-      "min": 214173,
-      "gzip": 60184
+      "min": 214298,
+      "gzip": 60211
     },
     "editable": {
       "min": 100283,
@@ -2691,8 +2711,8 @@
       "gzip": 35002
     },
     "floating-panel": {
-      "min": 170087,
-      "gzip": 48536
+      "min": 170212,
+      "gzip": 48565
     },
     "focus-trap": {
       "min": 61595,
@@ -2731,8 +2751,8 @@
       "gzip": 65662
     },
     "lightbox": {
-      "min": 195131,
-      "gzip": 56309
+      "min": 195256,
+      "gzip": 56341
     },
     "listbox": {
       "min": 133596,
@@ -2755,12 +2775,12 @@
       "gzip": 46383
     },
     "mention-input": {
-      "min": 338759,
-      "gzip": 95941
+      "min": 338843,
+      "gzip": 95977
     },
     "menu": {
-      "min": 322620,
-      "gzip": 89701
+      "min": 322745,
+      "gzip": 89736
     },
     "menubar": {
       "min": 87704,
@@ -2783,20 +2803,20 @@
       "gzip": 37740
     },
     "month-picker": {
-      "min": 410598,
-      "gzip": 116034
+      "min": 410723,
+      "gzip": 116065
     },
     "month-range-calendar": {
       "min": 152024,
       "gzip": 44356
     },
     "month-range-picker": {
-      "min": 410706,
-      "gzip": 116063
+      "min": 410831,
+      "gzip": 116095
     },
     "navigation-menu": {
-      "min": 214518,
-      "gzip": 61766
+      "min": 214566,
+      "gzip": 61776
     },
     "number-field": {
       "min": 110931,
@@ -2818,21 +2838,25 @@
       "min": 76528,
       "gzip": 23436
     },
+    "phone-input": {
+      "min": 360746,
+      "gzip": 102505
+    },
     "popconfirm": {
-      "min": 215896,
-      "gzip": 62496
+      "min": 216021,
+      "gzip": 62527
     },
     "popover": {
-      "min": 210965,
-      "gzip": 61166
+      "min": 211090,
+      "gzip": 61197
     },
     "presence": {
       "min": 44251,
       "gzip": 14236
     },
     "preview-card": {
-      "min": 173948,
-      "gzip": 51352
+      "min": 173996,
+      "gzip": 51363
     },
     "progress": {
       "min": 46448,
@@ -2887,16 +2911,16 @@
       "gzip": 39986
     },
     "select": {
-      "min": 274887,
-      "gzip": 78887
+      "min": 275012,
+      "gzip": 78927
     },
     "separator": {
       "min": 38097,
       "gzip": 12482
     },
     "sidebar": {
-      "min": 207844,
-      "gzip": 59480
+      "min": 207969,
+      "gzip": 59503
     },
     "signature-pad": {
       "min": 106996,
@@ -2919,8 +2943,8 @@
       "gzip": 24110
     },
     "spotlight": {
-      "min": 351497,
-      "gzip": 99373
+      "min": 351658,
+      "gzip": 99442
     },
     "stepper": {
       "min": 114651,
@@ -2951,20 +2975,20 @@
       "gzip": 37767
     },
     "time-picker": {
-      "min": 408367,
-      "gzip": 115282
+      "min": 408492,
+      "gzip": 115309
     },
     "time-range-picker": {
-      "min": 408351,
-      "gzip": 115274
+      "min": 408476,
+      "gzip": 115301
     },
     "timer": {
       "min": 81142,
       "gzip": 25330
     },
     "toast": {
-      "min": 137899,
-      "gzip": 41951
+      "min": 137947,
+      "gzip": 41964
     },
     "toggle": {
       "min": 51174,
@@ -2979,12 +3003,12 @@
       "gzip": 23187
     },
     "tooltip": {
-      "min": 179992,
-      "gzip": 52906
+      "min": 180111,
+      "gzip": 52941
     },
     "tour": {
-      "min": 210404,
-      "gzip": 61524
+      "min": 210529,
+      "gzip": 61550
     },
     "transfer-list": {
       "min": 184099,
@@ -2995,8 +3019,8 @@
       "gzip": 48366
     },
     "tree-select": {
-      "min": 354818,
-      "gzip": 100358
+      "min": 354943,
+      "gzip": 100389
     },
     "virtualizer": {
       "min": 96603,
@@ -3011,8 +3035,8 @@
       "gzip": 44841
     },
     "week-picker": {
-      "min": 340398,
-      "gzip": 97307
+      "min": 340523,
+      "gzip": 97336
     },
     "year-calendar": {
       "min": 152229,
@@ -3023,16 +3047,16 @@
       "gzip": 37719
     },
     "year-picker": {
-      "min": 410553,
-      "gzip": 116016
+      "min": 410678,
+      "gzip": 116047
     },
     "year-range-calendar": {
       "min": 151950,
       "gzip": 44330
     },
     "year-range-picker": {
-      "min": 410661,
-      "gzip": 116045
+      "min": 410786,
+      "gzip": 116077
     }
   }
 }
