@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { readdir, readFile } from "node:fs/promises"
 import { basename, join } from "node:path"
 import { parse } from "../packages/hamur/src/shared/serialize.ts"
 import { buildFixture, type Fixture } from "./utils/app.ts"
@@ -167,5 +168,26 @@ describe("an html island page of an app with content.search", () => {
       .map(([path]) => basename(path))
     expect(indexes).not.toEqual([])
     expect(graph.map((url) => basename(url)).filter((name) => indexes.includes(name))).toEqual([])
+  })
+
+  /** The files under `.output/<dir>` with `text` in them. */
+  const holding = async (dir: string, text: string) => {
+    const root = join(app.root, ".output", dir)
+    const files = (await readdir(root, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())
+    const texts = await Promise.all(
+      files.map(async ({ name, parentPath }) => ({ name, text: await readFile(join(parentPath, name), "utf8") })),
+    )
+    return texts.filter((file) => file.text.includes(text)).map(({ name }) => name)
+  }
+
+  test("the index is in the client build and in no file of the server build", async () => {
+    expect(await holding("server", "Zebrafinch")).not.toEqual([])
+    // Only the index folds its terms to lower case.
+    expect(await holding("public", "zebrafinch")).not.toEqual([])
+    expect(await holding("server", "zebrafinch")).toEqual([])
+  })
+
+  test("a search on the server rejects with HAMUR_E5390", async () => {
+    expect(await app.html("/on-server")).toContain('<p id="code">HAMUR_E5390</p>')
   })
 })

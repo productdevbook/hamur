@@ -553,4 +553,13 @@ export const DIAGNOSTICS = {
     cause: "A field of a CSV content file that does not start with a quote has one inside.",
     fix: "Quote the field and double the inner quote.",
   },
+  HAMUR_E5390: {
+    title: "useSearchCollection searches on the server",
+    message:
+      "useSearchCollection({name}) searches only in the browser; on the server call searchCollection from @hamur/content/server",
+    cause:
+      "`search()` or `init()` of `useSearchCollection` is called while the server renders. The server bundle of a page holds no search index.",
+    fix:
+      "Call them in the browser, from an event or after mount, or search in a handler with `searchCollection` from `@hamur/content/server`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

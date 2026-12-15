@@ -46,6 +46,14 @@ test("the search module imports one chunk per collection, and none without a col
   expect(searchModule([])).toBe("export default {\n};\n")
 })
 
+test("the adapters' search module imports no chunk in the server build", () => {
+  const module = searchModule(["docs"], undefined, true)
+  const importsWith = (server: boolean) =>
+    new Bun.Transpiler({ loader: "js", define: { "import.meta.server": String(server) } }).transformSync(module)
+  expect(importsWith(false)).toContain('import("#hamur/content/search-index/docs.json")')
+  expect(importsWith(true)).not.toContain("search-index")
+})
+
 test("the import hook answers the adapters' import of search-loaders.ts and no other file of that name", async () => {
   const { filter, resolve } = searchLoadersHook()
   const runtime = join(import.meta.dir, "../runtime")
