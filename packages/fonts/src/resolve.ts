@@ -3,6 +3,7 @@ import { familyKey } from "./scan.ts"
 import { metaKey, type MetaCache } from "./build/cache.ts"
 import type { ResolvedFamily, ResolvedFontsOptions } from "./options.ts"
 import type { FontFaceData, FontFormat, FontProvider } from "./types.ts"
+import { noProvider, providerFailed, type FontProblem } from "./build/problems.ts"
 import { DiagnosticError } from "hamur/kit"
 import { HAMUR_E5702 } from "./diagnostics/HAMUR_E5702.ts"
 
@@ -28,7 +29,7 @@ export interface ResolverScope {
   options: ResolvedFontsOptions
   builtIn: Record<string, FontProvider>
   /** A warning; the caller logs it once or, with `throwOnError`, throws it. */
-  report(message: string): void
+  report(problem: FontProblem): void
   fetch?: typeof fetch
   /** Provider answers of these providers are kept between builds; the others are asked each time. */
   cache?: { store: MetaCache; providers: ReadonlySet<string> }
@@ -104,11 +105,11 @@ export function createResolver({
         if (error instanceof Unreachable)
           throw new DiagnosticError(HAMUR_E5702, { host: error.host, written: JSON.stringify(written) })
         report(
-          `[fonts] ${provider} failed for ${JSON.stringify(written)}: ${error instanceof Error ? error.message : String(error)}`,
+          providerFailed(provider, JSON.stringify(written), error instanceof Error ? error.message : String(error)),
         )
       }
     }
-    report(`[fonts] no provider found for ${JSON.stringify(written)}`)
+    report(noProvider(JSON.stringify(written)))
     return undefined
   }
 

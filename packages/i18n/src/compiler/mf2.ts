@@ -244,7 +244,7 @@ export function compileMf2Catalog(
       message = parseMf2(source)
     } catch (error) {
       if (error instanceof MessageSyntaxError)
-        throw new DiagnosticError(HAMUR_E5807, { text: error.message }, { at: where(key) })
+        throw new DiagnosticError(HAMUR_E5807, { cause: error.message }, { at: where(key) })
       throw error
     }
 

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { isAbsolute, join } from "node:path"
-import { addTransform, diagnostic, useLogger, type HamurContext } from "hamur/kit"
+import { addTransform, useLogger, type HamurContext } from "hamur/kit"
 import { fallbackFaceRule, fontFaceRule, insertEdits, insertRules, quote } from "../inject.ts"
 import type { ResolvedFontsOptions } from "../options.ts"
 import { createLocalProvider } from "../providers/local.ts"
@@ -17,9 +17,7 @@ import { createSubsetter } from "./subset.ts"
 import { publicUrlsKept } from "./public-url.ts"
 import { setupProviders } from "./providers.ts"
 import type { FontFaceData, FontProvider } from "../types.ts"
-import { DiagnosticError } from "hamur/kit"
-import { HAMUR_E5703 } from "../diagnostics/HAMUR_E5703.ts"
-import { HAMUR_W5704 } from "../diagnostics/HAMUR_W5704.ts"
+import type { FontProblem } from "./problems.ts"
 
 /** The `fonts:css` transform, which writes the `@font-face` rules of the families a stylesheet names. */
 export function setupScan(
@@ -31,9 +29,9 @@ export function setupScan(
   const log = useLogger("fonts")
   const { srcDir, publicDir, layers, app } = hamur.options
   const roots = [{ srcDir, publicDir }, ...layers]
-  const report = (message: string) => {
-    if (options.throwOnError) throw new DiagnosticError(HAMUR_E5703, { text: message })
-    log.warn(diagnostic(HAMUR_W5704, { text: message.replace(/^\[fonts\] /, "") }))
+  const report = (problem: FontProblem) => {
+    if (options.throwOnError) throw problem.error
+    log.warn(problem.warning)
   }
   const fontsDir = fontsDirOf(options.cache, hamur)
   const files = createFontFiles(join(fontsDir, "files"), report, options.cache)

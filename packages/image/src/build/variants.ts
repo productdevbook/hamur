@@ -12,6 +12,7 @@ import { IMAGE_ROUTE } from "../runtime/source.ts"
 import { HAMUR_E6003 } from "../diagnostics/HAMUR_E6003.ts"
 import { HAMUR_E6004 } from "../diagnostics/HAMUR_E6004.ts"
 import { HAMUR_E6008 } from "../diagnostics/HAMUR_E6008.ts"
+import { HAMUR_E6044 } from "../diagnostics/HAMUR_E6044.ts"
 
 const ATTRIBUTE = /\s(src|srcset|imagesrcset|href|style)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi
 const STYLE_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/gi
@@ -177,24 +178,29 @@ export function setupVariants(options: ImageBuildOptions, hamur: HamurContext): 
 
     const urls = [...where.keys()].sort()
     const bytes = new Array<Uint8Array>(urls.length)
-    const failures = new Array<string | undefined>(urls.length)
+    const failures = new Array<DiagnosticError | undefined>(urls.length)
     let next = 0
     const work = async () => {
       for (let i = next++; i < urls.length; i = next++) {
         const url = urls[i]!
-        const at = `image: ${url} (in ${where.get(url)})`
+        const found = where.get(url)!
         if (new URL(url, "http://localhost").search !== "" && /\/_https?\//.test(url)) {
-          failures[i] = `image: ${url} has a query string, which a file cannot carry; use a provider for this source`
+          failures[i] = new DiagnosticError(HAMUR_E6044, { url, where: found })
           continue
         }
         const response = await answer(new Request(`http://localhost${url}`))
         if (response.status === 200) bytes[i] = new Uint8Array(await response.arrayBuffer())
-        else failures[i] = `${at}: ${(await response.text()).replace(/^image: /, "")}`
+        else
+          failures[i] = new DiagnosticError(HAMUR_E6004, {
+            url,
+            where: found,
+            cause: (await response.text()).replace(/^image: /, ""),
+          })
       }
     }
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, urls.length) }, work))
-    const failed = failures.find((message) => message !== undefined)
-    if (failed !== undefined) throw new DiagnosticError(HAMUR_E6004, { text: failed })
+    const failed = failures.find((error) => error !== undefined)
+    if (failed !== undefined) throw failed
     urls.forEach((url, i) =>
       emitPublicAsset(`/${new URL(url, "http://localhost").pathname.slice(baseURL.length)}`, bytes[i]!),
     )

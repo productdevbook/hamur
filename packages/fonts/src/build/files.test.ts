@@ -106,12 +106,12 @@ describe("remote font files", () => {
     stub(503)
     const { app, logs } = await build()
     try {
-      expect(logs.filter((line) => line.startsWith("[fonts] HAMUR_W5704 could not download ")).sort()).toEqual([
+      expect(logs.filter((line) => line.startsWith("[fonts] HAMUR_W5720 Could not download ")).sort()).toEqual([
         expect.stringMatching(
-          /^\[fonts\] HAMUR_W5704 could not download https:\/\/fonts\.gstatic\.com\/.+: 503; see \S+\/errors\/HAMUR_W5704$/,
+          /^\[fonts\] HAMUR_W5720 Could not download https:\/\/fonts\.gstatic\.com\/.+: 503; see \S+\/errors\/HAMUR_W5720$/,
         ),
         expect.stringMatching(
-          /^\[fonts\] HAMUR_W5704 could not download https:\/\/fonts\.gstatic\.com\/.+: 503; see \S+\/errors\/HAMUR_W5704$/,
+          /^\[fonts\] HAMUR_W5720 Could not download https:\/\/fonts\.gstatic\.com\/.+: 503; see \S+\/errors\/HAMUR_W5720$/,
         ),
       ])
       expect(await outputText(join(app.root, ".output/public/_hamur"))).toContain("https://fonts.gstatic.com/")
@@ -123,7 +123,7 @@ describe("remote font files", () => {
   test("fonts.throwOnError fails the build on a failed download", async () => {
     stub(503)
     await expect(build({ config: { fonts: { throwOnError: true } } as never })).rejects.toThrow(
-      /\[fonts\] could not download https:\/\/fonts\.gstatic\.com\/.+: 503/,
+      /Could not download https:\/\/fonts\.gstatic\.com\/.+: 503/,
     )
   }, 120_000)
 })

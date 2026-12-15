@@ -35,13 +35,13 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5806: {
     title: "An i18n option has an invalid value",
-    message: "{text}",
+    message: "{subject} {value} is not {expected}",
     cause: "An `i18n` option has a value the module does not accept. The message names the option.",
     fix: "Fix the option as the message says.",
   },
   HAMUR_E5807: {
     title: "A locale message has a syntax error",
-    message: "{text}",
+    message: "Syntax error in the message: {cause}",
     cause: "A locale message has a syntax error. The message is the parser's.",
     fix: "Fix the message.",
   },
@@ -84,7 +84,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5814: {
     title: "The i18n.catalog file does not exist",
-    message: "{text}",
+    message: "i18n.catalog {catalog} does not exist",
     cause: "The file named by `i18n.catalog` does not exist.",
     fix: "Fix the path, or create the file.",
   },
@@ -205,7 +205,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W5834: {
     title: "no_prefix prerenders only the default locale",
-    message: "{text}",
+    message:
+      "i18n: no_prefix prerenders only the default locale ({defaultLocale}); other locales render at request time",
     cause: "The strategy is `no_prefix` and prerender is on, so only the default locale is prerendered.",
     fix: "Use a prefix strategy if you want every locale prerendered.",
   },
@@ -307,5 +308,78 @@ export const DIAGNOSTICS = {
     message: 'i18n: locale "{code}" is not loaded',
     cause: "A translator was asked for a locale whose messages are not in the store.",
     fix: "Load the locale first, or switch to a loaded one.",
+  },
+  HAMUR_E5851: {
+    title: "An i18n option has an invalid value (wrong value)",
+    message: "{subject} must be {expected} (got {shown})",
+    cause: "An `i18n` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5852: {
+    title: "An i18n option has an invalid value (value breaks a rule)",
+    message: "{subject} {value} must be {expected}",
+    cause: "An `i18n` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5853: {
+    title: "An i18n option has an invalid value (missing requirement)",
+    message: "{subject} needs {requirement}",
+    cause: "An `i18n` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5854: {
+    title: "An i18n option has an invalid value (wrong value without the value)",
+    message: "{subject} must be {expected}",
+    cause: "An `i18n` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5855: {
+    title: "An i18n option has an invalid value (i18n.locales: … and … share the domain …)",
+    message: "i18n.locales: {other} and {code} share the domain {domainsOther}",
+    cause: "An `i18n` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5856: {
+    title: "An i18n option has an invalid value (i18n.locales[…] has no domain; set domain on every locale or none)",
+    message: "i18n.locales[{missing}] has no domain; set domain on every locale or none",
+    cause: "An `i18n` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5857: {
+    title:
+      "An i18n option has an invalid value (i18n.strategy cannot be set with locales[].domain; each domain serves one locale without a prefix)",
+    message: "i18n.strategy cannot be set with locales[].domain; each domain serves one locale without a prefix",
+    cause: "An `i18n` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5858: {
+    title: "An i18n option has an invalid value (i18n.locales must list at least one locale)",
+    message: "i18n.locales must list at least one locale",
+    cause: "An `i18n` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5859: {
+    title: "An i18n option has an invalid value (i18n.locales: … is listed twice)",
+    message: "i18n.locales: {code} is listed twice",
+    cause: "An `i18n` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5860: {
+    title: "An i18n option has an invalid value (i18n.fallback[…] lists … itself)",
+    message: "i18n.fallback[{key}] lists {key2} itself",
+    cause: "An `i18n` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5861: {
+    title: "An i18n option has an invalid value (i18n.pages.….…: the default locale always has its page)",
+    message: "i18n.pages.{name}.{defaultLocale}: the default locale always has its page",
+    cause: "An `i18n` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5862: {
+    title: "i18n.baseUrl was removed",
+    message: "i18n.baseUrl was removed: set site.url (HAMUR_SITE_URL at run time)",
+    cause: "The `i18n.baseUrl` option no longer exists; the site URL comes from `site.url`.",
+    fix: "Remove `i18n.baseUrl` and set `site.url`, or `HAMUR_SITE_URL` at run time.",
   },
 } as const satisfies Record<string, DiagnosticRow>

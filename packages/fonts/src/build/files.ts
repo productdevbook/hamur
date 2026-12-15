@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises"
 import { extname, join } from "node:path"
 import { sha256, writeAtomic } from "./cache.ts"
 import type { FontFaceData, FontFormat } from "../types.ts"
+import { DiagnosticError } from "hamur/kit"
+import { downloadFailed, type FontProblem } from "./problems.ts"
 
 export interface FontFiles {
   /** The faces with every remote `src` URL replaced by the absolute path of its downloaded file; a failed download keeps the URL. */
@@ -25,7 +27,7 @@ function extension(url: string, format: FontFormat | undefined): string {
 }
 
 /** Each remote font URL is downloaded once to `<dir>/<family>-<weight>-<style>-<subset>.<ext>`; with `cache`, a file whose `.json` names the same URL and SHA-256 is kept between builds. */
-export function createFontFiles(dir: string, report: (message: string) => void, cache = true): FontFiles {
+export function createFontFiles(dir: string, report: (problem: FontProblem) => void, cache = true): FontFiles {
   const downloads = new Map<string, Promise<string | undefined>>()
   const owners = new Map<string, string>()
 
@@ -44,7 +46,7 @@ export function createFontFiles(dir: string, report: (message: string) => void, 
       if (cache && (await cached(target, url))) return target
       const response = await globalThis.fetch(url)
       if (!response.ok) {
-        report(`[fonts] could not download ${url}: ${response.status}`)
+        report(downloadFailed(url, String(response.status)))
         return undefined
       }
       const bytes = new Uint8Array(await response.arrayBuffer())
@@ -52,8 +54,8 @@ export function createFontFiles(dir: string, report: (message: string) => void, 
       await writeAtomic(`${target}.json`, JSON.stringify({ url, sha256: sha256(bytes) }))
       return target
     } catch (error) {
-      if (error instanceof Error && error.message.startsWith("[fonts] ")) throw error
-      report(`[fonts] could not download ${url}: ${error instanceof Error ? error.message : String(error)}`)
+      if (error instanceof DiagnosticError) throw error
+      report(downloadFailed(url, error instanceof Error ? error.message : String(error)))
       return undefined
     }
   }

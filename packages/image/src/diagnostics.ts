@@ -3,7 +3,7 @@ import type { DiagnosticRow } from "hamur/kit"
 export const DIAGNOSTICS = {
   HAMUR_E6001: {
     title: "An image option has an invalid value",
-    message: "{text}",
+    message: "{subject} must be {expected} (got {shown})",
     cause: "An `image` option has a value the module does not accept. The message names the option.",
     fix: "Fix the option as the message says.",
   },
@@ -21,7 +21,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6004: {
     title: "A prerendered image variant fails to build",
-    message: "{text}",
+    message: "image: {url} (in {where}): {cause}",
     cause: "A prerendered image variant failed to build. The message gives the failure.",
     fix: "Fix the source image or the option the message names.",
   },
@@ -153,5 +153,131 @@ export const DIAGNOSTICS = {
     cause:
       "An `Img` or `Picture` takes its `quality` from an expression the build cannot read, so the quality is not in the `images.qualities` of the Vercel config and Vercel refuses the request.",
     fix: "Write the quality as a number, or give it to a preset, to `image.quality` or to `vercel.config.images.qualities`.",
+  },
+  HAMUR_E6025: {
+    title: "An image option has an invalid value (value not accepted)",
+    message: "{subject} {value} is not {expected}",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6026: {
+    title: "An image option has an invalid value (path that does not exist)",
+    message: "{subject} {value} does not exist",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6027: {
+    title: "An image option has an invalid value (unknown key)",
+    message: "{subject} has no {name} (it takes: {allowed})",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6028: {
+    title: "An image option has an invalid value (image.screens key … must match /^[a-z0-9]+$/i)",
+    message: "image.screens key {name} must match /^[a-z0-9]+$/i",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6029: {
+    title: "An image option has an invalid value (… must list at least one density)",
+    message: "{at} must list at least one density",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6030: {
+    title: "An image option has an invalid value (image.format must list at least one format)",
+    message: "image.format must list at least one format",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6031: {
+    title: "An image option has an invalid value (image.domains[…] … allows every host; name the hosts)",
+    message: "image.domains[{i}] {pattern} allows every host; name the hosts",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6032: {
+    title: 'An image option has an invalid value (image.alias key … must start with "/")',
+    message: 'image.alias key {key} must start with "/"',
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6033: {
+    title: "An image option has an invalid value (value breaks a rule)",
+    message: "{subject} {value} must be {expected}",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6034: {
+    title:
+      "An image option has an invalid value (image.alias[…] … must not hold a query string, a fragment or credentials)",
+    message: "image.alias[{key}] {target} must not hold a query string, a fragment or credentials",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6035: {
+    title:
+      "An image option has an invalid value (….options.… would be sent to every browser; signed URLs are not supported)",
+    message: "{at}.options.{name} would be sent to every browser; signed URLs are not supported",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6036: {
+    title: "An image option has an invalid value (….…)",
+    message: "{at}.sizes is not valid: {cause}",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6037: {
+    title: 'An image option has an invalid value (image.sources.blob.prefix … must start and end with "/")',
+    message: 'image.sources.blob.prefix {prefix} must start and end with "/"',
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6038: {
+    title:
+      'An image option has an invalid value (image.sources.blob.prefix "/" would make every source a blob; name a directory such as "/blob/")',
+    message: 'image.sources.blob.prefix "/" would make every source a blob; name a directory such as "/blob/"',
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6039: {
+    title:
+      "An image option has an invalid value (image.sources.blob.prefix … is below /_hamur/, where Hamur serves its own files)",
+    message: "image.sources.blob.prefix {prefix} is below /_hamur/, where Hamur serves its own files",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6040: {
+    title:
+      'An image option has an invalid value (image.endpoint.path … must start and end with "/" and hold only path segments)',
+    message: 'image.endpoint.path {path} must start and end with "/" and hold only path segments',
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6041: {
+    title:
+      "An image option has an invalid value (image.endpoint.path … is below /_hamur/, where Hamur serves its own files)",
+    message: "image.endpoint.path {path} is below /_hamur/, where Hamur serves its own files",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6042: {
+    title: 'An image option has an invalid value (image.prerender[…] … must start with "/")',
+    message: 'image.prerender[{i}] {path} must start with "/"',
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6043: {
+    title: "An image option has an invalid value (provider is required)",
+    message: "{at}.provider is required: {key} is not a built-in provider",
+    cause: "An `image` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6044: {
+    title: "A prerendered image URL has a query string",
+    message: "image: {url} (in {where}) has a query string, which a file cannot carry; use a provider for this source",
+    cause: "A prerendered image has a query string, which a file cannot carry.",
+    fix: "Use a provider for this source, or drop the query string.",
   },
 } as const satisfies Record<string, DiagnosticRow>

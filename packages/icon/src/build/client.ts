@@ -36,10 +36,10 @@ export function createClientBundle(names: Map<string, string>, collections: Reco
 }
 
 /** The bytes of the module's data, in KB rounded up, so a bundle over the limit never reads as the limit. */
-export function bundleSizeError(payload: IconPayload, sizeLimitKb: number): string | undefined {
+export function bundleSizeError(payload: IconPayload, sizeLimitKb: number): DiagnosticError | undefined {
   const bytes = Buffer.byteLength(JSON.stringify(payload))
   return bytes > sizeLimitKb * 1024
-    ? `icon client bundle is ${Math.ceil(bytes / 1024)} KB, over icon.clientBundle.sizeLimitKb ${sizeLimitKb}`
+    ? new DiagnosticError(HAMUR_E5904, { size: String(Math.ceil(bytes / 1024)), limit: String(sizeLimitKb) })
     : undefined
 }
 
@@ -92,7 +92,7 @@ export function setupClient(
     const built = createClientBundle(names, collections)
     for (const warning of built.warnings) warn(warning)
     const error = bundleSizeError(built.payload, clientBundle.sizeLimitKb)
-    if (error) throw new DiagnosticError(HAMUR_E5904, { text: error })
+    if (error) throw error
     bundle = built.payload
   }
 

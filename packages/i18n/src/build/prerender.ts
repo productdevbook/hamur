@@ -4,12 +4,6 @@ import type { I18nSetup } from "../types.ts"
 import { routeTableOf } from "./routes.ts"
 import { HAMUR_W5834 } from "../diagnostics/HAMUR_W5834.ts"
 
-/** On a static preset the one URL of a page under `no_prefix` is written in the default locale only. */
-export const noPrefixPrerenderWarning = (defaultLocale: string): string =>
-  "[hamur] i18n: no_prefix prerenders only the default locale (" +
-  defaultLocale +
-  "); other locales render at request time"
-
 export const isStaticPreset = (preset: string): boolean =>
   preset === "static" || preset.endsWith("-static") || preset === "github-pages" || preset === "gitlab-pages"
 
@@ -28,9 +22,7 @@ export const setupPrerender: I18nSetup = (options, hamur) => {
     hamur.hooks.hook("prerender:routes", (seeds) => {
       if (seeds.size === 0 || warned) return
       warned = true
-      useLogger("hamur").warn(
-        diagnostic(HAMUR_W5834, { text: noPrefixPrerenderWarning(options.defaultLocale).replace(/^\[hamur\] /, "") }),
-      )
+      useLogger("hamur").warn(diagnostic(HAMUR_W5834, { defaultLocale: options.defaultLocale }))
     })
     return
   }

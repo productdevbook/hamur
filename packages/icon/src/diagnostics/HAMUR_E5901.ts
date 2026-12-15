@@ -1,4 +1,4 @@
 export const HAMUR_E5901 = {
   code: "HAMUR_E5901",
-  message: "{text}",
+  message: "{subject} must be {expected} (got {shown})",
 } as const

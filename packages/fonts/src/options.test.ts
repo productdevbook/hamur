@@ -30,99 +30,119 @@ beforeAll(async () => {
 afterAll(() => rm(dir, { recursive: true, force: true }))
 
 const LOAD_ERRORS: Array<[string, unknown, string]> = [
-  ["enabled", { enabled: "yes" }, 'fonts.enabled must be a boolean (got "yes")'],
-  ["priority not an array", { priority: "google" }, 'fonts.priority must be an array of provider names (got "google")'],
+  ["enabled", { enabled: "yes" }, 'HAMUR_E5701 fonts.enabled must be a boolean (got "yes")'],
+  [
+    "priority not an array",
+    { priority: "google" },
+    'HAMUR_E5701 fonts.priority must be an array of provider names (got "google")',
+  ],
   [
     "providers value true",
     { providers: { google: true } },
-    "fonts.providers.google must be false, a file path or { options } (got true)",
+    "HAMUR_E5701 fonts.providers.google must be false, a file path or { options } (got true)",
   ],
-  ["provider file missing", { providers: { mine: "./x.ts" } }, 'fonts.providers.mine "./x.ts" does not exist'],
+  [
+    "provider file missing",
+    { providers: { mine: "./x.ts" } },
+    'HAMUR_E5709 fonts.providers.mine "./x.ts" does not exist',
+  ],
   [
     "provider file without a default export",
     { providers: { mine: "./none.ts" } },
-    'fonts.providers.mine "./none.ts" must default-export { name, resolveFont } (got undefined)',
+    'HAMUR_E5713 fonts.providers.mine "./none.ts" must default-export { name, resolveFont } (got undefined)',
   ],
   [
     "provider name differs from its key",
     { providers: { mine: "./other.ts" } },
-    'fonts.providers.mine "./other.ts" exports name "other"; the key and the name must match',
+    'HAMUR_E5714 fonts.providers.mine "./other.ts" exports name "other"; the key and the name must match',
   ],
   [
     "adobe without a kit id",
     { providers: { adobe: {} } },
-    "fonts.providers.adobe.options.id is required (the Adobe Fonts kit id)",
+    "HAMUR_E5710 fonts.providers.adobe.options.id is required (the Adobe Fonts kit id)",
   ],
   [
     "defaults.weights",
     { defaults: { weights: [0] } },
-    'fonts.defaults.weights[0] must be a CSS weight, 1 to 1000, or a range such as "100 900" (got 0)',
+    'HAMUR_E5701 fonts.defaults.weights[0] must be a CSS weight, 1 to 1000, or a range such as "100 900" (got 0)',
   ],
   [
     "defaults.styles",
     { defaults: { styles: ["slanted"] } },
-    'fonts.defaults.styles[0] "slanted" is not a style (normal, italic, oblique)',
+    'HAMUR_E5707 fonts.defaults.styles[0] "slanted" is not a style (normal, italic, oblique)',
   ],
-  ["defaults.subsets", { defaults: { subsets: [] } }, "fonts.defaults.subsets must list at least one subset"],
+  [
+    "defaults.subsets",
+    { defaults: { subsets: [] } },
+    "HAMUR_E5711 fonts.defaults.subsets must list at least one subset",
+  ],
   [
     "defaults.display",
     { defaults: { display: "soon" } },
-    'fonts.defaults.display "soon" is not a font-display value (auto, block, swap, fallback, optional)',
+    'HAMUR_E5707 fonts.defaults.display "soon" is not a font-display value (auto, block, swap, fallback, optional)',
   ],
   [
     "defaults.formats",
     { defaults: { formats: ["eot"] } },
-    'fonts.defaults.formats[0] "eot" is not a font format (woff2, woff, ttf, otf)',
+    'HAMUR_E5707 fonts.defaults.formats[0] "eot" is not a font format (woff2, woff, ttf, otf)',
   ],
-  ["family without a name", { families: [{}] }, "fonts.families[0].name must be a non-empty string (got undefined)"],
+  [
+    "family without a name",
+    { families: [{}] },
+    "HAMUR_E5701 fonts.families[0].name must be a non-empty string (got undefined)",
+  ],
   [
     "family listed twice",
     { families: [{ name: "Inter" }, { name: "Inter" }] },
-    'fonts.families[1] "Inter" is listed twice; merge the entries',
+    'HAMUR_E5716 fonts.families[1] "Inter" is listed twice; merge the entries',
   ],
   [
     "family provider",
     { families: [{ name: "A", provider: "x" }] },
-    'fonts.families[0].provider "x" is not "none", a built-in provider or a key of fonts.providers',
+    'HAMUR_E5707 fonts.families[0].provider "x" is not "none", a built-in provider or a key of fonts.providers',
   ],
   [
     "family src missing",
     { families: [{ name: "A", src: "./a.woff2" }] },
-    'fonts.families[0].src "./a.woff2" does not exist',
+    'HAMUR_E5709 fonts.families[0].src "./a.woff2" does not exist',
   ],
   [
     "family src and provider",
     { families: [{ name: "A", src: "#fonts/Brand.woff2", provider: "local" }] },
-    "fonts.families[0] sets src and provider; src means no provider is asked",
+    "HAMUR_E5717 fonts.families[0] sets src and provider; src means no provider is asked",
   ],
-  ["family glyphs", { families: [{ name: "A", glyphs: 5 }] }, "fonts.families[0].glyphs must be a string (got 5)"],
+  [
+    "family glyphs",
+    { families: [{ name: "A", glyphs: 5 }] },
+    "HAMUR_E5701 fonts.families[0].glyphs must be a string (got 5)",
+  ],
   [
     "family weights over src files",
     { families: [{ name: "A", src: "#fonts/Brand.woff2", weights: [400, 700] }] },
-    "fonts.families[0].weights lists 2 weights for 1 src file; list one weight per file",
+    "HAMUR_E5718 fonts.families[0].weights lists 2 weights for 1 src file; list one weight per file",
   ],
   [
     "family unknown key",
     { families: [{ name: "A", colour: 1 }] },
-    "fonts.families[0].colour is not an option; use name, provider, src, weights, styles, subsets, display, formats, preload, unicodeRange, stretch, featureSettings, variationSettings, glyphs, global",
+    "HAMUR_E5708 fonts.families[0].colour is not an option; use name, provider, src, weights, styles, subsets, display, formats, preload, unicodeRange, stretch, featureSettings, variationSettings, glyphs, global",
   ],
   [
     "processCSSVariables",
     { processCSSVariables: "all" },
-    'fonts.processCSSVariables must be true, false or "font-prefixed-only" (got "all")',
+    'HAMUR_E5701 fonts.processCSSVariables must be true, false or "font-prefixed-only" (got "all")',
   ],
   [
     "fallbacks without metrics",
     { fallbacks: { serif: ["Comic Sans MS"] } },
-    'fonts.fallbacks.serif[0] "Comic Sans MS" has no metrics here (Arial, Helvetica, Times New Roman, Georgia, Courier New, Segoe UI, Roboto)',
+    'HAMUR_E5715 fonts.fallbacks.serif[0] "Comic Sans MS" has no metrics here (Arial, Helvetica, Times New Roman, Georgia, Courier New, Segoe UI, Roboto)',
   ],
-  ["cache", { cache: 1 }, "fonts.cache must be a boolean (got 1)"],
-  ["throwOnError", { throwOnError: 1 }, "fonts.throwOnError must be a boolean (got 1)"],
-  ["localSources", { localSources: 1 }, "fonts.localSources must be a boolean (got 1)"],
+  ["cache", { cache: 1 }, "HAMUR_E5701 fonts.cache must be a boolean (got 1)"],
+  ["throwOnError", { throwOnError: 1 }, "HAMUR_E5701 fonts.throwOnError must be a boolean (got 1)"],
+  ["localSources", { localSources: 1 }, "HAMUR_E5701 fonts.localSources must be a boolean (got 1)"],
   [
     "unknown key",
     { speed: 1 },
-    "fonts.speed is not an option; use enabled, priority, providers, defaults, families, processCSSVariables, fallbacks, localSources, cache, throwOnError",
+    "HAMUR_E5708 fonts.speed is not an option; use enabled, priority, providers, defaults, families, processCSSVariables, fallbacks, localSources, cache, throwOnError",
   ],
 ]
 
@@ -133,7 +153,8 @@ describe("load errors", () => {
         () => undefined,
         (thrown: Error) => thrown,
       )
-      expect(error?.message).toBe(diagnostic("HAMUR_E5701", message))
+      const [code, ...text] = message.split(" ")
+      expect(error?.message).toBe(diagnostic({ code: code as `HAMUR_E${string}`, message: text.join(" ") }, {}))
     })
   }
 })

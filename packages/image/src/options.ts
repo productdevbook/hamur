@@ -11,6 +11,25 @@ import type {
 } from "./types.ts"
 import { DiagnosticError } from "hamur/kit"
 import { HAMUR_E6001 } from "./diagnostics/HAMUR_E6001.ts"
+import { HAMUR_E6025 } from "./diagnostics/HAMUR_E6025.ts"
+import { HAMUR_E6026 } from "./diagnostics/HAMUR_E6026.ts"
+import { HAMUR_E6027 } from "./diagnostics/HAMUR_E6027.ts"
+import { HAMUR_E6028 } from "./diagnostics/HAMUR_E6028.ts"
+import { HAMUR_E6029 } from "./diagnostics/HAMUR_E6029.ts"
+import { HAMUR_E6030 } from "./diagnostics/HAMUR_E6030.ts"
+import { HAMUR_E6031 } from "./diagnostics/HAMUR_E6031.ts"
+import { HAMUR_E6032 } from "./diagnostics/HAMUR_E6032.ts"
+import { HAMUR_E6033 } from "./diagnostics/HAMUR_E6033.ts"
+import { HAMUR_E6034 } from "./diagnostics/HAMUR_E6034.ts"
+import { HAMUR_E6035 } from "./diagnostics/HAMUR_E6035.ts"
+import { HAMUR_E6036 } from "./diagnostics/HAMUR_E6036.ts"
+import { HAMUR_E6037 } from "./diagnostics/HAMUR_E6037.ts"
+import { HAMUR_E6038 } from "./diagnostics/HAMUR_E6038.ts"
+import { HAMUR_E6039 } from "./diagnostics/HAMUR_E6039.ts"
+import { HAMUR_E6040 } from "./diagnostics/HAMUR_E6040.ts"
+import { HAMUR_E6041 } from "./diagnostics/HAMUR_E6041.ts"
+import { HAMUR_E6042 } from "./diagnostics/HAMUR_E6042.ts"
+import { HAMUR_E6043 } from "./diagnostics/HAMUR_E6043.ts"
 
 export const BUILT_IN_PROVIDERS: readonly string[] = [
   "hamur",
@@ -99,10 +118,6 @@ export interface ResolveEnvironment {
   exists(path: string): boolean
 }
 
-function fail(message: string): never {
-  throw new DiagnosticError(HAMUR_E6001, { text: message })
-}
-
 function shown(value: unknown): string {
   if (Array.isArray(value)) return "an array"
   if (typeof value === "function") return "a function"
@@ -117,46 +132,87 @@ const isInteger = (value: unknown, max = Number.MAX_SAFE_INTEGER): value is numb
 
 function onlyKeys(at: string, value: Record<string, unknown>, keys: string[]): void {
   for (const key of Object.keys(value))
-    if (!keys.includes(key)) fail(`${at} has no ${JSON.stringify(key)} (it takes: ${keys.join(", ")})`)
+    if (!keys.includes(key))
+      throw new DiagnosticError(HAMUR_E6027, { subject: at, name: JSON.stringify(key), allowed: keys.join(", ") })
 }
 
 function positive(at: string, value: unknown, fallback: number): number {
   if (value === undefined) return fallback
-  if (!isInteger(value)) fail(`${at} must be a positive integer (got ${shown(value)})`)
+  if (!isInteger(value))
+    throw new DiagnosticError(HAMUR_E6001, { subject: at, expected: "a positive integer", shown: shown(value) })
   return value
 }
 
 function checkModifiers(at: string, value: unknown): ImageModifiers {
-  if (!isObject(value)) return fail(`${at} must be an object (got ${shown(value)})`)
+  if (!isObject(value))
+    throw new DiagnosticError(HAMUR_E6001, { subject: at, expected: "an object", shown: shown(value) })
   for (const key of ["width", "height"]) {
     if (value[key] !== undefined && !isInteger(value[key], MAX_WIDTH))
-      fail(`${at}.${key} must be a positive integer up to ${MAX_WIDTH} (got ${shown(value[key])})`)
+      throw new DiagnosticError(HAMUR_E6001, {
+        subject: `${at}.${key}`,
+        expected: `a positive integer up to ${MAX_WIDTH}`,
+        shown: shown(value[key]),
+      })
   }
   if (value.quality !== undefined && !isInteger(value.quality, 100))
-    fail(`${at}.quality must be an integer from 1 to 100 (got ${shown(value.quality)})`)
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: `${at}.quality`,
+      expected: "an integer from 1 to 100",
+      shown: shown(value.quality),
+    })
   if (value.fit !== undefined && !FITS.includes(value.fit as ImageFit))
-    fail(`${at}.fit must be one of ${FITS.join(", ")} (got ${shown(value.fit)})`)
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: `${at}.fit`,
+      expected: `one of ${FITS.join(", ")}`,
+      shown: shown(value.fit),
+    })
   if (value.format !== undefined && !FORMATS.includes(value.format as ImageFormat))
-    fail(`${at}.format must be one of ${FORMATS.join(", ")} (got ${shown(value.format)})`)
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: `${at}.format`,
+      expected: `one of ${FORMATS.join(", ")}`,
+      shown: shown(value.format),
+    })
   if (value.rotate !== undefined && ![90, 180, 270].includes(value.rotate as number))
-    fail(`${at}.rotate must be 90, 180 or 270 (got ${shown(value.rotate)})`)
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: `${at}.rotate`,
+      expected: "90, 180 or 270",
+      shown: shown(value.rotate),
+    })
   for (const key of ["flip", "flop"])
     if (value[key] !== undefined && typeof value[key] !== "boolean")
-      fail(`${at}.${key} must be true or false (got ${shown(value[key])})`)
+      throw new DiagnosticError(HAMUR_E6001, {
+        subject: `${at}.${key}`,
+        expected: "true or false",
+        shown: shown(value[key]),
+      })
   if (value.background !== undefined && !(typeof value.background === "string" && HEX_COLOR.test(value.background)))
-    fail(`${at}.background must be a hex colour such as "#ffffff" (got ${shown(value.background)})`)
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: `${at}.background`,
+      expected: 'a hex colour such as "#ffffff"',
+      shown: shown(value.background),
+    })
   if (value.blur !== undefined && !(typeof value.blur === "number" && Number.isFinite(value.blur) && value.blur > 0))
-    fail(`${at}.blur must be a positive number (got ${shown(value.blur)})`)
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: `${at}.blur`,
+      expected: "a positive number",
+      shown: shown(value.blur),
+    })
   return value as ImageModifiers
 }
 
 function resolveScreens(input: unknown): Record<string, number> {
   if (input === undefined) return { ...DEFAULT_SCREENS }
-  if (!isObject(input)) return fail(`image.screens must be an object (got ${shown(input)})`)
+  if (!isObject(input))
+    throw new DiagnosticError(HAMUR_E6001, { subject: "image.screens", expected: "an object", shown: shown(input) })
   const screens: Record<string, number> = { ...DEFAULT_SCREENS }
   for (const [name, value] of Object.entries(input)) {
-    if (!SCREEN_NAME.test(name)) fail(`image.screens key ${JSON.stringify(name)} must match /^[a-z0-9]+$/i`)
-    if (!isInteger(value)) fail(`image.screens.${name} must be a positive integer (got ${shown(value)})`)
+    if (!SCREEN_NAME.test(name)) throw new DiagnosticError(HAMUR_E6028, { name: JSON.stringify(name) })
+    if (!isInteger(value))
+      throw new DiagnosticError(HAMUR_E6001, {
+        subject: `image.screens.${name}`,
+        expected: "a positive integer",
+        shown: shown(value),
+      })
     screens[name] = value
   }
   return screens
@@ -164,11 +220,16 @@ function resolveScreens(input: unknown): Record<string, number> {
 
 function resolveDensities(input: unknown, at = "image.densities"): number[] {
   if (input === undefined) return [...DEFAULT_DENSITIES]
-  if (!Array.isArray(input)) return fail(`${at} must be an array of numbers from 1 to 4 (got ${shown(input)})`)
-  if (!input.length) fail(`${at} must list at least one density`)
+  if (!Array.isArray(input))
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: at,
+      expected: "an array of numbers from 1 to 4",
+      shown: shown(input),
+    })
+  if (!input.length) throw new DiagnosticError(HAMUR_E6029, { at })
   for (const density of input)
     if (typeof density !== "number" || !(density >= 1 && density <= 4))
-      fail(`${at} must be numbers from 1 to 4 (got ${shown(density)})`)
+      throw new DiagnosticError(HAMUR_E6001, { subject: at, expected: "numbers from 1 to 4", shown: shown(density) })
   return [...new Set(input as number[])].sort((a, b) => a - b)
 }
 
@@ -180,50 +241,80 @@ function resolveWidths(input: unknown, screens: Record<string, number>, densitie
     return [...widths].sort((a, b) => a - b)
   }
   if (!Array.isArray(input) || !input.length)
-    return fail(`image.widths must be positive integers up to ${MAX_WIDTH} (got ${shown(input)})`)
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: "image.widths",
+      expected: `positive integers up to ${MAX_WIDTH}`,
+      shown: shown(input),
+    })
   for (const width of input)
     if (!isInteger(width, MAX_WIDTH))
-      fail(`image.widths must be positive integers up to ${MAX_WIDTH} (got ${shown(width)})`)
+      throw new DiagnosticError(HAMUR_E6001, {
+        subject: "image.widths",
+        expected: `positive integers up to ${MAX_WIDTH}`,
+        shown: shown(width),
+      })
   return [...new Set(input as number[])].sort((a, b) => a - b)
 }
 
 function resolveFormat(input: unknown): ImageFormat[] {
   if (input === undefined) return ["webp"]
-  if (!Array.isArray(input)) return fail(`image.format must be an array of output formats (got ${shown(input)})`)
-  if (!input.length) fail("image.format must list at least one format")
+  if (!Array.isArray(input))
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: "image.format",
+      expected: "an array of output formats",
+      shown: shown(input),
+    })
+  if (!input.length) throw new DiagnosticError(HAMUR_E6030, {})
   input.forEach((format, i) => {
     if (!FORMATS.includes(format))
-      fail(`image.format[${i}] ${shown(format)} is not an output format (${FORMATS.join(", ")})`)
+      throw new DiagnosticError(HAMUR_E6025, {
+        subject: `image.format[${i}]`,
+        value: shown(format),
+        expected: `an output format (${FORMATS.join(", ")})`,
+      })
   })
   return [...input] as ImageFormat[]
 }
 
 function resolveDomains(input: unknown): string[] {
   if (input === undefined) return []
-  if (!Array.isArray(input)) return fail(`image.domains must be an array of host or URL patterns (got ${shown(input)})`)
+  if (!Array.isArray(input))
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: "image.domains",
+      expected: "an array of host or URL patterns",
+      shown: shown(input),
+    })
   input.forEach((pattern, i) => {
     const kind = typeof pattern === "string" ? checkDomain(pattern) : "invalid"
-    if (kind === "invalid") fail(`image.domains[${i}] ${shown(pattern)} is not a host or URL pattern`)
-    if (kind === "every") fail(`image.domains[${i}] ${shown(pattern)} allows every host; name the hosts`)
+    if (kind === "invalid")
+      throw new DiagnosticError(HAMUR_E6025, {
+        subject: `image.domains[${i}]`,
+        value: shown(pattern),
+        expected: "a host or URL pattern",
+      })
+    if (kind === "every") throw new DiagnosticError(HAMUR_E6031, { i, pattern: shown(pattern) })
   })
   return [...input] as string[]
 }
 
 function resolveAlias(input: unknown): Record<string, string> {
   if (input === undefined) return {}
-  if (!isObject(input)) return fail(`image.alias must be an object (got ${shown(input)})`)
+  if (!isObject(input))
+    throw new DiagnosticError(HAMUR_E6001, { subject: "image.alias", expected: "an object", shown: shown(input) })
   for (const [key, target] of Object.entries(input)) {
-    if (!key.startsWith("/")) fail(`image.alias key ${JSON.stringify(key)} must start with "/"`)
+    if (!key.startsWith("/")) throw new DiagnosticError(HAMUR_E6032, { key: JSON.stringify(key) })
     let url: URL | undefined
     try {
       url = typeof target === "string" ? new URL(target) : undefined
     } catch {}
     if (url === undefined || (url.protocol !== "http:" && url.protocol !== "https:"))
-      fail(`image.alias[${JSON.stringify(key)}] ${shown(target)} must be an http or https URL`)
+      throw new DiagnosticError(HAMUR_E6033, {
+        subject: `image.alias[${JSON.stringify(key)}]`,
+        value: shown(target),
+        expected: "an http or https URL",
+      })
     if (url.search !== "" || url.hash !== "" || url.username !== "" || url.password !== "") {
-      fail(
-        `image.alias[${JSON.stringify(key)}] ${shown(target)} must not hold a query string, a fragment or credentials`,
-      )
+      throw new DiagnosticError(HAMUR_E6034, { key: JSON.stringify(key), target: shown(target) })
     }
   }
   return { ...input } as Record<string, string>
@@ -231,34 +322,40 @@ function resolveAlias(input: unknown): Record<string, string> {
 
 function resolveProviders(input: unknown, env: ResolveEnvironment): Record<string, ResolvedProvider> {
   if (input === undefined) return {}
-  if (!isObject(input)) return fail(`image.providers must be an object (got ${shown(input)})`)
+  if (!isObject(input))
+    throw new DiagnosticError(HAMUR_E6001, { subject: "image.providers", expected: "an object", shown: shown(input) })
   const providers: Record<string, ResolvedProvider> = {}
   for (const [key, entry] of Object.entries(input)) {
     const at = `image.providers.${key}`
-    if (!isObject(entry)) return fail(`${at} must be an object (got ${shown(entry)})`)
+    if (!isObject(entry))
+      throw new DiagnosticError(HAMUR_E6001, { subject: at, expected: "an object", shown: shown(entry) })
     onlyKeys(at, entry, ["provider", "options", "modifiers"])
     const modifiers = entry.modifiers === undefined ? undefined : checkModifiers(`${at}.modifiers`, entry.modifiers)
     const own = modifiers === undefined ? {} : { modifiers }
     const options = entry.options ?? {}
-    if (!isObject(options)) return fail(`${at}.options must be an object (got ${shown(options)})`)
+    if (!isObject(options))
+      throw new DiagnosticError(HAMUR_E6001, { subject: `${at}.options`, expected: "an object", shown: shown(options) })
     for (const name of SECRET_OPTIONS) {
-      if (Object.hasOwn(options, name))
-        fail(`${at}.options.${name} would be sent to every browser; signed URLs are not supported`)
+      if (Object.hasOwn(options, name)) throw new DiagnosticError(HAMUR_E6035, { at, name })
     }
     const named = entry.provider
-    if (named !== undefined && typeof named !== "string") fail(`${at}.provider must be a string (got ${shown(named)})`)
+    if (named !== undefined && typeof named !== "string")
+      throw new DiagnosticError(HAMUR_E6001, { subject: `${at}.provider`, expected: "a string", shown: shown(named) })
     const provider = (named ?? key) as string
     if (named !== undefined && /^\.{0,2}\/|\.[cm]?[jt]s$/.test(named)) {
-      if (!env.exists(resolve(env.rootDir, named))) fail(`${at}.provider ${shown(named)} does not exist`)
+      if (!env.exists(resolve(env.rootDir, named)))
+        throw new DiagnosticError(HAMUR_E6026, { subject: `${at}.provider`, value: shown(named) })
       providers[key] = { file: named, options, ...own }
     } else if (BUILT_IN_PROVIDERS.includes(provider)) {
       providers[key] = { builtIn: provider, options, ...own }
     } else {
-      fail(
-        named === undefined
-          ? `${at}.provider is required: ${JSON.stringify(key)} is not a built-in provider`
-          : `${at}.provider ${shown(named)} is not a built-in provider or a file path`,
-      )
+      throw named === undefined
+        ? new DiagnosticError(HAMUR_E6043, { at, key: JSON.stringify(key) })
+        : new DiagnosticError(HAMUR_E6025, {
+            subject: `${at}.provider`,
+            value: shown(named),
+            expected: "a built-in provider or a file path",
+          })
     }
   }
   return providers
@@ -270,28 +367,38 @@ function resolvePresets(
   screens: Record<string, number>,
 ): Record<string, ImagePreset> {
   if (input === undefined) return {}
-  if (!isObject(input)) return fail(`image.presets must be an object (got ${shown(input)})`)
+  if (!isObject(input))
+    throw new DiagnosticError(HAMUR_E6001, { subject: "image.presets", expected: "an object", shown: shown(input) })
   const presets: Record<string, ImagePreset> = {}
   for (const [name, entry] of Object.entries(input)) {
     const at = `image.presets.${name}`
-    if (!isObject(entry)) return fail(`${at} must be an object (got ${shown(entry)})`)
+    if (!isObject(entry))
+      throw new DiagnosticError(HAMUR_E6001, { subject: at, expected: "an object", shown: shown(entry) })
     onlyKeys(at, entry, ["provider", "modifiers", "sizes", "densities"])
     const provider = entry.provider
     if (
       provider !== undefined &&
       !(typeof provider === "string" && (BUILT_IN_PROVIDERS.includes(provider) || Object.hasOwn(providers, provider)))
     ) {
-      fail(`${at}.provider ${shown(provider)} is not "hamur", "none", a built-in provider or a key of image.providers`)
+      throw new DiagnosticError(HAMUR_E6025, {
+        subject: `${at}.provider`,
+        value: shown(provider),
+        expected: '"hamur", "none", a built-in provider or a key of image.providers',
+      })
     }
     const modifiers = checkModifiers(`${at}.modifiers`, entry.modifiers ?? {})
     const sizes = entry.sizes
     if (sizes !== undefined) {
       if (typeof sizes !== "string" && !isObject(sizes))
-        fail(`${at}.sizes must be a string or an object (got ${shown(sizes)})`)
+        throw new DiagnosticError(HAMUR_E6001, {
+          subject: `${at}.sizes`,
+          expected: "a string or an object",
+          shown: shown(sizes),
+        })
       try {
         planSizes(sizes as SizesInput, screens)
       } catch (error) {
-        fail(`${at}.${(error as DiagnosticError).text.replace(/^image: /, "")}`)
+        throw new DiagnosticError(HAMUR_E6036, { at, cause: (error as DiagnosticError).text.replace(/^image: /, "") })
       }
     }
     presets[name] = {
@@ -306,41 +413,47 @@ function resolvePresets(
 
 function resolveSources(input: unknown): ResolvedImageOptions["sources"] {
   if (input === undefined) return {}
-  if (!isObject(input)) return fail(`image.sources must be an object (got ${shown(input)})`)
+  if (!isObject(input))
+    throw new DiagnosticError(HAMUR_E6001, { subject: "image.sources", expected: "an object", shown: shown(input) })
   onlyKeys("image.sources", input, ["blob"])
   if (input.blob === undefined) return {}
   const blob = input.blob
-  if (!isObject(blob)) return fail(`image.sources.blob must be an object (got ${shown(blob)})`)
+  if (!isObject(blob))
+    throw new DiagnosticError(HAMUR_E6001, { subject: "image.sources.blob", expected: "an object", shown: shown(blob) })
   onlyKeys("image.sources.blob", blob, ["prefix"])
   const prefix = blob.prefix
   if (!(typeof prefix === "string" && prefix.startsWith("/") && prefix.endsWith("/"))) {
-    fail(`image.sources.blob.prefix ${shown(prefix)} must start and end with "/"`)
+    throw new DiagnosticError(HAMUR_E6037, { prefix: shown(prefix) })
   }
-  if (prefix === "/")
-    fail('image.sources.blob.prefix "/" would make every source a blob; name a directory such as "/blob/"')
-  if (prefix.startsWith("/_hamur/"))
-    fail(`image.sources.blob.prefix ${shown(prefix)} is below /_hamur/, where Hamur serves its own files`)
+  if (prefix === "/") throw new DiagnosticError(HAMUR_E6038, {})
+  if (prefix.startsWith("/_hamur/")) throw new DiagnosticError(HAMUR_E6039, { prefix: shown(prefix) })
   return { blob: { prefix } }
 }
 
 function resolveEndpoint(input: unknown): ResolvedImageOptions["endpoint"] {
   if (input === undefined) return { path: DEFAULT_ENDPOINT_PATH, maxAge: DEFAULT_MAX_AGE }
-  if (!isObject(input)) return fail(`image.endpoint must be an object (got ${shown(input)})`)
+  if (!isObject(input))
+    throw new DiagnosticError(HAMUR_E6001, { subject: "image.endpoint", expected: "an object", shown: shown(input) })
   onlyKeys("image.endpoint", input, ["path", "maxAge"])
   const path = input.path ?? DEFAULT_ENDPOINT_PATH
   if (!(typeof path === "string" && /^\/(?:[A-Za-z0-9._~-]+\/)+$/.test(path)))
-    fail(`image.endpoint.path ${shown(path)} must start and end with "/" and hold only path segments`)
+    throw new DiagnosticError(HAMUR_E6040, { path: shown(path) })
   if (path !== DEFAULT_ENDPOINT_PATH && path.startsWith("/_hamur/"))
-    fail(`image.endpoint.path ${shown(path)} is below /_hamur/, where Hamur serves its own files`)
+    throw new DiagnosticError(HAMUR_E6041, { path: shown(path) })
   const maxAge = input.maxAge ?? DEFAULT_MAX_AGE
   if (!(typeof maxAge === "number" && Number.isInteger(maxAge) && maxAge >= 0))
-    fail(`image.endpoint.maxAge must be a whole number of seconds (got ${shown(maxAge)})`)
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: "image.endpoint.maxAge",
+      expected: "a whole number of seconds",
+      shown: shown(maxAge),
+    })
   return { path: path as string, maxAge: maxAge as number }
 }
 
 /** The `image` key checked, with the defaults; every load error names the key. */
 export function resolveOptions(input: unknown, env: ResolveEnvironment): ResolvedImageOptions {
-  if (input !== undefined && !isObject(input)) fail(`image must be an object (got ${shown(input)})`)
+  if (input !== undefined && !isObject(input))
+    throw new DiagnosticError(HAMUR_E6001, { subject: "image", expected: "an object", shown: shown(input) })
   const image = input ?? {}
   onlyKeys("image", image, TOP_KEYS)
   const providers = resolveProviders(image.providers, env)
@@ -349,9 +462,11 @@ export function resolveOptions(input: unknown, env: ResolveEnvironment): Resolve
     typeof provider === "string" &&
     (provider === "auto" || BUILT_IN_PROVIDERS.includes(provider) || Object.hasOwn(providers, provider))
   )) {
-    fail(
-      `image.provider ${shown(provider)} is not "auto", "hamur", "none", a built-in provider or a key of image.providers`,
-    )
+    throw new DiagnosticError(HAMUR_E6025, {
+      subject: "image.provider",
+      value: shown(provider),
+      expected: '"auto", "hamur", "none", a built-in provider or a key of image.providers',
+    })
   }
   const screens = resolveScreens(image.screens)
   const presets = resolvePresets(image.presets, providers, screens)
@@ -359,23 +474,32 @@ export function resolveOptions(input: unknown, env: ResolveEnvironment): Resolve
   const widths = resolveWidths(image.widths, screens, densities)
   const format = resolveFormat(image.format)
   if (image.quality !== undefined && !isInteger(image.quality, 100))
-    fail(`image.quality must be an integer from 1 to 100 (got ${shown(image.quality)})`)
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: "image.quality",
+      expected: "an integer from 1 to 100",
+      shown: shown(image.quality),
+    })
   const domains = resolveDomains(image.domains)
   const alias = resolveAlias(image.alias)
   let dirs = env.publicDirs
   const dir = image.dir
   if (dir !== undefined) {
     if (typeof dir !== "string" || !env.exists(resolve(env.rootDir, dir)))
-      fail(`image.dir ${shown(dir)} does not exist`)
+      throw new DiagnosticError(HAMUR_E6026, { subject: "image.dir", value: shown(dir) })
     dirs = [resolve(env.rootDir, dir)]
   }
   const maxPixels = positive("image.maxPixels", image.maxPixels, DEFAULT_MAX_PIXELS)
   const maxBytes = positive("image.maxBytes", image.maxBytes, DEFAULT_MAX_BYTES)
   const prerender = image.prerender ?? []
-  if (!Array.isArray(prerender)) fail(`image.prerender must be an array of paths (got ${shown(prerender)})`)
+  if (!Array.isArray(prerender))
+    throw new DiagnosticError(HAMUR_E6001, {
+      subject: "image.prerender",
+      expected: "an array of paths",
+      shown: shown(prerender),
+    })
   ;(prerender as unknown[]).forEach((path, i) => {
     if (!(typeof path === "string" && path.startsWith("/")))
-      fail(`image.prerender[${i}] ${shown(path)} must start with "/"`)
+      throw new DiagnosticError(HAMUR_E6042, { i, path: shown(path) })
   })
   const sources = resolveSources(image.sources)
   const endpoint = resolveEndpoint(image.endpoint)

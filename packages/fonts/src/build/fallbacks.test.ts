@@ -104,7 +104,10 @@ describe("the file a family's metrics come from", () => {
       "/broken.woff2": new Uint8Array(16),
       "/good.ttf": sfnt(fontTables(FONT)),
     }
-    const scope = { read: async (url: string) => files[url], report: (message: string) => void reported.push(message) }
+    const scope = {
+      read: async (url: string) => files[url],
+      report: (problem: { error: { text: string } }) => void reported.push(problem.error.text),
+    }
     expect(
       await familyMetrics(
         "Foo",
@@ -112,7 +115,7 @@ describe("the file a family's metrics come from", () => {
         scope,
       ),
     ).toBeUndefined()
-    expect(reported).toEqual(['[fonts] no fallback metrics for "Foo": its file has no readable cmap'])
+    expect(reported).toEqual(["No fallback metrics for font Foo: its file has no readable cmap"])
     expect(
       (
         await familyMetrics(

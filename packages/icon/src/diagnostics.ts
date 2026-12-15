@@ -3,7 +3,7 @@ import type { DiagnosticRow } from "hamur/kit"
 export const DIAGNOSTICS = {
   HAMUR_E5901: {
     title: "An icon option has an invalid value",
-    message: "{text}",
+    message: "{subject} must be {expected} (got {shown})",
     cause: "An `icon` option has a value the module does not accept. The message names the option.",
     fix: "Fix the option as the message says.",
   },
@@ -23,7 +23,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5904: {
     title: "The client icon bundle is over its size limit",
-    message: "{text}",
+    message: "The icon client bundle is {size} KB, over icon.clientBundle.sizeLimitKb {limit}",
     cause: "The icons bundled into the client are over the size limit.",
     fix: "Bundle fewer icons, or raise the limit. The message says by how much.",
   },
@@ -57,5 +57,47 @@ export const DIAGNOSTICS = {
       'loadIconCollections: collection "{prefix}" is not installed; looked for {looked} from {rootDir} up. Add @iconify-json/{prefix} to the app\'s devDependencies',
     cause: "A test loads an icon collection that is not installed in `node_modules`.",
     fix: "Install `@iconify-json/<prefix>` as a dev dependency.",
+  },
+  HAMUR_E5910: {
+    title: "An icon option has an invalid value (value not accepted)",
+    message: "{subject} {value} is not {expected}",
+    cause: "An `icon` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5911: {
+    title: "An icon option has an invalid value (unknown option)",
+    message: "{subject} is not an option; use {allowed}",
+    cause: "An `icon` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5912: {
+    title: "An icon option has an invalid value (….prefix … must match …)",
+    message: "{at}.prefix {prefix} must match {NAME_PATTERN}",
+    cause: "An `icon` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5913: {
+    title: "An icon option has an invalid value (path that does not exist)",
+    message: "{subject} {value} does not exist",
+    cause: "An `icon` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5914: {
+    title: "An icon option has an invalid value (….prefix … is already an installed collection)",
+    message: "{at}.prefix {prefix} is already an installed collection",
+    cause: "An `icon` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5915: {
+    title: "An icon option has an invalid value (….prefix … is used twice)",
+    message: "{at}.prefix {prefix} is used twice",
+    cause: "An `icon` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5916: {
+    title: "An icon option has an invalid value (icon.cssSelectorPrefix … must match …)",
+    message: "icon.cssSelectorPrefix {cssSelectorPrefix} must match {SELECTOR_PREFIX}",
+    cause: "An `icon` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
   },
 } as const satisfies Record<string, DiagnosticRow>

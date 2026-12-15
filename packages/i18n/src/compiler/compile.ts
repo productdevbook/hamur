@@ -76,7 +76,7 @@ export function compileCatalog(
       nodes = parseMessage(source)
     } catch (error) {
       if (error instanceof MessageSyntaxError)
-        throw new DiagnosticError(HAMUR_E5807, { text: error.message }, { at: where(key) })
+        throw new DiagnosticError(HAMUR_E5807, { cause: error.message }, { at: where(key) })
       throw error
     }
     const kinds: Record<string, ArgKind> = {}
