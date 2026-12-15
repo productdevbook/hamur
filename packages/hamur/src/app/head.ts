@@ -16,7 +16,7 @@ import {
   jsonForScript,
 } from "../shared/escape.ts"
 import { checkStandalone, functionSource } from "../shared/prehydrate.ts"
-import { HEAD_MARK, PAGE_SCRIPT } from "../shared/page-script.ts"
+import { PAGE_SCRIPT } from "../shared/page-script.ts"
 import type { PageScriptTag } from "./page-scripts.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
@@ -72,7 +72,7 @@ export interface HeadInput {
   hydrationSafe?: string[]
 }
 
-export { HEAD_MARK }
+export const HEAD_MARK = "data-hamur-head"
 const HEAD_ATTRS_MARK = "data-hamur-head-attrs"
 
 export interface HeadTag {
@@ -364,6 +364,8 @@ function resolveTags(entries: HeadInput[], server?: readonly boolean[]): HeadTag
         typeof innerHTML === "function"
           ? { tag: "script", attrs, innerHTML: "", prehydrate: innerHTML, position, priority }
           : { tag: "script", attrs, innerHTML: innerHTML ?? "", position, priority }
+      // A module runs after the HTML was parsed wherever its tag is, and a swap reads page scripts from `<head>` only.
+      if (isPageScript(tag)) tag.position = undefined
       add("script", key, scriptKey(attrs), tag)
     }
     for (const thing of entry.jsonLd === undefined ? [] : Array.isArray(entry.jsonLd) ? entry.jsonLd : [entry.jsonLd]) {
@@ -842,8 +844,7 @@ export function createHead({
     const all = clientInputs()
     const named = (script: Readonly<Record<string, unknown>>) => script[PAGE_SCRIPT] === ""
     if (!all.some((input) => input.script?.some(named))) return []
-    const { before, after, bodyOpen, bodyClose } = orderForDocument(resolved(all).filter(isPageScript))
-    return [...before, ...after, ...bodyOpen, ...bodyClose].map(({ attrs }) => ({
+    return orderForDocument(resolved(all).filter(isPageScript)).after.map(({ attrs }) => ({
       src: String(attrs.src),
       ...(absent(attrs.integrity) ? {} : { integrity: String(attrs.integrity) }),
       ...(absent(attrs.crossorigin) ? {} : { crossorigin: String(attrs.crossorigin) }),

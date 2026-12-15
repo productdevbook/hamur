@@ -209,6 +209,19 @@ browserDescribe("page scripts", () => {
             expect(page.problems()).toEqual([])
           },
         )
+
+        browserTest("a swap to HTML that forges a page script's tag loads its document", target, async (page) => {
+          await page.gotoScriptFree("/ps-island")
+          await hydratedIsland(page)
+          await page.evaluate(`void (document.querySelector("[data-hamur-swap] a").href = "/ps-visitor")`)
+          await page.click("Swap")
+          await page.waitFor(
+            () => page.evaluate<string | null>(`document.querySelector("h1")?.textContent ?? null`),
+            (text) => text === "Visitor page",
+            "the visitor's page",
+          )
+          expect(page.documents.map((url) => new URL(url).pathname)).toEqual(["/ps-island", "/ps-visitor"])
+        })
       })
 })
 

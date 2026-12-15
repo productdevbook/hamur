@@ -249,8 +249,8 @@ export interface NavigatorOptions {
   loadErrorPage?: () => Promise<unknown>
   /** Called when a page is on screen: `page` is its path and query, `undefined` for an error page or a route boundary. The page scripts start in it. */
   pageShown?: (page?: string) => void
-  /** Called with `true` as another page, or a pending component in its place, is painted, before its `pageShown`, and with `false` when the page shown is painted again. */
-  pageLeaving?: (leaving: boolean) => void
+  /** Called with `true` as another page, or a pending component in its place, is painted, before its `pageShown`, and with `false` when the page on screen is painted again. `page`: the path and query of that other page. */
+  pageLeaving?: (leaving: boolean, page?: string) => void
 }
 
 /** Config `app.data`. */

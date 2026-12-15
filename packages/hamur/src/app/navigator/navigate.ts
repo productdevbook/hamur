@@ -1207,7 +1207,11 @@ export function createNavigate(context: NavigateState) {
           if (!showErrorPage(error, url)) fullLoad()
           return false
         }
-        if (superseded()) return false
+        if (superseded()) {
+          // The newer navigation painted nothing yet, and may be cancelled: this page is the one on screen.
+          if (state.renders === mine && !state.destroyed) pageShown(`${url.pathname}${url.search}`)
+          return false
+        }
       }
       record.renderMs = now() - renderStart
       const targets = watchLevel ? collectTargets(id, watchLevel, before, paint) : undefined

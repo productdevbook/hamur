@@ -3,7 +3,6 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 
 import { pathToFileURL } from "node:url"
 import { shownPath } from "../config/errors.ts"
 import { HAMUR_E3078 } from "../shared/diagnostics/client/HAMUR_E3078.ts"
-import { fill } from "../shared/diagnostics/row.ts"
 import type { PageScript } from "../app/head.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { buildLogger } from "../log/index.ts"
@@ -67,10 +66,8 @@ const extensionOf = (file: string): string => extname(file).slice(1).toLowerCase
 
 /** The message for a default export that is not a function, with `{type}` left for the browser to fill in. */
 const notFunction = (shown: string, dev: boolean): string => {
-  const values = { file: shown, type: "{type}" }
-  return dev
-    ? diagnostic(HAMUR_E3078, values)
-    : `${HAMUR_E3078.code} ${fill(HAMUR_E3078.code, HAMUR_E3078.message, values)}`
+  const { code, text, message } = new DiagnosticError(HAMUR_E3078, { file: shown, type: "{type}" })
+  return dev ? message : `${code} ${text}`
 }
 
 /** `start` and `stop` run the page script's default export and its cleanup; it starts by itself where a `script` element loaded it. */

@@ -133,7 +133,10 @@ export function createBoundary(context: BoundaryContext) {
         if (!superseded()) boundaryFailed(paintError, url)
         return
       }
-      if (superseded()) return
+      if (superseded()) {
+        if (state.renders === mine && !state.destroyed) pageShown()
+        return
+      }
     }
     if (headChanged) (app.head as Partial<Head> | undefined)?.apply?.()
     settleStyles(id, css)

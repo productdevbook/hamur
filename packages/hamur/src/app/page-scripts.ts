@@ -1,4 +1,3 @@
-import type { payloadId } from "../shared/app-id.ts"
 import type { cspNonce } from "../shared/csp.ts"
 import type { trustedAttribute } from "./trusted.ts"
 
@@ -6,9 +5,6 @@ import type { trustedAttribute } from "./trusted.ts"
 export interface PageScriptHost {
   /** `PAGE_SCRIPT`. */
   attribute: string
-  /** `HEAD_MARK`. */
-  headMark: string
-  payloadId: typeof payloadId
   cspNonce: typeof cspNonce
   trustedAttribute: typeof trustedAttribute
 }
@@ -45,19 +41,11 @@ interface ShownPage {
   busy: boolean
 }
 
-/**
- * The page script elements of `doc` that only the server or Hamur wrote: those in `head`, the head's tags at the start of
- * `body` and those after the payload at its end. Markup a visitor wrote may hold the same attribute, and it must not get the
- * page's nonce.
- */
+/** The page script elements of `doc`: those in `<head>`, where the head writes them all. Markup in `<body>` may hold the same attribute, and it must not get the page's nonce. */
 export function pageScriptElements(doc: Document, host: PageScriptHost, tag: "script" | "link" = "script"): Element[] {
-  const body = [...doc.body.children]
-  const markup = body.findIndex((element) => element.getAttribute(host.headMark) === null)
-  const payload = body.map((element) => element.id).lastIndexOf(host.payloadId())
-  return [
-    ...doc.head.children,
-    ...body.filter((_, at) => markup === -1 || at < markup || (payload !== -1 && at > payload)),
-  ].filter((element) => element.localName === tag && element.getAttribute(host.attribute) === "")
+  return [...doc.head.children].filter(
+    (element) => element.localName === tag && element.getAttribute(host.attribute) === "",
+  )
 }
 
 /** What the `script` or the `link` of a page script says, with its URL resolved. */

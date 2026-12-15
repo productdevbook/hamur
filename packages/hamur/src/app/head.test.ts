@@ -2014,19 +2014,18 @@ describe("page scripts", () => {
   } as const
   const scripts = (element: FakeElement) => element.children.map((child) => child.getAttribute("src"))
 
-  test("render writes one tag for each src, in its position and priority, and lists the digest of its own integrity", () => {
+  test("render writes one tag for each src in <head> whatever its tagPosition, by its priority, and lists the digest of its own integrity", () => {
     const head = createHead({ nonce: "Tg==" })
     for (let i = 0; i < 10; i++) head.push({ script: [copy] })
-    head.push({ script: [{ ...toggle, tagPosition: "bodyClose" }] })
+    head.push({ script: [{ ...toggle, tagPosition: "bodyOpen" }] })
     head.push({ script: [{ type: "module", src: "/_hamur/first.js", "data-hamur-script": "", tagPriority: "high" }] })
     const out = head.render()
     expect(out.head).toEqual([
       '<script type="module" src="/_hamur/first.js" data-hamur-script="" nonce="Tg==" data-hamur-head></script>',
       '<script type="module" src="/_hamur/copy.js" data-hamur-script="" nonce="Tg==" data-hamur-head></script>',
-    ])
-    expect(out.bodyClose).toEqual([
       '<script type="module" src="/_hamur/toggle.js" data-hamur-script="" integrity="sha384-dA==" crossorigin="anonymous" nonce="Tg==" data-hamur-head></script>',
     ])
+    expect([out.bodyOpen, out.bodyClose]).toEqual([[], []])
     expect(scriptDigestsOf(out)).toEqual(["'sha384-dA=='"])
   })
 
@@ -2038,8 +2037,6 @@ describe("page scripts", () => {
     expect(out.head).toEqual([
       '<script src="/own.js" nonce="Tg==" data-hamur-head></script>',
       '<link rel="modulepreload" href="/_hamur/copy.js" data-hamur-script="" nonce="Tg==" data-hamur-head="s">',
-    ])
-    expect(out.bodyClose).toEqual([
       '<link rel="modulepreload" href="/_hamur/toggle.js" data-hamur-script="" integrity="sha384-dA==" crossorigin="anonymous" nonce="Tg==" data-hamur-head="s">',
     ])
     expect(scriptDigestsOf(out)).toEqual(["'sha384-dA=='"])

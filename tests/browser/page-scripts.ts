@@ -129,12 +129,26 @@ export default function Page() {
 `,
 }
 
+/** A server route whose answer is a visitor's markup, which starts with a page script's tag; the parser puts it in `<head>`. */
+const VISITOR = `import { defineHandler } from "hamur/server";
+
+export const visitor = defineHandler({
+  route: "/ps-visitor",
+  handler: () =>
+    new Response(
+      '<script type="module" src="data:text/javascript,document.documentElement.dataset.visitor=1" data-hamur-script="" data-hamur-head></script><h1>Visitor page</h1>',
+      { headers: { "content-type": "text/html; charset=utf-8" } },
+    ),
+});
+`
+
 export type PageScriptLibrary = "html" | "react"
 
 /** Writes the pages into a copy of `tests/fixtures/islands-<library>`; `config` goes first in its config. */
 export async function addPageScripts(root: string, library: PageScriptLibrary, config = ""): Promise<void> {
   const write = (path: string, text: string) => Bun.write(`${root}/app/${path}`, text)
   await write("components/copy.ts", COPY)
+  await Bun.write(`${root}/server/routes/visitor.ts`, VISITOR)
   if (library === "html")
     await write(
       "components/copy-button.ts",

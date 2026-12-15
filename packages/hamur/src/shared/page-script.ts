@@ -2,6 +2,3 @@
 export const PAGE_SCRIPT = "data-hamur-script"
 
 export const PAGE_SCRIPT_SELECTOR = `[${PAGE_SCRIPT}=""]`
-
-/** The attribute of every tag the head manager writes. */
-export const HEAD_MARK = "data-hamur-head"

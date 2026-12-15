@@ -198,30 +198,14 @@ test("a file that does not load leaves the others running and is asked for again
   expect(taken()).toEqual(["stop copy", "start gone"])
 })
 
-test("only the head and the end of the body hold page scripts, not markup that has the attribute", () => {
+test("only the head holds page scripts, not markup that has the attributes", () => {
   const { document, body, head } = browser()
   head.children.push(script("head"))
-  body.children.unshift(script("markup"))
-  body.children.push(script("end"))
+  const forged = { src: "/_hamur/forged.js", "data-hamur-script": "", "data-hamur-head": "" }
+  body.children.unshift(element("script", forged))
+  body.children.push(element("script", forged))
   const found = pageScriptElements(document as unknown as Document, pageScriptHost).map(pageScriptTag)
-  expect(found).toEqual([{ src: `${ORIGIN}/_hamur/head.js` }, { src: `${ORIGIN}/_hamur/end.js` }])
-  body.children.splice(
-    body.children.findIndex((child) => child.id !== "" && child.localName === "script"),
-    1,
-  )
-  expect(pageScriptElements(document as unknown as Document, pageScriptHost)).toHaveLength(1)
-})
-
-test("the head's tags at the start of the body count, so a swap runs the cleanup of one there", async () => {
-  const { body, scripts, taken, document } = browser()
-  const open = element("script", { src: "/_hamur/open.js", "data-hamur-script": "", "data-hamur-head": "" })
-  const inner = element("script", { src: "/_hamur/inner.js", "data-hamur-script": "", "data-hamur-head": "" })
-  body.children.unshift(open)
-  body.children.splice(2, 0, inner)
-  expect(pageScriptElements(document as unknown as Document, pageScriptHost)).toEqual([open] as unknown as Element[])
-  scripts.adopt()
-  await scripts.show([])
-  expect(taken()).toEqual(["start open", "stop open"])
+  expect(found).toEqual([{ src: `${ORIGIN}/_hamur/head.js` }])
 })
 
 test("a script named after the page was shown starts after the page's own, at most once, and stops at the next page", async () => {

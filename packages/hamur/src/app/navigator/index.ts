@@ -789,7 +789,7 @@ export function createNavigator({
   /**
    * An adapter may render inside `update`. `showError` there would paint the error page and then let the page that called it paint over it,
    * so it throws instead, as on the server, and the caller of `update` shows the error page once the render is aborted.
-   * `leaving`: whether the tree is another page than the one shown, or the one shown again; absent when the page stays.
+   * `leaving`: whether the tree is another page than the one shown, or the one shown again, which puts a page back over a pending component.
    * `updating` covers only the synchronous part; the promise an adapter may return resolves once the tree is in the DOM.
    */
   function runUpdate(
@@ -797,12 +797,18 @@ export function createNavigator({
     leaving?: boolean,
   ): ReturnType<typeof adapter.update> {
     abortSwap()
-    if (leaving) pageLeaving(true)
     const outer = state.updating
     state.updating = true
     state.renders++
     const last = context.tree.components.at(-1)
     state.pendingShown = last?.pending === true
+    if (leaving)
+      pageLeaving(
+        true,
+        state.pendingShown || context.tree.error || last?.caught
+          ? undefined
+          : `${context.url.pathname}${context.url.search}`,
+      )
     if (!state.pendingShown)
       state.paintedPage =
         context.tree.error || last?.caught

@@ -16,7 +16,6 @@ import {
   type ViewTransitionHandle,
 } from "../app/view-transition-option.ts"
 import { cspNonce } from "../shared/csp.ts"
-import { PAGE_SCRIPT_SELECTOR } from "../shared/page-script.ts"
 import { parse } from "../shared/serialize.ts"
 import { appGlobal, payloadId } from "../shared/app-id.ts"
 import { serverMarked, type SwapHost } from "./islands.ts"
@@ -242,7 +241,7 @@ export default function startSwaps(host: SwapHost): void {
       if (signal.aborted) return
     }
     if (signal.aborted) return
-    if (!next || !sameBuild(document, next)) return fullLoad(request)
+    if (!next || !sameBuild(document, next, host.assets)) return fullLoad(request)
     const listed = pageScriptElements(next, pageScriptHost).map(pageScriptTag)
     const head = [...document.head.children]
     const present = new Map<string, Element>()
@@ -347,8 +346,6 @@ export default function startSwaps(host: SwapHost): void {
       moves.push([old, marker])
     }
     for (const element of serverMarked(next)) marked.add(element)
-    // The copies of a swapped body never run, and one left there would read as a script of this document.
-    for (const element of next.querySelectorAll(`script${PAGE_SCRIPT_SELECTOR}`)) element.remove()
     host.adopt(next.getElementById(payloadId())?.textContent, sent)
     oldParts.forEach((old, i) => old.parentNode!.insertBefore(newParts[i]!, old))
     for (const [old, marker] of moves) {
@@ -528,15 +525,30 @@ export function executesScript<Script extends { getAttribute(name: string): stri
 const importMapOf = (doc: Document): string | undefined =>
   doc.querySelector('script[type="importmap"]')?.textContent ?? undefined
 
+/** Whether the `src` of `script` is a built script of this app: a file that lies in `assets` itself. The answer may be any HTML of the origin, so its markup cannot say it. */
+function isBuilt(script: Element, assets: string): boolean {
+  try {
+    const { src } = pageScriptTag(script)
+    const prefix = new URL(assets, location.href).href
+    // A server may read an encoded slash as one, which would lead out of the directory.
+    return src.startsWith(prefix) && /^(?:(?!%2f|%5c)[^/\\?#])+\.js$/i.test(src.slice(prefix.length))
+  } catch {
+    return false
+  }
+}
+
 /**
  * Whether `next` can be swapped into `current`: an island page of the same build (the same import map, which a page cannot
  * change once its modules loaded), or a page with no script but its page scripts; a fully hydrated page needs its own load.
+ * So does a page whose page scripts are not all files in `assets`: they would run with this page's nonce.
  */
-export function sameBuild(current: Document, next: Document): boolean {
+export function sameBuild(current: Document, next: Document, assets: string | undefined): boolean {
+  const pageScripts = pageScriptElements(next, pageScriptHost)
+  if (pageScripts.length && !(assets && pageScripts.every((script) => isBuilt(script, assets)))) return false
   const map = importMapOf(next)
   if (map !== undefined && map !== importMapOf(current)) return false
   const text = next.getElementById(payloadId())?.textContent
-  if (!text) return map === undefined && !executesScript<Element>(next, pageScriptElements(next, pageScriptHost))
+  if (!text) return map === undefined && !executesScript<Element>(next, pageScripts)
   try {
     return (parse(text) as { islands?: unknown }).islands === true
   } catch {

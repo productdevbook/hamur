@@ -683,6 +683,8 @@ async function startApp(
   let scriptsOf: string | undefined | null = null
   /** The tree on screen is no longer the page's, and `pageShown` was not called for the next one. */
   let scriptsHeld = false
+  /** The page painted over the one whose scripts run, until `pageShown`; painted again by a refresh meanwhile, it is the page shown. */
+  let painting: string | undefined
   /** One promise for every request, so each runs after the ones before it. */
   let pageScripts: Promise<PageScripts> | undefined
   const listedScripts = takePageScripts(created, () => nameScripts())
@@ -814,9 +816,15 @@ async function startApp(
     discovery,
     start: shownURL,
     pageShown: (page?: string) => pageShown(page),
-    pageLeaving: (leaving: boolean) => {
-      scriptsHeld = leaving
-      nameScripts()
+    pageLeaving: (leaving: boolean, page?: string) => {
+      if (leaving) {
+        scriptsHeld = true
+        painting = page ?? painting
+      } else if (painting !== undefined) pageShown(painting)
+      else {
+        scriptsHeld = false
+        nameScripts()
+      }
     },
     ...(resumed ? { resumed, loadErrorPage } : {}),
   }
@@ -839,6 +847,7 @@ async function startApp(
   const pageShown = (page?: string, first = false): void => {
     if (first && scriptsOf !== null) return
     scriptsHeld = false
+    painting = undefined
     if (!first && page !== undefined && page === scriptsOf) return nameScripts()
     scriptsOf = page
     // A resumed page's scripts started by themselves; the first navigation takes them over.

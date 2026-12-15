@@ -1947,6 +1947,45 @@ test("a page script a component names after its page was shown is named then, an
   }
 })
 
+test("a page still painting when the next navigation is cancelled starts its scripts once it is painted, or painted again", async () => {
+  for (const refreshes of [false, true]) {
+    const page = clickable()
+    const shown: unknown[] = []
+    const paints: Array<() => void> = []
+    let navigator: Navigator | undefined
+    try {
+      await start({
+        ...resumable([]),
+        resumes: false,
+        head: { script: [copy] },
+        navigation: { focus: "none" as const },
+        features: scriptsFeature(shown),
+        onNavigator: (made) => void (navigator = made),
+        adapter: {
+          hydrate() {},
+          mount() {},
+          update: () => (paints.length ? undefined : new Promise<void>((resolve) => void paints.push(resolve))),
+        },
+      })
+      await Bun.sleep(5)
+      shown.length = 0
+      navigator!.beforeEach((to) => to.fullPath !== "/about?blocked=1")
+      const about = navigator!.navigate("/about").catch(() => {})
+      while (!paints.length) await Bun.sleep(1)
+      const next = refreshes ? navigator!.refresh() : navigator!.navigate("/about?blocked=1").catch(() => {})
+      await Bun.sleep(5)
+      paints[0]!()
+      await Promise.all([about, next])
+      await Bun.sleep(5)
+      const starts = shown.filter((entry) => Array.isArray(entry) && entry[0] !== "named")
+      expect(starts, String(refreshes)).toEqual([[["/_hamur/copy.js"], false]])
+    } finally {
+      navigator?.destroy()
+      page.restore()
+    }
+  }
+})
+
 test("a page that names no page script is shown too once one was asked for, so it replaces the one that waits", async () => {
   const page = clickable()
   const shown: unknown[] = []
