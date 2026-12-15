@@ -1,0 +1,109 @@
+.phone-input {
+  display: flex;
+  width: min(340px, 100vw - 48px);
+}
+.phone-input-trigger {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--demo-border-strong);
+  border-right: 0;
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  font: inherit;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.phone-input-trigger:hover,
+.phone-input-trigger[data-popup-open] {
+  background: var(--demo-hover);
+}
+.phone-input-trigger:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.phone-input-input {
+  flex: 1;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.phone-input-icon {
+  display: inline-flex;
+  font-size: 9px;
+  color: var(--demo-muted);
+}
+.phone-input-positioner {
+  z-index: 50;
+  outline: 0;
+}
+.phone-input-popup {
+  box-sizing: border-box;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--demo-border);
+  border-radius: 0;
+  background: var(--demo-surface);
+  color: var(--demo-text);
+  box-shadow: var(--demo-shadow);
+  transform-origin: var(--transform-origin);
+  outline: 0;
+  transition:
+    opacity 0.12s,
+    transform 0.12s;
+}
+.phone-input-popup[data-starting-style],
+.phone-input-popup[data-ending-style] {
+  opacity: 0;
+  transform: scale(0.96);
+}
+.phone-input-search {
+  box-sizing: border-box;
+  width: calc(100% - 10px);
+  margin: 5px 5px 0;
+}
+.phone-input-empty:empty {
+  display: none;
+}
+.phone-input-empty {
+  padding: 12px;
+  color: var(--demo-muted);
+  font-size: 14px;
+}
+.phone-input-list {
+  box-sizing: border-box;
+  position: relative;
+  max-height: min(var(--available-height), 260px);
+  padding: 5px;
+  overflow-y: auto;
+  scroll-padding-block: 20px;
+}
+.phone-input-list:empty {
+  padding: 0;
+}
+.phone-input-item {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 8px;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: 0;
+}
+.phone-input-item[data-highlighted] {
+  background: var(--demo-hover);
+}
+.phone-input-code {
+  color: var(--demo-muted);
+  font-variant-numeric: tabular-nums;
+}
