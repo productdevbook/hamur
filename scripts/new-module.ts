@@ -16,7 +16,7 @@ function write(root: string, path: string, text: string): void {
   writeFileSync(file, text)
 }
 
-function manifest(name: string, serverOnly: boolean): string {
+function manifest(name: string, version: string, serverOnly: boolean): string {
   const exports: Record<string, string> = { ".": "./src/index.ts", "./server": "./src/server/index.ts" }
   if (!serverOnly) for (const library of LIBRARIES) exports[`./${library}`] = `./src/adapters/${library}.ts`
   const peerDependencies: Record<string, string> = { hamur: "workspace:*" }
@@ -33,7 +33,7 @@ function manifest(name: string, serverOnly: boolean): string {
   }
   const body: Record<string, unknown> = {
     name: `@hamur/${name}`,
-    version: "0.0.1",
+    version,
     type: "module",
     license: "MIT",
     exports,
@@ -121,7 +121,8 @@ export function newModule(root: string, name: string, options: NewModuleOptions 
   const dir = `packages/${name}`
   if (existsSync(join(root, dir))) throw new Error(`${dir} already exists`)
 
-  write(root, `${dir}/package.json`, manifest(name, serverOnly))
+  const { version } = JSON.parse(readFileSync(join(root, "packages/hamur/package.json"), "utf8")) as { version: string }
+  write(root, `${dir}/package.json`, manifest(name, version, serverOnly))
   write(root, `${dir}/README.md`, readme(name))
   write(root, `${dir}/src/index.ts`, `export { default } from "./module.ts"\n`)
   write(
