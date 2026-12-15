@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import { browserDescribe, browserTest, islandChunkURL, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 const attributeOf = (page: Page, id: string, name: string) =>
   page.evaluate<string | null>(
@@ -17,6 +17,17 @@ const clickedAway = (page: Page, id: string, before: string) =>
       ),
     (text) => text !== null && text !== before,
     `the ${id} island to hydrate`,
+  )
+
+/** Clicks the Search island's button until it shows a hit, and gives the text of its hits. */
+const searched = (page: Page) =>
+  page.waitFor(
+    () =>
+      page.evaluate<string | null>(
+        `(() => { document.getElementById("search")?.click(); return document.getElementById("hits")?.textContent ?? null; })()`,
+      ),
+    Boolean,
+    "a hit of the search",
   )
 
 browserDescribe("client plugins on island pages · i18n, content and seo", () => {
@@ -68,6 +79,35 @@ browserDescribe("client plugins on island pages · i18n, content and seo", () =>
       expect(await attributeOf(page, "first", "href")).toBe("/fr/plain")
       expect(await attributeOf(page, "second", "href")).toBe("/fr/translated")
       expect(page.console.filter((entry) => entry.text.includes("is not resolved by plugin"))).toEqual([])
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest("a react island that calls useSearchCollection finds a hit", target, async (page) => {
+    await page.gotoScriptFree("/search")
+    expect(await searched(page)).toBe("Introduction")
+    expect(page.console.filter((entry) => /mismatch|hydrat/i.test(entry.text))).toEqual([])
+    expect(page.problems()).toEqual([])
+  })
+})
+
+browserDescribe("content search in an html island", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  const target = { label: "islands-html-search", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  beforeAll(async () => {
+    server = await previewFixture("islands-html-search", "islands-html-search")
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+
+  browserTest(
+    "an html island that calls useSearchCollection finds a hit and the page never requests the islands' app",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/")
+      expect(await searched(page)).toBe("Introduction")
+      expect(await page.evaluate<string | null>(`document.getElementById("status")?.textContent ?? null`)).toBe("ready")
+      expect(page.requests).not.toContain(islandChunkURL(server!, "island-app"))
       expect(page.problems()).toEqual([])
     },
   )
