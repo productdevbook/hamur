@@ -1666,6 +1666,42 @@ describe("error", () => {
     expect(await text(result.body)).toBe("<p>teapot</p>")
   })
 
+  test("useError in a layout that stays follows the tree on screen, never an error the store still holds", async () => {
+    const Layout = {
+      setup: () => {
+        const error = useError()
+        return () => h("div", [h("i", error.value?.message ?? "none"), h(Outlet)])
+      },
+    }
+    const last = { status: 500, message: "last", url: "/" }
+    const app = { error: { get: () => last, subscribe: () => () => {} } } as unknown as AppContext
+    const layout = { id: "layout:default", component: Layout }
+    const home = () => context([layout, { id: "index", component: () => h("b", "home") }], { app })
+    const missing = () =>
+      context(
+        [
+          layout,
+          {
+            id: ":not-found",
+            caught: "not-found",
+            component: () => h("b", "gone"),
+            props: { error: { status: 404, message: "missing", url: "/" } },
+          },
+        ],
+        { app },
+      )
+    const root = createRoot(missing())
+    const vue = memoryRenderer.createApp(root.component)
+    root.install(vue)
+    const container: MemoryNode = { tag: "body", children: [], parent: null }
+    vue.mount(container)
+    expect(serialize(container)).toContain("<i>missing</i>")
+    await root.update(home())
+    expect(serialize(container)).toContain("<i>none</i>")
+    await root.update(missing())
+    expect(serialize(container)).toContain("<i>missing</i>")
+  })
+
   const Throws = {
     setup: () => {
       throw new Error("boom")

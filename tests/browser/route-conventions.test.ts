@@ -56,6 +56,23 @@ browserDescribe("K61 · route boundaries, not-found components and pending compo
     }
 
     browserTest(
+      "K61 · /dash/broken → / → /dash/broken · the default layout shows the error while the page does",
+      target,
+      async (page) => {
+        await post(target, "/api/k61-break")
+        await page.goto("/dash/broken")
+        await page.waitForLines(["K61 layout error 500", ...BOUNDARY])
+        await page.click("Root home")
+        await page.waitForPage("Home", "/")
+        await page.waitForNoText("K61 layout error 500")
+        await page.back()
+        await page.waitForLines(["K61 layout error 500", ...BOUNDARY])
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems(expected)).toEqual([])
+      },
+    )
+
+    browserTest(
       "K61 · /k61-nav → /shop/7 · a client navigation shows shop/_not-found inside the shop page",
       target,
       async (page) => {
