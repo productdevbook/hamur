@@ -10,7 +10,7 @@ const repo = join(docsSite, "../..")
 const origin = "https://server.hamur.dev"
 
 /** JS gzipped file by file, the document's static graph, of a docs page: the islands runtime, the html island entry, the two site islands and the app context a client plugin loads at start. */
-const PAGE_JS_CEILING = 40_000
+const PAGE_JS_CEILING = 16_000
 
 let paths: string[] = []
 
