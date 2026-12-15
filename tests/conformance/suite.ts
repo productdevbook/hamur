@@ -1,15 +1,18 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
-import { cp, mkdtemp, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { cp } from "node:fs/promises"
 import { isAbsolute, join, relative, resolve } from "node:path"
-import { build } from "../../packages/hamur/src/build/build.ts"
-import { createContext } from "../../packages/hamur/src/build/context.ts"
-import { staticPreviewHandler } from "../../packages/hamur/src/cli/commands/preview.ts"
 import { linkAttributes } from "../../packages/hamur/src/adapter/index.ts"
 import { functionInputHash } from "../../packages/hamur/src/shared/function-hash.ts"
 import { parse, stringify } from "../../packages/hamur/src/shared/serialize.ts"
-import { buildFixture, linkPackages, type Fixture, type FixtureOptions } from "../utils/app.ts"
+import {
+  buildFixture,
+  fixtureWorkspace,
+  type Fixture,
+  type FixtureOptions,
+  type FixtureWorkspace,
+  type WorkspaceFixture,
+} from "../utils/app.ts"
 
 const FIXTURES = join(import.meta.dir, "../fixtures")
 
@@ -345,11 +348,22 @@ const kDescribe = (id: string, name: string, body: () => void, skip = false) => 
   else describe.skipIf(skip)(name, body)
 }
 
-/** `buildFixture` for the selected preset; a build's own options win, its `config` is merged over the preset's. */
-const fixture = (name: string, options: FixtureOptions = {}): Promise<Fixture> => {
-  const base: FixtureOptions = selected ? PRESET_OPTIONS[selected] : {}
-  return buildFixture(name, { ...base, ...options, config: { ...base.config, ...options.config } })
+const workspaces = new Map<string, FixtureWorkspace>()
+
+const workspace = (name: string): FixtureWorkspace => {
+  let found = workspaces.get(name)
+  if (!found) workspaces.set(name, (found = fixtureWorkspace(name)))
+  return found
 }
+
+const forPreset = (options: FixtureOptions): FixtureOptions => {
+  const base: FixtureOptions = selected ? PRESET_OPTIONS[selected] : {}
+  return { ...base, ...options, config: { ...base.config, ...options.config } }
+}
+
+/** The fixture for the selected preset, built once per set of options; a build's own options win, its `config` is merged over the preset's. */
+const fixture = (name: string, options: Omit<FixtureOptions, "prepare"> = {}): Promise<WorkspaceFixture> =>
+  workspace(name).open(forPreset(options))
 
 const REACT_COMPILER_RUN = {
   label: " · experimental.reactCompiler",
@@ -360,7 +374,7 @@ function pages(library: string) {
   for (const run of library === "react" ? [...RUNS, REACT_COMPILER_RUN] : RUNS) {
     describe(`${fixtureDir(library)}${run.label}`, () => {
       const kTest = kTestOf(library)
-      let app: Fixture
+      let app: WorkspaceFixture
 
       beforeAll(async () => {
         app = await fixture(fixtureDir(library), run.options)
@@ -2555,13 +2569,8 @@ function pages(library: string) {
       kTest.skipIf(selected === undefined ? run.label !== "" : run.options.serve === "bun")(
         "K21 · the production client bundle holds no HMR runtime",
         async () => {
-          const mapped = await fixture(`conformance-${library}`, { config: { build: { sourcemap: "external" } } })
-          const dir = join(mapped.root, ".output/public/_hamur")
-          const maps = readdirSync(dir).filter((file) => file.endsWith(".js.map"))
-          expect(maps.length).toBeGreaterThan(0)
-          const sources = maps.flatMap((file) => JSON.parse(readFileSync(join(dir, file), "utf8")).sources as string[])
-          await mapped.close()
-          expect(sources.filter((source) => /(^|\/)hmr(-solid|-store)?\.[jt]s$/.test(source))).toEqual([])
+          expect(app.clientModules.length).toBeGreaterThan(0)
+          expect(app.clientModules.filter((path) => /(^|\/)hmr(-solid|-store)?\.[jt]s$/.test(path))).toEqual([])
           const scripts = (readdirSync(join(app.root, ".output/public"), { recursive: true }) as string[]).filter(
             (name) => name.endsWith(".js"),
           )
@@ -2577,7 +2586,6 @@ function pages(library: string) {
             "the plugin that calls import.meta.hot.dispose is in a production chunk, without the call",
           ).toBe(1)
         },
-        60_000,
       )
     })
   }
@@ -2668,12 +2676,18 @@ function notFoundPage(library: string) {
 
     beforeAll(async () => {
       // A root _not-found would answer K5's /missing, so only this build gets one.
-      app = await fixture(`conformance-${library}`, {
-        prepare: async (root) => {
-          const file = readdirSync(join(root, "app/k61")).find((name) => name.startsWith("not-found."))!
-          await cp(join(root, "app/k61", file), join(root, "app/pages", `_not-found${file.slice("not-found".length)}`))
-        },
-      })
+      app = await buildFixture(
+        `conformance-${library}`,
+        forPreset({
+          prepare: async (root) => {
+            const file = readdirSync(join(root, "app/k61")).find((name) => name.startsWith("not-found."))!
+            await cp(
+              join(root, "app/k61", file),
+              join(root, "app/pages", `_not-found${file.slice("not-found".length)}`),
+            )
+          },
+        }),
+      )
     }, 120_000)
 
     afterAll(() => app.close())
@@ -3056,36 +3070,22 @@ function requestLog(library: string) {
 
 function generated(library: string) {
   kDescribe("K48", `conformance-${library} · hamur generate`, () => {
-    let root: string
-    let serve: (request: Request) => Promise<Response>
+    let app: Fixture
 
     beforeAll(async () => {
-      root = await mkdtemp(join(tmpdir(), `hamur-conformance-static-${library}-`))
-      await cp(join(FIXTURES, `conformance-${library}`), root, {
-        recursive: true,
-        filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
-      })
-      await linkPackages(root)
       const quiet = [console.warn, console.error, console.log] as const
       console.warn = console.error = console.log = () => {}
       try {
-        const hamur = await createContext({
-          rootDir: root,
-          dev: false,
-          overrides: { preset: "static", prerender: { failOnError: false } },
-        })
-        await build(hamur)
-        await hamur.hooks.callHook("close")
+        app = await workspace(`conformance-${library}`).open(PRESET_OPTIONS.static)
       } finally {
         ;[console.warn, console.error, console.log] = quiet
       }
-      serve = staticPreviewHandler(join(root, ".output/public"), "/", "_hamur/")
     }, 120_000)
 
-    afterAll(() => rm(root, { recursive: true, force: true }))
+    afterAll(() => app.close())
 
     test("K98 · /route-status was written by the build with prerendered: true in its payload and renders the mode prerendered", async () => {
-      const html = await Bun.file(join(root, ".output/public/route-status/index.html")).text()
+      const html = await Bun.file(join(app.root, ".output/public/route-status/index.html")).text()
       expect(payload(html).prerendered).toBe(true)
       expect(visible(html)).toContain("Route status: 200 mode: prerendered error: none")
     })
@@ -3095,16 +3095,18 @@ function generated(library: string) {
       async () => {
         const id = new Bun.CryptoHasher("sha256").update("#server#k75Hello").digest("hex").slice(0, 16)
         const path = `_hamur/fn/${id}/${functionInputHash({ name: "world" })}.json`
-        expect(parse(await Bun.file(join(root, ".output/public", path)).text())).toEqual({ value: { hello: "world" } })
-        const answer = await serve(new Request(`http://localhost/${path}`))
+        expect(parse(await Bun.file(join(app.root, ".output/public", path)).text())).toEqual({
+          value: { hello: "world" },
+        })
+        const answer = await app.fetch(`/${path}`)
         expect(answer.status).toBe(200)
         expect(parse(await answer.text())).toEqual({ value: { hello: "world" } })
-        expect((await serve(new Request("http://localhost/v1/k75/world"))).status).toBe(404)
+        expect((await app.fetch("/v1/k75/world")).status).toBe(404)
       },
     )
 
     test("K48 · /static-fetch has a payload file with its useFetch data and state and /api/n is a 404", async () => {
-      const file = parse(await Bun.file(join(root, ".output/public/static-fetch/_payload.json")).text()) as {
+      const file = parse(await Bun.file(join(app.root, ".output/public/static-fetch/_payload.json")).text()) as {
         data: { $async?: Record<string, { data?: unknown }> }
         state: Record<string, unknown>
         buildId: string
@@ -3113,11 +3115,11 @@ function generated(library: string) {
       expect(file.state.k48).toBe("from-build")
       expect(file.buildId).toMatch(/^[0-9a-f]{16}$/)
       expect(file.buildId).toBe(
-        payload(await Bun.file(join(root, ".output/public/static-fetch/index.html")).text()).buildId,
+        payload(await Bun.file(join(app.root, ".output/public/static-fetch/index.html")).text()).buildId,
       )
-      expect(existsSync(join(root, ".output/public/_hamur/data"))).toBe(false)
-      expect((await serve(new Request("http://localhost/api/n"))).status).toBe(404)
-      const answer = await serve(new Request(`http://localhost/static-fetch/_payload.json?_b=${file.buildId}`))
+      expect(existsSync(join(app.root, ".output/public/_hamur/data"))).toBe(false)
+      expect((await app.fetch("/api/n")).status).toBe(404)
+      const answer = await app.fetch(`/static-fetch/_payload.json?_b=${file.buildId}`)
       expect(answer.status).toBe(200)
       expect(answer.headers.get("cache-control")).toBe("max-age=0, must-revalidate")
     })
@@ -3127,6 +3129,10 @@ function generated(library: string) {
 /** Registers the checks of one library's fixture. Each library has its own test file, so that they run in parallel. */
 export function conformance(library: string): void {
   if (thirdParty !== undefined && library !== thirdParty) return
+  afterAll(async () => {
+    await Promise.all([...workspaces.values()].map((each) => each.close()))
+    workspaces.clear()
+  })
   pages(library)
   if (thirdParty !== undefined) return
   defaultError(library)
