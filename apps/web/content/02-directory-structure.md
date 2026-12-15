@@ -252,7 +252,7 @@ The build reads the file and keeps only what is safe to put in a page: SVG 2's e
 - Globs: `packages/hamur/src/build/glob.test.ts`, the dev refresh in `tests/dev-glob.test.ts`, and every overload under `tsc` in `tests/fixtures/typegen-html/app/globs.ts`.
 - Variable dynamic imports: `packages/hamur/src/build/dynamic-import.test.ts`, `tests/browser/dynamic-import.test.ts`.
 - Workers: `packages/hamur/src/build/workers.test.ts`, `packages/hamur/src/dev/overlay.test.ts`, `packages/hamur/src/runtime/overlay.test.ts`, and `tests/browser/workers.test.ts` and `tests/browser/worker-options.test.ts` in a browser.
-- WebAssembly: `packages/hamur/src/build/wasm.test.ts`, the types in `packages/hamur/src/build/typegen.test.ts`, and `tests/browser/wasm.test.ts` in a browser.
+- WebAssembly: `packages/hamur/src/build/wasm.test.ts`, the types in `packages/hamur/src/build/typegen.slow.test.ts`, and `tests/browser/wasm.test.ts` in a browser.
 - Data files: `packages/hamur/src/build/data-loaders.test.ts`, `tests/browser/data-imports.test.ts`.
 
 ## Importing data files

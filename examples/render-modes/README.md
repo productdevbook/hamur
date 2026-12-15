@@ -20,4 +20,4 @@ Island pages, server islands and the shell need `islands`, which each `hamur.con
 
 ## Build it
 
-`tests/examples.test.ts` builds all six apps in CI, with the adapters and their libraries linked in, and checks what each page answers. These folders have no `package.json`, so the workspace does not install them. To run one by hand, copy its folder outside the repository, add `hamur`, the adapter and the library of the app as dependencies, run `bun install`, then `bunx hamur dev`.
+`tests/examples.slow.test.ts` builds all six apps in CI, with the adapters and their libraries linked in, and checks what each page answers. These folders have no `package.json`, so the workspace does not install them. To run one by hand, copy its folder outside the repository, add `hamur`, the adapter and the library of the app as dependencies, run `bun install`, then `bunx hamur dev`.

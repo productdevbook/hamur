@@ -12,4 +12,4 @@ Two Hamur apps on React that answer under one host: `front/` serves `/` and prox
 
 The front app reads `DOCS_ORIGIN` (default `http://127.0.0.1:3001`) when its config loads. Both apps read `SESSION_PASSWORD`, at least 32 characters, and an optional `COOKIE_DOMAIN`.
 
-`tests/examples.test.ts` builds both apps in CI, serves `docs/` and checks what the front app answers. These folders have no `package.json`, so the workspace does not install them. To run them by hand, copy each folder outside the repository, add `hamur`, `@hamur/adapter-react`, `react` and `react-dom` as dependencies, run `bun install`, then `hamur build` in each.
+`tests/examples.slow.test.ts` builds both apps in CI, serves `docs/` and checks what the front app answers. These folders have no `package.json`, so the workspace does not install them. To run them by hand, copy each folder outside the repository, add `hamur`, `@hamur/adapter-react`, `react` and `react-dom` as dependencies, run `bun install`, then `hamur build` in each.

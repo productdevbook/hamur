@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path"
 import type { PresetTier } from "../../../packages/hamur/src/presets/tiers.ts"
 
-// A copy of the docs app outside apps/web (versions.test.ts) resolves only the package specifier.
+// A copy of the docs app outside apps/web (versions.slow.test.ts) resolves only the package specifier.
 export const { PRESET_TIERS } = (await import(
   join(dirname(Bun.resolveSync("hamur", import.meta.dir)), "presets/tiers.ts")
 )) as typeof import("../../../packages/hamur/src/presets/tiers.ts")

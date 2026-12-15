@@ -1,7 +1,7 @@
 import { dirname, join } from "node:path"
 import type { DiagnosticRow } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 
-// The docs app is also built from a copy outside apps/web (versions.test.ts), where only the package specifier resolves.
+// The docs app is also built from a copy outside apps/web (versions.slow.test.ts), where only the package specifier resolves.
 const hamurSrc = dirname(Bun.resolveSync("hamur", import.meta.dir))
 const checker = (await import(
   join(hamurSrc, "../../../scripts/check-diagnostics.ts")
