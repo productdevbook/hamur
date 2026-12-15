@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { basename, isAbsolute, join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { addBuildLogSink } from "../log/index.ts"
 import { serverTargetOf } from "../presets/index.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
@@ -154,11 +155,54 @@ test("the client module of an island page imports its list, the stylesheets of t
   ])
 }, 60_000)
 
-test("a stylesheet a plugin gives under a path of its own namespace fails naming the page and the import", async () => {
+/** `setup` of a plugin that answers `virtual:theme.css` in a namespace of its own and loads `.scss` files, giving the server `server`. */
+const themePlugin = (server: string) => `{ name: "theme", setup(build) {
+  const load = (css) => () => build.config.target === "browser" ? { contents: css, loader: "css" } : ${server};
+  build.onResolve({ filter: /^virtual:theme\\.css$/ }, () => ({ path: "theme", namespace: "acme" }));
+  build.onLoad({ filter: /.*/, namespace: "acme" }, load(".sheet-theme { color: red }"));
+  build.onLoad({ filter: /\\.scss$/ }, load(".sheet-scss { color: red }"));
+} }`
+
+test.each([
+  ["CSS", `{ contents: css, loader: "css" }`],
+  ["an empty module", `{ contents: "", loader: "js" }`],
+  ["a module with exports", `{ contents: "export const box = 'box'", loader: "js" }`],
+])(
+  "the stylesheets a plugin answers are linked in their place when it gives the server %s",
+  async (_, server) => {
+    const app = await islandApp(
+      {
+        "app/styles/first.css": sheet("first"),
+        "app/styles/last.css": sheet("last"),
+        "app/components/card.scss": "$c: red;",
+        "app/components/Card.ts": `import "./card.scss"; export const card = () => "card";`,
+        "app/pages/index.ts": `import "../styles/first.css"; import { card } from "../components/Card.ts"; import "virtual:theme.css"; import "../styles/last.css"; export const meta = { hydrate: "islands" }; export default () => card();`,
+      },
+      `export default { framework: "fake", islands: true, build: { plugins: [${themePlugin(server)}] } };`,
+    )
+    const hamur = await createContext({ rootDir: app.root })
+    const page = hamur.routes[0]!.file
+    const list = (await pageStyles(hamur, [page])).get(page)!
+    expect(names(list)).toEqual(["first.css", "card.scss", "virtual:theme.css", "last.css"])
+    const { manifest } = await buildClient(hamur)
+    const css = await Promise.all(
+      manifest.routes["index"]!.css.map((url) => Bun.file(join(app.root, ".output/public", url)).text()),
+    )
+    expect([...css.join("\n").matchAll(/sheet-([a-z]+)/g)].map((match) => match[1]!)).toEqual([
+      "first",
+      "scss",
+      "theme",
+      "last",
+    ])
+  },
+  60_000,
+)
+
+test("a stylesheet a plugin answers for a relative import with no file fails naming the page and the import", async () => {
   const app = await createApp(
-    { "app/pages/blog.ts": `import "virtual:theme"; export default () => "blog";` },
+    { "app/pages/blog.ts": `import "./theme.css"; export default () => "blog";` },
     `const theme = { name: "theme", setup(build) {
-  build.onResolve({ filter: /^virtual:theme$/ }, () => ({ path: "theme", namespace: "acme" }));
+  build.onResolve({ filter: /^\\.\\/theme\\.css$/ }, () => ({ path: "theme", namespace: "acme" }));
   build.onLoad({ filter: /.*/, namespace: "acme" }, () => ({ contents: ".theme { color: red }", loader: "css" }));
 } };
 export default { framework: "fake", build: { plugins: [theme] } };`,
@@ -166,8 +210,56 @@ export default { framework: "fake", build: { plugins: [theme] } };`,
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
   await expect(pageStyles(hamur, [join(app.root, "app/pages/blog.ts")])).rejects.toThrow(
-    "HAMUR_E1477 app/pages/blog.ts renders on the server only and loads the stylesheet virtual:theme from a plugin, which the client build cannot import; import it in a layout, or let the plugin give it a path ending in .css",
+    "HAMUR_E1477 app/pages/blog.ts renders on the server only and loads the stylesheet ./theme.css from a plugin, which the client build cannot import; import it in a layout, or by a name that does not depend on the importing file, such as virtual:theme.css",
   )
+}, 60_000)
+
+test("an import a plugin answers with an empty module on the server, by a name that says no stylesheet, warns once", async () => {
+  const app = await createApp(
+    { "app/pages/blog.ts": `import "virtual:theme"; export default () => "blog";` },
+    `const theme = { name: "theme", setup(build) {
+  build.onResolve({ filter: /^virtual:theme$/ }, () => ({ path: "theme", namespace: "acme" }));
+  build.onLoad({ filter: /.*/, namespace: "acme" }, () => ({ contents: "", loader: "js" }));
+} };
+export default { framework: "fake", build: { plugins: [theme] } };`,
+  )
+  apps.push(app)
+  const hamur = await createContext({ rootDir: app.root })
+  const page = join(app.root, "app/pages/blog.ts")
+  const lines: string[] = []
+  const remove = addBuildLogSink({ write: (record) => void lines.push(record.msg) })
+  try {
+    for (let run = 0; run < 2; run++) expect((await pageStyles(hamur, [page])).get(page)).toEqual([])
+  } finally {
+    remove()
+  }
+  const warnings = lines.filter((line) => line.includes("HAMUR_W1478"))
+  expect(warnings).toHaveLength(1)
+  expect(warnings[0]).toContain("app/pages/blog.ts imports virtual:theme, which a plugin answers with an empty module")
+}, 60_000)
+
+test("a page of a layer outside the app's folder is listed and built beside a page of the app", async () => {
+  const layer = await createApp({
+    "app/components/card.css": sheet("card"),
+    "app/components/Card.ts": `import "./card.css"; export const card = () => "card";`,
+    "app/pages/terms.ts": `import { card } from "../components/Card.ts"; export const meta = { hydrate: "islands" }; export default () => card();`,
+  })
+  apps.push(layer)
+  const app = await islandApp(
+    {
+      "app/styles/home.css": sheet("home"),
+      "app/pages/index.ts": `import "../styles/home.css"; export const meta = { hydrate: "islands" }; export default () => "home";`,
+    },
+    `export default { framework: "fake", islands: true, extends: [${JSON.stringify(layer.root)}] };`,
+  )
+  const hamur = await createContext({ rootDir: app.root })
+  const { manifest } = await buildClient(hamur)
+  const linked = async (name: string) =>
+    (
+      await Promise.all(manifest.routes[name]!.css.map((url) => Bun.file(join(app.root, ".output/public", url)).text()))
+    ).join("\n")
+  expect(await linked("index")).toContain("sheet-home")
+  expect(await linked("terms")).toContain("sheet-card")
 }, 60_000)
 
 test("what a build:server:config hook sets for the output does not reach the listing, and a plugin it adds does", async () => {
@@ -181,6 +273,10 @@ test("what a build:server:config hook sets for the output does not reach the lis
   const hamur = await createContext({ rootDir: app.root })
   const outdir = join(app.root, "hook-output")
   hamur.hooks.hook("build:server:config", (config) => {
+    const naming = config.naming as { entry: string; chunk: string }
+    naming.entry = join(config.outdir!, naming.entry)
+    naming.chunk = "c/[hash].mjs"
+    expect(config.splitting).toBe(true)
     Object.assign(config, {
       entrypoints: [join(app.root, "app/pages/other.ts")],
       outdir,

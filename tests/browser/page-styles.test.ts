@@ -80,6 +80,51 @@ for (const library of ["react", "vue", "svelte"]) {
 
       if (mode === "build") return
 
+      if (library === "react")
+        browserTest(
+          "a component a glob import picks up brings its stylesheet",
+          target,
+          async (page) => {
+            const root = server!.root
+            const card = (name: string) =>
+              `import "./${name}.css"\n\nexport default function ${name}() {\n  return <p id="${name}">${name}</p>\n}\n`
+            await Bun.write(`${root}/app/components/cards/Old.css`, "#Old {\n  padding-left: 3px;\n}\n")
+            await Bun.write(`${root}/app/components/cards/Old.tsx`, card("Old"))
+            await Bun.write(
+              `${root}/app/pages/cards.tsx`,
+              `import type { ComponentType } from "react"
+
+export const meta = { hydrate: "islands" }
+
+const cards = import.meta.glob<{ default: ComponentType }>("../components/cards/*.tsx", { eager: true })
+
+export default function Cards() {
+  return Object.entries(cards).map(([name, { default: Card }]) => <Card key={name} />)
+}
+`,
+            )
+            const padding = (name: string, value: string) =>
+              page.waitFor(
+                () => page.evaluate<string>(`getComputedStyle(document.getElementById("${name}")).paddingLeft`),
+                (found) => found === value,
+                `the padding of ${name}`,
+                EDIT_MS,
+              )
+            await page.waitFor(
+              async () => (await fetch(`${server!.origin}/cards`, { headers: { accept: "text/html" } })).status,
+              (status) => status === 200,
+              "the new page to be served",
+              EDIT_MS,
+            )
+            await page.gotoScriptFree("/cards")
+            await padding("Old", "3px")
+            await Bun.write(`${root}/app/components/cards/New.css`, "#New {\n  padding-left: 9px;\n}\n")
+            await Bun.write(`${root}/app/components/cards/New.tsx`, card("New"))
+            await padding("New", "9px")
+          },
+          90_000,
+        )
+
       browserTest(
         "an edit of a component's stylesheet and a new stylesheet import show on both pages",
         target,

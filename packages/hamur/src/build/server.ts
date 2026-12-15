@@ -89,19 +89,15 @@ export async function completeServerConfig(hamur: HamurContext, config: Bun.Buil
   config.plugins = [...(config.plugins ?? []).map(checked), preprocessorGuard(), loaderGuard(hamur), queryGuard(hamur)]
 }
 
-/** With `edge`, the browser-target bundle of the `function: { runtime: "edge" }` rules of a vercel build: one file, no branches. */
-export async function buildServer(hamur: HamurContext, edge = false, metafile = false): Promise<Bun.BuildOutput> {
+/** The config of a build of the server's graph as `build:server:config` receives it; `branched` are the bundles of a build with branches. */
+export function serverConfig(
+  hamur: HamurContext,
+  plugins: Bun.BunPlugin[],
+  { edge = false, branched }: { edge?: boolean; branched?: ReturnType<typeof serverBundles> } = {},
+): Bun.BuildConfig {
   const { options, adapter } = hamur
-  if (!edge) resetIslandOnly(hamur)
   const target = edge ? "browser" : serverTargetOf(options)
-  const bundles = edge ? undefined : serverBundles(hamur)
-  const branched = bundles?.branches.size ? bundles : undefined
-  if (branched) await writeServerBundleEntries(branched)
-
   const maps = resolveSourcemap(options)
-  if (edge) warnEdgeSourcemap(hamur)
-  else warnSourcemap(hamur)
-  const assetUrl = buildAssetUrl(hamur)
   const conditions = serverConditions(hamur, target)
   const config: Bun.BuildConfig = {
     entrypoints: branched
@@ -127,10 +123,31 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
     ...(!edge && options.preset === "bun" ? { banner: BUN_ONLY } : {}),
     sourcemap: edge ? "none" : maps.server,
     define: defines(hamur, "server"),
-    plugins: serverPlugins(hamur, assetUrl, buildAssetPlugin(hamur), [cssModulesPlugin(hamur, "server"), dropCss]),
+    plugins,
     external: options.build.external,
   }
   if (adapter.jsx) config.jsx = adapter.jsx
+  return config
+}
+
+/** With `edge`, the browser-target bundle of the `function: { runtime: "edge" }` rules of a vercel build: one file, no branches. */
+export async function buildServer(hamur: HamurContext, edge = false, metafile = false): Promise<Bun.BuildOutput> {
+  const { options } = hamur
+  if (!edge) resetIslandOnly(hamur)
+  const target = edge ? "browser" : serverTargetOf(options)
+  const bundles = edge ? undefined : serverBundles(hamur)
+  const branched = bundles?.branches.size ? bundles : undefined
+  if (branched) await writeServerBundleEntries(branched)
+
+  const maps = resolveSourcemap(options)
+  if (edge) warnEdgeSourcemap(hamur)
+  else warnSourcemap(hamur)
+  const assetUrl = buildAssetUrl(hamur)
+  const config = serverConfig(
+    hamur,
+    serverPlugins(hamur, assetUrl, buildAssetPlugin(hamur), [cssModulesPlugin(hamur, "server"), dropCss]),
+    { edge, branched },
+  )
 
   await completeServerConfig(hamur, config)
   // a preset that prerenders drops the server directory, and `bun-compile` embeds what it bundles

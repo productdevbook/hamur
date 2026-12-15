@@ -3084,11 +3084,19 @@ export const DIAGNOSTICS = {
     fix: "Flatten the elements of the file.",
   },
   HAMUR_E1477: {
-    title: "An island page or a server-only page loads a stylesheet of a plugin's own namespace",
+    title: "An island page or a server-only page loads a stylesheet the client build cannot import",
     message:
-      "{file} renders on the server only and loads the stylesheet {style} from a plugin, which the client build cannot import; import it in a layout, or let the plugin give it a path ending in .css",
+      "{file} renders on the server only and loads the stylesheet {style} from a plugin, which the client build cannot import; import it in a layout, or by a name that does not depend on the importing file, such as virtual:theme.css",
     cause:
-      "The client build holds a module of the page's stylesheets in place of the page, so it imports each one by its path. A plugin gave this one under a path only the plugin knows.",
-    fix: "Import the stylesheet in a layout, or resolve it in the plugin to a path ending in `.css`.",
+      "The client build holds a module of the page's stylesheets in place of the page, and imports each one by its file or by the specifier a plugin answers. This one has no file and a relative specifier, which names nothing from another module.",
+    fix: "Import the stylesheet in a layout, or let the plugin answer a specifier without `./`, such as `virtual:theme.css`.",
+  },
+  HAMUR_W1478: {
+    title: "A plugin answers an import of an island page or a server-only page with an empty module",
+    message:
+      "{file} imports {specifier}, which a plugin answers with an empty module on the server; if it is a stylesheet in the browser, the pages that render on the server only do not link it: give it a name ending in .css",
+    cause:
+      "The stylesheets of a page that renders on the server only are read from the server's module graph, where this import holds nothing and its name does not say that it is a stylesheet.",
+    fix: "When the import is a stylesheet, let the plugin answer a name that ends in `.css`, such as `virtual:theme.css`. Otherwise nothing is lost.",
   },
 } as const satisfies Record<string, DiagnosticRow>

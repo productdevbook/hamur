@@ -1248,7 +1248,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     const pages = pageFiles(hamur.routes)
     if (files.some((file) => pages.has(file))) await writePageTypes(hamur)
     await refreshServerOnlyPages(hamur, files)
-    const restyled = await pageStyles.refresh(files)
+    const restyled = await pageStyles.refresh([...files, ...globs])
 
     let namesChanged = false
     const doorEdit = files.some(isDoorSource)

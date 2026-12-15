@@ -1,32 +1,16 @@
-import { isAbsolute, relative } from "node:path"
+import { dirname, isAbsolute, relative, sep } from "node:path"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { slashPath } from "../shared/slash-path.ts"
-import { markedStyles, styleMark } from "../shared/style-mark.ts"
-import { kitState } from "../kit/context.ts"
-import { serverTargetOf } from "../presets/index.ts"
+import { markedStyles } from "../shared/style-mark.ts"
 import { assetPlugin, devAssetUrl } from "./assets.ts"
 import type { HamurContext } from "./context.ts"
-import { cssModulesPlugin } from "./css-modules.ts"
 import { resetIslandOnly } from "./island-only.ts"
 import { metafilePath, realPath, realPathOf } from "./paths.ts"
 import { generatedPages, pageComponentFile, setPageStyles } from "./server-only-pages.ts"
-import { completeServerConfig, serverConditions, serverPlugins } from "./server.ts"
-import { defines, runBuild } from "./shared.ts"
-import { virtualId, VIRTUAL_NAMESPACE } from "./vfs.ts"
-
-/** Loads a style mark in place of each stylesheet; a style language's file only when a preprocessor compiles it, else the preprocessor guard refuses it. */
-function styleMarksPlugin(hamur: HamurContext): Bun.BunPlugin {
-  return {
-    name: "hamur-style-marks",
-    setup(build) {
-      const filter = kitState(hamur).stylePreprocessor ? /\.(?:css|s[ac]ss|less|styl)$/ : /\.css$/
-      build.onLoad({ filter, namespace: "file" }, ({ path }) => ({
-        contents: styleMark(virtualId(path) ?? path),
-        loader: "css",
-      }))
-    },
-  }
-}
+import { completeServerConfig, serverConfig, serverPlugins } from "./server.ts"
+import { placedHooks, runBuild } from "./shared.ts"
+import { createStyleMarks, isLost, lostName } from "./style-marks.ts"
+import { VIRTUAL_NAMESPACE } from "./vfs.ts"
 
 const outputKey = (path: string) => path.replace(/^\.\//, "")
 
@@ -36,21 +20,11 @@ async function productionConfig(
   entrypoints: string[],
   styles: Bun.BunPlugin[],
 ): Promise<Bun.BuildConfig> {
-  const { options, adapter } = hamur
-  const target = serverTargetOf(options)
-  const conditions = serverConditions(hamur, target)
   const assetUrl = async (file: string) => devAssetUrl(hamur, file)
   const config: Bun.BuildConfig = {
+    ...serverConfig(hamur, serverPlugins(hamur, assetUrl, assetPlugin(hamur, "hamur-assets", assetUrl), styles, true)),
     entrypoints: [...entrypoints],
-    root: options.rootDir,
-    target,
-    format: "esm",
-    ...(conditions.length ? { conditions } : {}),
-    define: defines(hamur, "server"),
-    plugins: serverPlugins(hamur, assetUrl, assetPlugin(hamur, "hamur-assets", assetUrl), styles, true),
-    external: options.build.external,
   }
-  if (adapter.jsx) config.jsx = adapter.jsx
   await completeServerConfig(hamur, config)
   return config
 }
@@ -61,6 +35,18 @@ export type ServerGraph = (
   entrypoints: string[],
   styles: Bun.BunPlugin[],
 ) => Bun.BuildConfig | Promise<Bun.BuildConfig>
+
+/** The deepest directory that holds every one of `files`. */
+function sharedDir(files: string[]): string {
+  let dir = dirname(files[0]!)
+  while (dirname(dir) !== dir && !files.every((file) => isInside(dir, file))) dir = dirname(dir)
+  return dir
+}
+
+const isInside = (dir: string, file: string) => {
+  const path = relative(dir, file)
+  return path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path)
+}
 
 interface PageStyles {
   styles: Map<string, string[]>
@@ -90,14 +76,16 @@ async function readPageStyles(hamur: HamurContext, files: string[], graph: Serve
   const styles = new Map<string, string[]>()
   const entrypoints = [...new Set(files)]
   resetIslandOnly(hamur)
-  const config = await graph(hamur, entrypoints, [
-    cssModulesPlugin(hamur, "server", { marks: true }),
-    styleMarksPlugin(hamur),
-  ])
+  const marks = createStyleMarks(hamur)
+  const config = await graph(hamur, entrypoints, marks.plugins)
+  // With a page of a layer outside the app, `[dir]` of its output would leave the output directory.
+  const outside = entrypoints.some((file) => !isInside(realPath(hamur.options.rootDir), realPath(file)))
   const output = await runBuild(
     {
       ...config,
+      plugins: marks.wrap(placedHooks(hamur, config.plugins ?? [], "server")),
       entrypoints,
+      ...(outside ? { root: sharedDir(entrypoints.map(realPath)) } : {}),
       outdir: undefined,
       banner: undefined,
       footer: undefined,
@@ -124,12 +112,13 @@ async function readPageStyles(hamur: HamurContext, files: string[], graph: Serve
     const bundle = bundles.get(entry)
     const css = bundle === undefined ? "" : await artifacts.get(bundle)!.text()
     const ids = markedStyles(css)
-    if (css.replace(COMMENT, "").replace(MARK_RULE, "").trim())
+    const lost = ids.find(isLost)
+    if (lost !== undefined || css.replace(COMMENT, "").replace(MARK_RULE, "").trim())
       throw new DiagnosticError(
         "HAMUR_E1477",
         diagnostic("HAMUR_E1477", {
           file: slashPath(relative(hamur.options.rootDir, file)),
-          style: unmarkedStyle(metafile, bundle!, ids),
+          style: lost === undefined ? unmarkedStyle(metafile, bundle!, ids) : lostName(lost),
         }),
       )
     styles.set(file, ids)

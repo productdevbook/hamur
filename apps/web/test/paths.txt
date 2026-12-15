@@ -1919,6 +1919,7 @@
 /errors/HAMUR_W1358
 /errors/HAMUR_W1359
 /errors/HAMUR_W1360
+/errors/HAMUR_W1478
 /errors/HAMUR_W2005
 /errors/HAMUR_W2006
 /errors/HAMUR_W2007
