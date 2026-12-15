@@ -161,6 +161,20 @@ describe("pending components", () => {
     expect(location.href).toBe("http://localhost/dash/a")
   })
 
+  test("a shallow navigation while another page's pending tree shows paints the page on screen again, so it is no longer left", async () => {
+    const leaving: boolean[] = []
+    const { updates, navigator } = await pendingSetup({ pageLeaving: (value) => void leaving.push(value) })
+    leaving.length = 0
+    const first = navigator.navigate("/dash/slow").catch(() => {})
+    await advance(PENDING_MS)
+    expect(leaving).toEqual([true])
+    const second = navigator.navigate("/dash/a?tab=2", { shallow: true })
+    await advance(3000)
+    await Promise.all([first, second])
+    expect(updates.at(-1)).toMatchObject({ route: "dash-a", ids: ["dash", "dash-a"] })
+    expect(leaving).toEqual([true, false])
+  })
+
   test("a popstate back to the page on screen while another page's pending tree shows paints that page again", async () => {
     const { updates, navigator } = await pendingSetup()
     const onA = history.state

@@ -99,6 +99,7 @@ export type {
   JsonLdGraph,
   JsonLdThing,
   OgImage,
+  PageScript,
   SeoMetaInput,
   TagPosition,
   TagPriority,

@@ -641,6 +641,7 @@ function assetsDts(hamur: HamurContext): string {
     ...["raw", "url", "inline"].map(
       (query) => `declare module "*?${query}" {\n  const text: string;\n  export default text;\n}`,
     ),
+    `declare module "*?script" {\n  const script: import("hamur/app").PageScript;\n  export default script;\n}`,
     `declare module "*?meta" {\n  const meta: import("hamur").ImageMeta;\n  export default meta;\n}`,
     `declare module "*?placeholder" {\n  const url: string;\n  export default url;\n}`,
     `declare module "*?worker" {\n  const W: { new (options?: WorkerOptions): Worker };\n  export default W;\n}`,

@@ -40,6 +40,26 @@ Save `opengraph-image.png` in `app/`, and links to your site show it. An image i
 
 The tags are only on this page. [Position and priority](/api-reference/head-details#position-and-priority) puts a script at the end of `<body>` or first in the head.
 
+## A script of your own
+
+A copy button needs a few lines of browser code, not a hydrated component. Write them in a file beside the component and import it with `?script`:
+
+@include samples/react/copy.ts
+
+Name the import in the head of the component that renders the markup:
+
+@include samples/react/copy-button.tsx
+
+This works on every page, also on an [island page](/rendering-modes#island-pages) and on a [script-free page](/rendering-modes#script-free-pages), which loads this file and no other script. Ten copy buttons on a page load the file once. The component passes values in `data-*` attributes: a page script takes no props and cannot import Hamur. In a layout or `app/app.tsx` the script is on every page it wraps. [Import queries](/directory-structure#import-queries-raw-url-and-inline) lists what the file may import.
+
+- **Top-level code** runs once per document. **The default export** runs for every page shown: when the document loads, after a client navigation to another path or query, and after a [swap](/islands-and-streaming#swaps-and-partials). It does not run again for a hash, a shallow navigation or `refresh()`.
+- **Whoever names it, and whenever:** a component that mounts after the page was shown, such as a dialog, starts its script then, at most once for that page, and the script runs until the visitor goes to the next page, also when the component leaves earlier.
+- **The cleanup** it returns runs when the visitor goes to the next page, after the new page is in the document, so it must not look up the old elements. A script of a layout ends and starts again too.
+- **On a page that hydrates** the script starts after hydration. The library may render its elements again, so listen on `document` and change only attributes the component does not set. On an island page leave the elements inside an island alone.
+- **An error** in a page script is reported like any other client error, and the other scripts run.
+
+A module runs after the HTML was parsed, which is too late for a theme class on `<html>`. Give `useHead` a script whose `innerHTML` is [a function](/api-reference/app#headinput) for that: it runs before the first paint, on a script-free page too.
+
 ## Set the language of a page
 
 `htmlAttrs` sets attributes of `<html>` and `bodyAttrs` those of `<body>`:

@@ -263,6 +263,7 @@ export interface NavigatorHost extends BaseFunctions {
   markChanged(test: (dependency: string) => boolean): boolean
   dropAll(): void
   pageHook(name: "page:start" | "page:finish", route: ResolvedRoute, info: PageHookInfo): void
+  pageShown(page?: string): void
   repaint(stale: () => boolean, next: Payload, committed?: () => void): Promise<boolean>
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
   go(to: string, options: GoOptions, popstate: boolean): Promise<void>
@@ -316,7 +317,10 @@ export interface NavigatorHost extends BaseFunctions {
     from: ResolvedRoute | null | undefined,
     options: GoOptions,
   ): { types: string[] } | undefined
-  runUpdate(context: Parameters<AdapterClientEntry["update"]>[0]): ReturnType<AdapterClientEntry["update"]>
+  runUpdate(
+    context: Parameters<AdapterClientEntry["update"]>[0],
+    leaving?: boolean,
+  ): ReturnType<AdapterClientEntry["update"]>
   showErrorPage(raw: unknown, url: URL): boolean
   routeHooks(next: HookChain | undefined): void
   navigationError(raw: unknown, source: AppErrorSource, to: ResolvedRoute | undefined): void

@@ -6,7 +6,7 @@ import { diagnostic } from "../shared/diagnostics/index.ts"
 import { PlacedError, placeOf } from "./error-place.ts"
 import { mapImport, type ScopeCache } from "./imports.ts"
 import { packageNames } from "./call-sites.ts"
-import { sourceDirs } from "./layers.ts"
+import { sourceDirs, type SourceRoots } from "./layers.ts"
 import { DEFINE } from "./door.ts"
 import {
   clientStubModule,
@@ -36,7 +36,7 @@ import { noteServerIsland } from "./island-only.ts"
 import { isServiceWorkerFile, SERVICE_WORKER_MODULE } from "../scan/service-worker.ts"
 
 /** Bun's own browser polyfills (`node:timers` imports `node:timers/promises`) load from this tree; it is not app code. */
-const BUN_POLYFILLS = "/bun-vfs$$/"
+export const BUN_POLYFILLS = "/bun-vfs$$/"
 const SERVER_ONLY = /\.server(\.[^./\\]+)?$/i
 const RESOLVED_KINDS = new Set<string>(["import-statement", "require-call", "dynamic-import", "require-resolve"])
 const SERVER_MARKERS = ["hamur/server-only", "server-only"]
@@ -173,7 +173,8 @@ function clientSpecifierReason(path: string, client = false): string | undefined
   return undefined
 }
 
-function matches(deny: ReadonlyArray<string | RegExp>, specifier: string): boolean {
+/** Whether a `build.importProtection` list names `specifier`: a string entry also names the package's subpaths. */
+export function matches(deny: ReadonlyArray<string | RegExp>, specifier: string): boolean {
   return deny.some((entry) => {
     if (typeof entry === "string") return specifier === entry || specifier.startsWith(`${entry}/`)
     entry.lastIndex = 0
@@ -252,7 +253,7 @@ function packageFiles(
 }
 
 /** Whether the import guard treats `file` as server-only: a `.server` file, a file under `serverDir`, or one in a `server` folder of `srcDir` or `shared`. */
-export function serverOnlyFile(hamur: HamurContext): (file: string) => boolean {
+export function serverOnlyFile(hamur: { options: SourceRoots }): (file: string) => boolean {
   const dirs = sourceDirs(hamur.options)
   const serverDirs = [...new Set([hamur.options.serverDir, ...dirs.map(({ serverDir }) => serverDir)])]
   const roots = [hamur.options.rootDir, ...hamur.options.layers.map((layer) => layer.rootDir)]

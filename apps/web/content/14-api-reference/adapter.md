@@ -906,7 +906,7 @@ interface RouteMatch {
 
 ### `PageMeta`
 
-The type of the `meta` export of a page. `layout` picks a layout or turns layouts off with `false`, `middleware` is an imported or inline `Middleware` or an array of them, and `ssr: false` renders the page in the browser only, and `scripts: false` makes a page script-free (no script in its document, so its links are full loads). `key` is a string or a function of the route that returns one: the page mounts again, with its state reset, when it changes. `instant: true` says a navigation to the page should not wait: in `hamur dev` one that waits more than 200 ms with no pending component and no prefetched data logs a warning (`devServer.slowWarning` is its sibling for slow calls). Other keys are yours. `hamur/app` exports the same type, which is where an app imports it from.
+The type of the `meta` export of a page. `layout` picks a layout or turns layouts off with `false`, `middleware` is an imported or inline `Middleware` or an array of them, and `ssr: false` renders the page in the browser only, and `scripts: false` makes a page script-free (no script of Hamur's in its document, so its links are full loads). `key` is a string or a function of the route that returns one: the page mounts again, with its state reset, when it changes. `instant: true` says a navigation to the page should not wait: in `hamur dev` one that waits more than 200 ms with no pending component and no prefetched data logs a warning (`devServer.slowWarning` is its sibling for slow calls). Other keys are yours. `hamur/app` exports the same type, which is where an app imports it from.
 
 @include samples/api/adapter-page-meta.ts
 

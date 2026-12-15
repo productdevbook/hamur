@@ -11,7 +11,8 @@ import {
   scriptDigestsOf,
   seoMetaToHead,
   SEO_META_KEYS,
-  withoutPrehydrate,
+  preloadPageScripts,
+  takePageScripts,
   type HeadDocument,
   type HeadElement,
   type HeadInput,
@@ -2002,6 +2003,111 @@ describe("server entries", () => {
   })
 })
 
+describe("page scripts", () => {
+  const copy = { type: "module", src: "/_hamur/copy.js", "data-hamur-script": "" } as const
+  const toggle = {
+    type: "module",
+    src: "/_hamur/toggle.js",
+    "data-hamur-script": "",
+    integrity: "sha384-dA==",
+    crossorigin: "anonymous",
+  } as const
+  const scripts = (element: FakeElement) => element.children.map((child) => child.getAttribute("src"))
+
+  test("render writes one tag for each src in <head> whatever its tagPosition, by its priority, and lists the digest of its own integrity", () => {
+    const head = createHead({ nonce: "Tg==" })
+    for (let i = 0; i < 10; i++) head.push({ script: [copy] })
+    head.push({ script: [{ ...toggle, tagPosition: "bodyOpen" }] })
+    head.push({ script: [{ type: "module", src: "/_hamur/first.js", "data-hamur-script": "", tagPriority: "high" }] })
+    const out = head.render()
+    expect(out.head).toEqual([
+      '<script type="module" src="/_hamur/first.js" data-hamur-script="" nonce="Tg==" data-hamur-head></script>',
+      '<script type="module" src="/_hamur/copy.js" data-hamur-script="" nonce="Tg==" data-hamur-head></script>',
+      '<script type="module" src="/_hamur/toggle.js" data-hamur-script="" integrity="sha384-dA==" crossorigin="anonymous" nonce="Tg==" data-hamur-head></script>',
+    ])
+    expect([out.bodyOpen, out.bodyClose]).toEqual([[], []])
+    expect(scriptDigestsOf(out)).toEqual(["'sha384-dA=='"])
+  })
+
+  test("preloadPageScripts writes each as a modulepreload in its place and leaves every other tag", () => {
+    const head = createHead({ nonce: "Tg==" })
+    head.push({ script: [{ src: "/own.js" }] })
+    head.push({ script: [copy, { ...toggle, tagPosition: "bodyClose" }] }, { server: true })
+    const out = preloadPageScripts(head.render())
+    expect(out.head).toEqual([
+      '<script src="/own.js" nonce="Tg==" data-hamur-head></script>',
+      '<link rel="modulepreload" href="/_hamur/copy.js" data-hamur-script="" nonce="Tg==" data-hamur-head="s">',
+      '<link rel="modulepreload" href="/_hamur/toggle.js" data-hamur-script="" integrity="sha384-dA==" crossorigin="anonymous" nonce="Tg==" data-hamur-head="s">',
+    ])
+    expect(scriptDigestsOf(out)).toEqual(["'sha384-dA=='"])
+  })
+
+  test("a tag whose data-hamur-script has a value, as a tag of @hamur/scripts, is not a page script", () => {
+    const head = createHead({ document: fakeDocument() })
+    const listed = takePageScripts(head, () => {})
+    head.push({ script: [{ src: "/stats.js", "data-hamur-script": "stats" }] })
+    const tag = '<script src="/stats.js" data-hamur-script="stats" data-hamur-head></script>'
+    expect(preloadPageScripts(head.render()).head).toEqual([tag])
+    expect(listed()).toEqual([])
+  })
+
+  test("with takePageScripts, apply neither adds nor removes their tags and the list follows the entries in head order", () => {
+    const doc = fakeDocument()
+    const link = fakeElement("link")
+    link.setAttribute("rel", "modulepreload")
+    link.setAttribute("data-hamur-script", "")
+    link.setAttribute("data-hamur-head", "")
+    doc.head.append(link)
+    const head = createHead({ document: doc })
+    const listed = takePageScripts(head, () => {})
+    expect(listed()).toEqual([])
+    const entry = head.push({ script: [{ ...copy, tagPriority: "low" }] })
+    head.push({ script: [toggle, copy, { src: "/own.js" }] })
+    head.apply()
+    expect(scripts(doc.head)).toEqual([null, "/own.js"])
+    expect(listed()).toEqual([
+      { src: "/_hamur/copy.js" },
+      { src: "/_hamur/toggle.js", integrity: "sha384-dA==", crossorigin: "anonymous" },
+    ])
+    entry.dispose()
+    head.apply()
+    expect(doc.head.children[0]).toBe(link)
+    expect(listed().map(({ src }) => src)).toEqual(["/_hamur/toggle.js", "/_hamur/copy.js"])
+  })
+
+  test("apply calls back each time a page script is named, and not when none is; a server entry does not count", () => {
+    const doc = fakeDocument()
+    const head = createHead({ document: doc })
+    const seen: string[][] = []
+    const listed = takePageScripts(head, () => void seen.push(listed().map(({ src }) => src)))
+    head.push({ script: [toggle] }, { server: true })
+    head.push({ title: "Page" })
+    head.apply()
+    expect(seen).toEqual([])
+    const entry = head.push({ script: [copy] })
+    head.apply()
+    head.apply()
+    expect(seen).toEqual([["/_hamur/copy.js"], ["/_hamur/copy.js"]])
+    entry.dispose()
+    head.apply()
+    expect(seen).toHaveLength(2)
+    expect(scripts(doc.head)).toEqual([])
+  })
+
+  test("apply keeps the tag and the modulepreload the server wrote when no entry names them", () => {
+    const doc = fakeDocument()
+    const served = ["script", "link"].map((name) => {
+      const el = fakeElement(name)
+      el.setAttribute("data-hamur-script", "")
+      el.setAttribute("data-hamur-head", "")
+      doc.head.append(el)
+      return el
+    })
+    createHead({ document: doc }).apply()
+    expect(doc.head.children).toEqual(served)
+  })
+})
+
 describe("function innerHTML and hydrationSafe", () => {
   const theme = () => {
     document.documentElement.className = localStorage.getItem("theme") ?? "light"
@@ -2017,21 +2123,6 @@ describe("function innerHTML and hydrationSafe", () => {
       `<script nonce="Tg==" data-hamur-head>window.x = 1</script>`,
     ])
     expect(inlineScriptsOf(out)).toEqual([text, "window.x = 1"])
-  })
-
-  test("withoutPrehydrate drops those scripts and their texts and keeps every other tag", () => {
-    const head = createHead()
-    head.push({
-      meta: [{ name: "x", content: "y" }],
-      script: [{ innerHTML: theme, tagPosition: "bodyClose" }, { innerHTML: "window.x = 1" }],
-    })
-    const out = withoutPrehydrate(head.render())
-    expect(out.head).toEqual([
-      "<script data-hamur-head>window.x = 1</script>",
-      '<meta name="x" content="y" data-hamur-head>',
-    ])
-    expect(out.bodyClose).toEqual([])
-    expect(inlineScriptsOf(out)).toEqual(["window.x = 1"])
   })
 
   test("apply keeps the server's script of a function innerHTML and writes none of its own", () => {

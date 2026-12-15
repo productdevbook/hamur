@@ -432,6 +432,7 @@ test("the client entry imports a client feature and hands it to start in feature
     "app/navigator/shallow.ts",
     "app/navigator/intercept.ts",
     "app/navigator/pending.ts",
+    "app/page-scripts.ts",
   ]
   const off = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/client-entry", "client")
   for (const file of files) expect({ file, imported: off.includes(file) }).toEqual({ file, imported: false })

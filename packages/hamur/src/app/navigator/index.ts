@@ -311,6 +311,8 @@ export function createNavigator({
   hydrated = false,
   resumed = false,
   loadErrorPage,
+  pageShown = () => {},
+  pageLeaving = () => {},
   history: given,
   scrollBehavior,
   appId = bundleAppId(),
@@ -787,15 +789,26 @@ export function createNavigator({
   /**
    * An adapter may render inside `update`. `showError` there would paint the error page and then let the page that called it paint over it,
    * so it throws instead, as on the server, and the caller of `update` shows the error page once the render is aborted.
+   * `leaving`: whether the tree is another page than the one shown, or the one shown again, which puts a page back over a pending component.
    * `updating` covers only the synchronous part; the promise an adapter may return resolves once the tree is in the DOM.
    */
-  function runUpdate(context: Parameters<typeof adapter.update>[0]): ReturnType<typeof adapter.update> {
+  function runUpdate(
+    context: Parameters<typeof adapter.update>[0],
+    leaving?: boolean,
+  ): ReturnType<typeof adapter.update> {
     abortSwap()
     const outer = state.updating
     state.updating = true
     state.renders++
     const last = context.tree.components.at(-1)
     state.pendingShown = last?.pending === true
+    if (leaving)
+      pageLeaving(
+        true,
+        state.pendingShown || context.tree.error || last?.caught
+          ? undefined
+          : `${context.url.pathname}${context.url.search}`,
+      )
     if (!state.pendingShown)
       state.paintedPage =
         context.tree.error || last?.caught
@@ -820,6 +833,7 @@ export function createNavigator({
           noop,
         )
       }
+      if (leaving === false) void Promise.resolve(painted).then(() => pageLeaving(false), noop)
       return painted
     } finally {
       state.updating = outer
@@ -853,6 +867,7 @@ export function createNavigator({
     pageURL,
     checkedTarget,
     go,
+    pageShown,
   })
 
   /** The route manifest file of `pathname`'s first segment, read before the path is matched; `undefined` when there is none to read. */
@@ -1124,6 +1139,7 @@ export function createNavigator({
     refreshHooks,
     announceSkipped,
     pageHook,
+    pageShown,
     afterNavigate,
     routeHooks,
     openAttempt,

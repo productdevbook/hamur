@@ -18,6 +18,8 @@ export interface ClientFeatures {
   pendingComponents?: typeof import("./navigator/pending.ts")
   /** The navigator's navigations, repaints and page prefetches, which a page that never leaves loads not at all. */
   navigate?: typeof import("./navigator/engine.ts")
+  /** Starts and stops the page scripts (`?script`), loaded when the document or the head lists one. */
+  pageScripts?: typeof import("./page-scripts.ts")
 }
 
 /** The chunks of the features a run-time switch can turn on; the entry imports the same modules statically when the config does. */
@@ -28,6 +30,7 @@ export const FEATURE_CHUNKS = {
   refresh: () => import("./navigator/refresh.ts"),
   shallow: () => import("./navigator/shallow.ts"),
   navigate: () => import("./navigator/engine.ts"),
+  pageScripts: () => import("./page-scripts.ts"),
 } satisfies { [K in keyof ClientFeatures]?: () => Promise<NonNullable<ClientFeatures[K]>> }
 
 const loading = new WeakMap<ClientFeatures, Map<keyof ClientFeatures, Promise<unknown>>>()

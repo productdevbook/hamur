@@ -578,8 +578,52 @@ test("on a hash page the hashes of both scripts join script-src, and every inlin
   for (const script of scripts) expect(policy).toContain(await cspHash(script))
 })
 
-test("a script-free page writes neither script", async () => {
-  const text = await (await prehydrateHandler("nonce").fetch(html("/bare"))).text()
-  expect(text).toContain('<section data-hamur-p="p0"><p>bare</p></section><p>after</p>')
-  expect(text).not.toContain("c612")
+test("a script-free page writes the head script, allowed by the policy, and not the onPrehydrate script", async () => {
+  for (const mode of ["nonce", "hash"] as const) {
+    const response = await prehydrateHandler(mode).fetch(html("/bare"))
+    const policy = response.headers.get("content-security-policy")!
+    const text = await response.text()
+    expect(text).toContain('<section data-hamur-p="p0"><p>bare</p></section><p>after</p>')
+    const scripts = inlineScripts(text)
+    expect(scripts, mode).toHaveLength(1)
+    expect(scripts[0]).toContain('dataset.c612Head = "1"')
+    if (mode === "hash") expect(policy).toContain(await cspHash(scripts[0]!))
+    else expect(text).toContain(`<script nonce="${policy.match(/'nonce-([^']+)'/)![1]}" data-hamur-head="s">`)
+  }
+})
+
+test("a hash document lists the digest of a page script's own integrity, so it runs under 'strict-dynamic'; without one it falls under 'self'", async () => {
+  const copy = { type: "module", src: "/_hamur/copy.js", "data-hamur-script": "" }
+  const bare = {
+    ...page("bare", "/bare"),
+    component: async () => ({ default: "bare", meta: { scripts: false } }),
+  } as unknown as LazyRoute
+  const scriptSources = async (script: Record<string, string>, path: string) => {
+    const handler = createAppHandler({
+      routes: [page("index", "/"), bare],
+      adapter: {
+        render: async (ctx: RenderContext) => {
+          ctx.head.push({ script: [script] })
+          return { body: "<p>page</p>" }
+        },
+      } as never,
+      rootId: "r",
+      manifest,
+      server: { csp: resolveCsp({ mode: "hash" }) },
+      writeLine: () => {},
+    })
+    const policy = (await handler.fetch(html(path))).headers.get("content-security-policy")!
+    return policy
+      .split("; ")
+      .find((directive) => directive.startsWith("script-src "))!
+      .split(" ")
+  }
+  for (const path of ["/", "/bare"]) {
+    expect(await scriptSources({ ...copy, integrity: "sha384-Y29weQ==" }, path), path).toEqual(
+      expect.arrayContaining(["'self'", "'sha384-Y29weQ=='", "'strict-dynamic'"]),
+    )
+    const plain = await scriptSources(copy, path)
+    expect(plain).toContain("'self'")
+    expect(plain).not.toContain("'strict-dynamic'")
+  }
 })

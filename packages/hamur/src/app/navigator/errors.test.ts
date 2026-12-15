@@ -301,6 +301,40 @@ test("a newer navigation made while update's promise is pending stops the older 
   expect(navigator.get().state).toBe("idle")
 })
 
+test("a page whose paint ends after a cancelled navigation is shown; one a newer page was painted over is not", async () => {
+  const paints: Array<() => void> = []
+  const shown: Array<string | undefined> = []
+  navigator = makeNavigator({
+    root,
+    routes,
+    baseURL: "/",
+    payload: {},
+    app: testApp(),
+    pageShown: (page) => void shown.push(page),
+    adapter: { update: () => new Promise<void>((resolve) => void paints.push(resolve)) },
+  })
+  navigator.beforeEach((to) => to.fullPath !== "/plain?blocked=1")
+  const first = navigator.navigate("/plain").catch(() => {})
+  await until(() => paints.length === 1)
+  await navigator.navigate("/plain?blocked=1").catch(() => {})
+  expect(shown).toEqual([])
+  paints[0]!()
+  await first
+  await until(() => shown.length > 0)
+  expect(shown.splice(0)).toEqual(["/plain"])
+
+  const second = navigator.navigate("/login").catch(() => {})
+  await until(() => paints.length === 2)
+  const third = navigator.navigate("/plain?tab=2")
+  await until(() => paints.length === 3)
+  paints[1]!()
+  await second
+  expect(shown).toEqual([])
+  paints[2]!()
+  await third
+  expect(shown).toEqual(["/plain?tab=2"])
+})
+
 test("a scroll while a popped page is still painting is not saved as that entry's position", async () => {
   const paints: Array<() => void> = []
   const { navigator } = paintingSetup((ctx) =>

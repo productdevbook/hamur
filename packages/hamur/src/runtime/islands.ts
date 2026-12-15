@@ -29,6 +29,8 @@ export interface IslandsOptions {
   appLibraries?: readonly string[]
   baseURL?: string
   buildAssetsDir?: string
+  /** Config `app.cdnURL`; absent under `hamur dev`. */
+  cdnURL?: string
   /** Imports the chunk graph module (`#hamur/chunk-graph` under the chunk key `chunk-graph`, which the chunk table names), the first time a chunk the chunk table does not name loads; absent under `hamur dev`. */
   chunkGraph?: () => Promise<ChunkGraphModule>
   /** The server-island element, imported only when the build has a server island. */
@@ -78,6 +80,8 @@ export function serverMarked(root: {
 
 /** What the islands runtime gives the swap module. */
 export interface SwapHost {
+  /** The prefix of the build's files, from which a swap takes the next page's scripts; `undefined` when `app.buildAssetsDir` is the root, where any file could be. */
+  assets?: string | undefined
   /** The elements the server wrote (`serverMarked`): those of the first document, read before any island renders, and those of each document swapped in. */
   marked: WeakSet<Element>
   baseURL: string
@@ -307,6 +311,10 @@ type IslandAppModule = typeof import("./island-app.ts")
 export interface SwapRuntime {
   marked: WeakSet<Element>
   baseURL: string
+  /** The base the URL of a page script was written with; `HAMUR_APP_BASE_URL` changes `baseURL` only. */
+  builtBaseURL: string
+  buildAssetsDir?: string | undefined
+  cdnURL?: string | undefined
   viewTransition?: ViewTransitionOption | undefined
   pluginWait: number
   /** Makes `text` the page's payload: its island chunk table, and the text an islands' app made later is made from; `sent` as `SwapHost.adopt`'s. */
@@ -333,6 +341,7 @@ export function startIslands(
     appLibraries = libraries,
     baseURL: builtBaseURL = "/",
     buildAssetsDir,
+    cdnURL,
     chunkGraph: graph,
     serverIslands,
     viewTransition,
@@ -454,6 +463,9 @@ export function startIslands(
   const runtime: SwapRuntime = {
     marked,
     baseURL,
+    builtBaseURL,
+    buildAssetsDir,
+    cdnURL,
     viewTransition,
     pluginWait,
     adopt(next, sent) {

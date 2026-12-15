@@ -10,7 +10,7 @@ import type { SiteConfig } from "../../shared/site.ts"
 import type { ErrorPageProps, HamurError } from "../../app/error.ts"
 import { beginIslandPage, renderedIslands } from "../../app/island.ts"
 import { renderedServerIslands } from "../../app/server-island.ts"
-import { createHead, withoutPrehydrate, type Head, type HeadRender } from "../../app/head.ts"
+import { createHead, preloadPageScripts, type Head, type HeadRender } from "../../app/head.ts"
 import { sealResponse, unsealResponse } from "../../app/response.ts"
 import { errorRoute } from "../../app/routes.ts"
 import { requestNonce } from "../../server/csp.ts"
@@ -54,6 +54,8 @@ export type DocumentPolicy = { header?: [string, string]; meta?: string; recorde
  */
 export interface StandaloneContext {
   scripts: boolean
+  /** `Adapter.resumes` of a `hamur build`: the document's page scripts start by themselves, as nothing hydrates. */
+  resumes: boolean
   dev: boolean
   appId: string
   env: Record<string, unknown> | undefined
@@ -295,7 +297,8 @@ export async function standaloneResponse(
     route,
     ...(islandPlugins ? { islandPlugins } : {}),
   })
-  const documentHead = bare ? withoutPrehydrate(requestHead.render()) : requestHead.render()
+  const renderedHead = requestHead.render()
+  const documentHead = scripted && !context.resumes ? preloadPageScripts(renderedHead) : renderedHead
   const roots = [...(manifest.app?.js ?? []), ...(manifest.plugins?.js ?? [])]
   const assets = { entry: manifest.entry, js: chunkClosure(manifest, roots), css: manifest.css }
   const islands = island ? renderedIslands(app) : undefined
