@@ -7,6 +7,7 @@ import {
   overrideNotes,
   peerRaise,
   peerRanges,
+  pickPackage,
   pickTarget,
   pickVersion,
   registryURL,
@@ -115,6 +116,22 @@ describe("registry answers", () => {
     expect(() => pickTarget(broken, undefined, "r")).toThrow(
       new CliError("HAMUR_E0116", 'r answered the latest tag of hamur with "1.2.0; rm -rf /", which is not a version'),
     )
+  })
+
+  test("pickPackage takes the target when the package has it undeprecated, else the newest version that accepts it", () => {
+    const has = (hamur: string, deprecated?: string) => ({
+      peerDependencies: { hamur },
+      ...(deprecated ? { deprecated } : {}),
+    })
+    const packument = {
+      name: "@hamur/auth",
+      "dist-tags": { latest: "0.1.0" },
+      versions: { "0.0.7": has(">=0.0.8 <0.1.0"), "0.1.0": has("0.1.0") },
+    }
+    expect(pickPackage(packument, "@hamur/auth", "0.1.0")).toBe("0.1.0")
+    expect(pickPackage(packument, "@hamur/auth", "0.0.9")).toBe("0.0.7")
+    const withdrawn = { ...packument, versions: { ...packument.versions, "0.1.0": has("0.1.0", "broken") } }
+    expect(pickPackage(withdrawn, "@hamur/auth", "0.1.0")).toBeUndefined()
   })
 
   test("peerRanges reads string ranges of the named package only", () => {

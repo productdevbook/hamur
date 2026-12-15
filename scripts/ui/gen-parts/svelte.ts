@@ -84,6 +84,9 @@ function popupRootFile(spec: PartsSpec, internals: string) {
   const args = !rooted && Boolean(hook) && spec.svelte?.args === true
   const anchored = 'positioner' in spec.tags
   const rootHook = anchored ? 'useAnchoredPopupRoot' : 'usePopupRoot'
+  // A rooted root whose hook returns its rest props (`{ tag, rest }`) and whose content wraps its children.
+  const rootRest = rooted && Boolean(hook) && spec.svelte?.rootRest === true
+  const content = rootRest ? spec.svelte?.content?.root : undefined
   const own = keys.filter((key) => !supplied?.keys.includes(key))
   const given = supplied
     ? `() => ({ ${own.join(', ')}, ...supplied() })`
@@ -92,14 +95,14 @@ function popupRootFile(spec: PartsSpec, internals: string) {
       : 'options'
   return `${HEADER}<script lang="ts">
   import { ${rootHook} } from '${internals}/primitive-popup${anchored ? '-anchored' : ''}.svelte'
-${hook ? `  import { ${hook.name} } from '${hook.from}'\n` : ''}${supplied ? `  import { ${supplied.name} } from '${supplied.from}'\n` : ''}${after ? `  import ${after.name} from '${after.from}'\n` : ''}${rooted ? `  import Part from '${internals}/Part.svelte'\n  import { usePart } from '${internals}/primitive.svelte'\n` : ''}  import type { ${typedName(spec, 'root')} } from '${spec.types}'
+${hook ? `  import { ${hook.name} } from '${hook.from}'\n` : ''}${supplied ? `  import { ${supplied.name} } from '${supplied.from}'\n` : ''}${after ? `  import ${after.name} from '${after.from}'\n` : ''}${content ? `  import ${content.name} from '${content.from}'\n` : ''}${rooted ? `  import Part from '${internals}/Part.svelte'\n  import { usePart } from '${internals}/primitive.svelte'\n` : ''}  import type { ${typedName(spec, 'root')} } from '${spec.types}'
   import { ${imported(spec)} } from '${spec.primitiveImport}'
 
-  let { ${[...own, ...extra, ...(rooted ? ['ref = $bindable(null)', '...rest'] : ['children'])].join(', ')} }: ${typedName(spec, 'root')}<any> = $props()
+  let { ${[...own, ...extra, ...(rooted ? ['ref = $bindable(null)', ...(content ? ['children'] : []), '...rest'] : ['children'])].join(', ')} }: ${typedName(spec, 'root')}<any> = $props()
   const uid = $props.id()
-${owned ? `  const options = () => ({ ${[...own, ...extra].join(', ')} })\n${supplied ? `  const supplied = ${supplied.name}(options, uid)\n` : ''}  const popup = ${rootHook}(primitive, ${given}, uid)\n` : `  const popup = ${rootHook}(primitive, () => ({ ${keys.join(', ')} }), uid)\n`}${hook ? `  ${rooted || args ? 'const root = ' : ''}${hook.name}(popup.instance, uid, options)\n` : ''}${rooted ? `  const part = usePart('${familyName(primitive)}', 'root', () => ({}), () => rest, { ref: (node) => (ref = node) })\n` : ''}</script>
+${owned ? `  const options = () => ({ ${[...own, ...extra].join(', ')} })\n${supplied ? `  const supplied = ${supplied.name}(options, uid)\n` : ''}  const popup = ${rootHook}(primitive, ${given}, uid)\n` : `  const popup = ${rootHook}(primitive, () => ({ ${keys.join(', ')} }), uid)\n`}${hook ? `  ${rooted || args ? 'const root = ' : ''}${hook.name}(popup.instance, uid, options${rootRest ? ', () => rest' : ''})\n` : ''}${rooted ? `  const part = usePart('${familyName(primitive)}', 'root', () => ({}), ${rootRest ? (content ? '() => ({ ...root.rest(), children: content })' : 'root.rest') : '() => rest'}, { ref: (node) => (ref = node) })\n` : ''}</script>
 
-${rooted ? `<Part {part} tag=${hook ? '{root.tag}' : `"${spec.tags.root}"`} />` : '{@render children?.(' + (args ? 'root.args' : '{ payload: popup.payload }') + ')}'}${after ? `<${after.name} instance={popup.instance} {uid} {options} />` : ''}
+${content ? `{#snippet content()}<${content.name} {children} />{/snippet}` : ''}${rooted ? `<Part {part} tag=${hook ? '{root.tag}' : `"${spec.tags.root}"`} />` : '{@render children?.(' + (args ? 'root.args' : '{ payload: popup.payload }') + ')}'}${after ? `<${after.name} instance={popup.instance} {uid} {options} />` : ''}
 `
 }
 
@@ -140,7 +143,7 @@ ${withUid ? '  const uid = $props.id()\n' : ''}${guard ? `  ${guard.name}(${slot
     `import { ${hooks.join(', ')} } from '${internals}/primitive-popup-anchored.svelte'`
   if (slot === 'trigger') {
     const hooked = hook ? [`import { ${hook.name} } from '${hook.from}'`] : []
-    return `${head([part, popup('usePopupTrigger'), ...hooked])}${hook ? `  const internal = ${hook.name}()\n` : ''}  const part = usePopupTrigger(primitive, () => handle, () => ({ key: id ?? \`base-ui-\${uid}\`, ${[...props, ...(hook ? ['...internal()'] : [])].join(', ')} }), () => rest, ${ref})
+    return `${head([part, popup('usePopupTrigger'), ...hooked])}${hook ? `  const internal = ${hook.name}()\n` : ''}  const part = usePopupTrigger(primitive, () => ${props.includes('handle') ? 'handle' : 'undefined'}, () => ({ key: id ?? \`base-ui-\${uid}\`, ${[...props, ...(hook ? ['...internal()'] : [])].join(', ')} }), () => rest, ${ref})
 </script>
 
 <Part {part} tag="${tags.trigger}" />

@@ -21,6 +21,7 @@
     "**/packages/ui-emoji-data/**",
     "**/packages/ui-mcp/**",
     "**/packages/ui-nuxt/**",
+    "**/packages/ui-phone-data/**",
     "**/packages/ui-react/**",
     "**/packages/ui-solid/**",
     "**/packages/ui-svelte/**",

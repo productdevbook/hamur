@@ -1,0 +1,134 @@
+<hamur-field name="phone" class="field">
+  <hamur-field-label><label for="phone">Phone number</label></hamur-field-label>
+  <hamur-phone-input class="phone-input">
+    <hamur-phone-input-trigger>
+      <button type="button" class="phone-input-trigger" aria-label="Country">
+        <hamur-phone-input-flag></hamur-phone-input-flag>
+        <hamur-phone-input-calling-code></hamur-phone-input-calling-code>
+        <hamur-phone-input-icon class="phone-input-icon">▼</hamur-phone-input-icon>
+      </button>
+    </hamur-phone-input-trigger>
+    <hamur-phone-input-control>
+      <input id="phone" class="input phone-input-input" autocomplete="tel" />
+    </hamur-phone-input-control>
+    <hamur-phone-input-portal>
+      <hamur-phone-input-positioner class="phone-input-positioner" side-offset="6" align="start">
+        <hamur-phone-input-popup class="phone-input-popup">
+          <hamur-phone-input-input>
+            <input class="input phone-input-search" aria-label="Search countries" />
+          </hamur-phone-input-input>
+          <hamur-phone-input-empty class="phone-input-empty"
+            >No country found</hamur-phone-input-empty
+          >
+          <hamur-phone-input-list class="phone-input-list">
+            <hamur-phone-input-item class="phone-input-item" value="US">
+              <hamur-phone-input-flag></hamur-phone-input-flag>
+              <span class="phone-input-name">United States</span>
+              <hamur-phone-input-calling-code
+                class="phone-input-code"
+              ></hamur-phone-input-calling-code>
+            </hamur-phone-input-item>
+            <hamur-phone-input-item class="phone-input-item" value="CA">
+              <hamur-phone-input-flag></hamur-phone-input-flag>
+              <span class="phone-input-name">Canada</span>
+              <hamur-phone-input-calling-code
+                class="phone-input-code"
+              ></hamur-phone-input-calling-code>
+            </hamur-phone-input-item>
+            <hamur-phone-input-item class="phone-input-item" value="GB">
+              <hamur-phone-input-flag></hamur-phone-input-flag>
+              <span class="phone-input-name">United Kingdom</span>
+              <hamur-phone-input-calling-code
+                class="phone-input-code"
+              ></hamur-phone-input-calling-code>
+            </hamur-phone-input-item>
+            <hamur-phone-input-item class="phone-input-item" value="DE">
+              <hamur-phone-input-flag></hamur-phone-input-flag>
+              <span class="phone-input-name">Germany</span>
+              <hamur-phone-input-calling-code
+                class="phone-input-code"
+              ></hamur-phone-input-calling-code>
+            </hamur-phone-input-item>
+            <hamur-phone-input-item class="phone-input-item" value="FR">
+              <hamur-phone-input-flag></hamur-phone-input-flag>
+              <span class="phone-input-name">France</span>
+              <hamur-phone-input-calling-code
+                class="phone-input-code"
+              ></hamur-phone-input-calling-code>
+            </hamur-phone-input-item>
+            <hamur-phone-input-item class="phone-input-item" value="ES">
+              <hamur-phone-input-flag></hamur-phone-input-flag>
+              <span class="phone-input-name">Spain</span>
+              <hamur-phone-input-calling-code
+                class="phone-input-code"
+              ></hamur-phone-input-calling-code>
+            </hamur-phone-input-item>
+            <hamur-phone-input-item class="phone-input-item" value="IT">
+              <hamur-phone-input-flag></hamur-phone-input-flag>
+              <span class="phone-input-name">Italy</span>
+              <hamur-phone-input-calling-code
+                class="phone-input-code"
+              ></hamur-phone-input-calling-code>
+            </hamur-phone-input-item>
+            <hamur-phone-input-item class="phone-input-item" value="TR">
+              <hamur-phone-input-flag></hamur-phone-input-flag>
+              <span class="phone-input-name">Türkiye</span>
+              <hamur-phone-input-calling-code
+                class="phone-input-code"
+              ></hamur-phone-input-calling-code>
+            </hamur-phone-input-item>
+            <hamur-phone-input-item class="phone-input-item" value="JP">
+              <hamur-phone-input-flag></hamur-phone-input-flag>
+              <span class="phone-input-name">Japan</span>
+              <hamur-phone-input-calling-code
+                class="phone-input-code"
+              ></hamur-phone-input-calling-code>
+            </hamur-phone-input-item>
+            <hamur-phone-input-item class="phone-input-item" value="BR">
+              <hamur-phone-input-flag></hamur-phone-input-flag>
+              <span class="phone-input-name">Brazil</span>
+              <hamur-phone-input-calling-code
+                class="phone-input-code"
+              ></hamur-phone-input-calling-code>
+            </hamur-phone-input-item>
+            <hamur-phone-input-item class="phone-input-item" value="IN">
+              <hamur-phone-input-flag></hamur-phone-input-flag>
+              <span class="phone-input-name">India</span>
+              <hamur-phone-input-calling-code
+                class="phone-input-code"
+              ></hamur-phone-input-calling-code>
+            </hamur-phone-input-item>
+            <hamur-phone-input-item class="phone-input-item" value="AU">
+              <hamur-phone-input-flag></hamur-phone-input-flag>
+              <span class="phone-input-name">Australia</span>
+              <hamur-phone-input-calling-code
+                class="phone-input-code"
+              ></hamur-phone-input-calling-code>
+            </hamur-phone-input-item>
+          </hamur-phone-input-list>
+        </hamur-phone-input-popup>
+      </hamur-phone-input-positioner>
+    </hamur-phone-input-portal>
+  </hamur-phone-input>
+  <hamur-field-description class="muted">Typing +49 switches the country.</hamur-field-description>
+</hamur-field>
+
+<style>
+  hamur-phone-input-popup,
+  hamur-phone-input-list,
+  hamur-phone-input-item,
+  hamur-phone-input-empty {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+
+  const { default: metadata } = await import('@hamur/phone-data/all')
+  const phone = document.querySelector('hamur-phone-input')
+  phone.metadata = metadata
+  phone.locale = 'en'
+  phone.country = 'US'
+  await import('@hamur/ui-web/phone-input')
+</script>

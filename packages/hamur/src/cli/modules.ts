@@ -28,7 +28,7 @@ const plain = (name: string, description: string, usage: string, dev = false): F
   usage,
 })
 
-/** The first-party modules; each has a version of its own, the one `hamur.templateVersions` of this core names. */
+/** The first-party modules; each is written at the version `hamur.templateVersions` of this core names. */
 export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
   entry("alpine", "Alpine.js for html apps", ["html"]),
   entry("auth", "Sessions, providers and guards"),
@@ -63,7 +63,7 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
 
 const TEMPLATE_VERSIONS: Record<string, string> = pkg.hamur.templateVersions
 
-/** The range an app writes for a first-party package: its exact version at this core's release. */
+/** The version an app writes for a first-party package: the exact entry of `hamur.templateVersions`. */
 export const moduleRange = (name: string): string => TEMPLATE_VERSIONS[name]!
 
 export function findFirstPartyModule(name: string): FirstPartyModule | undefined {

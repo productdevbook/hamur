@@ -63,6 +63,9 @@ jobs:
       - name: Test the emoji data
         working-directory: packages/ui-emoji-data
         run: bunx vitest run
+      - name: Test the phone data
+        working-directory: packages/ui-phone-data
+        run: bunx vitest run
       - name: Build and pack the packages
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then

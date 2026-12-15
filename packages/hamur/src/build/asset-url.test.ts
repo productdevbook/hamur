@@ -14,7 +14,7 @@ const RUNTIME = join(import.meta.dir, "../runtime/asset-base.ts")
 const runtimeFrom = (file: string) => JSON.stringify(importPath(join(root, file), RUNTIME))
 let root = ""
 const messages: string[] = []
-const url = async (file: string) => `/_hamur/${file.slice(root.length + 1).replace(/[/.]/g, "-")}`
+const url = async (file: string) => `/_hamur/${file.slice(root.length + 1).replace(/[\\/.]/g, "-")}`
 const hamur = () => ({ options: { rootDir: root } }) as unknown as HamurContext
 const rewrite = (code: string, file = "app/pages/x.ts") =>
   rewriteAssetUrls(code, join(root, file), false, {

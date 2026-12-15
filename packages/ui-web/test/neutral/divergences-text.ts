@@ -1,8 +1,15 @@
 /**
- * The divergences of PasswordInput, SearchField, MaskedInput, CurrencyInput, TextareaAutosize and
- * Editable (BN-705, the inputs), by the reasons of `divergences.ts`. A name is a fragment of the
- * full test name.
+ * The divergences of PasswordInput, SearchField, MaskedInput, CurrencyInput, PhoneInput,
+ * TextareaAutosize and Editable (BN-705, the inputs), by the reasons of `divergences.ts`. A name is
+ * a fragment of the full test name.
  */
+
+/** A PhoneInput's items are markup (`noChildrenFunction`): the fixture's List renders them from a children function, so there is no item to find or choose. */
+const noChildrenFunction = [
+  '<PhoneInput /> > picker > chooses a country, keeps the national digits and returns focus to the Trigger',
+  '<PhoneInput /> > picker > filters the regions by name',
+  '<PhoneInput /> > picker > opens a dialog with the search inside and lists the regions',
+]
 
 /** The element is the part's custom element (`<hamur-search-field>`), not an element of the slot's tag (`customElementRef`). */
 const customElementRef = [
@@ -71,8 +78,11 @@ const serverRendering = [
   '<TextareaAutosize /> > server > renders the textarea with rows and no style',
 ]
 
-/** A MaskedInput, a CurrencyInput and an Editable have no hidden input in the document: their root is a form-associated element whose value and validity reach the form through `ElementInternals` (`noHiddenInput`). The tests that read the hidden input's value, `required`, `pattern`, `min`, `max` or validity have none to find. */
+/** A MaskedInput, a CurrencyInput, a PhoneInput and an Editable have no hidden input in the document: their root is a form-associated element whose value and validity reach the form through `ElementInternals` (`noHiddenInput`). The tests that read the hidden input's value, `required`, `pattern`, `min`, `max` or validity have none to find. */
 const noHiddenInput = [
+  '<PhoneInput /> > markup > renders the number in a hidden input with the name, and the region in a second one',
+  '<PhoneInput /> > typing > reports E.164 as the national number is typed',
+  '<PhoneInput /> > validation > matches the hidden pattern only at a possible length',
   '<CurrencyInput /> > IME > gives 123 for a compositionend with data １２３',
   '<CurrencyInput /> > IME > inserts at the caret saved at compositionstart in the middle of the value',
   '<CurrencyInput /> > autofill > puts the value in the hidden input and FormData after each autofill',
@@ -368,6 +378,7 @@ const dependsOnLaterWave = [
 export const textDivergences: string[] = [
   ...customElementRef,
   ...noRender,
+  ...noChildrenFunction,
   ...serverRendering,
   ...noHiddenInput,
   ...absentPartKeepsElement,

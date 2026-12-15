@@ -21,6 +21,8 @@ import { TimePicker } from '@base-ui/react/time-picker'
 import { TimeRangePicker } from '@base-ui/react/time-range-picker'
 import { Tree } from '@base-ui/react/tree'
 import { TreeSelect } from '@base-ui/react/tree-select'
+import { PhoneInput } from '@base-ui/react/phone-input'
+import { metadata as phoneMetadata } from '../phone-input/fixtures'
 import { focus as focusMention, type as typeMention } from '../mention-input/fixtures'
 import { OTPField } from '@base-ui/react/otp-field'
 import { Popover } from '@base-ui/react/popover'
@@ -35,6 +37,37 @@ type UserEvent = {
   keyboard: (keys: string) => Promise<void>
   hover: (element: Element) => Promise<void>
   dblClick: (element: Element) => Promise<void>
+}
+
+const phoneTree = () => (
+  <PhoneInput.Root metadata={phoneMetadata} locale="en" defaultCountry="TR">
+    <PhoneInput.Trigger aria-label="Country">
+      <PhoneInput.Value />
+    </PhoneInput.Trigger>
+    <PhoneInput.Input aria-label="Phone" />
+    <PhoneInput.Portal>
+      <PhoneInput.Positioner>
+        <PhoneInput.Popup>
+          <PhoneInput.Search aria-label="Search countries" />
+          <PhoneInput.Empty>No country found</PhoneInput.Empty>
+          <PhoneInput.List>
+            {(region: string) => (
+              <PhoneInput.Item key={region} value={region}>
+                {region}
+              </PhoneInput.Item>
+            )}
+          </PhoneInput.List>
+        </PhoneInput.Popup>
+      </PhoneInput.Positioner>
+    </PhoneInput.Portal>
+  </PhoneInput.Root>
+)
+
+async function openPhonePicker(user: UserEvent) {
+  await user.click(slot('phone-input-trigger'))
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  })
 }
 
 const slot = (name: string) => document.querySelector(`[data-slot="${name}"]`) as HTMLElement
@@ -165,6 +198,23 @@ export const scenes: Record<string, Scene[]> = {
           </Spotlight.Portal>
         </Spotlight.Root>
       ),
+    },
+  ],
+  'phone-input': [
+    {
+      parts: ['Value', 'Empty', 'List', 'Popup', 'Portal', 'Positioner', 'Search'],
+      tree: () => phoneTree(),
+      act: async ({ user }) => {
+        await openPhonePicker(user)
+        await user.type(slot('phone-input-input'), 'zzzz')
+      },
+    },
+    {
+      parts: ['Item'],
+      tree: () => phoneTree(),
+      act: async ({ user }) => {
+        await openPhonePicker(user)
+      },
     },
   ],
   'mention-input': [

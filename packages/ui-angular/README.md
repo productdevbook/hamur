@@ -1,6 +1,6 @@
 # @hamur/ui-angular
 
-Angular 22.2.4 adapter of the framework-agnostic `@hamur/ui-core` and `@hamur/ui-dom`. Standalone directives, signals, zoneless: no `NgModule`, no Zone.js. Ported: Switch, Field, Fieldset, Form, Dialog, Toolbar, Tabs, Accordion, ScrollArea, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Listbox, Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, DateField, TimeField, DateTimeField, MonthField, YearField, DatePicker, DateRangePicker, MonthPicker, MonthRangePicker, YearPicker, YearRangePicker, Pagination, Rating, RatingDisplay, FileUpload, ColorPicker, ColorSwatch, ColorSwatchPicker, Tree, TreeSelect, Carousel, GridList, EmojiPicker, DataTable, Stepper, Splitter, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode, Timer, FloatingPanel (Menu has its own section below), Marquee, SegmentGroup, MediaPlayer, Scheduler, TransferList, MaskedInput, MentionInput, CurrencyInput, TextareaAutosize, WeekCalendar, WeekPicker (Menu has its own section below).
+Angular 22.2.4 adapter of the framework-agnostic `@hamur/ui-core` and `@hamur/ui-dom`. Standalone directives, signals, zoneless: no `NgModule`, no Zone.js. Ported: Switch, Field, Fieldset, Form, Dialog, Toolbar, Tabs, Accordion, ScrollArea, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Listbox, Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, DateField, TimeField, DateTimeField, MonthField, YearField, DatePicker, DateRangePicker, MonthPicker, MonthRangePicker, YearPicker, YearRangePicker, Pagination, Rating, RatingDisplay, FileUpload, ColorPicker, ColorSwatch, ColorSwatchPicker, Tree, TreeSelect, Carousel, GridList, EmojiPicker, DataTable, Stepper, Splitter, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode, Timer, FloatingPanel (Menu has its own section below), Marquee, SegmentGroup, MediaPlayer, Scheduler, TransferList, MaskedInput, MentionInput, CurrencyInput, PhoneInput, TextareaAutosize, WeekCalendar, WeekPicker (Menu has its own section below).
 
 This package is a port of [Base UI](https://github.com/mui/base-ui) and is not affiliated with or
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
@@ -2219,6 +2219,62 @@ runtime with `mentionInputKind`: `bun scripts/ui/gen-parts.ts mention-input --fr
   `styleFn` functions receive it. The Positioner is aligned to `start` (the hook's `defaults`, which
   `injectPopupPart` merges under `provideDefaultInputs`), carries `dir`, and is anchored by the
   kind's `detached` hook at the trigger character; the Popup's focus manager is never modal.
+
+### PhoneInput
+
+Not in upstream: the decision of `docs/design/log/phone-input-research.md` and
+`tests/ui/src/phone-input` are the spec. A phone number input with a country picker, generated
+over `phoneInputPrimitive`, which runs the picker on the Combobox runtime with `phoneInputKind` and
+edits the number through Masked Input's formatted-input controller:
+`bun scripts/ui/gen-parts.ts phone-input --framework angular` (the hooks are
+`src/phone-input/phoneInputParts.ts`, the event types `types.ts`).
+
+```html
+<div hamurPhoneInputRoot name="phone" [metadata]="metadata" (valueChange)="onValueChange($event)">
+  <button hamurPhoneInputTrigger aria-label="Country">
+    <span hamurPhoneInputFlag></span>
+    <span hamurPhoneInputCallingCode></span>
+    <span hamurPhoneInputIcon></span>
+  </button>
+  <input hamurPhoneInputInput aria-label="Phone" />
+  <ng-template hamurPhoneInputPortal>
+    <div hamurPhoneInputPositioner>
+      <div hamurPhoneInputPopup>
+        <input hamurPhoneInputSearch aria-label="Search countries" />
+        <div hamurPhoneInputEmpty>No country found</div>
+        <div hamurPhoneInputList>
+          <ng-template hamurPhoneInputCollection let-region>
+            <div hamurPhoneInputItem [value]="region">
+              <span hamurPhoneInputFlag></span>{{ region }}<span hamurPhoneInputCallingCode></span>
+            </div>
+          </ng-template>
+        </div>
+      </div>
+    </div>
+  </ng-template>
+</div>
+```
+
+- The Root is a group element (`role="group"`, named by its Field's label). The hidden input of the
+  number (`valueInput`, the one the Field validates, which `inputRef` receives) and, with
+  `countryName`, the one of the region (`countryInput`) are elements the Root's hook makes and
+  appends as its last children.
+- `PhoneInputRoot`, `PhoneInputTrigger`, `PhoneInputInput`, `PhoneInputValue`, `PhoneInputFlag`
+  and `PhoneInputCallingCode` are generated; the picker's parts are the Combobox's directives, which
+  answer to `hamurPhoneInput*` selectors too, exported under the Phone Input's names
+  (`PhoneInputPortal` is `ComboboxPortal`, `PhoneInputSearch` is `ComboboxInput`,
+  `PhoneInputCollection` renders the filtered regions). `imports: [PhoneInput]` brings in all twenty.
+- The Root's hook gives the popup the Combobox's renderer (`injectKindRenderer`, which
+  `injectKindRoot` uses too) and the Combobox's root context; the Field's link is the Input's
+  (`injectFormControl` on the `control` slot), so the Field's focus is the Input's.
+- Every callback is an output named without `on`: `valueChange` (`{ value, details }`, E.164),
+  `countryChange` (`{ country, details }`) and `valueInvalid` (`{ value, details }`). `value` and
+  `country` are controlled while they are defined. `loadMetadata` and `getCountryName` are inputs.
+  `formatPhoneInput`, `parsePhoneInput` and `getPhoneInputCountries` come from the entry.
+- The Input starts with the text the controller formats and the caret after it; the controller
+  writes every later text. The Value shows the country's name (or `placeholder`), the Flag its flag
+  and the CallingCode its `+code`, unless the template gives content of its own; inside an Item, the
+  Flag and the CallingCode show the item's region.
 
 ### Listbox
 

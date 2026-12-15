@@ -1,6 +1,6 @@
 import { readFile, stat } from "node:fs/promises"
 import { relative, resolve } from "node:path"
-import { DiagnosticError, addTemplate, createResolver, diagnostic } from "hamur/kit"
+import { DiagnosticError, addTemplate, createResolver, diagnostic, slashPath } from "hamur/kit"
 import { catalogMissing } from "../options.ts"
 import type { I18nSetup } from "../types.ts"
 
@@ -13,7 +13,10 @@ export async function readCatalogFile(rootDir: string, catalog: string): Promise
   if (!found?.isFile()) throw new DiagnosticError("HAMUR_E5814", catalogMissing(catalog))
   const text = await readFile(path, "utf8")
   if (!DEFAULT_EXPORT.test(text))
-    throw new DiagnosticError("HAMUR_E5815", diagnostic("HAMUR_E5815", { relative: relative(rootDir, path) }))
+    throw new DiagnosticError(
+      "HAMUR_E5815",
+      diagnostic("HAMUR_E5815", { relative: slashPath(relative(rootDir, path)) }),
+    )
   return path
 }
 

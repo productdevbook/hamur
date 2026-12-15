@@ -1175,6 +1175,23 @@
       "issues": []
     },
     {
+      "id": "phone-input",
+      "component": "PhoneInput",
+      "parts": 19,
+      "props": 111,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "popconfirm",
       "component": "Popconfirm",
       "parts": 10,

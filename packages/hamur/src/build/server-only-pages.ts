@@ -110,7 +110,7 @@ export function pageComponentFile(hamur: HamurContext, route: RouteRecord, targe
   const path = join(
     hamur.options.buildDir,
     "server-pages",
-    `${route.name.replace(/[^\w-]/g, "_")}-${Bun.hash(relative(hamur.options.rootDir, route.file)).toString(36)}-${target}${extension}`,
+    `${route.name.replace(/[^\w-]/g, "_")}-${Bun.hash(slashPath(relative(hamur.options.rootDir, route.file))).toString(36)}-${target}${extension}`,
   )
   const q = JSON.stringify
   let own: string
@@ -120,12 +120,12 @@ export function pageComponentFile(hamur: HamurContext, route: RouteRecord, targe
     const markdownPage = prepared.get(hamur)?.get(route.file)
     if (isMdxPage(route.file) && !markdownPage)
       throw new Error(
-        `${relative(hamur.options.rootDir, route.file)}: its headings were not read before its browser module was written`,
+        `${slashPath(relative(hamur.options.rootDir, route.file))}: its headings were not read before its browser module was written`,
       )
     const { meta, css } = serverPageOf(
       route.file,
       readFileSync(route.file, "utf8"),
-      relative(hamur.options.rootDir, route.file),
+      slashPath(relative(hamur.options.rootDir, route.file)),
     )
     own = `${css.map((spec) => `import ${q(spec.startsWith(".") ? importPath(path, join(dirname(route.file), spec)) : spec)};\n`).join("")}export const meta = ${q(meta)};\n${markdownPage ? `export const markdownPage = ${q(markdownPage)};\n` : ""}`
   }

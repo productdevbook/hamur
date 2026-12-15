@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import adapter from "./adapter.ts"
 import { locateJsx } from "./jsx-locator.ts"
+import { appModuleId } from "./plugin.ts"
 
 const FILE = "app/pages/index.tsx"
 const count = (source: string) => source.split("data-hamur-src").length - 1
@@ -138,4 +139,13 @@ describe("the adapter's transforms", () => {
     expect(await run("/other/index.tsx")).toBeUndefined()
     expect(await run("/app/.hamur/entry.tsx")).toBeUndefined()
   })
+})
+
+test("appModuleId writes a Windows app file with / and names no package, build file or file on another drive", () => {
+  const root = "C:\\Temp\\hamur-app-x"
+  const id = appModuleId(root, `${root}\\.hamur`)
+  expect(id(`${root}\\app\\pages\\blog\\[slug].tsx`)).toBe("app/pages/blog/[slug].tsx")
+  expect(id(`${root}\\node_modules\\react\\index.tsx`)).toBeUndefined()
+  expect(id(`${root}\\.hamur\\dev\\virtual\\x.tsx`)).toBeUndefined()
+  expect(id("D:\\a\\hamur\\packages\\adapter-react\\src\\index.ts")).toBeUndefined()
 })
