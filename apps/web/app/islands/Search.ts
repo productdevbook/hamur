@@ -1,11 +1,11 @@
 import { defineIsland } from "@hamur/adapter-html"
 import { escapeHtml } from "../../lib/html.ts"
-import type { Row } from "../../lib/search-source.ts"
+import type { Row } from "../utils/search-source.ts"
 
 const GAP = 8
 const EDGE = 16
 
-const source = () => import("../../lib/search-source.ts")
+const source = () => import("../utils/search-source.ts")
 
 export default defineIsland({
   render: () => "",

@@ -1,6 +1,6 @@
 import { useSearchCollection } from "@hamur/content/html"
 import { queryCollection, queryCollectionSearchSections } from "@hamur/content/query"
-import { publishedId } from "./heading-id.ts"
+import { publishedId } from "../../lib/heading-id.ts"
 
 export interface Row {
   href: string
