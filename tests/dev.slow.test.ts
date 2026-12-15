@@ -383,7 +383,22 @@ test("a CSS url(/…) that names a file of public/ stays its URL and the dev ser
       },
       (text) => /url\("?\/fonts\/dev\.woff2"?\)/.test(text),
       "the stylesheet with the public URL",
-    )
+    ).catch(async (error: Error) => {
+      const mark = output.length
+      const page = join(root, "app/pages/root-url.ts")
+      await writeFile(page, `${await readFile(page, "utf8")}\n`)
+      const resaved = await until(
+        async () => output.slice(mark),
+        (text) => text.includes("server rebuilt"),
+        "a rebuild for a second save of app/pages/root-url.ts",
+        3_000,
+      ).then(
+        () => "a second save was handled: the first save's event was lost or came later than the wait",
+        () => "a second save was not handled either: the watcher or its queue is stuck",
+      )
+      error.message = `${error.message}\n${resaved}`
+      throw error
+    })
     expect(css).not.toContain("data:font/woff2")
     expect((await fetch(`${base}/fonts/dev.woff2`)).status).toBe(200)
   } finally {
@@ -542,7 +557,11 @@ test("a file added to or removed from public/ is served and listed for the clien
   )
   await Bun.sleep(1_000)
 
-  expect(await json("/api/generation")).toEqual(boot)
+  const generation = await json("/api/generation")
+  if (JSON.stringify(generation) !== JSON.stringify(boot))
+    throw new Error(
+      `the generation route was evaluated again after the added route was served\n${output.slice(before)}`,
+    )
   expect(await stamp()).toBe(reloads)
   expect(output.slice(mark)).not.toContain("server rebuilt")
   expect(output.slice(mark)).not.toContain("Reloading the browser")
