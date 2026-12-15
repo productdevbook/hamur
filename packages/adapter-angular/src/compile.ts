@@ -6,7 +6,7 @@ import type * as AngularLinkerBabel from "@angular/compiler-cli/linker/babel"
 import type ts from "typescript"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { sourcePackages } from "hamur/adapter/build"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError, diagnostic, slashPath } from "hamur/kit"
 import { commonRoot } from "./common-root.ts"
 import { readDefinition, selectorOf } from "./definition.ts"
 
@@ -183,6 +183,7 @@ function resolveAsOwn(
   packages: readonly string[],
 ): void {
   if (!packages.length) return
+  const folders = packages.map(slashPath)
   const cache = typescript.createModuleResolutionCache(
     host.getCurrentDirectory(),
     (file) => host.getCanonicalFileName(file),
@@ -206,7 +207,7 @@ function resolveAsOwn(
         typescript.getModeForUsageLocation(containingSourceFile, literal, compilerOptions),
       )
       const module = resolution.resolvedModule
-      if (!module?.isExternalLibraryImport || !packages.some((dir) => module.resolvedFileName.startsWith(dir)))
+      if (!module?.isExternalLibraryImport || !folders.some((dir) => module.resolvedFileName.startsWith(dir)))
         return resolution
       return { ...resolution, resolvedModule: { ...module, isExternalLibraryImport: false } }
     })
@@ -494,7 +495,7 @@ async function emitProgram(
 
 function readConfig(typescript: typeof ts, file: string): Record<string, unknown> | undefined {
   if (!existsSync(file)) return undefined
-  const read = typescript.readConfigFile(file, typescript.sys.readFile)
+  const read = typescript.readConfigFile(slashPath(file), typescript.sys.readFile)
   if (read.error)
     throw new DiagnosticError(
       "HAMUR_E4606",
