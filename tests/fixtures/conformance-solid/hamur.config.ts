@@ -8,6 +8,7 @@ export default {
   runtimeConfig: { public: { site: "Conformance", theme: "dark" } },
   routeRules: {
     "/legal": { scripts: false },
+    "/page-script-static": { scripts: false },
     "/stream-off": { stream: false },
     "/server-island": { prerender: false },
   },

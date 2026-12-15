@@ -1076,6 +1076,14 @@ Angular only. They take the input or a function that returns it. A function is r
 injectHead(() => ({ title: this.data().title }))
 ```
 
+A script of its own is named the same way, with the import `./copy.ts?script` ([A script of your own](/head#a-script-of-your-own)):
+
+```ts
+import copy from "./copy.ts?script"
+
+injectHead({ script: [copy] })
+```
+
 ### `injectApp`, `injectRuntimeConfig`, `injectSiteConfig`, `injectRuntimeHook`, `injectReportWebVitals`, `injectPreviewMode`, `injectOnline`, `injectAppUpdate`, `injectRequestEvent`, `injectRequestHeaders`, `injectRequestHeader`, `injectRequestURL`, `injectRequestFetch`, `injectResponseHeader`
 
 Angular only. The app, config and request functions in an injection context: `useApp`, `useRuntimeConfig`, `useSiteConfig`, `useRuntimeHook`, `useReportWebVitals`, `usePreviewMode`, `useOnline`, `useAppUpdate`, `useRequestEvent`, `useRequestHeaders`, `useRequestHeader`, `useRequestURL`, `useRequestFetch` and `useResponseHeader`. `injectRuntimeHook` and `injectReportWebVitals` end with the component; `injectOnline` and `injectAppUpdate` return signals that hold their first value until the first render is done, so the server HTML and the hydration agree. `injectResponseHeader(name)` is a `WritableSignal<string | undefined>`. `setResponseStatus(status, text?)` and `onAppReady(fn)` keep their names and need an injection context; `HttpStatusCode` and `HttpHeader` are not exported.
@@ -1280,6 +1288,14 @@ Pushes a `HeadInput` for as long as the component lives. In the browser the entr
 |       | React       | Preact      | Vue                                                                         | Solid                            | Svelte                           | html        |
 | ----- | ----------- | ----------- | --------------------------------------------------------------------------- | -------------------------------- | -------------------------------- | ----------- |
 | takes | `HeadInput` | `HeadInput` | `MaybeRefOrGetter<HeadInput>`, refs, computeds and getters also as any leaf | `HeadInput \| (() => HeadInput)` | `HeadInput \| (() => HeadInput)` | `HeadInput` |
+
+A script of its own is one more entry, in every library: the import `./copy.ts?script` is a `PageScript`, a `script` entry of `HeadInput` ([A script of your own](/head#a-script-of-your-own)).
+
+```ts
+import copy from "./copy.ts?script"
+
+useHead({ script: [copy] })
+```
 
 ### `useSeoMeta`
 
