@@ -137,6 +137,8 @@ const VISITOR = `import { defineHandler } from "hamur/server";
 
 export const visitor = defineHandler({
   route: "/ps-visitor",
+  method: "GET",
+  raw: true,
   handler: () =>
     new Response(
       '<script type="module" src="data:text/javascript,document.documentElement.dataset.visitor=1" data-hamur-script="" data-hamur-head></script><h1>Visitor page</h1>',
