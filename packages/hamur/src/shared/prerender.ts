@@ -293,6 +293,8 @@ export function addStaticRead(request: Request, message: string): boolean {
   return true
 }
 
+const hasStaticReads = (request: Request) => ((globalThis as StaticRegistry)[STATIC_KEY]?.get(request)?.length ?? 0) > 0
+
 const CHECKS_KEY = Symbol.for("hamur.prerender.checks")
 
 type CheckRegistry = { [CHECKS_KEY]?: WeakMap<Request, string[]> }
@@ -427,18 +429,24 @@ function roundTrips(value: unknown, seen = new Set<object>()): boolean {
  * waits for it. The first caller gets its own value; the others get a parse of the kept `stringify` text. A call is not kept
  * when it throws, called `taint()`, changed the response of `event`, or returned a value the serializer cannot give back as it
  * was (an `Error`, a function); every caller of such a call runs `run` itself.
+ * `guard` gives the event's static guard: a guarded caller takes only a value a guarded call made, since the read of the request
+ * in an unguarded one was never reported.
  */
 export async function sharedPrerenderRun<T>(
   event: SharedEvent,
   key: string | undefined,
   run: () => T | Promise<T>,
+  guard: () => unknown = () => undefined,
 ): Promise<T> {
   const map =
     key === undefined || !isPrerender(event.request)
       ? undefined
       : (globalThis as SharedRegistry)[SHARED_KEY]?.get(event.request)
   if (!map || key === undefined) return run()
-  const held = map.get(key)
+  const guarded = guard()
+  const staticKey = `static:${key}`
+  const ownKey = guarded ? staticKey : key
+  const held = map.get(staticKey) ?? map.get(ownKey)
   if (held) {
     const text = await held
     return text === undefined ? run() : (parse(text) as T)
@@ -450,6 +458,7 @@ export async function sharedPrerenderRun<T>(
     if (
       ((globalThis as TaintRegistry)[TAINT_KEY] ?? 0) !== taints ||
       effectsOf(event) !== effects ||
+      (guarded && (guard() !== guarded || hasStaticReads(event.request))) ||
       !roundTrips(value)
     )
       return { value }
@@ -463,13 +472,13 @@ export async function sharedPrerenderRun<T>(
     (kept) => kept.text,
     () => undefined,
   )
-  map.set(key, pending)
+  map.set(ownKey, pending)
   try {
     const { value, text } = await first
-    if (text === undefined && map.get(key) === pending) map.delete(key)
+    if (text === undefined && map.get(ownKey) === pending) map.delete(ownKey)
     return value
   } catch (error) {
-    if (map.get(key) === pending) map.delete(key)
+    if (map.get(ownKey) === pending) map.delete(ownKey)
     throw error
   }
 }
