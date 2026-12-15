@@ -26,7 +26,10 @@ function markdownPageHead(document: {
 }
 
 /** The core-private `hamur` policy, imported by file so that no public entry exports it. */
-const TRUSTED = decodeURIComponent(new URL("../app/trusted.ts", import.meta.url).pathname)
+const TRUSTED = decodeURIComponent(new URL("../app/trusted.ts", import.meta.url).pathname).replace(
+  /^\/(?=[A-Za-z]:)/,
+  "",
+)
 
 const ASSETS = join(import.meta.dir, "../markdown/assets.ts")
 
