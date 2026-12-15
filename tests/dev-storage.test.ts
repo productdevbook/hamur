@@ -13,7 +13,7 @@ const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const apps: FakeApp[] = []
 const stops: Array<() => Promise<void>> = []
 afterEach(async () => {
-  await Promise.all(stops.splice(0).map((stop) => stop()))
+  for (const stop of stops.splice(0).reverse()) await stop()
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })
 

@@ -15,6 +15,10 @@ const FILE_IO: RemoveIo = {
   wait: (ms) => Bun.sleep(ms),
 }
 
+/** Windows never deletes a native addon that this process has loaded, however long one waits: the run leaves its directory behind. */
+const keepsAddon = (dir: string): boolean =>
+  process.platform === "win32" && !new Bun.Glob("**/*.node").scanSync({ cwd: dir, dot: true }).next().done
+
 const held = (error: unknown) => HELD.has((error as NodeJS.ErrnoException).code ?? "")
 
 /** Removes `dir`; Windows refuses while a process that is still ending holds a file in it, so a refusal is tried again for a few seconds. */
@@ -23,6 +27,7 @@ export async function removeDirectory(dir: string, io: RemoveIo = FILE_IO): Prom
     try {
       return await io.remove(dir)
     } catch (error) {
+      if (held(error) && attempt === ATTEMPTS && keepsAddon(dir)) return
       if (!held(error) || attempt === ATTEMPTS) throw error
       await io.wait(STEP_MS * attempt)
     }
@@ -34,6 +39,7 @@ export function removeDirectorySync(dir: string): void {
     try {
       return rmSync(dir, { recursive: true, force: true })
     } catch (error) {
+      if (held(error) && attempt === ATTEMPTS && keepsAddon(dir)) return
       if (!held(error) || attempt === ATTEMPTS) throw error
       Bun.sleepSync(STEP_MS * attempt)
     }

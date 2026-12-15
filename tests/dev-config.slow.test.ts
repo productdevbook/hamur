@@ -292,7 +292,7 @@ test("hamur dev --https serves a dev certificate that a restart keeps", async ()
     "the HTTPS notice",
     first.output,
   )
-  expect((await stat(keyFile)).mode & 0o777).toBe(0o600)
+  if (process.platform !== "win32") expect((await stat(keyFile)).mode & 0o777).toBe(0o600)
   const x509 = new X509Certificate(ca)
   expect(x509.subjectAltName).toContain("DNS:localhost")
   expect(x509.subjectAltName).toContain("IP Address:127.0.0.1")
@@ -1310,28 +1310,32 @@ test("--clear-screen with --format jsonl writes no escape on a terminal", async 
   }
 }, 120_000)
 
-test("--format jsonl writes start, log records and end on stdout", async () => {
-  const root = await app({})
-  const dev = spawnDev(root, { args: ["--format", "jsonl"], env: reader() })
-  await until(
-    async () => dev.output(),
-    (text) => text.includes("Local: "),
-    "the Local record",
-    dev.output,
-    30_000,
-  )
-  await stopProcess(dev.proc)
-  await dev.drained
-  const lines = dev
-    .output()
-    .trimEnd()
-    .split("\n")
-    .filter((line) => line.startsWith("{"))
-    .map((line) => JSON.parse(line) as { type: string; msg?: string })
-  expect([lines[0]!.type, lines.at(-1)!.type]).toEqual(["start", "end"])
-  expect(lines.find((line) => line.type === "log" && line.msg?.startsWith("Local: http://"))).toBeDefined()
-  expect(lines.every((line) => ["start", "log", "diagnostic", "next", "end"].includes(line.type))).toBe(true)
-}, 60_000)
+test.skipIf(process.platform === "win32")(
+  "--format jsonl writes start, log records and end on stdout (skipped on Windows: a SIGTERM ends the process at once)",
+  async () => {
+    const root = await app({})
+    const dev = spawnDev(root, { args: ["--format", "jsonl"], env: reader() })
+    await until(
+      async () => dev.output(),
+      (text) => text.includes("Local: "),
+      "the Local record",
+      dev.output,
+      30_000,
+    )
+    await stopProcess(dev.proc)
+    await dev.drained
+    const lines = dev
+      .output()
+      .trimEnd()
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line) as { type: string; msg?: string })
+    expect([lines[0]!.type, lines.at(-1)!.type]).toEqual(["start", "end"])
+    expect(lines.find((line) => line.type === "log" && line.msg?.startsWith("Local: http://"))).toBeDefined()
+    expect(lines.every((line) => ["start", "log", "diagnostic", "next", "end"].includes(line.type))).toBe(true)
+  },
+  60_000,
+)
 
 test.skipIf(process.platform === "win32")(
   "devServer.open=true in a home rc opens / once, and --config's file restarts hamur dev when it changes (skipped on Windows: the opener is a sh script)",
@@ -1366,47 +1370,51 @@ test.skipIf(process.platform === "win32")(
   90_000,
 )
 
-test("--clear-screen clears a terminal before a restarted runner, not on the first start and not under a pipe", async () => {
-  const root = await app({})
-  let text = ""
-  const decoder = new TextDecoder()
-  const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(freePort()), "--clear-screen"], {
-    cwd: root,
-    env: reader({ NO_COLOR: "1" }),
-    terminal: { data: (_terminal, data) => void (text += decoder.decode(data)) },
-  })
-  procs.push(proc)
-  try {
+test.skipIf(process.platform === "win32")(
+  "--clear-screen clears a terminal before a restarted runner, not on the first start and not under a pipe (skipped on Windows: the console redraws what it is sent in its own sequences)",
+  async () => {
+    const root = await app({})
+    let text = ""
+    const decoder = new TextDecoder()
+    const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(freePort()), "--clear-screen"], {
+      cwd: root,
+      env: reader({ NO_COLOR: "1" }),
+      terminal: { data: (_terminal, data) => void (text += decoder.decode(data)) },
+    })
+    procs.push(proc)
+    try {
+      await until(
+        async () => text.split("Local:").length - 1,
+        (count) => count === 1,
+        "the dev server",
+        () => text,
+        30_000,
+      )
+      expect(text).not.toContain(CLEAR)
+      await writeFile(join(root, "package.json"), JSON.stringify({ name: "app", type: "module" }))
+      await until(
+        async () => text.split("Local:").length - 1,
+        (count) => count === 2,
+        "the restarted runner",
+        () => text,
+        45_000,
+      )
+      expect(text.split(CLEAR)).toHaveLength(2)
+      expect(text.indexOf(CLEAR)).toBeLessThan(text.lastIndexOf("Local:"))
+    } finally {
+      proc.terminal?.close()
+    }
+
+    const piped = await start({}, { args: ["--clear-screen"] })
+    await writeFile(join(piped.root, "package.json"), JSON.stringify({ name: "app", type: "module" }))
     await until(
-      async () => text.split("Local:").length - 1,
-      (count) => count === 1,
-      "the dev server",
-      () => text,
-      30_000,
-    )
-    expect(text).not.toContain(CLEAR)
-    await writeFile(join(root, "package.json"), JSON.stringify({ name: "app", type: "module" }))
-    await until(
-      async () => text.split("Local:").length - 1,
+      async () => piped.output().split("[hamur] Local:").length - 1,
       (count) => count === 2,
       "the restarted runner",
-      () => text,
+      piped.output,
       45_000,
     )
-    expect(text.split(CLEAR)).toHaveLength(2)
-    expect(text.indexOf(CLEAR)).toBeLessThan(text.lastIndexOf("Local:"))
-  } finally {
-    proc.terminal?.close()
-  }
-
-  const piped = await start({}, { args: ["--clear-screen"] })
-  await writeFile(join(piped.root, "package.json"), JSON.stringify({ name: "app", type: "module" }))
-  await until(
-    async () => piped.output().split("[hamur] Local:").length - 1,
-    (count) => count === 2,
-    "the restarted runner",
-    piped.output,
-    45_000,
-  )
-  expect(piped.output()).not.toContain(CLEAR)
-}, 120_000)
+    expect(piped.output()).not.toContain(CLEAR)
+  },
+  120_000,
+)
