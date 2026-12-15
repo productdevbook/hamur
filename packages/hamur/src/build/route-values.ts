@@ -5,7 +5,7 @@ import { scanMetadataImages, pageKeyOf, metadataImageMeta } from "./metadata-ima
 import { type ServerBundles } from "./server-bundles.ts"
 import { isFileOnly, FILE_ONLY_MODULE } from "./file-only.ts"
 import { pageComponentFile, wrapsServerPage } from "./server-only-pages.ts"
-import { isIslandPage } from "./islands.ts"
+import { leavesClient } from "./islands.ts"
 import { readLiterals } from "../scan/page-meta.ts"
 import type { ManifestRoute } from "../app/route-manifest.ts"
 import { realPath } from "./paths.ts"
@@ -43,9 +43,8 @@ function routeValue(
   }
   const serverPage = wrapsServerPage(hamur, route)
   if (serverPage) value.serverOnly = true
-  const islandPage = isIslandPage(hamur, route)
-  if (islandPage) value.islands = true
-  const browserLoads = !((serverPage || islandPage) && target === "client")
+  if (route.islands) value.islands = true
+  const browserLoads = !(target === "client" && (serverPage || leavesClient(hamur, route)))
   if (target === "server" && route.loader)
     Object.assign(value, {
       loaderFile: hamur.options.dev ? route.loader : shownFile(rootDir, route.loader),
@@ -92,7 +91,7 @@ function routeValue(
     )
   }
   if (hamur.options.dev) {
-    const { parents: _parents, ...read } = readLiterals(route)
+    const { parents: _parents, ssr: _ssr, ...read } = readLiterals(route)
     value.read = read
   }
   const meta = metadataImageMeta(images, pageKeyOf(hamur, route.file))

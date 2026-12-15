@@ -97,10 +97,17 @@ const route = (name: string, file: string, extra: Partial<RouteRecord> = {}): Ro
   ...extra,
 })
 
-test("the island pages are the routes whose chain has meta.hydrate islands, by base name, under islands", () => {
+test("the island pages are the routes the build resolved as such, by base name, under islands", () => {
   const routes = [
-    route("shop", "shop.tsx", { hydrate: "islands", children: [route("shop-cart", "cart.tsx")] }),
-    route("shop___fr", "shop.tsx", { hydrate: "islands" }),
+    route("shop", "shop.tsx", {
+      hydrate: "islands",
+      islands: true,
+      children: [
+        route("shop-cart", "cart.tsx", { islands: true }),
+        route("shop-editor", "editor.tsx", { hydrate: "full" }),
+      ],
+    }),
+    route("shop___fr", "shop.tsx", { hydrate: "islands", islands: true }),
     route("about", "about.tsx"),
     route("full", "full.tsx", { hydrate: "full" }),
   ]

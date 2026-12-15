@@ -369,7 +369,7 @@ export const DIAGNOSTICS = {
     title: "An island page has ssr off",
     message: 'meta.hydrate: "islands" in {file} needs ssr, but {reason}',
     cause:
-      'A page sets `meta.hydrate: "islands"`, and `ssr` is off in the config or by a route rule. Islands need the server render.',
+      'A page sets `meta.hydrate: "islands"`, and `ssr` is off in the config, in the page, a page above it or a folder config, or by a route rule. Islands need the server render.',
     fix: "Turn `ssr` on for the page, or remove `meta.hydrate`.",
   },
   HAMUR_E1060: {
@@ -789,9 +789,9 @@ export const DIAGNOSTICS = {
     fix: "Remove `meta.serverOnly`, or use an adapter that renders them.",
   },
   HAMUR_E1127: {
-    title: "meta.hydrate is set without islands",
+    title: "An island page is set without islands",
     message: "meta.hydrate in {shown} needs islands",
-    cause: "A page sets `meta.hydrate` and `islands` is not set.",
+    cause: 'A page sets `meta.hydrate: "islands"` and `islands` is not set.',
     fix: "Set `islands`, or remove `meta.hydrate`.",
   },
   HAMUR_E1128: {
@@ -3111,5 +3111,34 @@ export const DIAGNOSTICS = {
     cause:
       "The file of a `?script` import is one browser module without Hamur's client. It, or a file it imports, imports Hamur, server code, a Node or Bun module, a component, a stylesheet or an asset.",
     fix: "Write plain browser code, read a value of the server from a `data-*` attribute, or use an island.",
+  },
+  HAMUR_E1481: {
+    title: "app.hydrate needs an adapter that renders islands",
+    message: 'app.hydrate: "islands" needs islands, which the {adapter} adapter does not render yet',
+    cause: '`app.hydrate` is `"islands"` and the adapter does not render islands.',
+    fix: "Remove `app.hydrate`, or use an adapter that renders islands.",
+  },
+  HAMUR_E1482: {
+    title: "A page that inherits island hydration has ssr off",
+    message: '{file} is an island page by {from} and needs ssr, but {reason}; set meta.hydrate: "full" on it',
+    cause:
+      "The page sets no `meta.hydrate`, so it takes the mode of the page above it or of `app.hydrate`, and its `ssr` is off. Islands need the server render.",
+    fix: 'Set `meta.hydrate: "full"` on the page, or turn its `ssr` on.',
+  },
+  HAMUR_E1483: {
+    title: "A slot page sets meta.hydrate",
+    message:
+      "meta.hydrate in {file}: a page in a slot or an intercepting folder takes the hydration mode of the page it renders in",
+    cause:
+      "A page in an `@slot` or an intercepting folder sets `meta.hydrate`, but one document has one hydration mode.",
+    fix: "Remove `meta.hydrate`, or set it on the page that the slot renders in.",
+  },
+  HAMUR_W1484: {
+    title: "An island page exports tools",
+    message:
+      '{file} exports tools, but it is an island page, which registers no page tools; set meta.hydrate: "full" on it or remove them',
+    cause:
+      "A page registers its tools when the app starts in the browser, and the app does not start on an island page.",
+    fix: 'Set `meta.hydrate: "full"` on the page, or remove its `tools` export.',
   },
 } as const satisfies Record<string, DiagnosticRow>

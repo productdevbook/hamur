@@ -3,12 +3,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import {
+  folderSsr,
   metaEntries,
   metaLiteralsChanged,
   metaLiteralsOf,
   parentsOf,
   pageRules,
   serverPageOf,
+  setFolderSsr,
   setReadLiterals,
   type MetaLiterals,
 } from "./page-meta.ts"
@@ -71,6 +73,35 @@ describe("metaLiteralsChanged", () => {
     expect(await metaLiteralsChanged([record(file, read)], [file])).toBe(true)
   })
 
+  test("a page's hydrate and ssr count, a slot page's and a pathless page's too", async () => {
+    const file = await page('export const meta = { hydrate: "full", title: "Docs" };')
+    const pathless = { ...record(file), pathless: true as const }
+    setReadLiterals(pathless, { hydrate: "full" })
+    expect(await metaLiteralsChanged([pathless], [file])).toBe(false)
+    setReadLiterals(pathless, {})
+    expect(await metaLiteralsChanged([pathless], [file])).toBe(true)
+    const owner = record(join(tmpdir(), "owner.tsx"))
+    owner.slots = { side: { routes: [record(file, { hydrate: "full", title: "Docs" })], intercepts: [] } }
+    expect(await metaLiteralsChanged([owner], [file])).toBe(false)
+    await writeFile(file, 'export const meta = { hydrate: "full", title: "Docs", ssr: false };')
+    expect(await metaLiteralsChanged([owner], [file])).toBe(true)
+  })
+
+  test("the ssr of a folder config counts, its other keys do not", async () => {
+    const config = await page('export const meta = { ssr: false, layout: "x" };')
+    const below = { ...record(join(tmpdir(), "below.tsx")), folderConfig: [config] }
+    setFolderSsr(config, [{ key: "ssr", rest: ": false }" }])
+    expect(folderSsr(config)).toBe(false)
+    expect(await metaLiteralsChanged([below], [config])).toBe(false)
+    await writeFile(config, 'export const meta = { ssr: false, layout: "y" };')
+    expect(await metaLiteralsChanged([below], [config])).toBe(false)
+    await writeFile(config, 'export const meta = { layout: "y" };')
+    expect(await metaLiteralsChanged([below], [config])).toBe(true)
+    setFolderSsr(config, [])
+    expect(folderSsr(config)).toBeUndefined()
+    expect(await metaLiteralsChanged([below], [config])).toBe(false)
+  })
+
   test("parentsOf reads true and false and refuses another value", async () => {
     expect(parentsOf("a.tsx", "export const meta = { parents: true };", "a.tsx")).toBe(true)
     expect(() => parentsOf("a.tsx", "export const meta = { parents: 1 };", "a.tsx")).toThrow(
@@ -93,7 +124,9 @@ describe("metaLiteralsOf", () => {
       redirect: { to: "/y", status: 301 },
     })
     expect(read('{ "path": `/t`, other: someCall() }')).toEqual({ path: "/t" })
-    expect(read("{ ssr: true }")).toEqual({})
+    expect(read("{ ssr: true }")).toEqual({ ssr: true })
+    expect(read('{ ssr: "data-only" }')).toEqual({ ssr: "data-only" })
+    expect(read("{ ssr: () => true }")).toEqual({ ssr: null })
   })
 
   test("a key in a vue script block or after strings holding braces is read", () => {
@@ -216,8 +249,19 @@ describe("metaLiteralsOf", () => {
       `${shown}, but meta.ssr is not the literal true`,
     )
     expect(() => read('{ hydrate: "islands", rules: { ssr: false } }')).toThrow(`${shown}, but meta.rules.ssr is false`)
-    expect(read('{ hydrate: "islands", ssr: true }')).toEqual({ hydrate: "islands" })
-    expect(read('{ hydrate: "full", ssr: false }')).toEqual({ hydrate: "full" })
+    expect(read('{ hydrate: "islands", ssr: true }')).toEqual({ hydrate: "islands", ssr: true })
+    expect(read('{ hydrate: "full", ssr: false }')).toEqual({ hydrate: "full", ssr: false })
+  })
+
+  test("of a pathless page only hydrate and ssr are read", () => {
+    expect(
+      metaLiteralsOf(
+        "(docs).tsx",
+        'export const meta = { path: "/x", title: "Docs", rules: rules, hydrate: "full", ssr: false };',
+        "app/pages/(docs).tsx",
+        true,
+      ),
+    ).toEqual({ hydrate: "full", ssr: false })
   })
 
   test("meta.redirect together with meta.rules.redirect fails", () => {

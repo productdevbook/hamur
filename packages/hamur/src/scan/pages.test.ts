@@ -1802,6 +1802,38 @@ describe("literal meta path, alias and redirect", () => {
     expect(by.about).not.toHaveProperty("hydrate")
   })
 
+  test("a (group) file's hydrate lands on its pathless record, and its path is not read", async () => {
+    const [group] = await scan({
+      "app/pages/(docs).tsx": page('{ hydrate: "full", path: "/x" }'),
+      "app/pages/(docs)/guide.tsx": page("{}"),
+    })
+    expect(group).toMatchObject({ pathless: true, hydrate: "full" })
+    expect(group!.path).not.toBe("/x")
+  })
+
+  test("hydrate in a slot or an intercepting folder fails, naming the file", async () => {
+    const why = "a page in a slot or an intercepting folder takes the hydration mode of the page it renders in"
+    expect(
+      await failure({
+        "app/pages/feed.tsx": page("{}"),
+        "app/pages/feed/@modal/photo.tsx": page('{ hydrate: "full" }'),
+      }),
+    ).toBe(diagnostic("HAMUR_E1483", `meta.hydrate in app/pages/feed/@modal/photo.tsx: ${why}`))
+  })
+
+  test("a folder config that sets hydrate or serverOnly fails", async () => {
+    for (const [key, value] of [
+      ["hydrate", '"full"'],
+      ["serverOnly", "true"],
+    ])
+      expect(
+        await failure({
+          "app/pages/a/x.tsx": page("{}"),
+          "app/pages/a/_meta.ts": `export const meta = { ${key}: ${value} };`,
+        }),
+      ).toContain(`app/pages/a/_meta.ts sets meta.${key}, which is read per page`)
+  })
+
   test("an alias keeps the route's params, a path keeps the params of its matchers", async () => {
     expect(await failure({ "app/pages/users/[id].tsx": page('{ alias: "/u/:name" }') })).toBe(
       diagnostic(

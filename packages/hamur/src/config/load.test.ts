@@ -160,6 +160,7 @@ test("no config file is valid and every default applies", async () => {
     teleportTag: "div",
     teleportAttrs: {},
     scripts: true,
+    hydrate: "full",
     crossOrigin: false,
     cookieStore: true,
     prefetchPreloadTags: false,
@@ -934,6 +935,23 @@ test("a runtimeConfig.app.cdnURL or .baseURL key loads without a warning", async
   } finally {
     warn.mockRestore()
   }
+})
+
+test('app.hydrate "islands" turns an unset islands on and needs islands and ssr', async () => {
+  const load = async (config: string) =>
+    loadConfig({ rootDir: await app({ "hamur.config.ts": `export default { framework: "react", ${config} };` }) })
+  expect((await load(`app: { hydrate: "islands" }`)).islands).toBe(true)
+  expect((await load(`app: { hydrate: "full" }`)).islands).toBe(false)
+  await expect(load(`app: { hydrate: "islands" }, islands: false`)).rejects.toThrow(
+    'app.hydrate: "islands" needs islands, but islands is false',
+  )
+  await expect(load(`app: { hydrate: "islands" }, experimental: { islands: false }`)).rejects.toThrow(
+    'app.hydrate: "islands" needs islands, but islands is false',
+  )
+  for (const ssr of ["false", '"data-only"'])
+    await expect(load(`app: { hydrate: "islands" }, ssr: ${ssr}`)).rejects.toThrow(
+      `app.hydrate: "islands" needs ssr, but ssr is ${ssr}`,
+    )
 })
 
 test('app.history "hash" needs ssr: false; app.history and app.caseSensitive are checked', async () => {

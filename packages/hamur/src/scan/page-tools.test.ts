@@ -43,6 +43,28 @@ test("a page that exports tools is listed with its literal names, in every adapt
   ])
 })
 
+test("an island page registers none: warn gets its line, a server-only island page's too", async () => {
+  const { rootDir } = await scan({ "app/pages/search.tsx": `export default () => null;\n${tools}\n` })
+  const record = { name: "search", path: "/search", file: join(rootDir, "app/pages/search.tsx"), children: [] }
+  for (const [route, warned] of [
+    [{ ...record, islands: true }, true],
+    [{ ...record, islands: true, serverOnly: true }, true],
+    [{ ...record, serverOnly: true }, false],
+  ] as const) {
+    const lines: string[] = []
+    expect(
+      await scanPageTools({ rootDir, routes: [route as RouteRecord], tools: [], warn: (line) => lines.push(line) }),
+    ).toEqual([])
+    expect(lines).toEqual(
+      warned
+        ? [
+            'app/pages/search.tsx exports tools, but it is an island page, which registers no page tools; set meta.hydrate: "full" on it or remove them',
+          ]
+        : [],
+    )
+  }
+})
+
 test("a literal name of an app tool, or one used twice in a page, is a build error", async () => {
   const page = (...names: string[]) =>
     `export default () => null;\nexport const tools = [${names.map((name) => `defineTool({ name: "${name}", description: "d", execute: () => 1 })`).join(", ")}];\n`

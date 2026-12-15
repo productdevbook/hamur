@@ -7,12 +7,14 @@ import { loadConfig, type ConfigFlags } from "../config/load.ts"
 import type { HamurConfig, ResolvedConfig } from "../config/types.ts"
 import {
   moduleRuleProblems,
+  hydrateProblems,
   mountShapeProblems,
   unknownHookWarnings,
   unknownKeyWarnings,
   unknownRuleKeyLines,
 } from "../config/validate.ts"
 import { ConfigError } from "../config/errors.ts"
+import { wasSet } from "../config/explicit.ts"
 import { createHooks, hookCount, type HookWrap, type Hooks } from "../hooks/index.ts"
 import { createHookStats } from "../dev/hook-stats.ts"
 import { buildLogger } from "../log/index.ts"
@@ -92,10 +94,13 @@ import { loadEnv, type EnvState } from "./env.ts"
 import { registerVirtualModules } from "./register-modules.ts"
 import { checkServerOnlyPages, checkServerOnlyRules, prepareServerOnlyPages } from "./server-only-pages.ts"
 import { checkMarkdownPages, checkMdxPages } from "../scan/markdown-pages.ts"
+import { readUnscanned, scannedLiterals } from "../scan/page-meta.ts"
 import {
+  checkAppHydrate,
   checkIslandPages,
   checkIslandRules,
   islandLibraryNames,
+  resolveHydration,
   scanIslandFiles,
   scanStandaloneHydrate,
 } from "./islands.ts"
@@ -259,11 +264,11 @@ export interface HamurContext {
   appRoot?: string
   /** `app/pages/_not-found.<ext>`, which answers a URL no page matches. */
   notFound?: string
-  /** The literal `meta.hydrate` of `notFound`. */
+  /** The hydration mode of `notFound`: its literal `meta.hydrate`, else `app.hydrate`. */
   notFoundHydrate?: "full" | "islands"
   /** `app/error.<ext>`, the app error page, when the app or a layer has one. */
   errorPage?: string
-  /** The literal `meta.hydrate` of `errorPage`. */
+  /** The hydration mode of `errorPage`, or of the adapter's: its literal `meta.hydrate`, else `app.hydrate`. */
   errorPageHydrate?: "full" | "islands"
   /** `app/components/**\/<Name>.server.<ext>`; absent or empty when the adapter has no `serverComponent`. */
   serverComponents?: ComponentEntry[]
@@ -442,12 +447,21 @@ function scanServerIslandFiles(options: ResolvedConfig, adapter: Adapter): Promi
   })
 }
 
+/** The records of the pages directories after `pages:extend`, and the routes `app/routes.ts` made of them, with their hydration mode. */
+async function scanRoutes(options: ResolvedConfig, adapter: Adapter, hooks: Hooks<HamurHooks>) {
+  const scanned = await scanLayeredPages(options, adapter.extensions)
+  const literals = scannedLiterals(scanned)
+  await hooks.callHook("pages:extend", scanned)
+  const routes = await applyRouteTable(options, scanned)
+  await readUnscanned(routes, literals, options.rootDir)
+  resolveHydration(routes, options)
+  return { scanned, routes }
+}
+
 async function scanAgain(hamur: HamurContext) {
   const { options, adapter, hooks } = hamur
   const params = await scanLayeredParams(options)
-  const scanned = await scanLayeredPages(options, adapter.extensions)
-  await hooks.callHook("pages:extend", scanned)
-  const routes = await applyRouteTable(options, scanned)
+  const { routes } = await scanRoutes(options, adapter, hooks)
   checkServerOnlyPages(routes, adapter, options.framework, options.rootDir)
   checkMarkdownPages(routes, adapter, adapterLabelOf(hamur))
   checkMdxPages(routes, adapter, options.rootDir, adapterLabelOf(hamur))
@@ -591,11 +605,18 @@ async function resolveConfig(options: CreateContextOptions, trace = createTrace(
       await hooks.callHook("config:resolved", config)
       await addConfigPublicAssets(hamur)
       const installed = await installModules(hamur)
-      const mounts = mountShapeProblems(hamur.options)
-      if (mounts.length)
+      if (
+        config.app.hydrate === "islands" &&
+        !config.islands &&
+        !wasSet(config, "islands") &&
+        !wasSet(config, "experimental.islands")
+      )
+        config.islands = true
+      const problems = [...mountShapeProblems(config), ...hydrateProblems(config)]
+      if (problems.length)
         throw new ConfigError(
           "HAMUR_E0018",
-          diagnostic("HAMUR_E0018", { file: "modules", problems: mounts.map((line) => `  ${line}`).join("\n") }),
+          diagnostic("HAMUR_E0018", { file: "modules", problems: problems.map((line) => `  ${line}`).join("\n") }),
         )
       moduleKeys = installed.keys
       moduleHooks = installed.hooks
@@ -664,6 +685,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
         base: added?.base,
         registered: kitState(hamur).adapters.map(({ name }) => name),
       })
+      checkAppHydrate(adapter, resolved)
       const islandLibraries = await loadIslandLibraries(resolved.rootDir, islandLibraryNames(resolved))
       registerAdapterHooks(
         hamur,
@@ -707,9 +729,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
       "scan/pages",
       async () => {
         const params = await scanLayeredParams(resolved)
-        const scanned = await scanLayeredPages(resolved, adapter.extensions)
-        await hooks.callHook("pages:extend", scanned)
-        const routes = await applyRouteTable(resolved, scanned)
+        const { scanned, routes } = await scanRoutes(resolved, adapter, hooks)
         checkServerOnlyPages(routes, adapter, resolved.framework, resolved.rootDir)
         checkMarkdownPages(routes, adapter, adapterLabelOf(hamur))
         checkMdxPages(routes, adapter, resolved.rootDir, adapterLabelOf(hamur))
@@ -761,7 +781,12 @@ export async function createContext(options: CreateContextOptions = {}): Promise
           ? await mergeModuleTools(hamur, await scanLayeredTools(resolved))
           : []
         const pageTools = resolved.experimental.webmcp
-          ? await scanPageTools({ rootDir: resolved.rootDir, routes, tools })
+          ? await scanPageTools({
+              rootDir: resolved.rootDir,
+              routes,
+              tools,
+              warn: (line) => buildLogger("hamur").warn(diagnostic("HAMUR_W1484", line)),
+            })
           : []
         if (resolved.experimental.webmcp)
           for (const warning of checkFormTools({ rootDir: resolved.rootDir, routes, layouts, appRoot, tools }))

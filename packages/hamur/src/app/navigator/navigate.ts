@@ -578,7 +578,14 @@ export function createNavigate(context: NavigateState) {
         ? loadDocument(url.href, "replace")
         : fullLoad()
     }
-    if (redirects(match.path) || match.chain.some((record) => record.islands)) {
+    const background = popstate ? pop?.hamurBackground : ""
+    const intercepted =
+      options.mask === undefined &&
+      background !== undefined &&
+      (!background || pageOf(new URL(background, appLocation()).href) === state.rendered)
+        ? interceptOf(match)
+        : undefined
+    if (redirects(match.path) || (match.chain.at(-1)!.islands && !intercepted)) {
       if (!(await leaving())) return
       return fullLoad()
     }
@@ -589,13 +596,6 @@ export function createNavigate(context: NavigateState) {
       markChanged((dependency) => changed.some((test) => test(dependency)))
     }
     if (!popstate) saveScroll()
-    const background = popstate ? pop?.hamurBackground : ""
-    const intercepted =
-      options.mask === undefined &&
-      background !== undefined &&
-      (!background || pageOf(new URL(background, appLocation()).href) === state.rendered)
-        ? interceptOf(match)
-        : undefined
     if (intercepted) return showIntercept(id, url, intercepted, record, options, popstate ? pop : undefined, current)
     setState({
       state: "loading",

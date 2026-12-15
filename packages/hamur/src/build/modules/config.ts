@@ -6,7 +6,7 @@ const q = JSON.stringify
 
 /** The app's `package.json` name and version, and Hamur's version, for the resource of the OTLP exporter. */
 function configApp(
-  { manifest: _manifest, htmlLimitedBots, spaLoader, ...app }: HamurContext["options"]["app"],
+  { manifest: _manifest, hydrate: _hydrate, htmlLimitedBots, spaLoader, ...app }: HamurContext["options"]["app"],
   target: string,
 ) {
   return target === "server"

@@ -1,0 +1,5 @@
+{
+  "name": "app-hydrate",
+  "private": true,
+  "type": "module"
+}

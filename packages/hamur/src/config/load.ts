@@ -270,7 +270,10 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   const aboveRc = sources.slice(0, sources.length - rcFiles.length)
   const stringModule = stringModuleProblem(merged.modules)
   if (stringModule) throw new ConfigError("HAMUR_E0220", stringModule)
-  const movedWarnings = moveExperimentalKeys(merged, merge<HamurConfig>(...sources))
+  const given = merge<HamurConfig>(...sources)
+  const movedWarnings = moveExperimentalKeys(merged, given)
+  if (merged.app?.hydrate === "islands" && given.islands === undefined && given.experimental?.islands === undefined)
+    merged.islands = true
   const problems = [...blockProblems, ...validateConfig(merged).map((line) => withSource(line, sets, rcFiles, aboveRc))]
   if (merged.srcDir !== undefined && (await directoryProblem(srcDir))) problems.push(`srcDir does not exist: ${srcDir}`)
   if (!problems.length) {

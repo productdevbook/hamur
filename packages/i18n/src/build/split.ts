@@ -242,11 +242,11 @@ export async function planSplit(hamur: HamurContext): Promise<SplitPlan> {
   return { shared, routes }
 }
 
-/** The base names of the island pages: every route whose chain has `meta.hydrate: "islands"`, under `islands`. */
+/** The base names of the island pages, under `islands`. */
 export function islandPages(hamur: HamurContext): string[] {
   if (!hamur.options.islands) return []
   const pages = flatten(hamur.routes)
-    .filter(({ chain }) => chain.some((record) => record.hydrate === "islands"))
+    .filter(({ record }) => record.islands)
     .map(({ record }) => baseOf(record.name))
   return [...new Set(pages)]
 }

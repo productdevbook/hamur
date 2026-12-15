@@ -6,6 +6,7 @@ import { createRouterApi } from "../router-api.ts"
 import { routeStateOf } from "../../adapter/route-state.ts"
 import type { ResolvedRoute } from "../../adapter/types.ts"
 import {
+  assigned,
   bindNavigator,
   browserReplaceState,
   documentListeners,
@@ -126,6 +127,23 @@ describe("intercepting routes and route masks", () => {
     expect(navigator.currentRoute.name).toBe("photo-id")
     expect(updates.at(-1)!.route).toBe("photo-id")
     expect((history.state as { hamurBackground?: string }).hamurBackground).toBeUndefined()
+  })
+
+  const islandPhoto: LazyRoute = { ...photo, islands: true }
+
+  test("an intercept opens in the slot of the page on screen when its target is an island page", async () => {
+    const { updates, navigator } = open("/feed", at("feed", "/feed"), [feed, islandPhoto])
+    await navigator.navigate("/photo/1")
+    expect(updates.at(-1)!.outlet!.components.map((entry) => entry.id)).toEqual(["feed@modal-photo-id"])
+    expect(pathname()).toBe("/photo/1")
+    expect(assigned).toEqual([])
+  })
+
+  test("without the intercepts feature, an island page loads as a document", async () => {
+    const { updates, navigator } = open("/feed", at("feed", "/feed"), [feed, islandPhoto], { intercepts: undefined })
+    await navigator.navigate("/photo/1")
+    expect(updates).toEqual([])
+    expect(assigned).toEqual(["http://localhost/photo/1"])
   })
 
   test("a navigation that is not intercepted clears the slot", async () => {

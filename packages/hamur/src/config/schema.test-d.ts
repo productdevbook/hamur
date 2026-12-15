@@ -105,6 +105,7 @@ export type DeclaredOnce = [
   >,
   Expect<Equal<NonNullable<NonNullable<HamurConfig["app"]>["offlineRetry"]>, boolean>>,
   Expect<Equal<ResolvedConfig["app"]["offlineRetry"], boolean>>,
+  Expect<Equal<ResolvedConfig["app"]["hydrate"], "full" | "islands">>,
   Expect<Equal<keyof ResolvedConfig["experimental"], keyof typeof EXPERIMENTAL_CONFIG>>,
   Expect<Equal<ResolvedConfig["experimental"]["islandLibraries"], IslandLibraryName[]>>,
   Expect<Equal<keyof NonNullable<HamurConfig["react"]>, keyof typeof REACT_CONFIG>>,

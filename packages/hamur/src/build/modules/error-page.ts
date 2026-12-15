@@ -34,6 +34,15 @@ export default {
       const file = (await errorPageFile(hamur)) ?? (adapter.errorPage && resolveFromRoot(adapter.errorPage))
       if (!file) return "export default undefined;\nexport const meta = undefined;\n"
       const found = await exportsMeta(file)
+      if (hamur.errorPageHydrate === "islands") {
+        const own =
+          found === true
+            ? `import { meta as own } from ${q(file)};\n`
+            : found === false
+              ? "const own = undefined;\n"
+              : `import * as page from ${q(file)};\nconst own = page.meta;\n`
+        return `${own}export { default } from ${q(file)};\nexport const meta = { ...own, hydrate: "islands" };\n`
+      }
       if (found === true) return `export { default, meta } from ${q(file)};\n`
       if (found === false) return `export { default } from ${q(file)};\nexport const meta = undefined;\n`
       return `import * as page from ${q(file)};\nexport default page.default;\nexport const meta = page.meta;\n`

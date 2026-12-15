@@ -392,6 +392,14 @@ export const APP_CONFIG = {
       if (typeof value !== "boolean") problems.push(`${path} must be true or false (got ${show(value)})`)
     },
   }),
+  /** The hydration mode of a page that sets no `meta.hydrate`, below no page that does: `"islands"` makes each one an island page, the not-found and error pages too, and turns `islands` on. */
+  hydrate: /* @__PURE__ */ key<"full" | "islands">({
+    default: "full",
+    check(value, path, problems) {
+      if (value !== "full" && value !== "islands")
+        problems.push(`${path} must be "full" or "islands" (got ${show(value)})`)
+    },
+  }),
   /** `crossorigin` on the tags that load Hamur's own scripts and stylesheets; default `false`, `"anonymous"` with `build.sri`. */
   crossOrigin: /* @__PURE__ */ key<"anonymous" | "use-credentials" | false>({
     check(value, path, problems) {
@@ -2542,7 +2550,7 @@ export const TOP_LEVEL_CONFIG = {
         problems.push(`${path} must be lower-case letters, digits and "-", starting with a letter (got ${show(value)})`)
     },
   }),
-  /** Island pages (`meta.hydrate: "islands"`), server islands (`app/server-islands/`) and `prerender: "shell"`. */
+  /** Island pages (`meta.hydrate` or `app.hydrate: "islands"`), server islands (`app/server-islands/`) and `prerender: "shell"`. */
   islands: /* @__PURE__ */ key<boolean>({
     default: false,
     check(value, path, problems) {

@@ -112,7 +112,8 @@ export function createClicks(parent: ClicksState) {
         !match ||
         match.slots?.length ||
         hasRedirectRule(match.path, paths, to) ||
-        match.chain.some((record) => record.islands || record.serverOnly) ||
+        match.chain.at(-1)!.islands ||
+        match.chain.some((record) => record.serverOnly) ||
         interceptOf(match)
       )
         return false

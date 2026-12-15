@@ -1,5 +1,5 @@
 import { basename, extname } from "node:path"
-import { readLiterals, setReadLiterals } from "../scan/page-meta.ts"
+import { copyReadLiterals } from "../scan/page-meta.ts"
 import type { RouteRecord, RouteSlot } from "../scan/types.ts"
 
 const indexes = new WeakSet<RouteRecord>()
@@ -23,7 +23,7 @@ function joinPath(base: string, path: string): string {
 function copy(record: RouteRecord, changes: Partial<RouteRecord>): RouteRecord {
   const next = { ...record, ...changes }
   if (indexes.has(record)) indexes.add(next)
-  setReadLiterals(next, readLiterals(record))
+  copyReadLiterals(record, next)
   return next
 }
 

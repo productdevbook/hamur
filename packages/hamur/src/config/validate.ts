@@ -253,6 +253,17 @@ export function mountShapeProblems(config: { storage?: unknown; devStorage?: unk
   })
 }
 
+/** What `app.hydrate: "islands"` needs of the other keys; run again after modules, which may set it. */
+export function hydrateProblems(config: { app: { hydrate?: unknown }; islands?: unknown; ssr?: unknown }): string[] {
+  if (config.app.hydrate !== "islands") return []
+  return [
+    ...(config.islands === false ? ['app.hydrate: "islands" needs islands, but islands is false'] : []),
+    ...(config.ssr === false || config.ssr === "data-only"
+      ? [`app.hydrate: "islands" needs ssr, but ssr is ${show(config.ssr)}`]
+      : []),
+  ]
+}
+
 /** Keys that were once config and now only log: `path` is the dotted key, `message` the line after `[hamur] `. */
 const REMOVED_KEYS = [{ path: "build.target", message: "build.target was removed: Bun.build has no language level" }]
 
@@ -478,6 +489,7 @@ export function validateConfig(config: HamurConfig): string[] {
 
   sectionProblems("app", APP_CONFIG, config.app, config as Record<string, unknown>, problems)
   if (at("app.history") === "hash" && at("ssr") !== false) problems.push('app.history "hash" needs ssr: false')
+  problems.push(...hydrateProblems({ app: { hydrate: at("app.hydrate") }, islands: at("islands"), ssr: at("ssr") }))
 
   sectionProblems("prerender", PRERENDER_CONFIG, config.prerender, config as Record<string, unknown>, problems)
 

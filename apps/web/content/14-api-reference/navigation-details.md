@@ -116,10 +116,10 @@ An object, such as `{ visibility: true, interaction: true }`, turns on several. 
 
 `app.speculationRules: { prefetch?, prerender? }` lets the browser load documents ahead. Each is `"conservative"`, `"moderate"`, `"eager"`, `"immediate"` or `false`. It writes one `<script type="speculationrules">` in every page document, with the request's nonce or hash.
 
-| Document                            | Links the rules cover                                                                    |
-| ----------------------------------- | ---------------------------------------------------------------------------------------- |
-| without a client (`scripts: false`) | every same-origin link below `app.baseURL`                                               |
-| with a client                       | `a[data-hamur-reload]` and `a[rel~="external"]`; every other link is a client navigation |
+| Document                                                                                | Links the rules cover                                                                    |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| without a client (`scripts: false`, or an [island page](/rendering-modes#island-pages)) | every same-origin link below `app.baseURL`                                               |
+| with a client                                                                           | `a[data-hamur-reload]` and `a[rel~="external"]`; every other link is a client navigation |
 
 - Left out: `<baseURL>_hamur/*`, `GET` server routes, public files, `proxy`, `redirect` and `rewrite` rules, `[data-hamur-prefetch="none"]`, and routes with `speculation: false`.
 - The request carries `Sec-Purpose: prefetch` and the visitor's cookies, and runs middleware and `load` as a click would.

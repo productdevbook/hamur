@@ -77,7 +77,8 @@ const dependency = (name: string, hamur: string, status: Status, note: string): 
   note,
 })
 
-const ISLAND = 'the component goes in an `Island` of `app/islands/`, and its page sets `meta.hydrate: "islands"`'
+const ISLAND =
+  'the component goes in an `Island` of `app/islands/`, and the app sets `app.hydrate: "islands"` (one page: `meta.hydrate`)'
 const LAZY = ISLAND
 const PRESET = "remove it; the `preset` key of `hamur.config.ts` picks the output"
 

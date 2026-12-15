@@ -261,7 +261,6 @@ export const setupMessages: I18nSetup = async (options: ResolvedI18nOptions, ham
     "{\n" + options.locales.map(({ code }) => "  " + JSON.stringify(code) + ": " + entry(code) + ",").join("\n") + "\n}"
   const loader = (id: string) => "() => import(" + JSON.stringify(id) + ")"
   const full = table((code) => loader("#hamur/i18n/" + code))
-  // Island pages never hydrate under dev, so only a build gives them a chunk of their own.
   const islandNames = () => (dev ? [] : islandPages(hamur))
   const islandLines = () => {
     const pages = islandNames()

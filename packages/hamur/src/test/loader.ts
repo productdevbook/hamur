@@ -56,7 +56,7 @@ const registry = globalThis as typeof globalThis & { [KEY]?: Registration }
 const RENDER_APP = join(import.meta.dir, "render-app.ts")
 const ROUTE_STUB = join(import.meta.dir, "route-stub.ts")
 const HAMUR_DIR = realPath(join(import.meta.dir, "../.."))
-const ROUTES_IMPORT = `import routes, { notFound } from "#hamur/routes";`
+const ROUTES_IMPORT = `import routes, { notFound, notFoundHydrate } from "#hamur/routes";`
 const TEST_FILE = /[/\\][^/\\]*\.(?:test|spec)\.[^/\\]*$/
 const SCRIPT_LOADERS = new Set(["js", "jsx", "ts", "tsx"])
 const q = JSON.stringify
@@ -213,10 +213,10 @@ async function wrapAppModules(hamur: HamurContext, target: LoaderTarget): Promis
   vfs.set(
     "#hamur/routes",
     [
-      `import routes, { notFound } from "#hamur/test-app-routes";`,
+      `import routes, { notFound, notFoundHydrate } from "#hamur/test-app-routes";`,
       `import { pageRoutes } from ${q(RENDER_APP)};`,
       "export default pageRoutes(routes);",
-      "export { notFound };",
+      "export { notFound, notFoundHydrate };",
       "",
     ].join("\n"),
   )
@@ -470,13 +470,15 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
     const id = count++
     vfs.set(
       `#hamur/test-component-routes-${id}`,
-      [imports, routes, "export const notFound = undefined;", ""].join("\n"),
+      [imports, routes, "export const notFound = undefined;", "export const notFoundHydrate = undefined;", ""].join(
+        "\n",
+      ),
     )
     vfs.set(
       `#hamur/test-component-entry-${id}`,
       entrySource.replace(
         ROUTES_IMPORT,
-        `import routes, { notFound } from ${q(`#hamur/test-component-routes-${id}`)};`,
+        `import routes, { notFound, notFoundHydrate } from ${q(`#hamur/test-component-routes-${id}`)};`,
       ),
     )
     entries.set(key, `#hamur/test-component-entry-${id}`)

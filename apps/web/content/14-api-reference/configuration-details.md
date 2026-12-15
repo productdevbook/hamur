@@ -606,6 +606,7 @@ Default: `[]`.
 Default: `false`.
 
 - `true` turns on island pages (`meta.hydrate: "islands"`), server islands (`app/server-islands/`) and `prerender: "shell"`.
+- [`app.hydrate: "islands"`](#apphydrate) turns it on when the config does not set it.
 - See [Islands and streaming](/islands-and-streaming).
 - The object form `{ libraries }` fails at load: `islands.libraries moved to experimental.islandLibraries, and the islands of each library to app/islands/<library>/`.
 - `experimental.islands` is the old name. It still loads, with the warning `HAMUR_W0262`, until the next minor release.
@@ -733,11 +734,21 @@ Default: unset.
 - `false` serves none.
 - A `public/manifest.webmanifest` with `app.manifest` fails the build.
 
+### `app.hydrate`
+
+Default: `"full"`.
+
+- `"full"` or `"islands"`: the hydration mode of every page that sets no `meta.hydrate` and has none above it. `"islands"` makes each of them an [island page](/rendering-modes#island-pages), the root not-found page and the error page too. A page with `meta.hydrate: "full"` hydrates whole.
+- `"islands"` turns [`islands`](#islands) on when the config does not set it. With `islands: false` the load fails: `app.hydrate: "islands" needs islands, but islands is false`. It needs `ssr: true` as well: `app.hydrate: "islands" needs ssr, but ssr is false`. Both hold for a module that sets `hamur.options.app.hydrate` in its `setup`.
+- An adapter that renders no islands fails the build, when every page is `"full"` too ([HAMUR_E1481](/errors/HAMUR_E1481)). A page that takes `"islands"` with its `ssr` off fails it as well ([HAMUR_E1482](/errors/HAMUR_E1482)).
+- `app.scripts: false` wins: every page is script-free.
+- See [Islands](/islands-and-streaming#islands).
+
 ### `app.speculationRules`
 
 Default: `false`.
 
-- `false`, or `{ prefetch?, prerender? }`, each `"conservative"`, `"moderate"`, `"eager"`, `"immediate"` or `false`: writes one `<script type="speculationrules">` in every page document for the links the browser loads as documents (every same-origin link of a document with no client; `a[data-hamur-reload]` and `a[rel~="external"]` of one with a client).
+- `false`, or `{ prefetch?, prerender? }`, each `"conservative"`, `"moderate"`, `"eager"`, `"immediate"` or `false`: writes one `<script type="speculationrules">` in every page document for the links the browser loads as documents (every same-origin link of a document with no client, which a script-free page and an island page are; `a[data-hamur-reload]` and `a[rel~="external"]` of one with a client).
 - A route rule `speculation: false`, or `meta.rules: { speculation: false }` on a page, leaves paths out.
 - See [Navigation](/navigation).
 
