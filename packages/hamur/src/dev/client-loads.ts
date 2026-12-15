@@ -1,9 +1,7 @@
 import type { BunPlugin } from "bun"
 import { statSync, type BigIntStats } from "node:fs"
 import { stat } from "node:fs/promises"
-import { basename } from "node:path"
 import { realPath } from "../build/paths.ts"
-import { DEV_TICK_FILE } from "../runtime/hot-updates.ts"
 
 export interface ClientLoads {
   /** Records each file Bun's dev bundler loads; it must be the first plugin, since a plugin that answers a load hides it from the next. */
@@ -12,8 +10,6 @@ export interface ClientLoads {
   expect(files: string[]): Promise<void>
   /** Resolves once Bun's dev bundler has loaded no file for `ms`. */
   quiet(ms: number): Promise<void>
-  /** Whether Bun's dev bundler loaded a file after `time` (`performance.now()`), other than the wake-up. */
-  loadedSince(time: number): boolean
 }
 
 const CHECK_MS = 100
@@ -33,7 +29,6 @@ export function createClientLoads(wake: () => Promise<string>): ClientLoads {
   const loaded = new Map<string, string>()
   const pending = new Map<string, number>()
   let lastLoad = -Infinity
-  let lastChange = -Infinity
   let wakes = 0
   let running: Promise<void> | undefined
 
@@ -77,7 +72,6 @@ export function createClientLoads(wake: () => Promise<string>): ClientLoads {
       setup(build) {
         build.onLoad({ filter: /^(?!.*[\\/]node_modules[\\/])/, namespace: "file" }, ({ path }) => {
           lastLoad = performance.now()
-          if (basename(path) !== DEV_TICK_FILE) lastChange = lastLoad
           const info = statSync(path, { bigint: true, throwIfNoEntry: false })
           if (info) loaded.set(realPath(path), stampOf(info))
           return undefined
@@ -88,7 +82,6 @@ export function createClientLoads(wake: () => Promise<string>): ClientLoads {
       for (let wait = lastLoad + ms - performance.now(); wait > 0; wait = lastLoad + ms - performance.now())
         await Bun.sleep(wait)
     },
-    loadedSince: (time) => lastChange > time,
     expect(files) {
       for (const file of files.map(realPath)) if (loaded.has(file)) pending.set(file, wakes)
       return (running ??= run().finally(() => (running = undefined)))

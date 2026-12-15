@@ -176,10 +176,6 @@ const WATCH_ARM_MS = 3_000
 const CLIENT_FIRST_MS = 5_000
 /** The unit store builds in the background once Bun's dev bundler has loaded nothing for this long. */
 const CLIENT_QUIET_MS = 2_000
-/** How long after a page asks about its bundle Bun's socket may still not know the page: an update bundled then never reaches it. */
-const SUBSCRIBE_MS = 1_000
-/** An update counts as bundled, and sent to the pages Bun knows, once the dev bundler has loaded nothing for this long. */
-const BUNDLED_MS = 500
 
 const log = (line: string) => buildLogger("hamur").info(line)
 
@@ -372,14 +368,9 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     (message) => printHydration(message),
     expectLoads,
     async (script) => {
-      const asked = performance.now()
       const answer = shellUrl && (await fetch(shellUrl, own))
       const current = answer?.ok ? CLIENT_SCRIPT.exec(await answer.text())?.[0] : undefined
-      if (current !== undefined && current !== script) return false
-      await Bun.sleep(SUBSCRIBE_MS)
-      if (!clientLoads.loadedSince(asked)) return true
-      await clientLoads.quiet(BUNDLED_MS)
-      return false
+      return current === undefined || current === script
     },
   )
   kitState(hamur).devChannel.broadcast = virtual.broadcast

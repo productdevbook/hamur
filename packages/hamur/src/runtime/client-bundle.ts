@@ -18,8 +18,7 @@ export function reloadWhenStale(
 
 /**
  * Dev only: reloads the page when it runs an older client bundle than the server has. Bun sends an update only to the pages
- * connected when it bundled it, so a page misses a save made while it starts. The server's answer covers the saves made until
- * Bun's own socket is surely connected.
+ * connected when it bundled it, so a page misses a save made while it starts.
  */
 export function checkClientBundle(socket: WebSocket): void {
   const script = [...document.scripts].find(({ src }) => src.includes("/_bun/client/"))?.src

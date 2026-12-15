@@ -603,7 +603,6 @@ const describeArg = (arg: { value?: unknown; description?: string; type: string 
       : JSON.stringify(arg.value)
     : (arg.description ?? arg.type)
 
-/** What Bun's client logs once its socket takes updates: a page that is edited before it never gets that update. */
 /** What Bun's client sends to get the updates (`s` and a letter per topic, `h` for hot updates), after it printed that it is connected. */
 const HMR_SUBSCRIBE = /^s[a-zA-Z]*h/
 
