@@ -893,70 +893,13 @@ const pendingLine = (page: Page) =>
 browserDescribe("K66 · loading indicator, pending state and the pending link", () => {
   eachPreview((library, target) => {
     browserTest(
-      `K66 (1) · ${library} · /k66-nav → /slow · the bar shows with a width while it loads and is hidden 900 ms after the page`,
-      target,
-      async (page) => {
-        await page.goto("/k66-nav")
-        await Bun.sleep(300)
-        await page.click("K66 go slow")
-        const shown = await page.waitFor(
-          () => bar(page),
-          (value) => value?.opacity === "1" && Number.parseFloat(value.width) > 0,
-          `${library} /slow: the bar shown with a width while the 2 s load runs`,
-          1500,
-        )
-        expect(shown, `${library} /slow: [data-hamur-loading-indicator] exists`).not.toBeNull()
-        expect(shown!.opacity, `${library} /slow: opacity of the bar`).toBe("1")
-        expect(Number.parseFloat(shown!.width), `${library} /slow: width of the bar (${shown!.width})`).toBeGreaterThan(
-          0,
-        )
-        await page.waitForLines(["K61 slow"], ["K66 nav"], 4000)
-        const hidden = await page.waitFor(
-          () => bar(page),
-          (value) => value?.opacity === "0" && value.width === "0%",
-          `${library} /slow: opacity 0 and width 0% of the bar`,
-          2000,
-        )
-        expect(hidden, `${library} /slow within 900 ms of the page: the bar`).toEqual({ opacity: "0", width: "0%" })
-        expect(page.problems()).toEqual([])
-      },
-    )
-
-    browserTest(
-      `K66 (2) · ${library} · /k66-nav → /slow · #k66-pending reads false at 500 ms, true at 1200 ms and false again once the page shows`,
+      `K66 (1–3) · ${library} · /k66-nav → /slow · the clicked anchor has router-link-pending and aria-busy at 400 ms; #k66-pending reads false at 500 ms and true at 1200 ms; the bar shows with a width; once the page shows nothing stays marked, #k66-pending reads false and the bar is hidden`,
       target,
       async (page) => {
         await page.goto("/k66-nav")
         await Bun.sleep(300)
         await page.click("K66 go slow")
         const clicked = Date.now()
-        await Bun.sleep(500 - (Date.now() - clicked))
-        expect(await pendingLine(page), `${library} /slow at 500 ms: #k66-pending`).toBe("false")
-        await Bun.sleep(1200 - (Date.now() - clicked))
-        expect(
-          await page.evaluate<boolean>(`document.getElementById("pending") !== null`),
-          `${library} /slow at 1200 ms: #pending is in the document`,
-        ).toBe(true)
-        expect(await pendingLine(page), `${library} /slow at 1200 ms: #k66-pending`).toBe("true")
-        await page.waitForLines(["K61 slow"], ["K61 pending"], 4000)
-        const after = await page.waitFor(
-          () => pendingLine(page),
-          (value) => value === "false",
-          `${library} /slow: #k66-pending false after the page`,
-          1000,
-        )
-        expect(after, `${library} /slow once #slow shows: #k66-pending`).toBe("false")
-        expect(page.problems()).toEqual([])
-      },
-    )
-
-    browserTest(
-      `K66 (3) · ${library} · /k66-nav → /slow · the clicked anchor has router-link-pending and aria-busy at 400 ms and nothing stays marked`,
-      target,
-      async (page) => {
-        await page.goto("/k66-nav")
-        await Bun.sleep(300)
-        await page.click("K66 go slow")
         await Bun.sleep(400)
         const anchor = await page.evaluate<{ pending: boolean; busy: string | null } | null>(`(() => {
         const element = document.querySelector('a[href="/slow"]');
@@ -966,14 +909,45 @@ browserDescribe("K66 · loading indicator, pending state and the pending link", 
           anchor,
           `${library} /k66-nav at 400 ms: the anchor to /slow (class router-link-pending, aria-busy true)`,
         ).toEqual({ pending: true, busy: "true" })
-        await page.waitForLines(["K61 slow"], ["K66 nav"], 4000)
-        const marked = await page.waitFor(
-          () => page.evaluate<number>(`document.querySelectorAll("[aria-busy], .router-link-pending").length`),
-          (count) => count === 0,
-          `${library} /slow: no element with aria-busy or router-link-pending`,
+        await Bun.sleep(500 - (Date.now() - clicked))
+        expect(await pendingLine(page), `${library} /slow at 500 ms: #k66-pending`).toBe("false")
+        const shown = await page.waitFor(
+          () => bar(page),
+          (value) => value?.opacity === "1" && Number.parseFloat(value.width) > 0,
+          `${library} /slow: the bar shown with a width while the 2 s load runs`,
           1000,
         )
+        expect(shown, `${library} /slow: [data-hamur-loading-indicator] exists`).not.toBeNull()
+        await Bun.sleep(1200 - (Date.now() - clicked))
+        expect(
+          await page.evaluate<boolean>(`document.getElementById("pending") !== null`),
+          `${library} /slow at 1200 ms: #pending is in the document`,
+        ).toBe(true)
+        expect(await pendingLine(page), `${library} /slow at 1200 ms: #k66-pending`).toBe("true")
+        await page.waitForLines(["K61 slow"], ["K66 nav", "K61 pending"], 4000)
+        const [after, marked, hidden] = await Promise.all([
+          page.waitFor(
+            () => pendingLine(page),
+            (value) => value === "false",
+            `${library} /slow: #k66-pending false after the page`,
+            1000,
+          ),
+          page.waitFor(
+            () => page.evaluate<number>(`document.querySelectorAll("[aria-busy], .router-link-pending").length`),
+            (count) => count === 0,
+            `${library} /slow: no element with aria-busy or router-link-pending`,
+            1000,
+          ),
+          page.waitFor(
+            () => bar(page),
+            (value) => value?.opacity === "0" && value.width === "0%",
+            `${library} /slow: opacity 0 and width 0% of the bar`,
+            2000,
+          ),
+        ])
+        expect(after, `${library} /slow once #slow shows: #k66-pending`).toBe("false")
         expect(marked, `${library} /slow once #slow shows: elements with aria-busy or router-link-pending`).toBe(0)
+        expect(hidden, `${library} /slow within 900 ms of the page: the bar`).toEqual({ opacity: "0", width: "0%" })
         expect(page.problems()).toEqual([])
       },
     )

@@ -78,7 +78,7 @@ function linkDependencies(dir: string, out: string): void {
 async function build(root: string, target: string): Promise<void> {
   const modules = join(target, "node_modules")
   mkdirSync(join(modules, "@hamur"), { recursive: true })
-  const { angularPartial, copySources, declarations, isScript, writeAngularFiles } = await import("./release.ts")
+  const { angularPartials, copySources, declarations, isScript, writeAngularFiles } = await import("./release.ts")
   const packages: { dir: string; out: string; pkg: Json }[] = []
   for (const dir of packageDirs(root)) {
     const name = basename(dir)
@@ -89,14 +89,11 @@ async function build(root: string, target: string): Promise<void> {
   }
   const targets = packages.map(({ dir, out }) => ({ dir, outdir: join(out, "dist") }))
   for (const { outdir } of targets) mkdirSync(outdir, { recursive: true })
-  const partials = async () => {
-    const compiled: Awaited<ReturnType<typeof angularPartial>>[] = []
-    for (const { dir, pkg } of packages) compiled.push(await angularPartial(dir, pkg))
-    return compiled
-  }
-  const [angular] = WITH_TYPES ? await Promise.all([partials(), declarations(root, targets)]) : [[]]
-  for (const [index, { dir, out, pkg }] of packages.entries()) {
-    const compiled = angular[index]
+  const [angular] = WITH_TYPES
+    ? await Promise.all([angularPartials(packages), declarations(root, targets)])
+    : [new Map<string, never>()]
+  for (const { dir, out, pkg } of packages) {
+    const compiled = angular.get(dir)
     if (compiled) copySources(dir, out, pkg.name === "hamur")
     for (const entry of SHIPPED)
       if (existsSync(join(dir, entry)) && !existsSync(join(out, entry))) symlinkSync(join(dir, entry), join(out, entry))

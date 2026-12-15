@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { availableParallelism, tmpdir } from "node:os"
-import { basename, dirname, join, resolve } from "node:path"
+import { basename, dirname, join, resolve, sep } from "node:path"
 import { tokenize, type Token } from "../packages/hamur/src/scan/tokens.ts"
 import { commitsBetween, changelog, prependSection, previousTag } from "./changelog.ts"
 import { isFrameworkPackage } from "../packages/hamur/src/shared/packages.ts"
@@ -386,12 +386,29 @@ type AngularFiles = Map<string, { code: string; types?: string }>
  * export is compiled by the adapter's program, with the Angular the adapter installs.
  */
 export async function angularPartial(pkgDir: string, pkg: Json): Promise<AngularFiles | undefined> {
-  if (!pkg.peerDependencies?.["@angular/compiler-cli"] && !pkg.exports?.["./angular"]) return undefined
-  const adapter = existsSync(join(pkgDir, "src/compile.ts")) ? pkgDir : join(dirname(pkgDir), "adapter-angular")
+  return (await angularPartials([{ dir: pkgDir, pkg }])).get(pkgDir)
+}
+
+/** `angularPartial` of several packages in one program, by package folder: a program of its own reads all of Angular's types again. */
+export async function angularPartials(
+  packages: readonly { dir: string; pkg: Json }[],
+): Promise<Map<string, AngularFiles>> {
+  const dirs = packages
+    .filter(({ pkg }) => pkg.peerDependencies?.["@angular/compiler-cli"] || pkg.exports?.["./angular"])
+    .map(({ dir }) => dir)
+  if (!dirs.length) return new Map()
+  const adapter = join(dirname(dirs[0]!), "adapter-angular")
   const { compilePartial } = (await import(join(adapter, "src/compile.ts"))) as {
-    compilePartial(packageDir: string, from?: string): Promise<AngularFiles>
+    compilePartial(packageDirs: readonly string[], from: string): Promise<AngularFiles>
   }
-  return within(compilePartial(pkgDir, adapter), `the partial compile of ${pkg.name}`)
+  const names = dirs.map((dir) => basename(dir)).join(", ")
+  const compiled = [...(await within(compilePartial(dirs, adapter), `the partial compile of ${names}`))]
+  return new Map(
+    dirs.map((dir) => {
+      const prefix = `${realpathSync(dir)}${sep}`
+      return [dir, new Map(compiled.filter(([file]) => file.startsWith(prefix)))]
+    }),
+  )
 }
 
 /** An app's build reads `src/` and Angular's compiler reads the declarations: both get what the partial compile wrote. */

@@ -195,6 +195,8 @@ export function browserDescribe(name: string, body: () => void, library?: string
 }
 
 interface Started {
+  /** The process that serves it, which leads its own process group; none for a generated fixture. */
+  pid?(): number
   origin: string
   root: string
   output(): string
@@ -204,6 +206,29 @@ interface Started {
 }
 
 const running = new Set<Started>()
+
+/** The copies `preview(library)` serves, for every file of the worker. */
+const shared = new Set<string>()
+
+let reaper: Bun.Subprocess<"pipe", "ignore", "ignore"> | undefined
+
+/**
+ * Ends the process group `pid` and removes `folder` once this worker ended. Under `bun test --parallel` the hooks of a preload
+ * run around every file and no `exit` listener runs, so a shell whose stdin closes with the worker does it.
+ */
+function endWithWorker(pid: number, folder: string): void {
+  reaper ??= Bun.spawn(
+    [
+      "/bin/sh",
+      "-c",
+      `ended=$(cat); echo "$ended" | while read -r pid folder; do kill -KILL "-$pid"; done; sleep 1; echo "$ended" | while read -r pid folder; do rm -rf "$folder"; done`,
+    ],
+    { stdin: "pipe", stdout: "ignore", stderr: "ignore", detached: true },
+  )
+  reaper.unref()
+  reaper.stdin.write(`${pid} ${folder}\n`)
+  void reaper.stdin.flush()
+}
 
 async function copyFixture(
   library: string,
@@ -306,6 +331,7 @@ async function startCliOn(port: number, root: string, command: "dev" | "preview"
     return false
   }
   const started: Started = {
+    pid: () => child.pid,
     origin,
     root,
     output: () => output(),
@@ -429,7 +455,18 @@ const previews = new Map<string, Promise<Started>>()
 /** `hamur build` then `hamur preview` of a temp copy of `conformance-<library>`, once per worker and shared by its files. */
 export function preview(library: string): Promise<Started> {
   let started = previews.get(library)
-  if (!started) previews.set(library, (started = builtFixture(library).then((root) => startCli(root, "preview"))))
+  if (!started) {
+    previews.set(library, (started = sharedPreview(library)))
+    started.catch(() => previews.delete(library))
+  }
+  return started
+}
+
+async function sharedPreview(library: string): Promise<Started> {
+  const root = await builtFixture(library)
+  shared.add(root)
+  const started = await startCli(root, "preview")
+  endWithWorker(started.pid!(), root)
   return started
 }
 
@@ -539,18 +576,16 @@ export async function devPlayground(library: string, prepare?: (root: string) =>
 
 let chrome: Promise<Chrome> | undefined
 
-/** Stops Chrome beside every server, so a slow server stop does not hold Chrome; the preload's `afterAll`. */
-export async function stopAll(): Promise<void> {
-  const browser = chrome
-  chrome = undefined
-  const results = await Promise.allSettled([
-    browser?.then(
-      (started) => started.close(),
-      () => {},
-    ),
-    ...[...running].map((started) => started.stop()),
-  ])
-  previews.clear()
+async function startChrome(): Promise<Chrome> {
+  const started = await launchChrome(CHROME!)
+  endWithWorker(started.pid, started.profile)
+  return started
+}
+
+/** Stops the servers a file left running; the preload's `afterAll`. Chrome and the shared previews end with the worker. */
+export async function stopLeftovers(): Promise<void> {
+  const left = [...running].filter((started) => !shared.has(started.root))
+  const results = await Promise.allSettled(left.map((started) => started.stop()))
   const failed = results.find((result) => result.status === "rejected")
   if (failed) throw failed.reason
 }
@@ -897,12 +932,12 @@ export class Page {
 
 /** A browser context of the worker's Chrome, started again when it ended: one lost Chrome must not fail every later test. */
 async function newContext(): Promise<{ connection: CDPConnection; browserContextId: string }> {
-  chrome ??= launchChrome(CHROME!)
+  chrome ??= startChrome()
   const { connection } = await chrome
   if (connection.isClosed()) {
     const lost = chrome
     await (await lost).close()
-    if (chrome === lost) chrome = launchChrome(CHROME!)
+    if (chrome === lost) chrome = startChrome()
     return newContext()
   }
   const { browserContextId } = await connection.send("Target.createBrowserContext", { disposeOnDetach: true })
