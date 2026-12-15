@@ -1,7 +1,15 @@
 import { watch, type FSWatcher } from "node:fs"
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, sep } from "node:path"
-import { DiagnosticError, addTask, addTemplate, createResolver, useLogger, type HamurContext } from "hamur/kit"
+import {
+  DiagnosticError,
+  addTask,
+  addTemplate,
+  createResolver,
+  slashPath,
+  useLogger,
+  type HamurContext,
+} from "hamur/kit"
 import { checksumOf, compareIds, migrate, withoutBom, type Migration } from "../runtime/migrate.ts"
 import type { DbSetup, ResolvedDbOptions } from "../types.ts"
 import { bindingKey, cloudflareId } from "./connections.ts"
@@ -24,7 +32,7 @@ export interface MigrationDir {
 
 export const shown = (rootDir: string, path: string) => {
   const from = relative(rootDir, path)
-  return from.startsWith("..") || isAbsolute(from) ? path : from
+  return from.startsWith("..") || isAbsolute(from) ? path : slashPath(from)
 }
 
 /** The app's and each layer's `server/db/migrations` (`default` at its top, another connection in its own folder), then the modules' (`db:migrations:dirs`). */

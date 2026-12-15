@@ -10,3 +10,5 @@ test-results/
 scripts/ui/reports/flaky.json
 /packages/ui-emoji-data/.cache/
 /packages/ui-emoji-data/src/data/
+/packages/ui-phone-data/.cache/
+/packages/ui-phone-data/src/data/

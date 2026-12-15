@@ -120,10 +120,11 @@ export const groupHooks = (labelTag: string): PartHooks => ({
 
 /**
  * The items a filter leaves out are not in the list: while the root has `items` (or
- * `filteredItems`), an item whose value is not among the filtered values, and a group with none
- * left, are taken out of the document and put back in their place when the filter lets them in.
+ * `filteredItems`, or `always`, a kind that gives its own), an item whose value is not among the
+ * filtered values, and a group with none left, are taken out of the document and put back in
+ * their place when the filter lets them in.
  */
-export const filteredList = (itemTag: string, groupTag: string): PartHooks => ({
+export const filteredList = (itemTag: string, groupTag: string, always = false): PartHooks => ({
   bind(element, instance) {
     const parked = new Map<Element, Comment>()
     const groups = new Map<Element, Element | null>()
@@ -140,7 +141,7 @@ export const filteredList = (itemTag: string, groupTag: string): PartHooks => ({
     }
     const stop = instance.watch((tracker) => {
       const { state, options } = instance.view(tracker) as { state: Props; options: Props }
-      const filtering = options.items !== undefined || options.filteredItems !== undefined
+      const filtering = always || options.items !== undefined || options.filteredItems !== undefined
       const values = state.flatFilteredValues as readonly unknown[]
       const same = (item: unknown, value: unknown) =>
         Object.is(item, value) || Boolean(options.isItemEqualToValue?.(item, value))

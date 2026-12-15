@@ -8,6 +8,7 @@ import { SourceMap } from "node:module"
 import { linkPackages } from "../../../tests/utils/app.ts"
 import adapter from "./adapter.ts"
 import {
+  appModuleId,
   compileSvelte,
   compileSvelteModule,
   dropDevOnlyMarkup,
@@ -51,6 +52,24 @@ const PAGE = `<script lang="ts">
 <h1>{title} {label}</h1>
 <button onclick={() => count++}>Count {count}</button>
 `
+
+test("appModuleId writes a Windows app file with / and names no package, build file or file on another drive", () => {
+  const root = "C:\\Temp\\hamur-app-x"
+  const id = appModuleId(root, `${root}\\.hamur`)
+  expect(id(`${root}\\app\\pages\\blog\\[slug].svelte`)).toBe("app/pages/blog/[slug].svelte")
+  expect(id(`${root}\\node_modules\\svelte\\index.svelte`)).toBeUndefined()
+  expect(id(`${root}\\.hamur\\dev\\virtual\\x.svelte`)).toBeUndefined()
+  expect(id("D:\\a\\hamur\\packages\\adapter-svelte\\src\\index.ts")).toBeUndefined()
+})
+
+test("hotTransform keys a Windows file by its path from the root, written with /", () => {
+  const out = hotTransform(
+    "<script>\n  let count = $state(0);\n</script>\n",
+    "C:\\app\\app\\pages\\index.svelte",
+    "C:\\app",
+  )
+  expect(out).toContain(`undefined, "app/pages/index.svelte", "count=$state(0)"`)
+})
 
 describe("hotTransform", () => {
   const out = transform(PAGE)
@@ -370,6 +389,38 @@ describe(`Svelte HMR output canaries, svelte ${JSON.parse(readFileSync(join(SVEL
   })
 })
 
+describe("svelte's flags module under hamur dev", () => {
+  const FLAGS = join(SVELTE_DIR, "src/internal/flags/index.js")
+  const step = (hmr: boolean) =>
+    adapter
+      .transforms?.({ target: "client", dev: true, hmr, rootDir: "/app", buildDir: "/app/.hamur" })
+      .find((entry) => entry.filter.id.test(FLAGS))
+
+  test("evaluated again by a hot update, it keeps the flags already on and accepts itself", async () => {
+    const code = (await step(true)!.transform(readFileSync(FLAGS, "utf8"), {
+      id: FLAGS,
+      loader: "js",
+      target: "client",
+      dev: true,
+    })) as string
+    const evaluate = new Function(
+      "import_meta_hot",
+      `${code.replaceAll("import.meta.hot", "import_meta_hot").replace(/^export /gm, "")}\nreturn { enable_legacy_mode_flag, legacy: () => legacy_mode_flag, async: () => async_mode_flag };`,
+    )
+    let accepted = 0
+    const hot = { data: {}, accept: () => accepted++ }
+    evaluate(hot).enable_legacy_mode_flag()
+    const next = evaluate(hot)
+    expect(next.legacy()).toBe(true)
+    expect(next.async()).toBe(false)
+    expect(accepted).toBe(2)
+  })
+
+  test("without HMR it is left as it is", () => {
+    expect(step(false)).toBeUndefined()
+  })
+})
+
 describe("compile errors", () => {
   const LOGIN = `<script lang="ts">import { $fetch } from "hamur/app";</script>`
   const thrown = (run: () => unknown) => {
@@ -616,7 +667,7 @@ describe("<style lang>", () => {
         (await component.callback({ path: page, namespace: "file" } as OnLoadArgs)) as { contents: string }
       ).contents
       const style = `${page}.css`
-      expect(contents).toContain(`hamur-svelte-style:${style}`)
+      expect(contents).toContain(JSON.stringify(`hamur-svelte-style:${style}`))
       const sheet = loads.find(({ namespace }) => namespace === "hamur-svelte-style")!
       const read = async () =>
         ((await sheet.callback({ path: style, namespace: "hamur-svelte-style" } as OnLoadArgs)) as { contents: string })
@@ -696,7 +747,7 @@ describe("<style lang>", () => {
         await writeFile(own.page, `<p class="a">x</p>\n<style>.a { color: red; }</style>\n`)
         const styled = await own.load()
         expect(styled).toContain(styleGuard(true))
-        expect(styled).toStartWith(`import "hamur-svelte-style:${own.page}.css";`)
+        expect(styled).toStartWith(`import ${JSON.stringify(`hamur-svelte-style:${own.page}.css`)};`)
         expect(styled.split("\n")[0]).toContain(styleGuard(true))
       } finally {
         await own.done()

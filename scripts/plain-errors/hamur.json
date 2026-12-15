@@ -223,7 +223,7 @@
   ],
   "packages/hamur/src/build/server-only-pages.ts": [
     {
-      "message": "`${relative(hamur.options.rootDir, route.file)}: its headings were not read before its browser module was written`",
+      "message": "`${slashPath(relative(hamur.options.rootDir, route.file))}: its headings were not read before its browser module was written`",
       "reason": "fault"
     }
   ],

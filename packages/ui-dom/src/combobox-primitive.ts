@@ -119,6 +119,8 @@ export interface ComboboxKind {
     state: ComboboxView,
     options: Flags,
   ) => { query: string; caretAnchor: number | undefined }
+  /** The Field the runtime touches and validates, when the kind's Field is not the selection's. */
+  readonly field?: (kernel: PopupKernel) => ComboboxField | undefined
 }
 
 /** The options both kinds share. */
@@ -335,9 +337,11 @@ export function comboboxApi(kind: ComboboxKind) {
       },
       listbox: () => (kernel.instance.api as unknown as ListboxRootApi).listbox,
       field: () =>
-        (kernel.instance.api as unknown as { fieldScope(): unknown }).fieldScope() as
-          | ComboboxField
-          | undefined,
+        kind.field
+          ? kind.field(kernel)
+          : ((kernel.instance.api as unknown as { fieldScope(): unknown }).fieldScope() as
+              | ComboboxField
+              | undefined),
       changeSelectedValue: (value, details) => {
         const state = kernel.instance.state as ComboboxView
         if (kind.pending && !state.pending) textBefore = String(state.inputValue ?? '')

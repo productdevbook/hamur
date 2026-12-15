@@ -71,6 +71,7 @@ import { lightboxBuilders } from './lightbox'
 import { calendarHeatmapBuilders } from './calendar-heatmap'
 import { promptInputBuilders } from './prompt-input'
 import { imageCompareBuilders } from './image-compare'
+import { phoneInputBuilders } from './phone-input'
 import { emojiPickerBuilders } from './emoji-picker'
 
 /**
@@ -740,5 +741,6 @@ export const builders: Record<string, WebBuilder> = {
   ...calendarHeatmapBuilders(),
   ...promptInputBuilders(),
   ...imageCompareBuilders(),
+  ...phoneInputBuilders(),
   ...emojiPickerBuilders(),
 }

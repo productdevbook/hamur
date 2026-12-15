@@ -1,11 +1,13 @@
 import type { BunPlugin } from "bun"
 import { realpathSync } from "node:fs"
-import { join, relative } from "node:path"
+import { join, posix, relative, win32 } from "node:path"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError, diagnostic, slashPath } from "hamur/kit"
 import { compile, compileModule, parse, preprocess } from "svelte/compiler"
 
 const STYLE_NS = "hamur-svelte-style"
+const WINDOWS = /^[A-Za-z]:[\\/]/
+const NODE_MODULES = /[\\/]node_modules[\\/]/
 const HMR_RUNTIME = join(import.meta.dir, "runtime/hmr.ts")
 const CLIENT_RUNTIME = join(import.meta.dir, "runtime/client.ts")
 const HYDRATION_DEV = join(import.meta.dir, "runtime/hydration-dev.ts")
@@ -148,7 +150,7 @@ function located(
     return error
   const start = { line: lineOf(compiled.line), column: compiled.column }
   const shown = rootDir === undefined ? path : relative(rootDir, path)
-  const file = shown === "" || shown.startsWith("..") ? path : shown.split("\\").join("/")
+  const file = shown === "" || shown.startsWith("..") ? path : slashPath(shown)
   // Svelte's line is 1-based and its column 0-based.
   const column = start.column + 1
   const [first, ...rest] = message.split("\n")
@@ -180,7 +182,7 @@ export function withInlineMap(
   shift = 0,
 ): string {
   if (!map) return code
-  const file = relative(rootDir, path).split("\\").join("/")
+  const file = slashPath(relative(rootDir, path))
   const inline = { ...map, sources: [file], sourcesContent: [written], mappings: ";".repeat(shift) + map.mappings }
   return `${code}\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(inline)).toString("base64")}`
 }
@@ -305,19 +307,20 @@ export function compileSvelteModule(
 
 /** The module's path relative to `rootDir` when it is an app source (not under `node_modules` or the build dir). */
 export function appModuleId(rootDir: string, buildDir: string): (path: string) => string | undefined {
+  const at = WINDOWS.test(rootDir) ? win32 : posix
   let real = rootDir
   try {
     real = realpathSync(rootDir)
   } catch {}
   const roots = [...new Set([rootDir, real])]
-  const build = relative(rootDir, buildDir)
+  const build = slashPath(at.relative(rootDir, buildDir))
   const inBuild = (id: string) =>
     build !== "" && !build.startsWith("..") && (id === build || id.startsWith(`${build}/`))
   return (path) => {
-    if (path.includes("/node_modules/")) return undefined
+    if (NODE_MODULES.test(path)) return undefined
     for (const root of roots) {
-      const id = relative(root, path)
-      if (!id.startsWith("..") && !id.startsWith("/")) return inBuild(id) ? undefined : id
+      const id = slashPath(at.relative(root, path))
+      if (!id.startsWith("..") && !at.isAbsolute(id)) return inBuild(id) ? undefined : id
     }
     return undefined
   }
@@ -408,7 +411,7 @@ export function hotTransform(source: string, file: string, rootDir: string, runt
   const head = [
     `import { hotModule as __hamurHot } from ${JSON.stringify(runtime)};`,
     ...deps.map((path, index) => `import * as __hamurHotDep${index} from ${JSON.stringify(path)};`),
-    `const __hamurHotM = __hamurHot(import.meta.hot ? import.meta.hot.data.hamur : undefined, ${JSON.stringify(relative(rootDir, file))}, ${JSON.stringify(signature.join(";"))}, ${JSON.stringify(String(Bun.hash(source)))}, [${deps.map((_, index) => `__hamurHotDep${index}`).join(", ")}]);`,
+    `const __hamurHotM = __hamurHot(import.meta.hot ? import.meta.hot.data.hamur : undefined, ${JSON.stringify(slashPath((WINDOWS.test(rootDir) ? win32 : posix).relative(rootDir, file)))}, ${JSON.stringify(signature.join(";"))}, ${JSON.stringify(String(Bun.hash(source)))}, [${deps.map((_, index) => `__hamurHotDep${index}`).join(", ")}]);`,
     `if (import.meta.hot) import.meta.hot.data.hamur = __hamurHotM;`,
   ].join(" ")
   if (module) edits.push({ at: module.content.start, text: head })
@@ -452,6 +455,25 @@ export function svelteEsmEnv(): AdapterTransform {
       const folded = foldEsmEnv(code)
       return folded === code ? undefined : folded
     },
+  }
+}
+
+const FLAGS_MODULE = /[\\/]node_modules[\\/]svelte[\\/]src[\\/]internal[\\/]flags[\\/]index\.js$/
+const EXPORTED_LET = /^export let (\w+)\b/gm
+
+function keepFlags(source: string): string | undefined {
+  const names = [...source.matchAll(EXPORTED_LET)].map((match) => match[1])
+  if (!names.length) return undefined
+  const flags = `{ ${names.join(", ")} }`
+  return `${source}\nif (import.meta.hot) {\n  import.meta.hot.accept();\n  const kept = import.meta.hot.data.flags?.();\n  if (kept) (${flags} = kept);\n  import.meta.hot.data.flags = () => (${flags});\n}\n`
+}
+
+/** Bun's dev bundler can send svelte's flags module again in a hot update; evaluated anew, it would turn legacy mode off and re-run every component above it, and a legacy component then fails to mount. */
+export function svelteHotFlags(): AdapterTransform {
+  return {
+    name: "hamur-svelte-hot-flags",
+    filter: { id: FLAGS_MODULE },
+    transform: (code) => keepFlags(code),
   }
 }
 

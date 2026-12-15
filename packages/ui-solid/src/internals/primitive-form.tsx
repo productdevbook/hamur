@@ -42,7 +42,7 @@ import { applyRefs } from './refs'
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
 const NO = Symbol('no registration')
 
-const capability =
+export const capability =
   (inside?: string): RootCapability =>
   (instance, options, props) => {
     const { fieldControl, hiddenInput } = instance.primitive.capabilities as Record<string, any>
@@ -154,7 +154,7 @@ const capability =
           instance,
           slot,
           tag: 'input',
-          ref: slot === 'input' ? setInput : undefined,
+          ref: slot === (inside ?? 'input') ? setInput : undefined,
         }),
       )
     let hidden: JSX.Element[] | undefined

@@ -8,7 +8,7 @@ import {
   overrideNotes,
   peerRaise,
   pickTarget,
-  pickVersion,
+  pickPackage,
   registryJson,
   registryURL,
   rewriteRanges,
@@ -29,6 +29,8 @@ import { removeTree } from "./cleanup.ts"
 import { liveDevLock } from "../../dev/lock.ts"
 import { hasAgentsBlock } from "../agents.ts"
 import { packageManager } from "./info.ts"
+
+const firstParty = (name: string): boolean => isFrameworkPackage(name) || name === "create-hamur"
 
 const ADAPTER = /^@hamur\/adapter-[a-z0-9-]+$/
 const LIBRARY_SECTIONS = new Set(["dependencies", "devDependencies", "optionalDependencies"])
@@ -119,7 +121,7 @@ async function fix({ root, values, config: flags, out }: CommandContext<typeof u
 
 export const upgrade = defineCommand({
   name: "upgrade",
-  summary: "Move hamur to a version, and each @hamur/* package to its newest version that accepts it",
+  summary: "Move hamur and every @hamur/* package of the app to one version",
   usage:
     "hamur upgrade [root] [--to <version|latest|next>] [--major] [--dry-run] [--no-install] [--fix] [--force] [--debug]",
   positional: "root",
@@ -148,9 +150,9 @@ export const upgrade = defineCommand({
         diagnostic("HAMUR_E0127", { file, error: error instanceof Error ? error.message : String(error) }),
       )
     }
-    const own = spans.filter((span) => isFrameworkPackage(span.name) && span.section !== "peerDependencies")
+    const own = spans.filter((span) => firstParty(span.name) && span.section !== "peerDependencies")
     const kept = spans
-      .filter((span) => isFrameworkPackage(span.name) && span.section === "peerDependencies")
+      .filter((span) => firstParty(span.name) && span.section === "peerDependencies")
       .map((span) => "peerDependencies " + JSON.stringify(span.name) + " is left as it is; check it")
     if (!own.length) throw new CliError("HAMUR_E0133", diagnostic("HAMUR_E0133", { file }))
     const ranges = own.map((span) => ({ span, lowest: lowestVersion(span.range) }))
@@ -184,7 +186,7 @@ export const upgrade = defineCommand({
       const answer = await registryJson(registry, name.replace("/", "%2F"), { accept: ABBREVIATED, missing: none })
       if (!isPackument(answer, name))
         throw new CliError("HAMUR_E0135", diagnostic("HAMUR_E0135", { registry: registry.shown, name }))
-      const pick = pickVersion(answer, name, target)
+      const pick = pickPackage(answer, name, target)
       if (!pick) throw none
       docs.set(name, answer)
       picks.set(name, pick)
@@ -213,9 +215,9 @@ export const upgrade = defineCommand({
         continue
       }
       const pick = picks.get(span.name)!
-      if (span.range === "^" + pick) continue
-      edits.push({ span, range: "^" + pick })
-      changes.push(span.name + " " + lowest + " → " + pick)
+      if (span.range === pick) continue
+      edits.push({ span, range: pick })
+      changes.push(span.name + " " + (lowest === pick ? span.range : lowest) + " → " + pick)
     }
 
     for (const [adapter, answer] of docs) {

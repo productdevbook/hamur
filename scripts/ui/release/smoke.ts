@@ -2,7 +2,7 @@
  * Installs the packed tarballs in a fresh app per framework, builds one component with Vite and,
  * where Node can load it, renders that component on the server:
  *
- *   bun scripts/ui/release/smoke.ts <tarballs dir> [--frameworks react,vue,svelte,angular,solid,web,emoji-data] [--keep]
+ *   bun scripts/ui/release/smoke.ts <tarballs dir> [--frameworks react,vue,svelte,angular,solid,web,emoji-data,phone-data] [--keep]
  *
  * The apps hold nothing from this workspace: the tarballs (`file:`, with `overrides` so the
  * `@hamur/ui-core` and `@hamur/ui-dom` the adapters depend on resolve to them, as they will from
@@ -257,6 +257,34 @@ console.log(JSON.stringify([en.locale, en.emojis.length, tr.locale, probes.versi
   } catch (error) {
     failures.push('emoji-data')
     console.error(`emoji-data: FAIL ${error instanceof Error ? error.message : error}`)
+  }
+}
+
+if (!args.includes('--frameworks') || selected.includes('phone-data')) {
+  const app = join(work, 'phone-data')
+  mkdirSync(app, { recursive: true })
+  writeFileSync(
+    join(app, 'package.json'),
+    `${JSON.stringify({ name: 'smoke-phone-data', private: true, type: 'module', dependencies: { '@hamur/phone-data': `file:${tarball('@hamur/phone-data')}` } }, null, 2)}\n`,
+  )
+  writeFileSync(
+    join(app, 'check.mjs'),
+    `import all from '@hamur/phone-data'
+import codes from '@hamur/phone-data/codes'
+import tr from '@hamur/phone-data/TR'
+import us from '@hamur/phone-data/US'
+console.log(JSON.stringify([Object.keys(all).length, Object.keys(codes).length, tr.TR.callingCode, tr.TR.formats.length > 0, Boolean(us.CA)]))
+`,
+  )
+  try {
+    sh('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts'], app)
+    const [all, codes, trCode, trFormats, usHasCanada] = JSON.parse(sh('node', ['check.mjs'], app))
+    if (all < 240 || codes !== all || trCode !== '90' || !trFormats || !usHasCanada)
+      throw new Error('unexpected data')
+    console.log(`phone-data: ok, ${all} regions`)
+  } catch (error) {
+    failures.push('phone-data')
+    console.error(`phone-data: FAIL ${error instanceof Error ? error.message : error}`)
   }
 }
 

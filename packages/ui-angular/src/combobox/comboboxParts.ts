@@ -46,7 +46,7 @@ import { injectLabelable } from '../internals/labelable'
 import { useLabelableId, useRegisteredLabelId } from '../internals/labelableHooks'
 import { useInitialLiveRegionTextMutation } from '../internals/liveRegion'
 import { derived, evaluation, injectRoot, instanceOf, tokenOf } from '../internals/primitive'
-import type { PartHooks } from '../internals/primitive'
+import type { PartHooks, Root } from '../internals/primitive'
 import { injectDefaultInputs } from '../internals/defaultInputs'
 import { POPUP_POSITIONER } from '../internals/primitive-popup'
 import { plain } from '../internals/primitiveForm'
@@ -245,6 +245,29 @@ export function injectKindRoot(
           injectOptimistic(root, owner, 'value'),
           injectOptimistic(root, owner, 'inputValue', 'value'),
         ]
+  const renderer = injectKindRenderer(root, settleAfterRead)
+  return {
+    options: () => ({
+      ...Object.assign({}, ...optimistic.map((entry) => entry())),
+      id: id(),
+      name: name(),
+      itemToStringLabel: owner.itemToStringLabel?.(),
+      itemToStringValue: owner.itemToStringValue?.(),
+      isItemEqualToValue: owner.isItemEqualToValue?.(),
+      isItemDisabled: owner.isItemDisabled?.(),
+      ...extra(),
+      renderer,
+    }),
+  }
+}
+
+/**
+ * The renderer a combobox kind's runtime reads: whether a render is in progress, which holds its
+ * effects, and the commit after each render.
+ */
+export function injectKindRenderer(root: Root, settleAfterRead = false): Props {
+  const api = () => instanceOf(root).api as unknown as ComboboxRuntime
+  const options = () => root.options!() as Props
   const injector = inject(Injector)
   // The first render counts as rendering until the read phase, after the parts bound: a kind that
   // checks its parts in `setup` sees them (nothing on a server, which never renders again).
@@ -310,19 +333,7 @@ export function injectKindRoot(
       begin()
     })
   })
-  return {
-    options: () => ({
-      ...Object.assign({}, ...optimistic.map((entry) => entry())),
-      id: id(),
-      name: name(),
-      itemToStringLabel: owner.itemToStringLabel?.(),
-      itemToStringValue: owner.itemToStringValue?.(),
-      isItemEqualToValue: owner.isItemEqualToValue?.(),
-      isItemDisabled: owner.isItemDisabled?.(),
-      ...extra(),
-      renderer,
-    }),
-  }
+  return renderer
 }
 
 export function injectComboboxRoot(owner: Owner): PartHooks {

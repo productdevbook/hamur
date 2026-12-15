@@ -67,6 +67,7 @@ jobs:
           name: tarballs
           path: tarballs
           if-no-files-found: error
+          retention-days: 1
 
   # No checkout and no install: no code of a dependency runs beside the OIDC identity npm trusts.
   publish:

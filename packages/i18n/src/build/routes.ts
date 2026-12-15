@@ -8,6 +8,7 @@ import {
   createResolver,
   diagnostic,
   extendPages,
+  slashPath,
   useLogger,
   type RouteRecord,
   type HamurContext,
@@ -83,7 +84,7 @@ export interface LocalizedRoutes {
 /** The page records with their per-locale copies, and the route table of `#hamur/i18n/routes`; `routes` is not changed. */
 export function localizeRoutes(routes: RouteRecord[], options: ResolvedI18nOptions, rootDir = ""): LocalizedRoutes {
   if (options.strategy === "no_prefix") return { routes, table: tableOf(routes, options, []) }
-  const shown = (file: string) => (rootDir ? relative(rootDir, file) : file)
+  const shown = (file: string) => (rootDir ? slashPath(relative(rootDir, file)) : file)
   const originals = flatten(routes)
   for (const { record } of originals) {
     if (record.name.includes(SEPARATOR))

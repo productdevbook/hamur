@@ -99,6 +99,11 @@ export interface PartsSpec {
         /** Props of a popup root that are not options: the root's hook reads them (`inputRef`). */
         rootProps?: string[]
         /**
+         * Whether a popup root with a `root` slot takes its rest props from its hook's `rest()`
+         * (`{ tag, rest }`): its Field side, with `content.root` around its children.
+         */
+        rootRest?: boolean
+        /**
          * Options of a popup root the renderer supplies (a menu's `filter` and its parent link):
          * `keys` are not props of the root. The function (`from` relative to the generated files)
          * is called with the root's options and returns a getter of what the popup layer adds.
@@ -379,6 +384,7 @@ const COMPONENTS = [
   'search-field-input',
   'masked-input',
   'currency-input',
+  'phone-input',
   'textarea-autosize',
   'editable',
   'rating',
@@ -564,6 +570,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'search-field-input',
   'masked-input',
   'currency-input',
+  'phone-input',
   'textarea-autosize',
   'editable',
   // BN-705, the inputs: the color lane.
@@ -652,6 +659,7 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
   select: ['input'],
   'masked-input': ['input'],
   'currency-input': ['input'],
+  'phone-input': ['valueInput', 'countryInput'],
   editable: ['hiddenInput', 'nameInput'],
   combobox: ['hiddenInput'],
   autocomplete: ['hiddenInput'],
@@ -728,6 +736,16 @@ const shared = <T extends object = object>(part: string, rest?: T) => ({
   alsoSelectedBy: [`hamurAutocomplete${part}`],
   exportAs: `hamurCombobox${part}, hamurAutocomplete${part}`,
   ...(rest as T),
+})
+/** A Combobox part that a Phone Input takes too: it also answers to `hamurPhoneInput<Part>`. */
+const withPhoneInput = <T extends object>(
+  part: string,
+  entry: T & { alsoSelectedBy?: string[]; exportAs?: string },
+  own = part,
+) => ({
+  ...entry,
+  alsoSelectedBy: [...(entry.alsoSelectedBy ?? []), `hamurPhoneInput${part}`],
+  exportAs: `${entry.exportAs ?? `hamurCombobox${own}`}, hamurPhoneInput${part}`,
 })
 /** A Combobox part that a Mention Input takes too, beside the Autocomplete: it also answers to `hamurMentionInput<Part>`. */
 const sharedWithMentionInput = <T extends object = object>(part: string, rest?: T) => ({
@@ -1009,9 +1027,15 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     skip: ['status'],
     before: { from: CALENDAR_HEATMAP_PARTS, name: 'useCalendarHeatmapRootOptions' },
     hooks: Object.fromEntries(
-      ['gridHeader', 'gridBody', 'gridRow', 'monthHeader', 'weekdayHeader', 'cell', 'legendItem'].map(
-        (slot) => [slot, { from: CALENDAR_HEATMAP_PARTS, name: 'useCalendarHeatmapKeyed' }],
-      ),
+      [
+        'gridHeader',
+        'gridBody',
+        'gridRow',
+        'monthHeader',
+        'weekdayHeader',
+        'cell',
+        'legendItem',
+      ].map((slot) => [slot, { from: CALENDAR_HEATMAP_PARTS, name: 'useCalendarHeatmapKeyed' }]),
     ),
     content: {
       root: {
@@ -1370,6 +1394,75 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { MentionInputGroupProps, MentionInputGroupState, MentionInputGroupLabelProps, MentionInputGroupLabelState, MentionInputRowProps, MentionInputRowState } from '../types'",
       "export type { MentionInputSeparatorProps, MentionInputSeparatorState } from '../types'",
       "export type { ComboboxCollectionProps as MentionInputCollectionProps } from '../../combobox/types'",
+    ],
+  },
+  'phone-input': {
+    // The number's parts and the Trigger are its own; the picker's are the Combobox's, which find
+    // the Root by the family they share.
+    rootRest: true,
+    names: { control: 'Input' },
+    skip: [
+      'input',
+      'icon',
+      'status',
+      'empty',
+      'portal',
+      'positioner',
+      'popup',
+      'list',
+      'item',
+      'itemIndicator',
+      'group',
+      'groupLabel',
+      'separator',
+      'valueInput',
+      'countryInput',
+    ],
+    uid: ['control'],
+    rootProps: ['inputRef'],
+    rootOptions: {
+      from: '../phoneInputParts.svelte',
+      name: 'usePhoneInputRootOptions',
+      keys: [],
+    },
+    hooks: {
+      root: { from: '../phoneInputParts.svelte', name: 'usePhoneInputRoot' },
+      trigger: { from: '../phoneInputParts.svelte', name: 'usePhoneInputTrigger' },
+      control: { from: '../phoneInputParts.svelte', name: 'usePhoneInputInput' },
+      value: { from: '../phoneInputParts.svelte', name: 'usePhoneInputValue' },
+      flag: { from: '../phoneInputParts.svelte', name: 'usePhoneInputFlag' },
+      callingCode: { from: '../phoneInputParts.svelte', name: 'usePhoneInputCallingCode' },
+    },
+    content: {
+      root: { from: '../PhoneInputRootContent.svelte', name: 'PhoneInputRootContent' },
+      value: {
+        from: '../PhoneInputValueContent.svelte',
+        name: 'PhoneInputValueContent',
+        props: ['placeholder'],
+      },
+      flag: { from: '../PhoneInputFlagContent.svelte', name: 'PhoneInputFlagContent' },
+      callingCode: {
+        from: '../PhoneInputCallingCodeContent.svelte',
+        name: 'PhoneInputCallingCodeContent',
+      },
+    },
+    exports: [
+      "export { default as Icon } from '../../combobox/parts/ComboboxIcon.svelte'",
+      "export { default as Portal } from '../../combobox/parts/ComboboxPortal.svelte'",
+      "export { default as Positioner } from '../../combobox/parts/ComboboxPositioner.svelte'",
+      "export { default as Popup } from '../../combobox/parts/ComboboxPopup.svelte'",
+      "export { default as Search } from '../../combobox/ComboboxInput.svelte'",
+      "export { default as List } from '../../combobox/parts/ComboboxList.svelte'",
+      "export { default as Group } from '../../combobox/parts/ComboboxGroup.svelte'",
+      "export { default as GroupLabel } from '../../combobox/parts/ComboboxGroupLabel.svelte'",
+      "export { default as Separator } from '../../combobox/ComboboxSeparator.svelte'",
+      "export { default as Item } from '../../combobox/parts/ComboboxItem.svelte'",
+      "export { default as ItemIndicator } from '../../combobox/parts/ComboboxItemIndicator.svelte'",
+      "export { default as Empty } from '../../combobox/parts/ComboboxEmpty.svelte'",
+      "export { default as Status } from '../../combobox/parts/ComboboxStatus.svelte'",
+      "export type { PhoneInputRootProps, PhoneInputRootState, PhoneInputRootChangeEventReason, PhoneInputRootChangeEventDetails, PhoneInputRootCountryChangeEventReason, PhoneInputRootCountryChangeEventDetails } from '../types'",
+      "export type { PhoneInputRootInvalidEventReason, PhoneInputRootInvalidEventDetails, PhoneInputTriggerProps, PhoneInputTriggerState, PhoneInputInputProps, PhoneInputInputState } from '../types'",
+      "export type { PhoneInputValueProps, PhoneInputValueState, PhoneInputFlagProps, PhoneInputFlagState, PhoneInputCallingCodeProps, PhoneInputCallingCodeState } from '../types'",
     ],
   },
   select: {
@@ -2519,7 +2612,11 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     typedRoot: true,
     anyOptions: true,
     skip: ['status', 'list', 'group', 'groupLabel', 'row', 'item'],
-    before: { from: '../emojiPickerParts.svelte', name: 'useEmojiPickerRootOptions', authored: true },
+    before: {
+      from: '../emojiPickerParts.svelte',
+      name: 'useEmojiPickerRootOptions',
+      authored: true,
+    },
     after: { from: '../../internals/tag-list/TagListStatus.svelte', name: 'TagListStatus' },
     hooks: {
       root: { from: '../emojiPickerParts.svelte', name: 'useEmojiPickerRoot' },
@@ -3071,6 +3168,7 @@ const virtualizerNumber = (name: string) => ({
   type: 'number',
 })
 const mentionInputHook = (name: string) => ({ from: '../mentionInputParts', name })
+const phoneInputHook = (name: string) => ({ from: '../phoneInputParts', name })
 const defaultTrueBoolean = {
   from: '../../internals/defaultInputs',
   name: 'toTrueBoolean',
@@ -4624,7 +4722,7 @@ const ANGULAR_NAMES: Record<
         layout: {
           ...ngHeatmapHook('injectCalendarHeatmapLayout'),
           owner: true,
-          doc: 'The layout of the grid: `weeks`, `months`, `weekdays` and the body\'s `rows`.',
+          doc: "The layout of the grid: `weeks`, `months`, `weekdays` and the body's `rows`.",
         },
       },
       inputs: {
@@ -4656,7 +4754,7 @@ const ANGULAR_NAMES: Record<
         children: {
           type: `((day: ${coreType('CalendarHeatmapActiveDay')} | null) => unknown) | undefined`,
           initial: 'undefined',
-          doc: 'A function of the day whose result is the content (the children function of the other adapters). In a template, use the directive\'s `day` signal instead.',
+          doc: "A function of the day whose result is the content (the children function of the other adapters). In a template, use the directive's `day` signal instead.",
         },
       },
     },
@@ -6200,10 +6298,11 @@ const ANGULAR_NAMES: Record<
         },
       },
     },
-    input: shared('Input', {
-      hooks: comboboxHook('injectComboboxInput'),
-      inputs: ID_INPUT,
-    }),
+    input: withPhoneInput(
+      'Search',
+      shared('Input', { hooks: comboboxHook('injectComboboxInput'), inputs: ID_INPUT }),
+      'Input',
+    ),
     trigger: shared('Trigger', {
       hooks: comboboxHook('injectComboboxTrigger'),
       inputs: ID_INPUT,
@@ -6214,42 +6313,61 @@ const ANGULAR_NAMES: Record<
       hooks: comboboxHook('injectComboboxClear'),
       afterContent: comboboxHook('appendClearMark'),
     }),
-    status: shared('Status', { hooks: comboboxHook('injectComboboxStatus') }),
-    empty: sharedWithMentionInput('Empty', { hooks: comboboxHook('injectComboboxEmpty') }),
+    status: withPhoneInput(
+      'Status',
+      shared('Status', { hooks: comboboxHook('injectComboboxStatus') }),
+    ),
+    empty: withPhoneInput(
+      'Empty',
+      sharedWithMentionInput('Empty', { hooks: comboboxHook('injectComboboxEmpty') }),
+    ),
     label: { hooks: comboboxHook('injectComboboxLabel') },
-    icon: shared('Icon', { afterContent: comboboxHook('appendIconMark') }),
-    portal: sharedWithMentionInput('Portal'),
+    icon: withPhoneInput('Icon', shared('Icon', { afterContent: comboboxHook('appendIconMark') })),
+    portal: withPhoneInput('Portal', sharedWithMentionInput('Portal')),
     backdrop: shared('Backdrop'),
-    positioner: shared('Positioner'),
-    popup: sharedWithMentionInput('Popup'),
+    positioner: withPhoneInput('Positioner', shared('Positioner')),
+    popup: withPhoneInput('Popup', sharedWithMentionInput('Popup')),
     arrow: sharedWithMentionInput('Arrow'),
-    list: sharedWithMentionInput('List', {
-      hooks: comboboxHook('injectComboboxList'),
-      inputs: { children: { type: 'unknown', initial: 'undefined' } },
-    }),
-    item: sharedWithMentionInput('Item', {
-      hooks: comboboxHook('injectComboboxItem'),
-      providers: [comboboxHook('provideComboboxItemContext')],
-      host: {
-        '[attr.aria-posinset]': "part.attr('aria-posinset')",
-        '[attr.aria-setsize]': "part.attr('aria-setsize')",
-      },
-      inputs: { index: { type: 'number | undefined', initial: 'undefined' } },
-    }),
-    itemIndicator: {
+    list: withPhoneInput(
+      'List',
+      sharedWithMentionInput('List', {
+        hooks: comboboxHook('injectComboboxList'),
+        inputs: { children: { type: 'unknown', initial: 'undefined' } },
+      }),
+    ),
+    item: withPhoneInput(
+      'Item',
+      sharedWithMentionInput('Item', {
+        hooks: comboboxHook('injectComboboxItem'),
+        providers: [comboboxHook('provideComboboxItemContext')],
+        host: {
+          '[attr.aria-posinset]': "part.attr('aria-posinset')",
+          '[attr.aria-setsize]': "part.attr('aria-setsize')",
+          '[attr.data-region]': "part.attr('data-region')",
+        },
+        inputs: { index: { type: 'number | undefined', initial: 'undefined' } },
+      }),
+    ),
+    itemIndicator: withPhoneInput('ItemIndicator', {
       hooks: comboboxHook('injectComboboxItemIndicator'),
       afterContent: comboboxHook('appendCheckMark'),
-    },
-    group: sharedWithMentionInput('Group', {
-      hooks: comboboxHook('injectComboboxGroup'),
-      providers: [comboboxHook('provideComboboxGroupContext')],
-      inputs: { items: { type: 'readonly any[] | undefined', initial: 'undefined' } },
     }),
-    groupLabel: sharedWithMentionInput('GroupLabel', {
-      host: { '[attr.id]': 'resolvedId()' },
-      inputs: ID_INPUT,
-      injected: { resolvedId: { ...comboboxHook('injectComboboxGroupLabelId'), owner: true } },
-    }),
+    group: withPhoneInput(
+      'Group',
+      sharedWithMentionInput('Group', {
+        hooks: comboboxHook('injectComboboxGroup'),
+        providers: [comboboxHook('provideComboboxGroupContext')],
+        inputs: { items: { type: 'readonly any[] | undefined', initial: 'undefined' } },
+      }),
+    ),
+    groupLabel: withPhoneInput(
+      'GroupLabel',
+      sharedWithMentionInput('GroupLabel', {
+        host: { '[attr.id]': 'resolvedId()' },
+        inputs: ID_INPUT,
+        injected: { resolvedId: { ...comboboxHook('injectComboboxGroupLabelId'), owner: true } },
+      }),
+    ),
     row: sharedWithMentionInput('Row', { providers: [comboboxHook('provideComboboxRowContext')] }),
     separator: { skip: true },
     hiddenInput: { skip: true },
@@ -7821,6 +7939,83 @@ const ANGULAR_NAMES: Record<
     chipRemove: { skip: true },
     chips: { skip: true },
     hiddenInput: { skip: true },
+  },
+  'phone-input': {
+    root: {
+      hooks: phoneInputHook('injectPhoneInputRoot'),
+      providers: [
+        phoneInputHook('provideComboboxRoot'),
+        { from: '../../internals/labelable', name: 'provideScopedLabelable' },
+      ],
+      afterContent: phoneInputHook('appendPhoneInputHiddenInputs'),
+      types: {
+        metadata: "import('@hamur/ui-core').PhoneInputMetadata",
+        countries: 'readonly string[]',
+      },
+      outputs: {
+        valueChange: "import('../types').PhoneInputValueChangeEvent",
+        countryChange: "import('../types').PhoneInputCountryChangeEvent",
+        valueInvalid: "import('../types').PhoneInputValueInvalidEvent",
+      },
+      inputs: {
+        loadMetadata: {
+          type: "import('../types').PhoneInputMetadataLoader | undefined",
+          initial: 'undefined',
+          doc: 'Returns the group of a calling code `metadata` lacks, or a promise of it.',
+        },
+        getCountryName: {
+          type: "import('@hamur/ui-core').PhoneInputCountryNameGetter | undefined",
+          initial: 'undefined',
+          doc: "A region's name in `locale`. Defaults to `Intl.DisplayNames`.",
+        },
+        inputRef: {
+          type: 'RefInput<HTMLInputElement>',
+          initial: 'undefined',
+          doc: 'Receives the hidden input that holds the number.',
+        },
+      },
+    },
+    trigger: {
+      hooks: phoneInputHook('injectPhoneInputTrigger'),
+      providers: [phoneInputHook('providePhoneInputTrigger')],
+      inputs: ID_INPUT,
+      host: { '[attr.id]': 'part.id()' },
+    },
+    control: {
+      class: 'PhoneInputInput',
+      selector: 'input[hamurPhoneInputInput]',
+      exportAs: 'hamurPhoneInputInput',
+      hooks: phoneInputHook('injectPhoneInputInput'),
+      host: { '[attr.value]': "part.attr('value')" },
+      inputs: ID_INPUT,
+    },
+    value: {
+      hooks: phoneInputHook('injectPhoneInputValue'),
+      afterContent: phoneInputHook('appendPhoneInputText'),
+    },
+    flag: {
+      hooks: phoneInputHook('injectPhoneInputFlag'),
+      afterContent: phoneInputHook('appendPhoneInputText'),
+    },
+    callingCode: {
+      hooks: phoneInputHook('injectPhoneInputCallingCode'),
+      afterContent: phoneInputHook('appendPhoneInputText'),
+    },
+    input: { skip: true },
+    icon: { skip: true },
+    status: { skip: true },
+    empty: { skip: true },
+    portal: { skip: true },
+    positioner: { skip: true },
+    popup: { skip: true },
+    list: { skip: true },
+    item: { skip: true },
+    itemIndicator: { skip: true },
+    group: { skip: true },
+    groupLabel: { skip: true },
+    separator: { skip: true },
+    valueInput: { skip: true },
+    countryInput: { skip: true },
   },
   'date-field': {
     root: segmentFieldRoot('injectDateFieldRoot', SEGMENT_FIELD_OWN, {
@@ -9511,8 +9706,7 @@ async function builtIn(id: (typeof BUILT_IN)[number]): Promise<Target> {
     }
   }
   const kernel = await import('../../packages/ui-core/src/primitive/index')
-  const { defineConformancePrimitive } =
-    await import('../../tests/ui/src/primitive/fixture')
+  const { defineConformancePrimitive } = await import('../../tests/ui/src/primitive/fixture')
   return {
     primitive: defineConformancePrimitive(kernel),
     tags: { root: 'span', item: 'span', trigger: 'button', popup: 'div' },
@@ -9717,7 +9911,9 @@ async function domComponent(id: string): Promise<Target | undefined> {
   if (!primitive) return undefined
   const dir = shared?.dir ?? `${id}/parts`
   const types = (framework: string) =>
-    existsSync(resolve(ROOT, `packages/${packageDir(framework)}/src/${shared?.types ?? id}/types.ts`))
+    existsSync(
+      resolve(ROOT, `packages/${packageDir(framework)}/src/${shared?.types ?? id}/types.ts`),
+    )
       ? '../types'
       : undefined
   const outputs: Target['outputs'] = {

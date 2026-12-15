@@ -888,7 +888,7 @@ expectedLogs.lightbox.push(
     match: /^hamur-lightbox-(?:backdrop|popup): the upgrade wrote hidden again$/,
     states: (state) => state.props.defaultOpen !== true,
     reason:
-      'a closed in-place Backdrop and Popup keep their elements, `hidden` (the README\'s known differences), which the upgrade writes as it binds',
+      "a closed in-place Backdrop and Popup keep their elements, `hidden` (the README's known differences), which the upgrade writes as it binds",
   },
   {
     match:
@@ -907,7 +907,7 @@ expectedLogs.lightbox.push(
     match: /^(?:img|hamur-lightbox-slide): the upgrade wrote data-status again$/,
     states: () => true,
     reason:
-      "the Image reads its loading status from the `img` when it binds, which the five do in their effects after hydrating",
+      'the Image reads its loading status from the `img` when it binds, which the five do in their effects after hydrating',
   },
 )
 knownDivergences['calendar-heatmap'] = [
@@ -1328,7 +1328,7 @@ expectedLogs['prompt-input'] = [
     match: /^button: the upgrade wrote aria-label again$/,
     states: () => true,
     reason:
-      "the Submit reads its own text when it binds, and a Submit with text drops the default name it had on the server, as the five do in their effects after hydrating",
+      'the Submit reads its own text when it binds, and a Submit with text drops the default name it had on the server, as the five do in their effects after hydrating',
   },
   {
     match: /^hamur-prompt-input-key-hint: the upgrade wrote data-starting-style again$/,
@@ -1601,19 +1601,45 @@ for (const id of [
 }
 for (const id of ['time-picker', 'time-range-picker'])
   expectedLogs[id].push(
+    {
+      match: /^([\w-]+: the upgrade wrote aria-label|button: the upgrade wrote disabled) again$/,
+      states: () => true,
+      reason:
+        "a web part reads the `aria-label` and `disabled` its server template carries as the author's and writes them back, with the same value: the Control's, the Clear's, the List's, the Columns' and each Column's and Option's name, and the Clear's `disabled`",
+    },
+    {
+      match: /^hamur-[a-z-]+-positioner: the upgrade wrote hidden again$/,
+      states: inPlace,
+      reason:
+        "in place (no Portal) the Positioner takes the server's `hidden` off when it binds and writes it again in the same render, as the closed Positioner carries `hidden`; it ends with the server's attribute",
+    },
+  )
+
+knownDivergences['phone-input'] = [
+  ...(knownDivergences['phone-input'] ?? []),
+  NO_HIDDEN_INPUT,
+  GENERATED_CONTROL_ID,
+]
+expectedLogs['phone-input'] = [
   {
-    match: /^([\w-]+: the upgrade wrote aria-label|button: the upgrade wrote disabled) again$/,
+    match: /^hamur-phone-input-positioner: the upgrade wrote style again$/,
     states: () => true,
     reason:
-      "a web part reads the `aria-label` and `disabled` its server template carries as the author's and writes them back, with the same value: the Control's, the Clear's, the List's, the Columns' and each Column's and Option's name, and the Clear's `disabled`",
+      "the Positioner's `style` is the runtime's floating style, which it writes in the browser when the Positioner binds, open or closed",
   },
   {
-    match: /^hamur-[a-z-]+-positioner: the upgrade wrote hidden again$/,
+    match: /^hamur-phone-input-positioner: the upgrade wrote hidden again$/,
     states: inPlace,
     reason:
       "in place (no Portal) the Positioner takes the server's `hidden` off when it binds and writes it again in the same render, as the closed Positioner carries `hidden`; it ends with the server's attribute",
   },
-  )
+  {
+    match: /^(button|input): the upgrade wrote disabled again$/,
+    states: (state) => state.props.disabled === true,
+    reason:
+      "a disabled Trigger and Input carry `disabled` in the server template, which the web part reads as the author's and writes back with the same value",
+  },
+]
 
 // Scheduler on web (BN-706): the server template cannot know the id prefix the Root generates
 // when it upgrades, so each Event's id and the handles' names that refer to it are written again.
@@ -2606,6 +2632,10 @@ export const residues: Record<string, Residue> = {
   'prompt-input': {},
   // Before and After with text, the Divider and a named Handle (`imageCompareTree`).
   'image-compare': {},
+  // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
+  'phone-input': {
+    unrendered: [WEB_NO_FIELD],
+  },
   // An open panel with a position and a size, every part, and a closed one for its Trigger.
   'floating-panel': {
     fixed: { defaultPosition: { x: 40, y: 30 }, defaultSize: { width: 320, height: 240 } },

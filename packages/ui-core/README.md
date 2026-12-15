@@ -978,6 +978,18 @@ Down increasing when vertical), the value under a pointer over Slider's, the val
 percent", `getAriaValueText` given "50%") and the warning for a Handle with no name.
 `test/image-compare.test.ts` covers them.
 
+## Phone Input
+
+`phone-input.ts` holds the decisions of Phone Input, a component upstream does not have, over the
+numbering data of `@hamur/phone-data`: the calling code of typed digits (`getPhoneInputCallingCode`),
+the region of a shared code (leading digits, then the region's whole pattern, then the main region),
+the trunk and international prefixes, the possible lengths and the hidden input's `pattern`, the
+mask of an entry in Masked Input's syntax (international or national, grouped by the region's
+formats, with the slots up to the longest possible length), the E.164 value with its details
+(`lengthError`, `possible`), paste parsing, the flag and the country names and search through
+`Intl`, and the static helpers `formatPhoneInput`, `parsePhoneInput` and `getPhoneInputCountries`.
+`test/phone-input.test.ts` covers them on thirteen regions of the generated data.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:

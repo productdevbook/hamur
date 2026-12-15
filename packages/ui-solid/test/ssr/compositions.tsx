@@ -103,6 +103,8 @@ import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
+import { PhoneInput } from '../../src/phone-input'
+import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
 import { TimeField } from '../../src/time-field'
 import { Timer } from '../../src/timer'
@@ -1474,6 +1476,54 @@ export const compositions: Record<string, Composition> = {
           <PromptInput.Input aria-label="Message" defaultValue="Draft" />
           <PromptInput.Submit>Stop</PromptInput.Submit>
         </PromptInput.Root>
+      </>
+    ),
+  },
+  PhoneInput: {
+    covers: ['phone-input'],
+    render: () => (
+      <>
+        <Field.Root name="phone">
+          <Field.Label>Phone</Field.Label>
+          <PhoneInput.Root metadata={phoneMetadata} locale="en" defaultValue="+905321234567">
+            <PhoneInput.Trigger aria-label="Country">
+              <PhoneInput.Flag />
+              <PhoneInput.CallingCode />
+              <PhoneInput.Icon />
+            </PhoneInput.Trigger>
+            <PhoneInput.Input />
+            <PhoneInput.Portal>
+              <PhoneInput.Positioner>
+                <PhoneInput.Popup>
+                  <PhoneInput.Search aria-label="Search countries" />
+                  <PhoneInput.Empty>No country found</PhoneInput.Empty>
+                  <PhoneInput.List>
+                    {(region: string) => (
+                      <PhoneInput.Item value={region}>
+                        <PhoneInput.Flag />
+                        {region}
+                        <PhoneInput.CallingCode />
+                      </PhoneInput.Item>
+                    )}
+                  </PhoneInput.List>
+                </PhoneInput.Popup>
+              </PhoneInput.Positioner>
+            </PhoneInput.Portal>
+          </PhoneInput.Root>
+        </Field.Root>
+        <PhoneInput.Root
+          metadata={phoneMetadata}
+          locale="en"
+          defaultCountry="TR"
+          name="tel"
+          countryName="country"
+        >
+          <PhoneInput.Trigger aria-label="Country">
+            <PhoneInput.Value placeholder="Country" />
+          </PhoneInput.Trigger>
+          <PhoneInput.CallingCode />
+          <PhoneInput.Input aria-label="Phone" />
+        </PhoneInput.Root>
       </>
     ),
   },

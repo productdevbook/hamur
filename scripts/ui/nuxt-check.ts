@@ -4,7 +4,7 @@
  *   bun scripts/ui/nuxt-check.ts [--modes ssr,spa,generate] [--only Dialog,Menu] [--no-starter]
  *     [--tarballs <dir>] [--jobs 4] [--keep]
  *
- * 1. Builds `ui-core`, `ui-dom`, `ui-vue`, `ui-nuxt` and `ui-emoji-data` and packs them (`--tarballs` takes a folder that
+ * 1. Builds `ui-core`, `ui-dom`, `ui-vue`, `ui-nuxt`, `ui-emoji-data` and `ui-phone-data` and packs them (`--tarballs` takes a folder that
  *    holds them packed). The apps install them with npm (`file:`, with `overrides`, as `release/smoke.ts`
  *    does) and Nuxt from the registry, at the version their `package.json` names.
  * 2. The starter, `apps/ui-nuxt-starter`, built with `nuxt build` and served by its Node server: its page
@@ -41,8 +41,8 @@ const ROOT = resolve(import.meta.dirname, '../..')
 const FIXTURE = resolve(ROOT, 'scripts/ui/nuxt/fixture')
 const STARTER = resolve(ROOT, 'apps/ui-nuxt-starter')
 const EXAMPLES = resolve(ROOT, 'apps/ui-examples/app')
-/** The packages the apps install: the module, what it depends on, and the emoji data an example loads. */
-const PACKAGES = ['ui-core', 'ui-dom', 'ui-vue', 'ui-nuxt', 'ui-emoji-data']
+/** The packages the apps install: the module, what it depends on, and the emoji and phone data an example loads. */
+const PACKAGES = ['ui-core', 'ui-dom', 'ui-vue', 'ui-nuxt', 'ui-emoji-data', 'ui-phone-data']
 
 const args = process.argv.slice(2)
 const arg = (name: string, fallback: string) => {

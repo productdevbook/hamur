@@ -2,22 +2,25 @@ import { transformAsync } from "@babel/core"
 import presetTypescript from "@babel/preset-typescript"
 import solidBabel from "@solidjs/babel-plugin"
 import { readFileSync, realpathSync } from "node:fs"
-import { dirname, join, relative } from "node:path"
+import { dirname, join, posix, relative, win32 } from "node:path"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { dropDevOnly } from "hamur/adapter/build"
+import { slashPath } from "hamur/kit"
 import { locateJsx } from "./jsx-locator.ts"
 import { mdxDynamicTags } from "./mdx-tags.ts"
 
 const HMR_RUNTIME = join(import.meta.dir, "runtime/hmr.ts")
-const PORTAL_RUNTIME = join(import.meta.dir, "runtime/portal.ts")
+const PORTAL_RUNTIME = slashPath(join(import.meta.dir, "runtime/portal.ts"))
 const CLIENT_RUNTIME = join(import.meta.dir, "runtime/client.ts")
 const HYDRATION_DEV = join(import.meta.dir, "runtime/hydration-dev.ts")
 const WEB_IMPORT = /^import\s*\{([^}]*)\}\s*from\s*(["'])@solidjs\/web\2;?/gm
 const PORTAL_SPECIFIER = /^Portal(?:\s+as\s+[\w$]+)?$/
 const SHIMS: Record<string, string> = {
-  "solid-js": join(import.meta.dir, "runtime/hmr-solid.ts"),
+  "solid-js": slashPath(join(import.meta.dir, "runtime/hmr-solid.ts")),
 }
 const ROUTE_MODULE = /(^|\/)((pages|layouts)\/|app\.[jt]sx$)/
+const WINDOWS = /^[A-Za-z]:[\\/]/
+const NODE_MODULES = /[\\/]node_modules[\\/]/
 const SIGNATURE_CALL = /\b(createSignal|createStore)\s*(?:<[^>]*>)?\s*\(/g
 const SIGNATURE_ARGUMENTS = new Set(["createSignal", "createStore"])
 const ARROW = String.raw`(?:async\s*)?(?:\((?:[^()]|\([^()]*\))*\)|[A-Za-z_$][\w$]*)\s*(?::[^=]+)?=>`
@@ -158,19 +161,20 @@ export function refreshTransform(source: string, { id, route, runtime = HMR_RUNT
 
 /** The module's path relative to `rootDir` when it is an app source (not under `node_modules` or the build dir). */
 export function appModuleId(rootDir: string, buildDir: string): (path: string) => string | undefined {
+  const at = WINDOWS.test(rootDir) ? win32 : posix
   let real = rootDir
   try {
     real = realpathSync(rootDir)
   } catch {}
   const roots = [...new Set([rootDir, real])]
-  const build = relative(rootDir, buildDir)
+  const build = slashPath(at.relative(rootDir, buildDir))
   const inBuild = (id: string) =>
     build !== "" && !build.startsWith("..") && (id === build || id.startsWith(`${build}/`))
   return (path) => {
-    if (path.includes("/node_modules/")) return undefined
+    if (NODE_MODULES.test(path)) return undefined
     for (const root of roots) {
-      const id = relative(root, path)
-      if (!id.startsWith("..") && !id.startsWith("/")) return inBuild(id) ? undefined : id
+      const id = slashPath(at.relative(root, path))
+      if (!id.startsWith("..") && !at.isAbsolute(id)) return inBuild(id) ? undefined : id
     }
     return undefined
   }
@@ -226,7 +230,7 @@ export function solidPlugin({ target, dev, hmr, rootDir, buildDir }: AdapterBuil
     name: `hamur-solid-${target}`,
     filter: { id: /\.(?:[jt]sx|mdx)$/ },
     async transform(code, { id: path }) {
-      if (path.includes("/node_modules/")) return undefined
+      if (NODE_MODULES.test(path)) return undefined
       let source = code
       const mdx = path.endsWith(".mdx")
       if (!mdx) {
@@ -238,7 +242,7 @@ export function solidPlugin({ target, dev, hmr, rootDir, buildDir }: AdapterBuil
       }
       if (hot && !mdx) {
         const id = appModule(path)
-        const layerRoute = id === undefined ? relative(rootDir, path) : undefined
+        const layerRoute = id === undefined ? slashPath(relative(rootDir, path)) : undefined
         if (id !== undefined) source = shimImports(refreshTransform(source, { id, route: ROUTE_MODULE.test(id) }).code)
         else if (ROUTE_MODULE.test(layerRoute!))
           source = shimImports(refreshTransform(source, { id: layerRoute!, route: true }).code)
