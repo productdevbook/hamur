@@ -57,11 +57,9 @@ each package. Add a module by its URL too: `hamur module add` looks for it on np
   first number of its block is in `PACKAGE_BLOCKS` of `packages/hamur/src/shared/diagnostics/blocks.ts`), and a source of the
   package imports the code it writes from `src/diagnostics/HAMUR_<code>.ts` and passes that constant, never the code as a string.
   The module is generated from the code's row, so write the row first, then run `bun scripts/check-diagnostics.ts --write`.
-  A package still listed in `PENDING_PACKAGES` reads its rows from `hamur`'s table until it moves. In `hamur`, a file imports its
-  code from `shared/diagnostics/<block>/<code>.ts`, generated the same way. A file of
+  In `hamur`, a file imports its code from `shared/diagnostics/<block>/HAMUR_<code>.ts`, generated the same way. A file of
   `packages/hamur/src/server/` imports the codes it writes from one module of the block, `shared/diagnostics/texts/<block>`, so the
-  server build loads one file in place of one for each code; no other file imports it. A module that a release has published is
-  listed in `scripts/diagnostic-text-exports.json` and stays.
+  server build loads one file in place of one for each code; no other file imports it.
 - **English only** in code, messages and docs.
 - **Name only what a reader can open:** code, a docs page, a published standard with its section, or an issue as `owner/repo#N`.
 

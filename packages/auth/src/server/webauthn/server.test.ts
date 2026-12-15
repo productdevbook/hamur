@@ -111,8 +111,12 @@ describe("the passkey handlers in a built bun server", () => {
     )
     expect(warnings.map((line) => line.msg)).toEqual([
       diagnostic(
-        "HAMUR_W5106",
-        '@hamur/auth: single-use tokens and challenges count on the "session" mount (fs) in this process only; run one process, or mount storage.session on redis, db or sqlite',
+        {
+          code: "HAMUR_W5106",
+          message:
+            '@hamur/auth: single-use tokens and challenges count on the "session" mount (fs) in this process only; run one process, or mount storage.session on redis, db or sqlite',
+        },
+        {},
       ),
     ])
   })
@@ -179,7 +183,13 @@ test(
     const output = (await new Response(child.stdout).text()) + (await new Response(child.stderr).text())
     expect(code).not.toBe(0)
     expect(output).toContain(
-      diagnostic("HAMUR_E5120", "@hamur/auth: webauthn needs auth.webauthn.rpID or server.allowedHosts in production"),
+      diagnostic(
+        {
+          code: "HAMUR_E5120",
+          message: "@hamur/auth: webauthn needs auth.webauthn.rpID or server.allowedHosts in production",
+        },
+        {},
+      ),
     )
   },
   TIMEOUT,
@@ -194,8 +204,12 @@ test(
       ),
     ).toBe(
       diagnostic(
-        "HAMUR_E5103",
-        '@hamur/auth: single-use challenges need an atomic increment; the "session" mount uses cloudflare-kv on the cloudflare preset; mount storage.session on redis, db or sqlite',
+        {
+          code: "HAMUR_E5103",
+          message:
+            '@hamur/auth: single-use challenges need an atomic increment; the "session" mount uses cloudflare-kv on the cloudflare preset; mount storage.session on redis, db or sqlite',
+        },
+        {},
       ),
     )
     expect(
@@ -204,14 +218,22 @@ test(
       ),
     ).toBe(
       diagnostic(
-        "HAMUR_E5103",
-        '@hamur/auth: single-use challenges need an atomic increment; the "session" mount has encrypt, whose increment is not atomic; mount storage.session on redis, db or sqlite',
+        {
+          code: "HAMUR_E5103",
+          message:
+            '@hamur/auth: single-use challenges need an atomic increment; the "session" mount has encrypt, whose increment is not atomic; mount storage.session on redis, db or sqlite',
+        },
+        {},
       ),
     )
     expect(await buildError(`preset: "vercel"`)).toBe(
       diagnostic(
-        "HAMUR_E5122",
-        "@hamur/auth: webAuthnRegister needs the session storage mount for single-use challenges; set storage.session",
+        {
+          code: "HAMUR_E5122",
+          message:
+            "@hamur/auth: webAuthnRegister needs the session storage mount for single-use challenges; set storage.session",
+        },
+        {},
       ),
     )
   },

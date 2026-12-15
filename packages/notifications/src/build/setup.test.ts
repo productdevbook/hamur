@@ -83,7 +83,7 @@ export default { framework: "fake", preset: "cloudflare", modules: [notification
   )
   const response: Response = await server.fetch(new Request("http://x/send"), {}, context)
   expect(await response.text()).toBe(
-    `notify("invoice-paid"): 1 of 1 deliveries failed: webhook to User::"7": ${diagnostic("HAMUR_E6816", "the webhook URL is refused: host 127.0.0.1: the last label starts with a digit")}`,
+    `notify("invoice-paid"): 1 of 1 deliveries failed: webhook to User::"7": ${diagnostic({ code: "HAMUR_E6816", message: "the webhook URL is refused: host 127.0.0.1: the last label starts with a digit" }, {})}`,
   )
   const output = await outputOf(root)
   expect(output).toContain("webhook-signature")
@@ -235,8 +235,12 @@ const FILE = "server/db/migrations/0001_inbox.sql"
 
 test("the build names a table or a column that the migrations do not create", async () => {
   const noTable = diagnostic(
-    "HAMUR_E6805",
-    'server/notifications/invoice-paid.ts: the database channel needs @hamur/db and the table "inbox" in db "default"; add a migration that creates it',
+    {
+      code: "HAMUR_E6805",
+      message:
+        'server/notifications/invoice-paid.ts: the database channel needs @hamur/db and the table "inbox" in db "default"; add a migration that creates it',
+    },
+    {},
   )
   expect(await buildError(DATABASE)).toBe(noTable)
   expect(await buildError(DATABASE, "notifications")).toBe(noTable)
@@ -259,7 +263,7 @@ test("a built app keeps the notifications of the database channel and lists them
     expect(await response.json()).toEqual({ data: [{ invoiceId: "1" }], nextCursor: null, marked: 1 })
     // the delivery starts while the transaction is still open
     expect(await (await fetch(`${server.origin}/open`)).json()).toEqual({
-      refused: `notify("invoice-paid"): 1 of 1 deliveries failed: database to User::"9": ${diagnostic("HAMUR_E5536", "db.run was called inside db.transaction; use the tx argument")}`,
+      refused: `notify("invoice-paid"): 1 of 1 deliveries failed: database to User::"9": ${diagnostic({ code: "HAMUR_E5536", message: "db.run was called inside db.transaction; use the tx argument" }, {})}`,
       data: [{ invoiceId: "2" }],
     })
   } finally {
@@ -312,10 +316,19 @@ test("the build refuses a broadcast channel where nothing can be published", asy
   }
   const file = "server/notifications/invoice-paid.ts"
   expect(await errorOf(broadcastConfig("netlify"))).toBe(
-    diagnostic("HAMUR_E6806", `${file}: the broadcast channel needs a preset that publishes (bun, node, cloudflare)`),
+    diagnostic(
+      {
+        code: "HAMUR_E6806",
+        message: `${file}: the broadcast channel needs a preset that publishes (bun, node, cloudflare)`,
+      },
+      {},
+    ),
   )
   const worker = broadcastConfig("cloudflare").replace("modules:", `cloudflare: { websocket: "worker" }, modules:`)
   expect(await errorOf(worker)).toBe(
-    diagnostic("HAMUR_E6806", `${file}: the broadcast channel needs cloudflare.websocket: "durable"`),
+    diagnostic(
+      { code: "HAMUR_E6806", message: `${file}: the broadcast channel needs cloudflare.websocket: "durable"` },
+      {},
+    ),
   )
 }, 90_000)

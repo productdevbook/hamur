@@ -44,8 +44,12 @@ test("sentMail outside a test app throws HAMUR_E6716", async () => {
   try {
     await expect(sentMail()).rejects.toThrow(
       diagnostic(
-        "HAMUR_E6716",
-        "@hamur/mail/test: no outbox to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
+        {
+          code: "HAMUR_E6716",
+          message:
+            "@hamur/mail/test: no outbox to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
+        },
+        {},
       ),
     )
   } finally {

@@ -101,10 +101,26 @@ test("the no-file and non-code-file warnings are logged once", async () => {
     expect(lines.sort()).toEqual(
       [
         "[hamur] " +
-          diagnostic("HAMUR_W5831", "i18n: no locales/ar.json in the app or a layer; every key of ar falls back"),
+          diagnostic(
+            {
+              code: "HAMUR_W5831",
+              message: "i18n: no locales/ar.json in the app or a layer; every key of ar falls back",
+            },
+            {},
+          ),
         "[hamur] " +
-          diagnostic("HAMUR_W5831", "i18n: no locales/fr.json in the app or a layer; every key of fr falls back"),
-        "[hamur] " + diagnostic("HAMUR_W5831", 'i18n: locales/Readme.json is ignored: "Readme" is not a locale code'),
+          diagnostic(
+            {
+              code: "HAMUR_W5831",
+              message: "i18n: no locales/fr.json in the app or a layer; every key of fr falls back",
+            },
+            {},
+          ),
+        "[hamur] " +
+          diagnostic(
+            { code: "HAMUR_W5831", message: 'i18n: locales/Readme.json is ignored: "Readme" is not a locale code' },
+            {},
+          ),
       ].sort(),
     )
   } finally {

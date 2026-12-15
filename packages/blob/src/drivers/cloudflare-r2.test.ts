@@ -219,8 +219,12 @@ test("a binding that is not in env throws when the driver first runs", async () 
   const driver = createR2Driver({ driver: "cloudflare-r2", binding: "BLOB", base: "" }, async () => ({}))
   await expect(driver.head("x")).rejects.toThrow(
     diagnostic(
-      "HAMUR_E5209",
-      'The cloudflare-r2 blob driver found no R2 binding "BLOB" in env (blob.binding; declare it in r2_buckets of the wrangler config)',
+      {
+        code: "HAMUR_E5209",
+        message:
+          'The cloudflare-r2 blob driver found no R2 binding "BLOB" in env (blob.binding; declare it in r2_buckets of the wrangler config)',
+      },
+      {},
     ),
   )
 })

@@ -184,13 +184,13 @@ describe("cursorQuery", () => {
 
   test("a limit, page or perPage that is not a positive integer is a TypeError", () => {
     expect(() => cursorQuery({ limit: 0 }, { orderBy: ORDER })).toThrow(
-      diagnostic("HAMUR_E5526", "cursorQuery limit must be an integer from 1"),
+      diagnostic({ code: "HAMUR_E5526", message: "cursorQuery limit must be an integer from 1" }, {}),
     )
     expect(() => offsetQuery({ page: 0, perPage: 10 })).toThrow(
-      diagnostic("HAMUR_E5526", "offsetQuery page must be an integer from 1"),
+      diagnostic({ code: "HAMUR_E5526", message: "offsetQuery page must be an integer from 1" }, {}),
     )
     expect(() => offsetQuery({ page: 1, perPage: 0 })).toThrow(
-      diagnostic("HAMUR_E5526", "offsetQuery perPage must be an integer from 1"),
+      diagnostic({ code: "HAMUR_E5526", message: "offsetQuery perPage must be an integer from 1" }, {}),
     )
   })
 

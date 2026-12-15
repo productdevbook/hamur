@@ -68,8 +68,11 @@ test("a next outside the app and an unknown purpose throw before anything is sen
     expect(error).toBeInstanceOf(DiagnosticError)
     expect(error!.message).toBe(
       diagnostic(
-        "HAMUR_E5110",
-        `sendAuthLink next must be an app path such as "/account" (got ${JSON.stringify(next)})`,
+        {
+          code: "HAMUR_E5110",
+          message: `sendAuthLink next must be an app path such as "/account" (got ${JSON.stringify(next)})`,
+        },
+        {},
       ),
     )
   }

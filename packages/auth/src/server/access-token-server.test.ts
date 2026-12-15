@@ -219,7 +219,10 @@ describe("access tokens in a built app", () => {
     const answer = await fetch(`${server.origin}/session`, { method: "POST", headers: { ...bearer, cookie } })
     expect(answer.headers.getSetCookie()).toEqual([])
     expect(await answer.json()).toEqual({
-      wrote: diagnostic("HAMUR_E5118", "@hamur/auth: a request with an access token has no user session to write"),
+      wrote: diagnostic(
+        { code: "HAMUR_E5118", message: "@hamur/auth: a request with an access token has no user session to write" },
+        {},
+      ),
       user: null,
     })
   })
@@ -309,8 +312,12 @@ describe("access tokens in a built app", () => {
     const { token } = await create(await login("u1"))
     expect((await get("/cached", token)).status).toBe(500)
     const message = diagnostic(
-      "HAMUR_E5117",
-      "@hamur/auth: requireAccessToken cannot be used with cache or prerender: a stored answer is not checked",
+      {
+        code: "HAMUR_E5117",
+        message:
+          "@hamur/auth: requireAccessToken cannot be used with cache or prerender: a stored answer is not checked",
+      },
+      {},
     )
     for (let i = 0; i < 100 && !server.output().includes(message); i++) await Bun.sleep(20)
     expect(server.output()).toContain(message)
@@ -324,8 +331,11 @@ describe("access tokens in a built app", () => {
       .join("; ")
     expect((await act({ create: { name: "script" } }, { cookie })).status).toBe(500)
     const message = diagnostic(
-      "HAMUR_E5116",
-      "@hamur/auth: access tokens need the session user's id, a non-empty string or a number",
+      {
+        code: "HAMUR_E5116",
+        message: "@hamur/auth: access tokens need the session user's id, a non-empty string or a number",
+      },
+      {},
     )
     for (let i = 0; i < 100 && !server.output().includes(message); i++) await Bun.sleep(20)
     expect(server.output()).toContain(message)
@@ -368,8 +378,8 @@ export default { framework: "fake", preset: "bun", modules: [auth] };`,
   test("createAccessToken names auth.accessTokens.user", async () => {
     expect((await fetch(`${server.origin}/make`, { method: "POST" })).status).toBe(500)
     const message = diagnostic(
-      "HAMUR_E5115",
-      "@hamur/auth: access tokens need auth.accessTokens.user in hamur.config.ts",
+      { code: "HAMUR_E5115", message: "@hamur/auth: access tokens need auth.accessTokens.user in hamur.config.ts" },
+      {},
     )
     for (let i = 0; i < 100 && !server.output().includes(message); i++) await Bun.sleep(20)
     expect(server.output()).toContain(message)
@@ -404,7 +414,7 @@ describe("the build checks of auth.accessTokens", () => {
         diagnostic({ code: "HAMUR_E5583", message: 'no migration of "default" creates table "access_tokens"' }, {}),
       )
       expect(await buildError(USER, "auth")).toBe(
-        diagnostic("HAMUR_E5108", "@hamur/auth: auth.accessTokens needs @hamur/db in modules"),
+        diagnostic({ code: "HAMUR_E5108", message: "@hamur/auth: auth.accessTokens needs @hamur/db in modules" }, {}),
       )
       const cached = `import { requireAccessToken } from "@hamur/auth/middleware";
 import { defineHandler } from "hamur/server";

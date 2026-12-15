@@ -337,7 +337,9 @@ test("on a static preset the proxy is not built, nothing is rewritten, and the b
   } finally {
     remove()
   }
-  expect(logs).toEqual(["[scripts] " + diagnostic("HAMUR_W6312", "the collection proxy needs a server preset")])
+  expect(logs).toEqual([
+    "[scripts] " + diagnostic({ code: "HAMUR_W6312", message: "the collection proxy needs a server preset" }, {}),
+  ])
   expect(rewrites()).toEqual({})
 })
 

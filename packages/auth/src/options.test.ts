@@ -145,7 +145,13 @@ test("a wrong value is a build error naming the key", () => {
   )
   for (const home of ["//evil.example", "/\\evil.example", "login", "/\tx"])
     expect(error({ redirect: { home } })).toBe(
-      diagnostic("HAMUR_E5101", `auth.redirect.home must be an app path such as "/" (got ${JSON.stringify(home)})`),
+      diagnostic(
+        {
+          code: "HAMUR_E5101",
+          message: `auth.redirect.home must be an app path such as "/" (got ${JSON.stringify(home)})`,
+        },
+        {},
+      ),
     )
   expect(error({ redirect: { logout: "/" } })).toBe(
     diagnostic({ code: "HAMUR_E5126", message: 'auth.redirect has no "logout" (it takes: login, home)' }, {}),
@@ -385,7 +391,7 @@ test("auth.email is merged per purpose and checked", () => {
     }
     return ""
   }
-  const refused = (message: string) => diagnostic("HAMUR_E5101", message)
+  const refused = (message: string) => diagnostic({ code: "HAMUR_E5101", message: message }, {})
   expect(error({ "magic-link": { page: "https://x" } })).toBe(
     refused('auth.email.magic-link.page must be an app path such as "/auth/magic-link" (got "https://x")'),
   )

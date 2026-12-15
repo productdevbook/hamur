@@ -71,7 +71,11 @@ test(
     const clean = await hamur(root, "extract", "--check")
     expect({ code: clean.code, out: clean.out }).toEqual({ code: 0, out: ["0 missing, 0 unused, 0 dynamic"] })
     expect(clean.err).toBe(
-      "[hamur] " + diagnostic("HAMUR_W5830", "i18n: locales/fr.json lacks 1 key of the default locale: home.cta"),
+      "[hamur] " +
+        diagnostic(
+          { code: "HAMUR_W5830", message: "i18n: locales/fr.json lacks 1 key of the default locale: home.cta" },
+          {},
+        ),
     )
   },
   TIMEOUT,

@@ -1,13 +1,15 @@
 import { diagnostic as line } from "../diagnostic-link.ts"
-import { ADAPTERS } from "./adapters.ts"
-import { CORE } from "./core.ts"
-import { MODULES } from "./modules.ts"
+import { DIAGNOSTICS as build } from "./build.ts"
+import { DIAGNOSTICS as client } from "./client.ts"
+import { DIAGNOSTICS as config } from "./config.ts"
 import { fill, join, type DiagnosticRow, type DiagnosticText, type DiagnosticValues } from "./row.ts"
+import { DIAGNOSTICS as server } from "./server.ts"
 
 export { DOCS_URL, DiagnosticError, diagnosticURL } from "../diagnostic-link.ts"
 export type { DiagnosticRow, DiagnosticText, DiagnosticValues } from "./row.ts"
 
-export const DIAGNOSTICS: typeof CORE & typeof ADAPTERS & typeof MODULES = /* @__PURE__ */ join(CORE, ADAPTERS, MODULES)
+/** The rows of `hamur`'s own codes; a package's are in its `@hamur/<dir>/diagnostics`. */
+export const DIAGNOSTICS = /* @__PURE__ */ join(config, build, server, client)
 
 export type DiagnosticCode = keyof typeof DIAGNOSTICS
 

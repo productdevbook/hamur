@@ -346,7 +346,7 @@ test("refresh runs a loader collection again and sends content:update for each c
     {
       collection: "remote",
       file: "content.config.ts",
-      message: diagnostic("HAMUR_E5353", 'content: loader "remote" failed: CMS is down'),
+      message: diagnostic({ code: "HAMUR_E5353", message: 'content: loader "remote" failed: CMS is down' }, {}),
     },
   ])
   await instance.refresh([])

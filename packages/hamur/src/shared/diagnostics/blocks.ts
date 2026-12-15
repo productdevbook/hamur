@@ -30,8 +30,6 @@ export const PACKAGE_BLOCKS: Readonly<Record<string, number>> = {
   tailwind: 7001,
 }
 
-export const PENDING_PACKAGES: readonly string[] = []
-
 export function packageOf(code: string): string | undefined {
   const number = Number(code.slice("HAMUR_E".length))
   for (const [dir, from] of Object.entries(PACKAGE_BLOCKS)) if (number >= from && number <= from + 99) return dir

@@ -28,8 +28,12 @@ describe("the session mount is checked at the first call", () => {
     const error = await failure(verifyTotp(event("/2fa"), SEED, "000000"))
     expect((error as Error).message).toBe(
       diagnostic(
-        "HAMUR_E5122",
-        "@hamur/auth: verifyTotp needs the session storage mount for single-use TOTP codes; set storage.session",
+        {
+          code: "HAMUR_E5122",
+          message:
+            "@hamur/auth: verifyTotp needs the session storage mount for single-use TOTP codes; set storage.session",
+        },
+        {},
       ),
     )
   })
@@ -39,8 +43,12 @@ describe("the session mount is checked at the first call", () => {
     const error = await failure(verifyTotp(event("/2fa"), SEED, "000000"))
     expect((error as Error).message).toBe(
       diagnostic(
-        "HAMUR_E5103",
-        '@hamur/auth: single-use TOTP codes need an atomic increment; the "session" mount uses custom on the bun preset; mount storage.session on redis, db or sqlite',
+        {
+          code: "HAMUR_E5103",
+          message:
+            '@hamur/auth: single-use TOTP codes need an atomic increment; the "session" mount uses custom on the bun preset; mount storage.session on redis, db or sqlite',
+        },
+        {},
       ),
     )
   })

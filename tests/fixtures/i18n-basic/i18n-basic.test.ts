@@ -185,7 +185,11 @@ test('a route rule "/": { prerender: true } logs the warning once', async () => 
     await createContext({ rootDir: dir, overrides: { routeRules: { "/": { prerender: true } } } })
     const lines = warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("is prerendered"))
     expect(lines).toEqual([
-      "[hamur] " + diagnostic("HAMUR_W5832", 'i18n: "/" is prerendered, so detect.redirect "root" never runs for it'),
+      "[hamur] " +
+        diagnostic(
+          { code: "HAMUR_W5832", message: 'i18n: "/" is prerendered, so detect.redirect "root" never runs for it' },
+          {},
+        ),
     ])
   } finally {
     warn.mockRestore()

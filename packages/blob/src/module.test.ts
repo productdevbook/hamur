@@ -341,14 +341,22 @@ describe("build errors", () => {
     async () => {
       expect(await buildError(await appOf(undefined, "vercel"))).toBe(
         diagnostic(
-          "HAMUR_E5203",
-          '@hamur/blob needs blob.driver on the vercel preset: its file system does not keep files; use "s3"',
+          {
+            code: "HAMUR_E5203",
+            message:
+              '@hamur/blob needs blob.driver on the vercel preset: its file system does not keep files; use "s3"',
+          },
+          {},
         ),
       )
       expect(await buildError(await appOf(undefined, "netlify"))).toBe(
         diagnostic(
-          "HAMUR_E5203",
-          '@hamur/blob needs blob.driver on the netlify preset: its file system does not keep files; use "s3"',
+          {
+            code: "HAMUR_E5203",
+            message:
+              '@hamur/blob needs blob.driver on the netlify preset: its file system does not keep files; use "s3"',
+          },
+          {},
         ),
       )
     },
@@ -360,14 +368,21 @@ describe("build errors", () => {
     async () => {
       expect(await buildError(await appOf(`{ driver: "fs" }`, "cloudflare"))).toBe(
         diagnostic(
-          "HAMUR_E5205",
-          '@hamur/blob: the "fs" driver cannot run on the "cloudflare" preset (it runs on: bun, node, static)',
+          {
+            code: "HAMUR_E5205",
+            message:
+              '@hamur/blob: the "fs" driver cannot run on the "cloudflare" preset (it runs on: bun, node, static)',
+          },
+          {},
         ),
       )
       expect(await buildError(await appOf(`{ driver: "cloudflare-r2" }`, "bun"))).toBe(
         diagnostic(
-          "HAMUR_E5205",
-          '@hamur/blob: the "cloudflare-r2" driver cannot run on the "bun" preset (it runs on: cloudflare)',
+          {
+            code: "HAMUR_E5205",
+            message: '@hamur/blob: the "cloudflare-r2" driver cannot run on the "bun" preset (it runs on: cloudflare)',
+          },
+          {},
         ),
       )
     },
@@ -379,8 +394,12 @@ describe("build errors", () => {
     async () => {
       expect(await buildError(await appOf(undefined, "cloudflare"))).toBe(
         diagnostic(
-          "HAMUR_E5206",
-          'blob uses the cloudflare-r2 binding "BLOB", which the app\'s wrangler config does not declare; add an r2_buckets entry with binding "BLOB"',
+          {
+            code: "HAMUR_E5206",
+            message:
+              'blob uses the cloudflare-r2 binding "BLOB", which the app\'s wrangler config does not declare; add an r2_buckets entry with binding "BLOB"',
+          },
+          {},
         ),
       )
       const named = await appOf(`{ driver: "cloudflare-r2", binding: "FILES" }`, "cloudflare", {
@@ -388,8 +407,12 @@ describe("build errors", () => {
       })
       expect(await buildError(named)).toBe(
         diagnostic(
-          "HAMUR_E5206",
-          'blob uses the cloudflare-r2 binding "FILES", which the app\'s wrangler config does not declare; add an r2_buckets entry with binding "FILES"',
+          {
+            code: "HAMUR_E5206",
+            message:
+              'blob uses the cloudflare-r2 binding "FILES", which the app\'s wrangler config does not declare; add an r2_buckets entry with binding "FILES"',
+          },
+          {},
         ),
       )
     },
@@ -438,8 +461,11 @@ describe("build errors", () => {
         const vars = await appOf(undefined, "cloudflare", { "wrangler.json": `{ "vars": { "BLOB": "x" } }` })
         expect(await buildError(vars)).toBe(
           diagnostic(
-            "HAMUR_E5202",
-            `blob.binding "BLOB" is already the vars binding of the app's wrangler config; set blob.binding to another name`,
+            {
+              code: "HAMUR_E5202",
+              message: `blob.binding "BLOB" is already the vars binding of the app's wrangler config; set blob.binding to another name`,
+            },
+            {},
           ),
         )
       } finally {
@@ -516,8 +542,12 @@ describe("blob.dev", () => {
         ),
       ).toBe(
         diagnostic(
-          "HAMUR_E5204",
-          '@hamur/blob: the "cloudflare-r2" driver cannot run under hamur dev (it runs on: cloudflare); set blob.dev',
+          {
+            code: "HAMUR_E5204",
+            message:
+              '@hamur/blob: the "cloudflare-r2" driver cannot run under hamur dev (it runs on: cloudflare); set blob.dev',
+          },
+          {},
         ),
       )
     },

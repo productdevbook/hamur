@@ -95,39 +95,62 @@ test("a channel is read beside comments, as a computed string and as a generic m
 test("the build errors, word for word", async () => {
   const file = "server/notifications/invoice-paid.ts"
   expect(await errorOf("export default { mail: 1 }")).toBe(
-    diagnostic("HAMUR_E6802", `${file} must default-export defineNotification({ ... })`),
+    diagnostic({ code: "HAMUR_E6802", message: `${file} must default-export defineNotification({{ ... }})` }, {}),
   )
   expect(await errorOf(define("via: () => []"))).toBe(
-    diagnostic("HAMUR_E6803", `${file} has no channel: give it mail, database, broadcast or webhook`),
+    diagnostic(
+      { code: "HAMUR_E6803", message: `${file} has no channel: give it mail, database, broadcast or webhook` },
+      {},
+    ),
   )
   expect(await errorOf(define("mail: () => 1"), { mail: false })).toBe(
-    diagnostic("HAMUR_E6804", `${file}: the mail channel needs @hamur/mail in modules`),
+    diagnostic({ code: "HAMUR_E6804", message: `${file}: the mail channel needs @hamur/mail in modules` }, {}),
   )
   expect(await errorOf(define("database: () => 1"), { db: false })).toBe(
     diagnostic(
-      "HAMUR_E6805",
-      `${file}: the database channel needs @hamur/db and the table "notifications" in db "default"; add a migration that creates it`,
+      {
+        code: "HAMUR_E6805",
+        message: `${file}: the database channel needs @hamur/db and the table "notifications" in db "default"; add a migration that creates it`,
+      },
+      {},
     ),
   )
   expect(await errorOf(define("broadcast: () => 1"), { publish: false })).toBe(
-    diagnostic("HAMUR_E6806", `${file}: the broadcast channel needs a preset that publishes (bun, node, cloudflare)`),
+    diagnostic(
+      {
+        code: "HAMUR_E6806",
+        message: `${file}: the broadcast channel needs a preset that publishes (bun, node, cloudflare)`,
+      },
+      {},
+    ),
   )
   expect(await errorOf(define("broadcast: () => 1"), { topics: false })).toBe(
-    diagnostic("HAMUR_E6806", `${file}: the broadcast channel needs cloudflare.websocket: "durable"`),
+    diagnostic(
+      { code: "HAMUR_E6806", message: `${file}: the broadcast channel needs cloudflare.websocket: "durable"` },
+      {},
+    ),
   )
 })
 
 test("a name no task could have and a spread are refused", async () => {
   expect(await errorOf(define("mail: () => 1"), {}, "invoice paid.ts")).toBe(
     diagnostic(
-      "HAMUR_E6807",
-      'server/notifications/invoice paid.ts: a notification name segment holds A-Z, a-z, 0-9, _ and - (got "invoice paid")',
+      {
+        code: "HAMUR_E6807",
+        message:
+          'server/notifications/invoice paid.ts: a notification name segment holds A-Z, a-z, 0-9, _ and - (got "invoice paid")',
+      },
+      {},
     ),
   )
   expect(await errorOf(define("...channels"))).toBe(
     diagnostic(
-      "HAMUR_E6808",
-      "server/notifications/invoice-paid.ts: the options of defineNotification are written out (the build reads them)",
+      {
+        code: "HAMUR_E6808",
+        message:
+          "server/notifications/invoice-paid.ts: the options of defineNotification are written out (the build reads them)",
+      },
+      {},
     ),
   )
 })

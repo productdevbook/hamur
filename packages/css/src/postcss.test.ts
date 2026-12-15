@@ -59,7 +59,9 @@ test("the pass is off without a config file and with `false` over a file, and on
 
 test("a config file with postcss not installed fails with its name and the install message", async () => {
   const root = await app({ "postcss.config.mjs": "export default { plugins: [] };" })
-  expect(() => pass({ rootDir: root })).toThrow(`postcss.config.mjs: ${diagnostic("HAMUR_E5409", MISSING_POSTCSS)}`)
+  expect(() => pass({ rootDir: root })).toThrow(
+    `postcss.config.mjs: ${diagnostic({ code: "HAMUR_E5409", message: MISSING_POSTCSS }, {})}`,
+  )
   expect(MISSING_POSTCSS).toBe('@hamur/css needs "postcss" installed in the app')
 })
 
@@ -68,7 +70,7 @@ test("on with no file and no plugins logs once and leaves the CSS as it is", asy
   const empty = pass({ rootDir: root, options: true })
   expect(await empty.process("a { color: red }", join(root, "a.css"))).toBeUndefined()
   expect(await empty.process("a { color: red }", join(root, "b.css"))).toBeUndefined()
-  expect(empty.warned).toEqual([diagnostic("HAMUR_W5411", NO_PLUGINS)])
+  expect(empty.warned).toEqual([diagnostic({ code: "HAMUR_W5411", message: NO_PLUGINS }, {})])
   expect(NO_PLUGINS).toBe(
     "cssCompilers.postcss is on and has no plugins: add postcss.config.mjs or cssCompilers.postcss.plugins",
   )
@@ -78,7 +80,7 @@ test("a plugin Bun's CSS bundler covers is logged once", async () => {
   const covered = pass({ options: { plugins: [{ postcssPlugin: "autoprefixer", Once() {} }] } })
   await covered.process("a { color: red }", join(FIXTURE, "app/a.css"))
   await covered.process("a { color: red }", join(FIXTURE, "app/b.css"))
-  expect(covered.warned).toEqual([diagnostic("HAMUR_W5412", notNeeded("autoprefixer"))])
+  expect(covered.warned).toEqual([diagnostic({ code: "HAMUR_W5412", message: notNeeded("autoprefixer") }, {})])
   expect(notNeeded("autoprefixer")).toBe(
     `postcss plugin "autoprefixer" is not needed: Bun's CSS bundler already prefixes`,
   )

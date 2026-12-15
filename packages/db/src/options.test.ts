@@ -109,7 +109,10 @@ test("a wrong value fails naming its key", () => {
     ),
   )
   expect(fails({ connections: { default: { connector: "bun-sql", url: { "~env": 5 } } } })).toBe(
-    diagnostic("HAMUR_E5505", 'db.connections.default.url must be a URL or env("NAME") (got {"~env":5})'),
+    diagnostic(
+      { code: "HAMUR_E5505", message: 'db.connections.default.url must be a URL or env("NAME") (got {{"~env":5}})' },
+      {},
+    ),
   )
   const client = (connection: Record<string, unknown>) =>
     fails({ connections: { analytics: { connector: "client", ...connection } } })

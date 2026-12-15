@@ -113,8 +113,12 @@ describe("the session mount is checked at the first call", () => {
     const error = await run(registerHandler(), post({ step: "options", user: { userName: "ada" } }))
     expect((error as Error).message).toBe(
       diagnostic(
-        "HAMUR_E5122",
-        "@hamur/auth: webAuthnRegister needs the session storage mount for single-use challenges; set storage.session",
+        {
+          code: "HAMUR_E5122",
+          message:
+            "@hamur/auth: webAuthnRegister needs the session storage mount for single-use challenges; set storage.session",
+        },
+        {},
       ),
     )
   })
@@ -124,8 +128,12 @@ describe("the session mount is checked at the first call", () => {
     const error = await run(authenticateHandler([]), post({ step: "options" }))
     expect((error as Error).message).toBe(
       diagnostic(
-        "HAMUR_E5103",
-        '@hamur/auth: single-use challenges need an atomic increment; the "session" mount uses custom on the bun preset; mount storage.session on redis, db or sqlite',
+        {
+          code: "HAMUR_E5103",
+          message:
+            '@hamur/auth: single-use challenges need an atomic increment; the "session" mount uses custom on the bun preset; mount storage.session on redis, db or sqlite',
+        },
+        {},
       ),
     )
   })
@@ -138,14 +146,20 @@ describe("webAuthnRegister and webAuthnAuthenticate", () => {
 
   test("a handler defined without what it needs, or with a wrong option, throws a coded error", () => {
     const onSuccess = () => undefined
-    expect(() => webAuthnRegister({} as never)).toThrow(diagnostic("HAMUR_E5111", "webAuthnRegister needs onSuccess"))
+    expect(() => webAuthnRegister({} as never)).toThrow(
+      diagnostic({ code: "HAMUR_E5111", message: "webAuthnRegister needs onSuccess" }, {}),
+    )
     expect(() => webAuthnAuthenticate({ onSuccess } as never)).toThrow(
-      diagnostic("HAMUR_E5111", "webAuthnAuthenticate needs getCredential"),
+      diagnostic({ code: "HAMUR_E5111", message: "webAuthnAuthenticate needs getCredential" }, {}),
     )
     expect(() => webAuthnRegister({ onSuccess, excludeCredentials: async () => [] })).toThrow(
       diagnostic(
-        "HAMUR_E5111",
-        "webAuthnRegister excludeCredentials needs validateUser: an account's credentials are listed only for a userName validateUser accepted",
+        {
+          code: "HAMUR_E5111",
+          message:
+            "webAuthnRegister excludeCredentials needs validateUser: an account's credentials are listed only for a userName validateUser accepted",
+        },
+        {},
       ),
     )
     expect(() => webAuthnRegister({ onSuccess, userVerification: "x" as never })).toThrow(
@@ -162,7 +176,13 @@ describe("webAuthnRegister and webAuthnAuthenticate", () => {
   test("a callback that returns the wrong shape throws a coded error", async () => {
     const handler = registerHandler({ validateUser: () => undefined, excludeCredentials: () => "x" as never })
     await expect(optionsStep(handler, { user: { userName: "ada" } })).rejects.toThrow(
-      diagnostic("HAMUR_E5112", "webAuthnRegister excludeCredentials must return an array of { id, transports? }"),
+      diagnostic(
+        {
+          code: "HAMUR_E5112",
+          message: "webAuthnRegister excludeCredentials must return an array of {{ id, transports? }}",
+        },
+        {},
+      ),
     )
     const handle = registerHandler({ validateUser: () => undefined, getUserHandle: async () => "!" })
     await expect(optionsStep(handle, { user: { userName: "ada" } })).rejects.toThrow(
@@ -377,8 +397,12 @@ describe("webAuthnRegister and webAuthnAuthenticate", () => {
   test("getUserHandle without validateUser is refused when the handler is made", () => {
     expect(() => webAuthnRegister({ getUserHandle: async () => undefined, onSuccess: () => undefined })).toThrow(
       diagnostic(
-        "HAMUR_E5111",
-        "webAuthnRegister getUserHandle needs validateUser: a user handle is looked up only for a userName validateUser accepted",
+        {
+          code: "HAMUR_E5111",
+          message:
+            "webAuthnRegister getUserHandle needs validateUser: a user handle is looked up only for a userName validateUser accepted",
+        },
+        {},
       ),
     )
   })
@@ -386,8 +410,12 @@ describe("webAuthnRegister and webAuthnAuthenticate", () => {
   test("excludeCredentials without validateUser is refused when the handler is made", () => {
     expect(() => webAuthnRegister({ excludeCredentials: async () => [], onSuccess: () => undefined })).toThrow(
       diagnostic(
-        "HAMUR_E5111",
-        "webAuthnRegister excludeCredentials needs validateUser: an account's credentials are listed only for a userName validateUser accepted",
+        {
+          code: "HAMUR_E5111",
+          message:
+            "webAuthnRegister excludeCredentials needs validateUser: an account's credentials are listed only for a userName validateUser accepted",
+        },
+        {},
       ),
     )
   })

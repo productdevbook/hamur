@@ -136,7 +136,10 @@ test(
         { id: 2, title: "'); DROP TABLE todos; --" },
       ])
       expect(await fetch(`${served.origin}/other`).then((response) => response.json())).toEqual({
-        message: diagnostic("HAMUR_E5529", 'No database "analytics": set db.connections.analytics in hamur.config.ts'),
+        message: diagnostic(
+          { code: "HAMUR_E5529", message: 'No database "analytics": set db.connections.analytics in hamur.config.ts' },
+          {},
+        ),
       })
     } finally {
       await served.stop()
@@ -319,8 +322,12 @@ test(
     )
     expect(await buildError(migrating)).toBe(
       diagnostic(
-        "HAMUR_E5510",
-        "db.connections.default uses d1, whose migrations wrangler applies; build writes them to .output/migrations/default",
+        {
+          code: "HAMUR_E5510",
+          message:
+            "db.connections.default uses d1, whose migrations wrangler applies; build writes them to .output/migrations/default",
+        },
+        {},
       ),
     )
     const starting = await appOf(
@@ -330,8 +337,12 @@ test(
     )
     expect(await buildError(starting)).toBe(
       diagnostic(
-        "HAMUR_E5510",
-        "db.connections.default uses d1, whose migrations wrangler applies; build writes them to .output/migrations/default",
+        {
+          code: "HAMUR_E5510",
+          message:
+            "db.connections.default uses d1, whose migrations wrangler applies; build writes them to .output/migrations/default",
+        },
+        {},
       ),
     )
   },
@@ -488,7 +499,10 @@ test(
       `{ connections: { analytics: { connector: "client", dialect: "postgres", client: "./server/db/x.ts" } } }`,
     )
     expect(await buildError(app)).toBe(
-      diagnostic("HAMUR_E5515", 'Cannot find database client "./server/db/x.ts" for db.connections.analytics'),
+      diagnostic(
+        { code: "HAMUR_E5515", message: 'Cannot find database client "./server/db/x.ts" for db.connections.analytics' },
+        {},
+      ),
     )
   },
   TIMEOUT,
@@ -847,8 +861,11 @@ test(
       const vars = await appOf({ "wrangler.json": `{ "vars": { "DB": "x" } }` }, "{}", "cloudflare")
       expect(await buildError(vars)).toBe(
         diagnostic(
-          "HAMUR_E5509",
-          `db.connections.default.binding "DB" is already the vars binding of the app's wrangler config; set db.connections.default.binding to another name`,
+          {
+            code: "HAMUR_E5509",
+            message: `db.connections.default.binding "DB" is already the vars binding of the app's wrangler config; set db.connections.default.binding to another name`,
+          },
+          {},
         ),
       )
       const kv = await appOf(
@@ -858,8 +875,11 @@ test(
       )
       expect(await buildError(kv)).toBe(
         diagnostic(
-          "HAMUR_E5509",
-          `db.connections.default.binding "DB" is already the kv_namespaces binding of the app's wrangler config; set db.connections.default.binding to another name`,
+          {
+            code: "HAMUR_E5509",
+            message: `db.connections.default.binding "DB" is already the kv_namespaces binding of the app's wrangler config; set db.connections.default.binding to another name`,
+          },
+          {},
         ),
       )
     } finally {
