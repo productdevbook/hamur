@@ -99,6 +99,7 @@ jobs:
     # npm accepts provenance from GitHub's own runners only.
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    environment: npm
     permissions:
       id-token: write
     steps:
