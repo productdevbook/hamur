@@ -155,7 +155,9 @@ test("a syntax error in a page names its file and line", async () => {
 }, 60_000)
 
 const maps = async (root: string) =>
-  (await readdir(join(root, ".output/public"), { recursive: true })).map(posix).filter((file) => file.endsWith(".map"))
+  (await readdir(join(root, ".output/public"), { recursive: true }))
+    .map((file) => posix(file))
+    .filter((file) => file.endsWith(".map"))
 
 test("without build.sourcemap a production build writes no client source maps", async () => {
   const { app } = await build()
