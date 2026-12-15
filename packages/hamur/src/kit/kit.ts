@@ -639,9 +639,7 @@ export function addTransform(options: TransformOptions): void {
 
 /** `import.meta` gives a module its real path; the build keys files by the root it was given, which may be a symlink. */
 function appFile({ options: { rootDir, layers } }: HamurContext, path: string): string {
-  return fromRealPath([rootDir, ...layers.map((layer) => layer.rootDir)])(
-    isAbsolute(path) ? path : resolve(rootDir, path),
-  )
+  return fromRealPath([rootDir, ...layers.map((layer) => layer.rootDir)])(resolve(rootDir, path))
 }
 
 /** `file` is the module's door, read like `server/index.ts`; `root` (default its folder) holds the client code whose `#server` is this door. */
