@@ -16,9 +16,7 @@ export function factory<T extends TableName<C>, C extends DatabaseName = Default
   const connection: string = options?.connection ?? "default"
   const file = `server/db/factories/${connection === "default" ? "" : `${connection}/`}${table}.ts`
   const definition = (factories as Record<string, Record<string, unknown> | undefined>)[connection]?.[table]
-  if (definition === undefined)
-    throw new DiagnosticError(HAMUR_E5540, { text: `No factory for "${table}" in db "${connection}"; write ${file}` })
-  if (!isFactory(definition))
-    throw new DiagnosticError(HAMUR_E5541, { text: `${file} must export default defineFactory(...)` })
+  if (definition === undefined) throw new DiagnosticError(HAMUR_E5540, { table, connection, file })
+  if (!isFactory(definition)) throw new DiagnosticError(HAMUR_E5541, { file })
   return createFactory<T, C>(table, connection, definition as never, () => databases.use(connection))
 }

@@ -233,10 +233,7 @@ test(
     expect(await buildError(app)).toBe(
       diagnostic(
         "HAMUR_E5517",
-        [
-          'Database "default" uses the "bun-sqlite" connector, which the "node" preset cannot run (it runs on: bun, static)',
-          'Database "main" uses the "bun-sql" connector, which the "node" preset cannot run (it runs on: bun, static)',
-        ].join("\n"),
+        'Database "default" uses the "bun-sqlite" connector, which the "node" preset cannot run (it runs on: bun, static)',
       ),
     )
     const lite = await appOf(
@@ -247,10 +244,7 @@ test(
     expect(await buildError(lite)).toBe(
       diagnostic(
         "HAMUR_E5517",
-        [
-          'Database "default" uses the "node-sqlite" connector, which the "bun" preset cannot run (it runs on: node)',
-          'Database "edge" uses the "d1" connector, which the "bun" preset cannot run (it runs on: cloudflare)',
-        ].join("\n"),
+        'Database "default" uses the "node-sqlite" connector, which the "bun" preset cannot run (it runs on: node)',
       ),
     )
   },
@@ -262,8 +256,11 @@ test(
   async () => {
     expect(await buildError(await appOf({}, "{}", "cloudflare"))).toBe(
       diagnostic(
-        "HAMUR_E5517",
-        `db.connections.default uses the d1 binding "DB", which the app's wrangler config does not declare; add a d1_databases entry with binding "DB"`,
+        {
+          code: "HAMUR_E5581",
+          message: `db.connections.default uses the d1 binding "DB", which the app's wrangler config does not declare; add a d1_databases entry with binding "DB"`,
+        },
+        {},
       ),
     )
     const other = await appOf(
@@ -273,8 +270,11 @@ test(
     )
     expect(await buildError(other)).toBe(
       diagnostic(
-        "HAMUR_E5517",
-        `db.connections.default uses the d1 binding "MAIN", which the app's wrangler config does not declare; add a d1_databases entry with binding "MAIN"`,
+        {
+          code: "HAMUR_E5581",
+          message: `db.connections.default uses the d1 binding "MAIN", which the app's wrangler config does not declare; add a d1_databases entry with binding "MAIN"`,
+        },
+        {},
       ),
     )
     const migrating = await appOf(
@@ -465,8 +465,11 @@ test(
     const app = await appOf({}, "{}", "vercel")
     expect(await buildError(app)).toBe(
       diagnostic(
-        "HAMUR_E5517",
-        "@hamur/db needs db.connections.default on the vercel preset: its file system does not keep files",
+        {
+          code: "HAMUR_E5580",
+          message: "@hamur/db needs db.connections.default on the vercel preset: its file system does not keep files",
+        },
+        {},
       ),
     )
   },
@@ -855,8 +858,11 @@ test(
       process.env.HAMUR_CF_DB_ID = ""
       expect(await buildError(await appOf({}, "{}", "cloudflare"))).toBe(
         diagnostic(
-          "HAMUR_E5517",
-          `db.connections.default uses the d1 binding "DB", which the app's wrangler config does not declare; add a d1_databases entry with binding "DB"`,
+          {
+            code: "HAMUR_E5581",
+            message: `db.connections.default uses the d1 binding "DB", which the app's wrangler config does not declare; add a d1_databases entry with binding "DB"`,
+          },
+          {},
         ),
       )
     } finally {

@@ -39,9 +39,7 @@ async function workersEnv(name: string, binding: string | undefined): Promise<Re
     return ((await import(specifier)) as { env: Record<string, unknown> }).env
   } catch {
     if (import.meta.dev) {
-      throw new DiagnosticError(HAMUR_E5532, {
-        text: `db.connections.${name} uses d1, which hamur dev reaches only through the app's wrangler; set db.connections.${name}.dev to a bun-sqlite connection`,
-      })
+      throw new DiagnosticError(HAMUR_E5532, { name, name2: name })
     }
     return outsideWorker(`db.connections.${name} uses the d1 binding ${JSON.stringify(binding)}`)
   }
@@ -115,12 +113,10 @@ export default async function openD1(
   { name, binding }: ConnectorOptions,
   env: () => Promise<Record<string, unknown>> = () => workersEnv(name, binding),
 ): Promise<Connector> {
-  if (!binding) throw new DiagnosticError(HAMUR_E5527, { text: "The d1 connector needs a binding" })
+  if (!binding) throw new DiagnosticError(HAMUR_E5527, { subject: "The d1 connector", requirement: "a binding" })
   const db = (await env())[binding] as D1Database | undefined
   if (!db || typeof db.prepare !== "function" || typeof db.batch !== "function") {
-    throw new DiagnosticError(HAMUR_E5533, {
-      text: `The d1 connector found no D1 binding "${binding}" in env (db.connections.${name}.binding; declare it in d1_databases of the wrangler config)`,
-    })
+    throw new DiagnosticError(HAMUR_E5533, { binding, name })
   }
   const statement = (text: string, params: unknown[]) => {
     const prepared = db.prepare(text)

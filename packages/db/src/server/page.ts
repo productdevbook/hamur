@@ -3,6 +3,11 @@ import type { CursorPage, OffsetPage } from "hamur/server"
 import { createSqlFragment, fromBase64Url, toBase64Url, DiagnosticError } from "hamur/server/internal"
 import type { Dialect, SqlFragment } from "../types.ts"
 import { HAMUR_E5526 } from "../diagnostics/HAMUR_E5526.ts"
+import { HAMUR_E5551 } from "../diagnostics/HAMUR_E5551.ts"
+import { HAMUR_E5552 } from "../diagnostics/HAMUR_E5552.ts"
+import { HAMUR_E5568 } from "../diagnostics/HAMUR_E5568.ts"
+import { HAMUR_E5569 } from "../diagnostics/HAMUR_E5569.ts"
+import { HAMUR_E5570 } from "../diagnostics/HAMUR_E5570.ts"
 
 type Direction = "asc" | "desc"
 type KeyValue = string | number | boolean | bigint | null
@@ -18,15 +23,18 @@ interface Column {
 
 function columnsOf(orderBy: ReadonlyArray<readonly [column: string, direction: Direction]>): Column[] {
   if (orderBy.length === 0)
-    throw new DiagnosticError(HAMUR_E5526, { text: "cursorQuery orderBy needs at least one column" })
+    throw new DiagnosticError(HAMUR_E5552, { subject: "cursorQuery orderBy", requirement: "at least one column" })
   return orderBy.map(([column, direction]) => {
     if (typeof column !== "string" || !IDENTIFIER.test(column))
-      throw new DiagnosticError(HAMUR_E5526, {
-        text: `cursorQuery orderBy column ${JSON.stringify(column)} is not an identifier`,
+      throw new DiagnosticError(HAMUR_E5551, {
+        subject: "cursorQuery orderBy column",
+        value: JSON.stringify(column),
+        expected: "an identifier",
       })
     if (direction !== "asc" && direction !== "desc")
       throw new DiagnosticError(HAMUR_E5526, {
-        text: `cursorQuery orderBy direction of "${column}" must be "asc" or "desc"`,
+        subject: `cursorQuery orderBy direction of "${column}"`,
+        expected: '"asc" or "desc"',
       })
     const segments = column.split(".")
     return { segments, name: segments[segments.length - 1]!, direction }
@@ -71,22 +79,16 @@ function isBigintTag(value: unknown): value is { bigint: string } {
 
 function keyValue(column: string, value: unknown): KeyValue {
   if (value === null) return null
-  if (value instanceof Date)
-    throw new DiagnosticError(HAMUR_E5526, {
-      text: `cursorQuery: "${column}" is a Date, which keeps milliseconds only; end orderBy with a unique column and select the timestamp as text, or order by a column that is not a timestamp`,
-    })
+  if (value instanceof Date) throw new DiagnosticError(HAMUR_E5568, { column })
   if (typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value)))
     return value
   if (typeof value === "bigint") return value
-  throw new DiagnosticError(HAMUR_E5526, { text: `cursorQuery: the value of "${column}" cannot be put in a cursor` })
+  throw new DiagnosticError(HAMUR_E5569, { column })
 }
 
 function keyOf(columns: Column[], row: Record<string, unknown>): Key {
   return columns.map(({ name }) => {
-    if (!(name in row) || row[name] === undefined)
-      throw new DiagnosticError(HAMUR_E5526, {
-        text: `cursorQuery: the row has no "${name}"; select every orderBy column`,
-      })
+    if (!(name in row) || row[name] === undefined) throw new DiagnosticError(HAMUR_E5570, { name })
     return keyValue(name, row[name])
   })
 }
@@ -135,7 +137,7 @@ export function cursorQuery<R extends Record<string, unknown>>(
 ): { where: SqlFragment; orderBy: SqlFragment; limit: number; page(rows: R[]): CursorPage<R> } {
   const columns = columnsOf(options.orderBy)
   if (!Number.isSafeInteger(input.limit) || input.limit < 1)
-    throw new DiagnosticError(HAMUR_E5526, { text: "cursorQuery limit must be an integer from 1" })
+    throw new DiagnosticError(HAMUR_E5526, { subject: "cursorQuery limit", expected: "an integer from 1" })
   const key = input.cursor === undefined ? undefined : decode(input.cursor, columns.length)
   return {
     where: createSqlFragment((dialect, firstIndex) =>
@@ -172,9 +174,9 @@ export function offsetQuery<R>(input: { page: number; perPage: number }): {
   page(rows: R[], total: number): OffsetPage<R>
 } {
   if (!Number.isSafeInteger(input.page) || input.page < 1)
-    throw new DiagnosticError(HAMUR_E5526, { text: "offsetQuery page must be an integer from 1" })
+    throw new DiagnosticError(HAMUR_E5526, { subject: "offsetQuery page", expected: "an integer from 1" })
   if (!Number.isSafeInteger(input.perPage) || input.perPage < 1)
-    throw new DiagnosticError(HAMUR_E5526, { text: "offsetQuery perPage must be an integer from 1" })
+    throw new DiagnosticError(HAMUR_E5526, { subject: "offsetQuery perPage", expected: "an integer from 1" })
   return {
     limit: input.perPage,
     offset: (input.page - 1) * input.perPage,

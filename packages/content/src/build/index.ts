@@ -128,7 +128,7 @@ async function validate(
     const result = await withImages(images, async () => schema["~standard"].validate(data))
     if (result.issues) {
       throw new ContentError(HAMUR_E5344, {
-        text: result.issues
+        issues: result.issues
           .map((issue) => `${at(shown, [item, pathOf(issue.path)].filter(Boolean).join("."))}${issue.message}`)
           .join("\n"),
       })

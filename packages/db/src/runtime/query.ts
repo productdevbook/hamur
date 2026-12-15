@@ -1,6 +1,6 @@
 import { createSqlFragment, sqlFragment, DiagnosticError } from "hamur/server/internal"
 import type { Dialect, SqlFragment, SqlValue } from "../types.ts"
-import { HAMUR_E5526 } from "../diagnostics/HAMUR_E5526.ts"
+import { HAMUR_E5557 } from "../diagnostics/HAMUR_E5557.ts"
 
 const JSON_TABLE: Record<Dialect, string> = { sqlite: "json_each", mysql: "JSON_TABLE", postgres: "" }
 
@@ -63,9 +63,7 @@ export function compile(
     const fragment = fragmentOf(value)
     if (fragment) {
       if (fragment.dialect !== undefined && fragment.dialect !== dialect)
-        throw new DiagnosticError(HAMUR_E5526, {
-          text: `db.${method} value ${index} is a SqlFragment made for ${fragment.dialect}; this connection "${name}" is ${dialect}`,
-        })
+        throw new DiagnosticError(HAMUR_E5557, { method, index, dialect: fragment.dialect, name, dialect2: dialect })
       const piece = apply(make, fragment, [dialect, params.length + 1])
       for (const item of piece.values) {
         params.push(bind(method, dialect, item, index))

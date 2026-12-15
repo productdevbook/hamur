@@ -15,7 +15,7 @@ import { HAMUR_E5527 } from "../diagnostics/HAMUR_E5527.ts"
 
 /** `Database` of `bun:sqlite` on `path` (against the working directory, its directory created), WAL unless in memory. */
 export default function openBunSqlite({ path }: ConnectorOptions): Connector {
-  if (!path) throw new DiagnosticError(HAMUR_E5527, { text: "The bun-sqlite connector needs a path" })
+  if (!path) throw new DiagnosticError(HAMUR_E5527, { subject: "The bun-sqlite connector", requirement: "a path" })
   const memory = path === ":memory:"
   const file = memory ? path : resolve(path)
   if (!memory) mkdirSync(dirname(file), { recursive: true })

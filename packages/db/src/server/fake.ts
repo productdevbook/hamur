@@ -1,5 +1,13 @@
 import { DiagnosticError } from "hamur/server/internal"
 import { HAMUR_E5526 } from "../diagnostics/HAMUR_E5526.ts"
+import { HAMUR_E5551 } from "../diagnostics/HAMUR_E5551.ts"
+import { HAMUR_E5552 } from "../diagnostics/HAMUR_E5552.ts"
+import { HAMUR_E5562 } from "../diagnostics/HAMUR_E5562.ts"
+import { HAMUR_E5563 } from "../diagnostics/HAMUR_E5563.ts"
+import { HAMUR_E5564 } from "../diagnostics/HAMUR_E5564.ts"
+import { HAMUR_E5565 } from "../diagnostics/HAMUR_E5565.ts"
+import { HAMUR_E5566 } from "../diagnostics/HAMUR_E5566.ts"
+import { HAMUR_E5567 } from "../diagnostics/HAMUR_E5567.ts"
 const FIRST_NAMES = [
   "Ada",
   "Alan",
@@ -274,7 +282,8 @@ function xoshiro(seed: number): () => number {
 
 function instant(name: string, value: Instant): number {
   const time = value instanceof Date ? value.getTime() : new Date(value).getTime()
-  if (Number.isNaN(time)) throw new DiagnosticError(HAMUR_E5526, { text: `fake.date ${name} is not a date` })
+  if (Number.isNaN(time))
+    throw new DiagnosticError(HAMUR_E5551, { subject: "fake.date", value: name, expected: "a date" })
   return time
 }
 
@@ -285,19 +294,19 @@ export function createFake(seed: number): Fake {
   const next = xoshiro(seed)
   const unit = () => next() / 0x100000000
   const int = (min: number, max: number) => {
-    if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max))
-      throw new DiagnosticError(HAMUR_E5526, { text: "fake.int takes integers" })
-    if (min > max) throw new DiagnosticError(HAMUR_E5526, { text: "fake.int min must not exceed max" })
+    if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) throw new DiagnosticError(HAMUR_E5562, {})
+    if (min > max) throw new DiagnosticError(HAMUR_E5563, {})
     return min + Math.floor(unit() * (max - min + 1))
   }
   const pick = <T>(list: readonly T[]): T => {
-    if (list.length === 0) throw new DiagnosticError(HAMUR_E5526, { text: "fake.pick needs a non-empty list" })
+    if (list.length === 0)
+      throw new DiagnosticError(HAMUR_E5552, { subject: "fake.pick", requirement: "a non-empty list" })
     return list[int(0, list.length - 1)]!
   }
   const word = () => pick(WORDS)
   const words = (k: number) => {
     if (!Number.isSafeInteger(k) || k < 1)
-      throw new DiagnosticError(HAMUR_E5526, { text: "fake.words k must be an integer from 1" })
+      throw new DiagnosticError(HAMUR_E5526, { subject: "fake.words k", expected: "an integer from 1" })
     return Array.from({ length: k }, word).join(" ")
   }
   const sentence = () => `${capitalize(words(int(5, 10)))}.`
@@ -314,9 +323,8 @@ export function createFake(seed: number): Fake {
     paragraph: () => Array.from({ length: int(3, 6) }, sentence).join(" "),
     int,
     float(min, max) {
-      if (!Number.isFinite(min) || !Number.isFinite(max))
-        throw new DiagnosticError(HAMUR_E5526, { text: "fake.float takes finite numbers" })
-      if (min > max) throw new DiagnosticError(HAMUR_E5526, { text: "fake.float min must not exceed max" })
+      if (!Number.isFinite(min) || !Number.isFinite(max)) throw new DiagnosticError(HAMUR_E5564, {})
+      if (min > max) throw new DiagnosticError(HAMUR_E5565, {})
       return min + unit() * (max - min)
     },
     bool: (p = 0.5) => unit() < p,
@@ -324,7 +332,7 @@ export function createFake(seed: number): Fake {
     date(range) {
       const from = instant("from", range.from)
       const to = instant("to", range.to)
-      if (from > to) throw new DiagnosticError(HAMUR_E5526, { text: "fake.date from must not be after to" })
+      if (from > to) throw new DiagnosticError(HAMUR_E5566, {})
       return new Date(from + Math.floor(unit() * (to - from + 1)))
     },
     uuid: () => `${hex(8)}-${hex(4)}-4${hex(3)}-${pick(["8", "9", "a", "b"])}${hex(3)}-${hex(12)}`,
@@ -342,7 +350,7 @@ export function fakeSeed(): number {
   if (text === undefined || text === "") return 1
   const seed = Number(text)
   if (!Number.isSafeInteger(seed))
-    throw new DiagnosticError(HAMUR_E5526, { text: `${SEED_ENV} must be an integer (got ${JSON.stringify(text)})` })
+    throw new DiagnosticError(HAMUR_E5567, { subject: SEED_ENV, expected: "an integer", shown: JSON.stringify(text) })
   return seed
 }
 

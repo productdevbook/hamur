@@ -41,7 +41,7 @@ test("defineFactory returns a factory that isFactory knows, and takes only a fun
   expect(isFactory(users)).toBe(true)
   expect(isFactory({ make: () => ({}) })).toBe(false)
   expect(() => defineFactory("x" as never)).toThrow(
-    diagnostic("HAMUR_E5526", "defineFactory takes a function (n, fake) => row"),
+    diagnostic({ code: "HAMUR_E5559", message: "defineFactory takes a function (n, fake) => row" }, {}),
   )
 })
 

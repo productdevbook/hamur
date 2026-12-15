@@ -274,7 +274,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5344: {
     title: "A content entry fails its collection schema",
-    message: "{text}",
+    message: "The entry fails its collection schema:\n{issues}",
     cause: "A content entry does not pass its collection's schema. The message gives the schema's issues.",
     fix: "Fix the entry, or the schema.",
   },
@@ -364,7 +364,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5359: {
     title: "A content data file has a syntax error",
-    message: "{text}",
+    message: "The data file has a syntax error: {cause}",
     cause: "A content data file (YAML, JSON, TOML, CSV) has a syntax error. The message is the parser's.",
     fix: "Fix the file.",
   },
@@ -534,5 +534,23 @@ export const DIAGNOSTICS = {
     cause:
       "A schema made by `fromComponent` is validated at run time, and it is read only at build through `content.config.ts`.",
     fix: "Use the schema only in `content.config.ts`.",
+  },
+  HAMUR_E5387: {
+    title: "A CSV file has an unterminated quoted field",
+    message: "The CSV file has an unterminated quoted field",
+    cause: "A quoted field of a CSV content file is not closed before the file ends.",
+    fix: "Close the quote.",
+  },
+  HAMUR_E5388: {
+    title: "A CSV file has a character after a closing quote",
+    message: "The CSV file has an unexpected character after a closing quote",
+    cause: "A quoted field of a CSV content file continues after its closing quote.",
+    fix: "Move the character into the quotes, or double the quote.",
+  },
+  HAMUR_E5389: {
+    title: "A CSV file has a quote in an unquoted field",
+    message: "The CSV file has an unexpected quote in an unquoted field",
+    cause: "A field of a CSV content file that does not start with a quote has one inside.",
+    fix: "Quote the field and double the inner quote.",
   },
 } as const satisfies Record<string, DiagnosticRow>

@@ -19,9 +19,7 @@ export default async function openBunSql({ name, dialect, url }: ConnectorOption
   const adapter = String(sql.options.adapter ?? "postgres")
   if (ADAPTER[adapter] !== dialect) {
     await sql.close()
-    throw new DiagnosticError(HAMUR_E5531, {
-      text: `db.connections.${name} is dialect ${dialect} but its url is ${adapter}:; set db.connections.${name}.dialect`,
-    })
+    throw new DiagnosticError(HAMUR_E5531, { name, dialect, adapter, name2: name })
   }
   const sessionOf = (client: SQL): ConnectorSession => {
     const bind = (params: unknown[]) =>

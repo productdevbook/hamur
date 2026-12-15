@@ -13,6 +13,9 @@ import type { DatabaseClient, Dialect, RunResult } from "../types.ts"
 import { sqliteStatements } from "./d1.ts"
 import { HAMUR_E5527 } from "../diagnostics/HAMUR_E5527.ts"
 import { HAMUR_E5530 } from "../diagnostics/HAMUR_E5530.ts"
+import { HAMUR_E5542 } from "../diagnostics/HAMUR_E5542.ts"
+import { HAMUR_E5543 } from "../diagnostics/HAMUR_E5543.ts"
+import { HAMUR_E5544 } from "../diagnostics/HAMUR_E5544.ts"
 
 type Query = DatabaseClient["query"]
 type Reserved = Awaited<ReturnType<NonNullable<DatabaseClient["reserve"]>>>
@@ -43,20 +46,15 @@ const asError = (value: unknown) => (value instanceof Error ? value : new Error(
 
 /** The app's file, its default export `defineDatabaseClient(() => client)` called once at the connection's first query. */
 export default async function openClient({ name, dialect, client: load }: ConnectorOptions): Promise<Connector> {
-  if (!load) throw new DiagnosticError(HAMUR_E5527, { text: "The client connector needs a client file" })
+  if (!load) throw new DiagnosticError(HAMUR_E5527, { subject: "The client connector", requirement: "a client file" })
   const at = `db.connections.${name}`
   const known = refused.get(load)
   if (known) throw known
   const factory = ((await load()) as { default?: unknown }).default
-  if (typeof factory !== "function")
-    throw new DiagnosticError(HAMUR_E5530, {
-      text: `The database client of ${at} must export default defineDatabaseClient(() => client)`,
-    })
+  if (typeof factory !== "function") throw new DiagnosticError(HAMUR_E5530, { at })
   const client = (await factory()) as DatabaseClient
   if (typeof client !== "object" || client === null || typeof client.query !== "function") {
-    const error = new DiagnosticError(HAMUR_E5530, {
-      text: `The database client of ${at} has no query(text, params); return { query, reserve?, end? } from defineDatabaseClient`,
-    })
+    const error = new DiagnosticError(HAMUR_E5542, { at })
     refused.set(load, error)
     await (client as Partial<DatabaseClient> | null)?.end?.().catch(() => {})
     throw error
@@ -65,9 +63,7 @@ export default async function openClient({ name, dialect, client: load }: Connec
   const call = async (query: Query, text: string, params: unknown[]) => {
     const result = await query(text, params)
     if (typeof result !== "object" || result === null || !Array.isArray(result.rows)) {
-      throw new DiagnosticError(HAMUR_E5530, {
-        text: `The database client of ${at} returned no rows array from query(); return { rows, changes?, lastInsertId? }`,
-      })
+      throw new DiagnosticError(HAMUR_E5543, { at })
     }
     return result
   }
@@ -92,8 +88,7 @@ export default async function openClient({ name, dialect, client: load }: Connec
     needs: string,
     fn: (query: Query, broken: (error: unknown) => void) => Promise<R>,
   ): Promise<R> => {
-    if (typeof client.reserve !== "function")
-      throw new DiagnosticError(HAMUR_E5530, { text: `${needs} a client with reserve(); the client of ${at} has none` })
+    if (typeof client.reserve !== "function") throw new DiagnosticError(HAMUR_E5544, { needs, at })
     const connection: Reserved = await client.reserve()
     let bad: Error | undefined
     let result: R

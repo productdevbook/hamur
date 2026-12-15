@@ -27,7 +27,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5505: {
     title: "A db option has an invalid value",
-    message: "{text}",
+    message: "{subject} must be {expected} (got {shown})",
     cause: "A `db` option has a value the module does not accept. The message names the option.",
     fix: "Fix the option as the message says.",
   },
@@ -93,19 +93,21 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5515: {
     title: "A db connection names a client file that cannot be found",
-    message: "{text}",
+    message: "Cannot find database client {client} for {at}",
     cause: "A `client` of a db connection does not name a file that exists.",
     fix: "Fix the path.",
   },
   HAMUR_E5516: {
     title: "A db storage mount names a connection that db.connections does not have",
-    message: "{text}",
+    message:
+      'Storage mount "{mount}" uses the db driver with connection {connection}, which db.connections does not have',
     cause: "A storage mount uses the `db` driver with a connection that `db.connections` does not have.",
     fix: "Fix the `connection` of the mount, or add the connection.",
   },
   HAMUR_E5517: {
     title: "A db connection does not fit the preset",
-    message: "{text}",
+    message:
+      'Database "{name}" uses the "{connector}" connector, which the "{preset}" preset cannot run (it runs on: {presets})',
     cause:
       "A connection uses a connector the preset cannot run, or a D1 binding that the wrangler config does not declare. Each line is one problem.",
     fix: "Use another connector or preset, or add a `d1_databases` entry with the binding.",
@@ -164,14 +166,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5526: {
     title: "A db function got an invalid argument",
-    message: "{text}",
+    message: "{subject} must be {expected}",
     cause:
       "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
     fix: "Pass the value the message asks for.",
   },
   HAMUR_E5527: {
     title: "A db connector needs an option that is not set",
-    message: "{text}",
+    message: "{subject} needs {requirement}",
     cause: "A connector needs a `path`, a `binding` or a client file, and `db.connections.<name>` gives none.",
     fix: "Set the option the message names under the connection.",
   },
@@ -189,26 +191,28 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5530: {
     title: "A database client file does not fit the connector",
-    message: "{text}",
+    message: "The database client of {at} must export default defineDatabaseClient(() => client)",
     cause:
       "The file of a `client` connection does not default-export `defineDatabaseClient(...)`, its `query()` returns no `rows` array, or it has no `reserve()` where the call needs one.",
     fix: "Fix the client as the message says.",
   },
   HAMUR_E5531: {
     title: "A db connection's dialect and url differ",
-    message: "{text}",
+    message: "db.connections.{name} is dialect {dialect} but its url is {adapter}:; set db.connections.{name2}.dialect",
     cause: "`db.connections.<name>.dialect` names one dialect and the url's scheme belongs to another.",
     fix: "Set `dialect` to the one the url's scheme means, or fix the url.",
   },
   HAMUR_E5532: {
     title: "A d1 connection is opened under hamur dev",
-    message: "{text}",
+    message:
+      "db.connections.{name} uses d1, which hamur dev reaches only through the app's wrangler; set db.connections.{name2}.dev to a bun-sqlite connection",
     cause: "`hamur dev` reaches D1 only through the app's wrangler, which it does not run.",
     fix: "Set `db.connections.<name>.dev` to a `bun-sqlite` connection.",
   },
   HAMUR_E5533: {
     title: "The D1 binding of a connection is not in env",
-    message: "{text}",
+    message:
+      'The d1 connector found no D1 binding "{binding}" in env (db.connections.{name}.binding; declare it in d1_databases of the wrangler config)',
     cause: "The `d1` connector found no value for its binding in the Worker's `env`.",
     fix: "Declare the binding in `d1_databases` of the wrangler config, and set `db.connections.<name>.binding` to its name.",
   },
@@ -226,7 +230,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5536: {
     title: "A db call is made where its transaction does not allow it",
-    message: "{text}",
+    message: "db.{method} was called inside db.transaction; use the tx argument",
     cause:
       "A call is made inside `db.transaction` on `db` instead of `tx`, on `tx` after the transaction ended, nested, with an un-awaited query, or after a statement aborted the transaction.",
     fix: "Use the `tx` argument inside the transaction function, and await every query in it.",
@@ -239,27 +243,319 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5538: {
     title: "An applied migration was renamed or a new one is numbered below it",
-    message: "{text}",
+    message: "Migration {file} was applied as {renamed}; give it its old name back",
     cause:
       "The migrations table holds a file under another name, or a new file is numbered below one that was applied.",
     fix: "Give the file its old name back, or renumber the new file above the applied ones.",
   },
   HAMUR_E5539: {
     title: "A migration failed",
-    message: "{text}",
+    message: "Migration {file} failed: {error}{tail}",
     cause: "A statement of a migration was refused by the database, and the migration was rolled back.",
     fix: "Fix the statement the message shows, then run the migrations again.",
   },
   HAMUR_E5540: {
     title: "A db table has no factory",
-    message: "{text}",
+    message: 'No factory for "{table}" in db "{connection}"; write {file}',
     cause: '`factory("<table>")` was called and its file in `server/db/factories` does not exist.',
     fix: "Write the file the message names, `server/db/factories/<table>.ts` or `<connection>/<table>.ts`.",
   },
   HAMUR_E5541: {
     title: "A db factory file does not export defineFactory",
-    message: "{text}",
+    message: "{file} must export default defineFactory(...)",
     cause: "The factory file has no default export made by `defineFactory(...)`.",
     fix: "Export `defineFactory(...)` as the default.",
+  },
+  HAMUR_E5542: {
+    title:
+      "A database client file does not fit the connector (The database client of … has no query(text, params); return { query, reserve?, end? } from defineDatabaseClient)",
+    message:
+      "The database client of {at} has no query(text, params); return {{ query, reserve?, end? }} from defineDatabaseClient",
+    cause:
+      "The file of a `client` connection does not default-export `defineDatabaseClient(...)`, its `query()` returns no `rows` array, or it has no `reserve()` where the call needs one.",
+    fix: "Fix the client as the message says.",
+  },
+  HAMUR_E5543: {
+    title:
+      "A database client file does not fit the connector (The database client of … returned no rows array from query(); return { rows, changes?, lastInsertId? })",
+    message:
+      "The database client of {at} returned no rows array from query(); return {{ rows, changes?, lastInsertId? }}",
+    cause:
+      "The file of a `client` connection does not default-export `defineDatabaseClient(...)`, its `query()` returns no `rows` array, or it has no `reserve()` where the call needs one.",
+    fix: "Fix the client as the message says.",
+  },
+  HAMUR_E5544: {
+    title: "A database client file does not fit the connector (… a client with reserve(); the client of … has none)",
+    message: "{needs} a client with reserve(); the client of {at} has none",
+    cause:
+      "The file of a `client` connection does not default-export `defineDatabaseClient(...)`, its `query()` returns no `rows` array, or it has no `reserve()` where the call needs one.",
+    fix: "Fix the client as the message says.",
+  },
+  HAMUR_E5545: {
+    title: "A db option has an invalid value (wrong value without the value)",
+    message: "{subject} must be {expected}",
+    cause: "A `db` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5546: {
+    title: "A db option has an invalid value (….dev is not allowed; a dev connection has no dev of its own)",
+    message: "{at}.dev is not allowed; a dev connection has no dev of its own",
+    cause: "A `db` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5547: {
+    title: "A db option has an invalid value (….path is required for the … connector)",
+    message: "{at}.path is required for the {connector} connector",
+    cause: "A `db` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5548: {
+    title: "A db option has an invalid value (….dialect is required for the client connector)",
+    message: "{at}.dialect is required for the client connector",
+    cause: "A `db` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5549: {
+    title: "A db option has an invalid value (db has no …; connections go under db.connections)",
+    message: "db has no {key}; connections go under db.connections",
+    cause: "A `db` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5550: {
+    title: "A db option has an invalid value (db.connections[…]: a connection name holds A-Z, a-z, 0-9 and _)",
+    message: "db.connections[{key}]: a connection name holds A-Z, a-z, 0-9 and _",
+    cause: "A `db` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5551: {
+    title: "A db function got an invalid argument (value not accepted)",
+    message: "{subject} {value} is not {expected}",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5552: {
+    title: "A db function got an invalid argument (missing requirement)",
+    message: "{subject} needs {requirement}",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5553: {
+    title: "A db function got an invalid argument (outsideTransaction takes a Database of @hamur/db)",
+    message: "outsideTransaction takes a Database of @hamur/db",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5554: {
+    title: "A db function got an invalid argument (reserveConnection takes a Database of @hamur/db)",
+    message: "reserveConnection takes a Database of @hamur/db",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5555: {
+    title:
+      'A db function got an invalid argument (batch takes queries of this database ("…"), got a value that is not a query)',
+    message: 'batch takes queries of this database ("{name}"), got a value that is not a query',
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5556: {
+    title: 'A db function got an invalid argument (batch takes queries of this database ("…"), got one of "…")',
+    message: 'batch takes queries of this database ("{name}"), got one of "{coreName}"',
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5557: {
+    title: 'A db function got an invalid argument (db.… value … is a SqlFragment made for …; this connection "…" is …)',
+    message: 'db.{method} value {index} is a SqlFragment made for {dialect}; this connection "{name}" is {dialect2}',
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5558: {
+    title: "A db function got an invalid argument (Invalid queue table name …)",
+    message: "Invalid queue table name {table}",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5559: {
+    title: "A db function got an invalid argument (defineFactory takes a function (n, fake) => row)",
+    message: "defineFactory takes a function (n, fake) => row",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5560: {
+    title: 'A db function got an invalid argument (factory("…"): "…" is not a column name)',
+    message: 'factory("{table}"): "{column}" is not a column name',
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5561: {
+    title:
+      'A db function got an invalid argument (factory("…").create: row … has no id to select it by; give it an id)',
+    message: 'factory("{table}").create: row {index} has no id to select it by; give it an id',
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5562: {
+    title: "A db function got an invalid argument (fake.int takes integers)",
+    message: "fake.int takes integers",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5563: {
+    title: "A db function got an invalid argument (fake.int min must not exceed max)",
+    message: "fake.int min must not exceed max",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5564: {
+    title: "A db function got an invalid argument (fake.float takes finite numbers)",
+    message: "fake.float takes finite numbers",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5565: {
+    title: "A db function got an invalid argument (fake.float min must not exceed max)",
+    message: "fake.float min must not exceed max",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5566: {
+    title: "A db function got an invalid argument (fake.date from must not be after to)",
+    message: "fake.date from must not be after to",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5567: {
+    title: "A db function got an invalid argument (wrong value)",
+    message: "{subject} must be {expected} (got {shown})",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5568: {
+    title:
+      'A db function got an invalid argument (cursorQuery: "…" is a Date, which keeps milliseconds only; end orderBy with a unique column and select the timestamp as text, or order by a column that is not a ',
+    message:
+      'cursorQuery: "{column}" is a Date, which keeps milliseconds only; end orderBy with a unique column and select the timestamp as text, or order by a column that is not a timestamp',
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5569: {
+    title: 'A db function got an invalid argument (cursorQuery: the value of "…" cannot be put in a cursor)',
+    message: 'cursorQuery: the value of "{column}" cannot be put in a cursor',
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5570: {
+    title: 'A db function got an invalid argument (cursorQuery: the row has no "…"; select every orderBy column)',
+    message: 'cursorQuery: the row has no "{name}"; select every orderBy column',
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5571: {
+    title: "A db function got an invalid argument (db:migrate takes { connection?: string } (got …))",
+    message: "db:migrate takes {{ connection?: string }} (got {payload})",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5572: {
+    title: "A db function got an invalid argument (Invalid db storage table name …)",
+    message: "Invalid db storage table name {table}",
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5573: {
+    title:
+      'A db function got an invalid argument (db storage key … is too long: … bytes with its mount and a trailing "$", the limit is …)',
+    message:
+      'db storage key {value} is too long: {size} bytes with its mount and a trailing "$", the limit is {MAX_KEY_BYTES}',
+    cause:
+      "A call on `@hamur/db` (`cursorQuery`, `offsetQuery`, `batch`, `fake`, `factory`, `defineFactory` and the others) got a value it does not accept. The message names the call, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5574: {
+    title:
+      "A db call is made where its transaction does not allow it (tx.… was called after its transaction ended; run it inside the transaction function)",
+    message: "tx.{method} was called after its transaction ended; run it inside the transaction function",
+    cause:
+      "A call is made inside `db.transaction` on `db` instead of `tx`, on `tx` after the transaction ended, nested, with an un-awaited query, or after a statement aborted the transaction.",
+    fix: "Use the `tx` argument inside the transaction function, and await every query in it.",
+  },
+  HAMUR_E5575: {
+    title:
+      'A db call is made where its transaction does not allow it (Database "…" has one connection, which db.transaction holds; a storage call on it inside the transaction would wait for the transaction. Use ',
+    message:
+      'Database "{name}" has one connection, which db.transaction holds; a storage call on it inside the transaction would wait for the transaction. Use storage before or after the transaction, or mount it on another connection (storage.<mount>.connection)',
+    cause:
+      "A call is made inside `db.transaction` on `db` instead of `tx`, on `tx` after the transaction ended, nested, with an un-awaited query, or after a statement aborted the transaction.",
+    fix: "Use the `tx` argument inside the transaction function, and await every query in it.",
+  },
+  HAMUR_E5576: {
+    title:
+      "A db call is made where its transaction does not allow it (transaction cannot be nested; use the tx argument)",
+    message: "transaction cannot be nested; use the tx argument",
+    cause:
+      "A call is made inside `db.transaction` on `db` instead of `tx`, on `tx` after the transaction ended, nested, with an un-awaited query, or after a statement aborted the transaction.",
+    fix: "Use the `tx` argument inside the transaction function, and await every query in it.",
+  },
+  HAMUR_E5577: {
+    title:
+      "A db call is made where its transaction does not allow it (transaction returned a query it did not await; await it inside the transaction function)",
+    message: "transaction returned a query it did not await; await it inside the transaction function",
+    cause:
+      "A call is made inside `db.transaction` on `db` instead of `tx`, on `tx` after the transaction ended, nested, with an un-awaited query, or after a statement aborted the transaction.",
+    fix: "Use the `tx` argument inside the transaction function, and await every query in it.",
+  },
+  HAMUR_E5578: {
+    title:
+      "A db call is made where its transaction does not allow it (transaction was rolled back: a statement in it failed, which aborts a postgres transaction; let the error end the transaction function, or ru",
+    message:
+      "transaction was rolled back: a statement in it failed, which aborts a postgres transaction; let the error end the transaction function, or run the statement in tx.batch",
+    cause:
+      "A call is made inside `db.transaction` on `db` instead of `tx`, on `tx` after the transaction ended, nested, with an un-awaited query, or after a statement aborted the transaction.",
+    fix: "Use the `tx` argument inside the transaction function, and await every query in it.",
+  },
+  HAMUR_E5579: {
+    title:
+      "An applied migration was renamed or a new one is numbered below it (Migration … is numbered below …, which is already applied; renumber it after …)",
+    message: "Migration {file} is numbered below {highest}, which is already applied; renumber it after {id}",
+    cause:
+      "The migrations table holds a file under another name, or a new file is numbered below one that was applied.",
+    fix: "Give the file its old name back, or renumber the new file above the applied ones.",
+  },
+  HAMUR_E5580: {
+    title: "A db connection is missing on a preset that keeps no files",
+    message: "@hamur/db needs db.connections.default on the {preset} preset: its file system does not keep files",
+    cause:
+      "The preset's file system does not keep files, so the default sqlite file would be lost, and `db.connections.default` is not set.",
+    fix: "Set `db.connections.default` to a connector the preset runs.",
+  },
+  HAMUR_E5581: {
+    title: "A d1 binding is not in the wrangler config",
+    message:
+      'db.connections.{name} uses the d1 binding "{binding}", which the app\'s wrangler config does not declare; add a d1_databases entry with binding "{binding}"',
+    cause: "A d1 connection names a binding that the wrangler config does not declare.",
+    fix: "Add a `d1_databases` entry with the binding, or change `binding`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

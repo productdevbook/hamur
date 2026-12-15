@@ -213,7 +213,13 @@ test("a schema error keeps the last good entries and reports the file and field;
   const failure = {
     collection: "blog",
     file: "content/blog/a.md",
-    message: diagnostic("HAMUR_E5344", "content/blog/a.md: date: Expected string"),
+    message: diagnostic(
+      {
+        code: "HAMUR_E5344",
+        message: "The entry fails its collection schema:\ncontent/blog/a.md: date: Expected string",
+      },
+      {},
+    ),
   }
   expect(failures).toEqual([failure])
   expect(errors()).toEqual([failure])

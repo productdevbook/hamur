@@ -20,6 +20,8 @@ import { HAMUR_E5515 } from "../diagnostics/HAMUR_E5515.ts"
 import { HAMUR_E5516 } from "../diagnostics/HAMUR_E5516.ts"
 import { HAMUR_E5517 } from "../diagnostics/HAMUR_E5517.ts"
 import { HAMUR_W5520 } from "../diagnostics/HAMUR_W5520.ts"
+import { HAMUR_E5580 } from "../diagnostics/HAMUR_E5580.ts"
+import { HAMUR_E5581 } from "../diagnostics/HAMUR_E5581.ts"
 
 const SERVER = "@hamur/db/server"
 const PRERENDER_CONNECTIONS = "__HAMUR_DB_PRERENDER__"
@@ -130,10 +132,10 @@ export const setupConnections: DbSetup = (options, hamur) => {
     ])
     .flatMap(([at, client]) =>
       client !== undefined && !clientFile(rootDir, client)
-        ? [`Cannot find database client ${JSON.stringify(client)} for ${at}`]
+        ? [new DiagnosticError(HAMUR_E5515, { client: JSON.stringify(client), at })]
         : [],
     )
-  if (missing.length) throw new DiagnosticError(HAMUR_E5515, { text: missing.join("\n") })
+  if (missing[0]) throw missing[0]
   const clients = Object.fromEntries(
     Object.entries(served).flatMap(([name, { client }]) =>
       client === undefined ? [] : [[name, clientFile(rootDir, client)!]],
@@ -165,18 +167,16 @@ export const setupConnections: DbSetup = (options, hamur) => {
   })
   addServer(r.resolve(dev ? "../server/door-dev.ts" : "../server/door.ts"))
   // setup, not build:before, which hamur dev never calls
-  const unknown: string[] = []
+  const unknown: DiagnosticError[] = []
   const driver = dbStorage({}).driver
   for (const [mount, config] of Object.entries(hamur.options.storage)) {
     if (config.driver !== driver) continue
     const connection = (config.options as DbStorageOptions).connection ?? "default"
     if (typeof connection !== "string" || !Object.hasOwn(connections, connection)) {
-      unknown.push(
-        `Storage mount "${mount}" uses the db driver with connection ${JSON.stringify(connection)}, which db.connections does not have`,
-      )
+      unknown.push(new DiagnosticError(HAMUR_E5516, { mount, connection: JSON.stringify(connection) }))
     }
   }
-  if (unknown.length) throw new DiagnosticError(HAMUR_E5516, { text: unknown.join("\n") })
+  if (unknown[0]) throw unknown[0]
 
   // The prerender runs the built server in this process; its dev connections are handed over here so the bundle holds neither them nor their connectors.
   if (!dev) {
@@ -195,17 +195,20 @@ export const setupConnections: DbSetup = (options, hamur) => {
   }
 
   hamur.hooks.hook("build:before", async () => {
-    const problems: string[] = []
+    const problems: DiagnosticError[] = []
     if (!connections.default && NO_KEPT_FILES.includes(preset)) {
-      problems.push(
-        `@hamur/db needs db.connections.default on the ${preset} preset: its file system does not keep files`,
-      )
+      problems.push(new DiagnosticError(HAMUR_E5580, { preset }))
     }
     for (const [name, connection] of Object.entries(dev ? {} : connections)) {
       const { presets } = CONNECTORS[connection.connector]
       if (!presets.includes(preset)) {
         problems.push(
-          `Database "${name}" uses the "${connection.connector}" connector, which the "${preset}" preset cannot run (it runs on: ${presets.join(", ")})`,
+          new DiagnosticError(HAMUR_E5517, {
+            name,
+            connector: connection.connector,
+            preset,
+            presets: presets.join(", "),
+          }),
         )
       }
     }
@@ -216,12 +219,10 @@ export const setupConnections: DbSetup = (options, hamur) => {
       const declared = await declaredD1Bindings(hamur.options.rootDir, hamur.options.cloudflare.env)
       for (const [name, { binding }] of d1) {
         if (!declared.includes(binding!) && !cloudflareId(hamur, binding!)) {
-          problems.push(
-            `db.connections.${name} uses the d1 binding "${binding}", which the app's wrangler config does not declare; add a d1_databases entry with binding "${binding}"`,
-          )
+          problems.push(new DiagnosticError(HAMUR_E5581, { name, binding: binding! }))
         }
       }
     }
-    if (problems.length) throw new DiagnosticError(HAMUR_E5517, { text: problems.join("\n") })
+    if (problems[0]) throw problems[0]
   })
 }

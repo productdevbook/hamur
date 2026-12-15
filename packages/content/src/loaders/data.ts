@@ -3,6 +3,9 @@ import { DiagnosticError } from "hamur/kit"
 import { HAMUR_E5342 } from "../diagnostics/HAMUR_E5342.ts"
 import { HAMUR_E5359 } from "../diagnostics/HAMUR_E5359.ts"
 import { HAMUR_E5360 } from "../diagnostics/HAMUR_E5360.ts"
+import { HAMUR_E5387 } from "../diagnostics/HAMUR_E5387.ts"
+import { HAMUR_E5388 } from "../diagnostics/HAMUR_E5388.ts"
+import { HAMUR_E5389 } from "../diagnostics/HAMUR_E5389.ts"
 
 export interface CsvOptions {
   delimiter: string
@@ -52,9 +55,6 @@ interface Row {
 /** RFC 4180 records with the line each starts on; a blank line is no record, CRLF, CR and LF end a record. */
 function csvRows(text: string, delimiter: string, shown: string): Row[] {
   const rows: Row[] = []
-  const fail = (message: string, line: number, column: number): never => {
-    throw new ContentError(HAMUR_E5359, { text: message }, { at: `${shown}:${line}:${column}` })
-  }
   let index = text.charCodeAt(0) === 0xfeff ? 1 : 0
   let line = 1
   let column = 1
@@ -77,7 +77,8 @@ function csvRows(text: string, delimiter: string, shown: string): Row[] {
       index++
       column++
       for (;;) {
-        if (index >= text.length) fail("unterminated quoted field", startLine, startColumn)
+        if (index >= text.length)
+          throw new ContentError(HAMUR_E5387, {}, { at: `${shown}:${startLine}:${startColumn}` })
         const next = text[index]!
         if (next === '"') {
           if (text[index + 1] === '"') {
@@ -99,7 +100,7 @@ function csvRows(text: string, delimiter: string, shown: string): Row[] {
       }
       const after = text[index]
       if (after !== undefined && after !== delimiter && after !== "\r" && after !== "\n")
-        fail("unexpected character after a closing quote", line, column)
+        throw new ContentError(HAMUR_E5388, {}, { at: `${shown}:${line}:${column}` })
       fresh = false
       quoted = true
       continue
@@ -124,7 +125,7 @@ function csvRows(text: string, delimiter: string, shown: string): Row[] {
       rowLine = line
       continue
     }
-    if (char === '"') fail("unexpected quote in an unquoted field", line, column)
+    if (char === '"') throw new ContentError(HAMUR_E5389, {}, { at: `${shown}:${line}:${column}` })
     field += char
     fresh = false
     index++
@@ -193,6 +194,6 @@ export function parseDataText(text: string, extension: string, shown: string, cs
   } catch (error) {
     const message = (error as Error).message
     const { line, column } = locate(parse, text, message)
-    throw new ContentError(HAMUR_E5359, { text: message }, { at: `${shown}:${line}:${column}` })
+    throw new ContentError(HAMUR_E5359, { cause: message }, { at: `${shown}:${line}:${column}` })
   }
 }
