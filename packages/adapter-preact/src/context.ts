@@ -81,6 +81,7 @@ export const HrefContext = createContext<RenderContext["href"]>((to) => {
 export const DataContext = createContext<Record<string, unknown>>({})
 export const EntryContext = createContext<string | null>(null)
 export interface ErrorSource {
+  /** Set below an error page and in an island's root; any other page reads `initial` alone, as the navigator empties the store only after that page rendered. */
   store?: ErrorStore
   initial?: ErrorPageProps
 }
@@ -259,9 +260,9 @@ export type Source = Pick<RenderContext | ClientContext, "route" | "tree"> &
 
 const EMPTY: Record<string, unknown> = {}
 
-export function buildElement(ctx: Source): VNode<any> {
+export function buildElement(ctx: Source, errorStore = ctx.tree.error && ctx.app.error): VNode<any> {
   const error: ErrorSource = {
-    store: ctx.app.error,
+    store: errorStore,
     initial: routeStateOf({ payload: ctx.payload, tree: ctx.tree }).error,
   }
   const route = routeValue(ctx)
@@ -382,14 +383,17 @@ export function islandElement(
   }
   const slot = ctx.slots?.default
   const entryProps = slot === undefined ? props : { ...props, children: slotElement(`s${ctx.idPrefix}`, slot) }
-  const root: VNode & { __m?: [string, number] } = buildElement({
-    app: ctx.app,
-    head: ctx.app.head,
-    route: ctx.route,
-    baseURL: ctx.baseURL,
-    href,
-    tree: { components: [{ id: ISLAND_ENTRY, component, props: entryProps }] },
-  })
+  const root: VNode & { __m?: [string, number] } = buildElement(
+    {
+      app: ctx.app,
+      head: ctx.app.head,
+      route: ctx.route,
+      baseURL: ctx.baseURL,
+      href,
+      tree: { components: [{ id: ISLAND_ENTRY, component, props: entryProps }] },
+    },
+    ctx.app.error,
+  )
   // Preact's `useId` counts from the nearest vnode holding its mangled `_mask`, else the root; seeding it gives each island `P<uid>-<n>`.
   root.__m = [ctx.idPrefix, 0]
   return root
