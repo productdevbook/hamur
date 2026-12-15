@@ -3,7 +3,8 @@ import { logClient } from "../app/client-log.ts"
 import { deepActive, focusAfterNavigation, isTextEntry } from "../app/focus.ts"
 import { ISLAND_ELEMENT } from "../app/island.ts"
 import { PARTIAL_ELEMENT, SWAP_ATTRIBUTE } from "../app/partial.ts"
-import { createPageScripts, pageScriptElements, pageScriptTag } from "../app/page-scripts.ts"
+import { pageScriptHost } from "../app/page-script-host.ts"
+import { pageScriptElements, pageScriptsOf, pageScriptTag } from "../app/page-scripts.ts"
 import { hashId } from "../app/scroll.ts"
 import { trustedAttribute, trustedHTML } from "../app/trusted.ts"
 import { startViewTransition, viewTransitionSupported } from "../app/view-transition.ts"
@@ -149,7 +150,7 @@ export function stylesheetKey(
   return `link ${media} ${href}`
 }
 
-/** Head elements a swap never adds or removes: scripts (the new document's never run; its page scripts go to `createPageScripts`), the CSP and its nonce, the base URL. */
+/** Head elements a swap never adds or removes: scripts (the new document's never run; its page scripts go to `PageScripts.show`), the CSP and its nonce, the base URL. */
 const untouched = (element: Element): boolean =>
   element.localName === "script" ||
   element.localName === "base" ||
@@ -210,7 +211,7 @@ export default function startSwaps(host: SwapHost): void {
   let running: ViewTransitionHandle | undefined
   const positions = new Map<number, { x: number; y: number }>()
   const owners = new Map<Element, AbortSignal>()
-  const pageScripts = createPageScripts(document)
+  const pageScripts = pageScriptsOf(document, pageScriptHost)
 
   const fullLoad = (request: SwapRequest) => {
     if (request.kind === "pop") location.reload()
@@ -242,7 +243,7 @@ export default function startSwaps(host: SwapHost): void {
     }
     if (signal.aborted) return
     if (!next || !sameBuild(document, next)) return fullLoad(request)
-    const listed = pageScriptElements(next).map(pageScriptTag)
+    const listed = pageScriptElements(next, pageScriptHost).map(pageScriptTag)
     const head = [...document.head.children]
     const present = new Map<string, Element>()
     const keys = new Map<Element, string>()
@@ -535,7 +536,7 @@ export function sameBuild(current: Document, next: Document): boolean {
   const map = importMapOf(next)
   if (map !== undefined && map !== importMapOf(current)) return false
   const text = next.getElementById(payloadId())?.textContent
-  if (!text) return map === undefined && !executesScript<Element>(next, pageScriptElements(next))
+  if (!text) return map === undefined && !executesScript<Element>(next, pageScriptElements(next, pageScriptHost))
   try {
     return (parse(text) as { islands?: unknown }).islands === true
   } catch {

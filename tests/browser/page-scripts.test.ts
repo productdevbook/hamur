@@ -120,6 +120,52 @@ browserDescribe("page scripts", () => {
           },
         )
 
+        browserTest("an ssr: false page starts its script once it rendered", target, async (page) => {
+          await page.goto("/ps-spa")
+          await expectLog(page, ["top", "start /ps-spa"])
+          await expectCopyWorks(page)
+          await page.click("To plain")
+          await page.waitForPage("Plain page", "/ps-plain")
+          await expectLog(page, ["top", "start /ps-spa", "stop"])
+          expect(page.problems()).toEqual([])
+        })
+
+        if (library === "react") {
+          browserTest("a component that mounts later starts its script, once for the page", target, async (page) => {
+            await page.goto("/ps-late")
+            expect(await page.evaluate<string[]>(READ_LOG)).toEqual([])
+            await page.click("Toggle")
+            await expectLog(page, ["top", "start /ps-late"])
+            await expectCopyWorks(page)
+            await page.click("Toggle")
+            await page.click("Toggle")
+            await expectLog(page, ["top", "start /ps-late"])
+            await expectCopyWorks(page)
+            expect(page.problems()).toEqual([])
+          })
+
+          browserTest(
+            "a script only a browser-rendered island names starts on each swap to its page",
+            target,
+            async (page) => {
+              await page.gotoScriptFree("/ps-only")
+              const log = ["top", "start /ps-only"]
+              await expectLog(page, log)
+              await page.click("Swap")
+              await page.waitForPage("No script page", "/ps-none")
+              log.push("stop")
+              await expectLog(page, log)
+              await page.click("Swap")
+              await page.waitForPage("Only page", "/ps-only")
+              log.push("start /ps-only")
+              await expectLog(page, log)
+              await expectCopyWorks(page)
+              expect(page.documents).toHaveLength(1)
+              expect(page.problems()).toEqual([])
+            },
+          )
+        }
+
         browserTest(
           "a script-free page and an island page without an island run the script and the head's function, and name no other module",
           target,

@@ -1175,7 +1175,7 @@ export function createNavigate(context: NavigateState) {
         if (watchLevel && adapter.transitionTargets)
           before = leavingFrom(adapter.transitionTargets(paint)[watchLevel] ?? [])
         else if (watchLevel) watchRoot(id)
-        painted = runUpdate(paint)
+        painted = runUpdate(paint, true)
       } catch (error) {
         const deliberate = error === state.shownDuringUpdate
         state.shownDuringUpdate = undefined

@@ -709,6 +709,7 @@ describe("client features reach the client only when asked for", () => {
     { file: "app/keepalive.ts", marker: undefined },
     { file: "app/navigator/refresh.ts", marker: undefined },
     { file: "app/navigator/shallow.ts", marker: undefined },
+    { file: "app/page-scripts.ts", marker: undefined },
   ]
   const BUILD_ONLY = ["app/navigator/intercept.ts", "app/navigator/pending.ts"]
   const ENGINE = "app/navigator/engine.ts"

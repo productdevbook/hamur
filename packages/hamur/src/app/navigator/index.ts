@@ -312,6 +312,7 @@ export function createNavigator({
   resumed = false,
   loadErrorPage,
   pageShown = () => {},
+  pageLeaving = () => {},
   history: given,
   scrollBehavior,
   appId = bundleAppId(),
@@ -788,10 +789,15 @@ export function createNavigator({
   /**
    * An adapter may render inside `update`. `showError` there would paint the error page and then let the page that called it paint over it,
    * so it throws instead, as on the server, and the caller of `update` shows the error page once the render is aborted.
+   * `leaving`: whether the tree is another page than the one shown, or the one shown again; absent when the page stays.
    * `updating` covers only the synchronous part; the promise an adapter may return resolves once the tree is in the DOM.
    */
-  function runUpdate(context: Parameters<typeof adapter.update>[0]): ReturnType<typeof adapter.update> {
+  function runUpdate(
+    context: Parameters<typeof adapter.update>[0],
+    leaving?: boolean,
+  ): ReturnType<typeof adapter.update> {
     abortSwap()
+    if (leaving) pageLeaving(true)
     const outer = state.updating
     state.updating = true
     state.renders++
@@ -821,6 +827,7 @@ export function createNavigator({
           noop,
         )
       }
+      if (leaving === false) void Promise.resolve(painted).then(() => pageLeaving(false), noop)
       return painted
     } finally {
       state.updating = outer

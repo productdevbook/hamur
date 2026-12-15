@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
+import { pageScriptHost } from "./page-script-host.ts"
 import { createPageScripts, pageScriptElements, pageScriptTag } from "./page-scripts.ts"
 
 const ORIGIN = "https://example.test"
@@ -94,7 +95,7 @@ function browser(files: Record<string, { start?(): void; stop?(): void; missing?
       if (child.localName === "script") evaluate(new URL(child.getAttribute("src")!, ORIGIN).href)
     }
   }
-  const scripts = createPageScripts(document as unknown as Document, async (src) => modules.get(src)!)
+  const scripts = createPageScripts(document as unknown as Document, pageScriptHost, async (src) => modules.get(src)!)
   const taken = () => log.splice(0)
   return { document, head, body, serve, scripts, taken }
 }
@@ -202,11 +203,71 @@ test("only the head and the end of the body hold page scripts, not markup that h
   head.children.push(script("head"))
   body.children.unshift(script("markup"))
   body.children.push(script("end"))
-  const found = pageScriptElements(document as unknown as Document).map(pageScriptTag)
+  const found = pageScriptElements(document as unknown as Document, pageScriptHost).map(pageScriptTag)
   expect(found).toEqual([{ src: `${ORIGIN}/_hamur/head.js` }, { src: `${ORIGIN}/_hamur/end.js` }])
   body.children.splice(
     body.children.findIndex((child) => child.id !== "" && child.localName === "script"),
     1,
   )
-  expect(pageScriptElements(document as unknown as Document)).toHaveLength(1)
+  expect(pageScriptElements(document as unknown as Document, pageScriptHost)).toHaveLength(1)
+})
+
+test("the head's tags at the start of the body count, so a swap runs the cleanup of one there", async () => {
+  const { body, scripts, taken, document } = browser()
+  const open = element("script", { src: "/_hamur/open.js", "data-hamur-script": "", "data-hamur-head": "" })
+  const inner = element("script", { src: "/_hamur/inner.js", "data-hamur-script": "", "data-hamur-head": "" })
+  body.children.unshift(open)
+  body.children.splice(2, 0, inner)
+  expect(pageScriptElements(document as unknown as Document, pageScriptHost)).toEqual([open] as unknown as Element[])
+  scripts.adopt()
+  await scripts.show([])
+  expect(taken()).toEqual(["start open", "stop open"])
+})
+
+test("a script named after the page was shown starts after the page's own, at most once, and stops at the next page", async () => {
+  const slow = Promise.withResolvers<void>()
+  const { scripts, taken } = browser({ slow: { after: slow.promise }, late: { after: slow.promise } })
+  const shown = scripts.show([tag("slow")])
+  const named = scripts.name([tag("slow"), tag("late")])
+  slow.resolve()
+  await Promise.all([shown, named])
+  await scripts.name([tag("slow"), tag("late")])
+  await scripts.name([tag("later")])
+  expect(taken()).toEqual(["start slow", "start late", "start later"])
+  await scripts.show([])
+  expect(taken()).toEqual(["stop later", "stop late", "stop slow"])
+})
+
+test("a script named again on a page whose document evaluated it starts again", async () => {
+  const { scripts, taken } = browser()
+  await scripts.name([tag("copy")])
+  await scripts.show([])
+  await scripts.show([])
+  await scripts.name([tag("copy")])
+  expect(taken()).toEqual(["start copy", "stop copy", "start copy"])
+})
+
+test("a script the served document runs is not started by a component that names it too", async () => {
+  const { scripts, serve, taken } = browser()
+  serve(script("copy"))
+  await scripts.name([tag("copy"), tag("late")])
+  expect(taken()).toEqual(["start copy", "start late"])
+})
+
+test("a next page starts the scripts of a head that stays, read after the old page's elements left", async () => {
+  const { scripts, taken } = browser()
+  let list = [tag("kept"), tag("gone")]
+  scripts.follow(() => list)
+  await scripts.name(list)
+  const shown = scripts.show([tag("page")])
+  list = [tag("kept")]
+  await shown
+  expect(taken()).toEqual(["start kept", "start gone", "stop gone", "stop kept", "start page", "start kept"])
+})
+
+test("a page that lists none replaces one whose file was not asked for yet", async () => {
+  const { head, scripts, taken } = browser()
+  await Promise.all([scripts.show([tag("copy")], true), scripts.show([])])
+  expect(taken()).toEqual([])
+  expect(head.children).toEqual([])
 })

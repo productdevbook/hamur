@@ -197,7 +197,10 @@ export interface NavigateState extends BaseFunctions {
   setError(next: ErrorPageProps | undefined): void
   dropErrorTitle(): void
   endHydration(id: number | object): void
-  runUpdate(context: Parameters<AdapterClientEntry["update"]>[0]): ReturnType<AdapterClientEntry["update"]>
+  runUpdate(
+    context: Parameters<AdapterClientEntry["update"]>[0],
+    leaving?: boolean,
+  ): ReturnType<AdapterClientEntry["update"]>
   transitionFor(
     to: ResolvedRoute,
     from: ResolvedRoute | null | undefined,

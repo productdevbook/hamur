@@ -43,6 +43,7 @@ const PAGES: Record<string, PageText> = {
   "ps-full": { title: "Full page", copy: true, links: true },
   "ps-other": { title: "Other page", copy: true, links: true },
   "ps-plain": { title: "Plain page", links: true },
+  "ps-spa": { title: "Browser page", meta: "{ ssr: false }", copy: true, links: true },
   "ps-static": { title: "Static page", meta: "{ scripts: false }", copy: true, theme: true },
   "ps-still": { title: "Still page", meta: '{ hydrate: "islands" }', copy: true },
   "ps-island": {
@@ -100,6 +101,34 @@ export default function Page() {
 `
 }
 
+/** A component that mounts on a click, and an island only the browser renders, each the only one of its page to name the script. */
+const REACT_FILES: Record<string, string> = {
+  "pages/ps-late.tsx": `import { useState } from "react";
+import CopyButton from "../components/CopyButton.tsx";
+
+export default function Page() {
+  const [open, setOpen] = useState(false);
+  return <main><h1>Late page</h1><button type="button" onClick={() => setOpen(!open)}>Toggle</button>{open && <CopyButton />}</main>;
+}
+`,
+  "islands/CopyIsland.tsx": `export { default } from "../components/CopyButton.tsx";\n`,
+  "pages/ps-only.tsx": `import { Island } from "@hamur/adapter-react";
+import CopyIsland from "../islands/CopyIsland.tsx";
+
+export const meta = { hydrate: "islands" };
+
+export default function Page() {
+  return <main><nav data-hamur-swap=""><a href="/ps-none">Swap</a></nav><h1>Only page</h1><Island component={CopyIsland} props={{}} on="only" /></main>;
+}
+`,
+  "pages/ps-none.tsx": `export const meta = { hydrate: "islands" };
+
+export default function Page() {
+  return <main><nav data-hamur-swap=""><a href="/ps-only">Swap</a></nav><h1>No script page</h1></main>;
+}
+`,
+}
+
 export type PageScriptLibrary = "html" | "react"
 
 /** Writes the pages into a copy of `tests/fixtures/islands-<library>`; `config` goes first in its config. */
@@ -130,6 +159,7 @@ export default function CopyButton() {
 }
 `,
     )
+  if (library === "react") for (const [path, text] of Object.entries(REACT_FILES)) await write(path, text)
   for (const [name, page] of Object.entries(PAGES))
     await write(`pages/${name}.${library === "html" ? "ts" : "tsx"}`, (library === "html" ? htmlPage : reactPage)(page))
   if (config)

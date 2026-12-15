@@ -6924,7 +6924,7 @@ describe("page scripts in the document", () => {
     const handler = createAppHandler({
       routes: [
         page("full"),
-        page("spa", undefined, { ssr: false }),
+        page("spa", { ssr: false }),
         page("island", undefined, { islands: true }),
         page("empty", undefined, { islands: true }),
         page("bare", { scripts: false }),

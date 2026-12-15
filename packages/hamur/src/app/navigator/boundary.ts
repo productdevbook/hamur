@@ -28,7 +28,10 @@ export interface BoundaryContext extends Pick<
   dropErrorTitle(): void
   setError(next: ErrorPageProps | undefined): void
   withoutFormState(payload: Payload): Payload
-  runUpdate(context: Parameters<AdapterClientEntry["update"]>[0]): ReturnType<AdapterClientEntry["update"]>
+  runUpdate(
+    context: Parameters<AdapterClientEntry["update"]>[0],
+    leaving?: boolean,
+  ): ReturnType<AdapterClientEntry["update"]>
   routeHooks(next: HookChain | undefined): void
   settleStyles(id: number, urls: string[]): void
   appError(error: unknown, source: AppErrorSource): void
@@ -100,19 +103,22 @@ export function createBoundary(context: BoundaryContext) {
     state.errorPageRendered = true
     let painted: ReturnType<AdapterClientEntry["update"]>
     try {
-      painted = runUpdate({
-        url,
-        route,
-        tree: boundaryTree(match, modules, layout, rootComponent, boundaries, failing, props, errorStore.clear),
-        payload: state.shownPayload,
-        head: app.head,
-        app,
-        navigator: context.navigator,
-        baseURL: contextBase,
-        href: contextHref,
-        root,
-        setRootHTML,
-      })
+      painted = runUpdate(
+        {
+          url,
+          route,
+          tree: boundaryTree(match, modules, layout, rootComponent, boundaries, failing, props, errorStore.clear),
+          payload: state.shownPayload,
+          head: app.head,
+          app,
+          navigator: context.navigator,
+          baseURL: contextBase,
+          href: contextHref,
+          root,
+          setRootHTML,
+        },
+        true,
+      )
       if (state.shownDuringUpdate) throw state.shownDuringUpdate
     } catch (paintError) {
       state.shownDuringUpdate = undefined

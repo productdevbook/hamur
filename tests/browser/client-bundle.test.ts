@@ -4,7 +4,16 @@ import { browserDescribe, browserTest, generateFixture, SERVER_TIMEOUT, type Pag
 browserDescribe("build.clientBundle inline", () => {
   let site: Awaited<ReturnType<typeof generateFixture>> | undefined
   beforeAll(async () => {
-    site = await generateFixture("client-bundle-html", "client-bundle")
+    site = await generateFixture("client-bundle-html", "client-bundle", async (root) => {
+      await Bun.write(
+        `${root}/app/mark.ts`,
+        `export default () => {\n  document.documentElement.dataset.mark = "on";\n  return () => delete document.documentElement.dataset.mark;\n};\n`,
+      )
+      await Bun.write(
+        `${root}/app/pages/marked.ts`,
+        `import { Link, useHead } from "@hamur/adapter-html";\nimport mark from "../mark.ts?script";\nexport default () => {\n  useHead({ script: [mark] });\n  return "<h1>Marked</h1>" + Link({ to: "/", children: "Home" });\n};\n`,
+      )
+    })
   }, SERVER_TIMEOUT)
   const target = { label: "client-bundle-html", origin: () => site!.origin, output: () => site?.output() ?? "" }
   const shows = (page: Page, heading: string) =>
@@ -49,4 +58,15 @@ browserDescribe("build.clientBundle inline", () => {
       expect(page.problems()).toEqual([])
     },
   )
+
+  browserTest("a page script runs from the one file, and its cleanup on the next page", target, async (page) => {
+    const mark = () => page.evaluate<string | null>("document.documentElement.dataset.mark ?? null")
+    await page.goto("index.html#/marked")
+    await shows(page, "Marked")
+    await page.waitFor(mark, (value) => value === "on", "the page script to start")
+    await page.click("Home")
+    await shows(page, "Home")
+    await page.waitFor(mark, (value) => value === null, "the cleanup")
+    expect(page.problems()).toEqual([])
+  })
 })

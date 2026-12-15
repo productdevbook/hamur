@@ -16,7 +16,7 @@ import {
   jsonForScript,
 } from "../shared/escape.ts"
 import { checkStandalone, functionSource } from "../shared/prehydrate.ts"
-import { PAGE_SCRIPT } from "../shared/page-script.ts"
+import { HEAD_MARK, PAGE_SCRIPT } from "../shared/page-script.ts"
 import type { PageScriptTag } from "./page-scripts.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
@@ -72,7 +72,7 @@ export interface HeadInput {
   hydrationSafe?: string[]
 }
 
-export const HEAD_MARK = "data-hamur-head"
+export { HEAD_MARK }
 const HEAD_ATTRS_MARK = "data-hamur-head-attrs"
 
 export interface HeadTag {
@@ -806,11 +806,11 @@ interface AppliedState {
 }
 
 const rescans = new WeakMap<Head, () => void>()
-const pageScriptLists = new WeakMap<Head, () => () => PageScriptTag[]>()
+const pageScriptLists = new WeakMap<Head, (applied: () => void) => () => PageScriptTag[]>()
 
-/** Leaves the page scripts of `head` to the caller: `apply()` adds no tag for them, and the function returned lists them in head order. */
-export function takePageScripts(head: Head): () => PageScriptTag[] {
-  return pageScriptLists.get(head)!()
+/** The page scripts `head` names now, in head order. `apply()` adds no tag for them and calls `applied` each time it finds one named. */
+export function takePageScripts(head: Head, applied: () => void): () => PageScriptTag[] {
+  return pageScriptLists.get(head)!(applied)
 }
 
 export function createHead({
@@ -836,12 +836,12 @@ export function createHead({
   const adopted = { html: false, body: false }
   const safeValues: Record<"html" | "body", Map<string, string>> = { html: new Map(), body: new Map() }
   let last: AppliedState | undefined
-  let scriptsTaken = false
-  const scriptsAdded = new Set<string>()
+  let scriptsApplied: (() => void) | undefined
 
   function listPageScripts(): PageScriptTag[] {
     const all = clientInputs()
-    if (!all.some((input) => input.script?.some((script) => script[PAGE_SCRIPT] === ""))) return []
+    const named = (script: Readonly<Record<string, unknown>>) => script[PAGE_SCRIPT] === ""
+    if (!all.some((input) => input.script?.some(named))) return []
     const { before, after, bodyOpen, bodyClose } = orderForDocument(resolved(all).filter(isPageScript))
     return [...before, ...after, ...bodyOpen, ...bodyClose].map(({ attrs }) => ({
       src: String(attrs.src),
@@ -1000,8 +1000,8 @@ export function createHead({
         ] as const) {
           if (!root) continue
           for (const el of Array.from(root.querySelectorAll(`[${HEAD_MARK}]`))) {
-            if (el.getAttribute(PAGE_SCRIPT) === "") scriptsAdded.add(el.getAttribute("src") ?? "")
-            else if (el.getAttribute(HEAD_MARK) === "s") {
+            if (el.getAttribute(PAGE_SCRIPT) === "") continue
+            if (el.getAttribute(HEAD_MARK) === "s") {
               const slot = elementSlot(el)
               if (slot !== undefined) state.serverHeld.push([slot, el])
             } else state[where].push({ signature: elementSignature(el), el })
@@ -1022,10 +1022,9 @@ export function createHead({
         }
       }
       let serverHeld = state.serverHeld.filter(([, el]) => connected(el))
+      const tags = resolved(all)
       const { before, after, bodyOpen, bodyClose } = orderForDocument(
-        resolved(all).filter(
-          (t) => !t.prehydrate && !(isPageScript(t) && (scriptsTaken || scriptsAdded.has(String(t.attrs.src)))),
-        ),
+        tags.filter((t) => !t.prehydrate && !isPageScript(t)),
       )
       if (serverHeld.length) {
         const taken = new Set([...before, ...after, ...bodyOpen, ...bodyClose].map(tagSlot))
@@ -1059,7 +1058,6 @@ export function createHead({
             el.setAttribute(name, trustedAttribute(tag.tag, name, value === true ? "" : String(value)))
           }
           el.setAttribute(HEAD_MARK, "")
-          if (isPageScript(tag)) scriptsAdded.add(String(tag.attrs.src))
           const nonceValue = nonceOf(tag)
           if (nonceValue) el.nonce = nonceValue
           const text = tagText(tag)
@@ -1077,22 +1075,21 @@ export function createHead({
       for (let i = created.bodyOpen.length - 1; i >= 0; i--) body!.prepend(created.bodyOpen[i]!.el)
       for (const stale of [...existing.head.values(), ...existing.body.values()]) for (const el of stale) el.remove()
       const kept = (list: Applied[]) => list.filter(({ el }) => reused.has(el))
-      // A page script's module runs once per document, so its tag stays when its entry goes.
-      const own = (list: Applied[]) => list.filter(({ el }) => el.getAttribute(PAGE_SCRIPT) !== "")
       last = {
-        head: [...kept(known.head), ...own(created.head)],
-        body: [...own(created.bodyOpen), ...kept(known.body), ...own(created.bodyClose)],
+        head: [...kept(known.head), ...created.head],
+        body: [...created.bodyOpen, ...kept(known.body), ...created.bodyClose],
         serverHeld,
       }
 
       const safe = new Set(all.flatMap((entry) => entry.hydrationSafe ?? []).map((name) => name.toLowerCase()))
       syncAttrs("html", document.documentElement, resolveAttrs(all, "htmlAttrs"), safe)
       syncAttrs("body", document.body, resolveAttrs(all, "bodyAttrs"), safe)
+      if (scriptsApplied && tags.some(isPageScript)) scriptsApplied()
     },
   }
   rescans.set(head, () => (last = undefined))
-  pageScriptLists.set(head, () => {
-    scriptsTaken = true
+  pageScriptLists.set(head, (applied) => {
+    scriptsApplied = applied
     return listPageScripts
   })
   return head

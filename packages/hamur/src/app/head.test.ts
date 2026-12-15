@@ -2047,7 +2047,7 @@ describe("page scripts", () => {
 
   test("a tag whose data-hamur-script has a value, as a tag of @hamur/scripts, is not a page script", () => {
     const head = createHead({ document: fakeDocument() })
-    const listed = takePageScripts(head)
+    const listed = takePageScripts(head, () => {})
     head.push({ script: [{ src: "/stats.js", "data-hamur-script": "stats" }] })
     const tag = '<script src="/stats.js" data-hamur-script="stats" data-hamur-head></script>'
     expect(preloadPageScripts(head.render()).head).toEqual([tag])
@@ -2062,7 +2062,7 @@ describe("page scripts", () => {
     link.setAttribute("data-hamur-head", "")
     doc.head.append(link)
     const head = createHead({ document: doc })
-    const listed = takePageScripts(head)
+    const listed = takePageScripts(head, () => {})
     expect(listed()).toEqual([])
     const entry = head.push({ script: [{ ...copy, tagPriority: "low" }] })
     head.push({ script: [toggle, copy, { src: "/own.js" }] })
@@ -2078,20 +2078,36 @@ describe("page scripts", () => {
     expect(listed().map(({ src }) => src)).toEqual(["/_hamur/toggle.js", "/_hamur/copy.js"])
   })
 
-  test("without it, as in an island's app, apply adds the tag once and keeps it when its entry goes", () => {
+  test("apply calls back each time a page script is named, and not when none is; a server entry does not count", () => {
     const doc = fakeDocument()
-    const served = fakeElement("script")
-    for (const [name, value] of Object.entries(copy)) served.setAttribute(name, value)
-    served.setAttribute("data-hamur-head", "")
-    doc.head.append(served)
     const head = createHead({ document: doc })
-    const entry = head.push({ script: [copy, toggle] })
+    const seen: string[][] = []
+    const listed = takePageScripts(head, () => void seen.push(listed().map(({ src }) => src)))
+    head.push({ script: [toggle] }, { server: true })
+    head.push({ title: "Page" })
+    head.apply()
+    expect(seen).toEqual([])
+    const entry = head.push({ script: [copy] })
     head.apply()
     head.apply()
-    expect(scripts(doc.head)).toEqual(["/_hamur/copy.js", "/_hamur/toggle.js"])
+    expect(seen).toEqual([["/_hamur/copy.js"], ["/_hamur/copy.js"]])
     entry.dispose()
     head.apply()
-    expect(scripts(doc.head)).toEqual(["/_hamur/copy.js", "/_hamur/toggle.js"])
+    expect(seen).toHaveLength(2)
+    expect(scripts(doc.head)).toEqual([])
+  })
+
+  test("apply keeps the tag and the modulepreload the server wrote when no entry names them", () => {
+    const doc = fakeDocument()
+    const served = ["script", "link"].map((name) => {
+      const el = fakeElement(name)
+      el.setAttribute("data-hamur-script", "")
+      el.setAttribute("data-hamur-head", "")
+      doc.head.append(el)
+      return el
+    })
+    createHead({ document: doc }).apply()
+    expect(doc.head.children).toEqual(served)
   })
 })
 

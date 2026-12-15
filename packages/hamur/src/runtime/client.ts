@@ -83,6 +83,7 @@ import { appGlobal, modulesId, payloadId, scopedApp, startLocation } from "../sh
 import { fetchDependency } from "../app/fetch-dependency.ts"
 import { setFunctionPage } from "../app/function-page.ts"
 import { startRewrite, type ClientPaths } from "../app/client-paths.ts"
+import { pageScriptHost } from "../app/page-script-host.ts"
 import type { PageScripts } from "../app/page-scripts.ts"
 import { runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
 import {
@@ -678,7 +679,13 @@ async function startApp(
     site: siteFromPayload((payload.config as { site?: unknown } | undefined)?.site),
     baseURL,
   })
-  const listedScripts = takePageScripts(created)
+  /** The path and query of the page whose page scripts run, `undefined` on an error page, `null` before the first page. */
+  let scriptsOf: string | undefined | null = null
+  /** The tree on screen is no longer the page's, and `pageShown` was not called for the next one. */
+  let scriptsHeld = false
+  /** One promise for every request, so each runs after the ones before it. */
+  let pageScripts: Promise<PageScripts> | undefined
+  const listedScripts = takePageScripts(created, () => nameScripts())
   const heldHead = hydrating ? holdApply(created) : undefined
   const headManager = heldHead?.head ?? created
   if (head) headManager.push(head, { layer: "config" })
@@ -807,21 +814,39 @@ async function startApp(
     discovery,
     start: shownURL,
     pageShown: (page?: string) => pageShown(page),
+    pageLeaving: (leaving: boolean) => {
+      scriptsHeld = leaving
+      nameScripts()
+    },
     ...(resumed ? { resumed, loadErrorPage } : {}),
   }
-  /** The path and query of the page whose page scripts run, `undefined` on an error page, `null` before the first page. */
-  let scriptsOf: string | undefined | null = null
-  let pageScripts: PageScripts | undefined
+  const withPageScripts = (run: (scripts: PageScripts) => Promise<void>): void => {
+    pageScripts ??= featureOf(features, "pageScripts", FEATURE_CHUNKS.pageScripts).then(
+      (feature) => feature.pageScriptsOf(document, pageScriptHost),
+      (error) => {
+        pageScripts = undefined
+        throw error
+      },
+    )
+    void pageScripts.then(run).catch(logError)
+  }
+  /** Starts the page scripts a component named after its page was shown. */
+  function nameScripts(): void {
+    if (scriptsHeld || scriptsOf === null) return
+    const listed = listedScripts()
+    if (listed.length) withPageScripts((scripts) => scripts.name(listed))
+  }
   const pageShown = (page?: string, first = false): void => {
-    if (first ? scriptsOf !== null : page !== undefined && page === scriptsOf) return
+    if (first && scriptsOf !== null) return
+    scriptsHeld = false
+    if (!first && page !== undefined && page === scriptsOf) return nameScripts()
     scriptsOf = page
     // A resumed page's scripts started by themselves; the first navigation takes them over.
     if (first && resumed) return
     const listed = listedScripts()
-    if (!listed.length && !document.querySelector(PAGE_SCRIPT_SELECTOR)) return
-    void featureOf(features, "pageScripts", FEATURE_CHUNKS.pageScripts)
-      .then((feature) => (pageScripts ??= feature.createPageScripts(document)).show(listed, first))
-      .catch(logError)
+    // Once asked for, every page goes to the module, so a page that lists none replaces the one whose request waits for it.
+    if (!pageScripts && !listed.length && !document.querySelector(PAGE_SCRIPT_SELECTOR)) return
+    withPageScripts((scripts) => scripts.show(listed, first))
   }
   /** The kept units, made before the first paint when the config or the first page turns keep-alive on. */
   const keepAliveFor = async (meta: ResolvedRoute["meta"]): Promise<void> => {

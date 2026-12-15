@@ -317,7 +317,10 @@ export interface NavigatorHost extends BaseFunctions {
     from: ResolvedRoute | null | undefined,
     options: GoOptions,
   ): { types: string[] } | undefined
-  runUpdate(context: Parameters<AdapterClientEntry["update"]>[0]): ReturnType<AdapterClientEntry["update"]>
+  runUpdate(
+    context: Parameters<AdapterClientEntry["update"]>[0],
+    leaving?: boolean,
+  ): ReturnType<AdapterClientEntry["update"]>
   showErrorPage(raw: unknown, url: URL): boolean
   routeHooks(next: HookChain | undefined): void
   navigationError(raw: unknown, source: AppErrorSource, to: ResolvedRoute | undefined): void

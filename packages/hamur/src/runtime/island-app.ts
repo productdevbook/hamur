@@ -4,7 +4,8 @@ import { mergeDecisions } from "../app/authz.ts"
 import { callAppError, reportClientError } from "../app/client-error.ts"
 import { toPageError } from "../app/error.ts"
 import { setFetchBaseURL } from "../app/fetch.ts"
-import { createHead, type HeadDocument } from "../app/head.ts"
+import { createHead, takePageScripts, type Head, type HeadDocument } from "../app/head.ts"
+import { pageScriptHost } from "../app/page-script-host.ts"
 import { dependsOnOf, pluginNameOf, pluginsRan, runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
 import { setRouteBase } from "../app/route-paths.ts"
 import { createState } from "../app/state.ts"
@@ -37,13 +38,15 @@ export function islandContext(
   const payload = (text ? parse(text) : {}) as IslandPayload
   const { authz, ...modulePayload } = payload.modules ?? {}
   if (authz) mergeDecisions(authz, sent)
+  const head = createHead({ ...(document ? { document } : {}), baseURL })
+  if (document) startPageScriptsOf(head)
   const app = createAppContext({
     state: createState(payload.state),
     config: {
       ...(payload.config ?? { public: {} }),
       runtimeApp: normalizeRuntimeApp({ baseURL, ...(buildAssetsDir ? { buildAssetsDir } : {}) }),
     },
-    head: createHead({ ...(document ? { document } : {}), baseURL }),
+    head,
     modulePayload,
   })
   if (linkPlugins.length) {
@@ -51,6 +54,22 @@ export function islandContext(
     noteLinksWith(noteUnresolvedLink)
   }
   return { app, route: islandRoute(payload), baseURL: `${baseURL.replace(/\/+$/, "")}/` }
+}
+
+/** Starts the page scripts the islands name; a swap starts those of the islands it kept again. */
+function startPageScriptsOf(head: Head): void {
+  let following = false
+  const listed = takePageScripts(head, () => {
+    void import("../app/page-scripts.ts")
+      .then(({ pageScriptsOf }) => {
+        const scripts = pageScriptsOf(globalThis.document, pageScriptHost)
+        if (!following) scripts.follow(listed)
+        following = true
+        // Read now: the islands that named them may have left the page while the module loaded.
+        return scripts.name(listed())
+      })
+      .catch((error: unknown) => logClient("error", error))
+  })
 }
 
 const linkWatch = new WeakMap<object, (to: unknown) => void>()
