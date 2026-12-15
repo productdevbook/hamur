@@ -3,6 +3,7 @@ import { realpathSync } from "node:fs"
 import { chmod, cp, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { networkInterfaces, tmpdir } from "node:os"
 import { join, relative, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { archiveOutput, tarFiles } from "../packages/hamur/src/cli/archive.ts"
 import { failureText } from "../packages/hamur/src/cli/output.ts"
 import { createDevCertificate } from "../packages/hamur/src/dev/cert.ts"
@@ -12,6 +13,8 @@ import { linkTooling } from "./utils/starter.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
+import { fakeBin, withPath } from "./utils/fake-bin.ts"
+import { posix } from "./utils/paths.ts"
 
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let fixture: Fixture
@@ -89,41 +92,45 @@ test("hamur build --cpu-prof leaves a .cpuprofile in .hamur/profiles/ and prints
   for (const name of added) expect(mdOut + mdErr).toContain("[hamur] Profile written: .hamur/profiles/" + name)
 }, 120_000)
 
-test("hamur dev --cpu-prof also profiles the runner, which runs the server build", async () => {
-  const profiles = join(fixture.root, ".hamur/profiles")
-  await rm(profiles, { recursive: true, force: true })
-  const proc = Bun.spawn(
-    [process.execPath, bin, "dev", fixture.root, "--port", "0", "--host", "127.0.0.1", "--cpu-prof"],
-    { cwd: fixture.root, env: cliEnv({ NO_COLOR: "1" }), stdin: "ignore", stdout: "pipe", stderr: "pipe" },
-  )
-  let output = ""
-  const decoder = new TextDecoder()
-  const drained = [proc.stdout, proc.stderr].map(async (stream) => {
-    for await (const chunk of stream) output += decoder.decode(chunk, { stream: true })
-  })
-  const end = Date.now() + 60_000
-  while (!output.includes("Local:")) {
-    if (Date.now() > end || proc.exitCode !== null) {
-      proc.kill("SIGKILL")
-      throw new Error(`the dev server did not start\n${output}`)
-    }
-    await Bun.sleep(100)
-  }
-  proc.kill("SIGTERM")
-  expect(await proc.exited, output).toBe(0)
-  await Promise.all(drained)
-  const written = (await readdir(profiles)).filter((name) => name.endsWith(".cpuprofile"))
-  for (const name of written) expect(output).toContain("[hamur] Profile written: .hamur/profiles/" + name)
-  const urls = await Promise.all(
-    written.map(async (name) => {
-      const profile = JSON.parse(await Bun.file(join(profiles, name)).text()) as {
-        nodes: { callFrame: { url: string } }[]
+test.skipIf(process.platform === "win32")(
+  "hamur dev --cpu-prof also profiles the runner, which runs the server build (skipped on Windows: a SIGTERM ends the process at once)",
+  async () => {
+    const profiles = join(fixture.root, ".hamur/profiles")
+    await rm(profiles, { recursive: true, force: true })
+    const proc = Bun.spawn(
+      [process.execPath, bin, "dev", fixture.root, "--port", "0", "--host", "127.0.0.1", "--cpu-prof"],
+      { cwd: fixture.root, env: cliEnv({ NO_COLOR: "1" }), stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+    )
+    let output = ""
+    const decoder = new TextDecoder()
+    const drained = [proc.stdout, proc.stderr].map(async (stream) => {
+      for await (const chunk of stream) output += decoder.decode(chunk, { stream: true })
+    })
+    const end = Date.now() + 60_000
+    while (!output.includes("Local:")) {
+      if (Date.now() > end || proc.exitCode !== null) {
+        proc.kill("SIGKILL")
+        throw new Error(`the dev server did not start\n${output}`)
       }
-      return profile.nodes.map((node) => node.callFrame.url)
-    }),
-  )
-  expect(urls.some((list) => list.some((url) => url.endsWith("/src/dev/runner.ts")))).toBe(true)
-}, 120_000)
+      await Bun.sleep(100)
+    }
+    proc.kill("SIGTERM")
+    expect(await proc.exited, output).toBe(0)
+    await Promise.all(drained)
+    const written = (await readdir(profiles)).filter((name) => name.endsWith(".cpuprofile"))
+    for (const name of written) expect(output).toContain("[hamur] Profile written: .hamur/profiles/" + name)
+    const urls = await Promise.all(
+      written.map(async (name) => {
+        const profile = JSON.parse(await Bun.file(join(profiles, name)).text()) as {
+          nodes: { callFrame: { url: string } }[]
+        }
+        return profile.nodes.map((node) => node.callFrame.url)
+      }),
+    )
+    expect(urls.some((list) => list.some((url) => url.endsWith("/src/dev/runner.ts")))).toBe(true)
+  },
+  120_000,
+)
 
 test("hamur preview serves the built output and /_hamur assets", async () => {
   const proc = Bun.spawn([process.execPath, bin, "preview", fixture.root, "--port", "0", "--host", "127.0.0.1"], {
@@ -257,9 +264,11 @@ describe("hamur preview --open and HTTPS", () => {
     const bins = await mkdtemp(join(tmpdir(), "hamur-preview-browser-"))
     try {
       const record = join(bins, "record.txt")
-      const script = join(bins, "browser.sh")
-      await writeFile(script, '#!/bin/sh\necho "$1" >> ' + JSON.stringify(record) + "\n")
-      await chmod(script, 0o755)
+      const script = await fakeBin(
+        bins,
+        "browser",
+        `import { appendFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(record)}, process.argv[2] + "\\n");\n`,
+      )
       for (const [flag, path] of [
         ["--open", "/"],
         ["--open=/docs", "/docs"],
@@ -386,7 +395,7 @@ test("hamur build --archive writes <outputDir>.tar.gz with the files under .outp
     const listed = [...(await new Bun.Archive(archive).files()).keys()].sort()
     const onDisk = (await readdir(out, { recursive: true, withFileTypes: true }))
       .filter((entry) => entry.isFile())
-      .map((entry) => join(entry.parentPath, entry.name).slice(out.length + 1))
+      .map((entry) => posix(relative(out, join(entry.parentPath, entry.name))))
       .sort()
     expect(listed).toEqual(onDisk)
   } finally {
@@ -440,7 +449,8 @@ describe("hamur preview --from", () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  const env = (tmp: string) => ({ ...process.env, TMPDIR: tmp, NO_COLOR: "1" }) as Record<string, string>
+  const env = (tmp: string) =>
+    ({ ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp, NO_COLOR: "1" }) as Record<string, string>
 
   async function archiveOf(name: string, files: { path: string; mode: number; bytes: Uint8Array }[]): Promise<string> {
     const file = join(scratch, name)
@@ -448,7 +458,7 @@ describe("hamur preview --from", () => {
     return file
   }
 
-  test("answers 200 on / and removes its temporary folder after SIGTERM", async () => {
+  async function fromArchive(stopped: (tmp: string) => Promise<void>): Promise<void> {
     const tmp = await mkdtemp(join(scratch, "tmp-"))
     const text = (value: string) => new TextEncoder().encode(value)
     const file = await archiveOf("good.tar.gz", [
@@ -472,11 +482,18 @@ describe("hamur preview --from", () => {
       expect(await response.text()).toContain("from archive")
       expect((await readdir(tmp)).filter((name) => name.startsWith("hamur-preview-"))).toHaveLength(1)
       await stopProcess(proc)
-      expect(await readdir(tmp)).toEqual([])
+      await stopped(tmp)
     } finally {
       await stopProcess(proc)
     }
-  })
+  }
+
+  test("answers 200 on / from one temporary folder", () => fromArchive(async () => {}))
+
+  test.skipIf(process.platform === "win32")(
+    "removes its temporary folder after SIGTERM (skipped on Windows: a SIGTERM ends the process at once)",
+    () => fromArchive(async (tmp) => expect(await readdir(tmp)).toEqual([])),
+  )
 
   test("an unsafe path fails with the archive's name and writes nothing", async () => {
     const tmp = await mkdtemp(join(scratch, "tmp-"))
@@ -518,6 +535,12 @@ describe("hamur preview --from", () => {
 
 const apps: FakeApp[] = []
 afterAll(() => Promise.all(apps.map((app) => app.cleanup())))
+
+/** A package manager that records its working directory and arguments in `FAKE_LOG`. */
+const FAKE_INSTALL = `import { appendFileSync, realpathSync } from "node:fs";
+appendFileSync(process.env.FAKE_LOG, realpathSync(process.cwd()) + " " + process.argv.slice(2).join(" ") + "\\n");
+process.exitCode = Number(process.env.FAKE_EXIT ?? 0);
+`
 
 function cleanEnv(): Record<string, string> {
   const { NODE_ENV: _node, SITE: _site, ...env } = process.env
@@ -1278,10 +1301,14 @@ describe("hamur deploy", () => {
     fakes = await mkdtemp(join(tmpdir(), "hamur-fake-cli-"))
     empty = await mkdtemp(join(tmpdir(), "hamur-no-cli-"))
     for (const name of ["wrangler", "vercel", "netlify", "swa"]) {
-      await writeFile(
-        join(fakes, name),
-        `#!/bin/sh\necho "fake-${name} $*"\necho "cwd $(pwd -P)"\nexit "\${FAKE_EXIT:-0}"\n`,
-        { mode: 0o755 },
+      await fakeBin(
+        fakes,
+        name,
+        `import { realpathSync } from "node:fs";
+console.log("fake-${name} " + process.argv.slice(2).join(" "));
+console.log("cwd " + realpathSync(process.cwd()));
+process.exitCode = Number(process.env.FAKE_EXIT ?? 0);
+`,
       )
     }
   })
@@ -1294,7 +1321,7 @@ describe("hamur deploy", () => {
     const proc = Bun.spawn([process.execPath, bin, "deploy", app, ...args], {
       stdout: "pipe",
       stderr: "pipe",
-      env: { ...process.env, ...env, PATH: path, NO_COLOR: "1" },
+      env: withPath({ ...process.env, ...env, NO_COLOR: "1" }, path),
     })
     const [stdout, stderr, code] = await Promise.all([
       new Response(proc.stdout).text(),
@@ -1381,7 +1408,7 @@ describe("hamur deploy", () => {
     const result = await Bun.spawn([process.execPath, bin, "deploy", fixture.root, "--preset", "bun"], {
       stdout: "pipe",
       stderr: "pipe",
-      env: { ...process.env, PATH: fakes, NO_COLOR: "1" },
+      env: withPath({ ...process.env, NO_COLOR: "1" }, fakes),
     })
     const [stdout, stderr, code] = await Promise.all([
       new Response(result.stdout).text(),
@@ -1501,7 +1528,7 @@ test("hamur inspect prints a page's text after the transform chain of a build: t
   try {
     await cp(join(import.meta.dir, "fixtures/keys-vue"), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     const client = await hamur(["inspect", "app/pages/index.vue", root], { cwd: root, timeout: 120_000 })
@@ -1587,9 +1614,7 @@ describe("hamur upgrade", () => {
     })
     registry = "http://127.0.0.1:" + server.port
     fakes = await mkdtemp(join(tmpdir(), "hamur-fake-pm-"))
-    await writeFile(join(fakes, "bun"), '#!/bin/sh\necho "$(pwd -P) $*" >> "$FAKE_LOG"\nexit "${FAKE_EXIT:-0}"\n', {
-      mode: 0o755,
-    })
+    await fakeBin(fakes, "bun", FAKE_INSTALL)
   })
 
   afterAll(async () => {
@@ -1618,9 +1643,8 @@ describe("hamur upgrade", () => {
       root,
       log,
       env: (extra = {}) => ({
-        ...cleanEnv(),
+        ...withPath(cleanEnv(), fakes, process.env.PATH ?? ""),
         npm_config_registry: registry,
-        PATH: fakes + ":" + process.env.PATH,
         FAKE_LOG: log,
         ...extra,
       }),
@@ -1712,10 +1736,11 @@ describe("hamur upgrade", () => {
       join(root, "AGENTS.md"),
       "# app\n\nmine\n\n<!-- hamur:begin -->\nold rules\n<!-- hamur:end -->\n\nmore of mine\n",
     )
-    await mkdir(join(root, "node_modules/.bin"), { recursive: true })
-    await writeFile(join(root, "node_modules/.bin/hamur"), `#!/bin/sh\nexec "${process.execPath}" "${bin}" "$@"\n`, {
-      mode: 0o755,
-    })
+    await fakeBin(
+      join(root, "node_modules/.bin"),
+      "hamur",
+      `await import(${JSON.stringify(pathToFileURL(bin).href)});\n`,
+    )
     const dry = await hamur(["upgrade", root, "--dry-run"], { env: env() })
     expect(dry.code, dry.stderr).toBe(0)
     expect(dry.stdout).toContain("would change AGENTS.md\n")
@@ -2218,11 +2243,15 @@ describe("hamur module add and hamur module search", () => {
 
   beforeAll(async () => {
     fakes = await mkdtemp(join(tmpdir(), "hamur-fake-pm-"))
-    const script =
-      '#!/bin/sh\necho "$(pwd -P) $*" >> "$FAKE_LOG"\nawk \'{ print } /"dependencies": [{]/ { print "    \\"@hamur/i18n\\": \\"^' +
-      core +
-      '\\"," }\' package.json > package.json.tmp && mv package.json.tmp package.json\nexit "${FAKE_EXIT:-0}"\n'
-    await writeFile(join(fakes, "bun"), script, { mode: 0o755 })
+    await fakeBin(
+      fakes,
+      "bun",
+      FAKE_INSTALL +
+        `const { readFileSync, writeFileSync } = await import("node:fs");
+const manifest = readFileSync("package.json", "utf8");
+writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) => line + '    "@hamur/i18n": "^${core}",\\n'));
+`,
+    )
     registry = Bun.serve({
       port: 0,
       hostname: "127.0.0.1",
@@ -2257,8 +2286,7 @@ describe("hamur module add and hamur module search", () => {
     if (config !== undefined) await writeFile(join(dir, "hamur.config.ts"), config)
     const log = join(fakes, "install-" + ++logs + ".log")
     const env = (extra: Record<string, string> = {}) => ({
-      ...cleanEnv(),
-      PATH: fakes + ":" + process.env.PATH,
+      ...withPath(cleanEnv(), fakes, process.env.PATH ?? ""),
       FAKE_LOG: log,
       npm_config_registry: "http://127.0.0.1:" + registry!.port,
       ...extra,
@@ -2766,7 +2794,7 @@ export default { meta: { name: "talk" }, setup() { useLogger("talk").info("set u
     const result = await hamur(["build", "/nonexistent-hamur-root"], { env: person() })
     expect([result.code, result.stderr]).toEqual([
       1,
-      failureText("HAMUR_E0016", "Root directory not found: /nonexistent-hamur-root") + "\n",
+      failureText("HAMUR_E0016", "Root directory not found: " + resolve("/nonexistent-hamur-root")) + "\n",
     ])
     expect(result.stdout).toBe("")
   })
@@ -2783,7 +2811,9 @@ export default { meta: { name: "talk" }, setup() { useLogger("talk").info("set u
     })
     expect(await proc.exited).toBe(2)
     await Bun.sleep(100)
-    expect(text).toContain("\x1b[31merror:\x1b[39m HAMUR_E0233")
+    // The Windows console redraws what it is sent, in its own sequences.
+    if (process.platform === "win32") expect(text).toMatch(/\x1b\[31m(?:\x1b\[H)?error:\x1b\[m/)
+    else expect(text).toContain("\x1b[31merror:\x1b[39m HAMUR_E0233")
   })
 
   /** `person()` without its `AI_AGENT=0`, so the variables of `extra` decide who reads. */
@@ -2932,29 +2962,46 @@ describe("commands that run until stopped, and output a child writes", () => {
     }
   }, 60_000)
 
-  test("an agent reads preview's URL while it serves, and the server's own stdout goes to stderr", async () => {
+  async function printingApp(): Promise<string> {
     const root = await previewApp("bun")
     await writeFile(
       join(root, ".output/server/index.mjs"),
       `console.log("printed by the server");\nBun.serve({ port: Number(process.env.PORT), hostname: process.env.HOST, fetch: () => new Response("bun") });\n`,
     )
+    return root
+  }
+
+  test("an agent reads preview's URL while it serves, and the server's own stdout goes to stderr", async () => {
+    const root = await printingApp()
     try {
       const agent = await stopWhen(["preview", root], reader({ AI_AGENT: "codex" }), /➜ Local: /)
       expect(agent.seen).toBe(true)
       expect(agent.stdout).not.toContain("printed by the server")
       expect(agent.stderr).toContain("printed by the server")
-      const jsonl = await stopWhen(["preview", root, "--format", "jsonl"], reader(), /➜ Local: /)
-      expect(jsonl.seen).toBe(true)
-      const records = jsonl.stdout
-        .trimEnd()
-        .split("\n")
-        .map((line) => JSON.parse(line) as { type: string })
-      expect([records[0]!.type, records.at(-1)!.type]).toEqual(["start", "end"])
-      expect(jsonl.stderr).toContain("printed by the server")
     } finally {
       await rm(root, { recursive: true, force: true })
     }
   }, 60_000)
+
+  test.skipIf(process.platform === "win32")(
+    "preview --format jsonl ends with an end record, and the server's own stdout goes to stderr (skipped on Windows: a SIGTERM ends the process at once)",
+    async () => {
+      const root = await printingApp()
+      try {
+        const jsonl = await stopWhen(["preview", root, "--format", "jsonl"], reader(), /➜ Local: /)
+        expect(jsonl.seen).toBe(true)
+        const records = jsonl.stdout
+          .trimEnd()
+          .split("\n")
+          .map((line) => JSON.parse(line) as { type: string })
+        expect([records[0]!.type, records.at(-1)!.type]).toEqual(["start", "end"])
+        expect(jsonl.stderr).toContain("printed by the server")
+      } finally {
+        await rm(root, { recursive: true, force: true })
+      }
+    },
+    60_000,
+  )
 
   test("build --cpu-prof --format json is the document of the profiled build, failure included", async () => {
     const app = await fakeApp({ "app/pages/bad.ts": `import x from "./nothere";\nexport default () => x;\n` })
@@ -2990,7 +3037,7 @@ describe("build diagnostics for every reader", () => {
   const loadFile = { "app/pages/index.load.ts": `export const laod = 1;\nexport const load = () => ({});\n` }
   const moduleSink = {
     "modules/sink.ts": `import { defineModule, setLogSink } from "hamur/kit";
-export default defineModule({ meta: { name: "sink" }, setup() { setLogSink(new URL("./writer.ts", import.meta.url).pathname); } });`,
+export default defineModule({ meta: { name: "sink" }, setup() { setLogSink(import.meta.dir + "/writer.ts"); } });`,
     "modules/writer.ts": `import { defineLogSink } from "hamur/server";
 export default defineLogSink(() => ({ write(record) { console.error("module sink: " + record.msg); } }));`,
   }
