@@ -559,7 +559,6 @@ export const DIAGNOSTICS = {
       "useSearchCollection({name}) searches only in the browser; on the server call searchCollection from @hamur/content/server",
     cause:
       "`search()` or `init()` of `useSearchCollection` is called while the server renders. The server bundle of a page holds no search index.",
-    fix:
-      "Call them in the browser, from an event or after mount, or search in a handler with `searchCollection` from `@hamur/content/server`.",
+    fix: "Call them in the browser, from an event or after mount, or search in a handler with `searchCollection` from `@hamur/content/server`.",
   },
 } as const satisfies Record<string, DiagnosticRow>
