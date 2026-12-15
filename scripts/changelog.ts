@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { basename, join, resolve } from "node:path"
 import { packageDirs, readPackageJson } from "./lib/source.ts"
 
 /** The server packages (`v*` tags) and the UI libraries (`ui-v*` tags, `packages/ui-*`) are released and noted apart. */
@@ -142,7 +142,7 @@ export function publishedPackages(root: string, line: Line = "server"): Record<s
       : packageDirs(root)
   for (const dir of dirs) {
     const pkg = readPackageJson(dir)
-    if (typeof pkg?.name === "string" && pkg.private !== true) packages[dir.slice(dir.lastIndexOf("/") + 1)] = pkg.name
+    if (typeof pkg?.name === "string" && pkg.private !== true) packages[basename(dir)] = pkg.name
   }
   return packages
 }

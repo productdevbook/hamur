@@ -12,14 +12,15 @@ import {
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { basename, dirname, join, relative, resolve } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import { tokenize, type Token } from "../packages/hamur/src/scan/tokens.ts"
 import { commitsBetween, changelog, prependSection, previousTag, releasedAt, type Commit } from "./changelog.ts"
 import { compatibleRange, isFrameworkPackage } from "../packages/hamur/src/shared/packages.ts"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 import { registryURL, type Registry } from "../packages/hamur/src/cli/upgrade.ts"
 import { SOURCE_CONDITION } from "../packages/hamur/src/build/source-condition.ts"
-import { packageDirs, readPackageJson } from "./lib/source.ts"
+import { slashPath } from "../packages/hamur/src/shared/slash-path.ts"
+import { packageDirs, readPackageJson, relativePath } from "./lib/source.ts"
 import { readRows } from "./check-diagnostics.ts"
 
 export interface ReleaseOptions {
@@ -113,7 +114,7 @@ const REPOSITORY_URL = "git+https://github.com/productdevbook/hamur.git"
 const repositoryOf = (root: string, dir: string) => ({
   type: "git",
   url: REPOSITORY_URL,
-  directory: relative(root, dir).split("\\").join("/"),
+  directory: relativePath(root, dir),
 })
 
 /** A package without `exports` ships folders of files (`@hamur/starters`): the app manifests at `<name>/<library>/package.json`. */
@@ -407,15 +408,16 @@ function plugin(pkgDir: string): Bun.BunPlugin {
       build.onResolve({ filter: /\.(?:vue|svelte)$|\.svelte\.ts$/ }, ({ path, importer }) => {
         if (!path.startsWith(".")) return undefined
         return {
-          path: `${ROOT_TOKEN}/src/${relative(join(pkgDir, "src"), resolve(dirname(importer), path))}`,
+          path: `${ROOT_TOKEN}/src/${relativePath(join(pkgDir, "src"), resolve(dirname(importer), path))}`,
           external: true,
         }
       })
       build.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async ({ path }) => {
-        if (!path.startsWith(`${pkgDir}/`) || path.includes("/node_modules/")) return undefined
+        const rel = relativePath(pkgDir, path)
+        if (/^\.\.\/|(?:^|\/)node_modules\/|^[a-z]:/i.test(rel)) return undefined
         const text = await Bun.file(path).text()
         if (!/import\.meta\.(?:dir|url)\b/.test(text)) return undefined
-        const contents = rebaseImportMeta(text, relative(pkgDir, path))
+        const contents = rebaseImportMeta(text, rel)
         return {
           contents,
           loader: path.endsWith("x") ? (path.endsWith("tsx") ? "tsx" : "jsx") : path.endsWith("ts") ? "ts" : "js",
@@ -444,7 +446,7 @@ export async function angularPartial(pkgDir: string, pkg: Json): Promise<Angular
 /** An app's build reads `src/` and Angular's compiler reads the declarations: both get what the partial compile wrote. */
 export function writeAngularFiles(compiled: AngularFiles, pkgDir: string, publishDir: string): void {
   for (const [file, { code, types }] of compiled) {
-    const rel = relative(realpathSync(pkgDir), file)
+    const rel = relativePath(realpathSync(pkgDir), file)
     if (!types) fail(`The partial compile of ${basename(pkgDir)} wrote no declarations for ${rel}`)
     writeFileSync(join(publishDir, rel), code)
     writeFileSync(join(publishDir, "dist/types", rel.replace(/\.ts$/, ".d.ts")), types)
@@ -485,7 +487,7 @@ async function qwikLibrary(pkgDir: string, pkg: Json): Promise<QwikFiles | undef
 const RELATIVE_SPECIFIER = /(\bfrom\s*|\bimport\s*\(?\s*)(["'])(\.{1,2}\/[^"']+)\2/g
 
 const relativeSpecifier = (from: string, to: string): string => {
-  const path = relative(from, to).split("\\").join("/")
+  const path = relativePath(from, to)
   return path.startsWith(".") ? path : `./${path}`
 }
 
@@ -493,7 +495,7 @@ const relativeSpecifier = (from: string, to: string): string => {
 function writeQwikFiles(compiled: QwikFiles, pkgDir: string, publishDir: string): void {
   const src = realpathSync(join(pkgDir, "src"))
   for (const [file, code] of compiled) {
-    const rel = relative(src, realpathSync(file))
+    const rel = relativePath(src, realpathSync(file))
     const out = join(publishDir, "dist", rel.replace(/\.[jt]sx$/, ".qwik.mjs"))
     const source = join(publishDir, "src", rel)
     mkdirSync(dirname(out), { recursive: true })
@@ -582,13 +584,12 @@ async function bundle(
     if (!file.endsWith(".js")) continue
     const text = readFileSync(file, "utf8")
     if (!text.includes(ROOT_TOKEN)) continue
-    const up = relative(dirname(file), pkgDir)
+    const up = relativePath(dirname(file), pkgDir)
     writeFileSync(file, text.replaceAll(ROOT_TOKEN, up))
   }
   const names = new Map<string, string>()
   for (const entry of entries) {
-    if (isScript(entry.source))
-      names.set(entry.key, relative(outdir, join(outdir, relative(pkgDir, entry.source).replace(/\.[jt]sx?$/, ".js"))))
+    if (isScript(entry.source)) names.set(entry.key, relativePath(pkgDir, entry.source).replace(/\.[jt]sx?$/, ".js"))
   }
   return names
 }
@@ -690,7 +691,7 @@ function dropTextDeclarations(outdir: string): void {
   if (!existsSync(base)) return
   const named = new Set<string>()
   for (const name of readdirSync(types, { recursive: true }) as string[]) {
-    if (!name.endsWith(".d.ts") || name.startsWith(`${ENTRY_FOLDER}/`)) continue
+    if (!name.endsWith(".d.ts") || slashPath(name).startsWith(`${ENTRY_FOLDER}/`)) continue
     const file = join(types, name)
     for (const match of readFileSync(file, "utf8").matchAll(TEXT_REFERENCE))
       named.add(resolve(dirname(file), `${match[1]}.d.ts`))
@@ -717,7 +718,7 @@ function copyComponents(pkgDir: string, outdir: string): void {
 export function copySources(pkgDir: string, publishDir: string, isCore: boolean): void {
   const filter = (source: string) => !/\.(?:test|spec)\.[jt]sx?$/.test(source) && basename(source) !== "node_modules"
   const published = (source: string) => {
-    const path = relative(join(pkgDir, "src"), source)
+    const path = relativePath(join(pkgDir, "src"), source)
     return filter(source) && path !== "authz/corpus" && (isCore || path !== "test")
   }
   cpSync(join(pkgDir, "src"), join(publishDir, "src"), { recursive: true, filter: published })
@@ -824,8 +825,8 @@ function publishManifest(
     if (entry.internal) continue
     const js = names.get(entry.key)
     if (js) {
-      const types = join("types", relative(pkgDir, entry.source).replace(/\.[jt]sx?$/, ".d.ts"))
-      const source = `./${relative(pkgDir, entry.source)}`
+      const types = `types/${relativePath(pkgDir, entry.source).replace(/\.[jt]sx?$/, ".d.ts")}`
+      const source = `./${relativePath(pkgDir, entry.source)}`
       exportsMap[entry.key] = {
         types: source.startsWith(`./${ENTRY_FOLDER}/`) ? source : `./dist/${types}`,
         bun: source,
@@ -834,11 +835,11 @@ function publishManifest(
         default: source,
       }
     } else {
-      exportsMap[entry.key] = `./${relative(pkgDir, entry.source)}`
+      exportsMap[entry.key] = `./${relativePath(pkgDir, entry.source)}`
     }
   }
   for (const block of texts) {
-    const source = `./${relative(pkgDir, join(block.folder, "*.ts"))}`
+    const source = `./${relativePath(pkgDir, join(block.folder, "*.ts"))}`
     exportsMap[block.key] = {
       types: source,
       bun: source,
@@ -1325,7 +1326,7 @@ async function previewCopies(options: ReleaseOptions, all: string[], dirs: strin
     writeManifest(built, versions, coreReason(built.pkg.name, built.publishDir, entries) !== undefined)
     publishDirs.push(built.publishDir)
   }
-  console.log(`\nPublish copies ready in ${relative(process.cwd(), join(root, "dist-publish")) || "dist-publish"}.`)
+  console.log(`\nPublish copies ready in ${relativePath(process.cwd(), join(root, "dist-publish")) || "dist-publish"}.`)
   return publishDirs
 }
 
@@ -1517,12 +1518,12 @@ async function finish(
 
   if (options.dryRun) {
     for (const dir of publishDirs) {
-      console.log(`\nnpm pack --dry-run ${relative(root, dir)}`)
+      console.log(`\nnpm pack --dry-run ${relativePath(root, dir)}`)
       process.stdout.write(await run(["npm", "pack", "--dry-run"], dir, true))
     }
   }
   console.log(
-    `\nPublish copies ready in ${relative(process.cwd(), publishRoot) || publishRoot}. Nothing was tagged or published.`,
+    `\nPublish copies ready in ${relativePath(process.cwd(), publishRoot) || publishRoot}. Nothing was tagged or published.`,
   )
   if (options.dryRun) {
     console.log("Dry run: the package.json files are back at their previous versions.")
@@ -1530,7 +1531,7 @@ async function finish(
   }
   const added = [...written, ...(notes ? [join(root, "CHANGELOG.md")] : [])]
   console.log("Next, if names and license are confirmed (#97):")
-  console.log(`  git add ${added.map((file) => relative(root, file)).join(" ")}`)
+  console.log(`  git add ${added.map((file) => relativePath(root, file)).join(" ")}`)
   console.log(`  git commit -m "chore: release v${version}"`)
   console.log(`  git tag v${version}`)
   console.log(`  git push origin main v${version}`)
@@ -1555,7 +1556,9 @@ async function changelogStep(
   if (options.dryRun) {
     console.log(`CHANGELOG.md would start with:\n\n${section}`)
   } else {
-    console.log(`Prepended ${version} to ${relative(process.cwd(), prependSection(root, section)) || "CHANGELOG.md"}`)
+    console.log(
+      `Prepended ${version} to ${relativePath(process.cwd(), prependSection(root, section)) || "CHANGELOG.md"}`,
+    )
   }
   return notes
 }

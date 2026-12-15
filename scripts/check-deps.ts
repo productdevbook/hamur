@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs"
-import { relative } from "node:path"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
-import { lineOf, lineOfKey, packageDirs, packageSourceFiles, readPackageJson } from "./lib/source.ts"
+import { lineOf, lineOfKey, packageDirs, packageSourceFiles, readPackageJson, relativePath } from "./lib/source.ts"
 
 export interface Violation {
   file: string
@@ -78,7 +77,7 @@ export function checkDeps(root: string): Violation[] {
   for (const dir of packageDirs(root)) {
     const manifest = readPackageJson(dir)
     if (!manifest) continue
-    const manifestPath = relative(root, `${dir}/package.json`)
+    const manifestPath = relativePath(root, `${dir}/package.json`)
     const dependencies = manifest.dependencies
     if (dependencies && typeof dependencies === "object" && Object.keys(dependencies).length > 0) {
       const text = readFileSync(`${dir}/package.json`, "utf8")
@@ -120,12 +119,12 @@ export function checkDeps(root: string): Violation[] {
       for (const { specifier, line } of importedSpecifiers(text, jsxOf(file))) {
         if (ORACLE_ONLY.has(packageName(specifier))) {
           if (!isTest)
-            violations.push({ file: relative(root, file), line, detail: `${specifier} (test oracle, tests only)` })
+            violations.push({ file: relativePath(root, file), line, detail: `${specifier} (test oracle, tests only)` })
           continue
         }
         if (isViteCompat && VITE_FAMILY.has(packageName(specifier))) {
           violations.push({
-            file: relative(root, file),
+            file: relativePath(root, file),
             line,
             detail: `${specifier} (@hamur/vite-compat copies Vite's types by hand)`,
           })
@@ -134,7 +133,7 @@ export function checkDeps(root: string): Violation[] {
         if (isAlwaysAllowed(specifier) || ownImports.has(specifier)) continue
         if (packageName(specifier) === manifest.name) continue
         if (!isCore && peers.has(packageName(specifier))) continue
-        violations.push({ file: relative(root, file), line, detail: specifier })
+        violations.push({ file: relativePath(root, file), line, detail: specifier })
       }
     }
   }
@@ -148,7 +147,7 @@ export function checkDeps(root: string): Violation[] {
       for (const name of Object.keys(declared)) {
         if (!ORACLE_ONLY.has(name)) continue
         violations.push({
-          file: relative(root, `${fixture}/package.json`),
+          file: relativePath(root, `${fixture}/package.json`),
           line: lineOfKey(text, name),
           detail: `${name} is a test oracle and may not be in a fixture (${field})`,
         })
@@ -165,7 +164,7 @@ export function checkDeps(root: string): Violation[] {
       if (!declared || typeof declared !== "object" || !(PREVIEW_TOOL in declared)) continue
       if (!relativeDir && field === "devDependencies") continue
       violations.push({
-        file: relative(root, `${dir}/package.json`),
+        file: relativePath(root, `${dir}/package.json`),
         line: lineOfKey(text, PREVIEW_TOOL),
         detail: `${PREVIEW_TOOL} is a CI tool and may only be in the root devDependencies`,
       })
@@ -177,7 +176,7 @@ export function checkDeps(root: string): Violation[] {
       for (const name of Object.keys(declared)) {
         if (!isViteDependency(name)) continue
         violations.push({
-          file: relative(root, `${dir}/package.json`),
+          file: relativePath(root, `${dir}/package.json`),
           line: lineOfKey(text, name),
           detail: `${name} is Vite or a Vite plugin and may only be in bench or tests/fixtures/vite-compat-* (${field})`,
         })
@@ -197,7 +196,7 @@ export function checkEngines(root: string): Violation[] {
     if (engines === `>=${MIN_BUN}`) continue
     const text = readFileSync(`${dir}/package.json`, "utf8")
     violations.push({
-      file: relative(root, `${dir}/package.json`),
+      file: relativePath(root, `${dir}/package.json`),
       line: lineOfKey(text, "engines"),
       detail: `engines.bun must be ">=${MIN_BUN}" (MIN_BUN), not ${JSON.stringify(engines)}`,
     })

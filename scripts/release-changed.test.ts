@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { basename, dirname, join, relative, resolve } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import {
   breakNeeds,
   consumerBreaks,
@@ -18,6 +18,7 @@ import {
   releaseTag,
   removedExports,
 } from "./release.ts"
+import { relativePath } from "./lib/source.ts"
 
 const repo = resolve(import.meta.dir, "..")
 const scratch: string[] = []
@@ -377,7 +378,7 @@ test("moveExamples moves each ^ range of a released first-party package in the e
     ["@hamur/same", "0.0.2"],
   ])
   const written = moveExamples(root, versions, new Set(["hamur"]))
-  expect(written.map((file) => relative(root, file))).toEqual([
+  expect(written.map((file) => relativePath(root, file))).toEqual([
     "examples/site/package.json",
     "apps/web/samples/modules/package.json",
     "bun.lock",
