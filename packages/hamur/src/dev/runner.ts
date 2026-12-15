@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { importsPlugin } from "../build/imports.ts"
 import { loaderGuard, preprocessorGuard } from "../build/assets.ts"
-import { queryDependents, queryGuard } from "../build/query.ts"
+import { pageScriptChanged, queryDependents, queryGuard } from "../build/query.ts"
 import { isIconName } from "../build/icons.ts"
 import { isMetadataImageName } from "../build/metadata-images.ts"
 import { runDevAnalyze } from "./analyze.ts"
@@ -1140,6 +1140,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   /** `whole`: a hook asked for a server rebuild or rewrote a template, which only a whole build reads again. */
   async function decide(written: string[], dependents: string[] = [], whole = false): Promise<void> {
     for (const file of dependents) dropCachedTransforms(hamur, file)
+    const pageScriptEdit = pageScriptChanged(hamur, written)
     const importers = [...new Set([...dependents, ...queryDependents(hamur, written)])].filter(
       (file) => !written.includes(file),
     )
@@ -1283,7 +1284,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       await typegen(hamur)
     }
     if (!server.length) {
-      if (workerEdit) {
+      if (workerEdit || pageScriptEdit) {
         await virtual.reload()
         log("Reloading the browser")
       }
@@ -1314,6 +1315,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     const dataEdit = server.some((file) => DATA_FILE.test(file) && !changesData(file))
     if (
       workerEdit ||
+      pageScriptEdit ||
       dataEdit ||
       !hamur.options.app.scripts ||
       operations ||

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -153,11 +153,32 @@ test("a stylesheet is the same across documents by its resolved href and media, 
 })
 
 /** A parsed document with an import map and a payload, enough for `sameBuild`. */
-function page(map: string | undefined, payload: unknown, scripts: Array<string | null> = []): Document {
+function page(
+  map: string | undefined,
+  payload: unknown,
+  scripts: Array<string | null> = [],
+  pageScripts: { head?: string[]; body?: string[] } = {},
+): Document {
+  const pageScript = (src: string) => {
+    const attributes: Record<string, string> = { type: "module", src, "data-hamur-script": "", "data-hamur-head": "" }
+    return {
+      localName: "script",
+      baseURI: "https://example.test/docs/a",
+      getAttribute: (name: string) => attributes[name] ?? null,
+    }
+  }
+  const head = (pageScripts.head ?? []).map(pageScript)
+  const body = (pageScripts.body ?? []).map(pageScript)
   return {
+    head: { children: head },
+    body: { children: body },
     querySelectorAll: (selector: string) =>
       selector === "script"
-        ? scripts.map((type) => ({ getAttribute: (name: string) => (name === "type" ? type : null) }))
+        ? [
+            ...scripts.map((type) => ({ getAttribute: (name: string) => (name === "type" ? type : null) })),
+            ...head,
+            ...body,
+          ]
         : [],
     querySelector: (selector: string) =>
       selector.includes("importmap") && map !== undefined ? { textContent: map } : null,
@@ -169,14 +190,70 @@ function page(map: string | undefined, payload: unknown, scripts: Array<string |
 test("only an island page of the same build or a page with no script swaps in; a fully hydrated page loads", () => {
   const map = '{"imports":{"#hamur-chunk/islands/A":"/_hamur/a.js"}}'
   const here = page(map, { islands: true })
-  expect(sameBuild(here, page(map, { route: {}, islands: true }))).toBe(true)
-  expect(sameBuild(here, page('{"imports":{}}', { islands: true }))).toBe(false)
-  expect(sameBuild(here, page(map, { route: {}, data: {} }))).toBe(false)
-  expect(sameBuild(here, page(undefined, undefined))).toBe(true)
-  expect(sameBuild(here, page(map, undefined))).toBe(false)
-  expect(sameBuild(here, page(undefined, undefined, ["application/ld+json", "speculationrules"]))).toBe(true)
-  expect(sameBuild(here, page(undefined, undefined, [null]))).toBe(false)
-  expect(sameBuild(here, page(undefined, undefined, ["module"]))).toBe(false)
+  expect(sameBuild(here, page(map, { route: {}, islands: true }), "/_hamur/")).toBe(true)
+  expect(sameBuild(here, page('{"imports":{}}', { islands: true }), "/_hamur/")).toBe(false)
+  expect(sameBuild(here, page(map, { route: {}, data: {} }), "/_hamur/")).toBe(false)
+  expect(sameBuild(here, page(undefined, undefined), "/_hamur/")).toBe(true)
+  expect(sameBuild(here, page(map, undefined), "/_hamur/")).toBe(false)
+  expect(sameBuild(here, page(undefined, undefined, ["application/ld+json", "speculationrules"]), "/_hamur/")).toBe(
+    true,
+  )
+  expect(sameBuild(here, page(undefined, undefined, [null]), "/_hamur/")).toBe(false)
+  expect(sameBuild(here, page(undefined, undefined, ["module"]), "/_hamur/")).toBe(false)
+})
+
+describe("page scripts of the next page", () => {
+  const holder = globalThis as { location?: unknown }
+  const original = holder.location
+  beforeEach(() => {
+    holder.location = { href: "https://example.test/docs/a" }
+  })
+  afterEach(() => {
+    holder.location = original
+  })
+  const map = '{"imports":{}}'
+  const here = page(map, { islands: true })
+  const built = "/_hamur/copy-0123456789abcdef.js"
+
+  test("a page whose only scripts are built files in its head swaps in; one in its markup makes it load", () => {
+    expect(sameBuild(here, page(undefined, undefined, [], { head: [built, built] }), "/_hamur/")).toBe(true)
+    expect(sameBuild(here, page(undefined, undefined, [null], { head: [built] }), "/_hamur/")).toBe(false)
+    expect(sameBuild(here, page(undefined, undefined, [], { body: [built] }), "/_hamur/")).toBe(false)
+    const cdn = "https://cdn.test/app/_hamur/"
+    const onCDN = page(undefined, undefined, [], { head: [`${cdn}copy.js`] })
+    expect(sameBuild(here, onCDN, cdn)).toBe(true)
+    expect(sameBuild(here, onCDN, "/_hamur/")).toBe(false)
+  })
+
+  test("a page script that is not a file of this build makes the page load, an island page too", () => {
+    for (const src of [
+      "https://evil.test/x.js",
+      "https://evil.test/_hamur/x.js",
+      "//evil.test/_hamur/x.js",
+      "https://example.test@evil.test/_hamur/x.js",
+      "/uploads/x.js",
+      "/_hamur-x/x.js",
+      "/_hamur/../uploads/x.js",
+      "/_hamur/%2e%2e/uploads/x.js",
+      "/_hamur/..%2fuploads%2fx.js",
+      "/_hamur/..%5cuploads%5cx.js",
+      "/_hamur/uploads/x.js",
+      "/_hamur/x.js?redirect=https://evil.test/x.js",
+      "/_hamur/x.svg",
+      "/_hamur/",
+      "",
+      "data:text/javascript,alert(1)",
+      "blob:https://example.test/_hamur/x.js",
+      "https://[",
+    ]) {
+      expect(sameBuild(here, page(undefined, undefined, [], { head: [built, src] }), "/_hamur/"), src).toBe(false)
+      expect(sameBuild(here, page(map, { islands: true }, [], { head: [src] }), "/_hamur/"), src).toBe(false)
+    }
+  })
+
+  test("without a directory of the build's own every page script makes the page load", () => {
+    expect(sameBuild(here, page(undefined, undefined, [], { head: ["/copy.js"] }), undefined)).toBe(false)
+  })
 })
 
 test("a script runs without a type, with a JavaScript MIME type or as a module, and not as data", () => {

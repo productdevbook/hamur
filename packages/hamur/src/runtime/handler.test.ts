@@ -6892,6 +6892,104 @@ describe("kept imports", () => {
   })
 })
 
+describe("page scripts in the document", () => {
+  const Counter = markIsland(() => "", "islands/Counter")
+  const copy = { type: "module", src: "/_hamur/copy.js", "data-hamur-script": "" } as const
+  const TAG = '<script type="module" src="/_hamur/copy.js" data-hamur-script="" data-hamur-head></script>'
+  const LINK = '<link rel="modulepreload" href="/_hamur/copy.js" data-hamur-script="" data-hamur-head>'
+  const manifest: Manifest = {
+    publicPath: "/_hamur/",
+    entry: "/_hamur/e.js",
+    css: [],
+    routes: {},
+    importMap: { "#hamur-chunk/entry": "/_hamur/e.js" },
+    islands: {
+      runtime: "/_hamur/islands.js",
+      js: [],
+      chunks: {
+        "islands/Counter": { js: ["/_hamur/counter.js"], css: [] },
+        "island-app": { js: ["/_hamur/island-app.js"], css: [] },
+        swap: { js: ["/_hamur/swap.js"], css: [] },
+      },
+      appLibraries: [],
+    },
+  }
+  const page = (name: string, meta?: PageModule["meta"], extra: Partial<LazyRoute> = {}): LazyRoute => ({
+    name,
+    path: `/${name}`,
+    children: [],
+    component: async () => ({ default: name, ...(meta ? { meta } : {}) }) as PageModule,
+    ...extra,
+  })
+  const text = async (path: string, options: Partial<Parameters<typeof createAppHandler>[0]> = {}) => {
+    const handler = createAppHandler({
+      routes: [
+        page("full"),
+        page("spa", { ssr: false }),
+        page("island", undefined, { islands: true }),
+        page("empty", undefined, { islands: true }),
+        page("bare", { scripts: false }),
+        page("boom", undefined, {
+          loader: async () => ({
+            load: () => {
+              throw createError({ status: 500, message: "no" })
+            },
+          }),
+        }),
+      ],
+      adapter: {
+        renderComponent: async () => ({ html: "<p>own</p>" }),
+        render: async (ctx: RenderContext) => {
+          if (ctx.route.name === "island") renderIsland(ctx.app, ":r0:", Counter, { start: 1 })
+          for (let i = 0; i < 10; i++) ctx.head.push({ script: [copy] })
+          return { body: "<main>page</main>" }
+        },
+      },
+      adapterName: "react",
+      rootId: "r",
+      errorPage: () => "<h1>error</h1>",
+      manifest,
+      writeLine: () => {},
+      ...options,
+    })
+    return (await handler.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))).text()
+  }
+  const written = (html: string) => html.match(/<[a-z]+ [^>]*data-hamur-script[^>]*>(?:<\/script>)?/g) ?? []
+
+  test("a script-free page and an island page hold one tag, whatever the number of components that name it", async () => {
+    for (const path of ["/bare", "/island", "/empty"]) expect([path, written(await text(path))]).toEqual([path, [TAG]])
+    expect((await text("/bare")).match(/<script\b/g)).toHaveLength(1)
+    const island = await text("/island")
+    expect(island).toContain("<main>page</main>")
+    expect(island).toContain('src="/_hamur/islands.js"')
+  })
+
+  test("a page the client hydrates, its error page and its 404 page hold a modulepreload and no tag", async () => {
+    for (const path of ["/full", "/boom", "/nope"]) expect([path, written(await text(path))]).toEqual([path, [LINK]])
+  })
+
+  test("the error page and the 404 page of an app without scripts hold the tag", async () => {
+    for (const path of ["/boom", "/nope"])
+      expect([path, written(await text(path, { scripts: false }))]).toEqual([path, [TAG]])
+  })
+
+  test("a resumed page, its error page and its 404 page hold the tag, as nothing hydrates", async () => {
+    for (const path of ["/full", "/boom", "/nope"])
+      expect([path, written(await text(path, { resumes: true }))]).toEqual([path, [TAG]])
+  })
+
+  test("an ssr: false page holds neither, as no component rendered", async () => {
+    expect(written(await text("/spa"))).toEqual([])
+  })
+
+  test("the tag and the link carry the document's nonce", async () => {
+    for (const path of ["/full", "/island", "/bare"]) {
+      const html = await text(path, { server: { csp: resolveCsp({ mode: "nonce" }) } })
+      expect(written(html)[0], path).toMatch(/ nonce="[^"]+"/)
+    }
+  })
+})
+
 describe("a resumable adapter's document", () => {
   const TRIGGER = "function t(n,e,b){}"
   const resumedManifest = {

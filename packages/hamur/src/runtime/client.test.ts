@@ -1857,6 +1857,193 @@ test("with resumes a document the server rendered starts with no route, layout, 
   }
 })
 
+const copy = { type: "module", src: "/_hamur/copy.js", "data-hamur-script": "" } as const
+
+/** Stands for the page scripts' chunk and notes each list it is given. */
+function scriptsFeature(shown: unknown[]) {
+  const srcs = (tags: ReadonlyArray<{ src: string }>) => tags.map(({ src }) => src)
+  const scripts = {
+    show: async (tags: ReadonlyArray<{ src: string }>, first = false) => void shown.push([srcs(tags), first]),
+    name: async (tags: ReadonlyArray<{ src: string }>) => void shown.push(["named", srcs(tags)]),
+  }
+  return { pageScripts: { pageScriptsOf: () => scripts } as unknown as typeof import("../app/page-scripts.ts") }
+}
+
+test("page scripts start after app:mounted and page:finish, again for a navigation to another path or query, and not for refresh()", async () => {
+  const page = clickable()
+  const shown: unknown[] = []
+  let navigator: Navigator | undefined
+  try {
+    await start({
+      ...resumable([]),
+      resumes: false,
+      head: { script: [copy] },
+      navigation: { focus: "none" as const },
+      features: scriptsFeature(shown),
+      plugins: [
+        record("order", (app) => {
+          for (const name of ["app:mounted", "page:finish"] as const) app.hooks.hook(name, () => void shown.push(name))
+        }),
+      ],
+      onNavigator: (made) => void (navigator = made),
+      adapter: { hydrate() {}, mount() {}, update() {} },
+    })
+    await Bun.sleep(5)
+    expect(shown.splice(0)).toEqual(["app:mounted", "page:finish", [["/_hamur/copy.js"], true]])
+    await navigator!.navigate("/about")
+    await Bun.sleep(5)
+    expect(shown.splice(0)).toEqual(["page:finish", [["/_hamur/copy.js"], false]])
+    await navigator!.navigate("/about?tab=2")
+    await Bun.sleep(5)
+    expect(shown.splice(0)).toEqual(["page:finish", [["/_hamur/copy.js"], false]])
+    await navigator!.refresh()
+    await Bun.sleep(5)
+    expect(shown.filter((entry) => Array.isArray(entry) && entry[0] !== "named")).toEqual([])
+  } finally {
+    navigator?.destroy()
+    page.restore()
+  }
+})
+
+test("a page script a component names after its page was shown is named then, and one named while a navigation paints waits for the page", async () => {
+  install({ route: { search: {} }, data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+  const page = clickable()
+  const shown: unknown[] = []
+  let navigator: Navigator | undefined
+  let head: Head | undefined
+  const mountCopy = () => {
+    const entry = head!.push({ script: [copy] })
+    head!.apply()
+    return entry
+  }
+  try {
+    await start({
+      ...resumable([]),
+      resumes: false,
+      navigation: { focus: "none" as const },
+      features: scriptsFeature(shown),
+      onNavigator: (made) => void (navigator = made),
+      adapter: {
+        hydrate() {},
+        mount: (ctx) => void (head = ctx.head as Head),
+        async update() {
+          mountCopy()
+          await Bun.sleep(5)
+        },
+      },
+    })
+    await Bun.sleep(5)
+    expect(shown).toEqual([])
+    const entry = mountCopy()
+    await Bun.sleep(5)
+    expect(shown.splice(0)).toEqual([["named", ["/_hamur/copy.js"]]])
+    entry.dispose()
+    await navigator!.navigate("/about")
+    await Bun.sleep(5)
+    expect(shown).toEqual([[["/_hamur/copy.js"], false]])
+  } finally {
+    navigator?.destroy()
+    page.restore()
+  }
+})
+
+test("a page still painting when the next navigation is cancelled starts its scripts once it is painted, or painted again", async () => {
+  for (const refreshes of [false, true]) {
+    const page = clickable()
+    const shown: unknown[] = []
+    const paints: Array<() => void> = []
+    let navigator: Navigator | undefined
+    try {
+      await start({
+        ...resumable([]),
+        resumes: false,
+        head: { script: [copy] },
+        navigation: { focus: "none" as const },
+        features: scriptsFeature(shown),
+        onNavigator: (made) => void (navigator = made),
+        adapter: {
+          hydrate() {},
+          mount() {},
+          update: () => (paints.length ? undefined : new Promise<void>((resolve) => void paints.push(resolve))),
+        },
+      })
+      await Bun.sleep(5)
+      shown.length = 0
+      navigator!.beforeEach((to) => to.fullPath !== "/about?blocked=1")
+      const about = navigator!.navigate("/about").catch(() => {})
+      while (!paints.length) await Bun.sleep(1)
+      const next = refreshes ? navigator!.refresh() : navigator!.navigate("/about?blocked=1").catch(() => {})
+      await Bun.sleep(5)
+      paints[0]!()
+      await Promise.all([about, next])
+      await Bun.sleep(5)
+      const starts = shown.filter((entry) => Array.isArray(entry) && entry[0] !== "named")
+      expect(starts, String(refreshes)).toEqual([[["/_hamur/copy.js"], false]])
+    } finally {
+      navigator?.destroy()
+      page.restore()
+    }
+  }
+})
+
+test("a page that names no page script is shown too once one was asked for, so it replaces the one that waits", async () => {
+  const page = clickable()
+  const shown: unknown[] = []
+  let navigator: Navigator | undefined
+  try {
+    let entry: ReturnType<Head["push"]> | undefined
+    await start({
+      ...resumable([]),
+      resumes: false,
+      navigation: { focus: "none" as const },
+      features: scriptsFeature(shown),
+      onNavigator: (made) => void (navigator = made),
+      adapter: {
+        hydrate: (ctx) => void (entry = (ctx.head as Head).push({ script: [copy] })),
+        mount() {},
+        update: () => entry!.dispose(),
+      },
+    })
+    await Bun.sleep(5)
+    await navigator!.navigate("/about")
+    await Bun.sleep(5)
+    expect(shown).toEqual([
+      [["/_hamur/copy.js"], true],
+      [[], false],
+    ])
+  } finally {
+    navigator?.destroy()
+    page.restore()
+  }
+})
+
+test("a resumed page's scripts started by themselves, so the first navigation is the first list; a page with none asks for nothing", async () => {
+  for (const head of [{ script: [copy] }, {}]) {
+    install({ route: { search: {} }, data: {}, state: {}, config: { public: {} }, serverRendered: true })
+    const page = clickable()
+    const shown: unknown[] = []
+    let navigator: Navigator | undefined
+    try {
+      await start({
+        ...resumable([]),
+        head,
+        navigation: { focus: "none" as const },
+        features: scriptsFeature(shown),
+        onNavigator: (made) => void (navigator = made),
+        adapter: { hydrate() {}, mount() {}, update() {} },
+      })
+      await Bun.sleep(5)
+      expect(shown).toEqual([])
+      await navigator!.navigate("/about")
+      await Bun.sleep(5)
+      expect(shown).toEqual("script" in head ? [[["/_hamur/copy.js"], false]] : [])
+    } finally {
+      navigator?.destroy()
+      page.restore()
+    }
+  }
+})
+
 test("with resumes the first navigation loads the page on screen beside the target, and page:beforeNavigate sees the meta its module exports", async () => {
   install({
     route: { meta: { title: "Home" }, search: {} },

@@ -168,6 +168,7 @@ export interface NavigateState extends BaseFunctions {
   refreshHooks(keys: readonly string[]): Promise<void>
   announceSkipped(options: GoOptions, to: ResolvedRoute, from: ResolvedRoute): boolean
   pageHook(name: "page:start" | "page:finish", route: ResolvedRoute, info: PageHookInfo): void
+  pageShown(page?: string): void
   onNavigateHooks(nav: Navigation): Promise<unknown> | undefined
   afterNavigate(nav: Navigation): void
   routeHooks(next: HookChain | undefined): void
@@ -196,7 +197,10 @@ export interface NavigateState extends BaseFunctions {
   setError(next: ErrorPageProps | undefined): void
   dropErrorTitle(): void
   endHydration(id: number | object): void
-  runUpdate(context: Parameters<AdapterClientEntry["update"]>[0]): ReturnType<AdapterClientEntry["update"]>
+  runUpdate(
+    context: Parameters<AdapterClientEntry["update"]>[0],
+    leaving?: boolean,
+  ): ReturnType<AdapterClientEntry["update"]>
   transitionFor(
     to: ResolvedRoute,
     from: ResolvedRoute | null | undefined,

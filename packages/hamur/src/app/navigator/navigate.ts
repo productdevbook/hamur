@@ -134,6 +134,7 @@ export function createNavigate(context: NavigateState) {
     refreshHooks,
     announceSkipped,
     pageHook,
+    pageShown,
     onNavigateHooks,
     afterNavigate,
     routeHooks,
@@ -1174,7 +1175,7 @@ export function createNavigate(context: NavigateState) {
         if (watchLevel && adapter.transitionTargets)
           before = leavingFrom(adapter.transitionTargets(paint)[watchLevel] ?? [])
         else if (watchLevel) watchRoot(id)
-        painted = runUpdate(paint)
+        painted = runUpdate(paint, true)
       } catch (error) {
         const deliberate = error === state.shownDuringUpdate
         state.shownDuringUpdate = undefined
@@ -1206,7 +1207,11 @@ export function createNavigate(context: NavigateState) {
           if (!showErrorPage(error, url)) fullLoad()
           return false
         }
-        if (superseded()) return false
+        if (superseded()) {
+          // The newer navigation painted nothing yet, and may be cancelled: this page is the one on screen.
+          if (state.renders === mine && !state.destroyed) pageShown(`${url.pathname}${url.search}`)
+          return false
+        }
       }
       record.renderMs = now() - renderStart
       const targets = watchLevel ? collectTargets(id, watchLevel, before, paint) : undefined
@@ -1222,6 +1227,7 @@ export function createNavigate(context: NavigateState) {
       if (!fromFile) app.asyncData?.renewPrimed()
       record.committed = true
       pageHook("page:finish", route, { action, startTime: record.started, duration: now() - record.started })
+      pageShown(`${url.pathname}${url.search}`)
       if (options.refreshAll)
         void refreshHooks(app.asyncData?.hookedKeys() ?? []).catch((error) => logClient("error", error))
       if (!view) {

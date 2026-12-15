@@ -17,7 +17,7 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x31
 const RAW = `<!-- raw-marker --><svg></svg>`
 const CSS = `.a { color: red; .b { color: blue } }`
 const LIST =
-  "?raw, ?url, ?inline, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm"
+  "?raw, ?url, ?inline, ?script, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm"
 
 async function queryApp(page: string, config = `export default { framework: "fake" };`) {
   const app = await createApp(

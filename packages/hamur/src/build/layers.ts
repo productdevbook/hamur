@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { readdir } from "node:fs/promises"
 import { basename, join, relative, resolve, sep } from "node:path"
-import type { ResolvedConfig } from "../config/types.ts"
+import type { Layer, ResolvedConfig } from "../config/types.ts"
 import { ignoreOf } from "../scan/ignore.ts"
 import { scanDocuments } from "../scan/documents.ts"
 import { scanLayouts } from "../scan/layouts.ts"
@@ -23,8 +23,15 @@ export interface Sources {
   serverRoutes: ServerRouteRecord[]
 }
 
+/** The folders of the app and its layers, as far as the rule for server-only files reads them. */
+export type SourceRoots = Pick<ResolvedConfig, "rootDir" | "srcDir" | "serverDir"> & {
+  layers: Array<Pick<Layer, "rootDir" | "srcDir" | "serverDir">>
+}
+
 /** The app's and every layer's dirs, highest priority first. */
-export function sourceDirs(options: ResolvedConfig): Array<{ srcDir: string; serverDir: string }> {
+export function sourceDirs(
+  options: Pick<SourceRoots, "srcDir" | "serverDir" | "layers">,
+): Array<{ srcDir: string; serverDir: string }> {
   return [{ srcDir: options.srcDir, serverDir: options.serverDir }, ...options.layers]
 }
 

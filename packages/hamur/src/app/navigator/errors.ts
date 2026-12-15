@@ -28,13 +28,17 @@ export interface ErrorsState {
   syncHead(url: URL, loadHeads: HeadInput[], error?: boolean, files?: HeadInput): boolean
   pushErrorTitle(error: HamurError): void
   withEntry(route: ResolvedRoute): ResolvedRoute
-  runUpdate(context: Parameters<AdapterClientEntry["update"]>[0]): ReturnType<AdapterClientEntry["update"]>
+  runUpdate(
+    context: Parameters<AdapterClientEntry["update"]>[0],
+    leaving?: boolean,
+  ): ReturnType<AdapterClientEntry["update"]>
   routeHooks(next: HookChain | undefined): void
   appError(error: unknown, source: AppErrorSource): void
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
   pageURL(): URL
   checkedTarget(to: string, external?: boolean): string
   go(to: string, options: GoOptions, popstate: boolean): Promise<void>
+  pageShown(page?: string): void
 }
 
 export function createErrors(context: ErrorsState) {
@@ -58,6 +62,7 @@ export function createErrors(context: ErrorsState) {
     pageURL,
     checkedTarget,
     go,
+    pageShown,
     state,
   } = context
   let errorValue = context.initialError
@@ -86,30 +91,39 @@ export function createErrors(context: ErrorsState) {
     setError(props)
     state.interception = undefined
     state.currentRoute = withEntry(errorRoute(url))
-    const painted = runUpdate({
-      url,
-      route: state.currentRoute,
-      tree: errorTree(state.errorPage, error, props, errorStore.clear),
-      payload: {
-        ...payload,
-        handlerState: undefined,
-        route: "error",
-        data: {},
-        error: props,
-        serverRendered: false,
-        status: undefined,
-        prerendered: undefined,
-        boundary: undefined,
+    const painted = runUpdate(
+      {
+        url,
+        route: state.currentRoute,
+        tree: errorTree(state.errorPage, error, props, errorStore.clear),
+        payload: {
+          ...payload,
+          handlerState: undefined,
+          route: "error",
+          data: {},
+          error: props,
+          serverRendered: false,
+          status: undefined,
+          prerendered: undefined,
+          boundary: undefined,
+        },
+        head: app.head,
+        app,
+        navigator: context.navigator,
+        baseURL: contextBase,
+        href: contextHref,
+        root,
+        setRootHTML,
       },
-      head: app.head,
-      app,
-      navigator: context.navigator,
-      baseURL: contextBase,
-      href: contextHref,
-      root,
-      setRootHTML,
-    })
-    if (painted) void Promise.resolve(painted).catch((paintError) => logClient("error", paintError))
+      true,
+    )
+    const { renders } = state
+    if (painted)
+      void Promise.resolve(painted).then(
+        () => (state.renders === renders ? pageShown() : undefined),
+        (paintError) => logClient("error", paintError),
+      )
+    else pageShown()
     state.rendered = `${url.pathname}${url.search}`
     state.errorPageRendered = true
     routeHooks(undefined)

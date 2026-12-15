@@ -514,7 +514,7 @@ export function islandsRuntimeModule(hamur: HamurContext): string {
     `appLibraries: ${q(islandAppLibraries(hamur))}`,
     "baseURL: app.baseURL",
     "buildAssetsDir: app.buildAssetsDir",
-    ...(hamur.options.dev ? [] : [`chunkGraph: () => import(${q(ISLAND_CHUNK_GRAPH)})`]),
+    ...(hamur.options.dev ? [] : ["cdnURL: app.cdnURL", `chunkGraph: () => import(${q(ISLAND_CHUNK_GRAPH)})`]),
     ...serverIslandsOption(hamur),
     "viewTransition: app.viewTransition",
     ...(plugins ? ["plugins"] : []),

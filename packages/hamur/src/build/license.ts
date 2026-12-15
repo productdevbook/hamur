@@ -2,6 +2,7 @@ import { readdir, readFile, realpath } from "node:fs/promises"
 import { basename, dirname, join, resolve } from "node:path"
 import type { HamurContext } from "./context.ts"
 import { buildLogger } from "../log/index.ts"
+import { pageScriptInputs } from "./query.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 export interface LicensePackage {
@@ -108,7 +109,7 @@ export async function writeLicenses(
   const setting = hamur.options.build.license
   if (!setting) return
   const options = setting === true ? {} : setting
-  const inputs = metafiles.flatMap((metafile) => Object.keys(metafile?.inputs ?? {}))
+  const inputs = [...metafiles.flatMap((metafile) => Object.keys(metafile?.inputs ?? {})), ...pageScriptInputs(hamur)]
   const packages = await collectLicenses(hamur.options.rootDir, inputs)
   const log = buildLogger("hamur")
   for (const entry of packages)

@@ -1,5 +1,6 @@
 import { logClient } from "../app/client-log.ts"
 import { islandFailed, noteIslandCall } from "../app/island-run.ts"
+import { cdnURLOf, publicPathOf } from "../shared/public-url.ts"
 import { bounded, type SwapHost, type SwapRuntime } from "./islands.ts"
 
 /**
@@ -9,8 +10,10 @@ import { bounded, type SwapHost, type SwapRuntime } from "./islands.ts"
  * island plugin makes the app when nothing made it yet.
  */
 export function swapHost(runtime: SwapRuntime): SwapHost {
-  const { marked, baseURL, viewTransition, pluginWait, loadIslandApp } = runtime
+  const { marked, baseURL, builtBaseURL, buildAssetsDir = "/_hamur/", cdnURL } = runtime
+  const { viewTransition, pluginWait, loadIslandApp } = runtime
   return {
+    assets: /[^/]/.test(buildAssetsDir) ? publicPathOf(cdnURLOf(cdnURL) ?? builtBaseURL, buildAssetsDir) : undefined,
     marked,
     baseURL,
     viewTransition,

@@ -72,19 +72,22 @@ export function createPending(host: NavigatorHost): ShowPending {
     if (pending === undefined || !screen || !live()) return void (added && dropStyles(id, added))
     state.shownDuringUpdate = undefined
     try {
-      const painted = runUpdate({
-        url: pageURL(),
-        route: screen,
-        tree: pendingTree(match, modules, layout, rootComponent, boundaries, templates, route, at, pending),
-        payload: state.shownPayload,
-        head: app.head,
-        app,
-        navigator: host.navigator,
-        baseURL: contextBase,
-        href: contextHref,
-        root,
-        setRootHTML,
-      })
+      const painted = runUpdate(
+        {
+          url: pageURL(),
+          route: screen,
+          tree: pendingTree(match, modules, layout, rootComponent, boundaries, templates, route, at, pending),
+          payload: state.shownPayload,
+          head: app.head,
+          app,
+          navigator: host.navigator,
+          baseURL: contextBase,
+          href: contextHref,
+          root,
+          setRootHTML,
+        },
+        true,
+      )
       if (painted) void Promise.resolve(painted).catch((error) => logClient("error", error))
     } catch (error) {
       logClient("error", error)

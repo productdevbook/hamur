@@ -142,6 +142,10 @@ declare module "*?inline" {
   const text: string;
   export default text;
 }
+declare module "*?script" {
+  const script: import("hamur/app").PageScript;
+  export default script;
+}
 declare module "*?meta" {
   const meta: import("hamur").ImageMeta;
   export default meta;

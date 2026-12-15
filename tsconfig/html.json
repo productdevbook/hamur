@@ -112,6 +112,7 @@
     "../tests/fixtures/i18n-server",
     "../tests/fixtures/i18n-domains",
     "../tests/fixtures/image-html",
+    "../tests/fixtures/page-script",
     "../tests/fixtures/seo-basic",
     "../examples/html-basic/.hamur/types/routes.d.ts",
     "../apps/playground/html/.hamur/types/routes.d.ts",

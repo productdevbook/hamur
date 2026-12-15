@@ -155,8 +155,17 @@ export async function findEnvReads(
       else chunks.set(input, [text])
     }
   }
+  return readsLeftIn(chunks)
+}
+
+/** The reads of `process.env.<NAME>` in the source files of `inputs` that `text`, the one file built from them, still holds. */
+export const leftEnvReads = async (inputs: Iterable<string>, text: string): Promise<EnvRead[]> =>
+  text.includes("process.env") ? readsLeftIn([...inputs].map((input) => [input, [text]])) : []
+
+/** `built` holds each input with the texts it was built into. */
+async function readsLeftIn(built: Iterable<readonly [input: string, texts: readonly string[]]>): Promise<EnvRead[]> {
   const reads: EnvRead[] = []
-  for (const [input, texts] of chunks) {
+  for (const [input, texts] of built) {
     const file = sourceFile(input)
     if (!file) continue
     const source = await Bun.file(file)

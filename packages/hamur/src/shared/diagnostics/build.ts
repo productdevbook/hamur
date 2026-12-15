@@ -3099,6 +3099,19 @@ export const DIAGNOSTICS = {
       "The stylesheets of a page that renders on the server only are read from the server's module graph, where this import holds nothing and its name does not say that it is a stylesheet.",
     fix: "When the import is a stylesheet, let the plugin answer a name that ends in `.css`, such as `virtual:theme.css`. Otherwise nothing is lost.",
   },
+  HAMUR_E1479: {
+    title: "A ?script import names no JavaScript or TypeScript module",
+    message: "{specifier}: ?script takes .js, .mjs, .ts or .mts files",
+    cause: 'The file of an `import script from "./x.ts?script"` is a component, a stylesheet or another asset.',
+    fix: "Move the browser code to a `.ts` or `.js` file, or use the query of that file type: `?url`, `?inline` or `?raw`.",
+  },
+  HAMUR_E1480: {
+    title: "A page script imports a module it cannot hold",
+    message: "{importer} imports {specifier}, which a page script cannot hold: {reason} (page script {script})",
+    cause:
+      "The file of a `?script` import is one browser module without Hamur's client. It, or a file it imports, imports Hamur, server code, a Node or Bun module, a component, a stylesheet or an asset.",
+    fix: "Write plain browser code, read a value of the server from a `data-*` attribute, or use an island.",
+  },
   HAMUR_E1481: {
     title: "app.hydrate needs an adapter that renders islands",
     message: 'app.hydrate: "islands" needs islands, which the {adapter} adapter does not render yet',

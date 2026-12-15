@@ -357,6 +357,7 @@ browserDescribe("dev", () => {
             "the edited client plugin",
           )
           await page.settle()
+          await page.waitForHotSocket()
           expect(page.documents).toHaveLength(2)
 
           await editFileAtomically(server.root, pages("hot-edit"), (source) =>

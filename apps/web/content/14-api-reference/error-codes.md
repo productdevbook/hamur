@@ -752,6 +752,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1476](/errors/HAMUR_E1476) | An SVG file is nested too deep |  |
 | [HAMUR_E1477](/errors/HAMUR_E1477) | An island page or a server-only page loads a stylesheet the client build cannot import |  |
 | [HAMUR_W1478](/errors/HAMUR_W1478) | A plugin answers an import of an island page or a server-only page with an empty module |  |
+| [HAMUR_E1479](/errors/HAMUR_E1479) | A ?script import names no JavaScript or TypeScript module |  |
+| [HAMUR_E1480](/errors/HAMUR_E1480) | A page script imports a module it cannot hold |  |
 | [HAMUR_E1481](/errors/HAMUR_E1481) | app.hydrate needs an adapter that renders islands |  |
 | [HAMUR_E1482](/errors/HAMUR_E1482) | A page that inherits island hydration has ssr off |  |
 | [HAMUR_E1483](/errors/HAMUR_E1483) | A slot page sets meta.hydrate |  |
@@ -1328,6 +1330,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3075](/errors/HAMUR_E3075) | An island the server bundle holds only for on="only" is rendered otherwise |  |
 | [HAMUR_E3076](/errors/HAMUR_E3076) | A $fetch response is over maxBytes |  |
 | [HAMUR_E3077](/errors/HAMUR_E3077) | An island entry reads IslandContext.app although its adapter sets islandApp: false |  |
+| [HAMUR_E3078](/errors/HAMUR_E3078) | The default export of a page script is not a function |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

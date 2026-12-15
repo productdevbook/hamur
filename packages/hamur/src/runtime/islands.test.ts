@@ -1069,6 +1069,30 @@ const withEntry = (entry: AdapterIslandEntry, swap: (host: SwapHost) => void = (
         : { default: () => {} },
   )
 
+test("a swap takes page scripts from the CDN's or the app's own directory of built files, and from none when that is the root", () => {
+  const assets = (options: { builtBaseURL: string; buildAssetsDir?: string; cdnURL?: string }) =>
+    swapHost({
+      marked: new WeakSet(),
+      baseURL: "/started/",
+      pluginWait: 0,
+      adopt: () => ({}),
+      app: () => undefined,
+      settle: (next) => next,
+      plugins: [],
+      loadIslandApp: () => Promise.reject(new Error("not asked for")),
+      hold() {},
+      entryOf: () => undefined,
+      fail() {},
+      ...options,
+    }).assets
+  expect(assets({ builtBaseURL: "/docs/" })).toBe("/docs/_hamur/")
+  expect(assets({ builtBaseURL: "/", buildAssetsDir: "/files/", cdnURL: "" })).toBe("/files/")
+  expect(assets({ builtBaseURL: "/docs/", buildAssetsDir: "/_hamur/", cdnURL: "https://cdn.test/app/" })).toBe(
+    "https://cdn.test/app/_hamur/",
+  )
+  expect(assets({ builtBaseURL: "/", buildAssetsDir: "/" })).toBeUndefined()
+})
+
 test("an island page's client plugins run once on the islands' app, with the payload's module data, before any island hydrates", () =>
   onIslandPage(async ({ make, settle }) => {
     islandDocument({ islands: true, modules: { greeting: "hej" }, plugins: ["greeting.ts"] })

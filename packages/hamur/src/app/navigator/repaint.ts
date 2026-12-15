@@ -185,19 +185,22 @@ export function createRepaint(parent: RepaintContext) {
         route,
         (next.data ??= {}) as Record<string, unknown>,
       )
-      const painted = runUpdate({
-        url,
-        route,
-        tree,
-        payload: next,
-        head: app.head,
-        app,
-        navigator: parent.navigator,
-        baseURL: contextBase,
-        href: contextHref,
-        root,
-        setRootHTML,
-      })
+      const painted = runUpdate(
+        {
+          url,
+          route,
+          tree,
+          payload: next,
+          head: app.head,
+          app,
+          navigator: parent.navigator,
+          baseURL: contextBase,
+          href: contextHref,
+          root,
+          setRootHTML,
+        },
+        false,
+      )
       if (state.shownDuringUpdate) throw state.shownDuringUpdate
       if (painted) await painted
     } catch (error) {

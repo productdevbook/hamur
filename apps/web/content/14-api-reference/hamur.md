@@ -315,7 +315,7 @@ A rule takes Hamur's keys and the module rule keys of the installed modules (see
 
 `speculation: false` leaves the matching paths out of the speculation rules of `app.speculationRules`, and a page document it matches gets no rules script; on a page write `meta.rules: { speculation: false }` (`meta.speculation` fails the build). Any other value fails the load: `routeRules["/x"].speculation must be false (got true)`.
 
-`scripts: false` makes the matching pages script-free: no import map, entry, `modulepreload` or payload script, so they are sent whole and every link to or from them is a full load; CSS links stay. On a page write `meta.scripts: false`; a page that sets it and `meta.rules.scripts` fails the build: `app/pages/x.tsx sets meta.scripts and meta.rules.scripts; set one of them`. Any other value fails the load: `routeRules["/x"].scripts must be false (got true)`. `app.scripts: false` is the same rule on `"/**"`.
+`scripts: false` makes the matching pages script-free: no import map, entry, `modulepreload` or payload script, so they are sent whole and every link to or from them is a full load; CSS links and the scripts the page's head names stay. On a page write `meta.scripts: false`; a page that sets it and `meta.rules.scripts` fails the build: `app/pages/x.tsx sets meta.scripts and meta.rules.scripts; set one of them`. Any other value fails the load: `routeRules["/x"].scripts must be false (got true)`. `app.scripts: false` is the same rule on `"/**"`.
 
 `function` sets how the platform runs the function that answers the matching paths: a `.func` per distinct setting on `vercel`, a function file on `netlify`, ignored with a build warning on the other presets. See [Route rules](/route-rules#function-rule).
 

@@ -64,6 +64,7 @@ const FEATURE_FILES: Record<Exclude<keyof ClientFeatures, "routeRules" | "keepAl
   intercepts: join(import.meta.dir, "../../app/navigator/intercept.ts"),
   pendingComponents: join(import.meta.dir, "../../app/navigator/pending.ts"),
   navigate: join(import.meta.dir, "../../app/navigator/engine.ts"),
+  pageScripts: join(import.meta.dir, "../../app/page-scripts.ts"),
 }
 
 /** Every route record, with the pages and intercepting routes of each slot. */
