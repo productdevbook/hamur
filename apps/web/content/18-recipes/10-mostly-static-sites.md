@@ -29,7 +29,7 @@ Prerendering changes when the HTML is made, not what the browser loads. A preren
 
 @include samples/rendering/app/pages/post.tsx
 
-The costs: a link to or from a script-free or island page is a document load, not a client navigation. On a script-free page an island, lazy component or `ClientOnly` renders its server HTML or fallback and nothing more. An island page still runs the client plugins its islands can read, and ships their code.
+The costs: a link to or from a script-free or island page is a document load, not a client navigation. On a script-free page an island, lazy component or `ClientOnly` renders its server HTML or fallback and nothing more. An island page still runs the client plugins its islands can read, and ships their code. It links only some of the stylesheets a full page links, so check [which](/islands-and-streaming#islands).
 
 `app.speculationRules: { prefetch: "moderate" }` softens the document loads: on a script-free page and on an island page it covers every same-origin link, so the browser fetches the next page ahead, as long as the path is not left out (a rule `speculation: false`, `data-hamur-prefetch="none"`, server routes, public files). A browser without the API ignores it. See [Speculation Rules](/api-reference/navigation-details#speculation-rules).
 
