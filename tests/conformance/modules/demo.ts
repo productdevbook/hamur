@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { posix } from "../../utils/paths.ts"
 import { pagePath, type ConformanceCheck, type ConformanceLibrary } from "../module-runner.ts"
 
-export const module = join(import.meta.dir, "demo/module.ts")
+export const module = posix(join(import.meta.dir, "demo/module.ts"))
 
 export const entryPath = (library: ConformanceLibrary): string => `app/demo/${library}.ts`
 

@@ -8,6 +8,7 @@ import { createApp, linkPackages, serveOutput, writeDoorFiles, type ServedOutput
 import { freePort } from "./utils/ports.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
+import { posix } from "./utils/paths.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const GLOBAL = ".global-mark{color:red}"
@@ -79,7 +80,7 @@ test("static preset: the prerendered document links the same URLs and each is a 
   ) as { css: string[] } | null
   const publicDir = join(app.root, ".output/public")
   const prerendered = (await readdir(publicDir, { recursive: true })).filter((file) =>
-    /(^|\/)doc(\/index)?\.html$/.test(file),
+    /(^|\/)doc(\/index)?\.html$/.test(posix(file)),
   )
   expect(prerendered).toHaveLength(1)
   const links = linksOf(await Bun.file(join(publicDir, prerendered[0]!)).text())

@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
+import { posixOutput } from "./utils/paths.ts"
 import { linkTooling } from "./utils/starter.ts"
 
 export const REPO = join(import.meta.dir, "..")
@@ -86,7 +87,9 @@ function sharedStarter(library: string) {
     async wrongLines(file: string, template = false): Promise<string> {
       const { output, code } = await check(template ? "template" : "wrong")
       expect(code).not.toBe(0)
-      const lines = output.split("\n").filter((line) => line.includes(`${file}(`) || line.includes(`${file}:`))
+      const lines = posixOutput(output)
+        .split("\n")
+        .filter((line) => line.includes(`${file}(`) || line.includes(`${file}:`))
       expect(lines, output).not.toBeEmpty()
       return lines.join("\n")
     },

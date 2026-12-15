@@ -46,6 +46,11 @@ async function copyExample(name: string): Promise<string> {
       await mkdir(join(modules, entry))
       for (const name of await readdir(join(source, "node_modules", entry)))
         await link(join(published, entry, name), join(modules, entry, name))
+    } else if (entry.startsWith("@")) {
+      // Windows reads a relative link inside a junction from the junction's place, so a scope is a directory of links, not a link.
+      await mkdir(join(modules, entry))
+      for (const name of await readdir(join(source, "node_modules", entry)))
+        await link(await realpath(join(source, "node_modules", entry, name)), join(modules, entry, name))
     } else await link(await realpath(join(source, "node_modules", entry)), join(modules, entry))
   }
   return dir

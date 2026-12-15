@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test"
 import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { basename, join, resolve } from "node:path"
 import type { AdapterBuildContext } from "../../packages/hamur/src/adapter/index.ts"
 
 const repo = resolve(import.meta.dir, "../..")
@@ -35,6 +35,6 @@ const build: AdapterBuildContext = {
 
 test("every Angular sample passes ngc with strict templates", async () => {
   const emitted = await angularProgram(build)
-  const names = [...emitted.keys()].map((path) => path.slice(path.lastIndexOf("/") + 1))
+  const names = [...emitted.keys()].map((path) => basename(path))
   for (const file of files) expect(names).toContain(file)
 }, 120_000)

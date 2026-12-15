@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
 import { findWorkerd } from "../../utils/workerd.ts"
+import { posix } from "../../utils/paths.ts"
 
 let fixture: Fixture
 
@@ -18,7 +19,7 @@ async function holding(marker: string): Promise<string[]> {
     .filter((file) => file.endsWith(".mjs"))
     .sort()
   const found: string[] = []
-  for (const file of files) if ((await readFile(join(server, file), "utf8")).includes(marker)) found.push(file)
+  for (const file of files) if ((await readFile(join(server, file), "utf8")).includes(marker)) found.push(posix(file))
   return found
 }
 

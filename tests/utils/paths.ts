@@ -11,3 +11,9 @@ export function posix(path: string | undefined): string | undefined {
 export function real(path: string): string {
   return realpathSync.native(path)
 }
+
+/** What a tool printed, as Linux prints it: on Windows `/` separators, also in JSON strings, and LF. An escaped quote stays escaped. */
+export function posixOutput(text: string): string {
+  if (process.platform !== "win32") return text
+  return text.replaceAll("\r\n", "\n").replace(/\\\\|\\(?!")/g, "/")
+}

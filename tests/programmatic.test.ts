@@ -7,6 +7,7 @@ import { buildHamur, createDevServer, loadHamur, previewHamur } from "../package
 import { linkPackages } from "./utils/app.ts"
 import { track } from "./utils/processes.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { posix } from "./utils/paths.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FIXTURE = join(import.meta.dir, "fixtures/app-react")
@@ -20,7 +21,7 @@ async function outputFiles(root: string): Promise<string[]> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true })
   return entries
     .filter((entry) => entry.isFile())
-    .map((entry) => relative(dir, join(entry.parentPath, entry.name)))
+    .map((entry) => posix(relative(dir, join(entry.parentPath, entry.name))))
     .sort()
 }
 
@@ -29,7 +30,7 @@ async function fixtureCopy(): Promise<string> {
   roots.push(root)
   await cp(FIXTURE, root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|generated)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|generated)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   return root
