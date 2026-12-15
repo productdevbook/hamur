@@ -261,9 +261,14 @@ browserDescribe("navigation races, history keys and prefetch", () => {
     describe(`${library} · preview`, () => {
       let server: Awaited<ReturnType<typeof previewChanged>>
       beforeAll(async () => {
-        server = await previewChanged(library, "c155", async (root) => {
-          for (const [path, text] of Object.entries(files)) await Bun.write(join(root, path), text)
-        })
+        server = await previewChanged(
+          library,
+          "c155",
+          async (root) => {
+            for (const [path, text] of Object.entries(files)) await Bun.write(join(root, path), text)
+          },
+          ["blog"],
+        )
       }, SERVER_TIMEOUT)
       afterAll(() => server?.stop())
       const target = { label: `c155-${library}`, origin: () => server.origin, output: () => server?.output() ?? "" }

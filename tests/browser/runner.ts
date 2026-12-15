@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { linkPackages } from "../utils/app.ts"
+import { keepPages } from "../utils/pages.ts"
 import { startOnFreePort } from "../utils/ports.ts"
 import { recordNetworkChange, withNetworkRetry } from "./retry.ts"
 import { CDPSession, launchChrome, type CDPConnection, type Chrome } from "../../packages/hamur/src/test/browser/cdp.ts"
@@ -432,13 +433,17 @@ export function preview(library: string): Promise<Started> {
   return started
 }
 
-/** `hamur build` then `hamur preview` of a temp copy of `conformance-<library>` that `prepare` changes first; not shared. */
+/** `hamur build` then `hamur preview` of a temp copy of `conformance-<library>` that `prepare` changes first; not shared. It has the home page, `pages` and what they link to, and the ones `prepare` writes. */
 export function previewChanged(
   library: string,
   label: string,
   prepare: (root: string) => Promise<void>,
+  pages: readonly string[] = [],
 ): Promise<Started> {
-  return buildAndPreview(library, label, prepare)
+  return buildAndPreview(library, label, async (root) => {
+    await keepPages(root, pages)
+    await prepare(root)
+  })
 }
 
 /** `hamur build` then `hamur preview` of a temp copy of `tests/fixtures/<name>` that `prepare` may change first; not shared. */
@@ -474,13 +479,22 @@ export async function rebuild(started: Started, name: string): Promise<void> {
   await started.restart()
 }
 
-/** `hamur generate` then `hamur preview` of a temp copy of `conformance-<library>` that `prepare` changes first; not shared. */
+/** `previewChanged` with `hamur generate`. */
 export function generateAndPreview(
   library: string,
   label: string,
   prepare?: (root: string) => Promise<void>,
+  pages: readonly string[] = [],
 ): Promise<Started> {
-  return buildAndPreview(library, label, prepare, "generate")
+  return buildAndPreview(
+    library,
+    label,
+    async (root) => {
+      await keepPages(root, pages)
+      await prepare?.(root)
+    },
+    "generate",
+  )
 }
 
 /** One `describe` per fixture against its preview; every preview is built in parallel before the first one runs. */

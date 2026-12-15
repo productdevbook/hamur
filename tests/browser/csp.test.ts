@@ -418,11 +418,16 @@ browserDescribe("conformance-angular · server.csp.trustedTypes", () => {
   const target = { label: "angular-csp", origin: () => server!.origin, output: () => server?.output() ?? "" }
 
   beforeAll(async () => {
-    server = await previewChanged("angular", "csp", async (root) => {
-      await editFile(root, "hamur.config.ts", (source) =>
-        source.replace("export default {", "export default {\n  server: { csp: { trustedTypes: true } },"),
-      )
-    })
+    server = await previewChanged(
+      "angular",
+      "csp",
+      async (root) => {
+        await editFile(root, "hamur.config.ts", (source) =>
+          source.replace("export default {", "export default {\n  server: { csp: { trustedTypes: true } },"),
+        )
+      },
+      ["nested"],
+    )
   }, SERVER_TIMEOUT)
 
   browserTest("every inline <style> and <script> Angular writes carries the request's nonce", target, async () => {

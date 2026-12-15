@@ -15,10 +15,14 @@ browserDescribe('app.routeDiscovery "lazy" in the navigator', () => {
       }
 
       beforeAll(async () => {
-        server = await previewChanged(library, "lazy-routes", (root) =>
-          editFile(root, "hamur.config.ts", (source) =>
-            source.replace("app: {", 'app: { routeDiscovery: "lazy", link: { prefetchOn: "interaction" },'),
-          ),
+        server = await previewChanged(
+          library,
+          "lazy-routes",
+          (root) =>
+            editFile(root, "hamur.config.ts", (source) =>
+              source.replace("app: {", 'app: { routeDiscovery: "lazy", link: { prefetchOn: "interaction" },'),
+            ),
+          ["blog"],
         )
       }, SERVER_TIMEOUT)
 
