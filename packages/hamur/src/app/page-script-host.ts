@@ -4,7 +4,7 @@ import type { PageScriptHost } from "./page-scripts.ts"
 import { trustedAttribute } from "./trusted.ts"
 
 export const pageScriptHost: PageScriptHost = {
-  attribute: PAGE_SCRIPT,
+  PAGE_SCRIPT,
   cspNonce,
   trustedAttribute,
 }

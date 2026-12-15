@@ -6,9 +6,9 @@ log.push("top");
 
 export default function copy(): () => void {
   log.push("start " + location.pathname + location.search);
-  document.documentElement.dataset.copy = "ready";
+  document.documentElement.dataset.pageScript = "ready";
   const onClick = (event: MouseEvent) => {
-    const button = (event.target as Element).closest<HTMLElement>("[data-copy]");
+    const button = (event.target as Element).closest<HTMLElement>("button[data-copy]");
     if (button) button.dataset.copied = "yes";
   };
   document.addEventListener("click", onClick);
@@ -121,10 +121,13 @@ export default function Page() {
   return <main><nav data-hamur-swap=""><a href="/ps-none">Swap</a></nav><h1>Only page</h1><Island component={CopyIsland} props={{}} on="only" /></main>;
 }
 `,
-  "pages/ps-none.tsx": `export const meta = { hydrate: "islands" };
+  "pages/ps-none.tsx": `import { Island } from "@hamur/adapter-react";
+import Counter from "../islands/Counter.tsx";
+
+export const meta = { hydrate: "islands" };
 
 export default function Page() {
-  return <main><nav data-hamur-swap=""><a href="/ps-only">Swap</a></nav><h1>No script page</h1></main>;
+  return <main><nav data-hamur-swap=""><a href="/ps-only">Swap</a></nav><h1>No script page</h1><Island component={Counter} props={{ start: 0, label: "Count" }} /></main>;
 }
 `,
 }
@@ -185,4 +188,4 @@ export default function CopyButton() {
 /** What the page script noted so far in this document. */
 export const READ_LOG = "window.pageScripts ?? []"
 /** Whether a click on the first button reached the page script. */
-export const COPIED = `document.querySelector("[data-copy]")?.dataset.copied ?? null`
+export const COPIED = `document.querySelector("button[data-copy]")?.dataset.copied ?? null`

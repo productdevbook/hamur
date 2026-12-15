@@ -1,10 +1,10 @@
+import type { PAGE_SCRIPT } from "../shared/page-script.ts"
 import type { cspNonce } from "../shared/csp.ts"
 import type { trustedAttribute } from "./trusted.ts"
 
 /** What the module reads of the base chunks, handed in so that its own chunk imports none of them. */
 export interface PageScriptHost {
-  /** `PAGE_SCRIPT`. */
-  attribute: string
+  PAGE_SCRIPT: typeof PAGE_SCRIPT
   cspNonce: typeof cspNonce
   trustedAttribute: typeof trustedAttribute
 }
@@ -44,7 +44,7 @@ interface ShownPage {
 /** The page script elements of `doc`: those in `<head>`, where the head writes them all. Markup in `<body>` may hold the same attribute, and it must not get the page's nonce. */
 export function pageScriptElements(doc: Document, host: PageScriptHost, tag: "script" | "link" = "script"): Element[] {
   return [...doc.head.children].filter(
-    (element) => element.localName === tag && element.getAttribute(host.attribute) === "",
+    (element) => element.localName === tag && element.getAttribute(host.PAGE_SCRIPT) === "",
   )
 }
 
@@ -74,6 +74,7 @@ export function createPageScripts(
   host: PageScriptHost,
   load: (src: string) => Promise<PageModule> = (src) => import(/* @hamur-ignore */ src),
 ): PageScripts {
+  const { PAGE_SCRIPT, trustedAttribute } = host
   const files = new Map<string, Promise<PageModule | undefined>>()
   const failed: string[] = []
   const followed: Array<() => readonly PageScriptTag[]> = []
@@ -94,12 +95,12 @@ export function createPageScripts(
     const script = document.createElement("script")
     script.type = "module"
     script.async = false
-    script.setAttribute(host.attribute, "")
+    script.setAttribute(PAGE_SCRIPT, "")
     if (tag.integrity !== undefined) script.setAttribute("integrity", tag.integrity)
     if (tag.crossorigin !== undefined) script.setAttribute("crossorigin", tag.crossorigin)
     const nonce = host.cspNonce(document.head)
     if (nonce) script.nonce = nonce
-    script.setAttribute("src", host.trustedAttribute("script", "src", tag.src) as string)
+    script.setAttribute("src", trustedAttribute("script", "src", tag.src) as string)
     const arrived = new Promise<boolean>((resolve) => {
       script.addEventListener("load", () => resolve(true), { once: true })
       script.addEventListener("error", () => resolve(false), { once: true })

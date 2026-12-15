@@ -878,14 +878,22 @@ describe("client features reach the client only when asked for", () => {
     }
   }, 180_000)
 
-  test("with app.pageTransition, app.viewTransition, app.keepalive, app.data.refreshOnFocus, app.offlineRetry and a rule that sets scripts on, the entry's closure holds every feature but shallow navigation, which only a run-time switch asks for", async () => {
+  test("with app.pageTransition, app.viewTransition, app.keepalive, app.data.refreshOnFocus, app.offlineRetry and a rule that sets scripts on, the entry's closure holds every feature but shallow navigation, which only a run-time switch asks for, and page scripts, which only a page that names one asks for", async () => {
     const { metafile, closure, texts } = await built(
       "on",
       `app: { pageTransition: { name: "page" }, viewTransition: true, keepalive: true, data: { refreshOnFocus: 1000 }, offlineRetry: true }, routeRules: { "/legal": { scripts: false } }`,
     )
-    expect(holders(metafile, "app/navigator/shallow.ts").filter((path) => closure.has(path))).toEqual([])
+    const asked = ["app/navigator/shallow.ts", "app/page-scripts.ts"]
+    for (const file of asked) {
+      const held = holders(metafile, file)
+      expect({ file, lazy: held.length > 0, static: held.filter((path) => closure.has(path)) }).toEqual({
+        file,
+        lazy: true,
+        static: [],
+      })
+    }
     for (const file of [
-      ...RUN_TIME.map(({ file }) => file).filter((file) => file !== "app/navigator/shallow.ts"),
+      ...RUN_TIME.map(({ file }) => file).filter((file) => !asked.includes(file)),
       "app/offline-retry.ts",
     ]) {
       expect({ file, static: holders(metafile, file).some((path) => closure.has(path)) }).toEqual({

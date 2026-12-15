@@ -21,7 +21,7 @@ async function expectLog(page: Page, log: string[]): Promise<void> {
 
 async function expectCopyWorks(page: Page): Promise<void> {
   await page.evaluate(
-    `void document.querySelectorAll("[data-copy]").forEach((button) => { delete button.dataset.copied })`,
+    `void document.querySelectorAll("button[data-copy]").forEach((button) => { delete button.dataset.copied })`,
   )
   await page.click("Copy")
   await page.waitFor(
@@ -71,7 +71,7 @@ browserDescribe("page scripts", () => {
             await page.goto("/ps-full")
             const log = ["top", "start /ps-full"]
             await expectLog(page, log)
-            expect(await page.evaluate("document.documentElement.dataset.copy")).toBe("ready")
+            expect(await page.evaluate("document.documentElement.dataset.pageScript")).toBe("ready")
             await expectCopyWorks(page)
 
             await page.click("To other")

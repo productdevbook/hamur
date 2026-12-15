@@ -36,7 +36,7 @@ test.skipIf(!enabled)(
     const page = await createPage("/ps-static", { backend: "webkit", wait: "load" })
     try {
       await expectLog(page, ["top", "start /ps-static"])
-      await page.click("[data-copy]")
+      await page.click("button[data-copy]")
       expect(await page.evaluate<string | null>(COPIED)).toBe("yes")
       await page.goto("/ps-island", { wait: "load" })
       await expectLog(page, ["top", "start /ps-island"])
@@ -60,7 +60,7 @@ test.skipIf(!enabled)(
       await page.click("a[href='/ps-other']")
       expect(await heading(page, "Other page")).toBe(true)
       await expectLog(page, ["top", "start /ps-full", "stop", "start /ps-other"])
-      await page.click("[data-copy]")
+      await page.click("button[data-copy]")
       expect(await page.evaluate<string | null>(COPIED)).toBe("yes")
       expect(page.problems()).toEqual([])
     } finally {

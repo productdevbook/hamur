@@ -6911,8 +6911,9 @@ describe("page scripts in the document", () => {
         "island-app": { js: ["/_hamur/island-app.js"], css: [] },
         swap: { js: ["/_hamur/swap.js"], css: [] },
       },
+      appLibraries: [],
     },
-  } as unknown as Manifest
+  }
   const page = (name: string, meta?: PageModule["meta"], extra: Partial<LazyRoute> = {}): LazyRoute => ({
     name,
     path: `/${name}`,
@@ -6958,6 +6959,9 @@ describe("page scripts in the document", () => {
   test("a script-free page and an island page hold one tag, whatever the number of components that name it", async () => {
     for (const path of ["/bare", "/island", "/empty"]) expect([path, written(await text(path))]).toEqual([path, [TAG]])
     expect((await text("/bare")).match(/<script\b/g)).toHaveLength(1)
+    const island = await text("/island")
+    expect(island).toContain("<main>page</main>")
+    expect(island).toContain('src="/_hamur/islands.js"')
   })
 
   test("a page the client hydrates, its error page and its 404 page hold a modulepreload and no tag", async () => {

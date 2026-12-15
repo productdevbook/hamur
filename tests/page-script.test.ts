@@ -8,7 +8,10 @@ import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const TAG = /<script\b[^>]*\bdata-hamur-script\b[^>]*>/
+/** What a page the client hydrates holds in the tag's place. */
+const LINK = /<link rel="modulepreload"[^>]*\bdata-hamur-script\b[^>]*>/
 const srcOf = (html: string): string | undefined => html.match(TAG)?.[0].match(/\bsrc="([^"]+)"/)?.[1]
+const hrefOf = (html: string): string | undefined => html.match(LINK)?.[0].match(/\bhref="([^"]+)"/)?.[1]
 const imported = (code: string) => new Bun.Transpiler({ loader: "js" }).scanImports(code)
 
 describe("a built app without Hamur's scripts", () => {
@@ -66,14 +69,15 @@ test("hamur dev serves the page script with an inline source map and reloads the
     const scriptWith = (text: string) =>
       until(async () => {
         const html = await (await fetch(`${origin}/`, { headers: { accept: "text/html" } })).text()
-        const src = srcOf(html)
+        const src = hrefOf(html)
         if (src === undefined) return undefined
         const code = await (await fetch(new URL(src, origin))).text()
         return code.includes(text) ? { html, code } : undefined
       }, `a page script with ${text}`)
 
     const first = await scriptWith("theme-key")
-    expect(first.html.match(TAG)?.[0]).not.toContain("integrity")
+    expect(first.html.match(TAG)).toBeNull()
+    expect(first.html.match(LINK)![0]).not.toContain("integrity")
     expect(imported(first.code)).toEqual([])
     const map = first.code.match(/\/\/# sourceMappingURL=data:application\/json;base64,(\S+)/)?.[1]
     const { sources } = JSON.parse(atob(map!)) as { sources: string[] }
