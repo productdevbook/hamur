@@ -2447,8 +2447,8 @@ describe("hamur module add and hamur module search", () => {
     expect(result.code, result.stderr).toBe(0)
     expect(result.stdout).not.toContain("--- hamur.config.ts")
     expect(result.stdout).not.toContain("+import")
-    expect(result.stdout).toContain('+    "@hamur/vite-compat": "^')
-    expect(result.stdout).toContain('+    "@hamur/test-utils": "^')
+    expect(result.stdout).toContain(`+    "@hamur/vite-compat": "${pkg.hamur.templateVersions["@hamur/vite-compat"]}",`)
+    expect(result.stdout).toContain(`+    "@hamur/test-utils": "${pkg.hamur.templateVersions["@hamur/test-utils"]}",`)
     expect(result.stdout).toContain('import { mountSuspended } from "@hamur/test-utils/react"')
     expect(result.stdout).toContain('import { fromVite } from "@hamur/vite-compat"')
     expect(await read(dir, "hamur.config.ts")).toBe(config)
@@ -2461,7 +2461,7 @@ describe("hamur module add and hamur module search", () => {
     const result = await hamur(["module", "add", "test-utils", "--no-install"], { cwd: dir, env: env() })
     expect(result.code, result.stderr).toBe(0)
     const manifest = JSON.parse(await read(dir, "package.json")) as Record<string, Record<string, string>>
-    expect(manifest.devDependencies!["@hamur/test-utils"]).toStartWith("^")
+    expect(manifest.devDependencies!["@hamur/test-utils"]).toBe(pkg.hamur.templateVersions["@hamur/test-utils"])
     expect(manifest.dependencies!["@hamur/test-utils"]).toBeUndefined()
   })
 

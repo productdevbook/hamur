@@ -1,4 +1,5 @@
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E4609 } from "./diagnostics/HAMUR_E4609.ts"
 
 /** What a client-only or server-only component's wrapper copies from the real component: its selectors (as the compiler wrote them) and the public names of its inputs. */
 export interface ComponentDefinition {
@@ -136,7 +137,7 @@ export function selectorOf(selectors: string): string {
           for (const name of rest.slice(i + 1)) text += `.${String(name)}`
           break
         }
-        if (typeof name !== "string") throw new DiagnosticError("HAMUR_E4609", diagnostic("HAMUR_E4609", { selectors }))
+        if (typeof name !== "string") throw new DiagnosticError(HAMUR_E4609, { selectors })
         const value = rest[i + 1]
         text += value === "" ? `[${name}]` : `[${name}=${JSON.stringify(String(value))}]`
       }

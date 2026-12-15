@@ -19,8 +19,8 @@ import { activation, detach, setHidden } from "hamur/adapter"
 import type { KeepAliveBase } from "./keepalive.ts"
 import { withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
-import { HAMUR_E4202 } from "hamur/diagnostics/adapter-svelte/HAMUR_E4202"
-import { HAMUR_E4203 } from "hamur/diagnostics/adapter-svelte/HAMUR_E4203"
+import { HAMUR_E4202 } from "./diagnostics/HAMUR_E4202.ts"
+import { HAMUR_E4203 } from "./diagnostics/HAMUR_E4203.ts"
 
 export interface NavigationSource {
   get(): NavigationState

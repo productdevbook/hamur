@@ -1,5 +1,5 @@
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E4711 } from "hamur/diagnostics/adapter-qwik/HAMUR_E4711"
+import { HAMUR_E4711 } from "./diagnostics/HAMUR_E4711.ts"
 
 /**
  * A render that sends no `<script>` (`meta.scripts: false`, a component rendered alone): Qwik's `Catch` and `Pending` show their

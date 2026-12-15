@@ -1543,6 +1543,10 @@ The wrappers stay each library's own: `Accessor<…>`, `Ref<…>`, `ShallowRef<�
 
 `@hamur/adapter-<library>/adapter` default-exports the adapter `hamur` loads (see [`hamur/adapter`](/api-reference/adapter)). `@hamur/adapter-<library>/error-page` re-exports `DefaultErrorPage`.
 
+### `@hamur/adapter-<library>/diagnostics`
+
+The adapter's own table of diagnostic codes: `DIAGNOSTICS`, one row (`title`, `message`, `cause`, `fix`) for each code of its block. `hamur` reads it from the installed package when it shows a code of the adapter's block, so an adapter's new code needs no new `hamur`.
+
 ### `@hamur/adapter-<library>/jsx-runtime`, `@hamur/adapter-<library>/jsx-dev-runtime`
 
 Vue only: the JSX runtime that MDX's output calls (`jsxImportSource: "@hamur/adapter-vue"`). It is `vue/jsx-runtime` except that a component gets its children as its default slot, since Vue warns in development about children a component receives as a plain value. You do not import it; the build does when an `.mdx` file is compiled.

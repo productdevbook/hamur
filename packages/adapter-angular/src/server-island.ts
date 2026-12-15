@@ -1,9 +1,9 @@
 import { Component, PendingTasks, effect, inject, input, type OnInit, type TemplateRef } from "@angular/core"
 import { DiagnosticError, renderServerIsland, serverIslandProps } from "hamur/adapter"
-import { HAMUR_E4610 } from "hamur/diagnostics/adapter-angular/HAMUR_E4610"
 import { injectId } from "./client-parts.ts"
 import { HAMUR_APP, HAMUR_FAIL, onServer } from "./context.ts"
 import { HostWriter } from "./island.ts"
+import { HAMUR_E4610 } from "./diagnostics/HAMUR_E4610.ts"
 
 /**
  * A component rendered on the server in its own request; the page holds `fallback`, the core swaps the answer in, and Angular

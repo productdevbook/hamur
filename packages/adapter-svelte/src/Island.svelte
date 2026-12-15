@@ -11,13 +11,13 @@
     renderIsland,
   } from "hamur/adapter"
   import type { IslandComponent, IslandOn } from "hamur/adapter"
-  import { HAMUR_E4202 } from "hamur/diagnostics/adapter-svelte/HAMUR_E4202"
   import { APP_KEY, PENDING_ISLANDS_KEY } from "./context.ts"
   import type { AppState } from "./context.ts"
   import type { Source } from "./store.ts"
   import { keptServerHTML } from "./hydrating.ts"
   import { settledIsland } from "./island-html.ts"
   import IslandChildren from "./IslandChildren.svelte"
+  import { HAMUR_E4202 } from "./diagnostics/HAMUR_E4202.ts"
 
   let {
     component,

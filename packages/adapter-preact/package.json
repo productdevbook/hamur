@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./adapter": "./src/adapter.ts",
+    "./diagnostics": "./src/diagnostics.ts",
     "./error-page": "./src/error-page.ts",
     "./runtime/server": "./src/runtime/server.ts",
     "./runtime/client": "./src/runtime/client.ts",
