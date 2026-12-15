@@ -39,20 +39,36 @@ beforeAll(async () => {
   await writeFile(join(dir, "a.jpg"), jpeg(120, 80))
   await writeFile(join(dir, "truncated.png"), new Uint8Array([0x89, 0x50, 0x4e, 0x47]))
   await writeFile(join(dir, "plain.svg"), '<svg xmlns="http://www.w3.org/2000/svg"></svg>')
-  await writeFile(join(dir, "a:b.jpg"), jpeg(10, 10))
 })
 
 afterAll(() => rm(dir, { recursive: true, force: true }))
 
-test("a file whose header cannot be read or whose path holds a colon is left out with one warning naming it", async () => {
+test("a file whose header cannot be read is left out with one warning naming it", async () => {
   const warnings: string[] = []
   const sources = await readSources([dir], (message) => void warnings.push(message))
   expect(Object.keys(sources)).toEqual(["/a.jpg"])
   expect(sources["/a.jpg"]!.slice(0, 3)).toEqual([120, 80, "jpeg"])
   expect(warnings.sort()).toEqual([
-    "[image] " + diagnostic("HAMUR_W6007", '/a:b.jpg is not an image source: a path with ":" cannot be a storage key'),
     "[image] " +
       diagnostic("HAMUR_W6007", "/plain.svg is not an image source: SVG has no size in pixels and no viewBox"),
     "[image] " + diagnostic("HAMUR_W6007", "/truncated.png is not an image source: not a PNG file (no IHDR chunk)"),
   ])
 })
+
+test.skipIf(process.platform === "win32")(
+  "a file whose path holds a colon is left out with one warning naming it (skipped on Windows: a file name cannot hold a colon)",
+  async () => {
+    const colon = await mkdtemp(join(tmpdir(), "hamur-image-colon-"))
+    try {
+      await writeFile(join(colon, "a:b.jpg"), jpeg(10, 10))
+      const warnings: string[] = []
+      expect(await readSources([colon], (message) => void warnings.push(message))).toEqual({})
+      expect(warnings).toEqual([
+        "[image] " +
+          diagnostic("HAMUR_W6007", '/a:b.jpg is not an image source: a path with ":" cannot be a storage key'),
+      ])
+    } finally {
+      await rm(colon, { recursive: true, force: true })
+    }
+  },
+)

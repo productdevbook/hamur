@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { dirname, join, relative, resolve } from "node:path"
+import { dirname, join, relative, resolve, sep } from "node:path"
 import { trustedAttribute, trustedHTML, trustedScript, trustedScriptURL, trustedTypesWarning } from "./trusted.ts"
 
 const HAMUR = resolve(import.meta.dir, "../..")
@@ -11,7 +11,7 @@ const REPO = resolve(PACKAGES, "..")
 const TRUSTED = join(import.meta.dir, "trusted.ts")
 const ADAPTERS = ["react", "preact", "vue", "svelte", "solid", "html"]
 
-const isTest = (file: string) => /\.test\.[a-z]+$/.test(file) || relative(PACKAGES, file).split("/").includes("test")
+const isTest = (file: string) => /\.test\.[a-z]+$/.test(file) || relative(PACKAGES, file).split(sep).includes("test")
 const SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)["'](\.{1,2}\/[^"']+)["']/gm
 
 function resolveRelative(from: string, specifier: string): string | undefined {
@@ -27,7 +27,7 @@ function closure(entries: string[], within: string): string[] {
   const queue = [...entries]
   while (queue.length) {
     const file = queue.pop()!
-    if (seen.has(file) || !file.startsWith(`${within}/`) || isTest(file)) continue
+    if (seen.has(file) || !file.startsWith(within + sep) || isTest(file)) continue
     seen.add(file)
     for (const [, specifier] of readFileSync(file, "utf8").matchAll(SPECIFIER)) {
       const target = resolveRelative(file, specifier!)

@@ -17,7 +17,7 @@
 ```text
 .output/
   hamur.json
-  <name>                     the executable: the Bun runtime, the server and every public file (<name>.exe for a bun-windows-* target)
+  <name>                     the executable: the Bun runtime, the server and every public file (<name>.exe for Windows)
   public/                    still written, so a CDN can serve it
 ```
 
@@ -54,7 +54,7 @@ The levels are the `features` of the preset: `hamur build` warns or fails when t
 export default defineConfig({ preset: "bun-compile", bunCompile: { target: "bun-linux-x64", name: "site" } })
 ```
 
-`bunCompile.target` is any `Bun.Build.CompileTarget` (`bun-linux-x64`, `bun-linux-arm64-musl`, `bun-darwin-arm64`, `bun-windows-x64`, and the `-baseline` and `-modern` forms); unset it is the machine that builds, and another target makes Bun download that platform's runtime. `bunCompile.name` is the file name below `.output/` (default `app`, and `.exe` is added for a `bun-windows-*` target). A target that is not one of Bun's fails the load: `bunCompile.target "bun-linux" is not a Bun compile target`.
+`bunCompile.target` is any `Bun.Build.CompileTarget` (`bun-linux-x64`, `bun-linux-arm64-musl`, `bun-darwin-arm64`, `bun-windows-x64`, and the `-baseline` and `-modern` forms); unset it is the machine that builds, and another target makes Bun download that platform's runtime. `bunCompile.name` is the file name below `.output/` (default `app`, and `.exe` is added for a `bun-windows-*` target, or on Windows when no target is set). A target that is not one of Bun's fails the load: `bunCompile.target "bun-linux" is not a Bun compile target`.
 
 `build.bytecode` is `true` on this preset unless the app sets it to `false`: the executable carries Bun bytecode of the server, so it starts sooner and is larger. On a hello app built with Bun 1.4.5, the start to the first response was a median of 28.8 ms with bytecode and 82.6 ms without, and the executable grew from 110,459,056 to 115,304,624 bytes (+4.4%); the figures are information only. Set `build.bytecode: false` to build the executable without bytecode. If Bun fails the build with bytecode on, `hamur build` fails with Bun's message and `; set build.bytecode to false to build the executable without bytecode`; it does not retry. Any other preset leaves bytecode off, and `build.bytecode: true` there fails with `build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable`.
 

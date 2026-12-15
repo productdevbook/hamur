@@ -17,6 +17,7 @@ const FILES = {
   "/api/env": `export default () => Response.json({ probe: process.env.DOTENV_PROBE ?? null })`,
 }
 
+const APP = executableName({})
 const config = (extra = "") => `export default { framework: "fake", preset: "bun-compile"${extra} };`
 const COMPRESSED = `, build: { compressPublic: true, bytecode: false }`
 const make = (files: Record<string, string>, extra = "") => createApp(files, config(extra))
@@ -52,7 +53,7 @@ describe("the bun-compile preset", () => {
     await build(await createContext({ rootDir: compiled.root }))
     outputEntries = (await readdir(join(compiled.root, ".output"))).toSorted()
     alone = await mkdtemp(join(tmpdir(), "hamur-compiled-"))
-    await copyFile(join(compiled.root, ".output/app"), join(alone, "app"))
+    await copyFile(join(compiled.root, ".output", APP), join(alone, APP))
     // the same root again, since chunk names and hashes depend on the app's path
     await build(await createContext({ rootDir: compiled.root, overrides: { preset: "bun" } }))
     referenceServer = await serveOutput(compiled.root, "bun")
@@ -60,7 +61,7 @@ describe("the bun-compile preset", () => {
     const port = freePort()
     const started = performance.now()
     const child = track(
-      Bun.spawn([join(alone, "app")], {
+      Bun.spawn([join(alone, APP)], {
         cwd: alone,
         env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" },
         stdout: "pipe",
@@ -108,7 +109,7 @@ describe("the bun-compile preset", () => {
   })
 
   test("the output is one executable beside public/, and the server folder is gone", async () => {
-    expect(outputEntries).toEqual(expect.arrayContaining(["app", "hamur.json", "public"]))
+    expect(outputEntries).toEqual(expect.arrayContaining([APP, "hamur.json", "public"]))
     expect(outputEntries).not.toContain("server")
   })
 
@@ -213,7 +214,7 @@ describe("build.bytecode", () => {
     const port = freePort()
     const started = performance.now()
     const child = track(
-      Bun.spawn([join(created.root, ".output/app")], {
+      Bun.spawn([join(created.root, ".output", APP)], {
         cwd: created.root,
         env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" },
         stdout: "pipe",
@@ -274,10 +275,10 @@ describe("the default bytecode build", () => {
       const created = await make(files, extra)
       const alone = await mkdtemp(join(tmpdir(), "hamur-bytecode-"))
       await build(await createContext({ rootDir: created.root }))
-      await copyFile(join(created.root, ".output/app"), join(alone, "app"))
+      await copyFile(join(created.root, ".output", APP), join(alone, APP))
       const port = freePort()
       const child = track(
-        Bun.spawn([join(alone, "app")], {
+        Bun.spawn([join(alone, APP)], {
           cwd: alone,
           env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" },
           stdout: "pipe",
@@ -315,9 +316,10 @@ describe("the default bytecode build", () => {
 })
 
 describe("bunCompile", () => {
-  test("the executable is named app, with .exe for a Windows target", () => {
-    expect(executableName({ name: "app" })).toBe("app")
-    expect(executableName({})).toBe("app")
+  test("the executable is named app, with .exe for a Windows target or on Windows", () => {
+    const own = process.platform === "win32" ? "app.exe" : "app"
+    expect(executableName({ name: "app" })).toBe(own)
+    expect(executableName({})).toBe(own)
     expect(executableName({ name: "site", target: "bun-linux-x64" })).toBe("site")
     expect(executableName({ name: "site", target: "bun-windows-x64" })).toBe("site.exe")
     expect(executableName({ name: "site.exe", target: "bun-windows-x64-baseline" })).toBe("site.exe")

@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises"
 import { join, relative, resolve } from "node:path"
-import { DiagnosticError, readEnvValues, type HamurContext } from "hamur/kit"
+import { DiagnosticError, readEnvValues, slashPath, type HamurContext } from "hamur/kit"
 import { createDatabases, type ClientLoaders, type ConnectorLoaders, type Databases } from "../runtime/registry.ts"
 import type { ResolvedConnection, ResolvedDbOptions } from "../types.ts"
 import { HAMUR_E5518 } from "../diagnostics/HAMUR_E5518.ts"
@@ -53,7 +53,7 @@ function importClient(hamur: HamurContext, file: string): Promise<unknown> {
       })
       if (!result.success) {
         throw new DiagnosticError(HAMUR_E5518, {
-          relative: relative(hamur.options.rootDir, file),
+          relative: slashPath(relative(hamur.options.rootDir, file)),
           result: result.logs
             .filter((log) => log.level === "error")
             .map((log) => log.message)

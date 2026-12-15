@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { contentKey, createSizeMeter, SIZE_MEMO_VERSION, type SizeMeterOptions } from "./gzip-sizes.ts"
@@ -134,14 +134,12 @@ test("a write that fails warns and keeps the sizes", () =>
   scratch(async (dir) => {
     const { gzip } = counted()
     const blocked = join(dir, "blocked")
-    await mkdir(blocked)
+    await writeFile(blocked, "")
     const { meter, warnings } = meterOf(dir, { gzip, file: join(blocked, "memo/sizes.json") })
     const paths = await files(dir, { "a.js": "a" })
     await meter.gzip(paths)
-    await chmod(blocked, 0o500)
     await meter.save()
-    await chmod(blocked, 0o700)
-    if (process.getuid?.() !== 0) expect(warnings).toEqual([expect.stringMatching(/^Size memo: not stored \(.+\)$/)])
+    expect(warnings).toEqual([expect.stringMatching(/^Size memo: not stored \(.+\)$/)])
   }))
 
 test("pooled sizes equal the main-thread sizes, in order", () =>

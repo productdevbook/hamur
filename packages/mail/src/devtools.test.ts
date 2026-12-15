@@ -5,6 +5,7 @@ import { createContext } from "../../hamur/src/build/context.ts"
 import { kitState } from "../../hamur/src/kit/context.ts"
 import { createApp, linkPackages, type FakeApp } from "../../../tests/utils/app.ts"
 import module from "./index.ts"
+import { posix } from "../../../tests/utils/paths.ts"
 
 const apps: FakeApp[] = []
 
@@ -44,7 +45,9 @@ test("hamur dev registers the mail tab, its RPCs and the dev door; a build has n
   expect(tab.view).toEqual({ type: "module", entry: join(import.meta.dir, "devtools.ts") })
   for (const name of ["mail:list", "mail:message", "mail:templates", "mail:render"])
     expect(kitState(dev).devtools.rpc.get(name)).toBeDefined()
-  expect(kitState(dev).serverDoors.find((door) => door.name === "mail")!.file).toEndWith("/mail/src/server/door-dev.ts")
+  expect(posix(kitState(dev).serverDoors.find((door) => door.name === "mail")!.file)).toEndWith(
+    "/mail/src/server/door-dev.ts",
+  )
   const built = await createContext({ rootDir: app.root, dev: false, overrides: { modules: [module] } })
   expect(kitState(built).devtools.tabs).toEqual([])
   expect(kitState(built).serverDoors.find((door) => door.name === "mail")!.file).toEndWith("/mail/src/server/door.ts")

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { scanIslands } from "./islands.ts"
 import { ScanError } from "./pages.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 let dir: string | undefined
 afterEach(() => dir && rm(dir, { recursive: true, force: true }))
@@ -28,7 +29,7 @@ test("every file under app/islands with an adapter extension is an island keyed 
     own: [".tsx", ".jsx"],
     rootDir: root,
   })
-  expect(found.map(({ name, key, file }) => [name, key, file.slice(root.length + 1)])).toEqual([
+  expect(found.map(({ name, key, file }) => [name, key, posix(file.slice(root.length + 1))])).toEqual([
     ["Counter", "islands/Counter", "app/islands/Counter.tsx"],
     ["blog/Like", "islands/blog/Like", "app/islands/blog/Like.jsx"],
   ])
@@ -112,7 +113,7 @@ test("the app's islands win over a layer's of one name, and a layer adds its own
     libraries: [{ name: "svelte", extensions: [".svelte"] }],
     rootDir: root,
   })
-  expect(found.map(({ name, file }) => [name, file.slice(root.length + 1)])).toEqual([
+  expect(found.map(({ name, file }) => [name, posix(file.slice(root.length + 1))])).toEqual([
     ["svelte/Badge", "app/islands/svelte/Badge.svelte"],
     ["svelte/Tag", "layer/app/islands/svelte/Tag.svelte"],
   ])

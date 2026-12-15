@@ -13,9 +13,9 @@
     "postinstall": "hamur typegen"
   },
   "dependencies": {
-    "@hamur/adapter-qwik": "^0.0.7",
+    "@hamur/adapter-qwik": "0.1.0",
     "@qwik.dev/core": "2.0.0-rc.6",
-    "hamur": "^0.0.9"
+    "hamur": "0.1.0"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",

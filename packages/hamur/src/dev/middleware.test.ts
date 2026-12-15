@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { holdsDevConfig, renderDevBunfig } from "./bunfig.ts"
 import { configFlag } from "./middleware.ts"
 
@@ -10,7 +10,7 @@ test("configFlag reads each form of Bun's --config flag, resolved from the start
     ["-c=/app/.hamur/dev/bunfig.toml"],
     ["--smol", "-c", ".hamur/dev/bunfig.toml"],
   ])
-    expect(configFlag(flags, "/app")).toBe("/app/.hamur/dev/bunfig.toml")
+    expect(configFlag(flags, "/app")).toBe(resolve("/app/.hamur/dev/bunfig.toml"))
   expect(configFlag([], "/app")).toBeUndefined()
   expect(configFlag(["--smol"], "/app")).toBeUndefined()
   expect(configFlag(["--config"], "/app")).toBeUndefined()

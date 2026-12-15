@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { scanLayeredTools } from "../build/layers.ts"
 import type { ResolvedConfig } from "../config/types.ts"
 import { scanTools } from "./tools.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -152,7 +153,7 @@ test("scanLayeredTools keeps the app's file for a name, then the earlier layer's
     two: { "shared.ts": tool(), "search.js": tool(), "last.ts": tool() },
   })
   const found = await scanLayeredTools(options)
-  expect(found.map((entry) => [entry.name, entry.path.slice(root.length + 1)])).toEqual([
+  expect(found.map((entry) => [entry.name, posix(entry.path.slice(root.length + 1))])).toEqual([
     ["own", "app/app/tools/own.ts"],
     ["search", "app/app/tools/search.ts"],
     ["shared", "one/app/tools/shared.ts"],

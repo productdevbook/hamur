@@ -71,7 +71,7 @@ const definedIn = new WeakMap<object, string>()
 /** The file of the first stack frame outside this file: where `defineModule` was called. */
 function callerFile(): string | undefined {
   for (const line of (new Error().stack ?? "").split("\n").slice(1)) {
-    const found = /\(?((?:file:\/\/)?\/[^()]*?):\d+:\d+\)?$/.exec(line.trim())?.[1]
+    const found = /\(?((?:(?:file:\/\/)?\/|[A-Za-z]:[\\/])[^()]*?):\d+:\d+\)?$/.exec(line.trim())?.[1]
     if (found === undefined) continue
     const file = found.startsWith("file:") ? fileURLToPath(found) : found
     if (file !== SELF) return file

@@ -11,6 +11,7 @@ import {
 import { CONNECTORS } from "../options.ts"
 import { dbStorage } from "../storage/define.ts"
 import type { DbStorageOptions } from "../storage/driver.ts"
+import type { Databases } from "../runtime/registry.ts"
 import { asBun, clientFile, clientLoaders, devConnections, LOADERS } from "./databases.ts"
 import type { DbSetup, ResolvedConnection } from "../types.ts"
 import { HAMUR_E5512 } from "../diagnostics/HAMUR_E5512.ts"
@@ -186,6 +187,7 @@ export const setupConnections: DbSetup = (options, hamur) => {
 
   // The prerender runs the built server in this process; its dev connections are handed over here so the bundle holds neither them nor their connectors.
   if (!dev) {
+    const opened: Databases[] = []
     hamur.hooks.hook("prerender:routes", () => {
       const overrides = devConnections(connections)
       const scope = globalThis as Record<string, unknown>
@@ -194,10 +196,14 @@ export const setupConnections: DbSetup = (options, hamur) => {
           connections: overrides,
           loaders: LOADERS,
           clients: clientLoaders(hamur, overrides),
+          opened,
         }
       else delete scope[PRERENDER_CONNECTIONS]
     })
-    hamur.hooks.hook("build:done", () => void delete (globalThis as Record<string, unknown>)[PRERENDER_CONNECTIONS])
+    hamur.hooks.hook("build:done", async () => {
+      delete (globalThis as Record<string, unknown>)[PRERENDER_CONNECTIONS]
+      await Promise.all(opened.splice(0).map((databases) => databases.close()))
+    })
   }
 
   hamur.hooks.hook("build:before", async () => {

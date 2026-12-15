@@ -492,7 +492,7 @@ test("?component of an SVG loads the module the adapter's svgComponent gives for
   await app.write(
     "node_modules/@hamur/adapter-fake/adapter.js",
     `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [],
-  svgComponent: { types: "string", module: (svg) => ({ contents: "export default " + JSON.stringify("svg:" + Object.keys(svg.attrs).join(",") + ":" + svg.children.map((child) => child.tag).join(",") + ":" + svg.file.endsWith("/app/logo.svg")), extension: ".js" }) } };`,
+  svgComponent: { types: "string", module: (svg) => ({ contents: "export default " + JSON.stringify("svg:" + Object.keys(svg.attrs).join(",") + ":" + svg.children.map((child) => child.tag).join(",") + ":" + /[\\\\/]app[\\\\/]logo\\.svg$/.test(svg.file)), extension: ".js" }) } };`,
   )
   const hamur = await createContext({ rootDir: app.root })
   await buildOutput(hamur)

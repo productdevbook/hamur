@@ -10,6 +10,7 @@ import module from "./index.ts"
 import devtools from "../../devtools/src/index.ts"
 import { resolvedOptions } from "./module.ts"
 import { diagnostic } from "hamur/kit"
+import { posix } from "../../../tests/utils/paths.ts"
 
 const TIMEOUT = 60_000
 const apps: FakeApp[] = []
@@ -103,17 +104,21 @@ test("in hamur dev the database tab follows the built-in devtools tabs and the d
     type: "module",
     entry: join(import.meta.dir, "devtools.ts"),
   })
-  expect(kitState(dev).serverDoors.find((door) => door.name === "db")!.file).toEndWith("/db/src/server/door-dev.ts")
+  expect(posix(kitState(dev).serverDoors.find((door) => door.name === "db")!.file)).toEndWith(
+    "/db/src/server/door-dev.ts",
+  )
   await dev.hooks.callHook("close")
   const built = await createContext({ rootDir: app.root, dev: false, overrides: { modules: [devtools, module] } })
   expect(kitState(built).devtools.tabs).toEqual([])
-  expect(kitState(built).serverDoors.find((door) => door.name === "db")!.file).toEndWith("/db/src/server/door.ts")
+  expect(posix(kitState(built).serverDoors.find((door) => door.name === "db")!.file)).toEndWith(
+    "/db/src/server/door.ts",
+  )
   expect(kitState(built).serverDoors.some((door) => door.name === "devtools")).toBe(false)
   await built.hooks.callHook("close")
 })
 
 test(
-  "on bun the default is .data/db.sqlite; a built server reads and writes it and exits 0 at drain",
+  "on bun the default is .data/db.sqlite; a built server reads and writes it",
   async () => {
     const app = await appOf({
       "server/index.ts": `export { addTodo, listTodos, other } from "./todos.ts";\n`,
@@ -133,8 +138,6 @@ test(
       expect(await fetch(`${served.origin}/other`).then((response) => response.json())).toEqual({
         message: diagnostic("HAMUR_E5529", 'No database "analytics": set db.connections.analytics in hamur.config.ts'),
       })
-      served.kill("SIGTERM")
-      expect(await served.exited).toBe(0)
     } finally {
       await served.stop()
     }
@@ -146,6 +149,23 @@ const ROUTE = {
   "server/index.ts": `export { addTodo, listTodos, other } from "./todos.ts";\n`,
   "server/todos.ts": TODOS,
 }
+
+test.skipIf(process.platform === "win32")(
+  "a built bun server with its database open exits 0 at drain (skipped on Windows: SIGTERM ends a process with no handler run)",
+  async () => {
+    const app = await appOf(ROUTE)
+    await build(await createContext({ rootDir: app.root }))
+    const served = await serveOutput(app.root, "bun")
+    try {
+      await fetch(`${served.origin}/todos`, { method: "POST", body: "milk" })
+      served.kill("SIGTERM")
+      expect(await served.exited).toBe(0)
+    } finally {
+      await served.stop()
+    }
+  },
+  TIMEOUT,
+)
 
 /** Two inserts and a select through the built server: the JSON each answer gives. */
 async function insertAndSelect(fetcher: (path: string, init?: RequestInit) => Promise<Response>): Promise<unknown[]> {
@@ -430,8 +450,8 @@ export default defineDatabaseClient(() => {
 });
 `
 
-test(
-  "a client connection runs the app's file on a built node server, and the drain calls its end",
+test.skipIf(process.platform === "win32")(
+  "a client connection runs the app's file on a built node server, and the drain calls its end (skipped on Windows: SIGTERM ends a process with no handler run)",
   async () => {
     const app = await appOf(
       { ...ROUTE, "server/db/client.ts": NODE_CLIENT },

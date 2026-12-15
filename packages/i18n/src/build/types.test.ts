@@ -18,7 +18,7 @@ async function app(locales: Record<string, string>): Promise<string> {
   const root = join(dir, `t${count++}`)
   await cp(FIXTURE, root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|generated|locales|types)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|generated|locales|types)$|\.test\.ts$/.test(source),
   })
   await mkdir(join(root, "locales"))
   for (const [code, text] of Object.entries(locales)) await writeFile(join(root, `locales/${code}.json`), text)

@@ -7,6 +7,7 @@ import type { Adapter } from "../adapter/types.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
 import { checkServerOnlyPages, checkServerOnlyRules, pageComponentFile, writeGenerated } from "./server-only-pages.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -118,7 +119,7 @@ test("a written component file has its script imports made relative and its mark
   const markup = `<p>from "/guide"</p>\n<style>a::after { content: "import('/x')"; }</style>\n`
   const path = writeGenerated(
     join(rootDir, ".hamur/server-components/Notice-client.svelte"),
-    `<script lang="ts">\nimport Notice from "${rootDir}/app/components/Notice.svelte";\n</script>\n${markup}`,
+    `<script lang="ts">\nimport Notice from "${posix(rootDir)}/app/components/Notice.svelte";\n</script>\n${markup}`,
   )
   expect(await readFile(path, "utf8")).toBe(
     `<script lang="ts">\nimport Notice from "../../app/components/Notice.svelte";\n</script>\n${markup}`,

@@ -1,6 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { mkdir, symlink } from "node:fs/promises"
-import { join } from "node:path"
+import { join, sep } from "node:path"
 import { pathToFileURL } from "node:url"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { textOutput } from "../../../../tests/utils/cli-output.ts"
@@ -1854,22 +1854,19 @@ test("getLayerDirectories lists the app and two layers in priority order with ab
   })
   expect(dirs.map((entry) => entry.name)).toEqual([undefined, "one", "two"])
   expect("name" in dirs[0]!).toBe(false)
-  expect(dirs.map((entry) => entry.root)).toEqual([
-    app.root + "/",
-    app.root + "/layers/one/",
-    app.root + "/layers/two/",
-  ])
+  const dir = (path: string) => join(app.root, path) + sep
+  expect(dirs.map((entry) => entry.root)).toEqual([app.root + sep, dir("layers/one"), dir("layers/two")])
   expect(dirs[1]).toEqual({
     name: "one",
-    root: app.root + "/layers/one/",
-    app: app.root + "/layers/one/app/",
-    appPages: [app.root + "/layers/one/app/pages/"],
-    appLayouts: app.root + "/layers/one/app/layouts/",
-    appMiddleware: app.root + "/layers/one/app/middleware/",
-    appPlugins: app.root + "/layers/one/app/plugins/",
-    server: app.root + "/layers/one/server/",
-    public: app.root + "/layers/one/public/",
-    shared: app.root + "/layers/one/shared/",
+    root: dir("layers/one"),
+    app: dir("layers/one/app"),
+    appPages: [dir("layers/one/app/pages")],
+    appLayouts: dir("layers/one/app/layouts"),
+    appMiddleware: dir("layers/one/app/middleware"),
+    appPlugins: dir("layers/one/app/plugins"),
+    server: dir("layers/one/server"),
+    public: dir("layers/one/public"),
+    shared: dir("layers/one/shared"),
   })
 })
 
@@ -1896,13 +1893,14 @@ test("a layer srcDir changes its app entry and the four app* entries", async () 
       ],
     },
   })
+  const dir = (path: string) => join(app.root, path) + sep
   const layer = dirs[1]!
-  expect(layer.app).toBe(app.root + "/layers/one/src/")
-  expect(layer.appPages).toEqual([app.root + "/layers/one/src/pages/"])
-  expect(layer.appLayouts).toBe(app.root + "/layers/one/src/layouts/")
-  expect(layer.appMiddleware).toBe(app.root + "/layers/one/src/middleware/")
-  expect(layer.appPlugins).toBe(app.root + "/layers/one/src/plugins/")
-  expect(dirs[0]!.app).toBe(app.root + "/app/")
+  expect(layer.app).toBe(dir("layers/one/src"))
+  expect(layer.appPages).toEqual([dir("layers/one/src/pages")])
+  expect(layer.appLayouts).toBe(dir("layers/one/src/layouts"))
+  expect(layer.appMiddleware).toBe(dir("layers/one/src/middleware"))
+  expect(layer.appPlugins).toBe(dir("layers/one/src/plugins"))
+  expect(dirs[0]!.app).toBe(dir("app"))
 })
 
 test("dir.pages with several entries gives one appPages path each", async () => {
@@ -1926,7 +1924,7 @@ test("dir.pages with several entries gives one appPages path each", async () => 
     },
   })
   expect(dirs).toHaveLength(1)
-  expect(dirs[0]!.appPages).toEqual([app.root + "/app/pages/", app.root + "/app/docs/"])
+  expect(dirs[0]!.appPages).toEqual(["pages", "docs"].map((name) => join(app.root, "app", name) + sep))
 })
 
 test("getLayerDirectories throws outside a module", () => {
@@ -1953,8 +1951,8 @@ test("hamur info lists each layer as name (root)", async () => {
   } as never)
   expect(lines.slice(lines.indexOf("Layers:"), lines.indexOf("rc:"))).toEqual([
     "Layers:",
-    "  one (" + app.root + "/layers/one)",
-    "  two (" + app.root + "/layers/two)",
+    `  one (${join(app.root, "layers/one")})`,
+    `  two (${join(app.root, "layers/two")})`,
   ])
 })
 
@@ -1990,8 +1988,8 @@ test("addTool adds a module tool to #hamur/webmcp; an app tool of its name wins 
     expect(hamur.tools.map((tool) => tool.name)).toEqual(["search", "lookup"])
     expect(hamur.tools[0]!.path).toBe(join(app.root, "app/tools/search.ts"))
     const source = await hamur.vfs.source("#hamur/webmcp", "client")
-    expect(source).toContain(join(app.root, "tools/lookup.ts"))
-    expect(source).not.toContain(join(app.root, "tools/search.ts"))
+    expect(source).toContain(JSON.stringify(join(app.root, "tools/lookup.ts")))
+    expect(source).not.toContain(JSON.stringify(join(app.root, "tools/search.ts")))
     const lines = [...log.mock.calls, ...warn.mock.calls]
       .map((call) => call.join(" "))
       .filter((line) =>

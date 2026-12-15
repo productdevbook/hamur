@@ -14,6 +14,7 @@ import {
   type RouteRule,
 } from "../shared/route-rules.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 const SERVER_ONLY_RULES = ["proxy", "cors", "swr", "cache"] as const
 /** What `_headers` and `_redirects` carry, which a method key, a condition or a regex constraint keeps out of them. */
@@ -29,7 +30,7 @@ export async function droppedByStatic(
   const lines: string[] = []
   for (const route of hamur.serverRoutes) {
     if ((route.method === undefined || route.method === "GET") && written.has(route.path)) continue
-    lines.push(`server route ${route.path} (${relative(rootDir, route.file)})`)
+    lines.push(`server route ${route.path} (${slashPath(relative(rootDir, route.file))})`)
   }
   for (const { door, root } of serverRootOrder(doorTable(hamur)))
     root.middleware.forEach((_, index) => lines.push(`server middleware ${door.shown} (middleware[${index}])`))

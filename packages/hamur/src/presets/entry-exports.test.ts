@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { createApp, freePort, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
@@ -103,7 +104,7 @@ async function drive(app: FakeApp, runtime: "bun" | "node", env: Record<string, 
   const child = track(
     Bun.spawn([runtime, join(app.root, "driver.mjs")], {
       cwd: app.root,
-      env: { ...process.env, ENTRY: join(app.root, ".output/server/index.mjs"), ...env },
+      env: { ...process.env, ENTRY: pathToFileURL(join(app.root, ".output/server/index.mjs")).href, ...env },
       stdout: "pipe",
       stderr: "pipe",
     }),

@@ -604,7 +604,7 @@ test("hamur:glob rewrites import.meta.glob in an .mdx file, in a build and in de
   expect(GLOB_IMPORT.exec(built.code)?.[1]).toStartWith('"#hamur/glob/')
   expect(built.code).not.toContain("import.meta.glob")
   const dev = await throughSteps(files, "app/pages/docs/b.mdx", { dev: true, make: (hamur) => [globStep(hamur)] })
-  expect(GLOB_IMPORT.exec(dev.code)?.[1]).toContain("/dev/glob/")
+  expect(GLOB_IMPORT.exec(dev.code)?.[1]).toMatch(/[\\/]dev[\\/]+glob[\\/]/)
   expect(dev.code).not.toContain("import.meta.glob")
 })
 

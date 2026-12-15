@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdtemp, readdir, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { fsDriver, SWEEP_MAX } from "../server/storage/drivers/fs.ts"
 import { createApp, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
@@ -41,7 +42,7 @@ const cookie = (login.headers.getSetCookie()[0] ?? "").split(";")[0];
 const me = await fetchIt("/api/me", { headers: { cookie } });
 process.stdout.write(JSON.stringify({ login: login.status, me: me.status, body: await me.text() }));`
 
-test("on the bun preset the session mount defaults to fs at .data/sessions beside .output", async () => {
+async function loggedInOnBun(): Promise<{ dir: string; stored: string[] }> {
   const app = await built("bun")
   const served = await serveOutput(app.root, "bun")
   stops.push(served.stop)
@@ -52,12 +53,38 @@ test("on the bun preset the session mount defaults to fs at .data/sessions besid
   const stored = (await readdir(join(app.root, ".data/sessions"), { recursive: true })).filter((file) =>
     file.endsWith(".data"),
   )
-  expect(stored).toHaveLength(1)
-  expect((await stat(join(app.root, ".data/sessions", stored[0]!))).mode & 0o777).toBe(0o600)
-  expect((await stat(join(app.root, ".data/sessions"))).mode & 0o777).toBe(0o700)
+  return { dir: join(app.root, ".data/sessions"), stored }
+}
+
+test("on the bun preset the session mount defaults to fs at .data/sessions beside .output", async () => {
+  expect((await loggedInOnBun()).stored).toHaveLength(1)
 }, 90_000)
 
-test("the private fs store writes 0700 directories and 0600 files, and sweeps at most SWEEP_MAX expired files at a time", async () => {
+test.skipIf(process.platform === "win32")(
+  "the default session mount writes 0600 files in a 0700 directory (skipped on Windows: POSIX file modes)",
+  async () => {
+    const { dir, stored } = await loggedInOnBun()
+    expect((await stat(join(dir, stored[0]!))).mode & 0o777).toBe(0o600)
+    expect((await stat(dir)).mode & 0o777).toBe(0o700)
+  },
+  90_000,
+)
+
+test.skipIf(process.platform === "win32")(
+  "the private fs store writes 0700 directories and 0600 files (skipped on Windows: POSIX file modes)",
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), "hamur-sessions-"))
+    stops.push(() => rm(dir, { recursive: true, force: true }))
+    const sessions = fsDriver({ base: join(dir, "private") }, "session", { private: true, sweepEveryMs: 60_000 })
+    await sessions.setItem("hamur-session:a", new Uint8Array([1]), Date.now() + 60_000)
+    expect((await stat(join(dir, "private"))).mode & 0o777).toBe(0o700)
+    expect((await stat(join(dir, "private/hamur-session"))).mode & 0o777).toBe(0o700)
+    expect((await stat(join(dir, "private/hamur-session/a.data"))).mode & 0o777).toBe(0o600)
+    await sessions.dispose?.()
+  },
+)
+
+test("the private fs store sweeps at most SWEEP_MAX expired files at a time", async () => {
   const dir = await mkdtemp(join(tmpdir(), "hamur-sessions-"))
   stops.push(() => rm(dir, { recursive: true, force: true }))
   const base = join(dir, "sessions")
@@ -69,12 +96,6 @@ test("the private fs store writes 0700 directories and 0600 files, and sweeps at
   await plain.setItem("s:forever", bytes)
   const files = async () => (await readdir(join(base, "s"))).filter((file) => file.endsWith(".data")).length
   expect(await files()).toBe(SWEEP_MAX + 7)
-  const sessions = fsDriver({ base: join(dir, "private") }, "session", { private: true, sweepEveryMs: 60_000 })
-  await sessions.setItem("hamur-session:a", bytes, Date.now() + 60_000)
-  expect((await stat(join(dir, "private"))).mode & 0o777).toBe(0o700)
-  expect((await stat(join(dir, "private/hamur-session"))).mode & 0o777).toBe(0o700)
-  expect((await stat(join(dir, "private/hamur-session/a.data"))).mode & 0o777).toBe(0o600)
-  await sessions.dispose?.()
   const swept = fsDriver({ base }, "session", { private: true, sweepEveryMs: 60_000 })
   await swept.dispose?.()
   expect(await files()).toBe(7)
@@ -89,7 +110,7 @@ test("on vercel the prerender has the fs default, and a served storage session w
   expect(await Bun.file(join(app.root, ".vercel/output/static/api/me")).json()).toEqual({ user: null })
   const func = join(app.root, ".vercel/output/functions/__hamur.func/index.mjs")
   const script = `import { createServer } from "node:http";
-const { default: handler } = await import(${JSON.stringify(func)});
+const { default: handler } = await import(${JSON.stringify(pathToFileURL(func).href)});
 const server = createServer(handler).listen(0, "127.0.0.1", async () => {
   const fetchIt = (path, init) => fetch("http://127.0.0.1:" + server.address().port + path, { redirect: "manual", ...init });
   ${LOGIN_THEN_ME}
