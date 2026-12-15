@@ -15,12 +15,9 @@ import { basename, dirname, join, resolve } from "node:path"
 import { previewOptions, rebaseImportMeta, release, run } from "./release.ts"
 import { isUiFolder } from "./lib/source.ts"
 import { slashPath } from "../packages/hamur/src/shared/slash-path.ts"
-import { compatibleRange } from "../packages/hamur/src/shared/packages.ts"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 
 const repo = resolve(import.meta.dir, "..")
-const own = (dir: string): string =>
-  JSON.parse(readFileSync(join(repo, "packages", dir, "package.json"), "utf8")).version
 const version = "9.8.7"
 let copy = ""
 let publishDirs: string[] = []
@@ -45,18 +42,6 @@ beforeAll(async () => {
     if (!isUiFolder(join(repo, "packages", name)) && existsSync(modules))
       symlinkSync(modules, join(copy, "packages", name, "node_modules"))
   }
-  writeFileSync(
-    join(copy, "packages/auth/src/server/uses-internal.ts"),
-    `import { timingSafeEqual } from "hamur/server/internal";\nexport const same = (a: string, b: string) => timingSafeEqual(a, b);\n`,
-  )
-  writeFileSync(
-    join(copy, "packages/i18n/src/uses-internal.svelte"),
-    `<script lang="ts">\n  import { timingSafeEqual } from "hamur/server/internal";\n  export let a = "";\n</script>\n<p>{timingSafeEqual(a, "a")}</p>\n`,
-  )
-  writeFileSync(
-    join(copy, "packages/scripts/src/mentions-internal.ts"),
-    `// import { sealFor } from "hamur/server/internal";\nexport const note = 'import { sealFor } from "hamur/server/internal"';\n`,
-  )
   docs = mkdtempSync(join(tmpdir(), "hamur-release-docs-"))
   for (const [file, text] of Object.entries({
     "getting-started.md": "# Getting started\n",
@@ -395,7 +380,7 @@ test("published packages have no dependencies, no devDependencies and an exact p
     expect(pkg.dependencies).toEqual({})
     expect(pkg.devDependencies).toBeUndefined()
   }
-  expect(manifest("adapter-html").peerDependencies.hamur).toBe(`^${version}`)
+  expect(manifest("adapter-html").peerDependencies.hamur).toBe(version)
 })
 
 test("every published package says in engines the Bun it needs", () => {
@@ -426,26 +411,32 @@ test("every published package names productdevbook/hamur and its own folder, the
   }
 })
 
-test("a package whose published files import an internal entry, a .svelte script included, is released at hamur's version with that exact hamur peer; one that only names it in a string or comment keeps its own", () => {
-  for (const name of ["auth", "i18n", "blob", "test-utils"]) {
-    expect(manifest(name).version, name).toBe(version)
-    expect(manifest(name).peerDependencies.hamur, name).toBe(version)
+test("every package is released at hamur's version and pins each first-party peer to it; a library peer keeps the range of its source", () => {
+  for (const dir of publishDirs) {
+    const name = basename(dir)
+    const pkg = manifest(name)
+    expect(pkg.version, name).toBe(version)
+    const source = JSON.parse(readFileSync(join(repo, "packages", name, "package.json"), "utf8"))
+    for (const [peer, range] of Object.entries((source.peerDependencies ?? {}) as Record<string, string>))
+      expect(pkg.peerDependencies[peer], `${name} ${peer}`).toBe(range.startsWith("workspace:") ? version : range)
   }
-  expect(manifest("auth").peerDependencies["@hamur/adapter-react"]).toBe(compatibleRange(own("adapter-react")))
-  expect(manifest("scripts").version).toBe(own("scripts"))
-  expect(manifest("scripts").peerDependencies.hamur).toBe(`^${version}`)
+  expect(manifest("auth").peerDependencies["@hamur/adapter-react"]).toBe(version)
+  expect(manifest("fumadocs").peerDependencies["@hamur/adapter-react"]).toBe(version)
+  expect(manifest("adapter-react").peerDependencies.react).toBe(
+    JSON.parse(readFileSync(join(repo, "packages/adapter-react/package.json"), "utf8")).peerDependencies.react,
+  )
 })
 
-test("@hamur/starters ships its starter folders with empty dependencies, and each starter's hamur ranges become ^<version>", () => {
+test("@hamur/starters ships its starter folders with empty dependencies, and each starter's first-party ranges become the exact version", () => {
   const pkg = manifest("starters")
   expect(pkg.dependencies).toEqual({})
   expect(pkg.files).toEqual(["*/"])
   const dir = publishDirs.find((path) => basename(path) === "starters")!
   const app = JSON.parse(readFileSync(join(dir, "blog/react/package.json"), "utf8"))
   expect(app.name).toBe("{{name}}")
-  expect(app.dependencies.hamur).toBe(`^${version}`)
-  expect(app.dependencies["@hamur/content"]).toBe(`^${version}`)
-  expect(app.dependencies["@hamur/adapter-react"]).toBe(`^${own("adapter-react")}`)
+  expect(app.dependencies.hamur).toBe(version)
+  expect(app.dependencies["@hamur/content"]).toBe(version)
+  expect(app.dependencies["@hamur/adapter-react"]).toBe(version)
   expect(app.dependencies.react).toBe("^19.3.1")
   expect(existsSync(join(dir, "blog/starter.json"))).toBe(true)
 })
@@ -549,20 +540,19 @@ export const welcome = defineHandler({
   }
 }, 120_000)
 
-test("the source package.json keeps workspace:*; a core-versioned one gets hamur's version and an independent one keeps its own", () => {
+test("the source package.json of every package gets hamur's version and keeps workspace:*", () => {
   const read = (name: string) => JSON.parse(readFileSync(join(copy, "packages", name, "package.json"), "utf8"))
-  expect(read("adapter-html").version).toBe(own("adapter-html"))
+  for (const name of ["adapter-html", "auth", "fumadocs", "create-hamur"])
+    expect(read(name).version, name).toBe(version)
   expect(read("adapter-html").peerDependencies.hamur).toBe("workspace:*")
-  expect(read("auth").version).toBe(version)
-  expect(read("auth").peerDependencies.hamur).toBe("workspace:*")
+  expect(read("fumadocs").peerDependencies["@hamur/adapter-react"]).toBe("workspace:*")
 })
 
-test("templateVersions of the published hamur names every first-party package at ^ and its version after the release", () => {
+test("templateVersions of the published hamur names every first-party package at the exact version of the release", () => {
   const templates = manifest("hamur").hamur.templateVersions as Record<string, string>
-  expect(templates.hamur).toBe(`^${version}`)
-  expect(templates["@hamur/auth"]).toBe(`^${version}`)
-  expect(templates["@hamur/adapter-react"]).toBe(`^${own("adapter-react")}`)
-  expect(templates["@hamur/icon"]).toBe(`^${own("icon")}`)
+  const firstParty = publishDirs.map((dir) => manifest(basename(dir)).name).filter((name) => name !== "create-hamur")
+  expect(firstParty.length).toBeGreaterThan(20)
+  for (const name of firstParty) expect(templates[name], name).toBe(version)
   expect(templates.react).toBe("^19.3.1")
 })
 
