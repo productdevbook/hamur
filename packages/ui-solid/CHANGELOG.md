@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+New components: PromptInput, a chat composer with a growing textarea, attachments, submit and stop, and a submit action whose updates stream as they arrive; ImageCompare, a before-and-after slider over two images driven by a native range input; and PhoneInput, a telephone field with a country picker, as-you-type formatting and an E.164 value, its metadata from the new @hamur/phone-data. Popup triggers run one effect pass instead of several.
+
 ## 0.4.0
 
 New components: Sidebar, an app shell that collapses to an icon rail or hides, resizes, becomes a drawer on narrow screens and remembers its state, applied before the first paint; TimePicker and TimeRangePicker; Lightbox, a modal image and video viewer with zoom, pan, swipe and a slideshow; and CalendarHeatmap, a grid of days with levels, a legend and single or range selection. EmojiPicker shows the group a category jumps to while an emoji far away has focus.

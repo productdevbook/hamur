@@ -74,4 +74,4 @@ jobs:
             bench/.work/large-app/*/kept/
           if-no-files-found: warn
           include-hidden-files: true
-          retention-days: 90
+          retention-days: 7

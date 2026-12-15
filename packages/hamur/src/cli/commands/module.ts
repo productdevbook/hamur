@@ -284,7 +284,7 @@ async function search(query: string, out: Output): Promise<number> {
     firstParty: firstParty.map((item) => ({
       name: item.name,
       package: item.package,
-      version: moduleRange(item.package).replace(/^\^/, ""),
+      version: moduleRange(item.package),
       description: item.description,
     })),
     registry,
@@ -299,7 +299,7 @@ async function search(query: string, out: Output): Promise<number> {
         "  " +
         item.package.padEnd(packageWidth) +
         "  " +
-        moduleRange(item.package).replace(/^\^/, "") +
+        moduleRange(item.package) +
         "  " +
         item.description,
     )
