@@ -136,6 +136,14 @@ test("parseCommit ignores subjects that are not Conventional Commits", () => {
   expect(parseCommit("a", "fix(x): y", "BREAKING-CHANGE: z")?.breaking).toEqual(["z"])
 })
 
+test("a breaking change footer runs over its lines up to a blank line or the next footer", () => {
+  const breaking = (body: string) => parseCommit("a", "feat!: y", body)?.breaking
+  expect(breaking("BREAKING CHANGE: `a` and\n`b` are gone.\n\nRefs #1")).toEqual(["`a` and `b` are gone."])
+  expect(breaking("BREAKING CHANGE: one\ntwo\nCo-authored-by: A <a@b.c>")).toEqual(["one two"])
+  expect(breaking("BREAKING CHANGE: one\ntwo\nRefs #1")).toEqual(["one two"])
+  expect(breaking("BREAKING CHANGE: one\nBREAKING CHANGE: two")).toEqual(["one", "two"])
+})
+
 const REPO = "https://github.com/productdevbook/hamur"
 const packages = { hamur: "hamur", mail: "@hamur/mail", db: "@hamur/db" }
 const make = (hash: string, subject: string, changed: Record<string, number> = {}, body = ""): Commit => {

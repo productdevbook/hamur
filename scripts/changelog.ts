@@ -49,6 +49,7 @@ const REPO = "productdevbook/hamur"
 const HEADER = /^([a-z]+)(?:\(([^)]*)\))?(!)?: (.+)$/
 const BREAKING = /^BREAKING[ -]CHANGE: (.+)$/
 const TRAILER = /^(?:Refs|Closes|Fixes|Resolves) (#\d+(?:, #\d+)*)\s*$/
+const FOOTER = /^[A-Za-z][A-Za-z-]*: /
 const SQUASH = /\s+\(#(\d+)\)$/
 const TEST_FILE = /(?:\.test\.[cm]?[jt]sx?$|(?:^|\/)(?:test|tests|__tests__)\/)/
 const GROUPS: [string, string][] = [
@@ -85,9 +86,14 @@ export function parseCommit(
   const issues = new Set<number>()
   const breaking: string[] = []
   for (const m of description.matchAll(/#(\d+)/g)) issues.add(Number(m[1]))
-  for (const line of body.split("\n")) {
+  const lines = body.split("\n")
+  for (const [index, line] of lines.entries()) {
     const note = BREAKING.exec(line.trim())
-    if (note) breaking.push(note[1]!)
+    if (note) {
+      const rest = lines.slice(index + 1).map((next) => next.trim())
+      const end = rest.findIndex((next) => !next || FOOTER.test(next) || TRAILER.test(next) || BREAKING.test(next))
+      breaking.push([note[1]!, ...rest.slice(0, end === -1 ? undefined : end)].join(" "))
+    }
     const trailer = TRAILER.exec(line.trim())
     if (trailer) for (const m of trailer[1]!.matchAll(/#(\d+)/g)) issues.add(Number(m[1]))
   }
