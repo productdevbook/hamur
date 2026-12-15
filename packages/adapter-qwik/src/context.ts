@@ -22,10 +22,17 @@ export const HAMUR_ERROR = createContextId<{ value?: ErrorPageProps }>("hamur-qw
 /** The place of the nearest boundary above: its key, and how many boundaries directly inside it rendered so far. */
 export const HAMUR_BOUNDARY = createContextId<{ key: string; next: number }>("hamur-qwik-boundary")
 
+/** A signal and what the app knows of it: while the signal holds another value than `synced`, or `unsent` is set, the browser wrote it and the app has not been told. */
+export interface SharedValue<T = unknown> {
+  signal: Signal<T>
+  synced: T
+  unsent?: boolean
+}
+
 /** The one signal of each `useState` key and each `useCookie` name (a signed reader's apart), shared by every component that reads it. */
 export const HAMUR_STATE = createContextId<{
-  state: Map<string, Signal<unknown>>
-  cookies: Map<string, Signal<unknown>>
+  state: Map<string, SharedValue>
+  cookies: Map<string, SharedValue>
 }>("hamur-qwik-state")
 
 /** The `fallback` of the nearest `ClientOnly` above, which a client-only component shows while its chunk loads. */

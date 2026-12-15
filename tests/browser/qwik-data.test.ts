@@ -164,22 +164,80 @@ browserDescribe("qwik · data, state, head and boundaries", () => {
     expect(page.problems()).toEqual([])
   })
 
+  browserTest(
+    "a useCookie write made while the started client hands over its value stays, and sets the cookie",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/theme")
+      await page.waitForLines(["Theme: light"])
+      await page.click("Expose theme")
+      await page.waitFor(() => page.evaluate<boolean>("Boolean(globalThis.themeSignal)"), Boolean, "the theme signal")
+      await page.evaluate(`(() => {
+        const { get, set } = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")
+        Object.defineProperty(document, "cookie", {
+          configurable: true,
+          get() {
+            delete document.cookie
+            globalThis.themeSignal.value = "dark"
+            return get.call(document)
+          },
+          set,
+        })
+        document.getElementById("other-link").dispatchEvent(new PointerEvent("pointerover", { bubbles: true }))
+      })()`)
+      await page.waitForLines(["Theme: dark"])
+      await page.waitFor(
+        () => page.evaluate<string>("decodeURIComponent(document.cookie)"),
+        (cookie) => cookie.includes('theme="dark"'),
+        "the theme cookie",
+      )
+      expect((await page.text()).split("\n")).toContain("Theme: dark")
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
+    "no useState or useCookie write is lost while the client starts, however fast the next one follows",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/")
+      await page.waitForLines(["Count: 1", "Visits: 0", "Size: 1"])
+      await page.evaluate(`(async () => {
+        for (let n = 0; n < 60; n++) {
+          for (const id of ["bump", "visit", "grow"]) document.getElementById(id).click()
+          await new Promise((resolve) => setTimeout(resolve, 5))
+        }
+      })()`)
+      await page.waitForLines(["Count: 61", "Shared count: 61", "Visits: 60", "Size: 61"])
+      await page.waitFor(
+        () => page.evaluate<string>("document.cookie"),
+        (cookie) => cookie.includes("visits=60"),
+        "the visits cookie",
+      )
+      await page.click("Other")
+      await page.waitForLines(["Other page", "Shared count: 61"])
+      expect(page.documents.length).toBe(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
+
   browserTest("useState takes the state a reload carried over when the client starts", target, async (page) => {
     await page.gotoScriptFree("/")
     await page.click("Bump")
-    await page.waitForLines(["Count: 2", "Shared count: 2"])
+    await page.click("Grow")
+    await page.waitForLines(["Count: 2", "Shared count: 2", "Size: 2"])
     await page.click("Reload with state")
     await page.waitFor(
       async () => page.documents.length,
       (count) => count === 2,
       "the reload",
     )
-    await page.waitForLines(["Count: 1", "Shared count: 1"])
+    await page.waitForLines(["Count: 1", "Shared count: 1", "Size: 1"])
     await Bun.sleep(300)
     await page.evaluate(
       `document.getElementById("other-link").dispatchEvent(new PointerEvent("pointerover", { bubbles: true }))`,
     )
-    await page.waitForLines(["Count: 2", "Shared count: 2"])
+    await page.waitForLines(["Count: 2", "Shared count: 2", "Size: 2"])
     expect(page.problems()).toEqual([])
   })
 

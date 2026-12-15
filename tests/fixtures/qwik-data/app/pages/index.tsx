@@ -22,6 +22,8 @@ export default component$(() => {
   )
   const counted = useFetch<{ count: number }>("/api/count")
   const count = useState("count", () => 1)
+  const visits = useCookie<number>("visits", { default: () => 0 })
+  const prefs = useState("prefs", () => ({ size: 1 }))
   const theme = useCookie("theme", { default: () => "light" })
   const agent = useRequestHeader("x-probe")
   const url = useRequestURL()
@@ -41,6 +43,14 @@ export default component$(() => {
         Bump
       </button>
       <SharedCount id="shared" />
+      <p id="visits">Visits: {visits.value}</p>
+      <button type="button" id="visit" onClick$={() => visits.value++}>
+        Visit
+      </button>
+      <p id="prefs">Size: {prefs.value.size}</p>
+      <button type="button" id="grow" onClick$={() => (prefs.value = { size: prefs.value.size + 1 })}>
+        Grow
+      </button>
       <p id="theme">Theme: {theme.value}</p>
       <button type="button" id="dark" onClick$={() => (theme.value = "dark")}>
         Dark

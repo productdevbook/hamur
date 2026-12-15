@@ -27,7 +27,7 @@ import type {
   UseCookieOptions,
 } from "hamur/app"
 import { clientContext, startedClientContext } from "./client-context.ts"
-import { HAMUR_LEVEL, HAMUR_STATE } from "./context.ts"
+import { HAMUR_LEVEL, HAMUR_STATE, type SharedValue } from "./context.ts"
 import { type Context, NO_PATH, appOf, contextOf } from "./routing.tsx"
 import { useStarted } from "./started.tsx"
 import { treeAt } from "./store.ts"
@@ -255,38 +255,46 @@ interface Followed<T> {
 }
 
 const following = new WeakSet<object>()
-const changed = new WeakSet<object>()
+
+const sharedValue = <T,>(value: T): SharedValue<T> => ({ signal: createSignal<T>(value) as Signal<T>, synced: value })
 
 /**
- * Keeps `signal` at the app's value from the client's start on (`clearState`, `refreshCookie`, another tab, the state a reload
- * carried over), unless the browser wrote it before; and pushes each later write of it to the app with `write`, starting the
- * app's client first on a resumed page. The first run of the write task (the render's) writes nothing.
+ * Keeps the signal at the app's value from the client's start on (`clearState`, `refreshCookie`, another tab, the state a reload
+ * carried over), and pushes each write of it in the browser to the app with `write`, starting the app's client first on a
+ * resumed page. A write the app has not been told of is never replaced by a value from the app.
  */
 function useShared<T>(
-  signal: Signal<T>,
+  shared: SharedValue<T>,
   source: QRL<(app: AppContext) => Followed<T>>,
   write: QRL<(app: AppContext, value: T) => void>,
 ): void {
-  const seen = useConstant(() => ({ ran: false }))
   const started = useStarted()
   useTask$(async ({ track }) => {
-    const value = track(() => signal.value)
-    if (!seen.ran) {
-      seen.ran = true
+    const value = track(() => shared.signal.value)
+    if (isServer) {
+      shared.synced = value
       return
     }
-    if (isServer) return
-    changed.add(signal)
+    if (Object.is(value, shared.synced)) return
+    shared.unsent = true
     const { app } = await clientContext()
-    await write(app, value)
+    if (!shared.unsent) return
+    shared.unsent = false
+    shared.synced = shared.signal.value
+    await write(app, shared.synced)
   })
   useTask$(async ({ track }) => {
-    if (!track(() => started.value) || following.has(signal)) return
-    following.add(signal)
+    if (!track(() => started.value) || following.has(shared.signal)) return
+    following.add(shared.signal)
     const { app } = await clientContext()
     const followed = await source(app)
-    followed.subscribe((value) => void (signal.value = value))
-    if (!changed.has(signal)) signal.value = followed.get()
+    const take = (value: T) => {
+      const written = shared.unsent || !Object.is(shared.signal.value, shared.synced)
+      shared.synced = value
+      if (!written) shared.signal.value = value
+    }
+    followed.subscribe(take)
+    take(followed.get())
   })
 }
 
@@ -301,21 +309,21 @@ export function useState<T>(key: StateKey<T>): Signal<T>
 export function useState<T = unknown>(key: string, init?: T | (() => T)): Signal<T>
 export function useState<T = unknown>(...args: unknown[]): Signal<T> {
   const { key, init } = stateArguments(args) as { key: string; init: T | (() => T) | undefined }
-  const shared = useContext(HAMUR_STATE)
-  let signal = shared.state.get(key) as Signal<T> | undefined
-  if (!signal) {
-    signal = createSignal<T>(appContext().state.use<T>(key, init))
-    shared.state.set(key, signal as Signal<unknown>)
+  const { state } = useContext(HAMUR_STATE)
+  let shared = state.get(key) as SharedValue<T> | undefined
+  if (!shared) {
+    shared = sharedValue(appContext().state.use<T>(key, init))
+    state.set(key, shared as SharedValue)
   }
   useShared(
-    signal,
+    shared,
     $((app: AppContext): Followed<T> => ({
       get: () => app.state.get<T>(key) as T,
       subscribe: (listener) => app.state.subscribe(key, listener as (value: unknown) => void),
     })),
     $((app: AppContext, value: T) => app.state.set(key, value)),
   )
-  return signal
+  return shared.signal
 }
 
 /** The options of `useCookie` in Qwik: `encode` and `decode` are left out, as a write in the browser must serialize them; the value is JSON. */
@@ -329,18 +337,18 @@ export type QwikCookieOptions<T = string> = Omit<UseCookieOptions<T>, "app" | "e
 export function useCookie<T = string>(name: string, options: QwikCookieOptions<T> & { default: () => T }): Signal<T>
 export function useCookie<T = string>(name: string, options?: QwikCookieOptions<T>): Signal<T | undefined>
 export function useCookie<T = string>(name: string, options: QwikCookieOptions<T> = {}): Signal<T | undefined> {
-  const shared = useContext(HAMUR_STATE)
+  const { cookies } = useContext(HAMUR_STATE)
   const reader = options.signed ? `signed:${name}` : name
-  let signal = shared.cookies.get(reader) as Signal<T | undefined> | undefined
-  if (!signal) {
-    signal = createSignal<T | undefined>(cookieOf<T>(name, { ...options, app: appContext() }).get())
-    shared.cookies.set(reader, signal as Signal<unknown>)
+  let shared = cookies.get(reader) as SharedValue<T | undefined> | undefined
+  if (!shared) {
+    shared = sharedValue<T | undefined>(cookieOf<T>(name, { ...options, app: appContext() }).get())
+    cookies.set(reader, shared as SharedValue)
   }
   const { default: init, ...written } = options
   // The default's value, not the function, which the page's state cannot hold.
   const fallback = useConstant(() => init?.())
   useShared(
-    signal,
+    shared,
     $((app: AppContext): Followed<T | undefined> =>
       cookieOf<T>(name, { ...written, default: () => fallback as T, app }),
     ),
@@ -349,5 +357,5 @@ export function useCookie<T = string>(name: string, options: QwikCookieOptions<T
       if (!sameValue(value, cookie.get())) cookie.set(value)
     }),
   )
-  return signal
+  return shared.signal
 }
