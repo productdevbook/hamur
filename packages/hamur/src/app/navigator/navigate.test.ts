@@ -332,6 +332,21 @@ test("a navigation to an island page is a full load that never loads its module"
   expect(assigned).toEqual(["http://localhost/post"])
 })
 
+test("the last record decides: a full page below an island page is a client navigation", async () => {
+  const child = page("docs-live", "/docs/live")
+  const updates: string[] = []
+  navigator = makeNavigator({
+    root,
+    routes: [...routes, { ...page("docs", "/docs"), islands: true, children: [child] }],
+    baseURL: "/",
+    payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+    adapter: { update: (ctx) => void updates.push(ctx.route.name) },
+  })
+  await navigator.navigate("/docs/live")
+  expect(updates).toEqual(["docs-live"])
+  expect(assigned).toEqual([])
+})
+
 test("a failing loader falls back to a full load of the target", async () => {
   const original = console.error
   console.error = () => {}

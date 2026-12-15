@@ -420,13 +420,18 @@ const paramsOfSegments = (segments: Segment[]): string[] =>
         : [segment.name],
   )
 
-/** Reads `meta.path`, `meta.alias`, `meta.redirect`, `meta.rules`, `meta.serverOnly` and `meta.hydrate` of every page file and applies `path` to the page. */
+/** Reads `meta.path`, `meta.alias`, `meta.redirect`, `meta.rules`, `meta.serverOnly` and `meta.hydrate` of every page file and applies `path` to the page; of a pathless page, only `meta.hydrate`. */
 async function readPageLiterals(pages: Page[], rootDir: string | undefined): Promise<void> {
   for (const page of pages) {
-    if (page.pathless) continue
     const shown = slashPath(rootDir ? relative(rootDir, page.file) : page.file)
     const source = await Bun.file(page.file).text()
-    const literals = metaLiteralsOf(page.file, source, shown)
+    const literals = metaLiteralsOf(page.file, source, shown, page.pathless)
+    if (literals.hydrate !== undefined && (page.slot || page.intercept))
+      throw new ScanError("HAMUR_E1483", diagnostic("HAMUR_E1483", { file: shown }))
+    if (page.pathless) {
+      if (literals.hydrate !== undefined || literals.ssr !== undefined) page.literals = literals
+      continue
+    }
     if (
       literals.path === undefined &&
       literals.alias === undefined &&
@@ -434,6 +439,7 @@ async function readPageLiterals(pages: Page[], rootDir: string | undefined): Pro
       literals.rules === undefined &&
       literals.serverOnly === undefined &&
       literals.hydrate === undefined &&
+      literals.ssr === undefined &&
       literals.title === undefined
     )
       continue

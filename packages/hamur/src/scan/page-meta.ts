@@ -225,6 +225,11 @@ export function literalOf(rest: string): Literal | undefined {
 
 const REDIRECT_STATUS = [301, 302, 303, 307, 308]
 
+/** A literal `meta.ssr`; `null` for one that is not a literal. */
+export type SsrLiteral = Literal
+
+const ssrLiteral = (rest: string): SsrLiteral => literalOf(rest) ?? null
+
 /** The build-read keys of `meta`; each absent when the page sets none. */
 export interface MetaLiterals {
   path?: string
@@ -235,6 +240,8 @@ export interface MetaLiterals {
   serverOnly?: true
   /** `meta.hydrate`, `"islands"` for an island page. */
   hydrate?: "full" | "islands"
+  /** `meta.ssr`; `null` when it is not a literal. */
+  ssr?: SsrLiteral
   /** `meta.title` when it is a string literal; any other value leaves it absent. */
   title?: string
 }
@@ -275,16 +282,16 @@ function rulesError(rest: string, shown: string): ScanError {
   )
 }
 
-/** `meta.path`, `meta.alias`, `meta.redirect`, `meta.rules`, `meta.serverOnly` and `meta.hydrate` of a page file as literals; a value of another form is a `ScanError`, one message per key. */
-export function metaLiteralsOf(file: string, source: string, shown: string): MetaLiterals {
+/** `meta.path`, `meta.alias`, `meta.redirect`, `meta.rules`, `meta.serverOnly` and `meta.hydrate` of a page file as literals; a value of another form is a `ScanError`, one message per key. Of a `pathless` page only `hydrate` and `ssr` count. */
+export function metaLiteralsOf(file: string, source: string, shown: string, pathless = false): MetaLiterals {
   const found: MetaLiterals = {}
   const seen = new Set<string>()
   let setsScripts = false
-  let ssr: { value: unknown } | undefined
   for (const code of transpiledScripts(file, source, shown)) {
     for (const entry of metaEntries(code)) {
+      if (pathless && entry.key !== "hydrate" && entry.key !== "ssr") continue
       if (entry.key === "scripts") setsScripts = true
-      if (entry.key === "ssr") ssr ??= { value: literalOf(entry.rest) }
+      if (entry.key === "ssr" && found.ssr === undefined) found.ssr = ssrLiteral(entry.rest)
       if (seen.has(entry.key)) continue
       const value = literalOf(entry.rest)
       if (entry.key === "prerender")
@@ -359,8 +366,8 @@ export function metaLiteralsOf(file: string, source: string, shown: string): Met
   }
   if (found.hydrate === "islands") {
     const off =
-      ssr && ssr.value !== true
-        ? ["meta.ssr", ssr.value]
+      found.ssr !== undefined && found.ssr !== true
+        ? ["meta.ssr", found.ssr]
         : found.rules?.ssr !== undefined && found.rules.ssr !== true
           ? ["meta.rules.ssr", found.rules.ssr]
           : undefined
@@ -369,7 +376,7 @@ export function metaLiteralsOf(file: string, source: string, shown: string): Met
         "HAMUR_E1059",
         diagnostic("HAMUR_E1059", {
           file: shown,
-          reason: `${off[0]} is ${off[1] === undefined ? "not the literal true" : JSON.stringify(off[1])}`,
+          reason: `${off[0]} is ${off[1] === null ? "not the literal true" : JSON.stringify(off[1])}`,
         }),
       )
   }
@@ -441,20 +448,47 @@ export function setReadLiterals(record: RouteRecord, literals: MetaLiterals & { 
   read.set(record, literals)
 }
 
+const folderSsrs = new Map<string, SsrLiteral>()
+
+/** `meta.ssr` of the folder config `file`, as the scan read it. */
+export const folderSsr = (file: string): SsrLiteral | undefined => folderSsrs.get(file)
+
+/** Keeps `meta.ssr` of the folder config `file`, whose `meta` has `entries`. */
+export function setFolderSsr(file: string, entries: Array<{ key: string; rest: string }>): void {
+  const entry = entries.find(({ key }) => key === "ssr")
+  if (entry) folderSsrs.set(file, ssrLiteral(entry.rest))
+  else folderSsrs.delete(file)
+}
+
 const recordsOf = (routes: RouteRecord[]): RouteRecord[] =>
   routes.flatMap((route) => [route, ...recordsOf(route.children)])
 
-/** Dev: whether one of the saved `files` is a scanned page whose literal meta keys (`parents`, `path`, `alias`, `redirect`, `rules`, `serverOnly`, `hydrate`) now differ from the scan, or no longer read as literals. */
+const withSlots = (routes: RouteRecord[]): RouteRecord[] =>
+  routes.flatMap((route) => [
+    route,
+    ...withSlots(route.children),
+    ...Object.values(route.slots ?? {}).flatMap((slot) => withSlots([...slot.routes, ...slot.intercepts])),
+  ])
+
+/** Dev: whether one of the saved `files` is a scanned page whose literal meta keys (`parents`, `path`, `alias`, `redirect`, `rules`, `serverOnly`, `hydrate`, `ssr`) now differ from the scan, or no longer read as literals, or a folder config whose `ssr` does. */
 export async function metaLiteralsChanged(routes: RouteRecord[], files: string[]): Promise<boolean> {
-  const records = new Map(recordsOf(routes).map((route) => [route.file, route]))
+  const all = withSlots(routes)
+  const records = new Map(all.map((route) => [route.file, route]))
+  const folders = new Set(all.flatMap((route) => route.folderConfig ?? []))
   const changed = await Promise.all(
     files.map(async (file) => {
       const record = records.get(file)
-      if (!record) return false
+      if (!record && !folders.has(file)) return false
       try {
         const source = await Bun.file(file).text()
+        if (!record) {
+          const entry = transpiledScripts(file, source)
+            .flatMap(metaEntries)
+            .find(({ key }) => key === "ssr")
+          return !Bun.deepEquals(entry && ssrLiteral(entry.rest), folderSsr(file))
+        }
         const now = {
-          ...metaLiteralsOf(file, source, file),
+          ...metaLiteralsOf(file, source, file, record.pathless),
           ...(parentsOf(file, source, file) === false ? { parents: false as const } : {}),
         }
         return !Bun.deepEquals(now, readLiterals(record))

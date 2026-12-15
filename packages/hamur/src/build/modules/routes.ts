@@ -15,7 +15,7 @@ export default {
           ? partitionRoutes(hamur.routes, options.app.caseSensitive).entry
           : hamur.routes
       const bundles = target === "server" ? serverBundles(hamur) : undefined
-      return `export default ${source(routeValues(hamur, routes, target, options.rootDir, undefined, bundles))};\nexport const notFound = ${hamur.notFound ? `() => import(${q(hamur.notFound)})` : "undefined"};\n`
+      return `export default ${source(routeValues(hamur, routes, target, options.rootDir, undefined, bundles))};\nexport const notFound = ${hamur.notFound ? `() => import(${q(hamur.notFound)})` : "undefined"};\nexport const notFoundHydrate = ${hamur.notFound ? q(hamur.notFoundHydrate) : "undefined"};\n`
     }
   },
 } satisfies VirtualModuleSpec

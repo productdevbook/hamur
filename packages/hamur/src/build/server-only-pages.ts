@@ -8,7 +8,7 @@ import type { RouteRecord } from "../scan/types.ts"
 import type { Adapter } from "../adapter/types.ts"
 import type { HamurContext } from "./context.ts"
 import { relativeFileImports, type BuildTarget } from "./vfs.ts"
-import { isIslandPage, islandPageFile } from "./islands.ts"
+import { islandPageFile, leavesClient } from "./islands.ts"
 import { importPath } from "./paths.ts"
 import { mdxMarkdownPage, type MdxMarkdownPage } from "./mdx.ts"
 import { isMdxPage } from "../scan/markdown-pages.ts"
@@ -40,9 +40,9 @@ const records = (routes: RouteRecord[]): RouteRecord[] =>
 
 const styles = new WeakMap<HamurContext, ReadonlyMap<string, readonly string[]>>()
 
-/** The pages whose client module stands for the page file: each island page and each server-only page. */
+/** The pages whose client module stands for the page file: each one the client build leaves out and each server-only page. */
 export const generatedPages = (hamur: HamurContext): RouteRecord[] =>
-  records(hamur.routes).filter((route) => isIslandPage(hamur, route) || wrapsServerPage(hamur, route))
+  records(hamur.routes).filter((route) => leavesClient(hamur, route) || wrapsServerPage(hamur, route))
 
 /** Keeps the stylesheets of each page file for `pageComponentFile`; returns the pages whose list is another than before. */
 export function setPageStyles(hamur: HamurContext, lists: ReadonlyMap<string, readonly string[]>): RouteRecord[] {
@@ -102,7 +102,7 @@ export function checkServerOnlyPages(
   rootDir: string,
 ): void {
   if (adapter.serverComponent || framework === "html") return
-  const page = records(routes).find((route) => route.serverOnly)
+  const page = records(routes).find((route) => route.serverOnly && !route.islands)
   if (page)
     throw new ScanError(
       "HAMUR_E1126",
@@ -110,9 +110,9 @@ export function checkServerOnlyPages(
     )
 }
 
-/** Whether `route` is built as a server-only page: its import is the adapter's wrapper, not the page file. */
+/** Whether `route` is built as a server-only page: its import is the adapter's wrapper, not the page file. An island page renders on the server only already. */
 export function wrapsServerPage(hamur: HamurContext, route: RouteRecord): boolean {
-  return route.serverOnly === true && hamur.adapter?.serverComponent !== undefined
+  return route.serverOnly === true && !route.islands && hamur.adapter?.serverComponent !== undefined
 }
 
 /**
@@ -121,7 +121,7 @@ export function wrapsServerPage(hamur: HamurContext, route: RouteRecord): boolea
  * the stylesheets its server render uses, so the client build never reads the page file or anything it imports.
  */
 export function pageComponentFile(hamur: HamurContext, route: RouteRecord, target: BuildTarget): string {
-  if (target === "client" && isIslandPage(hamur, route)) return islandPageFile(hamur, route)
+  if (target === "client" && leavesClient(hamur, route)) return islandPageFile(hamur, route)
   if (!wrapsServerPage(hamur, route)) return route.file
   const { contents, extension } = hamur.adapter.serverComponent!.module({
     name: serverPageName(route.name),

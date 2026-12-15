@@ -10,6 +10,7 @@ import type { HamurContext } from "./context.ts"
 import { kitState } from "../kit/context.ts"
 import {
   buildsIslandPages,
+  checkAppHydrate,
   checkIslandPages,
   checkIslandRules,
   islandAppLibraries,
@@ -19,7 +20,9 @@ import {
   islandServerFile,
   islandPluginTable,
   islandsRuntimeModule,
+  leavesClient,
   ownIslandLibrary,
+  resolveHydration,
   scanStandaloneHydrate,
   writeIslandReferences,
 } from "./islands.ts"
@@ -39,23 +42,26 @@ const adapter = (name: string, islandEntry?: string): Adapter => ({
   peers: [],
   ...(islandEntry ? { islandEntry } : {}),
 })
-const options = (islands: boolean) => ({ rootDir: "/app", islands }) as unknown as ResolvedConfig
+const options = (islands: boolean, hydrate = "full") =>
+  ({ rootDir: "/app", islands, app: { hydrate } }) as unknown as ResolvedConfig
 const post: RouteRecord = {
   name: "post",
   path: "/post",
   file: "/app/app/pages/post.tsx",
   hydrate: "islands",
+  islands: true,
   children: [],
 }
 const about: RouteRecord = { name: "about", path: "/about", file: "/app/app/pages/about.tsx", children: [] }
 
-test("meta.hydrate needs islands, and an island page an adapter that renders islands", () => {
+test('meta.hydrate: "islands" needs islands and an adapter that renders islands; "full" needs neither', () => {
   expect(() => checkIslandPages([about, post], adapter("react", "x"), options(false))).toThrow(
     "meta.hydrate in app/pages/post.tsx needs islands",
   )
-  expect(() =>
-    checkIslandPages([{ ...about, children: [{ ...post, hydrate: "full" }] }], adapter("react", "x"), options(false)),
-  ).toThrow("meta.hydrate in app/pages/post.tsx needs islands")
+  expect(() => checkIslandPages([{ ...about, children: [post] }], adapter("react", "x"), options(false))).toThrow(
+    "meta.hydrate in app/pages/post.tsx needs islands",
+  )
+  expect(() => checkIslandPages([{ ...post, hydrate: "full" }], adapter("vue"), options(false))).not.toThrow()
   expect(() => checkIslandPages([post], adapter("vue"), options(true))).toThrow(
     `meta.hydrate: "islands" in app/pages/post.tsx needs islands, which the vue adapter does not render yet`,
   )
@@ -83,14 +89,89 @@ test("an island page under a config or route rule ssr that is not true fails the
   expect(() => checkIslandRules(hamur(true, { "/about": { ssr: false } }))).not.toThrow()
 })
 
+test("app.hydrate needs an adapter that renders islands, whatever the pages say", () => {
+  expect(() => checkAppHydrate(adapter("qwik"), options(true, "islands"))).toThrow(
+    'app.hydrate: "islands" needs islands, which the qwik adapter does not render yet',
+  )
+  expect(() => checkAppHydrate(adapter("react", "x"), options(true, "islands"))).not.toThrow()
+  expect(() => checkAppHydrate(adapter("qwik"), options(false))).not.toThrow()
+})
+
+const at = (name: string, extra: Partial<RouteRecord> = {}): RouteRecord => ({
+  name,
+  path: `/${name}`,
+  file: `/app/app/pages/${name}.tsx`,
+  children: [],
+  ...extra,
+})
+const islandNames = (routes: RouteRecord[]): string[] =>
+  routes.flatMap((route) => [
+    ...(route.islands ? [route.name] : []),
+    ...islandNames(route.children),
+    ...Object.values(route.slots ?? {}).flatMap((slot) => islandNames([...slot.routes, ...slot.intercepts])),
+  ])
+
+test("a page takes the nearest meta.hydrate of its chain, else app.hydrate, and a slot page the mode of the page it renders in", () => {
+  const routes = () => [
+    at("home"),
+    at("docs", {
+      hydrate: "islands",
+      children: [
+        at("docs-a"),
+        at("docs-live", { hydrate: "full", children: [at("docs-live-x")] }),
+        at("group", { pathless: true, hydrate: "full", children: [at("docs-form")] }),
+      ],
+    }),
+    at("feed", {
+      hydrate: "full",
+      slots: { modal: { routes: [at("feed-modal")], intercepts: [at("feed-photo")] } },
+    }),
+    at("shop", { slots: { side: { routes: [at("shop-side", { children: [at("shop-side-x")] })], intercepts: [] } } }),
+  ]
+  const full = routes()
+  resolveHydration(full, options(true))
+  expect(islandNames(full)).toEqual(["docs", "docs-a"])
+  const islands = routes()
+  resolveHydration(islands, options(true, "islands"))
+  expect(islandNames(islands)).toEqual(["home", "docs", "docs-a", "shop", "shop-side", "shop-side-x"])
+  resolveHydration(islands, options(true))
+  expect(islandNames(islands)).toEqual(["docs", "docs-a"])
+})
+
+test("the client build leaves a page file out only when every page that renders it is an island page", () => {
+  const routes = [
+    at("text"),
+    at("docs", {
+      slots: { side: { routes: [at("docs-side")], intercepts: [] } },
+      children: [at("docs-a"), at("docs-live", { hydrate: "full" })],
+    }),
+    at("group", { pathless: true, children: [at("a"), at("b")] }),
+    at("tools", { pathless: true, children: [at("c"), at("d", { hydrate: "full" })] }),
+    at("shop", { slots: { side: { routes: [at("shop-side")], intercepts: [at("shop-photo")] } } }),
+  ]
+  resolveHydration(routes, options(true, "islands"))
+  const hamur = { routes, options: options(true, "islands") } as unknown as HamurContext
+  const all = (list: RouteRecord[]): RouteRecord[] =>
+    list.flatMap((route) => [
+      route,
+      ...all(route.children),
+      ...Object.values(route.slots ?? {}).flatMap((slot) => all([...slot.routes, ...slot.intercepts])),
+    ])
+  expect(
+    all(routes)
+      .filter((route) => !leavesClient(hamur, route))
+      .map((route) => route.name),
+  ).toEqual(["docs", "docs-live", "docs-side", "tools", "d"])
+})
+
 test("the root not-found component's meta.hydrate is read and checked as a page's, and an island one builds the islands", async () => {
   const rootDir = await mkdtemp(join(tmpdir(), "hamur-island-not-found-"))
   dirs.push(rootDir)
   const file = join(rootDir, "app/pages/_not-found.tsx")
   const write = (meta: string) =>
     Bun.write(file, `export const meta = ${meta}\nexport default function NotFound() { return null }\n`)
-  const config = (islands: boolean, ssr: boolean | "data-only" = true) =>
-    ({ rootDir, ssr, islands }) as unknown as ResolvedConfig
+  const config = (islands: boolean, ssr: boolean | "data-only" = true, hydrate = "full") =>
+    ({ rootDir, ssr, islands, app: { hydrate } }) as unknown as ResolvedConfig
   await write(`{ hydrate: "islands" }`)
   expect(await scanStandaloneHydrate(file, adapter("react", "x"), config(true))).toBe("islands")
   await expect(scanStandaloneHydrate(file, adapter("react", "x"), config(false))).rejects.toThrow(
@@ -120,8 +201,12 @@ test("the root not-found component's meta.hydrate is read and checked as a page'
     'meta.hydrate in app/pages/_not-found.tsx must be the literal "full" or "islands"',
   )
   await write(`{ title: "Lost" }`)
-  expect(await scanStandaloneHydrate(file, adapter("react", "x"), config(false))).toBeUndefined()
-  expect(await scanStandaloneHydrate(undefined, adapter("react", "x"), config(true))).toBeUndefined()
+  expect(await scanStandaloneHydrate(file, adapter("react", "x"), config(false))).toBe("full")
+  expect(await scanStandaloneHydrate(undefined, adapter("react", "x"), config(true))).toBe("full")
+  expect(await scanStandaloneHydrate(file, adapter("react", "x"), config(true, true, "islands"))).toBe("islands")
+  expect(await scanStandaloneHydrate(undefined, adapter("react", "x"), config(true, true, "islands"))).toBe("islands")
+  await write(`{ hydrate: "full" }`)
+  expect(await scanStandaloneHydrate(file, adapter("react", "x"), config(true, true, "islands"))).toBe("full")
 })
 
 test("the app error page's meta.hydrate is read and checked as a page's, and an island one builds the islands", async () => {
@@ -131,7 +216,7 @@ test("the app error page's meta.hydrate is read and checked as a page's, and an 
   const write = (meta: string) =>
     Bun.write(file, `export const meta = ${meta}\nexport default function ErrorPage() { return null }\n`)
   const config = (islands: boolean, ssr: boolean | "data-only" = true) =>
-    ({ rootDir, ssr, islands }) as unknown as ResolvedConfig
+    ({ rootDir, ssr, islands, app: { hydrate: "full" } }) as unknown as ResolvedConfig
   await write(`{ hydrate: "islands" }`)
   expect(await scanStandaloneHydrate(file, adapter("react", "x"), config(true))).toBe("islands")
   await expect(scanStandaloneHydrate(file, adapter("react", "x"), config(false))).rejects.toThrow(
@@ -163,7 +248,7 @@ test("the app error page's meta.hydrate is read and checked as a page's, and an 
     'meta.hydrate in app/error.tsx must be the literal "full" or "islands"',
   )
   await write(`{ scripts: false }`)
-  expect(await scanStandaloneHydrate(file, adapter("react", "x"), config(false))).toBeUndefined()
+  expect(await scanStandaloneHydrate(file, adapter("react", "x"), config(false))).toBe("full")
 })
 
 async function appWith(page: string) {
@@ -200,13 +285,10 @@ test("an island page's client module holds the stylesheets its render uses and m
   for (const absent of ["post.css", "post.tsx", "Counter", "secret", "@hamur/adapter-react"])
     expect(text).not.toContain(absent)
   expect(pageComponentFile(hamur, { ...post, file }, "server")).toBe(file)
-  expect(
-    pageComponentFile(
-      { ...hamur, options: { ...hamur.options, islands: false } } as HamurContext,
-      { ...post, file },
-      "client",
-    ),
-  ).toBe(file)
+  expect(pageComponentFile(hamur, { ...about, file }, "client")).toBe(file)
+  const inherited = { ...about, file, islands: true as const }
+  hamur.routes = [inherited]
+  expect(await readFile(pageComponentFile(hamur, inherited, "client"), "utf8")).toContain("export const meta = {};")
 })
 
 test("an island's server module marks the real component with its chunk key", async () => {
@@ -374,7 +456,7 @@ test("the island plugin table gives each client plugin the islands whose input g
 test("the client build's island entries are each island file, each built-in directive module, the swap module, the islands' app and the chunk graph module, only when islands are built", () => {
   const hamur = (islands: boolean) =>
     ({
-      routes: [post],
+      routes: [islands ? post : about],
       islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" }],
       adapter: adapter("react", import.meta.path),
       options: { rootDir: "/app", islands },

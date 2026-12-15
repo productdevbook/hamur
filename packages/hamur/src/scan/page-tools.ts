@@ -69,26 +69,32 @@ const recordsOf = (routes: RouteRecord[]): RouteRecord[] =>
     ...Object.values(route.slots ?? {}).flatMap((slot) => [...recordsOf(slot.routes), ...recordsOf(slot.intercepts)]),
   ])
 
-/** The pages whose module exports `tools`, read without running them; a literal name equal to an `app/tools/` tool or used twice in one page is a build error. */
+/** The pages whose module exports `tools`, read without running them; a literal name equal to an `app/tools/` tool or used twice in one page is a build error. An island page registers none: `warn` gets the line. */
 export async function scanPageTools({
   rootDir,
   routes,
   tools,
+  warn,
 }: {
   rootDir: string
   routes: RouteRecord[]
   tools: ToolEntry[]
+  warn?: (line: string) => void
 }): Promise<PageToolEntry[]> {
   const found: PageToolEntry[] = []
   const seen = new Set<string>()
   for (const route of recordsOf(routes)) {
-    if (seen.has(route.name) || route.serverOnly || route.hydrate === "islands") continue
+    if (seen.has(route.name) || (route.serverOnly && !route.islands)) continue
     seen.add(route.name)
     const shown = slashPath(relative(rootDir, route.file))
     const codes = transpiledScripts(route.file, await Bun.file(route.file).text(), shown).filter((code) =>
       scanner.scan(code).exports.includes("tools"),
     )
     if (!codes.length) continue
+    if (route.islands) {
+      warn?.(diagnostic("HAMUR_W1484", { file: shown }))
+      continue
+    }
     const names: string[] = []
     for (const name of codes.flatMap((code) => literalNames(tokenize(code)))) {
       const app = tools.find((tool) => tool.name === name)

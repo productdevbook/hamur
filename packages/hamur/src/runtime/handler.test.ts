@@ -7769,9 +7769,15 @@ describe("the chunk table of an island page's payload", () => {
     for (const path of ["/post", "/bare", "/empty"]) expect((await collected(path)).keys, path).toEqual([])
   })
 
-  test('a URL no page matches renders the root not-found component as an island page when its meta.hydrate is "islands"', async () => {
-    const answer = async (meta: PageModule["meta"], island: boolean, accept: string) => {
+  test('a URL no page matches renders the root not-found component as an island page when notFoundHydrate is "islands"', async () => {
+    const answer = async (
+      meta: PageModule["meta"],
+      island: boolean,
+      accept: string,
+      options: Partial<Parameters<typeof createAppHandler>[0]> = {},
+    ) => {
       const response = await tableHandler({
+        ...options,
         notFound: async () => ({ default: "lost", ...(meta ? { meta } : {}) }) as PageModule,
         adapter: {
           renderComponent: async () => ({ html: "<p>own</p>" }),
@@ -7783,8 +7789,9 @@ describe("the chunk table of an island page's payload", () => {
       }).fetch(new Request("http://localhost/nope", { headers: { accept } }))
       return { status: response.status, text: await response.text() }
     }
+    const islands = { notFoundHydrate: "islands" } as const
     for (const accept of ["*/*", "text/html"]) {
-      const lost = await answer({ hydrate: "islands" }, true, accept)
+      const lost = await answer(undefined, true, accept, islands)
       expect([accept, lost.status]).toEqual([accept, 404])
       expect(lost.text).toContain("<main>lost</main>")
       expect(payloadOf(lost.text)!.islands).toBe(true)
@@ -7793,18 +7800,21 @@ describe("the chunk table of an island page's payload", () => {
       expect(lost.text).not.toContain('src="/_hamur/e.js"')
       expect(preloads(lost.text)).not.toContain("/_hamur/e.js")
     }
-    const plain = await answer({ hydrate: "islands" }, false, "*/*")
+    const plain = await answer(undefined, false, "*/*", islands)
     expect(plain.text).toContain("<main>lost</main>")
     expect(plain.text).not.toContain("__hamur_payload")
     expect(plain.text).not.toContain('src="/_hamur/e.js"')
     const bare = await answer({ scripts: false }, false, "*/*")
     expect(bare.text).not.toContain("__hamur_payload")
     expect(bare.text).not.toContain('src="/_hamur/e.js"')
-    const full = await answer(undefined, false, "*/*")
+    const spaRule = await answer(undefined, true, "*/*", { ...islands, routeRules: { "/**": { ssr: false } } })
+    expect(spaRule.text).toContain("<main>lost</main>")
+    const full = await answer(undefined, false, "*/*", { notFoundHydrate: "full" })
     expect(payloadOf(full.text)!.islands).toBeUndefined()
     expect(full.text).toContain('src="/_hamur/e.js"')
     const marked = await tableHandler({
-      notFound: async () => ({ default: "lost", meta: { hydrate: "islands" } }) as PageModule,
+      notFoundHydrate: "islands",
+      notFound: async () => ({ default: "lost" }) as PageModule,
       adapter: {
         renderComponent: async () => ({ html: "<p>own</p>" }),
         render: async (ctx: RenderContext) => {
@@ -7818,6 +7828,34 @@ describe("the chunk table of an island page's payload", () => {
     const page404 = await marked.text()
     expect(payloadOf(page404)!.islands).toBe(true)
     expect(page404).not.toContain('src="/_hamur/e.js"')
+  })
+
+  test("the last record of the chain decides: a full page below an island page hydrates, an island page below a full one does not", async () => {
+    const parent = (name: string, islands: boolean, child: LazyRoute): LazyRoute => ({
+      ...route(name, `/${name}`),
+      ...(islands ? { islands: true as const } : {}),
+      children: [child],
+    })
+    const routes = [
+      parent("docs", true, route("docs-live", "/docs/live")),
+      parent("app", false, { ...route("app-text", "/app/text"), islands: true }),
+    ]
+    const live = await page("/docs/live", { routes })
+    expect(live).toContain('src="/_hamur/e.js"')
+    expect(payloadOf(live)!.islands).toBeUndefined()
+    const text = await page("/app/text", { routes })
+    expect(text).toContain("<main>app-text</main>")
+    expect(text).not.toContain('src="/_hamur/e.js"')
+    expect(text).not.toContain("__hamur_payload")
+  })
+
+  test("an island page renders on the server whatever a route rule says", async () => {
+    for (const ssr of [false, "data-only"] as const) {
+      const text = await page("/post", { routeRules: { "/post": { ssr } } })
+      expect(text).toContain("<main>post</main>")
+      expect(payloadOf(text)!.islands).toBe(true)
+      expect(text).not.toContain('src="/_hamur/e.js"')
+    }
   })
 
   test('a loader that throws answers the app error page as an island page when its meta.hydrate is "islands"', async () => {

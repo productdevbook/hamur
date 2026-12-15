@@ -478,6 +478,11 @@ export function validateConfig(config: HamurConfig): string[] {
 
   sectionProblems("app", APP_CONFIG, config.app, config as Record<string, unknown>, problems)
   if (at("app.history") === "hash" && at("ssr") !== false) problems.push('app.history "hash" needs ssr: false')
+  if (at("app.hydrate") === "islands") {
+    if (at("islands") === false) problems.push('app.hydrate: "islands" needs islands, but islands is false')
+    if (at("ssr") === false || at("ssr") === "data-only")
+      problems.push(`app.hydrate: "islands" needs ssr, but ssr is ${show(at("ssr"))}`)
+  }
 
   sectionProblems("prerender", PRERENDER_CONFIG, config.prerender, config as Record<string, unknown>, problems)
 

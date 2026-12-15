@@ -512,7 +512,7 @@ jobs:
       - name: Run the createPage webkit tests
         env:
           HAMUR_PUBLISHED_TYPES: "0"
-        run: bun scripts/published.ts bun test tests/browser/create-page-webkit.test.ts tests/browser/create-page-qwik-webkit.test.ts tests/browser/create-page-reopen.test.ts tests/browser/page-styles-webkit.test.ts
+        run: bun scripts/published.ts bun test tests/browser/create-page-webkit.test.ts tests/browser/create-page-qwik-webkit.test.ts tests/browser/create-page-reopen.test.ts tests/browser/page-styles-webkit.test.ts tests/browser/app-hydrate-webkit.test.ts
 
   # New apps from the packages as a release packs them, outside the workspace, where everything resolves to the sources.
   packed:

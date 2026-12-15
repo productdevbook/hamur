@@ -22,6 +22,8 @@ export interface BuildReport {
     path: string
     name?: string
     mode: "script-free" | "spa" | "prerendered" | "cached" | "request"
+    /** `"islands"` for an island page: `firstLoad` is the islands runtime, which a document with an island loads beside the chunks of its islands, and there is no `navigation`. */
+    hydrate?: "islands"
     firstLoad: { bytes: number; gzip: number; files: string[] }
     /** The files the navigator preloads for the route's render imports beyond `firstLoad`; only when the adapter reports render imports. */
     navigation?: { bytes: number; gzip: number; files: string[] }
@@ -80,6 +82,7 @@ const MARKS: Record<RouteMode, string> = { "script-free": "∅", spa: "◌", pre
 function manifestUrls(hamur: HamurContext): string[] {
   const { manifest } = hamur
   const groups = [manifest.app, manifest.root, ...Object.values(manifest.routes)]
+  const runtime = manifest.islands?.runtime
   return [
     ...new Set(
       [
@@ -88,6 +91,7 @@ function manifestUrls(hamur: HamurContext): string[] {
           manifest,
           groups.flatMap((group) => group?.js ?? []),
         ),
+        ...(runtime ? chunkClosure(manifest, [runtime]) : []),
       ].filter(Boolean),
     ),
   ]
@@ -228,33 +232,38 @@ export function createReport(
       hit = prerendered.some((path) => router.match(path) !== undefined)
     } else hit = prerendered.includes(pageUrl(route.path))
     const mode = routeMode(options, rule, hit)
+    const island = route.islands === true && mode !== "script-free"
+    const runtime = manifest.islands?.runtime
     const urls =
-      mode === "script-free"
+      mode === "script-free" || (island && !runtime)
         ? []
-        : [
-            ...new Set(
-              [
-                manifest.entry,
-                ...chunkClosure(manifest, [
-                  ...(manifest.app?.js ?? []),
-                  ...(manifest.root?.js ?? []),
-                  ...(manifest.routes[route.name]?.js ?? []),
-                ]),
-              ].filter(Boolean),
-            ),
-          ]
+        : island
+          ? chunkClosure(manifest, [runtime!])
+          : [
+              ...new Set(
+                [
+                  manifest.entry,
+                  ...chunkClosure(manifest, [
+                    ...(manifest.app?.js ?? []),
+                    ...(manifest.root?.js ?? []),
+                    ...(manifest.routes[route.name]?.js ?? []),
+                  ]),
+                ].filter(Boolean),
+              ),
+            ]
     const files = urls.flatMap((url) => sizes.get(url) ?? [])
     const total = (list: typeof files) => ({
       bytes: list.reduce((sum, f) => sum + f.bytes, 0),
       gzip: list.reduce((sum, f) => sum + f.gzip, 0),
       files: list.map((f) => f.file),
     })
-    const preloaded = mode === "script-free" ? undefined : sizes.navigation?.get(route.name)
+    const preloaded = mode === "script-free" || island ? undefined : sizes.navigation?.get(route.name)
     const loaded = new Set(urls)
     routes.push({
       path: route.path,
       name: route.name,
       mode,
+      ...(island ? { hydrate: "islands" as const } : {}),
       firstLoad: total(files),
       ...(preloaded
         ? { navigation: total(preloaded.filter((url) => !loaded.has(url)).flatMap((url) => sizes.get(url) ?? [])) }
@@ -296,7 +305,7 @@ export function formatReport(report: BuildReport): string[] {
     lines.push("Routes:")
     report.routes.forEach((route, i) =>
       lines.push(
-        `  ${MARKS[route.mode]} ${route.path.padEnd(pathWidth)}  ${sizes[i]!.padStart(sizeWidth)}${route.navigation ? `  +${formatSize(route.navigation.gzip)} on navigation` : ""}`,
+        `  ${MARKS[route.mode]} ${route.path.padEnd(pathWidth)}  ${sizes[i]!.padStart(sizeWidth)}${route.hydrate ? "  + its islands" : route.navigation ? `  +${formatSize(route.navigation.gzip)} on navigation` : ""}`,
       ),
     )
     lines.push("")

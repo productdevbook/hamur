@@ -1,7 +1,7 @@
 import { join, relative } from "node:path"
 import type { ResolvedConfig } from "../config/types.ts"
 import type { Adapter } from "../adapter/types.ts"
-import { metaLiteralsOf } from "../scan/page-meta.ts"
+import { folderSsr, metaLiteralsOf, readLiterals, type SsrLiteral } from "../scan/page-meta.ts"
 import { ignoreOf } from "../scan/ignore.ts"
 import { scanIslands, type IslandEntry } from "../scan/islands.ts"
 import { CHUNK_GRAPH_CHUNK } from "../app/island-keys.ts"
@@ -107,36 +107,106 @@ export function islandAppLibraries(hamur: HamurContext): string[] {
     .filter((name) => adapters.find((adapter) => adapter.name === name)?.islandApp !== false)
 }
 
-/** `meta.hydrate` needs `islands`, and an island page an adapter with `islandEntry`. */
+/** `app.hydrate: "islands"` needs an adapter with `islandEntry`, whatever its pages say. */
+export function checkAppHydrate(adapter: Adapter, options: ResolvedConfig): void {
+  if (options.app.hydrate === "islands" && !adapter.islandEntry)
+    throw new ScanError("HAMUR_E1481", diagnostic("HAMUR_E1481", { adapter: adapter.name }))
+}
+
+/**
+ * Sets `islands` on each record that is an island page when a URL matches it: the nearest `hydrate` of its chain, else
+ * `app.hydrate`. The pages of a slot take the mode of the page that owns it.
+ */
+export function resolveHydration(routes: RouteRecord[], options: Pick<ResolvedConfig, "app">): void {
+  const visit = (list: RouteRecord[], above: "full" | "islands", slot: boolean) => {
+    for (const route of list) {
+      const mode = slot ? above : (route.hydrate ?? above)
+      if (mode === "islands") route.islands = true
+      else delete route.islands
+      visit(route.children, mode, slot)
+      for (const { routes: pages, intercepts } of Object.values(route.slots ?? {})) {
+        visit(pages, mode, true)
+        visit(intercepts, mode, true)
+      }
+    }
+  }
+  visit(routes, options.app.hydrate, false)
+}
+
+const leftOut = new WeakMap<RouteRecord[], ReadonlySet<string>>()
+
+/** The names of the records whose page file no fully hydrated page renders, with the slots of those. */
+function leftOutOf(routes: RouteRecord[]): ReadonlySet<string> {
+  const names = new Set<string>()
+  const visit = (route: RouteRecord): boolean => {
+    const below = route.children.map(visit).every(Boolean)
+    if (!below || !(route.pathless || route.islands)) return false
+    names.add(route.name)
+    for (const slot of Object.values(route.slots ?? {}))
+      for (const page of records([...slot.routes, ...slot.intercepts])) names.add(page.name)
+    return true
+  }
+  for (const route of routes) visit(route)
+  return names
+}
+
+/** Whether the client build leaves the page file of `route` out: every page whose chain holds it is an island page. */
+export function leavesClient(hamur: HamurContext, route: RouteRecord): boolean {
+  if (!route.islands && !route.pathless) return false
+  let names = leftOut.get(hamur.routes)
+  if (!names) leftOut.set(hamur.routes, (names = leftOutOf(hamur.routes)))
+  return names.has(route.name)
+}
+
+/** `meta.hydrate: "islands"` needs `islands` and an adapter with `islandEntry`. */
 export function checkIslandPages(routes: RouteRecord[], adapter: Adapter, options: ResolvedConfig): void {
   for (const route of records(routes)) {
-    if (route.hydrate === undefined) continue
+    if (route.hydrate !== "islands") continue
     const shown = slashPath(relative(options.rootDir, route.file))
     if (!options.islands) throw new ScanError("HAMUR_E1127", diagnostic("HAMUR_E1127", { shown }))
-    if (route.hydrate === "islands" && !adapter.islandEntry)
+    if (!adapter.islandEntry)
       throw new ScanError("HAMUR_E1128", diagnostic("HAMUR_E1128", { shown, adapter: adapter.name }))
   }
 }
 
-/** `meta.hydrate` of the root not-found component or the app error page, checked as a page's is. */
+/** The hydration mode of the root not-found component or the error page: its `meta.hydrate`, checked as a page's is, else `app.hydrate`. */
 export async function scanStandaloneHydrate(
   file: string | undefined,
   adapter: Adapter,
   options: ResolvedConfig,
-): Promise<"full" | "islands" | undefined> {
-  if (!file) return undefined
+): Promise<"full" | "islands"> {
+  if (!file) return options.app.hydrate
   const shown = slashPath(relative(options.rootDir, file))
   const { hydrate } = metaLiteralsOf(file, await Bun.file(file).text(), shown)
-  if (hydrate === undefined) return undefined
+  if (hydrate === undefined) return options.app.hydrate
+  if (hydrate === "full") return hydrate
   if (!options.islands) throw new ScanError("HAMUR_E1127", diagnostic("HAMUR_E1127", { shown }))
-  if (hydrate === "islands" && !adapter.islandEntry)
+  if (!adapter.islandEntry)
     throw new ScanError("HAMUR_E1128", diagnostic("HAMUR_E1128", { shown, adapter: adapter.name }))
   return hydrate
 }
 
-/** An island page is its server render, so neither the config nor a route rule may turn its ssr off. */
+const ssrText = (value: SsrLiteral) => (value === null ? "not the literal true" : JSON.stringify(value))
+
+/** Why the last page of `chain` does not render on the server, from the `ssr` its pages and folder configs set. */
+function ssrOffIn(chain: RouteRecord[], shown: (file: string) => string): string | undefined {
+  const page = chain.at(-1)!
+  for (const route of chain.toReversed()) {
+    const own = readLiterals(route).ssr
+    const folder = own === undefined ? route.folderConfig?.findLast((file) => folderSsr(file) !== undefined) : undefined
+    const value = folder === undefined ? own : folderSsr(folder)
+    if (value !== undefined && value !== true) {
+      const of = folder ?? (route === page ? undefined : route.file)
+      return `meta.ssr${of === undefined ? "" : ` of ${shown(of)}`} is ${ssrText(value)}`
+    }
+    if (route === page && (route.rules?.ssr ?? true) !== true)
+      return `meta.rules.ssr is ${JSON.stringify(route.rules!.ssr)}`
+  }
+  return undefined
+}
+
+/** An island page is its server render, so no config, page, folder config or route rule may turn its ssr off. */
 export function checkIslandRules(hamur: HamurContext): void {
-  if (!hamur.options.islands) return
   for (const [file, hydrate] of [
     [hamur.notFound, hamur.notFoundHydrate],
     [hamur.errorPage, hamur.errorPageHydrate],
@@ -150,29 +220,34 @@ export function checkIslandRules(hamur: HamurContext): void {
         }),
       )
   const rules = createRouteRules(hamur.routeRules)
-  for (const route of records(hamur.routes)) {
-    if (route.hydrate !== "islands") continue
-    const shown = slashPath(relative(hamur.options.rootDir, route.file))
-    if (hamur.options.ssr !== true)
-      throw new ScanError(
-        "HAMUR_E1059",
-        diagnostic("HAMUR_E1059", { file: shown, reason: `ssr is ${JSON.stringify(hamur.options.ssr)}` }),
-      )
+  const shown = (file: string) => slashPath(relative(hamur.options.rootDir, file))
+  const ruleReason = (route: RouteRecord): string | undefined => {
+    if (route.pathless) return undefined
     const ssr = rules.match(route.path).rule.ssr
-    if (ssr === false || ssr === "data-only")
-      throw new ScanError(
-        "HAMUR_E1059",
-        diagnostic("HAMUR_E1059", {
-          file: shown,
-          reason: `a route rule sets ssr: ${JSON.stringify(ssr)} on ${route.path}`,
-        }),
-      )
+    return ssr === false || ssr === "data-only"
+      ? `a route rule sets ssr: ${JSON.stringify(ssr)} on ${route.path}`
+      : undefined
   }
-}
-
-/** Whether `route` is built as an island page. */
-export function isIslandPage(hamur: HamurContext, route: RouteRecord): boolean {
-  return route.hydrate === "islands" && !!hamur.options?.islands && hamur.adapter?.islandEntry !== undefined
+  const visit = (route: RouteRecord, above: RouteRecord[]): void => {
+    const chain = [...above, route]
+    const reason =
+      !route.islands || (route.pathless && route.hydrate === undefined)
+        ? undefined
+        : hamur.options.ssr !== true
+          ? `ssr is ${JSON.stringify(hamur.options.ssr)}`
+          : (ssrOffIn(chain, shown) ?? ruleReason(route))
+    if (reason !== undefined) {
+      const file = shown(route.file)
+      if (route.hydrate === "islands") throw new ScanError("HAMUR_E1059", diagnostic("HAMUR_E1059", { file, reason }))
+      const from = above.findLast((parent) => parent.hydrate !== undefined)
+      throw new ScanError(
+        "HAMUR_E1482",
+        diagnostic("HAMUR_E1482", { file, from: from ? shown(from.file) : "app.hydrate", reason }),
+      )
+    }
+    for (const child of route.children) visit(child, chain)
+  }
+  for (const route of hamur.routes) visit(route, [])
 }
 
 /** Whether the root not-found component renders as an island page. */
@@ -192,9 +267,7 @@ export const isIslandErrorPage = (hamur: HamurContext): boolean =>
 /** Whether the client build holds an island page. */
 export const buildsIslandPages = (hamur: HamurContext): boolean =>
   ((hamur.islands?.length ?? 0) > 0 || (hamur.serverIslands?.length ?? 0) > 0) &&
-  (records(hamur.routes).some((route) => isIslandPage(hamur, route)) ||
-    isIslandNotFound(hamur) ||
-    isIslandErrorPage(hamur))
+  (records(hamur.routes).some((route) => route.islands) || isIslandNotFound(hamur) || isIslandErrorPage(hamur))
 
 /** Whether the client build holds the islands runtime and the island chunks: an island page and an island or a server island exist, or an island of a library folder. */
 export function buildsIslands(hamur: HamurContext): boolean {
@@ -242,8 +315,8 @@ export function islandChunkEntries(hamur: HamurContext): Array<{ key: string; fi
 }
 
 /**
- * The client module of an island page: the stylesheets its server render uses and its `meta.hydrate`, never the page
- * file, so neither the page nor what it imports reaches the client build; a navigation to it loads its document.
+ * The client module of a page file the client build leaves out: the stylesheets its server render uses and its `meta.hydrate`,
+ * never the page file, so neither the page nor what it imports reaches the client build; a navigation to it loads its document.
  */
 export function islandPageFile(hamur: HamurContext, route: RouteRecord): string {
   const path = join(
@@ -251,7 +324,8 @@ export function islandPageFile(hamur: HamurContext, route: RouteRecord): string 
     "island-pages",
     `${route.name.replace(/[^\w-]/g, "_")}-${Bun.hash(relative(hamur.options.rootDir, route.file)).toString(36)}-client.js`,
   )
-  const contents = `${styleImports(hamur, path, route.file)}export const meta = { hydrate: "islands" };\nexport default function IslandPage() {\n  return null;\n}\n`
+  const meta = route.hydrate ? `{ hydrate: ${q(route.hydrate)} }` : "{}"
+  const contents = `${styleImports(hamur, path, route.file)}export const meta = ${meta};\nexport default function IslandPage() {\n  return null;\n}\n`
   return writeGenerated(path, contents)
 }
 

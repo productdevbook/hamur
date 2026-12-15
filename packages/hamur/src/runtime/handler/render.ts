@@ -96,7 +96,7 @@ import { eventStage, type HamurEvent, runtimeInfo, type RuntimeInfo } from "../.
 import { servePublic, type StaticOptions } from "../../shared/static.ts"
 import { useRuntimeEnv } from "../../server/runtime-env.ts"
 import { withoutFormKey } from "../../app/form.ts"
-import { chainSsr, type SsrMode } from "../ssr-mode.ts"
+import { chainSsr, type ChainSsr, type SsrMode } from "../ssr-mode.ts"
 import {
   addIslandKeys,
   isFullPayload,
@@ -226,6 +226,7 @@ export interface PageRenderContext {
   layouts: LayoutMap
   appRoot: AppRootLoader | undefined
   rootNotFound: (() => Promise<LayoutModule>) | undefined
+  notFoundHydrate: "full" | "islands" | undefined
   keepalive: KeepAliveOption | undefined
   islandDirectives: readonly string[]
   spaLoader: { html: string; location: "body" | "within" } | undefined
@@ -468,6 +469,7 @@ export async function pageResponse(
     loaderContext,
     server,
     manifest,
+    notFoundHydrate,
     crossOrigin,
     loadersOf,
     tracedLoaders,
@@ -543,10 +545,13 @@ export async function pageResponse(
   if (lost && !leaf) {
     const own = await notFoundMeta(lost).catch(() => undefined)
     if (own?.scripts === false) resolved.meta.scripts = false
-    if (own?.hydrate === "islands") resolved.meta.hydrate = "islands"
+    if (notFoundHydrate === "islands") resolved.meta.hydrate = "islands"
   }
   if (!scripts) resolved.meta.scripts = false
-  const chosen = chainSsr(rule.ssr ?? (ssr || isFullRender(event.request)), modules, resolved)
+  const island = leaf ? leaf.islands === true : notFoundHydrate === "islands"
+  const chosen: ChainSsr = island
+    ? { mode: true, warnings: [] }
+    : chainSsr(rule.ssr ?? (ssr || isFullRender(event.request)), modules, resolved)
   if (dev) {
     for (const line of chosen.warnings) {
       if (warnedSsr.has(line)) continue
@@ -563,14 +568,7 @@ export async function pageResponse(
   const rewritten = rewriteOf(event)
   if (rewritten) route.mask = rewritten.from
   const meta = route.meta
-  const islandRecord = chain.findLast((entry) => entry.islands)
-  const islandPage = !serverRendered
-    ? undefined
-    : islandRecord
-      ? { file: typeof islandRecord.file === "string" ? islandRecord.file : islandRecord.name }
-      : lost && !leaf && meta.hydrate === "islands"
-        ? { file: "" }
-        : undefined
+  const islandPage = island ? { file: typeof leaf?.file === "string" ? leaf.file : (leaf?.name ?? "") } : undefined
   const building = shellBuildOf(event.request)
   if (building && (!scripts || meta.scripts === false)) {
     building.refused = `${url.pathname} is script-free, and the holes of a shell are filled by scripts`

@@ -123,6 +123,8 @@ export interface AppHandlerOptions {
   appRoot?: AppRootLoader
   /** `#hamur/routes`'s `notFound`: `app/pages/_not-found.<ext>`, which answers a URL no page matches. */
   notFound?: () => Promise<LayoutModule>
+  /** `#hamur/routes`'s `notFoundHydrate`: the hydration mode of `notFound`. */
+  notFoundHydrate?: "full" | "islands"
   /** `app.notFoundMode`; default `"root"`. */
   notFoundMode?: "root" | "fuzzy"
   middleware?: MiddlewareRecord[]
@@ -359,6 +361,7 @@ export function handlerOptions({
   documents = {},
   appRoot,
   notFound: rootNotFound,
+  notFoundHydrate,
   notFoundMode = "root",
   middleware = [],
   plugins: appPlugins = [],
@@ -473,6 +476,7 @@ export function handlerOptions({
     documents,
     appRoot,
     rootNotFound,
+    notFoundHydrate,
     notFoundMode,
     middleware,
     appPlugins,

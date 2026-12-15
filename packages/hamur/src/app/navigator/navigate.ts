@@ -577,7 +577,7 @@ export function createNavigate(context: NavigateState) {
         ? loadDocument(url.href, "replace")
         : fullLoad()
     }
-    if (redirects(match.path) || match.chain.some((record) => record.islands)) {
+    if (redirects(match.path) || match.chain.at(-1)!.islands) {
       if (!(await leaving())) return
       return fullLoad()
     }

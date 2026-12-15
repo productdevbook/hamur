@@ -663,7 +663,7 @@ A page declares tools of its own with a named `tools` export, and `inputSchema` 
 
 @include samples/api/app-page-tools.ts
 
-A page tool whose literal `name` is the name of an `app/tools/` tool, or that appears twice in one page, fails the build (`app/pages/posts/[id].tsx: page tool "search" has the name of app/tools/search.ts`). A name only the browser sees logs `WebMCP page tool "search" on /posts/1 has the name of an app tool; skipped`. A page with `meta.serverOnly` or `meta.hydrate: "islands"` has no page tools.
+A page tool whose literal `name` is the name of an `app/tools/` tool, or that appears twice in one page, fails the build (`app/pages/posts/[id].tsx: page tool "search" has the name of app/tools/search.ts`). A name only the browser sees logs `WebMCP page tool "search" on /posts/1 has the name of an app tool; skipped`. A server-only page and an island page have no page tools; the build warns when an island page exports `tools` ([HAMUR_W1484](/errors/HAMUR_W1484)).
 
 ### `ToolDefinition`, `SchemaToolDefinition`, `ToolSchemaInput`, `ToolContext`, `ToolAnnotations`
 

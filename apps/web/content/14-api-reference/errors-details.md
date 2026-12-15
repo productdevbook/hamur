@@ -28,7 +28,7 @@ A route boundary catches what the route's `load`, middleware, `meta.params`, `me
 - an error of a layout or of the app root
 - a malformed path
 
-The error page and the root not-found component read their own `meta.hydrate` and `meta.scripts`. `hydrate: "islands"` makes the answer an [island page](/rendering-modes#island-pages) that loads no app entry, and the error page's payload holds `error`; `scripts: false` writes no payload and no script. The build checks the literal `meta.hydrate` of either file as a page's: [HAMUR_E1127](/errors/HAMUR_E1127) without `islands`, [HAMUR_E1128](/errors/HAMUR_E1128) with an adapter that renders no islands, [HAMUR_E1059](/errors/HAMUR_E1059) with `ssr` off.
+The error page and the root not-found component read their own `meta.hydrate` and `meta.scripts`, and take [`app.hydrate`](/api-reference/configuration-details#apphydrate) without a `meta.hydrate`. `hydrate: "islands"` makes the answer an [island page](/rendering-modes#island-pages) that loads no app entry, and the error page's payload holds `error`; `scripts: false` writes no payload and no script. The build checks the literal `meta.hydrate` of either file as a page's: [HAMUR_E1127](/errors/HAMUR_E1127) without `islands`, [HAMUR_E1128](/errors/HAMUR_E1128) with an adapter that renders no islands, [HAMUR_E1059](/errors/HAMUR_E1059) with `ssr` off.
 
 A redirect, `false` and `abortNavigation()` are not errors, and no boundary catches them. A 404 takes the covering not-found component first, then a route boundary. `page:error` runs before a boundary renders, and in the browser `app:error` runs too.
 
@@ -45,15 +45,15 @@ The prerendered `404.html` is the root not-found component when the app has one.
 
 ## Errors in the browser
 
-| Case                                                              | What happens                                                                                                                |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| middleware throws, a `load` answers an error, a layout is unknown | the error page at the new URL; a full page load when the error page says `meta.hydrate: "islands"` or `meta.scripts: false` |
-| the code of a page cannot be loaded, as after a deploy            | a full page load                                                                                                            |
-| an error while rendering that no `ErrorBoundary` catches          | the error page at the URL being rendered                                                                                    |
-| an error outside a render, such as in Vue's event handlers        | the page stays, except for a `createError({ fatal: true })`                                                                 |
-| `showError(error)`                                                | the error page at the current URL; the history does not change                                                              |
-| `showError(error)` on the server, or while a navigation renders   | throws the error, so the error page answers for that URL                                                                    |
-| any successful navigation                                         | clears the error                                                                                                            |
+| Case                                                              | What happens                                                                                                        |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| middleware throws, a `load` answers an error, a layout is unknown | the error page at the new URL; a full page load when the error page is an island page or says `meta.scripts: false` |
+| the code of a page cannot be loaded, as after a deploy            | a full page load                                                                                                    |
+| an error while rendering that no `ErrorBoundary` catches          | the error page at the URL being rendered                                                                            |
+| an error outside a render, such as in Vue's event handlers        | the page stays, except for a `createError({ fatal: true })`                                                         |
+| `showError(error)`                                                | the error page at the current URL; the history does not change                                                      |
+| `showError(error)` on the server, or while a navigation renders   | throws the error, so the error page answers for that URL                                                            |
+| any successful navigation                                         | clears the error                                                                                                    |
 
 The hooks `page:error`, `app:error` and `app:error:cleared` are in the [list of app hooks](/api-reference/app#apphooks-hooks-pagehookinfo-beforenavigateinfo). An `app:error` hook cannot change what the page shows. A hook that throws is logged, and the others still run.
 

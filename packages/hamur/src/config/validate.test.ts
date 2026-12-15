@@ -1109,6 +1109,13 @@ test("devServer.allowedHosts is true or an array of host names", () => {
   }
 })
 
+test('app.hydrate is "full" or "islands"', () => {
+  for (const hydrate of ["full", "islands"]) expect(validateConfig({ app: { hydrate } } as never)).toEqual([])
+  expect(validateConfig({ app: { hydrate: "island" } } as never)).toEqual([
+    'app.hydrate must be "full" or "islands" (got "island")',
+  ])
+})
+
 test("app.teleportId, teleportTag and teleportAttrs are checked", () => {
   expect(
     validateConfig({

@@ -93,9 +93,11 @@ import { registerVirtualModules } from "./register-modules.ts"
 import { checkServerOnlyPages, checkServerOnlyRules, prepareServerOnlyPages } from "./server-only-pages.ts"
 import { checkMarkdownPages, checkMdxPages } from "../scan/markdown-pages.ts"
 import {
+  checkAppHydrate,
   checkIslandPages,
   checkIslandRules,
   islandLibraryNames,
+  resolveHydration,
   scanIslandFiles,
   scanStandaloneHydrate,
 } from "./islands.ts"
@@ -259,11 +261,11 @@ export interface HamurContext {
   appRoot?: string
   /** `app/pages/_not-found.<ext>`, which answers a URL no page matches. */
   notFound?: string
-  /** The literal `meta.hydrate` of `notFound`. */
+  /** The hydration mode of `notFound`: its literal `meta.hydrate`, else `app.hydrate`. */
   notFoundHydrate?: "full" | "islands"
   /** `app/error.<ext>`, the app error page, when the app or a layer has one. */
   errorPage?: string
-  /** The literal `meta.hydrate` of `errorPage`. */
+  /** The hydration mode of `errorPage`, or of the adapter's: its literal `meta.hydrate`, else `app.hydrate`. */
   errorPageHydrate?: "full" | "islands"
   /** `app/components/**\/<Name>.server.<ext>`; absent or empty when the adapter has no `serverComponent`. */
   serverComponents?: ComponentEntry[]
@@ -448,6 +450,7 @@ async function scanAgain(hamur: HamurContext) {
   const scanned = await scanLayeredPages(options, adapter.extensions)
   await hooks.callHook("pages:extend", scanned)
   const routes = await applyRouteTable(options, scanned)
+  resolveHydration(routes, options)
   checkServerOnlyPages(routes, adapter, options.framework, options.rootDir)
   checkMarkdownPages(routes, adapter, adapterLabelOf(hamur))
   checkMdxPages(routes, adapter, options.rootDir, adapterLabelOf(hamur))
@@ -664,6 +667,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
         base: added?.base,
         registered: kitState(hamur).adapters.map(({ name }) => name),
       })
+      checkAppHydrate(adapter, resolved)
       const islandLibraries = await loadIslandLibraries(resolved.rootDir, islandLibraryNames(resolved))
       registerAdapterHooks(
         hamur,
@@ -710,6 +714,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
         const scanned = await scanLayeredPages(resolved, adapter.extensions)
         await hooks.callHook("pages:extend", scanned)
         const routes = await applyRouteTable(resolved, scanned)
+        resolveHydration(routes, resolved)
         checkServerOnlyPages(routes, adapter, resolved.framework, resolved.rootDir)
         checkMarkdownPages(routes, adapter, adapterLabelOf(hamur))
         checkMdxPages(routes, adapter, resolved.rootDir, adapterLabelOf(hamur))
@@ -761,7 +766,12 @@ export async function createContext(options: CreateContextOptions = {}): Promise
           ? await mergeModuleTools(hamur, await scanLayeredTools(resolved))
           : []
         const pageTools = resolved.experimental.webmcp
-          ? await scanPageTools({ rootDir: resolved.rootDir, routes, tools })
+          ? await scanPageTools({
+              rootDir: resolved.rootDir,
+              routes,
+              tools,
+              warn: (line) => buildLogger("hamur").warn(diagnostic("HAMUR_W1484", line)),
+            })
           : []
         if (resolved.experimental.webmcp)
           for (const warning of checkFormTools({ rootDir: resolved.rootDir, routes, layouts, appRoot, tools }))

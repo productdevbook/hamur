@@ -50,8 +50,10 @@ export interface RouteRecord {
   rules?: RouteRule
   /** `meta.serverOnly: true`; the page's code is left out of the client build. */
   serverOnly?: true
-  /** `meta.hydrate`; `"islands"` is an island page, whose code is left out of the client build. */
+  /** The literal `meta.hydrate`; the pages below take it, and `app.hydrate` is the default. */
   hydrate?: "full" | "islands"
+  /** Set by the build after the scan and `app/routes.ts`: a URL this record matches answers an island page. */
+  islands?: true
   /** `meta.title` of the page file, set only when it is a string literal; read at build without loading the page. */
   title?: string
   /** The `@<slot>/` folders in the folder of this page, by slot name. */

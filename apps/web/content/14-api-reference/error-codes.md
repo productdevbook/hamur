@@ -400,7 +400,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1124](/errors/HAMUR_E1124) | Two server routes differ only in param names |  |
 | [HAMUR_E1125](/errors/HAMUR_E1125) | Two server routes have one path and method |  |
 | [HAMUR_E1126](/errors/HAMUR_E1126) | A server-only page needs an adapter that renders server-only components |  |
-| [HAMUR_E1127](/errors/HAMUR_E1127) | meta.hydrate is set without islands |  |
+| [HAMUR_E1127](/errors/HAMUR_E1127) | An island page is set without islands |  |
 | [HAMUR_E1128](/errors/HAMUR_E1128) | An island page needs an adapter that renders islands |  |
 | [HAMUR_E1129](/errors/HAMUR_E1129) | app/routes.ts returns a malformed route record |  |
 | [HAMUR_E1130](/errors/HAMUR_E1130) | app/routes.ts fails to load |  |
@@ -752,6 +752,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1476](/errors/HAMUR_E1476) | An SVG file is nested too deep |  |
 | [HAMUR_E1477](/errors/HAMUR_E1477) | An island page or a server-only page loads a stylesheet the client build cannot import |  |
 | [HAMUR_W1478](/errors/HAMUR_W1478) | A plugin answers an import of an island page or a server-only page with an empty module |  |
+| [HAMUR_E1481](/errors/HAMUR_E1481) | app.hydrate needs an adapter that renders islands |  |
+| [HAMUR_E1482](/errors/HAMUR_E1482) | A page that inherits island hydration has ssr off |  |
+| [HAMUR_E1483](/errors/HAMUR_E1483) | A slot page sets meta.hydrate |  |
+| [HAMUR_W1484](/errors/HAMUR_W1484) | An island page exports tools |  |
 
 ## Server (2001 – 2999)
 
