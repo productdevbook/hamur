@@ -559,7 +559,9 @@ test("a file added to or removed from public/ is served and listed for the clien
 
   const generation = await json("/api/generation")
   if (JSON.stringify(generation) !== JSON.stringify(boot))
-    throw new Error(`the generation route was evaluated again after the added route was served\n${output.slice(before)}`)
+    throw new Error(
+      `the generation route was evaluated again after the added route was served\n${output.slice(before)}`,
+    )
   expect(await stamp()).toBe(reloads)
   expect(output.slice(mark)).not.toContain("server rebuilt")
   expect(output.slice(mark)).not.toContain("Reloading the browser")
