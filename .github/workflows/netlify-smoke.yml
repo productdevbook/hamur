@@ -1,21 +1,17 @@
 name: netlify-smoke
 
 on:
+  schedule:
+    - cron: "27 2 * * *"
+  # The version of a release commit is in this file, and the release workflow needs this deploy green on that commit.
   push:
     branches: [main]
     paths:
-      - "**"
-      - "!apps/**"
-      - "!bench/**"
-      - "!examples/**"
-      - "!scripts/**"
-      - "!*.md"
-      - "!packages/*/README.md"
+      - "packages/hamur/package.json"
   pull_request:
     branches: [main]
     paths:
-      - "packages/hamur/src/presets/netlify*"
-      - "packages/hamur/src/build/**"
+      - "packages/hamur/src/presets/**"
       - "tests/fixtures/netlify-smoke/**"
       - "tests/fixtures/netlify-smoke-edge/**"
       - "tests/netlify-smoke.ts"
@@ -46,8 +42,8 @@ jobs:
           REPO: ${{ github.repository }}
           REF: ${{ github.ref }}
         run: |
-          if [ "$EVENT" = push ] && [ "$REPO" = productdevbook/hamur ] && [ "$REF" = refs/heads/main ]; then
-            echo "::error::NETLIFY_AUTH_TOKEN or NETLIFY_SITE_ID is empty; the netlify deploy of a push to main cannot be skipped"
+          if [ "$EVENT" != pull_request ] && [ "$REPO" = productdevbook/hamur ] && [ "$REF" = refs/heads/main ]; then
+            echo "::error::NETLIFY_AUTH_TOKEN or NETLIFY_SITE_ID is empty; the netlify deploy of main cannot be skipped"
             exit 1
           fi
           echo "::notice::NETLIFY_AUTH_TOKEN or NETLIFY_SITE_ID is empty; the Netlify smoke test is skipped"

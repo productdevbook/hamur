@@ -134,6 +134,29 @@ async function withClients(names: string[], run: (clients: Client[]) => Promise<
 
 const ok = (response: Response) => response.status === 200
 
+const READY_ROUNDS = 5
+
+/** workers.dev serves a new Worker from some machines before others, so one good answer does not mean the next one is good. */
+async function settle(): Promise<void> {
+  let rounds = 0
+  for (let attempt = 0; attempt < ATTEMPTS && rounds < READY_ROUNDS; attempt++) {
+    try {
+      const response = await get("/api/hello")
+      await response.body?.cancel()
+      if (!ok(response)) throw new Error(`/api/hello answered ${response.status}`)
+      const { ws } = await open(`${base!.replace(/^http/, "ws")}/ws/ready`)
+      ws.close(1000)
+      rounds++
+    } catch {
+      rounds = 0
+      await Bun.sleep(DELAY)
+    }
+  }
+  console.log(rounds === READY_ROUNDS ? "the Worker is ready" : "the Worker did not settle; checking it anyway")
+}
+
+await settle()
+
 await check("SSR page / answers 200 HTML with its body", async () => {
   const response = await warm("/", ok)
   expectEqual(response.status, 200, "status")
@@ -200,7 +223,7 @@ await check("a route's publish from /api/announce reaches both subscribers", () 
       client.ws.send("join")
       expectEqual(await client.next(), "joined", "join")
     }
-    const response = await get("/api/announce")
+    const response = await warm("/api/announce", ok)
     expectEqual(await response.json(), { sent: true }, "announce")
     expectEqual([await d!.next(), await e!.next()], ['{"news":1}', '{"news":1}'], "published")
   }),
