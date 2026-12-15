@@ -5,9 +5,10 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addBuildLogSink } from "../log/index.ts"
 import { serverTargetOf } from "../presets/index.ts"
 import { buildClient } from "./client.ts"
-import { createContext } from "./context.ts"
+import { createContext, rescanSources } from "./context.ts"
 import { kitState } from "../kit/context.ts"
-import { pageStyles, preparePageStyles } from "./page-styles.ts"
+import { ssrBuildConfig } from "../dev/ssr.ts"
+import { createDevPageStyles, pageStyles, preparePageStyles } from "./page-styles.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
 
 const apps: FakeApp[] = []
@@ -312,4 +313,48 @@ test("a client build lists stylesheets, as the trace step client/page-styles, on
   }
   expect(await built("")).toEqual({ calls: 0, steps: 0, css: 1 })
   expect(await built(`export const meta = { hydrate: "islands" };`)).toEqual({ calls: 1, steps: 1, css: 1 })
+}, 60_000)
+
+test("in dev a save the lists do not depend on runs no build; an edit of a file they read and another page do", async () => {
+  const island = (body: string) => `${body} export const meta = { hydrate: "islands" }; export default () => "page";`
+  const app = await islandApp({
+    "app/styles/home.css": sheet("home"),
+    "app/styles/card.css": sheet("card"),
+    "app/components/Card.ts": `export const card = "card";`,
+    "app/pages/index.ts": island(
+      `import "../styles/home.css"; import { card } from "../components/Card.ts"; void card;`,
+    ),
+    "app/pages/other.ts": `export default () => "other";`,
+  })
+  const hamur = await createContext({ rootDir: app.root, dev: true })
+  const at = (path: string) => join(app.root, path)
+  let builds = 0
+  const errors: unknown[] = []
+  const styles = createDevPageStyles(
+    hamur,
+    (context, entrypoints, marks) => {
+      builds++
+      const config = ssrBuildConfig(context, at(".hamur/dev"), [], async (file) => file, marks)
+      return { ...config, entrypoints }
+    },
+    (error) => void errors.push(error),
+  )
+  expect(await styles.refresh()).toBe(true)
+  expect(builds).toBe(1)
+
+  for (const saved of [[], [at("app/pages/other.ts")], [at("app/styles/home.css")]])
+    expect(await styles.refresh(saved)).toBe(false)
+  expect(builds).toBe(1)
+
+  await app.write("app/components/Card.ts", `import "../styles/card.css"; export const card = "card";`)
+  expect(await styles.refresh([at("app/components/Card.ts")])).toBe(true)
+  expect(builds).toBe(2)
+  const index = hamur.routes.find((route) => route.file === at("app/pages/index.ts"))!
+  expect(await Bun.file(pageComponentFile(hamur, index, "client")).text()).toContain("app/styles/card.css")
+
+  await app.write("app/pages/other.ts", island(`import "../styles/card.css";`))
+  await rescanSources(hamur)
+  expect(await styles.refresh([])).toBe(true)
+  expect(builds).toBe(3)
+  expect(errors).toEqual([])
 }, 60_000)

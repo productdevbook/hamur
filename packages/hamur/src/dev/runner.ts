@@ -671,9 +671,10 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     }
   }
   await warnUnusedLayouts()
-  const rescan = async () => {
+  /** `files` are the saved ones the page stylesheets may depend on; without them, as when a file was added, every list is read again. */
+  const rescan = async (files?: string[]) => {
     await rescanSources(hamur)
-    await pageStyles.refresh()
+    await pageStyles.refresh(files)
     await warnUnusedLayouts()
     guardPublic = publicFileGuard(hamur.routeRules, app.baseURL, hamur.options.server.requestIP)
     ruleHeaders = publicFileHeaders(hamur.routeRules, app.baseURL)
@@ -1190,7 +1191,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       const last = hamur.authz
       try {
         hamur.authz = await compileAuthz(hamur.options)
-        await rescan()
+        await rescan(files)
       } catch (error) {
         hamur.authz = last
         report(error)
@@ -1228,7 +1229,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       files.some((file) => documentDirs.some((dir) => isInside(file, dir))) ||
       (await metaLiteralsChanged(hamur.routes, files))
     ) {
-      await rescan()
+      await rescan(structural.length ? undefined : [...files, ...globs])
       await typegen(hamur)
       await rebuildServer(
         structural.length
@@ -1253,7 +1254,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     let namesChanged = false
     const doorEdit = files.some(isDoorSource)
     if (doorEdit) {
-      await rescan()
+      await rescan([])
       await typegen(hamur)
       const names = doorNames()
       namesChanged = names !== knownDoors

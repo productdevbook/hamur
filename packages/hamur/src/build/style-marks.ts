@@ -71,7 +71,9 @@ export function createStyleMarks(hamur: HamurContext): StyleMarks {
     if (!names) warned.set(hamur, (names = new Set()))
     if (names.has(specifier)) return
     names.add(specifier)
-    buildLogger("hamur").warn(diagnostic("HAMUR_W1478", { file: shownPath(rootDir, importer), specifier }))
+    buildLogger("hamur").warn(
+      diagnostic("HAMUR_W1478", diagnostic("HAMUR_W1478", { file: shownPath(rootDir, importer), specifier })),
+    )
   }
 
   /** A style language's file is marked only when a preprocessor compiles it, else a plugin loads it or the preprocessor guard refuses it. */

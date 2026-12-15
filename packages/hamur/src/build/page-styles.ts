@@ -151,9 +151,10 @@ export async function preparePageStyles(hamur: HamurContext): Promise<void> {
 
 export interface DevPageStyles {
   /**
-   * Lists the stylesheets again, after a rescan or when the last listing read one of the saved `files`, and writes the client
-   * module of each page whose list changed; true when one did. A failed build keeps the last lists, as the server rebuild of the
-   * same save reports it; a stylesheet the client cannot import is reported here, as that build does not see it.
+   * Lists the stylesheets again, when no `files` are given, the last listing read one of them, or other pages need a list, and
+   * writes the client module of each page whose list changed; true when one did. Any other save runs no build. A failed build
+   * keeps the last lists, as the server rebuild of the same save reports it; a stylesheet the client cannot import is reported
+   * here, as that build does not see it.
    */
   refresh(files?: string[]): Promise<boolean>
 }
@@ -166,16 +167,26 @@ export function createDevPageStyles(
 ): DevPageStyles {
   /** `undefined` after a failed build, whose files are unknown: every save lists again. */
   let inputs: Set<string> | undefined = new Set()
+  let listed = ""
   return {
     async refresh(files) {
       const pages = generatedPages(hamur)
       if (!pages.length) {
         inputs = new Set()
+        listed = ""
         setPageStyles(hamur, new Map())
         return false
       }
       const known = inputs
-      if (files && known && !files.some((file) => !PLAIN_STYLE.test(file) && known.has(realPath(file)))) return false
+      const before = listed
+      listed = JSON.stringify(pages.map((route) => route.file))
+      if (
+        files &&
+        known &&
+        listed === before &&
+        !files.some((file) => !PLAIN_STYLE.test(file) && known.has(realPath(file)))
+      )
+        return false
       let read: PageStyles
       try {
         read = await readPageStyles(
