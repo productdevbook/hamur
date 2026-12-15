@@ -3,6 +3,7 @@ import type { ScriptRegistryEntry } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
 import { HAMUR_E6318 } from "../diagnostics/HAMUR_E6318.ts"
 import { HAMUR_E6319 } from "../diagnostics/HAMUR_E6319.ts"
+import { HAMUR_E6330 } from "../diagnostics/HAMUR_E6330.ts"
 
 /** One key of a registry input: `check` returns what is wrong after the key's name (`"UA-1" is not …`), or nothing. */
 export interface InputField {
@@ -61,7 +62,8 @@ export function withQuery(base: string, params: Record<string, string | undefine
   const query = new URLSearchParams()
   for (const [name, value] of Object.entries(params)) if (value !== undefined) query.append(name, value)
   const search = query.toString()
-  return search ? `${base}${base.includes("?") ? "&" : "?"}${search}` : base
+  const joiner = base.includes("?") ? "&" : "?"
+  return search ? base + joiner + search : base
 }
 
 /** A dataLayer name: an identifier that is no `Object.prototype` key and, in the browser, nothing on `window` but an array. */
@@ -98,7 +100,7 @@ export function inputSchema<I>(fields: Record<string, InputField>): StandardSche
           if (!Object.hasOwn(fields, key))
             issues.push({
               message: names.length
-                ? `${key} is not an option; use ${names.join(", ")}`
+                ? new DiagnosticError(HAMUR_E6330, { subject: key, allowed: names.join(", ") }).text
                 : `${key} is not an option; this entry takes none`,
               path: [key],
             })
@@ -127,6 +129,6 @@ export function checkEntryInput<I>(entry: ScriptRegistryEntry<I>, input: unknown
   if (result instanceof Promise) throw new DiagnosticError(HAMUR_E6318, { label })
   const issue = result.issues?.[0]
   if (issue)
-    throw new DiagnosticError(HAMUR_E6319, { text: `${label}${issue.path?.length ? "." : " "}${issue.message}` })
+    throw new DiagnosticError(HAMUR_E6319, { label, path: issue.path?.length ? "." : " ", message: issue.message })
   return (result as StandardSchemaV1.SuccessResult<I>).value
 }

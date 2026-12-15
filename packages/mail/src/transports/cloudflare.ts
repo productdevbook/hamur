@@ -43,10 +43,7 @@ export function createCloudflare(config: { binding: string }, deps: CloudflareDe
     async send(mail) {
       const values = await (deps.env ?? (() => workersEnv(binding)))()
       const found = values[binding] as SendEmailBinding | undefined
-      if (!found || typeof found.send !== "function")
-        throw new DiagnosticError(HAMUR_E6714, {
-          text: `The cloudflare mail transport found no send_email binding "${binding}" in env (mail.transport.binding; declare it in send_email of the wrangler config)`,
-        })
+      if (!found || typeof found.send !== "function") throw new DiagnosticError(HAMUR_E6714, { binding })
       const EmailMessage = await (deps.emailMessage ?? workersEmailMessage)()
       const { to, from } = mail.envelope
       for (const [served, address] of to.entries()) {

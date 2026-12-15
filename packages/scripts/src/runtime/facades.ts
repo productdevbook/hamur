@@ -317,7 +317,9 @@ function chat(
   } catch (error) {
     if (!(error instanceof DiagnosticError) || error.code !== HAMUR_E6319.code) throw error
     throw new DiagnosticError(HAMUR_E6319, {
-      text: error.text.replace(`${component}.${key} `, `${component} ${prop} `),
+      label: `scripts: ${component}`,
+      path: " ",
+      message: error.text.replace(`scripts: ${component}.${key} `, `${prop} `),
     })
   }
   return {

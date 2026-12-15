@@ -62,9 +62,7 @@ export function createNotify(deps: NotifyDeps) {
     if (result.issues) {
       const { message, path = [] } = result.issues[0]!
       const at = path.map((segment) => String(typeof segment === "object" ? segment.key : segment)).join(".")
-      throw new DiagnosticError(HAMUR_E6811, {
-        text: `${label}: the input is refused by its schema: ${message}${at ? ` at ${at}` : ""}`,
-      })
+      throw new DiagnosticError(HAMUR_E6811, { label, message, at: at ? ` at ${at}` : "" })
     }
     const log = deps.log()
     const defined = CHANNELS.filter((channel) => definition[channel])

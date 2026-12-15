@@ -3,7 +3,7 @@ import type { DiagnosticRow } from "hamur/kit"
 export const DIAGNOSTICS = {
   HAMUR_E6201: {
     title: "A pwa option has an invalid value",
-    message: "{text}",
+    message: "{subject} must be {expected} (got {shown})",
     cause: "A `pwa` option has a value the module does not accept. The message names the option.",
     fix: "Fix the option as the message says.",
   },
@@ -45,7 +45,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6208: {
     title: "A sendPush argument is not valid",
-    message: "{text}",
+    message: "sendPush: {subject} must be {expected}",
     cause:
       "`sendPush` got a `vapid` key or subject, a `subscription`, or an option such as `ttl`, `urgency`, `topic`, `timeout` or `payload` that is not valid. The message names the argument.",
     fix: "Fix the argument as the message says.",
@@ -61,5 +61,34 @@ export const DIAGNOSTICS = {
     message: "sendPush: the push service did not answer within {timeout} ms",
     cause: "The push service did not answer the request within `timeout`.",
     fix: "Try again, or raise `timeout`.",
+  },
+  HAMUR_E6211: {
+    title: "A pwa option has an invalid value (unknown option)",
+    message: "{subject} is not an option; use {allowed}",
+    cause: "A `pwa` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6212: {
+    title: "A sendPush argument is not valid (wrong value)",
+    message: "sendPush: {subject} must be {expected} (got {shown})",
+    cause:
+      "`sendPush` got a `vapid` key or subject, a `subscription`, or an option such as `ttl`, `urgency`, `topic`, `timeout` or `payload` that is not valid. The message names the argument.",
+    fix: "Fix the argument as the message says.",
+  },
+  HAMUR_E6213: {
+    title: "A sendPush argument is not valid (sendPush: …)",
+    message: "sendPush: {message}",
+    cause:
+      "`sendPush` got a `vapid` key or subject, a `subscription`, or an option such as `ttl`, `urgency`, `topic`, `timeout` or `payload` that is not valid. The message names the argument.",
+    fix: "Fix the argument as the message says.",
+    retired: true,
+  },
+  HAMUR_E6214: {
+    title:
+      "A sendPush argument is not valid (subscription.endpoint must not be a local or private address (got host …))",
+    message: "sendPush: subscription.endpoint must not be a local or private address (got host {hostname})",
+    cause:
+      "`sendPush` got a `vapid` key or subject, a `subscription`, or an option such as `ttl`, `urgency`, `topic`, `timeout` or `payload` that is not valid. The message names the argument.",
+    fix: "Fix the argument as the message says.",
   },
 } as const satisfies Record<string, DiagnosticRow>

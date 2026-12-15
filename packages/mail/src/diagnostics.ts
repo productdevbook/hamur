@@ -3,7 +3,7 @@ import type { DiagnosticRow } from "hamur/kit"
 export const DIAGNOSTICS = {
   HAMUR_E6701: {
     title: "A mail option has an invalid value",
-    message: "{text}",
+    message: "{subject} must be {expected} (got {shown})",
     cause: "A `mail` option has a value the module does not accept. The message names the option.",
     fix: "Fix the option as the message says.",
   },
@@ -66,14 +66,14 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6711: {
     title: "sendMail got an invalid message",
-    message: "{text}",
+    message: "{subject} must be {expected} (got {shown})",
     cause:
       "`sendMail` got an address, header, attachment, subject or option it does not accept. The message names the field and what it expects.",
     fix: "Pass the value the message asks for.",
   },
   HAMUR_E6712: {
     title: "sendMail names a template that does not exist",
-    message: "{text}",
+    message: "No mail template {template} (templates: {templates})",
     cause: "`template` is not the name of a file in `app/mail/`.",
     fix: "Use a name from the list in the message, or write the template.",
   },
@@ -85,7 +85,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6714: {
     title: "The send_email binding of the Cloudflare mail transport is not in env",
-    message: "{text}",
+    message:
+      'The cloudflare mail transport found no send_email binding "{binding}" in env (mail.transport.binding; declare it in send_email of the wrangler config)',
     cause: "The `cloudflare` transport found no value for its binding in the Worker's `env`.",
     fix: "Declare the binding in `send_email` of the wrangler config, and set `mail.transport.binding` to its name.",
   },
@@ -97,8 +98,108 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6716: {
     title: "@hamur/mail/test has no outbox to read",
-    message: "{text}",
+    message:
+      "@hamur/mail/test: no outbox to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
     cause: "The test did not run `setup()` of `hamur/test`, so the outbox's folder is unknown.",
     fix: "Call `setup()` in the file, or run the tests with `hamur/test/preload`.",
+  },
+  HAMUR_E6717: {
+    title: "A mail option has an invalid value (wrong value without the value)",
+    message: "{subject} must be {expected}",
+    cause: "A `mail` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6718: {
+    title: "A mail option has an invalid value (unknown key)",
+    message: "{subject} has no {name} (it takes: {allowed})",
+    cause: "A `mail` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6719: {
+    title: 'A mail option has an invalid value (mail.transport.… is required on the "…" transport)',
+    message: 'mail.transport.{key} is required on the "{type}" transport',
+    cause: "A `mail` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6720: {
+    title: "A mail option has an invalid value (mail.transport.secure false is allowed for localhost only (got …))",
+    message: "mail.transport.secure false is allowed for localhost only (got {host})",
+    cause: "A `mail` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6721: {
+    title: "A mail option has an invalid value (mail.transport.… is required with mail.transport.…)",
+    message: "mail.transport.{key} is required with mail.transport.{other}",
+    cause: "A `mail` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6722: {
+    title: "A mail option has an invalid value (mail.dkim.… is required)",
+    message: "mail.dkim.{key} is required",
+    cause: "A `mail` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6723: {
+    title: "sendMail got an invalid message (value not accepted)",
+    message: "{subject} {value} is not {expected}",
+    cause:
+      "`sendMail` got an address, header, attachment, subject or option it does not accept. The message names the field and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6724: {
+    title: "sendMail got an invalid message (missing requirement)",
+    message: "{subject} needs {requirement}",
+    cause:
+      "`sendMail` got an address, header, attachment, subject or option it does not accept. The message names the field and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6725: {
+    title: "sendMail got an invalid message (sendMail headers[…] is not a header name)",
+    message: "sendMail headers[{name}] is not a header name",
+    cause:
+      "`sendMail` got an address, header, attachment, subject or option it does not accept. The message names the field and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6726: {
+    title: "sendMail got an invalid message (header with its own option)",
+    message: "sendMail headers cannot set {lower}; use the {option} option",
+    cause:
+      "`sendMail` got an address, header, attachment, subject or option it does not accept. The message names the field and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6727: {
+    title: "sendMail got an invalid message (sendMail headers[…] holds a line break)",
+    message: "sendMail headers[{name}] holds a line break",
+    cause:
+      "`sendMail` got an address, header, attachment, subject or option it does not accept. The message names the field and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6728: {
+    title: "sendMail got an invalid message (wrong value without the value)",
+    message: "{subject} must be {expected}",
+    cause:
+      "`sendMail` got an address, header, attachment, subject or option it does not accept. The message names the field and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6729: {
+    title: "sendMail got an invalid message (sendMail subject holds a line break)",
+    message: "sendMail subject holds a line break",
+    cause:
+      "`sendMail` got an address, header, attachment, subject or option it does not accept. The message names the field and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6730: {
+    title: "sendMail got an invalid message (sendMail takes template or html, not both)",
+    message: "sendMail takes template or html, not both",
+    cause:
+      "`sendMail` got an address, header, attachment, subject or option it does not accept. The message names the field and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6731: {
+    title: "sendMail got an invalid message (header Hamur writes)",
+    message: "sendMail headers cannot set {lower}; Hamur writes it",
+    cause:
+      "`sendMail` got an address, header, attachment, subject or option it does not accept. The message names the field and what it expects.",
+    fix: "Pass the value the message asks for.",
   },
 } as const satisfies Record<string, DiagnosticRow>

@@ -15,7 +15,8 @@ function keyOf(secret: string): Uint8Array<ArrayBuffer> {
     if (bytes !== "") return Uint8Array.from(bytes, (char) => char.charCodeAt(0))
   } catch {}
   throw new DiagnosticError(HAMUR_E6815, {
-    text: "the webhook secret must be whsec_ followed by the base64 of the key",
+    subject: "the webhook secret",
+    expected: "whsec_ followed by the base64 of the key",
   })
 }
 
@@ -50,7 +51,7 @@ export async function postWebhook(
   { send = pinnedFetch() ?? fetch, now = Date.now }: { send?: Send; now?: () => number } = {},
 ): Promise<void> {
   const problem = urlProblem(target.url)
-  if (problem !== undefined) throw new DiagnosticError(HAMUR_E6816, { text: `the webhook URL is refused: ${problem}` })
+  if (problem !== undefined) throw new DiagnosticError(HAMUR_E6816, { problem })
   const timestamp = Math.floor(now() / 1000)
   const signature = await signWebhook(readSecret(target.secret, "the webhook channel's secret"), id, timestamp, body)
   let response: Response

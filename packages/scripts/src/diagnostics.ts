@@ -3,7 +3,7 @@ import type { DiagnosticRow } from "hamur/kit"
 export const DIAGNOSTICS = {
   HAMUR_E6301: {
     title: "A scripts option has an invalid value",
-    message: "{text}",
+    message: "{subject} must be {expected} (got {shown})",
     cause: "A `scripts` option has a value the module does not accept. The message names the option.",
     fix: "Fix the option as the message says.",
   },
@@ -118,7 +118,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6319: {
     title: "A script input does not match the schema of its registry entry",
-    message: "{text}",
+    message: "{label}{path}{message}",
     cause:
       "The options given to a registry script do not match the schema of the entry. The message names the option and what the schema said.",
     fix: "Fix the option as the message says.",
@@ -176,5 +176,65 @@ export const DIAGNOSTICS = {
     message: 'scripts: {subject} must be an absolute http or https URL, or start with "/"',
     cause: "The `src` of a script is not an absolute http or https URL and does not start with `/`.",
     fix: "Use an absolute http or https URL, or a path that starts with `/`.",
+  },
+  HAMUR_E6329: {
+    title: "A scripts option has an invalid value (value not accepted)",
+    message: "{subject} {value} is not {expected}",
+    cause: "A `scripts` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6330: {
+    title: "A scripts option has an invalid value (unknown option)",
+    message: "{subject} is not an option; use {allowed}",
+    cause: "A `scripts` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6331: {
+    title: "A scripts option has an invalid value (value breaks a rule)",
+    message: "{subject} {value} must be {expected}",
+    cause: "A `scripts` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6332: {
+    title: "A scripts option has an invalid value (wrong value without the value)",
+    message: "{subject} must be {expected}",
+    cause: "A `scripts` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6333: {
+    title: "A scripts option has an invalid value (….… is not a flag; cookie and authorization are always removed)",
+    message: "{path}.{key} is not a flag; cookie and authorization are always removed",
+    cause: "A `scripts` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6334: {
+    title: "A scripts option has an invalid value (….… is not a flag; use …)",
+    message: "{path}.{key} is not a flag; use {PRIVACY_FLAGS}",
+    cause: "A `scripts` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6335: {
+    title: "A scripts option has an invalid value (….… is not a script attribute; use … or data-*)",
+    message: "{path}.{key} is not a script attribute; use {INPUT_KEYS} or data-*",
+    cause: "A `scripts` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6336: {
+    title: "A scripts option has an invalid value (… is not a URL or a registry name that can be bundled)",
+    message: "{path} is not a URL or a registry name that can be bundled",
+    cause: "A `scripts` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6337: {
+    title: "A scripts option has an invalid value (missing requirement)",
+    message: "{subject} needs {requirement}",
+    cause: "A `scripts` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6338: {
+    title: "A scripts option has an invalid value (… gives …, which is not an https URL)",
+    message: "{path} gives {src}, which is not an https URL",
+    cause: "A `scripts` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
   },
 } as const satisfies Record<string, DiagnosticRow>

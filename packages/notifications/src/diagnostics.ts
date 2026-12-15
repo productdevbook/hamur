@@ -3,7 +3,7 @@ import type { DiagnosticRow } from "hamur/kit"
 export const DIAGNOSTICS = {
   HAMUR_E6801: {
     title: "A notifications option has an invalid value",
-    message: "{text}",
+    message: "{subject} must be {expected} (got {shown})",
     cause: "A `notifications` option has a value the module does not accept. The message names the option.",
     fix: "Fix the option as the message says.",
   },
@@ -61,52 +61,101 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6810: {
     title: "A function of @hamur/notifications got an invalid argument",
-    message: "{text}",
+    message: "{subject} must be {expected} (got {shown})",
     cause:
       "`defineNotification`, `listNotifications` or a recipient got a value it does not accept. The message names the call and what it expects.",
     fix: "Pass the value the message asks for.",
   },
   HAMUR_E6811: {
     title: "The input of a notification is refused by its schema",
-    message: "{text}",
+    message: "{label}: the input is refused by its schema: {message}{at}",
     cause: "`notify` got an input that the notification's `input` schema does not accept.",
     fix: "Pass an input that fits the schema. The message names the first issue.",
   },
   HAMUR_E6812: {
     title: "A notification channel gave nothing to send",
-    message: "{text}",
+    message: "{channel}() of the notification gave nothing to send",
     cause: "The function of a channel returned `undefined`.",
     fix: "Return the message the channel sends.",
   },
   HAMUR_E6813: {
     title: "A notification function needs the database channel",
-    message: "{text}",
+    message: "{subject} needs {requirement}",
     cause:
       "A call reads or writes the inbox of a notification, and no notification of the app has the `database` channel.",
     fix: "Add the `database` channel to the notification that fills the inbox.",
   },
   HAMUR_E6814: {
     title: "The app names a notification that does not exist",
-    message: "{text}",
+    message: "Notification {name} not found (notifications: {none})",
     cause: "A call names a notification that is no file of the `notifications` folder of `server/`.",
     fix: "Use a name from the list in the message.",
   },
   HAMUR_E6815: {
     title: "The webhook secret of a recipient is not whsec_ and base64",
-    message: "{text}",
+    message: "{subject} must be {expected}",
     cause: "A recipient's webhook secret does not start with `whsec_` or its key is not base64.",
     fix: "Give `whsec_` followed by the base64 of the key.",
   },
   HAMUR_E6816: {
     title: "The webhook URL of a recipient is refused",
-    message: "{text}",
+    message: "the webhook URL is refused: {problem}",
     cause: "The URL is not one a server may call: it is not https, or it points at a private address.",
     fix: "Use a public https URL.",
   },
   HAMUR_E6817: {
     title: "@hamur/notifications/test has no deliveries to read",
-    message: "{text}",
+    message:
+      "@hamur/notifications/test: no deliveries to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
     cause: "The test did not run `setup()` of `hamur/test`, so the deliveries' folder is unknown.",
     fix: "Call `setup()` in the file, or run the tests with `hamur/test/preload`.",
+  },
+  HAMUR_E6818: {
+    title: "A notifications option has an invalid value (unknown key)",
+    message: "{subject} has no {name} (it takes: {allowed})",
+    cause: "A `notifications` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6819: {
+    title: "A notifications option has an invalid value (notifications.webhook.url cannot be used: …)",
+    message: "notifications.webhook.url cannot be used: {problem}",
+    cause: "A `notifications` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6820: {
+    title: "A notifications option has an invalid value (wrong value without the value)",
+    message: "{subject} must be {expected}",
+    cause: "A `notifications` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6821: {
+    title: "A function of @hamur/notifications got an invalid argument (defineNotification has no …; it takes …)",
+    message: "defineNotification has no {key}; it takes {KEYS}",
+    cause:
+      "`defineNotification`, `listNotifications` or a recipient got a value it does not accept. The message names the call and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6822: {
+    title: "A function of @hamur/notifications got an invalid argument (wrong value without the value)",
+    message: "{subject} must be {expected}",
+    cause:
+      "`defineNotification`, `listNotifications` or a recipient got a value it does not accept. The message names the call and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6823: {
+    title: "A function of @hamur/notifications got an invalid argument (missing requirement)",
+    message: "{subject} needs {requirement}",
+    cause:
+      "`defineNotification`, `listNotifications` or a recipient got a value it does not accept. The message names the call and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E6824: {
+    title:
+      "A function of @hamur/notifications got an invalid argument (The topic of a notification recipient is well-formed text of at most … characters (got …))",
+    message:
+      "The topic of a notification recipient is well-formed text of at most {MAX_LENGTH} characters (got {topic})",
+    cause:
+      "`defineNotification`, `listNotifications` or a recipient got a value it does not accept. The message names the call and what it expects.",
+    fix: "Pass the value the message asks for.",
   },
 } as const satisfies Record<string, DiagnosticRow>

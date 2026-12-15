@@ -163,7 +163,7 @@ describe("resolveSitemap", () => {
       'seo.sitemap.sources[1] "posts" must be a path starting with "/"',
     )
     expect(() => resolveSitemap({ sources: [() => []] })).toThrow(
-      /^HAMUR_E6402 seo\.sitemap\.sources\[0\] .+ must be a path starting with "\/"; see \S+$/,
+      /^HAMUR_E6428 seo\.sitemap\.sources\[0\] .+ must be a path starting with "\/"; see \S+$/,
     )
     expect(() => resolveSitemap({ sources: ["/sitemap.xml"] })).toThrow(
       'seo.sitemap.sources[0] "/sitemap.xml" is a route of the sitemap itself',

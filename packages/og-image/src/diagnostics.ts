@@ -3,7 +3,7 @@ import type { DiagnosticRow } from "hamur/kit"
 export const DIAGNOSTICS = {
   HAMUR_E6101: {
     title: "An og-image option has an invalid value",
-    message: "{text}",
+    message: "{subject} must be {expected} (got {shown})",
     cause: "An `ogImage` option has a value the module does not accept. The message names the option.",
     fix: "Fix the option as the message says.",
   },
@@ -41,7 +41,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6107: {
     title: "The built wrangler.json lacks the Browser Rendering binding of og-image",
-    message: "{text}",
+    message:
+      'og-image: ogImage.runtime.cloudflare is {binding} but wrangler.json has no "browser": {{ "binding": {binding} }}',
     cause: "The built `wrangler.json` has no Browser Rendering binding, and `ogImage.runtime.cloudflare` names one.",
     fix: "Add the binding to the wrangler config.",
   },
@@ -59,7 +60,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W6110: {
     title: "ogImage.runtime has no effect on the preset",
-    message: "{text}",
+    message: "og-image: ogImage.runtime has no effect on the static preset",
     cause: "`ogImage.runtime` has no effect on the preset. The message says why.",
     fix: "Remove the option, or use a preset it applies to.",
   },
@@ -136,5 +137,43 @@ export const DIAGNOSTICS = {
     message: "defineOgTemplate needs a function of the props that returns HTML",
     cause: "`defineOgTemplate` got something that is not a function.",
     fix: "Pass a function of the props that returns HTML.",
+  },
+  HAMUR_E6123: {
+    title: "An og-image option has an invalid value (unknown option without a list)",
+    message: "{subject} is not an option",
+    cause: "An `ogImage` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6124: {
+    title: "An og-image option has an invalid value (value breaks a rule)",
+    message: "{subject} {value} must be {expected}",
+    cause: "An `ogImage` option has a value the module does not accept. The message names the option.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E6125: {
+    title: "The built wrangler.json has a compatibility_date too early for Browser Rendering",
+    message:
+      "og-image: Browser Rendering quick actions need compatibility_date {required} or later (wrangler.json has {found})",
+    cause: "Browser Rendering quick actions need a later `compatibility_date` than the built `wrangler.json` has.",
+    fix: "Set `compatibility_date` to the date the message names, or a later one.",
+  },
+  HAMUR_W6126: {
+    title: "ogImage.runtime.cloudflare has no effect on the preset",
+    message: "og-image: ogImage.runtime.cloudflare has no effect on preset {preset}",
+    cause: "`ogImage.runtime.cloudflare` names a binding, and the preset is not a Cloudflare preset.",
+    fix: "Remove the option, or use a Cloudflare preset.",
+  },
+  HAMUR_W6127: {
+    title: "ogImage.runtime.bun has no effect on the preset",
+    message: "og-image: ogImage.runtime.bun has no effect on preset {preset}",
+    cause: "`ogImage.runtime.bun` is on, and the preset is not a Bun preset.",
+    fix: "Remove the option, or use a Bun preset.",
+  },
+  HAMUR_W6128: {
+    title: "The preset has no browser at run time",
+    message:
+      "og-image: preset {preset} has no browser at run time; pages rendered there get SVG images, which Facebook, X and LinkedIn do not show",
+    cause: "No `ogImage.runtime` browser applies to the preset, so pages rendered at run time get SVG images.",
+    fix: "Set `ogImage.runtime` for the preset, or prerender the images.",
   },
 } as const satisfies Record<string, DiagnosticRow>

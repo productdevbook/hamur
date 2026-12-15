@@ -22,7 +22,7 @@ test("each option error carries its code", () => {
       return (error as DiagnosticError).code
     }
   }
-  expect(code(() => resolveOptions({ theme: 1 } as never))).toBe("HAMUR_E6301")
+  expect(code(() => resolveOptions({ theme: 1 } as never))).toBe("HAMUR_E6330")
   expect(code(() => resolveOptions({ globals: { a: "/a.js", b: ["/a.js", { trigger: "manual" }] } }))).toBe(
     "HAMUR_E6302",
   )

@@ -108,7 +108,9 @@ export function createInbox(database: () => Database, keyset: CursorQuery, name:
       const own = ownedBy(to)
       if (!Number.isInteger(limit) || limit < 1 || limit > 100)
         throw new DiagnosticError(HAMUR_E6810, {
-          text: `listNotifications limit must be an integer from 1 to 100 (got ${JSON.stringify(limit)})`,
+          subject: "listNotifications limit",
+          expected: "an integer from 1 to 100",
+          shown: JSON.stringify(limit),
         })
       // an empty cursor gets the 400 of an unreadable one
       const from = cursor === undefined || isRowCursor(cursor) ? cursor : ""

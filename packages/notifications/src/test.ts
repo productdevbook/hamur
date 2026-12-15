@@ -13,13 +13,7 @@ async function recordFile(): Promise<string> {
   try {
     return join((await useTestLoader()).hamur.options.buildDir, "notifications.jsonl")
   } catch (error) {
-    throw new DiagnosticError(
-      HAMUR_E6817,
-      {
-        text: "@hamur/notifications/test: no deliveries to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
-      },
-      { cause: error },
-    )
+    throw new DiagnosticError(HAMUR_E6817, {}, { cause: error })
   }
 }
 

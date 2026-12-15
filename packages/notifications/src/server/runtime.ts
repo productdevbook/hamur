@@ -20,7 +20,7 @@ import { HAMUR_E6814 } from "../diagnostics/HAMUR_E6814.ts"
 /** The rows of the database channel, imported at the first use. */
 export async function useInbox(caller: string): Promise<Inbox> {
   if (!loadDatabase)
-    throw new DiagnosticError(HAMUR_E6813, { text: `${caller} needs a notification with the database channel` })
+    throw new DiagnosticError(HAMUR_E6813, { subject: caller, requirement: "a notification with the database channel" })
   return (await loadDatabase()).inbox
 }
 
@@ -29,7 +29,8 @@ export const deliverDeps: DeliverDeps = {
   async load(name) {
     if (!Object.hasOwn(notifications, name))
       throw new DiagnosticError(HAMUR_E6814, {
-        text: `Notification ${JSON.stringify(name)} not found (notifications: ${Object.keys(notifications).join(", ") || "none"})`,
+        name: JSON.stringify(name),
+        none: Object.keys(notifications).join(", ") || "none",
       })
     return (await notifications[name]!()).default as NotificationOptions<unknown, unknown>
   },

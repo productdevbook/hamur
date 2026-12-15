@@ -35,13 +35,7 @@ async function outboxDir(options: SentMailOptions | undefined): Promise<string> 
   try {
     return join((await useTestLoader()).hamur.options.buildDir, "mail")
   } catch (error) {
-    throw new DiagnosticError(
-      HAMUR_E6716,
-      {
-        text: "@hamur/mail/test: no outbox to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
-      },
-      { cause: error },
-    )
+    throw new DiagnosticError(HAMUR_E6716, {}, { cause: error })
   }
 }
 

@@ -1,6 +1,7 @@
 import type { PwaIcons, PwaOptions } from "./types.ts"
 import { DiagnosticError } from "hamur/kit"
 import { HAMUR_E6201 } from "./diagnostics/HAMUR_E6201.ts"
+import { HAMUR_E6211 } from "./diagnostics/HAMUR_E6211.ts"
 
 export const DEFAULT_SIZES = [192, 512]
 const ICON_KEYS = ["source", "maskable", "sizes", "apple"]
@@ -15,20 +16,32 @@ const shown = (value: unknown): string =>
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
-function fail(message: string): never {
-  throw new DiagnosticError(HAMUR_E6201, { text: message })
-}
-
 function resolveIcons(value: unknown): ResolvedPwaOptions["icons"] {
   if (value === undefined || value === false) return false
-  if (!isObject(value)) fail(`pwa.icons must be an object or false (got ${shown(value)})`)
+  if (!isObject(value))
+    throw new DiagnosticError(HAMUR_E6201, {
+      subject: "pwa.icons",
+      expected: "an object or false",
+      shown: shown(value),
+    })
   for (const key of Object.keys(value))
-    if (!ICON_KEYS.includes(key)) fail(`pwa.icons.${key} is not an option; use ${ICON_KEYS.join(", ")}`)
+    if (!ICON_KEYS.includes(key))
+      throw new DiagnosticError(HAMUR_E6211, { subject: `pwa.icons.${key}`, allowed: ICON_KEYS.join(", ") })
   const { source, maskable, sizes, apple } = value as Partial<Record<keyof PwaIcons, unknown>>
-  if (typeof source !== "string" || source === "") fail(`pwa.icons.source must be a file path (got ${shown(source)})`)
+  if (typeof source !== "string" || source === "")
+    throw new DiagnosticError(HAMUR_E6201, {
+      subject: "pwa.icons.source",
+      expected: "a file path",
+      shown: shown(source),
+    })
   if (maskable !== undefined && (typeof maskable !== "string" || maskable === ""))
-    fail(`pwa.icons.maskable must be a file path (got ${shown(maskable)})`)
-  if (apple !== undefined && typeof apple !== "boolean") fail(`pwa.icons.apple must be a boolean (got ${shown(apple)})`)
+    throw new DiagnosticError(HAMUR_E6201, {
+      subject: "pwa.icons.maskable",
+      expected: "a file path",
+      shown: shown(maskable),
+    })
+  if (apple !== undefined && typeof apple !== "boolean")
+    throw new DiagnosticError(HAMUR_E6201, { subject: "pwa.icons.apple", expected: "a boolean", shown: shown(apple) })
   if (
     sizes !== undefined &&
     !(
@@ -37,7 +50,11 @@ function resolveIcons(value: unknown): ResolvedPwaOptions["icons"] {
       sizes.every((size) => Number.isInteger(size) && size >= 48 && size <= 1024)
     )
   ) {
-    fail(`pwa.icons.sizes must be a non-empty array of integers from 48 to 1024 (got ${shown(sizes)})`)
+    throw new DiagnosticError(HAMUR_E6201, {
+      subject: "pwa.icons.sizes",
+      expected: "a non-empty array of integers from 48 to 1024",
+      shown: shown(sizes),
+    })
   }
   return {
     source,
@@ -51,6 +68,10 @@ function resolveIcons(value: unknown): ResolvedPwaOptions["icons"] {
 export function resolveOptions(input: PwaOptions | undefined): ResolvedPwaOptions {
   const { registerType = "prompt", icons } = input ?? {}
   if (registerType !== "prompt" && registerType !== "autoUpdate")
-    fail(`pwa.registerType must be "prompt" or "autoUpdate" (got ${shown(registerType)})`)
+    throw new DiagnosticError(HAMUR_E6201, {
+      subject: "pwa.registerType",
+      expected: '"prompt" or "autoUpdate"',
+      shown: shown(registerType),
+    })
   return { registerType, icons: resolveIcons(icons) }
 }

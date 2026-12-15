@@ -36,8 +36,7 @@ export async function deliver(
   log: Pick<Logger, "error">,
 ): Promise<Error | undefined> {
   const payload: unknown = await (await deps.load(name))[channel]?.(input, to)
-  if (payload === undefined)
-    throw new DiagnosticError(HAMUR_E6812, { text: `${channel}() of the notification gave nothing to send` })
+  if (payload === undefined) throw new DiagnosticError(HAMUR_E6812, { channel })
   await deps.record?.({ name, channel, recipient: { type: to.type, id: to.id }, payload })
   if (channel === "mail") {
     const message = { ...(payload as Omit<MailMessage, "to">), to: to.email! }
