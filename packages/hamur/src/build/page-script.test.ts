@@ -321,7 +321,7 @@ test("a refused import fails the build with the file that writes it and the page
     "app/lib/theme.ts": `import { useHead } from "hamur/app";\nuseHead({});\n`,
   })
   expect(await failure(hamur)).toContain(
-    `HAMUR_E1479 app/lib/theme.ts imports "hamur/app", which a page script cannot hold: ${NO_CLIENT} (page script app/copy.ts)`,
+    `HAMUR_E1480 app/lib/theme.ts imports "hamur/app", which a page script cannot hold: ${NO_CLIENT} (page script app/copy.ts)`,
   )
   expect(pageScriptChanged(hamur, [join(app.root, "app/lib/theme.ts")])).toBe(true)
   await app.write("app/lib/theme.ts", `document.title = "fixed";\n`)
@@ -332,9 +332,9 @@ test("a refused import fails the build with the file that writes it and the page
 test.each([
   [
     `"../a.css?script"`,
-    `app/pages/index.ts: HAMUR_E1478 "../a.css?script": ?script takes .js, .mjs, .ts or .mts files`,
+    `app/pages/index.ts: HAMUR_E1479 "../a.css?script": ?script takes .js, .mjs, .ts or .mts files`,
   ],
-  [`"../view.tsx?script"`, `HAMUR_E1478 "../view.tsx?script"`],
+  [`"../view.tsx?script"`, `HAMUR_E1479 "../view.tsx?script"`],
   [`"../copy.ts?script&url"`, `"../copy.ts?script&url": one query per import`],
   [
     `"../copy.ts?script" with { type: "text" }`,

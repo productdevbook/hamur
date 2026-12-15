@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import { dirname, join, relative } from "node:path"
+import { dirname, isAbsolute, join, relative } from "node:path"
 import { serverPageName } from "../app/server-component.ts"
 import { serverPageOf } from "../scan/page-meta.ts"
 import { ScanError } from "../scan/pages.ts"
@@ -37,6 +37,27 @@ const records = (routes: RouteRecord[]): RouteRecord[] =>
     ...records(route.children),
     ...Object.values(route.slots ?? {}).flatMap((slot) => [...records(slot.routes), ...records(slot.intercepts)]),
   ])
+
+const styles = new WeakMap<HamurContext, ReadonlyMap<string, readonly string[]>>()
+
+/** The pages whose client module stands for the page file: each island page and each server-only page. */
+export const generatedPages = (hamur: HamurContext): RouteRecord[] =>
+  records(hamur.routes).filter((route) => isIslandPage(hamur, route) || wrapsServerPage(hamur, route))
+
+/** Keeps the stylesheets of each page file for `pageComponentFile`; returns the pages whose list is another than before. */
+export function setPageStyles(hamur: HamurContext, lists: ReadonlyMap<string, readonly string[]>): RouteRecord[] {
+  const before = styles.get(hamur)
+  styles.set(hamur, lists)
+  return generatedPages(hamur).filter(
+    ({ file }) => JSON.stringify(before?.get(file) ?? []) !== JSON.stringify(lists.get(file) ?? []),
+  )
+}
+
+/** One import of the module at `path` per stylesheet of the page `file`, in cascade order. */
+export const styleImports = (hamur: HamurContext, path: string, file: string): string =>
+  (styles.get(hamur)?.get(file) ?? [])
+    .map((id) => `import ${JSON.stringify(isAbsolute(id) ? importPath(path, id) : id)};\n`)
+    .join("")
 
 const prepared = new WeakMap<HamurContext, Map<string, MdxMarkdownPage>>()
 
@@ -97,7 +118,7 @@ export function wrapsServerPage(hamur: HamurContext, route: RouteRecord): boolea
 /**
  * The module `#hamur/routes` imports for the page of `route`. A server-only page's is the adapter's server-only component
  * module for `page:<route name>`: on the server with the page's `meta`, in the browser with the `meta` the scan read as a literal and
- * the stylesheets the page file imports, so the client build never reads the page file or anything it imports.
+ * the stylesheets its server render uses, so the client build never reads the page file or anything it imports.
  */
 export function pageComponentFile(hamur: HamurContext, route: RouteRecord, target: BuildTarget): string {
   if (target === "client" && isIslandPage(hamur, route)) return islandPageFile(hamur, route)
@@ -122,12 +143,12 @@ export function pageComponentFile(hamur: HamurContext, route: RouteRecord, targe
       throw new Error(
         `${slashPath(relative(hamur.options.rootDir, route.file))}: its headings were not read before its browser module was written`,
       )
-    const { meta, css } = serverPageOf(
+    const meta = serverPageOf(
       route.file,
       readFileSync(route.file, "utf8"),
       slashPath(relative(hamur.options.rootDir, route.file)),
     )
-    own = `${css.map((spec) => `import ${q(spec.startsWith(".") ? importPath(path, join(dirname(route.file), spec)) : spec)};\n`).join("")}export const meta = ${q(meta)};\n${markdownPage ? `export const markdownPage = ${q(markdownPage)};\n` : ""}`
+    own = `${styleImports(hamur, path, route.file)}export const meta = ${q(meta)};\n${markdownPage ? `export const markdownPage = ${q(markdownPage)};\n` : ""}`
   }
   return writeGenerated(path, `${contents}${own}`)
 }

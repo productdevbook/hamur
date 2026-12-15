@@ -366,11 +366,13 @@ export function devtoolsPush(message: DevtoolsMessage, retired: boolean): string
   return "text" in encoded ? encoded.text : undefined
 }
 
+/** With `styles` the config of the build that lists the pages' stylesheets, whose style marks those plugins load. */
 export function ssrBuildConfig(
   hamur: HamurContext,
   outdir: string,
   first: Bun.BunPlugin[],
   assetUrl: (file: string) => Promise<string>,
+  styles?: Bun.BunPlugin[],
 ): Bun.BuildConfig {
   const config: Bun.BuildConfig = {
     entrypoints: [ENTRY],
@@ -385,9 +387,8 @@ export function ssrBuildConfig(
     define: defines(hamur, "server"),
     plugins: [
       ...first,
-      cssModulesPlugin(hamur, "server"),
-      dropCss,
-      ...plugins(hamur, "server", assetUrl),
+      ...(styles ?? [cssModulesPlugin(hamur, "server"), dropCss]),
+      ...plugins(hamur, "server", assetUrl, styles !== undefined),
       importsPlugin(hamur.options.rootDir),
       preprocessorGuard(),
       loaderGuard(hamur),

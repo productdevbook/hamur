@@ -145,6 +145,11 @@ export interface AdapterBuildContext {
   roots?: string[]
   /** For the framework, the island libraries' folders under its `roots`; otherwise empty. The core always sets both. */
   excluded?: string[]
+  /**
+   * Set with `target: "server"` in the build that lists a page's stylesheets: a component imports each of its style blocks by its
+   * style id as with `target: "client"`, and the id loads `styleMark(id)`, not the block's CSS.
+   */
+  styleMarks?: true
   /** `experimental.svelteAsync`: the svelte adapter compiles with Svelte's `experimental.async`, the framework's files or `app/islands/svelte/`. */
   svelteAsync?: boolean
   /** `experimental.reactCompiler`: the react adapter runs Bun's React Compiler in a build and under `hamur dev`. */

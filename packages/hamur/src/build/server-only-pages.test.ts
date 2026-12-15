@@ -6,7 +6,13 @@ import { serverComponentModule } from "../adapter/server-component.ts"
 import type { Adapter } from "../adapter/types.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
-import { checkServerOnlyPages, checkServerOnlyRules, pageComponentFile, writeGenerated } from "./server-only-pages.ts"
+import {
+  checkServerOnlyPages,
+  checkServerOnlyRules,
+  pageComponentFile,
+  setPageStyles,
+  writeGenerated,
+} from "./server-only-pages.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
 const dirs: string[] = []
@@ -61,17 +67,21 @@ async function appWith(page: string): Promise<{ buildDir: string; rootDir: strin
   return { rootDir, buildDir: join(rootDir, ".hamur"), file }
 }
 
-test("the client module of a server-only page holds its literal meta and its own stylesheets, never the page file", async () => {
+test("the client module of a server-only page holds its literal meta and the stylesheets its render uses, never the page file", async () => {
   const { rootDir, buildDir, file } = await appWith(
     `import { readFileSync } from "node:fs";\nimport "./terms.css";\nimport "../side-effect.ts";\nexport const meta = { serverOnly: true, layout: "wide" } satisfies PageMeta;\nexport default function Terms() { return <p>{readFileSync("x", "utf8")}</p>; }\n`,
   )
   const hamur = { adapter: adapter("react", true), options: { buildDir, rootDir } } as unknown as HamurContext
   const page: RouteRecord = { ...terms, file }
+  hamur.routes = [page]
+  const styles = new Map([[file, [join(rootDir, "app/components/card.css"), join(rootDir, "app/pages/terms.css")]]])
+  expect(setPageStyles(hamur, styles)).toEqual([page])
+  expect(setPageStyles(hamur, new Map(styles))).toEqual([])
   const client = pageComponentFile(hamur, page, "client")
   expect(client).toBe(join(buildDir, "server-pages", `terms-${Bun.hash("app/pages/terms.tsx").toString(36)}-client.js`))
   const text = await Bun.file(client).text()
   expect(text).toBe(
-    `import { serverComponent } from "@hamur/adapter-react/runtime/client";\nexport default serverComponent("page:terms");\nimport "../../app/pages/terms.css";\nexport const meta = {"serverOnly":true,"layout":"wide"};\n`,
+    `import { serverComponent } from "@hamur/adapter-react/runtime/client";\nexport default serverComponent("page:terms");\nimport "../../app/components/card.css";\nimport "../../app/pages/terms.css";\nexport const meta = {"serverOnly":true,"layout":"wide"};\n`,
   )
   expect(text).not.toContain("terms.tsx")
   expect(await Bun.file(pageComponentFile(hamur, page, "server")).text()).toBe(

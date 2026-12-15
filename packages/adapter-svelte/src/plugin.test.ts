@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { SourceMap } from "node:module"
+import { styleMark } from "hamur/adapter"
 import { linkPackages } from "../../../tests/utils/app.ts"
 import adapter from "./adapter.ts"
 import {
@@ -635,6 +636,42 @@ describe("<style lang>", () => {
     await expect(preprocessStyles(STYLED, FILE, undefined)).rejects.toThrow(
       '<style lang="scss"> needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules',
     )
+  })
+
+  test("with styleMarks the server module imports the block by its style id, which loads a mark; alone, the id compiles the block", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "hamur-svelte-marks-"))
+    try {
+      const page = join(dir, "styles.svelte")
+      const bare = join(dir, "bare.svelte")
+      await writeFile(page, `<p class="a">x</p>\n<style>\n  .a { color: teal; }\n</style>\n`)
+      await writeFile(bare, `<p>x</p>\n`)
+      const plugin = (context: { target: "client" | "server"; styleMarks?: true }) => {
+        const loads: Array<{
+          namespace?: string
+          filter: RegExp
+          callback: (args: OnLoadArgs) => OnLoadResult | Promise<OnLoadResult>
+        }> = []
+        const build = {
+          onLoad: (options: { filter: RegExp; namespace?: string }, callback: never) =>
+            void loads.push({ ...options, callback }),
+          onResolve: () => build,
+        } as unknown as PluginBuilder
+        sveltePlugin({ ...context, dev: false, hmr: false, rootDir: dir, buildDir: join(dir, ".hamur") }).setup(build)
+        return async (path: string, namespace: string) => {
+          const load = loads.find((entry) => entry.namespace === namespace && entry.filter.test(path))!
+          return ((await load.callback({ path, namespace } as OnLoadArgs)) as { contents: string }).contents
+        }
+      }
+      const id = `hamur-svelte-style:${page}.css`
+      const marks = plugin({ target: "server", styleMarks: true })
+      expect(await marks(page, "file")).toStartWith(`import ${JSON.stringify(id)};`)
+      expect(await marks(bare, "file")).not.toContain("hamur-svelte-style:")
+      expect(await marks(`${page}.css`, "hamur-svelte-style")).toBe(styleMark(id))
+      expect(await plugin({ target: "server" })(page, "file")).not.toContain("hamur-svelte-style:")
+      expect(await plugin({ target: "client" })(`${page}.css`, "hamur-svelte-style")).toContain("color: teal")
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 
   test("in dev every load of the style module compiles the block again, so a changed partial shows", async () => {

@@ -750,8 +750,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1474](/errors/HAMUR_E1474) | build.clientBundle "inline" leaves files no document inlines |  |
 | [HAMUR_E1475](/errors/HAMUR_E1475) | An SVG file has an unterminated construct |  |
 | [HAMUR_E1476](/errors/HAMUR_E1476) | An SVG file is nested too deep |  |
-| [HAMUR_E1478](/errors/HAMUR_E1478) | A ?script import names no JavaScript or TypeScript module |  |
-| [HAMUR_E1479](/errors/HAMUR_E1479) | A page script imports a module it cannot hold |  |
+| [HAMUR_E1477](/errors/HAMUR_E1477) | An island page or a server-only page loads a stylesheet the client build cannot import |  |
+| [HAMUR_W1478](/errors/HAMUR_W1478) | A plugin answers an import of an island page or a server-only page with an empty module |  |
+| [HAMUR_E1479](/errors/HAMUR_E1479) | A ?script import names no JavaScript or TypeScript module |  |
+| [HAMUR_E1480](/errors/HAMUR_E1480) | A page script imports a module it cannot hold |  |
 
 ## Server (2001 – 2999)
 
@@ -1580,6 +1582,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5387](/errors/HAMUR_E5387) | A CSV file has an unterminated quoted field |  |
 | [HAMUR_E5388](/errors/HAMUR_E5388) | A CSV file has a character after a closing quote |  |
 | [HAMUR_E5389](/errors/HAMUR_E5389) | A CSV file has a quote in an unquoted field |  |
+| [HAMUR_E5390](/errors/HAMUR_E5390) | useSearchCollection searches on the server |  |
 
 ## @hamur/css (5401 – 5500)
 

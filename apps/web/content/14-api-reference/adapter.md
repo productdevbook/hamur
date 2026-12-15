@@ -176,6 +176,19 @@ sanitizeSvg('<path d="M0 0h24" onclick="x()"/><script>x()</script>')
 // [{ tag: "path", attrs: { d: "M0 0h24" }, children: [] }]
 ```
 
+### `styleMark`
+
+`styleMark(id)` is the one CSS rule that stands for the stylesheet `id` in a build with `AdapterBuildContext.styleMarks`. The compile plugin returns it, with the loader `"css"`, for each of its style ids, and the core reads the ids back from the bundled CSS in cascade order.
+
+```ts
+import { styleMark } from "hamur/adapter"
+
+build.onLoad({ filter: /./, namespace: "hamur-vue-style" }, ({ path }) => ({
+  contents: styleMark(`hamur-vue-style:${path}`),
+  loader: "css",
+}))
+```
+
 ### `diagnosticURL`, `DiagnosticCode`, `DiagnosticError`
 
 `diagnosticURL(code)` is the docs page of a diagnostic code, `https://server.hamur.dev/errors/<code>`, for any code of the form `HAMUR_E<digits>` or `HAMUR_W<digits>` (`DiagnosticText["code"]` of `hamur/kit`), so an adapter's own code, which Hamur's table does not list, is linked as a core code is; `DiagnosticCode` is the union of the codes of Hamur's table. An adapter's built-in error page links it under the message when the error has a `code`, behind `import.meta.dev`, so a production client holds neither the link nor the URL.
@@ -322,7 +335,7 @@ interface WriteMarkdownOptions {
 
 ### `AdapterBuildContext`
 
-Given to `plugins` and `transforms`. `target` is `"client"` or `"server"`, `dev` is true under `hamur dev`, `hmr` is true only under `hamur dev` with `devServer.hmr` not `false` (an adapter emits its HMR code only when it is true), `rootDir` and `buildDir` are absolute, `components` lists `app/components/**` by name and file when the `components` option is on, and `preprocessStyle({ lang, code, file })`, set only when `@hamur/css` is in `modules`, compiles a style block of `file` in `lang` to `{ code, dependencies }`, `dependencies` being the other files the compiler read. `roots` are the absolute folders whose files the adapter compiles (the framework's `srcDir` and each layer's, or an island library's `app/islands/<library>/` folders) and `excluded` the island library folders under the framework's `roots`; the core always sets both.
+Given to `plugins` and `transforms`. `target` is `"client"` or `"server"`, `dev` is true under `hamur dev`, `hmr` is true only under `hamur dev` with `devServer.hmr` not `false` (an adapter emits its HMR code only when it is true), `rootDir` and `buildDir` are absolute, `components` lists `app/components/**` by name and file when the `components` option is on, and `preprocessStyle({ lang, code, file })`, set only when `@hamur/css` is in `modules`, compiles a style block of `file` in `lang` to `{ code, dependencies }`, `dependencies` being the other files the compiler read. `roots` are the absolute folders whose files the adapter compiles (the framework's `srcDir` and each layer's, or an island library's `app/islands/<library>/` folders) and `excluded` the island library folders under the framework's `roots`; the core always sets both. `styleMarks` is set, with `target: "server"`, in the build that lists the stylesheets of island pages and server-only pages: a component that has style blocks then imports each of them by its style id, as it does with `target: "client"`, and the id loads [`styleMark(id)`](#stylemark) in place of the block's CSS. The client build imports a listed id from a module of its own, so a style id also loads when its component was not compiled. A style id is written `hamur-<library>-style:<path>`.
 
 @include samples/api/adapter-build-context.ts
 

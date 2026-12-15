@@ -1,7 +1,7 @@
 import type { BunPlugin } from "bun"
 import { realpathSync } from "node:fs"
 import { join, posix, relative, win32 } from "node:path"
-import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
+import { styleMark, type AdapterBuildContext, type AdapterTransform } from "hamur/adapter"
 import { DiagnosticError, slashPath } from "hamur/kit"
 import { HAMUR_E4201 } from "./diagnostics/HAMUR_E4201.ts"
 import { compile, compileModule, parse, preprocess } from "svelte/compiler"
@@ -515,8 +515,8 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
           throw error
         }
         const code = hot === marked ? compiled.code : hotTail(compiled.code)
-        const css = target === "client" ? compiled.css : undefined
-        if (css) styles.set(`${path}.css`, css)
+        const css = target === "client" || ctx.styleMarks ? compiled.css : undefined
+        if (css && !ctx.styleMarks) styles.set(`${path}.css`, css)
         const head = [
           css ? `import ${JSON.stringify(`${STYLE_NS}:${path}.css`)};` : "",
           hot === marked ? "" : styleGuard(!!css),
@@ -539,6 +539,7 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
         namespace: STYLE_NS,
       }))
       build.onLoad({ filter: /.*/, namespace: STYLE_NS }, async ({ path }) => {
+        if (ctx.styleMarks) return { contents: styleMark(`${STYLE_NS}:${path}`), loader: "css" }
         const first = styles.get(path)
         if (first !== undefined && !hmr) {
           styles.delete(path)

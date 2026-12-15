@@ -64,7 +64,7 @@ const PRINCIPLES: Array<[string, string]> = [
 const tiles = (items: string[]): string =>
   `<ul class="ds-list ds-card hp-tiles">${items.map((item) => `<li>${item}</li>`).join("")}</ul>`
 
-export const meta = { rules: { prerender: true } }
+export const meta = { hydrate: "islands", rules: { prerender: true } }
 
 export default function Home(): string {
   const { block, page } = useData<{ file: string; block: MdElement; page: string }>()

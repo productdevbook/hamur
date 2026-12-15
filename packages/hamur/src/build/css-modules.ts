@@ -287,7 +287,7 @@ export function classMap(
   return [...map]
 }
 
-/** The JS module of a CSS module: the class map as the default export and each key that is an identifier as a named export; on the client, an import of its scoped sheet and of each file it composes from. */
+/** The JS module of a CSS module: the class map as the default export and each key that is an identifier as a named export; where stylesheets are bundled, an import of its scoped sheet and of each file it composes from. */
 export function moduleSource(entries: Array<[string, string]>, imports: string[]): string {
   const lines = imports.map((specifier) => `import ${JSON.stringify(specifier)};`)
   for (const [key, value] of entries)
@@ -303,10 +303,15 @@ const LOCATED = /^[^\s:][^\n]*?:\d+:\d+: /
 /**
  * Hamur names the classes of `*.module.{css,scss,sass,less,styl}` in every build, so the server's class map
  * is the client's. The file loads as a JS module (the class map); on the client it imports its scoped sheet, `x.<ext>-module.css`,
- * which this plugin loads. A Sass, Less or Stylus file is compiled through `@hamur/css`'s preprocessor; without it the load is left
- * to the preprocessor guard.
+ * which this plugin loads. With `marks` the server's module imports it too, and the plugin that loads style marks loads it.
+ * A Sass, Less or Stylus file is compiled through `@hamur/css`'s preprocessor; without it the load is left to the preprocessor guard.
  */
-export function cssModulesPlugin(hamur: HamurContext, target: BuildTarget): Bun.BunPlugin {
+export function cssModulesPlugin(
+  hamur: HamurContext,
+  target: BuildTarget,
+  { marks = false }: { marks?: boolean } = {},
+): Bun.BunPlugin {
+  const linked = target === "client" || marks
   const { rootDir } = hamur.options
   const { localsConvention, generateScopedName } = hamur.options.build.cssModules
   const scope = async (file: string, loaded: string): Promise<ScopedSheet | undefined> => {
@@ -333,17 +338,16 @@ export function cssModulesPlugin(hamur: HamurContext, target: BuildTarget): Bun.
     }
     return scopeCss(css, { name, file: shownPath(rootDir, file) })
   }
-  const hooks =
-    target === "client"
-      ? [
-          importHook({
-            name: "hamur:css-modules",
-            target: "client",
-            filter: { id: SHEET },
-            resolve: ({ path, resolveDir }) => ({ path: resolve(resolveDir, path), namespace: "file" }),
-          }),
-        ]
-      : []
+  const hooks = linked
+    ? [
+        importHook({
+          name: "hamur:css-modules",
+          target,
+          filter: { id: SHEET },
+          resolve: ({ path, resolveDir }) => ({ path: resolve(resolveDir, path), namespace: "file" }),
+        }),
+      ]
+    : []
   return withImportHooks(loads(), hooks, target)
   function loads(): Bun.BunPlugin {
     return {
@@ -354,7 +358,7 @@ export function cssModulesPlugin(hamur: HamurContext, target: BuildTarget): Bun.
           if (!MODULE.test(file)) return undefined
           const sheet = await scope(file, path)
           if (!sheet) return undefined
-          const imports = target === "client" ? [...sheet.composed, `./${basename(sheetPath(file))}`] : []
+          const imports = linked ? [...sheet.composed, `./${basename(sheetPath(file))}`] : []
           return { contents: moduleSource(classMap(sheet.locals, localsConvention), imports), loader: "js" }
         })
         if (target !== "client") return

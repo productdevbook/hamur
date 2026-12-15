@@ -257,6 +257,25 @@ test("onResolve runs for an importer of the library and not for a page", async (
   expect(resolve({ path: "vue", importer: join(rootDir, "app/pages/index.tsx"), namespace: "file" })).toBeUndefined()
 })
 
+test("onResolve answers a library's own style id for any importer, as the client module of a page has it", async () => {
+  const rootDir = await root()
+  const id = "hamur-vue-style:/app/islands/vue/Card.vue.0.css"
+  const hamur = context(rootDir, adapter("react"), [
+    adapter("vue", {
+      plugins: () => [
+        {
+          name: "vue",
+          setup: (build) => void build.onResolve({ filter: /-style:/ }, ({ path }) => ({ path, namespace: "style" })),
+        },
+      ],
+    }),
+  ])
+  const resolve = (await loaded(hamur)).resolves[0]!.callback
+  const importer = join(rootDir, ".hamur/islands/index-client.js")
+  expect(resolve({ path: id, importer, namespace: "file" })).toEqual({ path: id, namespace: "style" })
+  expect(resolve({ path: id.replace("vue", "svelte"), importer, namespace: "file" })).toBeUndefined()
+})
+
 test("without island libraries the framework's plugins are its own, unwrapped", async () => {
   const rootDir = await root()
   const own = compiler("react")

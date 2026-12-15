@@ -91,10 +91,6 @@ function scanMdxEsm(source: string): ReturnType<Bun.Transpiler["scan"]> | undefi
 /** The export names of an MDX file's own ESM. */
 export const mdxExportNames = (source: string): string[] => scanMdxEsm(source)?.exports ?? []
 
-/** The stylesheets an MDX file's ESM imports, as written. */
-export const mdxStylesheets = (source: string): string[] =>
-  (scanMdxEsm(source)?.imports ?? []).flatMap(({ path }) => (/\.css(?:\?.*)?$/.test(path) ? [path] : []))
-
 /** An MDX page's `meta` export as for a Markdown page; an `export const meta` of its own, outside a code block, fails. */
 export function mdxMetaSource(source: string, shown: string): string {
   const { frontmatter } = splitFrontmatter(source, (text) => Bun.YAML.parse(text), shown)

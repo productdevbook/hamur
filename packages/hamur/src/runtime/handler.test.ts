@@ -7708,6 +7708,35 @@ describe("the chunk table of an island page's payload", () => {
     expect(told).toEqual([["i18n.ts"], []])
   })
 
+  test("the CSS of the rendered islands is linked after the global CSS and before the app root's and the page's, each file once", async () => {
+    const css = (name: string) => `/_hamur/${name}.css`
+    const manifest: Manifest = {
+      ...tableManifest,
+      css: [css("global")],
+      root: { js: [], css: [css("root")] },
+      routes: {
+        ...tableManifest.routes,
+        post: { js: [], css: [css("card"), css("post")] },
+        full: { js: [], css: [css("full")] },
+      },
+      islands: {
+        ...tableManifest.islands!,
+        chunks: {
+          ...tableManifest.islands!.chunks,
+          "islands/Counter": { js: ["/_hamur/counter.js"], css: [css("card"), css("counter")] },
+          "islands/vue/Shown": { js: ["/_hamur/shown.js"], css: [css("shown")] },
+          "islands/Unused": { js: ["/_hamur/unused.js"], css: [css("unused")] },
+        },
+      },
+    }
+    const linked = async (path: string) =>
+      [...(await page(path, { manifest })).matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(([, href]) => href!)
+    expect(await linked("/post")).toEqual(["global", "counter", "shown", "root", "card", "post"].map(css))
+    expect(await linked("/empty")).toEqual(["global", "root"].map(css))
+    expect(await linked("/full")).toEqual(["global", "shown", "root", "full"].map(css))
+    expect(await linked("/post")).toEqual(["global", "counter", "shown", "root", "card", "post"].map(css))
+  })
+
   test("its URLs follow HAMUR_APP_CDN_URL and the ?dpl= pin as the modulepreload links do", async () => {
     const moved = await page("/post", { siteEnv: { HAMUR_APP_CDN_URL: "https://cdn.test/" } })
     expect(payloadOf(moved)!.chunks).toEqual(table("https://cdn.test/_hamur/"))

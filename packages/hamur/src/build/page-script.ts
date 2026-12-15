@@ -219,8 +219,8 @@ export class PageScriptImportError extends DiagnosticError {
     inputs: readonly string[],
   ) {
     super(
-      "HAMUR_E1479",
-      diagnostic("HAMUR_E1479", {
+      "HAMUR_E1480",
+      diagnostic("HAMUR_E1480", {
         importer: shownPath(rootDir, importer),
         specifier: JSON.stringify(specifier),
         reason,

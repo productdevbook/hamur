@@ -4,7 +4,7 @@ import { Glob } from "bun"
 import { parseMarkdown } from "hamur/markdown"
 import { searchIndex } from "../runtime/search.ts"
 import type { CollectionDefinition, ContentConfig, PageEntry } from "../types.ts"
-import { resolveSearch, searchIndexOf, searchModule } from "./search.ts"
+import { resolveSearch, searchIndexOf, searchLoadersHook, searchModule } from "./search.ts"
 
 const collection = (extra: Partial<CollectionDefinition> = {}): CollectionDefinition =>
   ({ type: "page", source: "**/*.md", ...extra }) as CollectionDefinition
@@ -44,6 +44,26 @@ test("the search module imports one chunk per collection, and none without a col
     'export default {\n  "docs": () => import("#hamur/content/search-index/docs.json"),\n};\n',
   )
   expect(searchModule([])).toBe("export default {\n};\n")
+})
+
+test("the adapters' search module imports no chunk in the server build", () => {
+  const module = searchModule(["docs"], undefined, true)
+  const importsWith = (server: boolean) =>
+    new Bun.Transpiler({ loader: "js", define: { "import.meta.server": String(server) } }).transformSync(module)
+  expect(importsWith(false)).toContain('import("#hamur/content/search-index/docs.json")')
+  expect(importsWith(true)).not.toContain("search-index")
+})
+
+test("the import hook answers the adapters' import of search-loaders.ts and no other file of that name", async () => {
+  const { filter, resolve } = searchLoadersHook()
+  const runtime = join(import.meta.dir, "../runtime")
+  expect(filter.id).toEqual({ files: [join(runtime, "search-loaders.ts")] })
+  const answer = (path: string, importer: string) => resolve({ path, importer } as Bun.OnResolveArgs)
+  expect(await answer("../runtime/search-loaders.ts", join(import.meta.dir, "../adapters/search.ts"))).toEqual({
+    path: join(runtime, "built-search-loaders.ts"),
+  })
+  expect(await answer("./search-loaders.ts", join(import.meta.dir, "page.ts"))).toBeUndefined()
+  expect(await answer("#app/search-loaders", join(import.meta.dir, "../adapters/search.ts"))).toBeUndefined()
 })
 
 test("the index leaves code blocks out and finds the rest of a page", async () => {
