@@ -255,8 +255,11 @@ test(
     expect(code).not.toBe(0)
     expect(output).toContain(
       diagnostic(
-        "HAMUR_E5121",
-        "@hamur/auth needs HAMUR_KEY (run hamur create-key --env, or set it in the deployment)",
+        {
+          code: "HAMUR_E5121",
+          message: "@hamur/auth needs HAMUR_KEY (run hamur create-key --env, or set it in the deployment)",
+        },
+        {},
       ),
     )
   },
@@ -268,18 +271,31 @@ test(
   async () => {
     expect(await buildError(`preset: "vercel", auth: { session: { storage: "session" } }`)).toBe(
       diagnostic(
-        "HAMUR_E5102",
-        'auth.session.storage "session" has no mount on the vercel preset; set storage.session',
+        {
+          code: "HAMUR_E5102",
+          message: 'auth.session.storage "session" has no mount on the vercel preset; set storage.session',
+        },
+        {},
       ),
     )
     expect(await buildError(`preset: "cloudflare", auth: { session: { storage: "session" } }`)).toBe(
       diagnostic(
-        "HAMUR_E5102",
-        'auth.session.storage "session" has no mount on the cloudflare preset; add a kv_namespaces entry with binding "SESSION" to the wrangler config, or set storage.session',
+        {
+          code: "HAMUR_E5102",
+          message:
+            'auth.session.storage "session" has no mount on the cloudflare preset; add a kv_namespaces entry with binding "SESSION" to the wrangler config, or set storage.session',
+        },
+        {},
       ),
     )
     expect(await buildError(`preset: "bun", auth: { session: { storage: "users" } }`)).toBe(
-      diagnostic("HAMUR_E5102", 'auth.session.storage "users" has no mount on the bun preset; set storage.users'),
+      diagnostic(
+        {
+          code: "HAMUR_E5102",
+          message: 'auth.session.storage "users" has no mount on the bun preset; set storage.users',
+        },
+        {},
+      ),
     )
   },
   TIMEOUT,
@@ -360,8 +376,12 @@ test(
         warn.mock.calls.some((args) =>
           String(args[0]).includes(
             diagnostic(
-              "HAMUR_W5104",
-              'auth.session.password is a literal in the config file, which ends up in the repository; use env("NAME")',
+              {
+                code: "HAMUR_W5104",
+                message:
+                  'auth.session.password is a literal in the config file, which ends up in the repository; use env("NAME")',
+              },
+              {},
             ),
           ),
         ),

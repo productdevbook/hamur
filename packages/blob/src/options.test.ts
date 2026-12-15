@@ -51,7 +51,10 @@ test("a wrong value is an error naming the key", () => {
     diagnostic({ code: "HAMUR_E5201", message: "blob.base must be a string (got 1)" }, {}),
   )
   expect(error({ driver: "s3", accessKeyId: { env: "X" } })).toBe(
-    diagnostic("HAMUR_E5201", 'blob.accessKeyId must be a string or env("NAME") (got {"env":"X"})'),
+    diagnostic(
+      { code: "HAMUR_E5201", message: 'blob.accessKeyId must be a string or env("NAME") (got {{"env":"X"}})' },
+      {},
+    ),
   )
   expect(error({ driver: "s3", virtualHostedStyle: "yes" })).toBe(
     diagnostic({ code: "HAMUR_E5201", message: 'blob.virtualHostedStyle must be a boolean (got "yes")' }, {}),

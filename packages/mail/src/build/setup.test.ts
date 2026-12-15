@@ -44,15 +44,24 @@ test("a build by setup uses the outbox in <buildDir>/mail whatever the config sa
 
 test("the build errors and the warning, word for word", () => {
   expect(thrown(() => checkBuild(undefined, "node", "https://acme.dev"))).toBe(
-    diagnostic("HAMUR_E6702", "@hamur/mail needs mail.transport on the node preset; outbox is for hamur dev and tests"),
+    diagnostic(
+      {
+        code: "HAMUR_E6702",
+        message: "@hamur/mail needs mail.transport on the node preset; outbox is for hamur dev and tests",
+      },
+      {},
+    ),
   )
   expect(thrown(() => checkBuild({ type: "resend", apiKey: { "~env": "RESEND" } }, "node", undefined))).toBe(
-    diagnostic("HAMUR_E6703", "@hamur/mail needs site.url: a mail holds absolute links"),
+    diagnostic({ code: "HAMUR_E6703", message: "@hamur/mail needs site.url: a mail holds absolute links" }, {}),
   )
   expect(checkBuild({ type: "outbox", dir: "/app/.hamur/mail" }, "bun", "https://acme.dev")).toBe(
     diagnostic(
-      "HAMUR_W6704",
-      "mail.transport is outbox in a build: messages are written to /app/.hamur/mail and never sent",
+      {
+        code: "HAMUR_W6704",
+        message: "mail.transport is outbox in a build: messages are written to /app/.hamur/mail and never sent",
+      },
+      {},
     ),
   )
   expect(checkBuild({ type: "resend", apiKey: { "~env": "RESEND" } }, "node", "https://acme.dev")).toBeUndefined()
@@ -63,12 +72,18 @@ test("the build checks for the cloudflare preset, word for word", () => {
   const site = "https://acme.dev"
   expect(thrown(() => checkBuild({ ...smtp, port: 25 }, "cloudflare", site))).toBe(
     diagnostic(
-      "HAMUR_E6705",
-      "mail.transport smtp on the cloudflare preset uses ports 465 or 587; Workers refuse port 25 (got 25)",
+      {
+        code: "HAMUR_E6705",
+        message: "mail.transport smtp on the cloudflare preset uses ports 465 or 587; Workers refuse port 25 (got 25)",
+      },
+      {},
     ),
   )
   expect(thrown(() => checkBuild({ type: "outbox", dir: "/app/.hamur/mail" }, "cloudflare", site))).toBe(
-    diagnostic("HAMUR_E6706", "mail.transport outbox writes files, which the cloudflare preset has none of"),
+    diagnostic(
+      { code: "HAMUR_E6706", message: "mail.transport outbox writes files, which the cloudflare preset has none of" },
+      {},
+    ),
   )
   for (const port of [undefined, 465, 587]) expect(checkBuild({ ...smtp, port }, "cloudflare", site)).toBeUndefined()
   expect(checkBuild({ ...smtp, port: 25 }, "node", site)).toBeUndefined()
@@ -78,12 +93,19 @@ test("the build errors of the cloudflare transport, word for word", () => {
   const site = "https://acme.dev"
   const transport = { type: "cloudflare" as const, binding: "EMAIL" }
   expect(thrown(() => checkBuild(transport, "node", site, ["EMAIL"]))).toBe(
-    diagnostic("HAMUR_E6708", 'mail.transport cloudflare runs on the cloudflare preset only (got "node")'),
+    diagnostic(
+      { code: "HAMUR_E6708", message: 'mail.transport cloudflare runs on the cloudflare preset only (got "node")' },
+      {},
+    ),
   )
   expect(thrown(() => checkBuild(transport, "cloudflare", site, ["OTHER"]))).toBe(
     diagnostic(
-      "HAMUR_E6709",
-      'mail.transport.binding "EMAIL" is not a send_email binding of the app\'s wrangler config; add send_email: [{ name: "EMAIL" }]',
+      {
+        code: "HAMUR_E6709",
+        message:
+          'mail.transport.binding "EMAIL" is not a send_email binding of the app\'s wrangler config; add send_email: [{{ name: "EMAIL" }}]',
+      },
+      {},
     ),
   )
   expect(thrown(() => checkBuild(transport, "cloudflare", site))).toContain("HAMUR_E6709")
@@ -108,7 +130,7 @@ test("declaredSendEmailBindings reads send_email of the wrangler config, with th
 
 test("mail.dkim with another transport than smtp warns, word for word", () => {
   const dkim = { domain: "acme.dev", selector: "mail", privateKey: { "~env": "DKIM" } }
-  const warning = diagnostic("HAMUR_W6710", "mail.dkim is read by the smtp transport only")
+  const warning = diagnostic({ code: "HAMUR_W6710", message: "mail.dkim is read by the smtp transport only" }, {})
   expect(dkimWarning(dkim, { type: "resend", apiKey: { "~env": "RESEND" } })).toBe(warning)
   expect(dkimWarning(dkim, { type: "cloudflare", binding: "EMAIL" })).toBe(warning)
   expect(dkimWarning(dkim, { type: "smtp", host: "smtp.example.com" })).toBeUndefined()

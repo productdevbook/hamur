@@ -79,8 +79,12 @@ describe("single-use tokens in a built node server with the fs session mount", (
     )
     expect(warnings.map((line) => line.msg)).toEqual([
       diagnostic(
-        "HAMUR_W5106",
-        '@hamur/auth: single-use tokens and challenges count on the "session" mount (fs) in this process only; run one process, or mount storage.session on redis, db or sqlite',
+        {
+          code: "HAMUR_W5106",
+          message:
+            '@hamur/auth: single-use tokens and challenges count on the "session" mount (fs) in this process only; run one process, or mount storage.session on redis, db or sqlite',
+        },
+        {},
       ),
     ])
   })
@@ -106,8 +110,12 @@ test(
       ),
     ).toBe(
       diagnostic(
-        "HAMUR_E5103",
-        '@hamur/auth: single-use tokens need an atomic increment; the "session" mount uses cloudflare-kv on the cloudflare preset; mount storage.session on redis, db or sqlite',
+        {
+          code: "HAMUR_E5103",
+          message:
+            '@hamur/auth: single-use tokens need an atomic increment; the "session" mount uses cloudflare-kv on the cloudflare preset; mount storage.session on redis, db or sqlite',
+        },
+        {},
       ),
     )
     expect(
@@ -116,14 +124,22 @@ test(
       ),
     ).toBe(
       diagnostic(
-        "HAMUR_E5103",
-        '@hamur/auth: single-use tokens need an atomic increment; the "session" mount has encrypt, whose increment is not atomic; mount storage.session on redis, db or sqlite',
+        {
+          code: "HAMUR_E5103",
+          message:
+            '@hamur/auth: single-use tokens need an atomic increment; the "session" mount has encrypt, whose increment is not atomic; mount storage.session on redis, db or sqlite',
+        },
+        {},
       ),
     )
     expect(await buildError(`preset: "vercel"`)).toBe(
       diagnostic(
-        "HAMUR_E5122",
-        "@hamur/auth: consumeAuthToken needs the session storage mount for single-use tokens; set storage.session",
+        {
+          code: "HAMUR_E5122",
+          message:
+            "@hamur/auth: consumeAuthToken needs the session storage mount for single-use tokens; set storage.session",
+        },
+        {},
       ),
     )
   },

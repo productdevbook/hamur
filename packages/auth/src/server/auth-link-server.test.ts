@@ -210,7 +210,9 @@ export default { framework: "fake", preset: "bun", extends: ["./layers/base"], m
           () => "",
           (error: Error) => error.message,
         )
-      expect(message).toBe(diagnostic("HAMUR_E5107", "@hamur/auth: sendAuthLink needs @hamur/mail in modules"))
+      expect(message).toBe(
+        diagnostic({ code: "HAMUR_E5107", message: "@hamur/auth: sendAuthLink needs @hamur/mail in modules" }, {}),
+      )
     },
     TIMEOUT,
   )

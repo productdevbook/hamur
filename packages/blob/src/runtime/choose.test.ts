@@ -10,11 +10,15 @@ test("the prerender takes blob.dev; on cloudflare without it the error names blo
   expect(chooseDriver(true, r2, fs)).toEqual(fs)
   expect(() => chooseDriver(true, r2, r2)).toThrow(
     diagnostic(
-      "HAMUR_E5213",
-      '@hamur/blob: the "cloudflare-r2" driver cannot run in the prerender (it runs on: cloudflare); set blob.dev',
+      {
+        code: "HAMUR_E5213",
+        message:
+          '@hamur/blob: the "cloudflare-r2" driver cannot run in the prerender (it runs on: cloudflare); set blob.dev',
+      },
+      {},
     ),
   )
   expect(() => chooseDriver(false, null, null)).toThrow(
-    diagnostic("HAMUR_E5212", "@hamur/blob has no driver for this preset; set blob.driver"),
+    diagnostic({ code: "HAMUR_E5212", message: "@hamur/blob has no driver for this preset; set blob.driver" }, {}),
   )
 })

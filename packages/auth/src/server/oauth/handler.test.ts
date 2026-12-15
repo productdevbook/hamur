@@ -380,8 +380,12 @@ export default { framework: "fake", preset: "bun", modules: [auth], auth: { redi
     expect(response.status).toBe(500)
     expect(response.headers.get("location")).toBeNull()
     const expected = diagnostic(
-      "HAMUR_E5114",
-      '@hamur/auth: oauthHandler with responseMode "form_post" needs routeRules["/auth/sso"].originCheck.allow to list the provider\'s origin',
+      {
+        code: "HAMUR_E5114",
+        message:
+          '@hamur/auth: oauthHandler with responseMode "form_post" needs routeRules["/auth/sso"].originCheck.allow to list the provider\'s origin',
+      },
+      {},
     )
     const logged = () =>
       server

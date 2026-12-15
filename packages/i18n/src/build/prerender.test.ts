@@ -87,8 +87,11 @@ test("under no_prefix a static preset keeps its seeds and the build warns once",
     expect(lines).toEqual([
       "[hamur] " +
         diagnostic(
-          "HAMUR_W5834",
-          "i18n: no_prefix prerenders only the default locale (en); other locales render at request time",
+          {
+            code: "HAMUR_W5834",
+            message: "i18n: no_prefix prerenders only the default locale (en); other locales render at request time",
+          },
+          {},
         ),
     ])
   } finally {

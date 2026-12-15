@@ -654,7 +654,11 @@ describe("without site.url", () => {
         logs.filter(
           (line) =>
             line ===
-            "[seo] " + diagnostic("HAMUR_W6411", "site.url is not set; /sitemap.xml needs HAMUR_SITE_URL at run time"),
+            "[seo] " +
+              diagnostic(
+                { code: "HAMUR_W6411", message: "site.url is not set; /sitemap.xml needs HAMUR_SITE_URL at run time" },
+                {},
+              ),
         ),
       ).toHaveLength(1)
       const response = await fixture.fetch("/sitemap.xml")

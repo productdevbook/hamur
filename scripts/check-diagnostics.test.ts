@@ -2,7 +2,6 @@ import { afterEach, expect, test } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { PENDING_PACKAGES } from "../packages/hamur/src/shared/diagnostics/blocks.ts"
 import {
   checkDiagnostics,
   checkPlainErrors,
@@ -38,10 +37,8 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-const PENDING_ALL = [...PENDING_PACKAGES, "alpine", "auth", "i18n"]
-
 const report = (root: string, pending: string[] = []) =>
-  checkDiagnostics(root, pending, false, PENDING_ALL).map((v) => `${v.file}:${v.line} ${v.detail}`)
+  checkDiagnostics(root, pending, false).map((v) => `${v.file}:${v.line} ${v.detail}`)
 
 const TWO_ROWS = table([
   'HAMUR_E0001: { title: "More than one adapter is installed", cause: "The cause.", fix: "The fix." }',
@@ -152,7 +149,7 @@ test("a code outside the table, retired, of another package's block, of the wron
       'HAMUR_W0002: { title: "Two", cause: "The cause.", fix: "The fix." }',
       'HAMUR_E0003: { title: "Three", cause: "The cause.", fix: "The fix." }',
     ]),
-    [`${DIR}/i18n.ts`]: table(['HAMUR_E5801: { title: "I18n", cause: "The cause.", fix: "The fix." }']),
+    "packages/i18n/src/diagnostics.ts": table(['HAMUR_E5801: { title: "I18n", cause: "The cause.", fix: "The fix." }']),
     "packages/hamur/src/build/a.ts": [
       `new ScanError("HAMUR_E0001", "a");`,
       `new ScanError("HAMUR_W0002", "b");`,
@@ -161,7 +158,7 @@ test("a code outside the table, retired, of another package's block, of the wron
       `const key = "HAMUR_E12"; const env = "HAMUR_KEY";`,
       `new ScanError("HAMUR_E5801", "e");`,
     ].join("\n"),
-    "packages/i18n/src/b.ts": `new DiagnosticError("HAMUR_E0003", "f");\nnew DiagnosticError("HAMUR_E5801", "g");\n`,
+    "packages/i18n/src/b.ts": `use("HAMUR_E0003", "HAMUR_E5801");\n`,
   })
   expect(report(root)).toEqual([
     `packages/hamur/src/build/a.ts:5 "HAMUR_E12" is not HAMUR_E or HAMUR_W and four digits`,
@@ -335,7 +332,7 @@ test("a source may import the text module of a row, which holds exactly the row'
     [text("HAMUR_W3002")]: W3002,
     "packages/hamur/src/app/a.ts": [
       'import { HAMUR_E3001 } from "../shared/diagnostics/client/HAMUR_E3001.ts"',
-      'import { HAMUR_W3002 } from "hamur/diagnostics/client/HAMUR_W3002"',
+      'import { HAMUR_W3002 } from "../shared/diagnostics/client/HAMUR_W3002"',
       "throw new DiagnosticError(HAMUR_E3001, { name })",
       "warn(diagnostic(HAMUR_W3002, { name }))",
       "const text = `No route named ${name}`",
@@ -486,41 +483,6 @@ test("a block's text module holds the codes its files import, sorted, and a miss
   ])
 })
 
-test("a published code keeps its module and its name in the entry of its block, and the entry of a joined file exports all of it", () => {
-  const files = {
-    [CLIENT]: TEXT_ROWS,
-    [`${DIR}/core.ts`]: 'import { DIAGNOSTICS as client } from "./client.ts"\nexport const CORE = join(client)\n',
-    "scripts/diagnostic-text-exports.json": '{ "client": ["HAMUR_E3001"] }\n',
-    "packages/hamur/src/app/a.ts": 'use("HAMUR_E3001", "HAMUR_W3002")\n',
-  }
-  const root = tree(files)
-  expect(report(root)).toEqual([
-    `${text("HAMUR_E3001")}:1 is missing; run bun scripts/check-diagnostics.ts --write`,
-    `${DIR}/entries/client.ts:1 is missing; run bun scripts/check-diagnostics.ts --write`,
-    `${DIR}/entries/core.ts:1 is missing; run bun scripts/check-diagnostics.ts --write`,
-  ])
-  expect(writeTextModules(root)).toEqual([text("HAMUR_E3001"), `${DIR}/entries/client.ts`, `${DIR}/entries/core.ts`])
-  expect(readFileSync(join(root, `${DIR}/entries/client.ts`), "utf8")).toBe(
-    'export { DIAGNOSTICS } from "../client.ts"\nexport { HAMUR_E3001 } from "../client/HAMUR_E3001.ts"\n',
-  )
-  expect(readFileSync(join(root, `${DIR}/entries/core.ts`), "utf8")).toBe('export * from "../core.ts"\n')
-  expect(report(root)).toEqual([])
-  expect(writeTextModules(root)).toEqual([])
-})
-
-test("a published code whose row is gone or has no message fails", () => {
-  const root = tree({
-    [CLIENT]: table(['HAMUR_E3001: { title: "One", cause: "The cause.", fix: "The fix." }']),
-    "scripts/diagnostic-text-exports.json": '{ "client": ["HAMUR_E3001", "HAMUR_E3009"] }\n',
-    "packages/hamur/src/app/a.ts": 'use("HAMUR_E3001")\n',
-    [`${DIR}/entries/client.ts`]: 'export { DIAGNOSTICS } from "../client.ts"\n',
-  })
-  expect(report(root)).toEqual([
-    "scripts/diagnostic-text-exports.json:1 HAMUR_E3001 is published from client, but has no row with a message there; a release does not remove a module",
-    "scripts/diagnostic-text-exports.json:1 HAMUR_E3009 is published from client, but has no row with a message there; a release does not remove a module",
-  ])
-})
-
 test("--write's function writes the text modules the sources import and removes the ones they do not", () => {
   const root = tree({
     [CLIENT]: TEXT_ROWS,
@@ -613,11 +575,13 @@ test("a code defined in two files fails, and so does a row outside the block of 
     [BUILD]: table([row("HAMUR_E1001", "Three"), row("HAMUR_E2001", "Four")]),
     [`${DIR}/server.ts`]: table([row("HAMUR_E2001", "Five")]),
     [`${DIR}/notes.ts`]: table([row("HAMUR_E2002", "Six")]),
+    [`${DIR}/alpine.ts`]: table([row("HAMUR_E5001", "Seven")]),
     "packages/hamur/src/config/a.ts": 'new ConfigError("HAMUR_E0001", "a");',
     "packages/hamur/src/build/a.ts": 'new ScanError("HAMUR_E1001", "a");',
     "packages/hamur/src/server/a.ts": 'new DiagnosticError("HAMUR_E2001", "a");',
   })
   expect(report(root)).toEqual([
+    `${DIR}/alpine.ts:1 is no block of BLOCKS; name the file after its block`,
     `${DIR}/notes.ts:1 is no block of BLOCKS; name the file after its block`,
     `${TABLE}:3 HAMUR_E2001 is also defined in ${BUILD}:3`,
     `${DIR}/server.ts:2 HAMUR_E2001 is also defined in ${BUILD}:3`,
@@ -628,17 +592,12 @@ test("a code defined in two files fails, and so does a row outside the block of 
 
 const ALPINE = "packages/alpine/src/diagnostics.ts"
 const alpineText = (code: string) => `packages/alpine/src/diagnostics/${code}.ts`
-const WITHOUT_ALPINE = PENDING_ALL.filter((name) => name !== "alpine")
 const ALPINE_ROWS = table([
   'HAMUR_E5001: { title: "Alpine one", message: "{name} broke", cause: "The cause.", fix: "The fix." }',
   'HAMUR_W5002: { title: "Alpine two", message: "{name} is slow", cause: "The cause.", fix: "The fix." }',
 ])
-const moved = (root: string, pendingPackages: readonly string[] = WITHOUT_ALPINE) =>
-  checkDiagnostics(root, [], false, pendingPackages).map((v) => `${v.file}:${v.line} ${v.detail}`)
-
-test("a moved package's table holds its rows, a source imports the module of its code, and the compat block may repeat a row", () => {
+test("a package's table holds its rows, and a source imports the module of its code", () => {
   const root = tree({
-    [`${DIR}/alpine.ts`]: ALPINE_ROWS,
     [ALPINE]: ALPINE_ROWS,
     [alpineText("HAMUR_E5001")]: textModule("HAMUR_E5001", "{name} broke"),
     [alpineText("HAMUR_W5002")]: textModule("HAMUR_W5002", "{name} is slow"),
@@ -653,23 +612,16 @@ test("a moved package's table holds its rows, a source imports the module of its
       "",
     ].join("\n"),
   })
-  expect(moved(root)).toEqual([])
-  const { rows, compat } = readRows(root, WITHOUT_ALPINE)
-  expect(rows.map((row) => [row.code, row.file, row.package])).toEqual([
+  expect(report(root)).toEqual([])
+  expect(readRows(root).rows.map((row) => [row.code, row.file, row.package])).toEqual([
     ["HAMUR_E5001", ALPINE, "alpine"],
     ["HAMUR_W5002", ALPINE, "alpine"],
   ])
-  expect(compat.map((row) => [row.code, row.file, row.package])).toEqual([
-    ["HAMUR_E5001", `${DIR}/alpine.ts`, "alpine"],
-    ["HAMUR_W5002", `${DIR}/alpine.ts`, "alpine"],
-  ])
-  expect(readRows(root, PENDING_ALL).rows.map((row) => row.file)).toEqual([`${DIR}/alpine.ts`, `${DIR}/alpine.ts`])
 })
 
 test("a row whose message is one placeholder is refused", () => {
   const rows = table(['HAMUR_E5001: { title: "Alpine one", message: "{text}", cause: "The cause.", fix: "The fix." }'])
   const root = tree({
-    [`${DIR}/alpine.ts`]: rows,
     [ALPINE]: rows,
     [alpineText("HAMUR_E5001")]: textModule("HAMUR_E5001", "{text}"),
     "packages/alpine/src/a.ts": [
@@ -678,7 +630,7 @@ test("a row whose message is one placeholder is refused", () => {
       "",
     ].join("\n"),
   })
-  expect(moved(root).map((line) => line.replace(/^\S+:\d+ /, ""))).toEqual([
+  expect(report(root).map((line) => line.replace(/^\S+:\d+ /, ""))).toEqual([
     '"HAMUR_E5001" has a message that is one placeholder; write the message',
   ])
 })
@@ -688,7 +640,6 @@ test("a package's text is repeated only in its own sources", () => {
     'HAMUR_E5001: { title: "Alpine one", message: "{name} takes an object", cause: "The cause.", fix: "The fix." }',
   ])
   const root = tree({
-    [`${DIR}/alpine.ts`]: rows,
     [ALPINE]: rows,
     [alpineText("HAMUR_E5001")]: textModule("HAMUR_E5001", "{name} takes an object"),
     "packages/alpine/src/a.ts": [
@@ -698,14 +649,15 @@ test("a package's text is repeated only in its own sources", () => {
     ].join("\n"),
     "packages/hamur/src/other.ts": "export const text = `${name} takes an object`\n",
   })
-  expect(moved(root)).toEqual([])
+  expect(report(root)).toEqual([])
 })
 
-test("a moved package without a table, a code written as a string, an import of hamur/diagnostics or of its own table, and another package's code fail", () => {
+test("a package without a table, a code written as a string, an import of hamur/diagnostics or of its own table, and another package's code fail", () => {
   const root = tree({
-    [`${DIR}/alpine.ts`]: ALPINE_ROWS,
-    [`${DIR}/auth.ts`]: table(['HAMUR_E5101: { title: "Auth one", cause: "The cause.", fix: "The fix." }']),
-    "packages/auth/src/a.ts": 'throw new DiagnosticError("HAMUR_E5101", "x")\n',
+    "packages/auth/src/diagnostics.ts": table([
+      'HAMUR_E5101: { title: "Auth one", cause: "The cause.", fix: "The fix." }',
+    ]),
+    "packages/auth/src/a.ts": 'use("HAMUR_E5101")\n',
     "packages/alpine/src/a.ts": [
       'import { HAMUR_E5001 } from "hamur/diagnostics/alpine/HAMUR_E5001"',
       'import { DIAGNOSTICS } from "./diagnostics.ts"',
@@ -717,14 +669,12 @@ test("a moved package without a table, a code written as a string, an import of 
       "",
     ].join("\n"),
   })
-  expect(checkDiagnostics(root, [], false, WITHOUT_ALPINE)).toContainEqual({
+  expect(checkDiagnostics(root, [], false)).toContainEqual({
     file: "packages/alpine",
     line: 0,
     detail: "@hamur/alpine writes HAMUR_E5001 and has no src/diagnostics.ts",
   })
-  expect(moved(root)).toEqual([
-    `${DIR}/alpine.ts:2 "HAMUR_E5001" is not in ${ALPINE}; a package's row is never removed`,
-    `${DIR}/alpine.ts:3 "HAMUR_W5002" is not in ${ALPINE}; a package's row is never removed`,
+  expect(report(root)).toEqual([
     "packages/alpine/src/a.ts:1 imports hamur/diagnostics/alpine/HAMUR_E5001; a package imports its own src/diagnostics/HAMUR_E5001.ts",
     "packages/alpine/src/a.ts:2 imports src/diagnostics.ts, the table of @hamur/alpine; import the module of the code, src/diagnostics/<code>.ts",
     "packages/alpine/src/a.ts:3 imports src/diagnostics.ts, the table of @hamur/alpine; import the module of the code, src/diagnostics/<code>.ts",
@@ -740,48 +690,27 @@ test("a moved package without a table, a code written as a string, an import of 
   ])
 })
 
-test("a file of hamur that imports a compat block fails; a test may", () => {
+test("a file of hamur that imports the module of a package's code fails", () => {
   const root = tree({
-    [`${DIR}/alpine.ts`]: ALPINE_ROWS,
-    [`${DIR}/alpine/HAMUR_E5001.ts`]: textModule("HAMUR_E5001", "{name} broke"),
-    "packages/hamur/src/app/a.ts": [
-      'import { HAMUR_E5001 } from "../shared/diagnostics/alpine/HAMUR_E5001.ts"',
-      'import { DIAGNOSTICS } from "hamur/diagnostics/alpine"',
-      'import { HAMUR_E3001 } from "../shared/diagnostics/client/HAMUR_E3001.ts"',
-      "",
-    ].join("\n"),
-    "packages/hamur/src/app/a.test.ts": 'import { HAMUR_E5001 } from "../shared/diagnostics/alpine/HAMUR_E5001.ts"\n',
-    "packages/alpine/src/a.ts": 'warn(diagnostic("HAMUR_W5002", { name }))\n',
+    [ALPINE]: ALPINE_ROWS,
+    "packages/alpine/src/a.ts": 'use("HAMUR_E5001", "HAMUR_W5002")\n',
+    "packages/hamur/src/app/a.ts": 'import { HAMUR_E5001 } from "../shared/diagnostics/alpine/HAMUR_E5001.ts"\n',
   })
-  const found = report(root).filter((line) => line.includes("compat block"))
-  expect(found).toEqual([
-    "packages/hamur/src/app/a.ts:1 imports shared/diagnostics/alpine, a compat block; hamur's own code writes the codes of config, build, server and client",
-    "packages/hamur/src/app/a.ts:2 imports shared/diagnostics/alpine, a compat block; hamur's own code writes the codes of config, build, server and client",
+  expect(report(root)).toEqual([
+    'packages/hamur/src/app/a.ts:1 "HAMUR_E5001" is outside the numbers of hamur (0001 – 3999)',
+    `packages/hamur/src/app/a.ts:1 HAMUR_E5001 is imported from alpine, but its row is in ${ALPINE}`,
   ])
 })
 
-test("a compat block's code may also be in its package's table and nowhere else", () => {
+test("a code of hamur in a package's table too fails", () => {
   const row = (code: string, title: string) => `${code}: { title: "${title}", cause: "The cause.", fix: "The fix." }`
   const root = tree({
-    [`${DIR}/alpine.ts`]: table([row("HAMUR_E5001", "One"), row("HAMUR_E0001", "Two")]),
-    [ALPINE]: table([row("HAMUR_E5001", "One")]),
+    [ALPINE]: table([row("HAMUR_E5001", "One"), row("HAMUR_E0001", "Two")]),
     [TABLE]: table([row("HAMUR_E0001", "Two")]),
     "packages/hamur/src/config/a.ts": 'new ConfigError("HAMUR_E0001", "a");',
     "packages/alpine/src/a.ts": 'use("HAMUR_E5001")\n',
   })
-  expect(moved(root)).toEqual([`${DIR}/alpine.ts:3 HAMUR_E0001 is also defined in ${TABLE}:2`])
-})
-
-test("PENDING_PACKAGES names packages of PACKAGE_BLOCKS that have no table yet", () => {
-  const root = tree({
-    [`${DIR}/alpine.ts`]: ALPINE_ROWS,
-    [ALPINE]: ALPINE_ROWS,
-    "packages/alpine/src/a.ts": 'use("HAMUR_E5001", "HAMUR_W5002")\n',
-  })
-  expect(moved(root, [...PENDING_ALL, "nope"])).toEqual([
-    `${ALPINE}:1 is the table of @hamur/alpine; remove "alpine" from PENDING_PACKAGES in ${DIR}/blocks.ts`,
-    `${DIR}/blocks.ts:1 "nope" is no package of PACKAGE_BLOCKS; remove it from PENDING_PACKAGES in ${DIR}/blocks.ts`,
-  ])
+  expect(report(root)).toContain(`${ALPINE}:3 HAMUR_E0001 is also defined in ${TABLE}:2`)
 })
 
 test("a row of a package's table outside its block fails", () => {
@@ -789,16 +718,14 @@ test("a row of a package's table outside its block fails", () => {
     [ALPINE]: table(['HAMUR_E5101: { title: "Auth one", cause: "The cause.", fix: "The fix." }']),
     "packages/alpine/src/a.ts": 'use("HAMUR_E5101")\n',
   })
-  expect(moved(root)).toContain(`${ALPINE}:2 HAMUR_E5101 is outside 5001 – 5100`)
+  expect(report(root)).toContain(`${ALPINE}:2 HAMUR_E5101 is outside 5001 – 5100`)
 })
 
-test("--write writes a moved package's modules in the package, removes its stale ones, and keeps hamur's published module from the compat block", () => {
+test("--write writes a package's modules in the package and removes its stale ones", () => {
   const root = tree({
-    [`${DIR}/alpine.ts`]: ALPINE_ROWS,
     [ALPINE]: ALPINE_ROWS,
     [alpineText("HAMUR_W5002")]: "stale\n",
     [alpineText("HAMUR_E5009")]: "unused\n",
-    "scripts/diagnostic-text-exports.json": '{ "alpine": ["HAMUR_E5001"] }\n',
     "packages/alpine/src/a.ts": [
       'import { HAMUR_E5001 } from "./diagnostics/HAMUR_E5001.ts"',
       'import { HAMUR_W5002 } from "./diagnostics/HAMUR_W5002"',
@@ -806,27 +733,20 @@ test("--write writes a moved package's modules in the package, removes its stale
       "",
     ].join("\n"),
   })
-  expect(moved(root)).toEqual([
+  expect(report(root)).toEqual([
     `${alpineText("HAMUR_E5001")}:1 is missing; run bun scripts/check-diagnostics.ts --write`,
     `${alpineText("HAMUR_W5002")}:1 differs from the message of its row; run bun scripts/check-diagnostics.ts --write`,
-    `${DIR}/alpine/HAMUR_E5001.ts:1 is missing; run bun scripts/check-diagnostics.ts --write`,
-    `${DIR}/entries/alpine.ts:1 is missing; run bun scripts/check-diagnostics.ts --write`,
     `${alpineText("HAMUR_E5009")}:1 is imported by no file, or its row has no message; run bun scripts/check-diagnostics.ts --write`,
   ])
-  expect(writeTextModules(root, WITHOUT_ALPINE)).toEqual([
-    `${DIR}/alpine/HAMUR_E5001.ts`,
-    `${DIR}/entries/alpine.ts`,
+  expect(writeTextModules(root)).toEqual([
     alpineText("HAMUR_E5001"),
     alpineText("HAMUR_W5002"),
     alpineText("HAMUR_E5009"),
   ])
   expect(readFileSync(join(root, alpineText("HAMUR_E5001")), "utf8")).toBe(textModule("HAMUR_E5001", "{name} broke"))
-  expect(readFileSync(join(root, `${DIR}/alpine/HAMUR_E5001.ts`), "utf8")).toBe(
-    textModule("HAMUR_E5001", "{name} broke"),
-  )
   expect(existsSync(join(root, alpineText("HAMUR_E5009")))).toBe(false)
-  expect(moved(root)).toEqual([])
-  expect(writeTextModules(root, WITHOUT_ALPINE)).toEqual([])
+  expect(report(root)).toEqual([])
+  expect(writeTextModules(root)).toEqual([])
 })
 
 test("the plain-error list matches the tree", () => {

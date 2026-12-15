@@ -188,6 +188,12 @@ test("the documented check of a presigned upload: presign PUT, upload, head, ens
 test("an s3 driver without a bucket or keys throws when it first runs", async () => {
   const driver = openS3Driver({ driver: "s3", endpoint: s3.endpoint, base: "" } as never, plain)
   await expect(driver.head("x")).rejects.toThrow(
-    diagnostic("HAMUR_E5208", "The s3 blob driver needs blob.bucket (or S3_BUCKET / AWS_BUCKET in the environment)"),
+    diagnostic(
+      {
+        code: "HAMUR_E5208",
+        message: "The s3 blob driver needs blob.bucket (or S3_BUCKET / AWS_BUCKET in the environment)",
+      },
+      {},
+    ),
   )
 })

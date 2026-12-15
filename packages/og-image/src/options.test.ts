@@ -45,7 +45,7 @@ test("a build logs what ogImage.runtime does not do on its preset", () => {
   expect(runtimeWarnings(false, "node")).toEqual([])
   expect(runtimeWarnings({ bun: true }, "bun")).toEqual([])
   expect(runtimeWarnings({ bun: true }, "static")).toEqual([
-    diagnostic("HAMUR_W6110", "og-image: ogImage.runtime has no effect on the static preset"),
+    diagnostic({ code: "HAMUR_W6110", message: "og-image: ogImage.runtime has no effect on the static preset" }, {}),
   ])
   expect(runtimeWarnings({ cloudflare: "BROWSER" }, "node")).toEqual([
     diagnostic(

@@ -133,8 +133,11 @@ test("input that its schema refuses rejects the call before any delivery", async
   const call = createNotify(depsOf())(ada, "invoice-paid", {})
   expect(await messageOf(call)).toBe(
     diagnostic(
-      "HAMUR_E6811",
-      'notify("invoice-paid"): the input is refused by its schema: Expected string at invoiceId',
+      {
+        code: "HAMUR_E6811",
+        message: 'notify("invoice-paid"): the input is refused by its schema: Expected string at invoiceId',
+      },
+      {},
     ),
   )
   expect(queued).toEqual([])

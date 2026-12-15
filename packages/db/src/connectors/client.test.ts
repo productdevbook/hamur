@@ -269,8 +269,12 @@ test("a release that throws after a failure carries the failure as its cause", a
 test("a file that is not defineDatabaseClient, a client without query and a result without rows fail naming the connection", async () => {
   await expect(open("postgres", { query() {} }, "analytics")).rejects.toThrow(
     diagnostic(
-      "HAMUR_E5530",
-      "The database client of db.connections.analytics must export default defineDatabaseClient(() => client)",
+      {
+        code: "HAMUR_E5530",
+        message:
+          "The database client of db.connections.analytics must export default defineDatabaseClient(() => client)",
+      },
+      {},
     ),
   )
   await expect(open("postgres", () => ({}), "analytics")).rejects.toThrow(

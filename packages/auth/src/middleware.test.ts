@@ -148,8 +148,11 @@ export default { framework: "fake", preset: "bun", modules: [auth] };`,
       "hello ada",
       "the step wrote",
       diagnostic(
-        "HAMUR_E5119",
-        "@hamur/auth: the user session is read-only in WebSocket hooks; write it in an HTTP request",
+        {
+          code: "HAMUR_E5119",
+          message: "@hamur/auth: the user session is read-only in WebSocket hooks; write it in an HTTP request",
+        },
+        {},
       ),
     ])
   })

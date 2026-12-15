@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
-import { HAMUR_E4001 } from "../shared/diagnostics/adapter-react/HAMUR_E4001.ts"
 import { requireApp } from "./require-app.ts"
+
+const HAMUR_E4001 = { code: "HAMUR_E4001", message: "{name} must be used inside a Hamur app" } as const
 
 test("throws the adapter's diagnostic with the name of the caller", () => {
   let thrown: unknown

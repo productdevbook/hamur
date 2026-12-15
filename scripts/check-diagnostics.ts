@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, posix, relative } from "node:path"
 import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
-import { PACKAGE_BLOCKS, PENDING_PACKAGES } from "../packages/hamur/src/shared/diagnostics/blocks.ts"
+import { PACKAGE_BLOCKS } from "../packages/hamur/src/shared/diagnostics/blocks.ts"
 import { lineOf, packageDirs, sourceFiles } from "./lib/source.ts"
 
 export interface Violation {
@@ -11,9 +11,8 @@ export interface Violation {
 }
 
 export const TABLE_DIR = "packages/hamur/src/shared/diagnostics"
-/** Files of the table's folder that hold no rows: the joins and the row type. */
-const JOINS = new Set(["index", "row", "core", "adapters", "modules", "blocks"])
-const BLOCKS_FILE = `${TABLE_DIR}/blocks.ts`
+/** Files of the table's folder that hold no rows: the join, the row type and the blocks of the packages. */
+const NO_ROWS = new Set(["index", "row", "blocks"])
 const FORMATTER = "packages/hamur/src/shared/diagnostic-link.ts"
 /** Builds its error from a parameter; the code is read at each call of `requireApp` instead. */
 const REQUIRE_APP = "packages/hamur/src/adapter/require-app.ts"
@@ -25,7 +24,7 @@ export const PENDING: string[] = []
 
 interface Block {
   package: string
-  /** The file of the block in the table's folder, without its extension. */
+  /** The area of `hamur`, whose rows are in the file of that name in the table's folder, or the package's directory. */
   file: string
   from: number
   to: number
@@ -47,10 +46,8 @@ export const BLOCKS: Block[] = [
 export const packageTable = (dir: string): string => `packages/${dir}/src/diagnostics.ts`
 const packageTexts = (dir: string): string => `packages/${dir}/src/diagnostics`
 const range = (block: Block): string => `${digits(block.from)} – ${digits(block.to)}`
-const moved = (dir: string, pendingPackages: readonly string[]): boolean =>
-  Object.hasOwn(PACKAGE_BLOCKS, dir) && !pendingPackages.includes(dir)
-const tableOf = (block: Block, pendingPackages: readonly string[]): string =>
-  moved(block.package, pendingPackages) ? packageTable(block.package) : `${TABLE_DIR}/${block.file}.ts`
+const tableOf = (block: Block): string =>
+  block.package === "hamur" ? `${TABLE_DIR}/${block.file}.ts` : packageTable(block.package)
 
 const CODED_CLASSES = [
   "DiagnosticError",
@@ -129,14 +126,10 @@ const template = (message: string): string =>
   message.replace(/\{\{|\}\}|\{\w+\}/g, (match) => (match.length === 2 ? match[0]! : HOLE))
 
 /**
- * The rows of every table: the block files of `hamur`'s folder in the order of the files, then the table of each package
- * that has moved; the files of the folder that are no block, what is wrong with a row's message, and `compat`, the rows
- * `hamur` keeps of a package that has moved.
+ * The rows of every table: the block files of `hamur`'s folder in the order of the files, then the table of each package;
+ * the files of the folder that are no block, and what is wrong with a row's message.
  */
-export function readRows(
-  root: string,
-  pendingPackages: readonly string[] = PENDING_PACKAGES,
-): { rows: Row[]; strays: string[]; problems: Violation[]; compat: Row[] } {
+export function readRows(root: string): { rows: Row[]; strays: string[]; problems: Violation[] } {
   const dir = join(root, TABLE_DIR)
   const names = existsSync(dir)
     ? readdirSync(dir)
@@ -147,23 +140,18 @@ export function readRows(
   const rows: Row[] = []
   const strays: string[] = []
   const problems: Violation[] = []
-  const compat: Row[] = []
   for (const name of names) {
-    if (JOINS.has(name)) continue
+    if (NO_ROWS.has(name)) continue
     const file = `${TABLE_DIR}/${name}.ts`
-    const block = BLOCKS.find((entry) => entry.file === name)
-    if (!block) strays.push(file)
-    else
-      (moved(block.package, pendingPackages) ? compat : rows).push(
-        ...readTable(readFileSync(join(dir, `${name}.ts`), "utf8"), file, block.package, problems),
-      )
+    if (!CORE_AREAS.some(([area]) => area === name)) strays.push(file)
+    else rows.push(...readTable(readFileSync(join(root, file), "utf8"), file, "hamur", problems))
   }
   for (const name of Object.keys(PACKAGE_BLOCKS)) {
     const file = packageTable(name)
-    if (moved(name, pendingPackages) && existsSync(join(root, file)))
+    if (existsSync(join(root, file)))
       rows.push(...readTable(readFileSync(join(root, file), "utf8"), file, name, problems))
   }
-  return { rows, strays, problems, compat }
+  return { rows, strays, problems }
 }
 
 /** A string field of a row, read where `blank` (strings blanked) shows it, so a word inside another field's text never matches. */
@@ -402,7 +390,7 @@ export function plainCounts(list: PlainList): string[] {
   })
 }
 
-const TEXT_IMPORT = /\bfrom\s*(["'])[^"'\n]*\/diagnostics\/([\w-]+)\/(HAMUR_[EW]\d{4})(?:\.ts)?\1/g
+const TEXT_IMPORT = /\bfrom\s*(["'])\.\.?\/(?:[^"'\n]*\/)?diagnostics\/([\w-]+)\/(HAMUR_[EW]\d{4})(?:\.ts)?\1/g
 const OWN_TEXT_IMPORT = /\bfrom\s*(["'])(\.\.?\/(?:[^"'\n]*\/)?diagnostics\/(HAMUR_[EW]\d{4})(?:\.ts)?)\1/g
 const SPECIFIER = /\b(?:from|import)\s*\(?\s*(["'])([^"'\n]+)\1/g
 const BLOCK_IMPORT =
@@ -413,10 +401,6 @@ const FORMAT_WIDTH = 120
 /** The one folder whose files are only ever in a server bundle, so each reads its codes from one module of the block. */
 const SERVER_DIR = "packages/hamur/src/server/"
 const TEXTS_DIR = `${TABLE_DIR}/texts`
-const ENTRIES_DIR = `${TABLE_DIR}/entries`
-/** The codes whose own module a release has published, by block: `hamur/diagnostics/<block>/<code>` and the name from `hamur/diagnostics/<block>` stay for good. */
-export const PUBLISHED_TEXTS = "scripts/diagnostic-text-exports.json"
-const NOT_ENTRIES = new Set(["index", "row", "blocks"])
 
 interface TextImport {
   code: string
@@ -428,12 +412,12 @@ interface TextImport {
   own?: true
 }
 
-/** Every import of a code's text, from its module `<table folder>/<block>/<code>` or the block's `texts/<block>`, by a source file of a package. */
-function textImports(root: string, pendingPackages: readonly string[]): TextImport[] {
+/** Every import of a code's text by a source file: in `hamur` from its module `<table folder>/<block>/<code>` or the block's `texts/<block>`, in a package from its own `src/diagnostics/<code>`. */
+function textImports(root: string): TextImport[] {
   const found: TextImport[] = []
   for (const dir of packageDirs(root)) {
     const name = basename(dir)
-    const own = name !== "hamur" && !pendingPackages.includes(name)
+    const own = name !== "hamur"
     for (const file of sourceFiles(join(dir, "src"))) {
       const text = readFileSync(file, "utf8")
       if (!text.includes("diagnostics/")) continue
@@ -499,40 +483,7 @@ export function textModule(code: string, message: string): string {
   return `export const ${code} = {\n  code: "${code}",\n${line.length > FORMAT_WIDTH ? `  message:\n    ${text},` : line}\n} as const\n`
 }
 
-type Published = Readonly<Record<string, readonly string[]>>
-
-function readPublished(root: string): Published | undefined {
-  const file = join(root, PUBLISHED_TEXTS)
-  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Published) : undefined
-}
-
-/** What `hamur/diagnostics/<name>` exports: the table of the file and the text of each published code, so a name a release exported stays. */
-function entryModule(name: string, codes: readonly string[]): string {
-  const joined = !BLOCKS.some((block) => block.file === name)
-  if (joined) return `export * from "../${name}.ts"\n`
-  return [
-    `export { DIAGNOSTICS } from "../${name}.ts"`,
-    ...codes.map((code) => `export { ${code} } from "../${name}/${code}.ts"`),
-    "",
-  ].join("\n")
-}
-
-interface Lookup {
-  byCode: ReadonlyMap<string, Row>
-  hamur: ReadonlyMap<string, Row>
-}
-
-function lookup(rows: readonly Row[], compat: readonly Row[]): Lookup {
-  const byCode = new Map<string, Row>()
-  for (const row of rows) if (!byCode.has(row.code)) byCode.set(row.code, row)
-  const hamur = new Map<string, Row>()
-  for (const row of [...rows, ...compat])
-    if (row.file.startsWith(`${TABLE_DIR}/`) && !hamur.has(row.code)) hamur.set(row.code, row)
-  return { byCode, hamur }
-}
-
 const importTable = (use: TextImport): string => (use.own ? packageTable(use.block) : `${TABLE_DIR}/${use.block}.ts`)
-const importRow = (use: TextImport, rows: Lookup): Row | undefined => (use.own ? rows.byCode : rows.hamur).get(use.code)
 const importPath = (use: TextImport): string =>
   use.grouped
     ? `${TEXTS_DIR}/${use.block}.ts`
@@ -540,36 +491,20 @@ const importPath = (use: TextImport): string =>
       ? `${packageTexts(use.block)}/${use.code}.ts`
       : `${TABLE_DIR}/${use.block}/${use.code}.ts`
 
-/** The text modules the sources import or a release has published, by path, written from the rows: one for each code, one for each block a source imports from, and the entry of each file of the table. */
-function textModules(
-  root: string,
-  rows: Lookup,
-  imports: readonly TextImport[],
-  published: Published | undefined,
-): Map<string, string> {
+type RowsByCode = ReadonlyMap<string, Row>
+
+function rowsByCode(rows: readonly Row[]): Map<string, Row> {
+  const byCode = new Map<string, Row>()
+  for (const row of rows) if (!byCode.has(row.code)) byCode.set(row.code, row)
+  return byCode
+}
+
+/** The text modules the sources import, by path, written from the rows: one for each code, and one for each block a file of `src/server` imports from. */
+function textModules(rows: RowsByCode, imports: readonly TextImport[]): Map<string, string> {
   const modules = new Map<string, string>()
-  for (const [block, codes] of Object.entries(published ?? {}))
-    for (const code of codes) {
-      const row = rows.hamur.get(code)
-      if (row?.message !== undefined && row.file === `${TABLE_DIR}/${block}.ts`)
-        modules.set(`${TABLE_DIR}/${block}/${code}.ts`, textModule(code, row.message))
-    }
-  if (published) {
-    const dir = join(root, TABLE_DIR)
-    const names = existsSync(dir)
-      ? readdirSync(dir)
-          .filter((file) => file.endsWith(".ts"))
-          .map((file) => file.slice(0, -3))
-          .sort()
-      : []
-    for (const name of names) {
-      const codes = (published[name] ?? []).filter((code) => modules.has(`${TABLE_DIR}/${name}/${code}.ts`))
-      if (!NOT_ENTRIES.has(name)) modules.set(`${ENTRIES_DIR}/${name}.ts`, entryModule(name, codes))
-    }
-  }
   const grouped = new Map<string, Set<string>>()
   for (const use of imports) {
-    const row = importRow(use, rows)
+    const row = rows.get(use.code)
     if (row?.message === undefined || row.file !== importTable(use)) continue
     if (use.grouped) grouped.set(use.block, (grouped.get(use.block) ?? new Set()).add(use.code))
     else modules.set(importPath(use), textModule(use.code, row.message))
@@ -579,7 +514,7 @@ function textModules(
       `${TEXTS_DIR}/${block}.ts`,
       [...codes]
         .sort()
-        .map((code) => textModule(code, rows.hamur.get(code)!.message!))
+        .map((code) => textModule(code, rows.get(code)!.message!))
         .join("\n"),
     )
   return modules
@@ -602,9 +537,7 @@ function textFiles(root: string): string[] {
       .filter((entry) => entry.isDirectory())
       .flatMap((entry) =>
         readdirSync(join(dir, entry.name))
-          .filter((name) =>
-            entry.name === "texts" || entry.name === "entries" ? name.endsWith(".ts") : TEXT_FILE.test(name),
-          )
+          .filter((name) => (entry.name === "texts" ? name.endsWith(".ts") : TEXT_FILE.test(name)))
           .map((name) => `${TABLE_DIR}/${entry.name}/${name}`),
       ),
     ...own,
@@ -613,24 +546,13 @@ function textFiles(root: string): string[] {
 
 function checkTextModules(
   root: string,
-  rows: Lookup,
+  rows: RowsByCode,
   imports: readonly TextImport[],
   add: (file: string, line: number, detail: string) => void,
 ): void {
-  const published = readPublished(root)
-  const expected = textModules(root, rows, imports, published)
-  for (const [block, codes] of Object.entries(published ?? {}))
-    for (const code of codes) {
-      const row = rows.hamur.get(code)
-      if (row?.message === undefined || row.file !== `${TABLE_DIR}/${block}.ts`)
-        add(
-          PUBLISHED_TEXTS,
-          1,
-          `${code} is published from ${block}, but has no row with a message there; a release does not remove a module`,
-        )
-    }
+  const expected = textModules(rows, imports)
   for (const use of imports) {
-    const row = importRow(use, rows)
+    const row = rows.get(use.code)
     const library = !TEST_FILE.test(use.file)
     const server = use.file.startsWith(SERVER_DIR)
     if (library && use.grouped && !server)
@@ -650,9 +572,8 @@ function checkTextModules(
       add(use.file, use.line, `${use.code} is imported from ${use.block}, but its row is in ${row.file}`)
     else if (row.message === undefined) add(use.file, use.line, `${use.code} is imported, but its row has no message`)
   }
-  const paths = [...imports.map(importPath), ...[...expected.keys()].filter((path) => !path.startsWith(TEXTS_DIR))]
   const reported = new Set<string>()
-  for (const path of paths) {
+  for (const path of imports.map(importPath)) {
     const text = expected.get(path)
     if (text === undefined || reported.has(path)) continue
     reported.add(path)
@@ -665,9 +586,8 @@ function checkTextModules(
 }
 
 /** Writes the text modules the sources import and removes the ones no source imports; the paths it changed. */
-export function writeTextModules(root: string, pendingPackages: readonly string[] = PENDING_PACKAGES): string[] {
-  const { rows, compat } = readRows(root, pendingPackages)
-  const expected = textModules(root, lookup(rows, compat), textImports(root, pendingPackages), readPublished(root))
+export function writeTextModules(root: string): string[] {
+  const expected = textModules(rowsByCode(readRows(root).rows), textImports(root))
   const changed: string[] = []
   for (const [path, text] of expected) {
     if (existsSync(join(root, path)) && readFileSync(join(root, path), "utf8") === text) continue
@@ -683,33 +603,20 @@ export function writeTextModules(root: string, pendingPackages: readonly string[
   return changed
 }
 
-export function checkDiagnostics(
-  root: string,
-  pending: readonly string[] = PENDING,
-  pages = true,
-  pendingPackages: readonly string[] = PENDING_PACKAGES,
-): Violation[] {
+export function checkDiagnostics(root: string, pending: readonly string[] = PENDING, pages = true): Violation[] {
   const violations: Violation[] = []
   const add = (file: string, line: number, detail: string) => violations.push({ file, line, detail })
-  const { rows, strays, problems, compat } = readRows(root, pendingPackages)
+  const { rows, strays, problems } = readRows(root)
   for (const stray of strays) add(stray, 1, "is no block of BLOCKS; name the file after its block")
   violations.push(...problems)
-  const byCode = new Map<string, Row>()
+  const byCode = rowsByCode(rows)
   for (const row of rows) {
-    const first = byCode.get(row.code)
-    if (first) add(row.file, row.line, `${row.code} is also defined in ${first.file}:${first.line}`)
-    else byCode.set(row.code, row)
+    const first = byCode.get(row.code)!
+    if (first !== row) add(row.file, row.line, `${row.code} is also defined in ${first.file}:${first.line}`)
   }
-  for (const row of compat) {
-    const first = byCode.get(row.code)
-    if (!first)
-      add(row.file, row.line, `"${row.code}" is not in ${packageTable(row.package)}; a package's row is never removed`)
-    else if (first.file !== packageTable(row.package))
-      add(row.file, row.line, `${row.code} is also defined in ${first.file}:${first.line}`)
-  }
-  const imports = textImports(root, pendingPackages)
+  const imports = textImports(root)
   for (const use of imports) {
-    const row = importRow(use, { byCode, hamur: byCode })
+    const row = byCode.get(use.code)
     if (row) row.constant = true
   }
   const ownerOf = (code: string): string => {
@@ -734,13 +641,12 @@ export function checkDiagnostics(
   }
   const uses: Use[] = []
   const seenPending = new Set<string>()
-  const ownPackage = (name: string) => name !== "hamur" && !pendingPackages.includes(name)
   const asCode = (path: string, line: number, code: string) =>
     add(path, line, `writes "${code}" as a code; import ${code} from src/diagnostics/${code}.ts and pass it`)
 
   for (const dir of packageDirs(root)) {
     const packageName = basename(dir)
-    const strict = ownPackage(packageName)
+    const strict = packageName !== "hamur"
     for (const file of sourceFiles(join(dir, "src"))) {
       const path = relative(root, file).split("\\").join("/")
       if (
@@ -754,20 +660,10 @@ export function checkDiagnostics(
       const source = readFileSync(file, "utf8")
       const masked = mask(source, { jsx: jsxOf(file), keepStrings: true })
       const blank = mask(source, { jsx: jsxOf(file) })
-      for (const match of masked.matchAll(SPECIFIER)) {
+      for (const match of strict ? masked.matchAll(SPECIFIER) : []) {
         const specifier = match[2]!
         const line = lineOf(masked, match.index!)
-        if (packageName === "hamur") {
-          const block = /^(?:hamur\/|\.\.?\/(?:[^"']*\/)?)diagnostics\/([\w-]+)(?:\.ts)?(?:\/|$)/.exec(specifier)?.[1]
-          if (block !== undefined && Object.hasOwn(PACKAGE_BLOCKS, block))
-            add(
-              path,
-              line,
-              `imports shared/diagnostics/${block}, a compat block; hamur's own code writes the codes of config, build, server and client`,
-            )
-          continue
-        }
-        if (strict && (specifier === "hamur/diagnostics" || specifier.startsWith("hamur/diagnostics/"))) {
+        if (specifier === "hamur/diagnostics" || specifier.startsWith("hamur/diagnostics/")) {
           const code = /(HAMUR_[EW]\d{4})$/.exec(specifier)?.[1] ?? "<code>"
           add(path, line, `imports ${specifier}; a package imports its own src/diagnostics/${code}.ts`)
         } else if (
@@ -862,7 +758,7 @@ export function checkDiagnostics(
     const number = numberOf(use.code)
     const block = blockOf(number)
     if (!row) {
-      const table = block && moved(block.package, pendingPackages) ? packageTable(block.package) : `${TABLE_DIR}/`
+      const table = block && block.package !== "hamur" ? packageTable(block.package) : `${TABLE_DIR}/`
       add(use.file, use.line, `"${use.code}" is not in ${table}`)
       continue
     }
@@ -884,25 +780,10 @@ export function checkDiagnostics(
   }
 
   for (const name of Object.keys(PACKAGE_BLOCKS)) {
-    if (!ownPackage(name) || existsSync(join(root, packageTable(name)))) continue
+    if (existsSync(join(root, packageTable(name)))) continue
     const written = uses.find((use) => use.packageName === name)
     if (written) add(`packages/${name}`, 0, `@hamur/${name} writes ${written.code} and has no src/diagnostics.ts`)
   }
-  for (const name of pendingPackages) {
-    if (!Object.hasOwn(PACKAGE_BLOCKS, name))
-      add(
-        BLOCKS_FILE,
-        1,
-        `"${name}" is no package of PACKAGE_BLOCKS; remove it from PENDING_PACKAGES in ${BLOCKS_FILE}`,
-      )
-    else if (existsSync(join(root, packageTable(name))))
-      add(
-        packageTable(name),
-        1,
-        `is the table of @hamur/${name}; remove "${name}" from PENDING_PACKAGES in ${BLOCKS_FILE}`,
-      )
-  }
-
   const titles = new Map<string, Row>()
   const lastInBlock = new Map<Block, Row>()
   let previousNumber = 0
@@ -945,8 +826,8 @@ export function checkDiagnostics(
       add(row.file, row.line, `"${row.code}" is in no block of BLOCKS`)
       continue
     }
-    if (row.file !== tableOf(block, pendingPackages)) {
-      const own = BLOCKS.find((entry) => row.file === tableOf(entry, pendingPackages))!
+    if (row.file !== tableOf(block)) {
+      const own = BLOCKS.find((entry) => row.file === tableOf(entry))!
       add(row.file, row.line, `${row.code} is outside ${range(own)}`)
       continue
     }
@@ -966,7 +847,7 @@ export function checkDiagnostics(
       add(row.file, row.line, `"${row.code}" is used nowhere; set retired: true`)
   }
 
-  checkTextModules(root, lookup(rows, compat), imports, add)
+  checkTextModules(root, byCode, imports, add)
 
   if (pages) {
     const pageDir = join(root, PAGES)
