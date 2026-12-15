@@ -23,8 +23,6 @@ export interface ChangelogOptions {
   date: string
   repo?: string
   token?: string
-  /** The packages the release published and those it left, with their versions; read from Git when `to` is a tag. */
-  released?: RenderOptions["released"]
   line?: Line
 }
 
@@ -45,7 +43,6 @@ export interface RenderOptions {
   packages?: Record<string, string>
   logins?: ReadonlyMap<string, string>
   compare?: { from: string; to: string }
-  released?: { published: [name: string, version: string][]; unchanged: [name: string, version: string][] }
 }
 
 const REPO = "productdevbook/hamur"
@@ -232,23 +229,9 @@ function section(title: string, entries: { commit: Commit; text: string; extra: 
   return `### ${title}\n\n${lines.join("\n")}`
 }
 
-const byName = ([a]: [string, string], [b]: [string, string]) =>
-  a === "hamur" ? -1 : b === "hamur" ? 1 : a.localeCompare(b)
-
-function packagesSection({ published, unchanged }: NonNullable<RenderOptions["released"]>): string {
-  const rows = [["Package", "Version"], ...[...published].sort(byName)]
-  const widths = [0, 1].map((column) => Math.max(...rows.map((row) => row[column]!.length)))
-  const row = (cells: string[]) => `| ${cells.map((cell, column) => cell.padEnd(widths[column]!)).join(" | ")} |`
-  const table = [row(rows[0]!), row(widths.map((width) => "-".repeat(width))), ...rows.slice(1).map(row)].join("\n")
-  const rest = [...unchanged].sort(byName).map(([name, version]) => `${name} ${version}`)
-  const summary = `<details>\n<summary>Packages (${published.length})</summary>\n\n${table}\n\n</details>`
-  return `${summary}${rest.length ? `\n\nUnchanged, and still the versions to install with it: ${rest.join(", ")}.` : ""}`
-}
-
 export function renderNotes(commits: Commit[], options: RenderOptions = {}): string {
   const repo = options.repo ?? REPO
   const sections: string[] = []
-  if (options.released?.published.length) sections.push(packagesSection(options.released))
   const breaking = commits.flatMap((commit) => commit.breaking.map((text) => ({ commit, text, extra: false })))
   if (breaking.length) sections.push(section("🚨 Breaking Changes", breaking, options))
   for (const [type, title] of GROUPS) {
@@ -257,7 +240,7 @@ export function renderNotes(commits: Commit[], options: RenderOptions = {}): str
       .map((commit) => ({ commit, text: commit.description, extra: true }))
     if (entries.length) sections.push(section(title, entries, options))
   }
-  if (sections.length === (options.released?.published.length ? 1 : 0)) sections.push("No notable changes.")
+  if (!sections.length) sections.push("No notable changes.")
   if (options.compare) {
     const { from, to } = options.compare
     sections.push(`##### [View changes on GitHub](https://github.com/${repo}/compare/${from}...${to})`)
@@ -279,7 +262,6 @@ export async function changelog(options: ChangelogOptions): Promise<{ section: s
     repo,
     packages: publishedPackages(options.root, line),
     logins,
-    released: options.released ?? (await releasedLists(options.root, options.to)),
     compare: options.from && target !== "HEAD" ? { from: options.from, to: target } : undefined,
   })
   return { section: `## ${options.version} (${options.date})\n\n${notes}`, notes }
@@ -293,50 +275,6 @@ export function prependSection(root: string, section: string): string {
   const rest = existing.startsWith(TITLE) ? existing.slice(TITLE.length) : existing
   writeFileSync(file, `${TITLE}${section}${rest ? `\n${rest}` : ""}`)
   return file
-}
-
-export interface PackageAt {
-  dir: string
-  name: string
-  version: string
-}
-
-/** The packages of `packages/` at `ref`, as `git show <ref>:packages/<dir>/package.json` reads them. */
-export async function packagesAt(root: string, ref: string, line: Line = "server"): Promise<PackageAt[]> {
-  const listing = await git(["ls-tree", "--name-only", `${ref}:packages`], root).catch(() => "")
-  const dirs = listing
-    .split("\n")
-    .filter((dir) => dir && isUi(dir) === (line === "ui"))
-    .sort()
-  const found: PackageAt[] = []
-  for (const dir of dirs) {
-    const text = await git(["show", `${ref}:packages/${dir}/package.json`], root).catch(() => undefined)
-    if (text === undefined) continue
-    const { name, version, private: hidden } = JSON.parse(text) as Record<string, unknown>
-    if (typeof name === "string" && typeof version === "string" && hidden !== true) found.push({ dir, name, version })
-  }
-  return found
-}
-
-/** The packages whose `version` at `ref` (the tag by default) differs from the one at the tag before `tag`; a package new since then counts, and every one when there is no tag before. */
-export async function releasedAt(root: string, tag: string, ref = tag): Promise<PackageAt[]> {
-  const line = lineOf(tag)
-  const now = await packagesAt(root, ref, line)
-  const before = await previousTag(root, tag, ref)
-  if (!before) return now
-  const then = new Map((await packagesAt(root, before, line)).map((item) => [item.dir, item.version]))
-  return now.filter((item) => then.get(item.dir) !== item.version)
-}
-
-async function releasedLists(root: string, to: string): Promise<RenderOptions["released"]> {
-  if (!(await git(["tag", "--list", to], root)).trim()) return undefined
-  const released = await releasedAt(root, to)
-  const names = new Set(released.map((item) => item.dir))
-  const pair = (item: PackageAt): [string, string] => [item.name, item.version]
-  return {
-    published: released.map(pair),
-    unchanged: (await packagesAt(root, to, lineOf(to))).filter((item) => !names.has(item.dir)).map(pair),
-  }
 }
 
 export async function previousTag(root: string, excluding: string, ref = "HEAD"): Promise<string | undefined> {
