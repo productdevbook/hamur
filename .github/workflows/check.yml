@@ -178,12 +178,13 @@ jobs:
       - run: node --version
       - run: bun install --frozen-lockfile
       - run: bun run typegen
+      # `conformance` runs the files `tests/conformance/conformance-*` on every preset.
       - name: Run the selected tests, or all
         env:
           TESTS: ${{ needs.gate.outputs.tests }}
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: |
-          files=$(bun scripts/shard-tests.ts "$SHARD" tests/timings/check.json $TESTS)
+          files=$(bun scripts/shard-tests.ts "$SHARD" tests/timings/check.json ${TESTS:-!tests/conformance/conformance-})
           bun scripts/published.ts bun test --parallel=14 --timeout 60000 --timings=tests/timings/check.json --update-timings $files
       - name: Upload how long each file took, for scripts/refresh-timings.ts
         if: needs.gate.outputs.tests == ''
@@ -509,6 +510,8 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - name: Run the createPage webkit tests
+        env:
+          HAMUR_PUBLISHED_TYPES: "0"
         run: bun scripts/published.ts bun test tests/browser/create-page-webkit.test.ts tests/browser/create-page-qwik-webkit.test.ts tests/browser/create-page-reopen.test.ts
 
   # New apps from the packages as a release packs them, outside the workspace, where everything resolves to the sources.
@@ -631,6 +634,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Measure
         env:
+          HAMUR_PUBLISHED_TYPES: "0"
           HAMUR_MEASURE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           EVENT: ${{ github.event_name }}
         # Requests per second take over half of the step and only a run on main records them; a pull request reports sizes, build time, start time and RSS.

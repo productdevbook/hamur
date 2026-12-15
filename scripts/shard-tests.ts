@@ -16,6 +16,16 @@ export async function testFiles(root: string): Promise<string[]> {
     .filter((file) => TEST_FILE.test(file) && !ignored.some((glob) => glob.match(file)))
 }
 
+/** The files with one of the parts in their path, every file without a part, and none with a `!part`. */
+export function filterTests(files: readonly string[], filters: readonly string[]): string[] {
+  const without = filters.filter((filter) => filter.startsWith("!")).map((filter) => filter.slice(1))
+  const parts = filters.filter((filter) => !filter.startsWith("!"))
+  return files.filter(
+    (file) =>
+      (!parts.length || parts.some((part) => file.includes(part))) && !without.some((part) => file.includes(part)),
+  )
+}
+
 /**
  * Gives each file, slowest first, to the shard with the least time so far. `bun test --shard` cuts the sorted paths into
  * neighbours instead, which puts the slow type checks side by side into one shard. A file without a time counts as the median.
@@ -42,14 +52,14 @@ if (import.meta.main) {
   const [shard, timings, ...filters] = process.argv.slice(2)
   const [index, count] = (shard ?? "").split("/").map(Number)
   if (!timings || !index || !count || index > count) {
-    console.error("usage: bun scripts/shard-tests.ts <shard>/<shards> <timings file> [part of a path...]")
+    console.error(
+      "usage: bun scripts/shard-tests.ts <shard>/<shards> <timings file> [part of a path, or !part to leave out...]",
+    )
     process.exit(1)
   }
   const recorded = Bun.file(timings)
   const times = (await recorded.exists()) ? ((await recorded.json()) as { files: Record<string, number> }).files : {}
-  const files = (await testFiles(join(import.meta.dir, ".."))).filter(
-    (file) => !filters.length || filters.some((filter) => file.includes(filter)),
-  )
+  const files = filterTests(await testFiles(join(import.meta.dir, "..")), filters)
   const own = shardTests(files, times, count)[index - 1]!
   // Without a path `bun test` would run every file.
   if (!own.length) {

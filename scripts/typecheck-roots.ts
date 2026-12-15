@@ -3,7 +3,6 @@ import { join } from "node:path"
 import { exitOnRootProblems, rootProblems, TYPECHECK_ROOTS } from "./lib/roots.ts"
 
 const repo = join(import.meta.dir, "..")
-const tsc = join(repo, "node_modules/.bin/tsc")
 
 exitOnRootProblems(rootProblems("typecheck-roots.ts", repo, TYPECHECK_ROOTS))
 
@@ -15,7 +14,7 @@ for (const group of ["apps/playground", "examples"]) {
 }
 for (const root of roots) {
   if (!(await Bun.file(join(root, "tsconfig.json")).exists())) continue
-  const proc = Bun.spawn([tsc, "--noEmit", "-p", root], { stdout: "pipe", stderr: "pipe" })
+  const proc = Bun.spawn([process.execPath, "check", "--no-script", "-p", root], { stdout: "pipe", stderr: "pipe" })
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
@@ -23,7 +22,7 @@ for (const root of roots) {
   ])
   if (code !== 0) {
     failed.push(root)
-    console.error(`tsc failed in ${root}\n${stdout}${stderr}`)
+    console.error(`bun check failed in ${root}\n${stdout}${stderr}`)
   }
 }
 

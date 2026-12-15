@@ -133,8 +133,11 @@ if (requested !== undefined && !Object.hasOwn(PRESET_OPTIONS, requested)) {
 }
 const selected = requested as PresetName | undefined
 
-const RUNS = selected
-  ? [{ label: ` · preset ${selected}`, options: PRESET_OPTIONS[selected] as FixtureOptions }]
+const RUNS: typeof DEFAULT_RUNS = selected
+  ? [
+      { label: ` · preset ${selected}`, options: PRESET_OPTIONS[selected] },
+      ...(selected === "bun" ? [{ label: " · preset bun served by bun", options: { serve: "bun" as const } }] : []),
+    ]
   : DEFAULT_RUNS
 
 const NO_SERVER_ROUTES = "no server routes, the API paths are not files"
@@ -2549,7 +2552,7 @@ function pages(library: string) {
         expect(await response.json()).toEqual({ hello: "world" })
       })
 
-      kTest.skipIf(selected === undefined && run.label !== "")(
+      kTest.skipIf(selected === undefined ? run.label !== "" : run.options.serve === "bun")(
         "K21 · the production client bundle holds no HMR runtime",
         async () => {
           const mapped = await fixture(`conformance-${library}`, { config: { build: { sourcemap: "external" } } })
