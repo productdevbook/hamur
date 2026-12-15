@@ -18,9 +18,17 @@ test("a CSV without a header keys its columns by index, and a delimiter and a BO
 })
 
 test.each<[string, string, string]>([
-  ["an unterminated quote", 'a,b\n1,"x\n', "a.csv:2:3: HAMUR_E5359 unterminated quoted field"],
-  ["a quote inside an unquoted field", 'a,b\n1,x"y\n', "a.csv:2:4: HAMUR_E5359 unexpected quote in an unquoted field"],
-  ["text after a closing quote", 'a,b\n1,"x"y\n', "a.csv:2:6: HAMUR_E5359 unexpected character after a closing quote"],
+  ["an unterminated quote", 'a,b\n1,"x\n', "a.csv:2:3: HAMUR_E5387 The CSV file has an unterminated quoted field"],
+  [
+    "a quote inside an unquoted field",
+    'a,b\n1,x"y\n',
+    "a.csv:2:4: HAMUR_E5389 The CSV file has an unexpected quote in an unquoted field",
+  ],
+  [
+    "text after a closing quote",
+    'a,b\n1,"x"y\n',
+    "a.csv:2:6: HAMUR_E5388 The CSV file has an unexpected character after a closing quote",
+  ],
   ["a short row", "a,b\n1\n", "a.csv:2:1: HAMUR_E5360 row has 1 field, the header has 2"],
 ])("a CSV with %s names the file, line and column", (_name, text, message) => {
   expect(() => parseCsv(text, DEFAULT_CSV, "a.csv")).toThrow(message)

@@ -258,7 +258,7 @@ export function createCollectionProxy(options: CollectionProxyOptions): (event: 
       return fail(405, "scripts: method not allowed", { allow: METHODS.join(", ") })
     const path = slash === -1 ? "" : rest.slice(slash)
     const base = new URL(vendor.upstream)
-    const target = safePath(path) ? new URL(`${base.origin}${base.pathname.replace(/\/+$/, "")}${path}`) : undefined
+    const target = safePath(path) ? new URL(base.origin + base.pathname.replace(/\/+$/, "") + path) : undefined
     if (!target || target.origin !== base.origin) return fail(400, `scripts: ${shown(path)} is not a collection path`)
     const rules = rulesOf(vendor)
     const query = url.search.slice(1)

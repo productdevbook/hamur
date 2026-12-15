@@ -64,8 +64,11 @@ describe("the scan", () => {
   test("a style block warns, word for word", () => {
     expect(styleWarnings(root, scanTemplates([join(root, "app")], [".vue"]))).toEqual([
       diagnostic(
-        "HAMUR_W6707",
-        "app/mail/Styled.vue has a <style> block; mail clients drop it, so write styles inline",
+        {
+          code: "HAMUR_W6707",
+          message: "app/mail/Styled.vue has a <style> block; mail clients drop it, so write styles inline",
+        },
+        {},
       ),
     ])
   })

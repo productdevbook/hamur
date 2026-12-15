@@ -45,7 +45,7 @@ test("a missing entrypoint fails at setup", async () => {
   expect(error).toMatchObject({
     code: "HAMUR_E5002",
     text: 'alpine.entrypoint "./app/alpine.ts" does not exist',
-    message: diagnostic("HAMUR_E5002", 'alpine.entrypoint "./app/alpine.ts" does not exist'),
+    message: diagnostic({ code: "HAMUR_E5002", message: 'alpine.entrypoint "./app/alpine.ts" does not exist' }, {}),
   })
 })
 

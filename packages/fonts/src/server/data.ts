@@ -1,5 +1,5 @@
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5706 } from "hamur/diagnostics/fonts/HAMUR_E5706"
+import { HAMUR_E5706 } from "../diagnostics/HAMUR_E5706.ts"
 
 export interface FontData {
   src: string

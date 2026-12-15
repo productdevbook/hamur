@@ -24,9 +24,9 @@ import {
   renderIsland,
 } from "hamur/adapter"
 import type { IslandComponent, IslandOn } from "hamur/adapter"
-import { HAMUR_E4610 } from "hamur/diagnostics/adapter-angular/HAMUR_E4610"
 import { injectId } from "./client-parts.ts"
 import { HAMUR_APP, HAMUR_FAIL, onServer } from "./context.ts"
+import { HAMUR_E4610 } from "./diagnostics/HAMUR_E4610.ts"
 
 /** A component that writes its own nodes below its host: a template it renders there is a view the application checks. */
 export abstract class HostWriter {

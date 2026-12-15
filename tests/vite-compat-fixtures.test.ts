@@ -84,11 +84,23 @@ test("vite-compat-unocss: under hamur dev configureServer and transformIndexHtml
   try {
     expect(dev.output()).toContain(
       "[hamur] " +
-        diagnostic("HAMUR_W6605", 'vite plugin "unocss:global": configureServer is not run by @hamur/vite-compat'),
+        diagnostic(
+          {
+            code: "HAMUR_W6605",
+            message: 'vite plugin "unocss:global": configureServer is not run by @hamur/vite-compat',
+          },
+          {},
+        ),
     )
     expect(dev.output()).toContain(
       "[hamur] " +
-        diagnostic("HAMUR_W6605", 'vite plugin "unocss:global": transformIndexHtml is not run by @hamur/vite-compat'),
+        diagnostic(
+          {
+            code: "HAMUR_W6605",
+            message: 'vite plugin "unocss:global": transformIndexHtml is not run by @hamur/vite-compat',
+          },
+          {},
+        ),
     )
   } finally {
     await dev.stop()

@@ -17,7 +17,8 @@
     "./svelte": "./src/adapters/svelte.ts",
     "./solid": "./src/adapters/solid.ts",
     "./html": "./src/adapters/html.ts",
-    "./qwik": "./src/adapters/qwik.tsx"
+    "./qwik": "./src/adapters/qwik.tsx",
+    "./diagnostics": "./src/diagnostics.ts"
   },
   "devDependencies": {
     "@types/react": "^19.3.0"

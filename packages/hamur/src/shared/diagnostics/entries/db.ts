@@ -1,6 +1,0 @@
-export { DIAGNOSTICS } from "../db.ts"
-export { HAMUR_E5528 } from "../db/HAMUR_E5528.ts"
-export { HAMUR_E5529 } from "../db/HAMUR_E5529.ts"
-export { HAMUR_E5534 } from "../db/HAMUR_E5534.ts"
-export { HAMUR_E5535 } from "../db/HAMUR_E5535.ts"
-export { HAMUR_E5537 } from "../db/HAMUR_E5537.ts"

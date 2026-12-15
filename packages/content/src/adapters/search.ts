@@ -4,7 +4,7 @@ import { createSearchCollection, type SearchCollection } from "../runtime/search
 export type { SearchHit } from "../runtime/search.ts"
 export type { SearchOptions, SearchStatus } from "../runtime/search-store.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5376 } from "hamur/diagnostics/content/HAMUR_E5376"
+import { HAMUR_E5376 } from "../diagnostics/HAMUR_E5376.ts"
 
 export interface UseSearchCollectionOptions {
   /** Loads the index when the component mounts instead of on the first `search()`; default `false`. */

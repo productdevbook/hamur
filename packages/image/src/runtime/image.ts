@@ -15,11 +15,11 @@ import type {
 import { localPath, REMOTE } from "./source.ts"
 import { planSizes, type SizesInput } from "./sizes.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6016 } from "hamur/diagnostics/image/HAMUR_E6016"
-import { HAMUR_E6017 } from "hamur/diagnostics/image/HAMUR_E6017"
-import { HAMUR_E6018 } from "hamur/diagnostics/image/HAMUR_E6018"
-import { HAMUR_E6019 } from "hamur/diagnostics/image/HAMUR_E6019"
-import { HAMUR_E6020 } from "hamur/diagnostics/image/HAMUR_E6020"
+import { HAMUR_E6016 } from "../diagnostics/HAMUR_E6016.ts"
+import { HAMUR_E6017 } from "../diagnostics/HAMUR_E6017.ts"
+import { HAMUR_E6018 } from "../diagnostics/HAMUR_E6018.ts"
+import { HAMUR_E6019 } from "../diagnostics/HAMUR_E6019.ts"
+import { HAMUR_E6020 } from "../diagnostics/HAMUR_E6020.ts"
 
 export interface ImageCallOptions {
   provider?: HamurImageProvider

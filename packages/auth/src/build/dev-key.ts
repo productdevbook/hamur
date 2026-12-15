@@ -1,4 +1,5 @@
 import { diagnostic, useLogger, writeAppKey } from "hamur/kit"
+import { HAMUR_W5105 } from "../diagnostics/HAMUR_W5105.ts"
 
 /** True when git ignores `.env` in `rootDir`, or when `rootDir` is not in a git work tree (exit 128) or git cannot run. */
 function ignoredByGit(rootDir: string): boolean {
@@ -24,5 +25,5 @@ export function ensureDevKey(rootDir: string): void {
   process.env.HAMUR_KEY = written.key
   const log = useLogger("auth")
   log.info("Wrote HAMUR_KEY to .env")
-  if (!ignoredByGit(rootDir)) log.warn(diagnostic("HAMUR_W5105", diagnostic("HAMUR_W5105", {})))
+  if (!ignoredByGit(rootDir)) log.warn(diagnostic(HAMUR_W5105, {}))
 }

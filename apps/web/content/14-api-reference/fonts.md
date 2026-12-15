@@ -149,3 +149,7 @@ Types: one entry of the lists above, the name `getFontData` takes, and the inter
 ### Icon fonts
 
 The `googleicons` provider answers `Material Symbols Outlined`, `Rounded`, `Sharp` and `Material Icons`. With `{ name: "Material Symbols Outlined", provider: "googleicons", glyphs: "home search" }` it asks `text=home%20sarc` (each character once), downloads the one subset file and writes its face into any stylesheet with `font-family: "Material Symbols Outlined"`.
+
+## `@hamur/fonts/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

@@ -133,8 +133,11 @@ test("input that its schema refuses rejects the call before any delivery", async
   const call = createNotify(depsOf())(ada, "invoice-paid", {})
   expect(await messageOf(call)).toBe(
     diagnostic(
-      "HAMUR_E6811",
-      'notify("invoice-paid"): the input is refused by its schema: Expected string at invoiceId',
+      {
+        code: "HAMUR_E6811",
+        message: 'notify("invoice-paid"): the input is refused by its schema: Expected string at invoiceId',
+      },
+      {},
     ),
   )
   expect(queued).toEqual([])
@@ -184,7 +187,7 @@ test("a recipient that can have no topic rejects the call before any delivery", 
     invoiceId: "1",
   })
   expect(await messageOf(call)).toStartWith(
-    "HAMUR_E6810 The topic of a notification recipient is well-formed text of at most 256",
+    "HAMUR_E6824 The topic of a notification recipient is well-formed text of at most 256",
   )
   expect(queued).toEqual([])
 })

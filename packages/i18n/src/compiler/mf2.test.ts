@@ -124,13 +124,13 @@ for (const name of FILES) {
 describe("function errors and syntax errors", () => {
   test("another function is a build error naming file, key, function and column", () => {
     expect(() => compileCatalog({ "cart.total": "Total: {$n :currency}" }, "fr", { syntax: "mf2" })).toThrow(
-      'locales/fr.json "cart.total": HAMUR_E5807 function :currency is not supported (column 12)',
+      'locales/fr.json "cart.total": HAMUR_E5807 Syntax error in the message: function :currency is not supported (column 12)',
     )
   })
 
   test("a selector without a function names the column of the selector", () => {
     expect(fault(".match $count * {{x}}")).toBe(
-      'locales/en.json "k": .match needs an annotated selector such as {$count :number} (column 8)',
+      'locales/en.json "k": Syntax error in the message: .match needs an annotated selector such as {$count :number} (column 8)',
     )
   })
 
@@ -141,7 +141,7 @@ describe("function errors and syntax errors", () => {
     ["{{open", "expected }} to close the pattern (column 7)"],
     [".input {$n :number} .match $n one {{x}}", ".match needs a variant whose keys are all * (column 21)"],
   ])("%j gives its reason and column", (source, text) => {
-    expect(fault(source)).toBe('locales/en.json "k": ' + text)
+    expect(fault(source)).toBe('locales/en.json "k": Syntax error in the message: ' + text)
   })
 })
 

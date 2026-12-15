@@ -1,9 +1,9 @@
 import type { ScriptInput } from "../types.ts"
 import { shown } from "./input-schema.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6316 } from "hamur/diagnostics/scripts/HAMUR_E6316"
-import { HAMUR_E6317 } from "hamur/diagnostics/scripts/HAMUR_E6317"
-import { HAMUR_E6328 } from "hamur/diagnostics/scripts/HAMUR_E6328"
+import { HAMUR_E6316 } from "../diagnostics/HAMUR_E6316.ts"
+import { HAMUR_E6317 } from "../diagnostics/HAMUR_E6317.ts"
+import { HAMUR_E6328 } from "../diagnostics/HAMUR_E6328.ts"
 
 /** `src` is an absolute http(s) URL or a path starting with "/". */
 export const isScriptSrc = (src: string): boolean => /^https?:\/\/./i.test(src) || src.startsWith("/")

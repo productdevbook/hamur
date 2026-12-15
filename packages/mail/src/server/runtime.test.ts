@@ -13,6 +13,6 @@ const { transmitDeps } = await import("./runtime.ts")
 
 test("a run without mail.transport throws HAMUR_E6713 when it first sends", async () => {
   await expect(transmitDeps.open()).rejects.toThrow(
-    diagnostic("HAMUR_E6713", "@hamur/mail has no mail.transport in this run"),
+    diagnostic({ code: "HAMUR_E6713", message: "@hamur/mail has no mail.transport in this run" }, {}),
   )
 })

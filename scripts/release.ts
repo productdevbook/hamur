@@ -18,7 +18,6 @@ import { isFrameworkPackage } from "../packages/hamur/src/shared/packages.ts"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 import { registryURL, type Registry } from "../packages/hamur/src/cli/upgrade.ts"
 import { SOURCE_CONDITION } from "../packages/hamur/src/build/source-condition.ts"
-import { slashPath } from "../packages/hamur/src/shared/slash-path.ts"
 import { packageDirs, readPackageJson, relativePath } from "./lib/source.ts"
 import { readRows } from "./check-diagnostics.ts"
 
@@ -311,51 +310,9 @@ function runtimeInputs(dir: string, pkg: Json): Entry[] {
     }))
 }
 
-/** A pattern key (`"./diagnostics/*"`) as one entry per source file its target matches, tests left out; a key the map sets to `null` is not exported. */
-function patternEntries(dir: string, key: string, value: string): Entry[] {
-  const folder = resolve(dir, value.slice(0, value.lastIndexOf("/")))
-  const [head, tail] = value.slice(value.lastIndexOf("/") + 1).split("*") as [string, string]
-  return readdirSync(folder)
-    .filter((file) => file.startsWith(head) && file.endsWith(tail) && !/\.(?:test|spec)\.[jt]sx?$/.test(file))
-    .sort()
-    .map((file) => ({
-      key: key.replace("*", file.slice(head.length, file.length - tail.length)),
-      source: join(folder, file),
-    }))
-}
-
-/** The pattern keys of a block of text modules, `./diagnostics/<block>/*`: one module for each code, which a bundle imports so that it carries only the codes it writes. */
-const TEXT_PATTERN = /^\.\/diagnostics\/([\w-]+)\/\*$/
-const TEXT_DECLARATION = /^HAMUR_[EW]\d{4}\.d\.ts$/
-
-interface TextBlock {
-  key: string
-  name: string
-  folder: string
-  files: string[]
-}
-
-/** The blocks of text modules a package exports: published as the pattern they are, with one Node bundle for each block in place of a file for each code. */
-function textBlocks(dir: string, pkg: Json): TextBlock[] {
-  const exportsMap = (pkg.exports ?? {}) as Record<string, string | null>
-  return Object.entries(exportsMap).flatMap(([key, value]): TextBlock[] => {
-    const name = TEXT_PATTERN.exec(key)?.[1]
-    if (name === undefined || typeof value !== "string") return []
-    const folder = resolve(dir, value.slice(0, value.lastIndexOf("/")))
-    const files = readdirSync(folder)
-      .filter((file) => /^HAMUR_[EW]\d{4}\.ts$/.test(file))
-      .sort()
-    return [{ key, name, folder, files }]
-  })
-}
-
 function exportEntries(dir: string, pkg: Json): Entry[] {
-  const exportsMap = pkg.exports as Record<string, string | null>
-  const entries = Object.entries(exportsMap).flatMap(([key, value]): Entry[] => {
-    if (value === null || TEXT_PATTERN.test(key)) return []
-    if (!key.includes("*")) return [{ key, source: resolve(dir, value) }]
-    return patternEntries(dir, key, value).filter((entry) => !(entry.key in exportsMap))
-  })
+  const exportsMap = pkg.exports as Record<string, string>
+  const entries = Object.entries(exportsMap).map(([key, value]): Entry => ({ key, source: resolve(dir, value) }))
   return [...entries, ...runtimeInputs(dir, pkg)]
 }
 
@@ -507,35 +464,6 @@ function writeQwikFiles(compiled: QwikFiles, pkgDir: string, publishDir: string)
   }
 }
 
-/** One bundle of a block's text modules at `dist/diagnostics/<block>.js`, which Node reads for any code of the block. */
-async function bundleTexts(blocks: TextBlock[], outdir: string): Promise<void> {
-  if (!blocks.length) return
-  const scratch = mkdtempSync(join(tmpdir(), "hamur-texts-"))
-  try {
-    const entrypoints = blocks.map((block) => {
-      const entry = join(scratch, `${block.name}.ts`)
-      writeFileSync(
-        entry,
-        block.files.map((file) => `export * from ${JSON.stringify(join(block.folder, file))}\n`).join(""),
-      )
-      return entry
-    })
-    const result = await within(
-      Bun.build({
-        entrypoints,
-        outdir: join(outdir, "diagnostics"),
-        target: "bun",
-        format: "esm",
-        naming: "[name].[ext]",
-      }),
-      "Bun.build of the diagnostic texts",
-    )
-    if (!result.success) fail(`Bun.build failed for the diagnostic texts:\n${result.logs.map(String).join("\n")}`)
-  } finally {
-    rmSync(scratch, { recursive: true, force: true })
-  }
-}
-
 async function bundle(
   pkgDir: string,
   entries: Entry[],
@@ -676,21 +604,20 @@ export async function declarations(root: string, pkgDir: string, outdir: string,
 }
 
 const TEXT_REFERENCE = /from\s*"(\.[^"]*\/HAMUR_[EW]\d{4})(?:\.ts)?"/g
-const ENTRY_FOLDER = "src/shared/diagnostics/entries"
+const TEXT_DECLARATION = /^HAMUR_[EW]\d{4}\.d\.ts$/
 
-/** The text modules and the entries of the table are published as source, which a checker reads in place of a declaration for each; a declaration that another one names stays. */
+/** No entry of `hamur` exports the text module of a code, so its declaration is published only where another one names it. */
 function dropTextDeclarations(outdir: string): void {
   const types = join(outdir, "types")
   const base = join(types, "src/shared/diagnostics")
   if (!existsSync(base)) return
   const named = new Set<string>()
   for (const name of readdirSync(types, { recursive: true }) as string[]) {
-    if (!name.endsWith(".d.ts") || slashPath(name).startsWith(`${ENTRY_FOLDER}/`)) continue
+    if (!name.endsWith(".d.ts")) continue
     const file = join(types, name)
     for (const match of readFileSync(file, "utf8").matchAll(TEXT_REFERENCE))
       named.add(resolve(dirname(file), `${match[1]}.d.ts`))
   }
-  rmSync(join(types, ENTRY_FOLDER), { recursive: true, force: true })
   for (const entry of readdirSync(base, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue
     const folder = join(base, entry.name)
@@ -778,7 +705,6 @@ function publishManifest(
   pkg: Json,
   names: Map<string, string>,
   entries: Entry[],
-  texts: TextBlock[],
   pkgDir: string,
   files: string[],
   repository: Json,
@@ -792,7 +718,7 @@ function publishManifest(
       const types = `types/${relativePath(pkgDir, entry.source).replace(/\.[jt]sx?$/, ".d.ts")}`
       const source = `./${relativePath(pkgDir, entry.source)}`
       exportsMap[entry.key] = {
-        types: source.startsWith(`./${ENTRY_FOLDER}/`) ? source : `./dist/${types}`,
+        types: `./dist/${types}`,
         bun: source,
         [SOURCE_CONDITION]: source,
         node: `./dist/${js}`,
@@ -800,16 +726,6 @@ function publishManifest(
       }
     } else {
       exportsMap[entry.key] = `./${relativePath(pkgDir, entry.source)}`
-    }
-  }
-  for (const block of texts) {
-    const source = `./${relativePath(pkgDir, join(block.folder, "*.ts"))}`
-    exportsMap[block.key] = {
-      types: source,
-      bun: source,
-      [SOURCE_CONDITION]: source,
-      node: `./dist/diagnostics/${block.name}.js`,
-      default: source,
     }
   }
   exportsMap["./package.json"] = "./package.json"
@@ -868,11 +784,9 @@ async function buildCopy(options: ReleaseOptions, dir: string): Promise<Built> {
   const outdir = join(dir, "dist")
   rmSync(outdir, { recursive: true, force: true })
   const entries = exportEntries(dir, pkg)
-  const texts = textBlocks(dir, pkg)
   const angular = await angularPartial(dir, pkg)
   const qwik = await qwikLibrary(dir, pkg)
   const names = await bundle(dir, entries, pkg, outdir, angular)
-  await bundleTexts(texts, outdir)
   await declarations(root, dir, outdir, isCore)
 
   cpSync(outdir, join(publishDir, "dist"), { recursive: true })
@@ -895,7 +809,7 @@ async function buildCopy(options: ReleaseOptions, dir: string): Promise<Built> {
     dir,
     publishDir,
     pkg,
-    manifest: (versions) => publishManifest(pkg, names, entries, texts, dir, files, repository, versions),
+    manifest: (versions) => publishManifest(pkg, names, entries, dir, files, repository, versions),
   }
 }
 
@@ -926,7 +840,7 @@ function exportTarget(value: unknown): string | undefined {
   return undefined
 }
 
-/** The value an `exports` map gives `key`, itself or the longest pattern key (`./diagnostics/server/*`) that matches it. */
+/** The value an `exports` map gives `key`, itself or the longest pattern key (`./icons/*`) that matches it. */
 function exportOf(exportsMap: Json | undefined, key: string): unknown {
   if (!exportsMap) return undefined
   if (key in exportsMap) return exportsMap[key]

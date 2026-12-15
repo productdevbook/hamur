@@ -18,19 +18,22 @@ const recipient = { type: "User", id: "7" }
 
 test("an inbox call without a notification that has the database channel throws HAMUR_E6813", async () => {
   await expect(useInbox("listNotifications")).rejects.toThrow(
-    diagnostic("HAMUR_E6813", "listNotifications needs a notification with the database channel"),
+    diagnostic(
+      { code: "HAMUR_E6813", message: "listNotifications needs a notification with the database channel" },
+      {},
+    ),
   )
 })
 
 test("a name that is no file of server/notifications throws HAMUR_E6814", async () => {
   await expect(deliverDeps.load("missing")).rejects.toThrow(
-    diagnostic("HAMUR_E6814", 'Notification "missing" not found (notifications: none)'),
+    diagnostic({ code: "HAMUR_E6814", message: 'Notification "missing" not found (notifications: none)' }, {}),
   )
 })
 
 test("the mail channel without @hamur/mail throws HAMUR_E6804", async () => {
   await expect(deliverDeps.deliverMail({} as never, { id: "1", queued: false }, { error() {} })).rejects.toThrow(
-    diagnostic("HAMUR_E6804", "the mail channel needs @hamur/mail in modules"),
+    diagnostic({ code: "HAMUR_E6804", message: "the mail channel needs @hamur/mail in modules" }, {}),
   )
 })
 
@@ -40,5 +43,7 @@ test("a channel function that gives nothing throws HAMUR_E6812", async () => {
     deliver(deps, { id: "1", name: "invoice-paid", channel: "webhook", to: recipient, input: {} } as never, false, {
       error() {},
     }),
-  ).rejects.toThrow(diagnostic("HAMUR_E6812", "webhook() of the notification gave nothing to send"))
+  ).rejects.toThrow(
+    diagnostic({ code: "HAMUR_E6812", message: "webhook() of the notification gave nothing to send" }, {}),
+  )
 })

@@ -12,10 +12,10 @@ import { createProxy } from "./proxy.ts"
 import { addWarmup } from "./warmup.ts"
 import { createStatus, type StatusStore } from "./status.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6320 } from "hamur/diagnostics/scripts/HAMUR_E6320"
-import { HAMUR_E6321 } from "hamur/diagnostics/scripts/HAMUR_E6321"
-import { HAMUR_E6317 } from "hamur/diagnostics/scripts/HAMUR_E6317"
-import { HAMUR_E6328 } from "hamur/diagnostics/scripts/HAMUR_E6328"
+import { HAMUR_E6320 } from "../diagnostics/HAMUR_E6320.ts"
+import { HAMUR_E6321 } from "../diagnostics/HAMUR_E6321.ts"
+import { HAMUR_E6317 } from "../diagnostics/HAMUR_E6317.ts"
+import { HAMUR_E6328 } from "../diagnostics/HAMUR_E6328.ts"
 
 export interface ResolvedScript {
   key: string

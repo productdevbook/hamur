@@ -34,3 +34,7 @@ The module, as `defineModule({ meta: { name: "tailwind" } })`. Its setup checks 
 - **The output.** The compiled CSS goes back to Bun, which bundles and minifies it, so the module runs no `optimize` pass. The server build carries no CSS.
 - **The sources.** The compiler names them: `@source` and `@source not` in the CSS, and the app's root by default, without the build and output directories.
 - **In `hamur dev`.** A change to a source file that adds a class builds the stylesheet again and the page takes it with no restart and no reload. A class that an edit removes stays until the stylesheet changes or `hamur dev` restarts.
+
+### `@hamur/tailwind/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

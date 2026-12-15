@@ -2,7 +2,8 @@ import { createHash } from "node:crypto"
 import { dirname, join, resolve } from "node:path"
 import type { BunPlugin } from "bun"
 import type { Adapter, AdapterBuildContext, RenderImportsInput } from "hamur/adapter"
-import { addDevServerHandler, DiagnosticError, diagnostic, useHamur } from "hamur/kit"
+import { addDevServerHandler, DiagnosticError, useHamur } from "hamur/kit"
+import { HAMUR_E4706 } from "./diagnostics/HAMUR_E4706.ts"
 import type { RouteRecord } from "hamur/kit"
 import {
   builtClient,
@@ -188,7 +189,7 @@ export const qwikHooks: NonNullable<Adapter["hooks"]> = {
   "build:before": () => {
     const { build, dev } = useHamur().options
     if (!dev && (build.clientBundle === "single" || build.clientBundle === "inline"))
-      throw new DiagnosticError("HAMUR_E4706", diagnostic("HAMUR_E4706", { value: JSON.stringify(build.clientBundle) }))
+      throw new DiagnosticError(HAMUR_E4706, { value: JSON.stringify(build.clientBundle) })
   },
   "build:manifest": (manifest, client) => {
     const { buildDir } = useHamur().options

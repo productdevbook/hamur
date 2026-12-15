@@ -1,14 +1,10 @@
 import { join } from "node:path"
-import {
-  DiagnosticError,
-  diagnostic,
-  addServerGraphQL,
-  addTemplate,
-  createResolver,
-  type HamurContext,
-} from "hamur/kit"
+import { DiagnosticError, addServerGraphQL, addTemplate, createResolver, type HamurContext } from "hamur/kit"
 import type { ContentConfig } from "../types.ts"
 import { outputSchema, restCollections } from "./api.ts"
+import { HAMUR_E5339 } from "../diagnostics/HAMUR_E5339.ts"
+import { HAMUR_E5340 } from "../diagnostics/HAMUR_E5340.ts"
+import { HAMUR_E5341 } from "../diagnostics/HAMUR_E5341.ts"
 
 const NAME = /^[_A-Za-z][_0-9A-Za-z]*$/
 const SCALARS: Record<string, string> = { string: "String", integer: "Int", number: "Float", boolean: "Boolean" }
@@ -59,7 +55,7 @@ function addObject(
   properties: Record<string, unknown>,
   objects: Objects,
 ): void {
-  if (objects.has(name)) throw new DiagnosticError("HAMUR_E5339", diagnostic("HAMUR_E5339", { name }))
+  if (objects.has(name)) throw new DiagnosticError(HAMUR_E5339, { name })
   const object: GraphQLObject = { fields: [], json: [] }
   objects.set(name, object)
   for (const [field, type] of Object.entries(built)) {
@@ -123,8 +119,7 @@ export function contentGraphQL(config: ContentConfig, runtime: string): ContentG
     const key = collection.type === "page" ? "path" : "id"
     for (const field of [name, `${name}Item`]) {
       const other = taken.get(field)
-      if (other !== undefined)
-        throw new DiagnosticError("HAMUR_E5340", diagnostic("HAMUR_E5340", { field, name, other }))
+      if (other !== undefined) throw new DiagnosticError(HAMUR_E5340, { field, name, other })
       taken.set(field, name)
     }
     roots.push(
@@ -137,7 +132,7 @@ export function contentGraphQL(config: ContentConfig, runtime: string): ContentG
     )
   }
   for (const shared of ["ContentWhere", "ContentOrder", "ContentDirection", "Query"]) {
-    if (objects.has(shared)) throw new DiagnosticError("HAMUR_E5341", diagnostic("HAMUR_E5341", { shared }))
+    if (objects.has(shared)) throw new DiagnosticError(HAMUR_E5341, { shared })
   }
   const schema = [
     ...[...objects].map(([name, { fields }]) => [`type ${name} {`, ...fields, "}", ""].join("\n")),

@@ -12,12 +12,14 @@ import {
   withIdentity,
   DiagnosticError,
 } from "hamur/server/internal"
-import { HAMUR_E5115 } from "hamur/diagnostics/auth/HAMUR_E5115"
-import { HAMUR_E5116 } from "hamur/diagnostics/auth/HAMUR_E5116"
-import { HAMUR_E5117 } from "hamur/diagnostics/auth/HAMUR_E5117"
+import { HAMUR_E5115 } from "../diagnostics/HAMUR_E5115.ts"
+import { HAMUR_E5116 } from "../diagnostics/HAMUR_E5116.ts"
+import { HAMUR_E5117 } from "../diagnostics/HAMUR_E5117.ts"
 import type { AccessToken, User } from "../index.ts"
 import { requireUserSession } from "./session.ts"
 import { noteTokenRequest } from "./token-requests.ts"
+import { HAMUR_E5110 } from "../diagnostics/HAMUR_E5110.ts"
+import { HAMUR_E5130 } from "../diagnostics/HAMUR_E5130.ts"
 
 const TOKEN = /^hamur_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})_([A-Za-z0-9_-]{43})$/
 const NO_ID = "00000000-0000-0000-0000-000000000000"
@@ -72,14 +74,22 @@ export async function createAccessToken(
 ): Promise<{ id: string; token: string }> {
   const { name, expiresIn, scopes = [] } = options
   if (!isText(name))
-    throw new DiagnosticError("HAMUR_E5110", `createAccessToken name must be a non-empty string (got ${shown(name)})`)
+    throw new DiagnosticError(HAMUR_E5110, {
+      subject: "createAccessToken name",
+      expected: "a non-empty string",
+      shown: shown(name),
+    })
   if (expiresIn !== undefined && !(Number.isSafeInteger(expiresIn) && expiresIn > 0))
-    throw new DiagnosticError(
-      "HAMUR_E5110",
-      `createAccessToken expiresIn must be a positive integer of seconds (got ${shown(expiresIn)})`,
-    )
+    throw new DiagnosticError(HAMUR_E5110, {
+      subject: "createAccessToken expiresIn",
+      expected: "a positive integer of seconds",
+      shown: shown(expiresIn),
+    })
   if (!Array.isArray(scopes) || !scopes.every(isText))
-    throw new DiagnosticError("HAMUR_E5110", "createAccessToken scopes must be an array of non-empty strings")
+    throw new DiagnosticError(HAMUR_E5130, {
+      subject: "createAccessToken scopes",
+      expected: "an array of non-empty strings",
+    })
   const userId = await sessionUserId(event)
   const db = await database()
   const id = crypto.randomUUID()

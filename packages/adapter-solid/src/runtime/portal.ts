@@ -4,7 +4,7 @@ import { createOwner } from "solid-js/internal"
 import { escape, resolveSSRNode } from "@solidjs/web"
 import { AppContext } from "../context.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E4304 } from "hamur/diagnostics/adapter-solid/HAMUR_E4304"
+import { HAMUR_E4304 } from "../diagnostics/HAMUR_E4304.ts"
 
 /** Where the server `Portal` writes: one entry per target selector (`#teleports`, `body`), in render order. */
 export type TeleportSink = Record<string, string>

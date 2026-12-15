@@ -136,7 +136,10 @@ test(
         { id: 2, title: "'); DROP TABLE todos; --" },
       ])
       expect(await fetch(`${served.origin}/other`).then((response) => response.json())).toEqual({
-        message: diagnostic("HAMUR_E5529", 'No database "analytics": set db.connections.analytics in hamur.config.ts'),
+        message: diagnostic(
+          { code: "HAMUR_E5529", message: 'No database "analytics": set db.connections.analytics in hamur.config.ts' },
+          {},
+        ),
       })
     } finally {
       await served.stop()
@@ -252,11 +255,17 @@ test(
     )
     expect(await buildError(app)).toBe(
       diagnostic(
-        "HAMUR_E5517",
-        [
-          'Database "default" uses the "bun-sqlite" connector, which the "node" preset cannot run (it runs on: bun, static)',
-          'Database "main" uses the "bun-sql" connector, which the "node" preset cannot run (it runs on: bun, static)',
-        ].join("\n"),
+        {
+          code: "HAMUR_E5585",
+          message: "{count} database problems:\n{lines}",
+        },
+        {
+          count: 2,
+          lines: [
+            'Database "default" uses the "bun-sqlite" connector, which the "node" preset cannot run (it runs on: bun, static)',
+            'Database "main" uses the "bun-sql" connector, which the "node" preset cannot run (it runs on: bun, static)',
+          ].join("\n"),
+        },
       ),
     )
     const lite = await appOf(
@@ -266,11 +275,14 @@ test(
     )
     expect(await buildError(lite)).toBe(
       diagnostic(
-        "HAMUR_E5517",
-        [
-          'Database "default" uses the "node-sqlite" connector, which the "bun" preset cannot run (it runs on: node)',
-          'Database "edge" uses the "d1" connector, which the "bun" preset cannot run (it runs on: cloudflare)',
-        ].join("\n"),
+        { code: "HAMUR_E5585", message: "{count} database problems:\n{lines}" },
+        {
+          count: 2,
+          lines: [
+            'Database "default" uses the "node-sqlite" connector, which the "bun" preset cannot run (it runs on: node)',
+            'Database "edge" uses the "d1" connector, which the "bun" preset cannot run (it runs on: cloudflare)',
+          ].join("\n"),
+        },
       ),
     )
   },
@@ -282,8 +294,11 @@ test(
   async () => {
     expect(await buildError(await appOf({}, "{}", "cloudflare"))).toBe(
       diagnostic(
-        "HAMUR_E5517",
-        `db.connections.default uses the d1 binding "DB", which the app's wrangler config does not declare; add a d1_databases entry with binding "DB"`,
+        {
+          code: "HAMUR_E5581",
+          message: `db.connections.default uses the d1 binding "DB", which the app's wrangler config does not declare; add a d1_databases entry with binding "DB"`,
+        },
+        {},
       ),
     )
     const other = await appOf(
@@ -293,8 +308,11 @@ test(
     )
     expect(await buildError(other)).toBe(
       diagnostic(
-        "HAMUR_E5517",
-        `db.connections.default uses the d1 binding "MAIN", which the app's wrangler config does not declare; add a d1_databases entry with binding "MAIN"`,
+        {
+          code: "HAMUR_E5581",
+          message: `db.connections.default uses the d1 binding "MAIN", which the app's wrangler config does not declare; add a d1_databases entry with binding "MAIN"`,
+        },
+        {},
       ),
     )
     const migrating = await appOf(
@@ -304,8 +322,12 @@ test(
     )
     expect(await buildError(migrating)).toBe(
       diagnostic(
-        "HAMUR_E5510",
-        "db.connections.default uses d1, whose migrations wrangler applies; build writes them to .output/migrations/default",
+        {
+          code: "HAMUR_E5510",
+          message:
+            "db.connections.default uses d1, whose migrations wrangler applies; build writes them to .output/migrations/default",
+        },
+        {},
       ),
     )
     const starting = await appOf(
@@ -315,8 +337,12 @@ test(
     )
     expect(await buildError(starting)).toBe(
       diagnostic(
-        "HAMUR_E5510",
-        "db.connections.default uses d1, whose migrations wrangler applies; build writes them to .output/migrations/default",
+        {
+          code: "HAMUR_E5510",
+          message:
+            "db.connections.default uses d1, whose migrations wrangler applies; build writes them to .output/migrations/default",
+        },
+        {},
       ),
     )
   },
@@ -473,7 +499,10 @@ test(
       `{ connections: { analytics: { connector: "client", dialect: "postgres", client: "./server/db/x.ts" } } }`,
     )
     expect(await buildError(app)).toBe(
-      diagnostic("HAMUR_E5515", 'Cannot find database client "./server/db/x.ts" for db.connections.analytics'),
+      diagnostic(
+        { code: "HAMUR_E5515", message: 'Cannot find database client "./server/db/x.ts" for db.connections.analytics' },
+        {},
+      ),
     )
   },
   TIMEOUT,
@@ -485,8 +514,11 @@ test(
     const app = await appOf({}, "{}", "vercel")
     expect(await buildError(app)).toBe(
       diagnostic(
-        "HAMUR_E5517",
-        "@hamur/db needs db.connections.default on the vercel preset: its file system does not keep files",
+        {
+          code: "HAMUR_E5580",
+          message: "@hamur/db needs db.connections.default on the vercel preset: its file system does not keep files",
+        },
+        {},
       ),
     )
   },
@@ -829,8 +861,11 @@ test(
       const vars = await appOf({ "wrangler.json": `{ "vars": { "DB": "x" } }` }, "{}", "cloudflare")
       expect(await buildError(vars)).toBe(
         diagnostic(
-          "HAMUR_E5509",
-          `db.connections.default.binding "DB" is already the vars binding of the app's wrangler config; set db.connections.default.binding to another name`,
+          {
+            code: "HAMUR_E5509",
+            message: `db.connections.default.binding "DB" is already the vars binding of the app's wrangler config; set db.connections.default.binding to another name`,
+          },
+          {},
         ),
       )
       const kv = await appOf(
@@ -840,8 +875,11 @@ test(
       )
       expect(await buildError(kv)).toBe(
         diagnostic(
-          "HAMUR_E5509",
-          `db.connections.default.binding "DB" is already the kv_namespaces binding of the app's wrangler config; set db.connections.default.binding to another name`,
+          {
+            code: "HAMUR_E5509",
+            message: `db.connections.default.binding "DB" is already the kv_namespaces binding of the app's wrangler config; set db.connections.default.binding to another name`,
+          },
+          {},
         ),
       )
     } finally {
@@ -875,8 +913,11 @@ test(
       process.env.HAMUR_CF_DB_ID = ""
       expect(await buildError(await appOf({}, "{}", "cloudflare"))).toBe(
         diagnostic(
-          "HAMUR_E5517",
-          `db.connections.default uses the d1 binding "DB", which the app's wrangler config does not declare; add a d1_databases entry with binding "DB"`,
+          {
+            code: "HAMUR_E5581",
+            message: `db.connections.default uses the d1 binding "DB", which the app's wrangler config does not declare; add a d1_databases entry with binding "DB"`,
+          },
+          {},
         ),
       )
     } finally {

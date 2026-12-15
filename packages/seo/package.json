@@ -16,7 +16,8 @@
     "./preact": "./src/adapters/preact.ts",
     "./svelte": "./src/adapters/svelte.ts",
     "./solid": "./src/adapters/solid.ts",
-    "./html": "./src/adapters/html.ts"
+    "./html": "./src/adapters/html.ts",
+    "./diagnostics": "./src/diagnostics.ts"
   },
   "peerDependencies": {
     "hamur": "workspace:*",

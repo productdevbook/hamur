@@ -7,7 +7,8 @@
   },
   "license": "MIT",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./diagnostics": "./src/diagnostics.ts"
   },
   "peerDependencies": {
     "hamur": "workspace:*"

@@ -130,7 +130,13 @@ function migrationSuite(
       await expect(
         migrate(db, [await migration("0001_init.sql", INIT), await migration("0003_add.sql", ADD)]),
       ).rejects.toThrow(
-        diagnostic("HAMUR_E5538", "Migration 0003_add.sql was applied as 0002_add.sql; give it its old name back"),
+        diagnostic(
+          {
+            code: "HAMUR_E5538",
+            message: "Migration 0003_add.sql was applied as 0002_add.sql; give it its old name back",
+          },
+          {},
+        ),
       )
       expect(await db.sql`select id from m_b`).toEqual([{ id: 1 }])
     })

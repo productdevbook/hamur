@@ -152,3 +152,7 @@ import { loadIconCollections } from "@hamur/icon/testing"
 
 loadIconCollections(["mdi"])
 ```
+
+## `@hamur/icon/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

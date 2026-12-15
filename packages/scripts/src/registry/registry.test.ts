@@ -98,28 +98,30 @@ describe("googleAnalytics", () => {
 
   test("a UA id fails with the schema message", () => {
     expect(invalid(googleAnalytics, { id: "UA-1" })).toBe(
-      'scripts: googleAnalytics.id "UA-1" is not a GA4 measurement id (G-XXXXXXXXXX)',
+      'scripts: googleAnalytics has an invalid input: id "UA-1" is not a GA4 measurement id (G-XXXXXXXXXX)',
     )
-    expect(invalid(googleAnalytics, {})).toBe("scripts: googleAnalytics.id is required")
+    expect(invalid(googleAnalytics, {})).toBe("scripts: googleAnalytics has an invalid input: id is required")
     expect(invalid(googleAnalytics, { id: "G-A", foo: 1 })).toBe(
-      "scripts: googleAnalytics.foo is not an option; use id, l",
+      "scripts: googleAnalytics has an invalid input: foo is not an option; use id, l",
     )
-    expect(invalid(googleAnalytics, "G-A")).toBe('scripts: googleAnalytics must be an object (got "G-A")')
+    expect(invalid(googleAnalytics, "G-A")).toBe(
+      'scripts: googleAnalytics has an invalid input: must be an object (got "G-A")',
+    )
   })
 
   test("the layer name l is an identifier that is not on Object.prototype nor a non-array on window", () => {
     expect(invalid(googleAnalytics, { id: "G-A", l: "a-b" })).toBe(
-      'scripts: googleAnalytics.l "a-b" is not a JavaScript identifier',
+      'scripts: googleAnalytics has an invalid input: l "a-b" is not a JavaScript identifier',
     )
     expect(invalid(googleAnalytics, { id: "G-A", l: "__proto__" })).toBe(
-      'scripts: googleAnalytics.l "__proto__" is already on window and is not an array',
+      'scripts: googleAnalytics has an invalid input: l "__proto__" is already on window and is not an array',
     )
     expect(invalid(googleTagManager, { id: "GTM-A", l: "constructor" })).toBe(
-      'scripts: googleTagManager.l "constructor" is already on window and is not an array',
+      'scripts: googleTagManager has an invalid input: l "constructor" is already on window and is not an array',
     )
     Object.assign(globalThis, { window: { location: {}, tags: [] } })
     expect(invalid(googleTagManager, { id: "GTM-A", l: "location" })).toBe(
-      'scripts: googleTagManager.l "location" is already on window and is not an array',
+      'scripts: googleTagManager has an invalid input: l "location" is already on window and is not an array',
     )
     expect(checkEntryInput(googleTagManager, { id: "GTM-A", l: "tags" }, "scripts: googleTagManager")).toEqual({
       id: "GTM-A",
@@ -146,7 +148,7 @@ describe("googleTagManager", () => {
 
   test("an id without GTM- fails with the schema message", () => {
     expect(invalid(googleTagManager, { id: "G-1" })).toBe(
-      'scripts: googleTagManager.id "G-1" is not a container id (GTM-XXXXXXX)',
+      'scripts: googleTagManager has an invalid input: id "G-1" is not a container id (GTM-XXXXXXX)',
     )
   })
 })
@@ -203,7 +205,7 @@ describe("Consent Mode v2 of googleAnalytics and googleTagManager", () => {
     prepareEntry(app(), googleAnalytics, { id: "G-ABC123" })
     expect(server.dataLayer).toBeUndefined()
     expect(() => prepareEntry(app(), googleAnalytics, { id: "UA-1" })).toThrow(
-      'scripts: googleAnalytics.id "UA-1" is not a GA4 measurement id (G-XXXXXXXXXX)',
+      'scripts: googleAnalytics has an invalid input: id "UA-1" is not a GA4 measurement id (G-XXXXXXXXXX)',
     )
   })
 })
@@ -227,7 +229,7 @@ describe("analytics", () => {
         apiHost: "https://stats.example.com/",
       }).script.src,
     ).toBe("https://stats.example.com/js/script.hash.outbound-links.js")
-    expect(invalid(plausibleAnalytics, {})).toBe("scripts: plausibleAnalytics.domain is required")
+    expect(invalid(plausibleAnalytics, {})).toBe("scripts: plausibleAnalytics has an invalid input: domain is required")
   })
 
   test("umamiAnalytics: data-website-id and data-domains on the cloud or a hostUrl", () => {
@@ -250,7 +252,7 @@ describe("analytics", () => {
       "data-domains": "a.com,b.com",
     })
     expect(invalid(umamiAnalytics, { websiteId: "abc" })).toBe(
-      'scripts: umamiAnalytics.websiteId "abc" is not a website id (a UUID)',
+      'scripts: umamiAnalytics has an invalid input: websiteId "abc" is not a website id (a UUID)',
     )
   })
 
@@ -264,7 +266,7 @@ describe("analytics", () => {
       "data-honor-dnt": "true",
     })
     expect(invalid(fathomAnalytics, { site: "A", spa: true })).toBe(
-      'scripts: fathomAnalytics.spa true is not "auto", "history" or "hash"',
+      'scripts: fathomAnalytics has an invalid input: spa true is not "auto", "history" or "hash"',
     )
   })
 
@@ -279,7 +281,7 @@ describe("analytics", () => {
       '{"token":"abc","spa":false}',
     )
     expect(invalid(cloudflareWebAnalytics, { token: "" })).toBe(
-      'scripts: cloudflareWebAnalytics.token must be a non-empty string (got "")',
+      'scripts: cloudflareWebAnalytics has an invalid input: token must be a non-empty string (got "")',
     )
   })
 
@@ -295,7 +297,7 @@ describe("analytics", () => {
       "data-debug": "false",
     })
     expect(invalid(vercelAnalytics, { mode: "test" })).toBe(
-      'scripts: vercelAnalytics.mode "test" is not "auto", "development" or "production"',
+      'scripts: vercelAnalytics has an invalid input: mode "test" is not "auto", "development" or "production"',
     )
   })
 
@@ -315,7 +317,7 @@ describe("analytics", () => {
       "https://ph.example.com/static/array.js",
     )
     expect(invalid(posthog, { apiKey: "phc_1", region: "asia" })).toBe(
-      'scripts: posthog.region "asia" is not "us" or "eu"',
+      'scripts: posthog has an invalid input: region "asia" is not "us" or "eu"',
     )
   })
 
@@ -333,7 +335,7 @@ describe("analytics", () => {
         ._paq[2],
     ).toEqual(["setTrackerUrl", "https://t.test/p.php"])
     expect(invalid(matomoAnalytics, { matomoUrl: "m.test", siteId: 1 })).toBe(
-      'scripts: matomoAnalytics.matomoUrl "m.test" must be an absolute http or https URL',
+      'scripts: matomoAnalytics has an invalid input: matomoUrl "m.test" must be an absolute http or https URL',
     )
   })
 
@@ -342,7 +344,9 @@ describe("analytics", () => {
     expect(script).toEqual({ src: "https://www.clarity.ms/tag/abc123xyz", crossorigin: false })
     page.clarity("set", "plan", "pro")
     expect(plain(page.clarity.q)).toEqual([["set", "plan", "pro"]])
-    expect(invalid(clarity, { id: "a/b" })).toBe('scripts: clarity.id "a/b" is not a Clarity project id')
+    expect(invalid(clarity, { id: "a/b" })).toBe(
+      'scripts: clarity has an invalid input: id "a/b" is not a Clarity project id',
+    )
   })
 
   test("hotjar: hotjar-<id>.js?sv=<sv>, _hjSettings and the hj queue", () => {
@@ -351,7 +355,7 @@ describe("analytics", () => {
     expect(page._hjSettings).toEqual({ hjid: 1234567, hjsv: 6 })
     page.hj("event", "signup")
     expect(plain(page.hj.q)).toEqual([["event", "signup"]])
-    expect(invalid(hotjar, { id: "abc" })).toBe('scripts: hotjar.id "abc" is not a numeric id')
+    expect(invalid(hotjar, { id: "abc" })).toBe('scripts: hotjar has an invalid input: id "abc" is not a numeric id')
   })
 
   test("metaPixel: fbevents.js and the fbq queue with init and PageView", () => {
@@ -363,14 +367,16 @@ describe("analytics", () => {
     ])
     expect(page._fbq).toBe(page.fbq)
     expect(page.fbq.version).toBe("2.0")
-    expect(invalid(metaPixel, { id: "x" })).toBe('scripts: metaPixel.id "x" is not a numeric id')
+    expect(invalid(metaPixel, { id: "x" })).toBe('scripts: metaPixel has an invalid input: id "x" is not a numeric id')
   })
 })
 
 describe("widgets, payments and media", () => {
   test("stripe: Stripe.js v3 and no input", () => {
     expect(run(stripe, {})).toEqual({ script: { src: "https://js.stripe.com/v3/", crossorigin: false }, page: {} })
-    expect(invalid(stripe, { key: "pk" })).toBe("scripts: stripe.key is not an option; this entry takes none")
+    expect(invalid(stripe, { key: "pk" })).toBe(
+      "scripts: stripe has an invalid input: key is not an option; this entry takes none",
+    )
   })
 
   test("intercom: the widget of the app, intercomSettings and the Intercom queue", () => {
@@ -408,7 +414,7 @@ describe("widgets, payments and media", () => {
       crossorigin: false,
       referrerpolicy: "strict-origin-when-cross-origin",
     })
-    expect(invalid(googleMaps, {})).toBe("scripts: googleMaps.apiKey is required")
+    expect(invalid(googleMaps, {})).toBe("scripts: googleMaps has an invalid input: apiKey is required")
   })
 
   test("googleRecaptcha: api.js with render=<siteKey> for v3, without it for v2", () => {
@@ -421,7 +427,7 @@ describe("widgets, payments and media", () => {
       "https://www.google.com/recaptcha/api.js?hl=tr",
     )
     expect(invalid(googleRecaptcha, { siteKey: "S", version: 3 })).toBe(
-      'scripts: googleRecaptcha.version 3 is not "v2" or "v3"',
+      'scripts: googleRecaptcha has an invalid input: version 3 is not "v2" or "v3"',
     )
   })
 })
@@ -434,7 +440,7 @@ describe("remaining analytics and pixels", () => {
       "data-key": "abc+/==",
     })
     expect(invalid(ahrefsAnalytics, { key: "a b" })).toBe(
-      'scripts: ahrefsAnalytics.key "a b" is not an Ahrefs analytics key',
+      'scripts: ahrefsAnalytics has an invalid input: key "a b" is not an Ahrefs analytics key',
     )
   })
 
@@ -457,7 +463,7 @@ describe("remaining analytics and pixels", () => {
     expect(api.uetq.options).toEqual({ ti: "1234567", enableAutoSpaTracking: true, q: [] })
     expect(api.uetq.calls).toEqual([["pageLoad"]])
     expect(bingUet.use({ id: 1234567 })?.uetq).toBe(api.uetq)
-    expect(invalid(bingUet, { id: "x" })).toBe('scripts: bingUet.id "x" is not a numeric id')
+    expect(invalid(bingUet, { id: "x" })).toBe('scripts: bingUet has an invalid input: id "x" is not a numeric id')
   })
 
   test("databuddy: data-client-id", () => {
@@ -467,7 +473,7 @@ describe("remaining analytics and pixels", () => {
       "data-client-id": "a1b2-c3",
     })
     expect(invalid(databuddy, { clientId: "a b" })).toBe(
-      'scripts: databuddy.clientId "a b" is not a Databuddy client id',
+      'scripts: databuddy has an invalid input: clientId "a b" is not a Databuddy client id',
     )
   })
 
@@ -478,7 +484,9 @@ describe("remaining analytics and pixels", () => {
     expect(page._linkedin_data_partner_ids).toEqual(["12345"])
     page.lintrk("track", { conversion_id: 1 })
     expect(page.lintrk.q).toEqual([["track", { conversion_id: 1 }]])
-    expect(invalid(linkedinInsight, { id: "x" })).toBe('scripts: linkedinInsight.id "x" is not a numeric id')
+    expect(invalid(linkedinInsight, { id: "x" })).toBe(
+      'scripts: linkedinInsight has an invalid input: id "x" is not a numeric id',
+    )
   })
 
   test("mixpanel: the library of the CDN and the init call in mixpanel._i", () => {
@@ -491,7 +499,7 @@ describe("remaining analytics and pixels", () => {
       [token, { api_host: "https://api-eu.mixpanel.com" }, "mixpanel"],
     ])
     expect(invalid(mixpanel, { token: "abc" })).toBe(
-      'scripts: mixpanel.token "abc" is not a project token (32 hexadecimal characters)',
+      'scripts: mixpanel has an invalid input: token "abc" is not a project token (32 hexadecimal characters)',
     )
   })
 
@@ -502,7 +510,9 @@ describe("remaining analytics and pixels", () => {
       ["init", "a2_abc123"],
       ["track", "PageVisit"],
     ])
-    expect(invalid(redditPixel, { id: "abc" })).toBe('scripts: redditPixel.id "abc" is not a pixel id (a2_…)')
+    expect(invalid(redditPixel, { id: "abc" })).toBe(
+      'scripts: redditPixel has an invalid input: id "abc" is not a pixel id (a2_…)',
+    )
   })
 
   test("rybbit: data-site-id on the cloud or a host", () => {
@@ -515,7 +525,9 @@ describe("remaining analytics and pixels", () => {
     expect(run(rybbit, { siteId: "ab-1", host: "https://r.example.com/" }).script.src).toBe(
       "https://r.example.com/api/script.js",
     )
-    expect(invalid(rybbit, { siteId: "a b" })).toBe('scripts: rybbit.siteId "a b" is not a site id')
+    expect(invalid(rybbit, { siteId: "a b" })).toBe(
+      'scripts: rybbit has an invalid input: siteId "a b" is not a site id',
+    )
   })
 
   test("segment: analytics.min.js of the write key and the queue with a page call", () => {
@@ -526,7 +538,9 @@ describe("remaining analytics and pixels", () => {
     })
     expect(Array.from(page.analytics)).toEqual([["page"]])
     expect(page.analytics._writeKey).toBe("AbC123xyz")
-    expect(invalid(segment, { writeKey: "a/b" })).toBe('scripts: segment.writeKey "a/b" is not a write key')
+    expect(invalid(segment, { writeKey: "a/b" })).toBe(
+      'scripts: segment has an invalid input: writeKey "a/b" is not a write key',
+    )
   })
 
   test("snapchatPixel: scevent.min.js and the snaptr queue with init and PAGE_VIEW", () => {
@@ -537,14 +551,18 @@ describe("remaining analytics and pixels", () => {
       ["init", id],
       ["track", "PAGE_VIEW"],
     ])
-    expect(invalid(snapchatPixel, { id: "x" })).toBe('scripts: snapchatPixel.id "x" is not a pixel id (a UUID)')
+    expect(invalid(snapchatPixel, { id: "x" })).toBe(
+      'scripts: snapchatPixel has an invalid input: id "x" is not a pixel id (a UUID)',
+    )
   })
 
   test("speedcurve: lux.js with the account id and the LUX object", () => {
     const { script, page } = run(speedcurve, { id: 12345 })
     expect(script).toEqual({ src: "https://cdn.speedcurve.com/js/lux.js?id=12345", defer: true, crossorigin: false })
     expect(page.LUX).toEqual({})
-    expect(invalid(speedcurve, { id: "x" })).toBe('scripts: speedcurve.id "x" is not a numeric id')
+    expect(invalid(speedcurve, { id: "x" })).toBe(
+      'scripts: speedcurve has an invalid input: id "x" is not a numeric id',
+    )
   })
 
   test("tiktokPixel: events.js with sdkid and lib, and the ttq queue with a page call", () => {
@@ -558,7 +576,9 @@ describe("remaining analytics and pixels", () => {
     expect(page.ttq._i[id]._u).toBe("https://analytics.tiktok.com/i18n/pixel/events.js")
     page.ttq.track("ViewContent")
     expect(Array.from(page.ttq)).toEqual([["page"], ["track", "ViewContent"]])
-    expect(invalid(tiktokPixel, { id: "a-b" })).toBe('scripts: tiktokPixel.id "a-b" is not a pixel code')
+    expect(invalid(tiktokPixel, { id: "a-b" })).toBe(
+      'scripts: tiktokPixel has an invalid input: id "a-b" is not a pixel code',
+    )
   })
 
   test("xPixel: uwt.js and the twq queue with config", () => {
@@ -566,7 +586,7 @@ describe("remaining analytics and pixels", () => {
     expect(script).toEqual({ src: "https://static.ads-twitter.com/uwt.js", crossorigin: false })
     expect(page.twq.version).toBe("1.1")
     expect(plain(page.twq.queue)).toEqual([["config", "o1abc"]])
-    expect(invalid(xPixel, { id: "a" })).toBe('scripts: xPixel.id "a" is not a pixel id')
+    expect(invalid(xPixel, { id: "a" })).toBe('scripts: xPixel has an invalid input: id "a" is not a pixel id')
   })
 
   test("usercentrics: the CMP loader with data-settings-id", () => {
@@ -575,7 +595,9 @@ describe("remaining analytics and pixels", () => {
       crossorigin: false,
       "data-settings-id": "AbCd1234",
     })
-    expect(invalid(usercentrics, { id: "a b" })).toBe('scripts: usercentrics.id "a b" is not a settings id')
+    expect(invalid(usercentrics, { id: "a b" })).toBe(
+      'scripts: usercentrics has an invalid input: id "a b" is not a settings id',
+    )
   })
 })
 
@@ -593,7 +615,9 @@ describe("remaining widgets, embeds and libraries", () => {
       script: { src: "https://assets.calendly.com/assets/external/widget.js", crossorigin: false },
       page: {},
     })
-    expect(invalid(blueskyEmbed, { a: 1 })).toBe("scripts: blueskyEmbed.a is not an option; this entry takes none")
+    expect(invalid(blueskyEmbed, { a: 1 })).toBe(
+      "scripts: blueskyEmbed has an invalid input: a is not an option; this entry takes none",
+    )
   })
 
   test("xEmbed: widgets.js and the twttr.ready queue", () => {
@@ -634,7 +658,7 @@ describe("remaining widgets, embeds and libraries", () => {
     })
     expect(page.adsbygoogle).toEqual([])
     expect(invalid(googleAdsense, { client: "x" })).toBe(
-      'scripts: googleAdsense.client "x" is not a publisher id (ca-pub-0000000000000000)',
+      'scripts: googleAdsense has an invalid input: client "x" is not a publisher id (ca-pub-0000000000000000)',
     )
   })
 
@@ -656,7 +680,7 @@ describe("remaining widgets, embeds and libraries", () => {
     expect(calls).toEqual([{ client_id: clientId, callback: expect.any(Function) }, { client_id: "other" }])
     expect((api.google.accounts.id.cancel as unknown as () => string)()).toBe("cancelled")
     expect(invalid(googleSignIn, { clientId: "abc" })).toBe(
-      'scripts: googleSignIn.clientId "abc" is not a Google OAuth client id (….apps.googleusercontent.com)',
+      'scripts: googleSignIn has an invalid input: clientId "abc" is not a Google OAuth client id (….apps.googleusercontent.com)',
     )
   })
 
@@ -671,9 +695,11 @@ describe("remaining widgets, embeds and libraries", () => {
       crossorigin: false,
     })
     expect(invalid(leaflet, { version: "1.9.4/../x" })).toBe(
-      'scripts: leaflet.version "1.9.4/../x" is not a release (1.9.4)',
+      'scripts: leaflet has an invalid input: version "1.9.4/../x" is not a release (1.9.4)',
     )
-    expect(invalid(maplibre, { version: "latest" })).toBe('scripts: maplibre.version "latest" is not a release (5.6.0)')
+    expect(invalid(maplibre, { version: "latest" })).toBe(
+      'scripts: maplibre has an invalid input: version "latest" is not a release (5.6.0)',
+    )
   })
 
   test("paypal: sdk/js with client-id, currency and components", () => {
@@ -684,12 +710,14 @@ describe("remaining widgets, embeds and libraries", () => {
     expect(
       run(paypal, { clientId: "AbCdEf1234567890", currency: "EUR", components: ["buttons", "marks"] }).script.src,
     ).toBe("https://www.paypal.com/sdk/js?client-id=AbCdEf1234567890&currency=EUR&components=buttons%2Cmarks")
-    expect(invalid(paypal, { clientId: "x" })).toBe('scripts: paypal.clientId "x" is not a PayPal client id')
+    expect(invalid(paypal, { clientId: "x" })).toBe(
+      'scripts: paypal has an invalid input: clientId "x" is not a PayPal client id',
+    )
     expect(invalid(paypal, { clientId: "AbCdEf1234567890", currency: "eur" })).toBe(
-      'scripts: paypal.currency "eur" is not a currency code (USD)',
+      'scripts: paypal has an invalid input: currency "eur" is not a currency code (USD)',
     )
     expect(invalid(paypal, { clientId: "AbCdEf1234567890", components: ["Buttons&x=1"] })).toBe(
-      'scripts: paypal.components ["Buttons&x=1"] holds a name that is not a component (buttons, marks, messages)',
+      'scripts: paypal has an invalid input: components ["Buttons&x=1"] holds a name that is not a component (buttons, marks, messages)',
     )
   })
 
@@ -699,9 +727,9 @@ describe("remaining widgets, embeds and libraries", () => {
     expect(page.Tawk_API).toEqual({})
     expect(page.Tawk_LoadStart).toBeInstanceOf(Date)
     expect(invalid(tawk, { propertyId: "a/b", widgetId: "default" })).toBe(
-      'scripts: tawk.propertyId "a/b" is not a property id',
+      'scripts: tawk has an invalid input: propertyId "a/b" is not a property id',
     )
-    expect(invalid(tawk, { propertyId: "abc" })).toBe("scripts: tawk.widgetId is required")
+    expect(invalid(tawk, { propertyId: "abc" })).toBe("scripts: tawk has an invalid input: widgetId is required")
   })
 
   test("npm: a file of a package from jsDelivr, unpkg or cdnjs", () => {
@@ -725,13 +753,13 @@ describe("remaining widgets, embeds and libraries", () => {
       expect.objectContaining({ code: "HAMUR_E6326" }),
     )
     expect(invalid(npm, { packageName: "a b/../c" })).toBe(
-      'scripts: npm.packageName "a b/../c" is not an npm package name',
+      'scripts: npm has an invalid input: packageName "a b/../c" is not an npm package name',
     )
     expect(invalid(npm, { packageName: "a", file: "../x" })).toBe(
-      'scripts: npm.file "../x" is not a file path inside the package',
+      'scripts: npm has an invalid input: file "../x" is not a file path inside the package',
     )
     expect(invalid(npm, { packageName: "a", registry: "bun" })).toBe(
-      'scripts: npm.registry "bun" is not "jsdelivr", "unpkg" or "cdnjs"',
+      'scripts: npm has an invalid input: registry "bun" is not "jsdelivr", "unpkg" or "cdnjs"',
     )
   })
 

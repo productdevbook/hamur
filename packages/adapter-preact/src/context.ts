@@ -28,8 +28,8 @@ import { Guard, RouteBoundary, rethrown } from "./route-boundary.ts"
 import { routeStateOf, setServerHTML, emptyServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import { markdownPageOf, withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
-import { HAMUR_E4401 } from "hamur/diagnostics/adapter-preact/HAMUR_E4401"
-import { HAMUR_E4402 } from "hamur/diagnostics/adapter-preact/HAMUR_E4402"
+import { HAMUR_E4401 } from "./diagnostics/HAMUR_E4401.ts"
+import { HAMUR_E4402 } from "./diagnostics/HAMUR_E4402.ts"
 
 export const RouteContext: Context<RouteValue | null> = createContext<RouteValue | null>(null)
 export const RouterContext = createContext<RouterApi | null>(null)

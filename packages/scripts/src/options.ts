@@ -7,7 +7,20 @@ import type {
   ScriptRegistryEntry,
   ScriptsOptions,
 } from "./types.ts"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6301 } from "./diagnostics/HAMUR_E6301.ts"
+import { HAMUR_E6302 } from "./diagnostics/HAMUR_E6302.ts"
+import { HAMUR_E6303 } from "./diagnostics/HAMUR_E6303.ts"
+import { HAMUR_E6329 } from "./diagnostics/HAMUR_E6329.ts"
+import { HAMUR_E6330 } from "./diagnostics/HAMUR_E6330.ts"
+import { HAMUR_E6331 } from "./diagnostics/HAMUR_E6331.ts"
+import { HAMUR_E6332 } from "./diagnostics/HAMUR_E6332.ts"
+import { HAMUR_E6333 } from "./diagnostics/HAMUR_E6333.ts"
+import { HAMUR_E6334 } from "./diagnostics/HAMUR_E6334.ts"
+import { HAMUR_E6335 } from "./diagnostics/HAMUR_E6335.ts"
+import { HAMUR_E6336 } from "./diagnostics/HAMUR_E6336.ts"
+import { HAMUR_E6337 } from "./diagnostics/HAMUR_E6337.ts"
+import { HAMUR_E6338 } from "./diagnostics/HAMUR_E6338.ts"
 
 const KEYS = ["registry", "globals", "defaultScriptOptions", "bundle", "bundleFallback", "privacy", "debug"]
 export const PRIVACY_FLAGS = ["ip", "userAgent", "language", "screen", "timezone", "hardware"] as const
@@ -45,17 +58,14 @@ export interface ResolvedScriptsOptions {
 
 /** `scripts.privacy` or a registry entry's `privacy`: booleans of the six flags. */
 function checkPrivacy(value: unknown, path: string): PrivacyFlags {
-  if (!isPlainObject(value)) throw new DiagnosticError("HAMUR_E6301", `${path} must be an object (got ${shown(value)})`)
+  if (!isPlainObject(value))
+    throw new DiagnosticError(HAMUR_E6301, { subject: path, expected: "an object", shown: shown(value) })
   for (const [key, flag] of Object.entries(value)) {
-    if (key === "cookie" || key === "authorization")
-      throw new DiagnosticError(
-        "HAMUR_E6301",
-        `${path}.${key} is not a flag; cookie and authorization are always removed`,
-      )
+    if (key === "cookie" || key === "authorization") throw new DiagnosticError(HAMUR_E6333, { path, key })
     if (!(PRIVACY_FLAGS as readonly string[]).includes(key))
-      throw new DiagnosticError("HAMUR_E6301", `${path}.${key} is not a flag; use ${PRIVACY_FLAGS.join(", ")}`)
+      throw new DiagnosticError(HAMUR_E6334, { path, key, PRIVACY_FLAGS: PRIVACY_FLAGS.join(", ") })
     if (typeof flag !== "boolean")
-      throw new DiagnosticError("HAMUR_E6301", `${path}.${key} must be a boolean (got ${shown(flag)})`)
+      throw new DiagnosticError(HAMUR_E6301, { subject: `${path}.${key}`, expected: "a boolean", shown: shown(flag) })
   }
   return { ...(value as PrivacyFlags) }
 }
@@ -66,25 +76,30 @@ function checkTriggerOption(
   keys: readonly string[] = ["trigger"],
 ): ScriptConfigTrigger | undefined {
   if (!isPlainObject(options))
-    throw new DiagnosticError("HAMUR_E6301", `${path} must be { ${keys.join(", ")} } (got ${shown(options)})`)
+    throw new DiagnosticError(HAMUR_E6301, { subject: path, expected: `{ ${keys.join(", ")} }`, shown: shown(options) })
   for (const key of Object.keys(options)) {
     if (!keys.includes(key))
-      throw new DiagnosticError("HAMUR_E6301", `${path}.${key} is not an option; use ${keys.join(", ")}`)
+      throw new DiagnosticError(HAMUR_E6330, { subject: `${path}.${key}`, allowed: keys.join(", ") })
   }
   const trigger = options.trigger
   if (trigger !== undefined && !TRIGGERS.includes(trigger as string))
-    throw new DiagnosticError("HAMUR_E6301", `${path}.trigger ${shown(trigger)} is not "client", "server" or "manual"`)
+    throw new DiagnosticError(HAMUR_E6329, {
+      subject: `${path}.trigger`,
+      value: shown(trigger),
+      expected: '"client", "server" or "manual"',
+    })
   return trigger as ScriptConfigTrigger | undefined
 }
 
 function checkSrc(src: unknown, path: string): string {
   if (typeof src !== "string" || src === "")
-    throw new DiagnosticError("HAMUR_E6301", `${path} must be a non-empty string (got ${shown(src)})`)
+    throw new DiagnosticError(HAMUR_E6301, { subject: path, expected: "a non-empty string", shown: shown(src) })
   if (!isScriptSrc(src))
-    throw new DiagnosticError(
-      "HAMUR_E6301",
-      `${path} ${JSON.stringify(src)} must be an absolute http or https URL, or start with "/"`,
-    )
+    throw new DiagnosticError(HAMUR_E6331, {
+      subject: path,
+      value: JSON.stringify(src),
+      expected: 'an absolute http or https URL, or start with "/"',
+    })
   return src
 }
 
@@ -95,15 +110,16 @@ function globalInput(input: unknown, path: string): Record<string, string | bool
     return { src: input }
   }
   if (!isPlainObject(input))
-    throw new DiagnosticError("HAMUR_E6301", `${path} must be a URL or a script input (got ${shown(input)})`)
+    throw new DiagnosticError(HAMUR_E6301, { subject: path, expected: "a URL or a script input", shown: shown(input) })
   for (const [key, value] of Object.entries(input)) {
     if (!INPUT_KEYS.includes(key) && !key.startsWith("data-"))
-      throw new DiagnosticError(
-        "HAMUR_E6301",
-        `${path}.${key} is not a script attribute; use ${INPUT_KEYS.join(", ")} or data-*`,
-      )
+      throw new DiagnosticError(HAMUR_E6335, { path, key, INPUT_KEYS: INPUT_KEYS.join(", ") })
     if (typeof value !== "string" && typeof value !== "boolean")
-      throw new DiagnosticError("HAMUR_E6301", `${path}.${key} must be a string or a boolean (got ${shown(value)})`)
+      throw new DiagnosticError(HAMUR_E6301, {
+        subject: `${path}.${key}`,
+        expected: "a string or a boolean",
+        shown: shown(value),
+      })
   }
   checkSrc(input.src, `${path}.src`)
   return { ...(input as Record<string, string | boolean>) }
@@ -111,27 +127,32 @@ function globalInput(input: unknown, path: string): Record<string, string | bool
 
 function resolveGlobals(value: unknown, registry: Record<string, ConfiguredScript>): Record<string, ConfiguredGlobal> {
   if (!isPlainObject(value))
-    throw new DiagnosticError("HAMUR_E6301", `scripts.globals must be an object (got ${shown(value)})`)
+    throw new DiagnosticError(HAMUR_E6301, { subject: "scripts.globals", expected: "an object", shown: shown(value) })
   const globals: Record<string, ConfiguredGlobal> = {}
   for (const [name, item] of Object.entries(value)) {
     const path = `scripts.globals.${name}`
     if (!/^[A-Za-z][A-Za-z0-9]*$/.test(name))
-      throw new DiagnosticError(
-        "HAMUR_E6301",
-        `scripts.globals key ${JSON.stringify(name)} must be letters and digits, starting with a letter`,
-      )
-    if (Object.hasOwn(registry, name)) throw new DiagnosticError("HAMUR_E6303", diagnostic("HAMUR_E6303", { path }))
+      throw new DiagnosticError(HAMUR_E6331, {
+        subject: "scripts.globals key",
+        value: JSON.stringify(name),
+        expected: "letters and digits, starting with a letter",
+      })
+    if (Object.hasOwn(registry, name)) throw new DiagnosticError(HAMUR_E6303, { path })
     if (typeof item === "string") {
       globals[name] = { input: globalInput(item, path) }
       continue
     }
     if (!Array.isArray(item))
-      throw new DiagnosticError("HAMUR_E6301", `${path} must be a URL or [input, options] (got ${shown(item)})`)
+      throw new DiagnosticError(HAMUR_E6301, {
+        subject: path,
+        expected: "a URL or [input, options]",
+        shown: shown(item),
+      })
     if (item.length < 1 || item.length > 2)
-      throw new DiagnosticError(
-        "HAMUR_E6301",
-        `${path} must be a URL or [input, options] (got an array of ${item.length})`,
-      )
+      throw new DiagnosticError(HAMUR_E6332, {
+        subject: path,
+        expected: `a URL or [input, options] (got an array of ${item.length})`,
+      })
     const input = globalInput(item[0], `${path}[0]`)
     const trigger = checkTriggerOption(item[1] ?? {}, `${path}[1]`)
     globals[name] = trigger === undefined ? { input } : { input, trigger }
@@ -141,10 +162,7 @@ function resolveGlobals(value: unknown, registry: Record<string, ConfiguredScrip
     const key = String(input.key ?? input.src)
     const first = seen.get(key)
     if (first !== undefined)
-      throw new DiagnosticError(
-        "HAMUR_E6302",
-        diagnostic("HAMUR_E6302", { name, key: JSON.stringify(key), other: `scripts.globals.${first}` }),
-      )
+      throw new DiagnosticError(HAMUR_E6302, { name, key: JSON.stringify(key), other: `scripts.globals.${first}` })
     seen.set(key, name)
   }
   return globals
@@ -152,27 +170,34 @@ function resolveGlobals(value: unknown, registry: Record<string, ConfiguredScrip
 
 function resolveDefaults(value: unknown): ScriptDefaultOptions {
   const path = "scripts.defaultScriptOptions"
-  if (!isPlainObject(value)) throw new DiagnosticError("HAMUR_E6301", `${path} must be an object (got ${shown(value)})`)
+  if (!isPlainObject(value))
+    throw new DiagnosticError(HAMUR_E6301, { subject: path, expected: "an object", shown: shown(value) })
   for (const key of Object.keys(value)) {
     if (!["trigger", "warmupStrategy", "crossorigin"].includes(key))
-      throw new DiagnosticError(
-        "HAMUR_E6301",
-        `${path}.${key} is not an option; use trigger, warmupStrategy, crossorigin`,
-      )
+      throw new DiagnosticError(HAMUR_E6330, {
+        subject: `${path}.${key}`,
+        allowed: "trigger, warmupStrategy, crossorigin",
+      })
   }
   const { trigger, warmupStrategy, crossorigin } = value
   if (trigger !== undefined && !TRIGGERS.includes(trigger as string))
-    throw new DiagnosticError("HAMUR_E6301", `${path}.trigger ${shown(trigger)} is not "client", "server" or "manual"`)
+    throw new DiagnosticError(HAMUR_E6329, {
+      subject: `${path}.trigger`,
+      value: shown(trigger),
+      expected: '"client", "server" or "manual"',
+    })
   if (warmupStrategy !== undefined && !STRATEGIES.includes(warmupStrategy as string))
-    throw new DiagnosticError(
-      "HAMUR_E6301",
-      `${path}.warmupStrategy ${shown(warmupStrategy)} is not false, "preload", "preconnect" or "dns-prefetch"`,
-    )
+    throw new DiagnosticError(HAMUR_E6329, {
+      subject: `${path}.warmupStrategy`,
+      value: shown(warmupStrategy),
+      expected: 'false, "preload", "preconnect" or "dns-prefetch"',
+    })
   if (crossorigin !== undefined && !CROSSORIGIN.includes(crossorigin as string))
-    throw new DiagnosticError(
-      "HAMUR_E6301",
-      `${path}.crossorigin ${shown(crossorigin)} is not "anonymous", "use-credentials" or false`,
-    )
+    throw new DiagnosticError(HAMUR_E6329, {
+      subject: `${path}.crossorigin`,
+      value: shown(crossorigin),
+      expected: '"anonymous", "use-credentials" or false',
+    })
   return { ...(value as ScriptDefaultOptions) }
 }
 
@@ -181,12 +206,12 @@ export function resolveOptions(input: ScriptsOptions | undefined): ResolvedScrip
   const given = (input ?? {}) as Record<string, unknown>
   for (const key of Object.keys(given)) {
     if (!KEYS.includes(key))
-      throw new DiagnosticError("HAMUR_E6301", `scripts.${key} is not an option; use ${KEYS.join(", ")}`)
+      throw new DiagnosticError(HAMUR_E6330, { subject: `scripts.${key}`, allowed: KEYS.join(", ") })
   }
   const registry: Record<string, ConfiguredScript> = {}
   const value = given.registry ?? {}
   if (!isPlainObject(value))
-    throw new DiagnosticError("HAMUR_E6301", `scripts.registry must be an object (got ${shown(value)})`)
+    throw new DiagnosticError(HAMUR_E6301, { subject: "scripts.registry", expected: "an object", shown: shown(value) })
   for (const [name, item] of Object.entries(value)) {
     if (!Array.isArray(item)) {
       registry[name] = { input: item }
@@ -194,10 +219,10 @@ export function resolveOptions(input: ScriptsOptions | undefined): ResolvedScrip
     }
     const path = `scripts.registry.${name}`
     if (item.length < 1 || item.length > 2)
-      throw new DiagnosticError(
-        "HAMUR_E6301",
-        `${path} must be an input or [input, { trigger }] (got an array of ${item.length})`,
-      )
+      throw new DiagnosticError(HAMUR_E6332, {
+        subject: path,
+        expected: `an input or [input, { trigger }] (got an array of ${item.length})`,
+      })
     const options = item[1] ?? {}
     const trigger = checkTriggerOption(options, `${path}[1]`, ["trigger", "privacy"])
     const privacy = options.privacy === undefined ? undefined : checkPrivacy(options.privacy, `${path}[1].privacy`)
@@ -209,10 +234,14 @@ export function resolveOptions(input: ScriptsOptions | undefined): ResolvedScrip
   }
   const debug = given.debug ?? false
   if (typeof debug !== "boolean")
-    throw new DiagnosticError("HAMUR_E6301", `scripts.debug must be a boolean (got ${shown(debug)})`)
+    throw new DiagnosticError(HAMUR_E6301, { subject: "scripts.debug", expected: "a boolean", shown: shown(debug) })
   const bundleFallback = given.bundleFallback ?? false
   if (typeof bundleFallback !== "boolean")
-    throw new DiagnosticError("HAMUR_E6301", `scripts.bundleFallback must be a boolean (got ${shown(bundleFallback)})`)
+    throw new DiagnosticError(HAMUR_E6301, {
+      subject: "scripts.bundleFallback",
+      expected: "a boolean",
+      shown: shown(bundleFallback),
+    })
   const privacy = checkPrivacy(given.privacy ?? {}, "scripts.privacy")
   return {
     registry,
@@ -238,24 +267,31 @@ function isHttpsURL(value: string): boolean {
 /** `scripts.bundle` is a list of https URLs and registry names; a name is checked against the entries by `bundleURLs`. */
 function resolveBundle(value: unknown): string[] {
   if (!Array.isArray(value))
-    throw new DiagnosticError(
-      "HAMUR_E6301",
-      `scripts.bundle must be an array of https URLs and registry names (got ${shown(value)})`,
-    )
+    throw new DiagnosticError(HAMUR_E6301, {
+      subject: "scripts.bundle",
+      expected: "an array of https URLs and registry names",
+      shown: shown(value),
+    })
   return value.map((item: unknown, index) => {
     const path = `scripts.bundle[${index}]`
     if (typeof item !== "string" || item === "")
-      throw new DiagnosticError("HAMUR_E6301", `${path} must be an https URL or a registry name (got ${shown(item)})`)
+      throw new DiagnosticError(HAMUR_E6301, {
+        subject: path,
+        expected: "an https URL or a registry name",
+        shown: shown(item),
+      })
     if (HAS_SCHEME.test(item) && !isHttpsURL(item))
-      throw new DiagnosticError(
-        "HAMUR_E6301",
-        `${path} ${JSON.stringify(item)} must be an https URL or a registry name`,
-      )
+      throw new DiagnosticError(HAMUR_E6331, {
+        subject: path,
+        value: JSON.stringify(item),
+        expected: "an https URL or a registry name",
+      })
     if (!HAS_SCHEME.test(item) && !/^[A-Za-z][A-Za-z0-9]*$/.test(item))
-      throw new DiagnosticError(
-        "HAMUR_E6301",
-        `${path} ${JSON.stringify(item)} is not a URL or a registry name that can be bundled`,
-      )
+      throw new DiagnosticError(HAMUR_E6329, {
+        subject: path,
+        value: JSON.stringify(item),
+        expected: "a URL or a registry name that can be bundled",
+      })
     return item
   })
 }
@@ -279,13 +315,14 @@ export function bundleURLs(
     const path = `scripts.bundle[${index}] ${JSON.stringify(item)}`
     const entry = Object.hasOwn(entries, item) ? entries[item] : undefined
     if (!entry && partial) return
-    if (!entry || entry.bundle !== true)
-      throw new DiagnosticError("HAMUR_E6301", `${path} is not a URL or a registry name that can be bundled`)
+    if (!entry || entry.bundle !== true) throw new DiagnosticError(HAMUR_E6336, { path })
     if (!Object.hasOwn(options.registry, item))
-      throw new DiagnosticError("HAMUR_E6301", `${path} needs scripts.registry.${item}, whose input gives its URL`)
+      throw new DiagnosticError(HAMUR_E6337, {
+        subject: path,
+        requirement: `scripts.registry.${item}, whose input gives its URL`,
+      })
     const { src } = entry.script(checkEntryInput(entry, options.registry[item]!.input, `scripts.registry.${item}`))
-    if (!isHttpsURL(src))
-      throw new DiagnosticError("HAMUR_E6301", `${path} gives ${JSON.stringify(src)}, which is not an https URL`)
+    if (!isHttpsURL(src)) throw new DiagnosticError(HAMUR_E6338, { path, src: JSON.stringify(src) })
     urls.add(src)
   })
   return [...urls]
@@ -304,23 +341,21 @@ export function checkRegistry(
   for (const name of names) {
     const entry = Object.hasOwn(entries, name) ? entries[name] : undefined
     if (!entry)
-      throw new DiagnosticError(
-        "HAMUR_E6301",
-        `scripts.registry key ${JSON.stringify(name)} is not a registry script; use one of ${Object.keys(entries).join(", ")} or scripts.globals`,
-      )
+      throw new DiagnosticError(HAMUR_E6329, {
+        subject: "scripts.registry key",
+        value: JSON.stringify(name),
+        expected: `a registry script; use one of ${Object.keys(entries).join(", ")} or scripts.globals`,
+      })
     const value = checkEntryInput(entry, registry[name]!.input, `scripts.registry.${name}`)
     if (Object.keys(globals).length === 0) continue
     const { src } = entry.script(value)
     const global = Object.entries(globals).find(([, { input }]) => input.src === src)
     if (global)
-      throw new DiagnosticError(
-        "HAMUR_E6302",
-        diagnostic("HAMUR_E6302", {
-          name: global[0],
-          key: JSON.stringify(src),
-          other: `scripts.registry.${name}`,
-        }),
-      )
+      throw new DiagnosticError(HAMUR_E6302, {
+        name: global[0],
+        key: JSON.stringify(src),
+        other: `scripts.registry.${name}`,
+      })
   }
 }
 

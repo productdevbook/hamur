@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { PACKAGE_BLOCKS } from "../packages/hamur/src/shared/diagnostics/blocks.ts"
 import { nextCode } from "./next-code.ts"
 
 const roots: string[] = []
@@ -13,11 +14,13 @@ function tree(files: Record<string, string[]>): string {
   const root = mkdtempSync(join(tmpdir(), "hamur-next-code-"))
   roots.push(root)
   mkdirSync(join(root, DIR), { recursive: true })
-  for (const [name, rows] of Object.entries(files))
-    writeFileSync(
-      join(root, DIR, `${name}.ts`),
-      `export const DIAGNOSTICS = {\n${rows.map(row).join("\n")}\n} as const\n`,
-    )
+  for (const [name, rows] of Object.entries(files)) {
+    const file = Object.hasOwn(PACKAGE_BLOCKS, name)
+      ? join(root, "packages", name, "src/diagnostics.ts")
+      : join(root, DIR, `${name}.ts`)
+    mkdirSync(join(file, ".."), { recursive: true })
+    writeFileSync(file, `export const DIAGNOSTICS = {\n${rows.map(row).join("\n")}\n} as const\n`)
+  }
   return root
 }
 

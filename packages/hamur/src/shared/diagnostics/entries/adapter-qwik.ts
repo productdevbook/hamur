@@ -1,7 +1,0 @@
-export { DIAGNOSTICS } from "../adapter-qwik.ts"
-export { HAMUR_E4707 } from "../adapter-qwik/HAMUR_E4707.ts"
-export { HAMUR_E4708 } from "../adapter-qwik/HAMUR_E4708.ts"
-export { HAMUR_E4709 } from "../adapter-qwik/HAMUR_E4709.ts"
-export { HAMUR_E4710 } from "../adapter-qwik/HAMUR_E4710.ts"
-export { HAMUR_E4711 } from "../adapter-qwik/HAMUR_E4711.ts"
-export { HAMUR_E4712 } from "../adapter-qwik/HAMUR_E4712.ts"

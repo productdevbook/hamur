@@ -1,10 +1,10 @@
 <script lang="ts">
   import { getContext, setContext } from "svelte"
   import { DiagnosticError, noteOutlet } from "hamur/adapter"
-  import { HAMUR_E4202 } from "hamur/diagnostics/adapter-svelte/HAMUR_E4202"
   import { LEVEL_KEY, OUTLET_VALUE_KEY, interceptedRoute, useAppState } from "./context.ts"
   import type { Level } from "./context.ts"
   import Nest from "./Nest.svelte"
+  import { HAMUR_E4202 } from "./diagnostics/HAMUR_E4202.ts"
 
   let { context, name }: { context?: unknown; name?: string } = $props()
   const level = getContext<Level | undefined>(LEVEL_KEY)

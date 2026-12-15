@@ -50,8 +50,15 @@ test("a file whose header cannot be read is left out with one warning naming it"
   expect(sources["/a.jpg"]!.slice(0, 3)).toEqual([120, 80, "jpeg"])
   expect(warnings.sort()).toEqual([
     "[image] " +
-      diagnostic("HAMUR_W6007", "/plain.svg is not an image source: SVG has no size in pixels and no viewBox"),
-    "[image] " + diagnostic("HAMUR_W6007", "/truncated.png is not an image source: not a PNG file (no IHDR chunk)"),
+      diagnostic(
+        { code: "HAMUR_W6007", message: "/plain.svg is not an image source: SVG has no size in pixels and no viewBox" },
+        {},
+      ),
+    "[image] " +
+      diagnostic(
+        { code: "HAMUR_W6007", message: "/truncated.png is not an image source: not a PNG file (no IHDR chunk)" },
+        {},
+      ),
   ])
 })
 
@@ -65,7 +72,13 @@ test.skipIf(process.platform === "win32")(
       expect(await readSources([colon], (message) => void warnings.push(message))).toEqual({})
       expect(warnings).toEqual([
         "[image] " +
-          diagnostic("HAMUR_W6007", '/a:b.jpg is not an image source: a path with ":" cannot be a storage key'),
+          diagnostic(
+            {
+              code: "HAMUR_W6007",
+              message: '/a:b.jpg is not an image source: a path with ":" cannot be a storage key',
+            },
+            {},
+          ),
       ])
     } finally {
       await rm(colon, { recursive: true, force: true })

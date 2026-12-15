@@ -143,7 +143,7 @@ import {
 } from "./context.ts"
 import { later, shown } from "hamur/adapter"
 import type { Activation } from "hamur/adapter"
-import { HAMUR_E4202 } from "hamur/diagnostics/adapter-svelte/HAMUR_E4202"
+import { HAMUR_E4202 } from "./diagnostics/HAMUR_E4202.ts"
 import type { AppState, Ids, Level } from "./context.ts"
 import { track, type Source } from "./store.ts"
 

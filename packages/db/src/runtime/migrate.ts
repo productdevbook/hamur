@@ -2,6 +2,9 @@ import { DiagnosticError } from "hamur/server/internal"
 import type { Database, Dialect } from "../types.ts"
 import type { ConnectorSession, ReservedSession } from "./connector.ts"
 import { reserveConnection } from "./database.ts"
+import { HAMUR_E5538 } from "../diagnostics/HAMUR_E5538.ts"
+import { HAMUR_E5539 } from "../diagnostics/HAMUR_E5539.ts"
+import { HAMUR_E5579 } from "../diagnostics/HAMUR_E5579.ts"
 
 /** One SQL file of a connection, read and hashed by the build. */
 export interface Migration {
@@ -193,19 +196,12 @@ function checkFiles(
   const pending = migrations.filter((migration) => !rows.has(numberOf(migration.id)))
   for (const migration of pending) {
     const renamed = missing.find((row) => row.checksum === migration.checksum)
-    if (renamed)
-      throw new DiagnosticError(
-        "HAMUR_E5538",
-        `Migration ${migration.file} was applied as ${fileOf(renamed)}; give it its old name back`,
-      )
+    if (renamed) throw new DiagnosticError(HAMUR_E5538, { file: migration.file, renamed: fileOf(renamed) })
   }
   const highest = [...rows.values()].sort((a, b) => compareIds(a.id, b.id)).at(-1)
   const early = highest && pending.find((migration) => compareIds(migration.id, highest.id) < 0)
   if (early && highest) {
-    throw new DiagnosticError(
-      "HAMUR_E5538",
-      `Migration ${early.file} is numbered below ${fileOf(highest)}, which is already applied; renumber it after ${highest.id}`,
-    )
+    throw new DiagnosticError(HAMUR_E5579, { file: early.file, highest: fileOf(highest), id: highest.id })
   }
   for (const row of missing) warn?.(`Migration ${fileOf(row)} is applied on "${name}" but its file is missing`)
 }
@@ -237,9 +233,13 @@ export function migrate(
       await session.run(insert, [migration.id, migration.name, migration.checksum, new Date().toISOString()])
     } catch (error) {
       const tail = dialect === "mysql" ? " (mysql commits DDL one statement at a time; check the database)" : ""
-      throw new DiagnosticError("HAMUR_E5539", `Migration ${migration.file} failed: ${messageOf(error)}${tail}`, {
-        cause: error,
-      })
+      throw new DiagnosticError(
+        HAMUR_E5539,
+        { file: migration.file, error: messageOf(error), tail },
+        {
+          cause: error,
+        },
+      )
     }
   }
 

@@ -4,8 +4,8 @@ import type { ResolvedConfig } from "hamur"
 import { buildGraph } from "../schema/graph.ts"
 import type { IdentityNode, SchemaNode } from "../schema.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6414 } from "hamur/diagnostics/seo/HAMUR_E6414"
-import { HAMUR_E6415 } from "hamur/diagnostics/seo/HAMUR_E6415"
+import { HAMUR_E6414 } from "../diagnostics/HAMUR_E6414.ts"
+import { HAMUR_E6415 } from "../diagnostics/HAMUR_E6415.ts"
 
 export interface SchemaOrgRuntime {
   enabled: boolean

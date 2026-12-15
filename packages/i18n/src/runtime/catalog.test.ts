@@ -13,7 +13,7 @@ import {
 import { createMessageStore } from "./messages.ts"
 import { createTranslators } from "./translate.ts"
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E5838 } from "hamur/diagnostics/i18n/HAMUR_E5838"
+import { HAMUR_E5838 } from "../diagnostics/HAMUR_E5838.ts"
 
 const en: LocaleInfo = { code: "en", language: "en", dir: "ltr", name: "English" }
 const fr: LocaleInfo = { code: "fr", language: "fr-FR", dir: "ltr", name: "français" }

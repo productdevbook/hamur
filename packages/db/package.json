@@ -11,7 +11,8 @@
     "./server": "./src/server/index.ts",
     "./storage": "./src/storage/define.ts",
     "./cli": "./src/cli.ts",
-    "./devtools": "./src/devtools.ts"
+    "./devtools": "./src/devtools.ts",
+    "./diagnostics": "./src/diagnostics.ts"
   },
   "peerDependencies": {
     "hamur": "workspace:*"

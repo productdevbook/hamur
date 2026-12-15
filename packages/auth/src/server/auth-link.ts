@@ -3,10 +3,12 @@ import { email as configured, loadMail, siteUrl, templates } from "#hamur/auth/e
 import { baseURL } from "#hamur/auth/guards"
 import { useSiteConfig, type HamurEvent } from "hamur/server"
 import { absoluteUrl, escapeXml, DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E5107 } from "hamur/diagnostics/auth/HAMUR_E5107"
+import { HAMUR_E5107 } from "../diagnostics/HAMUR_E5107.ts"
 import { isAppPath } from "../runtime/targets.ts"
 import type { AuthLinkPurpose } from "../types.ts"
 import { createAuthToken } from "./token.ts"
+import { HAMUR_E5110 } from "../diagnostics/HAMUR_E5110.ts"
+import { HAMUR_E5130 } from "../diagnostics/HAMUR_E5130.ts"
 
 const TEXT: Record<AuthLinkPurpose, { subject(site: string): string; intro(site: string): string; action: string }> = {
   "magic-link": {
@@ -63,17 +65,19 @@ export async function sendAuthLink(
 ): Promise<void> {
   const { purpose, email, data, next } = options
   if (!Object.hasOwn(TEXT, purpose))
-    throw new DiagnosticError(
-      "HAMUR_E5110",
-      `sendAuthLink purpose must be "magic-link", "verify-email" or "password-reset" (got ${JSON.stringify(purpose)})`,
-    )
+    throw new DiagnosticError(HAMUR_E5110, {
+      subject: "sendAuthLink purpose",
+      expected: '"magic-link", "verify-email" or "password-reset"',
+      shown: JSON.stringify(purpose),
+    })
   if (typeof email !== "string" || !email.isWellFormed() || !ADDRESS.test(email))
-    throw new DiagnosticError("HAMUR_E5110", "sendAuthLink email must be one bare address")
+    throw new DiagnosticError(HAMUR_E5130, { subject: "sendAuthLink email", expected: "one bare address" })
   if (next !== undefined && !isAppPath(next))
-    throw new DiagnosticError(
-      "HAMUR_E5110",
-      `sendAuthLink next must be an app path such as "/account" (got ${JSON.stringify(next)})`,
-    )
+    throw new DiagnosticError(HAMUR_E5110, {
+      subject: "sendAuthLink next",
+      expected: 'an app path such as "/account"',
+      shown: JSON.stringify(next),
+    })
   if (!loadMail) throw new DiagnosticError(HAMUR_E5107, {})
   const site = useSiteConfig(event)
   const origin = site.url ?? siteUrl

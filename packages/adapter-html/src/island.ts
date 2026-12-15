@@ -12,10 +12,10 @@ import {
 } from "hamur/adapter"
 import type { ComponentRenderContext } from "hamur/adapter"
 import type { AppContext } from "hamur/app"
-import { HAMUR_E4501 } from "hamur/diagnostics/adapter-html/HAMUR_E4501"
 import { currentState } from "./context.ts"
 import { settledIsland } from "./island-html.ts"
 import type { HtmlIsland } from "./define-island.ts"
+import { HAMUR_E4501 } from "./diagnostics/HAMUR_E4501.ts"
 
 export interface IslandOptions {
   /** The island directive: when the island hydrates, `"only"` to mount it in the browser alone, or a directive a module adds; default `"load"`. */

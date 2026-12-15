@@ -1,10 +1,10 @@
 import { isSide, MAX_SIDE } from "../options.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6112 } from "hamur/diagnostics/og-image/HAMUR_E6112"
-import { HAMUR_E6113 } from "hamur/diagnostics/og-image/HAMUR_E6113"
-import { HAMUR_E6114 } from "hamur/diagnostics/og-image/HAMUR_E6114"
-import { HAMUR_E6115 } from "hamur/diagnostics/og-image/HAMUR_E6115"
-import { HAMUR_E6116 } from "hamur/diagnostics/og-image/HAMUR_E6116"
+import { HAMUR_E6112 } from "../diagnostics/HAMUR_E6112.ts"
+import { HAMUR_E6113 } from "../diagnostics/HAMUR_E6113.ts"
+import { HAMUR_E6114 } from "../diagnostics/HAMUR_E6114.ts"
+import { HAMUR_E6115 } from "../diagnostics/HAMUR_E6115.ts"
+import { HAMUR_E6116 } from "../diagnostics/HAMUR_E6116.ts"
 
 export interface CallDefaults {
   template: string

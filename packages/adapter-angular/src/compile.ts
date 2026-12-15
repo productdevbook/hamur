@@ -6,7 +6,13 @@ import type * as AngularLinkerBabel from "@angular/compiler-cli/linker/babel"
 import type ts from "typescript"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { sourcePackages } from "hamur/adapter/build"
-import { DiagnosticError, diagnostic, slashPath } from "hamur/kit"
+import { DiagnosticError, slashPath } from "hamur/kit"
+import { HAMUR_E4604 } from "./diagnostics/HAMUR_E4604.ts"
+import { HAMUR_E4605 } from "./diagnostics/HAMUR_E4605.ts"
+import { HAMUR_E4606 } from "./diagnostics/HAMUR_E4606.ts"
+import { HAMUR_E4607 } from "./diagnostics/HAMUR_E4607.ts"
+import { HAMUR_E4608 } from "./diagnostics/HAMUR_E4608.ts"
+import { HAMUR_E4612 } from "./diagnostics/HAMUR_E4612.ts"
 import { commonRoot } from "./common-root.ts"
 import { readDefinition, selectorOf } from "./definition.ts"
 
@@ -365,14 +371,11 @@ function compilerHost(ng: Angular, options: AngularCli.CompilerOptions, setup: H
     const lang = file ? STYLE_LANG.exec(file)?.[1] : undefined
     if (!file || !lang) return null
     if (!setup.preprocessStyle)
-      throw new DiagnosticError(
-        "HAMUR_E4604",
-        diagnostic("HAMUR_E4604", {
-          file: shown(setup.rootDir, context.containingFile),
-          styleUrl: asWritten(context.containingFile, file),
-          preprocessor: PREPROCESSED[lang]!,
-        }),
-      )
+      throw new DiagnosticError(HAMUR_E4604, {
+        file: shown(setup.rootDir, context.containingFile),
+        styleUrl: asWritten(context.containingFile, file),
+        preprocessor: PREPROCESSED[lang]!,
+      })
     const css = await setup.preprocessStyle({ lang, code: data, file })
     for (const dependency of css.dependencies) setup.onResource?.(dependency, file)
     return { content: css.code }
@@ -485,8 +488,7 @@ async function emitProgram(
         ...(check?.(program.getTsProgram()) ?? []),
       ]
     : []
-  if (problems.length)
-    throw new DiagnosticError("HAMUR_E4605", diagnostic("HAMUR_E4605", { problems: linesOf(problems) }))
+  if (problems.length) throw new DiagnosticError(HAMUR_E4605, { problems: linesOf(problems) })
   // A load file's `#server` pulls `server/` into the program; its emit must not replace the server files in the client build.
   const server = `${real(join(rootDir, "server"))}${sep}`
   emitOnly(program, (file, text) => emits(file, text) && !file.startsWith(server))
@@ -497,13 +499,10 @@ function readConfig(typescript: typeof ts, file: string): Record<string, unknown
   if (!existsSync(file)) return undefined
   const read = typescript.readConfigFile(slashPath(file), typescript.sys.readFile)
   if (read.error)
-    throw new DiagnosticError(
-      "HAMUR_E4606",
-      diagnostic("HAMUR_E4606", {
-        file,
-        text: typescript.flattenDiagnosticMessageText(read.error.messageText, "\n"),
-      }),
-    )
+    throw new DiagnosticError(HAMUR_E4606, {
+      file,
+      text: typescript.flattenDiagnosticMessageText(read.error.messageText, "\n"),
+    })
   return read.config as Record<string, unknown>
 }
 
@@ -789,8 +788,7 @@ export class AngularDevProgram {
     if (this.failure) throw this.failure
     if (!this.texts.has(path)) return undefined
     const problems = await this.problemsOf(path)
-    if (problems.length)
-      throw new DiagnosticError("HAMUR_E4605", diagnostic("HAMUR_E4605", { problems: linesOf(problems) }))
+    if (problems.length) throw new DiagnosticError(HAMUR_E4605, { problems: linesOf(problems) })
     return this.files.get(path)
   }
 
@@ -1058,14 +1056,10 @@ const COMPONENT = "@Component"
  */
 async function wrapperSource(ctx: AdapterBuildContext, spec: WrapperSpec): Promise<string> {
   const file = spec.file ?? componentFile(ctx.rootDir, spec.kind, spec.name)
-  if (!file) throw new DiagnosticError("HAMUR_E4607", diagnostic("HAMUR_E4607", { name: spec.name, kind: spec.kind }))
+  if (!file) throw new DiagnosticError(HAMUR_E4607, { name: spec.name, kind: spec.kind })
   const emitted = ctx.dev ? await angularDevProgram(ctx).load(real(file)) : (await angularProgram(ctx)).get(real(file))
   const definition = emitted && readDefinition(emitted.code)
-  if (!definition)
-    throw new DiagnosticError(
-      "HAMUR_E4608",
-      diagnostic("HAMUR_E4608", { file: shown(ctx.rootDir, file), kind: spec.kind }),
-    )
+  if (!definition) throw new DiagnosticError(HAMUR_E4608, { file: shown(ctx.rootDir, file), kind: spec.kind })
   const q = JSON.stringify
   const fields = definition.inputs.map((_, index) => `i${index}`)
   const call =
@@ -1175,14 +1169,11 @@ function uncompiledDecorators(ctx: AdapterBuildContext, file: string, source: st
   if (file.startsWith(`${real(join(ctx.rootDir, "server"))}${sep}`)) return
   const owner = packageOf(file)
   const root = real(ctx.rootDir)
-  throw new DiagnosticError(
-    "HAMUR_E4612",
-    diagnostic("HAMUR_E4612", {
-      package: owner?.name ?? "A package",
-      file: shown(root, file),
-      manifest: owner ? shown(root, join(owner.dir, "package.json")) : "its package.json",
-    }),
-  )
+  throw new DiagnosticError(HAMUR_E4612, {
+    package: owner?.name ?? "A package",
+    file: shown(root, file),
+    manifest: owner ? shown(root, join(owner.dir, "package.json")) : "its package.json",
+  })
 }
 
 /** The package may be reached through a symlink, so the client runtime is matched by its path's tail and the import is relative to it. */

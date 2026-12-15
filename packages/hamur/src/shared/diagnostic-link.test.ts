@@ -28,13 +28,13 @@ test("a diagnostic reads <code> <text>; see <url>, the url the code's page", () 
 })
 
 test("the table's diagnostic fills a row's message from its values, and writes the line from a text", () => {
-  expect(tableDiagnostic("HAMUR_E5001", { show: "3" })).toBe("alpine.entrypoint must be a string (got 3)")
-  expect(tableDiagnostic("HAMUR_E5002", { show: '"./a.ts"' })).toBe('alpine.entrypoint "./a.ts" does not exist')
+  expect(tableDiagnostic("HAMUR_E0006", { index: 1 })).toBe("extends[1]: auth must be a string")
+  expect(tableDiagnostic("HAMUR_E0003", { entry: "./a", from: "/app" })).toBe('Cannot find the layer "./a" from /app')
   expect(tableDiagnostic("HAMUR_W1183", "x needs y")).toBe(diagnostic("HAMUR_W1183", "x needs y"))
 })
 
 test("the table's diagnostic names a value its row's message needs and was not given", () => {
-  expect(() => tableDiagnostic("HAMUR_E5001", {} as never)).toThrow('diagnostic HAMUR_E5001 needs "show"')
+  expect(() => tableDiagnostic("HAMUR_E0006", {} as never)).toThrow('diagnostic HAMUR_E0006 needs "index"')
   expect(() => fill("HAMUR_E0016", undefined, {})).toThrow("diagnostic HAMUR_E0016 has no message")
 })
 

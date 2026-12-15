@@ -112,3 +112,7 @@ Errors:
 - `@hamur/test-utils: mockComponent "app/components/base/Button.vue" replacement "test/mocks/Missing.vue" does not resolve from <rootDir>`
 - `@hamur/test-utils: mountSuspended cannot send the factory of mockComponent("app/components/base/Button.vue") to the browser; pass a module path: mockComponent("app/components/base/Button.vue", "test/mocks/Button.vue")`
 - `@hamur/test-utils: mockComponent needs bun test`
+
+## `@hamur/test-utils/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

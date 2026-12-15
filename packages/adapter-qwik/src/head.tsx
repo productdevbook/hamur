@@ -2,11 +2,11 @@ import { component$, useId, useServerData, useTask$ } from "@qwik.dev/core"
 import { isServer } from "@qwik.dev/core/build"
 import { DiagnosticError, sanitizeHead, seoMetaToHead } from "hamur/adapter"
 import type { HeadInput, HeadSafeInput, SeoMetaInput } from "hamur/app"
-import { HAMUR_E4709 } from "hamur/diagnostics/adapter-qwik/HAMUR_E4709"
 import { clientContext, startedClientContext } from "./client-context.ts"
 import { entriesOf, recordServed } from "./head-entries.ts"
 import type { Context } from "./routing.tsx"
 import { useStarted } from "./started.tsx"
+import { HAMUR_E4709 } from "./diagnostics/HAMUR_E4709.ts"
 
 /** The input of `useHead`: the contract's, with a `titleTemplate` that is a string, which the page can carry to the browser. */
 type QwikHeadInput = Omit<HeadInput, "titleTemplate"> & { titleTemplate?: string }

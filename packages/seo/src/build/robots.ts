@@ -2,6 +2,7 @@ import { addRouteRules, addTemplate, diagnostic, useLogger, type HamurContext } 
 import { yieldToApp } from "./own.ts"
 import { robotsBody } from "../robots/body.ts"
 import { resolveRobots } from "../robots/options.ts"
+import { HAMUR_W6409 } from "../diagnostics/HAMUR_W6409.ts"
 
 const PATH = "/robots.txt"
 
@@ -30,7 +31,7 @@ export function setupRobots(input: unknown, hamur: HamurContext, sitemap: boolea
   }
   const log = useLogger("seo")
   const { baseURL } = hamur.options.app
-  if (baseURL !== "/") log.warn(diagnostic("HAMUR_W6409", diagnostic("HAMUR_W6409", { baseURL })))
+  if (baseURL !== "/") log.warn(diagnostic(HAMUR_W6409, { baseURL }))
 
   addTemplate({
     filename: "seo/robots",

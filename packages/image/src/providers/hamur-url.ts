@@ -1,11 +1,11 @@
 import { IMAGE_ROUTE, localPath, REMOTE } from "../runtime/source.ts"
 import type { ImageFormat, ImageProvider, ImageSources } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6010 } from "hamur/diagnostics/image/HAMUR_E6010"
-import { HAMUR_E6011 } from "hamur/diagnostics/image/HAMUR_E6011"
-import { HAMUR_E6012 } from "hamur/diagnostics/image/HAMUR_E6012"
-import { HAMUR_E6013 } from "hamur/diagnostics/image/HAMUR_E6013"
-import { HAMUR_E6014 } from "hamur/diagnostics/image/HAMUR_E6014"
+import { HAMUR_E6010 } from "../diagnostics/HAMUR_E6010.ts"
+import { HAMUR_E6011 } from "../diagnostics/HAMUR_E6011.ts"
+import { HAMUR_E6012 } from "../diagnostics/HAMUR_E6012.ts"
+import { HAMUR_E6013 } from "../diagnostics/HAMUR_E6013.ts"
+import { HAMUR_E6014 } from "../diagnostics/HAMUR_E6014.ts"
 
 const SOURCE_FORMATS = new Map<string, ImageFormat>([
   ["jpg", "jpeg"],

@@ -49,7 +49,9 @@ describe("bundleSizeError", () => {
   const payload = { mdi: { icons: { big: { body: "x".repeat(300 * 1024) } } } }
 
   test("over the limit fails with the size in KB rounded up and the limit", () => {
-    expect(bundleSizeError(payload, 256)).toBe("icon client bundle is 301 KB, over icon.clientBundle.sizeLimitKb 256")
+    expect(bundleSizeError(payload, 256)?.text).toBe(
+      "The icon client bundle is 301 KB, over icon.clientBundle.sizeLimitKb 256",
+    )
   })
 
   test("within the limit is no error", () => {

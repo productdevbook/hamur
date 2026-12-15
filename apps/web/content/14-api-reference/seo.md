@@ -552,3 +552,7 @@ const items = useBreadcrumbItems({ hideRoot: false, overrides: [undefined, { lab
 - `to` is the prefix as an app path, localized by `@hamur/i18n` (`/fr/docs/…`), and `undefined` when no page route matches it, so a crumb never links to a 404. Only the last item has `current: true`.
 - The `BreadcrumbList` has `@id` `<page url>#breadcrumblist`, one `ListItem` per item (`position` from 1, `name` the label, `item` the absolute URL of `to`, left out when `to` is `undefined`), and the `WebPage` gains `breadcrumb` pointing at it.
 - The list follows each navigation: react and preact compute it on each render, vue and solid as a reactive value, html on each page render; svelte returns the array of the call and its node follows the route.
+
+## `@hamur/seo/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

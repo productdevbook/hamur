@@ -128,7 +128,9 @@ describe("errors and warnings", () => {
   test("a syntax error names file, key, reason and column", () => {
     expect(() =>
       compileCatalog({ "cart.items": "You have {count, plural, one {x}}" }, "fr", { file: "locales/fr.json" }),
-    ).toThrow('locales/fr.json "cart.items": HAMUR_E5807 plural needs an "other" case (column 10)')
+    ).toThrow(
+      'locales/fr.json "cart.items": HAMUR_E5807 Syntax error in the message: plural needs an "other" case (column 10)',
+    )
   })
 
   test("a category the language never selects is a warning", () => {
@@ -183,7 +185,9 @@ describe("number skeletons", () => {
     expect(compileCatalog({ k: "{n, number, ::percent}" }, "en").args.k).toEqual({ n: "number" })
     expect(() =>
       compileCatalog({ price: "Price {p, number, ::scientific}" }, "fr", { file: "locales/fr.json" }),
-    ).toThrow('locales/fr.json "price": HAMUR_E5807 number skeleton stem "scientific" is not supported (column 21)')
+    ).toThrow(
+      'locales/fr.json "price": HAMUR_E5807 Syntax error in the message: number skeleton stem "scientific" is not supported (column 21)',
+    )
   })
 })
 
@@ -235,7 +239,7 @@ describe("tags", () => {
 
   test("an unclosed tag is a build error naming file, key and column", () => {
     expect(() => compileCatalog({ "home.bold": "Hi <b>{name}" }, "fr", { file: "locales/fr.json" })).toThrow(
-      'locales/fr.json "home.bold": HAMUR_E5807 tag <b> is not closed (column 4)',
+      'locales/fr.json "home.bold": HAMUR_E5807 Syntax error in the message: tag <b> is not closed (column 4)',
     )
   })
 })

@@ -1,9 +1,13 @@
-import { DiagnosticError, diagnostic, addAppPlugin, addTemplate, createResolver, type HamurContext } from "hamur/kit"
+import { DiagnosticError, addAppPlugin, addTemplate, createResolver, type HamurContext } from "hamur/kit"
 import { buildSearchIndex, type SearchIndex } from "../runtime/search.ts"
 import { resolveSectionOptions, sectionsOf, type SearchSection } from "../runtime/sections.ts"
 import type { ContentConfig, ContentEntry, ContentOptions, PageEntry } from "../types.ts"
 import { chunkFile, publicIn } from "./access.ts"
 import { DEV_ROUTE } from "./dev-route.ts"
+import { HAMUR_E5323 } from "../diagnostics/HAMUR_E5323.ts"
+import { HAMUR_E5324 } from "../diagnostics/HAMUR_E5324.ts"
+import { HAMUR_E5325 } from "../diagnostics/HAMUR_E5325.ts"
+import { HAMUR_E5326 } from "../diagnostics/HAMUR_E5326.ts"
 
 /** Code blocks are not indexed: they are a large share of a docs site and mostly noise as search text. */
 const INDEXED = resolveSectionOptions({ ignoredTags: ["pre"] })
@@ -13,13 +17,13 @@ export function resolveSearch(value: ContentOptions["search"] | undefined, confi
   if (value === undefined || value === false) return []
   const { collections } = (value ?? {}) as { collections?: unknown }
   if (!Array.isArray(collections) || !collections.every((name) => typeof name === "string"))
-    throw new DiagnosticError("HAMUR_E5323", diagnostic("HAMUR_E5323", {}))
+    throw new DiagnosticError(HAMUR_E5323, {})
   collections.forEach((name: string, index) => {
     const at = `content.search.collections[${index}] ${JSON.stringify(name)}`
     const collection = Object.hasOwn(config.collections, name) ? config.collections[name] : undefined
-    if (!collection) throw new DiagnosticError("HAMUR_E5324", diagnostic("HAMUR_E5324", { at }))
-    if (collection.expose === false) throw new DiagnosticError("HAMUR_E5325", diagnostic("HAMUR_E5325", { at }))
-    if (collection.type !== "page") throw new DiagnosticError("HAMUR_E5326", diagnostic("HAMUR_E5326", { at }))
+    if (!collection) throw new DiagnosticError(HAMUR_E5324, { at })
+    if (collection.expose === false) throw new DiagnosticError(HAMUR_E5325, { at })
+    if (collection.type !== "page") throw new DiagnosticError(HAMUR_E5326, { at })
   })
   return [...new Set(collections as string[])]
 }

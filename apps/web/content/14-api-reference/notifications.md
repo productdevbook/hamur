@@ -235,3 +235,7 @@ expect(await sentNotifications({ name: "invoice-paid" })).toHaveLength(2)
 ```
 
 It returns the deliveries of the test app, oldest first. In an app built by `setup` or the test preload, `notify` runs its deliveries in the call and records each one; no webhook is sent, nothing is broadcast, mail goes to the [outbox](/api-reference/mail), and the database channel writes its row.
+
+## `@hamur/notifications/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

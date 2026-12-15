@@ -1,6 +1,6 @@
 import type { ImageFormat } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6015 } from "hamur/diagnostics/image/HAMUR_E6015"
+import { HAMUR_E6015 } from "../diagnostics/HAMUR_E6015.ts"
 
 /** The string option `key` of `image.providers.<provider>.options` without a trailing slash; `fallback` stands in when it is unset. */
 export function option(provider: string, options: Record<string, unknown>, key: string, fallback?: string): string {

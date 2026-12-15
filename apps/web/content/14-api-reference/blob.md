@@ -264,3 +264,7 @@ const object = await completed
 - `partSize` is 5 MiB to 5 GiB, S3's limits (default 10 MiB; the last part may be smaller); `concurrency` is the parts in flight (default 1). Otherwise it throws `RangeError: useMultipartUpload partSize must be a whole number of bytes from 5 MiB to 5 GiB (got 1048576)` or `RangeError: useMultipartUpload concurrency must be a whole number from 1 (got 0)`. A file over 10000 parts rejects `completed` before any request: `RangeError: A file of 52434042880 bytes needs more than 10000 parts of 5242880 bytes; raise partSize`.
 - `pathname` is the name sent at `create`, default `file.name`. `onProgress(sent, total)` is called after each part is stored, `sent` the bytes of the stored parts: `fetch` reports no progress inside a request.
 - A part that failed on the network or with a 5xx is sent once more (a 4xx is not); then the upload is aborted and `completed` rejects with the handler's message (`File size 2.0MB is over 1MB`) and its `status`. `abort()` before `complete` is sent stops the parts in flight, calls the `abort` step and resolves when it answered; `completed` then rejects with an `AbortError`. Once `complete` is sent, `abort()` no longer stops the upload: it resolves when `completed` settles, and `completed` resolves with the object. `abort()` never rejects.
+
+## `@hamur/blob/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

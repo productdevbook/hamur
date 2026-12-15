@@ -1,8 +1,13 @@
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { DiagnosticError, addTemplate, diagnostic, createResolver, type HamurContext } from "hamur/kit"
+import { DiagnosticError, addTemplate, createResolver, type HamurContext } from "hamur/kit"
 import { DEFAULT_FS, DEFAULT_R2, DRIVERS, type ResolvedBlobOptions } from "../options.ts"
 import type { ResolvedBlobDriver } from "../types.ts"
+import { HAMUR_E5202 } from "../diagnostics/HAMUR_E5202.ts"
+import { HAMUR_E5203 } from "../diagnostics/HAMUR_E5203.ts"
+import { HAMUR_E5204 } from "../diagnostics/HAMUR_E5204.ts"
+import { HAMUR_E5205 } from "../diagnostics/HAMUR_E5205.ts"
+import { HAMUR_E5206 } from "../diagnostics/HAMUR_E5206.ts"
 
 const SERVER = "@hamur/blob/server"
 const WRANGLER_FILES = ["wrangler.json", "wrangler.jsonc"]
@@ -66,8 +71,7 @@ async function writeR2Bucket(hamur: HamurContext, binding: string): Promise<void
   const wrangler = JSON.parse(await readFile(file, "utf8")) as { r2_buckets?: Array<Record<string, unknown>> }
   if (!id || wrangler.r2_buckets?.some((bucket) => bucket.binding === binding)) return
   const taken = bindingKey(wrangler as Record<string, unknown>, binding)
-  if (taken)
-    throw new DiagnosticError("HAMUR_E5202", diagnostic("HAMUR_E5202", { binding: JSON.stringify(binding), taken }))
+  if (taken) throw new DiagnosticError(HAMUR_E5202, { binding: JSON.stringify(binding), taken })
   ;(wrangler.r2_buckets ??= []).push({ binding, bucket_name: id })
   await writeFile(file, `${JSON.stringify(wrangler, null, 2)}\n`)
 }
@@ -96,23 +100,20 @@ export function setupBlob(options: ResolvedBlobOptions, hamur: HamurContext): vo
   })
 
   hamur.hooks.hook("build:before", async () => {
-    if (!main) throw new DiagnosticError("HAMUR_E5203", diagnostic("HAMUR_E5203", { preset }))
+    if (!main) throw new DiagnosticError(HAMUR_E5203, { preset })
     if (dev) {
-      if (main.driver === "cloudflare-r2") throw new DiagnosticError("HAMUR_E5204", diagnostic("HAMUR_E5204", {}))
+      if (main.driver === "cloudflare-r2") throw new DiagnosticError(HAMUR_E5204, {})
       return
     }
     const { presets } = DRIVERS[main.driver]
     if (!presets.includes(preset))
-      throw new DiagnosticError(
-        "HAMUR_E5205",
-        diagnostic("HAMUR_E5205", { driver: main.driver, preset, presets: presets.join(", ") }),
-      )
+      throw new DiagnosticError(HAMUR_E5205, { driver: main.driver, preset, presets: presets.join(", ") })
     if (
       main.driver === "cloudflare-r2" &&
       !(await declaredR2Bindings(hamur.options.rootDir, hamur.options.cloudflare.env)).includes(main.binding) &&
       !cloudflareId(hamur, main.binding)
     ) {
-      throw new DiagnosticError("HAMUR_E5206", diagnostic("HAMUR_E5206", { binding: main.binding }))
+      throw new DiagnosticError(HAMUR_E5206, { binding: main.binding })
     }
   })
 

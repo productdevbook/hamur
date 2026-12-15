@@ -1,7 +1,7 @@
 import type { AppContext } from "hamur/app"
 import type { PwaStore } from "../client/store.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6206 } from "hamur/diagnostics/pwa/HAMUR_E6206"
+import { HAMUR_E6206 } from "../diagnostics/HAMUR_E6206.ts"
 
 export const NO_MODULE = HAMUR_E6206.message
 

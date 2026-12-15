@@ -4,9 +4,9 @@ import type { HamurEvent } from "hamur/server"
 import { searchIndex, type SearchHit } from "../runtime/search.ts"
 import type { SearchOptions } from "../runtime/search-store.ts"
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E5376 } from "hamur/diagnostics/content/HAMUR_E5376"
-import { HAMUR_E5384 } from "hamur/diagnostics/content/HAMUR_E5384"
-import { HAMUR_E5385 } from "hamur/diagnostics/content/HAMUR_E5385"
+import { HAMUR_E5376 } from "../diagnostics/HAMUR_E5376.ts"
+import { HAMUR_E5384 } from "../diagnostics/HAMUR_E5384.ts"
+import { HAMUR_E5385 } from "../diagnostics/HAMUR_E5385.ts"
 
 /** Ranks `query` with the collection's search index, the file the browser loads, so a handler and `useSearchCollection` give one answer. */
 export async function searchCollection(

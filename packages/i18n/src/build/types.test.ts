@@ -57,7 +57,11 @@ test("the fixture's en catalog declares each key with its argument types and the
 test("a key the default has and fr lacks is one warning listing it", async () => {
   const { warnings } = await generate({ en, fr: '{ "home": { "title": "T" } }' })
   expect(warnings).toEqual([
-    "[hamur] " + diagnostic("HAMUR_W5830", "i18n: locales/fr.json lacks 1 key of the default locale: cart.items"),
+    "[hamur] " +
+      diagnostic(
+        { code: "HAMUR_W5830", message: "i18n: locales/fr.json lacks 1 key of the default locale: cart.items" },
+        {},
+      ),
   ])
 })
 
@@ -67,7 +71,11 @@ test("a key only fr has is a warning", async () => {
     fr: '{ "cart": { "items": "{count, plural, other {#}}" }, "home": { "title": "T" }, "extra": "x" }',
   })
   expect(warnings).toEqual([
-    "[hamur] " + diagnostic("HAMUR_W5830", "i18n: locales/fr.json has 1 key the default locale lacks: extra"),
+    "[hamur] " +
+      diagnostic(
+        { code: "HAMUR_W5830", message: "i18n: locales/fr.json has 1 key the default locale lacks: extra" },
+        {},
+      ),
   ])
 })
 

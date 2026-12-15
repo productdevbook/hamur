@@ -161,7 +161,6 @@ import {
   signalOf,
   valueOf,
 } from "hamur/adapter"
-import { HAMUR_E4501 } from "hamur/diagnostics/adapter-html/HAMUR_E4501"
 import {
   RERUN_STATE_KEY,
   CLIENT_MARKERS,
@@ -204,6 +203,7 @@ import type { SetSearch } from "hamur/adapter"
 import { createAppUpdate } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
 import type { MatchedRoute, RouteDataName, RouteDataOf, RouteError, RouteFor, RouteName } from "hamur/adapter"
+import { HAMUR_E4501 } from "./diagnostics/HAMUR_E4501.ts"
 export type { HtmlChildren, HtmlProps }
 
 interface LinkBaseProps extends Record<string, unknown>, HamurLinkProps {

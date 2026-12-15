@@ -1,12 +1,12 @@
 import { DiagnosticError, renderInPasses, serverComponentProps, setAdapterInstance } from "hamur/adapter"
 import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/adapter"
-import { HAMUR_E4502 } from "hamur/diagnostics/adapter-html/HAMUR_E4502"
-import { HAMUR_E4503 } from "hamur/diagnostics/adapter-html/HAMUR_E4503"
 import { renderTree, type DeferredPart } from "../context.ts"
 import { inIslandRoot } from "../island.ts"
 import { collectingIslands, islandsSettled, renderSettled } from "../island-html.ts"
 import { lazyModules } from "../lazy-hydration.ts"
 import { isPage, serverComponentHTML, serverComponentId } from "../server-component.ts"
+import { HAMUR_E4502 } from "../diagnostics/HAMUR_E4502.ts"
+import { HAMUR_E4503 } from "../diagnostics/HAMUR_E4503.ts"
 
 export async function render(ctx: RenderContext): Promise<RenderResult> {
   await setAdapterInstance(ctx.app, null)

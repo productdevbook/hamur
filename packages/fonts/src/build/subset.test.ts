@@ -37,7 +37,7 @@ async function subsetter() {
     subsetter: createSubsetter(
       dir,
       async (url) => FILES[url],
-      (message) => void reports.push(message),
+      (problem) => void reports.push(problem.error.text),
     ),
   }
 }
@@ -83,12 +83,12 @@ test("a CFF font is kept whole and logs its line once", async () => {
   const { reports, subsetter: cut } = await subsetter()
   const faces = [{ src: [{ url: "/fonts/Foo.otf" }] }, { src: [{ url: "/fonts/Foo-Bold.otf" }], weight: "700" }]
   expect(await cut.subset("Foo", faces, "Hello")).toEqual(faces)
-  expect(reports).toEqual(["[fonts] Foo is CFF; glyphs applies to TrueType outlines only"])
+  expect(reports).toEqual(["Font Foo is CFF; glyphs applies to TrueType outlines only"])
 })
 
 test("a variable font with gvar is kept whole and logs its line", async () => {
   const { reports, subsetter: cut } = await subsetter()
   const faces = [{ src: [{ url: "/fonts/Bar.ttf" }], weight: "100 900" }]
   expect(await cut.subset("Bar", faces, "Hello")).toEqual(faces)
-  expect(reports).toEqual(["[fonts] Bar is a variable font with gvar; glyphs does not subset it"])
+  expect(reports).toEqual(["Font Bar is a variable font with gvar; glyphs does not subset it"])
 })
