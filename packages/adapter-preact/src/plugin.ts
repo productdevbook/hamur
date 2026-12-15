@@ -1,13 +1,16 @@
 import { realpathSync } from "node:fs"
-import { join, relative } from "node:path"
+import { join, posix, relative, win32 } from "node:path"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { dropDevOnly } from "hamur/adapter/build"
+import { slashPath } from "hamur/kit"
 import { locateJsx } from "./jsx-locator.ts"
 
 const HMR_RUNTIME = join(import.meta.dir, "runtime/hmr.ts")
 const CLIENT_RUNTIME = join(import.meta.dir, "runtime/client.ts")
 const HYDRATION_DEV = join(import.meta.dir, "runtime/hydration-dev.ts")
 const ROUTE_MODULE = /(^|\/)((pages|layouts)\/|app\.[jt]sx$)/
+const WINDOWS = /^[A-Za-z]:[\\/]/
+const NODE_MODULES = /[\\/]node_modules[\\/]/
 const SIGNATURE_CALL = /\b(use[A-Z]\w*)\s*(?:<[^>]*>)?\s*\(/g
 const SIGNATURE_ARGUMENTS = new Set(["useState", "useReducer"])
 const ARROW = String.raw`(?:async\s*)?(?:\((?:[^()]|\([^()]*\))*\)|[A-Za-z_$][\w$]*)\s*(?::[^=]+)?=>`
@@ -147,19 +150,20 @@ export function refreshTransform(source: string, { id, route, runtime = HMR_RUNT
 
 /** The module's path relative to `rootDir` when it is an app source (not under `node_modules` or the build dir). */
 export function appModuleId(rootDir: string, buildDir: string): (path: string) => string | undefined {
+  const at = WINDOWS.test(rootDir) ? win32 : posix
   let real = rootDir
   try {
     real = realpathSync(rootDir)
   } catch {}
   const roots = [...new Set([rootDir, real])]
-  const build = relative(rootDir, buildDir)
+  const build = slashPath(at.relative(rootDir, buildDir))
   const inBuild = (id: string) =>
     build !== "" && !build.startsWith("..") && (id === build || id.startsWith(`${build}/`))
   return (path) => {
-    if (path.includes("/node_modules/")) return undefined
+    if (NODE_MODULES.test(path)) return undefined
     for (const root of roots) {
-      const id = relative(root, path)
-      if (!id.startsWith("..") && !id.startsWith("/")) return inBuild(id) ? undefined : id
+      const id = slashPath(at.relative(root, path))
+      if (!id.startsWith("..") && !at.isAbsolute(id)) return inBuild(id) ? undefined : id
     }
     return undefined
   }
@@ -172,10 +176,10 @@ export function preactPlugin(ctx: AdapterBuildContext): AdapterTransform {
     name: `hamur-preact-${ctx.target}`,
     filter: { id: /\.[jt]sx$/ },
     transform(code, { id: path }) {
-      if (path.includes("/node_modules/")) return undefined
+      if (NODE_MODULES.test(path)) return undefined
       let source = code
       const id = appModule(path)
-      const layerRoute = id === undefined ? relative(ctx.rootDir, path) : undefined
+      const layerRoute = id === undefined ? slashPath(relative(ctx.rootDir, path)) : undefined
       if (ctx.hmr && id !== undefined) source = refreshTransform(source, { id, route: ROUTE_MODULE.test(id) }).code
       else if (ctx.hmr && layerRoute !== undefined && ROUTE_MODULE.test(layerRoute))
         source = refreshTransform(source, { id: layerRoute!, route: true }).code
@@ -205,7 +209,7 @@ export function preactProductionPlugin(ctx: AdapterBuildContext): AdapterTransfo
     name: `hamur-preact-production-${ctx.target}`,
     filter: { id: /\.[jt]sx$/ },
     transform(code, { id }) {
-      if (id.includes("/node_modules/")) return undefined
+      if (NODE_MODULES.test(id)) return undefined
       const contents = dropDevOnly(code, "@hamur/adapter-preact", "markup")
       return contents === code ? undefined : contents
     },

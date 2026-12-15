@@ -1,4 +1,5 @@
 import { relative } from "node:path"
+import { slashPath } from "../shared/slash-path.ts"
 import { kitState } from "../kit/context.ts"
 import { countSchemaFiles, scanGraphQL, type GraphQLFiles } from "../scan/graphql.ts"
 import type { DefinitionNode, FieldDefinitionNode, NameNode } from "../server/graphql/ast.ts"
@@ -132,7 +133,7 @@ export async function buildGraphQL(hamur: HamurContext): Promise<GraphQLState | 
   const errors: string[] = []
 
   const read = async (path: string, module?: string): Promise<SchemaSource | undefined> => {
-    const file = relative(options.rootDir, path)
+    const file = slashPath(relative(options.rootDir, path))
     let text: string
     try {
       text = await Bun.file(path).text()
@@ -173,7 +174,7 @@ export async function buildGraphQL(hamur: HamurContext): Promise<GraphQLState | 
   for (const route of hamur.serverRoutes) {
     if (route.path === config.path) {
       errors.push(
-        `${relative(options.rootDir, route.file)}: the server route ${route.method ? `${route.method} ` : ""}${route.path} is the GraphQL endpoint (server.graphql.path); move one of them`,
+        `${slashPath(relative(options.rootDir, route.file))}: the server route ${route.method ? `${route.method} ` : ""}${route.path} is the GraphQL endpoint (server.graphql.path); move one of them`,
       )
     }
   }

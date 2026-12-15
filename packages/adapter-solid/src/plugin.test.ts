@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import {
+  appModuleId,
   compileSolid,
   refreshTransform,
   serverPortal,
@@ -59,9 +60,18 @@ describe("refreshTransform", () => {
   })
 })
 
+test("appModuleId writes a Windows app file with / and names no package, build file or file on another drive", () => {
+  const root = "C:\\Temp\\hamur-app-x"
+  const id = appModuleId(root, `${root}\\.hamur`)
+  expect(id(`${root}\\app\\pages\\blog\\[slug].tsx`)).toBe("app/pages/blog/[slug].tsx")
+  expect(id(`${root}\\node_modules\\solid\\index.tsx`)).toBeUndefined()
+  expect(id(`${root}\\.hamur\\dev\\virtual\\x.tsx`)).toBeUndefined()
+  expect(id("D:\\a\\hamur\\packages\\adapter-solid\\src\\index.ts")).toBeUndefined()
+})
+
 describe("shimImports", () => {
   test("points solid-js at the dev shim and leaves @solidjs/web and solid-js/internal alone", () => {
-    const runtime = join(import.meta.dir, "runtime")
+    const runtime = join(import.meta.dir, "runtime").replaceAll("\\", "/")
     const source = `import { createSignal, onSettled } from "solid-js";\nimport type { Accessor } from 'solid-js';\nimport {\n  createStore,\n} from "solid-js";\nimport { render } from "@solidjs/web";\nimport { sharedConfig } from "solid-js/internal";\nexport * from "solid-js";\n`
     expect(shimImports(source)).toBe(
       `import { createSignal, onSettled } from "${runtime}/hmr-solid.ts";\nimport type { Accessor } from '${runtime}/hmr-solid.ts';\nimport {\n  createStore,\n} from "${runtime}/hmr-solid.ts";\nimport { render } from "@solidjs/web";\nimport { sharedConfig } from "solid-js/internal";\nexport * from "${runtime}/hmr-solid.ts";\n`,
@@ -141,7 +151,7 @@ describe("solidDevBuild", () => {
   test("each Solid specifier has its development file; solid-js/internal has one build", () => {
     const files = solidDevFiles(rootDir)
     expect(Object.keys(files)).toEqual(["solid-js", "solid-js/internal", "@solidjs/web", "@solidjs/signals"])
-    expect(files["solid-js"]).toMatch(/\/solid\.dev\.js$/)
+    expect(files["solid-js"]).toMatch(/[\\/]solid\.dev\.js$/)
     expect(files["solid-js/internal"]).toMatch(/\/internal\.js$/)
     expect(files["@solidjs/web"]).toMatch(/\/web\.dev\.js$/)
     expect(files["@solidjs/signals"]).toMatch(/\/dev\.js$/)
@@ -201,7 +211,7 @@ describe("compileSolid", () => {
       () => undefined,
       (thrown: unknown) => thrown,
     )) as Error | undefined
-    expect(error?.message).toContain("/app/pages/p.tsx")
+    expect(error?.message).toContain(resolve("/app/pages/p.tsx"))
     expect(error?.message).toContain("onClick")
     expect(error?.message).toContain("> 2 |")
   })

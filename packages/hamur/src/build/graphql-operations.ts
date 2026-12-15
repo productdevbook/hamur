@@ -1,4 +1,5 @@
 import { relative } from "node:path"
+import { slashPath } from "../shared/slash-path.ts"
 import type { ResolvedGraphQLConfig } from "../config/graphql.ts"
 import type {
   DocumentNode,
@@ -107,7 +108,7 @@ export async function buildOperations(
   const parsed: ParsedFile[] = []
   let firstLine = 1
   for (const path of files) {
-    const file = relative(rootDir, path)
+    const file = slashPath(relative(rootDir, path))
     const text = await Bun.file(path).text()
     try {
       parsed.push({ file, text, document: parse(text), firstLine })
@@ -197,7 +198,7 @@ export async function buildOperations(
     }
   }
 
-  const order = new Map(files.map((path, index) => [relative(rootDir, path), index]))
+  const order = new Map(files.map((path, index) => [slashPath(relative(rootDir, path)), index]))
   errors.sort((a, b) => order.get(a.file)! - order.get(b.file)! || a.line - b.line || a.column - b.column)
   return {
     operations: errors.length ? [] : operations,

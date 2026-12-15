@@ -237,7 +237,7 @@ test("#hamur/middleware lists the modules' middleware for every route and no app
     await createContext({ rootDir: app.root, overrides: { modules: [module] } })
   ).vfs.source("#hamur/middleware", "client")
   expect(source).toMatch(
-    /^export default \[\n  \{ name: "[^"]*modules\/track\.ts", load: \(\) => import\("[^"]*modules\/track\.ts"\) \},\n\];\n$/,
+    /^export default \[\n  \{ name: "[^"]*modules\/track\.ts", load: \(\) => import\("[^"]*modules[\\/]+track\.ts"\) \},\n\];\n$/,
   )
   const bare = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/middleware", "server")
   expect(bare).toBe("export default [];\n")
@@ -260,7 +260,9 @@ test("#hamur/middleware lists the root _meta.ts of the app's first pages folder 
   )
   const hamur = await createContext({ rootDir: app.root })
   const entry = (file: string) =>
-    new RegExp(`^  \\{ name: "${file}", meta: true, load: \\(\\) => import\\(".*/${file}"\\) \\},$`)
+    new RegExp(
+      `^  \\{ name: "${file}", meta: true, load: \\(\\) => import\\(".*[\\\\/]${file.replaceAll("/", String.raw`[\\/]+`)}"\\) \\},$`,
+    )
   for (const target of ["client", "server"] as const) {
     const lines = (await hamur.vfs.source("#hamur/middleware", target)).split("\n")
     expect(lines).toHaveLength(5)
@@ -354,7 +356,7 @@ test('under app.routeDiscovery "lazy" the client #hamur/routes holds the root an
   expect(client).not.toContain("app/pages/blog/[slug].ts")
   expect(client).not.toContain("app/pages/about.ts")
   const server = await lazy.vfs.source("#hamur/routes", "server")
-  for (const page of Object.keys(pages)) expect(server).toContain(join(app.root, page))
+  for (const page of Object.keys(pages)) expect(server).toContain(JSON.stringify(join(app.root, page)))
   const chunks = await lazy.vfs.source("#hamur/route-chunks", "client")
   for (const page of Object.keys(pages))
     expect(chunks).toContain(`component: () => import(${JSON.stringify(join(app.root, page))})`)
