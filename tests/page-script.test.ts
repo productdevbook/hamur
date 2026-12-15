@@ -36,6 +36,59 @@ describe("a built app without Hamur's scripts", () => {
   })
 })
 
+type Row = { path: string; firstLoad: { gzip: number; files: string[] }; scripts?: string[] }
+
+test("the route report counts the page script of a script-free page, and a build restored from the cache prints the same", async () => {
+  const root = await mkdtemp(join(tmpdir(), "hamur-page-script-report-"))
+  const build = async () => {
+    const child = Bun.spawn([process.execPath, CLI, "build", root, "--preset", "bun"], {
+      env: { ...cliEnv(), NODE_ENV: "production" },
+      cwd: root,
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const [out, err, code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ])
+    expect(code, out + err).toBe(0)
+    const report = (await Bun.file(join(root, ".output/report.json")).json()) as { routes: Row[] }
+    return { out, route: report.routes.find((row) => row.path === "/")! }
+  }
+  try {
+    await cp(join(import.meta.dir, "fixtures/page-script"), root, { recursive: true })
+    await writeFile(
+      join(root, "hamur.config.ts"),
+      'export default { framework: "html", app: { scripts: false }, build: { cache: true } }\n',
+    )
+    await linkPackages(root)
+    const first = await build()
+    expect(first.route.scripts).toEqual(["app/components/toggle.ts"])
+    expect(first.route.firstLoad.files).toEqual([expect.stringMatching(/^public\/_hamur\/toggle-[0-9a-f]{16}\.js$/)])
+    expect(first.route.firstLoad.gzip).toBeGreaterThan(0)
+    expect(first.out).not.toMatch(/∅ \/ +0 B/)
+    const manifest = (await Bun.file(join(root, ".output/server/manifest.json")).json()) as {
+      pageScripts?: Record<string, Array<{ source: string; url?: string }>>
+    }
+    expect(Object.values(manifest.pageScripts ?? {})).toEqual([
+      [
+        {
+          source: "app/components/toggle.ts",
+          url: expect.stringMatching(/^\/_hamur\/toggle-[0-9a-f]{16}\.js$/),
+        },
+      ],
+    ])
+
+    const second = await build()
+    expect(second.out).toContain("Build cache: restored")
+    expect(second.route).toEqual(first.route)
+    expect(second.out.split("Routes:")[1]).toBe(first.out.split("Routes:")[1])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}, 180_000)
+
 test("hamur dev serves the page script with an inline source map and reloads the page when it or a file it imports is saved", async () => {
   const root = await mkdtemp(join(tmpdir(), "hamur-page-script-"))
   let child: Bun.Subprocess<"ignore", "pipe", "pipe"> | undefined

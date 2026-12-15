@@ -8,7 +8,7 @@ import { buildLogger } from "../log/index.ts"
 import { compressPublic } from "../presets/compress.ts"
 import { warnOutputLimit } from "../presets/output-limit.ts"
 import { writePublicAssets } from "../presets/public-assets.ts"
-import { hasRewriter, rewriteHTMLProblems } from "./rewrite-html.ts"
+import { rewriteHTMLProblems } from "./rewrite-html.ts"
 import {
   checkPreset,
   getPreset,
@@ -52,7 +52,7 @@ import { scriptsWarnings } from "./scripts.ts"
 import type { BuildOutputs, HamurContext, Manifest } from "./context.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import { copyServerAssets, serverAssetsWarning } from "./server-assets.ts"
-import { directoryBytes, fileOnlyRecords, holdsDraftMode, servesPageFiles, withFileOnly } from "./file-only.ts"
+import { directoryBytes, fileOnlyRecords, holdsDraftMode, withFileOnly } from "./file-only.ts"
 import { formatSize } from "./report.ts"
 import { writeAnalyze, type RouteInsight } from "./analyze.ts"
 import { writeLicenses } from "./license.ts"
@@ -63,7 +63,8 @@ import { modeNoindexWarning } from "./site-env.ts"
 import { transportFiles } from "./transport.ts"
 import { phasesOf } from "./phases.ts"
 import type { TraceArgs } from "./trace.ts"
-import { createReport, clientSizes, type BuildReport, type ClientSizes } from "./route-report.ts"
+import { routePageScripts } from "./page-script-report.ts"
+import { addPageScriptSizes, createReport, clientSizes, type BuildReport, type ClientSizes } from "./route-report.ts"
 import { vercelDeploymentId } from "./skew-protection.ts"
 import { STATIC_HINT, staticWouldDo } from "./static-hint.ts"
 import { cachedPaths } from "./warm.ts"
@@ -168,21 +169,23 @@ async function compile(
       }),
     )
   }
-  const serverMetafile = metafiles || analyze !== undefined || !hasRewriter(options.preset) || servesPageFiles(hamur)
   let server!: Bun.BuildOutput
   let analyzed: string[] | undefined
   let edgeBuild: Bun.BuildOutput | undefined
   // The server phase ends after the edge bundle when there is one.
   if (edge)
     await trace.step("server", async () => {
-      server = await buildServer(hamur, false, serverMetafile)
+      server = await buildServer(hamur, false, true)
       analyzed = await afterServer(server)
       edgeBuild = await buildServer(hamur, true, metafiles)
     })
   else {
-    server = await trace.step("server", () => buildServer(hamur, false, serverMetafile))
+    server = await trace.step("server", () => buildServer(hamur, false, true))
     analyzed = await afterServer(server)
   }
+  const pageScripts = await trace.step("page-scripts", () => routePageScripts(hamur, server.metafile!))
+  if (Object.keys(pageScripts).length) hamur.manifest.pageScripts = pageScripts
+  await addPageScriptSizes(hamur, sizes)
   await trace.step("route-manifest", () => writeRouteManifest(hamur))
   await trace.step("server-assets", () => copyServerAssets(hamur, serverOutDir(hamur)))
   await trace.step("manifest-json", () =>
