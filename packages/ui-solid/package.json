@@ -1,6 +1,6 @@
 {
   "name": "@hamur/ui-solid",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Headless, accessible, unstyled UI components for Solid.",
   "license": "MIT",
   "keywords": [

@@ -1,6 +1,6 @@
 {
   "name": "@hamur/phone-data",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Telephone numbering data for every region, one module per calling code, generated from Google's libphonenumber metadata: calling codes, prefixes, possible lengths and formats.",
   "keywords": [
     "e164",
