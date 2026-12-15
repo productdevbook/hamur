@@ -57,7 +57,7 @@ async function runIn(library: string): Promise<{ code: number; output: string }>
   roots.push(root)
   await cp(join(FIXTURES, `conformance-${library}`), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   const page = (await readdir(join(root, "app/pages"))).find((name) => name.startsWith("whoami."))!

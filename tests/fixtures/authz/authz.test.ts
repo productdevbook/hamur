@@ -22,7 +22,7 @@ async function copy(name: string): Promise<string> {
   roots.push(root)
   await cp(import.meta.dir, root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.hamur|\.output)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.hamur|\.output)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   return root

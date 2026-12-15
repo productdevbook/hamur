@@ -30,7 +30,7 @@ export async function createPageSuite(library: string): Promise<void> {
     const root = await mkdtemp(join(tmpdir(), `hamur-create-page-${library}-`))
     await cp(join(FIXTURES, `conformance-${library}`), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     setup({ rootDir: root, browser: true })

@@ -25,7 +25,7 @@ beforeAll(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), "hamur-contexts-")))
   await cp(import.meta.dir, root, {
     recursive: true,
-    filter: (path) => !/(^|\/)(node_modules|\.hamur)$|\.test\.ts$/.test(path),
+    filter: (path) => !/(^|[\\/])(node_modules|\.hamur)$|\.test\.ts$/.test(path),
   })
   await linkPackages(root)
   await mkdir(join(root, "node_modules/@types"), { recursive: true })

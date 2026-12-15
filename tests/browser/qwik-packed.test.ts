@@ -11,7 +11,7 @@ async function installPacked(root: string): Promise<void> {
   await unlink(installed)
   await cp(QWIK_ADAPTER, installed, {
     recursive: true,
-    filter: (source) => !/(^|\/)node_modules$|\.test\.tsx?$/.test(source),
+    filter: (source) => !/(^|[\\/])node_modules$|\.test\.tsx?$/.test(source),
   })
   await editFile(root, "hamur.config.ts", (source) =>
     source.replace(

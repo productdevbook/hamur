@@ -38,7 +38,7 @@ for (const [library, extension, source] of LIBRARIES) {
     roots.push(root)
     await cp(join(import.meta.dir, `fixtures/conformance-${library}`), root, {
       recursive: true,
-      filter: (path) => !/(^|\/)(node_modules|\.output|\.hamur)$/.test(path),
+      filter: (path) => !/(^|[\\/])(node_modules|\.output|\.hamur)$/.test(path),
     })
     await mkdir(join(root, "app/pages/nooutlet"), { recursive: true })
     await writeFile(join(root, `app/pages/nooutlet.${extension}`), source)

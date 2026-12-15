@@ -14,7 +14,7 @@ if (enabled) {
   const root = await mkdtemp(join(tmpdir(), "hamur-create-page-webkit-"))
   await cp(join(import.meta.dir, "../fixtures/conformance-react"), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   // Unminified, so a render error's stack in the failure report names the real functions.

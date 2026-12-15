@@ -23,7 +23,7 @@ beforeAll(async () => {
   root = join(dir, "app")
   await cp(import.meta.dir, root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|generated)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|generated)$|\.test\.ts$/.test(source),
   })
   await linkPackages(dir)
 })

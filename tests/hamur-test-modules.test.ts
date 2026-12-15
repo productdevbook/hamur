@@ -20,7 +20,7 @@ for (const library of LIBRARIES) {
   const dir = join(root, library)
   await cp(join(FIXTURES, `conformance-${library}`), dir, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(dir)
   const files: Record<string, string | Uint8Array> = {

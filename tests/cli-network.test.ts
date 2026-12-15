@@ -77,7 +77,7 @@ beforeAll(async () => {
   logFile = join(parent, "net.log")
   await cp(join(import.meta.dir, "fixtures/basic-react"), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   await writeFile(join(parent, "spy.ts"), SPY)

@@ -20,7 +20,7 @@ async function copied(library: string): Promise<string> {
   roots.push(root)
   await cp(join(FIXTURES, `client-components-${library}`), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   return root

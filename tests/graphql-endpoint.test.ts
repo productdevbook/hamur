@@ -46,7 +46,7 @@ async function prepare(config: string, extra: Record<string, string> = {}): Prom
   roots.push(root)
   await cp(FIXTURE, root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await writeFile(join(root, "hamur.config.ts"), config)
   await writeFile(join(root, "server/graphql/extra.graphql"), MUTATION)

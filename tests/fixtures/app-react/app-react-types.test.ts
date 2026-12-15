@@ -24,7 +24,7 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "hamur-app-react-types-"))
   await cp(import.meta.dir, root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|generated)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|generated)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   await Bun.write(

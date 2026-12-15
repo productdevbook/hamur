@@ -12,7 +12,7 @@ const FIXTURE = join(import.meta.dir, "fixtures/conformance-react")
 const root = await mkdtemp(join(tmpdir(), "hamur-mock-event-"))
 await cp(FIXTURE, root, {
   recursive: true,
-  filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+  filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
 })
 await linkPackages(root)
 const { getApiHello } = (await import(

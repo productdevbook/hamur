@@ -195,7 +195,7 @@ async function withoutHmrRuntime(root: string, library: string, patches: Patch[]
   await rm(copy, { force: true })
   await cp(join(ADAPTERS, `adapter-${library}`), copy, {
     recursive: true,
-    filter: (path) => !/(^|\/)node_modules$|\.test\.ts$/.test(path),
+    filter: (path) => !/(^|[\\/])node_modules$|\.test\.ts$/.test(path),
   })
   for (const [file, from, to] of patches) {
     const path = join(copy, file)

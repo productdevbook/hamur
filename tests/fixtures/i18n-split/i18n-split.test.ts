@@ -94,7 +94,7 @@ test("the build logs once per file and locale a dynamic message key", async () =
   try {
     await cp(join(import.meta.dir), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     const hamur = await createContext({ rootDir: root })

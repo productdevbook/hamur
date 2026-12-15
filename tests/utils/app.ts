@@ -274,7 +274,7 @@ export async function buildFixture(name: string, options: FixtureOptions = {}): 
   try {
     await cp(join(FIXTURES, name), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     const overrides: HamurConfig = {
       ...(options.preset ? { preset: options.preset } : {}),
