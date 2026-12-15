@@ -1,8 +1,9 @@
 import { readdir } from "node:fs/promises"
-import { resolve } from "node:path"
+import { isAbsolute, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { buildLogger } from "../log/index.ts"
 import { OVERLAY_HOOK, OVERLAY_ID, diagnosticCodeOf, overlayMarkup, type OverlayInfo } from "../runtime/overlay.ts"
+import { slashPath } from "../shared/slash-path.ts"
 import {
   createSourceMapper,
   hasInlineMap,
@@ -17,8 +18,8 @@ export interface StackFrame {
   column: number
 }
 
-const FRAME = /((?:blob:)?(?:https?|file):\/\/[^\s()]+|\/[^\s():]+):(\d+):(\d+)/g
-const CORE_DIR = fileURLToPath(new URL("..", import.meta.url))
+const FRAME = /((?:blob:)?(?:https?|file):\/\/[^\s()]+|\b[A-Za-z]:[\\/][^\s():]+|\/[^\s():]+):(\d+):(\d+)/g
+const CORE_DIR = slashPath(fileURLToPath(new URL("..", import.meta.url)))
 
 /** `file:line:column` locations of a V8, JavaScriptCore or Firefox stack, top first. */
 export function stackFrames(stack: string): StackFrame[] {
@@ -45,7 +46,8 @@ export function codeFrame(source: string, line: number, column?: number): string
 }
 
 export function appFile(path: string): boolean {
-  return !path.includes("/node_modules/") && !path.startsWith(CORE_DIR)
+  const file = slashPath(path)
+  return !file.includes("/node_modules/") && !file.startsWith(CORE_DIR)
 }
 
 async function frameAt(file: string, line: number, column: number, content?: string): Promise<OverlayInfo | undefined> {
@@ -95,7 +97,7 @@ export async function serverOverlayInfo(error: unknown, chunkDir?: string): Prom
   let found: OverlayInfo | undefined
   for (const frame of stackFrames(stack)) {
     const file = frame.location.startsWith("file:") ? fileURLToPath(frame.location) : frame.location
-    if (!file.startsWith("/") || !appFile(file)) continue
+    if (!isAbsolute(file) || !appFile(file)) continue
     const content = outputs.get(file)
     const position = content
       ? throughInlineMap({ source: file, line: frame.line, column: frame.column, content })
@@ -117,16 +119,21 @@ const STACK_LINES = 30
 /** The thrown value's stack lines after the first, mapped as the overlay maps them, paths relative to `rootDir`; app frames first. */
 export async function mappedStack(error: unknown, chunkDir: string | undefined, rootDir: string): Promise<string[]> {
   const { stack = "" } = await serverOverlayInfo(error, chunkDir)
-  const prefix = `${rootDir.replace(/\/$/, "")}/`
+  const prefix = rootDir.endsWith(sep) ? rootDir : rootDir + sep
   const lines = stack
     .split("\n")
     .slice(1)
     .map((line) => line.trim())
     .filter(Boolean)
-  const ours = (line: string) => !line.includes("/node_modules/") && !line.includes(CORE_DIR)
-  return [...lines.filter(ours), ...lines.filter((line) => !ours(line))]
-    .map((line) => line.replaceAll(prefix, ""))
-    .slice(0, STACK_LINES)
+  const ours = (line: string) => {
+    const text = slashPath(line)
+    return !text.includes("/node_modules/") && !text.includes(CORE_DIR)
+  }
+  const shown = (line: string) => {
+    const [head, ...rest] = line.split(prefix)
+    return [head, ...rest.map(slashPath)].join("")
+  }
+  return [...lines.filter(ours), ...lines.filter((line) => !ours(line))].map(shown).slice(0, STACK_LINES)
 }
 
 export type Loader = (url: string) => Promise<string | undefined>

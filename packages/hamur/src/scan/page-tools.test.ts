@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { scanPageTools } from "./page-tools.ts"
 import type { RouteRecord } from "./types.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -33,7 +34,7 @@ test("a page that exports tools is listed with its literal names, in every adapt
     "app/pages/plain.tsx": `export default () => null;\nexport const meta = { title: "tools" };\n`,
   })
   expect(
-    (await run()).map(({ route, file, names }) => ({ route, file: file.slice(rootDir.length + 1), names })),
+    (await run()).map(({ route, file, names }) => ({ route, file: posix(file.slice(rootDir.length + 1)), names })),
   ).toEqual([
     { route: "app-pages-a-tsx", file: "app/pages/a.tsx", names: ["one"] },
     { route: "app-pages-b-vue", file: "app/pages/b.vue", names: ["one"] },

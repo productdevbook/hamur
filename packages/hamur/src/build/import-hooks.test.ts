@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import type { HamurContext } from "./context.ts"
 import {
   checkImportHook,
@@ -69,7 +69,9 @@ test("triePattern matches exactly the strings it was given", () => {
 
 test("importSpellings writes the exact and the * keys of package.json imports", () => {
   const root = "/r"
-  const files = ["/r/app/components/C1.tsx", "/r/app/components/box/index.ts", "/r/server/index.ts", "/r/shared/t.ts"]
+  const files = ["app/components/C1.tsx", "app/components/box/index.ts", "server/index.ts", "shared/t.ts"].map((file) =>
+    resolve(root, file),
+  )
   const spellings = importSpellings(
     root,
     {
@@ -156,7 +158,7 @@ test("importTargets names a relative import, an index folder, an imports key and
 })
 
 test("the pattern of 4,000 files is smaller than 64 KiB", () => {
-  const files = Array.from({ length: 4000 }, (_, i) => `/r/app/components/d${i % 24}/g${i % 500}/S${i}.tsx`)
+  const files = Array.from({ length: 4000 }, (_, i) => resolve(`/r/app/components/d${i % 24}/g${i % 500}/S${i}.tsx`))
   const hamur = { options: { rootDir: "/nonexistent-root", layers: [] } } as unknown as HamurContext
   const spellings = importSpellings("/r", { "#app/*": "./app/*" }, files)
   expect(spellings.length).toBe(8000)

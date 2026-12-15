@@ -174,7 +174,12 @@ describe("records of their own files and the chunk table", () => {
     imports: imports.map(([path, kind]) => ({ path, kind })),
     ...(entryPoint ? { entryPoint } : {}),
   })
-  const page = (name: string): RouteRecord => ({ name, path: `/${name}`, file: `/app/pages/${name}.ts`, children: [] })
+  const page = (name: string): RouteRecord => ({
+    name,
+    path: `/${name}`,
+    file: resolve(`/app/pages/${name}.ts`),
+    children: [],
+  })
 
   test("on a diamond each record lists its own file, and chunks lists the four edges once", () => {
     const outputs: Outputs = {
@@ -192,12 +197,12 @@ describe("records of their own files and the chunk table", () => {
           ["./c.js", "import-statement"],
           ["./entry.js", "import-statement"],
         ],
-        "/app/pages/a.ts",
+        resolve("/app/pages/a.ts"),
       ),
       "./b.js": output([["./d.js", "import-statement"]]),
       "./c.js": output([["./d.js", "import-statement"]]),
       "./d.js": output([]),
-      "./lazy.js": output([["./d.js", "import-statement"]], "/app/utils/lazy.ts"),
+      "./lazy.js": output([["./d.js", "import-statement"]], resolve("/app/utils/lazy.ts")),
     }
     const manifest = createManifest({
       metafile: { inputs: {}, outputs },
@@ -232,8 +237,8 @@ describe("records of their own files and the chunk table", () => {
       "./app.js": output([], APP_MODULES_INPUT),
       "./shared.js": output([["./base.js", "import-statement"]]),
       "./base.js": output([]),
-      "./lazy.js": output([["./shared.js", "import-statement"]], "/app/utils/lazy.ts"),
-      "./a.js": output([["./base.js", "import-statement"]], "/app/pages/a.ts"),
+      "./lazy.js": output([["./shared.js", "import-statement"]], resolve("/app/utils/lazy.ts")),
+      "./a.js": output([["./base.js", "import-statement"]], resolve("/app/pages/a.ts")),
     }
     const manifest = createManifest({
       metafile: { inputs: {}, outputs },
@@ -253,7 +258,7 @@ describe("records of their own files and the chunk table", () => {
     const outputs: Outputs = {
       "./entry.js": output([["./app.js", "import-statement"]], CLIENT_ENTRY_INPUT),
       "./app.js": output([["./shared.js", "import-statement"]], APP_MODULES_INPUT),
-      "./a.js": output([["./shared.js", "import-statement"]], "/app/pages/a.ts"),
+      "./a.js": output([["./shared.js", "import-statement"]], resolve("/app/pages/a.ts")),
       "./shared.js": output([]),
     }
     const manifest = createManifest({
@@ -284,24 +289,24 @@ describe("records of their own files and the chunk table", () => {
     const outputs: Outputs = {
       "./entry.js": output([["./app.js", "import-statement"]], CLIENT_ENTRY_INPUT),
       "./app.js": output([], APP_MODULES_INPUT),
-      "./lazy.js": output([["./chart.js", "dynamic-import"]], "/app/pages/lazy.ts"),
-      "./chart.js": withInputs(output([], "/app/components/Chart.ts"), [vue]),
-      "./link.js": output([["./held.js", "dynamic-import"]], "/app/pages/link.ts"),
-      "./held.js": withInputs(output([], "/app/pages/held.ts"), [vue]),
-      "./owner.js": output([], "/app/pages/owner.ts"),
-      "./side.js": withInputs(output([], "/app/pages/@side/panel.ts"), [vue]),
-      "./missing.js": withInputs(output([], "/app/pages/_not-found.ts"), [vue]),
+      "./lazy.js": output([["./chart.js", "dynamic-import"]], resolve("/app/pages/lazy.ts")),
+      "./chart.js": withInputs(output([], resolve("/app/components/Chart.ts")), [vue]),
+      "./link.js": output([["./held.js", "dynamic-import"]], resolve("/app/pages/link.ts")),
+      "./held.js": withInputs(output([], resolve("/app/pages/held.ts")), [vue]),
+      "./owner.js": output([], resolve("/app/pages/owner.ts")),
+      "./side.js": withInputs(output([], resolve("/app/pages/@side/panel.ts")), [vue]),
+      "./missing.js": withInputs(output([], resolve("/app/pages/_not-found.ts")), [vue]),
     }
     const owner: RouteRecord = {
       ...page("owner"),
-      notFound: "/app/pages/_not-found.ts",
-      slots: { side: { routes: [{ ...page("panel"), file: "/app/pages/@side/panel.ts" }], intercepts: [] } },
+      notFound: resolve("/app/pages/_not-found.ts"),
+      slots: { side: { routes: [{ ...page("panel"), file: resolve("/app/pages/@side/panel.ts") }], intercepts: [] } },
     }
     const seen: Array<[string, string[]]> = []
     const manifest = createManifest({
       metafile: { inputs: {}, outputs },
       routes: [page("lazy"), page("link"), page("held"), owner],
-      notFound: "/app/pages/_not-found.ts",
+      notFound: resolve("/app/pages/_not-found.ts"),
       publicPath: "/_hamur/",
       reference: (input) => (input === vue ? "vue" : undefined),
       onForeign: (key, libraries) => void seen.push([key, libraries]),
@@ -326,7 +331,7 @@ describe("records of their own files and the chunk table", () => {
         ["./entry.js", "import-statement"],
       ]),
       "./y.js": output([]),
-      "./lazy.js": output([["./z.js", "import-statement"]], "/app/utils/lazy.ts"),
+      "./lazy.js": output([["./z.js", "import-statement"]], resolve("/app/utils/lazy.ts")),
       "./z.js": output([]),
     }
     const urls = Object.fromEntries(
@@ -377,7 +382,7 @@ describe("records of their own files and the chunk table", () => {
           ...edges(pick(3)),
           ...(random() < 0.1 ? [["./entry.js", "import-statement"] as [string, Bun.ImportKind]] : []),
         ])
-      for (const name of pages) outputs[`./${name}.js`] = output(edges(pick(5) + 1), `/app/pages/${name}.ts`)
+      for (const name of pages) outputs[`./${name}.js`] = output(edges(pick(5) + 1), resolve(`/app/pages/${name}.ts`))
       const url = (path: string) => `/_hamur/${path.slice(2)}`
       const manifest = createManifest({
         metafile: { inputs: {}, outputs },

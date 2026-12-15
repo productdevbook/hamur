@@ -146,7 +146,7 @@ export function checkIslandRules(hamur: HamurContext): void {
       throw new ScanError(
         "HAMUR_E1059",
         diagnostic("HAMUR_E1059", {
-          file: relative(hamur.options.rootDir, file),
+          file: slashPath(relative(hamur.options.rootDir, file)),
           reason: `ssr is ${JSON.stringify(hamur.options.ssr)}`,
         }),
       )

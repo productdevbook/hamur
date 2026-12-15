@@ -60,8 +60,8 @@ test("a stream and an after task keep the identity of the call that made them", 
 })
 
 test("withIdentity outside a request context throws a coded error", () => {
-  const script = `import { createEvent } from "${import.meta.dir}/event.ts"
-import { withIdentity } from "${import.meta.dir}/identity.ts"
+  const script = `import { createEvent } from "${import.meta.resolve("./event.ts")}"
+import { withIdentity } from "${import.meta.resolve("./identity.ts")}"
 try {
   withIdentity(createEvent(new Request("http://localhost/")), {}, () => 1)
 } catch (error) {

@@ -1,12 +1,13 @@
 import { afterEach, expect, test } from "bun:test"
-import { realpathSync, symlinkSync } from "node:fs"
+import { realpathSync } from "node:fs"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, basename } from "node:path"
 import type { Adapter, AdapterBuildContext } from "../adapter/types.ts"
 import type { HamurContext } from "./context.ts"
 import { adapterRoots, fileLibraries, islandJsxSteps, libraryPlugins, withJsxImportSource } from "./island-plugins.ts"
 import { runChain, withChain } from "./transform-chain.ts"
+import { link } from "../../../../tests/utils/links.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -57,11 +58,11 @@ test("the library of a file: its library folder, a layer's folder, a package's d
     name: "@acme/kit",
     dependencies: { react: "*", "solid-js": "*" },
   })
-  const linked = join(rootDir, "..", `${rootDir.split("/").at(-1)}-solid-kit`)
+  const linked = join(rootDir, "..", `${basename(rootDir)}-solid-kit`)
   dirs.push(linked)
   await pkg(linked, { name: "@acme/solid-kit", dependencies: { "solid-js": "*" } }, { "src/Button.tsx": "" })
   await mkdir(join(rootDir, "node_modules/@acme"), { recursive: true })
-  symlinkSync(linked, join(rootDir, "node_modules/@acme/solid-kit"))
+  await link(linked, join(rootDir, "node_modules/@acme/solid-kit"))
   const hamur = context(
     rootDir,
     adapter("react"),

@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import type { AdapterBuildContext, TransformContext } from "hamur/adapter"
+import { posix } from "../../../tests/utils/paths.ts"
 
 const { angularDevProgram, compileStep } = await import("./compile.ts")
 
@@ -198,7 +199,7 @@ test("with @hamur/css a styleUrl in a style language goes through preprocessStyl
       hmr: dev,
       target: "server",
       preprocessStyle: async (input) => {
-        calls.push(input)
+        calls.push({ ...input, file: posix(input.file) })
         return { code: ".x { color: rgb(1, 2, 3); }", dependencies: [] }
       },
     })
@@ -207,7 +208,7 @@ test("with @hamur/css a styleUrl in a style language goes through preprocessStyl
     if (!result || typeof result !== "object") throw new Error(`no emit for ${file}`)
     expect(result.code).toContain("rgb(1, 2, 3)")
     expect(calls).toEqual([
-      { lang: "scss", code: "$c: red;\n.x { color: $c; }\n", file: join(root, "app/pages/x.scss") },
+      { lang: "scss", code: "$c: red;\n.x { color: $c; }\n", file: posix(join(root, "app/pages/x.scss")) },
     ])
   }
 }, 120_000)

@@ -119,7 +119,7 @@ test("an imported module is shown by meta.name, else the specifier of its import
       ...pkgModule("hamur-mod-v", "2.3.4", `export default { setup() {} };`),
       "modules/anon.ts": `export default { setup() {} };`,
       "modules/named.ts": `export default { meta: { name: "named" }, setup() {} };`,
-      "modules/reader.ts": `import { useInstalledModules } from "hamur/kit"; export default { meta: { name: "reader" }, hooks: { "modules:done": () => { (globalThis.__hamurModuleLog ??= []).push(...useInstalledModules().map((m) => [m.name, m.entry ?? null, m.file ? m.file.split("/").slice(-2).join("/") : null, m.version ?? null])); } } };`,
+      "modules/reader.ts": `import { useInstalledModules } from "hamur/kit"; export default { meta: { name: "reader" }, hooks: { "modules:done": () => { (globalThis.__hamurModuleLog ??= []).push(...useInstalledModules().map((m) => [m.name, m.entry ?? null, m.file ? m.file.replaceAll("\\\\", "/").split("/").slice(-2).join("/") : null, m.version ?? null])); } } };`,
     },
     `import anon from "./modules/anon.ts";
 import named from "./modules/named.ts";
