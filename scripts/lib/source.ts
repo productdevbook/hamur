@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs"
-import { join } from "node:path"
+import { join, relative } from "node:path"
 import { mask } from "../../packages/hamur/src/build/source-scan.ts"
+import { slashPath } from "../../packages/hamur/src/shared/slash-path.ts"
 
 const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/
 
@@ -9,6 +10,11 @@ export const UI_FOLDER = /(?:^|[\\/])(?:packages|apps|tests|scripts)[\\/]ui(?:-[
 
 export function isUiFolder(path: string): boolean {
   return UI_FOLDER.test(path)
+}
+
+/** `to` as seen from `from`, with `/` on every platform: what a check reports and what a manifest or a module names. */
+export function relativePath(from: string, to: string): string {
+  return slashPath(relative(from, to))
 }
 
 export function sourceFiles(dir: string, pattern: RegExp = SOURCE_FILE): string[] {

@@ -89,7 +89,7 @@ async function runIn(library: string): Promise<{ code: number; output: string }>
   roots.push(root)
   await cp(join(FIXTURES, `conformance-${library}`), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   const page = (await readdir(join(root, "app/pages"))).find((name) => name.startsWith("whoami."))!
@@ -101,7 +101,7 @@ async function runIn(library: string): Promise<{ code: number; output: string }>
   delete env.HAMUR_TEST_TARGET
   delete env.VITEST
   const child = track(
-    Bun.spawn([process.execPath, "test", "./1-endpoints.test.ts", "./2-app.test.ts"], {
+    Bun.spawn([process.execPath, "test", "--timeout", "60000", "./1-endpoints.test.ts", "./2-app.test.ts"], {
       cwd: root,
       env,
       stdout: "pipe",

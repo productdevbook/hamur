@@ -32,7 +32,7 @@ const IDLE_MS = 1000
 const WARMUP_SECONDS = 2
 const LOAD_SECONDS = 5
 const DEBUG_ID = /(?<=\/\/# debugId=|"debugId":\s*")[0-9A-Fa-f]{32}/g
-const COPY_FILTER = /(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/
+const COPY_FILTER = /(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/
 
 class UsageError extends Error {}
 

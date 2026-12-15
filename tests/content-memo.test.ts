@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
 import { differenceLine, outputOf } from "./utils/output.ts"
 
@@ -47,7 +47,7 @@ const clientNames = async (root: string) => {
   }
   const graph = manifest.importMap["#hamur-chunk/graph"]!.split("/").at(-1)!
   return (await readdir(join(root, ".output/public"), { recursive: true })).filter(
-    (name) => name.endsWith(".js") && name.split("/").at(-1) !== graph,
+    (name) => name.endsWith(".js") && basename(name) !== graph,
   )
 }
 
@@ -55,7 +55,7 @@ test("an edit build with the memo writes what a --force build of the edited tree
   const root = join(base, "app")
   await cp(FIXTURE, root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
 
@@ -82,7 +82,7 @@ test("an edit build with the memo writes what a --force build of the edited tree
   for (const step of ["minify", "compress"])
     for (const name of await readdir(join(memo, step), { recursive: true })) {
       const file = join(memo, step, name)
-      if (!/^[0-9a-f]{32}$/.test(name.split("/").at(-1)!)) continue
+      if (!/^[0-9a-f]{32}$/.test(basename(name))) continue
       const bytes = await Bun.file(file).bytes()
       bytes[bytes.length - 1] = bytes[bytes.length - 1]! ^ 1
       await writeFile(file, bytes)

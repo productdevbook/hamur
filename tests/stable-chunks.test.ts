@@ -57,7 +57,7 @@ describe.each([0, 16384])(
           roots.push(root)
           await cp(join(FIXTURES, `conformance-${library}`), root, {
             recursive: true,
-            filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+            filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
           })
           await linkPackages(root)
 

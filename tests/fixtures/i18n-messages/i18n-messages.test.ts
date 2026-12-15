@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir, readFile } from "node:fs/promises"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
 
 const CODES = ["en", "fr", "ar"] as const
@@ -48,13 +48,7 @@ describe("SSR", () => {
   const chunkFiles = async () => {
     const js = await files(join(fixture.root, ".output/public"), ".js")
     return Object.fromEntries(
-      CODES.map((code) => [
-        code,
-        js
-          .find((file) => file.text.includes(MARKS[code]))!
-          .name.split("/")
-          .pop()!,
-      ]),
+      CODES.map((code) => [code, basename(js.find((file) => file.text.includes(MARKS[code]))!.name)]),
     )
   }
   const preloads = (html: string) =>

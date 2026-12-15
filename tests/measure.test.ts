@@ -112,7 +112,7 @@ describe("measure.ts run", () => {
     const root = join(dir, "broken")
     await cp(join(REPO, "tests/fixtures/conformance-html"), join(root, "conformance-html"), {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await writeFile(join(root, "conformance-html/hamur.config.ts"), 'throw new Error("measure test: broken config");\n')
     const file = join(dir, "broken.json")

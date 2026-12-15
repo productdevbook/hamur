@@ -19,7 +19,7 @@ test("the production client of basic-react maps its chunk graph's own JSON file,
   roots.push(root)
   await cp(join(import.meta.dir, "fixtures/basic-react"), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   const hamur = await createContext({ rootDir: root, dev: false, overrides: { build: { sri: "sha384" } } })
@@ -71,7 +71,7 @@ test("the import map of islands-only names no island chunk, directive, library e
   roots.push(root)
   await cp(join(import.meta.dir, "fixtures/islands-only"), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   const hamur = await createContext({ rootDir: root, dev: false })

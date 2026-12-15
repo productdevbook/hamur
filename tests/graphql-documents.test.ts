@@ -34,7 +34,7 @@ async function prepare(config: string, files: Record<string, string> = {}): Prom
   roots.push(root)
   await cp(FIXTURE, root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await writeFile(join(root, "hamur.config.ts"), config)
   for (const [file, content] of Object.entries({ "app/graphql/posts.graphql": OPERATIONS, ...files })) {

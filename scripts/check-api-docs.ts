@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
-import { join, relative } from "node:path"
+import { join } from "node:path"
 import { FIRST_PARTY_ADAPTERS, UNPUBLISHED_ADAPTERS } from "../packages/hamur/src/adapter/load.ts"
 import { exitOnRootProblems, rootProblems } from "./lib/roots.ts"
-import { isUiFolder } from "./lib/source.ts"
+import { isUiFolder, relativePath } from "./lib/source.ts"
 import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
 
 export interface Violation {
@@ -198,7 +198,7 @@ function checkExports(root: string): Violation[] {
       const target = adapter
         ? `${API_DIR}/adapters.md`
         : entryPoints(root).find((entry) => entry.name === specifier)?.page
-      const file = relative(root, manifest)
+      const file = relativePath(root, manifest)
       if (!target) {
         violations.push({
           file,
@@ -235,7 +235,7 @@ export function checkApiDocs(root: string): Violation[] {
       for (const name of exportNames(readFileSync(file, "utf8"), jsxOf(file))) {
         if (!documented.has(name)) {
           violations.push({
-            file: relative(root, file),
+            file: relativePath(root, file),
             line: 1,
             detail: `${entry.name} exports "${name}" with no section in ${entry.page}`,
           })

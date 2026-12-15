@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { Manifest } from "../../packages/hamur/src/build/context.ts"
 import { buildFixture, type Fixture } from "../utils/app.ts"
+import { link } from "../utils/links.ts"
 
 const FIXTURE = "islands-react-hosts"
 
@@ -329,14 +330,17 @@ describe("island libraries · a project root reached through a symlink", () => {
   beforeAll(async () => {
     home = await mkdtemp(join(tmpdir(), "hamur-island-link-"))
     await mkdir(join(home, "real"))
-    await symlink(join(home, "real"), join(home, "tmp"))
-    const saved = process.env.TMPDIR
-    process.env.TMPDIR = join(home, "tmp")
+    await link(join(home, "real"), join(home, "tmp"))
+    const variables = ["TMPDIR", "TEMP", "TMP"]
+    const saved = variables.map((name) => [name, process.env[name]] as const)
+    for (const name of variables) process.env[name] = join(home, "tmp")
     try {
       app = await buildFixture(FIXTURE, { prepare: linkKit })
     } finally {
-      if (saved === undefined) delete process.env.TMPDIR
-      else process.env.TMPDIR = saved
+      for (const [name, value] of saved) {
+        if (value === undefined) delete process.env[name]
+        else process.env[name] = value
+      }
     }
   }, 240_000)
   afterAll(async () => {

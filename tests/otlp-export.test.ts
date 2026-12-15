@@ -32,28 +32,32 @@ afterAll(async () => {
   collector.stop(true)
 })
 
-test("a built server exports the request span to the collector at drain", async () => {
-  const response = await fetch(`${served.origin}/api/hello`, {
-    headers: { traceparent: `00-${TRACE_ID}-${PARENT_ID}-01` },
-  })
-  expect(response.status).toBe(200)
-  served.kill("SIGTERM")
-  expect(await served.exited).toBe(0)
-  expect(received).toHaveLength(1)
-  const [{ path, headers, body }] = received
-  expect(path).toBe("/v1/traces")
-  expect(headers.get("content-type")).toBe("application/json")
-  expect(headers.get("x-api-key")).toBe("k 1")
-  expect(headers.get("traceparent")).toBeNull()
-  const resource = Object.fromEntries(
-    body.resourceSpans[0].resource.attributes.map((a: any) => [a.key, a.value.stringValue]),
-  )
-  expect(resource["service.name"]).toBe("otlp-fixture")
-  expect(resource["deployment.environment.name"]).toBe("test")
-  expect(resource["telemetry.sdk.name"]).toBe("hamur")
-  const spans = body.resourceSpans[0].scopeSpans[0].spans
-  const request = spans.find((span: any) => span.traceId === TRACE_ID && span.kind === 2)
-  expect(request).toMatchObject({ parentSpanId: PARENT_ID })
-  expect(request.name).toStartWith("GET")
-  expect(served.output()).not.toContain("span export failed")
-}, 60_000)
+test.skipIf(process.platform === "win32")(
+  "a built server exports the request span to the collector at drain (skipped on Windows: no SIGTERM to drain on)",
+  async () => {
+    const response = await fetch(`${served.origin}/api/hello`, {
+      headers: { traceparent: `00-${TRACE_ID}-${PARENT_ID}-01` },
+    })
+    expect(response.status).toBe(200)
+    served.kill("SIGTERM")
+    expect(await served.exited).toBe(0)
+    expect(received).toHaveLength(1)
+    const [{ path, headers, body }] = received
+    expect(path).toBe("/v1/traces")
+    expect(headers.get("content-type")).toBe("application/json")
+    expect(headers.get("x-api-key")).toBe("k 1")
+    expect(headers.get("traceparent")).toBeNull()
+    const resource = Object.fromEntries(
+      body.resourceSpans[0].resource.attributes.map((a: any) => [a.key, a.value.stringValue]),
+    )
+    expect(resource["service.name"]).toBe("otlp-fixture")
+    expect(resource["deployment.environment.name"]).toBe("test")
+    expect(resource["telemetry.sdk.name"]).toBe("hamur")
+    const spans = body.resourceSpans[0].scopeSpans[0].spans
+    const request = spans.find((span: any) => span.traceId === TRACE_ID && span.kind === 2)
+    expect(request).toMatchObject({ parentSpanId: PARENT_ID })
+    expect(request.name).toStartWith("GET")
+    expect(served.output()).not.toContain("span export failed")
+  },
+  60_000,
+)

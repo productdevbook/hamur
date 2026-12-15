@@ -64,7 +64,7 @@ test("apps built one after another through a symlinked root, as macOS gives /tmp
     })
     await cp(join(import.meta.dir, "fixtures/conformance-react"), real, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     await build(await createContext({ rootDir: root }))

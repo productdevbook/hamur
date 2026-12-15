@@ -47,7 +47,7 @@ export async function devFixture(
   const root = await mkdtemp(join(tmpdir(), `hamur-${name}-dev-`))
   await cp(join(FIXTURES, name), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$/.test(source),
   })
   await linkPackages(root)
   await linkFixtureDeps(root, name)

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs"
-import { join, relative } from "node:path"
-import { packageDirs, sourceFiles } from "./lib/source.ts"
+import { join } from "node:path"
+import { packageDirs, relativePath, sourceFiles } from "./lib/source.ts"
 
 export interface Violation {
   file: string
@@ -35,9 +35,9 @@ export function checkModuleTypes(root: string): Violation[] {
           )
             continue
           violations.push({
-            file: relative(root, file),
+            file: relativePath(root, file),
             line: at + 1,
-            detail: `imports "${specifier}", declared in ${relative(root, env)}, which nothing references`,
+            detail: `imports "${specifier}", declared in ${relativePath(root, env)}, which nothing references`,
           })
         }
       })

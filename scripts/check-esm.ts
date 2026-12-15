@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs"
-import { relative } from "node:path"
 import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
-import { lineOf, lineOfKey, packageDirs, packageSourceFiles, readPackageJson } from "./lib/source.ts"
+import { lineOf, lineOfKey, packageDirs, packageSourceFiles, readPackageJson, relativePath } from "./lib/source.ts"
 
 export interface Violation {
   file: string
@@ -32,7 +31,7 @@ export function checkEsm(root: string): Violation[] {
   for (const dir of packageDirs(root)) {
     const manifest = readPackageJson(dir)
     if (manifest) {
-      const file = relative(root, `${dir}/package.json`)
+      const file = relativePath(root, `${dir}/package.json`)
       const text = readFileSync(`${dir}/package.json`, "utf8")
       if (manifest.type !== "module") {
         violations.push({ file, line: lineOfKey(text, "type"), detail: 'missing "type": "module"' })
@@ -53,7 +52,7 @@ export function checkEsm(root: string): Violation[] {
       const masked = mask(readFileSync(file, "utf8"), { jsx: jsxOf(file) })
       for (const { pattern, label } of FORBIDDEN) {
         for (const match of masked.matchAll(pattern)) {
-          violations.push({ file: relative(root, file), line: lineOf(masked, match.index!), detail: label })
+          violations.push({ file: relativePath(root, file), line: lineOf(masked, match.index!), detail: label })
         }
       }
     }

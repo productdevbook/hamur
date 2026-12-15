@@ -14,6 +14,7 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { previewOptions, rebaseImportMeta, release, run } from "./release.ts"
 import { isUiFolder } from "./lib/source.ts"
+import { slashPath } from "../packages/hamur/src/shared/slash-path.ts"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 
 const repo = resolve(import.meta.dir, "..")
@@ -147,7 +148,7 @@ test("every relative import of a published source file names a file the package 
   for (const dir of publishDirs) {
     const src = join(dir, "src")
     if (!existsSync(src)) continue
-    for (const name of readdirSync(src, { recursive: true }) as string[]) {
+    for (const name of (readdirSync(src, { recursive: true }) as string[]).map(slashPath)) {
       if (!/\.tsx?$/.test(name) || name.endsWith(".d.ts") || name.startsWith("adapters/test/")) continue
       const transpiler = new Bun.Transpiler({ loader: name.endsWith("x") ? "tsx" : "ts" })
       for (const { path } of transpiler.scanImports(readFileSync(join(src, name), "utf8"))) {
@@ -577,12 +578,11 @@ test("create-hamur ships its bin script, empty dependencies and its own version"
 test("the published hamur carries the docs Markdown and the skill, and lists both in files", async () => {
   const dir = publishDirs.find((path) => basename(path) === "hamur")!
   expect(manifest("hamur").files).toEqual(expect.arrayContaining(["docs", "skills"]))
-  expect(readdirSync(join(dir, "docs"), { recursive: true }).map(String).sort()).toEqual([
-    "agents",
-    "agents/hamur.md",
-    "getting-started.md",
-    "index.md",
-  ])
+  expect(
+    readdirSync(join(dir, "docs"), { recursive: true })
+      .map((name) => slashPath(String(name)))
+      .sort(),
+  ).toEqual(["agents", "agents/hamur.md", "getting-started.md", "index.md"])
   const skill = readFileSync(join(dir, "skills/hamur/SKILL.md"), "utf8")
   expect(skill).toMatch(/^---\nname: hamur\ndescription: [^\n]+\n---\n/)
   for (const pointer of [

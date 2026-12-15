@@ -41,7 +41,7 @@ async function buildExample(name: string, overrides: Record<string, unknown> = {
   roots.push(root)
   await cp(join(EXAMPLES, name), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur|\.data)$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur|\.data)$/.test(source),
   })
   await linkPackages(root)
   if (inRoot) {

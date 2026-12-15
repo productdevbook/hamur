@@ -24,7 +24,7 @@ beforeAll(async () => {
     roots[app] = root
     await cp(join(import.meta.dir, "samples/authz", app), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|generated)$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|generated)$/.test(source),
     })
     await linkPackages(root)
     await Bun.write(

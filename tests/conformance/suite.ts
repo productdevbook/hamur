@@ -3060,7 +3060,7 @@ function generated(library: string) {
       root = await mkdtemp(join(tmpdir(), `hamur-conformance-static-${library}-`))
       await cp(join(FIXTURES, `conformance-${library}`), root, {
         recursive: true,
-        filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+        filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
       })
       await linkPackages(root)
       const quiet = [console.warn, console.error, console.log] as const
