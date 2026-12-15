@@ -2823,6 +2823,14 @@ interface LoggedRecord {
   fields?: Record<string, unknown>
 }
 
+/** An answer of `/k52`, with the trace and the request span its `traceparent` meta names; both are empty without one. */
+interface Visit {
+  status: number
+  html: string
+  traceId: string
+  spanId: string
+}
+
 interface RecordedSpan {
   traceId: string
   spanId: string
@@ -2834,6 +2842,7 @@ interface RecordedSpan {
 
 const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
 const PARENT_ID = "00f067aa0ba902b7"
+const UNSAMPLED_ID = "0af7651916cd43dd8448eb211c80319c"
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -2916,13 +2925,62 @@ function requestLog(library: string) {
 
   kDescribe("K53", `conformance-${library} · server.tracing`, () => {
     let app: Fixture
+    let visited: Visit
+    let navigated: Visit
+    let reported: number
+    let adopted: Visit
+    let unsampled: Visit
+    let marker: Visit
     const spans = () => app.json<RecordedSpan[]>("/api/k53-spans")
+    const visit = async (headers: Record<string, string> = {}): Promise<Visit> => {
+      const response = await app.fetch("/k52", { headers: { accept: "text/html", ...headers } })
+      const html = await response.text()
+      const [, traceId = "", spanId = ""] =
+        html.match(/<meta name="traceparent" content="00-([0-9a-f]{32})-([0-9a-f]{16})-01"/) ?? []
+      return { status: response.status, html, traceId, spanId }
+    }
+    const report = async ({ traceId, spanId: parent }: Visit): Promise<number> => {
+      const start = Date.now()
+      const span = (spanId: string, name: string, parentSpanId: string) => ({
+        traceId,
+        spanId,
+        parentSpanId,
+        name,
+        start,
+        end: start + 5,
+      })
+      const trace = {
+        type: "trace",
+        spans: [
+          span("a1a1a1a1a1a1a1a1", "navigate /k52", parent),
+          span("b2b2b2b2b2b2b2b2", "chunk k52.js", "a1a1a1a1a1a1a1a1"),
+          span("c3c3c3c3c3c3c3c3", "handler k52", "a1a1a1a1a1a1a1a1"),
+        ],
+      }
+      const response = await app.fetch("/_hamur/reports", {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        body: JSON.stringify({ reports: [trace] }),
+      })
+      return response.status
+    }
+    const traced = ({ status, traceId }: Visit) => {
+      expect(status).toBe(200)
+      if (!traceId) throw new Error(`conformance-${library}: the /k52 HTML has no traceparent meta`)
+    }
 
     beforeAll(async () => {
       app = await fixture(`conformance-${library}`, {
         ...(selected ? {} : { preset: "cloudflare" }),
         config: { server: { logFormat: false, tracing: { sample: 1, otlp: false }, clientReports: { traces: true } } },
       })
+      // Sent together, so one flush of the exporter's timer hands over the spans of every test.
+      visited = await visit()
+      navigated = await visit()
+      reported = await report(navigated)
+      adopted = await visit({ traceparent: `00-${TRACE_ID}-${PARENT_ID}-01` })
+      unsampled = await visit({ traceparent: `00-${UNSAMPLED_ID}-${PARENT_ID}-00` })
+      marker = await visit()
     }, 120_000)
 
     afterAll(() => app.close())
@@ -2930,13 +2988,8 @@ function requestLog(library: string) {
     test(
       "K53 · /k52 is one trace: request, loader, render, a local $fetch client span and the route's server span",
       async () => {
-        const response = await app.fetch("/k52", { headers: { accept: "text/html" } })
-        expect(response.status).toBe(200)
-        const meta = (await response.text()).match(
-          /<meta name="traceparent" content="00-([0-9a-f]{32})-([0-9a-f]{16})-01"/,
-        )
-        if (!meta) throw new Error(`conformance-${library}: the /k52 HTML has no traceparent meta`)
-        const [, traceId, requestSpanId] = meta
+        traced(visited)
+        const { traceId, spanId: requestSpanId } = visited
         const all = await waitFor(
           library,
           `spans of trace ${traceId}`,
@@ -2968,33 +3021,9 @@ function requestLog(library: string) {
     test(
       "K53 · one client navigation produces one report with 3 spans sharing the server's trace id",
       async () => {
-        const page = await app.fetch("/k52", { headers: { accept: "text/html" } })
-        const meta = (await page.text()).match(/<meta name="traceparent" content="00-([0-9a-f]{32})-([0-9a-f]{16})-01"/)
-        if (!meta) throw new Error(`conformance-${library}: the /k52 HTML has no traceparent meta`)
-        const [, traceId, requestSpanId] = meta
-        const start = Date.now()
-        const span = (spanId: string, name: string, parentSpanId: string) => ({
-          traceId,
-          spanId,
-          parentSpanId,
-          name,
-          start,
-          end: start + 5,
-        })
-        const report = {
-          type: "trace",
-          spans: [
-            span("a1a1a1a1a1a1a1a1", "navigate /k52", requestSpanId!),
-            span("b2b2b2b2b2b2b2b2", "chunk k52.js", "a1a1a1a1a1a1a1a1"),
-            span("c3c3c3c3c3c3c3c3", "handler k52", "a1a1a1a1a1a1a1a1"),
-          ],
-        }
-        const response = await app.fetch("/_hamur/reports", {
-          method: "POST",
-          headers: { "content-type": "text/plain" },
-          body: JSON.stringify({ reports: [report] }),
-        })
-        expect(response.status).toBe(204)
+        traced(navigated)
+        const { traceId, spanId: requestSpanId } = navigated
+        expect(reported).toBe(204)
         const all = await waitFor(
           library,
           `client spans of trace ${traceId}`,
@@ -3019,11 +3048,8 @@ function requestLog(library: string) {
     test(
       "K53 · an incoming sampled traceparent is adopted: every span has its trace id and the request span's parent is the sender's span",
       async () => {
-        const response = await app.fetch("/k52", {
-          headers: { accept: "text/html", traceparent: `00-${TRACE_ID}-${PARENT_ID}-01` },
-        })
-        expect(response.status).toBe(200)
-        expect(await response.text()).toContain(`<meta name="traceparent" content="00-${TRACE_ID}-`)
+        expect(adopted.status).toBe(200)
+        expect(adopted.html).toContain(`<meta name="traceparent" content="00-${TRACE_ID}-`)
         const all = await waitFor(
           library,
           `spans of trace ${TRACE_ID}`,
@@ -3045,22 +3071,17 @@ function requestLog(library: string) {
     test(
       "K53 · an incoming traceparent with flag 00 records no spans and the HTML has no traceparent meta",
       async () => {
-        const other = "0af7651916cd43dd8448eb211c80319c"
-        const response = await app.fetch("/k52", {
-          headers: { accept: "text/html", traceparent: `00-${other}-${PARENT_ID}-00` },
-        })
-        expect(response.status).toBe(200)
-        expect(await response.text()).not.toContain('name="traceparent"')
-        const marker = await app.fetch("/k52", { headers: { accept: "text/html" } })
-        const markerTrace = (await marker.text()).match(/name="traceparent" content="00-([0-9a-f]{32})-/)![1]
+        expect(unsampled.status).toBe(200)
+        expect(unsampled.html).not.toContain('name="traceparent"')
+        traced(marker)
         const all = await waitFor(
           library,
-          `spans of trace ${markerTrace}`,
+          `spans of trace ${marker.traceId}`,
           spans,
-          (found) => found.some((span) => span.traceId === markerTrace),
+          (found) => found.some((span) => span.traceId === marker.traceId),
           spanNames,
         )
-        const found = all.filter((span) => span.traceId === other)
+        const found = all.filter((span) => span.traceId === UNSAMPLED_ID)
         if (found.length) throw new Error(`conformance-${library}: flag 00 recorded spans ${spanNames(found)}`)
       },
       SPAN_WAIT + 2000,

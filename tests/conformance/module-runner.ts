@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { jsxOf } from "../../packages/hamur/src/build/source-scan.ts"
 import { addModule } from "../../packages/hamur/src/cli/config-edit.ts"
@@ -141,6 +141,17 @@ export function validateModuleFile(file: string, value: Record<string, unknown>)
 
 const builds = new Map<string, Promise<Fixture>>()
 
+/** The pages the fixture's own root, layouts and plugins link to. */
+const LINKED_PAGES = ["index", "bare", "about"]
+
+/** A module's build keeps only the pages its checks ask for: the base K-rows build and check the others. */
+async function keepPages(root: string, checks: readonly ConformanceCheck[]): Promise<void> {
+  const kept = new Set([...LINKED_PAGES, ...checks.map(({ path }) => path.split(/[/?]/)[1])])
+  const pages = join(root, "app/pages")
+  for (const entry of await readdir(pages))
+    if (!kept.has(entry.split(".")[0])) await rm(join(pages, entry), { recursive: true })
+}
+
 /**
  * Builds `conformance-<library>` with the module added, once per module and library: every check of the module shares it, and the base
  * K-rows keep their own builds. `edit` changes the files the module writes (the runner's own test breaks an adapter entry with it) and skips the cache.
@@ -159,6 +170,7 @@ export function moduleFixture(
   const built = buildFixture(`conformance-${library}`, {
     config: def.config,
     prepare: async (root) => {
+      await keepPages(root, def.checks)
       const config = join(root, "hamur.config.ts")
       await writeFile(config, addModule(await readFile(config, "utf8"), def.module, jsxOf(config)))
       if (def.fixtureDeps) await linkFixtureDeps(root, def.fixtureDeps)
