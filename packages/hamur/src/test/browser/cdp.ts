@@ -127,6 +127,9 @@ export class CDPSession {
 export interface Chrome {
   /** The browser's DevTools WebSocket URL. */
   url: string
+  /** The process, which leads its own process group, and its profile folder. */
+  pid: number
+  profile: string
   connection: CDPConnection
   output(): string
   close(): Promise<void>
@@ -205,6 +208,8 @@ export async function launchChrome(executable: string, timeout = 20_000): Promis
   }
   return {
     url: url!,
+    pid: child.pid!,
+    profile,
     connection,
     output: () => child.output(),
     close: async () => {
