@@ -5,6 +5,13 @@ import type { BlobBody, BlobDriver, BlobListOptions, BlobPutOptions, BlobServeOp
 import { invalidPathname } from "./driver.ts"
 import { parseContentType } from "./mime.ts"
 import { HAMUR_E5207 } from "../diagnostics/HAMUR_E5207.ts"
+import { HAMUR_E5216 } from "../diagnostics/HAMUR_E5216.ts"
+import { HAMUR_E5217 } from "../diagnostics/HAMUR_E5217.ts"
+import { HAMUR_E5218 } from "../diagnostics/HAMUR_E5218.ts"
+import { HAMUR_E5219 } from "../diagnostics/HAMUR_E5219.ts"
+import { HAMUR_E5220 } from "../diagnostics/HAMUR_E5220.ts"
+import { HAMUR_E5221 } from "../diagnostics/HAMUR_E5221.ts"
+import { HAMUR_E5222 } from "../diagnostics/HAMUR_E5222.ts"
 
 const MAX_PATHNAME_BYTES = 1024
 const METADATA_KEY = /^[a-z0-9-]+$/
@@ -41,32 +48,21 @@ export function checkMetadata(metadata: Record<string, string> | undefined): Rec
   const checked: Record<string, string> = {}
   let bytes = 0
   for (const [key, value] of Object.entries(metadata ?? {})) {
-    if (!METADATA_KEY.test(key))
-      throw new DiagnosticError(HAMUR_E5207, {
-        text: `Invalid customMetadata key ${JSON.stringify(key)}: use a-z, 0-9 and "-"`,
-      })
+    if (!METADATA_KEY.test(key)) throw new DiagnosticError(HAMUR_E5216, { key: JSON.stringify(key) })
     if (typeof value !== "string" || !METADATA_VALUE.test(value)) {
-      throw new DiagnosticError(HAMUR_E5207, {
-        text: `Invalid customMetadata value for ${JSON.stringify(key)}: use printable ASCII with no leading or trailing space`,
-      })
+      throw new DiagnosticError(HAMUR_E5217, { key: JSON.stringify(key) })
     }
     bytes += key.length + value.length
     checked[key] = value
   }
-  if (bytes > METADATA_BYTES)
-    throw new DiagnosticError(HAMUR_E5207, {
-      text: `customMetadata is ${bytes} bytes; keys and values together may hold at most ${METADATA_BYTES} (S3's limit)`,
-    })
+  if (bytes > METADATA_BYTES) throw new DiagnosticError(HAMUR_E5218, { bytes, METADATA_BYTES })
   return checked
 }
 
 /** One `type/subtype` with optional parameters, canonical; anything else throws. */
 export function checkContentType(type: string): string {
   const parsed = parseContentType(type)
-  if (!parsed)
-    throw new DiagnosticError(HAMUR_E5207, {
-      text: `Invalid blob content type ${JSON.stringify(type)}: use one type/subtype with optional ; parameters`,
-    })
+  if (!parsed) throw new DiagnosticError(HAMUR_E5219, { type: JSON.stringify(type) })
   return parsed
 }
 
@@ -87,9 +83,7 @@ function normalizeBody(body: BlobBody): Uint8Array | Blob | ReadableStream<Uint8
   if (typeof body === "string") return encoder.encode(body)
   if (body instanceof ArrayBuffer) return new Uint8Array(body)
   if (body instanceof Uint8Array || body instanceof Blob || body instanceof ReadableStream) return body
-  throw new DiagnosticError(HAMUR_E5207, {
-    text: "blob put takes a string, ArrayBuffer, Uint8Array, Blob or ReadableStream body",
-  })
+  throw new DiagnosticError(HAMUR_E5220, {})
 }
 
 /** The pathname rules, the defaults of `put` and `serve` over a driver opened at first use. */
@@ -163,7 +157,9 @@ export function createBlobStore(driver: () => Promise<BlobDriver>): BlobStore {
       const limit = options.limit ?? 1000
       if (!Number.isInteger(limit) || limit < 1 || limit > 1000)
         throw new DiagnosticError(HAMUR_E5207, {
-          text: `blob list limit must be an integer from 1 to 1000 (got ${limit})`,
+          subject: "blob list limit",
+          expected: "an integer from 1 to 1000",
+          shown: limit,
         })
       return (await driver()).list({
         prefix: checkPrefix(options.prefix),
@@ -182,18 +178,18 @@ export function createBlobStore(driver: () => Promise<BlobDriver>): BlobStore {
       const { method, expiresIn = 3600, contentType } = options
       if (method !== "GET" && method !== "PUT")
         throw new DiagnosticError(HAMUR_E5207, {
-          text: `presign method must be "GET" or "PUT" (got ${JSON.stringify(method)})`,
+          subject: "presign method",
+          expected: '"GET" or "PUT"',
+          shown: JSON.stringify(method),
         })
       if (method === "GET") {
-        if (contentType !== undefined)
-          throw new DiagnosticError(HAMUR_E5207, {
-            text: "presign contentType is signed on a PUT only: a GET sends no body",
-          })
+        if (contentType !== undefined) throw new DiagnosticError(HAMUR_E5221, {})
         return (await driver()).presign(path, { method, expiresIn })
       }
       if (contentType !== undefined && checkContentType(contentType) !== contentType) {
-        throw new DiagnosticError(HAMUR_E5207, {
-          text: `Invalid presign content type ${JSON.stringify(contentType)}: pass ${JSON.stringify(checkContentType(contentType))}, the form that is signed`,
+        throw new DiagnosticError(HAMUR_E5222, {
+          contentType: JSON.stringify(contentType),
+          checkContentTypeContentType: JSON.stringify(checkContentType(contentType)),
         })
       }
       return (await driver()).presign(path, { method, expiresIn, contentType: contentType ?? defaultContentType(path) })

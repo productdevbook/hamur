@@ -32,7 +32,9 @@ const spent = () => createError({ status: 400, message: "Token expired or alread
 function sealPurpose(purpose: unknown, name: string): `hamur-auth-token:${string}` {
   if (typeof purpose !== "string" || !PURPOSE.test(purpose))
     throw new DiagnosticError(HAMUR_E5110, {
-      text: `${name} purpose must be 1 to 111 visible ASCII characters (got ${shown(purpose)})`,
+      subject: `${name} purpose`,
+      expected: "1 to 111 visible ASCII characters",
+      shown: shown(purpose),
     })
   return `hamur-auth-token:${purpose}` as const
 }
@@ -65,7 +67,9 @@ export async function createAuthToken(event: HamurEvent, options: AuthTokenOptio
   const ttl = options.ttl ?? DEFAULT_TTL
   if (!Number.isSafeInteger(ttl) || ttl <= 0)
     throw new DiagnosticError(HAMUR_E5110, {
-      text: `createAuthToken ttl must be a positive integer of seconds (got ${shown(ttl)})`,
+      subject: "createAuthToken ttl",
+      expected: "a positive integer of seconds",
+      shown: shown(ttl),
     })
   const value: Sealed = { id: crypto.randomUUID(), ttl, data: options.data }
   return sealFor(value, { purpose, ttl })

@@ -8,6 +8,7 @@ import { isAppPath } from "../runtime/targets.ts"
 import type { AuthLinkPurpose } from "../types.ts"
 import { createAuthToken } from "./token.ts"
 import { HAMUR_E5110 } from "../diagnostics/HAMUR_E5110.ts"
+import { HAMUR_E5130 } from "../diagnostics/HAMUR_E5130.ts"
 
 const TEXT: Record<AuthLinkPurpose, { subject(site: string): string; intro(site: string): string; action: string }> = {
   "magic-link": {
@@ -65,13 +66,17 @@ export async function sendAuthLink(
   const { purpose, email, data, next } = options
   if (!Object.hasOwn(TEXT, purpose))
     throw new DiagnosticError(HAMUR_E5110, {
-      text: `sendAuthLink purpose must be "magic-link", "verify-email" or "password-reset" (got ${JSON.stringify(purpose)})`,
+      subject: "sendAuthLink purpose",
+      expected: '"magic-link", "verify-email" or "password-reset"',
+      shown: JSON.stringify(purpose),
     })
   if (typeof email !== "string" || !email.isWellFormed() || !ADDRESS.test(email))
-    throw new DiagnosticError(HAMUR_E5110, { text: "sendAuthLink email must be one bare address" })
+    throw new DiagnosticError(HAMUR_E5130, { subject: "sendAuthLink email", expected: "one bare address" })
   if (next !== undefined && !isAppPath(next))
     throw new DiagnosticError(HAMUR_E5110, {
-      text: `sendAuthLink next must be an app path such as "/account" (got ${JSON.stringify(next)})`,
+      subject: "sendAuthLink next",
+      expected: 'an app path such as "/account"',
+      shown: JSON.stringify(next),
     })
   if (!loadMail) throw new DiagnosticError(HAMUR_E5107, {})
   const site = useSiteConfig(event)

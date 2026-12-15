@@ -3,7 +3,7 @@ import type { DiagnosticRow } from "hamur/kit"
 export const DIAGNOSTICS = {
   HAMUR_E5101: {
     title: "An auth option has an invalid value",
-    message: "{text}",
+    message: "{subject} must be {expected} (got {shown})",
     cause: "An `auth` option has a value the module does not accept. The message names the option and what it expects.",
     fix: "Fix the option as the message says.",
   },
@@ -63,21 +63,21 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5110: {
     title: "A function of @hamur/auth got an invalid argument",
-    message: "{text}",
+    message: "{subject} must be {expected} (got {shown})",
     cause:
       "A function or handler of `@hamur/auth` (`createAccessToken`, `createTotp`, `verifyTotp`, `createAuthToken`, `sendAuthLink`, `oauthHandler`, `webAuthnRegister` and the others) got a value it does not accept. The message names the function, the argument and what it expects.",
     fix: "Pass the value the message asks for.",
   },
   HAMUR_E5111: {
     title: "A function of @hamur/auth needs an option that is not set",
-    message: "{text}",
+    message: "{subject} needs {requirement}",
     cause:
       "A handler of `@hamur/auth` needs another option or callback, such as `onSuccess`, `getCredential`, `validateUser`, `pkce` or `clientSecret`, and the app did not give it. The message names the option.",
     fix: "Give the option the message names.",
   },
   HAMUR_E5112: {
     title: "A callback of a @hamur/auth handler returned the wrong shape",
-    message: "{text}",
+    message: "{from} must return an array of {{ id, transports? }}",
     cause:
       "A callback the app gave to a WebAuthn handler (`excludeCredentials`, `allowCredentials`, `getUserHandle`) returned a value of another shape than the handler reads.",
     fix: "Return what the message asks for from the callback.",
@@ -92,7 +92,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5114: {
     title: "oauthHandler with form_post has no origin check that allows the provider",
-    message: "{text}",
+    message: "{subject} needs {requirement}",
     cause:
       "With the `form_post` response mode the provider posts to the callback route from its own origin, and the route's `originCheck.allow` does not list it, so the post is refused.",
     fix: "Add the provider's origin to `originCheck.allow` of the callback route in `routeRules`.",
@@ -148,5 +148,92 @@ export const DIAGNOSTICS = {
     cause:
       "A feature of `@hamur/auth` counts single use (passkey challenges, tokens, TOTP codes), and the app has no `session` storage mount to count on.",
     fix: "Set `storage.session`, with a driver that counts atomically.",
+  },
+  HAMUR_E5123: {
+    title: "An auth option has an invalid value (wrong value without the value)",
+    message: "{subject} must be {expected}",
+    cause: "An `auth` option has a value the module does not accept. The message names the option and what it expects.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5124: {
+    title: "An auth option has an invalid value (missing requirement)",
+    message: "{subject} needs {requirement}",
+    cause: "An `auth` option has a value the module does not accept. The message names the option and what it expects.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5125: {
+    title: "An auth option has an invalid value (Cannot find auth.accessTokens.user …)",
+    message: "Cannot find auth.accessTokens.user {user}",
+    cause: "An `auth` option has a value the module does not accept. The message names the option and what it expects.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5126: {
+    title: "An auth option has an invalid value (unknown key)",
+    message: "{subject} has no {name} (it takes: {allowed})",
+    cause: "An `auth` option has a value the module does not accept. The message names the option and what it expects.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5127: {
+    title: "An auth option has an invalid value (value breaks a rule)",
+    message: "{subject} {value} must be {expected}",
+    cause: "An `auth` option has a value the module does not accept. The message names the option and what it expects.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5128: {
+    title: "An auth option has an invalid value (value not accepted)",
+    message: "{subject} {value} is not {expected}",
+    cause: "An `auth` option has a value the module does not accept. The message names the option and what it expects.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5129: {
+    title: "An auth option has an invalid value (auth.session.cookie cannot set …; use auth.session.maxAge)",
+    message: "auth.session.cookie cannot set {key}; use auth.session.maxAge",
+    cause: "An `auth` option has a value the module does not accept. The message names the option and what it expects.",
+    fix: "Fix the option as the message says.",
+  },
+  HAMUR_E5130: {
+    title: "A function of @hamur/auth got an invalid argument (wrong value without the value)",
+    message: "{subject} must be {expected}",
+    cause:
+      "A function or handler of `@hamur/auth` (`createAccessToken`, `createTotp`, `verifyTotp`, `createAuthToken`, `sendAuthLink`, `oauthHandler`, `webAuthnRegister` and the others) got a value it does not accept. The message names the function, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5131: {
+    title: "A function of @hamur/auth got an invalid argument (missing requirement)",
+    message: "{subject} needs {requirement}",
+    cause:
+      "A function or handler of `@hamur/auth` (`createAccessToken`, `createTotp`, `verifyTotp`, `createAuthToken`, `sendAuthLink`, `oauthHandler`, `webAuthnRegister` and the others) got a value it does not accept. The message names the function, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5132: {
+    title: "A function of @hamur/auth got an invalid argument (unknown key)",
+    message: "{subject} has no {name} (it takes: {allowed})",
+    cause:
+      "A function or handler of `@hamur/auth` (`createAccessToken`, `createTotp`, `verifyTotp`, `createAuthToken`, `sendAuthLink`, `oauthHandler`, `webAuthnRegister` and the others) got a value it does not accept. The message names the function, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5133: {
+    title: "A function of @hamur/auth got an invalid argument (… takes an object)",
+    message: "{name} takes an object",
+    cause:
+      "A function or handler of `@hamur/auth` (`createAccessToken`, `createTotp`, `verifyTotp`, `createAuthToken`, `sendAuthLink`, `oauthHandler`, `webAuthnRegister` and the others) got a value it does not accept. The message names the function, the argument and what it expects.",
+    fix: "Pass the value the message asks for.",
+  },
+  HAMUR_E5134: {
+    title:
+      "A callback of a @hamur/auth handler returned the wrong shape (… must return an array of { id, transports? } with a base64url id)",
+    message: "{from} must return an array of {{ id, transports? }} with a base64url id",
+    cause:
+      "A callback the app gave to a WebAuthn handler (`excludeCredentials`, `allowCredentials`, `getUserHandle`) returned a value of another shape than the handler reads.",
+    fix: "Return what the message asks for from the callback.",
+  },
+  HAMUR_E5135: {
+    title:
+      "A callback of a @hamur/auth handler returned the wrong shape (webAuthnRegister getUserHandle must return a base64url user handle of 1 to … bytes, or undefined)",
+    message:
+      "webAuthnRegister getUserHandle must return a base64url user handle of 1 to {MAX_HANDLE} bytes, or undefined",
+    cause:
+      "A callback the app gave to a WebAuthn handler (`excludeCredentials`, `allowCredentials`, `getUserHandle`) returned a value of another shape than the handler reads.",
+    fix: "Return what the message asks for from the callback.",
   },
 } as const satisfies Record<string, DiagnosticRow>

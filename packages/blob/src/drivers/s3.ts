@@ -54,7 +54,8 @@ export const openS3Driver: OpenDriver<S3Config> = (config, secret) => {
     for (const option of ["bucket", "accessKeyId", "secretAccessKey"] as const) {
       if (!values[option])
         throw new DiagnosticError(HAMUR_E5208, {
-          text: `The s3 blob driver needs blob.${option} (or S3_${OPTION_ENV[option]} / AWS_${OPTION_ENV[option]} in the environment)`,
+          subject: "The s3 blob driver",
+          requirement: `blob.${option} (or S3_${OPTION_ENV[option]} / AWS_${OPTION_ENV[option]} in the environment)`,
         })
     }
     return (resolved = {

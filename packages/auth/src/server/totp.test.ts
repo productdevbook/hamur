@@ -107,10 +107,10 @@ describe("verifyTotp", () => {
     for (const code of ["", "81804", "0818040", "08180a", " 081804", 81804 as unknown as string])
       expect(await verifyTotp(event("/2fa"), SEED, code)).toBe(false)
     expect(typeError(await failure(verifyTotp(event("/2fa"), "not base32!", "081804")))).toEqual([
-      "HAMUR_E5110",
+      "HAMUR_E5130",
       "verifyTotp secret must be base32, as createTotp returns it",
     ])
-    expect(typeError(await failure(verifyTotp(event("/2fa"), "", "081804")))[0]).toBe("HAMUR_E5110")
+    expect(typeError(await failure(verifyTotp(event("/2fa"), "", "081804")))[0]).toBe("HAMUR_E5130")
     expect(typeError(await failure(verifyTotp(event("/2fa"), SEED, "081804", { window: 11 })))).toEqual([
       "HAMUR_E5110",
       "verifyTotp window must be an integer from 0 to 10 (got 11)",

@@ -116,21 +116,28 @@ test("presign checks expiresIn, the method, the pathname and the type before sig
   }
   expect(await blob.presign("a", { method: "GET", expiresIn: 604800 })).toContain("X-Amz-Expires=604800&")
   await expect(blob.presign("a", { method: "DELETE" as "GET" })).rejects.toThrow(
-    diagnostic("HAMUR_E5207", 'presign method must be "GET" or "PUT" (got "DELETE")'),
+    diagnostic({ code: "HAMUR_E5207", message: 'presign method must be "GET" or "PUT" (got "DELETE")' }, {}),
   )
   await expect(blob.presign("a/../b", { method: "GET" })).rejects.toThrow(
     new TypeError('Invalid blob pathname "a/../b"'),
   )
   await expect(blob.presign("a", { method: "PUT", contentType: "image/png, text/html" })).rejects.toThrow(
-    "HAMUR_E5207 Invalid blob content type",
+    "HAMUR_E5219 Invalid blob content type",
   )
   await expect(blob.presign("a", { method: "GET", contentType: "text/plain" })).rejects.toThrow(
-    diagnostic("HAMUR_E5207", "presign contentType is signed on a PUT only: a GET sends no body"),
+    diagnostic(
+      { code: "HAMUR_E5221", message: "presign contentType is signed on a PUT only: a GET sends no body" },
+      {},
+    ),
   )
   await expect(blob.presign("a", { method: "PUT", contentType: "text/plain;charset=utf-8" })).rejects.toThrow(
     diagnostic(
-      "HAMUR_E5207",
-      'Invalid presign content type "text/plain;charset=utf-8": pass "text/plain; charset=utf-8", the form that is signed',
+      {
+        code: "HAMUR_E5222",
+        message:
+          'Invalid presign content type "text/plain;charset=utf-8": pass "text/plain; charset=utf-8", the form that is signed',
+      },
+      {},
     ),
   )
   await expect(blob.presign("a", { method: "PUT", contentType: "Image/PNG" })).rejects.toThrow('pass "image/png"')

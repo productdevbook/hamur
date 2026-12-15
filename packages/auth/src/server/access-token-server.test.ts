@@ -429,7 +429,7 @@ export const list = defineHandler({ method: "GET", route: "/list", middleware: [
       }
       expect(await buildError(own)).toBe("")
       expect(await buildError({})).toBe(
-        diagnostic("HAMUR_E5101", 'Cannot find auth.accessTokens.user "server/token-user.ts"'),
+        diagnostic({ code: "HAMUR_E5125", message: 'Cannot find auth.accessTokens.user "server/token-user.ts"' }, {}),
       )
     },
     TIMEOUT,

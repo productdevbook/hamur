@@ -2,6 +2,9 @@ import type { ResolvedBlobDriver, Secret } from "./types.ts"
 import { DiagnosticError, isEnvRef } from "hamur/kit"
 import { DRIVER_NAMES, DRIVERS, S3_SECRETS, type BlobDriverName } from "./table.ts"
 import { HAMUR_E5201 } from "./diagnostics/HAMUR_E5201.ts"
+import { HAMUR_E5224 } from "./diagnostics/HAMUR_E5224.ts"
+import { HAMUR_E5225 } from "./diagnostics/HAMUR_E5225.ts"
+import { HAMUR_E5226 } from "./diagnostics/HAMUR_E5226.ts"
 
 export { DRIVERS }
 
@@ -18,10 +21,6 @@ export interface ResolvedBlobOptions {
   /** The configured driver; undefined gives the preset's default. */
   driver?: ResolvedBlobDriver
   dev?: ResolvedBlobDriver
-}
-
-function fail(message: string): never {
-  throw new DiagnosticError(HAMUR_E5201, { text: message })
 }
 
 function shown(value: unknown): string {
@@ -46,34 +45,56 @@ const oneOf = (names: readonly string[]): string =>
 function resolveDriver(at: string, options: Record<string, unknown>): ResolvedBlobDriver {
   const driver = options.driver
   if (typeof driver !== "string" || !Object.hasOwn(DRIVERS, driver))
-    fail(`${at}.driver must be ${oneOf(DRIVER_NAMES)} (got ${shown(driver)})`)
+    throw new DiagnosticError(HAMUR_E5201, {
+      subject: `${at}.driver`,
+      expected: oneOf(DRIVER_NAMES),
+      shown: shown(driver),
+    })
   const { keys } = DRIVERS[driver as BlobDriverName]
   for (const key of Object.keys(options)) {
     if (key !== "driver" && key !== "dev" && !keys.includes(key))
-      fail(`${at} has no ${JSON.stringify(key)} on the "${driver}" driver (it takes: ${keys.join(", ")})`)
+      throw new DiagnosticError(HAMUR_E5224, {
+        subject: at,
+        name: `${JSON.stringify(key)} on the "${driver}" driver`,
+        allowed: keys.join(", "),
+      })
   }
   const base = options.base
-  if (base !== undefined && typeof base !== "string") fail(`${at}.base must be a string (got ${shown(base)})`)
+  if (base !== undefined && typeof base !== "string")
+    throw new DiagnosticError(HAMUR_E5201, { subject: `${at}.base`, expected: "a string", shown: shown(base) })
   if (driver === "fs") {
-    if (base === "") fail(`${at}.base must be a directory (got "")`)
+    if (base === "") throw new DiagnosticError(HAMUR_E5225, { subject: `${at}.base`, expected: 'a directory (got "")' })
     return { driver, base: (base as string | undefined) ?? DEFAULT_FS.base }
   }
   if (driver === "cloudflare-r2") {
     const binding = options.binding ?? DEFAULT_R2.binding
     if (typeof binding !== "string" || !BINDING.test(binding))
-      fail(`${at}.binding must be a binding name (got ${shown(binding)})`)
+      throw new DiagnosticError(HAMUR_E5201, {
+        subject: `${at}.binding`,
+        expected: "a binding name",
+        shown: shown(binding),
+      })
     return { driver, binding, base: (base as string | undefined) ?? "" }
   }
   const resolved: ResolvedBlobDriver = { driver: "s3", base: (base as string | undefined) ?? "" }
   for (const key of S3_SECRETS) {
     const value = options[key]
     if (value === undefined) continue
-    if (!isSecret(value)) fail(`${at}.${key} must be a string or env("NAME") (got ${shown(value)})`)
+    if (!isSecret(value))
+      throw new DiagnosticError(HAMUR_E5201, {
+        subject: `${at}.${key}`,
+        expected: 'a string or env("NAME")',
+        shown: shown(value),
+      })
     resolved[key] = value
   }
   const hosted = options.virtualHostedStyle
   if (hosted !== undefined && typeof hosted !== "boolean")
-    fail(`${at}.virtualHostedStyle must be a boolean (got ${shown(hosted)})`)
+    throw new DiagnosticError(HAMUR_E5201, {
+      subject: `${at}.virtualHostedStyle`,
+      expected: "a boolean",
+      shown: shown(hosted),
+    })
   if (hosted !== undefined) resolved.virtualHostedStyle = hosted
   return resolved
 }
@@ -81,11 +102,13 @@ function resolveDriver(at: string, options: Record<string, unknown>): ResolvedBl
 /** The checked options, or the build error of the first value that is wrong. */
 export function resolveOptions(input: unknown): ResolvedBlobOptions {
   if (input === undefined) return {}
-  if (!isObject(input)) fail(`blob must be an object (got ${shown(input)})`)
+  if (!isObject(input))
+    throw new DiagnosticError(HAMUR_E5201, { subject: "blob", expected: "an object", shown: shown(input) })
   const resolved: ResolvedBlobOptions = {}
   if (input.dev !== undefined) {
-    if (!isObject(input.dev)) fail(`blob.dev must be an object (got ${shown(input.dev)})`)
-    if (input.dev.dev !== undefined) fail("blob.dev cannot hold a dev of its own")
+    if (!isObject(input.dev))
+      throw new DiagnosticError(HAMUR_E5201, { subject: "blob.dev", expected: "an object", shown: shown(input.dev) })
+    if (input.dev.dev !== undefined) throw new DiagnosticError(HAMUR_E5226, {})
     resolved.dev = resolveDriver("blob.dev", input.dev)
   }
   if (Object.keys(input).some((key) => key !== "dev")) resolved.driver = resolveDriver("blob", input)

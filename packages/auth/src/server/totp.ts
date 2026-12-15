@@ -4,6 +4,7 @@ import { hashPassword, useSiteConfig, useStorage, verifyPassword, type HamurEven
 import { storageMountDriver, timingSafeEqual, toBase64Url, DiagnosticError } from "hamur/server/internal"
 import { singleUseProblem } from "../single-use.ts"
 import { HAMUR_E5110 } from "../diagnostics/HAMUR_E5110.ts"
+import { HAMUR_E5130 } from "../diagnostics/HAMUR_E5130.ts"
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
 const SECRET_BYTES = 20
@@ -101,11 +102,15 @@ export function createTotp(options: TotpOptions): { secret: string; uri: string 
   const label = options?.label
   if (typeof label !== "string" || label.length === 0)
     throw new DiagnosticError(HAMUR_E5110, {
-      text: `createTotp label must be a non-empty string (got ${shown(label)})`,
+      subject: "createTotp label",
+      expected: "a non-empty string",
+      shown: shown(label),
     })
   if (options.issuer !== undefined && (typeof options.issuer !== "string" || options.issuer.length === 0))
     throw new DiagnosticError(HAMUR_E5110, {
-      text: `createTotp issuer must be a non-empty string (got ${shown(options.issuer)})`,
+      subject: "createTotp issuer",
+      expected: "a non-empty string",
+      shown: shown(options.issuer),
     })
   const issuer = options.issuer ?? useSiteConfig().name
   const secret = base32Encode(crypto.getRandomValues(new Uint8Array(SECRET_BYTES)))
@@ -127,11 +132,16 @@ export async function verifyTotp(
   const window = options?.window ?? DEFAULT_WINDOW
   if (!Number.isInteger(window) || window < 0 || window > MAX_WINDOW)
     throw new DiagnosticError(HAMUR_E5110, {
-      text: `verifyTotp window must be an integer from 0 to ${MAX_WINDOW} (got ${shown(window)})`,
+      subject: "verifyTotp window",
+      expected: `an integer from 0 to ${MAX_WINDOW}`,
+      shown: shown(window),
     })
   const keyBytes = typeof secret === "string" ? base32Decode(secret) : undefined
   if (!keyBytes)
-    throw new DiagnosticError(HAMUR_E5110, { text: "verifyTotp secret must be base32, as createTotp returns it" })
+    throw new DiagnosticError(HAMUR_E5130, {
+      subject: "verifyTotp secret",
+      expected: "base32, as createTotp returns it",
+    })
   await checkSingleUse()
   if (typeof code !== "string" || !CODE.test(code)) return false
   const key = await crypto.subtle.importKey("raw", keyBytes, { name: "HMAC", hash: "SHA-1" }, false, ["sign"])
@@ -152,7 +162,9 @@ export async function createRecoveryCodes(
 ): Promise<{ codes: string[]; hashes: string[] }> {
   if (!Number.isInteger(count) || count < 1 || count > MAX_RECOVERY_COUNT)
     throw new DiagnosticError(HAMUR_E5110, {
-      text: `createRecoveryCodes count must be an integer from 1 to ${MAX_RECOVERY_COUNT} (got ${shown(count)})`,
+      subject: "createRecoveryCodes count",
+      expected: `an integer from 1 to ${MAX_RECOVERY_COUNT}`,
+      shown: shown(count),
     })
   const codes = Array.from({ length: count }, () =>
     Array.from(crypto.getRandomValues(new Uint8Array(RECOVERY_LENGTH)), (byte) => RECOVERY_ALPHABET[byte & 31]).join(

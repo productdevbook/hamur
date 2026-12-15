@@ -314,7 +314,10 @@ describe("oauthOIDC against a stub OpenID provider", () => {
 
   test("an issuer that is not an https URL throws when the handler is defined", () => {
     expect(() => oauthOIDC({ issuer: "http://idp.oidc.test", clientId: CLIENT, ...echo })).toThrow(
-      diagnostic("HAMUR_E5110", 'oauthOIDC issuer must be an https URL (got "http://idp.oidc.test")'),
+      diagnostic(
+        { code: "HAMUR_E5110", message: 'oauthOIDC issuer must be an https URL (got "http://idp.oidc.test")' },
+        {},
+      ),
     )
   })
 })

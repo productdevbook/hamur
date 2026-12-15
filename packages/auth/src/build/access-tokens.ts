@@ -2,9 +2,9 @@ import { resolve } from "node:path"
 import { DiagnosticError, addTemplate, hasModule, type HamurContext, type VirtualModule } from "hamur/kit"
 import type { ResolvedAuthOptions } from "../types.ts"
 import { moduleEntry } from "./module-entry.ts"
-import { HAMUR_E5101 } from "../diagnostics/HAMUR_E5101.ts"
 import { HAMUR_E5108 } from "../diagnostics/HAMUR_E5108.ts"
 import { HAMUR_E5109 } from "../diagnostics/HAMUR_E5109.ts"
+import { HAMUR_E5125 } from "../diagnostics/HAMUR_E5125.ts"
 
 const TABLE = {
   table: "access_tokens",
@@ -27,9 +27,7 @@ export function setupAccessTokens({ accessTokens }: ResolvedAuthOptions, hamur: 
     try {
       user = Bun.resolveSync(resolve(rootDir, accessTokens.user), rootDir)
     } catch {
-      throw new DiagnosticError(HAMUR_E5101, {
-        text: `Cannot find auth.accessTokens.user ${JSON.stringify(accessTokens.user)}`,
-      })
+      throw new DiagnosticError(HAMUR_E5125, { user: JSON.stringify(accessTokens.user) })
     }
     const db = moduleEntry(hamur, "db", "@hamur/db/server")
     contents = (module) => `export const accessTokens = {

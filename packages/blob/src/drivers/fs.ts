@@ -12,7 +12,7 @@ import {
   type OpenDriver,
 } from "../runtime/driver.ts"
 import type { BlobDriver, BlobListItem, BlobObject, BlobUploadedPart, BlobWrite, ResolvedBlobDriver } from "../types.ts"
-import { HAMUR_E5207 } from "../diagnostics/HAMUR_E5207.ts"
+import { HAMUR_E5214 } from "../diagnostics/HAMUR_E5214.ts"
 
 interface Meta {
   /** The name of the object file this metadata describes; an object file is never written again after it is named. */
@@ -53,7 +53,7 @@ function fromCursor(cursor: string): string {
       Uint8Array.from(atob(cursor.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0)),
     )
   } catch {
-    throw new DiagnosticError(HAMUR_E5207, { text: `Invalid blob list cursor ${JSON.stringify(cursor)}` })
+    throw new DiagnosticError(HAMUR_E5214, { cursor: JSON.stringify(cursor) })
   }
 }
 

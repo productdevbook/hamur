@@ -14,7 +14,7 @@ import { HAMUR_E5119 } from "../diagnostics/HAMUR_E5119.ts"
 import type { User, UserSessionData } from "../index.ts"
 import { serverHooks } from "./hooks.ts"
 import { isTokenRequest } from "./token-requests.ts"
-import { HAMUR_E5110 } from "../diagnostics/HAMUR_E5110.ts"
+import { HAMUR_E5133 } from "../diagnostics/HAMUR_E5133.ts"
 
 type Data = UserSessionData & Record<string, unknown>
 
@@ -105,7 +105,7 @@ function assertWritable(event: HamurEvent): void {
 }
 
 function checkData(name: string, data: unknown): asserts data is Record<string, unknown> {
-  if (!isPlain(data)) throw new DiagnosticError(HAMUR_E5110, { text: `${name} takes an object` })
+  if (!isPlain(data)) throw new DiagnosticError(HAMUR_E5133, { name })
 }
 
 /** The user session of the request, with its id; without data for a request with an access token. */

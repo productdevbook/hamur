@@ -453,7 +453,10 @@ describe("build errors", () => {
     "a wrong option is a build error naming the key",
     async () => {
       expect(await buildError(await appOf(`{ driver: "r2" }`, "bun"))).toBe(
-        diagnostic("HAMUR_E5201", 'blob.driver must be "fs", "s3" or "cloudflare-r2" (got "r2")'),
+        diagnostic(
+          { code: "HAMUR_E5201", message: 'blob.driver must be "fs", "s3" or "cloudflare-r2" (got "r2")' },
+          {},
+        ),
       )
     },
     TIMEOUT,

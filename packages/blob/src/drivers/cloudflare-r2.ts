@@ -87,9 +87,7 @@ export function createR2Driver(
       .then((values) => {
         const found = values[binding] as R2Bucket | undefined
         if (!found || typeof found.get !== "function" || typeof found.createMultipartUpload !== "function") {
-          throw new DiagnosticError(HAMUR_E5209, {
-            text: `The cloudflare-r2 blob driver found no R2 binding "${binding}" in env (blob.binding; declare it in r2_buckets of the wrangler config)`,
-          })
+          throw new DiagnosticError(HAMUR_E5209, { binding })
         }
         return found
       })
