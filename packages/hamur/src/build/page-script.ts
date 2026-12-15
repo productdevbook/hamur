@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs"
-import { basename, dirname, extname, isAbsolute, join, relative } from "node:path"
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { shownPath } from "../config/errors.ts"
 import type { PageScript } from "../app/head.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { buildLogger } from "../log/index.ts"
+import { slashPath } from "../shared/slash-path.ts"
 import { withIgnoreList } from "../shared/sourcemap.ts"
 import { ASSET_EXTENSIONS, dataURI, fileHash, SCRIPT_KINDS, sha256Hex } from "./assets.ts"
 import { withoutTrailer } from "./chunks.ts"
@@ -14,7 +16,7 @@ import { envReadMessage, leftEnvReads } from "./env-reads.ts"
 import { BUN_POLYFILLS, matches, serverOnlyFile } from "./import-guard.ts"
 import { mapImport } from "./imports.ts"
 import type { SourceRoots } from "./layers.ts"
-import { metafilePath, realPath } from "./paths.ts"
+import { fromRealPath, metafilePath, realPath } from "./paths.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { publicPath } from "./shared.ts"
 import { clientSourcemap } from "./sourcemap.ts"
@@ -24,6 +26,8 @@ export const PAGE_SCRIPT_EXTENSIONS: ReadonlySet<string> = new Set(["js", "mjs",
 const CODE_EXTENSIONS = new Set(["js", "mjs", "cjs", "ts", "mts", "cts", "json"])
 const OTHER_EXTENSIONS = ["vue", "svelte", "tsx", "jsx", "mdx", "css", "scss", "sass", "less", "styl"]
 const REMOTE = /^(?:https?:|data:)/
+/** A scheme or a plugin's namespace, not the letter of a Windows drive. */
+const NAMESPACED = /^[a-z][a-z0-9+.-]+:/i
 const QUERY = /\?[a-z][a-z-]*(?:&[a-z]+)?$/
 // The release build rewrites the literal source text of an import.meta.url read, so it is never written whole.
 const OWN_URL = ["import", "meta", "url"].join(".")
@@ -215,8 +219,8 @@ export class PageScriptImportError extends DiagnosticError {
     inputs: readonly string[],
   ) {
     super(
-      "HAMUR_E1478",
-      diagnostic("HAMUR_E1478", {
+      "HAMUR_E1479",
+      diagnostic("HAMUR_E1479", {
         importer: shownPath(rootDir, importer),
         specifier: JSON.stringify(specifier),
         reason,
@@ -256,6 +260,23 @@ export async function checkPageScriptEnv(hamur: HamurContext, inputs: Iterable<s
 const withComment = (text: string, url: string): string => `${text}\n//# sourceMappingURL=${url}\n`
 
 /**
+ * The map of the page script `file` with each source named from the folder of the built file, or as a `file:` URL in dev, as a
+ * worker's. A build without `outdir` names them from its working directory, which is the folder of `file`.
+ */
+function placedMap(hamur: HamurContext, file: string, text: string): string {
+  const { dev, rootDir, build } = hamur.options
+  const from = realPath(dirname(file))
+  const shown = fromRealPath([rootDir])
+  const map = JSON.parse(text) as { sources: string[] }
+  map.sources = map.sources.map((source) => {
+    if (NAMESPACED.test(source)) return source
+    const path = shown(resolve(from, source))
+    return dev ? pathToFileURL(path).href : slashPath(relative(clientOutDir(hamur), path))
+  })
+  return JSON.stringify(build.sourcemapIgnoreList === false ? map : withIgnoreList(map))
+}
+
+/**
  * What `import script from "./x.ts?script"` gives: the head entry of the built file, `<name>-<16 hex>.js` beside the client's,
  * written by whichever build loads it first, or a `data:` URI under `build.clientBundle: "inline"`. In dev `write` puts the text
  * on disk and gives its URL; its map is inline and it has no `integrity`.
@@ -268,10 +289,7 @@ export async function pageScriptValue(
 ): Promise<PageScript> {
   const { dev, app, build } = hamur.options
   const body = withoutTrailer(built.text).replace(/\n+$/, "")
-  const map =
-    built.map === undefined || build.sourcemapIgnoreList === false
-      ? built.map
-      : JSON.stringify(withIgnoreList(JSON.parse(built.map) as { sources: string[] }))
+  const map = built.map === undefined ? undefined : placedMap(hamur, file, built.map)
   const embedded = dev || build.clientBundle === "inline"
   let text = body
   let src: string

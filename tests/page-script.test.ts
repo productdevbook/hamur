@@ -77,7 +77,8 @@ test("hamur dev serves the page script with an inline source map and reloads the
     expect(imported(first.code)).toEqual([])
     const map = first.code.match(/\/\/# sourceMappingURL=data:application\/json;base64,(\S+)/)?.[1]
     const { sources } = JSON.parse(atob(map!)) as { sources: string[] }
-    expect(sources.some((source) => source.endsWith("components/toggle.ts"))).toBe(true)
+    expect(sources).toContainEqual(expect.stringMatching(/^file:\/\/\/.*\/app\/components\/toggle\.ts$/))
+    expect(sources).toContainEqual(expect.stringMatching(/^file:\/\/\/.*\/app\/lib\/theme\.ts$/))
 
     const reloads = () => log.split("Reloading the browser").length
     const reloadsOn = async (file: string, from: string, to: string) => {

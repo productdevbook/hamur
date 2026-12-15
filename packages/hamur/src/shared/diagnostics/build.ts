@@ -3083,13 +3083,13 @@ export const DIAGNOSTICS = {
     cause: "An SVG file has more nested elements than the reader accepts.",
     fix: "Flatten the elements of the file.",
   },
-  HAMUR_E1477: {
+  HAMUR_E1478: {
     title: "A ?script import names no JavaScript or TypeScript module",
     message: "{specifier}: ?script takes .js, .mjs, .ts or .mts files",
     cause: 'The file of an `import script from "./x.ts?script"` is a component, a stylesheet or another asset.',
     fix: "Move the browser code to a `.ts` or `.js` file, or use the query of that file type: `?url`, `?inline` or `?raw`.",
   },
-  HAMUR_E1478: {
+  HAMUR_E1479: {
     title: "A page script imports a module it cannot hold",
     message: "{importer} imports {specifier}, which a page script cannot hold: {reason} (page script {script})",
     cause:

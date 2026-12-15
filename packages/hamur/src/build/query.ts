@@ -229,8 +229,8 @@ export function queryPlugin(
         if (name === "script") {
           if (!PAGE_SCRIPT_EXTENSIONS.has(extension))
             throw new DiagnosticError(
-              "HAMUR_E1477",
-              diagnostic("HAMUR_E1477", { specifier: shown }),
+              "HAMUR_E1478",
+              diagnostic("HAMUR_E1478", { specifier: shown }),
               importer ? { at: shownPath(rootDir, importer) } : undefined,
             )
           checkPageScriptFile(hamur, file, importer, path)

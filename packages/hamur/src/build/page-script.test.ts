@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { copyFile, readdir } from "node:fs/promises"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import type { HeadInput, PageScript } from "../app/index.ts"
 import { build as buildOutput } from "./build.ts"
@@ -155,7 +155,10 @@ test("a page script with no default export runs its top-level code alone", async
 
 test.each(["linked", "external", "none"])("build.sourcemap %s of the client is the page script's", async (client) => {
   const { app, hamur } = await scriptApp(
-    { "app/copy.ts": `const title: string = "copied";\ndocument.title = title;\n` },
+    {
+      "app/copy.ts": `import { title } from "./lib/title.ts";\ndocument.title = title;\n`,
+      "app/lib/title.ts": `export const title: string = "copied";\n`,
+    },
     { build: { sourcemap: { client } } },
   )
   const { src } = await valueIn(app, hamur, "server")
@@ -165,13 +168,15 @@ test.each(["linked", "external", "none"])("build.sourcemap %s of the client is t
   expect(text.match(/\/\/# sourceMappingURL=(.*)/)?.[1]).toBe(client === "linked" ? `${name}.map` : undefined)
   if (client === "none") return
   const map = (await Bun.file(join(assets(app), `${name}.map`)).json()) as { sources: string[] }
-  expect(map.sources.some((source) => source.endsWith("app/copy.ts"))).toBe(true)
+  const named = map.sources.map((source) => resolve(assets(app), source))
+  expect(named).toContain(join(app.root, "app/copy.ts"))
+  expect(named).toContain(join(app.root, "app/lib/title.ts"))
 })
 
 test('build.clientBundle "inline" makes the page script a data: URI and writes no file', async () => {
   const { app, hamur } = await scriptApp(
     { "app/copy.ts": `document.title = "inline-marker";\n` },
-    { build: { clientBundle: "inline" } },
+    { ssr: false, preset: "static", build: { clientBundle: "inline" } },
   )
   const { src } = await valueIn(app, hamur, "server")
   expect(src).toStartWith("data:text/javascript")
@@ -316,7 +321,7 @@ test("a refused import fails the build with the file that writes it and the page
     "app/lib/theme.ts": `import { useHead } from "hamur/app";\nuseHead({});\n`,
   })
   expect(await failure(hamur)).toContain(
-    `HAMUR_E1478 app/lib/theme.ts imports "hamur/app", which a page script cannot hold: ${NO_CLIENT} (page script app/copy.ts)`,
+    `HAMUR_E1479 app/lib/theme.ts imports "hamur/app", which a page script cannot hold: ${NO_CLIENT} (page script app/copy.ts)`,
   )
   expect(pageScriptChanged(hamur, [join(app.root, "app/lib/theme.ts")])).toBe(true)
   await app.write("app/lib/theme.ts", `document.title = "fixed";\n`)
@@ -327,9 +332,9 @@ test("a refused import fails the build with the file that writes it and the page
 test.each([
   [
     `"../a.css?script"`,
-    `app/pages/index.ts: HAMUR_E1477 "../a.css?script": ?script takes .js, .mjs, .ts or .mts files`,
+    `app/pages/index.ts: HAMUR_E1478 "../a.css?script": ?script takes .js, .mjs, .ts or .mts files`,
   ],
-  [`"../view.tsx?script"`, `HAMUR_E1477 "../view.tsx?script"`],
+  [`"../view.tsx?script"`, `HAMUR_E1478 "../view.tsx?script"`],
   [`"../copy.ts?script&url"`, `"../copy.ts?script&url": one query per import`],
   [
     `"../copy.ts?script" with { type: "text" }`,
