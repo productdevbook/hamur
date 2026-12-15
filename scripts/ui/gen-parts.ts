@@ -738,9 +738,9 @@ const shared = <T extends object = object>(part: string, rest?: T) => ({
   ...(rest as T),
 })
 /** A Combobox part that a Phone Input takes too: it also answers to `hamurPhoneInput<Part>`. */
-const withPhoneInput = <T extends { alsoSelectedBy?: string[]; exportAs?: string }>(
+const withPhoneInput = <T extends object>(
   part: string,
-  entry: T,
+  entry: T & { alsoSelectedBy?: string[]; exportAs?: string },
   own = part,
 ) => ({
   ...entry,
@@ -1027,9 +1027,15 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     skip: ['status'],
     before: { from: CALENDAR_HEATMAP_PARTS, name: 'useCalendarHeatmapRootOptions' },
     hooks: Object.fromEntries(
-      ['gridHeader', 'gridBody', 'gridRow', 'monthHeader', 'weekdayHeader', 'cell', 'legendItem'].map(
-        (slot) => [slot, { from: CALENDAR_HEATMAP_PARTS, name: 'useCalendarHeatmapKeyed' }],
-      ),
+      [
+        'gridHeader',
+        'gridBody',
+        'gridRow',
+        'monthHeader',
+        'weekdayHeader',
+        'cell',
+        'legendItem',
+      ].map((slot) => [slot, { from: CALENDAR_HEATMAP_PARTS, name: 'useCalendarHeatmapKeyed' }]),
     ),
     content: {
       root: {
@@ -2606,7 +2612,11 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
     typedRoot: true,
     anyOptions: true,
     skip: ['status', 'list', 'group', 'groupLabel', 'row', 'item'],
-    before: { from: '../emojiPickerParts.svelte', name: 'useEmojiPickerRootOptions', authored: true },
+    before: {
+      from: '../emojiPickerParts.svelte',
+      name: 'useEmojiPickerRootOptions',
+      authored: true,
+    },
     after: { from: '../../internals/tag-list/TagListStatus.svelte', name: 'TagListStatus' },
     hooks: {
       root: { from: '../emojiPickerParts.svelte', name: 'useEmojiPickerRoot' },
@@ -4712,7 +4722,7 @@ const ANGULAR_NAMES: Record<
         layout: {
           ...ngHeatmapHook('injectCalendarHeatmapLayout'),
           owner: true,
-          doc: 'The layout of the grid: `weeks`, `months`, `weekdays` and the body\'s `rows`.',
+          doc: "The layout of the grid: `weeks`, `months`, `weekdays` and the body's `rows`.",
         },
       },
       inputs: {
@@ -4744,7 +4754,7 @@ const ANGULAR_NAMES: Record<
         children: {
           type: `((day: ${coreType('CalendarHeatmapActiveDay')} | null) => unknown) | undefined`,
           initial: 'undefined',
-          doc: 'A function of the day whose result is the content (the children function of the other adapters). In a template, use the directive\'s `day` signal instead.',
+          doc: "A function of the day whose result is the content (the children function of the other adapters). In a template, use the directive's `day` signal instead.",
         },
       },
     },
@@ -6303,7 +6313,10 @@ const ANGULAR_NAMES: Record<
       hooks: comboboxHook('injectComboboxClear'),
       afterContent: comboboxHook('appendClearMark'),
     }),
-    status: withPhoneInput('Status', shared('Status', { hooks: comboboxHook('injectComboboxStatus') })),
+    status: withPhoneInput(
+      'Status',
+      shared('Status', { hooks: comboboxHook('injectComboboxStatus') }),
+    ),
     empty: withPhoneInput(
       'Empty',
       sharedWithMentionInput('Empty', { hooks: comboboxHook('injectComboboxEmpty') }),
@@ -6330,6 +6343,7 @@ const ANGULAR_NAMES: Record<
         host: {
           '[attr.aria-posinset]': "part.attr('aria-posinset')",
           '[attr.aria-setsize]': "part.attr('aria-setsize')",
+          '[attr.data-region]': "part.attr('data-region')",
         },
         inputs: { index: { type: 'number | undefined', initial: 'undefined' } },
       }),
@@ -9692,8 +9706,7 @@ async function builtIn(id: (typeof BUILT_IN)[number]): Promise<Target> {
     }
   }
   const kernel = await import('../../packages/ui-core/src/primitive/index')
-  const { defineConformancePrimitive } =
-    await import('../../tests/ui/src/primitive/fixture')
+  const { defineConformancePrimitive } = await import('../../tests/ui/src/primitive/fixture')
   return {
     primitive: defineConformancePrimitive(kernel),
     tags: { root: 'span', item: 'span', trigger: 'button', popup: 'div' },
@@ -9898,7 +9911,9 @@ async function domComponent(id: string): Promise<Target | undefined> {
   if (!primitive) return undefined
   const dir = shared?.dir ?? `${id}/parts`
   const types = (framework: string) =>
-    existsSync(resolve(ROOT, `packages/${packageDir(framework)}/src/${shared?.types ?? id}/types.ts`))
+    existsSync(
+      resolve(ROOT, `packages/${packageDir(framework)}/src/${shared?.types ?? id}/types.ts`),
+    )
       ? '../types'
       : undefined
   const outputs: Target['outputs'] = {

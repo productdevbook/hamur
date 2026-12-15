@@ -21,13 +21,13 @@ import { LabelableRootContext, useLabelableContext } from '../internals/field'
 import { createLabelable } from '../internals/labelable'
 import { usePart } from '../internals/primitive'
 import type { RootCapability } from '../internals/primitive'
-import { insideControl } from '../internals/primitive-form'
+import { capability } from '../internals/primitive-form'
 import { anchoredPopupParts } from '../internals/primitive-popup-anchored'
 import type { RefInput } from '../internals/refs'
 import { SlotPart } from '../internals/slotPart'
 
 const OPTIONS = optionKeys(phoneInputPrimitive).filter((key) => key !== 'id')
-const control = insideControl('valueInput')
+const control = capability('valueInput')
 
 function RootElement(props: { instance: AnyInstance; props: Record<string, any> }): JSX.Element {
   return usePart(

@@ -42,7 +42,7 @@ import { applyRefs } from './refs'
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined)
 const NO = Symbol('no registration')
 
-const capability =
+export const capability =
   (inside?: string): RootCapability =>
   (instance, options, props) => {
     const { fieldControl, hiddenInput } = instance.primitive.capabilities as Record<string, any>
@@ -186,5 +186,3 @@ const capability =
 
 export const formControl = capability()
 export const formattedControl = capability('input')
-/** `formControl` for a root whose control is inside it, with the hidden input of the given slot. */
-export const insideControl = (slot: string) => capability(slot)

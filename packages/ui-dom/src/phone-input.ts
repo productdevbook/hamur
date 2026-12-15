@@ -1381,7 +1381,41 @@ export const phoneInputTags = {
 export const phoneInputSamples = {
   value: ['', '+905321234567'],
   defaultCountry: [undefined, 'TR'],
-  format: ['international', 'national'],
+}
+
+/** The regions the tree's Root is given: two, so the list renders an Item for each. */
+const treeMetadata: PhoneInputMetadata = {
+  TR: {
+    callingCode: '90',
+    internationalPrefix: '00',
+    nationalPrefix: '0',
+    lengths: [10],
+    formats: [
+      {
+        pattern: '(\\d{3})(\\d{3})(\\d{2})(\\d{2})',
+        format: '$1 $2 $3 $4',
+        leadingDigits: ['5'],
+        nationalPrefixRule: '0$1',
+        nationalPrefixOptional: true,
+      },
+    ],
+  },
+  US: {
+    callingCode: '1',
+    internationalPrefix: '011',
+    nationalPrefix: '1',
+    main: true,
+    lengths: [10],
+    formats: [
+      {
+        pattern: '(\\d{3})(\\d{3})(\\d{4})',
+        format: '($1) $2-$3',
+        intlFormat: '$1-$2-$3',
+        leadingDigits: ['[2-9]'],
+        nationalPrefixOptional: true,
+      },
+    ],
+  },
 }
 
 export const phoneInputTree: PartTree = {
@@ -1396,7 +1430,7 @@ export const phoneInputTree: PartTree = {
         part: 'Root',
         keep: true,
         options: true,
-        props: { metadata: '$metadata' },
+        props: { metadata: treeMetadata, locale: 'en' },
         handlers: { onValueChange: true },
         children: [
           {

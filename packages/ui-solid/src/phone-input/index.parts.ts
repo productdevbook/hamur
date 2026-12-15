@@ -19,3 +19,8 @@ export { ComboboxItem as Item } from '../combobox/ComboboxItem'
 export { ComboboxItemIndicator as ItemIndicator } from '../combobox/ComboboxItemIndicator'
 export { ComboboxEmpty as Empty } from '../combobox/ComboboxEmpty'
 export { ComboboxStatus as Status } from '../combobox/ComboboxStatus'
+export {
+  formatPhoneInput as format,
+  parsePhoneInput as parse,
+  getPhoneInputCountries as getCountries,
+} from '@hamur/ui-core'

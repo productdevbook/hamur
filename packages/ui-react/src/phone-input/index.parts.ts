@@ -19,3 +19,8 @@ export { ComboboxGroupLabel as GroupLabel } from '../combobox/group-label/Combob
 export { ComboboxSeparator as Separator } from '../combobox/separator/ComboboxSeparator'
 export { ComboboxEmpty as Empty } from '../combobox/empty/ComboboxEmpty'
 export { ComboboxStatus as Status } from '../combobox/status/ComboboxStatus'
+export {
+  formatPhoneInput as format,
+  parsePhoneInput as parse,
+  getPhoneInputCountries as getCountries,
+} from '@hamur/ui-core'

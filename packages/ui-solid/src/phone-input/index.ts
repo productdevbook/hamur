@@ -1,11 +1,4 @@
-import * as PhoneInputParts from './index.parts'
-import { formatPhoneInput, getPhoneInputCountries, parsePhoneInput } from '@hamur/ui-core'
-
-export const PhoneInput = Object.assign({}, PhoneInputParts, {
-  format: formatPhoneInput,
-  parse: parsePhoneInput,
-  getCountries: getPhoneInputCountries,
-})
+export * as PhoneInput from './index.parts'
 
 export type * from './PhoneInputRoot'
 export type * from './PhoneInputParts'

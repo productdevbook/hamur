@@ -235,6 +235,7 @@ export type ComboboxItemState = SlotStateOf<typeof PRIMITIVE, 'item'>
     '[attr.id]': 'part.id()',
     '[attr.aria-posinset]': "part.attr('aria-posinset')",
     '[attr.aria-setsize]': "part.attr('aria-setsize')",
+    '[attr.data-region]': "part.attr('data-region')",
   },
 })
 export class ComboboxItem {
