@@ -17,23 +17,28 @@ browserDescribe("app.baseURL", () => {
       beforeAll(async () => {
         process.env.SITE = "From env"
         try {
-          server = await previewChanged(library, "base-url", async (root) => {
-            await editFile(
-              root,
-              "hamur.config.ts",
-              (source) =>
-                `import { env } from "hamur"\n${source
-                  .replace("app: {", 'app: { baseURL: "/base/",')
-                  .replace(
-                    'runtimeConfig: { public: { site: "Conformance", theme: "dark" } }',
-                    'runtimeConfig: { public: { site: env("SITE"), theme: "dark" } }',
-                  )}`,
-            )
-            await Bun.write(
-              join(root, "app/env.ts"),
-              `import { defineEnv } from "hamur"\nexport default defineEnv({ SITE: { public: true, default: "Conformance" } })\n`,
-            )
-          })
+          server = await previewChanged(
+            library,
+            "base-url",
+            async (root) => {
+              await editFile(
+                root,
+                "hamur.config.ts",
+                (source) =>
+                  `import { env } from "hamur"\n${source
+                    .replace("app: {", 'app: { baseURL: "/base/",')
+                    .replace(
+                      'runtimeConfig: { public: { site: "Conformance", theme: "dark" } }',
+                      'runtimeConfig: { public: { site: env("SITE"), theme: "dark" } }',
+                    )}`,
+              )
+              await Bun.write(
+                join(root, "app/env.ts"),
+                `import { defineEnv } from "hamur"\nexport default defineEnv({ SITE: { public: true, default: "Conformance" } })\n`,
+              )
+            },
+            ["app-info", "blog"],
+          )
         } finally {
           delete process.env.SITE
         }

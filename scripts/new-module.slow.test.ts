@@ -91,7 +91,15 @@ test("new-module.ts writes packages that pass the gates with no other edit", asy
   }
 
   expect([...checkDeps(root), ...checkEsm(root), ...checkApiDocs(root)]).toEqual([])
-  const configs = ["core", ...LIBRARIES].map((name) => join(root, `tsconfig/${name}.json`))
+  // Each project keeps the entries `newModule` added: the rest of the repository is `bun run typecheck`'s.
+  const configs = ["core", ...LIBRARIES].map((name) => {
+    const path = join(root, `tsconfig/${name}.json`)
+    const config = JSON.parse(readFileSync(path, "utf8")) as { include: string[] }
+    const include = config.include.filter((entry) => /\/packages\/demo(?:-server)?\//.test(entry))
+    expect(include, name).toHaveLength(name === "core" ? 2 : 1)
+    writeFileSync(path, JSON.stringify({ ...config, include }))
+    return path
+  })
   const tsc = await run([join(repo, "node_modules/.bin/tsc"), "-b", ...configs], root)
   expect(tsc.output).toBe("")
   for (const name of ["demo", "demo-server"]) {

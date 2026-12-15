@@ -71,7 +71,7 @@ browserDescribe("K51 · security defaults", () => {
             await writeDoorFiles(root, { "middleware csp": CSP_MIDDLEWARE })
             await Bun.write(join(root, "public/k51-form.html"), form("/api/echo"))
           },
-          ["async"],
+          ["async", "form"],
         )
         other = Bun.serve({
           port: 0,
