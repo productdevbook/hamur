@@ -10,12 +10,15 @@ interface Timings {
 
 /**
  * The recorded times with the measured ones over them, slowest first, without the files that are gone. The file of a shard also
- * holds the times it was planned with for the files of the others, so the measured time is the one fewest shards have.
+ * holds the times it was planned with for the files of the others: a time that is not the recorded one is measured, and when the
+ * recorded ones changed since the run, the measured one is the one fewest shards have.
  */
 export function mergeTimings(recorded: Timings, measured: Timings[], exists: (file: string) => boolean): Timings {
   const files = { ...recorded.files }
   for (const file of new Set(measured.flatMap((timings) => Object.keys(timings.files)))) {
-    const times = measured.flatMap((timings) => timings.files[file] ?? [])
+    const all = measured.flatMap((timings) => timings.files[file] ?? [])
+    const changed = all.filter((time) => time !== recorded.files[file])
+    const times = changed.length ? changed : all
     const shards = (time: number) => times.filter((other) => other === time).length
     files[file] = times.reduce((least, time) => (shards(time) < shards(least) ? time : least))
   }

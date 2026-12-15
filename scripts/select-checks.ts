@@ -90,14 +90,14 @@ const RULES: Rule[] = [
     skip: OPTIONAL,
     tests: [
       "packages/hamur/src/build/source-scan.corpus.test.ts",
-      "tests/examples.test.ts",
+      "tests/examples.slow.test.ts",
       "tests/examples-types.slow.test.ts",
     ],
   },
   {
     paths: ["bench/large-app/**"],
     skip: allBut("browser"),
-    tests: ["bench/lib.test.ts", "bench/large-app", "bench/readme.test.ts", "tests/large-app.test.ts"],
+    tests: ["bench/lib.test.ts", "bench/large-app", "bench/readme.test.ts", "tests/large-app.slow.test.ts"],
   },
   {
     paths: ["bench/**"],

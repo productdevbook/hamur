@@ -701,15 +701,19 @@ test.skipIf(process.platform === "win32")(
         expect(served.output()).toBe("")
         const stream = (await fetch(`${served.origin}/api/quiet`)).body!.getReader()
         await stream.read()
-        const slow = fetch(`${served.origin}/api/slow`)
+        let answered = false
+        const slow = fetch(`${served.origin}/api/slow`).finally(() => (answered = true))
         await Bun.sleep(100)
         served.kill("SIGTERM")
-        await Bun.sleep(50)
         const port = Number(new URL(served.origin).port)
-        const refused = await Bun.connect({ hostname: "127.0.0.1", port, socket: { data() {} } }).then(
-          (socket) => (socket.end(), false),
-          () => true,
-        )
+        let refused = false
+        while (!refused && !answered) {
+          await Bun.sleep(20)
+          refused = await Bun.connect({ hostname: "127.0.0.1", port, socket: { data() {} } }).then(
+            (socket) => (socket.end(), false),
+            () => !answered,
+          )
+        }
         const response = await slow
         expect([runtime, response.status, await response.json()]).toEqual([runtime, 200, { slow: true }])
         expect(await served.exited).toBe(0)

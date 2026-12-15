@@ -10,7 +10,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs"
-import { tmpdir } from "node:os"
+import { availableParallelism, tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { tokenize, type Token } from "../packages/hamur/src/scan/tokens.ts"
 import { commitsBetween, changelog, prependSection, previousTag } from "./changelog.ts"
@@ -559,46 +559,81 @@ export function declarationPasses(root: string, pkgDir: string, isCore: boolean)
   ]
 }
 
-export async function declarations(root: string, pkgDir: string, outdir: string, isCore: boolean): Promise<void> {
+export interface DeclarationTarget {
+  dir: string
+  /** Gets `types/`. */
+  outdir: string
+}
+
+/**
+ * Emits the declarations of every target. A tsconfig is compiled once for all the targets that build against it: a pass per
+ * package would read the core again each time. With several targets an inferred type can be named through another entry of
+ * `hamur` that exports it too, so a release gives one target at a time. The core is compiled apart: next to the others its own
+ * types would be named through the packages that re-export them.
+ */
+export async function declarations(root: string, targets: DeclarationTarget[]): Promise<void> {
   const scratch = mkdtempSync(join(tmpdir(), "hamur-dts-"))
-  const config = join(root, `tsconfig.release-${basename(pkgDir)}.json`)
+  const packages = join(root, "packages")
+  const passes = targets.map(({ dir }) => {
+    const isCore = basename(dir) === "hamur"
+    return declarationPasses(root, dir, isCore).map((pass) => ({
+      ...pass,
+      program: isCore ? "hamur" : basename(pass.base, ".json"),
+    }))
+  })
+  const programs = [...new Set(passes.flat().map((pass) => pass.program))]
   try {
-    for (const pass of declarationPasses(root, pkgDir, isCore)) {
-      writeJson(config, {
-        extends: `./${pass.base}`,
-        compilerOptions: {
-          noEmit: false,
-          declaration: true,
-          emitDeclarationOnly: true,
-          // `bun run check` type-checks first; checking the core again in each of the ~80 passes ran the release test past its 300 s.
-          noCheck: true,
-          composite: false,
-          incremental: false,
-          tsBuildInfoFile: null,
-          outDir: scratch,
-          rootDir: isCore ? pkgDir : dirname(pkgDir),
-        },
-        include: pass.include,
-        exclude: [
-          ...(pass.exclude ?? []),
-          "**/*.test.ts",
-          "**/*.test.tsx",
-          ...(isCore ? [] : ["**/src/test/**"]),
-          "**/node_modules",
-        ],
-      })
-      await run([join(root, "node_modules/.bin/tsc"), "-p", config], root, true, {
-        step: `declarations of ${basename(pkgDir)} (${pass.base})`,
-        ms: STEP_LIMIT_MS,
-      })
+    let next = 0
+    const worker = async () => {
+      while (next < programs.length) {
+        const program = programs[next++]!
+        const own = passes.flat().filter((pass) => pass.program === program)
+        const { base } = own[0]!
+        const config = join(root, `tsconfig.release-${basename(scratch)}-${program}.json`)
+        try {
+          writeJson(config, {
+            extends: `./${base}`,
+            compilerOptions: {
+              noEmit: false,
+              declaration: true,
+              emitDeclarationOnly: true,
+              // `bun run check` type-checks first.
+              noCheck: true,
+              composite: false,
+              incremental: false,
+              tsBuildInfoFile: null,
+              outDir: join(scratch, program),
+              rootDir: packages,
+            },
+            include: [...new Set(own.flatMap((pass) => pass.include))],
+            exclude: [
+              ...own.flatMap((pass) => pass.exclude ?? []),
+              "**/*.test.ts",
+              "**/*.test.tsx",
+              ...targets.filter(({ dir }) => basename(dir) !== "hamur").map(({ dir }) => join(dir, "src/test")),
+              "**/node_modules",
+            ],
+          })
+          await run([join(root, "node_modules/.bin/tsc"), "-p", config], root, true, {
+            step: `declarations of ${targets.map(({ dir }) => basename(dir)).join(", ")} (${base})`,
+            ms: STEP_LIMIT_MS,
+          })
+        } finally {
+          rmSync(config, { force: true })
+        }
+      }
     }
-    const emitted = [scratch, join(scratch, basename(pkgDir))].find((dir) => existsSync(join(dir, "src")))
-    if (!emitted) fail(`tsc emitted no declarations for ${basename(pkgDir)}`)
-    cpSync(emitted, join(outdir, "types"), { recursive: true })
-    dropTextDeclarations(outdir)
-    copyComponents(pkgDir, outdir)
+    await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, worker))
+    for (const [index, { dir, outdir }] of targets.entries()) {
+      const emitted = passes[index]!.map(({ program }) => join(scratch, program, basename(dir))).filter((from) =>
+        existsSync(join(from, "src")),
+      )
+      if (!emitted.length) fail(`tsc emitted no declarations for ${basename(dir)}`)
+      for (const from of emitted) cpSync(from, join(outdir, "types"), { recursive: true })
+      dropTextDeclarations(outdir)
+      copyComponents(dir, outdir)
+    }
   } finally {
-    rmSync(config, { force: true })
     rmSync(scratch, { recursive: true, force: true })
   }
 }
@@ -787,7 +822,7 @@ async function buildCopy(options: ReleaseOptions, dir: string): Promise<Built> {
   const angular = await angularPartial(dir, pkg)
   const qwik = await qwikLibrary(dir, pkg)
   const names = await bundle(dir, entries, pkg, outdir, angular)
-  await declarations(root, dir, outdir, isCore)
+  await declarations(root, [{ dir, outdir }])
 
   cpSync(outdir, join(publishDir, "dist"), { recursive: true })
   copySources(dir, publishDir, isCore)

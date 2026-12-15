@@ -6,7 +6,7 @@ Library names: `react`, `vue`, `preact`, `svelte`, `solid`, `html`. A new fixtur
 `conformance-<library>.test.ts`, two lines that call the suite, so that the libraries run in parallel.
 
 `CONFORMANCE_PRESET=bun|node|static|cloudflare|vercel|netlify|standard|aws-lambda` runs the same checks on one preset (`cloudflare` needs `workerd`
-on `PATH`); CI runs every fixture on every preset. A check a preset cannot run is
+on `PATH`; `bun` also serves the built output with `bun`); CI runs every fixture on every preset. A check a preset cannot run is
 listed in the `EXCLUDED` table of `suite.ts` with its reason, and shows as a skipped test that names it.
 
 `HAMUR_CONFORMANCE_ADAPTER=tests/fixtures/<name>` runs only K1, K2, K3, K5 and K12 against that one fixture, the checks a

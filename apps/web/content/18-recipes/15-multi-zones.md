@@ -27,7 +27,7 @@ cd docs && hamur build && PORT=3001 SESSION_PASSWORD=... bun .output/server/inde
 cd front && DOCS_ORIGIN=http://127.0.0.1:3001 hamur build && PORT=3000 SESSION_PASSWORD=... bun .output/server/index.mjs
 ```
 
-`POST /api/login` on the front app signs in, and `GET /docs/api/whoami` then answers `{ "user": "ada" }` from the docs app. `tests/examples.test.ts` runs this and checks that the front app proxies `/docs/` pages, their files and the cookie.
+`POST /api/login` on the front app signs in, and `GET /docs/api/whoami` then answers `{ "user": "ada" }` from the docs app. `tests/examples.slow.test.ts` runs this and checks that the front app proxies `/docs/` pages, their files and the cookie.
 
 Each zone is its own document, so the two never share a page's state: a navigation from one to the other is a full load, and a payload, a store or a loaded route of one zone is not in the other.
 

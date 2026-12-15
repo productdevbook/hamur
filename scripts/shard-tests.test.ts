@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { SHARDS } from "./select-checks.ts"
-import { shardTests, testFiles } from "./shard-tests.ts"
+import { filterTests, shardTests, testFiles } from "./shard-tests.ts"
 
 const ROOT = join(import.meta.dir, "..")
 
@@ -15,6 +15,13 @@ test.each([
   expect(files).toContain("scripts/shard-tests.test.ts")
   for (const recorded of [times, {}])
     expect(shardTests(files, recorded, shards).flat().sort()).toEqual([...files].sort())
+})
+
+test("a part keeps the files that have it, a !part leaves them out", () => {
+  const files = ["a/one.test.ts", "a/two.test.ts", "b/one.test.ts"]
+  expect(filterTests(files, [])).toEqual(files)
+  expect(filterTests(files, ["!a/"])).toEqual(["b/one.test.ts"])
+  expect(filterTests(files, ["one", "!b/"])).toEqual(["a/one.test.ts"])
 })
 
 test("the slowest files are in different shards, and the shards take the same time", () => {

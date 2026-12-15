@@ -38,7 +38,7 @@ export const PRESET_TIERS: Record<string, PresetTierRow> = {
     jobs: [
       "check.yml#conformance",
       "packages/hamur/src/presets/bun.test.ts",
-      "packages/hamur/src/presets/serve.test.ts",
+      "packages/hamur/src/presets/serve.slow.test.ts",
     ],
   },
   node: {
@@ -46,7 +46,7 @@ export const PRESET_TIERS: Record<string, PresetTierRow> = {
     jobs: [
       "check.yml#conformance",
       "packages/hamur/src/presets/node.test.ts",
-      "packages/hamur/src/presets/serve.test.ts",
+      "packages/hamur/src/presets/serve.slow.test.ts",
     ],
   },
   static: { tier: "run", jobs: ["check.yml#conformance"] },

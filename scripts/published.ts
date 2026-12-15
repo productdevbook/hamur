@@ -10,7 +10,6 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs"
-import { availableParallelism } from "node:os"
 import { basename, join } from "node:path"
 import { packageDirs, readPackageJson } from "./lib/source.ts"
 
@@ -76,41 +75,38 @@ function linkDependencies(dir: string, out: string): void {
   }
 }
 
-async function publishPackage(root: string, dir: string, out: string): Promise<void> {
-  const pkg = readPackageJson(dir) as Json
-  if (!pkg?.exports) {
-    symlinkSync(dir, out)
-    return
-  }
-  mkdirSync(out, { recursive: true })
-  const { angularPartial, copySources, declarations, isScript, writeAngularFiles } = await import("./release.ts")
-  const isCore = pkg.name === "hamur"
-  const angular = WITH_TYPES ? await angularPartial(dir, pkg) : undefined
-  if (angular) copySources(dir, out, isCore)
-  for (const entry of SHIPPED)
-    if (existsSync(join(dir, entry)) && !existsSync(join(out, entry))) symlinkSync(join(dir, entry), join(out, entry))
-  if (WITH_TYPES) await declarations(root, dir, join(out, "dist"), isCore)
-  if (angular) writeAngularFiles(angular, dir, out)
-  linkDependencies(dir, out)
-  writeFileSync(
-    join(out, "package.json"),
-    `${JSON.stringify({ ...pkg, exports: publishedExports(pkg.exports, out, isScript) }, null, 2)}\n`,
-  )
-}
-
 async function build(root: string, target: string): Promise<void> {
   const modules = join(target, "node_modules")
   mkdirSync(join(modules, "@hamur"), { recursive: true })
-  const dirs = packageDirs(root)
-  let next = 0
-  const worker = async () => {
-    while (next < dirs.length) {
-      const dir = dirs[next++]!
-      const name = basename(dir)
-      await publishPackage(root, dir, name === "hamur" ? join(modules, "hamur") : join(modules, "@hamur", name))
-    }
+  const { angularPartial, copySources, declarations, isScript, writeAngularFiles } = await import("./release.ts")
+  const packages: { dir: string; out: string; pkg: Json }[] = []
+  for (const dir of packageDirs(root)) {
+    const name = basename(dir)
+    const out = name === "hamur" ? join(modules, "hamur") : join(modules, "@hamur", name)
+    const pkg = readPackageJson(dir) as Json
+    if (pkg?.exports) packages.push({ dir, out, pkg })
+    else symlinkSync(dir, out)
   }
-  await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, worker))
+  const targets = packages.map(({ dir, out }) => ({ dir, outdir: join(out, "dist") }))
+  for (const { outdir } of targets) mkdirSync(outdir, { recursive: true })
+  const partials = async () => {
+    const compiled: Awaited<ReturnType<typeof angularPartial>>[] = []
+    for (const { dir, pkg } of packages) compiled.push(await angularPartial(dir, pkg))
+    return compiled
+  }
+  const [angular] = WITH_TYPES ? await Promise.all([partials(), declarations(root, targets)]) : [[]]
+  for (const [index, { dir, out, pkg }] of packages.entries()) {
+    const compiled = angular[index]
+    if (compiled) copySources(dir, out, pkg.name === "hamur")
+    for (const entry of SHIPPED)
+      if (existsSync(join(dir, entry)) && !existsSync(join(out, entry))) symlinkSync(join(dir, entry), join(out, entry))
+    if (compiled) writeAngularFiles(compiled, dir, out)
+    linkDependencies(dir, out)
+    writeFileSync(
+      join(out, "package.json"),
+      `${JSON.stringify({ ...pkg, exports: publishedExports(pkg.exports, out, isScript) }, null, 2)}\n`,
+    )
+  }
 }
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
