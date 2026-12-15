@@ -138,9 +138,7 @@ test("the JS a docs page loads has no layout, menu, CSS or search code and stays
     expect(graph.length).toBeGreaterThan(0)
     for (const { url, code } of graph)
       for (const held of SERVER_ONLY)
-        expect(`${path} ${url} holds "${held}": ${code.includes(held)}`).toBe(
-          `${path} ${url} holds "${held}": false`,
-        )
+        expect(`${path} ${url} holds "${held}": ${code.includes(held)}`).toBe(`${path} ${url} holds "${held}": false`)
     checkCeiling(path, graph, PAGE_JS_CEILING)
   }
 }, 600_000)
