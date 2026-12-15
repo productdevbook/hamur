@@ -2336,6 +2336,12 @@ describe("route boundaries", () => {
     )
     expect(found.body).toBe("<div><nav>nav</nav><p>ok</p></div>")
   })
+
+  test("a page rendered while the app's error store still holds the last error reads none", async () => {
+    const app = { error: { get: () => ({ status: 500, message: "last", url: "/" }) } } as unknown as AppContext
+    const Page = () => `<p>${useError()?.message ?? "none"}</p>`
+    expect((await render({ ...context([{ id: "p", component: Page }]), app })).body).toBe("<p>none</p>")
+  })
 })
 
 describe("Link relative and useResolvedPath", () => {

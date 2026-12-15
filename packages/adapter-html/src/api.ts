@@ -718,10 +718,7 @@ export function useError(): RouteError | undefined
 export function useError(): ErrorPageProps | undefined {
   const state = currentState()
   if (!state) requireApp("useError", HAMUR_E4501)
-  if (state.boundaryError) return state.boundaryError
-  const stored = state.app.error?.get()
-  if (stored) return stored
-  return state.route.error
+  return state.boundaryError ?? state.route.error
 }
 
 export function useRouteData<N extends RouteDataName>(name: N): RouteDataOf<N> {
