@@ -14,4 +14,23 @@ Goal: most pages are HTML files made at build time, and a few are rendered per r
 
 A page that reads the request (a cookie, the session) cannot be prerendered: add `ensureStatic: true` to its rule and the build names the line that reads it. A page that changes without a deploy needs `swr` or `isr`, and `revalidateTag` or `revalidatePath` drops it when its data changes ([Caching and ISR](/caching-and-isr)).
 
+## Ship little or no JavaScript
+
+Prerendering changes when the HTML is made, not what the browser loads. A prerendered page still has the import map, the entry and the payload, and the browser hydrates the whole page. To load less, change how the page hydrates:
+
+- **No interactivity at all.** `app.scripts: false` makes every page script-free: HTML and CSS only, and no client build.
+
+@include samples/recipes/static-no-js-config.ts
+
+- **Some pages with no script.** `meta.scripts: false` in a page, or the rule `scripts: false` on a path, as `/legal/**` below. Set it in one place only, or the scan fails.
+- **A few interactive parts.** `islands: true` and `meta.hydrate: "islands"` in a page: the page renders on the server and only the components in `app/islands/` that it renders through `Island` hydrate, each with its own chunk.
+
+@include samples/recipes/static-some-js-config.ts
+
+@include samples/rendering/app/pages/post.tsx
+
+The costs: a link to or from a script-free or island page is a document load, not a client navigation. On a script-free page an island, lazy component or `ClientOnly` renders its server HTML or fallback and nothing more. An island page still runs the client plugins its islands can read, and ships their code.
+
+To see the result, read the route report `hamur build` prints ([Build output](/build-output#the-route-report)): each page line ends with its first-load JavaScript in gzip, and a script-free page shows `∅` and `0 B`. The modes are in [Rendering modes](/rendering-modes#script-free-pages) and [Islands](/islands-and-streaming#islands).
+
 See also: [Route rules and prerender](/route-rules#prerender), [Rendering modes](/rendering-modes), [Deploy](/deploy).
