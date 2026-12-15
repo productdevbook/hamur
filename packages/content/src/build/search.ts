@@ -1,4 +1,12 @@
-import { DiagnosticError, addAppPlugin, addTemplate, createResolver, type HamurContext } from "hamur/kit"
+import { dirname, resolve } from "node:path"
+import {
+  DiagnosticError,
+  addImportHook,
+  addTemplate,
+  createResolver,
+  type HamurContext,
+  type ImportHook,
+} from "hamur/kit"
 import { buildSearchIndex, type SearchIndex } from "../runtime/search.ts"
 import { resolveSectionOptions, sectionsOf, type SearchSection } from "../runtime/sections.ts"
 import type { ContentConfig, ContentEntry, ContentOptions, PageEntry } from "../types.ts"
@@ -43,6 +51,18 @@ export function searchModule(names: readonly string[], devLoad?: string): string
   return [...imports, "export default {", ...loaders, "};", ""].join("\n")
 }
 
+/** Answers the adapters' import of `runtime/search-loaders.ts` with `runtime/built-search-loaders.ts`, which reads `#hamur/content/search`. */
+export function searchLoadersHook(): ImportHook {
+  const resolver = createResolver(import.meta.url)
+  const empty = resolver.resolve("../runtime/search-loaders.ts")
+  const built = resolver.resolve("../runtime/built-search-loaders.ts")
+  return {
+    name: "@hamur/content:search-loaders",
+    filter: { id: { files: [empty] } },
+    resolve: ({ path, importer }) => (resolve(dirname(importer), path) === empty ? { path: built } : undefined),
+  }
+}
+
 /** Returns the collections that get a search index. */
 export function setupSearch(
   options: ContentOptions,
@@ -63,6 +83,6 @@ export function setupSearch(
       },
     })
   addTemplate({ filename: "content/search", getContents: () => searchModule(names, devLoad) })
-  if (names.length) addAppPlugin({ src: resolver.resolve("../runtime/search-plugin.ts"), mode: "client" })
+  if (names.length) addImportHook(searchLoadersHook())
   return names
 }

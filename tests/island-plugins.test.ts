@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { basename } from "node:path"
+import { basename, join } from "node:path"
 import { parse } from "../packages/hamur/src/shared/serialize.ts"
 import { buildFixture, type Fixture } from "./utils/app.ts"
 import { staticGraph, type GraphFile } from "./utils/static-graph.ts"
@@ -125,8 +125,47 @@ describe("an island page runs the client plugins its islands can read · i18n, c
     expect(graph).not.toContain(pluginChunk(I18N))
   })
 
+  test("an island that calls useSearchCollection renders on the server with the status idle", async () => {
+    const response = await app.fetch("/search", { headers: { accept: "text/html" } })
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain('<p id="status">idle</p>')
+  })
+
   test("a page with a server island gets every plugin an island can read, since its answer brings islands", async () => {
     const html = await app.html("/shared")
     expect([...(payloadOf(html).plugins ?? [])].sort()).toEqual([CONTENT, I18N, SEO].sort())
+  })
+})
+
+describe("an html island page of an app with content.search", () => {
+  let app: Fixture
+  let metafile: Bun.BuildMetafile
+
+  beforeAll(async () => {
+    app = await buildFixture("islands-html-search", {
+      config: { hooks: { "build:done": ({ client }) => void (metafile = client.metafile!) } },
+    })
+  }, 240_000)
+  afterAll(() => app?.close())
+
+  test("runs no plugin for the search and loads neither the islands' app nor the index at start", async () => {
+    const html = await app.html("/")
+    expect(html).toContain('component="#hamur-chunk/islands/Search"')
+    expect(payloadOf(html).plugins).toBeUndefined()
+    const manifest = (await Bun.file(join(app.root, ".output/server/manifest.json")).json()) as {
+      islands: { chunks: Record<string, { js: string[] }> }
+    }
+    const graph = (await staticGraph(app.root, html)).map(({ url }) => url)
+    expect(graph).toContain(manifest.islands.chunks["islands/Search"]!.js[0]!)
+    expect(graph).not.toContain(manifest.islands.chunks["island-app"]!.js[0]!)
+    const indexes = Object.entries(metafile.outputs)
+      .filter(([, output]) =>
+        Object.keys(output.inputs).some((input) =>
+          /\/content\/search-index\/docs\.json/.test(input.replaceAll("\\", "/")),
+        ),
+      )
+      .map(([path]) => basename(path))
+    expect(indexes).not.toEqual([])
+    expect(graph.map((url) => basename(url)).filter((name) => indexes.includes(name))).toEqual([])
   })
 })
