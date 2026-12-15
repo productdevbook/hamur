@@ -1823,16 +1823,11 @@ test("--inspect-brk prints the Debugger: URL while the first process waits for a
 test("a page that asks about its bundle just before a save is told it is stale, and one with no save after it is not", async () => {
   const page = (text: string) => `export default (): string => "<p>${text}</p>";\n`
   await withDevServer({ "app/pages/late.ts": page("one") }, async (base, log, root) => {
-    const script = await until(
-      async () =>
-        /\/_bun\/client\/[^"]+\.js/.exec(
-          await (await fetch(`${base}/late`, { headers: { accept: "text/html" } })).text(),
-        )?.[0],
-      Boolean,
-      "the client script",
-    )
-    expect((await fetch(`${base}${script}`)).status).toBe(200)
-    await Bun.sleep(1_000)
+    const script = async () =>
+      /\/_bun\/client\/[^"]+\.js/.exec(
+        await (await fetch(`${base}/late`, { headers: { accept: "text/html" } })).text(),
+      )?.[0]
+    await until(script, Boolean, "the client script")
     const socket = new WebSocket(`${base.replace(/^http/, "ws")}/_hamur/reload`, { headers: { origin: base } } as never)
     let stale = 0
     socket.onmessage = ({ data }) => void (data === '{"type":"stale"}' && stale++)
@@ -1841,7 +1836,14 @@ test("a page that asks about its bundle just before a save is told it is stale, 
       socket.onerror = reject
     })
     try {
-      const ask = () => socket.send(JSON.stringify({ type: "bundle", script }))
+      // A socket without a stamp makes the server write the wake-up module, which renames the client script.
+      await until(
+        async () => log(),
+        (text) => text.includes("__tick.ts"),
+        "the wake-up of the new socket",
+      )
+      const current = await script()
+      const ask = () => socket.send(JSON.stringify({ type: "bundle", script: current }))
       ask()
       await Bun.sleep(2_000)
       expect(stale, log()).toBe(0)
