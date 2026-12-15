@@ -6,7 +6,7 @@ import { answerCatalog, createCatalogCache, type CatalogDefinition, type Catalog
 import type { CatalogFrom } from "./catalog-loader.ts"
 import { messageStore } from "./messages.ts"
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E5838 } from "hamur/diagnostics/i18n/HAMUR_E5838"
+import { HAMUR_E5838 } from "../diagnostics/HAMUR_E5838.ts"
 
 async function definition(): Promise<CatalogDefinition> {
   const loaded = source ? (await source()).default : undefined

@@ -132,8 +132,12 @@ test(
     expect(lines).toContain(
       "[image] " +
         diagnostic(
-          "HAMUR_W6005",
-          "image.sources.blob needs run-time transforms; the node preset transforms at build, so blob sources are served untransformed",
+          {
+            code: "HAMUR_W6005",
+            message:
+              "image.sources.blob needs run-time transforms; the node preset transforms at build, so blob sources are served untransformed",
+          },
+          {},
         ),
     )
   },

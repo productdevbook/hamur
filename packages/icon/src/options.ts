@@ -2,6 +2,14 @@ import { isAbsolute, resolve } from "node:path"
 import { NAME_PATTERN } from "./name.ts"
 import type { IconDefaults, IconOptions } from "./types.ts"
 import { DiagnosticError, isEnvRef } from "hamur/kit"
+import { HAMUR_E5901 } from "./diagnostics/HAMUR_E5901.ts"
+import { HAMUR_E5910 } from "./diagnostics/HAMUR_E5910.ts"
+import { HAMUR_E5911 } from "./diagnostics/HAMUR_E5911.ts"
+import { HAMUR_E5912 } from "./diagnostics/HAMUR_E5912.ts"
+import { HAMUR_E5913 } from "./diagnostics/HAMUR_E5913.ts"
+import { HAMUR_E5914 } from "./diagnostics/HAMUR_E5914.ts"
+import { HAMUR_E5915 } from "./diagnostics/HAMUR_E5915.ts"
+import { HAMUR_E5916 } from "./diagnostics/HAMUR_E5916.ts"
 
 const OPTION_KEYS = [
   "provider",
@@ -64,22 +72,21 @@ const shown = (value: unknown): string =>
 const isPositiveInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value > 0
 
-function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E5901", message)
-}
-
 function checkKeys(input: Record<string, unknown>, allowed: string[], at: string): void {
   for (const key of Object.keys(input))
-    if (!allowed.includes(key)) fail(`${at}.${key} is not an option; use ${allowed.join(", ")}`)
+    if (!allowed.includes(key))
+      throw new DiagnosticError(HAMUR_E5911, { subject: `${at}.${key}`, allowed: allowed.join(", ") })
 }
 
 function checkBoolean(value: unknown, at: string): boolean {
-  if (typeof value !== "boolean") fail(`${at} must be a boolean (got ${shown(value)})`)
+  if (typeof value !== "boolean")
+    throw new DiagnosticError(HAMUR_E5901, { subject: at, expected: "a boolean", shown: shown(value) })
   return value
 }
 
 function checkPositive(value: unknown, at: string): number {
-  if (!isPositiveInteger(value)) fail(`${at} must be a positive integer (got ${shown(value)})`)
+  if (!isPositiveInteger(value))
+    throw new DiagnosticError(HAMUR_E5901, { subject: at, expected: "a positive integer", shown: shown(value) })
   return value
 }
 
@@ -89,7 +96,11 @@ function resolveEndpoint(value: unknown): string {
     url = typeof value === "string" ? new URL(value) : undefined
   } catch {}
   if (!url || (url.protocol !== "http:" && url.protocol !== "https:"))
-    fail(`icon.iconifyApiEndpoint must be an http or https URL (got ${shown(value)})`)
+    throw new DiagnosticError(HAMUR_E5901, {
+      subject: "icon.iconifyApiEndpoint",
+      expected: "an http or https URL",
+      shown: shown(value),
+    })
   return (value as string).replace(/\/+$/, "")
 }
 
@@ -110,14 +121,20 @@ function resolveServerBundle(value: unknown, ctx: OptionsContext): Record<string
     !Array.isArray(collections) ||
     collections.some((entry) => typeof entry !== "string")
   ) {
-    fail(`icon.serverBundle must be "local", false or { collections: string[] } (got ${shown(value)})`)
+    throw new DiagnosticError(HAMUR_E5901, {
+      subject: "icon.serverBundle",
+      expected: '"local", false or { collections: string[] }',
+      shown: shown(value),
+    })
   }
   for (const [index, prefix] of (collections as string[]).entries()) {
     const file = NAME_PATTERN.test(prefix) ? ctx.locate(prefix, true) : undefined
     if (!file)
-      fail(
-        `icon.serverBundle.collections[${index}] ${shown(prefix)} is not installed; add @iconify-json/${prefix} to the app's dependencies`,
-      )
+      throw new DiagnosticError(HAMUR_E5910, {
+        subject: `icon.serverBundle.collections[${index}]`,
+        value: shown(prefix),
+        expected: `installed; add @iconify-json/${prefix} to the app's dependencies`,
+      })
     installed[prefix] = file
   }
   return installed
@@ -126,15 +143,24 @@ function resolveServerBundle(value: unknown, ctx: OptionsContext): Record<string
 function resolveClientBundle(value: unknown): ResolvedIconOptions["clientBundle"] {
   const out: ResolvedIconOptions["clientBundle"] = { icons: [], scan: true, sizeLimitKb: 256 }
   if (value === undefined) return out
-  if (!isObject(value)) fail(`icon.clientBundle must be an object (got ${shown(value)})`)
+  if (!isObject(value))
+    throw new DiagnosticError(HAMUR_E5901, { subject: "icon.clientBundle", expected: "an object", shown: shown(value) })
   checkKeys(value, CLIENT_BUNDLE_KEYS, "icon.clientBundle")
   if (value.icons !== undefined) {
     if (!Array.isArray(value.icons))
-      fail(`icon.clientBundle.icons must be an array of "prefix:name" (got ${shown(value.icons)})`)
+      throw new DiagnosticError(HAMUR_E5901, {
+        subject: "icon.clientBundle.icons",
+        expected: 'an array of "prefix:name"',
+        shown: shown(value.icons),
+      })
     for (const [index, icon] of value.icons.entries()) {
       const [prefix, name, more] = typeof icon === "string" ? icon.split(":") : []
       if (more !== undefined || !NAME_PATTERN.test(prefix ?? "") || !NAME_PATTERN.test(name ?? ""))
-        fail(`icon.clientBundle.icons[${index}] ${shown(icon)} must be "prefix:name" (got ${shown(icon)})`)
+        throw new DiagnosticError(HAMUR_E5901, {
+          subject: `icon.clientBundle.icons[${index}] ${shown(icon)}`,
+          expected: '"prefix:name"',
+          shown: shown(icon),
+        })
     }
     out.icons = [...(value.icons as string[])]
   }
@@ -153,7 +179,12 @@ function resolveClientBundle(value: unknown): ResolvedIconOptions["clientBundle"
         include: [...((scan.include as string[] | undefined) ?? [])],
         exclude: [...((scan.exclude as string[] | undefined) ?? [])],
       }
-    } else fail(`icon.clientBundle.scan must be a boolean or { include?, exclude? } (got ${shown(scan)})`)
+    } else
+      throw new DiagnosticError(HAMUR_E5901, {
+        subject: "icon.clientBundle.scan",
+        expected: "a boolean or { include?, exclude? }",
+        shown: shown(scan),
+      })
   }
   if (value.sizeLimitKb !== undefined)
     out.sizeLimitKb = checkPositive(value.sizeLimitKb, "icon.clientBundle.sizeLimitKb")
@@ -167,24 +198,39 @@ function resolveCustomCollections(
 ): ResolvedIconOptions["customCollections"] {
   if (value === undefined) return []
   if (!Array.isArray(value))
-    fail(`icon.customCollections must be an array of { prefix, dir, recursive? } (got ${shown(value)})`)
+    throw new DiagnosticError(HAMUR_E5901, {
+      subject: "icon.customCollections",
+      expected: "an array of { prefix, dir, recursive? }",
+      shown: shown(value),
+    })
   const out: ResolvedIconOptions["customCollections"] = []
   for (const [index, entry] of value.entries()) {
     const at = `icon.customCollections[${index}]`
-    if (!isObject(entry)) fail(`${at} must be { prefix, dir, recursive? } (got ${shown(entry)})`)
+    if (!isObject(entry))
+      throw new DiagnosticError(HAMUR_E5901, {
+        subject: at,
+        expected: "{ prefix, dir, recursive? }",
+        shown: shown(entry),
+      })
     checkKeys(entry, CUSTOM_KEYS, at)
     const { prefix, dir } = entry
     if (typeof prefix !== "string" || !NAME_PATTERN.test(prefix))
-      fail(`${at}.prefix ${shown(prefix)} must match ${NAME_PATTERN}`)
-    if (typeof dir !== "string" || dir === "") fail(`${at}.dir must be a non-empty string (got ${shown(dir)})`)
+      throw new DiagnosticError(HAMUR_E5912, { at, prefix: shown(prefix), NAME_PATTERN: String(NAME_PATTERN) })
+    if (typeof dir !== "string" || dir === "")
+      throw new DiagnosticError(HAMUR_E5901, {
+        subject: `${at}.dir`,
+        expected: "a non-empty string",
+        shown: shown(dir),
+      })
     const path = isAbsolute(dir)
       ? dir
       : ([ctx.rootDir, ...(ctx.layerRoots ?? [])]
           .map((root) => resolve(root, dir))
           .find((candidate) => ctx.exists(candidate)) ?? resolve(ctx.rootDir, dir))
-    if (!ctx.exists(path)) fail(`${at}.dir ${shown(dir)} does not exist`)
-    if (Object.hasOwn(installed, prefix)) fail(`${at}.prefix ${shown(prefix)} is already an installed collection`)
-    if (out.some((seen) => seen.prefix === prefix)) fail(`${at}.prefix ${shown(prefix)} is used twice`)
+    if (!ctx.exists(path)) throw new DiagnosticError(HAMUR_E5913, { subject: `${at}.dir`, value: shown(dir) })
+    if (Object.hasOwn(installed, prefix)) throw new DiagnosticError(HAMUR_E5914, { at, prefix: shown(prefix) })
+    if (out.some((seen) => seen.prefix === prefix))
+      throw new DiagnosticError(HAMUR_E5915, { at, prefix: shown(prefix) })
     out.push({
       prefix,
       dir: path,
@@ -200,21 +246,35 @@ export function iconDefaults(input: IconOptions | undefined): IconDefaults {
   const out: IconDefaults = {}
   if (raw.size !== undefined) {
     if (typeof raw.size !== "string" && !(typeof raw.size === "number" && raw.size > 0))
-      fail(`icon.size must be a string or a positive number (got ${shown(raw.size)})`)
+      throw new DiagnosticError(HAMUR_E5901, {
+        subject: "icon.size",
+        expected: "a string or a positive number",
+        shown: shown(raw.size),
+      })
     out.size = raw.size
   }
   if (raw.class !== undefined) {
-    if (typeof raw.class !== "string") fail(`icon.class must be a string (got ${shown(raw.class)})`)
+    if (typeof raw.class !== "string")
+      throw new DiagnosticError(HAMUR_E5901, { subject: "icon.class", expected: "a string", shown: shown(raw.class) })
     out.class = raw.class
   }
   if (raw.mode !== undefined) {
-    if (raw.mode !== "svg" && raw.mode !== "css") fail(`icon.mode ${shown(raw.mode)} is not "svg" or "css"`)
+    if (raw.mode !== "svg" && raw.mode !== "css")
+      throw new DiagnosticError(HAMUR_E5910, {
+        subject: "icon.mode",
+        value: shown(raw.mode),
+        expected: '"svg" or "css"',
+      })
     out.mode = raw.mode
   }
   if (raw.aliases !== undefined) {
     const aliases = raw.aliases
     if (!isObject(aliases) || !Object.values(aliases).every((target) => typeof target === "string"))
-      fail(`icon.aliases must be an object of strings (got ${shown(aliases)})`)
+      throw new DiagnosticError(HAMUR_E5901, {
+        subject: "icon.aliases",
+        expected: "an object of strings",
+        shown: shown(aliases),
+      })
     out.aliases = { ...(aliases as Record<string, string>) }
   }
   return out
@@ -239,12 +299,17 @@ export function iconDefaultsUnder(defaults: IconDefaults, app: unknown): IconDef
 /** `icon` of `hamur.config.ts` checked and merged over the defaults; every load error names its key. */
 export function resolveOptions(input: IconOptions | undefined, ctx: OptionsContext): ResolvedIconOptions {
   const raw: unknown = input ?? {}
-  if (!isObject(raw)) fail(`icon must be an object (got ${shown(raw)})`)
+  if (!isObject(raw))
+    throw new DiagnosticError(HAMUR_E5901, { subject: "icon", expected: "an object", shown: shown(raw) })
   checkKeys(raw, OPTION_KEYS, "icon")
   let provider: ResolvedIconOptions["provider"] = FILE_PRESETS.has(ctx.preset) ? "none" : "server"
   if (raw.provider !== undefined) {
     if (!PROVIDERS.includes(raw.provider as never))
-      fail(`icon.provider ${shown(raw.provider)} is not "server", "iconify" or "none"`)
+      throw new DiagnosticError(HAMUR_E5910, {
+        subject: "icon.provider",
+        value: shown(raw.provider),
+        expected: '"server", "iconify" or "none"',
+      })
     provider = raw.provider as ResolvedIconOptions["provider"]
   }
   const installed = resolveServerBundle(raw.serverBundle ?? "local", ctx)
@@ -263,12 +328,19 @@ export function resolveOptions(input: IconOptions | undefined, ctx: OptionsConte
   }
   if (raw.cssSelectorPrefix !== undefined) {
     if (typeof raw.cssSelectorPrefix !== "string" || !SELECTOR_PREFIX.test(raw.cssSelectorPrefix))
-      fail(`icon.cssSelectorPrefix ${shown(raw.cssSelectorPrefix)} must match ${SELECTOR_PREFIX}`)
+      throw new DiagnosticError(HAMUR_E5916, {
+        cssSelectorPrefix: shown(raw.cssSelectorPrefix),
+        SELECTOR_PREFIX: String(SELECTOR_PREFIX),
+      })
     out.cssSelectorPrefix = raw.cssSelectorPrefix
   }
   if (raw.cssLayer !== undefined) {
     if (typeof raw.cssLayer !== "string" || raw.cssLayer === "")
-      fail(`icon.cssLayer must be a non-empty string (got ${shown(raw.cssLayer)})`)
+      throw new DiagnosticError(HAMUR_E5901, {
+        subject: "icon.cssLayer",
+        expected: "a non-empty string",
+        shown: shown(raw.cssLayer),
+      })
     out.cssLayer = raw.cssLayer
   }
   return out

@@ -354,8 +354,8 @@ describe("the app key HAMUR_KEY", () => {
 
   test("hamur dev without HAMUR_KEY uses one key for the process and warns once", async () => {
     const script = [
-      `import { createAppHandler } from ${JSON.stringify(new URL("../../runtime/handler.ts", import.meta.url).pathname)};`,
-      `import { seal, unseal } from ${JSON.stringify(new URL("./seal.ts", import.meta.url).pathname)};`,
+      `import { createAppHandler } from ${JSON.stringify(import.meta.resolve("../../runtime/handler.ts"))};`,
+      `import { seal, unseal } from ${JSON.stringify(import.meta.resolve("./seal.ts"))};`,
       `const lines = [];`,
       `const dev = () => createAppHandler({ routes: [], adapter: { render: async () => ({ body: "" }) }, rootId: "r", dev: true, writeLine: (level, line) => lines.push(level + " " + line) });`,
       `dev();`,

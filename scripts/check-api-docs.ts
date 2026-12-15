@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
-import { join, relative } from "node:path"
+import { join } from "node:path"
 import { FIRST_PARTY_ADAPTERS, UNPUBLISHED_ADAPTERS } from "../packages/hamur/src/adapter/load.ts"
 import { exitOnRootProblems, rootProblems } from "./lib/roots.ts"
-import { isUiFolder } from "./lib/source.ts"
+import { isUiFolder, relativePath } from "./lib/source.ts"
 import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
 
 export interface Violation {
@@ -44,30 +44,6 @@ export function entryPoints(root: string): EntryPoint[] {
     { name: "hamur/server", indexes: ["packages/hamur/src/server/index.ts"], page: `${API_DIR}/server.md` },
     { name: "hamur/server/http", indexes: ["packages/hamur/src/server/http/index.ts"], page: `${API_DIR}/server.md` },
     { name: "hamur/server/internal", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/auth/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/db/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/content/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/fonts/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/i18n/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/image/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/og-image/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/pwa/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/scripts/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/test-utils/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/icon/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/mail/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/notifications/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/seo/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/server/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/adapter-angular/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/adapter-html/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/adapter-preact/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/adapter-qwik/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/adapter-react/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/adapter-solid/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/adapter-svelte/*", indexes: [], page: `${API_DIR}/server.md` },
-    { name: "hamur/diagnostics/adapter-vue/*", indexes: [], page: `${API_DIR}/server.md` },
     { name: "hamur/pipeline", indexes: ["packages/hamur/src/pipeline/index.ts"], page: `${API_DIR}/server.md` },
     { name: "hamur/kit", indexes: ["packages/hamur/src/kit/index.ts"], page: `${API_DIR}/kit.md` },
     { name: "hamur/storage", indexes: ["packages/hamur/src/storage/index.ts"], page: `${API_DIR}/hamur.md` },
@@ -198,7 +174,7 @@ function checkExports(root: string): Violation[] {
       const target = adapter
         ? `${API_DIR}/adapters.md`
         : entryPoints(root).find((entry) => entry.name === specifier)?.page
-      const file = relative(root, manifest)
+      const file = relativePath(root, manifest)
       if (!target) {
         violations.push({
           file,
@@ -235,7 +211,7 @@ export function checkApiDocs(root: string): Violation[] {
       for (const name of exportNames(readFileSync(file, "utf8"), jsxOf(file))) {
         if (!documented.has(name)) {
           violations.push({
-            file: relative(root, file),
+            file: relativePath(root, file),
             line: 1,
             detail: `${entry.name} exports "${name}" with no section in ${entry.page}`,
           })

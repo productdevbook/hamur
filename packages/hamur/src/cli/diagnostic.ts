@@ -8,7 +8,7 @@ import {
   type DiagnosticRow,
   type DiagnosticText,
 } from "../shared/diagnostics/index.ts"
-import { packageOf, PENDING_PACKAGES } from "../shared/diagnostics/blocks.ts"
+import { packageOf } from "../shared/diagnostics/blocks.ts"
 import type { LogRecord } from "../log/index.ts"
 
 export interface Diagnostic {
@@ -69,10 +69,8 @@ export async function loadRows(codes: readonly string[], rootDir: string): Promi
 
 export function rowOf(code: string): DiagnosticRow | undefined {
   const dir = packageOf(code)
-  if (dir === undefined) return isCode(code) ? (DIAGNOSTICS[code] as DiagnosticRow) : undefined
-  const row = packageRows.get(dir)?.[code]
-  if (row) return row
-  return PENDING_PACKAGES.includes(dir) && isCode(code) ? (DIAGNOSTICS[code] as DiagnosticRow) : undefined
+  if (dir !== undefined) return packageRows.get(dir)?.[code]
+  return isCode(code) ? (DIAGNOSTICS[code] as DiagnosticRow) : undefined
 }
 
 /** A message in the form `[<at>: ]<code> <text>; see <url>`, the URL the code's own, with the source lines of a position under it. */

@@ -1,8 +1,11 @@
-import { diagnostic } from "hamur/kit"
 import { relative, resolve, sep } from "node:path"
 import { ContentError } from "../error.ts"
 import type { ContentLoader } from "../types.ts"
 import { DATA_FORMATS, parseDataText } from "./data.ts"
+import { HAMUR_E5350 } from "../diagnostics/HAMUR_E5350.ts"
+import { HAMUR_E5355 } from "../diagnostics/HAMUR_E5355.ts"
+import { HAMUR_E5358 } from "../diagnostics/HAMUR_E5358.ts"
+import { HAMUR_E5372 } from "../diagnostics/HAMUR_E5372.ts"
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value)
@@ -17,12 +20,9 @@ export function file(path: string): ContentLoader {
       const dot = absolute.lastIndexOf(".")
       const extension = absolute.slice(dot + 1)
       if (!(DATA_FORMATS as readonly string[]).includes(extension))
-        throw new ContentError(
-          "HAMUR_E5355",
-          diagnostic("HAMUR_E5355", { shown, extension, kind: "a data file", formats: DATA_FORMATS.join(", ") }),
-        )
+        throw new ContentError(HAMUR_E5355, { shown, extension, kind: "a data file", formats: DATA_FORMATS.join(", ") })
       const source = Bun.file(absolute)
-      if (!(await source.exists())) throw new ContentError("HAMUR_E5358", diagnostic("HAMUR_E5358", { shown }))
+      if (!(await source.exists())) throw new ContentError(HAMUR_E5358, { shown })
       const value = parseDataText(
         await ctx.beforeParse({
           id: path.slice(0, -extension.length - 1),
@@ -34,14 +34,12 @@ export function file(path: string): ContentLoader {
         shown,
         ctx.csv,
       )
-      if (value === null || typeof value !== "object")
-        throw new ContentError("HAMUR_E5372", diagnostic("HAMUR_E5372", { shown }))
+      if (value === null || typeof value !== "object") throw new ContentError(HAMUR_E5372, { shown })
       const items: Array<[string, unknown]> = Array.isArray(value)
         ? value.map((item, index) => [isObject(item) && typeof item.id === "string" ? item.id : String(index), item])
         : Object.entries(value)
       for (const [id, item] of items) {
-        if (!isObject(item))
-          throw new ContentError("HAMUR_E5350", diagnostic("HAMUR_E5350", { place: `${shown}: ${id}` }))
+        if (!isObject(item)) throw new ContentError(HAMUR_E5350, { place: `${shown}: ${id}` })
         const data = Array.isArray(value)
           ? Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id"))
           : item

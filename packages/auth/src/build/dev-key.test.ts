@@ -31,7 +31,10 @@ const env = () => readFile(join(root, ".env"), "utf8")
 const warned = () =>
   warn.mock.calls.filter((args) =>
     String(args[0]).includes(
-      diagnostic("HAMUR_W5105", ".env holds HAMUR_KEY and is not ignored by git; add .env to .gitignore"),
+      diagnostic(
+        { code: "HAMUR_W5105", message: ".env holds HAMUR_KEY and is not ignored by git; add .env to .gitignore" },
+        {},
+      ),
     ),
   ).length
 

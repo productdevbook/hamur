@@ -136,7 +136,7 @@ describe("content-live in hamur dev", () => {
     dir = await mkdtemp(join(tmpdir(), "hamur-fixture-content-live-dev-"))
     await cp(import.meta.dir, dir, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await linkPackages(dir)
     proc = Bun.spawn([process.execPath, CLI, "dev", dir, "--port", "0"], {

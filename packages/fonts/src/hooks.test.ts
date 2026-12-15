@@ -85,7 +85,7 @@ describe("fonts hooks", () => {
         preset: "static",
         config: { ...config, fonts: { priority: ["mine"], fallbacks: false, throwOnError: true } },
       }),
-    ).rejects.toThrow(`[fonts] could not download ${FILE}: 503`)
+    ).rejects.toThrow(`Could not download ${FILE}: 503`)
   }, 120_000)
 
   test("a name added by the hook may be in priority; an unknown one is the load error", () => {

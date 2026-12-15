@@ -191,18 +191,21 @@ describe("sendPush against a push service", () => {
   test("each input error is thrown before any request, and none names the private key or the auth secret", async () => {
     seen.length = 0
     const good = subscription(201)
-    const cases: Array<[Parameters<typeof sendPush>, string]> = [
+    const cases: Array<[Parameters<typeof sendPush>, string, string]> = [
       [
         [good, "x", { ...LOCAL, vapid: { ...vapid, subject: "me@example.com" } }],
         `sendPush: vapid.subject must be a mailto: or https: URL (got "me@example.com")`,
+        "HAMUR_E6212",
       ],
       [
         [good, "x", { ...LOCAL, vapid: { ...vapid, subject: "http://example.com" } }],
         `sendPush: vapid.subject must be a mailto: or https: URL (got "http://example.com")`,
+        "HAMUR_E6212",
       ],
       [
         [good, "x", { ...LOCAL, vapid: { ...vapid, publicKey: vapid.publicKey.slice(1) } }],
         "sendPush: vapid.publicKey must be a base64url P-256 public key",
+        "HAMUR_E6208",
       ],
       [
         [
@@ -211,61 +214,81 @@ describe("sendPush against a push service", () => {
           { ...LOCAL, vapid: { ...vapid, publicKey: toBase64Url(Uint8Array.of(4, ...new Uint8Array(64).fill(1))) } },
         ],
         "sendPush: vapid.publicKey must be a base64url P-256 public key",
+        "HAMUR_E6208",
       ],
       [
         [good, "x", { ...LOCAL, vapid: { ...vapid, privateKey: `${vapid.privateKey}AA` } }],
         "sendPush: vapid.privateKey must be a base64url P-256 private key",
+        "HAMUR_E6208",
       ],
       [
         [good, "x", { ...LOCAL, vapid: { ...vapid, privateKey: toBase64Url(new Uint8Array(32)) } }],
         "sendPush: vapid.privateKey must be a base64url P-256 private key",
+        "HAMUR_E6208",
       ],
       [
         [good, "x", { ...LOCAL, vapid: { ...vapid, privateKey: "a+b/" } }],
         "sendPush: vapid.privateKey must be a base64url P-256 private key",
+        "HAMUR_E6208",
       ],
       [
         [{ ...good, endpoint: "/push" }, "x", { ...LOCAL, vapid }],
         "sendPush: subscription.endpoint must be an http: or https: URL",
+        "HAMUR_E6208",
       ],
       [
         [{ ...good, keys: { ...good.keys, p256dh: vapid.privateKey } }, "x", { ...LOCAL, vapid }],
         "sendPush: subscription.keys.p256dh must be a base64url P-256 public key",
+        "HAMUR_E6208",
       ],
       [
         [{ ...good, keys: { ...good.keys, auth: `${RFC.auth}AA` } }, "x", { ...LOCAL, vapid }],
         "sendPush: subscription.keys.auth must be 16 bytes in base64url",
+        "HAMUR_E6208",
       ],
-      [[good, "x", { ...LOCAL, vapid, ttl: -1 }], "sendPush: ttl must be an integer from 0 to 2419200 (got -1)"],
-      [[good, "x", { ...LOCAL, vapid, ttl: 1.5 }], "sendPush: ttl must be an integer from 0 to 2419200 (got 1.5)"],
+      [
+        [good, "x", { ...LOCAL, vapid, ttl: -1 }],
+        "sendPush: ttl must be an integer from 0 to 2419200 (got -1)",
+        "HAMUR_E6212",
+      ],
+      [
+        [good, "x", { ...LOCAL, vapid, ttl: 1.5 }],
+        "sendPush: ttl must be an integer from 0 to 2419200 (got 1.5)",
+        "HAMUR_E6212",
+      ],
       [
         [good, "x", { ...LOCAL, vapid, ttl: 2419201 }],
         "sendPush: ttl must be an integer from 0 to 2419200 (got 2419201)",
+        "HAMUR_E6212",
       ],
       [
         [good, "x", { ...LOCAL, vapid, urgency: "urgent" as "high" }],
         `sendPush: urgency must be "very-low", "low", "normal" or "high" (got "urgent")`,
+        "HAMUR_E6212",
       ],
       [
         [good, "x", { ...LOCAL, vapid, timeout: 0 }],
         "sendPush: timeout must be a positive integer of milliseconds (got 0)",
+        "HAMUR_E6212",
       ],
       [
         [good, "x", { ...LOCAL, vapid, topic: "a b" }],
         `sendPush: topic must be at most 32 characters of A–Z, a–z, 0–9, - and _ (got "a b")`,
+        "HAMUR_E6212",
       ],
       [
         [good, "x", { ...LOCAL, vapid, topic: "a".repeat(33) }],
         `sendPush: topic must be at most 32 characters of A–Z, a–z, 0–9, - and _ (got "${"a".repeat(33)}")`,
+        "HAMUR_E6212",
       ],
     ]
-    for (const [args, message] of cases) {
+    for (const [args, message, code] of cases) {
       const error = await sendPush(...args).then(
         () => undefined,
         (thrown: Error) => thrown,
       )
       expect((error as DiagnosticError | undefined)?.text).toBe(message)
-      expect((error as DiagnosticError | undefined)?.code).toBe("HAMUR_E6208")
+      expect(String((error as DiagnosticError | undefined)?.code)).toBe(code)
       expect(error?.message).toContain(message)
       expect(error?.message).not.toContain(vapid.privateKey)
       expect(error?.message).not.toContain(RFC.auth)

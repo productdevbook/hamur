@@ -113,7 +113,7 @@ describe("the pinned connection, against a TLS server whose certificate names al
   for (const runtime of ["node", "bun"] as const) {
     test(`${runtime}: the request connects to the checked address, with the URL's name for the certificate and Host`, async () => {
       const script = join(dir, `${runtime}.mjs`)
-      await writeFile(script, SCRIPT(join(import.meta.dir, "host-fetch.ts"), runtime))
+      await writeFile(script, SCRIPT(import.meta.resolve("./host-fetch.ts"), runtime))
       const child = Bun.spawn([runtime, script], {
         env: {
           ...process.env,

@@ -3,7 +3,9 @@ import { join } from "node:path"
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
 import type { ClientComponentSource } from "hamur/adapter"
 import { serverComponentModule } from "hamur/adapter/build"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E4701 } from "./diagnostics/HAMUR_E4701.ts"
+import { HAMUR_E4702 } from "./diagnostics/HAMUR_E4702.ts"
 import { markdownComponent } from "./markdown-page.ts"
 import { mdx } from "./mdx-page.ts"
 import { optimizeStep } from "./optimize.ts"
@@ -26,7 +28,7 @@ export function assertQwik(rootDir: string): void {
   }
   const version = String(readJson(manifest).version)
   if (!Bun.semver.satisfies(version, QWIK_RANGE))
-    throw new DiagnosticError("HAMUR_E4701", diagnostic("HAMUR_E4701", { range: QWIK_RANGE, version, rootDir }))
+    throw new DiagnosticError(HAMUR_E4701, { range: QWIK_RANGE, version, rootDir })
   let app: Record<string, unknown> = {}
   try {
     app = readJson(join(rootDir, "package.json"))
@@ -34,7 +36,7 @@ export function assertQwik(rootDir: string): void {
   const listed = [app.dependencies, app.devDependencies].some(
     (deps) => typeof deps === "object" && deps !== null && "@builder.io/qwik" in deps,
   )
-  if (listed) throw new DiagnosticError("HAMUR_E4702", diagnostic("HAMUR_E4702", { range: QWIK_RANGE }))
+  if (listed) throw new DiagnosticError(HAMUR_E4702, { range: QWIK_RANGE })
 }
 
 const RUNTIME = "@hamur/adapter-qwik/component"

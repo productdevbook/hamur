@@ -1,5 +1,12 @@
 import type { Dialect, DbConfig, ResolvedConnection, ResolvedDbOptions, Secret } from "./types.ts"
 import { DiagnosticError, isEnvRef } from "hamur/kit"
+import { HAMUR_E5505 } from "./diagnostics/HAMUR_E5505.ts"
+import { HAMUR_E5545 } from "./diagnostics/HAMUR_E5545.ts"
+import { HAMUR_E5546 } from "./diagnostics/HAMUR_E5546.ts"
+import { HAMUR_E5547 } from "./diagnostics/HAMUR_E5547.ts"
+import { HAMUR_E5548 } from "./diagnostics/HAMUR_E5548.ts"
+import { HAMUR_E5549 } from "./diagnostics/HAMUR_E5549.ts"
+import { HAMUR_E5550 } from "./diagnostics/HAMUR_E5550.ts"
 
 /** Each connector and the presets it runs on (`static` runs the server only at build, on Bun). */
 export const CONNECTORS: Record<ResolvedConnection["connector"], { presets: string[] }> = {
@@ -15,10 +22,6 @@ const DIALECTS: Dialect[] = ["postgres", "mysql", "sqlite"]
 const NAME = /^[A-Za-z0-9_]+$/
 const BINDING = /^[A-Za-z_$][A-Za-z0-9_$]*$/
 const KEYS = new Set(["migrate", "connections"])
-
-function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E5505", message)
-}
 
 function shown(value: unknown): string {
   if (Array.isArray(value)) return "an array"
@@ -48,35 +51,63 @@ function resolveConnection(at: string, input: unknown, nested = false): Resolved
   const connection = isObject(input) ? input : {}
   const connector = connection.connector
   if (typeof connector !== "string" || !Object.hasOwn(CONNECTORS, connector))
-    fail(`${at}.connector must be ${list(Object.keys(CONNECTORS))} (got ${shown(connector)})`)
+    throw new DiagnosticError(HAMUR_E5505, {
+      subject: `${at}.connector`,
+      expected: list(Object.keys(CONNECTORS)),
+      shown: shown(connector),
+    })
   if (nested && connector === "d1")
-    fail(`${at}.connector must be ${list(Object.keys(CONNECTORS).filter((name) => name !== "d1"))} (got "d1")`)
-  if (nested && connection.dev !== undefined) fail(`${at}.dev is not allowed; a dev connection has no dev of its own`)
+    throw new DiagnosticError(HAMUR_E5545, {
+      subject: `${at}.connector`,
+      expected: `${list(Object.keys(CONNECTORS).filter((name) => name !== "d1"))} (got "d1")`,
+    })
+  if (nested && connection.dev !== undefined) throw new DiagnosticError(HAMUR_E5546, { at })
   const dev = connection.dev === undefined ? {} : { dev: resolveConnection(`${at}.dev`, connection.dev, true) }
   if (connector === "bun-sqlite" || connector === "node-sqlite") {
     if (typeof connection.path !== "string" || !connection.path)
-      fail(`${at}.path is required for the ${connector} connector`)
+      throw new DiagnosticError(HAMUR_E5547, { at, connector })
     return { connector, dialect: "sqlite", path: connection.path, ...dev }
   }
   if (connector === "d1") {
     if (typeof connection.binding !== "string" || !BINDING.test(connection.binding))
-      fail(`${at}.binding must be a binding name (got ${shown(connection.binding)})`)
+      throw new DiagnosticError(HAMUR_E5505, {
+        subject: `${at}.binding`,
+        expected: "a binding name",
+        shown: shown(connection.binding),
+      })
     return { connector, dialect: "sqlite", binding: connection.binding, ...dev }
   }
   if (connector === "client") {
     const dialect = connection.dialect
-    if (dialect === undefined) fail(`${at}.dialect is required for the client connector`)
-    if (!DIALECTS.includes(dialect as Dialect)) fail(`${at}.dialect must be ${list(DIALECTS)} (got ${shown(dialect)})`)
+    if (dialect === undefined) throw new DiagnosticError(HAMUR_E5548, { at })
+    if (!DIALECTS.includes(dialect as Dialect))
+      throw new DiagnosticError(HAMUR_E5505, {
+        subject: `${at}.dialect`,
+        expected: list(DIALECTS),
+        shown: shown(dialect),
+      })
     if (typeof connection.client !== "string" || !connection.client)
-      fail(`${at}.client must be a path to a file (got ${shown(connection.client)})`)
+      throw new DiagnosticError(HAMUR_E5505, {
+        subject: `${at}.client`,
+        expected: "a path to a file",
+        shown: shown(connection.client),
+      })
     return { connector, dialect: dialect as Dialect, client: connection.client, ...dev }
   }
   const url = connection.url
   if (url !== undefined && typeof url !== "string" && !isEnvRef(url))
-    fail(`${at}.url must be a URL or env("NAME") (got ${shown(url)})`)
+    throw new DiagnosticError(HAMUR_E5505, {
+      subject: `${at}.url`,
+      expected: 'a URL or env("NAME")',
+      shown: shown(url),
+    })
   const dialect = connection.dialect
   if (dialect !== undefined && !DIALECTS.includes(dialect as Dialect))
-    fail(`${at}.dialect must be ${list(DIALECTS)} (got ${shown(dialect)})`)
+    throw new DiagnosticError(HAMUR_E5505, {
+      subject: `${at}.dialect`,
+      expected: list(DIALECTS),
+      shown: shown(dialect),
+    })
   return {
     connector: "bun-sql",
     dialect: (dialect as Dialect | undefined) ?? dialectOf(url as Secret | undefined),
@@ -89,15 +120,24 @@ function resolveConnection(at: string, input: unknown, nested = false): Resolved
 export function resolveOptions(input: Partial<DbConfig> | undefined): ResolvedDbOptions {
   const options = (input ?? {}) as Record<string, unknown>
   for (const key of Object.keys(options))
-    if (!KEYS.has(key)) fail(`db has no ${JSON.stringify(key)}; connections go under db.connections`)
+    if (!KEYS.has(key)) throw new DiagnosticError(HAMUR_E5549, { key: JSON.stringify(key) })
   const migrate = options.migrate ?? "dev"
   if (!MIGRATE.includes(migrate as (typeof MIGRATE)[number]))
-    fail(`db.migrate must be "dev", "start", "build" or false (got ${shown(migrate)})`)
+    throw new DiagnosticError(HAMUR_E5505, {
+      subject: "db.migrate",
+      expected: '"dev", "start", "build" or false',
+      shown: shown(migrate),
+    })
   const given = options.connections ?? {}
-  if (!isObject(given)) fail(`db.connections must be an object of connections (got ${shown(given)})`)
+  if (!isObject(given))
+    throw new DiagnosticError(HAMUR_E5505, {
+      subject: "db.connections",
+      expected: "an object of connections",
+      shown: shown(given),
+    })
   const connections: Record<string, ResolvedConnection> = {}
   for (const [key, connection] of Object.entries(given)) {
-    if (!NAME.test(key)) fail(`db.connections[${JSON.stringify(key)}]: a connection name holds A-Z, a-z, 0-9 and _`)
+    if (!NAME.test(key)) throw new DiagnosticError(HAMUR_E5550, { key: JSON.stringify(key) })
     connections[key] = resolveConnection(`db.connections.${key}`, connection)
   }
   return { migrate: migrate as ResolvedDbOptions["migrate"], connections }

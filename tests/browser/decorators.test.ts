@@ -43,7 +43,7 @@ async function probe(): Promise<void> {
   try {
     await cp(FIXTURE, root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     await Bun.write(join(root, "app/pages", FILE), PAGE)

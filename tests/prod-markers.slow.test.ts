@@ -9,6 +9,7 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { addDevtoolsApp, addDevtoolsTab, defineModule, extendDevtoolsRpc } from "../packages/hamur/src/kit/index.ts"
 import { CLIENT_ENTRY_INPUT } from "../packages/hamur/src/build/manifest.ts"
 import { linkPackages, serveOutput } from "./utils/app.ts"
+import { posix } from "./utils/paths.ts"
 import devtools from "../packages/devtools/src/index.ts"
 import { readRows } from "../scripts/check-diagnostics.ts"
 
@@ -66,7 +67,7 @@ describe("a production client holds no development code", () => {
         roots.push(root)
         await cp(join(FIXTURES, `conformance-${library}`), root, {
           recursive: true,
-          filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+          filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
         })
         await writeFile(
           join(root, "app/plugins/dev-channel.client.ts"),
@@ -109,7 +110,7 @@ test("K21 · a production angular client holds none of Angular's HMR initializer
   try {
     await cp(join(FIXTURES, "angular-hmr"), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$/.test(source),
     })
     await linkPackages(root)
     const hamur = await createContext({ rootDir: root, dev: false })
@@ -285,7 +286,7 @@ describe("dev-only code and the devtools are absent from production clients and 
         roots.push(root)
         await cp(join(FIXTURES, `conformance-${library}`), root, {
           recursive: true,
-          filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+          filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
         })
         await linkPackages(root)
         await mkdir(join(root, "devtools"), { recursive: true })
@@ -324,7 +325,7 @@ describe("dev-only code and the devtools are absent from production clients and 
         }
         const serverFiles = [
           ...new Glob("**/*.{js,mjs,cjs}").scanSync({ cwd: join(root, ".output"), absolute: true }),
-        ].filter((file) => !file.includes("/public/"))
+        ].filter((file) => !posix(file).includes("/public/"))
         expect(serverFiles.length).toBeGreaterThan(0)
         for (const file of serverFiles) {
           const text = await readFile(file, "utf8")
@@ -416,7 +417,7 @@ describe("a production client holds no src/server module", () => {
       roots.push(root)
       await cp(join(FIXTURES, `conformance-${library}`), root, {
         recursive: true,
-        filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+        filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
       })
       const page = FETCH_COOKIE_PAGES[library]!
       await writeFile(join(root, page.file), page.source)
@@ -457,7 +458,7 @@ describe("client reports cost no client bytes while off", () => {
     roots.push(root)
     await cp(join(FIXTURES, `reports-${library}`), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     const hamur = await createContext({
@@ -547,7 +548,7 @@ describe("WebMCP tools cost no client bytes while experimental.webmcp is off", (
     roots.push(root)
     await cp(join(FIXTURES, "webmcp-react"), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     const hamur = await createContext({ rootDir: root, dev: false, overrides: { experimental: { webmcp } } })
@@ -573,7 +574,7 @@ describe("WebMCP tools cost no client bytes while experimental.webmcp is off", (
     const server = (
       await Promise.all(
         [...new Glob("**/*.{js,mjs}").scanSync({ cwd: join(root, ".output"), absolute: true })]
-          .filter((file) => !file.includes("/public/"))
+          .filter((file) => !posix(file).includes("/public/"))
           .map((file) => readFile(file, "utf8")),
       )
     ).join("\n")
@@ -624,7 +625,7 @@ describe("a server without an mcp key holds no MCP code", () => {
     roots.push(root)
     await cp(join(FIXTURES, "mcp"), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     if (mode !== "on") {
       await writeFile(join(root, "server/index.ts"), `export { listPosts } from "./tools.ts";\n`)
@@ -638,7 +639,7 @@ describe("a server without an mcp key holds no MCP code", () => {
     return (
       await Promise.all(
         [...new Glob("**/*.{js,mjs}").scanSync({ cwd: join(root, ".output"), absolute: true })]
-          .filter((file) => !file.includes("/public/"))
+          .filter((file) => !posix(file).includes("/public/"))
           .map((file) => readFile(file, "utf8")),
       )
     ).join("\n")
@@ -955,7 +956,7 @@ describe("dev code read in place is absent from the production client of conform
     root = await mkdtemp(join(tmpdir(), "hamur-dev-strings-react-"))
     await cp(join(FIXTURES, "conformance-react"), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     const hamur = await createContext({ rootDir: root, dev: false })
@@ -1001,7 +1002,7 @@ describe("an adapter's keep-alive outlet loads with the core's keep-alive featur
     roots.push(root)
     await cp(join(FIXTURES, `conformance-${library}`), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     const hamur = await createContext({ rootDir: root, dev: false, overrides })
@@ -1072,7 +1073,7 @@ describe("with no link resolver the seam costs the basic-react production client
     roots.push(root)
     await cp(join(FIXTURES, "basic-react"), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     const hamur = await createContext({ rootDir: root, dev: false, overrides: { build: { plugins } } })

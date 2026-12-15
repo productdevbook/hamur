@@ -3,9 +3,9 @@ import type { HamurLocale } from "../types.ts"
 import { interpretCatalog, parseCatalog } from "./interpret.ts"
 import type { MessageStore } from "./messages.ts"
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E5839 } from "hamur/diagnostics/i18n/HAMUR_E5839"
-import { HAMUR_E5840 } from "hamur/diagnostics/i18n/HAMUR_E5840"
-import { HAMUR_E5841 } from "hamur/diagnostics/i18n/HAMUR_E5841"
+import { HAMUR_E5839 } from "../diagnostics/HAMUR_E5839.ts"
+import { HAMUR_E5840 } from "../diagnostics/HAMUR_E5840.ts"
+import { HAMUR_E5841 } from "../diagnostics/HAMUR_E5841.ts"
 
 /** The default export of the file `i18n.catalog` names. */
 export interface CatalogDefinition {

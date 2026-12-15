@@ -65,7 +65,7 @@ test(
         "extra/0010_module.sql": "﻿-- module\r\n",
       },
       `{ preset: "bun", extends: ["./layers/base"], db: { connections: { default: { connector: "bun-sqlite", path: ".data/db.sqlite" }, cache: { connector: "bun-sqlite", path: ".data/cache.sqlite" } } },
-        hooks: { "db:migrations:dirs": (dirs) => void dirs.push({ connection: "default", dir: new URL("./extra", import.meta.url).pathname }) } }`,
+        hooks: { "db:migrations:dirs": (dirs) => void dirs.push({ connection: "default", dir: Bun.fileURLToPath(new URL("./extra", import.meta.url)) }) } }`,
     )
     const warn = spyOn(console, "warn").mockImplementation(() => {})
     let all: Awaited<ReturnType<typeof migrationsOf>>
@@ -94,8 +94,11 @@ test(
     const layer = { "layers/base/hamur.config.ts": "export default {};" }
     expect(await failure(migrationsOf(await appOf({ ...layer, "server/db/migrations/init.sql": INIT }, config)))).toBe(
       diagnostic(
-        "HAMUR_E5506",
-        "server/db/migrations/init.sql: a migration is named <number>_<name>.sql (0001_init.sql)",
+        {
+          code: "HAMUR_E5506",
+          message: "server/db/migrations/init.sql: a migration is named <number>_<name>.sql (0001_init.sql)",
+        },
+        {},
       ),
     )
     expect(
@@ -107,7 +110,12 @@ test(
           ),
         ),
       ),
-    ).toBe(diagnostic("HAMUR_E5508", "Migrations 0002_add_index.sql and 0002_add_tags.sql share the number 0002"))
+    ).toBe(
+      diagnostic(
+        { code: "HAMUR_E5508", message: "Migrations 0002_add_index.sql and 0002_add_tags.sql share the number 0002" },
+        {},
+      ),
+    )
     expect(
       await failure(
         migrationsOf(
@@ -123,8 +131,11 @@ test(
       ),
     ).toBe(
       diagnostic(
-        "HAMUR_E5507",
-        "Migration 0001_init.sql is in both server/db/migrations and layers/base/server/db/migrations",
+        {
+          code: "HAMUR_E5507",
+          message: "Migration 0001_init.sql is in both server/db/migrations and layers/base/server/db/migrations",
+        },
+        {},
       ),
     )
   },
@@ -238,8 +249,12 @@ export default { framework: "fake", modules: [db], preset: "bun", db: { migrate:
     const other = await appOf({}, `{ preset: "static", db: { migrate: "start" } }`)
     expect(await failure(createContext({ rootDir: other.root }).then(build))).toBe(
       diagnostic(
-        "HAMUR_E5511",
-        'db.migrate "start" needs a server start, which the "static" preset has not; use "build" or run hamur db migrate --prod in the deploy step',
+        {
+          code: "HAMUR_E5511",
+          message:
+            'db.migrate "start" needs a server start, which the "static" preset has not; use "build" or run hamur db migrate --prod in the deploy step',
+        },
+        {},
       ),
     )
   },

@@ -816,3 +816,7 @@ The Angular entry exports `injectUserSession`, `injectWebAuthn`, the component `
 ### `injectWebAuthn(options)`
 
 `injectWebAuthn(options)` gives `register` and `authenticate` as `useWebAuthn` does, and `isSupported` as a `Signal<boolean>`: `false` in the server render and until the first render in the browser (`afterNextRender`), then the browser's answer.
+
+## `@hamur/auth/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

@@ -137,25 +137,28 @@ describe("HAMUR_CLUSTER_WORKERS=2 node .output/server/index.mjs", () => {
     await until(() => !alive(killed!), 5_000)
     const after = await pidsUntil(server.origin, (pids) => pids.size === 2 && !pids.has(killed!))
     expect(after.has(kept!)).toBe(true)
-    expect(server.output()).toContain(
-      `worker ${killed} exited with SIGKILL; a new worker starts in ${RESPAWN_FIRST} ms`,
-    )
+    const how = process.platform === "win32" ? "1" : "SIGKILL"
+    expect(server.output()).toContain(`worker ${killed} exited with ${how}; a new worker starts in ${RESPAWN_FIRST} ms`)
   }, 30_000)
 
-  test("SIGTERM drains both workers: the request in flight is answered, both exit and the primary exits 0 within the drain timeout", async () => {
-    const workers = await pidsUntil(server.origin, (pids) => pids.size === 2)
-    const slow = fetch(`${server.origin}/api/slow`, { headers: { connection: "close" } })
-    await Bun.sleep(200)
-    const logged = server.output().length
-    const start = performance.now()
-    server.kill("SIGTERM")
-    const response = await slow
-    expect(response.status).toBe(200)
-    expect(((await response.json()) as { slow: boolean }).slow).toBe(true)
-    expect(await server.exited).toBe(0)
-    // real clock: exiting once the request is answered, not when the drain timeout (10 s) ends, is the behaviour under test; the request takes 0.5 s
-    expect(performance.now() - start).toBeLessThan(SHUTDOWN_TIMEOUT)
-    for (const pid of workers) expect([pid, alive(pid)]).toEqual([pid, false])
-    expect(server.output().slice(logged)).not.toContain("a new worker starts")
-  }, 30_000)
+  test.skipIf(process.platform === "win32")(
+    "SIGTERM drains both workers: the request in flight is answered, both exit and the primary exits 0 within the drain timeout (skipped on Windows: SIGTERM ends a process with no handler run)",
+    async () => {
+      const workers = await pidsUntil(server.origin, (pids) => pids.size === 2)
+      const slow = fetch(`${server.origin}/api/slow`, { headers: { connection: "close" } })
+      await Bun.sleep(200)
+      const logged = server.output().length
+      const start = performance.now()
+      server.kill("SIGTERM")
+      const response = await slow
+      expect(response.status).toBe(200)
+      expect(((await response.json()) as { slow: boolean }).slow).toBe(true)
+      expect(await server.exited).toBe(0)
+      // real clock: exiting once the request is answered, not when the drain timeout (10 s) ends, is the behaviour under test; the request takes 0.5 s
+      expect(performance.now() - start).toBeLessThan(SHUTDOWN_TIMEOUT)
+      for (const pid of workers) expect([pid, alive(pid)]).toEqual([pid, false])
+      expect(server.output().slice(logged)).not.toContain("a new worker starts")
+    },
+    30_000,
+  )
 })

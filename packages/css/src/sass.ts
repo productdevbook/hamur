@@ -5,12 +5,12 @@ import {
   createMemo,
   dataOf,
   importFromRoot,
+  missingCompilerError,
   located,
   withData,
   type Compiled,
   type CompilerSetup,
 } from "./shared.ts"
-import { DiagnosticError, diagnostic } from "hamur/kit"
 
 export type SassSyntax = "scss" | "indented"
 export type SassSetup = CompilerSetup
@@ -31,7 +31,9 @@ interface SassException {
   span: { start: { line: number; column: number }; url?: URL }
 }
 
-export const MISSING_SASS = diagnostic("HAMUR_E5409", { packages: '"sass" or "sass-embedded"' })
+const SASS_PACKAGES = '"sass" or "sass-embedded"'
+
+export const MISSING_SASS = missingCompilerError(SASS_PACKAGES).text
 
 const COMPILERS = ["sass-embedded", "sass"]
 
@@ -59,7 +61,7 @@ export function createSass({ rootDir, options, load = (name) => importFromRoot(n
         const loaded = await load(name)
         if (loaded) return apiOf(loaded)
       }
-      throw new DiagnosticError("HAMUR_E5409", MISSING_SASS)
+      throw missingCompilerError(SASS_PACKAGES)
     })())
   const loadPaths = (options.loadPaths ?? []).map((path) => resolve(rootDir, path))
   const importsImporter = {

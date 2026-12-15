@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { createSqlFragment } from "hamur/server/internal"
-import { HAMUR_E5535 } from "hamur/diagnostics/db/HAMUR_E5535"
+import { createSqlFragment, DiagnosticError } from "hamur/server/internal"
+import { HAMUR_E5535 } from "../diagnostics/HAMUR_E5535.ts"
+import { HAMUR_E5577 } from "../diagnostics/HAMUR_E5577.ts"
+import { HAMUR_E5578 } from "../diagnostics/HAMUR_E5578.ts"
 import { createDatabase } from "../runtime/database.ts"
 import type { Connector } from "../runtime/connector.ts"
 import type { Database, Dialect } from "../types.ts"
@@ -100,7 +102,7 @@ export function connectorSuite(
       const other = dialect === "postgres" ? "sqlite" : "postgres"
       const foreign = createSqlFragment(() => ({ text: "(1 = 1)", values: [] }), other)
       expect(() => db.sql`select v from hamur_suite where v = ${"a"} and ${foreign}`).toThrow(
-        `HAMUR_E5526 db.sql value 2 is a SqlFragment made for ${other}; this connection "default" is ${dialect}; see `,
+        `HAMUR_E5557 db.sql value 2 is a SqlFragment made for ${other}; this connection "default" is ${dialect}; see `,
       )
       const forged = { [Symbol("sqlFragment")]: () => ({ text: "(1 = 1)", values: [] }) }
       expect(() => db.run`delete from hamur_suite where ${forged as never}`).toThrow(
@@ -256,7 +258,7 @@ insert into hamur_exec (v) values ('a; -- not a comment');
         })
         expect(seen.length).toBe(2)
         expect(seen[0]!).toStartWith("HAMUR_E5536 db.sql was called inside db.transaction; use the tx argument; see ")
-        expect(seen[1]!).toStartWith("HAMUR_E5536 transaction cannot be nested; use the tx argument; see ")
+        expect(seen[1]!).toStartWith("HAMUR_E5576 transaction cannot be nested; use the tx argument; see ")
         await other.transaction(async () => {
           expect(await db.first<{ one: number }>`select 1 as one`).toEqual({ one: 1 })
         })
@@ -288,9 +290,7 @@ insert into hamur_exec (v) values ('a; -- not a comment');
             await Promise.resolve(tx.run`insert into hamur_suite (v) values (${null})`).catch(() => {})
             return "done"
           })
-          await expect(failed).rejects.toThrow(
-            "transaction was rolled back: a statement in it failed, which aborts a postgres transaction; let the error end the transaction function, or run the statement in tx.batch",
-          )
+          await expect(failed).rejects.toThrow(new DiagnosticError(HAMUR_E5578, {}).text)
           expect(await values()).toEqual([])
         })
       }
@@ -312,7 +312,7 @@ insert into hamur_exec (v) values ('a; -- not a comment');
         await clear()
         await expect(
           db.transaction(async (tx) => [tx.run`insert into hamur_suite (v) values (${"late"})`]),
-        ).rejects.toThrow("transaction returned a query it did not await; await it inside the transaction function")
+        ).rejects.toThrow(new DiagnosticError(HAMUR_E5577, {}).text)
         expect(await values()).toEqual([])
       })
 

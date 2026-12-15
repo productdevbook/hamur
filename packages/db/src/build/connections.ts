@@ -11,8 +11,24 @@ import {
 import { CONNECTORS } from "../options.ts"
 import { dbStorage } from "../storage/define.ts"
 import type { DbStorageOptions } from "../storage/driver.ts"
+import type { Databases } from "../runtime/registry.ts"
 import { asBun, clientFile, clientLoaders, devConnections, LOADERS } from "./databases.ts"
 import type { DbSetup, ResolvedConnection } from "../types.ts"
+import { HAMUR_E5512 } from "../diagnostics/HAMUR_E5512.ts"
+import { HAMUR_E5513 } from "../diagnostics/HAMUR_E5513.ts"
+import { HAMUR_E5514 } from "../diagnostics/HAMUR_E5514.ts"
+import { HAMUR_E5515 } from "../diagnostics/HAMUR_E5515.ts"
+import { HAMUR_E5516 } from "../diagnostics/HAMUR_E5516.ts"
+import { HAMUR_E5517 } from "../diagnostics/HAMUR_E5517.ts"
+import { HAMUR_W5520 } from "../diagnostics/HAMUR_W5520.ts"
+import { HAMUR_E5580 } from "../diagnostics/HAMUR_E5580.ts"
+import { HAMUR_E5581 } from "../diagnostics/HAMUR_E5581.ts"
+import { HAMUR_E5585 } from "../diagnostics/HAMUR_E5585.ts"
+
+const together = (errors: readonly DiagnosticError[]): DiagnosticError =>
+  errors.length === 1
+    ? errors[0]!
+    : new DiagnosticError(HAMUR_E5585, { count: errors.length, lines: errors.map((error) => error.text).join("\n") })
 
 const SERVER = "@hamur/db/server"
 const PRERENDER_CONNECTIONS = "__HAMUR_DB_PRERENDER__"
@@ -55,24 +71,18 @@ async function declaredD1Bindings(rootDir: string, env: string | undefined): Pro
     try {
       parsed = Bun.JSONC.parse(await file.text())
     } catch (error) {
-      throw new DiagnosticError(
-        "HAMUR_E5512",
-        diagnostic("HAMUR_E5512", { name, error: error instanceof Error ? error.message : String(error) }),
-      )
+      throw new DiagnosticError(HAMUR_E5512, { name, error: error instanceof Error ? error.message : String(error) })
     }
-    if (!isObject(parsed)) throw new DiagnosticError("HAMUR_E5513", diagnostic("HAMUR_E5513", { name }))
+    if (!isObject(parsed)) throw new DiagnosticError(HAMUR_E5513, { name })
     config = parsed
     break
   }
   const envs = isObject(config.env) ? config.env : {}
   if (env !== undefined && !(Object.hasOwn(envs, env) && isObject(envs[env]))) {
-    throw new DiagnosticError(
-      "HAMUR_E5514",
-      diagnostic("HAMUR_E5514", {
-        env: JSON.stringify(env),
-        envs: Object.keys(envs).sort().join(", ") || "none",
-      }),
-    )
+    throw new DiagnosticError(HAMUR_E5514, {
+      env: JSON.stringify(env),
+      envs: Object.keys(envs).sort().join(", ") || "none",
+    })
   }
   const chosen = env !== undefined ? { ...config, ...(envs[env] as Record<string, unknown>) } : config
   const databases = Array.isArray(chosen.d1_databases) ? chosen.d1_databases : []
@@ -129,10 +139,10 @@ export const setupConnections: DbSetup = (options, hamur) => {
     ])
     .flatMap(([at, client]) =>
       client !== undefined && !clientFile(rootDir, client)
-        ? [`Cannot find database client ${JSON.stringify(client)} for ${at}`]
+        ? [new DiagnosticError(HAMUR_E5515, { client: JSON.stringify(client), at })]
         : [],
     )
-  if (missing.length) throw new DiagnosticError("HAMUR_E5515", missing.join("\n"))
+  if (missing.length) throw together(missing)
   const clients = Object.fromEntries(
     Object.entries(served).flatMap(([name, { client }]) =>
       client === undefined ? [] : [[name, clientFile(rootDir, client)!]],
@@ -141,7 +151,7 @@ export const setupConnections: DbSetup = (options, hamur) => {
 
   for (const [name, connection] of Object.entries(connections)) {
     if (typeof connection.url === "string" && hasPassword(connection.url))
-      useLogger("hamur").warn(diagnostic("HAMUR_W5520", diagnostic("HAMUR_W5520", { name })))
+      useLogger("hamur").warn(diagnostic(HAMUR_W5520, { name }))
   }
 
   const protection = hamur.options.build.importProtection
@@ -164,21 +174,20 @@ export const setupConnections: DbSetup = (options, hamur) => {
   })
   addServer(r.resolve(dev ? "../server/door-dev.ts" : "../server/door.ts"))
   // setup, not build:before, which hamur dev never calls
-  const unknown: string[] = []
+  const unknown: DiagnosticError[] = []
   const driver = dbStorage({}).driver
   for (const [mount, config] of Object.entries(hamur.options.storage)) {
     if (config.driver !== driver) continue
     const connection = (config.options as DbStorageOptions).connection ?? "default"
     if (typeof connection !== "string" || !Object.hasOwn(connections, connection)) {
-      unknown.push(
-        `Storage mount "${mount}" uses the db driver with connection ${JSON.stringify(connection)}, which db.connections does not have`,
-      )
+      unknown.push(new DiagnosticError(HAMUR_E5516, { mount, connection: JSON.stringify(connection) }))
     }
   }
-  if (unknown.length) throw new DiagnosticError("HAMUR_E5516", unknown.join("\n"))
+  if (unknown.length) throw together(unknown)
 
   // The prerender runs the built server in this process; its dev connections are handed over here so the bundle holds neither them nor their connectors.
   if (!dev) {
+    const opened: Databases[] = []
     hamur.hooks.hook("prerender:routes", () => {
       const overrides = devConnections(connections)
       const scope = globalThis as Record<string, unknown>
@@ -187,24 +196,31 @@ export const setupConnections: DbSetup = (options, hamur) => {
           connections: overrides,
           loaders: LOADERS,
           clients: clientLoaders(hamur, overrides),
+          opened,
         }
       else delete scope[PRERENDER_CONNECTIONS]
     })
-    hamur.hooks.hook("build:done", () => void delete (globalThis as Record<string, unknown>)[PRERENDER_CONNECTIONS])
+    hamur.hooks.hook("build:done", async () => {
+      delete (globalThis as Record<string, unknown>)[PRERENDER_CONNECTIONS]
+      await Promise.all(opened.splice(0).map((databases) => databases.close()))
+    })
   }
 
   hamur.hooks.hook("build:before", async () => {
-    const problems: string[] = []
+    const problems: DiagnosticError[] = []
     if (!connections.default && NO_KEPT_FILES.includes(preset)) {
-      problems.push(
-        `@hamur/db needs db.connections.default on the ${preset} preset: its file system does not keep files`,
-      )
+      problems.push(new DiagnosticError(HAMUR_E5580, { preset }))
     }
     for (const [name, connection] of Object.entries(dev ? {} : connections)) {
       const { presets } = CONNECTORS[connection.connector]
       if (!presets.includes(preset)) {
         problems.push(
-          `Database "${name}" uses the "${connection.connector}" connector, which the "${preset}" preset cannot run (it runs on: ${presets.join(", ")})`,
+          new DiagnosticError(HAMUR_E5517, {
+            name,
+            connector: connection.connector,
+            preset,
+            presets: presets.join(", "),
+          }),
         )
       }
     }
@@ -215,12 +231,10 @@ export const setupConnections: DbSetup = (options, hamur) => {
       const declared = await declaredD1Bindings(hamur.options.rootDir, hamur.options.cloudflare.env)
       for (const [name, { binding }] of d1) {
         if (!declared.includes(binding!) && !cloudflareId(hamur, binding!)) {
-          problems.push(
-            `db.connections.${name} uses the d1 binding "${binding}", which the app's wrangler config does not declare; add a d1_databases entry with binding "${binding}"`,
-          )
+          problems.push(new DiagnosticError(HAMUR_E5581, { name, binding: binding! }))
         }
       }
     }
-    if (problems.length) throw new DiagnosticError("HAMUR_E5517", problems.join("\n"))
+    if (problems.length) throw together(problems)
   })
 }

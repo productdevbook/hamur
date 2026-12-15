@@ -17,7 +17,7 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "hamur-fixture-static-react-"))
   await cp(import.meta.dir, root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await mkdir(join(root, "node_modules/@hamur"), { recursive: true })
   await symlink(join(REPO, "packages/hamur"), join(root, "node_modules/hamur"))

@@ -26,7 +26,7 @@ beforeAll(async () => {
     roots[app] = root
     await cp(join(import.meta.dir, "samples", app), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|generated)$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|generated)$/.test(source),
     })
     await Bun.write(join(root, "package.json"), JSON.stringify({ name: `docs-${app}`, private: true, type: "module" }))
     await linkPackages(root)

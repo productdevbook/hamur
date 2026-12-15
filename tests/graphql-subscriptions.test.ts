@@ -60,7 +60,7 @@ async function prepare(preset: string, graphql: string): Promise<App> {
   roots.push(root)
   await cp(FIXTURE, root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await writeFile(
     join(root, "hamur.config.ts"),

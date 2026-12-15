@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { resolve } from "node:path"
 import { resolveOptions, type ResolveEnvironment } from "./options.ts"
 import { DiagnosticError } from "hamur/kit"
 
@@ -14,7 +15,7 @@ function error(input: unknown, at: ResolveEnvironment = env): string {
 }
 
 test("a bad option is a coded error", () => {
-  expect(() => resolveOptions({ provider: "imgx" }, env)).toThrow(expect.objectContaining({ code: "HAMUR_E6001" }))
+  expect(() => resolveOptions({ provider: "imgx" }, env)).toThrow(expect.objectContaining({ code: "HAMUR_E6025" }))
 })
 
 test("the defaults", () => {
@@ -94,7 +95,7 @@ test("arrays are replaced, a quality, a dir and the limits are kept", () => {
   expect(options).toMatchObject({
     format: ["avif", "jpeg"],
     quality: 75,
-    dirs: ["/app/assets/img"],
+    dirs: [resolve("/app/assets/img")],
     maxPixels: 10,
     maxBytes: 20,
     prerender: ["/photos/**"],
@@ -152,7 +153,7 @@ test("a provider's modifiers and a preset's sizes and densities are checked like
     'image.providers.hamur.modifiers must be an object (got "q_80")',
   )
   expect(error({ presets: { hero: { modifiers: {}, sizes: "100vw tablet:50vw" } } })).toBe(
-    'image.presets.hero.sizes "100vw tablet:50vw": "tablet" is not a key of image.screens or a number of pixels',
+    'image.presets.hero.sizes is not valid: sizes "100vw tablet:50vw": "tablet" is not a key of image.screens or a number of pixels',
   )
   expect(error({ presets: { hero: { modifiers: {}, sizes: 100 } } })).toBe(
     "image.presets.hero.sizes must be a string or an object (got 100)",

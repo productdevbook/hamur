@@ -81,8 +81,12 @@ describe("dropUnusedKeys", () => {
     expect(lines.filter((line) => line.includes("dynamic message key"))).toEqual([
       "[hamur] " +
         diagnostic(
-          "HAMUR_W5831",
-          "i18n: app/components/Status.tsx:5 uses a dynamic message key, so dropUnusedKeys is off for this build",
+          {
+            code: "HAMUR_W5831",
+            message:
+              "i18n: app/components/Status.tsx:5 uses a dynamic message key, so dropUnusedKeys is off for this build",
+          },
+          {},
         ),
     ])
     expect(lines.some((line) => line.includes("dropped"))).toBe(false)

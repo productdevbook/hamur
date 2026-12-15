@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
 import { readdir, readFile } from "node:fs/promises"
-import { basename, join } from "node:path"
+import { basename, join, sep } from "node:path"
 import { createTestApp } from "../packages/hamur/src/test/app.ts"
 import {
   beginTestApp,
@@ -92,8 +92,8 @@ describe("setup builds in place into a temp dir", () => {
         ).toBe(true)
       }
       const built = await filesBelow(started.served.outputDir)
-      expect(built.some((file) => file.includes(`${join(started.served.outputDir, "public")}/`))).toBe(true)
-      expect(built.some((file) => file.endsWith("server/index.mjs"))).toBe(true)
+      expect(built.some((file) => file.startsWith(join(started.served.outputDir, "public") + sep))).toBe(true)
+      expect(built.some((file) => file.endsWith(join("server", "index.mjs")))).toBe(true)
       for (const file of built) {
         const text = await readFile(file, "utf8")
         for (const marker of MARKERS) expect(text.includes(marker), `${marker} in ${file}`).toBe(false)

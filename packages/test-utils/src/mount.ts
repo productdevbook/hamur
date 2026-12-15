@@ -7,10 +7,10 @@ import {
 } from "hamur/test"
 import { componentMocks, firstValue, isRouteStub, mockComponentFile, mountServer } from "hamur/test/internal"
 import { DiagnosticError } from "hamur/kit"
-import { HAMUR_E6501 } from "hamur/diagnostics/test-utils/HAMUR_E6501"
-import { HAMUR_E6502 } from "hamur/diagnostics/test-utils/HAMUR_E6502"
-import { HAMUR_E6503 } from "hamur/diagnostics/test-utils/HAMUR_E6503"
-import { HAMUR_E6504 } from "hamur/diagnostics/test-utils/HAMUR_E6504"
+import { HAMUR_E6501 } from "./diagnostics/HAMUR_E6501.ts"
+import { HAMUR_E6502 } from "./diagnostics/HAMUR_E6502.ts"
+import { HAMUR_E6503 } from "./diagnostics/HAMUR_E6503.ts"
+import { HAMUR_E6504 } from "./diagnostics/HAMUR_E6504.ts"
 
 export type Library = "react" | "vue" | "preact" | "svelte" | "solid"
 

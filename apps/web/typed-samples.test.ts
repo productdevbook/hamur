@@ -21,7 +21,7 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "hamur-docs-typed-"))
   await cp(join(import.meta.dir, "samples/typed"), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|generated)$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|generated)$/.test(source),
   })
   await linkPackages(root)
   await Bun.write(

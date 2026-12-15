@@ -106,7 +106,7 @@ test("a dev-resolved .scss.css path names the real file in its errors, as the pr
     }
     const missing = async () => undefined
     expect(await loadError(root, join(root, "app/main.scss.css"), missing)).toBe(
-      `app/main.scss: ${diagnostic("HAMUR_E5409", MISSING_SASS)}`,
+      `app/main.scss: ${diagnostic({ code: "HAMUR_E5409", message: MISSING_SASS }, {})}`,
     )
     const fixture = join(import.meta.dir, "../../../tests/fixtures/css-sass")
     const sass = (name: string) => importFromRoot(name, fixture)
@@ -128,10 +128,10 @@ test("a dev-resolved .less.css and .styl.css path names the real file when its c
     await writeFile(join(root, "app/b.styl"), "h1\n  color red\n")
     const missing = async () => undefined
     expect(await loadError(root, join(root, "app/a.less.css"), missing)).toBe(
-      `app/a.less: ${diagnostic("HAMUR_E5409", MISSING_LESS)}`,
+      `app/a.less: ${diagnostic({ code: "HAMUR_E5409", message: MISSING_LESS }, {})}`,
     )
     expect(await loadError(root, join(root, "app/b.styl.css"), missing)).toBe(
-      `app/b.styl: ${diagnostic("HAMUR_E5409", MISSING_STYLUS)}`,
+      `app/b.styl: ${diagnostic({ code: "HAMUR_E5409", message: MISSING_STYLUS }, {})}`,
     )
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -154,7 +154,7 @@ test("setup loads no compiler: an app without one builds until it imports a Sass
   await buildClient(plain)
   const { hamur } = await context(PAGE)
   await expect(buildClient(hamur)).rejects.toThrow(
-    `The client build failed:\napp/main.scss: ${diagnostic("HAMUR_E5409", MISSING_SASS)}`,
+    `The client build failed:\napp/main.scss: ${diagnostic({ code: "HAMUR_E5409", message: MISSING_SASS }, {})}`,
   )
 })
 

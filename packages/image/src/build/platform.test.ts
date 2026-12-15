@@ -3,6 +3,7 @@ import { createContext } from "../../../hamur/src/build/context.ts"
 import { addBuildLogSink, type LogRecord } from "../../../hamur/src/log/index.ts"
 import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
 import { diagnostic } from "hamur/kit"
+import { HAMUR_W6024 } from "../diagnostics/HAMUR_W6024.ts"
 
 const TIMEOUT = 60_000
 const apps: FakeApp[] = []
@@ -57,9 +58,7 @@ test(
       "app/components/Hero.tsx": `export const Hero = ({ level }) => <Img src="/a.jpg" quality={level} />`,
     })
     expect(images.qualities).toEqual([75])
-    expect(lines).toContain(
-      `[image] ${diagnostic("HAMUR_W6024", diagnostic("HAMUR_W6024", { file: "app/components/Hero.tsx" }))}`,
-    )
+    expect(lines).toContain(`[image] ${diagnostic(HAMUR_W6024, { file: "app/components/Hero.tsx" })}`)
   },
   TIMEOUT,
 )

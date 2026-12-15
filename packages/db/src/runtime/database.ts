@@ -1,9 +1,19 @@
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E5537 } from "hamur/diagnostics/db/HAMUR_E5537"
+import { HAMUR_E5537 } from "../diagnostics/HAMUR_E5537.ts"
 import { withSpan } from "hamur/server"
 import type { Database, Dialect, Query, Transaction } from "../types.ts"
 import type { Connector, ConnectorSession, ReservedSession, TransactionSession } from "./connector.ts"
 import { compile } from "./query.ts"
+import { HAMUR_E5536 } from "../diagnostics/HAMUR_E5536.ts"
+import { HAMUR_E5553 } from "../diagnostics/HAMUR_E5553.ts"
+import { HAMUR_E5554 } from "../diagnostics/HAMUR_E5554.ts"
+import { HAMUR_E5555 } from "../diagnostics/HAMUR_E5555.ts"
+import { HAMUR_E5556 } from "../diagnostics/HAMUR_E5556.ts"
+import { HAMUR_E5574 } from "../diagnostics/HAMUR_E5574.ts"
+import { HAMUR_E5575 } from "../diagnostics/HAMUR_E5575.ts"
+import { HAMUR_E5576 } from "../diagnostics/HAMUR_E5576.ts"
+import { HAMUR_E5577 } from "../diagnostics/HAMUR_E5577.ts"
+import { HAMUR_E5578 } from "../diagnostics/HAMUR_E5578.ts"
 
 type Reserve = <R>(fn: (session: ReservedSession) => Promise<R>) => Promise<R>
 
@@ -17,14 +27,14 @@ const detachers = new WeakMap<Database, <R>(fn: () => Promise<R>) => Promise<R>>
  */
 export function outsideTransaction<R>(db: Database, fn: () => Promise<R>): Promise<R> {
   const detach = detachers.get(db)
-  if (!detach) throw new DiagnosticError("HAMUR_E5526", "outsideTransaction takes a Database of @hamur/db")
+  if (!detach) throw new DiagnosticError(HAMUR_E5553, {})
   return detach(fn)
 }
 
 /** Runs `fn` on one connection of `db` for a migration run; on sqlite under the process lock, so the app's statements wait. */
 export function reserveConnection<R>(db: Database, fn: (session: ReservedSession) => Promise<R>): Promise<R> {
   const reserve = reservations.get(db)
-  if (!reserve) throw new DiagnosticError("HAMUR_E5526", "reserveConnection takes a Database of @hamur/db")
+  if (!reserve) throw new DiagnosticError(HAMUR_E5554, {})
   return reserve(fn)
 }
 
@@ -149,8 +159,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   }
 
   const misuse = (method: string): void => {
-    if (inside())
-      throw new DiagnosticError("HAMUR_E5536", `db.${method} was called inside db.transaction; use the tx argument`)
+    if (inside()) throw new DiagnosticError(HAMUR_E5536, { method })
   }
 
   const outside = async (method: string, kind: Kind | "exec", text: string, params: unknown[]): Promise<unknown> => {
@@ -180,16 +189,8 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   const inBatch = (queryList: readonly Query<unknown>[]): QueryInfo[] =>
     queryList.map((query) => {
       const info = typeof query === "object" && query !== null ? queries.get(query) : undefined
-      if (!info)
-        throw new DiagnosticError(
-          "HAMUR_E5526",
-          `batch takes queries of this database ("${name}"), got a value that is not a query`,
-        )
-      if (info.core !== core)
-        throw new DiagnosticError(
-          "HAMUR_E5526",
-          `batch takes queries of this database ("${name}"), got one of "${info.core.name}"`,
-        )
+      if (!info) throw new DiagnosticError(HAMUR_E5555, { name })
+      if (info.core !== core) throw new DiagnosticError(HAMUR_E5556, { name, coreName: info.core.name })
       return info
     })
 
@@ -239,11 +240,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
 
   const scoped = (session: TransactionSession, state: TransactionState): Transaction => {
     const live = (method: string) => {
-      if (state.ended)
-        throw new DiagnosticError(
-          "HAMUR_E5536",
-          `tx.${method} was called after its transaction ended; run it inside the transaction function`,
-        )
+      if (state.ended) throw new DiagnosticError(HAMUR_E5574, { method })
     }
     // A failed statement aborts a postgres transaction, whose COMMIT then rolls back without an error.
     const watched = <T>(work: Promise<T>): Promise<T> =>
@@ -278,10 +275,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
   const detach = async <R>(fn: () => Promise<R>): Promise<R> => {
     if (!inside()) return fn()
     if (lock && !(await connection()).concurrent) {
-      throw new DiagnosticError(
-        "HAMUR_E5536",
-        `Database "${name}" has one connection, which db.transaction holds; a storage call on it inside the transaction would wait for the transaction. Use storage before or after the transaction, or mount it on another connection (storage.<mount>.connection)`,
-      )
+      throw new DiagnosticError(HAMUR_E5575, { name })
     }
     return transactions!.run({ core, active: false }, fn)
   }
@@ -311,7 +305,7 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
       return transaction((inner) => runAll(inner, queryList, infos))
     }) as Database["batch"],
     async transaction(fn) {
-      if (inside()) throw new DiagnosticError("HAMUR_E5536", "transaction cannot be nested; use the tx argument")
+      if (inside()) throw new DiagnosticError(HAMUR_E5576, {})
       return transaction(async (session) => {
         const own: Store = { core, active: true }
         const state: TransactionState = { ended: false }
@@ -319,15 +313,11 @@ export function createDatabase(name: string, dialect: Dialect, open: () => Conne
           const result = await (transactions
             ? transactions.run(own, () => fn(scoped(session, state)))
             : fn(scoped(session, state)))
-          if (holdsQuery(result))
-            throw new DiagnosticError(
-              "HAMUR_E5536",
-              "transaction returned a query it did not await; await it inside the transaction function",
-            )
+          if (holdsQuery(result)) throw new DiagnosticError(HAMUR_E5577, {})
           if (state.failed) {
             throw new DiagnosticError(
-              "HAMUR_E5536",
-              "transaction was rolled back: a statement in it failed, which aborts a postgres transaction; let the error end the transaction function, or run the statement in tx.batch",
+              HAMUR_E5578,
+              {},
               {
                 cause: state.failed.error,
               },

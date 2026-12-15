@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, extname, join, relative, sep } from "node:path"
 import { diagnostic, type VirtualModule } from "hamur/kit"
+import { HAMUR_W6707 } from "../diagnostics/HAMUR_W6707.ts"
 
 export interface MailTemplateFile {
   name: string
@@ -48,7 +49,7 @@ export function scanTemplates(srcDirs: string[], extensions: string[]): MailTemp
 export function styleWarnings(rootDir: string, templates: MailTemplateFile[]): string[] {
   return templates
     .filter(({ file }) => STYLE.test(readFileSync(file, "utf8").replace(COMMENT, "")))
-    .map(({ file }) => diagnostic("HAMUR_W6707", diagnostic("HAMUR_W6707", { file: slashes(relative(rootDir, file)) })))
+    .map(({ file }) => diagnostic(HAMUR_W6707, { file: slashes(relative(rootDir, file)) }))
 }
 
 /** `#hamur/mail/templates`: per name, a lazy import of the server build, and the adapter's `renderComponent` when there is a template. */

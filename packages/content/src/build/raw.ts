@@ -1,9 +1,14 @@
-import { DiagnosticError, diagnostic, emitPublicAsset, type HamurContext } from "hamur/kit"
+import { DiagnosticError, emitPublicAsset, type HamurContext } from "hamur/kit"
 import { rawPath } from "../runtime/raw-path.ts"
 import { runQuery, type QueryClause, type QueryCondition } from "../runtime/query.ts"
 import type { ContentConfig, ContentEntry, ContentOptions, LlmsOptions, PageEntry } from "../types.ts"
 import { publicIn } from "./access.ts"
 import type { ContentIndex } from "./index.ts"
+import { HAMUR_E5327 } from "../diagnostics/HAMUR_E5327.ts"
+import { HAMUR_E5328 } from "../diagnostics/HAMUR_E5328.ts"
+import { HAMUR_E5329 } from "../diagnostics/HAMUR_E5329.ts"
+import { HAMUR_E5330 } from "../diagnostics/HAMUR_E5330.ts"
+import { HAMUR_E5331 } from "../diagnostics/HAMUR_E5331.ts"
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value)
@@ -15,8 +20,7 @@ export { rawPath }
 /** `content.raw`, `false` by default; `"body"` serves the loader's body, `true` the file on disk. */
 export function resolveRaw(value: unknown): boolean | "body" {
   if (value === undefined) return false
-  if (typeof value !== "boolean" && value !== "body")
-    throw new DiagnosticError("HAMUR_E5327", diagnostic("HAMUR_E5327", { value: shown(value) }))
+  if (typeof value !== "boolean" && value !== "body") throw new DiagnosticError(HAMUR_E5327, { value: shown(value) })
   return value
 }
 
@@ -27,13 +31,12 @@ export function resolveLlms(
   siteUrl: string | undefined,
 ): LlmsOptions | undefined {
   if (value === undefined || value === false) return undefined
-  const llms = (at: string, shape: string) =>
-    new DiagnosticError("HAMUR_E5328", diagnostic("HAMUR_E5328", { at, shape }))
+  const llms = (at: string, shape: string) => new DiagnosticError(HAMUR_E5328, { at, shape })
   const shape = "{ title: string, description?: string, sections: Array<{ title, collection, where? }> }"
   if (!isRecord(value) || typeof value.title !== "string" || value.title === "") throw llms("content.llms", shape)
   if (value.description !== undefined && typeof value.description !== "string") throw llms("content.llms", shape)
   if (!Array.isArray(value.sections)) throw llms("content.llms", shape)
-  if (siteUrl === undefined) throw new DiagnosticError("HAMUR_E5329", diagnostic("HAMUR_E5329", {}))
+  if (siteUrl === undefined) throw new DiagnosticError(HAMUR_E5329, {})
   value.sections.forEach((section: unknown, index) => {
     const at = `content.llms.sections[${index}]`
     if (!isRecord(section) || typeof section.title !== "string" || typeof section.collection !== "string")
@@ -41,10 +44,9 @@ export function resolveLlms(
     const collection = Object.hasOwn(config.collections, section.collection)
       ? config.collections[section.collection]
       : undefined
-    if (!collection)
-      throw new DiagnosticError("HAMUR_E5330", diagnostic("HAMUR_E5330", { at, collection: shown(section.collection) }))
+    if (!collection) throw new DiagnosticError(HAMUR_E5330, { at, collection: shown(section.collection) })
     if (collection.type !== "page")
-      throw new DiagnosticError("HAMUR_E5331", diagnostic("HAMUR_E5331", { at, collection: shown(section.collection) }))
+      throw new DiagnosticError(HAMUR_E5331, { at, collection: shown(section.collection) })
     const where = section.where
     if (where !== undefined && !(isRecord(where) || (Array.isArray(where) && where.every(isRecord))))
       throw llms(`${at}.where`, "a condition { field, operator, value? } or an array of them")

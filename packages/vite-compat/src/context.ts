@@ -4,7 +4,6 @@ import { basename, dirname, extname, isAbsolute, join } from "node:path"
 import {
   DiagnosticError,
   addWatchFile,
-  diagnostic,
   emitFile,
   emitPublicAsset,
   useHamur,
@@ -12,24 +11,21 @@ import {
   type HamurContext,
 } from "hamur/kit"
 import type { EmittedAsset, EmittedChunk, PluginContext } from "./types.ts"
+import { HAMUR_E6601 } from "./diagnostics/HAMUR_E6601.ts"
+import { HAMUR_E6602 } from "./diagnostics/HAMUR_E6602.ts"
+import { HAMUR_E6603 } from "./diagnostics/HAMUR_E6603.ts"
 
 /** Rollup context functions that need a module graph or a bundle, which Hamur does not keep. */
 const UNAVAILABLE = ["getModuleInfo", "getModuleIds", "parse", "load", "setAssetSource"] as const
 
 export const unavailable = (plugin: string, what: string): Error =>
-  new DiagnosticError("HAMUR_E6601", diagnostic("HAMUR_E6601", { plugin: JSON.stringify(plugin), what }))
+  new DiagnosticError(HAMUR_E6601, { plugin: JSON.stringify(plugin), what })
 
 const needsExtension = (plugin: string, name: string): Error =>
-  new DiagnosticError(
-    "HAMUR_E6602",
-    diagnostic("HAMUR_E6602", { plugin: JSON.stringify(plugin), name: JSON.stringify(name) }),
-  )
+  new DiagnosticError(HAMUR_E6602, { plugin: JSON.stringify(plugin), name: JSON.stringify(name) })
 
 const noEmittedFile = (plugin: string, ref: string): Error =>
-  new DiagnosticError(
-    "HAMUR_E6603",
-    diagnostic("HAMUR_E6603", { plugin: JSON.stringify(plugin), ref: JSON.stringify(ref) }),
-  )
+  new DiagnosticError(HAMUR_E6603, { plugin: JSON.stringify(plugin), ref: JSON.stringify(ref) })
 
 /** The module a hook runs for: its Vite id, its transform chain id, the file on disk when it has one, and for a module of namespace `vite` the files that import it. */
 export interface ModuleRef {

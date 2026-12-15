@@ -7,7 +7,7 @@ import { buildModuleFixture, type TestApp } from "../../../packages/hamur/src/te
 import { linkPackages } from "../../utils/app.ts"
 import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 
-const COPY_FILTER = (source: string) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source)
+const COPY_FILTER = (source: string) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source)
 
 // A fixture has no node_modules of its own: the copy gets the workspace links an installed app has.
 const appRoot = await mkdtemp(join(tmpdir(), "hamur-fixture-i18n-basic-"))
@@ -185,7 +185,11 @@ test('a route rule "/": { prerender: true } logs the warning once', async () => 
     await createContext({ rootDir: dir, overrides: { routeRules: { "/": { prerender: true } } } })
     const lines = warn.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("is prerendered"))
     expect(lines).toEqual([
-      "[hamur] " + diagnostic("HAMUR_W5832", 'i18n: "/" is prerendered, so detect.redirect "root" never runs for it'),
+      "[hamur] " +
+        diagnostic(
+          { code: "HAMUR_W5832", message: 'i18n: "/" is prerendered, so detect.redirect "root" never runs for it' },
+          {},
+        ),
     ])
   } finally {
     warn.mockRestore()

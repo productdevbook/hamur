@@ -4,7 +4,7 @@ import { createFormatters, type FormatterTexts, type Formatters } from "./format
 import type { Catalog, Message, MessageStore } from "./messages.ts"
 import { renderRich, richText } from "./rich.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5850 } from "hamur/diagnostics/i18n/HAMUR_E5850"
+import { HAMUR_E5850 } from "../diagnostics/HAMUR_E5850.ts"
 
 export interface TranslatorSettings {
   defaultLocale: LocaleInfo

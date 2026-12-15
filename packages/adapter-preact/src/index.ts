@@ -28,6 +28,7 @@ import {
   settledOf,
   requireApp,
 } from "hamur/adapter"
+import { HAMUR_E4401 } from "./diagnostics/HAMUR_E4401.ts"
 import type {
   AnchorHTMLAttributes,
   ComponentChildren,
@@ -220,7 +221,6 @@ import {
   signalOf,
   valueOf,
 } from "hamur/adapter"
-import { HAMUR_E4401 } from "hamur/diagnostics/adapter-preact/HAMUR_E4401"
 
 export {
   addRouteMiddleware,

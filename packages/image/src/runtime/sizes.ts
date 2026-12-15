@@ -1,5 +1,5 @@
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6023 } from "hamur/diagnostics/image/HAMUR_E6023"
+import { HAMUR_E6023 } from "../diagnostics/HAMUR_E6023.ts"
 
 /** `"100vw md:50vw"`, or the same as `{ md: "50vw" }` where the narrowest entry also holds below its screen; a number is pixels. */
 export type SizesInput = string | Readonly<Record<string, string | number>>

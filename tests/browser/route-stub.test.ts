@@ -83,7 +83,7 @@ async function run(): Promise<{ code: number; output: string }> {
   roots.push(root)
   await cp(join(FIXTURES, "conformance-react"), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   for (const [file, source] of Object.entries(FILES)) await writeFile(join(root, file), source)

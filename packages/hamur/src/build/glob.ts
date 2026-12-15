@@ -1,4 +1,4 @@
-import { dirname, isAbsolute, join, relative, resolve } from "node:path"
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { formatPosition } from "../config/errors.ts"
 import { importsMatch } from "./imports.ts"
 import { position, parseFirst } from "./asset-url.ts"
@@ -70,10 +70,13 @@ function resolveForm(hamur: HamurContext, importer: string, text: string): Resol
   const { rootDir } = hamur.options
   const imported = importsMatch(text, importer)
   if (imported && isAbsolute(imported.path)) {
-    const { prefix, base } = imported
+    const base = slashes(imported.base)
     return {
       absolute: imported.path,
-      key: (file) => (file.startsWith(base) ? `${prefix}${slashes(file.slice(base.length))}` : slashes(file)),
+      key: (file) => {
+        const path = slashes(file)
+        return path.startsWith(base) ? `${imported.prefix}${path.slice(base.length)}` : path
+      },
     }
   }
   if (text.startsWith("./") || text.startsWith("../") || text === "." || text === "..") {
@@ -118,8 +121,8 @@ export async function globFiles(
           !spec.exhaustive &&
           (segments.includes(".git") ||
             (!inPackages && segments.includes("node_modules")) ||
-            file.startsWith(`${buildDir}/`) ||
-            file.startsWith(`${outputDir}/`))
+            file.startsWith(buildDir + sep) ||
+            file.startsWith(outputDir + sep))
         )
           continue
         if (file === importer || found.has(file) || negative.some((glob) => glob.match(slashes(file)))) continue
@@ -291,8 +294,9 @@ const covers = (dir: string, file: string) => file === dir || file.startsWith(di
 export async function refreshGlobs(hamur: HamurContext, changed: string[]): Promise<string[]> {
   const state = globState(hamur)
   const written: string[] = []
+  const paths = changed.map(slashes)
   for (const record of state.records.values()) {
-    if (!globDirs(hamur, record).some((dir) => changed.some((file) => covers(dir, file) || covers(file, dir)))) continue
+    if (!globDirs(hamur, record).some((dir) => paths.some((path) => covers(dir, path) || covers(path, dir)))) continue
     const path = devPath(hamur, record.id)
     if (await writeChanged(path, await record.source())) written.push(path)
   }

@@ -3,6 +3,7 @@ import { subsetFont } from "../subset/sfnt.ts"
 import { writeWoff2 } from "../subset/woff2.ts"
 import type { FontFaceData } from "../types.ts"
 import { sha256, writeAtomic } from "./cache.ts"
+import { cffNotSubset, gvarNotSubset, type FontProblem } from "./problems.ts"
 
 export interface FontSubsetter {
   /** Each face's first readable TrueType file cut to `glyphs` and written as WOFF2; a CFF or `gvar` font, and a face with no readable file, is kept whole. */
@@ -15,7 +16,7 @@ type Cut = { path: string } | { skipped: "cff" | "gvar" } | undefined
 export function createSubsetter(
   dir: string,
   read: (url: string) => Promise<Uint8Array | undefined>,
-  report: (message: string) => void,
+  report: (problem: FontProblem) => void,
 ): FontSubsetter {
   const cuts = new Map<string, Promise<Cut>>()
   const reported = new Set<string>()
@@ -51,13 +52,10 @@ export function createSubsetter(
             const result = await pending
             if (!result) continue
             if ("skipped" in result) {
-              const message =
-                result.skipped === "cff"
-                  ? `[fonts] ${family} is CFF; glyphs applies to TrueType outlines only`
-                  : `[fonts] ${family} is a variable font with gvar; glyphs does not subset it`
-              if (!reported.has(message)) {
-                reported.add(message)
-                report(message)
+              const problem = result.skipped === "cff" ? cffNotSubset(family) : gvarNotSubset(family)
+              if (!reported.has(problem.warning)) {
+                reported.add(problem.warning)
+                report(problem)
               }
               return face
             }

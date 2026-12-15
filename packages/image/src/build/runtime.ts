@@ -12,6 +12,8 @@ import {
 } from "hamur/kit"
 import type { ImageRuntimeOptions, ImageSources, ImageBuildOptions } from "../types.ts"
 import { blobsUntransformed } from "./endpoint.ts"
+import { HAMUR_W6006 } from "../diagnostics/HAMUR_W6006.ts"
+import { HAMUR_W6007 } from "../diagnostics/HAMUR_W6007.ts"
 
 const IMAGE_FILE = /\.(png|jpe?g|gif|webp|avif|svg)$/i
 
@@ -36,9 +38,7 @@ export async function readSources(dirs: string[], warn: (message: string) => voi
       const key = `/${relative(dir, file).split(sep).join("/")}`
       if (Object.hasOwn(sources, key)) continue
       if (key.includes(":")) {
-        warn(
-          `[image] ${diagnostic("HAMUR_W6007", diagnostic("HAMUR_W6007", { key, reason: 'a path with ":" cannot be a storage key' }))}`,
-        )
+        warn(`[image] ${diagnostic(HAMUR_W6007, { key, reason: 'a path with ":" cannot be a storage key' })}`)
         continue
       }
       const bytes = new Uint8Array(await Bun.file(file).arrayBuffer())
@@ -47,7 +47,7 @@ export async function readSources(dirs: string[], warn: (message: string) => voi
         meta = readImageMeta(bytes, entry.name.slice(entry.name.lastIndexOf(".") + 1), key)
       } catch (error) {
         warn(
-          `[image] ${diagnostic("HAMUR_W6007", diagnostic("HAMUR_W6007", { key, reason: error instanceof DiagnosticError ? error.text : error instanceof Error ? error.message.replace(`${key}: `, "") : String(error) }))}`,
+          `[image] ${diagnostic(HAMUR_W6007, { key, reason: error instanceof DiagnosticError ? error.text : error instanceof Error ? error.message.replace(`${key}: `, "") : String(error) })}`,
         )
         continue
       }
@@ -117,6 +117,6 @@ export function setupRuntime(options: ImageBuildOptions, hamur: HamurContext): v
     getContents: async () => `export default ${JSON.stringify(await readSources(options.dirs, warn))};\n`,
   })
   if (options.format.includes("avif") && options.provider === "hamur") {
-    useLogger("image").warn(diagnostic("HAMUR_W6006", diagnostic("HAMUR_W6006", {})))
+    useLogger("image").warn(diagnostic(HAMUR_W6006, {}))
   }
 }

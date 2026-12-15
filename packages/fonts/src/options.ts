@@ -2,6 +2,19 @@ import { isAbsolute, resolve } from "node:path"
 import { SYSTEM_METRICS } from "./build/fallbacks.ts"
 import type { FontDefaults, FontDisplay, FontFormat, FontProvider, FontStyle, FontWeight } from "./types.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E5701 } from "./diagnostics/HAMUR_E5701.ts"
+import { HAMUR_E5707 } from "./diagnostics/HAMUR_E5707.ts"
+import { HAMUR_E5708 } from "./diagnostics/HAMUR_E5708.ts"
+import { HAMUR_E5709 } from "./diagnostics/HAMUR_E5709.ts"
+import { HAMUR_E5710 } from "./diagnostics/HAMUR_E5710.ts"
+import { HAMUR_E5711 } from "./diagnostics/HAMUR_E5711.ts"
+import { HAMUR_E5712 } from "./diagnostics/HAMUR_E5712.ts"
+import { HAMUR_E5713 } from "./diagnostics/HAMUR_E5713.ts"
+import { HAMUR_E5714 } from "./diagnostics/HAMUR_E5714.ts"
+import { HAMUR_E5715 } from "./diagnostics/HAMUR_E5715.ts"
+import { HAMUR_E5716 } from "./diagnostics/HAMUR_E5716.ts"
+import { HAMUR_E5717 } from "./diagnostics/HAMUR_E5717.ts"
+import { HAMUR_E5718 } from "./diagnostics/HAMUR_E5718.ts"
 
 export const BUILT_IN_PROVIDERS = ["local", "npm", "google", "bunny", "fontshare", "fontsource", "googleicons", "adobe"]
 export const FALLBACK_SYSTEM_FONTS = Object.keys(SYSTEM_METRICS)
@@ -95,10 +108,6 @@ const shown = (value: unknown): string =>
   typeof value === "function" ? "a function" : (JSON.stringify(value) ?? String(value))
 const list = (values: readonly string[]): string => values.join(", ")
 
-function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E5701", message)
-}
-
 /** A path of the config: a `package.json` `imports` key, an absolute path or a path from the app root. */
 export function resolveConfigPath(ctx: Pick<OptionsContext, "rootDir">, path: string): string {
   if (path.startsWith("#")) {
@@ -122,12 +131,13 @@ const isCssWeight = (value: unknown): boolean => {
 
 function oneOf<T extends string>(value: unknown, allowed: readonly string[], at: string, what: string): T {
   if (typeof value !== "string" || !allowed.includes(value))
-    fail(`${at} ${shown(value)} is not ${what} (${list(allowed)})`)
+    throw new DiagnosticError(HAMUR_E5707, { subject: at, value: shown(value), expected: `${what} (${list(allowed)})` })
   return value as T
 }
 
 function checkBoolean(value: unknown, at: string): boolean {
-  if (typeof value !== "boolean") fail(`${at} must be a boolean (got ${shown(value)})`)
+  if (typeof value !== "boolean")
+    throw new DiagnosticError(HAMUR_E5701, { subject: at, expected: "a boolean", shown: shown(value) })
   return value
 }
 
@@ -136,24 +146,45 @@ function resolveDefaultKeys(input: Record<string, unknown>, at: string): Partial
   const out: Partial<FontDefaults> = {}
   if (input.weights !== undefined) {
     if (!Array.isArray(input.weights))
-      fail(`${at}.weights must be an array of CSS weights (got ${shown(input.weights)})`)
+      throw new DiagnosticError(HAMUR_E5701, {
+        subject: `${at}.weights`,
+        expected: "an array of CSS weights",
+        shown: shown(input.weights),
+      })
     input.weights.forEach((weight, i) => {
       if (!isCssWeight(weight))
-        fail(`${at}.weights[${i}] must be a CSS weight, 1 to 1000, or a range such as "100 900" (got ${shown(weight)})`)
+        throw new DiagnosticError(HAMUR_E5701, {
+          subject: `${at}.weights[${i}]`,
+          expected: 'a CSS weight, 1 to 1000, or a range such as "100 900"',
+          shown: shown(weight),
+        })
     })
     out.weights = [...input.weights] as FontWeight[]
   }
   if (input.styles !== undefined) {
-    if (!Array.isArray(input.styles)) fail(`${at}.styles must be an array of styles (got ${shown(input.styles)})`)
+    if (!Array.isArray(input.styles))
+      throw new DiagnosticError(HAMUR_E5701, {
+        subject: `${at}.styles`,
+        expected: "an array of styles",
+        shown: shown(input.styles),
+      })
     out.styles = input.styles.map((style, i) => oneOf<FontStyle>(style, STYLES, `${at}.styles[${i}]`, "a style"))
   }
   if (input.subsets !== undefined) {
     if (!Array.isArray(input.subsets))
-      fail(`${at}.subsets must be an array of subset names (got ${shown(input.subsets)})`)
-    if (!input.subsets.length) fail(`${at}.subsets must list at least one subset`)
+      throw new DiagnosticError(HAMUR_E5701, {
+        subject: `${at}.subsets`,
+        expected: "an array of subset names",
+        shown: shown(input.subsets),
+      })
+    if (!input.subsets.length) throw new DiagnosticError(HAMUR_E5711, { at })
     input.subsets.forEach((subset, i) => {
       if (typeof subset !== "string" || subset === "")
-        fail(`${at}.subsets[${i}] must be a subset name (got ${shown(subset)})`)
+        throw new DiagnosticError(HAMUR_E5701, {
+          subject: `${at}.subsets[${i}]`,
+          expected: "a subset name",
+          shown: shown(subset),
+        })
     })
     out.subsets = [...(input.subsets as string[])]
   }
@@ -161,7 +192,11 @@ function resolveDefaultKeys(input: Record<string, unknown>, at: string): Partial
     out.display = oneOf<FontDisplay>(input.display, DISPLAYS, `${at}.display`, "a font-display value")
   if (input.formats !== undefined) {
     if (!Array.isArray(input.formats))
-      fail(`${at}.formats must be an array of font formats (got ${shown(input.formats)})`)
+      throw new DiagnosticError(HAMUR_E5701, {
+        subject: `${at}.formats`,
+        expected: "an array of font formats",
+        shown: shown(input.formats),
+      })
     out.formats = input.formats.map((format, i) =>
       oneOf<FontFormat>(format, FORMATS, `${at}.formats[${i}]`, "a font format"),
     )
@@ -180,38 +215,52 @@ async function resolveProviders(
     custom: {} as Record<string, FontProvider>,
   }
   if (input === undefined) return out
-  if (!isObject(input)) return fail(`fonts.providers must be an object (got ${shown(input)})`)
+  if (!isObject(input))
+    throw new DiagnosticError(HAMUR_E5701, { subject: "fonts.providers", expected: "an object", shown: shown(input) })
   for (const [name, value] of Object.entries(input)) {
     const at = `fonts.providers.${name}`
     if (value === false) {
       out.disabled.add(name)
     } else if (typeof value === "string") {
       const file = resolveConfigPath(ctx, value)
-      if (!ctx.exists(file)) fail(`${at} ${JSON.stringify(value)} does not exist`)
+      if (!ctx.exists(file)) throw new DiagnosticError(HAMUR_E5709, { subject: at, value: JSON.stringify(value) })
       let exported: unknown
       try {
         exported = await ctx.load(file)
       } catch (error) {
-        fail(
-          `${at} ${JSON.stringify(value)} could not be loaded: ${error instanceof Error ? error.message : String(error)}`,
-        )
+        throw new DiagnosticError(HAMUR_E5712, {
+          at,
+          value: JSON.stringify(value),
+          error: error instanceof Error ? error.message : String(error),
+        })
       }
       if (!isObject(exported) || typeof exported.name !== "string" || typeof exported.resolveFont !== "function") {
-        fail(`${at} ${JSON.stringify(value)} must default-export { name, resolveFont } (got ${shown(exported)})`)
+        throw new DiagnosticError(HAMUR_E5713, { at, value: JSON.stringify(value), exported: shown(exported) })
       }
       if (exported.name !== name)
-        fail(
-          `${at} ${JSON.stringify(value)} exports name ${JSON.stringify(exported.name)}; the key and the name must match`,
-        )
+        throw new DiagnosticError(HAMUR_E5714, {
+          at,
+          value: JSON.stringify(value),
+          name: JSON.stringify(exported.name),
+        })
       out.custom[name] = exported as unknown as FontProvider
     } else if (isObject(value) && Object.keys(value).every((key) => key === "options")) {
       const options = value.options
-      if (options !== undefined && !isObject(options)) fail(`${at}.options must be an object (got ${shown(options)})`)
+      if (options !== undefined && !isObject(options))
+        throw new DiagnosticError(HAMUR_E5701, {
+          subject: `${at}.options`,
+          expected: "an object",
+          shown: shown(options),
+        })
       if (options) out.providerOptions[name] = options
       if (name === "adobe" && (typeof options?.id !== "string" || options.id === ""))
-        fail("fonts.providers.adobe.options.id is required (the Adobe Fonts kit id)")
+        throw new DiagnosticError(HAMUR_E5710, {})
     } else {
-      fail(`${at} must be false, a file path or { options } (got ${shown(value)})`)
+      throw new DiagnosticError(HAMUR_E5701, {
+        subject: at,
+        expected: "false, a file path or { options }",
+        shown: shown(value),
+      })
     }
   }
   return out
@@ -221,13 +270,27 @@ function resolveFallbacks(input: unknown): false | Record<string, string[]> {
   if (input === undefined) return { ...FALLBACKS }
   if (input === false) return false
   if (!isObject(input))
-    return fail(`fonts.fallbacks must be false or an object of system font lists (got ${shown(input)})`)
+    throw new DiagnosticError(HAMUR_E5701, {
+      subject: "fonts.fallbacks",
+      expected: "false or an object of system font lists",
+      shown: shown(input),
+    })
   const out = { ...FALLBACKS }
   for (const [generic, fonts] of Object.entries(input)) {
-    if (!Array.isArray(fonts)) fail(`fonts.fallbacks.${generic} must be an array of system fonts (got ${shown(fonts)})`)
+    if (!Array.isArray(fonts))
+      throw new DiagnosticError(HAMUR_E5701, {
+        subject: `fonts.fallbacks.${generic}`,
+        expected: "an array of system fonts",
+        shown: shown(fonts),
+      })
     fonts.forEach((font, i) => {
       if (typeof font !== "string" || !FALLBACK_SYSTEM_FONTS.includes(font))
-        fail(`fonts.fallbacks.${generic}[${i}] ${shown(font)} has no metrics here (${list(FALLBACK_SYSTEM_FONTS)})`)
+        throw new DiagnosticError(HAMUR_E5715, {
+          generic,
+          i,
+          font: shown(font),
+          FALLBACK_SYSTEM_FONTS: list(FALLBACK_SYSTEM_FONTS),
+        })
     })
     out[generic] = [...(fonts as string[])]
   }
@@ -242,53 +305,78 @@ function resolveFamilies(
   adobeId: boolean,
 ): ResolvedFamily[] {
   if (input === undefined) return []
-  if (!Array.isArray(input)) return fail(`fonts.families must be an array (got ${shown(input)})`)
+  if (!Array.isArray(input))
+    throw new DiagnosticError(HAMUR_E5701, { subject: "fonts.families", expected: "an array", shown: shown(input) })
   const seen = new Set<string>()
   return input.map((entry: unknown, index) => {
     const at = `fonts.families[${index}]`
-    if (!isObject(entry)) return fail(`${at} must be an object (got ${shown(entry)})`)
+    if (!isObject(entry))
+      throw new DiagnosticError(HAMUR_E5701, { subject: at, expected: "an object", shown: shown(entry) })
     for (const key of Object.keys(entry))
-      if (!FAMILY_KEYS.includes(key)) fail(`${at}.${key} is not an option; use ${list(FAMILY_KEYS)}`)
+      if (!FAMILY_KEYS.includes(key))
+        throw new DiagnosticError(HAMUR_E5708, { subject: `${at}.${key}`, allowed: list(FAMILY_KEYS) })
     const { name } = entry
     if (typeof name !== "string" || name.trim() === "")
-      fail(`${at}.name must be a non-empty string (got ${shown(name)})`)
+      throw new DiagnosticError(HAMUR_E5701, {
+        subject: `${at}.name`,
+        expected: "a non-empty string",
+        shown: shown(name),
+      })
     const key = name.trim().toLowerCase()
-    if (seen.has(key)) fail(`${at} ${JSON.stringify(name)} is listed twice; merge the entries`)
+    if (seen.has(key)) throw new DiagnosticError(HAMUR_E5716, { at, name: JSON.stringify(name) })
     seen.add(key)
     if (
       entry.provider !== undefined &&
       (typeof entry.provider !== "string" || (entry.provider !== "none" && !providerNames.has(entry.provider)))
     ) {
-      fail(`${at}.provider ${shown(entry.provider)} is not "none", a built-in provider or a key of fonts.providers`)
+      throw new DiagnosticError(HAMUR_E5707, {
+        subject: `${at}.provider`,
+        value: shown(entry.provider),
+        expected: '"none", a built-in provider or a key of fonts.providers',
+      })
     }
-    if (entry.provider === "adobe" && !adobeId)
-      fail("fonts.providers.adobe.options.id is required (the Adobe Fonts kit id)")
-    if (entry.src !== undefined && entry.provider !== undefined)
-      fail(`${at} sets src and provider; src means no provider is asked`)
+    if (entry.provider === "adobe" && !adobeId) throw new DiagnosticError(HAMUR_E5710, {})
+    if (entry.src !== undefined && entry.provider !== undefined) throw new DiagnosticError(HAMUR_E5717, { at })
     let src: string[] | undefined
     if (entry.src !== undefined) {
       const given = typeof entry.src === "string" ? [entry.src] : entry.src
       if (!Array.isArray(given) || !given.length || given.some((file) => typeof file !== "string" || file === "")) {
-        fail(`${at}.src must be a file path or a list of file paths (got ${shown(entry.src)})`)
+        throw new DiagnosticError(HAMUR_E5701, {
+          subject: `${at}.src`,
+          expected: "a file path or a list of file paths",
+          shown: shown(entry.src),
+        })
       }
       src = (given as string[]).map((file) => {
         const path = resolveConfigPath(ctx, file)
-        if (!ctx.exists(path)) fail(`${at}.src ${JSON.stringify(file)} does not exist`)
+        if (!ctx.exists(path))
+          throw new DiagnosticError(HAMUR_E5709, { subject: `${at}.src`, value: JSON.stringify(file) })
         return path
       })
     }
     if (entry.glyphs !== undefined && typeof entry.glyphs !== "string")
-      fail(`${at}.glyphs must be a string (got ${shown(entry.glyphs)})`)
+      throw new DiagnosticError(HAMUR_E5701, {
+        subject: `${at}.glyphs`,
+        expected: "a string",
+        shown: shown(entry.glyphs),
+      })
     if (entry.global !== undefined) checkBoolean(entry.global, `${at}.global`)
     for (const descriptor of ["unicodeRange", "stretch", "featureSettings", "variationSettings"]) {
       if (entry[descriptor] !== undefined && typeof entry[descriptor] !== "string")
-        fail(`${at}.${descriptor} must be a string (got ${shown(entry[descriptor])})`)
+        throw new DiagnosticError(HAMUR_E5701, {
+          subject: `${at}.${descriptor}`,
+          expected: "a string",
+          shown: shown(entry[descriptor]),
+        })
     }
     const own = resolveDefaultKeys(entry, at)
     if (src && own.weights && own.weights.length > src.length)
-      fail(
-        `${at}.weights lists ${own.weights.length} weights for ${src.length} src file${src.length === 1 ? "" : "s"}; list one weight per file`,
-      )
+      throw new DiagnosticError(HAMUR_E5718, {
+        at,
+        weights: own.weights.length,
+        src: src.length,
+        s: src.length === 1 ? "" : "s",
+      })
     const text = (key: string): string | undefined =>
       typeof entry[key] === "string" ? (entry[key] as string) : undefined
     const optional = {
@@ -316,18 +404,22 @@ export function checkPriority(priority: readonly string[], providers: Iterable<s
   const known = new Set([...BUILT_IN_PROVIDERS, ...providers])
   priority.forEach((name, i) => {
     if (!known.has(name))
-      fail(
-        `fonts.priority[${i}] ${shown(name)} is not a provider (${list(BUILT_IN_PROVIDERS)}, or a key of fonts.providers)`,
-      )
+      throw new DiagnosticError(HAMUR_E5707, {
+        subject: `fonts.priority[${i}]`,
+        value: shown(name),
+        expected: `a provider (${list(BUILT_IN_PROVIDERS)}, or a key of fonts.providers)`,
+      })
   })
 }
 
 /** Checks the `fonts` config key and fills in its defaults; the first wrong value throws a message naming its key. */
 export async function resolveOptions(input: unknown, ctx: OptionsContext): Promise<ResolvedFontsOptions> {
   const given = input ?? {}
-  if (!isObject(given)) return fail(`fonts must be an object (got ${shown(given)})`)
+  if (!isObject(given))
+    throw new DiagnosticError(HAMUR_E5701, { subject: "fonts", expected: "an object", shown: shown(given) })
   for (const key of Object.keys(given))
-    if (!OPTION_KEYS.includes(key)) fail(`fonts.${key} is not an option; use ${list(OPTION_KEYS)}`)
+    if (!OPTION_KEYS.includes(key))
+      throw new DiagnosticError(HAMUR_E5708, { subject: `fonts.${key}`, allowed: list(OPTION_KEYS) })
   const enabled = given.enabled === undefined ? true : checkBoolean(given.enabled, "fonts.enabled")
   const providers = await resolveProviders(given.providers, ctx)
   const providerNames = new Set([
@@ -337,17 +429,32 @@ export async function resolveOptions(input: unknown, ctx: OptionsContext): Promi
   let priority = [...BUILT_IN_PROVIDERS]
   if (given.priority !== undefined) {
     if (!Array.isArray(given.priority))
-      fail(`fonts.priority must be an array of provider names (got ${shown(given.priority)})`)
+      throw new DiagnosticError(HAMUR_E5701, {
+        subject: "fonts.priority",
+        expected: "an array of provider names",
+        shown: shown(given.priority),
+      })
     given.priority.forEach((name, i) => {
-      if (typeof name !== "string") fail(`fonts.priority[${i}] ${shown(name)} is not a provider name`)
+      if (typeof name !== "string")
+        throw new DiagnosticError(HAMUR_E5707, {
+          subject: `fonts.priority[${i}]`,
+          value: shown(name),
+          expected: "a provider name",
+        })
     })
     priority = [...(given.priority as string[])]
   }
   let defaults = DEFAULTS
   if (given.defaults !== undefined) {
-    if (!isObject(given.defaults)) fail(`fonts.defaults must be an object (got ${shown(given.defaults)})`)
+    if (!isObject(given.defaults))
+      throw new DiagnosticError(HAMUR_E5701, {
+        subject: "fonts.defaults",
+        expected: "an object",
+        shown: shown(given.defaults),
+      })
     for (const key of Object.keys(given.defaults))
-      if (!DEFAULT_KEYS.includes(key)) fail(`fonts.defaults.${key} is not an option; use ${list(DEFAULT_KEYS)}`)
+      if (!DEFAULT_KEYS.includes(key))
+        throw new DiagnosticError(HAMUR_E5708, { subject: `fonts.defaults.${key}`, allowed: list(DEFAULT_KEYS) })
     defaults = { ...DEFAULTS, ...resolveDefaultKeys(given.defaults, "fonts.defaults") }
   }
   const families = resolveFamilies(
@@ -359,7 +466,11 @@ export async function resolveOptions(input: unknown, ctx: OptionsContext): Promi
   )
   const css = given.processCSSVariables
   if (css !== undefined && css !== true && css !== false && css !== "font-prefixed-only")
-    fail(`fonts.processCSSVariables must be true, false or "font-prefixed-only" (got ${shown(css)})`)
+    throw new DiagnosticError(HAMUR_E5701, {
+      subject: "fonts.processCSSVariables",
+      expected: 'true, false or "font-prefixed-only"',
+      shown: shown(css),
+    })
   return {
     enabled,
     priority,

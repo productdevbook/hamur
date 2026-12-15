@@ -6,11 +6,11 @@ import {
   importFromRoot,
   located,
   missingCompiler,
+  missingCompilerError,
   withData,
   type Compiled,
   type CompilerSetup,
 } from "./shared.ts"
-import { DiagnosticError } from "hamur/kit"
 
 export type StylusSetup = CompilerSetup
 
@@ -58,7 +58,7 @@ export function createStylus({ rootDir, options, load = (name) => importFromRoot
   const compiler = () =>
     (api ??= (async () => {
       const loaded = await load("stylus")
-      if (!loaded) throw new DiagnosticError("HAMUR_E5409", MISSING_STYLUS)
+      if (!loaded) throw missingCompilerError('"stylus"')
       return apiOf(loaded)
     })())
   const paths = (options.loadPaths ?? []).map((path) => resolve(rootDir, path))

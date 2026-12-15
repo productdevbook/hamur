@@ -35,7 +35,7 @@ Choose it with `--preset`, `preset` in the config or the `HAMUR_PRESET` variable
 
 ## Presets
 
-The last column says what proves the preset in Hamur's CI: **deployed** presets are deployed to the platform on every push to `main` that touches them, **run** presets pass the conformance suite, **built** presets have tests of the shape of their output. Each preset page lists the jobs behind its tier.
+The last column says what proves the preset in Hamur's CI: **deployed** presets are deployed to the platform every night from `main`, before every release and on every pull request that changes a preset, **run** presets pass the conformance suite, **built** presets have tests of the shape of their output. Each preset page lists the jobs behind its tier.
 
 | Preset                                                               | Output                                                                                              | Runs on                                               | Tier and job                                                       |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------ |

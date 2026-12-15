@@ -253,6 +253,8 @@ describe("hamur init asks its questions", () => {
     expect(await readdir(parent)).toEqual([])
   })
 
+  const shown = (dir: string) => (process.platform === "win32" ? `'${dir}'` : dir)
+
   const noTerminal = (options: Parameters<typeof outputOn>[1] = {}, env: Record<string, string | undefined> = {}) =>
     outputOn({ AI_AGENT: "0", CI: "false", ...env }, { tty: false, ...options })
 
@@ -270,7 +272,7 @@ describe("hamur init asks its questions", () => {
     expect(out.end(code ?? 0)).toBe(2)
     expect(await readdir(parent)).toEqual([])
     expect(lines).toEqual([
-      `next: hamur init ${dir} --framework '<id>'   (one of: react, vue, preact, svelte, solid, html, angular, qwik)`,
+      `next: hamur init ${shown(dir)} --framework '<id>'   (one of: react, vue, preact, svelte, solid, html, angular, qwik)`,
     ])
     expect(errs.join("\n")).toBe(
       failureText(
@@ -293,7 +295,7 @@ describe("hamur init asks its questions", () => {
     expect(out.end(code ?? 0)).toBe(2)
     expect(lines[0]).toBe("hamur init: action required. 1 error.")
     expect(lines[1]).toStartWith("error HAMUR_E0168 Missing --framework <id> (one of: react, vue,")
-    expect(lines.at(-1)).toStartWith(`next: hamur init ${dir} --framework '<id>'   (one of: react,`)
+    expect(lines.at(-1)).toStartWith(`next: hamur init ${shown(dir)} --framework '<id>'   (one of: react,`)
     expect(await readdir(parent)).toEqual([])
   })
 

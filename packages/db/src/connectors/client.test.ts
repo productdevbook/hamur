@@ -190,8 +190,12 @@ test("a factory that returns no client fails once: it is ended and not called ag
     openClient({ name: "analytics", dialect: "postgres", client: load }),
   )
   const message = diagnostic(
-    "HAMUR_E5530",
-    "The database client of db.connections.analytics has no query(text, params); return { query, reserve?, end? } from defineDatabaseClient",
+    {
+      code: "HAMUR_E5542",
+      message:
+        "The database client of db.connections.analytics has no query(text, params); return { query, reserve?, end? } from defineDatabaseClient",
+    },
+    {},
   )
   await expect(Promise.resolve(db.sql`select 1`)).rejects.toThrow(message)
   await expect(Promise.resolve(db.sql`select 1`)).rejects.toThrow(message)
@@ -202,16 +206,22 @@ test("without reserve, transaction and batch throw, and a single query still run
   const { query } = fakeSqliteClient()
   const db = createDatabase("analytics", "postgres", () => open("postgres", () => ({ query }), "analytics"))
   const refused = diagnostic(
-    "HAMUR_E5530",
-    "transaction needs a client with reserve(); the client of db.connections.analytics has none",
+    {
+      code: "HAMUR_E5544",
+      message: "transaction needs a client with reserve(); the client of db.connections.analytics has none",
+    },
+    {},
   )
   await expect(db.transaction(async () => 1)).rejects.toThrow(refused)
   await expect(db.batch([db.sql`select 1 as one`])).rejects.toThrow(refused)
   expect(await db.first`select ${1} as one`).toEqual({ one: 1 })
   await expect(migrate(db, [])).rejects.toThrow(
     diagnostic(
-      "HAMUR_E5530",
-      "migrations need a client with reserve(); the client of db.connections.analytics has none",
+      {
+        code: "HAMUR_E5544",
+        message: "migrations need a client with reserve(); the client of db.connections.analytics has none",
+      },
+      {},
     ),
   )
 })
@@ -259,14 +269,22 @@ test("a release that throws after a failure carries the failure as its cause", a
 test("a file that is not defineDatabaseClient, a client without query and a result without rows fail naming the connection", async () => {
   await expect(open("postgres", { query() {} }, "analytics")).rejects.toThrow(
     diagnostic(
-      "HAMUR_E5530",
-      "The database client of db.connections.analytics must export default defineDatabaseClient(() => client)",
+      {
+        code: "HAMUR_E5530",
+        message:
+          "The database client of db.connections.analytics must export default defineDatabaseClient(() => client)",
+      },
+      {},
     ),
   )
   await expect(open("postgres", () => ({}), "analytics")).rejects.toThrow(
     diagnostic(
-      "HAMUR_E5530",
-      "The database client of db.connections.analytics has no query(text, params); return { query, reserve?, end? } from defineDatabaseClient",
+      {
+        code: "HAMUR_E5542",
+        message:
+          "The database client of db.connections.analytics has no query(text, params); return { query, reserve?, end? } from defineDatabaseClient",
+      },
+      {},
     ),
   )
   const db = createDatabase("analytics", "postgres", () =>
@@ -274,8 +292,12 @@ test("a file that is not defineDatabaseClient, a client without query and a resu
   )
   await expect(Promise.resolve(db.sql`select 1`)).rejects.toThrow(
     diagnostic(
-      "HAMUR_E5530",
-      "The database client of db.connections.analytics returned no rows array from query(); return { rows, changes?, lastInsertId? }",
+      {
+        code: "HAMUR_E5543",
+        message:
+          "The database client of db.connections.analytics returned no rows array from query(); return { rows, changes?, lastInsertId? }",
+      },
+      {},
     ),
   )
 })

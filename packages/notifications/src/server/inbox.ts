@@ -5,6 +5,7 @@ import { createSqlFragment, fromBase64Url, DiagnosticError } from "hamur/server/
 import { INSERT_COLUMNS, LIST_COLUMNS, type InsertColumn } from "../table.ts"
 import type { NotificationName, NotificationRow, Recipient } from "../types.ts"
 import { checkRecipient } from "./recipient.ts"
+import { HAMUR_E6810 } from "../diagnostics/HAMUR_E6810.ts"
 
 type SqlFragment = DbSqlFragment
 
@@ -106,10 +107,11 @@ export function createInbox(database: () => Database, keyset: CursorQuery, name:
     async list(to, { unread = false, limit = 20, cursor } = {}) {
       const own = ownedBy(to)
       if (!Number.isInteger(limit) || limit < 1 || limit > 100)
-        throw new DiagnosticError(
-          "HAMUR_E6810",
-          `listNotifications limit must be an integer from 1 to 100 (got ${JSON.stringify(limit)})`,
-        )
+        throw new DiagnosticError(HAMUR_E6810, {
+          subject: "listNotifications limit",
+          expected: "an integer from 1 to 100",
+          shown: JSON.stringify(limit),
+        })
       // an empty cursor gets the 400 of an unreadable one
       const from = cursor === undefined || isRowCursor(cursor) ? cursor : ""
       const query = keyset<StoredRow>({ cursor: from, limit }, { orderBy: ORDER })

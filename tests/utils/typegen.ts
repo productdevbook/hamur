@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { linkPackages } from "./app.ts"
 import { restoreFixtureAfterEach } from "./restore.ts"
+import { posixOutput } from "./paths.ts"
 
 const REPO = join(import.meta.dir, "../..")
 
@@ -55,7 +56,7 @@ export function typegenFixture(
       new Response(proc.stderr).text(),
       proc.exited,
     ])
-    return { stdout: stdout + stderr, code }
+    return { stdout: posixOutput(stdout + stderr), code }
   }
   const tsc = () =>
     run([
@@ -70,7 +71,7 @@ export function typegenFixture(
     root = await mkdtemp(join(tmpdir(), "hamur-typegen-"))
     await cp(dir, root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|generated)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|generated)$|\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     await Bun.write(

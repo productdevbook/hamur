@@ -84,7 +84,7 @@ test.skipIf(!online || !node)(
     roots.push(root)
     await cp(join(import.meta.dir, "fixtures/authz"), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.hamur|\.output)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.hamur|\.output)$|\.test\.ts$/.test(source),
     })
     await writeFile(
       join(root, "package.json"),

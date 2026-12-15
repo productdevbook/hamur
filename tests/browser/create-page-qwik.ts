@@ -18,7 +18,7 @@ export async function setupQwikFixture(fixture: string, backend: "chrome" | "web
   const root = await mkdtemp(join(tmpdir(), `hamur-create-page-${fixture}-`))
   await cp(join(FIXTURES, fixture), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   setup({ rootDir: root, browser: true })

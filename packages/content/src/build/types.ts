@@ -8,6 +8,7 @@ import type {
   LoadedContentConfig,
   SourceOptions,
 } from "../types.ts"
+import { HAMUR_W5369 } from "../diagnostics/HAMUR_W5369.ts"
 
 const SCHEMAS = "content/schemas"
 
@@ -64,7 +65,7 @@ export function schemaFiles(config: ContentConfig, buildFolder: string, warn: (m
     if (collection.schema === undefined) continue
     const converter = (collection.schema as unknown as Partial<StandardJSONSchemaV1>)["~standard"]?.jsonSchema
     if (typeof converter?.input !== "function") {
-      warn(diagnostic("HAMUR_W5369", diagnostic("HAMUR_W5369", { name, reason: "" })))
+      warn(diagnostic(HAMUR_W5369, { name, reason: "" }))
       continue
     }
     let schema: Record<string, unknown>
@@ -72,13 +73,10 @@ export function schemaFiles(config: ContentConfig, buildFolder: string, warn: (m
       schema = converter.input({ target: "draft-2020-12" })
     } catch (error) {
       warn(
-        diagnostic(
-          "HAMUR_W5369",
-          diagnostic("HAMUR_W5369", {
-            name,
-            reason: ` (${error instanceof Error ? error.message : String(error)})`,
-          }),
-        ),
+        diagnostic(HAMUR_W5369, {
+          name,
+          reason: ` (${error instanceof Error ? error.message : String(error)})`,
+        }),
       )
       continue
     }

@@ -4,8 +4,8 @@ import { NAME_PATTERN } from "./name.ts"
 import { addServerCollection } from "./runtime/icons.ts"
 import type { IconifyJSON } from "./types.ts"
 import { DiagnosticError } from "hamur/kit"
-import { HAMUR_E5908 } from "hamur/diagnostics/icon/HAMUR_E5908"
-import { HAMUR_E5909 } from "hamur/diagnostics/icon/HAMUR_E5909"
+import { HAMUR_E5908 } from "./diagnostics/HAMUR_E5908.ts"
+import { HAMUR_E5909 } from "./diagnostics/HAMUR_E5909.ts"
 
 /** Reads the installed collections into the registry a server render reads, as the server plugin does at start. */
 export function loadIconCollections(prefixes: string[]): void {

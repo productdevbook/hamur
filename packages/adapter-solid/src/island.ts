@@ -12,9 +12,9 @@ import {
   type IslandComponent,
   type IslandOn,
 } from "hamur/adapter"
-import { HAMUR_E4302 } from "hamur/diagnostics/adapter-solid/HAMUR_E4302"
 import { AppContext } from "./context.ts"
 import { settledIsland } from "./island-html.ts"
+import { HAMUR_E4302 } from "./diagnostics/HAMUR_E4302.ts"
 
 const IslandElement = dynamic(() => ISLAND_ELEMENT, { static: true }) as Component<Record<string, unknown>>
 

@@ -61,7 +61,13 @@ test("a page imports virtual:x from resolveId and load in a build, and a transfo
     expect(lines).toEqual([
       expect.stringContaining(
         "[hamur] " +
-          diagnostic("HAMUR_W6605", 'vite plugin "html-only": transformIndexHtml is not run by @hamur/vite-compat'),
+          diagnostic(
+            {
+              code: "HAMUR_W6605",
+              message: 'vite plugin "html-only": transformIndexHtml is not run by @hamur/vite-compat',
+            },
+            {},
+          ),
       ),
     ])
   } finally {
@@ -262,8 +268,11 @@ export default { framework: "html", modules: [virtual] };\n`,
     expect.stringContaining(
       "[hamur] " +
         diagnostic(
-          "HAMUR_W6606",
-          `vite plugin "x" resolves every import, so each edit reloads the page. A resolveId hook filter avoids it`,
+          {
+            code: "HAMUR_W6606",
+            message: `vite plugin "x" resolves every import, so each edit reloads the page. A resolveId hook filter avoids it`,
+          },
+          {},
         ),
     ),
   ])

@@ -38,9 +38,9 @@ import {
 import { routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import type { RouteLocation } from "hamur/app"
 import { activation, detach, setHidden, type Activation } from "hamur/adapter"
-import { HAMUR_E4302 } from "hamur/diagnostics/adapter-solid/HAMUR_E4302"
-import { HAMUR_E4303 } from "hamur/diagnostics/adapter-solid/HAMUR_E4303"
 import type { TeleportSink } from "./runtime/portal.ts"
+import { HAMUR_E4302 } from "./diagnostics/HAMUR_E4302.ts"
+import { HAMUR_E4303 } from "./diagnostics/HAMUR_E4303.ts"
 
 const SlotElement = dynamic(() => SLOT_ELEMENT, { static: true }) as Component<Record<string, unknown>>
 

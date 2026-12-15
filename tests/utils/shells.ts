@@ -1,6 +1,7 @@
 import { expect } from "bun:test"
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import type { ShellTable } from "../../packages/hamur/src/shared/shells.ts"
 
 /** The shells table a build wrote into `.output/server` in place of the `#hamur/shells` placeholder. */
@@ -44,7 +45,7 @@ export async function readShell(
  */
 export function nodeShellScript(file: string, listener: string): string {
   return `import { createServer } from "node:http";
-const mod = await import(${JSON.stringify(file)});
+const mod = await import(${JSON.stringify(pathToFileURL(file).href)});
 const listener = ${listener};
 const read = async (fetcher, path, user) => {
   const response = await fetcher(path, { headers: { accept: "text/html", cookie: "user=" + user } });

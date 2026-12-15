@@ -94,7 +94,7 @@ test("the build logs once per file and locale a dynamic message key", async () =
   try {
     await cp(join(import.meta.dir), root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     const hamur = await createContext({ rootDir: root })
@@ -104,13 +104,19 @@ test("the build logs once per file and locale a dynamic message key", async () =
     expect(lines.sort()).toEqual([
       "[hamur] " +
         diagnostic(
-          "HAMUR_W5831",
-          "i18n: app/pages/dynamic.tsx uses a dynamic message key; its route ships the full en catalog",
+          {
+            code: "HAMUR_W5831",
+            message: "i18n: app/pages/dynamic.tsx uses a dynamic message key; its route ships the full en catalog",
+          },
+          {},
         ),
       "[hamur] " +
         diagnostic(
-          "HAMUR_W5831",
-          "i18n: app/pages/dynamic.tsx uses a dynamic message key; its route ships the full fr catalog",
+          {
+            code: "HAMUR_W5831",
+            message: "i18n: app/pages/dynamic.tsx uses a dynamic message key; its route ships the full fr catalog",
+          },
+          {},
         ),
     ])
   } finally {

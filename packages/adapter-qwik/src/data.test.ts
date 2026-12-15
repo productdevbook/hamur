@@ -234,8 +234,12 @@ test("a function titleTemplate throws in the render with the message that names 
   expect(response.status).toBe(200)
   expect(textOf(html, "template-error")).toBe(
     diagnostic(
-      "HAMUR_E4709",
-      "@hamur/adapter-qwik: useHead({ titleTemplate }) got a function, which the page cannot carry to the browser; use a string with %s",
+      {
+        code: "HAMUR_E4709",
+        message:
+          "@hamur/adapter-qwik: useHead({{ titleTemplate }}) got a function, which the page cannot carry to the browser; use a string with %s",
+      },
+      {},
     ),
   )
   expect(html).not.toContain("| fn")

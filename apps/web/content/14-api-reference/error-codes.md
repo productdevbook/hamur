@@ -1426,7 +1426,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W5106](/errors/HAMUR_W5106) | The single-use token store keeps tokens in one process |  |
 | [HAMUR_E5107](/errors/HAMUR_E5107) | sendAuthLink is used without @hamur/mail |  |
 | [HAMUR_E5108](/errors/HAMUR_E5108) | auth.accessTokens is set without @hamur/db |  |
-| [HAMUR_E5109](/errors/HAMUR_E5109) | The access_tokens table is missing or lacks a column |  |
+| [HAMUR_E5109](/errors/HAMUR_E5109) | The access_tokens table is missing or lacks a column | retired |
 | [HAMUR_E5110](/errors/HAMUR_E5110) | A function of @hamur/auth got an invalid argument |  |
 | [HAMUR_E5111](/errors/HAMUR_E5111) | A function of @hamur/auth needs an option that is not set |  |
 | [HAMUR_E5112](/errors/HAMUR_E5112) | A callback of a @hamur/auth handler returned the wrong shape |  |
@@ -1440,6 +1440,19 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5120](/errors/HAMUR_E5120) | WebAuthn has no rpID in production |  |
 | [HAMUR_E5121](/errors/HAMUR_E5121) | HAMUR_KEY is not set |  |
 | [HAMUR_E5122](/errors/HAMUR_E5122) | A single-use feature has no session storage mount |  |
+| [HAMUR_E5123](/errors/HAMUR_E5123) | An auth option has an invalid value (wrong value without the value) |  |
+| [HAMUR_E5124](/errors/HAMUR_E5124) | An auth option has an invalid value (missing requirement) |  |
+| [HAMUR_E5125](/errors/HAMUR_E5125) | An auth option has an invalid value (Cannot find auth.accessTokens.user …) |  |
+| [HAMUR_E5126](/errors/HAMUR_E5126) | An auth option has an invalid value (unknown key) |  |
+| [HAMUR_E5127](/errors/HAMUR_E5127) | An auth option has an invalid value (value breaks a rule) |  |
+| [HAMUR_E5128](/errors/HAMUR_E5128) | An auth option has an invalid value (value not accepted) |  |
+| [HAMUR_E5129](/errors/HAMUR_E5129) | An auth option has an invalid value (auth.session.cookie cannot set …; use auth.session.maxAge) |  |
+| [HAMUR_E5130](/errors/HAMUR_E5130) | A function of @hamur/auth got an invalid argument (wrong value without the value) |  |
+| [HAMUR_E5131](/errors/HAMUR_E5131) | A function of @hamur/auth got an invalid argument (missing requirement) |  |
+| [HAMUR_E5132](/errors/HAMUR_E5132) | A function of @hamur/auth got an invalid argument (unknown key) |  |
+| [HAMUR_E5133](/errors/HAMUR_E5133) | A function of @hamur/auth got an invalid argument (… takes an object) |  |
+| [HAMUR_E5134](/errors/HAMUR_E5134) | A callback of a @hamur/auth handler returned the wrong shape (… must return an array of { id, transports? } with a base64url id) |  |
+| [HAMUR_E5135](/errors/HAMUR_E5135) | A callback of a @hamur/auth handler returned the wrong shape (webAuthnRegister getUserHandle must return a base64url user handle of 1 to … bytes, or undefined) |  |
 
 ## @hamur/blob (5201 – 5300)
 
@@ -1458,6 +1471,19 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5211](/errors/HAMUR_E5211) | handleMultipartUpload with direct: true needs the s3 driver |  |
 | [HAMUR_E5212](/errors/HAMUR_E5212) | The preset has no blob driver and blob.driver is not set |  |
 | [HAMUR_E5213](/errors/HAMUR_E5213) | The cloudflare-r2 blob driver is used in the prerender |  |
+| [HAMUR_E5214](/errors/HAMUR_E5214) | A blob function got an invalid argument (Invalid blob list cursor …) |  |
+| [HAMUR_E5215](/errors/HAMUR_E5215) | A blob function got an invalid argument (wrong value without the value) |  |
+| [HAMUR_E5216](/errors/HAMUR_E5216) | A blob function got an invalid argument (Invalid customMetadata key …: use a-z, 0-9 and "-") |  |
+| [HAMUR_E5217](/errors/HAMUR_E5217) | A blob function got an invalid argument (Invalid customMetadata value for …: use printable ASCII with no leading or trailing space) |  |
+| [HAMUR_E5218](/errors/HAMUR_E5218) | A blob function got an invalid argument (customMetadata is … bytes; keys and values together may hold at most … (S3's limit)) |  |
+| [HAMUR_E5219](/errors/HAMUR_E5219) | A blob function got an invalid argument (Invalid blob content type …: use one type/subtype with optional ; parameters) |  |
+| [HAMUR_E5220](/errors/HAMUR_E5220) | A blob function got an invalid argument (blob put takes a string, ArrayBuffer, Uint8Array, Blob or ReadableStream body) |  |
+| [HAMUR_E5221](/errors/HAMUR_E5221) | A blob function got an invalid argument (presign contentType is signed on a PUT only: a GET sends no body) |  |
+| [HAMUR_E5222](/errors/HAMUR_E5222) | A blob function got an invalid argument (Invalid presign content type …: pass …, the form that is signed) |  |
+| [HAMUR_E5223](/errors/HAMUR_E5223) | A blob function got an invalid argument (missing requirement) |  |
+| [HAMUR_E5224](/errors/HAMUR_E5224) | A blob option has an invalid value (unknown key) |  |
+| [HAMUR_E5225](/errors/HAMUR_E5225) | A blob option has an invalid value (wrong value without the value) |  |
+| [HAMUR_E5226](/errors/HAMUR_E5226) | A blob option has an invalid value (blob.dev cannot hold a dev of its own) |  |
 
 ## @hamur/content (5301 – 5400)
 
@@ -1549,6 +1575,9 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5384](/errors/HAMUR_E5384) | A search query is not a string |  |
 | [HAMUR_E5385](/errors/HAMUR_E5385) | A search limit is not a non-negative integer |  |
 | [HAMUR_E5386](/errors/HAMUR_E5386) | A fromComponent schema is asked to validate at run time |  |
+| [HAMUR_E5387](/errors/HAMUR_E5387) | A CSV file has an unterminated quoted field |  |
+| [HAMUR_E5388](/errors/HAMUR_E5388) | A CSV file has a character after a closing quote |  |
+| [HAMUR_E5389](/errors/HAMUR_E5389) | A CSV file has a quote in an unquoted field |  |
 
 ## @hamur/css (5401 – 5500)
 
@@ -1613,6 +1642,50 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5539](/errors/HAMUR_E5539) | A migration failed |  |
 | [HAMUR_E5540](/errors/HAMUR_E5540) | A db table has no factory |  |
 | [HAMUR_E5541](/errors/HAMUR_E5541) | A db factory file does not export defineFactory |  |
+| [HAMUR_E5542](/errors/HAMUR_E5542) | A database client file does not fit the connector (The database client of … has no query(text, params); return { query, reserve?, end? } from defineDatabaseClient) |  |
+| [HAMUR_E5543](/errors/HAMUR_E5543) | A database client file does not fit the connector (The database client of … returned no rows array from query(); return { rows, changes?, lastInsertId? }) |  |
+| [HAMUR_E5544](/errors/HAMUR_E5544) | A database client file does not fit the connector (… a client with reserve(); the client of … has none) |  |
+| [HAMUR_E5545](/errors/HAMUR_E5545) | A db option has an invalid value (wrong value without the value) |  |
+| [HAMUR_E5546](/errors/HAMUR_E5546) | A db option has an invalid value (….dev is not allowed; a dev connection has no dev of its own) |  |
+| [HAMUR_E5547](/errors/HAMUR_E5547) | A db option has an invalid value (….path is required for the … connector) |  |
+| [HAMUR_E5548](/errors/HAMUR_E5548) | A db option has an invalid value (….dialect is required for the client connector) |  |
+| [HAMUR_E5549](/errors/HAMUR_E5549) | A db option has an invalid value (db has no …; connections go under db.connections) |  |
+| [HAMUR_E5550](/errors/HAMUR_E5550) | A db option has an invalid value (db.connections[…]: a connection name holds A-Z, a-z, 0-9 and _) |  |
+| [HAMUR_E5551](/errors/HAMUR_E5551) | A db function got an invalid argument (value not accepted) |  |
+| [HAMUR_E5552](/errors/HAMUR_E5552) | A db function got an invalid argument (missing requirement) |  |
+| [HAMUR_E5553](/errors/HAMUR_E5553) | A db function got an invalid argument (outsideTransaction takes a Database of @hamur/db) |  |
+| [HAMUR_E5554](/errors/HAMUR_E5554) | A db function got an invalid argument (reserveConnection takes a Database of @hamur/db) |  |
+| [HAMUR_E5555](/errors/HAMUR_E5555) | A db function got an invalid argument (batch takes queries of this database ("…"), got a value that is not a query) |  |
+| [HAMUR_E5556](/errors/HAMUR_E5556) | A db function got an invalid argument (batch takes queries of this database ("…"), got one of "…") |  |
+| [HAMUR_E5557](/errors/HAMUR_E5557) | A db function got an invalid argument (db.… value … is a SqlFragment made for …; this connection "…" is …) |  |
+| [HAMUR_E5558](/errors/HAMUR_E5558) | A db function got an invalid argument (Invalid queue table name …) |  |
+| [HAMUR_E5559](/errors/HAMUR_E5559) | A db function got an invalid argument (defineFactory takes a function (n, fake) => row) |  |
+| [HAMUR_E5560](/errors/HAMUR_E5560) | A db function got an invalid argument (factory("…"): "…" is not a column name) |  |
+| [HAMUR_E5561](/errors/HAMUR_E5561) | A db function got an invalid argument (factory("…").create: row … has no id to select it by; give it an id) |  |
+| [HAMUR_E5562](/errors/HAMUR_E5562) | A db function got an invalid argument (fake.int takes integers) |  |
+| [HAMUR_E5563](/errors/HAMUR_E5563) | A db function got an invalid argument (fake.int min must not exceed max) |  |
+| [HAMUR_E5564](/errors/HAMUR_E5564) | A db function got an invalid argument (fake.float takes finite numbers) |  |
+| [HAMUR_E5565](/errors/HAMUR_E5565) | A db function got an invalid argument (fake.float min must not exceed max) |  |
+| [HAMUR_E5566](/errors/HAMUR_E5566) | A db function got an invalid argument (fake.date from must not be after to) |  |
+| [HAMUR_E5567](/errors/HAMUR_E5567) | A db function got an invalid argument (wrong value) |  |
+| [HAMUR_E5568](/errors/HAMUR_E5568) | A db function got an invalid argument (cursorQuery: "…" is a Date, which keeps milliseconds only; end orderBy with a unique column and select the timestamp as text, or order by a column that is not a  |  |
+| [HAMUR_E5569](/errors/HAMUR_E5569) | A db function got an invalid argument (cursorQuery: the value of "…" cannot be put in a cursor) |  |
+| [HAMUR_E5570](/errors/HAMUR_E5570) | A db function got an invalid argument (cursorQuery: the row has no "…"; select every orderBy column) |  |
+| [HAMUR_E5571](/errors/HAMUR_E5571) | A db function got an invalid argument (db:migrate takes { connection?: string } (got …)) |  |
+| [HAMUR_E5572](/errors/HAMUR_E5572) | A db function got an invalid argument (Invalid db storage table name …) |  |
+| [HAMUR_E5573](/errors/HAMUR_E5573) | A db function got an invalid argument (db storage key … is too long: … bytes with its mount and a trailing "$", the limit is …) |  |
+| [HAMUR_E5574](/errors/HAMUR_E5574) | A db call is made where its transaction does not allow it (tx.… was called after its transaction ended; run it inside the transaction function) |  |
+| [HAMUR_E5575](/errors/HAMUR_E5575) | A db call is made where its transaction does not allow it (Database "…" has one connection, which db.transaction holds; a storage call on it inside the transaction would wait for the transaction. Use  |  |
+| [HAMUR_E5576](/errors/HAMUR_E5576) | A db call is made where its transaction does not allow it (transaction cannot be nested; use the tx argument) |  |
+| [HAMUR_E5577](/errors/HAMUR_E5577) | A db call is made where its transaction does not allow it (transaction returned a query it did not await; await it inside the transaction function) |  |
+| [HAMUR_E5578](/errors/HAMUR_E5578) | A db call is made where its transaction does not allow it (transaction was rolled back: a statement in it failed, which aborts a postgres transaction; let the error end the transaction function, or ru |  |
+| [HAMUR_E5579](/errors/HAMUR_E5579) | An applied migration was renamed or a new one is numbered below it (Migration … is numbered below …, which is already applied; renumber it after …) |  |
+| [HAMUR_E5580](/errors/HAMUR_E5580) | A db connection is missing on a preset that keeps no files |  |
+| [HAMUR_E5581](/errors/HAMUR_E5581) | A d1 binding is not in the wrangler config |  |
+| [HAMUR_E5582](/errors/HAMUR_E5582) | A module's table needs a db connection that db.connections does not have |  |
+| [HAMUR_E5583](/errors/HAMUR_E5583) | A module's table is not created by the migrations |  |
+| [HAMUR_E5584](/errors/HAMUR_E5584) | A module's table lacks a column |  |
+| [HAMUR_E5585](/errors/HAMUR_E5585) | The db setup found several problems |  |
 
 ## @hamur/devtools (5601 – 5700)
 
@@ -1628,10 +1701,34 @@ Every error and warning that Hamur writes for the app's config, files or command
 | --- | --- | --- |
 | [HAMUR_E5701](/errors/HAMUR_E5701) | A fonts option has an invalid value |  |
 | [HAMUR_E5702](/errors/HAMUR_E5702) | A font provider cannot be reached and no cached copy exists |  |
-| [HAMUR_E5703](/errors/HAMUR_E5703) | A font problem is an error under fonts.throwOnError |  |
-| [HAMUR_W5704](/errors/HAMUR_W5704) | A font problem is a warning |  |
+| [HAMUR_E5703](/errors/HAMUR_E5703) | A font problem is an error under fonts.throwOnError | retired |
+| [HAMUR_W5704](/errors/HAMUR_W5704) | A font problem is a warning | retired |
 | [HAMUR_E5705](/errors/HAMUR_E5705) | A stylesheet has an unterminated string |  |
 | [HAMUR_E5706](/errors/HAMUR_E5706) | getFontData names a family that is not resolved |  |
+| [HAMUR_E5707](/errors/HAMUR_E5707) | A fonts option has an invalid value (value not accepted) |  |
+| [HAMUR_E5708](/errors/HAMUR_E5708) | A fonts option has an invalid value (unknown option) |  |
+| [HAMUR_E5709](/errors/HAMUR_E5709) | A fonts option has an invalid value (path that does not exist) |  |
+| [HAMUR_E5710](/errors/HAMUR_E5710) | A fonts option has an invalid value (fonts.providers.adobe.options.id is required (the Adobe Fonts kit id)) |  |
+| [HAMUR_E5711](/errors/HAMUR_E5711) | A fonts option has an invalid value (….subsets must list at least one subset) |  |
+| [HAMUR_E5712](/errors/HAMUR_E5712) | A fonts option has an invalid value (… … could not be loaded: …) |  |
+| [HAMUR_E5713](/errors/HAMUR_E5713) | A fonts option has an invalid value (… … must default-export { name, resolveFont } (got …)) |  |
+| [HAMUR_E5714](/errors/HAMUR_E5714) | A fonts option has an invalid value (… … exports name …; the key and the name must match) |  |
+| [HAMUR_E5715](/errors/HAMUR_E5715) | A fonts option has an invalid value (fonts.fallbacks.…[…] … has no metrics here (…)) |  |
+| [HAMUR_E5716](/errors/HAMUR_E5716) | A fonts option has an invalid value (… … is listed twice; merge the entries) |  |
+| [HAMUR_E5717](/errors/HAMUR_E5717) | A fonts option has an invalid value (… sets src and provider; src means no provider is asked) |  |
+| [HAMUR_E5718](/errors/HAMUR_E5718) | A fonts option has an invalid value (….weights lists … weights for … src file…; list one weight per file) |  |
+| [HAMUR_E5719](/errors/HAMUR_E5719) | A font file could not be downloaded |  |
+| [HAMUR_W5720](/errors/HAMUR_W5720) | A font file could not be downloaded (warning) |  |
+| [HAMUR_E5721](/errors/HAMUR_E5721) | A font provider failed |  |
+| [HAMUR_W5722](/errors/HAMUR_W5722) | A font provider failed (warning) |  |
+| [HAMUR_E5723](/errors/HAMUR_E5723) | No font provider has the family |  |
+| [HAMUR_W5724](/errors/HAMUR_W5724) | No font provider has the family (warning) |  |
+| [HAMUR_E5725](/errors/HAMUR_E5725) | A font is CFF and glyphs cannot subset it |  |
+| [HAMUR_W5726](/errors/HAMUR_W5726) | A font is CFF and glyphs cannot subset it (warning) |  |
+| [HAMUR_E5727](/errors/HAMUR_E5727) | A variable font cannot be subset by glyphs |  |
+| [HAMUR_W5728](/errors/HAMUR_W5728) | A variable font cannot be subset by glyphs (warning) |  |
+| [HAMUR_E5729](/errors/HAMUR_E5729) | A font file has no readable cmap |  |
+| [HAMUR_W5730](/errors/HAMUR_W5730) | A font file has no readable cmap (warning) |  |
 
 ## @hamur/i18n (5801 – 5900)
 
@@ -1687,6 +1784,18 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5848](/errors/HAMUR_E5848) | A route has no path in a locale |  |
 | [HAMUR_E5849](/errors/HAMUR_E5849) | A localized route path is missing a param |  |
 | [HAMUR_E5850](/errors/HAMUR_E5850) | A locale's messages are not loaded |  |
+| [HAMUR_E5851](/errors/HAMUR_E5851) | An i18n option has an invalid value (wrong value) |  |
+| [HAMUR_E5852](/errors/HAMUR_E5852) | An i18n option has an invalid value (value breaks a rule) |  |
+| [HAMUR_E5853](/errors/HAMUR_E5853) | An i18n option has an invalid value (missing requirement) |  |
+| [HAMUR_E5854](/errors/HAMUR_E5854) | An i18n option has an invalid value (wrong value without the value) |  |
+| [HAMUR_E5855](/errors/HAMUR_E5855) | An i18n option has an invalid value (i18n.locales: … and … share the domain …) |  |
+| [HAMUR_E5856](/errors/HAMUR_E5856) | An i18n option has an invalid value (i18n.locales[…] has no domain; set domain on every locale or none) |  |
+| [HAMUR_E5857](/errors/HAMUR_E5857) | An i18n option has an invalid value (i18n.strategy cannot be set with locales[].domain; each domain serves one locale without a prefix) |  |
+| [HAMUR_E5858](/errors/HAMUR_E5858) | An i18n option has an invalid value (i18n.locales must list at least one locale) |  |
+| [HAMUR_E5859](/errors/HAMUR_E5859) | An i18n option has an invalid value (i18n.locales: … is listed twice) |  |
+| [HAMUR_E5860](/errors/HAMUR_E5860) | An i18n option has an invalid value (i18n.fallback[…] lists … itself) |  |
+| [HAMUR_E5861](/errors/HAMUR_E5861) | An i18n option has an invalid value (i18n.pages.….…: the default locale always has its page) |  |
+| [HAMUR_E5862](/errors/HAMUR_E5862) | i18n.baseUrl was removed |  |
 
 ## @hamur/icon (5901 – 6000)
 
@@ -1701,6 +1810,13 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5907](/errors/HAMUR_E5907) | Two custom icons have one name |  |
 | [HAMUR_E5908](/errors/HAMUR_E5908) | loadIconCollections names a bad prefix |  |
 | [HAMUR_E5909](/errors/HAMUR_E5909) | loadIconCollections finds no collection |  |
+| [HAMUR_E5910](/errors/HAMUR_E5910) | An icon option has an invalid value (value not accepted) |  |
+| [HAMUR_E5911](/errors/HAMUR_E5911) | An icon option has an invalid value (unknown option) |  |
+| [HAMUR_E5912](/errors/HAMUR_E5912) | An icon option has an invalid value (….prefix … must match …) |  |
+| [HAMUR_E5913](/errors/HAMUR_E5913) | An icon option has an invalid value (path that does not exist) |  |
+| [HAMUR_E5914](/errors/HAMUR_E5914) | An icon option has an invalid value (….prefix … is already an installed collection) |  |
+| [HAMUR_E5915](/errors/HAMUR_E5915) | An icon option has an invalid value (….prefix … is used twice) |  |
+| [HAMUR_E5916](/errors/HAMUR_E5916) | An icon option has an invalid value (icon.cssSelectorPrefix … must match …) |  |
 
 ## @hamur/image (6001 – 6100)
 
@@ -1730,6 +1846,26 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6022](/errors/HAMUR_E6022) | An Img size is not a number of pixels |  |
 | [HAMUR_E6023](/errors/HAMUR_E6023) | An image sizes list is not valid |  |
 | [HAMUR_W6024](/errors/HAMUR_W6024) | An image quality is set from an expression on a Vercel build |  |
+| [HAMUR_E6025](/errors/HAMUR_E6025) | An image option has an invalid value (value not accepted) |  |
+| [HAMUR_E6026](/errors/HAMUR_E6026) | An image option has an invalid value (path that does not exist) |  |
+| [HAMUR_E6027](/errors/HAMUR_E6027) | An image option has an invalid value (unknown key) |  |
+| [HAMUR_E6028](/errors/HAMUR_E6028) | An image option has an invalid value (image.screens key … must match /^[a-z0-9]+$/i) |  |
+| [HAMUR_E6029](/errors/HAMUR_E6029) | An image option has an invalid value (… must list at least one density) |  |
+| [HAMUR_E6030](/errors/HAMUR_E6030) | An image option has an invalid value (image.format must list at least one format) |  |
+| [HAMUR_E6031](/errors/HAMUR_E6031) | An image option has an invalid value (image.domains[…] … allows every host; name the hosts) |  |
+| [HAMUR_E6032](/errors/HAMUR_E6032) | An image option has an invalid value (image.alias key … must start with "/") |  |
+| [HAMUR_E6033](/errors/HAMUR_E6033) | An image option has an invalid value (value breaks a rule) |  |
+| [HAMUR_E6034](/errors/HAMUR_E6034) | An image option has an invalid value (image.alias[…] … must not hold a query string, a fragment or credentials) |  |
+| [HAMUR_E6035](/errors/HAMUR_E6035) | An image option has an invalid value (….options.… would be sent to every browser; signed URLs are not supported) |  |
+| [HAMUR_E6036](/errors/HAMUR_E6036) | An image option has an invalid value (….…) |  |
+| [HAMUR_E6037](/errors/HAMUR_E6037) | An image option has an invalid value (image.sources.blob.prefix … must start and end with "/") |  |
+| [HAMUR_E6038](/errors/HAMUR_E6038) | An image option has an invalid value (image.sources.blob.prefix "/" would make every source a blob; name a directory such as "/blob/") |  |
+| [HAMUR_E6039](/errors/HAMUR_E6039) | An image option has an invalid value (image.sources.blob.prefix … is below /_hamur/, where Hamur serves its own files) |  |
+| [HAMUR_E6040](/errors/HAMUR_E6040) | An image option has an invalid value (image.endpoint.path … must start and end with "/" and hold only path segments) |  |
+| [HAMUR_E6041](/errors/HAMUR_E6041) | An image option has an invalid value (image.endpoint.path … is below /_hamur/, where Hamur serves its own files) |  |
+| [HAMUR_E6042](/errors/HAMUR_E6042) | An image option has an invalid value (image.prerender[…] … must start with "/") |  |
+| [HAMUR_E6043](/errors/HAMUR_E6043) | An image option has an invalid value (provider is required) |  |
+| [HAMUR_E6044](/errors/HAMUR_E6044) | A prerendered image URL has a query string |  |
 
 ## @hamur/og-image (6101 – 6200)
 
@@ -1757,6 +1893,12 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6120](/errors/HAMUR_E6120) | The og-image secret is not set |  |
 | [HAMUR_E6121](/errors/HAMUR_E6121) | The og-image secret is too short |  |
 | [HAMUR_E6122](/errors/HAMUR_E6122) | defineOgTemplate has no render function |  |
+| [HAMUR_E6123](/errors/HAMUR_E6123) | An og-image option has an invalid value (unknown option without a list) |  |
+| [HAMUR_E6124](/errors/HAMUR_E6124) | An og-image option has an invalid value (value breaks a rule) |  |
+| [HAMUR_E6125](/errors/HAMUR_E6125) | The built wrangler.json has a compatibility_date too early for Browser Rendering |  |
+| [HAMUR_W6126](/errors/HAMUR_W6126) | ogImage.runtime.cloudflare has no effect on the preset |  |
+| [HAMUR_W6127](/errors/HAMUR_W6127) | ogImage.runtime.bun has no effect on the preset |  |
+| [HAMUR_W6128](/errors/HAMUR_W6128) | The preset has no browser at run time |  |
 
 ## @hamur/pwa (6201 – 6300)
 
@@ -1772,6 +1914,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6208](/errors/HAMUR_E6208) | A sendPush argument is not valid |  |
 | [HAMUR_E6209](/errors/HAMUR_E6209) | A push payload is too large |  |
 | [HAMUR_E6210](/errors/HAMUR_E6210) | The push service did not answer in time |  |
+| [HAMUR_E6211](/errors/HAMUR_E6211) | A pwa option has an invalid value (unknown option) |  |
+| [HAMUR_E6212](/errors/HAMUR_E6212) | A sendPush argument is not valid (wrong value) |  |
+| [HAMUR_E6213](/errors/HAMUR_E6213) | A sendPush argument is not valid (sendPush: …) | retired |
+| [HAMUR_E6214](/errors/HAMUR_E6214) | A sendPush argument is not valid (subscription.endpoint must not be a local or private address (got host …)) |  |
 
 ## @hamur/scripts (6301 – 6400)
 
@@ -1805,6 +1951,16 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6326](/errors/HAMUR_E6326) | The npm source has no version or file for cdnjs |  |
 | [HAMUR_E6327](/errors/HAMUR_E6327) | The YouTubePlayer host is not a URL |  |
 | [HAMUR_E6328](/errors/HAMUR_E6328) | A script src is not an absolute URL or a path |  |
+| [HAMUR_E6329](/errors/HAMUR_E6329) | A scripts option has an invalid value (value not accepted) |  |
+| [HAMUR_E6330](/errors/HAMUR_E6330) | A scripts option has an invalid value (unknown option) |  |
+| [HAMUR_E6331](/errors/HAMUR_E6331) | A scripts option has an invalid value (value breaks a rule) |  |
+| [HAMUR_E6332](/errors/HAMUR_E6332) | A scripts option has an invalid value (wrong value without the value) |  |
+| [HAMUR_E6333](/errors/HAMUR_E6333) | A scripts option has an invalid value (….… is not a flag; cookie and authorization are always removed) |  |
+| [HAMUR_E6334](/errors/HAMUR_E6334) | A scripts option has an invalid value (….… is not a flag; use …) |  |
+| [HAMUR_E6335](/errors/HAMUR_E6335) | A scripts option has an invalid value (….… is not a script attribute; use … or data-*) |  |
+| [HAMUR_E6336](/errors/HAMUR_E6336) | A scripts option has an invalid value (… is not a URL or a registry name that can be bundled) |  |
+| [HAMUR_E6337](/errors/HAMUR_E6337) | A scripts option has an invalid value (missing requirement) |  |
+| [HAMUR_E6338](/errors/HAMUR_E6338) | A scripts option has an invalid value (… gives …, which is not an https URL) |  |
 
 ## @hamur/seo (6401 – 6500)
 
@@ -1828,6 +1984,19 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6416](/errors/HAMUR_E6416) | A shareLinks url is not absolute |  |
 | [HAMUR_E6417](/errors/HAMUR_E6417) | A shareLinks mastodon is not a host name |  |
 | [HAMUR_E6418](/errors/HAMUR_E6418) | A sitemap source did not answer an array of entries |  |
+| [HAMUR_E6419](/errors/HAMUR_E6419) | A seo.linkChecker option has an invalid value (unknown option without a list) |  |
+| [HAMUR_E6420](/errors/HAMUR_E6420) | A seo.linkChecker option has an invalid value (wrong value without the value) |  |
+| [HAMUR_E6421](/errors/HAMUR_E6421) | A seo.linkChecker option has an invalid value (seo.linkChecker.rules.… is not a link rule (have: …)) |  |
+| [HAMUR_E6422](/errors/HAMUR_E6422) | A seo.llms option has an invalid value (unknown option without a list) |  |
+| [HAMUR_E6423](/errors/HAMUR_E6423) | A seo.llms option has an invalid value (wrong value without the value) |  |
+| [HAMUR_E6424](/errors/HAMUR_E6424) | A seo.llms option has an invalid value (seo.llms and content.llms both serve /llms.txt; set one) |  |
+| [HAMUR_E6425](/errors/HAMUR_E6425) | A seo.robots option has an invalid value (unknown option without a list) |  |
+| [HAMUR_E6426](/errors/HAMUR_E6426) | A seo.robots option has an invalid value (… cannot contain a line break) |  |
+| [HAMUR_E6427](/errors/HAMUR_E6427) | A seo.robots option has an invalid value (value breaks a rule) |  |
+| [HAMUR_E6428](/errors/HAMUR_E6428) | A seo.sitemap option has an invalid value (value breaks a rule) |  |
+| [HAMUR_E6429](/errors/HAMUR_E6429) | A seo.sitemap option has an invalid value (unknown option without a list) |  |
+| [HAMUR_E6430](/errors/HAMUR_E6430) | A seo.sitemap option has an invalid value (seo.sitemap.sources[…] … is a route of the sitemap itself) |  |
+| [HAMUR_E6431](/errors/HAMUR_E6431) | A seo.sitemap option has an invalid value (wrong value without the value) |  |
 
 ## @hamur/test-utils (6501 – 6600)
 
@@ -1869,6 +2038,21 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6714](/errors/HAMUR_E6714) | The send_email binding of the Cloudflare mail transport is not in env |  |
 | [HAMUR_E6715](/errors/HAMUR_E6715) | mail.dkim.privateKey is not a PKCS #8 RSA key |  |
 | [HAMUR_E6716](/errors/HAMUR_E6716) | @hamur/mail/test has no outbox to read |  |
+| [HAMUR_E6717](/errors/HAMUR_E6717) | A mail option has an invalid value (wrong value without the value) |  |
+| [HAMUR_E6718](/errors/HAMUR_E6718) | A mail option has an invalid value (unknown key) |  |
+| [HAMUR_E6719](/errors/HAMUR_E6719) | A mail option has an invalid value (mail.transport.… is required on the "…" transport) |  |
+| [HAMUR_E6720](/errors/HAMUR_E6720) | A mail option has an invalid value (mail.transport.secure false is allowed for localhost only (got …)) |  |
+| [HAMUR_E6721](/errors/HAMUR_E6721) | A mail option has an invalid value (mail.transport.… is required with mail.transport.…) |  |
+| [HAMUR_E6722](/errors/HAMUR_E6722) | A mail option has an invalid value (mail.dkim.… is required) |  |
+| [HAMUR_E6723](/errors/HAMUR_E6723) | sendMail got an invalid message (value not accepted) |  |
+| [HAMUR_E6724](/errors/HAMUR_E6724) | sendMail got an invalid message (missing requirement) |  |
+| [HAMUR_E6725](/errors/HAMUR_E6725) | sendMail got an invalid message (sendMail headers[…] is not a header name) |  |
+| [HAMUR_E6726](/errors/HAMUR_E6726) | sendMail got an invalid message (header with its own option) |  |
+| [HAMUR_E6727](/errors/HAMUR_E6727) | sendMail got an invalid message (sendMail headers[…] holds a line break) |  |
+| [HAMUR_E6728](/errors/HAMUR_E6728) | sendMail got an invalid message (wrong value without the value) |  |
+| [HAMUR_E6729](/errors/HAMUR_E6729) | sendMail got an invalid message (sendMail subject holds a line break) |  |
+| [HAMUR_E6730](/errors/HAMUR_E6730) | sendMail got an invalid message (sendMail takes template or html, not both) |  |
+| [HAMUR_E6731](/errors/HAMUR_E6731) | sendMail got an invalid message (header Hamur writes) |  |
 
 ## @hamur/notifications (6801 – 6900)
 
@@ -1882,7 +2066,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6806](/errors/HAMUR_E6806) | A broadcast channel on a preset that does not publish |  |
 | [HAMUR_E6807](/errors/HAMUR_E6807) | A notification name with other characters |  |
 | [HAMUR_E6808](/errors/HAMUR_E6808) | Notification options the build cannot read |  |
-| [HAMUR_E6809](/errors/HAMUR_E6809) | The notifications table lacks a column |  |
+| [HAMUR_E6809](/errors/HAMUR_E6809) | The notifications table lacks a column | retired |
 | [HAMUR_E6810](/errors/HAMUR_E6810) | A function of @hamur/notifications got an invalid argument |  |
 | [HAMUR_E6811](/errors/HAMUR_E6811) | The input of a notification is refused by its schema |  |
 | [HAMUR_E6812](/errors/HAMUR_E6812) | A notification channel gave nothing to send |  |
@@ -1891,6 +2075,13 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6815](/errors/HAMUR_E6815) | The webhook secret of a recipient is not whsec_ and base64 |  |
 | [HAMUR_E6816](/errors/HAMUR_E6816) | The webhook URL of a recipient is refused |  |
 | [HAMUR_E6817](/errors/HAMUR_E6817) | @hamur/notifications/test has no deliveries to read |  |
+| [HAMUR_E6818](/errors/HAMUR_E6818) | A notifications option has an invalid value (unknown key) |  |
+| [HAMUR_E6819](/errors/HAMUR_E6819) | A notifications option has an invalid value (notifications.webhook.url cannot be used: …) |  |
+| [HAMUR_E6820](/errors/HAMUR_E6820) | A notifications option has an invalid value (wrong value without the value) |  |
+| [HAMUR_E6821](/errors/HAMUR_E6821) | A function of @hamur/notifications got an invalid argument (defineNotification has no …; it takes …) |  |
+| [HAMUR_E6822](/errors/HAMUR_E6822) | A function of @hamur/notifications got an invalid argument (wrong value without the value) |  |
+| [HAMUR_E6823](/errors/HAMUR_E6823) | A function of @hamur/notifications got an invalid argument (missing requirement) |  |
+| [HAMUR_E6824](/errors/HAMUR_E6824) | A function of @hamur/notifications got an invalid argument (The topic of a notification recipient is well-formed text of at most … characters (got …)) |  |
 
 ## @hamur/tailwind (7001 – 7100)
 

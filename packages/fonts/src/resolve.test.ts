@@ -29,11 +29,11 @@ test("a failing provider logs its line and the next of priority is asked", async
         return undefined
       }),
     },
-    report: (message) => reports.push(message),
+    report: (problem) => reports.push(problem.error.text),
   })
   expect((await resolver.resolve("Inter"))!.faces).toEqual([face])
   expect(asked).toEqual(["google", "bunny"])
-  expect(reports).toEqual(['[fonts] google failed for "Inter": fonts.googleapis.com answered 503'])
+  expect(reports).toEqual(['Provider google failed for font "Inter": fonts.googleapis.com answered 503'])
 })
 
 test("every provider failing or empty is no provider found", async () => {
@@ -46,10 +46,10 @@ test("every provider failing or empty is no provider found", async () => {
       }),
       bunny: provider("bunny", async () => undefined),
     },
-    report: (message) => reports.push(message),
+    report: (problem) => reports.push(problem.error.text),
   })
   expect(await resolver.resolve("Inter")).toBeUndefined()
-  expect(reports).toEqual(['[fonts] google failed for "Inter": boom', '[fonts] no provider found for "Inter"'])
+  expect(reports).toEqual(['Provider google failed for font "Inter": boom', 'No provider found for font "Inter"'])
 })
 
 test("the adobe kit id reaches the provider as options.id and fetch is the resolver's", async () => {
@@ -98,7 +98,7 @@ test('provider: "none" asks no provider and logs nothing; a family\'s own provid
         throw new Error("local was asked")
       }),
     },
-    report: (message) => reports.push(message),
+    report: (problem) => reports.push(problem.error.text),
   })
   expect(await resolver.resolve("Declared")).toBeUndefined()
   expect((await resolver.resolve("Mine"))!.faces).toEqual([face])

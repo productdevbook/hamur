@@ -1,13 +1,14 @@
 {
   "name": "@hamur/vite-compat",
-  "version": "0.0.7",
+  "version": "0.1.0",
   "type": "module",
   "engines": {
     "bun": ">=1.4.4"
   },
   "license": "MIT",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./diagnostics": "./src/diagnostics.ts"
   },
   "peerDependencies": {
     "hamur": "workspace:*"

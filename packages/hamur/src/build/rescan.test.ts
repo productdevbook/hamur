@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createContext, rescanSources } from "./context.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const KIT = join(import.meta.dir, "../kit/index.ts")
 let app: FakeApp | undefined
@@ -39,8 +40,10 @@ export default { framework: "fake", modules: [rescan] };`,
   await rescanSources(hamur)
 
   expect(hamur.layouts.map((layout) => layout.name)).toEqual(["default", "wide", "module-layout"])
-  expect(hamur.middleware.map((entry) => entry.path.slice(app!.root.length + 1))).toEqual(["modules/runtime/guard.ts"])
-  expect(hamur.plugins.map((plugin) => plugin.src.slice(app!.root.length + 1))).toEqual([
+  expect(hamur.middleware.map((entry) => posix(entry.path.slice(app!.root.length + 1)))).toEqual([
+    "modules/runtime/guard.ts",
+  ])
+  expect(hamur.plugins.map((plugin) => posix(plugin.src.slice(app!.root.length + 1)))).toEqual([
     "modules/runtime/plugin.ts",
     "app/plugins/analytics.ts",
   ])

@@ -4,6 +4,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { basename, dirname, extname, join, resolve } from "node:path"
 import { tokenize } from "../scan/tokens.ts"
 import { packageDir } from "./peers.ts"
+import { slashPath } from "../shared/slash-path.ts"
 
 type Out = (line: string) => void
 type Json = Record<string, any>
@@ -38,7 +39,8 @@ async function readPackage(root: string): Promise<Json> {
 
 async function sourceFiles(dir: string): Promise<string[]> {
   const files: string[] = []
-  for await (const file of new Bun.Glob("**/*").scan({ cwd: dir, onlyFiles: true })) {
+  for await (const found of new Bun.Glob("**/*").scan({ cwd: dir, onlyFiles: true })) {
+    const file = slashPath(found)
     if (!file.split("/").includes("node_modules") && !TESTS.test(file)) files.push(file)
   }
   return files.sort()

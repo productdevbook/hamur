@@ -479,22 +479,36 @@ describe("refusals", () => {
       createMultipartUpload(async () => driver, target("vercel"))(event(), { action: "create", secret }),
     ).rejects.toThrow(
       diagnostic(
-        "HAMUR_E5210",
-        "handleMultipartUpload on the vercel preset needs direct: true: a part of at least 5 MiB is over the function's 4.5 MB request body",
+        {
+          code: "HAMUR_E5210",
+          message:
+            "handleMultipartUpload on the vercel preset needs direct: true: a part of at least 5 MiB is over the function's 4.5 MB request body",
+        },
+        {},
       ),
     )
     await expect(
       createMultipartUpload(async () => driver, target("netlify"))(event(), { action: "create", secret }),
     ).rejects.toThrow(
       diagnostic(
-        "HAMUR_E5210",
-        "handleMultipartUpload on the netlify preset needs direct: true: a part of at least 5 MiB is within 1 MB of the function's 6 MB request body",
+        {
+          code: "HAMUR_E5210",
+          message:
+            "handleMultipartUpload on the netlify preset needs direct: true: a part of at least 5 MiB is within 1 MB of the function's 6 MB request body",
+        },
+        {},
       ),
     )
     await expect(
       createMultipartUpload(async () => driver, target("vercel"))(event(), { action: "create", direct: true, secret }),
     ).rejects.toThrow(
-      diagnostic("HAMUR_E5211", 'handleMultipartUpload direct: true needs the s3 driver (blob.driver is "fs")'),
+      diagnostic(
+        {
+          code: "HAMUR_E5211",
+          message: 'handleMultipartUpload direct: true needs the s3 driver (blob.driver is "fs")',
+        },
+        {},
+      ),
     )
     const created = await createMultipartUpload(async () => s3Driver(), target("vercel"))(
       eventOf(new Request("http://x/upload/create", { method: "POST", body: '{"pathname":"v.bin","size":1}' })),
@@ -525,7 +539,7 @@ describe("the token", () => {
     const removed = serve(driver, { secret: { runtimeConfig: "uploadSecret" } as never })
     expect(await answer(await post(`${removed.url}/create`, { pathname: "a", size: 1 }))).toEqual([
       500,
-      diagnostic("HAMUR_E5207", 'handleMultipartUpload secret must be a string or env("NAME")'),
+      diagnostic({ code: "HAMUR_E5215", message: 'handleMultipartUpload secret must be a string or env("NAME")' }, {}),
     ])
     const short = serve(driver, {}, "bun", 128 * MiB, "short")
     expect(await answer(await post(`${short.url}/create`, { pathname: "a", size: 1 }))).toEqual([

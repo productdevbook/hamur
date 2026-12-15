@@ -87,7 +87,7 @@ test(
     roots.push(root)
     await cp(FIXTURE, root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.hamur|\.output)$|authz\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.hamur|\.output)$|authz\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     await writeFile(
@@ -133,7 +133,7 @@ test(
     roots.push(root)
     await cp(FIXTURE, root, {
       recursive: true,
-      filter: (source) => !/(^|\/)(node_modules|\.hamur|\.output)$|authz\.test\.ts$/.test(source),
+      filter: (source) => !/(^|[\\/])(node_modules|\.hamur|\.output)$|authz\.test\.ts$/.test(source),
     })
     await linkPackages(root)
     await writeFile(

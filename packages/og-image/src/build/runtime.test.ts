@@ -20,16 +20,16 @@ test("the merged wrangler.json must declare the browser binding and a compatibil
   expect(
     wranglerProblem({ browser: { binding: "BROWSER" }, compatibility_date: "2026-09-01" }, "BROWSER"),
   ).toBeUndefined()
-  expect(wranglerProblem({ compatibility_date: "2026-09-01" }, "BROWSER")).toBe(
+  expect(wranglerProblem({ compatibility_date: "2026-09-01" }, "BROWSER")?.text).toBe(
     'og-image: ogImage.runtime.cloudflare is "BROWSER" but wrangler.json has no "browser": { "binding": "BROWSER" }',
   )
-  expect(wranglerProblem({ browser: { binding: "OTHER" } }, "BROWSER")).toBe(
+  expect(wranglerProblem({ browser: { binding: "OTHER" } }, "BROWSER")?.text).toBe(
     'og-image: ogImage.runtime.cloudflare is "BROWSER" but wrangler.json has no "browser": { "binding": "BROWSER" }',
   )
-  expect(wranglerProblem(undefined, "BROWSER")).toBe(
+  expect(wranglerProblem(undefined, "BROWSER")?.text).toBe(
     'og-image: ogImage.runtime.cloudflare is "BROWSER" but wrangler.json has no "browser": { "binding": "BROWSER" }',
   )
-  expect(wranglerProblem({ browser: { binding: "BROWSER" }, compatibility_date: "2026-01-10" }, "BROWSER")).toBe(
+  expect(wranglerProblem({ browser: { binding: "BROWSER" }, compatibility_date: "2026-01-10" }, "BROWSER")?.text).toBe(
     "og-image: Browser Rendering quick actions need compatibility_date 2026-03-24 or later (wrangler.json has 2026-01-10)",
   )
 })

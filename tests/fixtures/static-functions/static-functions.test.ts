@@ -6,6 +6,7 @@ import { functionInputHash } from "../../../packages/hamur/src/shared/function-h
 import { parse, stringify } from "../../../packages/hamur/src/shared/serialize.ts"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
 import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
+import { posix } from "../../utils/paths.ts"
 
 let site: Fixture
 let server: Fixture
@@ -92,7 +93,9 @@ test("a host that answers a missing file with a page is a 404 too", async () => 
 })
 
 test("every file is below _hamur/fn/<16 hex id>/<16 hex hash>.json", async () => {
-  const names = [...new Bun.Glob("_hamur/fn/**/*").scanSync({ cwd: join(site.root, ".output/public") })].sort()
+  const names = [...new Bun.Glob("_hamur/fn/**/*").scanSync({ cwd: join(site.root, ".output/public") })]
+    .map((name) => posix(name))
+    .sort()
   expect(names.length).toBe(5)
   for (const name of names) expect(name).toMatch(/^_hamur\/fn\/[0-9a-f]{16}\/[0-9a-f]{16}\.json$/)
 })

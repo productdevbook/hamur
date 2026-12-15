@@ -5,7 +5,6 @@ import {
   addTemplate,
   addTypeTemplate,
   createResolver,
-  diagnostic,
   updateRuntimeConfig,
   type HamurContext,
 } from "hamur/kit"
@@ -14,12 +13,12 @@ import type { ScriptRegistryEntry } from "../types.ts"
 import type { BundleState } from "./bundle.ts"
 import { BUILT_IN, entryFile } from "./registry.ts"
 import { typesTemplate } from "./types.ts"
+import { HAMUR_E6309 } from "../diagnostics/HAMUR_E6309.ts"
+import { HAMUR_E6310 } from "../diagnostics/HAMUR_E6310.ts"
+import { HAMUR_E6311 } from "../diagnostics/HAMUR_E6311.ts"
 
 const relativeFrom = (name: string, from: string): Error =>
-  new DiagnosticError(
-    "HAMUR_E6311",
-    diagnostic("HAMUR_E6311", { name: JSON.stringify(name), from: JSON.stringify(from) }),
-  )
+  new DiagnosticError(HAMUR_E6311, { name: JSON.stringify(name), from: JSON.stringify(from) })
 
 const isEntry = (value: unknown): value is ScriptRegistryEntry => {
   const entry = value as Partial<ScriptRegistryEntry> | null
@@ -71,15 +70,13 @@ export function setupRuntime(
   hamur.hooks.hook("modules:done", async () => {
     await hamur.hooks.callHook("scripts:registry", entries)
     for (const [name, entry] of Object.entries(entries)) {
-      if (!isEntry(entry))
-        throw new DiagnosticError("HAMUR_E6309", diagnostic("HAMUR_E6309", { name: JSON.stringify(name) }))
+      if (!isEntry(entry)) throw new DiagnosticError(HAMUR_E6309, { name: JSON.stringify(name) })
     }
     checkRegistry(options.registry, entries, Object.keys(options.registry), options.globals)
     for (const name of names) {
       const { from } = entries[name]!
       if (entries[name] === builtIn[name]) continue
-      if (typeof from !== "string" || from === "")
-        throw new DiagnosticError("HAMUR_E6310", diagnostic("HAMUR_E6310", { name }))
+      if (typeof from !== "string" || from === "") throw new DiagnosticError(HAMUR_E6310, { name })
       if (/^\.\.?\//.test(from)) throw relativeFrom(name, from)
     }
   })

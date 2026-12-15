@@ -1392,13 +1392,13 @@ describe("meta.parents", () => {
       "app/pages/dash/other.tsx": "",
     })
     const print = routes.find((route) => route.name === "dash-print")!
-    expect(print.error).toMatch(/dash\/_error\.tsx$/)
-    expect(print.folderConfig?.map((file) => file.slice(file.indexOf("app/pages")))).toEqual([
+    expect(posix(print.error)).toMatch(/dash\/_error\.tsx$/)
+    expect(print.folderConfig?.map((file) => posix(file.slice(file.indexOf(join("app/pages")))))).toEqual([
       "app/pages/_meta.ts",
       "app/pages/dash/_meta.ts",
     ])
     const other = routes.find((route) => route.name === "dash")!.children[0]!
-    expect(other.folderConfig?.map((file) => file.slice(file.indexOf("app/pages")))).toEqual([
+    expect(other.folderConfig?.map((file) => posix(file.slice(file.indexOf(join("app/pages")))))).toEqual([
       "app/pages/dash/_meta.ts",
     ])
   })
@@ -1652,10 +1652,13 @@ describe("escapes and an optional param with text", () => {
     await expect(pages(["a[u+d800].tsx"])).rejects.toThrow("is a surrogate, not a character")
   })
 
-  test("the reserved-character error says which escape to write", async () => {
-    await expect(pages(["a:b.tsx"])).rejects.toThrow("write [x+3a] for it")
-    await expect(pages(["what?.tsx"])).rejects.toThrow("write [x+3f] for it")
-  })
+  test.skipIf(process.platform === "win32")(
+    "the reserved-character error says which escape to write (skipped on Windows: a file name cannot hold a colon or a question mark)",
+    async () => {
+      await expect(pages(["a:b.tsx"])).rejects.toThrow("write [x+3a] for it")
+      await expect(pages(["what?.tsx"])).rejects.toThrow("write [x+3f] for it")
+    },
+  )
 
   test("an escaped colon or question mark is no longer a reserved character", async () => {
     await expect(pages(["a[x+3a]b.tsx", "c[x+3f].tsx"])).resolves.toBeDefined()

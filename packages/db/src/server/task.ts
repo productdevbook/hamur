@@ -1,6 +1,7 @@
 import { DiagnosticError } from "hamur/server/internal"
 import { defineTask } from "hamur/server"
 import { applyMigrations, type AppliedMigrations } from "./migrations.ts"
+import { HAMUR_E5571 } from "../diagnostics/HAMUR_E5571.ts"
 
 /** `db:migrate`, the run of the server's start, on demand: `runTask`, `tasks.runOnStart`, `scheduledTasks`, the CLI. */
 export default defineTask({
@@ -10,11 +11,7 @@ export default defineTask({
     const valid =
       payload === undefined ||
       (typeof payload === "object" && payload !== null && (connection === undefined || typeof connection === "string"))
-    if (!valid)
-      throw new DiagnosticError(
-        "HAMUR_E5526",
-        `db:migrate takes { connection?: string } (got ${JSON.stringify(payload)})`,
-      )
+    if (!valid) throw new DiagnosticError(HAMUR_E5571, { payload: JSON.stringify(payload) })
     return applyMigrations(ctx.log, connection)
   },
 })

@@ -5,8 +5,10 @@ import { NAME_PATTERN } from "../name.ts"
 import type { ResolvedIconOptions } from "../options.ts"
 import { svgMarkup } from "../render.ts"
 import type { IconifyIcon, IconifyJSON } from "../types.ts"
-import { DiagnosticError, diagnostic } from "hamur/kit"
-import { HAMUR_E5906 } from "hamur/diagnostics/icon/HAMUR_E5906"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E5906 } from "../diagnostics/HAMUR_E5906.ts"
+import { HAMUR_E5905 } from "../diagnostics/HAMUR_E5905.ts"
+import { HAMUR_E5907 } from "../diagnostics/HAMUR_E5907.ts"
 
 type CustomCollection = ResolvedIconOptions["customCollections"][number]
 
@@ -70,7 +72,7 @@ export function readSvgIcon(source: string, shown: string): IconifyIcon {
     (node): node is Exclude<SvgNode, SvgValue> =>
       typeof node === "object" && !Array.isArray(node) && node.tag === "svg",
   )
-  if (!root) throw new DiagnosticError("HAMUR_E5905", diagnostic("HAMUR_E5905", {}), { at: shown })
+  if (!root) throw new DiagnosticError(HAMUR_E5905, {}, { at: shown })
   const { left, top, width, height } = box(root.attrs)
   const paint = Object.entries(root.attrs).filter(([name]) => PAINT.has(name))
   const children = paint.length
@@ -105,11 +107,7 @@ export function readCustomCollection(rootDir: string, entry: CustomCollection): 
         { at: shown },
       )
     if (Object.hasOwn(icons, name))
-      throw new DiagnosticError(
-        "HAMUR_E5907",
-        diagnostic("HAMUR_E5907", { name: JSON.stringify(name), origin: origin[name]! }),
-        { at: shown },
-      )
+      throw new DiagnosticError(HAMUR_E5907, { name: JSON.stringify(name), origin: origin[name]! }, { at: shown })
     icons[name] = readSvgIcon(readFileSync(file, "utf8"), shown)
     origin[name] = shown
   }

@@ -92,7 +92,8 @@ async function run(
     if (
       kept
         ? kept.includes(entry.name)
-        : !code?.includes(islandReferenceServerFile(hamur, entry)) && source.includes(entry.name.split("/").at(-1)!)
+        : !code?.includes(JSON.stringify(islandReferenceServerFile(hamur, entry))) &&
+          source.includes(entry.name.split("/").at(-1)!)
     )
       noteServerIsland(hamur, entry, path)
   const debug: string[] = []

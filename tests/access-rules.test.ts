@@ -4,6 +4,7 @@ import { join, relative } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, serveOutput, type FakeApp } from "./utils/app.ts"
+import { posix } from "./utils/paths.ts"
 import { serveWrangler, WRANGLER } from "./utils/wrangler.ts"
 
 const page = (text: string) => `export default () => "<h1>${text}</h1>";`
@@ -104,7 +105,7 @@ async function publicFiles(root: string, base: string): Promise<Map<string, stri
   const dir = join(root, ".output/public", base)
   const found = new Map<string, string>()
   for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
-    const path = `/${relative(dir, join(entry.parentPath, entry.name))}`
+    const path = `/${posix(relative(dir, join(entry.parentPath, entry.name)))}`
     if (entry.isFile() && !/^\/(?:_worker\.js\/|_hamur\/|_routes|_headers|_redirects)/.test(path))
       found.set(path, await Bun.file(dir + path).text())
   }

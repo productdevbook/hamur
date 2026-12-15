@@ -2,7 +2,7 @@ import type { LinkResolver } from "hamur/app"
 import type { I18nRuntime } from "../types.ts"
 import { createMatcher, type Matcher } from "./match.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5842 } from "hamur/diagnostics/i18n/HAMUR_E5842"
+import { HAMUR_E5842 } from "../diagnostics/HAMUR_E5842.ts"
 
 const UNLOCALIZED = /^\/(?:api|_hamur)(?:[/?#]|$)/
 const FILE = /\.[A-Za-z0-9]+$/

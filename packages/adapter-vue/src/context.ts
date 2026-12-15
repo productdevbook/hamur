@@ -48,8 +48,8 @@ import type {
 } from "hamur/adapter"
 import { markdownPageOf, withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
-import { HAMUR_E4104 } from "hamur/diagnostics/adapter-vue/HAMUR_E4104"
-import { HAMUR_E4105 } from "hamur/diagnostics/adapter-vue/HAMUR_E4105"
+import { HAMUR_E4104 } from "./diagnostics/HAMUR_E4104.ts"
+import { HAMUR_E4105 } from "./diagnostics/HAMUR_E4105.ts"
 
 export const RouteKey: InjectionKey<RouteValue> = Symbol("hamur-route")
 export const RouterKey: InjectionKey<RouterApi> = Symbol("hamur-router")

@@ -1,5 +1,12 @@
 import type { OgImageOptions } from "./index.ts"
-import { DiagnosticError } from "hamur/kit"
+import { diagnostic, DiagnosticError } from "hamur/kit"
+import { HAMUR_E6101 } from "./diagnostics/HAMUR_E6101.ts"
+import { HAMUR_E6123 } from "./diagnostics/HAMUR_E6123.ts"
+import { HAMUR_E6124 } from "./diagnostics/HAMUR_E6124.ts"
+import { HAMUR_W6110 } from "./diagnostics/HAMUR_W6110.ts"
+import { HAMUR_W6126 } from "./diagnostics/HAMUR_W6126.ts"
+import { HAMUR_W6127 } from "./diagnostics/HAMUR_W6127.ts"
+import { HAMUR_W6128 } from "./diagnostics/HAMUR_W6128.ts"
 
 export interface ResolvedOgImageOptions {
   template: string
@@ -23,47 +30,83 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 export const isSide = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_SIDE
 
-function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E6101", message)
-}
-
 /** `ogImage` with its defaults; the first wrong value throws. */
 export function resolveOptions(input: unknown): ResolvedOgImageOptions {
   if (input === undefined) input = {}
-  if (!isObject(input)) fail(`ogImage must be an object (got ${show(input)})`)
-  for (const key of Object.keys(input)) if (!KEYS.includes(key)) fail(`ogImage.${key} is not an option`)
+  if (!isObject(input))
+    throw new DiagnosticError(HAMUR_E6101, { subject: "ogImage", expected: "an object", shown: show(input) })
+  for (const key of Object.keys(input))
+    if (!KEYS.includes(key)) throw new DiagnosticError(HAMUR_E6123, { subject: `ogImage.${key}` })
   const options = input as OgImageOptions
   if (options.template !== undefined && typeof options.template !== "string")
-    fail(`ogImage.template must be a template name such as "Default" (got ${show(options.template)})`)
+    throw new DiagnosticError(HAMUR_E6101, {
+      subject: "ogImage.template",
+      expected: 'a template name such as "Default"',
+      shown: show(options.template),
+    })
   for (const key of ["width", "height"] as const) {
     if (options[key] !== undefined && !isSide(options[key]))
-      fail(`ogImage.${key} must be an integer from 1 to ${MAX_SIDE} (got ${show(options[key])})`)
+      throw new DiagnosticError(HAMUR_E6101, {
+        subject: `ogImage.${key}`,
+        expected: `an integer from 1 to ${MAX_SIDE}`,
+        shown: show(options[key]),
+      })
   }
   if (options.prerender !== undefined && typeof options.prerender !== "boolean")
-    fail(`ogImage.prerender must be a boolean (got ${show(options.prerender)})`)
+    throw new DiagnosticError(HAMUR_E6101, {
+      subject: "ogImage.prerender",
+      expected: "a boolean",
+      shown: show(options.prerender),
+    })
   const runtime = options.runtime
   if (runtime !== undefined && runtime !== false) {
-    if (!isObject(runtime)) fail(`ogImage.runtime must be false or { cloudflare?, bun? } (got ${show(runtime)})`)
+    if (!isObject(runtime))
+      throw new DiagnosticError(HAMUR_E6101, {
+        subject: "ogImage.runtime",
+        expected: "false or { cloudflare?, bun? }",
+        shown: show(runtime),
+      })
     for (const key of Object.keys(runtime))
-      if (!RUNTIME_KEYS.includes(key)) fail(`ogImage.runtime.${key} is not an option`)
+      if (!RUNTIME_KEYS.includes(key)) throw new DiagnosticError(HAMUR_E6123, { subject: `ogImage.runtime.${key}` })
     if (
       runtime.cloudflare !== undefined &&
       !(typeof runtime.cloudflare === "string" && /^[A-Za-z_$][\w$]*$/.test(runtime.cloudflare))
     )
-      fail(`ogImage.runtime.cloudflare must be a binding name (got ${show(runtime.cloudflare)})`)
+      throw new DiagnosticError(HAMUR_E6101, {
+        subject: "ogImage.runtime.cloudflare",
+        expected: "a binding name",
+        shown: show(runtime.cloudflare),
+      })
     if (runtime.bun !== undefined && typeof runtime.bun !== "boolean")
-      fail(`ogImage.runtime.bun must be a boolean (got ${show(runtime.bun)})`)
+      throw new DiagnosticError(HAMUR_E6101, {
+        subject: "ogImage.runtime.bun",
+        expected: "a boolean",
+        shown: show(runtime.bun),
+      })
   }
   const fonts = options.fonts
   if (fonts !== undefined) {
-    if (!Array.isArray(fonts)) fail(`ogImage.fonts must be an array of "<family>:<weight>" (got ${show(fonts)})`)
+    if (!Array.isArray(fonts))
+      throw new DiagnosticError(HAMUR_E6101, {
+        subject: "ogImage.fonts",
+        expected: 'an array of "<family>:<weight>"',
+        shown: show(fonts),
+      })
     fonts.forEach((font, index) => {
       if (typeof font !== "string" || !/^[^:]+:\d{3}$/.test(font))
-        fail(`ogImage.fonts[${index}] ${show(font)} must be "<family>:<weight>" such as "Inter:400"`)
+        throw new DiagnosticError(HAMUR_E6124, {
+          subject: `ogImage.fonts[${index}]`,
+          value: show(font),
+          expected: '"<family>:<weight>" such as "Inter:400"',
+        })
     })
   }
   if (options.emoji !== undefined && options.emoji !== "noto" && options.emoji !== false)
-    fail(`ogImage.emoji must be "noto" or false (got ${show(options.emoji)})`)
+    throw new DiagnosticError(HAMUR_E6101, {
+      subject: "ogImage.emoji",
+      expected: '"noto" or false',
+      shown: show(options.emoji),
+    })
   return {
     template: options.template ?? "Default",
     width: options.width ?? 1200,
@@ -100,15 +143,12 @@ export function runtimeRasteriser(
 /** What a build logs once about `ogImage.runtime` on its preset. */
 export function runtimeWarnings(runtime: ResolvedOgImageOptions["runtime"], preset: string): string[] {
   if (runtime === false) return []
-  if (isStaticPreset(preset)) return ["[og-image] ogImage.runtime has no effect on the static preset"]
+  if (isStaticPreset(preset)) return [diagnostic(HAMUR_W6110, {})]
   const warnings: string[] = []
   if (runtime.cloudflare !== undefined && !CLOUDFLARE_PRESETS.includes(preset))
-    warnings.push(`[og-image] ogImage.runtime.cloudflare has no effect on preset ${JSON.stringify(preset)}`)
+    warnings.push(diagnostic(HAMUR_W6126, { preset: JSON.stringify(preset) }))
   if (runtime.bun === true && !BUN_PRESETS.includes(preset))
-    warnings.push(`[og-image] ogImage.runtime.bun has no effect on preset ${JSON.stringify(preset)}`)
-  if (!runtimeRasteriser(runtime, preset))
-    warnings.push(
-      `[og-image] preset ${JSON.stringify(preset)} has no browser at run time; pages rendered there get SVG images, which Facebook, X and LinkedIn do not show`,
-    )
+    warnings.push(diagnostic(HAMUR_W6127, { preset: JSON.stringify(preset) }))
+  if (!runtimeRasteriser(runtime, preset)) warnings.push(diagnostic(HAMUR_W6128, { preset: JSON.stringify(preset) }))
   return warnings
 }

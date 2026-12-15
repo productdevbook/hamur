@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { buildFixture, serveOutput, type Fixture } from "../../utils/app.ts"
 
 const fixtures: Partial<Record<"bun" | "node", Fixture>> = {}
@@ -27,17 +28,20 @@ for (const runtime of ["bun", "node"] as const) {
     expect(runs[2]!.run).not.toBe(runs[0]!.run)
   })
 
-  test(`the built ${runtime} server starts its schedules after it listens and still drains on SIGTERM with exit 0`, async () => {
-    const served = await serveOutput(fixtures[runtime]!.root, runtime)
-    try {
-      expect((await fetch(new URL("/api/echo?a=2", served.origin))).status).toBe(200)
-      served.kill("SIGTERM")
-      expect(await served.exited).toBe(0)
-      expect(served.output()).not.toContain("rror")
-    } finally {
-      await served.stop()
-    }
-  })
+  test.skipIf(process.platform === "win32")(
+    `the built ${runtime} server starts its schedules after it listens and still drains on SIGTERM with exit 0 (skipped on Windows: no SIGTERM to drain on)`,
+    async () => {
+      const served = await serveOutput(fixtures[runtime]!.root, runtime)
+      try {
+        expect((await fetch(new URL("/api/echo?a=2", served.origin))).status).toBe(200)
+        served.kill("SIGTERM")
+        expect(await served.exited).toBe(0)
+        expect(served.output()).not.toContain("rror")
+      } finally {
+        await served.stop()
+      }
+    },
+  )
 
   test(`the built ${runtime} server runs tasks.runOnStart at start, and tasks.http runs a task with the token TASKS_TOKEN sets`, async () => {
     const token = "k".repeat(40)
@@ -66,7 +70,7 @@ for (const runtime of ["bun", "node"] as const) {
   })
 
   test(`the built ${runtime} server runs a scheduled task at the minute boundary with ctx.scheduledTime and ctx.cron (clock 3 s before a boundary)`, async () => {
-    const preload = join(import.meta.dir, "near-minute.mjs")
+    const preload = pathToFileURL(join(import.meta.dir, "near-minute.mjs")).href
     const served = await serveOutput(
       fixtures[runtime]!.root,
       runtime,

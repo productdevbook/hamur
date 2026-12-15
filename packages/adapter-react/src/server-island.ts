@@ -1,7 +1,7 @@
 import { createElement, use, useContext, useId, useState, type ReactNode } from "react"
 import { DiagnosticError, SERVER_ISLAND_ELEMENT, renderServerIsland, serverIslandProps } from "hamur/adapter"
-import { HAMUR_E4001 } from "hamur/diagnostics/adapter-react/HAMUR_E4001"
 import { AppContextContext } from "./context.ts"
+import { HAMUR_E4001 } from "./diagnostics/HAMUR_E4001.ts"
 
 const isServer = typeof window === "undefined"
 const KEPT = { __html: "" }

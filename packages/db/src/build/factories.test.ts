@@ -186,8 +186,11 @@ test(
     try {
       expect(await fetch(`${served.origin}/missing`).then((response) => response.json())).toEqual({
         message: diagnostic(
-          "HAMUR_E5540",
-          'No factory for "posts" in db "default"; write server/db/factories/posts.ts',
+          {
+            code: "HAMUR_E5540",
+            message: 'No factory for "posts" in db "default"; write server/db/factories/posts.ts',
+          },
+          {},
         ),
       })
       const rows = (await fetch(`${served.origin}/create`, { method: "POST" }).then((response) =>

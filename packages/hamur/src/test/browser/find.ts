@@ -1,6 +1,6 @@
 import { DiagnosticError, diagnostic } from "../../shared/diagnostics/index.ts"
 import { accessSync, constants, statSync } from "node:fs"
-import { delimiter, join } from "node:path"
+import { delimiter, join, sep } from "node:path"
 
 export type Backend = "chrome" | "webkit" | "cdp"
 
@@ -22,7 +22,7 @@ function executable(file: string): boolean {
 }
 
 function which(name: string): string | undefined {
-  if (name.includes("/")) return executable(name) ? name : undefined
+  if (name.includes("/") || name.includes(sep)) return executable(name) ? name : undefined
   for (const dir of (process.env.PATH ?? "").split(delimiter)) {
     if (dir && executable(join(dir, name))) return join(dir, name)
   }

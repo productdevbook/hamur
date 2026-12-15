@@ -2,11 +2,11 @@
   import { getContext } from "svelte"
   import type { Snippet } from "svelte"
   import { DiagnosticError, renderServerIsland, serverIslandProps } from "hamur/adapter"
-  import { HAMUR_E4202 } from "hamur/diagnostics/adapter-svelte/HAMUR_E4202"
   import { APP_KEY, PENDING_ISLANDS_KEY } from "./context.ts"
   import type { AppState } from "./context.ts"
   import type { Source } from "./store.ts"
   import { settledIsland } from "./island-html.ts"
+  import { HAMUR_E4202 } from "./diagnostics/HAMUR_E4202.ts"
 
   let { name, props = {}, fallback }: { name: string; props?: Record<string, unknown>; fallback?: Snippet } = $props()
   const id = $props.id()

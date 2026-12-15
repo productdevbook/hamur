@@ -60,44 +60,69 @@ const message = (fields: Record<string, unknown>) => fields as unknown as MailMe
 describe("checks", () => {
   test("every check throws a coded error word for word, before the transport", async () => {
     const { sendMail, sent } = setup({ templates: ["Welcome", "Reset"] })
-    const cases: Array<[Record<string, unknown>, string]> = [
-      [{ to: "ada@x.dev", subject: "s" }, "sendMail needs template or html (got neither)"],
-      [{ ...base, template: "Welcome" }, "sendMail takes template or html, not both"],
-      [{ ...base, to: "ada@" }, 'sendMail to[0] "ada@" is not an address'],
+    const cases: Array<[Record<string, unknown>, string, `HAMUR_E${number}`]> = [
+      [{ to: "ada@x.dev", subject: "s" }, "sendMail needs template or html (got neither)", "HAMUR_E6724"],
+      [{ ...base, template: "Welcome" }, "sendMail takes template or html, not both", "HAMUR_E6730"],
+      [{ ...base, to: "ada@" }, 'sendMail to[0] "ada@" is not an address', "HAMUR_E6723"],
       [
         { ...base, to: ["ada@x.dev", "ada@x.dev\r\nBcc: x@evil.dev"] },
         'sendMail to[1] "ada@x.dev\\r\\nBcc: x@evil.dev" is not an address',
+        "HAMUR_E6723",
       ],
-      [{ ...base, cc: "Ada <ada@x.dev" }, 'sendMail cc[0] "Ada <ada@x.dev" is not an address'],
-      [{ ...base, subject: "Hi\r\nBcc: x@evil.dev" }, "sendMail subject holds a line break"],
-      [{ ...base, headers: { "x-tag": "a\nb" } }, 'sendMail headers["x-tag"] holds a line break'],
-      [{ ...base, headers: { From: "x@evil.dev" } }, 'sendMail headers cannot set "from"; use the from option'],
+      [{ ...base, cc: "Ada <ada@x.dev" }, 'sendMail cc[0] "Ada <ada@x.dev" is not an address', "HAMUR_E6723"],
+      [{ ...base, subject: "Hi\r\nBcc: x@evil.dev" }, "sendMail subject holds a line break", "HAMUR_E6729"],
+      [{ ...base, headers: { "x-tag": "a\nb" } }, 'sendMail headers["x-tag"] holds a line break', "HAMUR_E6727"],
+      [
+        { ...base, headers: { From: "x@evil.dev" } },
+        'sendMail headers cannot set "from"; use the from option',
+        "HAMUR_E6726",
+      ],
       [
         { ...base, headers: { "Reply-To": "x@evil.dev" } },
         'sendMail headers cannot set "reply-to"; use the replyTo option',
+        "HAMUR_E6726",
       ],
-      [{ ...base, headers: { BCC: "x@evil.dev" } }, 'sendMail headers cannot set "bcc"; use the bcc option'],
+      [
+        { ...base, headers: { BCC: "x@evil.dev" } },
+        'sendMail headers cannot set "bcc"; use the bcc option',
+        "HAMUR_E6726",
+      ],
       [
         { ...base, headers: { "Content-Type": "text/plain" } },
         'sendMail headers cannot set "content-type"; Hamur writes it',
+        "HAMUR_E6731",
       ],
-      [{ ...base, headers: { "X-A\r\nBcc": "x" } }, 'sendMail headers["X-A\\r\\nBcc"] is not a header name'],
+      [
+        { ...base, headers: { "X-A\r\nBcc": "x" } },
+        'sendMail headers["X-A\\r\\nBcc"] is not a header name',
+        "HAMUR_E6725",
+      ],
       [
         { ...base, attachments: [{ filename: "a.txt", content: "a", contentType: "text/plain\r\nX: y" }] },
         'sendMail attachments[0].contentType "text/plain\\r\\nX: y" is not a content type',
+        "HAMUR_E6723",
       ],
-      [{ to: "ada@x.dev", subject: "s", template: "Welcom" }, 'No mail template "Welcom" (templates: Reset, Welcome)'],
+      [
+        { to: "ada@x.dev", subject: "s", template: "Welcom" },
+        'No mail template "Welcom" (templates: Reset, Welcome)',
+        "HAMUR_E6712",
+      ],
     ]
-    for (const [fields, text] of cases) {
+    for (const [fields, text, code] of cases) {
       const error = await rejection(sendMail(message(fields)))
-      expect([(error as DiagnosticError).code, (error as DiagnosticError).text]).toEqual([
-        text.startsWith("No mail template") ? "HAMUR_E6712" : "HAMUR_E6711",
-        text,
-      ])
+      expect([(error as DiagnosticError).code, (error as DiagnosticError).text]).toEqual([code, text])
     }
-    for (const header of ["to", "cc", "subject", "date", "message-id", "mime-version", "content-transfer-encoding"]) {
+    for (const [header, code] of [
+      ["to", "HAMUR_E6726"],
+      ["cc", "HAMUR_E6726"],
+      ["subject", "HAMUR_E6726"],
+      ["date", "HAMUR_E6731"],
+      ["message-id", "HAMUR_E6731"],
+      ["mime-version", "HAMUR_E6731"],
+      ["content-transfer-encoding", "HAMUR_E6731"],
+    ] as const) {
       const error = await rejection(sendMail(message({ ...base, headers: { [header]: "x" } })))
-      expect((error as DiagnosticError).code).toBe("HAMUR_E6711")
+      expect((error as DiagnosticError).code).toBe(code)
       expect((error as DiagnosticError).text).toStartWith(`sendMail headers cannot set "${header}"; `)
     }
     expect(sent).toEqual([])
@@ -115,11 +140,11 @@ describe("control characters and line lengths", () => {
   test("every C0 control but HTAB, and DEL, is refused in the subject and in a header value", async () => {
     for (const control of ["\x00", "\x0b", "\x0c", "\x1b", "\x7f"]) {
       expect(await thrownBy({ ...base, subject: `a${control}b` })).toEqual([
-        "HAMUR_E6711",
+        "HAMUR_E6729",
         "sendMail subject holds a line break",
       ])
       expect(await thrownBy({ ...base, headers: { "X-Tag": `a${control}b` } })).toEqual([
-        "HAMUR_E6711",
+        "HAMUR_E6727",
         'sendMail headers["X-Tag"] holds a line break',
       ])
     }
@@ -138,12 +163,12 @@ describe("control characters and line lengths", () => {
   test("a local part over 64 octets or an address over 254 is not an address", async () => {
     const local = `${"a".repeat(65)}@x.dev`
     expect(await thrownBy({ ...base, to: local })).toEqual([
-      "HAMUR_E6711",
+      "HAMUR_E6723",
       `sendMail to[0] "${local}" is not an address`,
     ])
     const long = `${"a".repeat(60)}@${`${"b".repeat(60)}.`.repeat(3)}${"c".repeat(20)}.dev`
     expect(new TextEncoder().encode(long).length).toBeGreaterThan(254)
-    expect(await thrownBy({ ...base, to: long })).toEqual(["HAMUR_E6711", `sendMail to[0] "${long}" is not an address`])
+    expect(await thrownBy({ ...base, to: long })).toEqual(["HAMUR_E6723", `sendMail to[0] "${long}" is not an address`])
     const { sendMail } = setup()
     await sendMail(message({ ...base, to: `${"a".repeat(64)}@x.dev` }))
   })
@@ -151,17 +176,17 @@ describe("control characters and line lengths", () => {
   test("a header name over 76 characters, a cid or a content type over 900 is refused", async () => {
     const name = `X-${"n".repeat(75)}`
     expect(await thrownBy({ ...base, headers: { [name]: "v" } })).toEqual([
-      "HAMUR_E6711",
+      "HAMUR_E6725",
       `sendMail headers["${name}"] is not a header name`,
     ])
     const cid = "c".repeat(901)
     expect(await thrownBy({ ...base, attachments: [{ filename: "a.png", content: "x", cid }] })).toEqual([
-      "HAMUR_E6711",
+      "HAMUR_E6723",
       `sendMail attachments[0].cid "${cid}" is not a content id`,
     ])
     const contentType = `text/plain; a=${"v".repeat(900)}`
     expect(await thrownBy({ ...base, attachments: [{ filename: "a.txt", content: "x", contentType }] })).toEqual([
-      "HAMUR_E6711",
+      "HAMUR_E6723",
       `sendMail attachments[0].contentType "${contentType}" is not a content type`,
     ])
     const { sendMail, sent } = setup()
@@ -236,7 +261,7 @@ describe("sending", () => {
       ready.headers = { "X-Bad": "a\r\nBcc: x@evil.dev" }
     })
     expect((await rejection(injected.sendMail(message(base)))).message).toBe(
-      diagnostic("HAMUR_E6711", 'sendMail headers["X-Bad"] holds a line break'),
+      diagnostic({ code: "HAMUR_E6727", message: 'sendMail headers["X-Bad"] holds a line break' }, {}),
     )
     expect(injected.sent).toEqual([])
   })
@@ -340,7 +365,7 @@ describe("queue", () => {
     const template = message({ to: "ada@x.dev", subject: "Hi", template: "Welcome" })
     expect((await rejection(sendMail(template, { queue: true }))).message).toBe("props.user is undefined")
     expect((await rejection(sendMail(message({ ...base, to: "ada@" }), { queue: true }))).message).toBe(
-      diagnostic("HAMUR_E6711", 'sendMail to[0] "ada@" is not an address'),
+      diagnostic({ code: "HAMUR_E6723", message: 'sendMail to[0] "ada@" is not an address' }, {}),
     )
     expect(queued).toEqual([])
 
@@ -358,7 +383,7 @@ describe("queue", () => {
     const { sendMail, sent } = setup()
     const error = await rejection(sendMail(message(base), { delay: 60 }))
     expect([(error as DiagnosticError).code, (error as DiagnosticError).text]).toEqual([
-      "HAMUR_E6711",
+      "HAMUR_E6724",
       "sendMail delay needs queue: true",
     ])
     expect(sent).toEqual([])

@@ -322,10 +322,10 @@ The view of the `database` tab of `@hamur/devtools`, which the module registers 
 function tableProblem(
   hamur: HamurContext,
   options: { connection?: string; table: string; columns: readonly string[] },
-): Promise<string | undefined>
+): Promise<DiagnosticError | undefined>
 ```
 
-For a module that keeps rows in a table the app owns, in `build:before`: what is missing for `columns` as the migrations leave the table (`table "access_tokens" has no column "user_id"`), or `undefined`. `connection` is `"default"` without it.
+For a module that keeps rows in a table the app owns, in `build:before`: the error for what is missing for `columns` as the migrations leave the table (`table "access_tokens" has no column "user_id"`), or `undefined`. `connection` is `"default"` without it.
 
 ### `runDbCommand`
 
@@ -348,3 +348,7 @@ The body of `hamur db`: the core CLI makes the context (the dev config, or the p
 | `hamur db new <name> [--connection <name>] [root]`                       | `Created server/db/migrations/0003_add_index.sql`, a file holding `-- add_index`                                           |
 
 A failure exits 1 with its message. `migrate` and `status` on a d1 connection print `db.connections.default uses d1; run wrangler d1 migrations apply or list` and go on. `new` takes a-z, 0-9 and `_` only: `Migration name "Add users!" may hold only a-z, 0-9 and _`. Without the module: `hamur db needs @hamur/db (bun add @hamur/db, then add it to modules)`.
+
+## `@hamur/db/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

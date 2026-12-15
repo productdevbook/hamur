@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
+import { resolve } from "node:path"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, linkPackages, type FakeApp } from "../../../tests/utils/app.ts"
 import module from "./index.ts"
@@ -44,7 +45,7 @@ test("a missing entrypoint fails at setup", async () => {
   expect(error).toMatchObject({
     code: "HAMUR_E5002",
     text: 'alpine.entrypoint "./app/alpine.ts" does not exist',
-    message: diagnostic("HAMUR_E5002", 'alpine.entrypoint "./app/alpine.ts" does not exist'),
+    message: diagnostic({ code: "HAMUR_E5002", message: 'alpine.entrypoint "./app/alpine.ts" does not exist' }, {}),
   })
 })
 
@@ -56,8 +57,9 @@ test("an entrypoint that exists passes, and the app builds its template", async 
 })
 
 test("resolveOptions", () => {
-  const ctx = { rootDir: "/app", exists: (path: string) => path === "/app/app/alpine.ts" }
+  const entrypoint = resolve("/app/app/alpine.ts")
+  const ctx = { rootDir: "/app", exists: (path: string) => path === entrypoint }
   expect(resolveOptions(undefined, ctx)).toEqual({})
-  expect(resolveOptions({ entrypoint: "./app/alpine.ts" }, ctx)).toEqual({ entrypoint: "/app/app/alpine.ts" })
+  expect(resolveOptions({ entrypoint: "./app/alpine.ts" }, ctx)).toEqual({ entrypoint })
   expect(() => resolveOptions({ entrypoint: 3 as never }, ctx)).toThrow("alpine.entrypoint must be a string (got 3)")
 })

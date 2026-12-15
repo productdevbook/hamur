@@ -3,7 +3,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
 import type { HamurContext } from "./context.ts"
 import { buildLogger } from "../log/index.ts"
-import { realPath } from "./paths.ts"
+import { metafilePath, realPath } from "./paths.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { isFrameworkPackage } from "../shared/packages.ts"
 
@@ -117,7 +117,7 @@ export async function resolvePeer(rootDir: string, specifier: string, build: Pee
         name: "hamur-peer-probe",
         setup(probe) {
           // An absolute filter would also match the in-memory entry, which then is not found.
-          probe.onResolve({ filter: /^[^/]/ }, ({ path, importer }) =>
+          probe.onResolve({ filter: /^(?:[^/A-Za-z]|[A-Za-z](?:[^:]|$))/ }, ({ path, importer }) =>
             importer === entry ? undefined : { path, external: true },
           )
         },
@@ -127,7 +127,7 @@ export async function resolvePeer(rootDir: string, specifier: string, build: Pee
   if (!result.success) return undefined
   for (const input of Object.values(result.metafile?.inputs ?? {})) {
     const found = input.imports.find((item) => item.original === specifier && !item.external)
-    if (found) return realPath(resolve(found.path))
+    if (found) return realPath(metafilePath(found.path))
   }
   return undefined
 }

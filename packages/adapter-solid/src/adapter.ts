@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs"
 import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
 import { clientComponentModule, onlyIslandUses, serverComponentModule } from "hamur/adapter/build"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E4301 } from "./diagnostics/HAMUR_E4301.ts"
 import { solidDevBuild, solidHydrationPlugin, solidPlugin } from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
 import { markdownComponent } from "./markdown-page.ts"
@@ -13,7 +14,7 @@ export function assertSolid2(rootDir: string): void {
     version: string
   }
   if (version.split(".")[0] === "2") return
-  throw new DiagnosticError("HAMUR_E4301", diagnostic("HAMUR_E4301", { version, rootDir }))
+  throw new DiagnosticError(HAMUR_E4301, { version, rootDir })
 }
 
 export default defineAdapter({

@@ -24,7 +24,10 @@ test("signWebhook gives the signature Standard Webhooks publishes", async () => 
 test("a secret that is not whsec_ and base64 is refused without being named", async () => {
   for (const secret of ["MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw", "whsec_", "whsec_%%%"])
     await expect(signWebhook(secret, ID, TIMESTAMP, BODY)).rejects.toThrow(
-      diagnostic("HAMUR_E6815", "the webhook secret must be whsec_ followed by the base64 of the key"),
+      diagnostic(
+        { code: "HAMUR_E6815", message: "the webhook secret must be whsec_ followed by the base64 of the key" },
+        {},
+      ),
     )
 })
 

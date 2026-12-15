@@ -59,7 +59,7 @@ beforeAll(async () => {
   root = realpathSync(await mkdtemp(join(tmpdir(), "hamur-dotenv-")))
   await cp(join(FIXTURES, "conformance-html"), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   await writeFile(join(root, "server/api/rc.ts"), HANDLER)

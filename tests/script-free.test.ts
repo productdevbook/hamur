@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { buildFixture, createApp, type Fixture } from "./utils/app.ts"
+import { posix } from "./utils/paths.ts"
 
 const open: Fixture[] = []
 async function fixture(options: Parameters<typeof buildFixture>[1] = {}): Promise<Fixture> {
@@ -22,7 +23,7 @@ const SCRIPT_MARKS = [
 ]
 
 async function files(dir: string): Promise<string[]> {
-  return (await readdir(dir, { recursive: true }).catch(() => [] as string[])).map(String)
+  return (await readdir(dir, { recursive: true }).catch(() => [] as string[])).map((name) => posix(String(name)))
 }
 
 describe("script-free pages", () => {

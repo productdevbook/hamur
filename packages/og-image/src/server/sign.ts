@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "hamur/server/internal"
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E6120 } from "hamur/diagnostics/og-image/HAMUR_E6120"
-import { HAMUR_E6121 } from "hamur/diagnostics/og-image/HAMUR_E6121"
+import { HAMUR_E6120 } from "../diagnostics/HAMUR_E6120.ts"
+import { HAMUR_E6121 } from "../diagnostics/HAMUR_E6121.ts"
 
 export const SECRET_NAME = "HAMUR_OG_SECRET"
 const MIN_LENGTH = 32

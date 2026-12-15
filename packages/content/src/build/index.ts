@@ -2,7 +2,6 @@ import { rename } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import {
   DiagnosticError,
-  diagnostic,
   addTemplate,
   createResolver,
   useLogger,
@@ -27,6 +26,19 @@ import type {
   PageEntry,
   Transformer,
 } from "../types.ts"
+import { HAMUR_E5338 } from "../diagnostics/HAMUR_E5338.ts"
+import { HAMUR_E5343 } from "../diagnostics/HAMUR_E5343.ts"
+import { HAMUR_E5344 } from "../diagnostics/HAMUR_E5344.ts"
+import { HAMUR_E5345 } from "../diagnostics/HAMUR_E5345.ts"
+import { HAMUR_E5346 } from "../diagnostics/HAMUR_E5346.ts"
+import { HAMUR_E5347 } from "../diagnostics/HAMUR_E5347.ts"
+import { HAMUR_E5348 } from "../diagnostics/HAMUR_E5348.ts"
+import { HAMUR_E5349 } from "../diagnostics/HAMUR_E5349.ts"
+import { HAMUR_E5350 } from "../diagnostics/HAMUR_E5350.ts"
+import { HAMUR_E5351 } from "../diagnostics/HAMUR_E5351.ts"
+import { HAMUR_E5352 } from "../diagnostics/HAMUR_E5352.ts"
+import { HAMUR_E5353 } from "../diagnostics/HAMUR_E5353.ts"
+import { HAMUR_E5354 } from "../diagnostics/HAMUR_E5354.ts"
 
 const RESERVED = ["collection", "id", "stem", "extension", "body", "excerpt", "headings", "toc"]
 const ENTRY_FIELDS = new Set(RESERVED)
@@ -101,7 +113,7 @@ export function toJson(value: unknown, shown: string, path: string[] = []): unkn
     }
   }
   const kind = typeof value === "object" ? ((value as object).constructor?.name ?? "object") : typeof value
-  throw new ContentError("HAMUR_E5343", diagnostic("HAMUR_E5343", { at: at(shown, path.join(".")), kind }))
+  throw new ContentError(HAMUR_E5343, { at: at(shown, path.join(".")), kind })
 }
 
 async function validate(
@@ -115,23 +127,21 @@ async function validate(
   if (schema) {
     const result = await withImages(images, async () => schema["~standard"].validate(data))
     if (result.issues) {
-      throw new ContentError(
-        "HAMUR_E5344",
-        result.issues
+      throw new ContentError(HAMUR_E5344, {
+        issues: result.issues
           .map((issue) => `${at(shown, [item, pathOf(issue.path)].filter(Boolean).join("."))}${issue.message}`)
           .join("\n"),
-      )
+      })
     }
     output = result.value
   }
-  if (!isObject(output)) throw new ContentError("HAMUR_E5345", diagnostic("HAMUR_E5345", { at: at(shown, item ?? "") }))
+  if (!isObject(output)) throw new ContentError(HAMUR_E5345, { at: at(shown, item ?? "") })
   return toJson(output, shown, item === undefined ? [] : [item]) as Fields
 }
 
 function checkReserved(data: Fields, shown: string, kind: string): void {
   for (const field of RESERVED)
-    if (Object.hasOwn(data, field))
-      throw new ContentError("HAMUR_E5346", diagnostic("HAMUR_E5346", { shown, kind, field }))
+    if (Object.hasOwn(data, field)) throw new ContentError(HAMUR_E5346, { shown, kind, field })
 }
 
 const without = (data: Fields, keys: Set<string>): Fields =>
@@ -224,20 +234,14 @@ async function finishEntry(
     try {
       result = await transformer.transform!(entry)
     } catch (error) {
-      throw new ContentError(
-        "HAMUR_E5347",
-        diagnostic("HAMUR_E5347", {
-          shown,
-          transformer: transformer.name,
-          error: error instanceof Error ? error.message : String(error),
-        }),
-      )
+      throw new ContentError(HAMUR_E5347, {
+        shown,
+        transformer: transformer.name,
+        error: error instanceof Error ? error.message : String(error),
+      })
     }
     if (!isObject(result))
-      throw new ContentError(
-        "HAMUR_E5348",
-        diagnostic("HAMUR_E5348", { shown, transformer: transformer.name, hook: "transform" }),
-      )
+      throw new ContentError(HAMUR_E5348, { shown, transformer: transformer.name, hook: "transform" })
     entry = result as ContentEntry
   }
   if (ctx.hooks) {
@@ -248,10 +252,7 @@ async function finishEntry(
         name,
       )
     } catch (error) {
-      throw new ContentError(
-        "HAMUR_E5349",
-        diagnostic("HAMUR_E5349", { shown, error: error instanceof Error ? error.message : String(error) }),
-      )
+      throw new ContentError(HAMUR_E5349, { shown, error: error instanceof Error ? error.message : String(error) })
     }
   }
   return toJson(entry, shown) as ContentEntry
@@ -305,7 +306,7 @@ export async function collectionEntries(
     meta: { get: (key) => meta.get(key), set: (key, value) => void meta.set(key, value) },
     async parseData({ id, data, file }) {
       const shown = shownOf(ctx, loader.name, id, file)
-      if (!isObject(data)) throw new ContentError("HAMUR_E5350", diagnostic("HAMUR_E5350", { place: shown }))
+      if (!isObject(data)) throw new ContentError(HAMUR_E5350, { place: shown })
       checkReserved(data, shown, "data")
       const images = entryImages(file, ctx.images)
       const output = await validate(collection.schema, data, shown, undefined, images)
@@ -328,13 +329,12 @@ export async function collectionEntries(
       try {
         await ctx.hooks.beforeParse(file, name)
       } catch (error) {
-        throw new ContentError(
-          "HAMUR_E5351",
-          diagnostic("HAMUR_E5351", { file: file.path, error: error instanceof Error ? error.message : String(error) }),
-        )
+        throw new ContentError(HAMUR_E5351, {
+          file: file.path,
+          error: error instanceof Error ? error.message : String(error),
+        })
       }
-      if (typeof file.body !== "string")
-        throw new ContentError("HAMUR_E5352", diagnostic("HAMUR_E5352", { file: file.path }))
+      if (typeof file.body !== "string") throw new ContentError(HAMUR_E5352, { file: file.path })
       return file.body
     },
   }
@@ -342,10 +342,7 @@ export async function collectionEntries(
     await loader.load(loaderContext)
   } catch (error) {
     if (error instanceof ContentError) throw error
-    throw new ContentError(
-      "HAMUR_E5353",
-      diagnostic("HAMUR_E5353", { loader: loader.name, error: (error as Error).message }),
-    )
+    throw new ContentError(HAMUR_E5353, { loader: loader.name, error: (error as Error).message })
   }
   const built: Array<{ input: LoaderEntry; entry: ContentEntry; shown: string }> = []
   for (const input of inputs.values()) {
@@ -379,7 +376,7 @@ export async function collectionEntries(
   for (const { entry, shown } of kept) {
     const path = (entry as PageEntry).path
     const other = paths.get(path)
-    if (other !== undefined) throw new ContentError("HAMUR_E5354", diagnostic("HAMUR_E5354", { other, shown, path }))
+    if (other !== undefined) throw new ContentError(HAMUR_E5354, { other, shown, path })
     paths.set(path, shown)
   }
   return kept.map(({ entry }) => entry)
@@ -448,7 +445,7 @@ const DEFAULT_CHUNK_SIZE = 1000
 export function resolveChunkSize(value: unknown): number {
   if (value === undefined) return DEFAULT_CHUNK_SIZE
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1)
-    throw new DiagnosticError("HAMUR_E5338", diagnostic("HAMUR_E5338", { value: JSON.stringify(value) }))
+    throw new DiagnosticError(HAMUR_E5338, { value: JSON.stringify(value) })
   return value
 }
 

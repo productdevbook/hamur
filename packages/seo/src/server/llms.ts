@@ -16,7 +16,7 @@ import type { SitemapUrl } from "../sitemap/xml.ts"
 import { render } from "./render.ts"
 import { sitemapUrls } from "./sitemap.ts"
 import { diagnostic } from "hamur/server/internal"
-import { HAMUR_W6412 } from "hamur/diagnostics/seo/HAMUR_W6412"
+import { HAMUR_W6412 } from "../diagnostics/HAMUR_W6412.ts"
 
 const NEEDS_URL = "@hamur/seo: /llms.txt needs site.url (set site.url or HAMUR_SITE_URL)"
 const CONCURRENCY = 8

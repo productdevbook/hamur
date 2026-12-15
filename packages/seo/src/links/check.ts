@@ -14,6 +14,8 @@ import { probeAll } from "./external.ts"
 import { LINK_RULES, type ResolvedLinkChecker } from "./options.ts"
 import { writeReports } from "./report.ts"
 import { scanPage } from "./scan.ts"
+import { HAMUR_E6407 } from "../diagnostics/HAMUR_E6407.ts"
+import { HAMUR_W6410 } from "../diagnostics/HAMUR_W6410.ts"
 
 const ORIGIN = "http://localhost"
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
@@ -206,11 +208,13 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
     const errors = ordered.filter((finding) => finding.level === "error").length
     const count = scanned
     reset()
-    if (ordered.length) log.warn(diagnostic("HAMUR_W6410", formatLinkFindings(ordered)))
-    else if (run.checkOnly) log.info(`link checker: no findings on ${count} page${count === 1 ? "" : "s"}`)
+    if (ordered.length) {
+      const [head = "", ...rest] = formatLinkFindings(ordered).split("\n")
+      log.warn(diagnostic(HAMUR_W6410, { summary: head.slice("link checker: ".length), report: rest.join("\n") }))
+    } else if (run.checkOnly) log.info(`link checker: no findings on ${count} page${count === 1 ? "" : "s"}`)
     await writeReports(hamur.options.buildDir, options.report, count, ordered)
     if (options.failOnError && errors)
-      throw new DiagnosticError("HAMUR_E6407", diagnostic("HAMUR_E6407", { errors, plural: errors === 1 ? "" : "s" }))
+      throw new DiagnosticError(HAMUR_E6407, { errors, plural: errors === 1 ? "" : "s" })
   }
 
   function ruleRedirect(path: string): string | undefined {

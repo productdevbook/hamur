@@ -1,6 +1,6 @@
 {
   "name": "@hamur/test-utils",
-  "version": "0.0.9",
+  "version": "0.1.0",
   "type": "module",
   "engines": {
     "bun": ">=1.4.4"
@@ -11,7 +11,8 @@
     "./vue": "./src/vue/index.ts",
     "./preact": "./src/preact/index.ts",
     "./svelte": "./src/svelte/index.ts",
-    "./solid": "./src/solid/index.ts"
+    "./solid": "./src/solid/index.ts",
+    "./diagnostics": "./src/diagnostics.ts"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

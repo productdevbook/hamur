@@ -192,9 +192,9 @@ describe("the test app helpers", () => {
       await new Promise((done) => setTimeout(done, 5))
       setup({ runner: "vitest", rootDir: "/elsewhere" })
       expect(useTestContext()).not.toBe(first)
-      expect(useTestContext().rootDir).toBe("/elsewhere")
+      expect(useTestContext().rootDir).toBe(resolve("/elsewhere"))
       await first.close()
-      expect(useTestContext().rootDir).toBe("/elsewhere")
+      expect(useTestContext().rootDir).toBe(resolve("/elsewhere"))
       await new Promise((done) => setTimeout(done, 5))
     } finally {
       scope.beforeAll = saved.beforeAll

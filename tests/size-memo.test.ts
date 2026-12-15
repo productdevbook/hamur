@@ -53,7 +53,7 @@ test("the second build gzips nothing, and a build without sizes.json prints the 
   await mkdir(root, { recursive: true })
   await cp(FIXTURE, root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
 

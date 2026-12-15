@@ -106,7 +106,7 @@ async function copyOf(name: string): Promise<string> {
   roots.push(root)
   await cp(join(FIXTURES, name), root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   return root

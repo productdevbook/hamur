@@ -1,5 +1,8 @@
 import type { IdentityNode } from "../schema.ts"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6405 } from "../diagnostics/HAMUR_E6405.ts"
+import { HAMUR_E6406 } from "../diagnostics/HAMUR_E6406.ts"
+import { HAMUR_E6413 } from "../diagnostics/HAMUR_E6413.ts"
 
 export interface ResolvedSchemaOrg {
   enabled: boolean
@@ -16,30 +19,24 @@ export function resolveSchemaOrg(value: unknown): ResolvedSchemaOrg {
   if (value === undefined || value === true) return { enabled: true }
   if (value === false) return { enabled: false }
   if (!isObject(value))
-    throw new DiagnosticError(
-      "HAMUR_E6405",
-      diagnostic("HAMUR_E6405", { field: "", shape: "a boolean or an object", shown: show(value) }),
-    )
-  for (const key of Object.keys(value))
-    if (key !== "identity") throw new DiagnosticError("HAMUR_E6413", diagnostic("HAMUR_E6413", { key }))
+    throw new DiagnosticError(HAMUR_E6405, { field: "", shape: "a boolean or an object", shown: show(value) })
+  for (const key of Object.keys(value)) if (key !== "identity") throw new DiagnosticError(HAMUR_E6413, { key })
   const identity = value.identity
   if (identity === undefined) return { enabled: true }
   const type = isObject(identity) ? identity["@type"] : undefined
   if (!isObject(identity) || typeof type !== "string" || !IDENTITY_TYPES.includes(type)) {
-    throw new DiagnosticError(
-      "HAMUR_E6405",
-      diagnostic("HAMUR_E6405", {
-        field: ".identity",
-        shape: "an object whose @type is Organization, Person or LocalBusiness",
-        shown: show(isObject(identity) ? type : identity),
-      }),
-    )
+    throw new DiagnosticError(HAMUR_E6405, {
+      field: ".identity",
+      shape: "an object whose @type is Organization, Person or LocalBusiness",
+      shown: show(isObject(identity) ? type : identity),
+    })
   }
   if (typeof identity.name !== "string" || identity.name === "")
-    throw new DiagnosticError(
-      "HAMUR_E6405",
-      diagnostic("HAMUR_E6405", { field: ".identity.name", shape: "a non-empty string", shown: show(identity.name) }),
-    )
-  if ("@id" in identity) throw new DiagnosticError("HAMUR_E6406", diagnostic("HAMUR_E6406", {}))
+    throw new DiagnosticError(HAMUR_E6405, {
+      field: ".identity.name",
+      shape: "a non-empty string",
+      shown: show(identity.name),
+    })
+  if ("@id" in identity) throw new DiagnosticError(HAMUR_E6406, {})
   return { enabled: true, identity: identity as IdentityNode }
 }

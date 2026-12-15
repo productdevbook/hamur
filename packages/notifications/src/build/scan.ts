@@ -1,9 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { isAbsolute, join, relative, sep } from "node:path"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
 import { defaultCallKeys } from "hamur/server/internal"
-import { HAMUR_E6804 } from "hamur/diagnostics/notifications/HAMUR_E6804"
+import { HAMUR_E6804 } from "../diagnostics/HAMUR_E6804.ts"
 import { CHANNELS, type NotificationChannel } from "../types.ts"
+import { HAMUR_E6802 } from "../diagnostics/HAMUR_E6802.ts"
+import { HAMUR_E6803 } from "../diagnostics/HAMUR_E6803.ts"
+import { HAMUR_E6805 } from "../diagnostics/HAMUR_E6805.ts"
+import { HAMUR_E6806 } from "../diagnostics/HAMUR_E6806.ts"
+import { HAMUR_E6807 } from "../diagnostics/HAMUR_E6807.ts"
+import { HAMUR_E6808 } from "../diagnostics/HAMUR_E6808.ts"
 
 export interface NotificationFile {
   name: string
@@ -66,33 +72,23 @@ export function readNotifications(
     const path = relative(rootDir, file)
     const shown = slashes(path.startsWith("..") || isAbsolute(path) ? file : path)
     const bad = name.split(":").find((segment) => !SEGMENT.test(segment))
-    if (bad !== undefined)
-      throw new DiagnosticError("HAMUR_E6807", diagnostic("HAMUR_E6807", { file: shown, segment: JSON.stringify(bad) }))
+    if (bad !== undefined) throw new DiagnosticError(HAMUR_E6807, { file: shown, segment: JSON.stringify(bad) })
     const keys = defaultCallKeys(readFileSync(file, "utf8"), "defineNotification", false)
-    if (!keys) throw new DiagnosticError("HAMUR_E6802", diagnostic("HAMUR_E6802", { file: shown }))
-    if (keys.includes("...")) throw new DiagnosticError("HAMUR_E6808", diagnostic("HAMUR_E6808", { file: shown }))
+    if (!keys) throw new DiagnosticError(HAMUR_E6802, { file: shown })
+    if (keys.includes("...")) throw new DiagnosticError(HAMUR_E6808, { file: shown })
     const channels = CHANNELS.filter((channel) => keys.includes(channel))
-    if (!channels.length) throw new DiagnosticError("HAMUR_E6803", diagnostic("HAMUR_E6803", { file: shown }))
+    if (!channels.length) throw new DiagnosticError(HAMUR_E6803, { file: shown })
     if (channels.includes("mail") && !support.mail) throw new DiagnosticError(HAMUR_E6804, { place: `${shown}: ` })
     if (channels.includes("database") && !support.db)
-      throw new DiagnosticError(
-        "HAMUR_E6805",
-        diagnostic("HAMUR_E6805", {
-          file: shown,
-          table: JSON.stringify(support.inbox.table),
-          connection: JSON.stringify(support.inbox.connection),
-        }),
-      )
+      throw new DiagnosticError(HAMUR_E6805, {
+        file: shown,
+        table: JSON.stringify(support.inbox.table),
+        connection: JSON.stringify(support.inbox.connection),
+      })
     if (channels.includes("broadcast") && !support.publish)
-      throw new DiagnosticError(
-        "HAMUR_E6806",
-        diagnostic("HAMUR_E6806", { file: shown, need: "a preset that publishes (bun, node, cloudflare)" }),
-      )
+      throw new DiagnosticError(HAMUR_E6806, { file: shown, need: "a preset that publishes (bun, node, cloudflare)" })
     if (channels.includes("broadcast") && !support.topics)
-      throw new DiagnosticError(
-        "HAMUR_E6806",
-        diagnostic("HAMUR_E6806", { file: shown, need: 'cloudflare.websocket: "durable"' }),
-      )
+      throw new DiagnosticError(HAMUR_E6806, { file: shown, need: 'cloudflare.websocket: "durable"' })
     return { name, file, channels }
   })
 }

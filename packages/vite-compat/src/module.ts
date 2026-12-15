@@ -30,6 +30,9 @@ import type {
   VitePluginLike,
   VitePluginOption,
 } from "./types.ts"
+import { HAMUR_W6604 } from "./diagnostics/HAMUR_W6604.ts"
+import { HAMUR_W6605 } from "./diagnostics/HAMUR_W6605.ts"
+import { HAMUR_W6606 } from "./diagnostics/HAMUR_W6606.ts"
 
 /** Hooks that need Vite's server, an HTML entry or a bundle; a plugin with one is warned about once per hook. */
 const NOT_RUN = [
@@ -156,8 +159,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 function applyConfig(hamur: HamurContext, plugin: string, result: unknown, own: { define: Set<string> }): void {
   if (!isRecord(result)) return
   const log = useLogger("hamur")
-  const skipped = (key: string) =>
-    log.warn(diagnostic("HAMUR_W6604", diagnostic("HAMUR_W6604", { plugin: JSON.stringify(plugin), key })))
+  const skipped = (key: string) => log.warn(diagnostic(HAMUR_W6604, { plugin: JSON.stringify(plugin), key }))
   for (const [key, value] of Object.entries(result)) {
     if (value === undefined) continue
     if (key === "define" && isRecord(value)) {
@@ -542,12 +544,11 @@ async function setupPlugins(option: VitePluginOption, hamur: HamurContext, name:
   }
   for (const plugin of plugins) {
     for (const hook of NOT_RUN)
-      if (plugin[hook] !== undefined)
-        log.warn(diagnostic("HAMUR_W6605", diagnostic("HAMUR_W6605", { plugin: JSON.stringify(plugin.name), hook })))
+      if (plugin[hook] !== undefined) log.warn(diagnostic(HAMUR_W6605, { plugin: JSON.stringify(plugin.name), hook }))
     const resolveId = hookOf(plugin.resolveId)
     if (hamur.options.dev && resolveId && narrowest(resolveId.filter?.id).source === ".*") {
       hamur.options.devServer.hmr = false
-      log.warn(diagnostic("HAMUR_W6606", diagnostic("HAMUR_W6606", { plugin: JSON.stringify(plugin.name) })))
+      log.warn(diagnostic(HAMUR_W6606, { plugin: JSON.stringify(plugin.name) }))
     }
   }
   const ids = new Ids()

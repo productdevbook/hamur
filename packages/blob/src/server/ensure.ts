@@ -2,6 +2,8 @@ import { DiagnosticError } from "hamur/server/internal"
 import { createError } from "hamur/server"
 import { parseContentType } from "../runtime/mime.ts"
 import type { BlobObject } from "../types.ts"
+import { HAMUR_E5207 } from "../diagnostics/HAMUR_E5207.ts"
+import { HAMUR_E5223 } from "../diagnostics/HAMUR_E5223.ts"
 
 export type BlobSize = number | `${number}${"B" | "KB" | "MB" | "GB"}`
 
@@ -12,10 +14,11 @@ export function parseSize(size: BlobSize): { bytes: number; unit: keyof typeof U
     return { bytes: size, unit: "B", shown: `${size}B` }
   const match = typeof size === "string" ? /^(\d+(?:\.\d+)?)(B|KB|MB|GB)$/.exec(size) : null
   if (!match)
-    throw new DiagnosticError(
-      "HAMUR_E5207",
-      `ensureBlob maxSize must be a number of bytes or a size such as "8MB" (got ${JSON.stringify(size)})`,
-    )
+    throw new DiagnosticError(HAMUR_E5207, {
+      subject: "ensureBlob maxSize",
+      expected: 'a number of bytes or a size such as "8MB"',
+      shown: JSON.stringify(size),
+    })
   const unit = match[2] as keyof typeof UNITS
   return { bytes: Number(match[1]) * UNITS[unit], unit, shown: size as string }
 }
@@ -29,7 +32,7 @@ const shownSize = (bytes: number, unit: keyof typeof UNITS) =>
  */
 export function ensureBlob(blob: Blob | BlobObject, options: { maxSize?: BlobSize; types?: string[] }): void {
   if (options?.maxSize === undefined && options?.types === undefined)
-    throw new DiagnosticError("HAMUR_E5207", "ensureBlob needs maxSize or types")
+    throw new DiagnosticError(HAMUR_E5223, { subject: "ensureBlob", requirement: "maxSize or types" })
   if (options.maxSize !== undefined) {
     const max = parseSize(options.maxSize)
     if (blob.size > max.bytes)

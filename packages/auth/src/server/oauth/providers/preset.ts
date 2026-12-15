@@ -19,6 +19,8 @@ import {
   type OAuthTokens,
 } from "../handler.ts"
 import { OAUTH_PROVIDERS, providerKeys } from "./catalog.ts"
+import { HAMUR_E5111 } from "../../../diagnostics/HAMUR_E5111.ts"
+import { HAMUR_E5132 } from "../../../diagnostics/HAMUR_E5132.ts"
 
 /** The options every `oauth<Name>` takes; a provider adds its config keys. */
 export interface OAuthPresetBaseOptions<User = Record<string, unknown>> {
@@ -75,6 +77,8 @@ const CALL_KEYS = new Set(["onSuccess", "onError", "scope", "authorizationParams
 
 /** The name of the export, `oauthGitHub` for `github`. */
 export const exportName = (name: string): string => `oauth${OAUTH_PROVIDERS[name]!.label}`
+const PREFIX = "@hamur/auth: "
+const named = (name: string): string => PREFIX + exportName(name)
 
 /** The provider's config: `auth.oauth.<name>` under the options of the call; `""` is unset, and a key the preset does not take throws as the build does for `auth.oauth`. */
 export function presetConfig(name: string, options: Values): Values {
@@ -83,10 +87,11 @@ export function presetConfig(name: string, options: Values): Values {
   for (const [key, value] of Object.entries(options)) {
     if (CALL_KEYS.has(key)) continue
     if (!keys.includes(key))
-      throw new DiagnosticError(
-        "HAMUR_E5110",
-        `@hamur/auth: ${exportName(name)} has no ${JSON.stringify(key)} (it takes: ${keys.join(", ")})`,
-      )
+      throw new DiagnosticError(HAMUR_E5132, {
+        subject: named(name),
+        name: JSON.stringify(key),
+        allowed: keys.join(", "),
+      })
     if (value !== undefined && value !== "") config[key] = value
   }
   return config
@@ -144,7 +149,10 @@ export function originOf(value: string): string {
 export function requireKey(name: string, config: object, key: string): string {
   const value = (config as Values)[key]
   if (typeof value !== "string" || value === "")
-    throw new DiagnosticError("HAMUR_E5111", `@hamur/auth: ${exportName(name)} needs auth.oauth.${name}.${key}`)
+    throw new DiagnosticError(HAMUR_E5111, {
+      subject: named(name),
+      requirement: `auth.oauth.${name}.${key}`,
+    })
   return value
 }
 
@@ -152,9 +160,9 @@ function reader(name: string, config: Values): ReadKey {
   return (_event, key) => {
     const given = config[key]
     const where = `auth.oauth.${name}.${key}`
-    if (isEnvRef(given)) return readSecret(given, `@hamur/auth: ${exportName(name)} ${where}`)
+    if (isEnvRef(given)) return readSecret(given, `${named(name)} ${where}`)
     if (typeof given === "string" && given !== "") return given
-    throw new DiagnosticError("HAMUR_E5111", `@hamur/auth: ${exportName(name)} needs ${where}`)
+    throw new DiagnosticError(HAMUR_E5111, { subject: named(name), requirement: where })
   }
 }
 

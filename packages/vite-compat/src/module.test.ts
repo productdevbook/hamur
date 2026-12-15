@@ -328,15 +328,33 @@ test("config() returning define applies it, the app's keys win, resolve.alias an
   expect(logged.filter((line) => line.includes('vite plugin "cfg"'))).toEqual([
     expect.stringContaining(
       "[hamur] " +
-        diagnostic("HAMUR_W6604", 'vite plugin "cfg": config() returned resolve.alias, which Hamur does not read'),
+        diagnostic(
+          {
+            code: "HAMUR_W6604",
+            message: 'vite plugin "cfg": config() returned resolve.alias, which Hamur does not read',
+          },
+          {},
+        ),
     ),
     expect.stringContaining(
       "[hamur] " +
-        diagnostic("HAMUR_W6604", 'vite plugin "cfg": config() returned resolve.dedupe, which Hamur does not read'),
+        diagnostic(
+          {
+            code: "HAMUR_W6604",
+            message: 'vite plugin "cfg": config() returned resolve.dedupe, which Hamur does not read',
+          },
+          {},
+        ),
     ),
     expect.stringContaining(
       "[hamur] " +
-        diagnostic("HAMUR_W6604", 'vite plugin "cfg": config() returned optimizeDeps, which Hamur does not read'),
+        diagnostic(
+          {
+            code: "HAMUR_W6604",
+            message: 'vite plugin "cfg": config() returned optimizeDeps, which Hamur does not read',
+          },
+          {},
+        ),
     ),
   ])
   expect(resolved).toMatchObject({
@@ -365,15 +383,33 @@ test("an unsupported hook logs once per plugin and hook, and a resolveId without
   expect(build.filter((line) => line.includes("vite plugin"))).toEqual([
     expect.stringContaining(
       "[hamur] " +
-        diagnostic("HAMUR_W6605", 'vite plugin "unocss:global": configureServer is not run by @hamur/vite-compat'),
+        diagnostic(
+          {
+            code: "HAMUR_W6605",
+            message: 'vite plugin "unocss:global": configureServer is not run by @hamur/vite-compat',
+          },
+          {},
+        ),
     ),
     expect.stringContaining(
       "[hamur] " +
-        diagnostic("HAMUR_W6605", 'vite plugin "unocss:global": transformIndexHtml is not run by @hamur/vite-compat'),
+        diagnostic(
+          {
+            code: "HAMUR_W6605",
+            message: 'vite plugin "unocss:global": transformIndexHtml is not run by @hamur/vite-compat',
+          },
+          {},
+        ),
     ),
     expect.stringContaining(
       "[hamur] " +
-        diagnostic("HAMUR_W6605", 'vite plugin "unocss:global": generateBundle is not run by @hamur/vite-compat'),
+        diagnostic(
+          {
+            code: "HAMUR_W6605",
+            message: 'vite plugin "unocss:global": generateBundle is not run by @hamur/vite-compat',
+          },
+          {},
+        ),
     ),
   ])
   const dev = await warnings(() =>
@@ -391,8 +427,11 @@ test("an unsupported hook logs once per plugin and hook, and a resolveId without
     expect.stringContaining(
       "[hamur] " +
         diagnostic(
-          "HAMUR_W6606",
-          `vite plugin "${name}" resolves every import, so each edit reloads the page. A resolveId hook filter avoids it`,
+          {
+            code: "HAMUR_W6606",
+            message: `vite plugin "${name}" resolves every import, so each edit reloads the page. A resolveId hook filter avoids it`,
+          },
+          {},
         ),
     )
   expect(dev.filter((entry) => entry.includes("HAMUR_W6606"))).toEqual([
@@ -495,12 +534,24 @@ test("this.resolve resolves from the importer's directory and through package.js
     { id: join(hamur.options.rootDir, "app/pages/util.ts"), external: false },
     { id: join(hamur.options.rootDir, "app/util.ts"), external: false },
     null,
-    diagnostic("HAMUR_E6601", 'vite plugin "ctx": this.parse is not available in @hamur/vite-compat'),
-    diagnostic("HAMUR_E6601", 'vite plugin "ctx": this.getModuleInfo is not available in @hamur/vite-compat'),
-    diagnostic("HAMUR_E6601", 'vite plugin "ctx": this.load is not available in @hamur/vite-compat'),
     diagnostic(
-      "HAMUR_E6601",
-      'vite plugin "ctx": this.emitFile({ type: "chunk" }) is not available in @hamur/vite-compat',
+      { code: "HAMUR_E6601", message: 'vite plugin "ctx": this.parse is not available in @hamur/vite-compat' },
+      {},
+    ),
+    diagnostic(
+      { code: "HAMUR_E6601", message: 'vite plugin "ctx": this.getModuleInfo is not available in @hamur/vite-compat' },
+      {},
+    ),
+    diagnostic(
+      { code: "HAMUR_E6601", message: 'vite plugin "ctx": this.load is not available in @hamur/vite-compat' },
+      {},
+    ),
+    diagnostic(
+      {
+        code: "HAMUR_E6601",
+        message: 'vite plugin "ctx": this.emitFile({{ type: "chunk" }}) is not available in @hamur/vite-compat',
+      },
+      {},
     ),
   ])
 })

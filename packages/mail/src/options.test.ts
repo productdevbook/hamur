@@ -11,7 +11,7 @@ const error = (input: unknown): string => {
   }
 }
 
-const load = (text: string) => diagnostic("HAMUR_E6701", text)
+const load = (text: string, code: `HAMUR_E${string}` = "HAMUR_E6701") => diagnostic({ code, message: text }, {})
 const secret = { "~env": "SMTP_PASSWORD" }
 
 test("the options resolve, addresses parsed and the IDNA domain in its ASCII form", () => {
@@ -48,7 +48,10 @@ test("every load error, word for word", () => {
     ),
   )
   expect(error({ from: "a@x.dev", transport: { type: "smtp", host: "h", password: "hunter2" } })).toBe(
-    load('mail.transport.password must be env("NAME"); a secret in the config file ends up in the repository'),
+    load(
+      'mail.transport.password must be env("NAME"); a secret in the config file ends up in the repository',
+      "HAMUR_E6717",
+    ),
   )
   for (const [type, key] of [
     ["resend", "apiKey"],
@@ -57,23 +60,26 @@ test("every load error, word for word", () => {
     ["ses", "secretAccessKey"],
   ]) {
     expect(error({ from: "a@x.dev", transport: { type, [key!]: "plain" } })).toBe(
-      load(`mail.transport.${key} must be env("NAME"); a secret in the config file ends up in the repository`),
+      load(
+        `mail.transport.${key} must be env("NAME"); a secret in the config file ends up in the repository`,
+        "HAMUR_E6717",
+      ),
     )
   }
   expect(error({ from: "a@x.dev", transport: { type: "smtp", host: "h", port: 0 } })).toBe(
     load("mail.transport.port must be an integer from 1 to 65535 (got 0)"),
   )
   expect(error({ from: "a@x.dev", transport: { type: "smtp", host: "smtp.example.com", secure: false } })).toBe(
-    load('mail.transport.secure false is allowed for localhost only (got "smtp.example.com")'),
+    load('mail.transport.secure false is allowed for localhost only (got "smtp.example.com")', "HAMUR_E6720"),
   )
   expect(error({ from: "a@x.dev", driver: "smtp" })).toBe(
-    load('mail has no "driver" (it takes: from, replyTo, transport, queue, dkim)'),
+    load('mail has no "driver" (it takes: from, replyTo, transport, queue, dkim)', "HAMUR_E6718"),
   )
   expect(error({ from: "a@x.dev", transport: { type: "smtp", host: "h", user: "ada" } })).toBe(
-    load("mail.transport.password is required with mail.transport.user"),
+    load("mail.transport.password is required with mail.transport.user", "HAMUR_E6721"),
   )
   expect(error({ from: "a@x.dev", transport: { type: "smtp", host: "h", password: secret } })).toBe(
-    load("mail.transport.user is required with mail.transport.password"),
+    load("mail.transport.user is required with mail.transport.password", "HAMUR_E6721"),
   )
 })
 
@@ -107,13 +113,18 @@ test("mail.dkim resolves, and an error never repeats a key pasted into the confi
   const wrong = (changed: Record<string, unknown>) => error({ from: "a@x.dev", dkim: { ...dkim, ...changed } })
   const pem = "-----BEGIN PRIVATE KEY-----\nMII\n-----END PRIVATE KEY-----"
   expect(wrong({ privateKey: pem })).toBe(
-    load('mail.dkim.privateKey must be env("NAME"); a secret in the config file ends up in the repository'),
+    load(
+      'mail.dkim.privateKey must be env("NAME"); a secret in the config file ends up in the repository',
+      "HAMUR_E6717",
+    ),
   )
-  expect(wrong({ selector: undefined })).toBe(load("mail.dkim.selector is required"))
-  expect(wrong({ domain: pem })).toBe(load('mail.dkim.domain must be a domain such as "acme.dev"'))
-  expect(wrong({ selector: "mail;\r\n x" })).toBe(load('mail.dkim.selector must be a DNS name such as "mail"'))
-  expect(wrong({ key: 1 })).toBe(load('mail.dkim has no "key" (it takes: domain, selector, privateKey)'))
+  expect(wrong({ selector: undefined })).toBe(load("mail.dkim.selector is required", "HAMUR_E6722"))
+  expect(wrong({ domain: pem })).toBe(load('mail.dkim.domain must be a domain such as "acme.dev"', "HAMUR_E6717"))
+  expect(wrong({ selector: "mail;\r\n x" })).toBe(
+    load('mail.dkim.selector must be a DNS name such as "mail"', "HAMUR_E6717"),
+  )
+  expect(wrong({ key: 1 })).toBe(load('mail.dkim has no "key" (it takes: domain, selector, privateKey)', "HAMUR_E6718"))
   expect(error({ from: "a@x.dev", dkim: pem })).toBe(
-    load("mail.dkim must be an object with domain, selector and privateKey"),
+    load("mail.dkim must be an object with domain, selector and privateKey", "HAMUR_E6717"),
   )
 })

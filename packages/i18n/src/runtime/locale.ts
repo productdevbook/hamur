@@ -14,12 +14,12 @@ import { negotiateAll } from "./negotiate.ts"
 import { loadMessages, loadRouteMessages, messageStore } from "./messages.ts"
 import { createTranslators, type TextScope } from "./translate.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5843 } from "hamur/diagnostics/i18n/HAMUR_E5843"
-import { HAMUR_E5842 } from "hamur/diagnostics/i18n/HAMUR_E5842"
-import { HAMUR_E5844 } from "hamur/diagnostics/i18n/HAMUR_E5844"
-import { HAMUR_E5845 } from "hamur/diagnostics/i18n/HAMUR_E5845"
-import { HAMUR_E5846 } from "hamur/diagnostics/i18n/HAMUR_E5846"
-import { HAMUR_E5847 } from "hamur/diagnostics/i18n/HAMUR_E5847"
+import { HAMUR_E5843 } from "../diagnostics/HAMUR_E5843.ts"
+import { HAMUR_E5842 } from "../diagnostics/HAMUR_E5842.ts"
+import { HAMUR_E5844 } from "../diagnostics/HAMUR_E5844.ts"
+import { HAMUR_E5845 } from "../diagnostics/HAMUR_E5845.ts"
+import { HAMUR_E5846 } from "../diagnostics/HAMUR_E5846.ts"
+import { HAMUR_E5847 } from "../diagnostics/HAMUR_E5847.ts"
 
 /** What the runtime reads from `#hamur/i18n/options` and `#hamur/i18n/routes`. */
 export interface I18nConfig extends RouteTable {

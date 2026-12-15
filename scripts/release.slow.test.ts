@@ -14,6 +14,7 @@ import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { previewOptions, rebaseImportMeta, release, run } from "./release.ts"
 import { isUiFolder } from "./lib/source.ts"
+import { slashPath } from "../packages/hamur/src/shared/slash-path.ts"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 
 const repo = resolve(import.meta.dir, "..")
@@ -81,7 +82,7 @@ test("every export and bin of the published hamur points at a file that exists",
   expect(pkg.version).toBe(version)
   const targets = [...strings(pkg.exports), ...strings(pkg.bin)]
   expect(targets.length).toBeGreaterThan(10)
-  for (const target of targets) expect(existsSync(join(dir, target.replace(/\/\*(?:\.\w+)?$/, ""))), target).toBe(true)
+  for (const target of targets) expect(existsSync(join(dir, target)), target).toBe(true)
   expect(pkg.bin).toEqual({ hamur: "./bin/hamur.ts" })
 })
 
@@ -89,10 +90,9 @@ test("Bun and an app's build resolve a published script to its source, Node to t
   for (const dir of publishDirs) {
     const name = basename(dir)
     for (const [key, value] of Object.entries((manifest(name).exports ?? {}) as Record<string, unknown>)) {
-      if (typeof value === "string" || key.endsWith("/*")) continue
+      if (typeof value === "string") continue
       const { types, node, ...source } = value as Record<string, string>
-      if (key.startsWith("./diagnostics/")) expect(types, `${name} ${key}`).toBe(source.default)
-      else expect(types, `${name} ${key}`).toStartWith("./dist/types/")
+      expect(types, `${name} ${key}`).toStartWith("./dist/types/")
       expect(node, `${name} ${key}`).toStartWith("./dist/")
       expect(Object.keys(source), `${name} ${key}`).toEqual(["bun", "hamur-source", "default"])
       expect(new Set(Object.values(source)).size, `${name} ${key}`).toBe(1)
@@ -102,30 +102,16 @@ test("Bun and an app's build resolve a published script to its source, Node to t
   }
 })
 
-test("the text modules of a code are exported as patterns that read source, with one Node bundle for each block", async () => {
-  const dir = publishDirs.find((path) => basename(path) === "hamur")!
-  const patterns = Object.entries(manifest("hamur").exports as Record<string, Record<string, string>>).filter(
-    ([key]) => key.startsWith("./diagnostics/") && key.endsWith("/*"),
-  )
-  expect(patterns.length).toBeGreaterThan(20)
-  for (const [key, value] of patterns) {
-    const block = key.slice("./diagnostics/".length, -"/*".length)
-    const folder = join(dir, "src/shared/diagnostics", block)
-    const codes = readdirSync(folder)
-      .map((file) => basename(file, ".ts"))
-      .sort()
-    expect(codes.length, key).toBeGreaterThan(0)
-    expect(value, key).toEqual({
-      types: `./src/shared/diagnostics/${block}/*.ts`,
-      bun: `./src/shared/diagnostics/${block}/*.ts`,
-      "hamur-source": `./src/shared/diagnostics/${block}/*.ts`,
-      node: `./dist/diagnostics/${block}.js`,
-      default: `./src/shared/diagnostics/${block}/*.ts`,
-    })
-    expect(Object.keys(await import(join(dir, value.node!))).sort(), key).toEqual(codes)
+test("hamur exports no diagnostics path, and a package its own table alone", () => {
+  for (const dir of publishDirs) {
+    const name = basename(dir)
+    const keys = Object.keys((manifest(name).exports ?? {}) as Record<string, unknown>)
+    const table = existsSync(join(dir, "src/diagnostics.ts")) ? ["./diagnostics"] : []
+    expect(
+      keys.filter((key) => key.startsWith("./diagnostics")),
+      name,
+    ).toEqual(table)
   }
-  expect(readdirSync(join(dir, "dist/diagnostics")).length).toBe(patterns.length)
-  expect(existsSync(join(dir, "dist/src/shared/diagnostics/server/HAMUR_E2004.js"))).toBe(false)
 })
 
 test("a text module that a published declaration names has its declaration", () => {
@@ -147,7 +133,7 @@ test("every relative import of a published source file names a file the package 
   for (const dir of publishDirs) {
     const src = join(dir, "src")
     if (!existsSync(src)) continue
-    for (const name of readdirSync(src, { recursive: true }) as string[]) {
+    for (const name of (readdirSync(src, { recursive: true }) as string[]).map(slashPath)) {
       if (!/\.tsx?$/.test(name) || name.endsWith(".d.ts") || name.startsWith("adapters/test/")) continue
       const transpiler = new Bun.Transpiler({ loader: name.endsWith("x") ? "tsx" : "ts" })
       for (const { path } of transpiler.scanImports(readFileSync(join(src, name), "utf8"))) {
@@ -577,12 +563,11 @@ test("create-hamur ships its bin script, empty dependencies and its own version"
 test("the published hamur carries the docs Markdown and the skill, and lists both in files", async () => {
   const dir = publishDirs.find((path) => basename(path) === "hamur")!
   expect(manifest("hamur").files).toEqual(expect.arrayContaining(["docs", "skills"]))
-  expect(readdirSync(join(dir, "docs"), { recursive: true }).map(String).sort()).toEqual([
-    "agents",
-    "agents/hamur.md",
-    "getting-started.md",
-    "index.md",
-  ])
+  expect(
+    readdirSync(join(dir, "docs"), { recursive: true })
+      .map((name) => slashPath(String(name)))
+      .sort(),
+  ).toEqual(["agents", "agents/hamur.md", "getting-started.md", "index.md"])
   const skill = readFileSync(join(dir, "skills/hamur/SKILL.md"), "utf8")
   expect(skill).toMatch(/^---\nname: hamur\ndescription: [^\n]+\n---\n/)
   for (const pointer of [

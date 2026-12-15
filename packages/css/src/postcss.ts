@@ -1,12 +1,16 @@
 import { existsSync, realpathSync } from "node:fs"
 import { isAbsolute, join, resolve, sep } from "node:path"
 import { pathToFileURL } from "node:url"
-import { frame, importFromRoot, lines, missingCompiler, shownPath } from "./shared.ts"
+import { frame, importFromRoot, lines, missingCompiler, missingCompilerError, shownPath } from "./shared.ts"
 import { DiagnosticError, diagnostic } from "hamur/kit"
+import { HAMUR_E5408 } from "./diagnostics/HAMUR_E5408.ts"
+import { HAMUR_E5410 } from "./diagnostics/HAMUR_E5410.ts"
+import { HAMUR_W5411 } from "./diagnostics/HAMUR_W5411.ts"
+import { HAMUR_W5412 } from "./diagnostics/HAMUR_W5412.ts"
 
 export const MISSING_POSTCSS = missingCompiler("postcss")
-export const NO_PLUGINS = diagnostic("HAMUR_W5411", {})
-export const notNeeded = (name: string): string => diagnostic("HAMUR_W5412", { name })
+export const NO_PLUGINS = HAMUR_W5411.message
+export const notNeeded = (name: string): string => HAMUR_W5412.message.replace("{name}", name)
 
 const CONFIG_FILES = ["postcss.config.js", "postcss.config.mjs", "postcss.config.ts"]
 const COVERED = new Set(["autoprefixer", "postcss-nesting", "postcss-preset-env", "postcss-import"])
@@ -77,16 +81,12 @@ export function createPostcss({
   const on = options !== false && (options !== undefined || config !== undefined)
   const seen = withRealPaths(srcDirs)
   if (on && config && !given && !existsSync(config))
-    throw new DiagnosticError("HAMUR_E5408", diagnostic("HAMUR_E5408", {}), { at: shownPath(rootDir, config) })
+    throw new DiagnosticError(HAMUR_E5408, {}, { at: shownPath(rootDir, config) })
   if (on && (config || given?.length)) {
     try {
       Bun.resolveSync("postcss", rootDir)
     } catch {
-      throw new DiagnosticError(
-        "HAMUR_E5409",
-        MISSING_POSTCSS,
-        config && !given ? { at: shownPath(rootDir, config) } : undefined,
-      )
+      throw missingCompilerError('"postcss"', config && !given ? { at: shownPath(rootDir, config) } : undefined)
     }
   }
 
@@ -107,9 +107,13 @@ export function createPostcss({
       if (settings === false) continue
       const loaded = (await load(name)) as { default?: unknown } | undefined
       if (!loaded)
-        throw new DiagnosticError("HAMUR_E5410", diagnostic("HAMUR_E5410", { name }), {
-          at: shownPath(rootDir, config),
-        })
+        throw new DiagnosticError(
+          HAMUR_E5410,
+          { name },
+          {
+            at: shownPath(rootDir, config),
+          },
+        )
       const factory = (loaded.default ?? loaded) as (settings: unknown) => unknown
       list.push(typeof factory === "function" ? factory(settings === true ? undefined : settings) : factory)
     }
@@ -119,13 +123,13 @@ export function createPostcss({
     (ready ??= (async () => {
       const plugins = await pluginsOf()
       if (!plugins.length) {
-        warn(diagnostic("HAMUR_W5411", NO_PLUGINS))
+        warn(diagnostic(HAMUR_W5411, {}))
         return undefined
       }
       for (const name of new Set(plugins.map(pluginName)))
-        if (name && COVERED.has(name)) warn(diagnostic("HAMUR_W5412", notNeeded(name)))
+        if (name && COVERED.has(name)) warn(diagnostic(HAMUR_W5412, { name }))
       const loaded = (await load("postcss")) as { default?: PostcssApi } | undefined
-      if (!loaded?.default) throw new DiagnosticError("HAMUR_E5409", MISSING_POSTCSS)
+      if (!loaded?.default) throw missingCompilerError('"postcss"')
       return { run: loaded.default, plugins }
     })())
 

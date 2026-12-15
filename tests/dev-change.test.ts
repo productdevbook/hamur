@@ -2,7 +2,7 @@ import { afterAll, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { appendFile, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { freePort, linkPackages } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { cliEnv } from "./utils/cli-env.ts"
@@ -77,7 +77,7 @@ export default { framework: "html", modules: [content] };\n`,
     `import data from "../../.hamur/content.json";\nexport default (): string => "<main>text:" + data.text + "</main>";\n`,
   )
   await linkPackages(root)
-  const hookLog = join(root, "..", `${root.split("/").pop()}.hook.log`)
+  const hookLog = join(root, "..", `${basename(root)}.hook.log`)
   await writeFile(hookLog, "")
   const calls = () =>
     readFileSync(hookLog, "utf8")

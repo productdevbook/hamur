@@ -7,6 +7,7 @@ import { restoreFixtureAfterEach } from "../../utils/restore.ts"
 import { INCREMENTAL, typedPathsTest, useFetchInputTest } from "../../utils/typegen.ts"
 import { metaNamesTest } from "../../utils/typegen-meta.ts"
 import { routeErrorTest, routeNameTest } from "../../utils/typegen-route.ts"
+import { posix } from "../../utils/paths.ts"
 
 const REPO = join(import.meta.dir, "../../..")
 let root: string
@@ -28,7 +29,7 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "hamur-typegen-"))
   await cp(import.meta.dir, root, {
     recursive: true,
-    filter: (source) => !/(^|\/)(node_modules|generated)$|\.test\.ts$/.test(source),
+    filter: (source) => !/(^|[\\/])(node_modules|generated)$|\.test\.ts$/.test(source),
   })
   await linkPackages(root)
   await Bun.write(
@@ -72,7 +73,7 @@ test("hamur typegen writes the tsconfig and the type files as committed", async 
   ])
   const pages = (await readdir(join(root, "generated/types/pages"), { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name).slice(join(root, "generated").length + 1))
+    .map((entry) => posix(join(entry.parentPath, entry.name).slice(join(root, "generated").length + 1)))
     .sort()
   expect(pages).toEqual([
     "types/pages/app/pages/+types/index.d.ts",

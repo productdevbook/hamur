@@ -37,7 +37,7 @@ async function subsetter() {
     subsetter: createSubsetter(
       dir,
       async (url) => FILES[url],
-      (message) => void reports.push(message),
+      (problem) => void reports.push(problem.error.text),
     ),
   }
 }
@@ -61,7 +61,10 @@ test("a TrueType face gets one WOFF2 subset in place of its files; local() sourc
   expect(face!.weight).toBe("400")
   expect(face!.src).toEqual([
     { name: "Poppins" },
-    { url: expect.stringMatching(new RegExp(`^${dir}/Poppins-[0-9a-f]{8}\\.woff2$`)), format: "woff2" },
+    {
+      url: expect.stringMatching(new RegExp(`^${RegExp.escape(join(dir, "Poppins-"))}[0-9a-f]{8}\\.woff2$`)),
+      format: "woff2",
+    },
   ])
   const written = new Uint8Array(await readFile((face!.src[1] as { url: string }).url))
   expect(String.fromCharCode(...written.subarray(0, 4))).toBe("wOF2")
@@ -80,12 +83,12 @@ test("a CFF font is kept whole and logs its line once", async () => {
   const { reports, subsetter: cut } = await subsetter()
   const faces = [{ src: [{ url: "/fonts/Foo.otf" }] }, { src: [{ url: "/fonts/Foo-Bold.otf" }], weight: "700" }]
   expect(await cut.subset("Foo", faces, "Hello")).toEqual(faces)
-  expect(reports).toEqual(["[fonts] Foo is CFF; glyphs applies to TrueType outlines only"])
+  expect(reports).toEqual(["Font Foo is CFF; glyphs applies to TrueType outlines only"])
 })
 
 test("a variable font with gvar is kept whole and logs its line", async () => {
   const { reports, subsetter: cut } = await subsetter()
   const faces = [{ src: [{ url: "/fonts/Bar.ttf" }], weight: "100 900" }]
   expect(await cut.subset("Bar", faces, "Hello")).toEqual(faces)
-  expect(reports).toEqual(["[fonts] Bar is a variable font with gvar; glyphs does not subset it"])
+  expect(reports).toEqual(["Font Bar is a variable font with gvar; glyphs does not subset it"])
 })

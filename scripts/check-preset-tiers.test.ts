@@ -27,7 +27,7 @@ ${guard ? '          if [ "$REPO" = productdevbook/hamur ] && [ "$REF" = refs/he
       - uses: actions/checkout
 `
 
-const GOOD = "::error::X_TOKEN is empty; the x deploy of a push to main cannot be skipped"
+const GOOD = "::error::X_TOKEN is empty; the x deploy of main cannot be skipped"
 
 function tree(smokeText = smoke(GOOD)): string {
   const root = mkdtempSync(join(tmpdir(), "hamur-tiers-"))
@@ -95,7 +95,7 @@ test("a job that names no workflow job or test file fails", () => {
   ])
 })
 
-test("a smoke workflow whose secret check skips on a push to main fails", () => {
+test("a smoke workflow whose secret check skips on main fails", () => {
   const errors = checkPresetTiers(tree(smoke(GOOD, false)), input)
   expect(errors.length).toBe(6)
   expect(errors[0]).toContain("must print")

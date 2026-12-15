@@ -2,7 +2,8 @@ import type { BunPlugin } from "bun"
 import { realpathSync } from "node:fs"
 import { join, posix, relative, win32 } from "node:path"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
-import { DiagnosticError, diagnostic, slashPath } from "hamur/kit"
+import { DiagnosticError, slashPath } from "hamur/kit"
+import { HAMUR_E4201 } from "./diagnostics/HAMUR_E4201.ts"
 import { compile, compileModule, parse, preprocess } from "svelte/compiler"
 
 const STYLE_NS = "hamur-svelte-style"
@@ -226,11 +227,7 @@ export async function preprocessStyles(
         cursor = at + content.length
         const lang = String(attributes.lang ?? "")
         if (!(lang in PREPROCESSED)) return undefined
-        if (!preprocessStyle)
-          throw new DiagnosticError(
-            "HAMUR_E4201",
-            diagnostic("HAMUR_E4201", { lang, preprocessed: PREPROCESSED[lang]! }),
-          )
+        if (!preprocessStyle) throw new DiagnosticError(HAMUR_E4201, { lang, preprocessed: PREPROCESSED[lang]! })
         const line = lines(source.slice(0, at)) + 1
         const css = await preprocessStyle({ lang, code: content, file: path })
         blocks.push({ line, before: lines(content), after: lines(css.code) })

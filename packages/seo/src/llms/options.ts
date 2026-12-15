@@ -1,5 +1,9 @@
 import type { LlmsConfig } from "../types.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6404 } from "../diagnostics/HAMUR_E6404.ts"
+import { HAMUR_E6422 } from "../diagnostics/HAMUR_E6422.ts"
+import { HAMUR_E6423 } from "../diagnostics/HAMUR_E6423.ts"
+import { HAMUR_E6424 } from "../diagnostics/HAMUR_E6424.ts"
 
 export interface ResolvedLlms {
   title?: string
@@ -11,29 +15,42 @@ const KEYS = ["title", "description", "exclude"]
 
 const show = (value: unknown): string => JSON.stringify(value) ?? String(value)
 
-function fail(message: string): never {
-  throw new DiagnosticError("HAMUR_E6404", message)
-}
-
 /** `seo.llms`, off by default; `undefined` when it is off. */
 export function resolveLlms(input: unknown): ResolvedLlms | undefined {
   if (input === undefined || input === false) return undefined
   if (input === true) return { exclude: [] }
   if (typeof input !== "object" || input === null || Array.isArray(input))
-    fail(`seo.llms must be a boolean or an object (got ${show(input)})`)
-  for (const key of Object.keys(input)) if (!KEYS.includes(key)) fail(`seo.llms.${key} is not an option`)
+    throw new DiagnosticError(HAMUR_E6404, {
+      subject: "seo.llms",
+      expected: "a boolean or an object",
+      shown: show(input),
+    })
+  for (const key of Object.keys(input))
+    if (!KEYS.includes(key)) throw new DiagnosticError(HAMUR_E6422, { subject: `seo.llms.${key}` })
   const { title, description, exclude = [] } = input as LlmsConfig
   for (const [key, value] of [
     ["title", title],
     ["description", description],
   ] as const) {
     if (value !== undefined && (typeof value !== "string" || value === ""))
-      fail(`seo.llms.${key} must be a non-empty string (got ${show(value)})`)
+      throw new DiagnosticError(HAMUR_E6404, {
+        subject: `seo.llms.${key}`,
+        expected: "a non-empty string",
+        shown: show(value),
+      })
   }
-  if (!Array.isArray(exclude)) fail(`seo.llms.exclude must be an array of route rule patterns (got ${show(exclude)})`)
+  if (!Array.isArray(exclude))
+    throw new DiagnosticError(HAMUR_E6404, {
+      subject: "seo.llms.exclude",
+      expected: "an array of route rule patterns",
+      shown: show(exclude),
+    })
   exclude.forEach((pattern, index) => {
     if (typeof pattern !== "string" || !pattern.startsWith("/"))
-      fail(`seo.llms.exclude[${index}] must be a route rule pattern starting with "/"`)
+      throw new DiagnosticError(HAMUR_E6423, {
+        subject: `seo.llms.exclude[${index}]`,
+        expected: 'a route rule pattern starting with "/"',
+      })
   })
   return {
     ...(title === undefined ? {} : { title }),
@@ -44,6 +61,5 @@ export function resolveLlms(input: unknown): ResolvedLlms | undefined {
 
 /** `/llms.txt` and `/llms-full.txt` have one owner. */
 export function checkOwner(contentLlms: unknown): void {
-  if (contentLlms !== undefined && contentLlms !== false)
-    fail("seo.llms and content.llms both serve /llms.txt; set one")
+  if (contentLlms !== undefined && contentLlms !== false) throw new DiagnosticError(HAMUR_E6424, {})
 }

@@ -1,6 +1,6 @@
 {
   "name": "@hamur/adapter-preact",
-  "version": "0.0.7",
+  "version": "0.1.0",
   "type": "module",
   "engines": {
     "bun": ">=1.4.4"
@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./adapter": "./src/adapter.ts",
+    "./diagnostics": "./src/diagnostics.ts",
     "./error-page": "./src/error-page.ts",
     "./runtime/server": "./src/runtime/server.ts",
     "./runtime/client": "./src/runtime/client.ts",

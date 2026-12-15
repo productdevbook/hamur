@@ -28,6 +28,7 @@ import {
   settledOf,
   requireApp,
 } from "hamur/adapter"
+import { HAMUR_E4001 } from "./diagnostics/HAMUR_E4001.ts"
 import {
   Fragment,
   Suspense,
@@ -213,7 +214,6 @@ import {
   signalOf,
   valueOf,
 } from "hamur/adapter"
-import { HAMUR_E4001 } from "hamur/diagnostics/adapter-react/HAMUR_E4001"
 import { mountHead, nextRank } from "./head.ts"
 export { ClientFallback, ErrorBoundary } from "./error-boundary.ts"
 export type { ClientFallbackProps, ErrorBoundaryProps } from "./error-boundary.ts"

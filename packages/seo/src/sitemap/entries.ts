@@ -1,7 +1,7 @@
 import type { SitemapEntry } from "../types.ts"
 import { resolveUrl, type SitemapUrl } from "./xml.ts"
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E6418 } from "hamur/diagnostics/seo/HAMUR_E6418"
+import { HAMUR_E6418 } from "../diagnostics/HAMUR_E6418.ts"
 
 export interface SourceContext {
   origin: string

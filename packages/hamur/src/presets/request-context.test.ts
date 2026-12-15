@@ -2,6 +2,7 @@ import { diagnostic } from "../shared/diagnostic-link.ts"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { createApp, freePort, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
 import { findWorkerd, serveWorkerd } from "../../../../tests/utils/workerd.ts"
@@ -157,9 +158,11 @@ describe("useEvent() through the request context on every preset", () => {
   ] as const) {
     test(`${preset} on ${runtime}: ${COUNT} concurrent requests read their own event from a helper and a loader; outside, cached and off probes`, async () => {
       const root = await built(preset)
-      expect(await drive(root, runtime, { ENTRY: join(root, entry), MODE: mode })).toEqual(OK)
+      expect(await drive(root, runtime, { ENTRY: pathToFileURL(join(root, entry)).href, MODE: mode })).toEqual(OK)
       const off = await built(preset, OFF_CONFIG)
-      expect(await drive(off, runtime, { ENTRY: join(off, entry), MODE: mode, PROBE: "off" })).toEqual(OFF_ANSWER)
+      expect(
+        await drive(off, runtime, { ENTRY: pathToFileURL(join(off, entry)).href, MODE: mode, PROBE: "off" }),
+      ).toEqual(OFF_ANSWER)
     }, 120_000)
   }
 
@@ -186,7 +189,12 @@ describe("useEvent() through the request context on every preset", () => {
         i++
       )
         await Bun.sleep(25)
-      expect(await drive(root, "node", { ENTRY: join(root, ".output/server/index.mjs"), ORIGIN: origin })).toEqual(OK)
+      expect(
+        await drive(root, "node", {
+          ENTRY: pathToFileURL(join(root, ".output/server/index.mjs")).href,
+          ORIGIN: origin,
+        }),
+      ).toEqual(OK)
     } finally {
       server.kill()
       await server.exited
@@ -223,7 +231,10 @@ describe("useEvent() through the request context on every preset", () => {
     try {
       for (let i = 0; i < 400 && !output.includes("Local:"); i++) await Bun.sleep(50)
       expect(
-        await drive(root, "bun", { ENTRY: join(root, ".output/server/index.mjs"), ORIGIN: `http://localhost:${port}` }),
+        await drive(root, "bun", {
+          ENTRY: pathToFileURL(join(root, ".output/server/index.mjs")).href,
+          ORIGIN: `http://localhost:${port}`,
+        }),
       ).toEqual(OK)
     } finally {
       dev.kill("SIGTERM")
@@ -245,7 +256,10 @@ describe.skipIf(!findWorkerd())("cloudflare in workerd", () => {
     const served = await serveWorkerd(root)
     try {
       expect(
-        await drive(root, "bun", { ENTRY: join(root, ".output/server/index.mjs"), ORIGIN: served.origin }),
+        await drive(root, "bun", {
+          ENTRY: pathToFileURL(join(root, ".output/server/index.mjs")).href,
+          ORIGIN: served.origin,
+        }),
       ).toEqual(ON_WORKERS)
     } finally {
       await served.stop()

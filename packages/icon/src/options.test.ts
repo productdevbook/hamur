@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test"
+import { resolve } from "node:path"
 import { env } from "hamur"
 import { iconDefaults, iconDefaultsUnder, resolveOptions, type OptionsContext } from "./options.ts"
 
 const ctx = (overrides: Partial<OptionsContext> = {}): OptionsContext => ({
   rootDir: "/app",
   preset: "bun",
-  exists: (path) => path === "/app/app/assets/icons",
+  exists: (path) => path === resolve("/app/app/assets/icons"),
   listed: ["mdi"],
   locate: (prefix, full) =>
     prefix === "mdi"
@@ -204,15 +205,15 @@ describe("customCollections dir", () => {
     expect(
       resolveOptions(
         { customCollections: entry },
-        layered((path) => path === "/app/assets/icons" || path === "/base/assets/icons"),
+        layered((path) => path === resolve("/app/assets/icons") || path === resolve("/base/assets/icons")),
       ).customCollections[0]!.dir,
-    ).toBe("/app/assets/icons")
+    ).toBe(resolve("/app/assets/icons"))
     expect(
       resolveOptions(
         { customCollections: entry },
-        layered((path) => path === "/theme/assets/icons"),
+        layered((path) => path === resolve("/theme/assets/icons")),
       ).customCollections[0]!.dir,
-    ).toBe("/theme/assets/icons")
+    ).toBe(resolve("/theme/assets/icons"))
   })
 
   test("an absolute dir is kept, recursive defaults to false", () => {

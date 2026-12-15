@@ -149,7 +149,7 @@ export function createContentUpdater({
   let running: Promise<void> | undefined
   const keyOf = (collection: string, file: string) => `${collection}\0${file}`
 
-  /** The file a message names (it starts with `<file>:`) among the saved ones and those already failing; else the last saved. */
+  /** The file a message names (a line of it starts with `<file>:`) among the saved ones and those already failing; else the last saved. */
   function failingFile(name: string, message: string, files: string[]): string {
     const known = [
       ...files.map((file) => shownOf(rootDir, file)),
@@ -157,7 +157,7 @@ export function createContentUpdater({
     ]
     const last = files.at(-1)
     return (
-      known.find((file) => message.startsWith(`${file}:`)) ??
+      known.find((file) => message.split("\n").some((line) => line.startsWith(`${file}:`))) ??
       (last === undefined ? "content.config.ts" : shownOf(rootDir, last))
     )
   }

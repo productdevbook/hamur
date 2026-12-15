@@ -1,21 +1,17 @@
 name: vercel
 
 on:
+  schedule:
+    - cron: "37 2 * * *"
+  # The version of a release commit is in this file, and the release workflow needs this deploy green on that commit.
   push:
     branches: [main]
     paths:
-      - "**"
-      - "!apps/**"
-      - "!bench/**"
-      - "!examples/**"
-      - "!scripts/**"
-      - "!*.md"
-      - "!packages/*/README.md"
+      - "packages/hamur/package.json"
   pull_request:
     branches: [main]
     paths:
-      - "packages/hamur/src/presets/vercel*"
-      - "packages/hamur/src/build/**"
+      - "packages/hamur/src/presets/**"
       - "tests/fixtures/vercel-smoke/**"
       - "tests/fixtures/vercel-smoke-bun/**"
       - "tests/fixtures/vercel-smoke-edge/**"
@@ -49,8 +45,8 @@ jobs:
           REPO: ${{ github.repository }}
           REF: ${{ github.ref }}
         run: |
-          if [ "$EVENT" = push ] && [ "$REPO" = productdevbook/hamur ] && [ "$REF" = refs/heads/main ]; then
-            echo "::error::VERCEL_TOKEN is empty; the vercel deploy of a push to main cannot be skipped"
+          if [ "$EVENT" != pull_request ] && [ "$REPO" = productdevbook/hamur ] && [ "$REF" = refs/heads/main ]; then
+            echo "::error::VERCEL_TOKEN is empty; the vercel deploy of main cannot be skipped"
             exit 1
           fi
           echo "::notice::VERCEL_TOKEN is empty; the Vercel smoke test is skipped"

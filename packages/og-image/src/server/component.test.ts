@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { renderOgComponent, withoutHydrationMarkers } from "./component.ts"
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E6117 } from "hamur/diagnostics/og-image/HAMUR_E6117"
+import { HAMUR_E6117 } from "../diagnostics/HAMUR_E6117.ts"
 
 test("the hydration aids of the renderers are removed, the text and its entities are kept", () => {
   expect(

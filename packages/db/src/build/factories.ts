@@ -1,9 +1,10 @@
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
-import { DiagnosticError, addTemplate, diagnostic, type HamurContext } from "hamur/kit"
+import { DiagnosticError, addTemplate, type HamurContext } from "hamur/kit"
 import type { Dialect, ResolvedDbOptions } from "../types.ts"
 import { loadMigrations, shown } from "./migrations.ts"
 import { readSchema } from "./schema.ts"
+import { HAMUR_E5525 } from "../diagnostics/HAMUR_E5525.ts"
 
 const FILE = /^(.+)\.(ts|mts|js|mjs)$/
 const IGNORED_FILE = /\.(test|spec)\.[^/]+$|\.d\.m?ts$/
@@ -105,8 +106,7 @@ export async function scanFactories(
       if (connection !== "default") await place(connection, join(root, connection), false)
     }
   }
-  if (problems.length)
-    throw new DiagnosticError("HAMUR_E5525", diagnostic("HAMUR_E5525", { problems: problems.join("\n") }))
+  if (problems.length) throw new DiagnosticError(HAMUR_E5525, { problems: problems.join("\n") })
   return Object.fromEntries(Object.entries(found).filter(([, files]) => Object.keys(files).length > 0))
 }
 

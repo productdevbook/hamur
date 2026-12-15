@@ -10,6 +10,7 @@ import {
   type HamurContext,
 } from "hamur/kit"
 import type { ImageBuildOptions, ImageEndpointOptions, ImageProviderName } from "../types.ts"
+import { HAMUR_W6005 } from "../diagnostics/HAMUR_W6005.ts"
 
 /** True where the `hamur` provider transforms at run time: `hamur dev` on any preset, and a preset whose `features.imageTransforms` is not `unsupported`. */
 export function transformsAtRunTime(hamur: HamurContext): boolean {
@@ -85,7 +86,7 @@ function addDoor(options: ImageBuildOptions, hamur: HamurContext, name: "imageEn
 /** The door with `/_hamur/image/**`, or the route of `image.endpoint.path`, where transforms run at run time; the 404 route on a build-variants preset with a server, none on `static`. */
 export function setupEndpoint(options: ImageBuildOptions, hamur: HamurContext): void {
   if (blobsUntransformed(options, hamur)) {
-    useLogger("image").warn(diagnostic("HAMUR_W6005", diagnostic("HAMUR_W6005", { preset: hamur.options.preset })))
+    useLogger("image").warn(diagnostic(HAMUR_W6005, { preset: hamur.options.preset }))
   }
   if (!providersUsed(options).has("hamur")) return
   if (!transformsAtRunTime(hamur)) {

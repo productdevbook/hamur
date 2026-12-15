@@ -1,6 +1,6 @@
 {
   "name": "@hamur/og-image",
-  "version": "0.0.9",
+  "version": "0.1.0",
   "type": "module",
   "engines": {
     "bun": ">=1.4.4"
@@ -15,7 +15,8 @@
     "./preact": "./src/adapters/preact.ts",
     "./svelte": "./src/adapters/svelte.ts",
     "./solid": "./src/adapters/solid.ts",
-    "./html": "./src/adapters/html.ts"
+    "./html": "./src/adapters/html.ts",
+    "./diagnostics": "./src/diagnostics.ts"
   },
   "peerDependencies": {
     "hamur": "workspace:*",

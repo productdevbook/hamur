@@ -101,7 +101,10 @@ test("a schema without JSON Schema, or whose conversion throws, gets no file and
   expect(files).toEqual({})
   expect(map).toEqual({})
   expect(warnings).toEqual([
-    diagnostic("HAMUR_W5369", "blog: schema has no JSON Schema; no editor schema written"),
-    diagnostic("HAMUR_W5369", "odd: schema has no JSON Schema (no draft-2020-12); no editor schema written"),
+    diagnostic({ code: "HAMUR_W5369", message: "blog: schema has no JSON Schema; no editor schema written" }, {}),
+    diagnostic(
+      { code: "HAMUR_W5369", message: "odd: schema has no JSON Schema (no draft-2020-12); no editor schema written" },
+      {},
+    ),
   ])
 })

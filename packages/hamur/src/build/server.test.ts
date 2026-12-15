@@ -10,6 +10,7 @@ import { createContext } from "./context.ts"
 import { buildServer } from "./server.ts"
 import { virtualName } from "./vfs.ts"
 import { cliEnv } from "../../../../tests/utils/cli-env.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 // Every test builds a bundle; bun:test's 5 s default is not enough when the whole suite runs at once.
 const LOAD_TIMEOUT = 60_000
@@ -406,9 +407,9 @@ test(
     const end = Date.now() + 10_000
     while (!served.output().includes("page boom") && Date.now() < end) await Bun.sleep(50)
     const logged = served.output()
-    expect(logged).toMatch(/server\/handlers\/route_api_boom\.ts:\d+/)
-    expect(logged).toMatch(/app\/pages\/crash\.ts:\d+/)
-    expect(logged).not.toMatch(/chunks\/[a-z0-9]+\.mjs:\d+/)
+    expect(logged).toMatch(/server[\\/]+handlers[\\/]+route_api_boom\.ts:\d+/)
+    expect(logged).toMatch(/app[\\/]+pages[\\/]+crash\.ts:\d+/)
+    expect(logged).not.toMatch(/chunks[\\/]+[a-z0-9]+\.mjs:\d+/)
     for (const map of await sourcesOf(app.root))
       expect(map.sourcesContent?.some((c) => typeof c === "string")).toBe(false)
   },
@@ -726,7 +727,7 @@ test(
     const output = served.output()
     expect(output).toContain("loader-boom")
     const real = realpathSync(app.root)
-    const named = [...output.matchAll(/([^\s(]*)app\/pages\/boom\.load\.ts:\d+/g)].map((found) => found[1]!)
+    const named = [...posix(output).matchAll(/([^\s(]*)app\/pages\/boom\.load\.ts:\d+/g)].map((found) => found[1]!)
     expect(named.length).toBeGreaterThan(0)
     for (const prefix of named) expect(resolve(app.root, prefix)).toBeOneOf([app.root, real])
   },

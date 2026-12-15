@@ -60,13 +60,17 @@ test("the build refuses a __Host- auth.session.name, any case, whose cookie a br
     return ""
   }
   const message = 'auth.session.name "__Host-sid" needs auth.session.cookie with secure, path "/" and no domain'
-  expect(error("__Host-sid", { domain: ".example.com" })).toBe(diagnostic("HAMUR_E5101", message))
-  expect(error("__Host-sid", { path: "/app" })).toBe(diagnostic("HAMUR_E5101", message))
-  expect(error("__Host-sid", { secure: false })).toBe(diagnostic("HAMUR_E5101", message))
+  const hostCookie = diagnostic({ code: "HAMUR_E5124", message }, {})
+  expect(error("__Host-sid", { domain: ".example.com" })).toBe(hostCookie)
+  expect(error("__Host-sid", { path: "/app" })).toBe(hostCookie)
+  expect(error("__Host-sid", { secure: false })).toBe(hostCookie)
   expect(error("__host-sid", { secure: false })).toBe(
     diagnostic(
-      "HAMUR_E5101",
-      'auth.session.name "__host-sid" needs auth.session.cookie with secure, path "/" and no domain',
+      {
+        code: "HAMUR_E5124",
+        message: 'auth.session.name "__host-sid" needs auth.session.cookie with secure, path "/" and no domain',
+      },
+      {},
     ),
   )
   expect(error("__Host-sid", { path: "/" })).toBe("")
@@ -82,59 +86,110 @@ test("a wrong value is a build error naming the key", () => {
     return ""
   }
   expect(error({ session: { maxAge: "7d" } })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.session.maxAge must be a positive integer of seconds (got "7d")'),
+    diagnostic(
+      { code: "HAMUR_E5101", message: 'auth.session.maxAge must be a positive integer of seconds (got "7d")' },
+      {},
+    ),
   )
   expect(error({ session: { idleTimeout: 0.5 } })).toBe(
-    diagnostic("HAMUR_E5101", "auth.session.idleTimeout must be a positive integer of seconds (got 0.5)"),
+    diagnostic(
+      { code: "HAMUR_E5101", message: "auth.session.idleTimeout must be a positive integer of seconds (got 0.5)" },
+      {},
+    ),
   )
   expect(error({ session: { name: "a b" } })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.session.name must be a cookie name (got "a b")'),
+    diagnostic({ code: "HAMUR_E5101", message: 'auth.session.name must be a cookie name (got "a b")' }, {}),
   )
   expect(error({ session: { storage: "" } })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.session.storage must be a storage mount name or false (got "")'),
+    diagnostic(
+      { code: "HAMUR_E5101", message: 'auth.session.storage must be a storage mount name or false (got "")' },
+      {},
+    ),
   )
   expect(error({ session: { password: "short-secret" } })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.session.password must be a string of at least 32 characters or env("NAME")'),
+    diagnostic(
+      {
+        code: "HAMUR_E5123",
+        message: 'auth.session.password must be a string of at least 32 characters or env("NAME")',
+      },
+      {},
+    ),
   )
   expect(error({ session: { cookie: { maxAge: 1 } } })).toBe(
-    diagnostic("HAMUR_E5101", "auth.session.cookie cannot set maxAge; use auth.session.maxAge"),
+    diagnostic({ code: "HAMUR_E5129", message: "auth.session.cookie cannot set maxAge; use auth.session.maxAge" }, {}),
   )
   expect(error({ session: { ttl: 1 } })).toBe(
     diagnostic(
-      "HAMUR_E5101",
-      'auth.session has no "ttl" (it takes: name, password, maxAge, idleTimeout, storage, cookie)',
+      {
+        code: "HAMUR_E5126",
+        message: 'auth.session has no "ttl" (it takes: name, password, maxAge, idleTimeout, storage, cookie)',
+      },
+      {},
     ),
   )
   expect(error({ sessions: {} })).toBe(
     diagnostic(
-      "HAMUR_E5101",
-      'auth has no "sessions" (it takes: session, loadStrategy, redirect, oauth, webauthn, email, accessTokens)',
+      {
+        code: "HAMUR_E5126",
+        message:
+          'auth has no "sessions" (it takes: session, loadStrategy, redirect, oauth, webauthn, email, accessTokens)',
+      },
+      {},
     ),
   )
   expect(error({ redirect: { login: "https://x" } })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.redirect.login must be an app path such as "/login" (got "https://x")'),
+    diagnostic(
+      { code: "HAMUR_E5101", message: 'auth.redirect.login must be an app path such as "/login" (got "https://x")' },
+      {},
+    ),
   )
   for (const home of ["//evil.example", "/\\evil.example", "login", "/\tx"])
     expect(error({ redirect: { home } })).toBe(
-      diagnostic("HAMUR_E5101", `auth.redirect.home must be an app path such as "/" (got ${JSON.stringify(home)})`),
+      diagnostic(
+        {
+          code: "HAMUR_E5101",
+          message: `auth.redirect.home must be an app path such as "/" (got ${JSON.stringify(home)})`,
+        },
+        {},
+      ),
     )
   expect(error({ redirect: { logout: "/" } })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.redirect has no "logout" (it takes: login, home)'),
+    diagnostic({ code: "HAMUR_E5126", message: 'auth.redirect has no "logout" (it takes: login, home)' }, {}),
   )
   expect(error({ redirect: { login: "/sign-in?from=app" } })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.redirect.login must be a path without a query or a hash (got "/sign-in?from=app")'),
+    diagnostic(
+      {
+        code: "HAMUR_E5101",
+        message: 'auth.redirect.login must be a path without a query or a hash (got "/sign-in?from=app")',
+      },
+      {},
+    ),
   )
   expect(error({ redirect: { home: "/#top" } })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.redirect.home must be a path without a query or a hash (got "/#top")'),
+    diagnostic(
+      { code: "HAMUR_E5101", message: 'auth.redirect.home must be a path without a query or a hash (got "/#top")' },
+      {},
+    ),
   )
   expect(error({ redirect: { login: null } })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.redirect.login must be an app path such as "/login" (got null)'),
+    diagnostic(
+      { code: "HAMUR_E5101", message: 'auth.redirect.login must be an app path such as "/login" (got null)' },
+      {},
+    ),
   )
-  expect(error({ redirect: null })).toBe(diagnostic("HAMUR_E5101", "auth.redirect must be an object (got null)"))
+  expect(error({ redirect: null })).toBe(
+    diagnostic({ code: "HAMUR_E5101", message: "auth.redirect must be an object (got null)" }, {}),
+  )
   expect(error({ loadStrategy: "lazy" })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.loadStrategy must be "server-first", "client-only" or "none" (got "lazy")'),
+    diagnostic(
+      {
+        code: "HAMUR_E5101",
+        message: 'auth.loadStrategy must be "server-first", "client-only" or "none" (got "lazy")',
+      },
+      {},
+    ),
   )
-  expect(error("x")).toBe(diagnostic("HAMUR_E5101", 'auth must be an object (got "x")'))
+  expect(error("x")).toBe(diagnostic({ code: "HAMUR_E5101", message: 'auth must be an object (got "x")' }, {}))
 })
 
 test("auth.session.cookie values are checked", () => {
@@ -147,25 +202,37 @@ test("auth.session.cookie values are checked", () => {
     return ""
   }
   expect(error({ sameSite: "Loose" })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.session.cookie.sameSite must be "lax", "strict" or "none" (got "Loose")'),
+    diagnostic(
+      { code: "HAMUR_E5101", message: 'auth.session.cookie.sameSite must be "lax", "strict" or "none" (got "Loose")' },
+      {},
+    ),
   )
   expect(error({ httpOnly: "yes" })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.session.cookie.httpOnly must be true or false (got "yes")'),
+    diagnostic({ code: "HAMUR_E5101", message: 'auth.session.cookie.httpOnly must be true or false (got "yes")' }, {}),
   )
   expect(error({ secure: 1 })).toBe(
-    diagnostic("HAMUR_E5101", "auth.session.cookie.secure must be true or false (got 1)"),
+    diagnostic({ code: "HAMUR_E5101", message: "auth.session.cookie.secure must be true or false (got 1)" }, {}),
   )
   expect(error({ partitioned: null })).toBe(
-    diagnostic("HAMUR_E5101", "auth.session.cookie.partitioned must be true or false (got null)"),
+    diagnostic(
+      { code: "HAMUR_E5101", message: "auth.session.cookie.partitioned must be true or false (got null)" },
+      {},
+    ),
   )
-  expect(error({ path: 1 })).toBe(diagnostic("HAMUR_E5101", "auth.session.cookie.path must be a string (got 1)"))
+  expect(error({ path: 1 })).toBe(
+    diagnostic({ code: "HAMUR_E5101", message: "auth.session.cookie.path must be a string (got 1)" }, {}),
+  )
   expect(error({ domain: ["a"] })).toBe(
-    diagnostic("HAMUR_E5101", "auth.session.cookie.domain must be a string (got an array)"),
+    diagnostic({ code: "HAMUR_E5101", message: "auth.session.cookie.domain must be a string (got an array)" }, {}),
   )
   expect(error({ sameSite: "none", secure: false })).toBe(
     diagnostic(
-      "HAMUR_E5101",
-      'auth.session.cookie.sameSite "none" needs secure: true; a browser drops a SameSite=None cookie without Secure',
+      {
+        code: "HAMUR_E5124",
+        message:
+          'auth.session.cookie.sameSite "none" needs secure: true; a browser drops a SameSite=None cookie without Secure',
+      },
+      {},
     ),
   )
   expect(error({ sameSite: "none" })).toBe("")
@@ -190,25 +257,38 @@ test('auth.oauth takes the known providers, each with its keys; a secret key tak
   }
   expect(resolveOptions({ oauth }).oauth).toEqual(oauth)
   expect(error({ githb: {} })).toStartWith(
-    'HAMUR_E5101 auth.oauth has no "githb" (it takes: github, google, microsoft, apple, discord, gitlab, ',
+    'HAMUR_E5126 auth.oauth has no "githb" (it takes: github, google, microsoft, apple, discord, gitlab, ',
   )
   expect(error({ github: { tenant: "x" } })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.oauth.github has no "tenant" (it takes: clientId, clientSecret, redirectURL)'),
+    diagnostic(
+      {
+        code: "HAMUR_E5126",
+        message: 'auth.oauth.github has no "tenant" (it takes: clientId, clientSecret, redirectURL)',
+      },
+      {},
+    ),
   )
   expect(error({ apple: { clientSecret: "s" } })).toBe(
     diagnostic(
-      "HAMUR_E5101",
-      'auth.oauth.apple has no "clientSecret" (it takes: clientId, privateKey, redirectURL, teamId, keyId)',
+      {
+        code: "HAMUR_E5126",
+        message: 'auth.oauth.apple has no "clientSecret" (it takes: clientId, privateKey, redirectURL, teamId, keyId)',
+      },
+      {},
     ),
   )
   expect(error({ github: { clientSecret: { env: "X" } } })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.oauth.github.clientSecret must be a string or env("NAME")'),
+    diagnostic({ code: "HAMUR_E5123", message: 'auth.oauth.github.clientSecret must be a string or env("NAME")' }, {}),
   )
   expect(error({ microsoft: { tenant: 1 } })).toBe(
-    diagnostic("HAMUR_E5101", "auth.oauth.microsoft.tenant must be a string (got 1)"),
+    diagnostic({ code: "HAMUR_E5101", message: "auth.oauth.microsoft.tenant must be a string (got 1)" }, {}),
   )
-  expect(error({ github: null })).toBe(diagnostic("HAMUR_E5101", "auth.oauth.github must be an object (got null)"))
-  expect(error([])).toBe(diagnostic("HAMUR_E5101", "auth.oauth must be an object (got an array)"))
+  expect(error({ github: null })).toBe(
+    diagnostic({ code: "HAMUR_E5101", message: "auth.oauth.github must be an object (got null)" }, {}),
+  )
+  expect(error([])).toBe(
+    diagnostic({ code: "HAMUR_E5101", message: "auth.oauth must be an object (got an array)" }, {}),
+  )
 })
 
 test("an empty string in auth.oauth is unset, so the runtime-config default and the build-time defaults apply", () => {
@@ -241,39 +321,57 @@ test("auth.webauthn takes rpID, rpName and origins, and rpID must be each origin
   })
   expect(error({ rpID: "example.com", origins: ["https://other.example"] })).toBe(
     diagnostic(
-      "HAMUR_E5101",
-      'auth.webauthn.rpID "example.com" is not the host or a parent domain of origin "https://other.example"',
+      {
+        code: "HAMUR_E5128",
+        message:
+          'auth.webauthn.rpID "example.com" is not the host or a parent domain of origin "https://other.example"',
+      },
+      {},
     ),
   )
   expect(error({ rpID: "example.com", origins: ["https://notexample.com"] })).toBe(
     diagnostic(
-      "HAMUR_E5101",
-      'auth.webauthn.rpID "example.com" is not the host or a parent domain of origin "https://notexample.com"',
+      {
+        code: "HAMUR_E5128",
+        message:
+          'auth.webauthn.rpID "example.com" is not the host or a parent domain of origin "https://notexample.com"',
+      },
+      {},
     ),
   )
   expect(error({ rpID: "https://example.com" })).toBe(
     diagnostic(
-      "HAMUR_E5101",
-      'auth.webauthn.rpID must be a lowercase host name such as "example.com" (got "https://example.com")',
+      {
+        code: "HAMUR_E5101",
+        message: 'auth.webauthn.rpID must be a lowercase host name such as "example.com" (got "https://example.com")',
+      },
+      {},
     ),
   )
   expect(error({ origins: ["https://example.com/"] })).toBe(
     diagnostic(
-      "HAMUR_E5101",
-      'auth.webauthn.origins entry "https://example.com/" must be an origin such as "https://example.com"',
+      {
+        code: "HAMUR_E5127",
+        message: 'auth.webauthn.origins entry "https://example.com/" must be an origin such as "https://example.com"',
+      },
+      {},
     ),
   )
   expect(error({ origins: [] })).toBe(
     diagnostic(
-      "HAMUR_E5101",
-      'auth.webauthn.origins must be a non-empty array of origins such as "https://example.com" (got an array)',
+      {
+        code: "HAMUR_E5101",
+        message:
+          'auth.webauthn.origins must be a non-empty array of origins such as "https://example.com" (got an array)',
+      },
+      {},
     ),
   )
   expect(error({ rpName: "" })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.webauthn.rpName must be a non-empty string (got "")'),
+    diagnostic({ code: "HAMUR_E5101", message: 'auth.webauthn.rpName must be a non-empty string (got "")' }, {}),
   )
   expect(error({ rpId: "example.com" })).toBe(
-    diagnostic("HAMUR_E5101", 'auth.webauthn has no "rpId" (it takes: rpID, rpName, origins)'),
+    diagnostic({ code: "HAMUR_E5126", message: 'auth.webauthn has no "rpId" (it takes: rpID, rpName, origins)' }, {}),
   )
 })
 
@@ -293,7 +391,7 @@ test("auth.email is merged per purpose and checked", () => {
     }
     return ""
   }
-  const refused = (message: string) => diagnostic("HAMUR_E5101", message)
+  const refused = (message: string) => diagnostic({ code: "HAMUR_E5101", message: message }, {})
   expect(error({ "magic-link": { page: "https://x" } })).toBe(
     refused('auth.email.magic-link.page must be an app path such as "/auth/magic-link" (got "https://x")'),
   )
@@ -310,10 +408,19 @@ test("auth.email is merged per purpose and checked", () => {
     refused('auth.email.password-reset.template must be a non-empty string (got "")'),
   )
   expect(error({ invite: {} })).toBe(
-    refused('auth.email has no "invite" (it takes: magic-link, verify-email, password-reset)'),
+    diagnostic(
+      {
+        code: "HAMUR_E5126",
+        message: 'auth.email has no "invite" (it takes: magic-link, verify-email, password-reset)',
+      },
+      {},
+    ),
   )
   expect(error({ "magic-link": { url: "/x" } })).toBe(
-    refused('auth.email.magic-link has no "url" (it takes: page, template, subject, ttl)'),
+    diagnostic(
+      { code: "HAMUR_E5126", message: 'auth.email.magic-link has no "url" (it takes: page, template, subject, ttl)' },
+      {},
+    ),
   )
 })
 

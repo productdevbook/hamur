@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { build } from "../../../hamur/src/build/build.ts"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/app.ts"
@@ -40,7 +41,11 @@ describe("sendPush in a built app", () => {
 
   async function drive(runtime: "bun" | "node", bodies: string[]): Promise<SentPush[]> {
     const root = roots[runtime]!
-    const env = { ...process.env, ENTRY: join(root, ".output/server/index.mjs"), BODIES: JSON.stringify(bodies) }
+    const env = {
+      ...process.env,
+      ENTRY: pathToFileURL(join(root, ".output/server/index.mjs")).href,
+      BODIES: JSON.stringify(bodies),
+    }
     const child = track(
       Bun.spawn([runtime, join(root, "driver.mjs")], { cwd: root, env, stdout: "pipe", stderr: "pipe" }),
     )

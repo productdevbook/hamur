@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { diagnostic } from "hamur/kit"
 import { resolveOptions, runtimeRasteriser, runtimeWarnings } from "./options.ts"
 
 test("ogImage defaults to Default, 1200 × 630, prerendered, no run time, no fonts and Noto emoji", () => {
@@ -44,14 +45,34 @@ test("a build logs what ogImage.runtime does not do on its preset", () => {
   expect(runtimeWarnings(false, "node")).toEqual([])
   expect(runtimeWarnings({ bun: true }, "bun")).toEqual([])
   expect(runtimeWarnings({ bun: true }, "static")).toEqual([
-    "[og-image] ogImage.runtime has no effect on the static preset",
+    diagnostic({ code: "HAMUR_W6110", message: "og-image: ogImage.runtime has no effect on the static preset" }, {}),
   ])
   expect(runtimeWarnings({ cloudflare: "BROWSER" }, "node")).toEqual([
-    '[og-image] ogImage.runtime.cloudflare has no effect on preset "node"',
-    '[og-image] preset "node" has no browser at run time; pages rendered there get SVG images, which Facebook, X and LinkedIn do not show',
+    diagnostic(
+      { code: "HAMUR_W6126", message: 'og-image: ogImage.runtime.cloudflare has no effect on preset "node"' },
+      {},
+    ),
+    diagnostic(
+      {
+        code: "HAMUR_W6128",
+        message:
+          'og-image: preset "node" has no browser at run time; pages rendered there get SVG images, which Facebook, X and LinkedIn do not show',
+      },
+      {},
+    ),
   ])
   expect(runtimeWarnings({ bun: true }, "cloudflare")).toEqual([
-    '[og-image] ogImage.runtime.bun has no effect on preset "cloudflare"',
-    '[og-image] preset "cloudflare" has no browser at run time; pages rendered there get SVG images, which Facebook, X and LinkedIn do not show',
+    diagnostic(
+      { code: "HAMUR_W6127", message: 'og-image: ogImage.runtime.bun has no effect on preset "cloudflare"' },
+      {},
+    ),
+    diagnostic(
+      {
+        code: "HAMUR_W6128",
+        message:
+          'og-image: preset "cloudflare" has no browser at run time; pages rendered there get SVG images, which Facebook, X and LinkedIn do not show',
+      },
+      {},
+    ),
   ])
 })

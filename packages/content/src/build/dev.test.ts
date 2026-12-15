@@ -213,7 +213,13 @@ test("a schema error keeps the last good entries and reports the file and field;
   const failure = {
     collection: "blog",
     file: "content/blog/a.md",
-    message: diagnostic("HAMUR_E5344", "content/blog/a.md: date: Expected string"),
+    message: diagnostic(
+      {
+        code: "HAMUR_E5344",
+        message: "The entry fails its collection schema:\ncontent/blog/a.md: date: Expected string",
+      },
+      {},
+    ),
   }
   expect(failures).toEqual([failure])
   expect(errors()).toEqual([failure])
@@ -255,7 +261,7 @@ test("in dev the store reads each collection from its dev file with no cache", (
       'import { devChunk } from "/x/dev-store.ts";',
       "",
       "export default createStore({",
-      '  "blog": {"type":"page","expose":true, load: devChunk("/app/.hamur/content/dev/blog.json") },',
+      `  "blog": {"type":"page","expose":true, load: devChunk(${JSON.stringify(join("/app/.hamur/content/dev/blog.json"))}) },`,
       "}, { cache: false });",
       "",
     ].join("\n"),
@@ -340,7 +346,7 @@ test("refresh runs a loader collection again and sends content:update for each c
     {
       collection: "remote",
       file: "content.config.ts",
-      message: diagnostic("HAMUR_E5353", 'content: loader "remote" failed: CMS is down'),
+      message: diagnostic({ code: "HAMUR_E5353", message: 'content: loader "remote" failed: CMS is down' }, {}),
     },
   ])
   await instance.refresh([])

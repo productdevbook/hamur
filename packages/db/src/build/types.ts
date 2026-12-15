@@ -5,6 +5,7 @@ import type { Dialect, ResolvedDbOptions } from "../types.ts"
 import { loadMigrations } from "./migrations.ts"
 import { queriesCheckFile, readQueries, type QueryCheck } from "./queries.ts"
 import { isOptionalOnInsert, readSchema, typeOfColumn, warningsOf } from "./schema.ts"
+import { HAMUR_W5519 } from "../diagnostics/HAMUR_W5519.ts"
 
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/
 const key = (name: string) => (IDENTIFIER.test(name) ? name : JSON.stringify(name))
@@ -24,8 +25,7 @@ export function setupTypes(
       for (const [name, connection] of Object.entries(options.connections)) {
         const dialect = dialects[name] ?? connection.dialect
         const schema = readSchema(dialect, all[name] ?? [])
-        for (const warning of warningsOf(schema))
-          log.warn(diagnostic("HAMUR_W5519", diagnostic("HAMUR_W5519", { name, warning })))
+        for (const warning of warningsOf(schema)) log.warn(diagnostic(HAMUR_W5519, { name, warning }))
         const tables = [...schema.tables.values()]
           .sort((a, b) => a.name.localeCompare(b.name))
           .map(

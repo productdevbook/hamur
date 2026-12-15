@@ -59,10 +59,10 @@ export default { framework: "react", modules: [scripts] };\n`,
 
 test("a config entry with an invalid input, an unknown name or a bad trigger fails the build with its message", async () => {
   expect(await load({ scripts: { registry: { googleAnalytics: { id: "UA-1" } } } })).toContain(
-    'scripts.registry.googleAnalytics.id "UA-1" is not a GA4 measurement id (G-XXXXXXXXXX)',
+    'scripts.registry.googleAnalytics has an invalid input: id "UA-1" is not a GA4 measurement id (G-XXXXXXXXXX)',
   )
   expect(await load({ scripts: { registry: { plausibleAnalytics: {} } } })).toContain(
-    "scripts.registry.plausibleAnalytics.domain is required",
+    "scripts.registry.plausibleAnalytics has an invalid input: domain is required",
   )
   expect(await load({ scripts: { registry: { googleAnalytics: [{ id: "G-1" }, { trigger: "later" }] } } })).toContain(
     'scripts.registry.googleAnalytics[1].trigger "later" is not "client", "server" or "manual"',
@@ -85,7 +85,7 @@ test("scripts:registry gets the built-in entries; an entry it adds needs from, a
   )
   expect(seen).toEqual(BUILT_IN.map((entry) => entry.name))
   expect(await load({ hooks, scripts: { registry: { custom: {} } } })).toContain(
-    "scripts.registry.custom.domain is required",
+    "scripts.registry.custom has an invalid input: domain is required",
   )
   const relative = {
     "scripts:registry": (entries: Record<string, unknown>) =>
