@@ -7,6 +7,7 @@ import pkg from "../../package.json" with { type: "json" }
 import { commandRoot } from "./index.ts"
 import { failureText } from "./output.ts"
 import { findCommand } from "./registry.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const bin = join(import.meta.dir, "../../bin/hamur.ts")
 let root: string
@@ -290,24 +291,27 @@ test("info --markdown starts with a fence and writes the home folder as ~", asyn
   expect(r.code).toBe(0)
   expect(r.stdout.startsWith("```")).toBe(true)
   expect(r.stdout).not.toContain(root)
-  expect(r.stdout).toContain("~/app")
+  expect(posix(r.stdout)).toContain("~/app")
 })
 
-test("info --copy sends the block to the first clipboard command on PATH", async () => {
-  const bins = await mkdtemp(join(tmpdir(), "hamur-cli-bin-"))
-  try {
-    const captured = join(bins, "captured.txt")
-    const script = join(bins, "pbcopy")
-    await writeFile(script, `#!/bin/sh\ncat > ${JSON.stringify(captured)}\n`)
-    await chmod(script, 0o755)
-    const r = await hamurWith({ PATH: bins + ":" + process.env.PATH }, "info", root, "--copy")
-    expect(r.code).toBe(0)
-    expect(r.stdout).toContain("Copied to the clipboard")
-    expect(await readFile(captured, "utf8")).toStartWith("```")
-  } finally {
-    await rm(bins, { recursive: true, force: true })
-  }
-})
+test.skipIf(process.platform === "win32")(
+  "info --copy sends the block to the first clipboard command on PATH (skipped on Windows: the clipboard command is a sh script)",
+  async () => {
+    const bins = await mkdtemp(join(tmpdir(), "hamur-cli-bin-"))
+    try {
+      const captured = join(bins, "captured.txt")
+      const script = join(bins, "pbcopy")
+      await writeFile(script, `#!/bin/sh\ncat > ${JSON.stringify(captured)}\n`)
+      await chmod(script, 0o755)
+      const r = await hamurWith({ PATH: bins + ":" + process.env.PATH }, "info", root, "--copy")
+      expect(r.code).toBe(0)
+      expect(r.stdout).toContain("Copied to the clipboard")
+      expect(await readFile(captured, "utf8")).toStartWith("```")
+    } finally {
+      await rm(bins, { recursive: true, force: true })
+    }
+  },
+)
 
 test("--json is replaced by --format json on every command, with exit 2", async () => {
   for (const args of [
@@ -337,24 +341,27 @@ test("docs prints the topic URL and rejects a bad topic", async () => {
   expect(bad.stderr).toContain('Invalid topic "../x"')
 })
 
-test("docs --open runs the BROWSER command once with the URL, and BROWSER=none runs nothing", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "hamur-cli-browser-"))
-  try {
-    const record = join(dir, "record.txt")
-    const script = join(dir, "browser.sh")
-    await writeFile(script, `#!/bin/sh\necho "$1" >> ${JSON.stringify(record)}\n`)
-    await chmod(script, 0o755)
-    expect((await hamurWith({ BROWSER: script }, "docs", "routing", "--open")).code).toBe(0)
-    for (let i = 0; i < 100 && !(await Bun.file(record).exists()); i++) await Bun.sleep(50)
-    expect(await readFile(record, "utf8")).toBe(pkg.hamur.docsURL + "/routing\n")
-    await rm(record)
-    expect((await hamurWith({ BROWSER: "none" }, "docs", "routing", "--open")).code).toBe(0)
-    await Bun.sleep(300)
-    expect(await Bun.file(record).exists()).toBe(false)
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
-})
+test.skipIf(process.platform === "win32")(
+  "docs --open runs the BROWSER command once with the URL, and BROWSER=none runs nothing (skipped on Windows: the browser is a sh script)",
+  async () => {
+    const dir = await mkdtemp(join(tmpdir(), "hamur-cli-browser-"))
+    try {
+      const record = join(dir, "record.txt")
+      const script = join(dir, "browser.sh")
+      await writeFile(script, `#!/bin/sh\necho "$1" >> ${JSON.stringify(record)}\n`)
+      await chmod(script, 0o755)
+      expect((await hamurWith({ BROWSER: script }, "docs", "routing", "--open")).code).toBe(0)
+      for (let i = 0; i < 100 && !(await Bun.file(record).exists()); i++) await Bun.sleep(50)
+      expect(await readFile(record, "utf8")).toBe(pkg.hamur.docsURL + "/routing\n")
+      await rm(record)
+      expect((await hamurWith({ BROWSER: "none" }, "docs", "routing", "--open")).code).toBe(0)
+      await Bun.sleep(300)
+      expect(await Bun.file(record).exists()).toBe(false)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  },
+)
 
 test("--debug sets the build logger to debug", async () => {
   const quiet = await hamur("info", root)

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { readFile, rm, stat } from "node:fs/promises"
+import { readFile, rm, stat, utimes } from "node:fs/promises"
 import { join } from "node:path"
 import { brotliDecompressSync } from "node:zlib"
 import { createApp, freePort, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
@@ -662,6 +662,7 @@ for (const runtime of ["bun", "node"] as const) {
       }
       const before = (await stat(join(output, "robots.txt"))).mtimeMs
       await Bun.sleep(20)
+      await utimes(join(app.root, "public/robots.txt"), new Date(), new Date())
       await buildOnce()
       expect((await stat(join(output, "robots.txt"))).mtimeMs).toBeGreaterThan(before)
       expect(await entryOf()).toBe(entry)
@@ -691,91 +692,103 @@ test("an event stream quiet for 14 s, longer than Bun's idle timeout, delivers b
   ])
 }, 25000)
 
-test("SIGTERM drains under bun and node: in-flight answers, new connections are refused, close runs, exit 0 with an event stream open", async () => {
-  await Promise.all(
-    running.map(async ({ runtime, app }) => {
-      const served = await serveOutput(app!.root, runtime)
-      expect(served.output()).toBe("")
-      const stream = (await fetch(`${served.origin}/api/quiet`)).body!.getReader()
-      await stream.read()
-      const slow = fetch(`${served.origin}/api/slow`)
-      await Bun.sleep(100)
-      served.kill("SIGTERM")
-      await Bun.sleep(50)
-      const port = Number(new URL(served.origin).port)
-      const refused = await Bun.connect({ hostname: "127.0.0.1", port, socket: { data() {} } }).then(
-        (socket) => (socket.end(), false),
-        () => true,
-      )
-      const response = await slow
-      expect([runtime, response.status, await response.json()]).toEqual([runtime, 200, { slow: true }])
-      expect(await served.exited).toBe(0)
-      expect(refused).toBe(true)
-      expect(await Bun.file(join(app!.root, "closed.txt")).text()).toBe("closed")
-      await stream.cancel().catch(() => {})
-    }),
-  )
-}, 20000)
+test.skipIf(process.platform === "win32")(
+  "SIGTERM drains under bun and node: in-flight answers, new connections are refused, close runs, exit 0 with an event stream open (skipped on Windows: SIGTERM ends a process with no handler run)",
+  async () => {
+    await Promise.all(
+      running.map(async ({ runtime, app }) => {
+        const served = await serveOutput(app!.root, runtime)
+        expect(served.output()).toBe("")
+        const stream = (await fetch(`${served.origin}/api/quiet`)).body!.getReader()
+        await stream.read()
+        const slow = fetch(`${served.origin}/api/slow`)
+        await Bun.sleep(100)
+        served.kill("SIGTERM")
+        await Bun.sleep(50)
+        const port = Number(new URL(served.origin).port)
+        const refused = await Bun.connect({ hostname: "127.0.0.1", port, socket: { data() {} } }).then(
+          (socket) => (socket.end(), false),
+          () => true,
+        )
+        const response = await slow
+        expect([runtime, response.status, await response.json()]).toEqual([runtime, 200, { slow: true }])
+        expect(await served.exited).toBe(0)
+        expect(refused).toBe(true)
+        expect(await Bun.file(join(app!.root, "closed.txt")).text()).toBe("closed")
+        await stream.cancel().catch(() => {})
+      }),
+    )
+  },
+  20000,
+)
 
-test("SIGTERM with only a keep-alive request in flight exits once it is answered, not after the 10 s bound", async () => {
-  await Promise.all(
-    running.map(async ({ runtime, app }) => {
-      const served = await serveOutput(app!.root, runtime)
-      await (await fetch(`${served.origin}/api/ip`)).arrayBuffer()
-      const slow = fetch(`${served.origin}/api/slow`)
-      await Bun.sleep(100)
-      const start = performance.now()
-      served.kill("SIGTERM")
-      expect([runtime, (await slow).status]).toEqual([runtime, 200])
-      expect(await served.exited).toBe(0)
-      // real clock: exiting once the request is answered, not at the drain timeout (10 s), is the behaviour under test; the request takes 0.3 s
-      expect(performance.now() - start, runtime).toBeLessThan(5000)
-    }),
-  )
-}, 20000)
+test.skipIf(process.platform === "win32")(
+  "SIGTERM with only a keep-alive request in flight exits once it is answered, not after the 10 s bound (skipped on Windows: SIGTERM ends a process with no handler run)",
+  async () => {
+    await Promise.all(
+      running.map(async ({ runtime, app }) => {
+        const served = await serveOutput(app!.root, runtime)
+        await (await fetch(`${served.origin}/api/ip`)).arrayBuffer()
+        const slow = fetch(`${served.origin}/api/slow`)
+        await Bun.sleep(100)
+        const start = performance.now()
+        served.kill("SIGTERM")
+        expect([runtime, (await slow).status]).toEqual([runtime, 200])
+        expect(await served.exited).toBe(0)
+        // real clock: exiting once the request is answered, not at the drain timeout (10 s), is the behaviour under test; the request takes 0.3 s
+        expect(performance.now() - start, runtime).toBeLessThan(5000)
+      }),
+    )
+  },
+  20000,
+)
 
-test("the health endpoint answers 200 before SIGTERM and 503 draining while a request is in flight, under bun and node", async () => {
-  await Promise.all(
-    running.map(async ({ runtime, app }) => {
-      const served = await serveOutput(app!.root, runtime)
-      const health = await fetch(`${served.origin}/_hamur/health`)
-      expect([runtime, health.status, health.headers.get("cache-control"), await health.json()]).toEqual([
-        runtime,
-        200,
-        "no-store",
-        { status: "ok" },
-      ])
-      const port = Number(new URL(served.origin).port)
-      let raw = ""
-      let finished!: () => void
-      const closed = new Promise<void>((resolve) => (finished = resolve))
-      const socket = await Bun.connect({
-        hostname: "127.0.0.1",
-        port,
-        socket: {
-          data: (_socket, chunk) => void (raw += new TextDecoder().decode(chunk)),
-          close: () => finished(),
-          error: () => finished(),
-        },
-      })
-      socket.write(`GET /_hamur/health HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n`)
-      const slow = fetch(`${served.origin}/api/slow`)
-      await Bun.sleep(100)
-      served.kill("SIGTERM")
-      await Bun.sleep(50)
-      socket.write("\r\n")
-      const response = await slow
-      expect([runtime, response.status]).toEqual([runtime, 200])
-      await closed
-      expect([runtime, raw.split("\r\n")[0], raw.slice(raw.indexOf("\r\n\r\n") + 4)]).toEqual([
-        runtime,
-        "HTTP/1.1 503 Service Unavailable",
-        JSON.stringify({ status: "draining" }),
-      ])
-      expect(await served.exited).toBe(0)
-    }),
-  )
-}, 20000)
+test.skipIf(process.platform === "win32")(
+  "the health endpoint answers 200 before SIGTERM and 503 draining while a request is in flight, under bun and node (skipped on Windows: SIGTERM ends a process with no handler run)",
+  async () => {
+    await Promise.all(
+      running.map(async ({ runtime, app }) => {
+        const served = await serveOutput(app!.root, runtime)
+        const health = await fetch(`${served.origin}/_hamur/health`)
+        expect([runtime, health.status, health.headers.get("cache-control"), await health.json()]).toEqual([
+          runtime,
+          200,
+          "no-store",
+          { status: "ok" },
+        ])
+        const port = Number(new URL(served.origin).port)
+        let raw = ""
+        let finished!: () => void
+        const closed = new Promise<void>((resolve) => (finished = resolve))
+        const socket = await Bun.connect({
+          hostname: "127.0.0.1",
+          port,
+          socket: {
+            data: (_socket, chunk) => void (raw += new TextDecoder().decode(chunk)),
+            close: () => finished(),
+            error: () => finished(),
+          },
+        })
+        socket.write(`GET /_hamur/health HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n`)
+        const slow = fetch(`${served.origin}/api/slow`)
+        await Bun.sleep(100)
+        served.kill("SIGTERM")
+        await Bun.sleep(50)
+        socket.write("\r\n")
+        const response = await slow
+        expect([runtime, response.status]).toEqual([runtime, 200])
+        await closed
+        expect([runtime, raw.split("\r\n")[0], raw.slice(raw.indexOf("\r\n\r\n") + 4)]).toEqual([
+          runtime,
+          "HTTP/1.1 503 Service Unavailable",
+          JSON.stringify({ status: "draining" }),
+        ])
+        expect(await served.exited).toBe(0)
+      }),
+    )
+  },
+  20000,
+)
 
 const logFiles = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
@@ -791,67 +804,71 @@ export default () => records;`,
 }
 
 for (const runtime of ["bun", "node"] as const) {
-  test(`${runtime}: JSON log lines go to stdout below warn and stderr from warn, HAMUR_LOG_LEVEL drops info, a plugin sink gets every record and flushes at drain`, async () => {
-    const app = await createApp(logFiles, `export default { framework: "fake", preset: ${JSON.stringify(runtime)} };`)
-    const start = async (env: Record<string, string>) => {
-      const port = freePort()
-      const child = track(
-        Bun.spawn([runtime, join(app.root, ".output/server/index.mjs")], {
-          cwd: app.root,
-          env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", ...env },
-          stdout: "pipe",
-          stderr: "pipe",
-        }),
-      )
-      const out = new Response(child.stdout).text()
-      const err = new Response(child.stderr).text()
-      const origin = `http://127.0.0.1:${port}`
-      for (
-        let i = 0;
-        i < 400 &&
-        !(await fetch(`${origin}/api/records`).then(
-          () => true,
-          () => false,
-        ));
-        i++
-      )
-        await Bun.sleep(25)
-      return { origin, child, out, err }
-    }
-    const lines = (text: string) =>
-      text
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as Record<string, unknown>)
-    try {
-      await build(await createContext({ rootDir: app.root }))
-      const json = await start({ HAMUR_LOG_FORMAT: "json" })
-      const answer = await fetch(`${json.origin}/api/log`)
-      const reqId = answer.headers.get("x-request-id")
-      expect(await answer.text()).toBe("ok")
-      const records = (await (await fetch(`${json.origin}/api/records`)).json()) as unknown[]
-      expect(records).toEqual([
-        { level: "info", msg: "route info", reqId },
-        { level: "warn", msg: "route warn", reqId },
-      ])
-      json.child.kill("SIGTERM")
-      expect(await json.child.exited).toBe(0)
-      expect(await Bun.file(join(app.root, "flushed.txt")).text()).toBe("2")
-      expect(lines(await json.out)).toEqual([
-        { time: expect.any(String), level: "info", msg: "route info", reqId, n: 1 },
-      ])
-      expect(lines(await json.err)).toEqual([{ time: expect.any(String), level: "warn", msg: "route warn", reqId }])
+  test.skipIf(process.platform === "win32")(
+    `${runtime}: JSON log lines go to stdout below warn and stderr from warn, HAMUR_LOG_LEVEL drops info, a plugin sink gets every record and flushes at drain (skipped on Windows: SIGTERM ends a process with no handler run)`,
+    async () => {
+      const app = await createApp(logFiles, `export default { framework: "fake", preset: ${JSON.stringify(runtime)} };`)
+      const start = async (env: Record<string, string>) => {
+        const port = freePort()
+        const child = track(
+          Bun.spawn([runtime, join(app.root, ".output/server/index.mjs")], {
+            cwd: app.root,
+            env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", ...env },
+            stdout: "pipe",
+            stderr: "pipe",
+          }),
+        )
+        const out = new Response(child.stdout).text()
+        const err = new Response(child.stderr).text()
+        const origin = `http://127.0.0.1:${port}`
+        for (
+          let i = 0;
+          i < 400 &&
+          !(await fetch(`${origin}/api/records`).then(
+            () => true,
+            () => false,
+          ));
+          i++
+        )
+          await Bun.sleep(25)
+        return { origin, child, out, err }
+      }
+      const lines = (text: string) =>
+        text
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => JSON.parse(line) as Record<string, unknown>)
+      try {
+        await build(await createContext({ rootDir: app.root }))
+        const json = await start({ HAMUR_LOG_FORMAT: "json" })
+        const answer = await fetch(`${json.origin}/api/log`)
+        const reqId = answer.headers.get("x-request-id")
+        expect(await answer.text()).toBe("ok")
+        const records = (await (await fetch(`${json.origin}/api/records`)).json()) as unknown[]
+        expect(records).toEqual([
+          { level: "info", msg: "route info", reqId },
+          { level: "warn", msg: "route warn", reqId },
+        ])
+        json.child.kill("SIGTERM")
+        expect(await json.child.exited).toBe(0)
+        expect(await Bun.file(join(app.root, "flushed.txt")).text()).toBe("2")
+        expect(lines(await json.out)).toEqual([
+          { time: expect.any(String), level: "info", msg: "route info", reqId, n: 1 },
+        ])
+        expect(lines(await json.err)).toEqual([{ time: expect.any(String), level: "warn", msg: "route warn", reqId }])
 
-      const warn = await start({ HAMUR_LOG_FORMAT: "json", HAMUR_LOG_LEVEL: "warn" })
-      await (await fetch(`${warn.origin}/api/log`)).text()
-      warn.child.kill("SIGTERM")
-      await warn.child.exited
-      expect(await warn.out).toBe("")
-      expect(lines(await warn.err).map((line) => line.msg)).toEqual(["route warn"])
-    } finally {
-      await app.cleanup()
-    }
-  }, 60_000)
+        const warn = await start({ HAMUR_LOG_FORMAT: "json", HAMUR_LOG_LEVEL: "warn" })
+        await (await fetch(`${warn.origin}/api/log`)).text()
+        warn.child.kill("SIGTERM")
+        await warn.child.exited
+        expect(await warn.out).toBe("")
+        expect(lines(await warn.err).map((line) => line.msg)).toEqual(["route warn"])
+      } finally {
+        await app.cleanup()
+      }
+    },
+    60_000,
+  )
 }
 
 for (const runtime of ["bun", "node"] as const) {

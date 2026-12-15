@@ -3,6 +3,7 @@ import { lstat, readdir, realpath } from "node:fs/promises"
 import { createServer, type Server } from "node:http"
 import type { AddressInfo } from "node:net"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { createApp, publicDotfiles, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
@@ -76,7 +77,7 @@ describe("the vercel preset output", () => {
     const sources = await readdir(func, { recursive: true })
     expect(sources.filter((file) => file.endsWith(".map"))).toEqual([])
     const script = `import { createServer } from "node:http";
-const { default: handler } = await import(${JSON.stringify(join(func, "index.mjs"))});
+const { default: handler } = await import(${JSON.stringify(pathToFileURL(join(func, "index.mjs")).href)});
 const server = createServer(handler).listen(0, "127.0.0.1", async () => {
   const response = await fetch("http://127.0.0.1:" + server.address().port + "/api/hello");
   console.log(typeof handler, response.status, await response.text());
@@ -118,7 +119,7 @@ const server = createServer(handler).listen(0, "127.0.0.1", async () => {
     expect(config.routes.filter((route) => route.headers && "location" in route.headers)).toEqual([])
     const func = join(app.root, ".vercel/output/functions/__hamur.func/index.mjs")
     const script = `import { createServer } from "node:http";
-const { default: handler } = await import(${JSON.stringify(func)});
+const { default: handler } = await import(${JSON.stringify(pathToFileURL(func).href)});
 const server = createServer(handler).listen(0, "127.0.0.1", async () => {
   const base = "http://127.0.0.1:" + server.address().port;
   const seen = async (path) => { const response = await fetch(base + path, { redirect: "manual" }); return [response.status, response.headers.get("location")]; };
@@ -175,7 +176,7 @@ describe("the vercel entry's waitUntil", () => {
 
   async function run(body: string): Promise<any> {
     const script = `import { createServer } from "node:http";
-const { default: handler } = await import(${JSON.stringify(func)});
+const { default: handler } = await import(${JSON.stringify(pathToFileURL(func).href)});
 const server = createServer(handler).listen(0, "127.0.0.1", async () => {
   const url = "http://127.0.0.1:" + server.address().port + "/";
   const get = async () => { const response = await fetch(url); await response.text(); return response.status; };
@@ -254,7 +255,7 @@ export default async () => {
   test("the response resolves before the exporter is called; the promise waitUntil got resolves after it has the request's spans", async () => {
     const func = join(app.root, ".vercel/output/functions/__hamur.func/index.mjs")
     const script = `import { createServer } from "node:http";
-const { default: handler } = await import(${JSON.stringify(func)});
+const { default: handler } = await import(${JSON.stringify(pathToFileURL(func).href)});
 const waited = [];
 globalThis[Symbol.for("@vercel/request-context")] = { get: () => ({ waitUntil: (p) => waited.push(p) }) };
 const server = createServer(handler).listen(0, "127.0.0.1", async () => {
@@ -338,7 +339,7 @@ export default (event) => ({ ip: getRequestIP(event) ?? null });`,
     try {
       const func = join(app.root, ".vercel/output/functions/__hamur.func/index.mjs")
       const script = `import { createServer } from "node:http";
-const { default: handler } = await import(${JSON.stringify(func)});
+const { default: handler } = await import(${JSON.stringify(pathToFileURL(func).href)});
 const server = createServer(handler).listen(0, "127.0.0.1", async () => {
   const url = "http://127.0.0.1:" + server.address().port + "/api/ip";
   const ip = async (headers) => (await fetch(url, { headers })).json();

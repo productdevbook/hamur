@@ -122,19 +122,24 @@ describe("resolveHttps and unixSocketPath", () => {
 })
 
 describe("claimUnixSocket", () => {
-  test("a stale socket file is removed, a live one is kept and refused, a plain file is refused", async () => {
-    const stale = join(dir, "stale.sock")
-    await staleSocket(stale)
-    await claimUnixSocket(stale)
-    expect(existsSync(stale)).toBe(false)
-    await claimUnixSocket(stale)
+  test.skipIf(process.platform === "win32")(
+    "a stale socket file is removed, a live one is kept and refused (skipped on Windows: node cannot listen on a socket file)",
+    async () => {
+      const stale = join(dir, "stale.sock")
+      await staleSocket(stale)
+      await claimUnixSocket(stale)
+      expect(existsSync(stale)).toBe(false)
+      await claimUnixSocket(stale)
 
-    const live = join(dir, "live.sock")
-    const server = Bun.serve({ unix: live, fetch: () => new Response("ok") })
-    await expect(claimUnixSocket(live)).rejects.toThrow(`unix socket ${live} is in use`)
-    expect(existsSync(live)).toBe(true)
-    await server.stop(true)
+      const live = join(dir, "live.sock")
+      const server = Bun.serve({ unix: live, fetch: () => new Response("ok") })
+      await expect(claimUnixSocket(live)).rejects.toThrow(`unix socket ${live} is in use`)
+      expect(existsSync(live)).toBe(true)
+      await server.stop(true)
+    },
+  )
 
+  test("a plain file is refused", async () => {
     const plain = join(dir, "plain.txt")
     await writeFile(plain, "x")
     await expect(claimUnixSocket(plain)).rejects.toThrow(`unix socket ${plain} exists and is not a socket`)
@@ -374,39 +379,47 @@ for (const runtime of ["bun", "node"] as const) {
       expect(server.output()).toContain("server.https.key: cannot read /nowhere/key.pem:")
     }, 60_000)
 
-    test("HAMUR_UNIX_SOCKET answers on the socket and a live one refuses a second server", async () => {
-      const path = join(dir, `${runtime}-live.sock`)
-      const first = start(runtime, root, { HAMUR_UNIX_SOCKET: path })
-      try {
-        const answer = await until(
-          () => viaSocket(runtime, path).catch(() => undefined),
-          `${runtime} answering on the socket:\n${first.output()}`,
-        )
-        expect(answer).toEqual({ status: 200, body: '{"ok":true}' })
-        const second = start(runtime, root, { HAMUR_UNIX_SOCKET: path })
-        expect(await second.exited).not.toBe(0)
-        expect(second.output()).toContain(`unix socket ${path} is in use`)
-        expect(existsSync(path)).toBe(true)
-        expect((await viaSocket(runtime, path)).status).toBe(200)
-      } finally {
-        await first.stop()
-      }
-    }, 60_000)
+    test.skipIf(process.platform === "win32")(
+      "HAMUR_UNIX_SOCKET answers on the socket and a live one refuses a second server (skipped on Windows: node cannot listen on a socket file)",
+      async () => {
+        const path = join(dir, `${runtime}-live.sock`)
+        const first = start(runtime, root, { HAMUR_UNIX_SOCKET: path })
+        try {
+          const answer = await until(
+            () => viaSocket(runtime, path).catch(() => undefined),
+            `${runtime} answering on the socket:\n${first.output()}`,
+          )
+          expect(answer).toEqual({ status: 200, body: '{"ok":true}' })
+          const second = start(runtime, root, { HAMUR_UNIX_SOCKET: path })
+          expect(await second.exited).not.toBe(0)
+          expect(second.output()).toContain(`unix socket ${path} is in use`)
+          expect(existsSync(path)).toBe(true)
+          expect((await viaSocket(runtime, path)).status).toBe(200)
+        } finally {
+          await first.stop()
+        }
+      },
+      60_000,
+    )
 
-    test("a stale socket file is removed at start", async () => {
-      const path = join(dir, `${runtime}-stale.sock`)
-      await staleSocket(path)
-      const server = start(runtime, root, { HAMUR_UNIX_SOCKET: path })
-      try {
-        const answer = await until(
-          () => viaSocket(runtime, path).catch(() => undefined),
-          `${runtime} answering on the stale path:\n${server.output()}`,
-        )
-        expect(answer.status).toBe(200)
-      } finally {
-        await server.stop()
-      }
-    }, 60_000)
+    test.skipIf(process.platform === "win32")(
+      "a stale socket file is removed at start (skipped on Windows: node cannot listen on a socket file)",
+      async () => {
+        const path = join(dir, `${runtime}-stale.sock`)
+        await staleSocket(path)
+        const server = start(runtime, root, { HAMUR_UNIX_SOCKET: path })
+        try {
+          const answer = await until(
+            () => viaSocket(runtime, path).catch(() => undefined),
+            `${runtime} answering on the stale path:\n${server.output()}`,
+          )
+          expect(answer.status).toBe(200)
+        } finally {
+          await server.stop()
+        }
+      },
+      60_000,
+    )
   })
 }
 
@@ -674,31 +687,35 @@ describe("the bun server with HTTP/2 and HTTP/3", () => {
   ] as const
 
   for (const { name, tls, env, version } of forcedStops)
-    test(`over ${name}, closing the connections after the drain aborts the signal of a stream and a slow handler in flight`, async () => {
-      const log = join(dir, `abort-${version}-${tls}.log`)
-      await writeFile(log, "")
-      const port = freePort()
-      const server = start("bun", root, { PORT: String(port), ...(tls ? tlsEnv() : {}), ...env, ABORT_LOG: log })
-      const origin = `${tls ? "https" : "http"}://127.0.0.1:${port}`
-      const noted = async () => (await Bun.file(log).text()).split("\n").filter(Boolean)
-      let release = () => {}
-      try {
-        await until(
-          () => fetch(`${origin}/api/ping`, { tls: { rejectUnauthorized: false } }).catch(() => undefined),
-          `bun answering:\n${server.output()}`,
-        )
-        release = holdOpen(origin, ["/api/hold", "/api/slow"], version)
-        await until(
-          async () => (await noted()).length === 2,
-          `both requests reaching their handlers:\n${server.output()}`,
-        )
-        await server.stop()
-        expect((await noted()).sort()).toEqual(["abort hold", "abort slow", "start hold", "start slow"])
-      } finally {
-        release()
-        await server.stop()
-      }
-    }, 60_000)
+    test.skipIf(process.platform === "win32")(
+      `over ${name}, closing the connections after the drain aborts the signal of a stream and a slow handler in flight (skipped on Windows: SIGTERM ends a process with no handler run)`,
+      async () => {
+        const log = join(dir, `abort-${version}-${tls}.log`)
+        await writeFile(log, "")
+        const port = freePort()
+        const server = start("bun", root, { PORT: String(port), ...(tls ? tlsEnv() : {}), ...env, ABORT_LOG: log })
+        const origin = `${tls ? "https" : "http"}://127.0.0.1:${port}`
+        const noted = async () => (await Bun.file(log).text()).split("\n").filter(Boolean)
+        let release = () => {}
+        try {
+          await until(
+            () => fetch(`${origin}/api/ping`, { tls: { rejectUnauthorized: false } }).catch(() => undefined),
+            `bun answering:\n${server.output()}`,
+          )
+          release = holdOpen(origin, ["/api/hold", "/api/slow"], version)
+          await until(
+            async () => (await noted()).length === 2,
+            `both requests reaching their handlers:\n${server.output()}`,
+          )
+          await server.stop()
+          expect((await noted()).sort()).toEqual(["abort hold", "abort slow", "start hold", "start slow"])
+        } finally {
+          release()
+          await server.stop()
+        }
+      },
+      60_000,
+    )
 
   test("HAMUR_HTTP3=1 sends alt-svc over TCP and holds the UDP port; off, the port is free", async () => {
     const { port, server } = await running({ HAMUR_HTTP3: "1" })

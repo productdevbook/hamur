@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir, rm } from "node:fs/promises"
 import { addBuildLogSink, type LogRecord } from "../log/index.ts"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join, resolve, sep } from "node:path"
 import { createApp, publicDotfiles, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
@@ -9,6 +9,7 @@ import { parse } from "../shared/serialize.ts"
 import { ruleFiles, ruleFileWarnings } from "./rule-files.ts"
 import { writeNetlifyConfig } from "./netlify-output.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const routeRules = {
   "/about": { prerender: true },
@@ -150,7 +151,7 @@ describe("the netlify preset output", () => {
       const source = await Bun.file(join(dir, file)).text()
       for (const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.{1,2}\/[^"']+)["']/g)) {
         const target = resolve(dirname(join(dir, file)), match[1]!)
-        expect(target.startsWith(`${dir}/`)).toBe(true)
+        expect(target.startsWith(dir + sep)).toBe(true)
         expect(await Bun.file(target).exists()).toBe(true)
         imports++
       }
@@ -972,7 +973,7 @@ describe("cache tag headers and the CDN purge", () => {
       for (const dir of ["dist", ".netlify", ".output"]) {
         for (const file of await readdir(join(app.root, dir), { recursive: true }).catch(() => [] as string[])) {
           if (/\.(m?js|json|html)$/.test(file))
-            texts.push([`${dir}/${file}`, await Bun.file(join(app.root, dir, file)).text()])
+            texts.push([posix(`${dir}/${file}`), await Bun.file(join(app.root, dir, file)).text()])
         }
       }
       expect(texts.filter(([, text]) => text.includes("vercel-token-of-the-c624-build")).map(([file]) => file)).toEqual(

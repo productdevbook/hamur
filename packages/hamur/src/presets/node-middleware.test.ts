@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import type { AddressInfo } from "node:net"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
@@ -88,7 +89,7 @@ describe("the node-middleware preset", () => {
   test("importing the entry opens no port: a node process that imports it exits by itself", async () => {
     const script = `const entry = await import(process.argv[1]); console.log(JSON.stringify({ exports: Object.keys(entry).sort(), servers: process.getActiveResourcesInfo().filter((name) => name === "TCPServerWrap").length }));`
     const child = track(
-      Bun.spawn(["node", "--input-type=module", "-e", script, entryFile], {
+      Bun.spawn(["node", "--input-type=module", "-e", script, pathToFileURL(entryFile).href], {
         stdout: "pipe",
         stderr: "pipe",
         env: { ...process.env, PORT: "0" },
