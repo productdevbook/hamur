@@ -42,6 +42,17 @@ type FunctionScript = BodyOk & {
   [data: `data-${string}`]: string
 }
 
+/** What `import script from "./x.ts?script"` gives: a `script` entry of `HeadInput` for the module built from the file. */
+export type PageScript = {
+  type: "module"
+  src: string
+  "data-hamur-script": ""
+  /** Set by `build.sri` in a build. */
+  integrity?: string
+  /** `app.crossOrigin`, when it is set. */
+  crossorigin?: "anonymous" | "use-credentials"
+}
+
 export interface HeadInput {
   title?: string
   titleTemplate?: string | ((title?: string) => string)

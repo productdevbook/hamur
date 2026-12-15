@@ -411,7 +411,7 @@ test("?meta of a 300x200 PNG is { src, width, height, format } in the client and
 test.each([
   [
     `import a from "../hero.png?size";`,
-    `app/pages/index.ts: HAMUR_E1423 "../hero.png?size": unknown query ?size (?raw, ?url, ?inline, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm)`,
+    `app/pages/index.ts: HAMUR_E1423 "../hero.png?size": unknown query ?size (?raw, ?url, ?inline, ?script, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm)`,
   ],
   [
     `import a from "../hero.png?meta&placeholder";`,

@@ -1400,6 +1400,10 @@ A script whose `innerHTML` is a function is a pre-hydration script (no theme fla
 
 `templateParams` merge across entries per key (a later `site` object merges per sub-key). `%name` and `%name.sub` in `title`, `titleTemplate` (a string) and every meta `content` are replaced; `%s` stays the title. `%separator` defaults to `|`, a repeated separator collapses to one and one at either end is removed. `%site.name`, `%site.url` and `%site.description` default to the site config and `templateParams.site` overrides them per key. An unset param, or an object named without `.sub`, stays as written. A string `titleTemplate` with no title renders when it used a param: `titleTemplate: "%s %separator %site.name"` gives `Hamur`.
 
+### `PageScript`
+
+What `import copy from "./copy.ts?script"` gives, an entry of `HeadInput`'s `script`: `{ type: "module"; src: string; "data-hamur-script": ""; integrity?: string; crossorigin?: "anonymous" | "use-credentials" }`. `src` is the URL of the built file, `integrity` its digest when `build.sri` is set (not in `hamur dev`), and `crossorigin` is `app.crossOrigin`. Options go beside it: `{ ...copy, tagPosition: "bodyClose" }`. See [Import queries](/directory-structure#import-queries-raw-url-and-inline).
+
 ### `HeadPushOptions`
 
 The options of `Head.push`: `layer` (see `Head`) and `server`. A `server` entry is what `useServerHead` pushes: `render()` writes its tags with `data-hamur-head="s"` and does not use its `title` or `titleTemplate`; `apply()` leaves it out and removes an element so marked only when a tag it writes takes the same slot; and an `htmlAttrs` or `bodyAttrs` name only server entries set is not listed in `data-hamur-head-attrs`, so the browser keeps it.

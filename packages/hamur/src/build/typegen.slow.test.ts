@@ -400,6 +400,9 @@ test("assets.d.ts declares every asset extension and *.css as an ambient module,
   expect(assets).toContain(
     `declare module "*?meta" {\n  const meta: import("hamur").ImageMeta;\n  export default meta;\n}`,
   )
+  expect(assets).toContain(
+    `declare module "*?script" {\n  const script: import("hamur/app").PageScript;\n  export default script;\n}`,
+  )
   expect(assets).toContain(`declare module "*?placeholder" {\n  const url: string;\n  export default url;\n}`)
   expect(assets).toContain(
     `declare module "*?worker" {\n  const W: { new (options?: WorkerOptions): Worker };\n  export default W;\n}`,

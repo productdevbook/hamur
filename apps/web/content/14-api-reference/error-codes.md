@@ -750,6 +750,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1474](/errors/HAMUR_E1474) | build.clientBundle "inline" leaves files no document inlines |  |
 | [HAMUR_E1475](/errors/HAMUR_E1475) | An SVG file has an unterminated construct |  |
 | [HAMUR_E1476](/errors/HAMUR_E1476) | An SVG file is nested too deep |  |
+| [HAMUR_E1477](/errors/HAMUR_E1477) | A ?script import names no JavaScript or TypeScript module |  |
+| [HAMUR_E1478](/errors/HAMUR_E1478) | A page script imports a module it cannot hold |  |
 
 ## Server (2001 – 2999)
 

@@ -1255,7 +1255,7 @@ test("an unknown import query is a build error in the terminal with the one list
     async () => output,
     (text) =>
       text.includes(
-        `app/pages/sized.ts: HAMUR_E1423 "../q.png?size": unknown query ?size (?raw, ?url, ?inline, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm)`,
+        `app/pages/sized.ts: HAMUR_E1423 "../q.png?size": unknown query ?size (?raw, ?url, ?inline, ?script, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm)`,
       ),
     "the build error",
   )
