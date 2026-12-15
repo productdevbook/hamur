@@ -603,8 +603,8 @@ const describeArg = (arg: { value?: unknown; description?: string; type: string 
       : JSON.stringify(arg.value)
     : (arg.description ?? arg.type)
 
-/** What Bun's client logs once its socket takes updates: a page that is edited before it never gets that update. */
-const HMR_CONNECTED = "Hot-module-reloading socket connected"
+/** What Bun's client sends to get the updates (`s` and a letter per topic, `h` for hot updates), after it printed that it is connected. */
+const HMR_SUBSCRIBE = /^s[a-zA-Z]*h/
 
 export class Page {
   readonly console: ConsoleEntry[] = []
@@ -616,6 +616,7 @@ export class Page {
   /** The id of the element the app renders into (config `app.rootId`). */
   rootId = "__hamur"
   private loads = 0
+  private hotSubscriptions = 0
   private inFlight = new Set<string>()
   private listeners: Array<() => void>
 
@@ -654,6 +655,9 @@ export class Page {
         if (String(params.errorText).includes("ERR_NETWORK_CHANGED")) recordNetworkChange()
       }),
       session.on("Page.loadEventFired", () => void this.loads++),
+      session.on("Network.webSocketFrameSent", ({ response }) => {
+        if (HMR_SUBSCRIBE.test(String(response.payloadData))) this.hotSubscriptions++
+      }),
     ]
   }
 
@@ -810,7 +814,7 @@ export class Page {
 
   async goto(path: string): Promise<void> {
     const loads = this.loads
-    const connected = this.hotSocketsOpened()
+    const subscribed = this.hotSubscriptions
     const result = await this.session.send("Page.navigate", { url: new URL(path, this.origin).href })
     if (result.errorText) throw new Error(`Page.navigate ${path}: ${result.errorText}`)
     await this.waitFor(
@@ -820,15 +824,21 @@ export class Page {
     )
     await this.settle()
     if (await this.evaluate<boolean>(`typeof self[Symbol.for("bun:hmr")] === "function"`))
-      await this.waitFor(
-        async () => this.hotSocketsOpened(),
-        (count) => count > connected,
-        "Bun's hot reload socket to connect",
-      )
+      await this.waitForHotSocket(subscribed + 1)
   }
 
-  private hotSocketsOpened(): number {
-    return this.console.filter((entry) => entry.text.includes(HMR_CONNECTED)).length
+  /**
+   * Waits until the page asked Bun for hot updates `times` times since it opened, once for each document it loaded by default,
+   * and the server read it: Bun sends an update only to the pages it knows when it bundled it, and a busy server reads late.
+   */
+  async waitForHotSocket(times = this.documents.length): Promise<void> {
+    await this.waitFor(
+      async () => this.hotSubscriptions,
+      (count) => count >= times,
+      "the page to ask Bun for hot updates",
+    )
+    // The server answers this after it read what the page sent before.
+    await (await fetch(new URL("/_hamur/reload", this.origin))).arrayBuffer()
   }
 
   /** Loads a script-free page, which never starts a client, so there is nothing to settle on. */
