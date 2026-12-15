@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { resolve } from "node:path"
 import { resolveOptions, type ResolveEnvironment } from "./options.ts"
 import { DiagnosticError } from "hamur/kit"
 
@@ -94,7 +95,7 @@ test("arrays are replaced, a quality, a dir and the limits are kept", () => {
   expect(options).toMatchObject({
     format: ["avif", "jpeg"],
     quality: 75,
-    dirs: ["/app/assets/img"],
+    dirs: [resolve("/app/assets/img")],
     maxPixels: 10,
     maxBytes: 20,
     prerender: ["/photos/**"],

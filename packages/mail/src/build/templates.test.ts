@@ -6,6 +6,7 @@ import { diagnostic, importPath } from "hamur/kit"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { createApp, linkPackages } from "../../../../tests/utils/app.ts"
 import { scanTemplates, styleWarnings, templatesModule, templateTypes } from "./templates.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const REPO = resolve(import.meta.dir, "../../../..")
 const TIMEOUT = 120_000
@@ -45,7 +46,7 @@ describe("the scan", () => {
   const scan = (extensions: string[]) =>
     scanTemplates([join(root, "app"), join(root, "layer/app")], extensions).map(({ name, file }) => [
       name,
-      relative(root, file),
+      posix(relative(root, file)),
     ])
 
   test("reads the app and its layers by name, the app's file first, for the adapter's extensions", () => {

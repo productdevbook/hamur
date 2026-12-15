@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { resolve } from "node:path"
 import type { CollectionDefinition } from "../types.ts"
 import { resolveApi, restDoor, restModule, restSchema } from "./api.ts"
 
@@ -146,7 +147,7 @@ test("the generated handlers: one literal route per exposed collection and the 4
 })
 
 test("the generated door re-exports the package's handlers by relative path, the refresh route only in dev", () => {
-  const door = restDoor(CONFIG, "/pkg/src/server", "/app/.hamur/content/server", false)
+  const door = restDoor(CONFIG, resolve("/pkg/src/server"), resolve("/app/.hamur/content/server"), false)
   expect(door).toBe(
     [
       'import { defineServer } from "hamur/server";',

@@ -7,6 +7,7 @@ import { createContext } from "./context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { adapterLabelOf } from "../kit/context.ts"
 import type { Adapter, RenderImportsInput } from "../adapter/types.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -154,7 +155,7 @@ test("a syntax error in a page names its file and line", async () => {
 }, 60_000)
 
 const maps = async (root: string) =>
-  (await readdir(join(root, ".output/public"), { recursive: true })).filter((file) => file.endsWith(".map"))
+  (await readdir(join(root, ".output/public"), { recursive: true })).map(posix).filter((file) => file.endsWith(".map"))
 
 test("without build.sourcemap a production build writes no client source maps", async () => {
   const { app } = await build()

@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test"
+import { join, resolve } from "node:path"
 import type { Segment } from "./build-state.ts"
 import { renderEdges } from "./render-edges.ts"
 
-const CWD = "/app-root"
-const at = (key: string) => `${CWD}/${key}`
+const CWD = resolve("/app-root")
+const at = (key: string) => join(CWD, key)
 
 const segment = (file: string, symbol: string, code: string, extra: Partial<Segment> = {}): [string, Segment] => [
   at(`${file}_${symbol}.js`),

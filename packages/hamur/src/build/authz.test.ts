@@ -8,6 +8,7 @@ import { authzModule } from "./authz.ts"
 import { build } from "./build.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const TIMEOUT = 60_000
 const apps: FakeApp[] = []
@@ -415,7 +416,7 @@ test("a layer's entities.ts serves the app, and the app's own replaces it", asyn
     "layers/base/server/policies/entities.ts": ENTITIES,
   }
   const layered = await context(files, LAYERED)
-  expect((await layered.run()).authz!.entities).toEndWith("/layers/base/server/policies/entities.ts")
+  expect(posix((await layered.run()).authz!.entities)).toEndWith("/layers/base/server/policies/entities.ts")
   const own = await context({ ...files, "server/policies/entities.ts": ENTITIES }, LAYERED)
   expect((await own.run()).authz!.entities).toBe(join(own.app.root, "server/policies/entities.ts"))
 })

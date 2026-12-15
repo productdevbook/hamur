@@ -5,6 +5,7 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { serverBundles } from "./server-bundles.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 let app: FakeApp | undefined
 afterEach(() => app?.cleanup())
@@ -69,7 +70,7 @@ test("a branch's pages and load files are only in its bundle, and the main entry
   const holding = async (marker: string) => {
     const found: string[] = []
     for (const file of await mjsFiles(server))
-      if ((await readFile(join(server, file), "utf8")).includes(marker)) found.push(file)
+      if ((await readFile(join(server, file), "utf8")).includes(marker)) found.push(posix(file))
     return found
   }
   expect(await holding("ADMIN_LOAD_530")).toEqual(["admin/index.mjs"])

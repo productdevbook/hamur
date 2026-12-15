@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, relative, resolve } from "node:path"
+import { join, relative, resolve, basename } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createSourceMapper, shiftMappings, type RawSourceMap } from "../shared/sourcemap.ts"
 import { createVfs, virtualMetafile } from "./vfs.ts"
@@ -169,7 +169,7 @@ describe("importEdits", () => {
     const urls = new Map<string, ImportTarget>()
     for (const output of result.outputs)
       if (output.kind !== "sourcemap")
-        urls.set(`/_hamur/${output.path.split("/").at(-1)}`, { specifier: "#hamur-chunk/12345678" })
+        urls.set(`/_hamur/${basename(output.path)}`, { specifier: "#hamur-chunk/12345678" })
     const files = await Promise.all(
       result.outputs
         .filter((output) => output.path.endsWith(".js"))
