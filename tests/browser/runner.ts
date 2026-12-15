@@ -820,11 +820,16 @@ export class Page {
     )
     await this.settle()
     if (await this.evaluate<boolean>(`typeof self[Symbol.for("bun:hmr")] === "function"`))
-      await this.waitFor(
-        async () => this.hotSocketsOpened(),
-        (count) => count > connected,
-        "Bun's hot reload socket to connect",
-      )
+      await this.waitForHotSocket(connected + 1)
+  }
+
+  /** Waits until Bun's hot reload socket connected `times` times since the page opened, once for each document it loaded by default. */
+  async waitForHotSocket(times = this.documents.length): Promise<void> {
+    await this.waitFor(
+      async () => this.hotSocketsOpened(),
+      (count) => count >= times,
+      "Bun's hot reload socket to connect",
+    )
   }
 
   private hotSocketsOpened(): number {
