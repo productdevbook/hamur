@@ -666,7 +666,7 @@ test("a moved package's table holds its rows, a source imports the module of its
   expect(readRows(root, PENDING_ALL).rows.map((row) => row.file)).toEqual([`${DIR}/alpine.ts`, `${DIR}/alpine.ts`])
 })
 
-test("a row whose message is one placeholder repeats no text, so a template with one hole is no use of it", () => {
+test("a row whose message is one placeholder is refused", () => {
   const rows = table(['HAMUR_E5001: { title: "Alpine one", message: "{text}", cause: "The cause.", fix: "The fix." }'])
   const root = tree({
     [`${DIR}/alpine.ts`]: rows,
@@ -675,9 +675,28 @@ test("a row whose message is one placeholder repeats no text, so a template with
     "packages/alpine/src/a.ts": [
       'import { HAMUR_E5001 } from "./diagnostics/HAMUR_E5001.ts"',
       "throw new DiagnosticError(HAMUR_E5001, { text: `${name} takes an object` })",
-      "const other = `${name}`",
       "",
     ].join("\n"),
+  })
+  expect(moved(root).map((line) => line.replace(/^\S+:\d+ /, ""))).toEqual([
+    '"HAMUR_E5001" has a message that is one placeholder; write the message',
+  ])
+})
+
+test("a package's text is repeated only in its own sources", () => {
+  const rows = table([
+    'HAMUR_E5001: { title: "Alpine one", message: "{name} takes an object", cause: "The cause.", fix: "The fix." }',
+  ])
+  const root = tree({
+    [`${DIR}/alpine.ts`]: rows,
+    [ALPINE]: rows,
+    [alpineText("HAMUR_E5001")]: textModule("HAMUR_E5001", "{name} takes an object"),
+    "packages/alpine/src/a.ts": [
+      'import { HAMUR_E5001 } from "./diagnostics/HAMUR_E5001.ts"',
+      "throw new DiagnosticError(HAMUR_E5001, { name })",
+      "",
+    ].join("\n"),
+    "packages/hamur/src/other.ts": "export const text = `${name} takes an object`\n",
   })
   expect(moved(root)).toEqual([])
 })
