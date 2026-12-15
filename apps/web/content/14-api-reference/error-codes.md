@@ -1578,6 +1578,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5387](/errors/HAMUR_E5387) | A CSV file has an unterminated quoted field |  |
 | [HAMUR_E5388](/errors/HAMUR_E5388) | A CSV file has a character after a closing quote |  |
 | [HAMUR_E5389](/errors/HAMUR_E5389) | A CSV file has a quote in an unquoted field |  |
+| [HAMUR_E5390](/errors/HAMUR_E5390) | useSearchCollection searches on the server |  |
 
 ## @hamur/css (5401 – 5500)
 

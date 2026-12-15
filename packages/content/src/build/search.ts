@@ -1,4 +1,12 @@
-import { DiagnosticError, addAppPlugin, addTemplate, createResolver, type HamurContext } from "hamur/kit"
+import { dirname, resolve } from "node:path"
+import {
+  DiagnosticError,
+  addImportHook,
+  addTemplate,
+  createResolver,
+  type HamurContext,
+  type ImportHook,
+} from "hamur/kit"
 import { buildSearchIndex, type SearchIndex } from "../runtime/search.ts"
 import { resolveSectionOptions, sectionsOf, type SearchSection } from "../runtime/sections.ts"
 import type { ContentConfig, ContentEntry, ContentOptions, PageEntry } from "../types.ts"
@@ -33,14 +41,30 @@ export function searchIndexOf(entries: readonly ContentEntry[]): SearchIndex {
   return buildSearchIndex(sections)
 }
 
-/** `#hamur/content/search`: each listed collection's index as a lazily imported chunk, which the client bundler hashes; in `hamur dev` fetched from `devLoad`'s module. */
-export function searchModule(names: readonly string[], devLoad?: string): string {
+/**
+ * `#hamur/content/search`: each listed collection's index as a lazily imported chunk, which the client bundler hashes; in `hamur dev` fetched from `devLoad`'s module.
+ * With `client` it is `#hamur/content/search-client`, whose imports Bun drops from the server build, so a page's server code holds no index.
+ */
+export function searchModule(names: readonly string[], devLoad?: string, client = false): string {
+  const guard = client ? "import.meta.server ? undefined : " : ""
   const loaders = names.map(
     (name) =>
-      `  ${JSON.stringify(name)}: ${devLoad ? `devLoad(${JSON.stringify(`${DEV_ROUTE}/search/${name}.json`)})` : `() => import(${JSON.stringify(`#hamur/content/search-index/${name}.json`)})`},`,
+      `  ${JSON.stringify(name)}: ${devLoad ? `devLoad(${JSON.stringify(`${DEV_ROUTE}/search/${name}.json`)})` : `() => ${guard}import(${JSON.stringify(`#hamur/content/search-index/${name}.json`)})`},`,
   )
   const imports = devLoad && names.length ? [`import { devLoad } from ${JSON.stringify(devLoad)};`, ""] : []
   return [...imports, "export default {", ...loaders, "};", ""].join("\n")
+}
+
+/** Answers the adapters' import of `runtime/search-loaders.ts` with `runtime/built-search-loaders.ts`, which reads `#hamur/content/search-client`. */
+export function searchLoadersHook(): ImportHook {
+  const resolver = createResolver(import.meta.url)
+  const empty = resolver.resolve("../runtime/search-loaders.ts")
+  const built = resolver.resolve("../runtime/built-search-loaders.ts")
+  return {
+    name: "@hamur/content:search-loaders",
+    filter: { id: { files: [empty] } },
+    resolve: ({ path, importer }) => (resolve(dirname(importer), path) === empty ? { path: built } : undefined),
+  }
 }
 
 /** Returns the collections that get a search index. */
@@ -63,6 +87,7 @@ export function setupSearch(
       },
     })
   addTemplate({ filename: "content/search", getContents: () => searchModule(names, devLoad) })
-  if (names.length) addAppPlugin({ src: resolver.resolve("../runtime/search-plugin.ts"), mode: "client" })
+  addTemplate({ filename: "content/search-client", getContents: () => searchModule(names, devLoad, true) })
+  if (names.length) addImportHook(searchLoadersHook())
   return names
 }

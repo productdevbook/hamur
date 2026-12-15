@@ -1,5 +1,5 @@
 import { afterAll } from "bun:test"
-import { enableRunner, stopAll } from "./runner.ts"
+import { enableRunner, stopLeftovers } from "./runner.ts"
 
 enableRunner()
-afterAll(stopAll, 30_000)
+afterAll(stopLeftovers, 30_000)

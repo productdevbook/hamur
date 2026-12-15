@@ -32,3 +32,9 @@ declare module "#hamur/content/search" {
   const searches: Record<string, () => Promise<{ default: import("./runtime/search.ts").SearchIndex }>>
   export default searches
 }
+
+declare module "#hamur/content/search-client" {
+  /** `#hamur/content/search` for the browser: in the server build a loader imports nothing. */
+  const searches: import("./runtime/search-loaders.ts").SearchLoaders
+  export default searches
+}

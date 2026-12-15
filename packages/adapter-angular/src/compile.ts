@@ -1215,16 +1215,19 @@ export function linkStep(ctx: AdapterBuildContext): AdapterTransform {
   }
 }
 
-/** The package's own components in `compilationMode: "partial"`, as `scripts/release.ts` publishes them: real source path to JavaScript and declarations. */
-export async function compilePartial(packageDir: string, from = packageDir): Promise<Map<string, AngularEmit>> {
+/**
+ * The components of `packageDirs` in `compilationMode: "partial"`, as `scripts/release.ts` publishes them, compiled by one program
+ * with the Angular `from` installs: real source path to JavaScript and declarations.
+ */
+export async function compilePartial(packageDirs: readonly string[], from: string): Promise<Map<string, AngularEmit>> {
   const ng = await loadAngular(from)
-  const roots = scripts(join(packageDir, "src")).filter(
-    (file) => !file.endsWith(".test.ts") && DECORATED.test(readFileSync(file, "utf8")),
-  )
+  const roots = packageDirs
+    .flatMap((dir) => scripts(join(dir, "src")))
+    .filter((file) => !file.endsWith(".test.ts") && DECORATED.test(readFileSync(file, "utf8")))
   const own = new Set(roots.map(real))
   const files = await emitProgram(
     ng,
-    packageDir,
+    from,
     roots,
     {
       compilationMode: "partial",
