@@ -11,7 +11,7 @@ in the release notes if you want.
 
 ## Supported versions
 
-Until 1.0 only the latest `0.x` release gets fixes. every package is released with `hamur`'s version, and a version number promises what the
+Until 1.0 only the latest `0.x` release gets fixes. Every package is released with `hamur`'s version, and a version number promises what the
 [Releases](https://github.com/productdevbook/hamur/blob/main/apps/web/content/16.5-releases.md) page says.
 
 | Version                                                      | Gets                     | Until                                  |
