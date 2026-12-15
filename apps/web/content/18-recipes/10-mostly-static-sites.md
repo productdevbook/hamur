@@ -23,7 +23,7 @@ Prerendering changes when the HTML is made, not what the browser loads. A preren
 @include samples/recipes/static-no-js-config.ts
 
 - **Some pages with no script.** `meta.scripts: false` in a page, or the rule `scripts: false` on a path, as `/legal/**` below. Set it in one place only, or the scan fails.
-- **A few interactive parts.** `app.hydrate: "islands"` is the one setting: every page renders on the server and only the components in `app/islands/` that it renders through `Island` hydrate, each with its own chunk. A page without an island ships no script. A page that needs the whole app, such as an editor, sets `meta.hydrate: "full"`; to try one page first, leave the setting out and write `islands: true` and `meta.hydrate: "islands"` in that page.
+- **A few interactive parts.** `app.hydrate: "islands"` is the one setting: every page renders on the server and only the components in `app/islands/` that it renders through `Island` hydrate, each with its own chunk. A page without an island ships no script but the registration of a [service worker](/pwa), when the app has one. A page that needs the whole app, such as an editor, sets `meta.hydrate: "full"`; to try one page first, leave the setting out and write `islands: true` and `meta.hydrate: "islands"` in that page.
 
 @include samples/recipes/static-some-js-config.ts
 
