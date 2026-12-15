@@ -1,10 +1,11 @@
-import { searchLoaders } from "../runtime/search-loaders.ts"
+import searches from "../runtime/search-loaders.ts"
 import { createSearchCollection, type SearchCollection } from "../runtime/search-store.ts"
 
 export type { SearchHit } from "../runtime/search.ts"
 export type { SearchOptions, SearchStatus } from "../runtime/search-store.ts"
 import { DiagnosticError } from "hamur/adapter"
 import { HAMUR_E5376 } from "../diagnostics/HAMUR_E5376.ts"
+import { HAMUR_E5390 } from "../diagnostics/HAMUR_E5390.ts"
 
 export interface UseSearchCollectionOptions {
   /** Loads the index when the component mounts instead of on the first `search()`; default `false`. */
@@ -13,11 +14,14 @@ export interface UseSearchCollectionOptions {
 
 const collections = new Map<string, SearchCollection>()
 
-/** The collection's search state, one per page load; throws for a collection that `content.search.collections` does not list. */
+/** The collection's search state, one per page load and, on the server, one per call, whose `search()` and `init()` reject; throws for a collection that `content.search.collections` does not list. */
 export function searchCollectionOf(name: string): SearchCollection {
-  const searches = searchLoaders()
   const load = Object.hasOwn(searches, name) ? searches[name] : undefined
   if (!load) throw new DiagnosticError(HAMUR_E5376, { call: "useSearchCollection", name: JSON.stringify(name) })
+  if (import.meta.server)
+    return createSearchCollection(() => {
+      throw new DiagnosticError(HAMUR_E5390, { name: JSON.stringify(name) })
+    })
   let collection = collections.get(name)
   if (!collection) collections.set(name, (collection = createSearchCollection(load)))
   return collection

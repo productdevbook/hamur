@@ -12,5 +12,6 @@ export default {
     defaultLocale: "en",
     strategy: "prefix_except_default",
   },
+  content: { search: { collections: ["docs"] } },
   seo: { schemaOrg: true },
 }

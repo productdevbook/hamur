@@ -14,6 +14,7 @@ const docsMissingPages = SECTIONS.flatMap(pagesOf).filter((path) => !published.h
 
 export default defineConfig({
   framework: "html",
+  islands: true,
   modules: [content, seo],
   site: { url: "https://server.hamur.dev", name: "Hamur" },
   seo: older
@@ -30,6 +31,7 @@ export default defineConfig({
   },
   app: {
     ...(older && { baseURL: `/v${older.major}/` }),
+    speculationRules: { prefetch: "moderate" },
     head: {
       titleTemplate: "%s · @hamur/server",
       htmlAttrs: { lang: "en" },

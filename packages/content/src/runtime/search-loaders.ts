@@ -2,13 +2,7 @@ import type { SearchIndex } from "./search.ts"
 
 export type SearchLoaders = Record<string, () => Promise<{ default: SearchIndex }>>
 
-let current: SearchLoaders = {}
+/** No index: `content.search` makes the app's build read `built-search-loaders.ts` in place of this file, so an app without the content module, which has no `#hamur/content/search-client`, still bundles the adapters. */
+const loaders: SearchLoaders = {}
 
-/** The client plugin hands over `#hamur/content/search`, so the adapters need no virtual module an app without the content module lacks. */
-export function setSearchLoaders(loaders: SearchLoaders): void {
-  current = loaders
-}
-
-export function searchLoaders(): SearchLoaders {
-  return current
-}
+export default loaders

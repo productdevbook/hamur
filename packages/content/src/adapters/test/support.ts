@@ -4,7 +4,7 @@ import { withBase } from "hamur/app"
 import type { MdRoot } from "hamur/markdown"
 import { buildSearchIndex } from "../../runtime/search.ts"
 import { setPageSource } from "../../runtime/page-source.ts"
-import { setSearchLoaders } from "../../runtime/search-loaders.ts"
+import searches from "../../runtime/search-loaders.ts"
 import type { PageEntry } from "../../types.ts"
 import { MARKDOWN_AST, expectMarkdownHtml } from "../../../../../tests/utils/markdown-renderer.ts"
 
@@ -19,12 +19,10 @@ export const noProseFiles = (): void => {
     },
     types: { docs: "page", authors: "data" },
   })
-  setSearchLoaders({
-    docs: async () => {
-      searchLoads.count++
-      return { default: SEARCH_INDEX }
-    },
-  })
+  searches.docs = async () => {
+    searchLoads.count++
+    return { default: SEARCH_INDEX }
+  }
 }
 
 /** The one search collection a unit test has, `docs`, and how often its index was imported. */
