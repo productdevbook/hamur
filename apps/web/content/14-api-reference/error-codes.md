@@ -1426,7 +1426,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W5106](/errors/HAMUR_W5106) | The single-use token store keeps tokens in one process |  |
 | [HAMUR_E5107](/errors/HAMUR_E5107) | sendAuthLink is used without @hamur/mail |  |
 | [HAMUR_E5108](/errors/HAMUR_E5108) | auth.accessTokens is set without @hamur/db |  |
-| [HAMUR_E5109](/errors/HAMUR_E5109) | The access_tokens table is missing or lacks a column |  |
+| [HAMUR_E5109](/errors/HAMUR_E5109) | The access_tokens table is missing or lacks a column | retired |
 | [HAMUR_E5110](/errors/HAMUR_E5110) | A function of @hamur/auth got an invalid argument |  |
 | [HAMUR_E5111](/errors/HAMUR_E5111) | A function of @hamur/auth needs an option that is not set |  |
 | [HAMUR_E5112](/errors/HAMUR_E5112) | A callback of a @hamur/auth handler returned the wrong shape |  |
@@ -1682,6 +1682,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5579](/errors/HAMUR_E5579) | An applied migration was renamed or a new one is numbered below it (Migration … is numbered below …, which is already applied; renumber it after …) |  |
 | [HAMUR_E5580](/errors/HAMUR_E5580) | A db connection is missing on a preset that keeps no files |  |
 | [HAMUR_E5581](/errors/HAMUR_E5581) | A d1 binding is not in the wrangler config |  |
+| [HAMUR_E5582](/errors/HAMUR_E5582) | A module's table needs a db connection that db.connections does not have |  |
+| [HAMUR_E5583](/errors/HAMUR_E5583) | A module's table is not created by the migrations |  |
+| [HAMUR_E5584](/errors/HAMUR_E5584) | A module's table lacks a column |  |
+| [HAMUR_E5585](/errors/HAMUR_E5585) | The db setup found several problems |  |
 
 ## @hamur/devtools (5601 – 5700)
 
@@ -2062,7 +2066,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6806](/errors/HAMUR_E6806) | A broadcast channel on a preset that does not publish |  |
 | [HAMUR_E6807](/errors/HAMUR_E6807) | A notification name with other characters |  |
 | [HAMUR_E6808](/errors/HAMUR_E6808) | Notification options the build cannot read |  |
-| [HAMUR_E6809](/errors/HAMUR_E6809) | The notifications table lacks a column |  |
+| [HAMUR_E6809](/errors/HAMUR_E6809) | The notifications table lacks a column | retired |
 | [HAMUR_E6810](/errors/HAMUR_E6810) | A function of @hamur/notifications got an invalid argument |  |
 | [HAMUR_E6811](/errors/HAMUR_E6811) | The input of a notification is refused by its schema |  |
 | [HAMUR_E6812](/errors/HAMUR_E6812) | A notification channel gave nothing to send |  |

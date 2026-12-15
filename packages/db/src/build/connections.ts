@@ -22,6 +22,12 @@ import { HAMUR_E5517 } from "../diagnostics/HAMUR_E5517.ts"
 import { HAMUR_W5520 } from "../diagnostics/HAMUR_W5520.ts"
 import { HAMUR_E5580 } from "../diagnostics/HAMUR_E5580.ts"
 import { HAMUR_E5581 } from "../diagnostics/HAMUR_E5581.ts"
+import { HAMUR_E5585 } from "../diagnostics/HAMUR_E5585.ts"
+
+const together = (errors: readonly DiagnosticError[]): DiagnosticError =>
+  errors.length === 1
+    ? errors[0]!
+    : new DiagnosticError(HAMUR_E5585, { count: errors.length, lines: errors.map((error) => error.text).join("\n") })
 
 const SERVER = "@hamur/db/server"
 const PRERENDER_CONNECTIONS = "__HAMUR_DB_PRERENDER__"
@@ -135,7 +141,7 @@ export const setupConnections: DbSetup = (options, hamur) => {
         ? [new DiagnosticError(HAMUR_E5515, { client: JSON.stringify(client), at })]
         : [],
     )
-  if (missing[0]) throw missing[0]
+  if (missing.length) throw together(missing)
   const clients = Object.fromEntries(
     Object.entries(served).flatMap(([name, { client }]) =>
       client === undefined ? [] : [[name, clientFile(rootDir, client)!]],
@@ -176,7 +182,7 @@ export const setupConnections: DbSetup = (options, hamur) => {
       unknown.push(new DiagnosticError(HAMUR_E5516, { mount, connection: JSON.stringify(connection) }))
     }
   }
-  if (unknown[0]) throw unknown[0]
+  if (unknown.length) throw together(unknown)
 
   // The prerender runs the built server in this process; its dev connections are handed over here so the bundle holds neither them nor their connectors.
   if (!dev) {
@@ -223,6 +229,6 @@ export const setupConnections: DbSetup = (options, hamur) => {
         }
       }
     }
-    if (problems[0]) throw problems[0]
+    if (problems.length) throw together(problems)
   })
 }

@@ -318,8 +318,7 @@ function chat(
     if (!(error instanceof DiagnosticError) || error.code !== HAMUR_E6319.code) throw error
     throw new DiagnosticError(HAMUR_E6319, {
       label: `scripts: ${component}`,
-      path: " ",
-      message: error.text.replace(`scripts: ${component}.${key} `, `${prop} `),
+      issue: error.text.replace(`scripts: ${component} has an invalid input: ${key} `, `${prop} `),
     })
   }
   return {

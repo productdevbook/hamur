@@ -241,7 +241,7 @@ test("the build names a table or a column that the migrations do not create", as
   expect(await buildError(DATABASE)).toBe(noTable)
   expect(await buildError(DATABASE, "notifications")).toBe(noTable)
   expect(await buildError({ ...DATABASE, [FILE]: MIGRATION.replace("read_at text, ", "") })).toBe(
-    diagnostic("HAMUR_E6809", '@hamur/notifications: table "inbox" has no column "read_at"'),
+    diagnostic({ code: "HAMUR_E5584", message: 'table "inbox" has no column "read_at"' }, {}),
   )
 }, 90_000)
 

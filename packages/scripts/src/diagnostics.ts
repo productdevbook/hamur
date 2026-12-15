@@ -118,9 +118,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6319: {
     title: "A script input does not match the schema of its registry entry",
-    message: "{label}{path}{message}",
+    message: "{label} has an invalid input: {issue}",
     cause:
-      "The options given to a registry script do not match the schema of the entry. The message names the option and what the schema said.",
+      "The options given to a registry script do not match the schema of the entry. The message gives the issue the schema reported.",
     fix: "Fix the option as the message says.",
   },
   HAMUR_E6320: {

@@ -322,10 +322,10 @@ The view of the `database` tab of `@hamur/devtools`, which the module registers 
 function tableProblem(
   hamur: HamurContext,
   options: { connection?: string; table: string; columns: readonly string[] },
-): Promise<string | undefined>
+): Promise<DiagnosticError | undefined>
 ```
 
-For a module that keeps rows in a table the app owns, in `build:before`: what is missing for `columns` as the migrations leave the table (`table "access_tokens" has no column "user_id"`), or `undefined`. `connection` is `"default"` without it.
+For a module that keeps rows in a table the app owns, in `build:before`: the error for what is missing for `columns` as the migrations leave the table (`table "access_tokens" has no column "user_id"`), or `undefined`. `connection` is `"default"` without it.
 
 ### `runDbCommand`
 

@@ -82,13 +82,13 @@ test("the load errors", () => {
   )
   expect(
     fails(() => checkRegistry(resolveOptions({ registry: { googleAnalytics: { id: "UA-1" } } }).registry, entries)),
-  ).toBe('scripts.registry.googleAnalytics.id "UA-1" is not a GA4 measurement id (G-XXXXXXXXXX)')
+  ).toBe('scripts.registry.googleAnalytics has an invalid input: id "UA-1" is not a GA4 measurement id (G-XXXXXXXXXX)')
   expect(
     fails(() => checkRegistry(resolveOptions({ registry: { plausibleAnalytics: {} as never } }).registry, entries)),
-  ).toBe("scripts.registry.plausibleAnalytics.domain is required")
+  ).toBe("scripts.registry.plausibleAnalytics has an invalid input: domain is required")
   expect(
     fails(() => checkRegistry(resolveOptions({ registry: { googleAnalytics: 5 as never } }).registry, entries)),
-  ).toBe("scripts.registry.googleAnalytics must be an object (got 5)")
+  ).toBe("scripts.registry.googleAnalytics has an invalid input: must be an object (got 5)")
 })
 
 test("scripts.privacy and a registry entry's [input, { privacy }] keep the flags given; its privacy errors", () => {

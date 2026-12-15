@@ -398,10 +398,10 @@ describe("the build checks of auth.accessTokens", () => {
     async () => {
       const migration = "server/db/migrations/0001_access_tokens.sql"
       expect(await buildError({ ...USER, [migration]: MIGRATION.replace("user_id text not null, ", "") })).toBe(
-        diagnostic("HAMUR_E5109", '@hamur/auth: table "access_tokens" has no column "user_id"'),
+        diagnostic({ code: "HAMUR_E5584", message: 'table "access_tokens" has no column "user_id"' }, {}),
       )
       expect(await buildError(USER)).toBe(
-        diagnostic("HAMUR_E5109", '@hamur/auth: no migration of "default" creates table "access_tokens"'),
+        diagnostic({ code: "HAMUR_E5583", message: 'no migration of "default" creates table "access_tokens"' }, {}),
       )
       expect(await buildError(USER, "auth")).toBe(
         diagnostic("HAMUR_E5108", "@hamur/auth: auth.accessTokens needs @hamur/db in modules"),

@@ -135,9 +135,9 @@ test("the chat facades render a fixed bottom-right button on the server, load no
 
 test("a chat facade checks its id through the registry schema while rendering", async () => {
   await expect(render(renderContext(() => IntercomFacade({ appId: "" })))).rejects.toThrow(
-    'scripts: IntercomFacade appId must be a non-empty string (got "")',
+    'scripts: IntercomFacade has an invalid input: appId must be a non-empty string (got "")',
   )
   await expect(render(renderContext(() => CrispFacade({ websiteId: undefined as never })))).rejects.toThrow(
-    "scripts: CrispFacade websiteId is required",
+    "scripts: CrispFacade has an invalid input: websiteId is required",
   )
 })

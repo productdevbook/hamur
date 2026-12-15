@@ -56,10 +56,11 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5109: {
     title: "The access_tokens table is missing or lacks a column",
-    message: "@hamur/auth: {problem}",
+    message: "@hamur/auth: the access_tokens table problem",
     cause:
       "`auth.accessTokens` is set, and the migrations of the `default` connection do not give the app the table that access tokens are stored in.",
     fix: "Add a migration that creates `access_tokens` with the columns the `@hamur/auth` reference lists.",
+    retired: true,
   },
   HAMUR_E5110: {
     title: "A function of @hamur/auth got an invalid argument",

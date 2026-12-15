@@ -232,8 +232,17 @@ test(
     )
     expect(await buildError(app)).toBe(
       diagnostic(
-        "HAMUR_E5517",
-        'Database "default" uses the "bun-sqlite" connector, which the "node" preset cannot run (it runs on: bun, static)',
+        {
+          code: "HAMUR_E5585",
+          message: "{count} database problems:\n{lines}",
+        },
+        {
+          count: 2,
+          lines: [
+            'Database "default" uses the "bun-sqlite" connector, which the "node" preset cannot run (it runs on: bun, static)',
+            'Database "main" uses the "bun-sql" connector, which the "node" preset cannot run (it runs on: bun, static)',
+          ].join("\n"),
+        },
       ),
     )
     const lite = await appOf(
@@ -243,8 +252,14 @@ test(
     )
     expect(await buildError(lite)).toBe(
       diagnostic(
-        "HAMUR_E5517",
-        'Database "default" uses the "node-sqlite" connector, which the "bun" preset cannot run (it runs on: node)',
+        { code: "HAMUR_E5585", message: "{count} database problems:\n{lines}" },
+        {
+          count: 2,
+          lines: [
+            'Database "default" uses the "node-sqlite" connector, which the "bun" preset cannot run (it runs on: node)',
+            'Database "edge" uses the "d1" connector, which the "bun" preset cannot run (it runs on: cloudflare)',
+          ].join("\n"),
+        },
       ),
     )
   },

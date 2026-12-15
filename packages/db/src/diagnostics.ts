@@ -558,4 +558,28 @@ export const DIAGNOSTICS = {
     cause: "A d1 connection names a binding that the wrangler config does not declare.",
     fix: "Add a `d1_databases` entry with the binding, or change `binding`.",
   },
+  HAMUR_E5582: {
+    title: "A module's table needs a db connection that db.connections does not have",
+    message: "db.connections has no {connection}",
+    cause: "A module keeps rows in a table of a db connection, and `db.connections` does not have that connection.",
+    fix: "Add the connection to `db.connections`.",
+  },
+  HAMUR_E5583: {
+    title: "A module's table is not created by the migrations",
+    message: "no migration of {connection} creates table {table}",
+    cause: "A module keeps rows in a table of the app, and no migration of its connection creates that table.",
+    fix: "Add a migration that creates the table with the columns the module's reference lists.",
+  },
+  HAMUR_E5584: {
+    title: "A module's table lacks a column",
+    message: "table {table} has no column {column}",
+    cause: "A module keeps rows in a table of the app, and the migrations create it without a column the module needs.",
+    fix: "Add a migration that gives the table the column, as the module's reference lists it.",
+  },
+  HAMUR_E5585: {
+    title: "The db setup found several problems",
+    message: "{count} database problems:\n{lines}",
+    cause: "Several db connections, storage mounts or clients are invalid in one build. Each line is one problem.",
+    fix: "Fix the problems the lines name.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

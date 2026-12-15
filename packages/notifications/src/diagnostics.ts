@@ -55,9 +55,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6809: {
     title: "The notifications table lacks a column",
-    message: "@hamur/notifications: {problem}",
+    message: "@hamur/notifications: the notifications table problem",
     cause: "A notification has a `database` channel, and the migrations create its table without a column it needs.",
     fix: "Add a migration that gives the table the column, as the `@hamur/notifications` reference lists it.",
+    retired: true,
   },
   HAMUR_E6810: {
     title: "A function of @hamur/notifications got an invalid argument",

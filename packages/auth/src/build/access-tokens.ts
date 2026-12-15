@@ -3,7 +3,6 @@ import { DiagnosticError, addTemplate, hasModule, type HamurContext, type Virtua
 import type { ResolvedAuthOptions } from "../types.ts"
 import { moduleEntry } from "./module-entry.ts"
 import { HAMUR_E5108 } from "../diagnostics/HAMUR_E5108.ts"
-import { HAMUR_E5109 } from "../diagnostics/HAMUR_E5109.ts"
 import { HAMUR_E5125 } from "../diagnostics/HAMUR_E5125.ts"
 
 const TABLE = {
@@ -11,7 +10,7 @@ const TABLE = {
   columns: ["id", "user_id", "name", "token_hash", "scopes", "expires_at", "last_used_at", "created_at"],
 }
 
-type TableProblem = (hamur: HamurContext, options: typeof TABLE) => Promise<string | undefined>
+type TableProblem = (hamur: HamurContext, options: typeof TABLE) => Promise<DiagnosticError | undefined>
 
 /** The database and the user file the access tokens read, and the build check of their table. */
 export function setupAccessTokens({ accessTokens }: ResolvedAuthOptions, hamur: HamurContext): void {
@@ -39,6 +38,6 @@ export function setupAccessTokens({ accessTokens }: ResolvedAuthOptions, hamur: 
   hamur.hooks.hook("build:before", async () => {
     const { tableProblem } = (await import(cli)) as { tableProblem: TableProblem }
     const problem = await tableProblem(hamur, TABLE)
-    if (problem) throw new DiagnosticError(HAMUR_E5109, { problem })
+    if (problem) throw problem
   })
 }

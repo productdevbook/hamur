@@ -206,12 +206,14 @@ test("a chat facade is a fixed bubble named Open chat, checked through the entry
     { id: "site-1" },
   ])
   expect(() => facadeModel({ kind: "intercom", props: { appId: "" } })).toThrow(
-    'scripts: IntercomFacade appId must be a non-empty string (got "")',
+    'scripts: IntercomFacade has an invalid input: appId must be a non-empty string (got "")',
   )
   expect(() => facadeModel({ kind: "crisp", props: { websiteId: 3 as never } })).toThrow(
-    "scripts: CrispFacade websiteId must be a non-empty string (got 3)",
+    "scripts: CrispFacade has an invalid input: websiteId must be a non-empty string (got 3)",
   )
-  expect(() => facadeModel({ kind: "crisp", props: {} as never })).toThrow("scripts: CrispFacade websiteId is required")
+  expect(() => facadeModel({ kind: "crisp", props: {} as never })).toThrow(
+    "scripts: CrispFacade has an invalid input: websiteId is required",
+  )
 })
 
 test("a chat bubble's tree is fixed bottom right with no reserved box, and is hidden once loaded", () => {
