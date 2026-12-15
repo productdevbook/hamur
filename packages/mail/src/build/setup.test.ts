@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { diagnostic } from "hamur/kit"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { checkBuild, chooseTransport, declaredSendEmailBindings, dkimWarning } from "./setup.ts"
 
 const run = { dev: false, test: false, rootDir: "/app", buildDir: "/app/.hamur" }
@@ -17,12 +17,12 @@ const thrown = (fn: () => unknown): string => {
 }
 
 test("hamur dev and tests default to the outbox in <buildDir>/mail; a build keeps what is set", () => {
-  expect(chooseTransport(undefined, { ...run, dev: true })).toEqual({ type: "outbox", dir: "/app/.hamur/mail" })
-  expect(chooseTransport(undefined, { ...run, test: true })).toEqual({ type: "outbox", dir: "/app/.hamur/mail" })
+  expect(chooseTransport(undefined, { ...run, dev: true })).toEqual({ type: "outbox", dir: join("/app/.hamur/mail") })
+  expect(chooseTransport(undefined, { ...run, test: true })).toEqual({ type: "outbox", dir: join("/app/.hamur/mail") })
   expect(chooseTransport(undefined, run)).toBeUndefined()
   expect(chooseTransport({ type: "outbox", dir: ".data/mail" }, run)).toEqual({
     type: "outbox",
-    dir: "/app/.data/mail",
+    dir: resolve("/app/.data/mail"),
   })
   const smtp = { type: "smtp" as const, host: "smtp.example.com" }
   expect(chooseTransport(smtp, { ...run, dev: true })).toBe(smtp)
@@ -36,7 +36,7 @@ test("a build by setup uses the outbox in <buildDir>/mail whatever the config sa
     rootDir: "/app",
     buildDir: "/app/node_modules/.cache/hamur-test-app-x/.hamur",
   }
-  const expected = { type: "outbox" as const, dir: "/app/node_modules/.cache/hamur-test-app-x/.hamur/mail" }
+  const expected = { type: "outbox" as const, dir: join("/app/node_modules/.cache/hamur-test-app-x/.hamur/mail") }
   expect(chooseTransport({ type: "smtp", host: "smtp.example.com" }, run)).toEqual(expected)
   expect(chooseTransport({ type: "outbox", dir: ".data/mail" }, run)).toEqual(expected)
   expect(chooseTransport(undefined, run)).toEqual(expected)

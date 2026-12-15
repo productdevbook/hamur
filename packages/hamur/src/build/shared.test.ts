@@ -8,6 +8,7 @@ import { createContext } from "./context.ts"
 import { serverEntryOptions } from "./modules/server-entry.ts"
 import { buildServer } from "./server.ts"
 import { basePublicPath, defines, publicPath } from "./shared.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const LOAD_TIMEOUT = 30_000
 const apps: FakeApp[] = []
@@ -427,7 +428,7 @@ test(
     )
     await linkPackages(refusedApp.app.root)
     const message = await refusedApp.run("client")
-    expect(message).toContain("mw-pkg/index.js:2")
+    expect(posix(message)).toContain("mw-pkg/index.js:2")
     expect(message).toContain("move server code into server/utils")
     const kept = await start(
       pkg(

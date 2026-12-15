@@ -13,6 +13,7 @@ import {
   type AnalyzeTarget,
 } from "./analyze.ts"
 import { cliEnv } from "../../../../tests/utils/cli-env.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const apps: FakeApp[] = []
 const dirs: string[] = []
@@ -215,6 +216,7 @@ test("hamur build --analyze=html writes both pages with every client chunk file 
   expect(html).not.toContain('href="http')
   expect(html).toContain("<svg ")
   const files = (await readdir(join(app.root, ".output/public"), { recursive: true }))
+    .map((file) => posix(file))
     .filter((file) => /(?:^|\/)[0-9a-f]{16}\.js$/.test(file))
     .map((file) => file.split("/").pop()!)
   expect(files.length).toBeGreaterThan(0)

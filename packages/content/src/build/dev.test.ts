@@ -255,7 +255,7 @@ test("in dev the store reads each collection from its dev file with no cache", (
       'import { devChunk } from "/x/dev-store.ts";',
       "",
       "export default createStore({",
-      '  "blog": {"type":"page","expose":true, load: devChunk("/app/.hamur/content/dev/blog.json") },',
+      `  "blog": {"type":"page","expose":true, load: devChunk(${JSON.stringify(join("/app/.hamur/content/dev/blog.json"))}) },`,
       "}, { cache: false });",
       "",
     ].join("\n"),

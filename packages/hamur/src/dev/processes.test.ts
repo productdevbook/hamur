@@ -214,44 +214,47 @@ test("restart and kill before start do nothing, so start leaves exactly one chil
   expect(alive(pid!)).toBe(false)
 })
 
-test("kill and restart reach a grandchild of sh -c, even one that ignores SIGTERM", async () => {
-  const shell = `trap "" TERM; sleep 30 & echo "grandchild $!"; wait`
-  const { processes } = runner([{ name: "shell", command: "sh", args: ["-c", shell] }], 300)
-  processes.start()
-  const grandchild = async () =>
-    Number(
+test.skipIf(process.platform === "win32")(
+  "kill and restart reach a grandchild of sh -c, even one that ignores SIGTERM (skipped on Windows: the shell is sh and echo $! is not a Windows pid)",
+  async () => {
+    const shell = `trap "" TERM; sleep 30 & echo "grandchild $!"; wait`
+    const { processes } = runner([{ name: "shell", command: "sh", args: ["-c", shell] }], 300)
+    processes.start()
+    const grandchild = async () =>
+      Number(
+        (await until(
+          () => processes.list()[0]!.lines.findLast((line) => line.startsWith("grandchild ")),
+          (line) => line !== undefined,
+          "the grandchild",
+        ))!.split(" ")[1],
+      )
+    const first = await grandchild()
+    expect(alive(first)).toBe(true)
+    const lines = processes.list()[0]!.lines.length
+    expect(await processes.restart("shell")).toBe(true)
+    await until(
+      async () => alive(first),
+      (live) => !live,
+      "the first grandchild to end",
+    )
+    const second = Number(
       (await until(
-        () => processes.list()[0]!.lines.findLast((line) => line.startsWith("grandchild ")),
+        () =>
+          processes
+            .list()[0]!
+            .lines.slice(lines)
+            .find((line) => line.startsWith("grandchild ")),
         (line) => line !== undefined,
-        "the grandchild",
+        "the second grandchild",
       ))!.split(" ")[1],
     )
-  const first = await grandchild()
-  expect(alive(first)).toBe(true)
-  const lines = processes.list()[0]!.lines.length
-  expect(await processes.restart("shell")).toBe(true)
-  await until(
-    async () => alive(first),
-    (live) => !live,
-    "the first grandchild to end",
-  )
-  const second = Number(
-    (await until(
-      () =>
-        processes
-          .list()[0]!
-          .lines.slice(lines)
-          .find((line) => line.startsWith("grandchild ")),
-      (line) => line !== undefined,
-      "the second grandchild",
-    ))!.split(" ")[1],
-  )
-  expect(second).not.toBe(first)
-  expect(await processes.kill("shell")).toBe(true)
-  await until(
-    async () => alive(second),
-    (live) => !live,
-    "the second grandchild to end",
-  )
-  expect(processes.list()[0]!.status).toBe("exited")
-})
+    expect(second).not.toBe(first)
+    expect(await processes.kill("shell")).toBe(true)
+    await until(
+      async () => alive(second),
+      (live) => !live,
+      "the second grandchild to end",
+    )
+    expect(processes.list()[0]!.status).toBe("exited")
+  },
+)

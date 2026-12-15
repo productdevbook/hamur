@@ -21,6 +21,7 @@ import {
 } from "./markdown-pages.ts"
 import { queryPlugin } from "./query.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -137,7 +138,7 @@ test("config markdown.html keeps html nodes and passes the core's trustedHTML, i
   const code = markdownPageCode(kept.seen[0]!)
   expect(code.props).toBe("{ value, raw: trustedHTML }")
   expect(code.imports).toBe(
-    `import { trustedHTML } from ${JSON.stringify(join(import.meta.dir, "../app/trusted.ts"))};\n`,
+    `import { trustedHTML } from ${JSON.stringify(posix(join(import.meta.dir, "../app/trusted.ts")))};\n`,
   )
   expect(kept.seen[0]!.document.ast).toEqual(["root", {}, ["html", {}, "<div>x</div>\n"]])
   expect((await page("# A\n")).seen[0]!.html).toBe(false)

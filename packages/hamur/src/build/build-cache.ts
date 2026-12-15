@@ -53,6 +53,10 @@ export interface BuildCache {
   store(metafiles: Array<Bun.BuildMetafile | undefined>, draftMode: boolean): Promise<void>
 }
 
+/** Whether `path` is `dir` or below it, also when a config joined the rest with `/` on Windows. */
+const isUnder = (path: string, dir: string): boolean =>
+  path.startsWith(dir) && ["", "/", sep].includes(path.slice(dir.length, dir.length + 1))
+
 /**
  * A stable text of a config value: object keys sorted, a function by its source, a value with `toJSON` by what it returns, a path
  * under `rootDir` as `root:` and its rest, apart from any string. A function's closure is not seen, which is why the config files and the files they import are
@@ -60,7 +64,7 @@ export interface BuildCache {
  */
 export function canonical(value: unknown, rootDir?: string, stack: object[] = []): string {
   if (value === undefined) return "undefined"
-  if (typeof value === "string" && rootDir !== undefined && (value === rootDir || value.startsWith(rootDir + sep)))
+  if (typeof value === "string" && rootDir !== undefined && isUnder(value, rootDir))
     return `root:${JSON.stringify(value.slice(rootDir.length).split(sep).join("/"))}`
   if (value === null || typeof value === "boolean" || typeof value === "string") return JSON.stringify(value)
   if (typeof value === "number") return Number.isFinite(value) ? JSON.stringify(value) : String(value)

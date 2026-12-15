@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test"
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
@@ -98,7 +99,7 @@ describe("after tasks and onDispose on the built output", () => {
       const child = track(
         Bun.spawn([runtime, join(root, "driver.mjs")], {
           cwd: root,
-          env: { ...process.env, ENTRY: join(root, ".output/server/index.mjs") },
+          env: { ...process.env, ENTRY: pathToFileURL(join(root, ".output/server/index.mjs")).href },
           stdout: "pipe",
           stderr: "pipe",
         }),

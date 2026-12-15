@@ -152,9 +152,9 @@ describe("solidDevBuild", () => {
     const files = solidDevFiles(rootDir)
     expect(Object.keys(files)).toEqual(["solid-js", "solid-js/internal", "@solidjs/web", "@solidjs/signals"])
     expect(files["solid-js"]).toMatch(/[\\/]solid\.dev\.js$/)
-    expect(files["solid-js/internal"]).toMatch(/\/internal\.js$/)
-    expect(files["@solidjs/web"]).toMatch(/\/web\.dev\.js$/)
-    expect(files["@solidjs/signals"]).toMatch(/\/dev\.js$/)
+    expect(files["solid-js/internal"]).toMatch(/[\\/]internal\.js$/)
+    expect(files["@solidjs/web"]).toMatch(/[\\/]web\.dev\.js$/)
+    expect(files["@solidjs/signals"]).toMatch(/[\\/]dev\.js$/)
   })
 
   test("imports, re-exports and dynamic imports of solid-js name the development files", async () => {

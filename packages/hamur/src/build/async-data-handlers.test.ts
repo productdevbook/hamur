@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { basename, relative, resolve } from "node:path"
 import {
   analyzeHandler,
   extractAsyncDataHandlers,
@@ -8,6 +9,7 @@ import {
 } from "./async-data-handlers.ts"
 import { mask } from "./source-scan.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 const read = (text: string, imports: string[] = [], scope: Partial<HandlerScope> = {}) =>
   analyzeHandler(text, { imports: new Set(imports), ts: true, jsx: false, ...scope })
@@ -137,11 +139,11 @@ describe("maybeShadowed", () => {
 })
 
 const OPTIONS: ExtractOptions = {
-  file: "/app/app/pages/x.ts",
+  file: resolve("/app/app/pages/x.ts"),
   shown: "app/pages/x.ts",
   loader: "ts",
   adapter: "@hamur/adapter-html",
-  chunkFile: (hash) => `/app/.hamur/async-data/${hash}.ts`,
+  chunkFile: (hash) => resolve(`/app/.hamur/async-data/${hash}.ts`),
 }
 
 describe("extractAsyncDataHandlers", () => {
@@ -159,12 +161,12 @@ describe("extractAsyncDataHandlers", () => {
     expect(result.refused).toEqual([])
     expect(result.chunks).toHaveLength(1)
     const [chunk] = result.chunks
-    expect(chunk!.file).toMatch(/^\/app\/\.hamur\/async-data\/[0-9a-f]{16}\.ts$/)
+    expect(posix(relative(resolve("/app"), chunk!.file))).toMatch(/^\.hamur\/async-data\/[0-9a-f]{16}\.ts$/)
     expect(chunk!.source).toBe(
       'import { $fetch } from "hamur/app";\nimport { limit } from "../../app/api/limits.ts";\nexport default () => $fetch("/api/todos", { query: { limit } });\n',
     )
     expect(result.code).toContain(
-      `useAsyncData("todos", (...args) => import(${JSON.stringify(`../../.hamur/async-data/${chunk!.file.split("/").at(-1)}`)}).then((m) => m.default(...args)), { lazy: true });`,
+      `useAsyncData("todos", (...args) => import(${JSON.stringify(`../../.hamur/async-data/${basename(chunk!.file)}`)}).then((m) => m.default(...args)), { lazy: true });`,
     )
     expect(result.code).not.toContain("/api/todos")
   })

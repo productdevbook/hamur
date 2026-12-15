@@ -65,7 +65,7 @@ test(
         "extra/0010_module.sql": "﻿-- module\r\n",
       },
       `{ preset: "bun", extends: ["./layers/base"], db: { connections: { default: { connector: "bun-sqlite", path: ".data/db.sqlite" }, cache: { connector: "bun-sqlite", path: ".data/cache.sqlite" } } },
-        hooks: { "db:migrations:dirs": (dirs) => void dirs.push({ connection: "default", dir: new URL("./extra", import.meta.url).pathname }) } }`,
+        hooks: { "db:migrations:dirs": (dirs) => void dirs.push({ connection: "default", dir: Bun.fileURLToPath(new URL("./extra", import.meta.url)) }) } }`,
     )
     const warn = spyOn(console, "warn").mockImplementation(() => {})
     let all: Awaited<ReturnType<typeof migrationsOf>>

@@ -79,9 +79,6 @@ import {
 import { diagnostic, DiagnosticError } from "../../shared/diagnostics/index.ts"
 
 const dirs: string[] = []
-afterAll(async () => {
-  await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })))
-})
 let warn: Mock<typeof console.warn>
 beforeEach(() => {
   setServerLogger(createLogger({ sink: createConsoleSink("json") }))
@@ -320,6 +317,7 @@ const mysqlUrl = process.env.HAMUR_TEST_MYSQL_URL
 const openDatabases: SqlDatabase[] = []
 afterAll(async () => {
   await Promise.all(openDatabases.map((db) => db.close()))
+  await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })))
 })
 
 const shared = new Map<Dialect, SqlDatabase>()
@@ -3813,7 +3811,7 @@ export default definePlugin((server) => {
 `
 
   for (const runtime of ["bun", "node"] as const) {
-    test(`a path driver from the config and a driver a plugin mounts serve useStorage on ${runtime}, and the drain disposes them though a close hook throws`, async () => {
+    const servesMounts = async (): Promise<string> => {
       const marker = join(await tempDir(), "marker")
       const app = await createApp(
         {
@@ -3840,8 +3838,20 @@ export default async () => {
       } finally {
         await served.stop()
       }
-      expect(await Bun.file(marker).text()).toBe("disposed")
+      return marker
+    }
+
+    test(`a path driver from the config and a driver a plugin mounts serve useStorage on ${runtime}`, async () => {
+      await servesMounts()
     }, 60_000)
+
+    test.skipIf(process.platform === "win32")(
+      `the drain disposes the mounted drivers on ${runtime} though a close hook throws (skipped on Windows: SIGTERM ends a process with no handler run)`,
+      async () => {
+        expect(await Bun.file(await servesMounts()).text()).toBe("disposed")
+      },
+      60_000,
+    )
   }
 
   const conditionalPackage = async (app: FakeApp) => {

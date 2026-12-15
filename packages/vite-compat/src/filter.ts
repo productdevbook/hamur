@@ -1,4 +1,5 @@
-import { isAbsolute, join } from "node:path"
+import { isAbsolute, posix } from "node:path"
+import { slashPath } from "hamur/kit"
 import type { HookOrder, ObjectHook, StringFilter } from "./types.ts"
 
 export interface Hook<T> {
@@ -43,8 +44,10 @@ export function compileFilter(
   const one = (pattern: string | RegExp): ((text: string) => boolean) => {
     if (pattern instanceof RegExp) return (text) => test(pattern, text)
     if (kind === "code") return (text) => text.includes(pattern)
-    const glob = new Bun.Glob(isAbsolute(pattern) || pattern.startsWith("*") ? pattern : join(root, pattern))
-    return (text) => glob.match(text)
+    const glob = new Bun.Glob(
+      isAbsolute(pattern) || pattern.startsWith("*") ? pattern : posix.join(slashPath(root), pattern),
+    )
+    return (text) => glob.match(slashPath(text))
   }
   const included = include.map(one)
   const excluded = exclude.map(one)

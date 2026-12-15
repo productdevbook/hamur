@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "b
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import { scryptSync } from "node:crypto"
 import { join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
 import { findWorkerd, serveWorkerd } from "../../../../tests/utils/workerd.ts"
@@ -406,7 +407,9 @@ describe("config and exports", () => {
       passwordEntry({
         preset,
         server: { ...createDefaults(false).server, passwordHash: { algorithm, iterations: 600_000 } },
-      } as never).join("\n")
+      } as never)
+        .join("\n")
+        .replaceAll("\\\\", "/")
     expect(entry("bun")).toContain("/password/bun.ts")
     expect(entry("bun", "argon2id")).toContain(
       `configurePasswordHash({"algorithm":"argon2id","iterations":600000}, passwordBackend);`,
@@ -477,7 +480,7 @@ describe("built presets", () => {
   ): Promise<Array<Record<string, unknown>>> {
     const env = {
       ...process.env,
-      ENTRY: join(root, ".output/server/index.mjs"),
+      ENTRY: pathToFileURL(join(root, ".output/server/index.mjs")).href,
       STEPS: JSON.stringify(steps),
       ...(origin ? { ORIGIN: origin } : {}),
     }

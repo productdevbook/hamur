@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { storageEntry } from "../build/storage-entry.ts"
 import { STORAGE_PRESETS } from "../presets/index.ts"
@@ -106,6 +106,7 @@ test("relative drivers resolve from the config's folder, in overlay layers and e
     },
     "/app",
   )
+  const mineFile = resolve("/app/mine.ts")
   const layers = (config.storage.b.options as { layers: Array<{ driver: string }> }).layers
   expect([
     config.storage.a.driver,
@@ -114,7 +115,7 @@ test("relative drivers resolve from the config's folder, in overlay layers and e
     config.storage.c,
     config.$production.devStorage.d.driver,
     config.$env.staging.storage.e.driver,
-  ]).toEqual(["/app/mine.ts", storage.memory().driver, "/app/mine.ts", "memory", "/app/mine.ts", "/app/mine.ts"])
+  ]).toEqual([mineFile, storage.memory().driver, mineFile, "memory", mineFile, mineFile])
 })
 
 test("the server entry names a driver that is not built in by its label, and one that does not resolve fails naming it", () => {

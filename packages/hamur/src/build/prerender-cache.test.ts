@@ -8,6 +8,7 @@ import { addBuildLogSink } from "../log/index.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { readPrerenderIndex } from "./prerender-cache.ts"
+import { posix } from "../../../../tests/utils/paths.ts"
 
 type Spied = { __loads: string[]; __cacheKeys: Record<string, string>; __slugs: string[] }
 const spied = globalThis as unknown as Spied
@@ -56,7 +57,7 @@ async function generate(root: string, { force = false, hook = false } = {}) {
 async function publicFiles(root: string): Promise<Record<string, string>> {
   const dir = join(root, ".output/public")
   const entries = (await readdir(dir, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())
-  const names = entries.map((entry) => relative(dir, join(entry.parentPath, entry.name))).toSorted()
+  const names = entries.map((entry) => posix(relative(dir, join(entry.parentPath, entry.name)))).toSorted()
   return Object.fromEntries(
     await Promise.all(
       names.map(async (name) => [
