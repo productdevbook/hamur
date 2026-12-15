@@ -1,10 +1,19 @@
 import type { ResolvedConfig, HamurConfig } from "./types.ts"
 
-/** The keys whose default depends on something other than the config (the preset, the CLI), so a reader asks if the user set them. */
+/** The keys whose default depends on something other than the config (the preset, the CLI, a module), so a reader asks if the user set them. */
 export type ExplicitKey =
-  "prerender.crawl" | "prerender.errorPages" | "devServer.port" | "server.tracing" | "site.env" | "site.indexable"
+  | "islands"
+  | "experimental.islands"
+  | "prerender.crawl"
+  | "prerender.errorPages"
+  | "devServer.port"
+  | "server.tracing"
+  | "site.env"
+  | "site.indexable"
 
 const KEYS: readonly ExplicitKey[] = [
+  "islands",
+  "experimental.islands",
   "prerender.crawl",
   "prerender.errorPages",
   "devServer.port",
@@ -16,8 +25,9 @@ const KEYS: readonly ExplicitKey[] = [
 const recorded = new WeakMap<object, Set<ExplicitKey>>()
 
 function isSet(source: HamurConfig, key: ExplicitKey): boolean {
-  const [section, name] = key.split(".") as [string, string]
+  const [section, name] = key.split(".") as [string, string?]
   const value = (source as Record<string, unknown>)[section]
+  if (name === undefined) return value !== undefined
   return typeof value === "object" && value !== null && (value as Record<string, unknown>)[name] !== undefined
 }
 

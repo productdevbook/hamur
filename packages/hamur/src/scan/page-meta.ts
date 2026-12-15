@@ -439,13 +439,64 @@ export function serverPageOf(file: string, source: string, shown: string): Recor
 
 const read = new WeakMap<RouteRecord, MetaLiterals & { parents?: false }>()
 
-/** What the scan read from the page file of `record`, kept for the dev server's checks. */
+/** What `readUnscanned` read for a record of a hook, `addPage` or `app/routes.ts`; such a record may come back on the next scan, which reads its file again. */
+const readLater = new WeakMap<RouteRecord, MetaLiterals & { parents?: false }>()
+
+/** What the build read from the page file of `record`. */
 export function readLiterals(record: RouteRecord): MetaLiterals & { parents?: false } {
-  return read.get(record) ?? {}
+  return read.get(record) ?? readLater.get(record) ?? {}
 }
 
 export function setReadLiterals(record: RouteRecord, literals: MetaLiterals & { parents?: false }): void {
   read.set(record, literals)
+}
+
+/** Gives `copy` what the scan read for `record`, when the scan made it. */
+export function copyReadLiterals(record: RouteRecord, copy: RouteRecord): void {
+  const literals = read.get(record)
+  if (literals) read.set(copy, literals)
+}
+
+/** The `hydrate` the record sets, else the literal `meta.hydrate` of its file. */
+export const hydrateOf = (record: RouteRecord): "full" | "islands" | undefined =>
+  record.hydrate ?? readLiterals(record).hydrate
+
+/** What the scan read of each page file, taken before `pages:extend` and `app/routes.ts` change the records. */
+export function scannedLiterals(scanned: RouteRecord[]): ReadonlyMap<string, MetaLiterals & { parents?: false }> {
+  const literals = new Map<string, MetaLiterals & { parents?: false }>()
+  for (const record of withSlots(scanned)) if (read.has(record)) literals.set(record.file, read.get(record)!)
+  return literals
+}
+
+/**
+ * Reads the page file of each record the scan did not make: the copy of a scanned record takes what the scan read of its
+ * file, and a record made in code gets its file's `meta.hydrate` and `meta.ssr`.
+ */
+export async function readUnscanned(
+  routes: RouteRecord[],
+  scanned: ReturnType<typeof scannedLiterals>,
+  rootDir: string,
+): Promise<void> {
+  const visit = async (list: RouteRecord[], slot: boolean): Promise<void> => {
+    for (const record of list) {
+      if (!read.has(record)) {
+        const shown = slashPath(relative(rootDir, record.file))
+        const file = Bun.file(record.file)
+        const literals =
+          scanned.get(record.file) ??
+          ((await file.exists()) ? metaLiteralsOf(record.file, await file.text(), shown, true) : {})
+        if (slot && literals.hydrate !== undefined)
+          throw new ScanError("HAMUR_E1483", diagnostic("HAMUR_E1483", { file: shown }))
+        readLater.set(record, literals)
+      }
+      await visit(record.children, slot)
+      for (const { routes: pages, intercepts } of Object.values(record.slots ?? {})) {
+        await visit(pages, true)
+        await visit(intercepts, true)
+      }
+    }
+  }
+  await visit(routes, false)
 }
 
 const folderSsrs = new Map<string, SsrLiteral>()

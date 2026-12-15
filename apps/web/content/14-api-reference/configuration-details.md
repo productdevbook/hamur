@@ -739,7 +739,7 @@ Default: unset.
 Default: `"full"`.
 
 - `"full"` or `"islands"`: the hydration mode of every page that sets no `meta.hydrate` and has none above it. `"islands"` makes each of them an [island page](/rendering-modes#island-pages), the root not-found page and the error page too. A page with `meta.hydrate: "full"` hydrates whole.
-- `"islands"` turns [`islands`](#islands) on when the config does not set it. With `islands: false` the load fails: `app.hydrate: "islands" needs islands, but islands is false`. It needs `ssr: true` as well: `app.hydrate: "islands" needs ssr, but ssr is false`.
+- `"islands"` turns [`islands`](#islands) on when the config does not set it. With `islands: false` the load fails: `app.hydrate: "islands" needs islands, but islands is false`. It needs `ssr: true` as well: `app.hydrate: "islands" needs ssr, but ssr is false`. Both hold for a module that sets `hamur.options.app.hydrate` in its `setup`.
 - An adapter that renders no islands fails the build, when every page is `"full"` too ([HAMUR_E1481](/errors/HAMUR_E1481)). A page that takes `"islands"` with its `ssr` off fails it as well ([HAMUR_E1482](/errors/HAMUR_E1482)).
 - `app.scripts: false` wins: every page is script-free.
 - See [Islands](/islands-and-streaming#islands).

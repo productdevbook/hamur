@@ -7,12 +7,14 @@ import { loadConfig, type ConfigFlags } from "../config/load.ts"
 import type { HamurConfig, ResolvedConfig } from "../config/types.ts"
 import {
   moduleRuleProblems,
+  hydrateProblems,
   mountShapeProblems,
   unknownHookWarnings,
   unknownKeyWarnings,
   unknownRuleKeyLines,
 } from "../config/validate.ts"
 import { ConfigError } from "../config/errors.ts"
+import { wasSet } from "../config/explicit.ts"
 import { createHooks, hookCount, type HookWrap, type Hooks } from "../hooks/index.ts"
 import { createHookStats } from "../dev/hook-stats.ts"
 import { buildLogger } from "../log/index.ts"
@@ -92,6 +94,7 @@ import { loadEnv, type EnvState } from "./env.ts"
 import { registerVirtualModules } from "./register-modules.ts"
 import { checkServerOnlyPages, checkServerOnlyRules, prepareServerOnlyPages } from "./server-only-pages.ts"
 import { checkMarkdownPages, checkMdxPages } from "../scan/markdown-pages.ts"
+import { readUnscanned, scannedLiterals } from "../scan/page-meta.ts"
 import {
   checkAppHydrate,
   checkIslandPages,
@@ -444,13 +447,21 @@ function scanServerIslandFiles(options: ResolvedConfig, adapter: Adapter): Promi
   })
 }
 
+/** The records of the pages directories after `pages:extend`, and the routes `app/routes.ts` made of them, with their hydration mode. */
+async function scanRoutes(options: ResolvedConfig, adapter: Adapter, hooks: Hooks<HamurHooks>) {
+  const scanned = await scanLayeredPages(options, adapter.extensions)
+  const literals = scannedLiterals(scanned)
+  await hooks.callHook("pages:extend", scanned)
+  const routes = await applyRouteTable(options, scanned)
+  await readUnscanned(routes, literals, options.rootDir)
+  resolveHydration(routes, options)
+  return { scanned, routes }
+}
+
 async function scanAgain(hamur: HamurContext) {
   const { options, adapter, hooks } = hamur
   const params = await scanLayeredParams(options)
-  const scanned = await scanLayeredPages(options, adapter.extensions)
-  await hooks.callHook("pages:extend", scanned)
-  const routes = await applyRouteTable(options, scanned)
-  resolveHydration(routes, options)
+  const { routes } = await scanRoutes(options, adapter, hooks)
   checkServerOnlyPages(routes, adapter, options.framework, options.rootDir)
   checkMarkdownPages(routes, adapter, adapterLabelOf(hamur))
   checkMdxPages(routes, adapter, options.rootDir, adapterLabelOf(hamur))
@@ -594,11 +605,18 @@ async function resolveConfig(options: CreateContextOptions, trace = createTrace(
       await hooks.callHook("config:resolved", config)
       await addConfigPublicAssets(hamur)
       const installed = await installModules(hamur)
-      const mounts = mountShapeProblems(hamur.options)
-      if (mounts.length)
+      if (
+        config.app.hydrate === "islands" &&
+        !config.islands &&
+        !wasSet(config, "islands") &&
+        !wasSet(config, "experimental.islands")
+      )
+        config.islands = true
+      const problems = [...mountShapeProblems(config), ...hydrateProblems(config)]
+      if (problems.length)
         throw new ConfigError(
           "HAMUR_E0018",
-          diagnostic("HAMUR_E0018", { file: "modules", problems: mounts.map((line) => `  ${line}`).join("\n") }),
+          diagnostic("HAMUR_E0018", { file: "modules", problems: problems.map((line) => `  ${line}`).join("\n") }),
         )
       moduleKeys = installed.keys
       moduleHooks = installed.hooks
@@ -711,10 +729,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
       "scan/pages",
       async () => {
         const params = await scanLayeredParams(resolved)
-        const scanned = await scanLayeredPages(resolved, adapter.extensions)
-        await hooks.callHook("pages:extend", scanned)
-        const routes = await applyRouteTable(resolved, scanned)
-        resolveHydration(routes, resolved)
+        const { scanned, routes } = await scanRoutes(resolved, adapter, hooks)
         checkServerOnlyPages(routes, adapter, resolved.framework, resolved.rootDir)
         checkMarkdownPages(routes, adapter, adapterLabelOf(hamur))
         checkMdxPages(routes, adapter, resolved.rootDir, adapterLabelOf(hamur))

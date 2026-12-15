@@ -15,7 +15,7 @@ import { dropCachedTransforms, enableInspect, inspectStoreOf, withTransforms } f
 import { serverOnlyFile } from "../build/import-guard.ts"
 import { adapterContext, defines, DoorImportError, placedHooks, publicPath, serverOnlyGuard } from "../build/shared.ts"
 import { libraryPlugins } from "../build/island-plugins.ts"
-import { islandOfFile } from "../build/islands.ts"
+import { islandOfFile, standaloneHydrateChanged } from "../build/islands.ts"
 import { peerPlugin } from "../build/peers.ts"
 import {
   hasNoPages,
@@ -1227,7 +1227,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       structural.length ||
       files.includes(routeTable) ||
       files.some((file) => documentDirs.some((dir) => isInside(file, dir))) ||
-      (await metaLiteralsChanged(hamur.routes, files))
+      (await metaLiteralsChanged(hamur.routes, files)) ||
+      (await standaloneHydrateChanged(hamur, files))
     ) {
       await rescan(structural.length ? undefined : [...files, ...globs])
       await typegen(hamur)

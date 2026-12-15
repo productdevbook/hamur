@@ -325,6 +325,7 @@ export default (scanned: RouteRecord[]): RouteRecord[] => [
 - Names follow the path as a page file's do: `route("/blog/:slug", …)` is `blog-slug`, an `index` below `users` is `users-index`, and `prefix("/en", …)` names `blog` as `en-blog`.
 - `group(file, children)` is a pathless layout, like a `(group).tsx` beside a `(group)/` folder: it renders `Outlet`, adds nothing to the paths of its routes, is named `(<file name>)` (`admin-(shell)` below `/admin`), and adds the file name to their `groups`.
 - A record the function returns is checked as a scanned one, and the build fails with `app/routes.ts:` before the message: `app/routes.ts: Duplicate route /about: …/app/pages/about.tsx and …/app/screens/about.tsx`, an invalid pattern, a duplicate name, or `app/routes.ts: the route /gone renders app/screens/gone.tsx, which does not exist`. A default export that is not a function, or a result that is not an array, fails the build too.
+- A record built here, or added with `addPage`, takes the literal `meta.hydrate` and `meta.ssr` of its file, so `hydrate: "full"` opts it out of [`app.hydrate: "islands"`](/api-reference/configuration-details#apphydrate). `hydrate` on the record wins over the file.
 - Error, not-found, pending and template files and `_meta.ts` folder configs come from the pages directories; a record built here has none unless it sets `error`, `notFound`, `pending`, `template` or `folderConfig` itself.
 - Under `hamur dev` an edit of `app/routes.ts` scans again and reloads the browser.
 
