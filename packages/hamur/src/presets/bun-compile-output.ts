@@ -14,9 +14,10 @@ const BATCH = 32
 const EMBEDDED = "embedded-public.mjs"
 const COMPILE_ENTRY = "compile-entry.mjs"
 
-/** The executable's file name below `.output/`: `bunCompile.name`, with `.exe` added for a Windows target. */
+/** The executable's file name below `.output/`: `bunCompile.name`, with `.exe` added for a Windows target, the machine's own when none is set. */
 export function executableName({ name = "app", target }: HamurContext["options"]["bunCompile"]): string {
-  return target?.startsWith("bun-windows-") && !name.endsWith(".exe") ? `${name}.exe` : name
+  const windows = target === undefined ? process.platform === "win32" : target.startsWith("bun-windows-")
+  return windows && !name.endsWith(".exe") ? `${name}.exe` : name
 }
 
 /** `embedded-public.mjs`, the table of `public-assets.json` and every public file (variants and prerendered pages too) as a `with { type: "file" }` import. */
