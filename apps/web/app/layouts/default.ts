@@ -1,4 +1,4 @@
-import { Link, useHead, useRuntimeConfig } from "@hamur/adapter-html"
+import { Link, island, useHead, useRuntimeConfig } from "@hamur/adapter-html"
 import type { HtmlProps } from "@hamur/adapter-html"
 import { escapeHtml } from "../../lib/html.ts"
 import { ICONS, SHOWCASE_URL, controls, logo, productSwitch, searchButton, searchDialog } from "../../lib/shell.ts"
@@ -7,6 +7,8 @@ import type { OlderMajor } from "../../lib/majors.ts"
 import { SECTIONS, pagesOf, sectionOf } from "../../lib/nav-groups.ts"
 import type { Group } from "../../lib/nav-groups.ts"
 import { styles } from "../../lib/styles.ts"
+import Search from "../islands/Search.ts"
+import Shell from "../islands/Shell.ts"
 
 function groupOf(group: Group, current: string, missing: string[]): string {
   const pages = Object.entries(group.pages).filter(([path]) => !missing.includes(path))
@@ -68,5 +70,6 @@ export default function DefaultLayout({ route, children }: HtmlProps): string {
     ${children}
   </div>
   ${searchDialog()}
+  ${island(Shell)}${island(Search)}
 </div>`
 }

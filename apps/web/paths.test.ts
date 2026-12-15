@@ -1,12 +1,16 @@
 import { beforeAll, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import { checkCeiling, staticGraph } from "../../tests/utils/static-graph.ts"
 import { docsEntries } from "./build/docs-loader.ts"
 import { withPresetTier } from "./build/preset-tiers.ts"
 
 const docsSite = import.meta.dir
 const repo = join(docsSite, "../..")
 const origin = "https://server.hamur.dev"
+
+/** JS gzipped file by file, the document's static graph, of a docs page: the islands runtime, the html island entry, the two site islands and the app context a client plugin loads at start. */
+const PAGE_JS_CEILING = 40_000
 
 let paths: string[] = []
 
@@ -108,4 +112,33 @@ test("an HTML page links its Markdown copy", async () => {
     .filter((tag) => /\brel="alternate"/.test(tag) && /\btype="text\/markdown"/.test(tag))
   expect(links).toHaveLength(1)
   expect(links[0]).toMatch(/\bhref="https:\/\/server\.hamur\.dev\/getting-started\.md"/)
+}, 600_000)
+
+const payloadOf = (html: string) =>
+  /<script type="application\/json" id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(html)?.[1]
+
+/** Strings of the layout, the menu, the CSS and the search code, none of which an island page's static JS may hold. */
+const SERVER_ONLY = [
+  "Inter Variable",
+  "Coming from another framework",
+  "AI and editors",
+  "queryCollection: unknown collection",
+]
+
+test("every page is an island page, so no document loads the app entry", async () => {
+  for (const path of paths) {
+    const html = await output(pageFile(path))
+    expect(`${path}: ${payloadOf(html)?.includes('"islands":true')}`).toBe(`${path}: true`)
+  }
+}, 600_000)
+
+test("the JS a docs page loads has no layout, menu, CSS or search code and stays under the ceiling", async () => {
+  for (const path of ["/", "/roadmap", "/getting-started", "/module-list"]) {
+    const graph = await staticGraph(docsSite, await output(pageFile(path)))
+    expect(graph.length).toBeGreaterThan(0)
+    for (const { url, code } of graph)
+      for (const held of SERVER_ONLY)
+        expect(`${path} ${url} holds "${held}": ${code.includes(held)}`).toBe(`${path} ${url} holds "${held}": false`)
+    checkCeiling(path, graph, PAGE_JS_CEILING)
+  }
 }, 600_000)
