@@ -7731,10 +7731,10 @@ describe("the chunk table of an island page's payload", () => {
     }
     const linked = async (path: string) =>
       [...(await page(path, { manifest })).matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(([, href]) => href!)
-    expect(await linked("/post")).toEqual(["global", "card", "counter", "shown", "root", "post"].map(css))
+    expect(await linked("/post")).toEqual(["global", "counter", "shown", "root", "card", "post"].map(css))
     expect(await linked("/empty")).toEqual(["global", "root"].map(css))
     expect(await linked("/full")).toEqual(["global", "shown", "root", "full"].map(css))
-    expect(await linked("/post")).toEqual(["global", "card", "counter", "shown", "root", "post"].map(css))
+    expect(await linked("/post")).toEqual(["global", "counter", "shown", "root", "card", "post"].map(css))
   })
 
   test("its URLs follow HAMUR_APP_CDN_URL and the ?dpl= pin as the modulepreload links do", async () => {

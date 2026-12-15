@@ -52,7 +52,7 @@ test("with a nonce, the import map, the payload, the entry script, each modulepr
   expect(nonceMeta(N)).not.toContain("content=")
 })
 
-test("the islands' CSS is linked after the global CSS and before the routes', each file once at its first place", () => {
+test("the islands' CSS is linked after the global CSS and before the routes', a file of both at the route's place", () => {
   const css = (url: string, attributes = "") => `<link rel="stylesheet" href="/_hamur/${url}"${attributes}>`
   expect(
     assetTags(
@@ -66,9 +66,9 @@ test("the islands' CSS is linked after the global CSS and before the routes', ea
     ),
   ).toEqual([
     css("app.css"),
-    css("card.css"),
     css("counter.css"),
     css("root.css", " data-hamur-css"),
+    css("card.css", " data-hamur-css"),
     css("route.css", " data-hamur-css"),
   ])
 })
