@@ -64,13 +64,14 @@ export const serverPlugins = (
   assetUrl: (file: string) => Promise<string>,
   assets: Bun.BunPlugin,
   styles: Bun.BunPlugin[],
+  styleMarks = false,
 ): Bun.BunPlugin[] => [
   queryPlugin(hamur, assetUrl, "server"),
   wasmPlugin(hamur, assetUrl, "server"),
   assets,
   ...styles,
   ...(runtimeName(hamur.options.preset) === "cloudflare" ? [workersModules] : []),
-  ...plugins(hamur, "server", assetUrl),
+  ...plugins(hamur, "server", assetUrl, styleMarks),
   removedAliasPlugin(hamur.options.rootDir),
 ]
 

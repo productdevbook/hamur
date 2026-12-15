@@ -35,6 +35,7 @@ import { TRANSPORT_FILES } from "../build/transport.ts"
 import { typegen } from "../build/typegen.ts"
 import { compileAuthz, PolicyError } from "../build/authz.ts"
 import { writePageTypes } from "../build/typegen-pages.ts"
+import { createDevPageStyles } from "../build/page-styles.ts"
 import { refreshServerOnlyPages, serverPageFiles } from "../build/server-only-pages.ts"
 import { CONFIG_FILE_NAMES } from "../config/load.ts"
 import {
@@ -126,7 +127,7 @@ import { warmup } from "./warmup.ts"
 import { createClientLoads } from "./client-loads.ts"
 import { createSourceCss } from "./source-css.ts"
 import { createPublicPatches } from "./public-patches.ts"
-import { createSsrWorkers, type DevSocket, type DevSocketData } from "./ssr.ts"
+import { createSsrWorkers, ssrBuildConfig, type DevSocket, type DevSocketData } from "./ssr.ts"
 import { WHOLE_BUILD } from "./units.ts"
 import { createDevVirtual, RELOAD_ENDPOINT, type ReloadSocket, type ReloadSocketData } from "./virtual.ts"
 import { createDevServiceWorker } from "./service-worker.ts"
@@ -417,6 +418,13 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   )
   const webWorkers = createDevWorkers(hamur, clientPlugins)
   const serviceWorker = createDevServiceWorker(hamur, clientPlugins)
+  const serverFirst = [assets.serverQuery, assets.serverWasm, assets.plugin]
+  const pageStyles = createDevPageStyles(
+    hamur,
+    (_, entrypoints, styles) => ({ ...ssrBuildConfig(hamur, devDir, serverFirst, assets.url, styles), entrypoints }),
+    report,
+  )
+  await pageStyles.refresh()
   await virtual.write()
 
   const shellFile = join(devDir, "index.html")
@@ -451,7 +459,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   const ssr = createSsrWorkers(
     hamur,
     devDir,
-    [assets.serverQuery, assets.serverWasm, assets.plugin],
+    serverFirst,
     writeLog,
     () => buildWarnings,
     assets.url,
@@ -665,6 +673,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   await warnUnusedLayouts()
   const rescan = async () => {
     await rescanSources(hamur)
+    await pageStyles.refresh()
     await warnUnusedLayouts()
     guardPublic = publicFileGuard(hamur.routeRules, app.baseURL, hamur.options.server.requestIP)
     ruleHeaders = publicFileHeaders(hamur.routeRules, app.baseURL)
@@ -1239,6 +1248,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     const pages = pageFiles(hamur.routes)
     if (files.some((file) => pages.has(file))) await writePageTypes(hamur)
     await refreshServerOnlyPages(hamur, files)
+    const restyled = await pageStyles.refresh(files)
 
     let namesChanged = false
     const doorEdit = files.some(isDoorSource)
@@ -1306,6 +1316,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       !hamur.options.app.scripts ||
       operations ||
       namesChanged ||
+      restyled ||
       files.some((file) => reloadConfigFiles.has(file) || serverPageFiles(hamur).has(file))
     ) {
       await virtual.reload()

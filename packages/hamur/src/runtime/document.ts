@@ -50,6 +50,8 @@ export interface DocumentAssets {
   js: string[]
   /** The global CSS. */
   css: string[]
+  /** The CSS of the islands the page rendered: before `routeCss`, so the layout and the page still override a stylesheet an island shares with them. */
+  islandCss?: string[]
   /** The CSS of the app root, the layout and the matched routes, outermost first; linked with `data-hamur-css`. */
   routeCss?: string[]
 }
@@ -81,7 +83,7 @@ const LOW_PRIORITY = ' fetchpriority="low"'
 const styleText = (css: string) => css.replace(/<\/(style)/gi, "<\\/$1")
 
 export function assetTags(
-  { entry, js, css, routeCss = [] }: DocumentAssets,
+  { entry, js, css, islandCss = [], routeCss = [] }: DocumentAssets,
   nonce?: string,
   bare = false,
   subresources: Subresources = {},
@@ -98,7 +100,7 @@ export function assetTags(
   }
   return [
     ...(bare ? [] : once([entry, ...js])).map((url) => link("modulepreload", url, LOW_PRIORITY)),
-    ...once(css).map((url) => sheet(url)),
+    ...once([...css, ...islandCss]).map((url) => sheet(url)),
     ...once(routeCss).map((url) => sheet(url, " data-hamur-css")),
   ]
 }

@@ -3083,4 +3083,12 @@ export const DIAGNOSTICS = {
     cause: "An SVG file has more nested elements than the reader accepts.",
     fix: "Flatten the elements of the file.",
   },
+  HAMUR_E1477: {
+    title: "An island page or a server-only page loads a stylesheet of a plugin's own namespace",
+    message:
+      "{file} renders on the server only and loads the stylesheet {style} from a plugin, which the client build cannot import; import it in a layout, or let the plugin give it a path ending in .css",
+    cause:
+      "The client build holds a module of the page's stylesheets in place of the page, so it imports each one by its path. A plugin gave this one under a path only the plugin knows.",
+    fix: "Import the stylesheet in a layout, or resolve it in the plugin to a path ending in `.css`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

@@ -555,13 +555,9 @@ test("an .mdx file's isomorphic call keeps only the client value in the client b
   expect(out?.code).not.toContain("SERVER_MARK")
 })
 
-test("a server-only MDX page gives the client build its frontmatter meta and the stylesheets its ESM imports", () => {
-  const source =
-    '---\nmeta:\n  serverOnly: true\n---\n\nimport "./page.css"\nimport { Box } from "../components/Box.js"\n\n# Page\n\n```js\nimport "./not.css"\n```\n'
-  expect(serverPageOf("/app/pages/a.mdx", source, "app/pages/a.mdx")).toEqual({
-    meta: { serverOnly: true },
-    css: ["./page.css"],
-  })
+test("a server-only MDX page gives the client build its frontmatter meta", () => {
+  const source = '---\nmeta:\n  serverOnly: true\n---\n\nimport { Box } from "../components/Box.js"\n\n# Page\n'
+  expect(serverPageOf("/app/pages/a.mdx", source, "app/pages/a.mdx")).toEqual({ serverOnly: true })
 })
 
 /** An app on the fake MDX adapter with `files`, its context built for dev or not, and `file`'s source put through `hamur:mdx` and the steps `make` returns. */

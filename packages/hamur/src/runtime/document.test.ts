@@ -52,6 +52,27 @@ test("with a nonce, the import map, the payload, the entry script, each modulepr
   expect(nonceMeta(N)).not.toContain("content=")
 })
 
+test("the islands' CSS is linked after the global CSS and before the routes', each file once at its first place", () => {
+  const css = (url: string, attributes = "") => `<link rel="stylesheet" href="/_hamur/${url}"${attributes}>`
+  expect(
+    assetTags(
+      {
+        ...assets,
+        islandCss: ["/_hamur/card.css", "/_hamur/app.css", "/_hamur/counter.css"],
+        routeCss: ["/_hamur/root.css", "/_hamur/card.css", "/_hamur/route.css"],
+      },
+      undefined,
+      true,
+    ),
+  ).toEqual([
+    css("app.css"),
+    css("card.css"),
+    css("counter.css"),
+    css("root.css", " data-hamur-css"),
+    css("route.css", " data-hamur-css"),
+  ])
+})
+
 test("without a nonce every tag is what it was", () => {
   expect(importMapTag(importMapText(imports))).toBe(
     `<script type="importmap">{"imports":{"#hamur-chunk/entry":"/_hamur/entry-1.js"}}</script>`,

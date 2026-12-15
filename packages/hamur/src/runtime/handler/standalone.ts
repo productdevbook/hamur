@@ -335,9 +335,9 @@ export async function standaloneResponse(
       ...(registration && unscripted ? [importMapTag(registration.importMapSource, nonce)] : []),
     ),
     ...(result.head ? [result.head] : []),
-    ...assetTags(assets, nonce, !scripted, subresources),
+    ...assetTags({ ...assets, islandCss: shipped?.css }, nonce, !scripted, subresources),
     ...(islands?.head ?? []),
-    ...(shipped ? assetTags(shipped, nonce, false, subresources) : []),
+    ...(shipped ? assetTags({ ...shipped, css: [] }, nonce, false, subresources) : []),
   ]
   const parts: RenderHtmlParts = {
     htmlAttrs: documentHead.htmlAttrs,

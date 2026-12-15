@@ -23,7 +23,7 @@ import {
   scanStandaloneHydrate,
   writeIslandReferences,
 } from "./islands.ts"
-import { pageComponentFile } from "./server-only-pages.ts"
+import { pageComponentFile, setPageStyles } from "./server-only-pages.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -179,16 +179,26 @@ async function appWith(page: string) {
   return { hamur, file, rootDir }
 }
 
-test("an island page's client module holds its own stylesheets and meta.hydrate, never the page file", async () => {
-  const { hamur, file } = await appWith(
+test("an island page's client module holds the stylesheets its render uses and meta.hydrate, never the page file", async () => {
+  const { hamur, file, rootDir } = await appWith(
     `import "./post.css";\nimport { Island } from "@hamur/adapter-react";\nimport Counter from "../islands/Counter.tsx";\nimport { SECRET } from "../secret.ts";\nexport const meta = { hydrate: "islands" };\nexport default function Post() { return <Island component={Counter} />; }\n`,
+  )
+  hamur.routes = [{ ...post, file }]
+  setPageStyles(
+    hamur,
+    new Map([
+      [file, [join(rootDir, "app/components/card.css"), "hamur-vue-style:/x/Card.vue.0.css", "#hamur/theme.css"]],
+    ]),
   )
   const client = pageComponentFile(hamur, { ...post, file }, "client")
   expect(client).toBe(islandPageFile(hamur, { ...post, file }))
   const text = await readFile(client, "utf8")
-  expect(text).toContain(`import "../../app/pages/post.css";`)
+  expect(text).toStartWith(
+    `import "../../app/components/card.css";\nimport "hamur-vue-style:/x/Card.vue.0.css";\nimport "#hamur/theme.css";\n`,
+  )
   expect(text).toContain(`export const meta = { hydrate: "islands" };`)
-  for (const absent of ["post.tsx", "Counter", "secret", "@hamur/adapter-react"]) expect(text).not.toContain(absent)
+  for (const absent of ["post.css", "post.tsx", "Counter", "secret", "@hamur/adapter-react"])
+    expect(text).not.toContain(absent)
   expect(pageComponentFile(hamur, { ...post, file }, "server")).toBe(file)
   expect(
     pageComponentFile(

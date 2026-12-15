@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs"
-import { dirname, join, relative } from "node:path"
+import { join, relative } from "node:path"
 import type { ResolvedConfig } from "../config/types.ts"
 import type { Adapter } from "../adapter/types.ts"
-import { cssImportsOf, metaLiteralsOf } from "../scan/page-meta.ts"
+import { metaLiteralsOf } from "../scan/page-meta.ts"
 import { ignoreOf } from "../scan/ignore.ts"
 import { scanIslands, type IslandEntry } from "../scan/islands.ts"
 import { CHUNK_GRAPH_CHUNK } from "../app/island-keys.ts"
@@ -17,7 +16,7 @@ import { importPath, metafilePath, realPath } from "./paths.ts"
 import { shownFile } from "./module-parts.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { sourceDirs } from "./layers.ts"
-import { writeGenerated } from "./server-only-pages.ts"
+import { styleImports, writeGenerated } from "./server-only-pages.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const q = JSON.stringify
@@ -243,7 +242,7 @@ export function islandChunkEntries(hamur: HamurContext): Array<{ key: string; fi
 }
 
 /**
- * The client module of an island page: the stylesheets the page file imports itself and its `meta.hydrate`, never the page
+ * The client module of an island page: the stylesheets its server render uses and its `meta.hydrate`, never the page
  * file, so neither the page nor what it imports reaches the client build; a navigation to it loads its document.
  */
 export function islandPageFile(hamur: HamurContext, route: RouteRecord): string {
@@ -252,8 +251,7 @@ export function islandPageFile(hamur: HamurContext, route: RouteRecord): string 
     "island-pages",
     `${route.name.replace(/[^\w-]/g, "_")}-${Bun.hash(relative(hamur.options.rootDir, route.file)).toString(36)}-client.js`,
   )
-  const css = cssImportsOf(route.file, readFileSync(route.file, "utf8"))
-  const contents = `${css.map((spec) => `import ${q(spec.startsWith(".") ? importPath(path, join(dirname(route.file), spec)) : spec)};\n`).join("")}export const meta = { hydrate: "islands" };\nexport default function IslandPage() {\n  return null;\n}\n`
+  const contents = `${styleImports(hamur, path, route.file)}export const meta = { hydrate: "islands" };\nexport default function IslandPage() {\n  return null;\n}\n`
   return writeGenerated(path, contents)
 }
 

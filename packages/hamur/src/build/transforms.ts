@@ -1,7 +1,7 @@
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { dirname, join } from "node:path"
 import type { BunPlugin } from "bun"
-import type { AdapterTransform } from "../adapter/types.ts"
+import type { Adapter, AdapterTransform } from "../adapter/types.ts"
 import { shownPath } from "../config/errors.ts"
 import { adapterLabel } from "../adapter/load.ts"
 import { adapterLabelOf, adapterPackageOf, kitState } from "../kit/context.ts"
@@ -118,9 +118,10 @@ export function adapterStep(
 }
 
 /** Group (0) after `hamur:functions`: the framework's transforms, then each island library's, each limited to its library's files. */
-function adapterSteps(hamur: HamurContext, target: BuildTarget): ChainStep[] {
+function adapterSteps(hamur: HamurContext, target: BuildTarget, styleMarks: boolean): ChainStep[] {
   const listed = hamur.islandLibraries ?? []
-  const own = (hamur.adapter.transforms?.(adapterContext(hamur, target)) ?? []).map((transform) =>
+  const contextOf = (adapter: Adapter) => adapterContext(hamur, target, hamur.options.dev, adapter, styleMarks)
+  const own = (hamur.adapter.transforms?.(contextOf(hamur.adapter)) ?? []).map((transform) =>
     adapterStep(transform, adapterLabelOf(hamur), listed.length ? sees(hamur, hamur.adapter.name) : undefined),
   )
   if (!listed.length) return own
@@ -128,7 +129,7 @@ function adapterSteps(hamur: HamurContext, target: BuildTarget): ChainStep[] {
   return [
     ...own,
     ...listed.flatMap((adapter) => [
-      ...(adapter.transforms?.(adapterContext(hamur, target, hamur.options.dev, adapter)) ?? []).map((transform) =>
+      ...(adapter.transforms?.(contextOf(adapter)) ?? []).map((transform) =>
         adapterStep(transform, adapterLabel(adapter.name), sees(hamur, adapter.name)),
       ),
       ...islandJsxSteps(adapter, libraries),
@@ -143,11 +144,14 @@ const sees =
 
 export interface ChainParts {
   guard: ImportGuard
+  /** The build that lists a page's stylesheets: its chain keeps its output apart from the server build's, and records no steps. */
+  styleMarks?: boolean
   /** The `hamur dev` client: turns on `hamur:env-reads`, which warns through it. */
   warn?: (message: string) => void
 }
 
 const caches = new WeakMap<HamurContext, ChainCache>()
+const styleCaches = new WeakMap<HamurContext, ChainCache>()
 const inspections = new WeakMap<HamurContext, InspectStore>()
 
 /** From now on every transform chain built for `hamur` records its steps in the returned store; plugins built earlier do not. */
@@ -164,6 +168,7 @@ export function dropCachedTransforms(hamur: HamurContext, file: string): void {
   const cache = caches.get(hamur)
   cache?.delete(`client\0${file}`)
   cache?.delete(`server\0${file}`)
+  styleCaches.get(hamur)?.delete(`server\0${file}`)
 }
 
 /**
@@ -177,7 +182,7 @@ export function withTransforms(
   target: BuildTarget,
   plugins: BunPlugin[],
   assetUrl: (file: string) => Promise<string>,
-  { guard, warn }: ChainParts,
+  { guard, warn, styleMarks = false }: ChainParts,
 ): BunPlugin[] {
   const added = kitState(hamur).transforms.filter(
     (entry) => (entry.target ?? "both") === "both" || entry.target === target,
@@ -203,7 +208,7 @@ export function withTransforms(
   const steps = [
     guard.functions,
     mdxStep(hamur, target),
-    ...adapterSteps(hamur, target),
+    ...adapterSteps(hamur, target, styleMarks),
     ...(target === "server" && !hamur.options.dev && hamur.islands?.length ? [islandOnlyStep(hamur, guard)] : []),
     ...group("pre"),
     ...group(),
@@ -220,8 +225,9 @@ export function withTransforms(
     ...checks,
   ]
   let cache: ChainCache | undefined
-  if (hamur.options.dev) caches.set(hamur, (cache = caches.get(hamur) ?? createChainCache()))
-  const inspect = inspections.get(hamur)
+  const kept = styleMarks ? styleCaches : caches
+  if (hamur.options.dev) kept.set(hamur, (cache = kept.get(hamur) ?? createChainCache()))
+  const inspect = styleMarks ? undefined : inspections.get(hamur)
   return withChain(steps, plugins, {
     target,
     dev: hamur.options.dev,

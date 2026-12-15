@@ -5,7 +5,9 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { serverTargetOf } from "../presets/index.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
-import { pageStyles } from "./page-styles.ts"
+import { kitState } from "../kit/context.ts"
+import { pageStyles, preparePageStyles } from "./page-styles.ts"
+import { pageComponentFile } from "./server-only-pages.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -93,4 +95,125 @@ test("no build runs without a file", async () => {
     throw new Error("a build ran")
   })
   expect(await pageStyles(hamur, [])).toEqual(new Map())
+}, 60_000)
+
+const ISLAND_ADAPTER = `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", islandEntry: "@hamur/adapter-fake/client", peers: [] };`
+
+/** An app whose fake adapter renders islands. */
+async function islandApp(
+  files: Record<string, string>,
+  config = `export default { framework: "fake", islands: true };`,
+) {
+  const app = await createApp(files, config)
+  apps.push(app)
+  await app.write("node_modules/@hamur/adapter-fake/adapter.js", ISLAND_ADAPTER)
+  return app
+}
+
+const names = (specifiers: string[] | undefined) => specifiers?.map((specifier) => basename(specifier))
+
+test("a style language's file, its CSS module and a template's .css are listed, and ?inline and ?url are values", async () => {
+  const app = await createApp(
+    {
+      "app/styles/theme.scss": "$c: red; .theme { color: $c }",
+      "app/styles/box.module.scss": "$c: red; .box { color: $c }",
+      "app/styles/raw.css": sheet("raw"),
+      "app/styles/link.css": sheet("link"),
+      "app/pages/index.ts": `import "../styles/theme.scss"; import styles from "../styles/box.module.scss"; import raw from "../styles/raw.css?inline"; import link from "../styles/link.css?url"; import "#hamur/extra.css"; export default () => styles.box + raw + link;`,
+    },
+    `import { addTemplate, defineModule } from "hamur/kit";
+const extra = defineModule({ meta: { name: "extra" }, setup() { addTemplate({ filename: "extra.css", getContents: () => ".extra { color: red }" }); } });
+export default { framework: "fake", modules: [extra] };`,
+  )
+  apps.push(app)
+  const hamur = await createContext({ rootDir: app.root })
+  kitState(hamur).stylePreprocessor = {
+    by: "test",
+    preprocess: async ({ code }) => ({ code: code.replace("$c: red;", "").replace("$c", "red"), dependencies: [] }),
+  }
+  const page = join(app.root, "app/pages/index.ts")
+  expect(names((await pageStyles(hamur, [page])).get(page))).toEqual(["theme.scss", "box.scss-module.css", "extra.css"])
+}, 60_000)
+
+test("the client module of an island page imports its list, the stylesheets of the islands it renders included", async () => {
+  const app = await islandApp({
+    "app/components/card.css": sheet("card"),
+    "app/components/Card.ts": `import "./card.css"; export const card = () => "card";`,
+    "app/islands/counter.css": sheet("counter"),
+    "app/islands/Counter.ts": `import { card } from "../components/Card.ts"; import "./counter.css"; export default () => card();`,
+    "app/styles/home.css": sheet("home"),
+    "app/pages/index.ts": `import Counter from "../islands/Counter.ts"; import "../styles/home.css"; export const meta = { hydrate: "islands" }; export default () => String(Counter);`,
+  })
+  const hamur = await createContext({ rootDir: app.root })
+  await preparePageStyles(hamur)
+  const text = await Bun.file(pageComponentFile(hamur, hamur.routes[0]!, "client")).text()
+  expect([...text.matchAll(/^import "([^"]+)";$/gm)].map((match) => match[1]!)).toEqual([
+    "../../app/components/card.css",
+    "../../app/islands/counter.css",
+    "../../app/styles/home.css",
+  ])
+}, 60_000)
+
+test("a stylesheet a plugin gives under a path of its own namespace fails naming the page and the import", async () => {
+  const app = await createApp(
+    { "app/pages/blog.ts": `import "virtual:theme"; export default () => "blog";` },
+    `const theme = { name: "theme", setup(build) {
+  build.onResolve({ filter: /^virtual:theme$/ }, () => ({ path: "theme", namespace: "acme" }));
+  build.onLoad({ filter: /.*/, namespace: "acme" }, () => ({ contents: ".theme { color: red }", loader: "css" }));
+} };
+export default { framework: "fake", build: { plugins: [theme] } };`,
+  )
+  apps.push(app)
+  const hamur = await createContext({ rootDir: app.root })
+  await expect(pageStyles(hamur, [join(app.root, "app/pages/blog.ts")])).rejects.toThrow(
+    "HAMUR_E1477 app/pages/blog.ts renders on the server only and loads the stylesheet virtual:theme from a plugin, which the client build cannot import; import it in a layout, or let the plugin give it a path ending in .css",
+  )
+}, 60_000)
+
+test("what a build:server:config hook sets for the output does not reach the listing, and a plugin it adds does", async () => {
+  const app = await createApp({
+    "app/styles/home.css": sheet("home"),
+    "app/styles/added.css": sheet("added"),
+    "app/pages/index.ts": `import "../styles/home.css"; import "virtual:added"; export default () => "home";`,
+    "app/pages/other.ts": `export default () => "other";`,
+  })
+  apps.push(app)
+  const hamur = await createContext({ rootDir: app.root })
+  const outdir = join(app.root, "hook-output")
+  hamur.hooks.hook("build:server:config", (config) => {
+    Object.assign(config, {
+      entrypoints: [join(app.root, "app/pages/other.ts")],
+      outdir,
+      minify: true,
+      sourcemap: "linked",
+      banner: "/* banner */ .banner{color:red}",
+    })
+    config.plugins!.push({
+      name: "added",
+      setup(build) {
+        build.onResolve({ filter: /^virtual:added$/ }, () => ({ path: join(app.root, "app/styles/added.css") }))
+      },
+    })
+  })
+  const page = join(app.root, "app/pages/index.ts")
+  expect(names((await pageStyles(hamur, [page])).get(page))).toEqual(["home.css", "added.css"])
+  expect(existsSync(outdir)).toBe(false)
+}, 60_000)
+
+test("a client build lists stylesheets, as the trace step client/page-styles, only for an island page or a server-only page", async () => {
+  const built = async (meta: string) => {
+    const app = await islandApp({
+      "app/styles/home.css": sheet("home"),
+      "app/components/Home.ts": `import "../styles/home.css"; export const home = () => "home";`,
+      "app/pages/index.ts": `import { home } from "../components/Home.ts"; ${meta} export default () => home();`,
+    })
+    const hamur = await createContext({ rootDir: app.root })
+    let calls = 0
+    hamur.hooks.hook("build:server:config", () => void calls++)
+    const { manifest } = await buildClient(hamur)
+    const steps = hamur.trace.events().filter(({ name }) => name === "client/page-styles")
+    return { calls, steps: steps.length, css: manifest.routes.index!.css.length }
+  }
+  expect(await built("")).toEqual({ calls: 0, steps: 0, css: 1 })
+  expect(await built(`export const meta = { hydrate: "islands" };`)).toEqual({ calls: 1, steps: 1, css: 1 })
 }, 60_000)

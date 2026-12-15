@@ -5,6 +5,7 @@ import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { SourceMap } from "node:module"
 import { join } from "node:path"
+import { styleMark } from "hamur/adapter"
 import { appModuleId, devOnlyTags, vueFeatureFlags, vuePlugin } from "./plugin.ts"
 
 const dir = await mkdtemp(join(tmpdir(), "hamur-vue-plugin-"))
@@ -344,11 +345,14 @@ describe("style blocks", () => {
     options: {
       target?: "client" | "server"
       dev?: boolean
+      styleMarks?: true
+      /** False leaves the component itself unloaded. */
+      load?: boolean
       preprocessStyle?: typeof preprocess | undefined
       files?: Record<string, string>
     } = {},
   ) {
-    const { target = "client", dev = false, files = {} } = options
+    const { target = "client", dev = false, files = {}, styleMarks, load = true } = options
     const file = join(dir, "styled.vue")
     await writeFile(file, source)
     for (const [name, text] of Object.entries(files)) await writeFile(join(dir, name), text)
@@ -366,12 +370,13 @@ describe("style blocks", () => {
       hmr: false,
       rootDir: dir,
       buildDir: join(dir, ".hamur"),
+      ...(styleMarks ? { styleMarks } : {}),
       ...(preprocessStyle ? { preprocessStyle } : {}),
     }).setup(build)
     const component = loads.find(({ filter, namespace }) => namespace === "file" && filter.test(file))!
-    const contents = (
-      (await component.callback({ path: file, namespace: "file" } as OnLoadArgs)) as { contents: string }
-    ).contents
+    const contents = load
+      ? ((await component.callback({ path: file, namespace: "file" } as OnLoadArgs)) as { contents: string }).contents
+      : ""
     const sheets = loads.find(({ namespace }) => namespace === "hamur-vue-style")!
     const sheet = async (index: number) =>
       (
@@ -464,6 +469,28 @@ describe("style blocks", () => {
       dev: true,
     })
     expect(await cssModule.sheet(0)).toContain(`.${modulesOf(cssModule.contents).$style!.box}`)
+  })
+
+  test("with styleMarks the server module imports each block by its style id, which loads a mark, and keeps the class maps", async () => {
+    const source = `${SCRIPT}\n<style scoped>\n.a { color: red; }\n</style>\n<style module>\n.box { color: red; }\n</style>\n`
+    const client = await styled(source)
+    const server = await styled(source, { target: "server", styleMarks: true })
+    const ids = [...server.contents.matchAll(/^import "(hamur-vue-style:[^"]+)";$/gm)].map((match) => match[1]!)
+    const file = join(dir, "styled.vue")
+    expect(ids.toSorted()).toEqual([`hamur-vue-style:${file}.0.css`, `hamur-vue-style:${file}.1.css`])
+    expect(ids).toEqual(
+      [...client.contents.matchAll(/^import "(hamur-vue-style:[^"]+)";$/gm)].map((match) => match[1]!),
+    )
+    expect(modulesOf(server.contents)).toEqual(modulesOf(client.contents))
+    expect(await server.sheet(0)).toBe(styleMark(`hamur-vue-style:${file}.0.css`))
+  })
+
+  test("in a build a style id whose component was not loaded compiles the block from the file", async () => {
+    const source = `${SCRIPT}\n<style scoped>\n.a { color: red; }\n</style>\n<style module>\n.box { color: red; }\n</style>\n`
+    const loaded = await styled(source)
+    const alone = await styled(source, { load: false })
+    expect(alone.contents).toBe("")
+    for (const index of [0, 1]) expect(await alone.sheet(index)).toBe(await loaded.sheet(index))
   })
 
   test('lang="postcss" is CSS', async () => {
