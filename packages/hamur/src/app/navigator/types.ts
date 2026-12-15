@@ -247,6 +247,8 @@ export interface NavigatorOptions {
   resumed?: boolean
   /** The error page's loader while `errorPage` is not loaded; the first navigation of a resumed page loads it. */
   loadErrorPage?: () => Promise<unknown>
+  /** Called when a page is on screen: `page` is its path and query, `undefined` for an error page or a route boundary. The page scripts start in it. */
+  pageShown?: (page?: string) => void
 }
 
 /** Config `app.data`. */

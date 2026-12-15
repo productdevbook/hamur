@@ -1326,6 +1326,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3075](/errors/HAMUR_E3075) | An island the server bundle holds only for on="only" is rendered otherwise |  |
 | [HAMUR_E3076](/errors/HAMUR_E3076) | A $fetch response is over maxBytes |  |
 | [HAMUR_E3077](/errors/HAMUR_E3077) | An island entry reads IslandContext.app although its adapter sets islandApp: false |  |
+| [HAMUR_E3078](/errors/HAMUR_E3078) | The default export of a page script is not a function |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

@@ -3,6 +3,7 @@ import { logClient } from "../app/client-log.ts"
 import { deepActive, focusAfterNavigation, isTextEntry } from "../app/focus.ts"
 import { ISLAND_ELEMENT } from "../app/island.ts"
 import { PARTIAL_ELEMENT, SWAP_ATTRIBUTE } from "../app/partial.ts"
+import { createPageScripts, pageScriptElements, pageScriptTag } from "../app/page-scripts.ts"
 import { hashId } from "../app/scroll.ts"
 import { trustedAttribute, trustedHTML } from "../app/trusted.ts"
 import { startViewTransition, viewTransitionSupported } from "../app/view-transition.ts"
@@ -14,6 +15,7 @@ import {
   type ViewTransitionHandle,
 } from "../app/view-transition-option.ts"
 import { cspNonce } from "../shared/csp.ts"
+import { PAGE_SCRIPT_SELECTOR } from "../shared/page-script.ts"
 import { parse } from "../shared/serialize.ts"
 import { appGlobal, payloadId } from "../shared/app-id.ts"
 import { serverMarked, type SwapHost } from "./islands.ts"
@@ -147,7 +149,7 @@ export function stylesheetKey(
   return `link ${media} ${href}`
 }
 
-/** Head elements a swap never adds or removes: scripts (the new document's never run), the CSP and its nonce, the base URL. */
+/** Head elements a swap never adds or removes: scripts (the new document's never run; its page scripts go to `createPageScripts`), the CSP and its nonce, the base URL. */
 const untouched = (element: Element): boolean =>
   element.localName === "script" ||
   element.localName === "base" ||
@@ -208,6 +210,7 @@ export default function startSwaps(host: SwapHost): void {
   let running: ViewTransitionHandle | undefined
   const positions = new Map<number, { x: number; y: number }>()
   const owners = new Map<Element, AbortSignal>()
+  const pageScripts = createPageScripts(document)
 
   const fullLoad = (request: SwapRequest) => {
     if (request.kind === "pop") location.reload()
@@ -239,6 +242,7 @@ export default function startSwaps(host: SwapHost): void {
     }
     if (signal.aborted) return
     if (!next || !sameBuild(document, next)) return fullLoad(request)
+    const listed = pageScriptElements(next).map(pageScriptTag)
     const head = [...document.head.children]
     const present = new Map<string, Element>()
     const keys = new Map<Element, string>()
@@ -274,6 +278,7 @@ export default function startSwaps(host: SwapHost): void {
       if (signal.aborted) return false
       // The URL comes first, so what the new markup loads resolves against its own URL.
       commit(request)
+      pageScripts.adopt()
       try {
         entering = apply(next!, wanted, keys, sent)
       } catch (error) {
@@ -282,6 +287,7 @@ export default function startSwaps(host: SwapHost): void {
         return false
       }
       for (const element of added) owners.delete(element)
+      void pageScripts.show(listed)
       scroll(request)
       return true
     }
@@ -340,6 +346,8 @@ export default function startSwaps(host: SwapHost): void {
       moves.push([old, marker])
     }
     for (const element of serverMarked(next)) marked.add(element)
+    // The copies of a swapped body never run, and one left there would read as a script of this document.
+    for (const element of next.querySelectorAll(`script${PAGE_SCRIPT_SELECTOR}`)) element.remove()
     host.adopt(next.getElementById(payloadId())?.textContent, sent)
     oldParts.forEach((old, i) => old.parentNode!.insertBefore(newParts[i]!, old))
     for (const [old, marker] of moves) {
@@ -503,11 +511,13 @@ export async function fetchDocument(
 const SCRIPT_TYPE =
   /^(?:module|(?:text|application)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/
 
-/** Whether `doc` holds a script the browser would run: no `type`, a JavaScript MIME type or `module`, not data such as JSON. */
-export function executesScript(doc: {
-  querySelectorAll(selector: string): Iterable<{ getAttribute(name: string): string | null }>
-}): boolean {
+/** Whether `doc` holds a script the browser would run: no `type`, a JavaScript MIME type or `module`, not data such as JSON; those of `except` are not counted. */
+export function executesScript<Script extends { getAttribute(name: string): string | null }>(
+  doc: { querySelectorAll(selector: string): Iterable<Script> },
+  except: readonly Script[] = [],
+): boolean {
   for (const script of doc.querySelectorAll("script")) {
+    if (except.includes(script)) continue
     const type = (script.getAttribute("type") ?? "").trim().toLowerCase()
     if (type === "" || SCRIPT_TYPE.test(type)) return true
   }
@@ -519,13 +529,13 @@ const importMapOf = (doc: Document): string | undefined =>
 
 /**
  * Whether `next` can be swapped into `current`: an island page of the same build (the same import map, which a page cannot
- * change once its modules loaded), or a page with no script of its own; a fully hydrated page needs its own load.
+ * change once its modules loaded), or a page with no script but its page scripts; a fully hydrated page needs its own load.
  */
 export function sameBuild(current: Document, next: Document): boolean {
   const map = importMapOf(next)
   if (map !== undefined && map !== importMapOf(current)) return false
   const text = next.getElementById(payloadId())?.textContent
-  if (!text) return map === undefined && !executesScript(next)
+  if (!text) return map === undefined && !executesScript<Element>(next, pageScriptElements(next))
   try {
     return (parse(text) as { islands?: unknown }).islands === true
   } catch {

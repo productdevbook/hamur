@@ -153,11 +153,30 @@ test("a stylesheet is the same across documents by its resolved href and media, 
 })
 
 /** A parsed document with an import map and a payload, enough for `sameBuild`. */
-function page(map: string | undefined, payload: unknown, scripts: Array<string | null> = []): Document {
+function page(
+  map: string | undefined,
+  payload: unknown,
+  scripts: Array<string | null> = [],
+  pageScripts: { head?: number; body?: number } = {},
+): Document {
+  const pageScript = () => ({
+    id: "",
+    localName: "script",
+    getAttribute: (name: string) => (name === "type" ? "module" : name === "data-hamur-script" ? "" : null),
+    hasAttribute: (name: string) => name === "data-hamur-script",
+  })
+  const head = Array.from({ length: pageScripts.head ?? 0 }, pageScript)
+  const body = Array.from({ length: pageScripts.body ?? 0 }, pageScript)
   return {
+    head: { children: head },
+    body: { children: body },
     querySelectorAll: (selector: string) =>
       selector === "script"
-        ? scripts.map((type) => ({ getAttribute: (name: string) => (name === "type" ? type : null) }))
+        ? [
+            ...scripts.map((type) => ({ getAttribute: (name: string) => (name === "type" ? type : null) })),
+            ...head,
+            ...body,
+          ]
         : [],
     querySelector: (selector: string) =>
       selector.includes("importmap") && map !== undefined ? { textContent: map } : null,
@@ -177,6 +196,13 @@ test("only an island page of the same build or a page with no script swaps in; a
   expect(sameBuild(here, page(undefined, undefined, ["application/ld+json", "speculationrules"]))).toBe(true)
   expect(sameBuild(here, page(undefined, undefined, [null]))).toBe(false)
   expect(sameBuild(here, page(undefined, undefined, ["module"]))).toBe(false)
+})
+
+test("a page whose only scripts are page scripts in its head swaps in; one in its markup makes it load", () => {
+  const here = page('{"imports":{}}', { islands: true })
+  expect(sameBuild(here, page(undefined, undefined, [], { head: 2 }))).toBe(true)
+  expect(sameBuild(here, page(undefined, undefined, [null], { head: 1 }))).toBe(false)
+  expect(sameBuild(here, page(undefined, undefined, [], { body: 1 }))).toBe(false)
 })
 
 test("a script runs without a type, with a JavaScript MIME type or as a module, and not as data", () => {

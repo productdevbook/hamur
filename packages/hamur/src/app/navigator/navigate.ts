@@ -134,6 +134,7 @@ export function createNavigate(context: NavigateState) {
     refreshHooks,
     announceSkipped,
     pageHook,
+    pageShown,
     onNavigateHooks,
     afterNavigate,
     routeHooks,
@@ -1222,6 +1223,7 @@ export function createNavigate(context: NavigateState) {
       if (!fromFile) app.asyncData?.renewPrimed()
       record.committed = true
       pageHook("page:finish", route, { action, startTime: record.started, duration: now() - record.started })
+      pageShown(`${url.pathname}${url.search}`)
       if (options.refreshAll)
         void refreshHooks(app.asyncData?.hookedKeys() ?? []).catch((error) => logClient("error", error))
       if (!view) {

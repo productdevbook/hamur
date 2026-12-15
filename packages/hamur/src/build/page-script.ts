@@ -2,6 +2,8 @@ import { existsSync } from "node:fs"
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { shownPath } from "../config/errors.ts"
+import { HAMUR_E3078 } from "../shared/diagnostics/client/HAMUR_E3078.ts"
+import { fill } from "../shared/diagnostics/row.ts"
 import type { PageScript } from "../app/head.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { buildLogger } from "../log/index.ts"
@@ -63,14 +65,25 @@ export interface BuiltPageScript {
 
 const extensionOf = (file: string): string => extname(file).slice(1).toLowerCase()
 
+/** The message for a default export that is not a function, with `{type}` left for the browser to fill in. */
+const notFunction = (shown: string, dev: boolean): string => {
+  const values = { file: shown, type: "{type}" }
+  return dev
+    ? diagnostic(HAMUR_E3078, values)
+    : `${HAMUR_E3078.code} ${fill(HAMUR_E3078.code, HAMUR_E3078.message, values)}`
+}
+
 /** `start` and `stop` run the page script's default export and its cleanup; it starts by itself where a `script` element loaded it. */
-const wrapper = (file: string): string => `import * as page from ${JSON.stringify(file)};
+const wrapper = (file: string, message: string): string => `import * as page from ${JSON.stringify(file)};
 let running = false;
 let cleanup;
 export function start() {
   if (running) return;
   running = true;
-  if (page.default !== undefined) cleanup = page.default();
+  const run = page.default;
+  if (run === undefined) return;
+  if (typeof run !== "function") throw new Error(${JSON.stringify(message)}.replace("{type}", typeof run));
+  cleanup = run();
 }
 export function stop() {
   if (!running) return;
@@ -79,7 +92,13 @@ export function stop() {
   cleanup = undefined;
   if (typeof last === "function") last();
 }
-if ([...document.scripts].some((script) => script.src === ${OWN_URL})) start();
+if ([...document.scripts].some((script) => script.src === ${OWN_URL})) {
+  try {
+    start();
+  } catch (error) {
+    reportError(error);
+  }
+}
 `
 
 /** Writes the module that wraps the page script `file` and says how the child process builds it, by the client build's settings. */
@@ -90,7 +109,7 @@ export function pageScriptJob(hamur: HamurContext, file: string): PageScriptJob 
   return {
     entry: writeGenerated(
       join(buildDir, "page-scripts", sha256Hex(relative(rootDir, file)), `${basename(file, extname(file))}.js`),
-      wrapper(file),
+      wrapper(file, notFunction(shownPath(rootDir, file), dev)),
     ),
     roots: {
       rootDir,

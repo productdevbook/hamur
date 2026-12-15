@@ -1,0 +1,144 @@
+import { editFile } from "./runner.ts"
+
+/** Notes each start with its page and each cleanup, changes an attribute of `<html>`, and marks the button that was clicked. */
+const COPY = `const log = ((window as unknown as { pageScripts?: string[] }).pageScripts ??= []);
+log.push("top");
+
+export default function copy(): () => void {
+  log.push("start " + location.pathname + location.search);
+  document.documentElement.dataset.copy = "ready";
+  const onClick = (event: MouseEvent) => {
+    const button = (event.target as Element).closest<HTMLElement>("[data-copy]");
+    if (button) button.dataset.copied = "yes";
+  };
+  document.addEventListener("click", onClick);
+  return () => {
+    log.push("stop");
+    document.removeEventListener("click", onClick);
+  };
+}
+`
+
+const THEME = `{ innerHTML: () => { document.documentElement.dataset.theme = "stored"; } }`
+const HREFS = {
+  full: "/ps-full",
+  other: "/ps-other",
+  query: "/ps-other?tab=2",
+  hash: "/ps-other?tab=2#end",
+  plain: "/ps-plain",
+}
+const LINKS = Object.entries(HREFS).map(([name, to]) => ({ name: `To ${name}`, to }))
+
+interface PageText {
+  title: string
+  meta?: string
+  copy?: boolean
+  theme?: boolean
+  island?: boolean
+  swapTo?: string
+  links?: boolean
+}
+
+const PAGES: Record<string, PageText> = {
+  "ps-full": { title: "Full page", copy: true, links: true },
+  "ps-other": { title: "Other page", copy: true, links: true },
+  "ps-plain": { title: "Plain page", links: true },
+  "ps-static": { title: "Static page", meta: "{ scripts: false }", copy: true, theme: true },
+  "ps-still": { title: "Still page", meta: '{ hydrate: "islands" }', copy: true },
+  "ps-island": {
+    title: "Island page",
+    meta: '{ hydrate: "islands" }',
+    copy: true,
+    island: true,
+    swapTo: "/ps-island-b",
+  },
+  "ps-island-b": {
+    title: "Second island page",
+    meta: '{ hydrate: "islands" }',
+    copy: true,
+    island: true,
+    swapTo: "/ps-island",
+  },
+}
+
+function htmlPage({ title, meta, copy, theme, island, swapTo, links }: PageText): string {
+  const parts = [
+    swapTo ? `<nav data-hamur-swap><a href="${swapTo}">Swap</a></nav>` : "",
+    `<h1>${title}</h1>`,
+    copy ? "${copyButton()}${copyButton()}" : "",
+    island ? '${island(Counter, { start: 0, label: "Count" })}' : "",
+    links ? LINKS.map(({ name, to }) => `\${Link({ to: "${to}", children: "${name}" })}`).join(" ") : "",
+    '<p id="end">End</p>',
+  ]
+  return `import { island, Link, useHead } from "@hamur/adapter-html";
+import { copyButton } from "../components/copy-button.ts";
+import Counter from "../islands/Counter.ts";
+${meta ? `export const meta = ${meta};\n` : ""}
+export default function Page() {
+  ${theme ? `useHead({ script: [${THEME}] });` : ""}
+  return \`<main>${parts.join("")}</main>\`;
+}
+void [island, Link, useHead, copyButton, Counter];
+`
+}
+
+function reactPage({ title, meta, copy, theme, island, swapTo, links }: PageText): string {
+  const parts = [
+    swapTo ? `<nav data-hamur-swap=""><a href="${swapTo}">Swap</a></nav>` : "",
+    `<h1>${title}</h1>`,
+    copy ? "<CopyButton /><CopyButton />" : "",
+    island ? '<Island component={Counter} props={{ start: 0, label: "Count" }} />' : "",
+    links ? LINKS.map(({ name, to }) => `<Link to="${to}">${name}</Link>`).join("{' '}") : "",
+    '<p id="end">End</p>',
+  ]
+  const imports = [...(island ? ["Island"] : []), ...(links ? ["Link"] : []), ...(theme ? ["useHead"] : [])]
+  return `${imports.length ? `import { ${imports.join(", ")} } from "@hamur/adapter-react";\n` : ""}${copy ? 'import CopyButton from "../components/CopyButton.tsx";\n' : ""}${island ? 'import Counter from "../islands/Counter.tsx";\n' : ""}${meta ? `export const meta = ${meta};\n` : ""}
+export default function Page() {
+  ${theme ? `useHead({ script: [${THEME}] });` : ""}
+  return <main>${parts.join("")}</main>;
+}
+`
+}
+
+export type PageScriptLibrary = "html" | "react"
+
+/** Writes the pages into a copy of `tests/fixtures/islands-<library>`; `config` goes first in its config. */
+export async function addPageScripts(root: string, library: PageScriptLibrary, config = ""): Promise<void> {
+  const write = (path: string, text: string) => Bun.write(`${root}/app/${path}`, text)
+  await write("components/copy.ts", COPY)
+  if (library === "html")
+    await write(
+      "components/copy-button.ts",
+      `import { useHead } from "@hamur/adapter-html";
+import copy from "./copy.ts?script";
+
+export const copyButton = () => {
+  useHead({ script: [copy] });
+  return '<button type="button" data-copy>Copy</button>';
+};
+`,
+    )
+  else
+    await write(
+      "components/CopyButton.tsx",
+      `import { useHead } from "@hamur/adapter-react";
+import copy from "./copy.ts?script";
+
+export default function CopyButton() {
+  useHead({ script: [copy] });
+  return <button type="button" data-copy="">Copy</button>;
+}
+`,
+    )
+  for (const [name, page] of Object.entries(PAGES))
+    await write(`pages/${name}.${library === "html" ? "ts" : "tsx"}`, (library === "html" ? htmlPage : reactPage)(page))
+  if (config)
+    await editFile(root, "hamur.config.ts", (source) =>
+      source.replace("export default {", `export default { ${config},`),
+    )
+}
+
+/** What the page script noted so far in this document. */
+export const READ_LOG = "window.pageScripts ?? []"
+/** Whether a click on the first button reached the page script. */
+export const COPIED = `document.querySelector("[data-copy]")?.dataset.copied ?? null`

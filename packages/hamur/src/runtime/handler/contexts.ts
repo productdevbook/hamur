@@ -765,6 +765,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
 
   const standaloneContext: StandaloneContext = {
     scripts,
+    resumes,
     dev,
     appId,
     env,

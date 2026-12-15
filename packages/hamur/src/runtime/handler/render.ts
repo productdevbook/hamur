@@ -131,7 +131,7 @@ import { sealResponse } from "../../app/response.ts"
 import { restoreFormValues } from "../form-restore.ts"
 import { onceKeys } from "../../app/once.ts"
 import { dumpHydration } from "../../app/hydration.ts"
-import { type Head, withoutPrehydrate } from "../../app/head.ts"
+import { type Head, preloadPageScripts } from "../../app/head.ts"
 import { renderedServerIslands, serverIslandHoles } from "../../app/server-island.ts"
 import { type CrossOrigin, cspHash } from "../../shared/csp.ts"
 import { withCspMeta } from "../csp.ts"
@@ -1043,7 +1043,9 @@ export async function pageResponse(
       }
     }
 
-    const documentHead = bare ? withoutPrehydrate(requestHead.render()) : requestHead.render()
+    const renderedHead = requestHead.render()
+    const resumed = resumes && serverRendered && payload.dataOnly === undefined
+    const documentHead = bare || islandPage || resumed ? renderedHead : preloadPageScripts(renderedHead)
     const slotAssets = slotEntryNames(match)
     const islands = islandPage && app ? renderedIslands(app) : undefined
     const foreignRendered = foreign && app ? renderedIslands(app) : undefined

@@ -1857,6 +1857,81 @@ test("with resumes a document the server rendered starts with no route, layout, 
   }
 })
 
+const copy = { type: "module", src: "/_hamur/copy.js", "data-hamur-script": "" } as const
+
+/** Stands for the page scripts' chunk and notes each list it is given. */
+function scriptsFeature(shown: unknown[]) {
+  const createPageScripts = () => ({
+    adopt() {},
+    show: async (tags: ReadonlyArray<{ src: string }>, first = false) =>
+      void shown.push([tags.map(({ src }) => src), first]),
+  })
+  return { pageScripts: { createPageScripts } as unknown as typeof import("../app/page-scripts.ts") }
+}
+
+test("page scripts start after app:mounted and page:finish, again for a navigation to another path or query, and not for refresh()", async () => {
+  const page = clickable()
+  const shown: unknown[] = []
+  let navigator: Navigator | undefined
+  try {
+    await start({
+      ...resumable([]),
+      resumes: false,
+      head: { script: [copy] },
+      navigation: { focus: "none" as const },
+      features: scriptsFeature(shown),
+      plugins: [
+        record("order", (app) => {
+          for (const name of ["app:mounted", "page:finish"] as const) app.hooks.hook(name, () => void shown.push(name))
+        }),
+      ],
+      onNavigator: (made) => void (navigator = made),
+      adapter: { hydrate() {}, mount() {}, update() {} },
+    })
+    await Bun.sleep(5)
+    expect(shown.splice(0)).toEqual(["app:mounted", "page:finish", [["/_hamur/copy.js"], true]])
+    await navigator!.navigate("/about")
+    await Bun.sleep(5)
+    expect(shown.splice(0)).toEqual(["page:finish", [["/_hamur/copy.js"], false]])
+    await navigator!.navigate("/about?tab=2")
+    await Bun.sleep(5)
+    expect(shown.splice(0)).toEqual(["page:finish", [["/_hamur/copy.js"], false]])
+    await navigator!.refresh()
+    await Bun.sleep(5)
+    expect(shown.filter((entry) => Array.isArray(entry))).toEqual([])
+  } finally {
+    navigator?.destroy()
+    page.restore()
+  }
+})
+
+test("a resumed page's scripts started by themselves, so the first navigation is the first list; a page with none asks for nothing", async () => {
+  for (const head of [{ script: [copy] }, {}]) {
+    install({ route: { search: {} }, data: {}, state: {}, config: { public: {} }, serverRendered: true })
+    const page = clickable()
+    const shown: unknown[] = []
+    let navigator: Navigator | undefined
+    try {
+      await start({
+        ...resumable([]),
+        head,
+        navigation: { focus: "none" as const },
+        features: scriptsFeature(shown),
+        onNavigator: (made) => void (navigator = made),
+        adapter: { hydrate() {}, mount() {}, update() {} },
+      })
+      await Bun.sleep(5)
+      expect(shown).toEqual([])
+      await navigator!.navigate("/about")
+      await Bun.sleep(5)
+      expect(shown).toEqual("script" in head ? [[["/_hamur/copy.js"], false]] : [])
+    } finally {
+      navigator?.destroy()
+      page.restore()
+    }
+  }
+})
+
 test("with resumes the first navigation loads the page on screen beside the target, and page:beforeNavigate sees the meta its module exports", async () => {
   install({
     route: { meta: { title: "Home" }, search: {} },

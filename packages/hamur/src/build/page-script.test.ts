@@ -12,7 +12,7 @@ import { pageScriptChanged, pageScriptInputs, queryPlugin } from "./query.ts"
 import type { BuildTarget } from "./vfs.ts"
 
 const apps: FakeApp[] = []
-const globals = globalThis as { document?: unknown; pageScriptCalls?: string[] }
+const globals = globalThis as { document?: unknown; pageScriptCalls?: string[]; reportError?: unknown }
 afterEach(async () => {
   delete globals.document
   delete globals.pageScriptCalls
@@ -137,6 +137,24 @@ export default () => {
   const self = (await import(named)) as { start(): void }
   self.start()
   expect(calls).toEqual(["top", "start"])
+})
+
+test("a default export that is not a function is reported by the tag that loads it, naming the file and what it is", async () => {
+  const { app, hamur } = await scriptApp({ "app/copy.ts": "export default { start() {} };\n" })
+  const { src } = await valueIn(app, hamur, "server")
+  const file = join(app.root, ".output/public", src)
+  const reported: Error[] = []
+  const original = globals.reportError
+  globals.reportError = (error: Error) => void reported.push(error)
+  try {
+    globals.document = { scripts: [{ src: Bun.pathToFileURL(file).href }] }
+    await import(file)
+  } finally {
+    globals.reportError = original
+  }
+  expect(reported.map(({ message }) => message)).toEqual([
+    "HAMUR_E3078 the default export of the page script app/copy.ts is not a function (got object); export a function, or nothing",
+  ])
 })
 
 test("a page script with no default export runs its top-level code alone", async () => {

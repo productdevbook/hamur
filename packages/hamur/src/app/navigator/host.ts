@@ -263,6 +263,7 @@ export interface NavigatorHost extends BaseFunctions {
   markChanged(test: (dependency: string) => boolean): boolean
   dropAll(): void
   pageHook(name: "page:start" | "page:finish", route: ResolvedRoute, info: PageHookInfo): void
+  pageShown(page?: string): void
   repaint(stale: () => boolean, next: Payload, committed?: () => void): Promise<boolean>
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
   go(to: string, options: GoOptions, popstate: boolean): Promise<void>

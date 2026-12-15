@@ -34,6 +34,7 @@ export interface BoundaryContext extends Pick<
   appError(error: unknown, source: AppErrorSource): void
   showErrorPage(raw: unknown, url: URL): boolean
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
+  pageShown(page?: string): void
 }
 
 export function createBoundary(context: BoundaryContext) {
@@ -56,6 +57,7 @@ export function createBoundary(context: BoundaryContext) {
     appError,
     showErrorPage,
     loadDocument,
+    pageShown,
     toPageError,
     logClient,
     logRenderFailure,
@@ -132,6 +134,7 @@ export function createBoundary(context: BoundaryContext) {
     setError(undefined)
     dropErrorTitle()
     routeHooks(undefined)
+    pageShown()
   }
 
   /** An error thrown while a boundary renders shows the app error page. */

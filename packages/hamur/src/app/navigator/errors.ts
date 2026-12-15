@@ -35,6 +35,7 @@ export interface ErrorsState {
   pageURL(): URL
   checkedTarget(to: string, external?: boolean): string
   go(to: string, options: GoOptions, popstate: boolean): Promise<void>
+  pageShown(page?: string): void
 }
 
 export function createErrors(context: ErrorsState) {
@@ -58,6 +59,7 @@ export function createErrors(context: ErrorsState) {
     pageURL,
     checkedTarget,
     go,
+    pageShown,
     state,
   } = context
   let errorValue = context.initialError
@@ -109,7 +111,13 @@ export function createErrors(context: ErrorsState) {
       root,
       setRootHTML,
     })
-    if (painted) void Promise.resolve(painted).catch((paintError) => logClient("error", paintError))
+    const { renders } = state
+    if (painted)
+      void Promise.resolve(painted).then(
+        () => (state.renders === renders ? pageShown() : undefined),
+        (paintError) => logClient("error", paintError),
+      )
+    else pageShown()
     state.rendered = `${url.pathname}${url.search}`
     state.errorPageRendered = true
     routeHooks(undefined)

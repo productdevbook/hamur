@@ -18,7 +18,7 @@ A page that reads the request (a cookie, the session) cannot be prerendered: add
 
 Prerendering changes when the HTML is made, not what the browser loads. A prerendered page still has the import map, the entry and the payload, and the browser hydrates the whole page. To load less, change how the page hydrates:
 
-- **No interactivity at all.** `app.scripts: false` makes every page script-free: HTML and CSS only, and no client build.
+- **No interactivity at all.** `app.scripts: false` makes every page script-free: none of Hamur's scripts, and no client build. A copy button or a menu is then a [page script](/head#a-script-of-your-own).
 
 @include samples/recipes/static-no-js-config.ts
 

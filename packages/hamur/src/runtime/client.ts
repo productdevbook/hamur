@@ -11,7 +11,7 @@ import type { PageTransition } from "../app/transition.ts"
 import type { ViewTransitionOption } from "../app/view-transition-option.ts"
 import type { KeepAlive } from "../app/keepalive.ts"
 import { KEEP_ALIVE_BASE, type KeepAliveOption } from "../app/keepalive-key.ts"
-import { asksKeepAlive, keepAliveOf, type ClientFeatures } from "../app/features.ts"
+import { asksKeepAlive, FEATURE_CHUNKS, featureOf, keepAliveOf, type ClientFeatures } from "../app/features.ts"
 import { mergeDecisions } from "../app/authz.ts"
 import { setClientApp } from "../app/client-app.ts"
 import { setLazyChunkReport } from "../app/lazy-chunk.ts"
@@ -59,7 +59,7 @@ import { setFetchBaseURL } from "../app/fetch.ts"
 import { setSocketRoutes } from "../app/websocket.ts"
 import { setSyncedRoute } from "../app/synced-state.ts"
 import { createHref, withBase } from "../app/location.ts"
-import { createHead, holdApply, type HeadDocument, type HeadInput } from "../app/head.ts"
+import { createHead, holdApply, takePageScripts, type HeadDocument, type HeadInput } from "../app/head.ts"
 import { setHeadNoindex } from "../app/head-noindex.ts"
 import { abortedError, runMiddleware, type MiddlewareRecord } from "../app/middleware.ts"
 import { createRouteContextValues, type RouteContextValues } from "../app/route-context.ts"
@@ -83,6 +83,7 @@ import { appGlobal, modulesId, payloadId, scopedApp, startLocation } from "../sh
 import { fetchDependency } from "../app/fetch-dependency.ts"
 import { setFunctionPage } from "../app/function-page.ts"
 import { startRewrite, type ClientPaths } from "../app/client-paths.ts"
+import type { PageScripts } from "../app/page-scripts.ts"
 import { runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
 import {
   assertNotSelf,
@@ -158,6 +159,7 @@ import { markBrowserApp } from "../adapter/instance.ts"
 import { spaLoaderId } from "../shared/spa-loader.ts"
 import type { createRouteDiscovery } from "../app/route-manifest.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { PAGE_SCRIPT_SELECTOR } from "../shared/page-script.ts"
 import { cdnURLOf, publicPathOf } from "../shared/public-url.ts"
 
 export interface ClientOptions {
@@ -676,6 +678,7 @@ async function startApp(
     site: siteFromPayload((payload.config as { site?: unknown } | undefined)?.site),
     baseURL,
   })
+  const listedScripts = takePageScripts(created)
   const heldHead = hydrating ? holdApply(created) : undefined
   const headManager = heldHead?.head ?? created
   if (head) headManager.push(head, { layer: "config" })
@@ -803,7 +806,22 @@ async function startApp(
     scrollBehavior,
     discovery,
     start: shownURL,
+    pageShown: (page?: string) => pageShown(page),
     ...(resumed ? { resumed, loadErrorPage } : {}),
+  }
+  /** The path and query of the page whose page scripts run, `undefined` on an error page, `null` before the first page. */
+  let scriptsOf: string | undefined | null = null
+  let pageScripts: PageScripts | undefined
+  const pageShown = (page?: string, first = false): void => {
+    if (first ? scriptsOf !== null : page !== undefined && page === scriptsOf) return
+    scriptsOf = page
+    // A resumed page's scripts started by themselves; the first navigation takes them over.
+    if (first && resumed) return
+    const listed = listedScripts()
+    if (!listed.length && !document.querySelector(PAGE_SCRIPT_SELECTOR)) return
+    void featureOf(features, "pageScripts", FEATURE_CHUNKS.pageScripts)
+      .then((feature) => (pageScripts ??= feature.createPageScripts(document)).show(listed, first))
+      .catch(logError)
   }
   /** The kept units, made before the first paint when the config or the first page turns keep-alive on. */
   const keepAliveFor = async (meta: ResolvedRoute["meta"]): Promise<void> => {
@@ -915,6 +933,7 @@ async function startApp(
           external: isExternal(redirected.to, url.href),
         }).catch(logError)
     }
+    pageShown(error ? undefined : `${shownURL.pathname}${shownURL.search}`, true)
   }
   const renderError = (props: ErrorPageProps) => {
     payload.error = props

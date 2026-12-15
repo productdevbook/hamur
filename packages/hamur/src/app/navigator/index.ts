@@ -311,6 +311,7 @@ export function createNavigator({
   hydrated = false,
   resumed = false,
   loadErrorPage,
+  pageShown = () => {},
   history: given,
   scrollBehavior,
   appId = bundleAppId(),
@@ -853,6 +854,7 @@ export function createNavigator({
     pageURL,
     checkedTarget,
     go,
+    pageShown,
   })
 
   /** The route manifest file of `pathname`'s first segment, read before the path is matched; `undefined` when there is none to read. */
@@ -1124,6 +1126,7 @@ export function createNavigator({
     refreshHooks,
     announceSkipped,
     pageHook,
+    pageShown,
     afterNavigate,
     routeHooks,
     openAttempt,

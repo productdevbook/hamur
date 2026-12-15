@@ -16,6 +16,8 @@ import {
   jsonForScript,
 } from "../shared/escape.ts"
 import { checkStandalone, functionSource } from "../shared/prehydrate.ts"
+import { PAGE_SCRIPT } from "../shared/page-script.ts"
+import type { PageScriptTag } from "./page-scripts.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3026 } from "../shared/diagnostics/client/HAMUR_E3026.ts"
@@ -682,7 +684,8 @@ const usesParams = (input: HeadInput): boolean => {
 const rendered = new WeakMap<HeadInput, HeadRender>()
 const writtenScripts = new WeakMap<HeadRender, string[]>()
 const writtenStyles = new WeakMap<HeadRender, string[]>()
-const writtenPrehydrate = new WeakMap<HeadRender, { tags: Set<string>; texts: Set<string> }>()
+/** Each page script `render()` wrote, with the `modulepreload` that takes its place. */
+const writtenPageScripts = new WeakMap<HeadRender, ReadonlyMap<string, string>>()
 
 /** A function `innerHTML` as the text of a script that calls it, marked as a server tag so the browser keeps the one that ran. */
 function withSource(t: HeadTag): HeadTag {
@@ -691,32 +694,6 @@ function withSource(t: HeadTag): HeadTag {
   // Read in place: behind the module-level isDev the production client kept checkStandalone and its tokenizer.
   if ((import.meta as { dev?: boolean }).dev) checkStandalone(source, "head script innerHTML")
   return { ...t, innerHTML: `(${source})()`, server: true }
-}
-
-/** A script-free document's head, without the scripts of function `innerHTML`s. */
-export function withoutPrehydrate(render: HeadRender): HeadRender {
-  const written = writtenPrehydrate.get(render)
-  if (!written?.tags.size) return render
-  const keep = (list: string[]) => list.filter((tag) => !written.tags.has(tag))
-  const out = {
-    htmlAttrs: render.htmlAttrs,
-    head: keep(render.head),
-    bodyOpen: keep(render.bodyOpen),
-    bodyClose: keep(render.bodyClose),
-    bodyAttrs: render.bodyAttrs,
-  }
-  writtenScripts.set(
-    out,
-    (writtenScripts.get(render) ?? []).filter((text) => !written.texts.has(text)),
-  )
-  writtenStyles.set(out, writtenStyles.get(render) ?? [])
-  writtenDigests.set(out, writtenDigests.get(render) ?? [])
-  return out
-}
-
-function recordPrehydrate(result: HeadRender, tags: HeadTag[]): void {
-  const own = tags.filter((t) => t.prehydrate)
-  if (own.length) writtenPrehydrate.set(result, { tags: new Set(own.map(serialize)), texts: new Set(own.map(tagText)) })
 }
 
 const absent = (value: unknown) => value === undefined || value === null || value === false
@@ -730,6 +707,32 @@ function takesNonce(t: HeadTag): boolean {
     !absent(t.attrs.rel) &&
     linkTakesNonce(String(t.attrs.rel), absent(t.attrs.as) ? "" : String(t.attrs.as))
   )
+}
+
+const isPageScript = (t: HeadTag) => t.tag === "script" && t.attrs[PAGE_SCRIPT] === "" && !absent(t.attrs.src)
+
+function recordPageScripts(result: HeadRender, tags: HeadTag[]): void {
+  const own = tags.filter(isPageScript)
+  if (!own.length) return
+  writtenPageScripts.set(
+    result,
+    new Map(
+      own.map((t) => {
+        const { src, integrity, crossorigin, nonce } = t.attrs
+        const attrs = { rel: "modulepreload", href: src, [PAGE_SCRIPT]: "", integrity, crossorigin, nonce }
+        return [serialize(t), serialize({ tag: "link", attrs, ...(t.server ? { server: true } : {}) })]
+      }),
+    ),
+  )
+}
+
+/** The head of a page the client hydrates: each page script as its `modulepreload`, since a module tag would run before hydration; the client adds the tag after it. */
+export function preloadPageScripts(render: HeadRender): HeadRender {
+  const links = writtenPageScripts.get(render)
+  if (links)
+    for (const list of [render.head, render.bodyOpen, render.bodyClose])
+      for (const [at, tag] of list.entries()) list[at] = links.get(tag) ?? tag
+  return render
 }
 
 const writtenDigests = new WeakMap<HeadRender, string[]>()
@@ -757,7 +760,7 @@ function loadsScript(t: HeadTag): boolean {
   return rels.includes("modulepreload") || (rels.includes("preload") && linkAs(t).trim().toLowerCase() === "script")
 }
 
-/** The `'<algorithm>-…'` source of each build script or `modulepreload` `render()` gave an `integrity`, for a hash policy with `'strict-dynamic'`. */
+/** The `'<algorithm>-…'` source of each build script or `modulepreload` `render()` gave an `integrity` and of each page script that has one, for a hash policy with `'strict-dynamic'`. */
 export function scriptDigestsOf(render: HeadRender): readonly string[] {
   return writtenDigests.get(render) ?? []
 }
@@ -803,6 +806,12 @@ interface AppliedState {
 }
 
 const rescans = new WeakMap<Head, () => void>()
+const pageScriptLists = new WeakMap<Head, () => () => PageScriptTag[]>()
+
+/** Leaves the page scripts of `head` to the caller: `apply()` adds no tag for them, and the function returned lists them in head order. */
+export function takePageScripts(head: Head): () => PageScriptTag[] {
+  return pageScriptLists.get(head)!()
+}
 
 export function createHead({
   document,
@@ -827,6 +836,19 @@ export function createHead({
   const adopted = { html: false, body: false }
   const safeValues: Record<"html" | "body", Map<string, string>> = { html: new Map(), body: new Map() }
   let last: AppliedState | undefined
+  let scriptsTaken = false
+  const scriptsAdded = new Set<string>()
+
+  function listPageScripts(): PageScriptTag[] {
+    const all = clientInputs()
+    if (!all.some((input) => input.script?.some((script) => script[PAGE_SCRIPT] === ""))) return []
+    const { before, after, bodyOpen, bodyClose } = orderForDocument(resolved(all).filter(isPageScript))
+    return [...before, ...after, ...bodyOpen, ...bodyClose].map(({ attrs }) => ({
+      src: String(attrs.src),
+      ...(absent(attrs.integrity) ? {} : { integrity: String(attrs.integrity) }),
+      ...(absent(attrs.crossorigin) ? {} : { crossorigin: String(attrs.crossorigin) }),
+    }))
+  }
 
   function syncAttrs(which: "html" | "body", el: HeadElement | null, wanted: Attrs, safe: ReadonlySet<string>) {
     if (!el) return
@@ -898,8 +920,9 @@ export function createHead({
         }
         writtenScripts.set(copy, writtenScripts.get(hit) ?? [])
         writtenStyles.set(copy, writtenStyles.get(hit) ?? [])
-        const own = writtenPrehydrate.get(hit)
-        if (own) writtenPrehydrate.set(copy, own)
+        const own = writtenPageScripts.get(hit)
+        if (own) writtenPageScripts.set(copy, own)
+        writtenDigests.set(copy, writtenDigests.get(hit) ?? [])
         return copy
       }
       const all = inputs()
@@ -923,18 +946,20 @@ export function createHead({
       const styles = styleTexts(tags)
       writtenScripts.set(result, scripts)
       writtenStyles.set(result, styles)
-      recordPrehydrate(result, final)
-      writtenDigests.set(result, [
+      recordPageScripts(result, final)
+      const digests = [
         ...new Set(
           tags.flatMap((t) =>
             loadsScript(t) &&
             !absent(t.attrs.integrity) &&
-            subresource?.(String(t.tag === "script" ? t.attrs.src : t.attrs.href))?.integrity === t.attrs.integrity
+            (isPageScript(t) ||
+              subresource?.(String(t.tag === "script" ? t.attrs.src : t.attrs.href))?.integrity === t.attrs.integrity)
               ? [`'${String(t.attrs.integrity)}'`]
               : [],
           ),
         ),
-      ])
+      ]
+      writtenDigests.set(result, digests)
       if (only) {
         const kept = {
           htmlAttrs: result.htmlAttrs,
@@ -945,7 +970,8 @@ export function createHead({
         }
         writtenScripts.set(kept, scripts)
         writtenStyles.set(kept, styles)
-        recordPrehydrate(kept, final)
+        recordPageScripts(kept, final)
+        writtenDigests.set(kept, digests)
         rendered.set(only, kept)
       }
       return result
@@ -974,7 +1000,8 @@ export function createHead({
         ] as const) {
           if (!root) continue
           for (const el of Array.from(root.querySelectorAll(`[${HEAD_MARK}]`))) {
-            if (el.getAttribute(HEAD_MARK) === "s") {
+            if (el.getAttribute(PAGE_SCRIPT) === "") scriptsAdded.add(el.getAttribute("src") ?? "")
+            else if (el.getAttribute(HEAD_MARK) === "s") {
               const slot = elementSlot(el)
               if (slot !== undefined) state.serverHeld.push([slot, el])
             } else state[where].push({ signature: elementSignature(el), el })
@@ -995,7 +1022,11 @@ export function createHead({
         }
       }
       let serverHeld = state.serverHeld.filter(([, el]) => connected(el))
-      const { before, after, bodyOpen, bodyClose } = orderForDocument(resolved(all).filter((t) => !t.prehydrate))
+      const { before, after, bodyOpen, bodyClose } = orderForDocument(
+        resolved(all).filter(
+          (t) => !t.prehydrate && !(isPageScript(t) && (scriptsTaken || scriptsAdded.has(String(t.attrs.src)))),
+        ),
+      )
       if (serverHeld.length) {
         const taken = new Set([...before, ...after, ...bodyOpen, ...bodyClose].map(tagSlot))
         serverHeld = serverHeld.filter(([slot, el]) => {
@@ -1028,6 +1059,7 @@ export function createHead({
             el.setAttribute(name, trustedAttribute(tag.tag, name, value === true ? "" : String(value)))
           }
           el.setAttribute(HEAD_MARK, "")
+          if (isPageScript(tag)) scriptsAdded.add(String(tag.attrs.src))
           const nonceValue = nonceOf(tag)
           if (nonceValue) el.nonce = nonceValue
           const text = tagText(tag)
@@ -1045,9 +1077,11 @@ export function createHead({
       for (let i = created.bodyOpen.length - 1; i >= 0; i--) body!.prepend(created.bodyOpen[i]!.el)
       for (const stale of [...existing.head.values(), ...existing.body.values()]) for (const el of stale) el.remove()
       const kept = (list: Applied[]) => list.filter(({ el }) => reused.has(el))
+      // A page script's module runs once per document, so its tag stays when its entry goes.
+      const own = (list: Applied[]) => list.filter(({ el }) => el.getAttribute(PAGE_SCRIPT) !== "")
       last = {
-        head: [...kept(known.head), ...created.head],
-        body: [...created.bodyOpen, ...kept(known.body), ...created.bodyClose],
+        head: [...kept(known.head), ...own(created.head)],
+        body: [...own(created.bodyOpen), ...kept(known.body), ...own(created.bodyClose)],
         serverHeld,
       }
 
@@ -1057,6 +1091,10 @@ export function createHead({
     },
   }
   rescans.set(head, () => (last = undefined))
+  pageScriptLists.set(head, () => {
+    scriptsTaken = true
+    return listPageScripts
+  })
   return head
 }
 

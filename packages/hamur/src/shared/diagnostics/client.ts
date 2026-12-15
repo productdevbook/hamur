@@ -505,4 +505,12 @@ export const DIAGNOSTICS = {
       "The adapter sets `islandApp: false`, so its islands start without the islands' app, and its island entry read `ctx.app` in `hydrateIsland` or `mountIsland`.",
     fix: "Leave `islandApp` unset in the adapter when its island entry reads the app, or stop reading `ctx.app` there.",
   },
+  HAMUR_E3078: {
+    title: "The default export of a page script is not a function",
+    message:
+      "the default export of the page script {file} is not a function (got {type}); export a function, or nothing",
+    cause:
+      "A file imported with `?script` has a default export, which Hamur calls for every page shown, and it is a value that cannot be called. The module's top-level code ran.",
+    fix: "Export a function with no parameters, which may return its cleanup, or remove the default export and keep the code at the top level, which runs once per document.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
