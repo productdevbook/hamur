@@ -48,11 +48,10 @@ test.skipIf(!enabled)(
   async () => {
     const page = await createPage("/editor", { backend: "webkit" })
     try {
+      await page.evaluate("window.sameDocument = true")
       await page.click("a[href='/docs/live']")
       expect(await heading(page, "Live APP_HYDRATE_LIVE")).toBe(true)
-      expect(
-        page.requests.filter((request) => request.type === "Document").map((request) => new URL(request.url).pathname),
-      ).toEqual(["/editor"])
+      expect(await page.evaluate("[location.pathname, window.sameDocument === true]")).toEqual(["/docs/live", true])
       expect(page.problems()).toEqual([])
     } finally {
       await page.close()
