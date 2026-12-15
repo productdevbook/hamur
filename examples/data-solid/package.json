@@ -22,7 +22,7 @@
     "@solidjs/babel-plugin": "^2.0.3",
     "@solidjs/web": "^2.0.4",
     "@tanstack/solid-query": "6.0.0-rc.6",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.4.5",
     "solid-js": "^2.0.4",
     "typescript": "^7.0.2"
   }

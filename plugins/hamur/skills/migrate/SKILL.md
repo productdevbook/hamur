@@ -23,7 +23,7 @@ Read from the code:
 - every URL it answers: pages, endpoints, redirects, feeds, the sitemap
 - the checks it has: typecheck, tests, lint
 
-If the old app starts here, start it and save the status, the redirect target and the `<title>` of its URLs in a file outside the repository. You compare with it later. Hamur needs Bun 1.4.4 or newer (`bun --version`).
+If the old app starts here, start it and save the status, the redirect target and the `<title>` of its URLs in a file outside the repository. You compare with it later. Hamur needs Bun 1.4.5 or newer (`bun --version`).
 
 ## 2. Ask once
 
