@@ -19,8 +19,9 @@ const STYLE_NAMESPACE = "hamur-vue-style"
  * Bun runs the component again, with the compile it holds, after a module it imports ran again, and also in an update that
  * changed nothing it imports. A namespace import reads the module's latest namespace, so the component keeps the ones it saw
  * when it ran (`__seen`), and those are compared once the update is done, since one update can run the component before a
- * module it imports. Given `compileId`, for a component that imports a module that cannot be compared, every run of the same
- * compile reloads.
+ * module it imports. A next update can come before that: its component then compares in place of this one (`__replaced`), with
+ * what this one was to be compared with (`__before`), or this older component would be shown over it. Given `compileId`, for
+ * a component that imports a module that cannot be compared, every run of the same compile reloads.
  */
 function hmrFooter(
   id: string,
@@ -49,11 +50,15 @@ import.meta.hot.accept((mod) => {
   const maps = _sfc_main.__cssModules;
   for (const name of Object.keys(maps)) delete maps[name];
   next.__cssModules = Object.assign(maps, next.__cssModules);
-  const seen = _sfc_main.__seen;
+  const seen = _sfc_main.__before ?? _sfc_main.__seen;
+  _sfc_main.__replaced = true;
   const reload = ${compile === undefined ? "" : `next.__compileId === ${compile} || `}next.__scriptHash !== ${script} || (next.__scopeId && !_sfc_main.__scopeId);
   if (reload) hmr.reload(${hmrId}, next);
   else if (next.__templateHash !== ${template} || next.__cssModulesHash !== ${cssModules}) hmr.rerender(${hmrId}, next.render);
+  if (!reload) next.__before = seen;
   setTimeout(() => {
+    if (next.__replaced) return;
+    delete next.__before;
     next.__seen = next.__dependencies();
     if (!reload && next.__seen.some((module, index) => module !== seen[index])) hmr.reload(${hmrId}, next);
   });

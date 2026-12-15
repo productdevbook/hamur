@@ -50,25 +50,34 @@ interface Module {
 
 /** Runs the HMR footer of a dev client module as the registered component and returns what its accept callback calls for `next`. */
 function acceptWith(contents: string, next: Module, dependencies: unknown[] = []): { calls: string[]; live: Module } {
-  const footer = contents.slice(contents.indexOf("_sfc_main.__hmrId"), contents.indexOf("export default _sfc_main;"))
   const calls: string[] = []
+  const live = { ...hashes(contents), __dependencies: () => dependencies }
+  register(contents, live, (call) => void calls.push(call))({ default: next })
+  return { calls, live }
+}
+
+/** Runs the footer of `contents` with `live` as its component; returns its accept callback. `called` gets each call and the component it shows. */
+function register(
+  contents: string,
+  live: Module,
+  called: (call: string, shown?: unknown) => void,
+): (mod: { default: Module }) => void {
+  const footer = contents.slice(contents.indexOf("_sfc_main.__hmrId"), contents.indexOf("export default _sfc_main;"))
   let callback: ((mod: { default: Module }) => void) | undefined
   const runtime = {
     createRecord: () => {},
-    rerender: () => void calls.push("rerender"),
-    reload: () => void calls.push("reload"),
+    rerender: (_: string, render: unknown) => called("rerender", render),
+    reload: (_: string, component: unknown) => called("reload", component),
   }
   const hot = { accept: (cb: typeof callback) => void (callback = cb) }
-  const location = { reload: () => void calls.push("location.reload") }
-  const live = { ...hashes(contents), __dependencies: () => dependencies }
+  const location = { reload: () => called("location.reload") }
   new Function("_sfc_main", "hot", "globalThis", "location", footer.replaceAll("import.meta.hot", "hot"))(
     live,
     hot,
     { __VUE_HMR_RUNTIME__: runtime },
     location,
   )
-  callback!({ default: next })
-  return { calls, live }
+  return callback!
 }
 
 const accept = (contents: string, next: Module) => acceptWith(contents, next).calls
@@ -128,6 +137,27 @@ describe("vuePlugin dev client HMR footer", () => {
     const same = acceptWith(one, next, [format])
     await Bun.sleep(1)
     expect(same.calls).toEqual(["rerender"])
+  })
+
+  test("an edit that comes before the component was compared after an update of a module it imports is the one shown", async () => {
+    const one = await devClient(page("one"))
+    const two = await devClient(page("two"))
+    const before = {}
+    let format = before
+    const component = (contents: string): Module => ({ ...hashes(contents), __dependencies: () => [format] })
+    const calls: [string, unknown][] = []
+    const called = (call: string, shown?: unknown) => void calls.push([call, shown])
+    const first = register(one, component(one), called)
+    format = {}
+    const again = component(one)
+    const second = register(one, again, called)
+    first({ default: again })
+    const edited = { ...component(two), render: "two" }
+    register(two, edited, called)
+    second({ default: edited })
+    await Bun.sleep(5)
+    expect(calls.map(([call]) => call)).toEqual(["rerender", "reload"])
+    expect(calls[1]![1]).toBe(edited)
   })
 
   test("a re-run of the same compile keeps the instance, and reloads when a module it imports ran again since the component last ran", async () => {
