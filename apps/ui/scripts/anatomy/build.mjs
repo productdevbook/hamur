@@ -80,6 +80,7 @@ const anatomy = {
   'otp-field': [K.otpCover, K.otpDrawing],
   pagination: [K.paginationCover, K.paginationDrawing],
   'password-input': [K.passwordInputCover, K.passwordInputDrawing],
+  'phone-input': [K.phoneInputCover, K.phoneInputDrawing],
   popconfirm: [K.popconfirmCover, K.popconfirmDrawing],
   popover: [K.popoverCover, K.popoverDrawing],
   presence: [K.presenceCover, K.presenceDrawing],

@@ -344,3 +344,10 @@ export function pickVersion(doc: Packument, name: string, target: string): strin
   }
   return best
 }
+
+/** The version `hamur` `target` moves a package to: the target itself when the package has it undeprecated, else `pickVersion`. */
+export function pickPackage(doc: Packument, name: string, target: string): string | undefined {
+  const found = doc.versions[target]
+  if (isObject(found) && found.deprecated === undefined) return target
+  return pickVersion(doc, name, target)
+}

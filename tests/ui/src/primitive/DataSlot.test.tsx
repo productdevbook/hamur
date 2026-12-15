@@ -66,6 +66,10 @@ const SHARED: Record<string, Record<string, string>> = {
   menu: {
     Separator: 'separator',
   },
+  'phone-input': {
+    Input: 'phone-input-control',
+    Search: 'phone-input-input',
+  },
   'otp-field': {
     Separator: 'separator',
   },
@@ -318,6 +322,21 @@ const UNSHOWN: Record<string, string[]> = {
     'Row',
     'Separator',
   ],
+  'phone-input': [
+    'Empty',
+    'Group',
+    'GroupLabel',
+    'Item',
+    'ItemIndicator',
+    'List',
+    'Popup',
+    'Portal',
+    'Positioner',
+    'Search',
+    'Separator',
+    'Status',
+    'Value',
+  ],
   'date-field': ['Clear'],
   'date-time-field': ['Clear'],
   'time-field': ['Clear'],
@@ -436,7 +455,15 @@ it.for(COMPONENTS.map((id) => ({ id })))(
  * Parts no scene shows yet, with the reason; `UNSHOWN` lists them for every part the default trees
  * leave out, and each one is in a scene's `parts` or here.
  */
-const UNREACHED: Record<string, Record<string, string>> = {}
+const UNREACHED: Record<string, Record<string, string>> = {
+  'phone-input': {
+    Group: 'the list is flat: the countries are not grouped',
+    GroupLabel: 'the list is flat: the countries are not grouped',
+    ItemIndicator: 'a country is picked from the list, which keeps no selected mark',
+    Separator: 'the list is flat: the countries are not grouped',
+    Status: 'the picker announces no status of its own',
+  },
+}
 function frameworkOf(task: { file: { projectName?: string } }) {
   const framework = FRAMEWORKS[(task.file.projectName ?? '').replace(/ \(chromium\)$/, '')]
   expect(framework).toBeDefined()

@@ -86,6 +86,8 @@ import { MaskedInput } from '../../src/masked-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
+import { PhoneInput } from '../../src/phone-input'
+import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
 import { WeekPicker } from '../../src/week-picker'
 import { CurrencyInput } from '../../src/currency-input'
@@ -2183,6 +2185,43 @@ export const compositions: Record<string, Type<unknown>> = {
       <button hamurPromptInputSubmit>Stop</button>
     </form>
     <p>after</p>`,
+  ),
+  'phone-input': root(
+    [Field, PhoneInput],
+    `
+    <div hamurFieldRoot name="phone">
+      <label hamurFieldLabel>Phone</label>
+      <div hamurPhoneInputRoot [metadata]="metadata" locale="en" defaultValue="+905321234567">
+        <button hamurPhoneInputTrigger aria-label="Country">
+          <span hamurPhoneInputFlag></span>
+          <span hamurPhoneInputCallingCode></span>
+          <span hamurPhoneInputIcon></span>
+        </button>
+        <input hamurPhoneInputInput />
+        <ng-template hamurPhoneInputPortal>
+          <div hamurPhoneInputPositioner>
+            <div hamurPhoneInputPopup>
+              <input hamurPhoneInputSearch aria-label="Search countries" />
+              <div hamurPhoneInputEmpty>No country found</div>
+              <div hamurPhoneInputList>
+                <ng-template hamurPhoneInputCollection let-region>
+                  <div hamurPhoneInputItem [value]="region">
+                    <span hamurPhoneInputFlag></span>{{ region }}<span hamurPhoneInputCallingCode></span>
+                  </div>
+                </ng-template>
+              </div>
+            </div>
+          </div>
+        </ng-template>
+      </div>
+    </div>
+    <div hamurPhoneInputRoot [metadata]="metadata" locale="en" defaultCountry="TR" name="tel" countryName="country">
+      <button hamurPhoneInputTrigger aria-label="Country"><span hamurPhoneInputValue placeholder="Country"></span></button>
+      <span hamurPhoneInputCallingCode></span>
+      <input hamurPhoneInputInput aria-label="Phone" />
+    </div>
+    <p>after</p>`,
+    { metadata: phoneMetadata },
   ),
   'image-compare': root(
     [ImageCompare],

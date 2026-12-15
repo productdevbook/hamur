@@ -5,6 +5,7 @@ import { createContext, type HamurContext } from "../../build/context.ts"
 import { reportVersionWarnings } from "../../build/peers.ts"
 import { assetsPath } from "../../build/shared.ts"
 import { realPathOf } from "../../build/paths.ts"
+import { slashPath } from "../../shared/slash-path.ts"
 import {
   createTrace,
   timePlugins,
@@ -254,7 +255,7 @@ async function buildOnce(
       for (const line of analyzeChunks(outputs.client.metafile, hamur.options.rootDir)) out.detail(line)
       out.detail("")
     }
-    for (const file of outputs.analyzed ?? []) out.line(`Wrote ${relative(process.cwd(), file) || file}`)
+    for (const file of outputs.analyzed ?? []) out.line(`Wrote ${slashPath(relative(process.cwd(), file)) || file}`)
     if (hamur.prerenderSummary) out.line(hamur.prerenderSummary)
     if (hamur.fileOnlySummary) out.line(hamur.fileOnlySummary)
     if (docker)
@@ -283,7 +284,7 @@ async function writeTrace(
   write: (line: string) => void,
   meta: TraceMeta,
 ): Promise<void> {
-  const shown = relative(process.cwd(), realPathOf(file)) || file
+  const shown = slashPath(relative(process.cwd(), realPathOf(file))) || file
   try {
     await mkdir(dirname(file), { recursive: true })
     await Bun.write(file, traceFile(trace, meta))

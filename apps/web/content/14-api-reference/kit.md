@@ -607,6 +607,21 @@ importPath("/work/app/.hamur/virtual/server/blob/drivers.ts", "/work/app/node_mo
 // "../../../../node_modules/@hamur/blob/src/drivers/s3.ts"
 ```
 
+### `slashPath`
+
+`slashPath(path)` writes `path` with `/` between its segments, so a file named relative to the root reads the same on every platform in a message, a generated file or a key: `app\pages\index.tsx` on Windows becomes `app/pages/index.tsx`. Hamur's own messages, the route table, `.hamur/` types and an adapter's hot module keys and `data-hamur-src` go through it. A path the user opens, such as an absolute file in a stack frame, stays native.
+
+```ts
+function slashPath(path: string): string
+```
+
+```ts
+import { relative } from "node:path"
+import { slashPath } from "hamur/kit"
+
+slashPath(relative(rootDir, file)) // "app/pages/index.tsx" on every platform
+```
+
 ### `setGlobalHead`
 
 `setGlobalHead(input)` merges head tags under `app.head`: a scalar the app set (`title`, `titleTemplate`, `base`, each `htmlAttrs` and `bodyAttrs` key) keeps the app's value, and the array entries (`meta`, `link`, `script`, `style`, `noscript`) go before the app's, so the head manager's keyed slots let the app's tag win. An inline `script` with `innerHTML` carries the CSP nonce and hash like the app's own. It is for `setup` only and throw `hamur/kit: <function>() needs the config unfrozen; call it in setup` later.

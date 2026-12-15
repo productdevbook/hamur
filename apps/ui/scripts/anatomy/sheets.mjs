@@ -4874,11 +4874,18 @@ function timeCover(range) {
   const px = 140,
     pw = x1 - px,
     oy = (i) => 46 + 10 * i
-  body.push(path(`M${x1 - 15} 38V32`, 'ink dashed'), ARROW(x1 - 15, 32, 'u'), rect(px, 38, pw, 58, 5, 'part'))
+  body.push(
+    path(`M${x1 - 15} 38V32`, 'ink dashed'),
+    ARROW(x1 - 15, 32, 'u'),
+    rect(px, 38, pw, 58, 5, 'part'),
+  )
   const chosen = range ? [1, 4] : [2]
   for (let i = 0; i < 5; i++) {
     if (chosen.includes(i))
-      body.push(cbox(px + pw / 2, oy(i), pw - 10, 8, 3, 'part fw'), bar(px + 16, oy(i), 12, 2, 'bar w'))
+      body.push(
+        cbox(px + pw / 2, oy(i), pw - 10, 8, 3, 'part fw'),
+        bar(px + 16, oy(i), 12, 2, 'bar w'),
+      )
     else body.push(bar(px + 16, oy(i), 12, 2, 'bar dk'))
   }
   const last = chosen[chosen.length - 1]
@@ -6079,7 +6086,10 @@ export function lightboxDrawing() {
       `<rect class="hatchbox" x="${f(x1 + 6)}" y="${f(vy)}" width="40" height="${f(vb - vy)}" rx="2"/>`,
       rect(x0 + 4, vy, x1 - x0 - 8, vb - vy, 2, 'thin dashed'),
       rect(ix0, iy, ix1 - ix0, ih, 1, 'part tintp'),
-      path(`M${f(ix0)} ${f(iy + ih)}L${f(ix0 + 60)} ${f(iy + 50)}L${f(ix0 + 110)} ${f(iy + 80)}L${f(ix0 + 170)} ${f(iy + 36)}L${f(ix1)} ${f(iy + 76)}`, 'thin'),
+      path(
+        `M${f(ix0)} ${f(iy + ih)}L${f(ix0 + 60)} ${f(iy + 50)}L${f(ix0 + 110)} ${f(iy + 80)}L${f(ix0 + 170)} ${f(iy + 36)}L${f(ix1)} ${f(iy + 76)}`,
+        'thin',
+      ),
       bar((x0 + x1) / 2 - 40, iy + ih + 16, 80, 4),
       circle(x0 + 22, (vy + vb) / 2, 12, 'part'),
       chevL(x0 + 22, (vy + vb) / 2, 12, 'tick ink'),
@@ -6279,7 +6289,6 @@ export function splitterCover() {
   ])
 }
 
-
 // ── Sidebar: Root (the panel beside the page), a Panel with a Nav of MenuButtons (one active,
 // one with a MenuBadge), the ResizeHandle on its edge, and the Trigger in the page ────────────
 export function sidebarDrawing() {
@@ -6352,7 +6361,9 @@ export function sidebarCover() {
     `<g class="trace">${rect(x0 - 3, y0 - 3, w + 6, h + 6, 2, 'thin dashed')}</g>`,
     rect(x0, y0, px - x0, h, 3, 'part'),
     rect(px, y0, x0 + w - px, h, 3, 'part'),
-    ...[0, 1, 2, 3].map((i) => bar(x0 + 7, y0 + 12 + i * 14, [34, 26, 38, 30][i], 4, i === 0 ? 'bar dk' : 'bar')),
+    ...[0, 1, 2, 3].map((i) =>
+      bar(x0 + 7, y0 + 12 + i * 14, [34, 26, 38, 30][i], 4, i === 0 ? 'bar dk' : 'bar'),
+    ),
     bar(px + 8, y0 + 10, 50, 4, 'bar dk'),
     bar(px + 8, y0 + 20, 80, 3),
     rect(px - 3, y0 + h / 2 - 11, 6, 22, 3, 'part fw'),
@@ -8935,7 +8946,9 @@ export function calendarHeatmapCover() {
       body.push(rect(x0 + w * pitch, y0 + d * pitch, cell, cell, 1, heatClass(HEAT(w, d))))
   body.push(
     rect(x0 + 9 * pitch - 2, y0 + 3 * pitch - 2, cell + 4, cell + 4, 2, 'ring fwline'),
-    ...[0, 1, 2, 3, 4].map((l) => rect(x0 + weeks * pitch - 50 + l * 10, y0 + 7 * pitch + 6, 7, 7, 1, heatClass(l))),
+    ...[0, 1, 2, 3, 4].map((l) =>
+      rect(x0 + weeks * pitch - 50 + l * 10, y0 + 7 * pitch + 6, 7, 7, 1, heatClass(l)),
+    ),
   )
   return cover('Calendar Heatmap', body)
 }
@@ -8975,7 +8988,10 @@ export function promptInputDrawing() {
       rect(x0 + 10, top + 10, inW, inH, 4, 'part tintp'),
       bar(x0 + 24, top + 10 + 9 + lh / 2, 180, 8, 'bar dk'),
       bar(x0 + 24, top + 10 + 9 + lh * 1.5, 96, 8, 'bar dk'),
-      path(`M${f(x0 + 128)} ${f(top + 10 + 9 + lh * 1.5 - 12)}V${f(top + 10 + 9 + lh * 1.5 + 12)}`, 'caret'),
+      path(
+        `M${f(x0 + 128)} ${f(top + 10 + 9 + lh * 1.5 - 12)}V${f(top + 10 + 9 + lh * 1.5 + 12)}`,
+        'caret',
+      ),
       box(sx, sy, t, t, 4, 'part fw'),
       sendArrow(sx + t / 2, sy, t * 0.22),
       text(x0, top - 12, 'Enter sends · Shift+Enter breaks the line', 'dim start'),
@@ -9074,5 +9090,67 @@ export function imageCompareCover() {
     path(`M${f(split)} ${f(top)}V${f(top + h)}`, 'ink'),
     circle(split, cy, 10, 'part fw'),
     compareArrows(split, cy, 5.5),
+  ])
+}
+
+// ════ Phone Input ════════════════════════════════════════════════════════════════════════════
+// Root a group: the Trigger (flag, calling code, chevron) beside the tel Input, and the Popup
+// with its Search and list under the Trigger
+export function phoneInputDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 36 * S,
+    x0 = 60,
+    x1 = x0 + w,
+    tw = 84,
+    R = 96,
+    py = R + h / 2 + 18,
+    ph = 76
+  return frame({
+    name: 'Phone Input',
+    total: 4,
+    scale: S,
+    parts: [
+      ['Root', 'role group · hidden inputs'],
+      ['Trigger', 'role combobox · dialog'],
+      ['Input', 'input type=tel'],
+      ['Popup', 'role dialog · search'],
+    ],
+    body: [
+      rect(x0 - 8, R - h / 2 - 8, w + 16, h + 16, 4, 'part'),
+      box(x0, R, tw, h, 6, 'part'),
+      text(x0 + 12, R + 5, 'TR', 'dim start', 13),
+      text(x0 + 36, R + 5, '+90', 'val st', 13),
+      icon(CHEVRON, x0 + tw - 14, R, 12, 'tick ink'),
+      box(x0 + tw, R, w - tw, h, 6, 'part'),
+      text(x0 + tw + 12, R + 5.5, '532 123 45 67', 'val st', 16),
+      box(x0, py + ph / 2, 200, ph, 4, 'thin dashed'),
+      box(x0 + 8, py + 14, 184, 20, 3, 'part'),
+      bar(x0 + 18, py + 14, 70, 4),
+      bar(x0 + 18, py + 40, 90, 4),
+      bar(x0 + 18, py + 58, 70, 4),
+      dimH(x0, x1, 296, py + ph + 4, '240'),
+    ],
+    bals: [
+      [1, x1 + 8, R - h / 2 - 8],
+      [2, x0 + tw - 4, R - h / 2 + 8],
+      [3, x1, R],
+      [4, x0 + 200, py + ph / 2],
+    ],
+  })
+}
+export function phoneInputCover() {
+  const x0 = 44,
+    y = 50,
+    h = 34,
+    tw = 58,
+    w = 190
+  return cover('Phone Input', [
+    box(x0, y, tw, h, 6, 'part'),
+    text(x0 + 10, y + 4.5, '+90', 'val st', 12),
+    path(`M${x0 + tw - 16} ${y - 2}L${x0 + tw - 11} ${y + 3}L${x0 + tw - 6} ${y - 2}`, 'tick ink'),
+    box(x0 + tw, y, w - tw, h, 6, 'part'),
+    text(x0 + tw + 10, y + 4.5, '532 123 45', 'val st', 12),
+    path(`M${x0 + tw + 82} ${y - 8}V${y + 8}`, 'caret'),
   ])
 }

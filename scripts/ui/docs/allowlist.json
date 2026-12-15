@@ -1415,5 +1415,22 @@
     "angular:Before:id:extra": "The layer is a target of the input's `aria-controls`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
     "web:Handle:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
     "web:Handle:tabIndex:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
+  },
+  "phone-input": {
+    "web:Group:items:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "web:Item:index:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "web:Positioner:nodeId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+    "web:Positioner:parentId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
+    "web:Control:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "web:Search": "The web package names the picker's Search `<hamur-phone-input-input>` and the number's Input `<hamur-phone-input-control>`, as the primitive's slots are named; React names them Search and Input, so the two are compared under different names.",
+    "web:Input:autoComplete:missing": "The web package names the picker's Search `<hamur-phone-input-input>` and the number's Input `<hamur-phone-input-control>`, as the primitive's slots are named; React names them Search and Input, so the two are compared under different names.",
+    "web:Input:disabled:extra": "The web package names the picker's Search `<hamur-phone-input-input>` and the number's Input `<hamur-phone-input-control>`, as the primitive's slots are named; React names them Search and Input, so the two are compared under different names.",
+    "vue:Trigger:render:missing": "The Trigger is a wrapper component that tells the Calling Code inside it where it is and hands every attribute to the Combobox's Trigger, which takes it; the wrapper declares no props of its own, so this data has none to read.",
+    "vue:Trigger:nativeButton:missing": "The Trigger is a wrapper component that tells the Calling Code inside it where it is and hands every attribute to the Combobox's Trigger, which takes it; the wrapper declares no props of its own, so this data has none to read.",
+    "vue:Trigger:disabled:missing": "The Trigger is a wrapper component that tells the Calling Code inside it where it is and hands every attribute to the Combobox's Trigger, which takes it; the wrapper declares no props of its own, so this data has none to read.",
+    "svelte:Trigger:nativeButton:missing": "`PhoneInputTriggerProps` names `disabled` and takes any other attribute through its index signature, so `nativeButton` is accepted but not declared.",
+    "solid:Trigger:nativeButton:missing": "`PhoneInputTriggerProps` declares the part props only and hands every prop to the Combobox Trigger, which takes `nativeButton`.",
+    "angular:Collection:extra": "Angular templates cannot take a function child, so the filtered regions come from `<ng-template hamurPhoneInputCollection let-region>`, as in the Combobox."
   }
 }

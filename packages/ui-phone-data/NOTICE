@@ -1,0 +1,17 @@
+@hamur/phone-data
+Copyright (c) 2026 productdevbook
+
+This package contains data derived from libphonenumber
+(https://github.com/google/libphonenumber), Copyright (C) 2009 The Libphonenumber Authors,
+licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Source: resources/PhoneNumberMetadata.xml at tag v9.0.45, SHA-256
+f62a559f536414faeb33f5d966f8b3ef21a14484c6cfdbbe57beae9ecdbdc581.
+
+Changes: scripts/generate.ts reads the file and writes, per region, the calling code, the
+international and national prefixes, the national prefix rule for parsing, the leading digits of
+a region that shares its calling code, the possible lengths of the national significant number
+(every number type but noInternationalDialling) and the number formats that are used
+internationally. Number-type patterns are kept only as one pattern per region that shares its
+calling code with no leading digits, to tell those regions apart. Example numbers, carrier codes,
+extension prefixes and the other number-type patterns are left out.

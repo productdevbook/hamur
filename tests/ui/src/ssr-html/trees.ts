@@ -109,6 +109,7 @@ import { lightboxTree } from '../../../../packages/ui-dom/src/lightbox'
 import { calendarHeatmapTree } from '../../../../packages/ui-dom/src/calendar-heatmap'
 import { promptInputTree } from '../../../../packages/ui-dom/src/prompt-input'
 import { imageCompareTree } from '../../../../packages/ui-dom/src/image-compare'
+import { phoneInputTree } from '../../../../packages/ui-dom/src/phone-input'
 import { timePickerTree } from '../../../../packages/ui-dom/src/time-picker'
 import { timeRangePickerTree } from '../../../../packages/ui-dom/src/time-range-picker'
 import { yearPickerTree } from '../../../../packages/ui-dom/src/year-picker'
@@ -219,6 +220,7 @@ export const trees: Record<string, PartTree> = {
   'calendar-heatmap': calendarHeatmapTree,
   'prompt-input': promptInputTree,
   'image-compare': imageCompareTree,
+  'phone-input': phoneInputTree,
   'time-picker': timePickerTree,
   'time-range-picker': timeRangePickerTree,
   'date-time-field': dateTimeFieldTree,

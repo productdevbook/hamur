@@ -60,7 +60,7 @@ Stop the dev server with Ctrl+C, then build the app and run the build:
 
 ## Upgrade
 
-`hamur upgrade` moves `hamur` to its newest version, and each `@hamur/*` package of the app to its newest version that accepts that `hamur`. The adapters and most modules have versions of their own, so `@hamur/adapter-react` `0.0.5` beside `hamur` `0.0.10` is in step. When an installed package does not accept the installed `hamur`, `hamur dev`, `hamur build` and `hamur info` say so: `@hamur/adapter-react 0.0.4 and hamur 0.1.0 are out of step (it accepts hamur >=0.0.4 <0.1.0); run hamur upgrade`.
+`hamur upgrade` moves `hamur` and every `@hamur/*` package of the app to the new version, and writes that exact version for each: every package is released with `hamur`'s version and accepts only that `hamur`. When an installed package does not accept the installed `hamur`, `hamur dev`, `hamur build` and `hamur info` say so: `@hamur/adapter-react 0.0.4 and hamur 0.1.0 are out of step (it accepts hamur >=0.0.4 <0.1.0); run hamur upgrade`.
 
 ## Where to go next
 

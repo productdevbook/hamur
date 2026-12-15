@@ -22,10 +22,11 @@ and of wave 5 (BN-704), the utilities `hotkeys`, `visually-hidden`, `skip-nav-li
 `progress-group`, `meter-group`, `breadcrumb`, `pagination`, `segment-group`, `stepper`, `timer`
 and `overflow-list`, and the layout family `splitter`, `floating-panel`, `carousel`, `marquee`,
 `tour` and `media-player`; and of wave 5 (BN-705), the inputs `password-input`, `search-field`,
-`masked-input`, `currency-input`, `textarea-autosize`, `editable`, `rating`, `rating-display`,
-`angle-slider`, `color-swatch`, `color-swatch-picker`, `color-picker`, `tag-group`, `tags-input`,
-`mention-input`, `signature-pad`, `file-upload` and `image-cropper`; and of wave 5 (BN-706),
-the date fields `date-field`, `date-time-field`, `time-field`, `month-field` and `year-field` and
+`masked-input`, `currency-input`, `phone-input`, `textarea-autosize`, `editable`, `rating`,
+`rating-display`, `angle-slider`, `color-swatch`, `color-swatch-picker`, `color-picker`,
+`tag-group`, `tags-input`, `mention-input`, `signature-pad`, `file-upload` and `image-cropper`;
+and of wave 5 (BN-706), the date fields `date-field`, `date-time-field`, `time-field`,
+`month-field` and `year-field` and
 the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calendar`,
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
@@ -480,6 +481,16 @@ what the input would.
 - **Editable** adds its status region (`hamur-editable-status`) after the Root; one a server
   template already holds is kept. The Preview while editing and the Input while not keep their
   elements, `hidden`.
+- **PhoneInput.** `<hamur-phone-input-trigger>` wraps your `<button>` (name it with
+  `aria-label`), `<hamur-phone-input-control>` your number `<input>`, and the picker's Search is
+  `<hamur-phone-input-input>` inside the Popup; the other picker parts are a Combobox's, under the
+  `hamur-phone-input-` prefix. The items are your markup, one `<hamur-phone-input-item value="TR">`
+  per region, which the Search filters by name and calling code; a Flag or a CallingCode in an item
+  shows the item's region. `metadata` is a property of the root (`@hamur/phone-data`'s set or a
+  merge of its modules), as are `loadMetadata` and `getCountryName`; `valuechange` reports the
+  number in E.164 and `countrychange` the region. Form-associated: the form gets the number under
+  the root's `name` and, with `country-name`, the region under that name. A Value, Flag or
+  CallingCode with no children shows the country's name (or its `placeholder`), flag or `+code`.
 
 ## Color and rating inputs
 

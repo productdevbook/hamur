@@ -22,8 +22,9 @@ export interface ComboboxCollectionContext {
  */
 @Directive({
   selector:
-    'ng-template[hamurComboboxCollection], ng-template[hamurAutocompleteCollection], ng-template[hamurMentionInputCollection]',
-  exportAs: 'hamurComboboxCollection, hamurAutocompleteCollection, hamurMentionInputCollection',
+    'ng-template[hamurComboboxCollection], ng-template[hamurAutocompleteCollection], ng-template[hamurMentionInputCollection], ng-template[hamurPhoneInputCollection]',
+  exportAs:
+    'hamurComboboxCollection, hamurAutocompleteCollection, hamurMentionInputCollection, hamurPhoneInputCollection',
 })
 export class ComboboxCollection implements OnInit {
   private readonly template = inject<TemplateRef<ComboboxCollectionContext>>(TemplateRef)

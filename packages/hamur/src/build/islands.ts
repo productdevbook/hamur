@@ -15,6 +15,7 @@ import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
 import { importPath, metafilePath, realPath } from "./paths.ts"
 import { shownFile } from "./module-parts.ts"
+import { slashPath } from "../shared/slash-path.ts"
 import { sourceDirs } from "./layers.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -111,7 +112,7 @@ export function islandAppLibraries(hamur: HamurContext): string[] {
 export function checkIslandPages(routes: RouteRecord[], adapter: Adapter, options: ResolvedConfig): void {
   for (const route of records(routes)) {
     if (route.hydrate === undefined) continue
-    const shown = relative(options.rootDir, route.file)
+    const shown = slashPath(relative(options.rootDir, route.file))
     if (!options.islands) throw new ScanError("HAMUR_E1127", diagnostic("HAMUR_E1127", { shown }))
     if (route.hydrate === "islands" && !adapter.islandEntry)
       throw new ScanError("HAMUR_E1128", diagnostic("HAMUR_E1128", { shown, adapter: adapter.name }))
@@ -125,7 +126,7 @@ export async function scanStandaloneHydrate(
   options: ResolvedConfig,
 ): Promise<"full" | "islands" | undefined> {
   if (!file) return undefined
-  const shown = relative(options.rootDir, file)
+  const shown = slashPath(relative(options.rootDir, file))
   const { hydrate } = metaLiteralsOf(file, await Bun.file(file).text(), shown)
   if (hydrate === undefined) return undefined
   if (!options.islands) throw new ScanError("HAMUR_E1127", diagnostic("HAMUR_E1127", { shown }))
@@ -152,7 +153,7 @@ export function checkIslandRules(hamur: HamurContext): void {
   const rules = createRouteRules(hamur.routeRules)
   for (const route of records(hamur.routes)) {
     if (route.hydrate !== "islands") continue
-    const shown = relative(hamur.options.rootDir, route.file)
+    const shown = slashPath(relative(hamur.options.rootDir, route.file))
     if (hamur.options.ssr !== true)
       throw new ScanError(
         "HAMUR_E1059",

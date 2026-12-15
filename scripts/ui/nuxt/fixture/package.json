@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@hamur/emoji-data": "latest",
+    "@hamur/phone-data": "latest",
     "@hamur/ui-core": "latest",
     "@hamur/ui-nuxt": "latest",
     "@hamur/ui-vue": "latest",
