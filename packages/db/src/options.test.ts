@@ -48,40 +48,65 @@ test("each connector resolves with its dialect", () => {
 
 test("a wrong value fails naming its key", () => {
   expect(fails({ default: { connector: "bun-sqlite", path: "x" } })).toBe(
-    diagnostic("HAMUR_E5505", 'db has no "default"; connections go under db.connections'),
+    diagnostic({ code: "HAMUR_E5549", message: 'db has no "default"; connections go under db.connections' }, {}),
   )
   expect(fails({ migrate: true })).toBe(
-    diagnostic("HAMUR_E5505", 'db.migrate must be "dev", "start", "build" or false (got true)'),
+    diagnostic({ code: "HAMUR_E5505", message: 'db.migrate must be "dev", "start", "build" or false (got true)' }, {}),
   )
   expect(fails({ connections: [] })).toBe(
-    diagnostic("HAMUR_E5505", "db.connections must be an object of connections (got an array)"),
+    diagnostic({ code: "HAMUR_E5505", message: "db.connections must be an object of connections (got an array)" }, {}),
   )
   expect(fails({ connections: { "my db": { connector: "bun-sqlite", path: "x" } } })).toBe(
-    diagnostic("HAMUR_E5505", 'db.connections["my db"]: a connection name holds A-Z, a-z, 0-9 and _'),
+    diagnostic(
+      { code: "HAMUR_E5550", message: 'db.connections["my db"]: a connection name holds A-Z, a-z, 0-9 and _' },
+      {},
+    ),
   )
   expect(fails({ connections: { default: { connector: "postgres" } } })).toBe(
     diagnostic(
-      "HAMUR_E5505",
-      'db.connections.default.connector must be "bun-sql", "bun-sqlite", "node-sqlite", "d1" or "client" (got "postgres")',
+      {
+        code: "HAMUR_E5505",
+        message:
+          'db.connections.default.connector must be "bun-sql", "bun-sqlite", "node-sqlite", "d1" or "client" (got "postgres")',
+      },
+      {},
     ),
   )
   expect(fails({ connections: { default: { connector: "bun-sqlite" } } })).toBe(
-    diagnostic("HAMUR_E5505", "db.connections.default.path is required for the bun-sqlite connector"),
+    diagnostic(
+      { code: "HAMUR_E5547", message: "db.connections.default.path is required for the bun-sqlite connector" },
+      {},
+    ),
   )
   expect(fails({ connections: { default: { connector: "node-sqlite", path: "" } } })).toBe(
-    diagnostic("HAMUR_E5505", "db.connections.default.path is required for the node-sqlite connector"),
+    diagnostic(
+      { code: "HAMUR_E5547", message: "db.connections.default.path is required for the node-sqlite connector" },
+      {},
+    ),
   )
   expect(fails({ connections: { default: { connector: "d1", binding: "" } } })).toBe(
-    diagnostic("HAMUR_E5505", 'db.connections.default.binding must be a binding name (got "")'),
+    diagnostic({ code: "HAMUR_E5505", message: 'db.connections.default.binding must be a binding name (got "")' }, {}),
   )
   expect(fails({ connections: { default: { connector: "d1" } } })).toBe(
-    diagnostic("HAMUR_E5505", "db.connections.default.binding must be a binding name (got undefined)"),
+    diagnostic(
+      { code: "HAMUR_E5505", message: "db.connections.default.binding must be a binding name (got undefined)" },
+      {},
+    ),
   )
   expect(fails({ connections: { default: { connector: "d1", binding: "my db" } } })).toBe(
-    diagnostic("HAMUR_E5505", 'db.connections.default.binding must be a binding name (got "my db")'),
+    diagnostic(
+      { code: "HAMUR_E5505", message: 'db.connections.default.binding must be a binding name (got "my db")' },
+      {},
+    ),
   )
   expect(fails({ connections: { default: { connector: "bun-sql", dialect: "oracle" } } })).toBe(
-    diagnostic("HAMUR_E5505", 'db.connections.default.dialect must be "postgres", "mysql" or "sqlite" (got "oracle")'),
+    diagnostic(
+      {
+        code: "HAMUR_E5505",
+        message: 'db.connections.default.dialect must be "postgres", "mysql" or "sqlite" (got "oracle")',
+      },
+      {},
+    ),
   )
   expect(fails({ connections: { default: { connector: "bun-sql", url: { "~env": 5 } } } })).toBe(
     diagnostic("HAMUR_E5505", 'db.connections.default.url must be a URL or env("NAME") (got {"~env":5})'),
@@ -89,18 +114,30 @@ test("a wrong value fails naming its key", () => {
   const client = (connection: Record<string, unknown>) =>
     fails({ connections: { analytics: { connector: "client", ...connection } } })
   expect(client({ dialect: "postgres", client: () => ({}) })).toBe(
-    diagnostic("HAMUR_E5505", "db.connections.analytics.client must be a path to a file (got a function)"),
+    diagnostic(
+      { code: "HAMUR_E5505", message: "db.connections.analytics.client must be a path to a file (got a function)" },
+      {},
+    ),
   )
   expect(client({ dialect: "postgres" })).toBe(
-    diagnostic("HAMUR_E5505", "db.connections.analytics.client must be a path to a file (got undefined)"),
+    diagnostic(
+      { code: "HAMUR_E5505", message: "db.connections.analytics.client must be a path to a file (got undefined)" },
+      {},
+    ),
   )
   expect(client({ client: "./x.ts" })).toBe(
-    diagnostic("HAMUR_E5505", "db.connections.analytics.dialect is required for the client connector"),
+    diagnostic(
+      { code: "HAMUR_E5548", message: "db.connections.analytics.dialect is required for the client connector" },
+      {},
+    ),
   )
   expect(client({ dialect: "oracle", client: "./x.ts" })).toBe(
     diagnostic(
-      "HAMUR_E5505",
-      'db.connections.analytics.dialect must be "postgres", "mysql" or "sqlite" (got "oracle")',
+      {
+        code: "HAMUR_E5505",
+        message: 'db.connections.analytics.dialect must be "postgres", "mysql" or "sqlite" (got "oracle")',
+      },
+      {},
     ),
   )
 })
@@ -131,17 +168,30 @@ test("a connection's dev resolves beside it and has no dev of its own", () => {
       },
     }),
   ).toBe(
-    diagnostic("HAMUR_E5505", "db.connections.default.dev.dev is not allowed; a dev connection has no dev of its own"),
+    diagnostic(
+      {
+        code: "HAMUR_E5546",
+        message: "db.connections.default.dev.dev is not allowed; a dev connection has no dev of its own",
+      },
+      {},
+    ),
   )
   expect(
     fails({ connections: { default: { connector: "d1", binding: "DB", dev: { connector: "d1", binding: "DB" } } } }),
   ).toBe(
     diagnostic(
-      "HAMUR_E5505",
-      'db.connections.default.dev.connector must be "bun-sql", "bun-sqlite", "node-sqlite" or "client" (got "d1")',
+      {
+        code: "HAMUR_E5545",
+        message:
+          'db.connections.default.dev.connector must be "bun-sql", "bun-sqlite", "node-sqlite" or "client" (got "d1")',
+      },
+      {},
     ),
   )
   expect(fails({ connections: { default: { connector: "bun-sql", dev: { connector: "bun-sqlite" } } } })).toBe(
-    diagnostic("HAMUR_E5505", "db.connections.default.dev.path is required for the bun-sqlite connector"),
+    diagnostic(
+      { code: "HAMUR_E5547", message: "db.connections.default.dev.path is required for the bun-sqlite connector" },
+      {},
+    ),
   )
 })

@@ -13,6 +13,8 @@ import type {
 import { createNotify } from "./notify.ts"
 import { packDelivery } from "./queue.ts"
 import { deliverDeps, useInbox } from "./runtime.ts"
+import { HAMUR_E6821 } from "../diagnostics/HAMUR_E6821.ts"
+import { HAMUR_E6822 } from "../diagnostics/HAMUR_E6822.ts"
 
 /** A string, since `TaskName` holds the task only in an app with `@hamur/notifications`. */
 const TASK: string = "notifications:deliver"
@@ -38,13 +40,9 @@ const send = createNotify({
 /** The default export of a file of `server/notifications/`; its channels are the keys among `mail`, `database`, `broadcast` and `webhook`. */
 export function defineNotification<In, Out = In>(options: NotificationOptions<In, Out>): Notification<In> {
   for (const key of Object.keys(options))
-    if (!KEYS.includes(key))
-      throw new DiagnosticError(
-        "HAMUR_E6810",
-        `defineNotification has no ${JSON.stringify(key)}; it takes ${KEYS.join(", ")}`,
-      )
+    if (!KEYS.includes(key)) throw new DiagnosticError(HAMUR_E6821, { key: JSON.stringify(key), KEYS: KEYS.join(", ") })
   if (typeof options.input?.["~standard"]?.validate !== "function")
-    throw new DiagnosticError("HAMUR_E6810", "defineNotification input must be a Standard Schema")
+    throw new DiagnosticError(HAMUR_E6822, { subject: "defineNotification input", expected: "a Standard Schema" })
   return options as unknown as Notification<In>
 }
 

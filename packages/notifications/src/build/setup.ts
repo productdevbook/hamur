@@ -5,7 +5,6 @@ import {
   addTemplate,
   addTypeTemplate,
   createResolver,
-  diagnostic,
   DiagnosticError,
   hasModule,
   useInstalledModules,
@@ -23,7 +22,7 @@ const PUBLISH = new Set(["bun", "node", "cloudflare"])
 type TableProblem = (
   hamur: HamurContext,
   options: { connection: string; table: string; columns: readonly string[] },
-) => Promise<string | undefined>
+) => Promise<DiagnosticError | undefined>
 
 const uses = (notifications: readonly NotificationRecord[], channel: NotificationChannel): boolean =>
   notifications.some(({ channels }) => channels.includes(channel))
@@ -66,7 +65,7 @@ export function setupNotifications(options: ResolvedNotificationsOptions, hamur:
     const { tableProblem } = (await import(Bun.resolveSync("@hamur/db/cli", dbDir))) as { tableProblem: TableProblem }
     if (await tableProblem(hamur, { connection, table, columns: [] })) read({ ...support, db: false })
     const problem = await tableProblem(hamur, { connection, table, columns: COLUMNS })
-    if (problem) throw new DiagnosticError("HAMUR_E6809", diagnostic("HAMUR_E6809", { problem }))
+    if (problem) throw problem
   })
   hamur.hooks.hook("dev:change", (change) => {
     if (serverDirs.some((dir) => !relative(join(dir, "notifications"), change.file).startsWith("..")))

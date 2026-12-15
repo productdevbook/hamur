@@ -39,29 +39,37 @@ test("a wrong value is an error naming the key", () => {
     }
   }
   expect(error({ driver: "r2" })).toBe(
-    diagnostic("HAMUR_E5201", 'blob.driver must be "fs", "s3" or "cloudflare-r2" (got "r2")'),
+    diagnostic({ code: "HAMUR_E5201", message: 'blob.driver must be "fs", "s3" or "cloudflare-r2" (got "r2")' }, {}),
   )
   expect(error({ driver: "cloudflare-r2", binding: "" })).toBe(
-    diagnostic("HAMUR_E5201", 'blob.binding must be a binding name (got "")'),
+    diagnostic({ code: "HAMUR_E5201", message: 'blob.binding must be a binding name (got "")' }, {}),
   )
   expect(error({ driver: "fs", dir: "x" })).toBe(
-    diagnostic("HAMUR_E5201", 'blob has no "dir" on the "fs" driver (it takes: base)'),
+    diagnostic({ code: "HAMUR_E5224", message: 'blob has no "dir" on the "fs" driver (it takes: base)' }, {}),
   )
-  expect(error({ driver: "fs", base: 1 })).toBe(diagnostic("HAMUR_E5201", "blob.base must be a string (got 1)"))
+  expect(error({ driver: "fs", base: 1 })).toBe(
+    diagnostic({ code: "HAMUR_E5201", message: "blob.base must be a string (got 1)" }, {}),
+  )
   expect(error({ driver: "s3", accessKeyId: { env: "X" } })).toBe(
     diagnostic("HAMUR_E5201", 'blob.accessKeyId must be a string or env("NAME") (got {"env":"X"})'),
   )
   expect(error({ driver: "s3", virtualHostedStyle: "yes" })).toBe(
-    diagnostic("HAMUR_E5201", 'blob.virtualHostedStyle must be a boolean (got "yes")'),
+    diagnostic({ code: "HAMUR_E5201", message: 'blob.virtualHostedStyle must be a boolean (got "yes")' }, {}),
   )
   expect(error({ base: "x" })).toBe(
-    diagnostic("HAMUR_E5201", 'blob.driver must be "fs", "s3" or "cloudflare-r2" (got undefined)'),
+    diagnostic(
+      { code: "HAMUR_E5201", message: 'blob.driver must be "fs", "s3" or "cloudflare-r2" (got undefined)' },
+      {},
+    ),
   )
   expect(error({ driver: "fs", dev: { driver: "s3", dev: { driver: "fs" } } })).toBe(
-    diagnostic("HAMUR_E5201", "blob.dev cannot hold a dev of its own"),
+    diagnostic({ code: "HAMUR_E5226", message: "blob.dev cannot hold a dev of its own" }, {}),
   )
   expect(error({ driver: "fs", dev: { driver: "nope" } })).toBe(
-    diagnostic("HAMUR_E5201", 'blob.dev.driver must be "fs", "s3" or "cloudflare-r2" (got "nope")'),
+    diagnostic(
+      { code: "HAMUR_E5201", message: 'blob.dev.driver must be "fs", "s3" or "cloudflare-r2" (got "nope")' },
+      {},
+    ),
   )
-  expect(error("fs")).toBe(diagnostic("HAMUR_E5201", 'blob must be an object (got "fs")'))
+  expect(error("fs")).toBe(diagnostic({ code: "HAMUR_E5201", message: 'blob must be an object (got "fs")' }, {}))
 })

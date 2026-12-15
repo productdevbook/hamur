@@ -126,7 +126,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const nobody = { type: "User" } as typeof ada
       for (const call of [inbox.list(nobody), inbox.markRead(nobody, "all"), add("x", nobody)])
         expect(await rejection(call)).toMatchObject({
-          code: "HAMUR_E6810",
+          code: "HAMUR_E6823",
           text: 'A notification recipient needs type and id, both non-empty strings (got {"type":"User"})',
         })
     })

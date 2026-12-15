@@ -1,5 +1,5 @@
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6207 } from "hamur/diagnostics/pwa/HAMUR_E6207"
+import { HAMUR_E6207 } from "../diagnostics/HAMUR_E6207.ts"
 
 export const NO_WORKER = HAMUR_E6207.message
 const READY_WAIT = 10_000

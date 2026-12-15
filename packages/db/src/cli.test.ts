@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, linkPackages, type FakeApp } from "../../../tests/utils/app.ts"
+import { loadRows } from "../../hamur/src/cli/diagnostic.ts"
 import { failureText } from "../../hamur/src/cli/output.ts"
 
 const TIMEOUT = 60_000
@@ -19,6 +20,7 @@ async function appOf(files: Record<string, string>, config = `{ preset: "bun", m
   )
   apps.push(app)
   await linkPackages(app.root)
+  await loadRows(["HAMUR_E5501"], app.root)
   return app
 }
 

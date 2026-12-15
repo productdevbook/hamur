@@ -4,6 +4,7 @@ import { dirname, join } from "node:path"
 import { useTestContext } from "hamur/test"
 import { useTestLoader } from "hamur/test/internal"
 import type { DeliveryRecord, NotificationName } from "./types.ts"
+import { HAMUR_E6817 } from "./diagnostics/HAMUR_E6817.ts"
 
 async function recordFile(): Promise<string> {
   try {
@@ -12,11 +13,7 @@ async function recordFile(): Promise<string> {
   try {
     return join((await useTestLoader()).hamur.options.buildDir, "notifications.jsonl")
   } catch (error) {
-    throw new DiagnosticError(
-      "HAMUR_E6817",
-      "@hamur/notifications/test: no deliveries to read; call setup() from hamur/test in this file or run the tests with the hamur/test/preload",
-      { cause: error },
-    )
+    throw new DiagnosticError(HAMUR_E6817, {}, { cause: error })
   }
 }
 

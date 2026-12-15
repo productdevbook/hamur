@@ -288,7 +288,7 @@ describe("each preset's authorize URL, default scopes and user mapping", () => {
     ]
     for (const [name, options, message] of refusals) {
       const { make } = await load(name)
-      expect(() => make({ ...echo, ...options })).toThrow(diagnostic("HAMUR_E5110", message))
+      expect(() => make({ ...echo, ...options })).toThrow(diagnostic({ code: "HAMUR_E5132", message }, {}))
     }
     type Takes<F extends (options: never) => unknown, K extends string> = K extends keyof Parameters<F>[0]
       ? true

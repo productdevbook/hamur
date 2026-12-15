@@ -11,6 +11,10 @@ import { PRIVACY_FLAGS, type ResolvedScriptsOptions } from "../options.ts"
 import { checkEntryInput } from "../runtime/input-schema.ts"
 import type { ProxyVendor } from "../server/proxy.ts"
 import type { PrivacyFlags, ScriptProxy, ScriptRegistryEntry } from "../types.ts"
+import { HAMUR_E6307 } from "../diagnostics/HAMUR_E6307.ts"
+import { HAMUR_E6308 } from "../diagnostics/HAMUR_E6308.ts"
+import { HAMUR_E6313 } from "../diagnostics/HAMUR_E6313.ts"
+import { HAMUR_W6312 } from "../diagnostics/HAMUR_W6312.ts"
 
 /** The presets whose output is files only; listed because the kit exposes `presetFeatures`, not a preset's `runtime`. */
 export const STATIC_PRESETS = new Set([
@@ -56,12 +60,11 @@ export function proxiedEntries(
     if (!entry?.proxy) continue
     const { vendor, upstream } = entry.proxy
     if (!/^[a-z0-9][a-z0-9-]*$/.test(vendor))
-      throw new DiagnosticError("HAMUR_E6307", diagnostic("HAMUR_E6307", { name, vendor: JSON.stringify(vendor) }))
+      throw new DiagnosticError(HAMUR_E6307, { name, vendor: JSON.stringify(vendor) })
     if (!upstream.length || !upstream.every((origin) => URL.canParse(origin) && new URL(origin).protocol === "https:"))
-      throw new DiagnosticError("HAMUR_E6313", diagnostic("HAMUR_E6313", { name }))
+      throw new DiagnosticError(HAMUR_E6313, { name })
     const other = vendors.get(vendor)
-    if (other !== undefined)
-      throw new DiagnosticError("HAMUR_E6308", diagnostic("HAMUR_E6308", { other, name, vendor }))
+    if (other !== undefined) throw new DiagnosticError(HAMUR_E6308, { other, name, vendor })
     vendors.set(vendor, name)
     found.push({
       name,
@@ -126,7 +129,7 @@ export function setupProxy(
     const proxied = proxiedEntries(options, entries)
     if (!proxied.length) return
     if (!server) {
-      useLogger("scripts").warn(diagnostic("HAMUR_W6312", diagnostic("HAMUR_W6312", {})))
+      useLogger("scripts").warn(diagnostic(HAMUR_W6312, {}))
       return
     }
     vendors = proxyVendors(proxied)

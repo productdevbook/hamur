@@ -2,7 +2,11 @@ import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, extname, join, relative, sep } from "node:path"
 import { TEMPLATE_NAME, type ResolvedOgImageOptions } from "../options.ts"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6102 } from "../diagnostics/HAMUR_E6102.ts"
+import { HAMUR_E6103 } from "../diagnostics/HAMUR_E6103.ts"
+import { HAMUR_E6104 } from "../diagnostics/HAMUR_E6104.ts"
+import { HAMUR_E6105 } from "../diagnostics/HAMUR_E6105.ts"
 
 /** What `#hamur/og-image/config` holds; the plugin and the door read it, and it carries no secret. */
 export interface OgImageRuntime {
@@ -96,21 +100,17 @@ function scanFolder(
       continue
     const name = basename(entry, ext)
     const path = shown(rootDir, file)
-    if (!TEMPLATE_NAME.test(name)) throw new DiagnosticError("HAMUR_E6102", diagnostic("HAMUR_E6102", { path }))
+    if (!TEMPLATE_NAME.test(name)) throw new DiagnosticError(HAMUR_E6102, { path })
     const earlier = found.get(name)
-    if (earlier)
-      throw new DiagnosticError("HAMUR_E6103", diagnostic("HAMUR_E6103", { name, earlier: earlier.shown, path }))
+    if (earlier) throw new DiagnosticError(HAMUR_E6103, { name, earlier: earlier.shown, path })
     const bytes = readFileSync(file)
     const kind = ext === ".ts" ? "html" : "component"
     const scanner = scanners[ext]
     if (scanner && !scanner.scan(bytes).exports.includes("default")) {
-      throw new DiagnosticError(
-        "HAMUR_E6104",
-        diagnostic("HAMUR_E6104", {
-          path,
-          what: kind === "html" ? "default defineOgTemplate(…)" : "a default component",
-        }),
-      )
+      throw new DiagnosticError(HAMUR_E6104, {
+        path,
+        what: kind === "html" ? "default defineOgTemplate(…)" : "a default component",
+      })
     }
     found.set(name, {
       shown: path,
@@ -150,13 +150,10 @@ export function scanTemplates(
 /** The build error of an `ogImage.template` no folder has. */
 export function checkDefaultTemplate(options: ResolvedOgImageOptions, templates: OgTemplateFile[]): void {
   if (templates.some((template) => template.name === options.template)) return
-  throw new DiagnosticError(
-    "HAMUR_E6105",
-    diagnostic("HAMUR_E6105", {
-      options: JSON.stringify(options.template),
-      templates: templates.map((template) => template.name).join(", "),
-    }),
-  )
+  throw new DiagnosticError(HAMUR_E6105, {
+    options: JSON.stringify(options.template),
+    templates: templates.map((template) => template.name).join(", "),
+  })
 }
 
 /** `#hamur/og-image/templates`: per name, a lazy import of the server build. */

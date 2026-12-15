@@ -26,9 +26,9 @@ import { routeStateOf, setServerHTML, emptyServerHTML, SLOT_ELEMENT } from "hamu
 import { markdownPageOf, withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
 import type { RenderEntry } from "hamur/adapter"
-import { HAMUR_E4001 } from "hamur/diagnostics/adapter-react/HAMUR_E4001"
-import { HAMUR_E4002 } from "hamur/diagnostics/adapter-react/HAMUR_E4002"
 import type { KeptOutlet } from "./keepalive.ts"
+import { HAMUR_E4001 } from "./diagnostics/HAMUR_E4001.ts"
+import { HAMUR_E4002 } from "./diagnostics/HAMUR_E4002.ts"
 
 export const RouteContext: Context<RouteValue | null> = createContext<RouteValue | null>(null)
 export const RouterContext = createContext<RouterApi | null>(null)

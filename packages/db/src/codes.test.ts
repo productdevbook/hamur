@@ -82,7 +82,10 @@ test("a call of a db function with a value it does not take throws HAMUR_E5526",
   const db = sqlite()
   const other = sqlite("other")
   await expect((async () => db.batch([other.sql`select 1`]))()).rejects.toThrow(
-    diagnostic("HAMUR_E5526", 'batch takes queries of this database ("default"), got one of "other"'),
+    diagnostic(
+      { code: "HAMUR_E5556", message: 'batch takes queries of this database ("default"), got one of "other"' },
+      {},
+    ),
   )
   await db.close()
   await other.close()
@@ -96,17 +99,17 @@ test("a database used after close throws HAMUR_E5537", async () => {
   )
 })
 
-test("a db call inside a transaction on db, a tx used later and a nested transaction throw HAMUR_E5536", async () => {
+test("a db call inside a transaction on db, a tx used later and a nested transaction throw HAMUR_E5574", async () => {
   const db = sqlite()
   let leaked!: Parameters<Parameters<typeof db.transaction>[0]>[0]
   await db.transaction(async (tx) => {
     leaked = tx
   })
-  await expect(Promise.resolve(leaked.sql`select 1`)).rejects.toThrow("HAMUR_E5536")
+  await expect(Promise.resolve(leaked.sql`select 1`)).rejects.toThrow("HAMUR_E5574")
   await db.close()
 })
 
-test("a migration numbered below an applied one throws HAMUR_E5538", async () => {
+test("a migration numbered below an applied one throws HAMUR_E5579", async () => {
   const db = sqlite()
   const file = (id: string, name: string) => ({
     id,
@@ -116,7 +119,7 @@ test("a migration numbered below an applied one throws HAMUR_E5538", async () =>
     checksum: "",
   })
   await migrate(db, [file("0002", "b")] as never)
-  await expect(migrate(db, [file("0001", "a"), file("0002", "b")] as never)).rejects.toThrow("HAMUR_E5538")
+  await expect(migrate(db, [file("0001", "a"), file("0002", "b")] as never)).rejects.toThrow("HAMUR_E5579")
   await db.close()
 })
 

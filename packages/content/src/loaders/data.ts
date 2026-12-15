@@ -1,5 +1,11 @@
 import { ContentError } from "../error.ts"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E5342 } from "../diagnostics/HAMUR_E5342.ts"
+import { HAMUR_E5359 } from "../diagnostics/HAMUR_E5359.ts"
+import { HAMUR_E5360 } from "../diagnostics/HAMUR_E5360.ts"
+import { HAMUR_E5387 } from "../diagnostics/HAMUR_E5387.ts"
+import { HAMUR_E5388 } from "../diagnostics/HAMUR_E5388.ts"
+import { HAMUR_E5389 } from "../diagnostics/HAMUR_E5389.ts"
 
 export interface CsvOptions {
   delimiter: string
@@ -14,14 +20,11 @@ export const DATA_FORMATS = ["yml", "yaml", "json", "json5", "toml", "csv"] as c
 export function resolveCsv(value: unknown): CsvOptions {
   if (value === undefined) return DEFAULT_CSV
   if (value === null || typeof value !== "object" || Array.isArray(value))
-    throw new DiagnosticError(
-      "HAMUR_E5342",
-      diagnostic("HAMUR_E5342", {
-        field: "",
-        shape: "{ delimiter?: string; header?: boolean }",
-        shown: JSON.stringify(value),
-      }),
-    )
+    throw new DiagnosticError(HAMUR_E5342, {
+      field: "",
+      shape: "{ delimiter?: string; header?: boolean }",
+      shown: JSON.stringify(value),
+    })
   const { delimiter = DEFAULT_CSV.delimiter, header = DEFAULT_CSV.header } = value as {
     delimiter?: unknown
     header?: unknown
@@ -33,20 +36,14 @@ export function resolveCsv(value: unknown): CsvOptions {
     delimiter === "\n" ||
     delimiter === "\r"
   ) {
-    throw new DiagnosticError(
-      "HAMUR_E5342",
-      diagnostic("HAMUR_E5342", {
-        field: ".delimiter",
-        shape: "one character other than a quote or a line break",
-        shown: JSON.stringify(delimiter),
-      }),
-    )
+    throw new DiagnosticError(HAMUR_E5342, {
+      field: ".delimiter",
+      shape: "one character other than a quote or a line break",
+      shown: JSON.stringify(delimiter),
+    })
   }
   if (typeof header !== "boolean")
-    throw new DiagnosticError(
-      "HAMUR_E5342",
-      diagnostic("HAMUR_E5342", { field: ".header", shape: "a boolean", shown: JSON.stringify(header) }),
-    )
+    throw new DiagnosticError(HAMUR_E5342, { field: ".header", shape: "a boolean", shown: JSON.stringify(header) })
   return { delimiter, header }
 }
 
@@ -58,9 +55,6 @@ interface Row {
 /** RFC 4180 records with the line each starts on; a blank line is no record, CRLF, CR and LF end a record. */
 function csvRows(text: string, delimiter: string, shown: string): Row[] {
   const rows: Row[] = []
-  const fail = (message: string, line: number, column: number): never => {
-    throw new ContentError("HAMUR_E5359", message, { at: `${shown}:${line}:${column}` })
-  }
   let index = text.charCodeAt(0) === 0xfeff ? 1 : 0
   let line = 1
   let column = 1
@@ -83,7 +77,8 @@ function csvRows(text: string, delimiter: string, shown: string): Row[] {
       index++
       column++
       for (;;) {
-        if (index >= text.length) fail("unterminated quoted field", startLine, startColumn)
+        if (index >= text.length)
+          throw new ContentError(HAMUR_E5387, {}, { at: `${shown}:${startLine}:${startColumn}` })
         const next = text[index]!
         if (next === '"') {
           if (text[index + 1] === '"') {
@@ -105,7 +100,7 @@ function csvRows(text: string, delimiter: string, shown: string): Row[] {
       }
       const after = text[index]
       if (after !== undefined && after !== delimiter && after !== "\r" && after !== "\n")
-        fail("unexpected character after a closing quote", line, column)
+        throw new ContentError(HAMUR_E5388, {}, { at: `${shown}:${line}:${column}` })
       fresh = false
       quoted = true
       continue
@@ -130,7 +125,7 @@ function csvRows(text: string, delimiter: string, shown: string): Row[] {
       rowLine = line
       continue
     }
-    if (char === '"') fail("unexpected quote in an unquoted field", line, column)
+    if (char === '"') throw new ContentError(HAMUR_E5389, {}, { at: `${shown}:${line}:${column}` })
     field += char
     fresh = false
     index++
@@ -148,12 +143,12 @@ export function parseCsv(text: string, options: CsvOptions, shown: string): Arra
   return rows.map(({ line, fields }) => {
     if (names && fields.length !== names.length)
       throw new ContentError(
-        "HAMUR_E5360",
-        diagnostic("HAMUR_E5360", {
+        HAMUR_E5360,
+        {
           count: fields.length,
           noun: fields.length === 1 ? "field" : "fields",
           header: names.length,
-        }),
+        },
         { at: `${shown}:${line}:1` },
       )
     return Object.fromEntries(fields.map((value, index) => [names ? names[index]! : String(index), value]))
@@ -199,6 +194,6 @@ export function parseDataText(text: string, extension: string, shown: string, cs
   } catch (error) {
     const message = (error as Error).message
     const { line, column } = locate(parse, text, message)
-    throw new ContentError("HAMUR_E5359", message, { at: `${shown}:${line}:${column}` })
+    throw new ContentError(HAMUR_E5359, { cause: message }, { at: `${shown}:${line}:${column}` })
   }
 }

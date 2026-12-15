@@ -1,6 +1,6 @@
 import type { DefaultProps } from "./templates/Default.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6122 } from "hamur/diagnostics/og-image/HAMUR_E6122"
+import { HAMUR_E6122 } from "./diagnostics/HAMUR_E6122.ts"
 
 /** Typegen fills it, `OgTemplates[<Name>] = <the props of app/og/<Name>.ts>`; `Default` is the package's own. */
 export interface OgTemplates {

@@ -793,3 +793,7 @@ Each renders the plain element of its name with the attributes and children it i
 ## `@hamur/content/qwik`
 
 The Qwik entry exports the same names as the other libraries, and its two peer dependencies are `@qwik.dev/core` and `@hamur/adapter-qwik`. `ContentRenderer` and the prose components are `component$`s, `useContentPage` returns a read-only signal and `useSearchCollection` gives `search` and `init` as QRLs; the sections above describe each in its Qwik form.
+
+## `@hamur/content/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

@@ -19,3 +19,7 @@ The client app plugin the module adds; an app never imports it. On `app:mounted`
 | `entrypoint` | `string` | none: a file from the app root whose default export is `(Alpine) => void \| Promise<void>`, run before `Alpine.start()` |
 
 Load errors: `alpine.entrypoint must be a string (got 3)` and `alpine.entrypoint "./app/alpine.ts" does not exist`.
+
+### `@hamur/alpine/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

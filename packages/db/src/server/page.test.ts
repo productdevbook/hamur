@@ -137,18 +137,21 @@ describe("cursorQuery", () => {
 
   test("an orderBy column that is no identifier is a TypeError, and so is a bad direction", () => {
     expect(() => cursorQuery({ limit: 1 }, { orderBy: [["a b", "asc"]] })).toThrow(
-      diagnostic("HAMUR_E5526", 'cursorQuery orderBy column "a b" is not an identifier'),
+      diagnostic({ code: "HAMUR_E5551", message: 'cursorQuery orderBy column "a b" is not an identifier' }, {}),
     )
-    expect(() => cursorQuery({ limit: 1 }, { orderBy: [['id"; drop table t; --', "asc"]] })).toThrow("HAMUR_E5526")
-    expect(() => cursorQuery({ limit: 1 }, { orderBy: [["a.b.c", "asc"]] })).toThrow("HAMUR_E5526")
+    expect(() => cursorQuery({ limit: 1 }, { orderBy: [['id"; drop table t; --', "asc"]] })).toThrow("HAMUR_E5551")
+    expect(() => cursorQuery({ limit: 1 }, { orderBy: [["a.b.c", "asc"]] })).toThrow("HAMUR_E5551")
     expect(() => cursorQuery({ limit: 1 }, { orderBy: [["id", "up" as "asc"]] })).toThrow("HAMUR_E5526")
-    expect(() => cursorQuery({ limit: 1 }, { orderBy: [] })).toThrow("HAMUR_E5526")
+    expect(() => cursorQuery({ limit: 1 }, { orderBy: [] })).toThrow("HAMUR_E5552")
   })
 
   test("a row without an orderBy column throws naming it", () => {
     const query = cursorQuery<Record<string, unknown>>({ limit: 1 }, { orderBy: ORDER })
     expect(() => query.page([{ id: 1 }, { id: 2 }])).toThrow(
-      diagnostic("HAMUR_E5526", 'cursorQuery: the row has no "created_at"; select every orderBy column'),
+      diagnostic(
+        { code: "HAMUR_E5570", message: 'cursorQuery: the row has no "created_at"; select every orderBy column' },
+        {},
+      ),
     )
   })
 
@@ -156,8 +159,12 @@ describe("cursorQuery", () => {
     const query = cursorQuery<Record<string, unknown>>({ limit: 1 }, { orderBy: [["created_at", "asc"]] })
     expect(() => query.page([{ created_at: new Date(0) }, { created_at: new Date(1) }])).toThrow(
       diagnostic(
-        "HAMUR_E5526",
-        'cursorQuery: "created_at" is a Date, which keeps milliseconds only; end orderBy with a unique column and select the timestamp as text, or order by a column that is not a timestamp',
+        {
+          code: "HAMUR_E5568",
+          message:
+            'cursorQuery: "created_at" is a Date, which keeps milliseconds only; end orderBy with a unique column and select the timestamp as text, or order by a column that is not a timestamp',
+        },
+        {},
       ),
     )
   })

@@ -380,7 +380,7 @@ test.each<[string, string, string, RegExp]>([
     "a csv with an unterminated quote",
     "content/tables/bad.csv",
     'name,note\nAda,"open\n',
-    /content\/tables\/bad\.csv:2:5: HAMUR_E5359 unterminated quoted field/,
+    /content\/tables\/bad\.csv:2:5: HAMUR_E5387 The CSV file has an unterminated quoted field/,
   ],
   [
     "a toml file with a missing value",

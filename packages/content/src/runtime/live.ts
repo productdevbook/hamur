@@ -2,10 +2,10 @@ import type { MdRoot } from "hamur/markdown"
 import type { StandardSchemaV1 } from "hamur/server"
 import type { CacheHint, LiveCollectionDefinition, LiveCollectionResult, LiveEntry, LiveEntryResult } from "../types.ts"
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E5378 } from "hamur/diagnostics/content/HAMUR_E5378"
-import { HAMUR_E5379 } from "hamur/diagnostics/content/HAMUR_E5379"
-import { HAMUR_E5380 } from "hamur/diagnostics/content/HAMUR_E5380"
-import { HAMUR_E5381 } from "hamur/diagnostics/content/HAMUR_E5381"
+import { HAMUR_E5378 } from "../diagnostics/HAMUR_E5378.ts"
+import { HAMUR_E5379 } from "../diagnostics/HAMUR_E5379.ts"
+import { HAMUR_E5380 } from "../diagnostics/HAMUR_E5380.ts"
+import { HAMUR_E5381 } from "../diagnostics/HAMUR_E5381.ts"
 
 /** The part of a `useStorage` mount live results are kept in. */
 export interface LiveStorage {

@@ -3,8 +3,8 @@ import type { HeadInput } from "hamur/app"
 import type { ImageFit, ImageFormat, ImageProviderChoice, HamurImagePreset } from "../types.ts"
 import type { ImageApi } from "./image.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6021 } from "hamur/diagnostics/image/HAMUR_E6021"
-import { HAMUR_E6022 } from "hamur/diagnostics/image/HAMUR_E6022"
+import { HAMUR_E6021 } from "../diagnostics/HAMUR_E6021.ts"
+import { HAMUR_E6022 } from "../diagnostics/HAMUR_E6022.ts"
 import type { SizesInput } from "./sizes.ts"
 
 /** A number of CSS pixels: `300`, `"300"` or `"300px"`. */

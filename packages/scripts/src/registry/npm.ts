@@ -1,7 +1,7 @@
 import { inputSchema, matching, oneOf } from "../runtime/input-schema.ts"
 import type { ScriptRegistryEntry } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6326 } from "hamur/diagnostics/scripts/HAMUR_E6326"
+import { HAMUR_E6326 } from "../diagnostics/HAMUR_E6326.ts"
 
 export interface NpmInput {
   /** The package: `lodash`, `@scope/name`. */

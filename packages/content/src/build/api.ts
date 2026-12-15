@@ -1,15 +1,11 @@
 import { join } from "node:path"
-import {
-  DiagnosticError,
-  diagnostic,
-  addServer,
-  addTemplate,
-  createResolver,
-  importPath,
-  type HamurContext,
-} from "hamur/kit"
+import { DiagnosticError, addServer, addTemplate, createResolver, importPath, type HamurContext } from "hamur/kit"
 import type { StandardJSONSchemaV1 } from "hamur/server"
 import type { CollectionDefinition, ContentConfig } from "../types.ts"
+import { HAMUR_E5335 } from "../diagnostics/HAMUR_E5335.ts"
+import { HAMUR_E5336 } from "../diagnostics/HAMUR_E5336.ts"
+import { HAMUR_E5337 } from "../diagnostics/HAMUR_E5337.ts"
+import { HAMUR_E5371 } from "../diagnostics/HAMUR_E5371.ts"
 
 const shown = (value: unknown): string => JSON.stringify(value) ?? String(value)
 
@@ -24,23 +20,20 @@ export function resolveApi(
 ): { rest: boolean; graphql: boolean } {
   if (value === undefined) return { rest: false, graphql: false }
   if (!isRecord(value))
-    throw new DiagnosticError(
-      "HAMUR_E5335",
-      diagnostic("HAMUR_E5335", { field: "", shape: "{ rest?: boolean, graphql?: boolean }", shown: shown(value) }),
-    )
+    throw new DiagnosticError(HAMUR_E5335, {
+      field: "",
+      shape: "{ rest?: boolean, graphql?: boolean }",
+      shown: shown(value),
+    })
   for (const key of Object.keys(value))
-    if (key !== "rest" && key !== "graphql")
-      throw new DiagnosticError("HAMUR_E5371", diagnostic("HAMUR_E5371", { key: shown(key) }))
+    if (key !== "rest" && key !== "graphql") throw new DiagnosticError(HAMUR_E5371, { key: shown(key) })
   for (const key of ["rest", "graphql"])
     if (value[key] !== undefined && typeof value[key] !== "boolean")
-      throw new DiagnosticError(
-        "HAMUR_E5335",
-        diagnostic("HAMUR_E5335", { field: `.${key}`, shape: "a boolean", shown: shown(value[key]) }),
-      )
+      throw new DiagnosticError(HAMUR_E5335, { field: `.${key}`, shape: "a boolean", shown: shown(value[key]) })
   const rest = value.rest === true
   const graphql = value.graphql === true
-  if (rest && preset === "static") throw new DiagnosticError("HAMUR_E5336", diagnostic("HAMUR_E5336", {}))
-  if (graphql && !serverGraphQL) throw new DiagnosticError("HAMUR_E5337", diagnostic("HAMUR_E5337", {}))
+  if (rest && preset === "static") throw new DiagnosticError(HAMUR_E5336, {})
+  if (graphql && !serverGraphQL) throw new DiagnosticError(HAMUR_E5337, {})
   return { rest, graphql }
 }
 

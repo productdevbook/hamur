@@ -6,6 +6,7 @@ import type { IconifyJSON, IconPayload } from "../types.ts"
 import { isCustomFile } from "./custom.ts"
 import { findSources, scanSources, SCAN_EXTENSIONS, type ScanRoot } from "./scan.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E5904 } from "../diagnostics/HAMUR_E5904.ts"
 
 const LISTED = "icon.clientBundle.icons"
 
@@ -35,10 +36,10 @@ export function createClientBundle(names: Map<string, string>, collections: Reco
 }
 
 /** The bytes of the module's data, in KB rounded up, so a bundle over the limit never reads as the limit. */
-export function bundleSizeError(payload: IconPayload, sizeLimitKb: number): string | undefined {
+export function bundleSizeError(payload: IconPayload, sizeLimitKb: number): DiagnosticError | undefined {
   const bytes = Buffer.byteLength(JSON.stringify(payload))
   return bytes > sizeLimitKb * 1024
-    ? `icon client bundle is ${Math.ceil(bytes / 1024)} KB, over icon.clientBundle.sizeLimitKb ${sizeLimitKb}`
+    ? new DiagnosticError(HAMUR_E5904, { size: String(Math.ceil(bytes / 1024)), limit: String(sizeLimitKb) })
     : undefined
 }
 
@@ -91,7 +92,7 @@ export function setupClient(
     const built = createClientBundle(names, collections)
     for (const warning of built.warnings) warn(warning)
     const error = bundleSizeError(built.payload, clientBundle.sizeLimitKb)
-    if (error) throw new DiagnosticError("HAMUR_E5904", error)
+    if (error) throw error
     bundle = built.payload
   }
 

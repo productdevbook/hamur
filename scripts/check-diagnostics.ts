@@ -712,8 +712,19 @@ export function checkDiagnostics(
     const row = importRow(use, { byCode, hamur: byCode })
     if (row) row.constant = true
   }
-  const texts = new Map<string, string>()
-  for (const row of rows) if (row.message !== undefined) texts.set(template(row.message), row.code)
+  const ownerOf = (code: string): string => {
+    const number = Number(code.slice("HAMUR_E".length))
+    return Object.entries(PACKAGE_BLOCKS).find(([, from]) => number >= from && number < from + 100)?.[0] ?? "hamur"
+  }
+  const texts = new Map<string, string[]>()
+  for (const row of rows) {
+    if (row.message === undefined) continue
+    if (template(row.message) === HOLE) {
+      add(row.file, row.line, `"${row.code}" has a message that is one placeholder; write the message`)
+      continue
+    }
+    texts.set(template(row.message), [...(texts.get(template(row.message)) ?? []), row.code])
+  }
   const textFor = (path: string, line: number, code: string | undefined, rest: string) => {
     const row = code === undefined ? undefined : byCode.get(code)
     if (!row) return
@@ -770,7 +781,7 @@ export function checkDiagnostics(
           )
       }
       for (const literal of stringLiterals(masked, blank)) {
-        const code = texts.get(literal.text)
+        const code = texts.get(literal.text)?.find((candidate) => ownerOf(candidate) === packageName)
         if (code)
           add(path, lineOf(masked, literal.at), `repeats the text of ${code}; call diagnostic("${code}", { … })`)
       }

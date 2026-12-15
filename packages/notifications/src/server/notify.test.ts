@@ -184,7 +184,7 @@ test("a recipient that can have no topic rejects the call before any delivery", 
     invoiceId: "1",
   })
   expect(await messageOf(call)).toStartWith(
-    "HAMUR_E6810 The topic of a notification recipient is well-formed text of at most 256",
+    "HAMUR_E6824 The topic of a notification recipient is well-formed text of at most 256",
   )
   expect(queued).toEqual([])
 })

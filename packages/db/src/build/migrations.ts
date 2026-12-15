@@ -3,7 +3,6 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, sep } from "node:path"
 import {
   DiagnosticError,
-  diagnostic,
   addTask,
   addTemplate,
   createResolver,
@@ -15,6 +14,12 @@ import { checksumOf, compareIds, migrate, withoutBom, type Migration } from "../
 import type { DbSetup, ResolvedDbOptions } from "../types.ts"
 import { bindingKey, cloudflareId } from "./connections.ts"
 import { devConnections, openDatabases } from "./databases.ts"
+import { HAMUR_E5506 } from "../diagnostics/HAMUR_E5506.ts"
+import { HAMUR_E5507 } from "../diagnostics/HAMUR_E5507.ts"
+import { HAMUR_E5508 } from "../diagnostics/HAMUR_E5508.ts"
+import { HAMUR_E5509 } from "../diagnostics/HAMUR_E5509.ts"
+import { HAMUR_E5510 } from "../diagnostics/HAMUR_E5510.ts"
+import { HAMUR_E5511 } from "../diagnostics/HAMUR_E5511.ts"
 
 const NAME = /^(\d{4,})_([a-z0-9_]+)\.sql$/
 /** The presets with a server start of their own. */
@@ -67,14 +72,10 @@ export async function loadMigrations(
     if (!found) continue
     for (const file of (await sqlFiles(dir)).sort()) {
       const match = NAME.exec(file)
-      if (!match)
-        throw new DiagnosticError("HAMUR_E5506", diagnostic("HAMUR_E5506", { shown: shown(rootDir, join(dir, file)) }))
+      if (!match) throw new DiagnosticError(HAMUR_E5506, { shown: shown(rootDir, join(dir, file)) })
       const other = found.get(file)
       if (other)
-        throw new DiagnosticError(
-          "HAMUR_E5507",
-          diagnostic("HAMUR_E5507", { file, first: shown(rootDir, other.dir), second: shown(rootDir, dir) }),
-        )
+        throw new DiagnosticError(HAMUR_E5507, { file, first: shown(rootDir, other.dir), second: shown(rootDir, dir) })
       const sql = withoutBom(await readFile(join(dir, file), "utf8"))
       found.set(file, {
         dir,
@@ -89,8 +90,7 @@ export async function loadMigrations(
       .sort((a, b) => compareIds(a.id, b.id) || a.file.localeCompare(b.file))
     for (let i = 1; i < list.length; i++) {
       const [a, b] = [list[i - 1]!, list[i]!]
-      if (compareIds(a.id, b.id) === 0)
-        throw new DiagnosticError("HAMUR_E5508", diagnostic("HAMUR_E5508", { a: a.file, b: b.file, number: a.id }))
+      if (compareIds(a.id, b.id) === 0) throw new DiagnosticError(HAMUR_E5508, { a: a.file, b: b.file, number: a.id })
     }
     result[connection] = list
   }
@@ -149,11 +149,7 @@ async function writeD1Migrations(hamur: HamurContext, options: ResolvedDbOptions
     const id = cloudflareId(hamur, binding!)
     if (!id) continue
     const taken = bindingKey(wrangler as Record<string, unknown>, binding!)
-    if (taken)
-      throw new DiagnosticError(
-        "HAMUR_E5509",
-        diagnostic("HAMUR_E5509", { name, binding: JSON.stringify(binding), taken }),
-      )
+    if (taken) throw new DiagnosticError(HAMUR_E5509, { name, binding: JSON.stringify(binding), taken })
     ;(wrangler.d1_databases ??= []).push({ binding, database_id: id })
   }
   for (const [name, { binding }] of d1) {
@@ -241,10 +237,10 @@ export const setupMigrations: DbSetup = (options, hamur) => {
   hamur.hooks.hook("build:before", async () => {
     const d1 = Object.keys(options.connections).find((name) => options.connections[name]!.connector === "d1")
     if (d1 !== undefined && (options.migrate === "build" || options.migrate === "start")) {
-      throw new DiagnosticError("HAMUR_E5510", diagnostic("HAMUR_E5510", { d1 }))
+      throw new DiagnosticError(HAMUR_E5510, { d1 })
     }
     if (options.migrate === "start" && !STARTS.includes(preset)) {
-      throw new DiagnosticError("HAMUR_E5511", diagnostic("HAMUR_E5511", { preset }))
+      throw new DiagnosticError(HAMUR_E5511, { preset })
     }
     await loadMigrations(hamur, options)
   })

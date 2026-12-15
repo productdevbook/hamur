@@ -11,8 +11,8 @@ import {
   type IslandComponent,
   type IslandOn,
 } from "hamur/adapter"
-import { HAMUR_E4104 } from "hamur/diagnostics/adapter-vue/HAMUR_E4104"
 import { AppKey } from "./context.ts"
+import { HAMUR_E4104 } from "./diagnostics/HAMUR_E4104.ts"
 
 const isServer = typeof document === "undefined"
 

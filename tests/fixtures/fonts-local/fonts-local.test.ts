@@ -74,7 +74,10 @@ describe("fonts-local build", () => {
     })
     try {
       expect(
-        logs.filter((line) => line === "[fonts] " + diagnostic("HAMUR_W5704", 'no provider found for "Nope"')),
+        logs.filter(
+          (line) =>
+            line === "[fonts] " + diagnostic({ code: "HAMUR_W5724", message: 'No provider found for font "Nope"' }, {}),
+        ),
       ).toHaveLength(1)
       expect(faces(await builtCss(app), "Nope")).toEqual([])
     } finally {
@@ -126,9 +129,17 @@ describe("fonts-local build", () => {
       expect(css).toContain("font-family:Real,RealFallback:TimesNewRoman,serif")
       expect(css).toContain("font:12pxReal,RealFallback:Arial")
       expect(css).not.toContain("InterFallback")
-      expect(logs.filter((line) => line.startsWith("[fonts] HAMUR_W5704 no fallback metrics"))).toEqual([
-        "[fonts] " + diagnostic("HAMUR_W5704", 'no fallback metrics for "Inter": its file has no readable cmap'),
-        "[fonts] " + diagnostic("HAMUR_W5704", 'no fallback metrics for "Brand": its file has no readable cmap'),
+      expect(logs.filter((line) => line.startsWith("[fonts] HAMUR_W5730 No fallback metrics"))).toEqual([
+        "[fonts] " +
+          diagnostic(
+            { code: "HAMUR_W5730", message: "No fallback metrics for font Inter: its file has no readable cmap" },
+            {},
+          ),
+        "[fonts] " +
+          diagnostic(
+            { code: "HAMUR_W5730", message: "No fallback metrics for font Brand: its file has no readable cmap" },
+            {},
+          ),
       ])
     } finally {
       await app.close()
@@ -139,7 +150,7 @@ describe("fonts-local build", () => {
     const { app, logs } = await build({ config: { fonts: { fallbacks: false } } as never })
     try {
       expect(await builtCss(app)).not.toContain("Fallback")
-      expect(logs.filter((line) => line.startsWith("[fonts] HAMUR_W5704 no fallback metrics"))).toEqual([])
+      expect(logs.filter((line) => line.startsWith("[fonts] HAMUR_W5730 No fallback metrics"))).toEqual([])
     } finally {
       await app.close()
     }

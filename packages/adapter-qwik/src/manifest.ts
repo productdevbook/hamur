@@ -1,5 +1,5 @@
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E4710 } from "hamur/diagnostics/adapter-qwik/HAMUR_E4710"
+import { HAMUR_E4710 } from "./diagnostics/HAMUR_E4710.ts"
 
 /** What a build answers for `@hamur/adapter-qwik/manifest`: the client build's `symbol → chunk` mapping and its hash. */
 export interface QwikSymbolManifest {

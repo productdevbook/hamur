@@ -1,6 +1,6 @@
 import type { AppContext, SeoMetaInput } from "hamur/app"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6111 } from "hamur/diagnostics/og-image/HAMUR_E6111"
+import { HAMUR_E6111 } from "../diagnostics/HAMUR_E6111.ts"
 
 /** The payload state the server render leaves for the client's tags. */
 export const OG_STATE = "hamur:og-image"

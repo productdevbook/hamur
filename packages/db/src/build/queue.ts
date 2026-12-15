@@ -1,6 +1,7 @@
-import { addTemplate, DiagnosticError, diagnostic, type HamurContext } from "hamur/kit"
+import { addTemplate, DiagnosticError, type HamurContext } from "hamur/kit"
 import { QUEUE_DEFAULTS, type QueueOptions } from "../runtime/queue.ts"
 import type { DbSetup } from "../types.ts"
+import { HAMUR_E5521 } from "../diagnostics/HAMUR_E5521.ts"
 
 /** `tasks.queue` when it is `{ driver: "db" }`, its defaults filled; `undefined` for another queue or none. */
 export function queueOptions(hamur: HamurContext): QueueOptions | undefined {
@@ -18,10 +19,7 @@ export function queueOptions(hamur: HamurContext): QueueOptions | undefined {
 export const setupQueue: DbSetup = (options, hamur) => {
   const queue = queueOptions(hamur)
   if (queue && !Object.hasOwn(options.connections, queue.connection))
-    throw new DiagnosticError(
-      "HAMUR_E5521",
-      diagnostic("HAMUR_E5521", { connection: JSON.stringify(queue.connection), name: queue.connection }),
-    )
+    throw new DiagnosticError(HAMUR_E5521, { connection: JSON.stringify(queue.connection), name: queue.connection })
   addTemplate({
     filename: "db/queue",
     getContents: () => `export const queue = ${queue ? JSON.stringify(queue) : "undefined"};\n`,

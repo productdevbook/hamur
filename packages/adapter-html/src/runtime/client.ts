@@ -15,7 +15,6 @@ import {
 } from "hamur/adapter"
 import type { LoadingIndicatorLook, LoadingIndicatorOptions } from "hamur/adapter"
 import type { ClientContext, ServerComponentView } from "hamur/adapter"
-import { HAMUR_E4501 } from "hamur/diagnostics/adapter-html/HAMUR_E4501"
 import {
   RERUN_STATE_KEY,
   CLIENT_MARKERS,
@@ -38,6 +37,7 @@ import {
 } from "../context.ts"
 import { isPage, serverComponentHTML, serverComponentId } from "../server-component.ts"
 import { devHydration } from "./hydration.ts"
+import { HAMUR_E4501 } from "../diagnostics/HAMUR_E4501.ts"
 
 let entries: HeadEntry[] = []
 let scoped: Array<() => void> = []

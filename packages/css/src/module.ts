@@ -1,21 +1,21 @@
 import { readFile } from "node:fs/promises"
 import { extname, isAbsolute, relative, resolve, sep } from "node:path"
 import type { BunPlugin } from "bun"
-import {
-  addBunPlugin,
-  addTransform,
-  addWatchFile,
-  defineModule,
-  diagnostic,
-  setStylePreprocessor,
-  useLogger,
-} from "hamur/kit"
+import { addBunPlugin, addTransform, addWatchFile, defineModule, setStylePreprocessor, useLogger } from "hamur/kit"
 import { createLess, type LessCompiler } from "./less.ts"
 import { createPostcss } from "./postcss.ts"
 import { createSass, type SassCompiler } from "./sass.ts"
 import { createStylus, type StylusCompiler } from "./stylus.ts"
 import type { CssCompilers } from "./types.ts"
 import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E5401 } from "./diagnostics/HAMUR_E5401.ts"
+import { HAMUR_E5402 } from "./diagnostics/HAMUR_E5402.ts"
+import { HAMUR_E5403 } from "./diagnostics/HAMUR_E5403.ts"
+import { HAMUR_E5404 } from "./diagnostics/HAMUR_E5404.ts"
+import { HAMUR_E5405 } from "./diagnostics/HAMUR_E5405.ts"
+import { HAMUR_E5406 } from "./diagnostics/HAMUR_E5406.ts"
+import { HAMUR_E5407 } from "./diagnostics/HAMUR_E5407.ts"
+import { HAMUR_E5413 } from "./diagnostics/HAMUR_E5413.ts"
 
 const COMPILERS = ["sass", "less", "stylus", "postcss"]
 const LANGUAGES = ["sass", "less", "stylus"] as const
@@ -28,29 +28,28 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 export function checkOptions(options: CssCompilers): CssCompilers {
   const input = options as Record<string, unknown>
   for (const key of Object.keys(input)) {
-    if (!COMPILERS.includes(key)) throw new DiagnosticError("HAMUR_E5401", diagnostic("HAMUR_E5401", { key }))
+    if (!COMPILERS.includes(key)) throw new DiagnosticError(HAMUR_E5401, { key })
   }
   for (const name of LANGUAGES) {
     const given = input[name]
     if (given === undefined) continue
-    if (!isObject(given))
-      throw new DiagnosticError("HAMUR_E5402", diagnostic("HAMUR_E5402", { name, shown: shown(given) }))
+    if (!isObject(given)) throw new DiagnosticError(HAMUR_E5402, { name, shown: shown(given) })
     const { additionalData, loadPaths } = given
     if (additionalData !== undefined && typeof additionalData !== "string" && typeof additionalData !== "function") {
-      throw new DiagnosticError("HAMUR_E5403", diagnostic("HAMUR_E5403", { name, shown: shown(additionalData) }))
+      throw new DiagnosticError(HAMUR_E5403, { name, shown: shown(additionalData) })
     }
     if (loadPaths !== undefined && (!Array.isArray(loadPaths) || loadPaths.some((path) => typeof path !== "string"))) {
-      throw new DiagnosticError("HAMUR_E5404", diagnostic("HAMUR_E5404", { name, shown: shown(loadPaths) }))
+      throw new DiagnosticError(HAMUR_E5404, { name, shown: shown(loadPaths) })
     }
   }
   const { postcss } = input
   if (postcss !== undefined && typeof postcss !== "boolean" && !isObject(postcss))
-    throw new DiagnosticError("HAMUR_E5405", diagnostic("HAMUR_E5405", { shown: shown(postcss) }))
+    throw new DiagnosticError(HAMUR_E5405, { shown: shown(postcss) })
   if (isObject(postcss)) {
     if (postcss.config !== undefined && typeof postcss.config !== "string")
-      throw new DiagnosticError("HAMUR_E5406", diagnostic("HAMUR_E5406", { shown: shown(postcss.config) }))
+      throw new DiagnosticError(HAMUR_E5406, { shown: shown(postcss.config) })
     if (postcss.plugins !== undefined && !Array.isArray(postcss.plugins))
-      throw new DiagnosticError("HAMUR_E5407", diagnostic("HAMUR_E5407", { shown: shown(postcss.plugins) }))
+      throw new DiagnosticError(HAMUR_E5407, { shown: shown(postcss.plugins) })
   }
   return options
 }
@@ -169,7 +168,7 @@ export default defineModule<CssCompilers>({
         return compilers.sass.compile(file, code, lang === "sass" ? "indented" : "scss")
       if (lang === "less") return compilers.less.compile(file, code)
       if (lang === "styl" || lang === "stylus") return compilers.stylus.compile(file, code)
-      throw new DiagnosticError("HAMUR_E5413", diagnostic("HAMUR_E5413", { lang }))
+      throw new DiagnosticError(HAMUR_E5413, { lang })
     })
   },
 })

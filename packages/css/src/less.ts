@@ -6,11 +6,11 @@ import {
   importFromRoot,
   located,
   missingCompiler,
+  missingCompilerError,
   withData,
   type Compiled,
   type CompilerSetup,
 } from "./shared.ts"
-import { DiagnosticError } from "hamur/kit"
 
 export type LessSetup = CompilerSetup
 
@@ -53,7 +53,7 @@ export function createLess({ rootDir, options, load = (name) => importFromRoot(n
   const compiler = () =>
     (api ??= (async () => {
       const loaded = await load("less")
-      if (!loaded) throw new DiagnosticError("HAMUR_E5409", MISSING_LESS)
+      if (!loaded) throw missingCompilerError('"less"')
       return apiOf(loaded)
     })())
   const paths = (options.loadPaths ?? []).map((path) => resolve(rootDir, path))

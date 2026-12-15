@@ -78,8 +78,11 @@ test("a next outside the app and an unknown purpose throw before anything is sen
   )
   expect(error!.message).toBe(
     diagnostic(
-      "HAMUR_E5110",
-      'sendAuthLink purpose must be "magic-link", "verify-email" or "password-reset" (got "toString")',
+      {
+        code: "HAMUR_E5110",
+        message: 'sendAuthLink purpose must be "magic-link", "verify-email" or "password-reset" (got "toString")',
+      },
+      {},
     ),
   )
   expect(sent).toEqual([])
@@ -99,7 +102,9 @@ test("an email that is not one bare address throws, and no error quotes the addr
   ]) {
     const error = await failure(sendAuthLink(event("/"), { purpose: "magic-link", email: email as string }))
     expect(error).toBeInstanceOf(DiagnosticError)
-    expect(error!.message).toBe(diagnostic("HAMUR_E5110", "sendAuthLink email must be one bare address"))
+    expect(error!.message).toBe(
+      diagnostic({ code: "HAMUR_E5130", message: "sendAuthLink email must be one bare address" }, {}),
+    )
   }
   expect(sent).toEqual([])
   refuse = ({ to }) => new TypeError(`sendMail to[0] ${JSON.stringify(to)} is not an address`)

@@ -62,6 +62,10 @@ Under `hamur dev` Bun's dev bundler gives a segment no URL of its own, so each `
 - An optimizer error shows in Bun's error overlay in the line of the table above, and saving the fix reloads the page.
 - Bun's dev bundler gives a module that imports itself a `null` namespace while it evaluates, and Qwik's compiled core imports its own helpers, so the step points those imports at the core's own bindings. A Qwik core whose helper is imported but not exported fails with `@hamur/adapter-qwik: node_modules/@qwik.dev/core/dist/core.qwik.mjs imports _noopQrlDEV from itself and does not export it`.
 
+### `@hamur/adapter-qwik/diagnostics`
+
+`DIAGNOSTICS`, the table of the adapter's own diagnostic codes: one row (`title`, `message`, `cause`, `fix`) for each code of its block. `hamur` reads it from the installed package when it shows one of these codes.
+
 ### `@hamur/adapter-qwik/manifest`
 
 `manifest: { manifestHash: string; mapping: Record<string, string> }`, the `symbol → chunk` mapping of the client build, which the build writes; `manifestHash` is the first 8 hex characters of the SHA-256 of the sorted mapping. `publicPath: string`, the prefix of the client build's files as the build wrote it (empty under `hamur dev`). Imported outside a Hamur build it throws.

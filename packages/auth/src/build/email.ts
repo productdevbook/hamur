@@ -1,5 +1,5 @@
 import { DiagnosticError, addTemplate, hasModule, type HamurContext } from "hamur/kit"
-import { HAMUR_E5107 } from "hamur/diagnostics/auth/HAMUR_E5107"
+import { HAMUR_E5107 } from "../diagnostics/HAMUR_E5107.ts"
 import type { ResolvedAuthOptions } from "../types.ts"
 import { moduleEntry } from "./module-entry.ts"
 import { serverImports } from "./single-use.ts"

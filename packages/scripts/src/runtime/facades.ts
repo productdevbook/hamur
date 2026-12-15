@@ -10,9 +10,10 @@ import { checkEntryInput, httpURL, shown, withQuery } from "./input-schema.ts"
 import { prepareEntry, scriptOf } from "./registry.ts"
 import { elementTrigger, type ElementTrigger } from "./triggers.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6314 } from "hamur/diagnostics/scripts/HAMUR_E6314"
-import { HAMUR_E6315 } from "hamur/diagnostics/scripts/HAMUR_E6315"
-import { HAMUR_E6327 } from "hamur/diagnostics/scripts/HAMUR_E6327"
+import { HAMUR_E6314 } from "../diagnostics/HAMUR_E6314.ts"
+import { HAMUR_E6315 } from "../diagnostics/HAMUR_E6315.ts"
+import { HAMUR_E6327 } from "../diagnostics/HAMUR_E6327.ts"
+import { HAMUR_E6319 } from "../diagnostics/HAMUR_E6319.ts"
 
 export type FacadeKind = "youtube" | "vimeo" | "maps" | "intercom" | "crisp"
 
@@ -314,8 +315,11 @@ function chat(
   try {
     input = checkEntryInput(entry, { [key]: value }, `scripts: ${component}`) as Record<string, unknown>
   } catch (error) {
-    if (!(error instanceof DiagnosticError) || error.code !== "HAMUR_E6319") throw error
-    throw new DiagnosticError("HAMUR_E6319", error.text.replace(`${component}.${key} `, `${component} ${prop} `))
+    if (!(error instanceof DiagnosticError) || error.code !== HAMUR_E6319.code) throw error
+    throw new DiagnosticError(HAMUR_E6319, {
+      label: `scripts: ${component}`,
+      issue: error.text.replace(`scripts: ${component} has an invalid input: ${key} `, `${prop} `),
+    })
   }
   return {
     kind,

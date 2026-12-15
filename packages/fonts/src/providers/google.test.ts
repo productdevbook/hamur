@@ -116,7 +116,7 @@ describe("the googleicons provider", () => {
     const downloaded: string[] = []
     const files = createFontFiles(
       trackDirectory(await mkdtemp(join(tmpdir(), "fonts-icons-"))),
-      (message) => void downloaded.push(message),
+      (problem) => void downloaded.push(problem.error.text),
       false,
     )
     const original = globalThis.fetch

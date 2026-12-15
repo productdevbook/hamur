@@ -1,9 +1,16 @@
-import { diagnostic } from "hamur/kit"
 import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises"
 import { join } from "node:path"
 import type { Logger } from "hamur/server"
 import { ContentError } from "../error.ts"
 import type { RemoteSourceOptions } from "../types.ts"
+import { HAMUR_E5361 } from "../diagnostics/HAMUR_E5361.ts"
+import { HAMUR_E5362 } from "../diagnostics/HAMUR_E5362.ts"
+import { HAMUR_E5363 } from "../diagnostics/HAMUR_E5363.ts"
+import { HAMUR_E5364 } from "../diagnostics/HAMUR_E5364.ts"
+import { HAMUR_E5365 } from "../diagnostics/HAMUR_E5365.ts"
+import { HAMUR_E5366 } from "../diagnostics/HAMUR_E5366.ts"
+import { HAMUR_E5367 } from "../diagnostics/HAMUR_E5367.ts"
+import { HAMUR_E5373 } from "../diagnostics/HAMUR_E5373.ts"
 
 export const MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
 export const MAX_UNPACKED_BYTES = 500 * 1024 * 1024
@@ -59,8 +66,7 @@ export function parseRepository(repository: string): Repository {
   const shaped =
     segments.every((segment) => segment !== "" && segment !== "." && segment !== "..") &&
     (host === "github" ? segments.length === 2 : segments.length >= 2)
-  if (!plain || host === undefined || !shaped)
-    throw new ContentError("HAMUR_E5361", diagnostic("HAMUR_E5361", { repository: shownOf(repository) }))
+  if (!plain || host === undefined || !shaped) throw new ContentError(HAMUR_E5361, { repository: shownOf(repository) })
   return { host, path }
 }
 
@@ -144,22 +150,19 @@ async function unpack(
       : bytes.byteLength > maxUnpacked
         ? undefined
         : bytes
-    if (!tar) throw new ContentError("HAMUR_E5362", diagnostic("HAMUR_E5362", { shown, maxUnpacked }))
+    if (!tar) throw new ContentError(HAMUR_E5362, { shown, maxUnpacked })
     files = await new Bun.Archive(tar).files()
     version = new Bun.CryptoHasher("sha256").update(tar).digest("hex")
   } catch (error) {
     if (error instanceof ContentError) throw error
-    throw new ContentError(
-      "HAMUR_E5363",
-      diagnostic("HAMUR_E5363", { shown, error: error instanceof Error ? error.message : String(error) }),
-    )
+    throw new ContentError(HAMUR_E5363, { shown, error: error instanceof Error ? error.message : String(error) })
   }
   let total = 0
   for (const [name, file] of files) {
-    if (unsafe(name)) throw new ContentError("HAMUR_E5364", diagnostic("HAMUR_E5364", { shown, name }))
+    if (unsafe(name)) throw new ContentError(HAMUR_E5364, { shown, name })
     total += file.size
   }
-  if (total > maxUnpacked) throw new ContentError("HAMUR_E5362", diagnostic("HAMUR_E5362", { shown, maxUnpacked }))
+  if (total > maxUnpacked) throw new ContentError(HAMUR_E5362, { shown, maxUnpacked })
   const dir = join(base, version)
   if (!(await isDirectory(dir))) {
     const temp = join(base, `${version}.${random()}.tmp`)
@@ -210,8 +213,7 @@ export async function fetchRepository(
 ): Promise<string> {
   const shown = shownOf(source.repository)
   const repository = parseRepository(source.repository)
-  if (source.branch !== undefined && source.tag !== undefined)
-    throw new ContentError("HAMUR_E5365", diagnostic("HAMUR_E5365", { shown }))
+  if (source.branch !== undefined && source.tag !== undefined) throw new ContentError(HAMUR_E5365, { shown })
   const ref =
     source.branch !== undefined
       ? { kind: "branch" as const, name: source.branch }
@@ -227,7 +229,7 @@ export async function fetchRepository(
   const fallback = async (reason: string): Promise<string> => {
     const version = await currentVersion(base)
     if (version === undefined || !(await isDirectory(join(base, version)))) {
-      throw new ContentError("HAMUR_E5366", diagnostic("HAMUR_E5366", { shown, reason: redact(reason) }))
+      throw new ContentError(HAMUR_E5366, { shown, reason: redact(reason) })
     }
     logger?.warn(`using the cached copy of ${shown}`)
     return join(base, version)
@@ -237,8 +239,7 @@ export async function fetchRepository(
   try {
     const response = await globalThis.fetch(url, { headers })
     if (response.status >= 500 || response.status === 429) return await fallback(String(response.status))
-    if (!response.ok)
-      throw new ContentError("HAMUR_E5367", diagnostic("HAMUR_E5367", { shown, status: response.status }))
+    if (!response.ok) throw new ContentError(HAMUR_E5367, { shown, status: response.status })
     bytes =
       Number(response.headers.get("content-length") ?? 0) > maxBytes
         ? undefined
@@ -247,6 +248,6 @@ export async function fetchRepository(
     if (error instanceof ContentError) throw error
     return fallback(error instanceof Error ? error.message : String(error))
   }
-  if (!bytes) throw new ContentError("HAMUR_E5373", diagnostic("HAMUR_E5373", { shown, maxBytes }))
+  if (!bytes) throw new ContentError(HAMUR_E5373, { shown, maxBytes })
   return unpack(bytes, base, shown, maxUnpackedBytes)
 }

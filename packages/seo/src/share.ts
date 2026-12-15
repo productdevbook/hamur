@@ -1,6 +1,6 @@
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6416 } from "hamur/diagnostics/seo/HAMUR_E6416"
-import { HAMUR_E6417 } from "hamur/diagnostics/seo/HAMUR_E6417"
+import { HAMUR_E6416 } from "./diagnostics/HAMUR_E6416.ts"
+import { HAMUR_E6417 } from "./diagnostics/HAMUR_E6417.ts"
 
 export interface ShareLinks {
   x: string

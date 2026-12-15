@@ -150,8 +150,11 @@ describe("webAuthnRegister and webAuthnAuthenticate", () => {
     )
     expect(() => webAuthnRegister({ onSuccess, userVerification: "x" as never })).toThrow(
       diagnostic(
-        "HAMUR_E5110",
-        'webAuthnRegister userVerification must be "required", "preferred" or "discouraged" (got "x")',
+        {
+          code: "HAMUR_E5110",
+          message: 'webAuthnRegister userVerification must be "required", "preferred" or "discouraged" (got "x")',
+        },
+        {},
       ),
     )
   })
@@ -164,8 +167,11 @@ describe("webAuthnRegister and webAuthnAuthenticate", () => {
     const handle = registerHandler({ validateUser: () => undefined, getUserHandle: async () => "!" })
     await expect(optionsStep(handle, { user: { userName: "ada" } })).rejects.toThrow(
       diagnostic(
-        "HAMUR_E5112",
-        "webAuthnRegister getUserHandle must return a base64url user handle of 1 to 64 bytes, or undefined",
+        {
+          code: "HAMUR_E5135",
+          message: "webAuthnRegister getUserHandle must return a base64url user handle of 1 to 64 bytes, or undefined",
+        },
+        {},
       ),
     )
   })

@@ -1,8 +1,13 @@
 import { existsSync, statSync } from "node:fs"
 import { isAbsolute, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
 import type { StandardSchemaV1 } from "hamur/server"
+import { HAMUR_E5318 } from "./diagnostics/HAMUR_E5318.ts"
+import { HAMUR_E5319 } from "./diagnostics/HAMUR_E5319.ts"
+import { HAMUR_E5320 } from "./diagnostics/HAMUR_E5320.ts"
+import { HAMUR_E5321 } from "./diagnostics/HAMUR_E5321.ts"
+import { HAMUR_E5322 } from "./diagnostics/HAMUR_E5322.ts"
 
 const COMPONENT = Symbol.for("hamur.content.fromComponent")
 const SCRIPTS = [".ts", ".tsx", ".js", ".jsx", ".mjs"]
@@ -13,14 +18,14 @@ export type PropsSchemaOf<M> = M extends { propsSchema: infer S extends Standard
 
 /** The `propsSchema` a component file exports, as a collection's schema; imported when `content.config.ts` loads. */
 export function fromComponent<M = unknown>(path: string): PropsSchemaOf<M> {
-  if (typeof path !== "string" || path === "") throw new DiagnosticError("HAMUR_E5318", diagnostic("HAMUR_E5318", {}))
+  if (typeof path !== "string" || path === "") throw new DiagnosticError(HAMUR_E5318, {})
   return {
     [COMPONENT]: path,
     "~standard": {
       version: 1,
       vendor: "hamur",
       validate() {
-        throw new DiagnosticError("HAMUR_E5319", diagnostic("HAMUR_E5319", { path }))
+        throw new DiagnosticError(HAMUR_E5319, { path })
       },
     },
   } as unknown as PropsSchemaOf<M>
@@ -48,11 +53,7 @@ function fileOf(path: string, rootDir: string): string {
   const sfc = SFC.find((extension) => base.endsWith(extension))
   if (sfc) {
     const props = fileAt(`${base.slice(0, -sfc.length)}.props.ts`, rootDir)
-    if (!props)
-      throw new DiagnosticError(
-        "HAMUR_E5320",
-        diagnostic("HAMUR_E5320", { file: path, props: path.slice(0, -sfc.length) }),
-      )
+    if (!props) throw new DiagnosticError(HAMUR_E5320, { file: path, props: path.slice(0, -sfc.length) })
     return props
   }
   const candidates = [
@@ -66,9 +67,8 @@ function fileOf(path: string, rootDir: string): string {
     if (found) return found
   }
   const sibling = SFC.find((extension) => fileAt(`${base}${extension}`, rootDir))
-  if (sibling)
-    throw new DiagnosticError("HAMUR_E5320", diagnostic("HAMUR_E5320", { file: `${path}${sibling}`, props: path }))
-  throw new DiagnosticError("HAMUR_E5321", diagnostic("HAMUR_E5321", { path }))
+  if (sibling) throw new DiagnosticError(HAMUR_E5320, { file: `${path}${sibling}`, props: path })
+  throw new DiagnosticError(HAMUR_E5321, { path })
 }
 
 /** Imports the component (or its `.props.ts` next to a `.vue` or `.svelte` file) and returns its `propsSchema`. */
@@ -76,7 +76,6 @@ export async function loadPropsSchema(path: string, rootDir: string): Promise<St
   const file = fileOf(path, rootDir)
   const loaded = (await import(`${pathToFileURL(file).href}?t=${statSync(file).mtimeMs}`)) as { propsSchema?: unknown }
   const schema = loaded.propsSchema as Partial<StandardSchemaV1> | undefined
-  if (typeof schema?.["~standard"]?.validate !== "function")
-    throw new DiagnosticError("HAMUR_E5322", diagnostic("HAMUR_E5322", { path }))
+  if (typeof schema?.["~standard"]?.validate !== "function") throw new DiagnosticError(HAMUR_E5322, { path })
   return schema as StandardSchemaV1
 }

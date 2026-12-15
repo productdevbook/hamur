@@ -28,8 +28,8 @@ import {
   type RouterSource,
 } from "hamur/adapter"
 import { DiagnosticError, routeStateOf } from "hamur/adapter"
-import { HAMUR_E4501 } from "hamur/diagnostics/adapter-html/HAMUR_E4501"
-import { HAMUR_E4502 } from "hamur/diagnostics/adapter-html/HAMUR_E4502"
+import { HAMUR_E4501 } from "./diagnostics/HAMUR_E4501.ts"
+import { HAMUR_E4502 } from "./diagnostics/HAMUR_E4502.ts"
 
 /** The app state key a server render sets to ask `hydrate` to run the page again: a composable that must act in the browser (`useSyncedState` opens its socket, `usePwa` attaches its listener) sets it. */
 export const RERUN_STATE_KEY = "hamur:rerun"

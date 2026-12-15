@@ -57,7 +57,7 @@ test("a failing db:migrate reaches task:error; a bad payload or connection is re
     diagnostic("HAMUR_E5529", 'No database "analytics": set db.connections.analytics in hamur.config.ts'),
   )
   await expect(runTask("db:migrate", "default" as never)).rejects.toThrow(
-    diagnostic("HAMUR_E5526", 'db:migrate takes { connection?: string } (got "default")'),
+    diagnostic({ code: "HAMUR_E5571", message: 'db:migrate takes { connection?: string } (got "default")' }, {}),
   )
 })
 

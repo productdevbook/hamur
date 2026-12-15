@@ -38,8 +38,10 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
+const PENDING_ALL = [...PENDING_PACKAGES, "alpine", "auth", "i18n"]
+
 const report = (root: string, pending: string[] = []) =>
-  checkDiagnostics(root, pending, false).map((v) => `${v.file}:${v.line} ${v.detail}`)
+  checkDiagnostics(root, pending, false, PENDING_ALL).map((v) => `${v.file}:${v.line} ${v.detail}`)
 
 const TWO_ROWS = table([
   'HAMUR_E0001: { title: "More than one adapter is installed", cause: "The cause.", fix: "The fix." }',
@@ -626,7 +628,7 @@ test("a code defined in two files fails, and so does a row outside the block of 
 
 const ALPINE = "packages/alpine/src/diagnostics.ts"
 const alpineText = (code: string) => `packages/alpine/src/diagnostics/${code}.ts`
-const WITHOUT_ALPINE = PENDING_PACKAGES.filter((name) => name !== "alpine")
+const WITHOUT_ALPINE = PENDING_ALL.filter((name) => name !== "alpine")
 const ALPINE_ROWS = table([
   'HAMUR_E5001: { title: "Alpine one", message: "{name} broke", cause: "The cause.", fix: "The fix." }',
   'HAMUR_W5002: { title: "Alpine two", message: "{name} is slow", cause: "The cause.", fix: "The fix." }',
@@ -661,7 +663,42 @@ test("a moved package's table holds its rows, a source imports the module of its
     ["HAMUR_E5001", `${DIR}/alpine.ts`, "alpine"],
     ["HAMUR_W5002", `${DIR}/alpine.ts`, "alpine"],
   ])
-  expect(readRows(root).rows.map((row) => row.file)).toEqual([`${DIR}/alpine.ts`, `${DIR}/alpine.ts`])
+  expect(readRows(root, PENDING_ALL).rows.map((row) => row.file)).toEqual([`${DIR}/alpine.ts`, `${DIR}/alpine.ts`])
+})
+
+test("a row whose message is one placeholder is refused", () => {
+  const rows = table(['HAMUR_E5001: { title: "Alpine one", message: "{text}", cause: "The cause.", fix: "The fix." }'])
+  const root = tree({
+    [`${DIR}/alpine.ts`]: rows,
+    [ALPINE]: rows,
+    [alpineText("HAMUR_E5001")]: textModule("HAMUR_E5001", "{text}"),
+    "packages/alpine/src/a.ts": [
+      'import { HAMUR_E5001 } from "./diagnostics/HAMUR_E5001.ts"',
+      "throw new DiagnosticError(HAMUR_E5001, { text: `${name} takes an object` })",
+      "",
+    ].join("\n"),
+  })
+  expect(moved(root).map((line) => line.replace(/^\S+:\d+ /, ""))).toEqual([
+    '"HAMUR_E5001" has a message that is one placeholder; write the message',
+  ])
+})
+
+test("a package's text is repeated only in its own sources", () => {
+  const rows = table([
+    'HAMUR_E5001: { title: "Alpine one", message: "{name} takes an object", cause: "The cause.", fix: "The fix." }',
+  ])
+  const root = tree({
+    [`${DIR}/alpine.ts`]: rows,
+    [ALPINE]: rows,
+    [alpineText("HAMUR_E5001")]: textModule("HAMUR_E5001", "{name} takes an object"),
+    "packages/alpine/src/a.ts": [
+      'import { HAMUR_E5001 } from "./diagnostics/HAMUR_E5001.ts"',
+      "throw new DiagnosticError(HAMUR_E5001, { name })",
+      "",
+    ].join("\n"),
+    "packages/hamur/src/other.ts": "export const text = `${name} takes an object`\n",
+  })
+  expect(moved(root)).toEqual([])
 })
 
 test("a moved package without a table, a code written as a string, an import of hamur/diagnostics or of its own table, and another package's code fail", () => {
@@ -741,7 +778,7 @@ test("PENDING_PACKAGES names packages of PACKAGE_BLOCKS that have no table yet",
     [ALPINE]: ALPINE_ROWS,
     "packages/alpine/src/a.ts": 'use("HAMUR_E5001", "HAMUR_W5002")\n',
   })
-  expect(moved(root, [...PENDING_PACKAGES, "nope"])).toEqual([
+  expect(moved(root, [...PENDING_ALL, "nope"])).toEqual([
     `${ALPINE}:1 is the table of @hamur/alpine; remove "alpine" from PENDING_PACKAGES in ${DIR}/blocks.ts`,
     `${DIR}/blocks.ts:1 "nope" is no package of PACKAGE_BLOCKS; remove it from PENDING_PACKAGES in ${DIR}/blocks.ts`,
   ])

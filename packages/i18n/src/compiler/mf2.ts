@@ -1,7 +1,9 @@
 import type { ArgKind, CompileOptions, CompiledCatalog } from "./compile.ts"
 import { FUNCTIONS, parseMf2, type Call, type Expression, type Message, type Part } from "./mf2-parse.ts"
 import { MessageSyntaxError } from "./parse.ts"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E5807 } from "../diagnostics/HAMUR_E5807.ts"
+import { HAMUR_E5808 } from "../diagnostics/HAMUR_E5808.ts"
 
 const PRELUDE_CORE = String.raw`const R = (a, k) => {
   let v = Object.hasOwn(a, k) ? a[k] : undefined;
@@ -242,7 +244,7 @@ export function compileMf2Catalog(
       message = parseMf2(source)
     } catch (error) {
       if (error instanceof MessageSyntaxError)
-        throw new DiagnosticError("HAMUR_E5807", error.message, { at: where(key) })
+        throw new DiagnosticError(HAMUR_E5807, { cause: error.message }, { at: where(key) })
       throw error
     }
 
@@ -254,9 +256,13 @@ export function compileMf2Catalog(
       const known = kinds[name]
       if (known === undefined || known === "text") kinds[name] = kind
       else if (kind !== "text" && known !== kind)
-        throw new DiagnosticError("HAMUR_E5808", diagnostic("HAMUR_E5808", { name: q(name), known, kind }), {
-          at: where(key),
-        })
+        throw new DiagnosticError(
+          HAMUR_E5808,
+          { name: q(name), known, kind },
+          {
+            at: where(key),
+          },
+        )
     }
     const ref = (name: string, kind: ArgKind): string => {
       const id = scope.get(name)

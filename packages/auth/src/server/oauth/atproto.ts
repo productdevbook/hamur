@@ -6,6 +6,7 @@ import { AtprotoResolveError, atprotoFetch, hostProblem, urlProblem, type Atprot
 import { createDPoPKey, dpopProof } from "./dpop.ts"
 import { createOAuthHandler, errorCode, type OAuthError, type OAuthTokens } from "./handler.ts"
 import { ATPROTO_METADATA_ROUTE } from "./providers/catalog.ts"
+import { HAMUR_E5130 } from "../../diagnostics/HAMUR_E5130.ts"
 
 /** The client metadata document of an AT Protocol OAuth client (atproto OAuth, "Client ID Metadata Document"). */
 export interface AtprotoClientMetadata {
@@ -211,9 +212,9 @@ const isFlowData = (value: unknown): value is FlowData =>
 
 export function oauthAtproto(options: OAuthAtprotoOptions): (input: unknown, ctx: HandlerContext) => Promise<unknown> {
   if (options.scope !== undefined && !isStrings(options.scope))
-    throw new DiagnosticError("HAMUR_E5110", "oauthAtproto scope must be an array of strings")
+    throw new DiagnosticError(HAMUR_E5130, { subject: "oauthAtproto scope", expected: "an array of strings" })
   if (options.clientMetadata !== undefined && !isRecord(options.clientMetadata))
-    throw new DiagnosticError("HAMUR_E5110", "oauthAtproto clientMetadata must be an object")
+    throw new DiagnosticError(HAMUR_E5130, { subject: "oauthAtproto clientMetadata", expected: "an object" })
   const given = options.scope ?? ["atproto"]
   const scope = given.includes("atproto") ? given : ["atproto", ...given]
   registered.push({ clientMetadata: options.clientMetadata ?? {}, scope })

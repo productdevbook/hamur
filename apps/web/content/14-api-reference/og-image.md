@@ -137,3 +137,7 @@ Called in a page or a layout during its render, it writes `og:image` (absolute, 
 An `opengraph-image` file that applies to the route wins: the call writes nothing there, and `hamur dev` logs `[og-image] /blog/a has app/pages/blog/opengraph-image.png; defineOgImage writes no og:image there`. The server's tags reach the client in the payload state `hamur:og-image`; after a client navigation the page has none from the call.
 
 Errors at the call: `defineOgImage() must be called inside a Hamur app`, `og-image: no template "X" in app/og/ (have: Default, Post)`, `og-image: props of "Post" must be JSON values (got a function at props.render)` and `og-image: width must be an integer from 1 to 16384 (got 0)` (and `height`).
+
+## `@hamur/og-image/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

@@ -14,7 +14,8 @@
     "./svelte": "./src/adapters/svelte.ts",
     "./solid": "./src/adapters/solid.ts",
     "./html": "./src/adapters/html.ts",
-    "./devtools": "./src/devtools.ts"
+    "./devtools": "./src/devtools.ts",
+    "./diagnostics": "./src/diagnostics.ts"
   },
   "devDependencies": {
     "@types/react": "^19.3.0"

@@ -3,7 +3,7 @@ import type { HamurContext } from "hamur/kit"
 import { diagnostic } from "hamur/kit"
 import { resolveOptions } from "../options.ts"
 import { localizeRoutes, rememberRouteTable } from "./routes.ts"
-import { noPrefixPrerenderWarning, setupPrerender } from "./prerender.ts"
+import { setupPrerender } from "./prerender.ts"
 
 const options = resolveOptions({
   locales: ["en", { code: "fr", language: "fr-FR" }, "ar"],
@@ -91,9 +91,6 @@ test("under no_prefix a static preset keeps its seeds and the build warns once",
           "i18n: no_prefix prerenders only the default locale (en); other locales render at request time",
         ),
     ])
-    expect(noPrefixPrerenderWarning("en")).toBe(
-      "[hamur] i18n: no_prefix prerenders only the default locale (en); other locales render at request time",
-    )
   } finally {
     warn.mockRestore()
   }

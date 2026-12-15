@@ -30,36 +30,7 @@ export const PACKAGE_BLOCKS: Readonly<Record<string, number>> = {
   tailwind: 7001,
 }
 
-export const PENDING_PACKAGES: readonly string[] = [
-  "adapter-react",
-  "adapter-vue",
-  "adapter-svelte",
-  "adapter-solid",
-  "adapter-preact",
-  "adapter-html",
-  "adapter-angular",
-  "adapter-qwik",
-  "alpine",
-  "auth",
-  "blob",
-  "content",
-  "css",
-  "db",
-  "devtools",
-  "fonts",
-  "i18n",
-  "icon",
-  "image",
-  "og-image",
-  "pwa",
-  "scripts",
-  "seo",
-  "test-utils",
-  "vite-compat",
-  "mail",
-  "notifications",
-  "tailwind",
-]
+export const PENDING_PACKAGES: readonly string[] = []
 
 export function packageOf(code: string): string | undefined {
   const number = Number(code.slice("HAMUR_E".length))

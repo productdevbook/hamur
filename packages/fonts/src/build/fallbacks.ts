@@ -1,5 +1,6 @@
 import { brotliDecompressSync, inflateSync } from "node:zlib"
 import type { FontFaceData } from "../types.ts"
+import { noCmap, type FontProblem } from "./problems.ts"
 
 export interface FontMetrics {
   unitsPerEm: number
@@ -361,7 +362,7 @@ export function metricSources(faces: FontFaceData[]): string[] {
 export interface MetricsScope {
   /** The bytes of a face's `src` URL, or `undefined` when it is not a file the build can read (a remote URL kept after a failed download). */
   read(url: string): Promise<Uint8Array | undefined>
-  report(message: string): void
+  report(problem: FontProblem): void
 }
 
 /** The metrics of a family's first readable file; a file whose tables cannot be read is reported once and gives none. */
@@ -376,7 +377,7 @@ export async function familyMetrics(
     try {
       return readFontMetrics(bytes)
     } catch {
-      scope.report(`[fonts] no fallback metrics for ${JSON.stringify(family)}: its file has no readable cmap`)
+      scope.report(noCmap(family))
       return undefined
     }
   }

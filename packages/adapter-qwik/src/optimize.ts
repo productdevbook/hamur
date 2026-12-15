@@ -4,7 +4,10 @@ import type * as QwikOptimizer from "@qwik.dev/core/optimizer"
 import type { Diagnostic, Optimizer, TransformModulesOptions } from "@qwik.dev/core/optimizer"
 import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
 import { dropDevOnly } from "hamur/adapter/build"
-import { DiagnosticError, diagnostic, useLogger } from "hamur/kit"
+import { DiagnosticError, useLogger } from "hamur/kit"
+import { HAMUR_E4703 } from "./diagnostics/HAMUR_E4703.ts"
+import { HAMUR_E4704 } from "./diagnostics/HAMUR_E4704.ts"
+import { HAMUR_E4705 } from "./diagnostics/HAMUR_E4705.ts"
 import { pageFilesOf, sourceDirsOf, stateOf } from "./build-state.ts"
 
 /** The experiments the adapter renders with; every other `__EXPERIMENTAL__.<name>` reads `false`. */
@@ -357,22 +360,17 @@ export function optimizeStep(ctx: AdapterBuildContext): AdapterTransform {
         ...options,
       })
       const errors = output.diagnostics.filter((diagnostic) => diagnostic.category !== "warning")
-      if (errors.length)
-        throw new DiagnosticError(
-          "HAMUR_E4703",
-          diagnostic("HAMUR_E4703", { errors: errors.map(diagnosticLine).join("\n") }),
-        )
+      if (errors.length) throw new DiagnosticError(HAMUR_E4703, { errors: errors.map(diagnosticLine).join("\n") })
       for (const warning of output.diagnostics.filter((diagnostic) => diagnostic.category === "warning"))
         useLogger("qwik").warn(diagnosticLine(warning))
       const parent = output.modules.find((module) => module.segment === null)
       if (!parent) throw new Error(`@hamur/adapter-qwik: the optimizer emitted no module for ${path}`)
       if (!library) {
         if (client && output.modules.some((module) => SERVER_QRL.test(module.code)))
-          throw new DiagnosticError("HAMUR_E4704", diagnostic("HAMUR_E4704", { file: path }))
+          throw new DiagnosticError(HAMUR_E4704, { file: path })
         const kind = entryKind(sourceDirsOf(ctx), given, pageFilesOf(ctx))
         const found = kind && defaultExportFound(parent.code)
-        if (kind && found)
-          throw new DiagnosticError("HAMUR_E4705", diagnostic("HAMUR_E4705", { file: path, kind, found }))
+        if (kind && found) throw new DiagnosticError(HAMUR_E4705, { file: path, kind, found })
       }
       if (segments) {
         state.files.set(id, parent.code)

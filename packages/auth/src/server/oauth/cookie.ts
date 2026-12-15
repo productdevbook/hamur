@@ -1,5 +1,5 @@
 import { DiagnosticError } from "hamur/server/internal"
-import { HAMUR_E5113 } from "hamur/diagnostics/auth/HAMUR_E5113"
+import { HAMUR_E5113 } from "../../diagnostics/HAMUR_E5113.ts"
 import type { CookieOptions } from "hamur/server"
 
 export interface FlowCookie {

@@ -2,7 +2,7 @@ import type { AppContext, HeadInput } from "hamur/app"
 import type { ScriptTrigger, WarmupStrategy } from "../types.ts"
 import type { ResolvedScript } from "./script.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6323 } from "hamur/diagnostics/scripts/HAMUR_E6323"
+import { HAMUR_E6323 } from "../diagnostics/HAMUR_E6323.ts"
 
 const PLACEHOLDER = "http://h.invalid"
 

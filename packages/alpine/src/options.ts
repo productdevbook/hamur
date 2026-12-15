@@ -1,5 +1,7 @@
 import { isAbsolute, resolve } from "node:path"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E5001 } from "./diagnostics/HAMUR_E5001.ts"
+import { HAMUR_E5002 } from "./diagnostics/HAMUR_E5002.ts"
 
 /** The `alpine` config key. */
 export interface AlpineOptions {
@@ -20,9 +22,8 @@ export function resolveOptions(
 ): ResolvedAlpineOptions {
   const { entrypoint } = input ?? {}
   if (entrypoint === undefined) return {}
-  if (typeof entrypoint !== "string")
-    throw new DiagnosticError("HAMUR_E5001", diagnostic("HAMUR_E5001", { show: show(entrypoint) }))
+  if (typeof entrypoint !== "string") throw new DiagnosticError(HAMUR_E5001, { show: show(entrypoint) })
   const file = isAbsolute(entrypoint) ? entrypoint : resolve(ctx.rootDir, entrypoint)
-  if (!ctx.exists(file)) throw new DiagnosticError("HAMUR_E5002", diagnostic("HAMUR_E5002", { show: show(entrypoint) }))
+  if (!ctx.exists(file)) throw new DiagnosticError(HAMUR_E5002, { show: show(entrypoint) })
   return { entrypoint: file }
 }

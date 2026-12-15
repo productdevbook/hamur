@@ -55,3 +55,7 @@ Each row is a fixture in `tests/fixtures/vite-compat-*`, built with the bun pres
 | `vite-plugin-svgr` 5.2.0     | fails  | the plugin imports `vite`, which throws under Bun 1.4.4 (`First argument must be an Error object`, from `Error.captureStackTrace`). The error names the plugin. Waits on Bun                                                                               |
 | `@unocss/vite` 66.13.0       | fails  | the build stops in `configResolved`, which reads `config.build.rollupOptions`, and the CSS is generated in `renderChunk`, which is not run. Under `hamur dev`, `configureServer` and `transformIndexHtml` are logged as not run, so CSS gets no hot update |
 | `@mdx-js/rollup` 3.1.1       | works  | nothing                                                                                                                                                                                                                                                    |
+
+### `@hamur/vite-compat/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.

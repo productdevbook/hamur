@@ -1,7 +1,7 @@
 import { searchIndex, type SearchHit, type SearchIndex } from "./search.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E5384 } from "hamur/diagnostics/content/HAMUR_E5384"
-import { HAMUR_E5385 } from "hamur/diagnostics/content/HAMUR_E5385"
+import { HAMUR_E5384 } from "../diagnostics/HAMUR_E5384.ts"
+import { HAMUR_E5385 } from "../diagnostics/HAMUR_E5385.ts"
 
 export type SearchStatus = "idle" | "loading" | "ready" | "error"
 

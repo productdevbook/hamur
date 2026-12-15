@@ -106,7 +106,7 @@ import usercentrics, { type UsercentricsApi, type UsercentricsInput } from "../r
 import xEmbed, { type XEmbedApi, type XEmbedInput } from "../registry/x-embed.ts"
 import xPixel, { type XPixelApi, type XPixelInput } from "../registry/x-pixel.ts"
 import { DiagnosticError } from "hamur/adapter"
-import { HAMUR_E6315 } from "hamur/diagnostics/scripts/HAMUR_E6315"
+import { HAMUR_E6315 } from "../diagnostics/HAMUR_E6315.ts"
 
 export type { ScriptProps }
 

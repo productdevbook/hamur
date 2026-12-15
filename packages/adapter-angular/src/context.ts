@@ -4,8 +4,8 @@ import { DiagnosticError, createRouterApi, routeStateOf, requireApp } from "hamu
 import type { ClientContext, NavigationState, RenderContext, RenderTree, RouteValue, RouterApi } from "hamur/adapter"
 import { withBase } from "hamur/app"
 import type { AppContext, ErrorPageProps, RouteLocation } from "hamur/app"
-import { HAMUR_E4610 } from "hamur/diagnostics/adapter-angular/HAMUR_E4610"
-import { HAMUR_E4611 } from "hamur/diagnostics/adapter-angular/HAMUR_E4611"
+import { HAMUR_E4610 } from "./diagnostics/HAMUR_E4610.ts"
+import { HAMUR_E4611 } from "./diagnostics/HAMUR_E4611.ts"
 
 /** `app.adapter`, handed to `app:adapter` before the application is created; a plugin pushes Angular providers. */
 export interface AngularSetup {

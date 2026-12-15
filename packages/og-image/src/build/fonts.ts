@@ -10,7 +10,9 @@ import {
   type OgEmojiFace,
   type OgFontData,
 } from "../fonts.ts"
-import { DiagnosticError, diagnostic } from "hamur/kit"
+import { DiagnosticError } from "hamur/kit"
+import { HAMUR_E6108 } from "../diagnostics/HAMUR_E6108.ts"
+import { HAMUR_E6109 } from "../diagnostics/HAMUR_E6109.ts"
 
 export type FontFormat = "woff2" | "woff" | "ttf" | "otf"
 
@@ -65,7 +67,9 @@ export function parseFont(entry: string): { family: string; weight: string } {
   return { family: entry.slice(0, at), weight: entry.slice(at + 1) }
 }
 
-export const fontNotFound = (entry: string): string => diagnostic("HAMUR_E6109", { name: JSON.stringify(entry) })
+const notFound = (entry: string): DiagnosticError => new DiagnosticError(HAMUR_E6109, { name: JSON.stringify(entry) })
+
+export const fontNotFound = (entry: string): string => notFound(entry).text
 
 /** `@hamur/fonts` is an optional peer, loaded when it is there. */
 export async function loadProviders(): Promise<Record<string, FontProvider> | undefined> {
@@ -150,10 +154,7 @@ export function createFontSource(entries: string[], emoji: "noto" | false, scope
     if (await cached.exists()) return new Uint8Array(await cached.arrayBuffer())
     const response = await fetchFn(url)
     if (!response.ok)
-      throw new DiagnosticError(
-        "HAMUR_E6108",
-        diagnostic("HAMUR_E6108", { entry: JSON.stringify(entry), url, response: response.status }),
-      )
+      throw new DiagnosticError(HAMUR_E6108, { entry: JSON.stringify(entry), url, response: response.status })
     const bytes = new Uint8Array(await response.arrayBuffer())
     const part = `${target}.${process.pid}.part`
     await Bun.write(part, bytes)
@@ -179,7 +180,7 @@ export function createFontSource(entries: string[], emoji: "noto" | false, scope
     for (const entry of entries) {
       const { family, weight } = parseFont(entry)
       const faces = await facesOf(family, weight, ["latin", "latin-ext"])
-      if (!faces) throw new DiagnosticError("HAMUR_E6109", fontNotFound(entry))
+      if (!faces) throw notFound(entry)
       for (const face of faces) {
         const src = await srcOf(face, entry)
         if (src) rules.push(rule(family, face, weight, src))
@@ -191,7 +192,7 @@ export function createFontSource(entries: string[], emoji: "noto" | false, scope
   const emojiFaces = async (only: number[] | undefined): Promise<OgEmojiFace[]> => {
     if (emoji !== "noto") return []
     const faces = await facesOf(EMOJI_FAMILY, "400", ["emoji", "latin"])
-    if (!faces) throw new DiagnosticError("HAMUR_E6109", fontNotFound(`${EMOJI_FAMILY}:400`))
+    if (!faces) throw notFound(`${EMOJI_FAMILY}:400`)
     const out: OgEmojiFace[] = []
     for (const face of faces) {
       if (only && !coversAny(face.unicodeRange, only)) continue

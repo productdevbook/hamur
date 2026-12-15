@@ -16,6 +16,14 @@ import type { ResolvedMailOptions } from "../options.ts"
 import type { MailDkim, MailTransport, ResolvedMailTransport } from "../types.ts"
 import { setupMailDevtools } from "./devtools.ts"
 import { scanTemplates, styleWarnings, templatesModule, templateTypes, type MailTemplateFile } from "./templates.ts"
+import { HAMUR_E6702 } from "../diagnostics/HAMUR_E6702.ts"
+import { HAMUR_E6703 } from "../diagnostics/HAMUR_E6703.ts"
+import { HAMUR_E6705 } from "../diagnostics/HAMUR_E6705.ts"
+import { HAMUR_E6706 } from "../diagnostics/HAMUR_E6706.ts"
+import { HAMUR_E6708 } from "../diagnostics/HAMUR_E6708.ts"
+import { HAMUR_E6709 } from "../diagnostics/HAMUR_E6709.ts"
+import { HAMUR_W6704 } from "../diagnostics/HAMUR_W6704.ts"
+import { HAMUR_W6710 } from "../diagnostics/HAMUR_W6710.ts"
 
 const SERVER = "@hamur/mail/server"
 /** The presets whose process keeps an SMTP connection between sends. */
@@ -75,23 +83,19 @@ export function checkBuild(
   siteUrl: string | undefined,
   sendEmailBindings: readonly string[] = [],
 ): string | undefined {
-  if (!transport) throw new DiagnosticError("HAMUR_E6702", diagnostic("HAMUR_E6702", { preset }))
-  if (siteUrl === undefined) throw new DiagnosticError("HAMUR_E6703", diagnostic("HAMUR_E6703", {}))
+  if (!transport) throw new DiagnosticError(HAMUR_E6702, { preset })
+  if (siteUrl === undefined) throw new DiagnosticError(HAMUR_E6703, {})
   if (transport.type === "cloudflare") {
-    if (preset !== "cloudflare")
-      throw new DiagnosticError("HAMUR_E6708", diagnostic("HAMUR_E6708", { preset: JSON.stringify(preset) }))
+    if (preset !== "cloudflare") throw new DiagnosticError(HAMUR_E6708, { preset: JSON.stringify(preset) })
     if (!sendEmailBindings.includes(transport.binding))
-      throw new DiagnosticError(
-        "HAMUR_E6709",
-        diagnostic("HAMUR_E6709", { binding: JSON.stringify(transport.binding) }),
-      )
+      throw new DiagnosticError(HAMUR_E6709, { binding: JSON.stringify(transport.binding) })
   }
   if (WORKERS.has(preset)) {
     if (transport.type === "smtp" && transport.port !== undefined && !WORKERS_PORTS.includes(transport.port))
-      throw new DiagnosticError("HAMUR_E6705", diagnostic("HAMUR_E6705", { preset, port: transport.port }))
-    if (transport.type === "outbox") throw new DiagnosticError("HAMUR_E6706", diagnostic("HAMUR_E6706", { preset }))
+      throw new DiagnosticError(HAMUR_E6705, { preset, port: transport.port })
+    if (transport.type === "outbox") throw new DiagnosticError(HAMUR_E6706, { preset })
   }
-  if (transport.type === "outbox") return diagnostic("HAMUR_W6704", diagnostic("HAMUR_W6704", { dir: transport.dir }))
+  if (transport.type === "outbox") return diagnostic(HAMUR_W6704, { dir: transport.dir })
   return undefined
 }
 
@@ -100,7 +104,7 @@ export function dkimWarning(
   dkim: MailDkim | undefined,
   transport: ResolvedMailTransport | undefined,
 ): string | undefined {
-  return dkim && transport?.type !== "smtp" ? diagnostic("HAMUR_W6710", diagnostic("HAMUR_W6710", {})) : undefined
+  return dkim && transport?.type !== "smtp" ? diagnostic(HAMUR_W6710, {}) : undefined
 }
 
 /** The `lang` of a template's document. */
