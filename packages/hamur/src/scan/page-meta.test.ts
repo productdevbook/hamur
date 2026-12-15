@@ -235,12 +235,12 @@ describe("serverPageOf", () => {
   const of = (source: string) => serverPageOf("terms.tsx", source, "app/pages/terms.tsx")
   const component = "\nexport default function Terms() { return <p />; }"
 
-  test("reads the whole meta as a literal and the stylesheets the file imports", () => {
+  test("reads the whole meta as a literal", () => {
     expect(
       of(
         `import "./terms.css";\nimport "../side.ts";\nimport { readFileSync } from "node:fs";\nexport const meta = { serverOnly: true, layout: "wide", pageTransition: { name: "fade" } } satisfies PageMeta;${component}`,
       ),
-    ).toEqual({ meta: { serverOnly: true, layout: "wide", pageTransition: { name: "fade" } }, css: ["./terms.css"] })
+    ).toEqual({ serverOnly: true, layout: "wide", pageTransition: { name: "fade" } })
   })
 
   test("a meta value that is not a literal, or a spread, fails naming its key", () => {

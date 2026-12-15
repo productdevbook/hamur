@@ -40,6 +40,7 @@ import {
 } from "./manifest.ts"
 import { discoversLazily } from "./route-manifest.ts"
 import { assetsPath, defines, plugins, publicPath, runBuild } from "./shared.ts"
+import { preparePageStyles } from "./page-styles.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
 import {
   buildsIslandPages,
@@ -137,7 +138,7 @@ function renderImportsOf(hamur: HamurContext, metafile: Bun.BuildMetafile): Rend
 function styleEntries(hamur: HamurContext): string[] {
   return [
     "#hamur/app-modules",
-    ...flatten(hamur.routes).map((route) => route.file),
+    ...flatten(hamur.routes).map((route) => pageComponentFile(hamur, route, "client")),
     ...flatten(hamur.routes).flatMap((route) =>
       Object.values(route.slots ?? {}).flatMap((slot) => (slot.default ? [slot.default] : [])),
     ),
@@ -214,6 +215,7 @@ function warnStreamedIslands(hamur: HamurContext, held: Map<string, string[]>): 
 
 export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const { options, adapter } = hamur
+  await preparePageStyles(hamur)
   const stylesOnly = !options.app.scripts
   const lazy = discoversLazily(hamur)
   const islands = stylesOnly ? [] : islandChunkEntries(hamur)
@@ -292,6 +294,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       notFound: hamur.notFound,
       publicPath: publicPath(hamur),
       stylesOnly,
+      pageFile: (route) => pageComponentFile(hamur, route, "client"),
     })
     await dropScripts(output.metafile!, config.outdir!)
     output.outputs = output.outputs.filter((artifact) => !/\.js(\.map)?$/.test(artifact.path))

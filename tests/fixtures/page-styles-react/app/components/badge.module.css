@@ -1,0 +1,4 @@
+.badge {
+  composes: spaced from "./base.module.css";
+  color: rgb(0, 128, 0);
+}

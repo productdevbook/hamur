@@ -50,12 +50,13 @@ export function defines(hamur: HamurContext, target: BuildTarget): Record<string
 
 export { serverOnlyGuard }
 
-/** The build context of `adapter`, the framework's by default: its `roots` and `excluded`, and the experimental keys of its library. */
+/** The build context of `adapter`, the framework's by default: its `roots` and `excluded`, and the experimental keys of its library; `styleMarks` in the build that lists stylesheets. */
 export function adapterContext(
   hamur: HamurContext,
   target: BuildTarget,
   dev = hamur.options.dev,
   adapter: Adapter = hamur.adapter,
+  styleMarks = false,
 ): AdapterBuildContext {
   const { rootDir, buildDir } = hamur.options
   const style = kitState(hamur).stylePreprocessor
@@ -66,6 +67,7 @@ export function adapterContext(
     rootDir,
     buildDir,
     ...adapterRoots(hamur, adapter.name),
+    ...(styleMarks ? { styleMarks } : {}),
     ...(hamur.options.experimental.svelteAsync && adapter.name === "svelte" ? { svelteAsync: true } : {}),
     ...(hamur.options.experimental.reactCompiler && adapter.name === "react" ? { reactCompiler: true } : {}),
     ...(adapter.name === "react" ? { react: reactOptions(hamur.options) } : {}),
@@ -77,6 +79,7 @@ export function plugins(
   hamur: HamurContext,
   target: BuildTarget,
   assetUrl: (file: string) => Promise<string>,
+  styleMarks = false,
 ): Bun.BunPlugin[] {
   const guard = serverOnlyGuard(hamur, target)
   return withTransforms(
@@ -89,12 +92,12 @@ export function plugins(
       hamur.vfs.plugin(target),
       markdownPagePlugin(hamur),
       ...(target === "client" ? [cssModulesPlugin(hamur, "client")] : []),
-      ...libraryPlugins(hamur, (adapter) => adapterContext(hamur, target, hamur.options.dev, adapter)),
+      ...libraryPlugins(hamur, (adapter) => adapterContext(hamur, target, hamur.options.dev, adapter, styleMarks)),
       ...hamur.options.build.plugins,
       peerPlugin(hamur, { target: target === "client" ? "browser" : "bun", define: defines(hamur, target) }),
     ],
     assetUrl,
-    { guard },
+    { guard, styleMarks },
   )
 }
 

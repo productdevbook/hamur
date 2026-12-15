@@ -3,7 +3,7 @@ import { compileScript, compileStyleAsync, compileTemplate, parse, type SFCStyle
 import { readFile } from "node:fs/promises"
 import { realpathSync } from "node:fs"
 import { dirname, extname, join, posix, relative, resolve, win32 } from "node:path"
-import type { AdapterBuildContext, AdapterTransform } from "hamur/adapter"
+import { styleMark, type AdapterBuildContext, type AdapterTransform } from "hamur/adapter"
 import { DiagnosticError, importPath } from "hamur/kit"
 import { HAMUR_E4101 } from "./diagnostics/HAMUR_E4101.ts"
 import { HAMUR_E4102 } from "./diagnostics/HAMUR_E4102.ts"
@@ -347,9 +347,9 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
             scopeId,
             moduleId: moduleIdOf(path, index),
           }
-          if (ssr && !style.module) continue
-          if (!ssr) parts.unshift({ text: `import ${JSON.stringify(`${STYLE_NAMESPACE}:${path}.${index}.css`)};` })
-          if (ctx.dev && !ssr && !style.module) continue
+          if (!ssr || ctx.styleMarks)
+            parts.unshift({ text: `import ${JSON.stringify(`${STYLE_NAMESPACE}:${path}.${index}.css`)};` })
+          if ((ssr || ctx.dev) && !style.module) continue
           const css = await compileBlock(path, block)
           if (style.module) cssModules[style.module === true ? "$style" : style.module] = css.modules ?? {}
           if (ssr || ctx.dev) continue
@@ -398,20 +398,24 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
         namespace: STYLE_NAMESPACE,
       }))
       build.onLoad({ filter: /.*/, namespace: STYLE_NAMESPACE }, async ({ path }) => {
-        if (ctx.dev) return { contents: await devBlock(path), loader: "css" }
-        const block = blocks.get(path)
-        const first = block?.first
-        if (block) block.first = undefined
+        if (ctx.styleMarks) return { contents: styleMark(`${STYLE_NAMESPACE}:${path}`), loader: "css" }
+        const block = ctx.dev ? undefined : blocks.get(path)
+        if (!block) return { contents: await blockOf(path), loader: "css" }
+        const first = block.first
+        block.first = undefined
         return {
-          contents: first ?? (block ? (await compileBlock(path.replace(/\.\d+\.css$/, ""), block)).code : ""),
+          contents: first ?? (await compileBlock(path.replace(/\.\d+\.css$/, ""), block)).code,
           loader: "css",
         }
       })
     },
   }
 
-  /** Dev: the `.vue` is parsed from disk on every load, since this load can run before the `.vue`'s own `onLoad` sees an edit. */
-  async function devBlock(path: string): Promise<string> {
+  /**
+   * The CSS of a block from the `.vue` on disk: on every load in dev, since this load can run before the `.vue`'s own `onLoad` sees an
+   * edit, and in a build for a component it loads no code of.
+   */
+  async function blockOf(path: string): Promise<string> {
     const sfc = path.replace(/\.\d+\.css$/, "")
     const index = Number(path.slice(sfc.length + 1, -".css".length))
     const style = parse(

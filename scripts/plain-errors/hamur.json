@@ -175,6 +175,12 @@
       "reason": "fault"
     }
   ],
+  "packages/hamur/src/build/page-styles.ts": [
+    {
+      "message": "`The build of the page stylesheets produced no output for ${file}.`",
+      "reason": "fault"
+    }
+  ],
   "packages/hamur/src/build/prerender.ts": [
     {
       "message": "[message, ...problems].join(\"\\n\")",

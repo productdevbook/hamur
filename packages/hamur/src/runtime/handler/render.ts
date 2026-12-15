@@ -348,7 +348,7 @@ export interface PageRenderContext {
 const traceMeta = (trace: TraceState) =>
   `<meta name="traceparent" content="${formatTraceparent(trace.traceId!, trace.span!.spanId, true)}">`
 
-/** A page's asset tags depend only on its route chain and layout unless they carry the request's nonce. */
+/** A page's asset tags depend only on its route chain, layout and rendered islands unless they carry the request's nonce. */
 function routeAssetTags(
   context: PageRenderContext,
   chain: LazyRoute[],
@@ -357,6 +357,7 @@ function routeAssetTags(
   bare: boolean,
   lost = false,
   slots: string[] = [],
+  islandCss: string[] = [],
 ): RouteTags {
   const { manifest, importMap, subresources, assetTagCache } = context
   const leaf = chain.at(-1)
@@ -364,13 +365,13 @@ function routeAssetTags(
     const assets = routeAssets(manifest, chain, layout, lost, slots)
     return {
       styles: importMap ? stylePreloads(assets, nonce, subresources) : [],
-      assets: assetTags(assets, nonce, bare, subresources),
+      assets: assetTags({ ...assets, islandCss }, nonce, bare, subresources),
     }
   }
   if (nonce || !leaf) return tagsOf()
   let byLayout = assetTagCache.get(leaf)
   if (!byLayout) assetTagCache.set(leaf, (byLayout = new Map()))
-  const key = `${bare ? "bare" : "full"}:${lost ? "lost:" : ""}${layout ?? ""}${slots.length ? `\0${slots.join("\0")}` : ""}`
+  const key = `${bare ? "bare" : "full"}:${lost ? "lost:" : ""}${layout ?? ""}${slots.length ? `\0${slots.join("\0")}` : ""}${islandCss.length ? `\0css:${islandCss.join("\0")}` : ""}`
   let tags = byLayout.get(key)
   if (!tags) byLayout.set(key, (tags = tagsOf()))
   return tags
@@ -1118,6 +1119,7 @@ export async function pageResponse(
       bare || islandPage !== undefined || triggered !== "",
       outlet,
       slotAssets,
+      (shipped ?? foreignAssets)?.css,
     )
     const registration = bare ? undefined : registrationOf(manifest)
     let headTags = withImportMap(
@@ -1129,9 +1131,10 @@ export async function pageResponse(
     if (policy && policy.meta) headTags = withCspMeta(headTags, policy.meta)
     if (result.head) headTags.push(result.head)
     for (const tag of islands?.head ?? foreignRendered?.head ?? []) headTags.push(tag)
-    if (foreignAssets) for (const tag of assetTags(foreignAssets, nonce, false, subresources)) headTags.push(tag)
+    if (foreignAssets)
+      for (const tag of assetTags({ ...foreignAssets, css: [] }, nonce, false, subresources)) headTags.push(tag)
     for (const tag of routeTags.assets) headTags.push(tag)
-    if (shipped) for (const tag of assetTags(shipped, nonce, false, subresources)) headTags.push(tag)
+    if (shipped) for (const tag of assetTags({ ...shipped, css: [] }, nonce, false, subresources)) headTags.push(tag)
     const written: DeferredWrite | undefined = deferred && {
       ids: deferred.ids,
       pending: [],

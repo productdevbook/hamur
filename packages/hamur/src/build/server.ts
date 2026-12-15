@@ -52,24 +52,53 @@ export function edgeOutDir(hamur: HamurContext): string {
   return join(hamur.options.outputDir, "server-edge")
 }
 
-/** With `edge`, the browser-target bundle of the `function: { runtime: "edge" }` rules of a vercel build: one file, no branches. */
-export async function buildServer(hamur: HamurContext, edge = false, metafile = false): Promise<Bun.BuildOutput> {
-  const { options, adapter } = hamur
-  if (!edge) resetIslandOnly(hamur)
-  const target = edge ? "browser" : serverTargetOf(options)
-  const bundles = edge ? undefined : serverBundles(hamur)
-  const branched = bundles?.branches.size ? bundles : undefined
-  if (branched) await writeServerBundleEntries(branched)
+export const serverConditions = (hamur: HamurContext, target: Bun.Target): string[] => [
+  ...(target === "browser" ? ["workerd", "worker"] : []),
+  ...(target === "node" ? [SOURCE_CONDITION] : []),
+  ...(hamur.options.build.conditions.server ?? []),
+]
 
+/** The plugins of a build of the server's graph, with `styles` for its stylesheets; `completeServerConfig` adds the guards. */
+export const serverPlugins = (
+  hamur: HamurContext,
+  assetUrl: (file: string) => Promise<string>,
+  assets: Bun.BunPlugin,
+  styles: Bun.BunPlugin[],
+  styleMarks = false,
+): Bun.BunPlugin[] => [
+  queryPlugin(hamur, assetUrl, "server"),
+  wasmPlugin(hamur, assetUrl, "server"),
+  assets,
+  ...styles,
+  ...(runtimeName(hamur.options.preset) === "cloudflare" ? [workersModules] : []),
+  ...plugins(hamur, "server", assetUrl, styleMarks),
+  removedAliasPlugin(hamur.options.rootDir),
+]
+
+/** Runs `build:server:config` on `config`, then puts the guards after every plugin. */
+export async function completeServerConfig(hamur: HamurContext, config: Bun.BuildConfig): Promise<void> {
+  const { options } = hamur
+  const listed = new Set(config.plugins)
+  const importScan = importScanOf(config.plugins ?? [])
+  await hamur.hooks.callHook("build:server:config", config)
+  // A plugin the hook added is outside the chain; the import scan still reads every file it loads.
+  const checked = (plugin: Bun.BunPlugin) =>
+    listed.has(plugin) || !importScan
+      ? plugin
+      : chainPlugin([importScan], plugin, { target: "server", dev: options.dev, rootDir: options.rootDir })
+  config.plugins = [...(config.plugins ?? []).map(checked), preprocessorGuard(), loaderGuard(hamur), queryGuard(hamur)]
+}
+
+/** The config of a build of the server's graph as `build:server:config` receives it; `branched` are the bundles of a build with branches. */
+export function serverConfig(
+  hamur: HamurContext,
+  plugins: Bun.BunPlugin[],
+  { edge = false, branched }: { edge?: boolean; branched?: ReturnType<typeof serverBundles> } = {},
+): Bun.BuildConfig {
+  const { options, adapter } = hamur
+  const target = edge ? "browser" : serverTargetOf(options)
   const maps = resolveSourcemap(options)
-  if (edge) warnEdgeSourcemap(hamur)
-  else warnSourcemap(hamur)
-  const assetUrl = buildAssetUrl(hamur)
-  const conditions = [
-    ...(target === "browser" ? ["workerd", "worker"] : []),
-    ...(target === "node" ? [SOURCE_CONDITION] : []),
-    ...(options.build.conditions.server ?? []),
-  ]
+  const conditions = serverConditions(hamur, target)
   const config: Bun.BuildConfig = {
     entrypoints: branched
       ? [branched.main, ...[...branched.branches.values()].map((branch) => branch.entry)]
@@ -94,29 +123,33 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
     ...(!edge && options.preset === "bun" ? { banner: BUN_ONLY } : {}),
     sourcemap: edge ? "none" : maps.server,
     define: defines(hamur, "server"),
-    plugins: [
-      queryPlugin(hamur, assetUrl, "server"),
-      wasmPlugin(hamur, assetUrl, "server"),
-      buildAssetPlugin(hamur),
-      cssModulesPlugin(hamur, "server"),
-      dropCss,
-      ...(runtimeName(options.preset) === "cloudflare" ? [workersModules] : []),
-      ...plugins(hamur, "server", assetUrl),
-      removedAliasPlugin(hamur.options.rootDir),
-    ],
+    plugins,
     external: options.build.external,
   }
   if (adapter.jsx) config.jsx = adapter.jsx
+  return config
+}
 
-  const listed = new Set(config.plugins)
-  const importScan = importScanOf(config.plugins ?? [])
-  await hamur.hooks.callHook("build:server:config", config)
-  // A plugin the hook added is outside the chain; the import scan still reads every file it loads.
-  const checked = (plugin: Bun.BunPlugin) =>
-    listed.has(plugin) || !importScan
-      ? plugin
-      : chainPlugin([importScan], plugin, { target: "server", dev: options.dev, rootDir: options.rootDir })
-  config.plugins = [...(config.plugins ?? []).map(checked), preprocessorGuard(), loaderGuard(hamur), queryGuard(hamur)]
+/** With `edge`, the browser-target bundle of the `function: { runtime: "edge" }` rules of a vercel build: one file, no branches. */
+export async function buildServer(hamur: HamurContext, edge = false, metafile = false): Promise<Bun.BuildOutput> {
+  const { options } = hamur
+  if (!edge) resetIslandOnly(hamur)
+  const target = edge ? "browser" : serverTargetOf(options)
+  const bundles = edge ? undefined : serverBundles(hamur)
+  const branched = bundles?.branches.size ? bundles : undefined
+  if (branched) await writeServerBundleEntries(branched)
+
+  const maps = resolveSourcemap(options)
+  if (edge) warnEdgeSourcemap(hamur)
+  else warnSourcemap(hamur)
+  const assetUrl = buildAssetUrl(hamur)
+  const config = serverConfig(
+    hamur,
+    serverPlugins(hamur, assetUrl, buildAssetPlugin(hamur), [cssModulesPlugin(hamur, "server"), dropCss]),
+    { edge, branched },
+  )
+
+  await completeServerConfig(hamur, config)
   // a preset that prerenders drops the server directory, and `bun-compile` embeds what it bundles
   const trace =
     !edge &&

@@ -200,6 +200,8 @@ export function adapterRoots(hamur: HamurContext, adapter: string): Pick<Adapter
  */
 function scoped(plugin: Bun.BunPlugin, libraries: FileLibraries, adapter: Adapter): Bun.BunPlugin {
   const jsx = adapter.name === libraries.framework ? undefined : adapter.jsx?.importSource
+  // the client module of a page imports the style blocks of every library the page renders
+  const styleIds = `hamur-${adapter.name}-style:`
   return {
     ...plugin,
     setup(build) {
@@ -228,7 +230,9 @@ function scoped(plugin: Bun.BunPlugin, libraries: FileLibraries, adapter: Adapte
           if (key === "onResolve") {
             return (constraints: Bun.PluginConstraints, callback: Bun.OnResolveCallback) =>
               target.onResolve(constraints, (args) =>
-                libraries.sees(adapter.name, args.importer, args.namespace) ? callback(args) : undefined,
+                args.path.startsWith(styleIds) || libraries.sees(adapter.name, args.importer, args.namespace)
+                  ? callback(args)
+                  : undefined,
               )
           }
           const value = Reflect.get(target, key, target)

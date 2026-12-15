@@ -3,21 +3,16 @@ import type { RouteRecord } from "./types.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
 import { parsePattern } from "../router/pattern.ts"
 import { SCRIPT_BLOCK, SCRIPT_FILE, SCRIPT_LOADERS, ScanError } from "./pages.ts"
-import { isMarkdownPage, isMdxPage, markdownMetaSource, mdxMetaSource, mdxStylesheets } from "./markdown-pages.ts"
+import { isMarkdownPage, isMdxPage, markdownMetaSource, mdxMetaSource } from "./markdown-pages.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
 const transpilers = new Map<string, Bun.Transpiler>()
 
-/** The code of a script file, or of each `<script>` block of a `.vue` or `.svelte` file, transpiled; a Markdown page's `meta` export, an MDX page's with the stylesheets it imports; none for another file or one that does not parse (the build reports that). */
+/** The code of a script file, or of each `<script>` block of a `.vue` or `.svelte` file, transpiled; a Markdown or MDX page's `meta` export; none for another file or one that does not parse (the build reports that). */
 export function transpiledScripts(file: string, source: string, shown = file): string[] {
   if (isMarkdownPage(file)) return [markdownMetaSource(source, shown)]
-  if (isMdxPage(file))
-    return [
-      `${mdxStylesheets(source)
-        .map((path) => `import ${JSON.stringify(path)};\n`)
-        .join("")}${mdxMetaSource(source, shown)}`,
-    ]
+  if (isMdxPage(file)) return [mdxMetaSource(source, shown)]
   const ext = SCRIPT_FILE.exec(file)?.[1]
   if (!ext && !/\.(?:vue|svelte)$/.test(file)) return []
   const loader = ext ? SCRIPT_LOADERS[ext]! : "ts"
@@ -389,30 +384,16 @@ export function metaLiteralsOf(file: string, source: string, shown: string): Met
 
 const exportScanner = new Bun.Transpiler({ loader: "js" })
 
-/** The stylesheets a page file imports itself, as written. */
-export function cssImportsOf(file: string, source: string): string[] {
-  return transpiledScripts(file, source).flatMap((code) =>
-    exportScanner.scan(code).imports.flatMap(({ path }) => (/\.css(?:\?.*)?$/.test(path) ? [path] : [])),
-  )
-}
-
 /**
- * What the client build holds of a server-only page: its `meta`, which must be a literal object since the build writes it
- * as read, and the stylesheets the page file imports itself. The page may export only its component and `meta`, and `meta.ssr` or
- * `meta.rules.ssr` may not turn its server render off, so nothing of the page module is needed in the browser.
+ * The `meta` the client build holds of a server-only page, which must be a literal object since the build writes it as read. The
+ * page may export only its component and `meta`, and `meta.ssr` or `meta.rules.ssr` may not turn its server render off, so nothing
+ * of the page module is needed in the browser.
  */
-export function serverPageOf(
-  file: string,
-  source: string,
-  shown: string,
-): { meta: Record<string, unknown>; css: string[] } {
+export function serverPageOf(file: string, source: string, shown: string): Record<string, unknown> {
   let meta: Record<string, unknown> | undefined
-  const css: string[] = []
   for (const code of transpiledScripts(file, source, shown)) {
-    const scanned = exportScanner.scan(code)
-    const extra = scanned.exports.filter((name) => name !== "default" && name !== "meta")
+    const extra = exportScanner.scan(code).exports.filter((name) => name !== "default" && name !== "meta")
     if (extra.length) throw new ScanError("HAMUR_E1063", diagnostic("HAMUR_E1063", { shown, extra: extra.join(", ") }))
-    for (const { path } of scanned.imports) if (/\.css(?:\?.*)?$/.test(path)) css.push(path)
     const start = metaStart(code)
     if (start === undefined) continue
     const found = literalAt(code, start - 1)
@@ -446,7 +427,7 @@ export function serverPageOf(
         diagnostic("HAMUR_E1065", { file: shown, reason: ` and ${key}: ${JSON.stringify(value)}` }),
       )
   }
-  return { meta: meta ?? {}, css }
+  return meta ?? {}
 }
 
 const read = new WeakMap<RouteRecord, MetaLiterals & { parents?: false }>()
