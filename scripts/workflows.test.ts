@@ -298,7 +298,7 @@ describe("the large app", () => {
     expect(runs.join("\n")).toContain("$GITHUB_STEP_SUMMARY")
     const upload = job.steps.find(({ uses }) => uses?.startsWith("actions/upload-artifact@"))!
     expect(upload.if).toBe("always()")
-    expect(upload.with).toMatchObject({ name: "large-app-${{ github.run_id }}", "retention-days": 90 })
+    expect(upload.with).toMatchObject({ name: "large-app-${{ github.run_id }}", "retention-days": 7 })
     expect(String(upload.with!.path)).toContain("bench/README.md")
     expect(String(upload.with!.path)).toContain("bench/.work/large-app/*/kept/")
   })
