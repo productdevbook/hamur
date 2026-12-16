@@ -144,3 +144,27 @@ test("a config made where the plugin loads config files and recorded nowhere has
   expect(moduleFile(config)).toBeUndefined()
   expect(sourceFiles(config)).toEqual([])
 })
+
+test("the plugin loads a config file synchronously, as its text with the record after its last line", async () => {
+  const dir = await files({ "hamur.config.ts": "export default 1\n" })
+  const path = join(dir, "hamur.config.ts")
+  let load: Bun.OnLoadCallback | undefined
+  const plugin = spyOn(Bun, "plugin").mockImplementation(
+    ((options: Bun.BunPlugin) =>
+      void options.setup({
+        onLoad: (_constraints: Bun.PluginConstraints, callback: Bun.OnLoadCallback) => void (load = callback),
+      } as unknown as Bun.PluginBuilder)) as never,
+  )
+  try {
+    withoutPlugin(() => registerConfigFiles())
+  } finally {
+    plugin.mockRestore()
+  }
+  const result = load!({ path } as Bun.OnLoadArgs) as { contents: string; loader: string; then?: unknown }
+  expect(result.then).toBeUndefined()
+  expect(result.loader).toBe("ts")
+  expect(
+    result.contents.startsWith(`export default 1\n\nimport * as __hamurConfigFile from ${JSON.stringify(path)}\n`),
+  ).toBe(true)
+  expect(result.contents).toContain(`})(__hamurConfigFile.default, ${JSON.stringify(path)})`)
+})
