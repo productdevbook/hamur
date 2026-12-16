@@ -37,6 +37,14 @@ The options `setup` receives are every call of the module in the tree, merged wi
 
 A module that needs another lists it in its own `use`, called with the options it wants, as an app does. The dependency installs before the module, once, even when the app also lists it. The options of every call are merged, the app's first, so the options a module gives its dependency are defaults the app may change. A module cannot force an option on a dependency: one that needs a value reads it in `setup` and fails, naming it. A dependency that is optional is a `hasModule(name)` check in `setup`, and the user's list order is its order. To install a module only when an option asks for it, call `installModule(use)` in `setup` with the call of the module, `installModule(seo({ … }))`; a module that is already in the tree is left as it is, and the log says so at `debug`. `hasModule(name)` and `getModuleVersion(name)` take a `meta.name` or a package name, and see every module of the tree before any `setup` runs. A version range is the `peerDependencies` of your package, which the package manager checks.
 
+| Module A ...                         | Write                                              |
+| ------------------------------------ | -------------------------------------------------- |
+| needs B to work                      | list `b()` in the `use` of A                       |
+| adds to what B adds, when B is there | a `modules:done` hook that checks `hasModule("b")` |
+| only checks whether B is there       | `hasModule("b")` in `setup`                        |
+
+Two modules that need each other are a cycle; move what both need into a third module both use.
+
 @include samples/api/kit-module-dependencies.ts
 
 Modules and layers that use each other fail with `Uses form a cycle: a → b → a`. A module given to `installModule` without its call fails with `installModule(sitemap): sitemap is a module, not a use of one; call it: installModule(sitemap())`.

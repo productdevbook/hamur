@@ -206,7 +206,10 @@ a.use = [b()];
     "hamur.config.ts": `import { a } from "./modules/pair.ts";\nimport { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [a()] }));`,
   })
   await expect(loadConfig({ rootDir: modules })).rejects.toThrow(
-    diagnostic("HAMUR_E1293", "Uses form a cycle: a → b → a"),
+    diagnostic(
+      "HAMUR_E1293",
+      "Uses form a cycle: a → b → a; move what both need into a module both use, or have one read the other in a modules:done hook instead of listing it in use",
+    ),
   )
   const layers = await files({
     "a/hamur.config.ts": layer("{ use: [b()] }", 'import b from "../b/hamur.config.ts";\n'),
@@ -214,7 +217,10 @@ a.use = [b()];
     "app/hamur.config.ts": `import a from "../a/hamur.config.ts";\nimport { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [a()] }));`,
   })
   await expect(loadConfig({ rootDir: join(layers, "app") })).rejects.toThrow(
-    diagnostic("HAMUR_E1293", "Uses form a cycle: a → b → a"),
+    diagnostic(
+      "HAMUR_E1293",
+      "Uses form a cycle: a → b → a; move what both need into a module both use, or have one read the other in a modules:done hook instead of listing it in use",
+    ),
   )
 })
 
