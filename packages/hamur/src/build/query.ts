@@ -1,5 +1,4 @@
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
-import { rename } from "node:fs/promises"
 import { basename, dirname, extname, join } from "node:path"
 import { shownPath } from "../config/errors.ts"
 import { contentType } from "../shared/static.ts"
@@ -22,6 +21,7 @@ import type { BuildTarget } from "./vfs.ts"
 import { WASM_NAMESPACE } from "./wasm.ts"
 import { workerUrl } from "./workers.ts"
 import { adapterLabelOf } from "../kit/context.ts"
+import { replaceFile } from "../server/storage/replace-file.ts"
 
 export const QUERY_NAMESPACE = "hamur-query"
 const NAMESPACE = QUERY_NAMESPACE
@@ -300,7 +300,7 @@ export function queryPlugin(
           // The client and server builds write the same file at once; a rename never shows the other a partial one.
           const temporary = `${target}.${process.pid}-${Math.random().toString(36).slice(2)}.tmp`
           await Bun.write(temporary, text)
-          await rename(temporary, target)
+          await replaceFile(temporary, target, text)
         }
         return target
       }
