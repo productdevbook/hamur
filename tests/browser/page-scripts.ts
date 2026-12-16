@@ -1,4 +1,5 @@
-import { editFile } from "./runner.ts"
+import { expect } from "bun:test"
+import { editFile, type Page } from "./runner.ts"
 
 /** Notes each start with its page and each cleanup, changes an attribute of `<html>`, and marks the button that was clicked. */
 const COPY = `const log = ((window as unknown as { pageScripts?: string[] }).pageScripts ??= []);
@@ -192,3 +193,29 @@ export default function CopyButton() {
 export const READ_LOG = "window.pageScripts ?? []"
 /** Whether a click on the first button reached the page script. */
 export const COPIED = `document.querySelector("button[data-copy]")?.dataset.copied ?? null`
+
+const waitForLog = (page: Page, log: string[]) =>
+  page.waitFor(
+    () => page.evaluate<string[]>(READ_LOG),
+    (found) => found.length >= log.length,
+    `the page script's log ${JSON.stringify(log)}`,
+  )
+
+/** Waits for `log`, then long enough for a start or a cleanup too many to show. */
+export async function expectLog(page: Page, log: string[]): Promise<void> {
+  await waitForLog(page, log)
+  await Bun.sleep(150)
+  expect(await page.evaluate<string[]>(READ_LOG)).toEqual(log)
+}
+
+export async function expectCopyWorks(page: Page): Promise<void> {
+  await page.evaluate(
+    `void document.querySelectorAll("button[data-copy]").forEach((button) => { delete button.dataset.copied })`,
+  )
+  await page.click("Copy")
+  await page.waitFor(
+    () => page.evaluate<string | null>(COPIED),
+    (value) => value === "yes",
+    "the page script to take the click",
+  )
+}

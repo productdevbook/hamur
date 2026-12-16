@@ -1,35 +1,9 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
-import { addPageScripts, COPIED, READ_LOG, type PageScriptLibrary } from "./page-scripts.ts"
+import { addPageScripts, expectCopyWorks, expectLog, READ_LOG, type PageScriptLibrary } from "./page-scripts.ts"
 import { browserDescribe, browserTest, devFixture, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 const LIBRARIES: PageScriptLibrary[] = ["html", "react"]
 const TAG = /<script\b[^>]*\bdata-hamur-script\b[^>]*>/g
-
-const waitForLog = (page: Page, log: string[]) =>
-  page.waitFor(
-    () => page.evaluate<string[]>(READ_LOG),
-    (found) => found.length >= log.length,
-    `the page script's log ${JSON.stringify(log)}`,
-  )
-
-/** Waits for `log`, then long enough for a start or a cleanup too many to show. */
-async function expectLog(page: Page, log: string[]): Promise<void> {
-  await waitForLog(page, log)
-  await Bun.sleep(150)
-  expect(await page.evaluate<string[]>(READ_LOG)).toEqual(log)
-}
-
-async function expectCopyWorks(page: Page): Promise<void> {
-  await page.evaluate(
-    `void document.querySelectorAll("button[data-copy]").forEach((button) => { delete button.dataset.copied })`,
-  )
-  await page.click("Copy")
-  await page.waitFor(
-    () => page.evaluate<string | null>(COPIED),
-    (value) => value === "yes",
-    "the page script to take the click",
-  )
-}
 
 /** Clicks the island until it counts, which is when its runtime, and the swap's with it, is on the page. */
 const hydratedIsland = (page: Page) =>
