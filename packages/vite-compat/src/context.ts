@@ -6,6 +6,7 @@ import {
   addWatchFile,
   emitFile,
   emitPublicAsset,
+  slashPath,
   useHamur,
   useLogger,
   type HamurContext,
@@ -163,7 +164,7 @@ export class Runtime {
   resolve(source: string, importer: string | undefined): { id: string; external: false } | null {
     const from = importer && isAbsolute(importer) ? dirname(importer) : this.hamur.options.rootDir
     try {
-      return { id: Bun.resolveSync(source, from), external: false }
+      return { id: slashPath(Bun.resolveSync(source, from)), external: false }
     } catch {
       return null
     }

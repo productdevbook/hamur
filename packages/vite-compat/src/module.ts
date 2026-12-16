@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { dirname, extname, isAbsolute, resolve } from "node:path"
+import { dirname, extname, isAbsolute, resolve, sep, win32 } from "node:path"
 import type { BunPlugin, Loader, OnResolveArgs, OnResolveResult } from "bun"
 import {
   addBunPlugin,
@@ -7,6 +7,7 @@ import {
   addTransform,
   defineModule,
   diagnostic,
+  slashPath,
   useLogger,
   type HamurContext,
   type HamurModule,
@@ -70,6 +71,9 @@ const SCRIPT_IMPORTS = new Set(["import-statement", "dynamic-import", "require-c
 /** Hamur's loader and query guards never refuse these without a query, so no plugin has to claim them. */
 const SCRIPT_OR_DATA = [".js", ".cjs", ".mjs", ".mts", ".cts", ".ts", ".tsx", ".jsx", ".css", ".json"]
 const TRANSFORM_NAME = /[^a-z0-9@/:._-]+/g
+
+/** A path of this platform or a Windows drive path, whichever platform reads it. */
+const isFilePath = (id: string) => isAbsolute(id) || win32.isAbsolute(id)
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
   return value !== null && typeof value === "object" && typeof (value as { then?: unknown }).then === "function"
@@ -224,12 +228,13 @@ function withMap(source: string, map: unknown, loader: Loader): string {
   return `${source}\n${MAP_COMMENT}${Buffer.from(json).toString("base64")}`
 }
 
-/** The Rollup ids of the modules this `fromVite` module put in namespace `vite`, by their Bun path. */
+/** The Rollup ids of the modules this `fromVite` module put in namespace `vite`, by their Bun path; both are written with `/`, as Vite's `normalizePath` does. */
 class Ids {
   private readonly ids = new Map<string, string>()
-  readonly importers = new Map<string, Set<string>>()
+  private readonly importers = new Map<string, Set<string>>()
 
-  add(id: string, importer: string | undefined): string {
+  add(given: string, importer: string | undefined): string {
+    const id = slashPath(given)
     const path = id.startsWith("\0") ? id.slice(1) : id
     this.ids.set(path, id)
     if (importer && isAbsolute(importer)) {
@@ -245,18 +250,23 @@ class Ids {
   }
 
   of(path: string): string {
-    return this.ids.get(path) ?? `\0${path}`
+    return this.ids.get(path) ?? `\0${slashPath(path)}`
+  }
+
+  /** The files that import the module at `path`, as the paths Bun gave. */
+  importersOf(path: string): Set<string> {
+    return this.importers.get(path) ?? new Set()
   }
 }
 
 function importerOf(args: OnResolveArgs, ids: Ids): string | undefined {
   if (!args.importer) return undefined
   if (args.namespace === NAMESPACE) return ids.of(args.importer)
-  if (!args.namespace || args.namespace === "file") return args.importer
-  return `\0${args.namespace}:${args.importer}`
+  if (!args.namespace || args.namespace === "file") return slashPath(args.importer)
+  return `\0${args.namespace}:${slashPath(args.importer)}`
 }
 
-/** A `resolveId` result as Bun's: an absolute path is a `file` module, any other id one of namespace `vite`. */
+/** A `resolveId` result as Bun's: an absolute path, written with either separator, is a `file` module, any other id one of namespace `vite`; `importer` is the importing file's own path. */
 function resolved(
   result: ResolveIdResult,
   source: string,
@@ -268,7 +278,7 @@ function resolved(
   const { id, external } = typeof result === "string" ? { id: result, external: false } : result
   if (typeof id !== "string") return undefined
   if (external) return { path: id, external: true }
-  if (isAbsolute(id) && !/[?#]/.test(id)) return { path: id, namespace: "file" }
+  if (isFilePath(id) && !/[?#]/.test(id)) return { path: id, namespace: "file" }
   return { path: ids.add(id, importer), namespace: NAMESPACE }
 }
 
@@ -304,11 +314,11 @@ function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, id
           if (matches && !matches(args.path)) return undefined
           const importer = importerOf(args, ids)
           const key = args.namespace && args.namespace !== "file" ? `${args.namespace}:${args.importer}` : args.importer
-          const module: ModuleRef = {
-            id: importer ?? "",
-            key,
-            ...(importer && isAbsolute(importer) ? { file: importer } : {}),
-          }
+          const file =
+            args.importer && (!args.namespace || args.namespace === "file") && isAbsolute(args.importer)
+              ? args.importer
+              : undefined
+          const module: ModuleRef = { id: importer ?? "", key, ...(file ? { file } : {}) }
           const result = await guarded(plugin.name, args.path, () =>
             hook.handler.call(pluginContext(plugin.name, runtime, module), args.path, importer, {
               ssr,
@@ -316,7 +326,7 @@ function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, id
               attributes: {},
             }),
           )
-          return resolved(result, args.path, importer, ids)
+          return resolved(result, args.path, file, ids)
         })
       }
       for (const { plugin, hook } of loaders) {
@@ -337,12 +347,12 @@ function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, id
           return load(id, {
             id,
             key: `${NAMESPACE}:${args.path}`,
-            importers: ids.importers.get(args.path) ?? new Set(),
+            importers: ids.importersOf(args.path),
           })
         })
         if (hook.filter?.id !== undefined)
-          build.onLoad({ filter: narrowest(hook.filter.id), namespace: "file" }, (args) =>
-            load(args.path, { id: args.path, key: args.path, file: args.path }),
+          build.onLoad({ filter: narrowest(hook.filter.id, sep), namespace: "file" }, (args) =>
+            load(slashPath(args.path), { id: slashPath(args.path), key: args.path, file: args.path }),
           )
       }
       if (loaders.length || transforms.length) {
@@ -352,8 +362,8 @@ function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, id
           const file = resolve(args.resolveDir, at === -1 ? args.path : args.path.slice(0, at))
           const query = at === -1 ? "" : args.path.slice(at)
           if (!existsSync(file)) return undefined
-          const id = file + query
-          const module: ModuleRef = { id, key: id, file }
+          const id = slashPath(file + query)
+          const module: ModuleRef = { id, key: file + query, file }
           for (const { plugin, hook } of loaders) {
             if (hook.filter?.id !== undefined && !compileFilter(hook.filter.id, "id", root)!(id)) continue
             if (
@@ -385,7 +395,7 @@ function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, id
       if (resolvers.length && loaders.length && (ssr || !runtime.hamur.options.dev)) {
         build.onResolve({ filter: resolveFilter(/.*/) }, (args) => {
           if (!ids.has(args.importer)) return undefined
-          const first = [...(ids.importers.get(args.importer) ?? [])][0]
+          const first = [...ids.importersOf(args.importer)][0]
           const from = [args.path.startsWith(".") && first ? dirname(first) : root]
           const adapter = runtime.hamur.adapter?.serverEntry
           if (adapter && !args.path.startsWith(".")) {
@@ -408,14 +418,18 @@ function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, id
 /** The id a Vite plugin knows a module by: the path, `\0<path>` for namespace `vite`, `\0<namespace>:<path>` for Hamur's own. */
 function viteId(ctx: TransformContext, ids: Ids): { id: string; module: ModuleRef } {
   const colon = ctx.id.indexOf(":")
-  if (isAbsolute(ctx.id) || colon === -1) return { id: ctx.id, module: { id: ctx.id, key: ctx.id, file: ctx.id } }
+  if (isFilePath(ctx.id) || colon === -1) {
+    const id = slashPath(ctx.id)
+    return { id, module: { id, key: ctx.id, file: ctx.id } }
+  }
   const namespace = ctx.id.slice(0, colon)
   const path = ctx.id.slice(colon + 1)
   if (namespace === NAMESPACE) {
     const id = ids.of(path)
-    return { id, module: { id, key: ctx.id, importers: ids.importers.get(path) ?? new Set() } }
+    return { id, module: { id, key: ctx.id, importers: ids.importersOf(path) } }
   }
-  return { id: `\0${ctx.id}`, module: { id: `\0${ctx.id}`, key: ctx.id } }
+  const id = `\0${slashPath(ctx.id)}`
+  return { id, module: { id, key: ctx.id } }
 }
 
 /** Two plugins, or two `fromVite` modules, may share a plugin name; `addTransform` takes each name once. */
@@ -457,7 +471,7 @@ function addViteTransforms(plugins: VitePluginLike[], runtime: Runtime, ids: Ids
   for (const { plugin, hook, order } of withHook<TransformHook>(plugins, "transform")) {
     const idMatches = compileFilter(hook.filter?.id, "id", root)
     const codes = compileFilter(hook.filter?.code, "code", root)
-    const narrow = narrowest(hook.filter?.id)
+    const narrow = narrowest(hook.filter?.id, sep)
     addTransform({
       name: transformName(plugin.name, taken),
       filter: { id: narrow.source === ".*" ? narrow : new RegExp(`^${NAMESPACE}:|${narrow.source}`) },

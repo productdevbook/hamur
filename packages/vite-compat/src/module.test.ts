@@ -289,6 +289,56 @@ test("a transform filter is tested on the Vite id, \\0 for namespace vite, and a
   expect(ids).toEqual(["/app/notes.md true"])
 })
 
+test("a Windows path reaches transform, load and resolveId written with /, \\0 ids included, and a path they return with \\ is a file", async () => {
+  const seen: string[] = []
+  const { hamur } = await context({
+    name: "win",
+    resolveId: {
+      filter: { id: /^virtual:/ },
+      handler(source: string, importer: string | undefined) {
+        seen.push(`resolve ${importer}`)
+        return source === "virtual:disk" ? "C:\\app\\pages\\disk.md" : "\0C:\\app\\virtual\\a.md"
+      },
+    },
+    load: {
+      filter: { id: /\/(?:pages|virtual)\/[^/]+\.md$/ },
+      handler(id: string) {
+        seen.push(`load ${id}`)
+        return "export default 1"
+      },
+    },
+    transform: {
+      filter: { id: /\/(?:pages|virtual)\/[^/]+\.md$/ },
+      handler(_code: string, id: string) {
+        seen.push(`transform ${id}`)
+        return null
+      },
+    },
+  })
+  const client = capture(bunPlugin(hamur, "win"))
+  expect(await resolveWith(client, "virtual:disk", "C:\\app\\pages\\index.ts")).toEqual({
+    path: "C:\\app\\pages\\disk.md",
+    namespace: "file",
+  })
+  expect(await resolveWith(client, "virtual:a")).toEqual({ path: "C:/app/virtual/a.md", namespace: "vite" })
+  const onFile = client.loads.find(({ constraints }) => constraints.namespace === "file")!
+  await onFile.callback({ path: "C:\\app\\pages\\x.md", namespace: "file", loader: "js" } as OnLoadArgs)
+  await loadWith(client, "C:/app/virtual/a.md", "vite")
+  const [md] = transforms(hamur)
+  await md!.transform("x", ctx("C:\\app\\pages\\x.md", "file"))
+  await md!.transform("x", ctx("vite:C:/app/virtual/a.md", "file"))
+  await md!.transform("x", ctx("hamur:C:\\app\\pages\\y.md", "file"))
+  expect(seen).toEqual([
+    "resolve C:/app/pages/index.ts",
+    "resolve /app/app/pages/index.ts",
+    "load C:/app/pages/x.md",
+    "load \0C:/app/virtual/a.md",
+    "transform C:/app/pages/x.md",
+    "transform \0C:/app/virtual/a.md",
+    "transform \0hamur:C:/app/pages/y.md",
+  ])
+})
+
 test("apply keeps a plugin to serve or build, and a function gets the read-only view and { command, mode }", async () => {
   const env: unknown[] = []
   const { hamur } = await context([

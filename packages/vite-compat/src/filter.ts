@@ -31,8 +31,8 @@ function test(pattern: RegExp, text: string): boolean {
 }
 
 /**
- * A Vite 6.3 hook filter as a predicate. A string is a `Bun.Glob` for an id (a relative one from `root`) and a substring
- * for code; `exclude` wins, and an empty `include` lets everything else through.
+ * A Vite 6.3 hook filter as a predicate. An id is matched written with `/`, as Vite writes it. A string is a `Bun.Glob` for an
+ * id (a relative one from `root`) and a substring for code; `exclude` wins, and an empty `include` lets everything else through.
  */
 export function compileFilter(
   filter: StringFilter | undefined,
@@ -42,7 +42,8 @@ export function compileFilter(
   if (filter === undefined) return undefined
   const { include, exclude } = parts(filter)
   const one = (pattern: string | RegExp): ((text: string) => boolean) => {
-    if (pattern instanceof RegExp) return (text) => test(pattern, text)
+    if (pattern instanceof RegExp)
+      return kind === "id" ? (text) => test(pattern, slashPath(text)) : (text) => test(pattern, text)
     if (kind === "code") return (text) => text.includes(pattern)
     const glob = new Bun.Glob(
       isAbsolute(pattern) || pattern.startsWith("*") ? pattern : posix.join(slashPath(root), pattern),
@@ -54,9 +55,12 @@ export function compileFilter(
   return (text) => !excluded.some((match) => match(text)) && (!included.length || included.some((match) => match(text)))
 }
 
-/** The `RegExp` a Bun `onResolve`/`onLoad` or `addTransform` filter can take for `filter`: its include patterns when all are `RegExp`s without flags, else `/.*\/`. */
-export function narrowest(filter: StringFilter | undefined): RegExp {
-  if (filter === undefined) return /.*/
+/**
+ * The `RegExp` a Bun `onResolve`/`onLoad` or `addTransform` filter can take for `filter`: its include patterns when all are `RegExp`s without flags, else `/.*\/`.
+ * `separator` is the one of the paths Bun matches it against: a `RegExp` written for ids with `/` cannot match a path with `\`, so the handler's own test narrows it.
+ */
+export function narrowest(filter: StringFilter | undefined, separator = "/"): RegExp {
+  if (filter === undefined || separator === "\\") return /.*/
   const { include } = parts(filter)
   if (
     !include.length ||
