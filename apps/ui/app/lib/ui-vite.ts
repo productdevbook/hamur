@@ -7,7 +7,7 @@
  *   (`virtual:ui/…`), computed here from `packages/ui` because a page's `load` runs in the browser
  *   too and the deployed worker has no file system.
  * - `uiPostcss()`: Tailwind CSS and the fitting of its output into the site, for
- *   `cssCompilers.postcss.plugins`.
+ *   `css({ postcss: { plugins } })`.
  *
  * The previews' CSS (`app/lib/ui-tailwind.css`) is compiled by Tailwind CSS (the root's
  * `@tailwindcss/postcss`) and then fitted into the site: the theme's tokens are renamed `--ui-*`
@@ -184,7 +184,7 @@ const fitToSite: PostcssPlugin = {
   },
 }
 
-/** The plugins of `cssCompilers.postcss`: Tailwind CSS and the fitting, on the previews' stylesheet only. */
+/** The plugins of `css({ postcss })`: Tailwind CSS and the fitting, on the previews' stylesheet only. */
 export function uiPostcss(): unknown[] {
   const pack = tailwind() as unknown as { plugins: PostcssPlugin[] }
   return [...pack.plugins.map(onEntry), onEntry(fitToSite)]
