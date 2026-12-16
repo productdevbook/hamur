@@ -27,10 +27,12 @@ test("app/app.config.ts fails the scan, naming the file", async () => {
 test("a layer's app/app.config.js fails the scan with the layer's path", async () => {
   const made = await app(
     {
-      "layers/base/hamur.config.ts": "export default { runtimeConfig: { public: { theme: 'layer' } } };",
+      "layers/base/hamur.config.ts":
+        "import { defineConfig } from 'hamur';\nexport default defineConfig({ runtimeConfig: { public: { theme: 'layer' } } });",
       "layers/base/app/app.config.js": "export default { theme: 'dark' };",
     },
-    `export default { framework: "fake", extends: ["./layers/base"] };`,
+    `import base from "./layers/base/hamur.config.ts";
+export default { framework: "fake", use: [base()] };`,
   )
   await expect(createContext({ rootDir: made.root })).rejects.toThrow(
     `layers/base/app/app.config.js: ${diagnostic("HAMUR_E1245", REMOVED)}`,
@@ -66,8 +68,12 @@ test("a middleware file name that says global, a side or an order fails the scan
     await expect(createContext({ rootDir: made.root })).rejects.toThrow(`${file}: ${diagnostic("HAMUR_E1246", text)}`)
   }
   const layered = await app(
-    { "layers/base/hamur.config.ts": "export default {};", "layers/base/app/middleware/auth.global.ts": MIDDLEWARE },
-    `export default { framework: "fake", extends: ["./layers/base"] };`,
+    {
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});",
+      "layers/base/app/middleware/auth.global.ts": MIDDLEWARE,
+    },
+    `import base from "./layers/base/hamur.config.ts";
+export default { framework: "fake", use: [base()] };`,
   )
   const layerText =
     "a file name no longer makes a route middleware global; import it in layers/base/app/pages/_meta.ts, whose middleware runs on every route"
@@ -85,9 +91,10 @@ test("without the file the app loads, and a layer's runtimeConfig.public merges 
   const made = await app(
     {
       "layers/base/hamur.config.ts":
-        "export default { runtimeConfig: { public: { theme: { primary: 'layer', dark: true }, brand: 'layer' } } };",
+        "import { defineConfig } from 'hamur';\nexport default defineConfig({ runtimeConfig: { public: { theme: { primary: 'layer', dark: true }, brand: 'layer' } } });",
     },
-    `export default { framework: "fake", extends: ["./layers/base"], runtimeConfig: { public: { theme: { primary: "teal" } } } };`,
+    `import base from "./layers/base/hamur.config.ts";
+export default { framework: "fake", use: [base()], runtimeConfig: { public: { theme: { primary: "teal" } } } };`,
   )
   const hamur = await createContext({ rootDir: made.root })
   expect(hamur.options.runtimeConfig.public).toEqual({ theme: { primary: "teal", dark: true }, brand: "layer" })
@@ -102,8 +109,12 @@ test("a number prefix in app/plugins fails the scan of the app and of a layer, n
     `app/plugins/01.auth.ts: ${diagnostic("HAMUR_E1247", text("auth.ts"))}`,
   )
   const layered = await app(
-    { "layers/base/hamur.config.ts": "export default {};", "layers/base/app/plugins/2.track.client.js": PLUGIN },
-    `export default { framework: "fake", extends: ["./layers/base"] };`,
+    {
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});",
+      "layers/base/app/plugins/2.track.client.js": PLUGIN,
+    },
+    `import base from "./layers/base/hamur.config.ts";
+export default { framework: "fake", use: [base()] };`,
   )
   await expect(createContext({ rootDir: layered.root })).rejects.toThrow(
     `layers/base/app/plugins/2.track.client.js: ${diagnostic("HAMUR_E1247", text("track.client.js"))}`,

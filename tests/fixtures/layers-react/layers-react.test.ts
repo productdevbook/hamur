@@ -233,7 +233,10 @@ test("a layer installed from git as a dependency loads its pages, door and confi
       const page = join(root, "app/pages/imports.tsx")
       await writeFile(page, (await Bun.file(page).text()).replace('"#base/utils/x.ts"', '"@acme/base/app/utils/x.ts"'))
       const config = join(root, "hamur.config.ts")
-      await writeFile(config, (await Bun.file(config).text()).replace('"./layers/base"', '"@acme/base"'))
+      await writeFile(
+        config,
+        (await Bun.file(config).text()).replace('"./layers/base/hamur.config.ts"', '"@acme/base/hamur.config.ts"'),
+      )
     },
   })
   try {

@@ -19,7 +19,8 @@ afterEach(async () => {
 const PAGE = `export default () => "page";`
 /** The error classes of the parser, the validator and the evaluator: each sets its name as a string, which survives minification. */
 const ENGINE_MARKER = /Cedar[A-Za-z]*Error/
-const LAYERED = `export default { framework: "fake", extends: ["./layers/base"] };`
+const LAYERED = `import base from "./layers/base/hamur.config.ts";
+export default { framework: "fake", use: [base()] };`
 
 const SCHEMA = `entity Role;
 entity User in [Role] { name: String, email: String };
@@ -81,7 +82,7 @@ const failure = (run: Promise<unknown>) =>
   )
 
 const LAYER = {
-  "layers/base/hamur.config.ts": "export default {};",
+  "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});",
   "layers/base/server/policies/docs.cedar": `@id("layer-docs")\npermit (principal, action, resource);\n`,
   "layers/base/server/policies/folders.cedar": `permit (principal is User, action == Action::"list", resource is Folder)\nwhen { resource.owner == principal };\n`,
   "layers/base/server/policies/lists.cedarschema": `action list appliesTo { principal: [User], resource: [Folder] };\n`,
@@ -426,7 +427,7 @@ test("the errors of one stage are reported together, a layer's file by its path 
     {
       "server/policies/schema.cedarschema": SCHEMA,
       "server/policies/a.cedar": "permit (principal action, resource);",
-      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});",
       "layers/base/server/policies/b.cedar": "forbid (principal, action resource);",
     },
     LAYERED,

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { defineConfig, type HeadInput } from "hamur"
+import { defineConfig, type HamurConfig, type HeadInput } from "hamur"
+import { configSource } from "./use.ts"
 import type { HeadInput as AppHeadInput } from "hamur/app"
 
 test("hamur and hamur/app share one HeadInput, and app.head takes its keys and a string titleTemplate", () => {
@@ -13,5 +14,5 @@ test("hamur and hamur/app share one HeadInput, and app.head takes its keys and a
   // @ts-expect-error a meta tag's attributes are strings
   defineConfig({ app: { head: { meta: [{ name: 1 }] } } })
   expect(back).toBe(same)
-  expect(config.app?.head?.meta?.[0]?.key).toBe("a")
+  expect((configSource(config) as HamurConfig).app?.head?.meta?.[0]?.key).toBe("a")
 })

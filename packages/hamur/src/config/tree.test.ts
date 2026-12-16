@@ -117,7 +117,7 @@ test("a layer's root is its config's folder, a package's root under node_modules
     "node_modules/acme-layer/config/hamur.config.ts": layer('{ name: "acme" }'),
     "node_modules/acme-built/package.json": `{ "name": "acme-built", "type": "module", "exports": "./dist/hamur.config.js" }`,
     "node_modules/acme-built/dist/hamur.config.js": layer("{}"),
-    "layers/helper/make.ts": `import { defineConfig } from ${USE};\nexport const make = (config) => defineConfig(config);\n`,
+    "layers/helper/make.ts": `import { defineConfig } from ${USE};\nexport const make = (config) => {\n  const made = defineConfig(config);\n  return made;\n};\n`,
     "layers/made/hamur.config.ts": `import { make } from "../helper/make.ts";\nexport default make({});\n`,
     "hamur.config.ts": `import local from "./layers/local/hamur.config.ts";
 import acme from "acme-layer/layer";

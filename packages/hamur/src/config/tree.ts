@@ -222,7 +222,7 @@ async function visitLayer(walk: Walk, layer: unknown, list: List): Promise<void>
   walk.problems.push(...removedKeyProblems(value, prefix))
   const config = withDriverPaths(value, dirname(file))
   walk.layers.push({ config, root, shown })
-  walk.stack.push({ key: real, label: config.name ?? basename(root) })
+  walk.stack.push({ key: real, label: typeof config.name === "string" ? config.name : basename(root) })
   await visit(walk, [{ uses: config.use, at: "use", from: shown, prefix, file }])
   walk.stack.pop()
 }

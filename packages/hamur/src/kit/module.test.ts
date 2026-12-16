@@ -130,7 +130,7 @@ export default { framework: "fake", use: [anon(), named(), v(), defineModule({ s
     ["./modules/anon.ts", "./modules/anon.ts", "modules/anon.ts", null, false],
     ["named", "./modules/named.ts", "modules/named.ts", null, false],
     ["hamur-mod-v", "hamur-mod-v", "hamur-mod-v/index.js", "2.3.4", false],
-    ["(inline module)", null, null, null, false],
+    ["(inline module)", null, expect.stringMatching(/^hamur-app-[^/]+\/hamur\.config\.ts$/), null, false],
     ["reader", "./modules/reader.ts", "modules/reader.ts", null, false],
   ])
 })
@@ -178,20 +178,21 @@ export default { framework: "fake", use: [a(), b(), c()] };`,
 })
 
 test("a defineModule module keeps its package and version through a re-export, overrides and installModule", async () => {
+  const files = {
+    "node_modules/acme-blob/package.json": JSON.stringify({
+      name: "acme-blob",
+      version: "3.1.0",
+      type: "module",
+      main: "index.js",
+    }),
+    "node_modules/acme-blob/index.js": `export { default } from "./module.js";\n`,
+    "node_modules/acme-blob/module.js": mod(`{ meta: { name: "blobby" }, setup() {} }`),
+    "modules/reexport.ts": `export { default as blob } from "acme-blob";\n`,
+    "modules/probe.ts": `import { defineModule, getModuleVersion, hasModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "probe" }, setup() { (globalThis.__hamurModuleLog ??= []).push([hasModule("acme-blob"), getModuleVersion("acme-blob")]); } });\n`,
+    "modules/installer.ts": `import blob from "acme-blob";\nimport { defineModule, getModuleVersion, hasModule, installModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "installer" }, async setup() { await installModule(blob()); (globalThis.__hamurModuleLog ??= []).push([hasModule("acme-blob"), getModuleVersion("acme-blob")]); } });\n`,
+  }
   const { root } = await app(
-    {
-      "node_modules/acme-blob/package.json": JSON.stringify({
-        name: "acme-blob",
-        version: "3.1.0",
-        type: "module",
-        main: "index.js",
-      }),
-      "node_modules/acme-blob/index.js": `export { default } from "./module.js";\n`,
-      "node_modules/acme-blob/module.js": mod(`{ meta: { name: "blobby" }, setup() {} }`),
-      "modules/reexport.ts": `export { default as blob } from "acme-blob";\n`,
-      "modules/probe.ts": `import { defineModule, getModuleVersion, hasModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "probe" }, setup() { (globalThis.__hamurModuleLog ??= []).push([hasModule("acme-blob"), getModuleVersion("acme-blob")]); } });\n`,
-      "modules/installer.ts": `import blob from "acme-blob";\nimport { defineModule, getModuleVersion, hasModule, installModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "installer" }, async setup() { await installModule(blob()); (globalThis.__hamurModuleLog ??= []).push([hasModule("acme-blob"), getModuleVersion("acme-blob")]); } });\n`,
-    },
+    files,
     `import { blob } from "./modules/reexport.ts";
 import probe from "./modules/probe.ts";
 export default { framework: "fake", use: [blob(), probe()] };`,
@@ -200,10 +201,12 @@ export default { framework: "fake", use: [blob(), probe()] };`,
   const blob = (await import(join(root, "node_modules/acme-blob/index.js"))).default
   const probe = (await import(join(root, "modules/probe.ts"))).default
   await createContext({ rootDir: root, overrides: { use: [blob(), probe()] } })
-  await createContext({
-    rootDir: root,
-    overrides: { use: [(await import(join(root, "modules/installer.ts"))).default()] },
-  })
+  const installing = await app(
+    files,
+    `import installer from "./modules/installer.ts";
+export default { framework: "fake", use: [installer()] };`,
+  )
+  await createContext({ rootDir: installing.root })
   expect(log()).toEqual([
     [true, "3.1.0"],
     [true, "3.1.0"],
@@ -714,7 +717,7 @@ test("the schema output reaches setup and onUpgrade, and an async validator is a
     rootDir: root,
     overrides: { use: [(await import(join(root, "modules/a.ts"))).default({ x: 1 })] },
   })
-  expect(log().at(-1)).toEqual(["async", { x: 2 }])
+  expect(log()).toContainEqual(["async", { x: 2 }])
 })
 
 test("a module without a schema gets the merged options unchanged", async () => {

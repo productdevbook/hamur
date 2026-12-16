@@ -1276,9 +1276,10 @@ test("prerender:page hooks see the body earlier hooks assigned, and a Uint8Array
       ...hookPages,
       "/pixel.bin": `export default (event) => { event.response.headers.set("content-type", "application/octet-stream"); return new Uint8Array([1, 2, 3]); };`,
     },
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/about", "/pixel.bin"], crawl: false }, hooks: {
+    `import { defineModule } from "hamur/kit";
+export default { framework: "fake", preset: "bun", prerender: { routes: ["/about", "/pixel.bin"], crawl: false }, hooks: {
       "prerender:page": (page) => { if (typeof page.body === "string") page.body += "<!-A->"; },
-    }, modules: [{ meta: { name: "second" }, setup(_options, hamur) { hamur.hooks.hook("prerender:page", (page) => { globalThis.__hookKinds = { ...globalThis.__hookKinds, [page.path]: typeof page.body === "string" ? page.body.slice(-6) : [...page.body] }; }); } }] };`,
+    }, use: [defineModule({ meta: { name: "second" }, setup(_options, hamur) { hamur.hooks.hook("prerender:page", (page) => { globalThis.__hookKinds = { ...globalThis.__hookKinds, [page.path]: typeof page.body === "string" ? page.body.slice(-6) : [...page.body] }; }); } })()] };`,
   )
   await quietBuild(root)
   expect((globalThis as Record<string, any>).__hookKinds).toMatchObject({ "/about": "<!-A->", "/pixel.bin": [1, 2, 3] })

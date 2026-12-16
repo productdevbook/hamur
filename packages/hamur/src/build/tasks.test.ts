@@ -116,25 +116,26 @@ test("a layer's task of the app's name is replaced by the app's; a module's task
   const { app } = await context(
     {
       "server/tasks/db/seed.ts": task(`description: "app", `),
-      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});",
       "layers/base/server/tasks/db/seed.ts": task(`description: "layer", `),
       "layers/base/server/tasks/db/migrate.ts": task(`description: "layer migrate", `),
       "modules/db/vacuum.ts": task(`description: "module", `),
     },
-    `export default { framework: "fake", extends: ["./layers/base"] };`,
+    `import base from "./layers/base/hamur.config.ts";
+export default { framework: "fake", use: [base()] };`,
   )
   const module = (name: string) =>
     kit.defineModule({
       meta: { name: "@hamur/db" },
       setup: () => kit.addTask({ name, file: join(app.root, "modules/db/vacuum.ts") }),
     })
-  const hamur = await createContext({ rootDir: app.root, overrides: { modules: [module("db:vacuum")] } })
+  const hamur = await createContext({ rootDir: app.root, overrides: { use: [module("db:vacuum")()] } })
   expect(hamur.tasks.map(({ name, description }) => [name, description])).toEqual([
     ["db:seed", "app"],
     ["db:migrate", "layer migrate"],
     ["db:vacuum", "module"],
   ])
-  await expect(createContext({ rootDir: app.root, overrides: { modules: [module("db:migrate")] } })).rejects.toThrow(
+  await expect(createContext({ rootDir: app.root, overrides: { use: [module("db:migrate")()] } })).rejects.toThrow(
     'Task "db:migrate" is defined twice: module @hamur/db and layers/base/server/tasks/db/migrate.ts',
   )
   await app.write("server/tasks/report.ts", task())
@@ -145,7 +146,7 @@ test("a layer's task of the app's name is replaced by the app's; a module's task
 test("addTask checks the name and the file", async () => {
   const { app } = await context({})
   const add = (input: { name: string; file: string }) =>
-    createContext({ rootDir: app.root, overrides: { modules: [() => kit.addTask(input)] } })
+    createContext({ rootDir: app.root, overrides: { use: [kit.defineModule({ setup: () => kit.addTask(input) })()] } })
   await expect(add({ name: "db:My Task", file: join(app.root, "t.ts") })).rejects.toThrow(
     'hamur/kit: addTask name "db:My Task" must have segments of A-Z, a-z, 0-9, _ and - only (got "My Task")',
   )
@@ -290,7 +291,7 @@ test('tasks.http.token takes env("NAME") only, and tasks.runOnStart names known 
   }
   const { run } = await context(
     files,
-    `${IMPORT_ENV}export default { framework: "fake", tasks: { http: { token: env("TASKS_TOKEN") } }, $development: { tasks: { runOnStart: ["db:seed"] } } };`,
+    `${IMPORT_ENV}import { defineConfig } from "hamur";\nexport default defineConfig(({ dev }) => ({ framework: "fake", tasks: { http: { token: env("TASKS_TOKEN") }, ...(dev ? { runOnStart: ["db:seed"] } : {}) } }));`,
   )
   const hamur = await run()
   expect(hamur.options.tasks).toEqual({ http: { token: { "~env": "TASKS_TOKEN" } }, runOnStart: [] })

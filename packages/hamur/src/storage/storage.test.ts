@@ -96,13 +96,12 @@ test("a driver of defineStorageDriver called with no options is a mount with emp
   expect(isStorageMount(merge<{ storage: { x: unknown } }>({ storage: { x: mount } }, {}).storage.x)).toBe(true)
 })
 
-test("relative drivers resolve from the config's folder, in overlay layers and env blocks too", () => {
+test("relative drivers resolve from the config's folder, in overlay layers and devStorage too", () => {
   const mine = storage.defineStorageDriver({ driver: "./mine.ts", presets: ["bun"] })
   const config = withDriverPaths(
     {
       storage: { a: mine({}), b: storage.overlay({ layers: [storage.memory(), mine({})] }), c: "memory" },
-      $production: { devStorage: { d: mine({}) } },
-      $env: { staging: { storage: { e: mine({}) } } },
+      devStorage: { d: mine({}) },
     },
     "/app",
   )
@@ -113,9 +112,8 @@ test("relative drivers resolve from the config's folder, in overlay layers and e
     layers[0]!.driver,
     layers[1]!.driver,
     config.storage.c,
-    config.$production.devStorage.d.driver,
-    config.$env.staging.storage.e.driver,
-  ]).toEqual([mineFile, storage.memory().driver, mineFile, "memory", mineFile, mineFile])
+    config.devStorage.d.driver,
+  ]).toEqual([mineFile, storage.memory().driver, mineFile, "memory", mineFile])
 })
 
 test("the server entry names a driver that is not built in by its label, and one that does not resolve fails naming it", () => {

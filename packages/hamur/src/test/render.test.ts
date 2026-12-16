@@ -196,14 +196,14 @@ test(
           type: "module",
           exports: { ".": "./index.ts" },
         }),
-        "node_modules/fake-module/index.ts": `import { addAppPlugin, addTemplate, createResolver } from ${JSON.stringify(KIT)};
-export default {
+        "node_modules/fake-module/index.ts": `import { addAppPlugin, addTemplate, createResolver, defineModule } from ${JSON.stringify(KIT)};
+export default defineModule({
   meta: { name: "fake-module" },
   setup() {
     addTemplate({ filename: "fake/options", getContents: () => 'export default { mode: "prompt" };\\n' });
     addAppPlugin(createResolver(import.meta.url).resolve("./plugin.ts"));
   },
-};
+});
 `,
         "node_modules/fake-module/plugin.ts": `import options from "#hamur/fake/options";
 export default () => {
@@ -214,7 +214,7 @@ export default () => {
         "app/components/counter.ts": `export default (props: { start: number }) => "<b>" + props.start + ":" + String(Reflect.get(globalThis, "fakeModuleMode")) + "</b>";`,
         "probe.ts": MODULE_PROBE,
       },
-      `import fakeModule from "fake-module";\nexport default { framework: "fake", modules: [fakeModule] };`,
+      `import fakeModule from "fake-module";\nexport default { framework: "fake", use: [fakeModule()] };`,
     )
     apps.push(app)
     const root = realpathSync(app.root)

@@ -139,11 +139,12 @@ test(
       {
         "app/pages/index.ts": `export default () => "home";`,
         "node_modules/base-layer/package.json": `{ "name": "base-layer", "type": "module" }`,
-        "node_modules/base-layer/hamur.config.ts": `export default {};`,
+        "node_modules/base-layer/hamur.config.ts": `import { defineConfig } from "hamur";\nexport default defineConfig({});`,
         "node_modules/base-layer/app/utils/b.server.ts": `export const b = 1;`,
         "node_modules/base-layer/app/pages/other.ts": `import { b } from "../utils/b.server.ts";\nexport default () => String(b);`,
       },
-      `export default { framework: "fake", extends: ["base-layer"] };`,
+      `import baseLayer from "base-layer/hamur.config.ts";
+export default { framework: "fake", use: [baseLayer()] };`,
     )
     apps.push(layered)
     for (const build of [buildServer, buildClient]) {

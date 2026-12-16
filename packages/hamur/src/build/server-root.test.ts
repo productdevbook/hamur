@@ -19,8 +19,11 @@ afterEach(async () => {
 const H = `import { defineHandler } from "hamur/server";\n`
 const M = `import { defineMiddleware } from "hamur/app";\n`
 const idOf = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 16)
-const LAYERED = `export default { framework: "fake", extends: ["./layers/base"] };`
-const BASE = { "layers/base/hamur.config.ts": "export default {};" }
+const LAYERED = `import base from "./layers/base/hamur.config.ts";
+export default { framework: "fake", use: [base()] };`
+const BASE = {
+  "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});",
+}
 const LOG = `globalThis.__order ??= [];\n`
 
 async function appOf(files: Record<string, string>, config?: string): Promise<FakeApp> {
@@ -295,7 +298,8 @@ test(
       },
       `import one from "./modules/one/module.ts";
 import two from "./modules/two/module.ts";
-export default { framework: "fake", extends: ["./layers/base"], modules: [one, two] };`,
+import base from "./layers/base/hamur.config.ts";
+export default { framework: "fake", use: [base(), one(), two()] };`,
     )
     await get("/")
     expect(order()).toEqual([

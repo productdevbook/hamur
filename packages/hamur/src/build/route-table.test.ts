@@ -137,12 +137,12 @@ test("a record of app/routes.ts is checked as a scanned one, the message naming 
 test("a module's pages:extend runs before app/routes.ts, which sees its route", async () => {
   app = await createApp(
     {
-      "modules/extra.ts": `import { addPage } from ${KIT};\nexport default { meta: { name: "extra" }, setup() { addPage({ name: "extra", path: "/extra", file: ${JSON.stringify("/dev/null")} }); } };\n`,
+      "modules/extra.ts": `import { addPage, defineModule } from ${KIT};\nexport default defineModule({ meta: { name: "extra" }, setup() { addPage({ name: "extra", path: "/extra", file: ${JSON.stringify("/dev/null")} }); } });\n`,
       "app/pages/index.ts": page("home"),
       "app/routes.ts": "export default (scanned) => scanned.filter((route) => route.name !== 'extra');\n",
     },
     `import extra from "./modules/extra.ts";
-export default { framework: "fake", modules: [extra] };`,
+export default { framework: "fake", use: [extra()] };`,
   )
   const hamur = await createContext({ rootDir: app.root })
   expect(hamur.routes.map((route) => route.name)).toEqual(["index"])

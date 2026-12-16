@@ -127,11 +127,12 @@ test(
       {
         "server/index.ts": DOOR(`{ exports: { Counter } }`, `import { Counter } from "./counter.ts";\n`),
         ...COUNTER,
-        "layers/billing/hamur.config.ts": "export default {};",
+        "layers/billing/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});",
         "layers/billing/server/index.ts": DOOR(`{ exports: { Counter } }`, `import { Counter } from "./counter.ts";\n`),
         "layers/billing/server/counter.ts": `export class Counter {}\n`,
       },
-      `export default { framework: "fake", extends: ["./layers/billing"] };`,
+      `import billing from "./layers/billing/hamur.config.ts";
+export default { framework: "fake", use: [billing()] };`,
     )
     expect(message).toBe(
       diagnostic("HAMUR_E1175", `exports "Counter" is exported by server/index.ts and by layer "billing"`),

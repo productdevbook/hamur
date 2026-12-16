@@ -166,10 +166,10 @@ test("the log names the module that registered prerender:page", async () => {
   reset()
   const { root } = await app(
     files,
-    config(
+    `import { defineModule } from "hamur/kit";\n${config(
       undefined,
-      `, modules: [{ meta: { name: "page-hook" }, setup(_options, hamur) { hamur.hooks.hook("prerender:page", () => {}); } }]`,
-    ),
+      `, use: [defineModule({ meta: { name: "page-hook" }, setup(_options, hamur) { hamur.hooks.hook("prerender:page", () => {}); } })()]`,
+    )}`,
   )
   const { lines } = await generate(root)
   expect(lines).toContain("prerender.cache: off while prerender:page is used (by page-hook)")

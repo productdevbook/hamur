@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { linkPackages } from "../../../../tests/utils/app.ts"
 import { diagnostic } from "hamur/kit"
+import i18nModule from "../module.ts"
 
 const FIXTURE = join(import.meta.dir, "../../../../tests/fixtures/i18n-types")
 let dir: string
@@ -99,12 +100,12 @@ test("under prefix with the root redirect, / is a typed path; not under prefix_e
     return Bun.file(join(root, "generated/types/i18n.d.ts")).text()
   }
   const rootPath = `interface HamurRoutePaths {\n    "i18n /": "/";\n  }`
-  expect(await dts({ i18n: { ...i18n, strategy: "prefix" } })).toContain(rootPath)
-  expect(await dts({ i18n })).not.toContain("HamurRoutePaths")
-  expect(await dts({ i18n: { ...i18n, strategy: "prefix", detect: { redirect: false } } })).not.toContain(
+  expect(await dts({ use: [i18nModule({ ...i18n, strategy: "prefix" })] })).toContain(rootPath)
+  expect(await dts({ use: [i18nModule(i18n)] })).not.toContain("HamurRoutePaths")
+  expect(await dts({ use: [i18nModule({ ...i18n, strategy: "prefix", detect: { redirect: false } })] })).not.toContain(
     "HamurRoutePaths",
   )
-  expect(await dts({ i18n: { ...i18n, strategy: "prefix" }, typescript: { typedPaths: false } })).not.toContain(
-    "HamurRoutePaths",
-  )
+  expect(
+    await dts({ use: [i18nModule({ ...i18n, strategy: "prefix" })], typescript: { typedPaths: false } }),
+  ).not.toContain("HamurRoutePaths")
 })

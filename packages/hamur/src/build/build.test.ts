@@ -105,7 +105,7 @@ test("a rule a module adds in server:extend is on the built route's answer and i
       })
     },
   })
-  const hamur = await createContext({ rootDir: app.root, overrides: { modules: [module] } })
+  const hamur = await createContext({ rootDir: app.root, overrides: { use: [module()] } })
   await build(hamur)
   const server = await import(join(app.root, ".output/server/index.mjs"))
   const answer: Response = await server.default.fetch(new Request("http://localhost/m"))

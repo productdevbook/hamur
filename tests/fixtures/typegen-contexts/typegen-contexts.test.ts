@@ -125,7 +125,7 @@ test("a folder a prepare:types hook adds to the server context is checked there,
   )
 }, 120_000)
 
-test("a module's type template reaches hamur.config.ts in the node project, so its options are typed", async () => {
+test("a module's options are typed by its call in hamur.config.ts in the node project", async () => {
   await Bun.write(
     join(root, "hamur.config.ts"),
     (await source("hamur.config.ts")).replace(`host: "example.com"`, "host: 1"),
@@ -134,6 +134,6 @@ test("a module's type template reaches hamur.config.ts in the node project, so i
   await Bun.write(join(root, "hamur.config.ts"), await source("hamur.config.ts"))
   expect(result.code).not.toBe(0)
   expect(result.output.trim()).toStartWith(
-    "hamur.config.ts(7,14): error TS2322: Type 'number' is not assignable to type 'string'.",
+    "hamur.config.ts(6,19): error TS2322: Type 'number' is not assignable to type 'string'.",
   )
 }, 120_000)

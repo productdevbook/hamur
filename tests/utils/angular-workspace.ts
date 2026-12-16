@@ -20,7 +20,10 @@ export async function angularWorkspace(root: string): Promise<void> {
   const config = join(root, "hamur.config.ts")
   await writeFile(
     config,
-    (await readFile(config, "utf8")).replace('"./examples"', JSON.stringify(join(workspace, "examples"))),
+    (await readFile(config, "utf8")).replace(
+      '"./examples/hamur.config.ts"',
+      JSON.stringify(join(workspace, "examples/hamur.config.ts")),
+    ),
   )
   await rename(join(root, "fields"), join(workspace, "fields"))
   await symlink(join(workspace, "fields"), join(modules, "fields-package"))

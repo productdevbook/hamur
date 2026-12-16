@@ -676,7 +676,7 @@ async function sqliteApp(framework: string, files: Record<string, string>, trans
   apps.push(app)
   await linkPackages(app.root)
   const module = defineModule({ meta: { name: "sqlite-guard-test" }, setup: () => transforms.forEach(addTransform) })
-  return createContext({ rootDir: app.root, overrides: { modules: [module] } })
+  return createContext({ rootDir: app.root, overrides: { use: [module()] } })
 }
 
 test("hamur:sqlite-guard names the line of the .tsx as written when a pre transform shifts it by two lines", async () => {
@@ -722,6 +722,6 @@ test("hamur:sqlite-guard still reads a file that a plugin put first by build:cli
     setup: (_options, hamur) =>
       void hamur.hooks.hook("build:client:config", (config) => void (config.plugins ??= []).unshift(first)),
   })
-  const hamur = await createContext({ rootDir: app.root, overrides: { modules: [module] } })
+  const hamur = await createContext({ rootDir: app.root, overrides: { use: [module()] } })
   await expect(buildClient(hamur)).rejects.toThrow(sqliteError("app/pages/index.ts", 1))
 }, 30_000)
