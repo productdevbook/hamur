@@ -93,6 +93,9 @@ function stringValue(source: string, masked: string, span: { start: number; end:
 const trimmed = (source: string, span: { start: number; end: number }): string =>
   source.slice(span.start, span.end).trim()
 
+const indentAt = (source: string, at: number): string =>
+  /^[ \t]*/.exec(source.slice(source.lastIndexOf("\n", at - 1) + 1))![0]
+
 /** The relative strings of the `extends` list of `source`, for the files a rewrite makes callable. */
 export function extendsOf(file: string, source: string): string[] {
   const masked = mask(source, { jsx: jsxOf(file) })
@@ -120,6 +123,44 @@ interface Context {
   imports: ReturnType<typeof parseImports>
   added: Array<{ name: string; specifier: string }>
   taken: Set<string>
+  /** The indentation of one level, read from the config's first member. */
+  unit: string
+}
+
+/** Whether a line of the masked `code` ends inside the text of a template literal, whose lines are part of its value. */
+function multilineTemplate(code: string): boolean {
+  const stack: number[] = []
+  for (let i = 0; i < code.length; i++) {
+    const char = code[i]
+    const top = stack.at(-1)
+    if (top === -1) {
+      if (char === "`") stack.pop()
+      else if (char === "\n") return true
+      else if (char === "$" && code[i + 1] === "{") {
+        stack.push(0)
+        i++
+      }
+    } else if (char === "`") stack.push(-1)
+    else if (top !== undefined && char === "{") stack[stack.length - 1]++
+    else if (top !== undefined && char === "}") {
+      if (top === 0) stack.pop()
+      else stack[stack.length - 1]--
+    }
+  }
+  return false
+}
+
+/** The text of `span` with its lines moved from their own indentation to `depth` levels; a template literal's lines are kept as written. */
+function placed(context: Context, span: { start: number; end: number }, depth: number): string {
+  const text = trimmed(context.source, span)
+  const masked = context.masked.slice(span.start, span.end)
+  if (!text.includes("\n") || multilineTemplate(masked)) return text
+  const from = indentAt(context.source, span.start + masked.search(/\S/))
+  const to = context.unit.repeat(depth)
+  return text
+    .split("\n")
+    .map((line, index) => (index > 0 && line.startsWith(from) ? to + line.slice(from.length) : line))
+    .join("\n")
 }
 
 function row(context: Context, at: number, reason: string): void {
@@ -165,7 +206,7 @@ const callText = (entry: Entry): string => entry.raw ?? entry.name + "(" + (entr
 
 function entryOf(context: Context, span: { start: number; end: number }): Entry {
   const { source, masked } = context
-  const text = trimmed(source, span)
+  const text = placed(context, span, 2)
   if (/^fromVite\s*\(/.test(text)) return { raw: text }
   const at = span.start + masked.slice(span.start, span.end).search(/\S/)
   if (text.startsWith("...")) {
@@ -182,7 +223,7 @@ function entryOf(context: Context, span: { start: number; end: number }): Entry 
       return { raw: text }
     }
     target = parts[0]!
-    if (parts[1]) options = trimmed(source, parts[1])
+    if (parts[1]) options = placed(context, parts[1], 2)
   }
   const name = trimmed(source, target)
   const string = stringValue(source, masked, target)
@@ -228,12 +269,24 @@ function objectLike(context: Context, text: string): boolean {
   return closing(m, 0) !== m.length - 1
 }
 
+/** Whether replacing `before` with `after` gives what merging `after` over it gave: every key `before` sets, `after` sets as well. */
+function covers(context: Context, before: string, after: string): boolean {
+  if (!objectLike(context, before) || !objectLike(context, after)) return true
+  const old = parts(context, before)
+  const next = parts(context, after)
+  if (!old || !next) return false
+  return old.every((item) => {
+    const same = next.find((part) => part.key === item.key)
+    return same !== undefined && covers(context, item.value, same.value)
+  })
+}
+
 /** Whether a block's `value` for `key` (any key when `undefined`) replaces an object `known` holds. */
 function clashes(context: Context, known: Known, key: string | undefined, value: string): boolean {
   if (!objectLike(context, value)) return false
   if (known.open) return true
   const values = key === undefined ? [...known.values.values()].flat() : (known.values.get(key) ?? [])
-  return values.some((text) => objectLike(context, text))
+  return values.some((text) => !covers(context, text, value))
 }
 
 function knownOf(context: Context, entry: Entry): Known {
@@ -307,6 +360,12 @@ export function rewriteConfig(
     imports: parseImports(source, masked),
     added: [],
     taken: new Set(),
+    unit: "  ",
+  }
+  const first = spans[0]
+  if (first) {
+    const at = first.start + masked.slice(first.start, first.end).search(/\S/)
+    if (masked.slice(located.open + 1, at).includes("\n")) context.unit = indentAt(source, at) || "  "
   }
   const wrap = !located.fn
   const hasOld = spans.some((m) => m.key !== undefined && OLD_KEYS.includes(m.key))
@@ -346,7 +405,7 @@ export function rewriteConfig(
       const entryAt = entry.start + masked.slice(entry.start, entry.end).search(/\S/)
       if (string === undefined) {
         row(context, entryAt, "an extends entry that is not a string; import the layer and call it by hand")
-        layers.push(trimmed(source, entry))
+        layers.push(placed(context, entry, 2))
         continue
       }
       const manual = options.host.manual(file, string)
@@ -380,7 +439,7 @@ export function rewriteConfig(
           const option = spans.find((m) => m.key === entry.key && m.value && !consumed.has(m))
           if (option && !OLD_KEYS.includes(option.key!)) {
             const at = option.start + masked.slice(option.start, option.end).search(/\S/)
-            entry.argument = mergedOptions(context, entry, trimmed(source, option.value!), at)
+            entry.argument = mergedOptions(context, entry, placed(context, option.value!, 2), at)
             consumed.add(option)
           }
         }
@@ -417,7 +476,7 @@ export function rewriteConfig(
         rest.push(item)
         continue
       }
-      const value = trimmed(source, item.value!)
+      const value = placed(context, item.value!, 2)
       const known = knownOf(context, entry)
       const given = parts(context, value)
       if (!given) {
@@ -443,7 +502,7 @@ export function rewriteConfig(
       record(base, item.key, value)
     }
     if (rest.length)
-      tail.push("...(" + condition + " ? { " + rest.map((item) => trimmed(source, item)).join(", ") + " } : {})")
+      tail.push("...(" + condition + " ? { " + rest.map((item) => placed(context, item, 1)).join(", ") + " } : {})")
   }
   /** The members of the block `m`, or `undefined` after a row when it cannot be rewritten. */
   const blockOf = (m: Member): Member[] | undefined => {
@@ -483,7 +542,7 @@ export function rewriteConfig(
   const useList = [...layers, ...calls.map(callText)]
   const useText = (): string =>
     useList.some((item) => item.includes("\n")) || useList.join(", ").length > 90
-      ? "use: [\n" + useList.map((item) => "    " + item).join(",\n") + ",\n  ]"
+      ? "use: [\n" + useList.map((item) => context.unit.repeat(2) + item).join(",\n") + ",\n" + context.unit + "]"
       : "use: [" + useList.join(", ") + "]"
   const pieces: string[] = []
   spans.forEach((m, index) => {
@@ -504,7 +563,7 @@ export function rewriteConfig(
       ? "{}"
       : flat
         ? "{ " + pieces.join(", ") + " }"
-        : "{\n" + pieces.map((part) => "  " + part).join(",\n") + ",\n}"
+        : "{\n" + pieces.map((part) => context.unit + part).join(",\n") + ",\n}"
   const needsCall = located.plain
   let literal = body
   if (!located.fn) literal = (names.length ? "({ " + names.join(", ") + " })" : "()") + " => (" + body + ")"
