@@ -67,5 +67,9 @@ test("a route counts the page scripts its page, its layout and the files they im
       { source: "app/components/theme.ts", url: "/_hamur/theme-1.js" },
     ],
     bare: [{ source: "app/components/copy.ts", url: "/_hamur/copy-1.js" }],
+    none: [
+      { source: "app/components/toggle.ts", url: "/_hamur/toggle-1.js" },
+      { source: "app/components/theme.ts", url: "/_hamur/theme-1.js" },
+    ],
   })
 })

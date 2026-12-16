@@ -40,6 +40,7 @@ const context = (routes: RouteRecord[], islands: boolean, pageScripts?: Manifest
       publicPath: "/_hamur/",
       entry: "/_hamur/e.js",
       css: [],
+      ...(pageScripts ? { pageScripts } : {}),
       routes: { text: { js: ["/_hamur/text.js"], css: [] }, full: { js: ["/_hamur/full.js"], css: [] } },
       ...(islands ? { islands: { runtime: "/_hamur/islands.js", js: [], chunks: {}, appLibraries: [] } } : {}),
     },

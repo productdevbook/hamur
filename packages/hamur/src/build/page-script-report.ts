@@ -90,7 +90,7 @@ export async function routePageScripts(
       const src = sources.get(script)!
       list.push({
         source: relative(rootDir, shown(script)).split("\\").join("/"),
-        ...(/^data:/.test(src) ? {} : { url: src }),
+        ...(src.startsWith("data:") ? {} : { url: src }),
       })
     }
     if (list.length) out[route.name] = list
