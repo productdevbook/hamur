@@ -1122,8 +1122,8 @@ test("--open without a leading slash and --qr without a wildcard host fail befor
 test("--qr with --host prints the QR code of the first Network: URL after the Network: lines", async () => {
   if (ipv4().length === 0) return
   const { output } = await start({}, { args: ["--host", "--qr"] })
-  const url = output().match(/Network: (\S+)\n/)![1]!
-  const qr = qrLines(url)
+  const network = await until(async () => output().match(/Network: (\S+)\n/)?.[1], Boolean, "the Network: line", output)
+  const qr = qrLines(network!)
     .map((line) => "[hamur] " + line)
     .join("\n")
   expect(
