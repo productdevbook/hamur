@@ -10458,8 +10458,13 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       0,
       () => 'November 10 still shows an error',
     )
-    if (await fieldSegment(page, 'day').getAttribute('aria-invalid'))
-      throw new Error('the segments stay aria-invalid inside the range')
+    // The error leaves on the valid value typed before the year; the segments render the final value a frame later.
+    await until(
+      page,
+      () => fieldSegment(page, 'day').getAttribute('aria-invalid'),
+      null,
+      () => 'the segments stay aria-invalid inside the range',
+    )
     return 'the rule describes the first segment, before min and after max show their Field.Error and aria-invalid, inside the range clears them'
   },
   async DateFieldLocale(page) {
