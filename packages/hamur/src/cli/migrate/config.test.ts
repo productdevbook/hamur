@@ -153,6 +153,61 @@ describe("planConfigs", () => {
     )
   })
 
+  test("a block that sets every key of the object it replaces is no row", async () => {
+    const root = await tree({
+      "hamur.config.ts": [
+        "export default defineConfig({",
+        '  build: { assetsInclude: ["glb"], cssModules: { scope: "global" } },',
+        '  $env: { edge: { build: { assetsInclude: [], cssModules: { scope: "local" }, inlineStyles: 0 } } },',
+        "})",
+        "",
+      ].join("\n"),
+    })
+    const plan = await planConfigs(root)
+    expect(plan.rows).toEqual([])
+  })
+
+  test("moved options take the config's indentation, and a template literal's lines stay as written", async () => {
+    const root = await tree({
+      "hamur.config.ts": [
+        'import seo from "@hamur/seo"',
+        'import i18n from "@hamur/i18n"',
+        "",
+        "export default defineConfig({",
+        "\tmodules: [seo, i18n],",
+        "\tseo: {",
+        "\t\trobots: false,",
+        "\t},",
+        "\ti18n: {",
+        "\t\tprefix: `a",
+        "\tb`,",
+        "\t},",
+        "})",
+        "",
+      ].join("\n"),
+    })
+    const plan = await planConfigs(root)
+    expect(after(plan, "/hamur.config.ts")).toBe(
+      [
+        'import seo from "@hamur/seo"',
+        'import i18n from "@hamur/i18n"',
+        "",
+        "export default defineConfig(() => ({",
+        "\tuse: [",
+        "\t\tseo({",
+        "\t\t\trobots: false,",
+        "\t\t}),",
+        "\t\ti18n({",
+        "\t\tprefix: `a",
+        "\tb`,",
+        "\t}),",
+        "\t],",
+        "}))",
+        "",
+      ].join("\n"),
+    )
+  })
+
   test("a layer that is not rewritten to defineConfig, in the tree or outside it, is a row and is not called", async () => {
     const root = await tree({
       "app/hamur.config.ts":

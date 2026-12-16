@@ -42,7 +42,9 @@ test("without --write it prints the diffs and changes nothing", async () => {
   const { code, out, err } = await hamur("migrate", "config", dir)
   expect(err).toEqual([])
   expect(code).toBe(0)
-  expect(out.join("\n")).toContain("+  use: [base(), theme(), seo({ robots: false })],")
+  expect(out.join("\n")).toContain(
+    "+\tuse: [\n+\t\tbase(),\n+\t\ttheme(),\n+\t\tseo({\n+\t\t\trobots: false,\n+\t\t}),\n+\t],",
+  )
   expect(out.at(-1)).toBe("Would rewrite 2 of 2 configs, create 1")
   expect(await contents(dir)).toEqual(before)
 })
@@ -102,6 +104,7 @@ test("$production still applies to a build of any mode: --mode staging keeps app
   const config = await withNodeEnv("production", () => loadConfig({ rootDir: dir, mode: "staging" }))
   expect(config.app.scripts).toBe(false)
   expect(config.app.baseURL).toBe("/")
+  expect(config.build.assetsInclude).toEqual([])
 })
 
 test("$development still applies under dev but not under NODE_ENV=test, as hamur/test loads", async () => {
@@ -112,6 +115,7 @@ test("$development still applies under dev but not under NODE_ENV=test, as hamur
   const dev = await withNodeEnv(undefined, () => loadConfig({ rootDir: dir, dev: true }))
   expect(dev.app.baseURL).toBe("/dev/")
   expect(dev.app.scripts).not.toBe(false)
+  expect(dev.build.assetsInclude).toEqual(["glb"])
 })
 
 test("the rewritten app builds and / answers 200, with the layer's page and title", async () => {
