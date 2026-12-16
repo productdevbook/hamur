@@ -112,3 +112,14 @@ The hand-made snapshots of M7 and Solid Dialog had one more for each framework w
 
 `tests-baseline.json` at 56d60611b is not valid JSON (merge leftovers); no point uses it, and the
 script stops with the commit named if one does.
+
+## Status card data, refreshed weekly
+
+`.github/workflows/ui-status-data.yml` (Mondays 05:00 UTC, or by hand) commits straight to main (no branch protection)
+and starts the `ui docs` deploy, which a push made with the workflow's token does not.
+
+- `scripts/ui/reports/tests-by-component.json`: `tests-from-verify.ts` reads the `BY_COMPONENT <suite> <json>` lines
+  that `test-all.ts` prints in GitHub Actions from the job logs of the latest successful `ui verify` run on main in
+  which every `verify (N)` job ran. No suite runs and no artifact is read. A suite the run did not print keeps its row.
+- `scripts/ui/reports/perf.json` and `perf.md`: `bun scripts/ui/perf/index.ts runtime report`, the timings and memory
+  of the popups and Switches in Chromium on the runner; the sizes stay as committed.

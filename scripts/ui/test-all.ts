@@ -1671,6 +1671,17 @@ function countByComponent() {
     return true
   }
   if (narrowed) return compareByComponent(ran, components, previous)
+  if (process.env.GITHUB_ACTIONS) {
+    // `scripts/ui/docs/tests-from-verify.ts` reads these lines from the job log.
+    for (const t of ran) {
+      const byId: Record<string, [number, number, number]> = {}
+      for (const [id, suites] of Object.entries(rows)) {
+        const c = suites[t.id]
+        if (c) byId[id] = [c.passed, c.failed, c.skipped]
+      }
+      console.log(`BY_COMPONENT ${t.id} ${JSON.stringify(byId)}`)
+    }
+  }
   const sorted = (record: Record<string, Counts>) =>
     Object.fromEntries(Object.entries(record).toSorted(([a], [b]) => a.localeCompare(b)))
   const out = Object.fromEntries(

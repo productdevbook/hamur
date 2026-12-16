@@ -1,0 +1,83 @@
+name: ui status data
+
+# The numbers of the status card on every docs page that nothing else refreshes, once a week:
+#
+# - `scripts/ui/reports/tests-by-component.json`: the per-component test counts that the latest `ui verify` run on main
+#   printed in its job logs (`scripts/ui/docs/tests-from-verify.ts`). No suite runs here and no artifact is read.
+# - `scripts/ui/reports/perf.json` and `perf.md`: the runtime part (timings and memory of the popups and the Switches)
+#   measured again (`scripts/ui/perf/index.ts runtime report`); the sizes in them stay as committed.
+#
+# The commit goes straight to main (main has no branch protection or ruleset). A push made with the workflow's token
+# starts no workflow, so the docs deploy is started here.
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: ui-status-data
+  cancel-in-progress: false
+
+env:
+  TZ: UTC
+
+jobs:
+  refresh:
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-8x16
+    timeout-minutes: 60
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host --init
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq git curl >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: npm install -g bun@1.4.5
+      - run: bun install --frozen-lockfile
+      - id: tests
+        name: Test counts from the latest ui verify run
+        continue-on-error: true
+        run: bun scripts/ui/docs/tests-from-verify.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+      - id: perf
+        name: Runtime measurements
+        continue-on-error: true
+        run: bun --preload ./scripts/ui/lib/typescript6.bun.ts scripts/ui/perf/index.ts runtime report --loads 5
+      - id: commit
+        name: Commit to main
+        run: |
+          git add scripts/ui/reports/tests-by-component.json scripts/ui/reports/perf.json scripts/ui/reports/perf.md
+          if git diff --cached --quiet; then
+            echo "nothing changed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "chore(ui): refresh test counts and runtime measurements of the docs status card"
+          git pull -q --rebase origin main
+          git push origin HEAD:main
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+        shell: bash
+      - if: steps.commit.outputs.pushed == 'true'
+        name: Deploy the docs
+        run: |
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/ui-docs.yml/dispatches" \
+            -d '{"ref":"main"}'
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.tests.outcome == 'failure' || steps.perf.outcome == 'failure'
+        run: |
+          echo "::error::a step failed: tests ${{ steps.tests.outcome }}, perf ${{ steps.perf.outcome }}"
+          exit 1
