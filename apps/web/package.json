@@ -16,6 +16,7 @@
   "dependencies": {
     "@hamur/adapter-html": "workspace:*",
     "@hamur/content": "workspace:*",
+    "@hamur/fonts": "workspace:*",
     "@hamur/seo": "workspace:*",
     "hamur": "workspace:*"
   },

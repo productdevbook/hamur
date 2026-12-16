@@ -5,6 +5,7 @@ import { docsEntries } from "./build/docs-loader.ts"
 import { SECTIONS, llmsSections, pagesOf } from "./lib/nav-groups.ts"
 import { readOlderMajor } from "./build/older-major.ts"
 import content from "@hamur/content"
+import fonts from "@hamur/fonts"
 import seo from "@hamur/seo"
 
 const older = await readOlderMajor()
@@ -33,6 +34,18 @@ export default defineConfig(() => ({
         ? { linkChecker: { failOnError: true }, sitemap: false, robots: false }
         : { linkChecker: { failOnError: true }, sitemap: { sources: ["/_sitemap/docs"] } },
     ),
+    fonts({
+      families: [
+        {
+          name: "Inter",
+          src: "public/fonts/inter-latin-opsz.woff2",
+          weights: ["100 900"],
+          unicodeRange:
+            "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+        },
+        { name: "Paper Mono", src: "public/fonts/paper-mono.woff2", weights: ["400 600"] },
+      ],
+    }),
   ],
   site: { url: "https://server.hamur.dev", name: "Hamur" },
   runtimeConfig: { public: { docsMissingPages, ...(older && { docsOlderMajor: older }) } },
@@ -57,8 +70,6 @@ export default defineConfig(() => ({
       link: [
         { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
         { rel: "preconnect", href: "https://app.useyuva.com" },
-        { rel: "preload", href: "/fonts/inter-latin-opsz.woff2", as: "font", type: "font/woff2", crossorigin: "" },
-        { rel: "preload", href: "/fonts/paper-mono.woff2", as: "font", type: "font/woff2", crossorigin: "" },
       ],
       script: [
         { innerHTML: THEME_SCRIPT, key: "theme" },

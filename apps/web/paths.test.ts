@@ -117,9 +117,9 @@ test("an HTML page links its Markdown copy", async () => {
 const payloadOf = (html: string) =>
   /<script type="application\/json" id="__hamur_payload"[^>]*>([^<]*)<\/script>/.exec(html)?.[1]
 
-/** Strings of the layout, the menu, the CSS and the search code, none of which an island page's static JS may hold. */
+/** Strings of the layout, the menu and the search code, none of which an island page's static JS may hold. */
 const SERVER_ONLY = [
-  "Inter Variable",
+  "Skip to content",
   "Coming from another framework",
   "AI and editors",
   "queryCollection: unknown collection",
