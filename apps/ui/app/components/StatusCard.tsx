@@ -106,9 +106,11 @@ export function StatusCard({ ctx }: { ctx: Ctx }) {
                   <Avatar.Fallback>{initials(p.name)}</Avatar.Fallback>
                 </Avatar.Root>
               ))}
-              <Avatar.Root className="cp-avatar cp-avatar-more">
-                <Avatar.Fallback>+{hist.upstreamAuthors}</Avatar.Fallback>
-              </Avatar.Root>
+              {hist.upstreamAuthors > 0 && (
+                <Avatar.Root className="cp-avatar cp-avatar-more">
+                  <Avatar.Fallback>+{hist.upstreamAuthors}</Avatar.Fallback>
+                </Avatar.Root>
+              )}
             </span>
             <span className="cp-people-text" data-history="">
               <span>
@@ -119,11 +121,13 @@ export function StatusCard({ ctx }: { ctx: Ctx }) {
                       {p.name}
                     </a>
                   </span>
-                ))}{' '}
-                <span className="cp-muted">and {nf(hist.upstreamAuthors)} upstream authors</span>
+                ))}
+                {hist.upstreamAuthors > 0 && (
+                  <span className="cp-muted"> and {nf(hist.upstreamAuthors)} upstream authors</span>
+                )}
               </span>
               <span className="cp-muted" data-commits={hist.commits}>
-                {nf(hist.commits)} commits · last{' '}
+                {nf(hist.commits)} {hist.commits === 1 ? 'commit' : 'commits'} · last{' '}
                 <time dateTime={hist.updated}>{day(hist.updated)}</time>
               </span>
             </span>

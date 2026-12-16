@@ -35,11 +35,15 @@ export interface MetricsInput {
 export function sizeOf(input: MetricsInput, fw: Fw, unit: Unit) {
   return input.sizes[perfSizeKey(fw)]?.[input.id]?.[unit] ?? null
 }
-/** The timing metrics measured for this component (`open`, `close`), without the frame variants. */
+/**
+ * The timing metrics measured for this component (`open`, `close`), without the frame variants and
+ * the mutation counts.
+ */
 export function timingMetrics(input: MetricsInput) {
   for (const { id } of METRIC_FWS) {
     const loads = input.perf.runtime.timing[perfRuntimeKey(id)]?.[input.id]
-    if (loads?.length) return Object.keys(loads[0]).filter((k) => !k.endsWith('Frame'))
+    if (loads?.length)
+      return Object.keys(loads[0]).filter((k) => !k.endsWith('Frame') && !k.endsWith('Mutations'))
   }
   return []
 }
