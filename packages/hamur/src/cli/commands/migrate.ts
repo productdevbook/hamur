@@ -63,14 +63,17 @@ async function migrateConfig(
     for (const change of plan.changes)
       for (const line of unifiedDiff(relative(real, change.file), change.before ?? "", change.after)) out.line(line)
   const stale = writing ? await writeConfigs(plan) : []
-  for (const item of plan.rows) out.line(`${item.file}:${item.line} ${item.reason}`)
+  for (const item of plan.rows) {
+    out.detail(`${item.file}:${item.line} ${item.reason}`)
+    out.diagnostic({ severity: "warning", message: item.reason, file: item.file, line: item.line })
+  }
   for (const file of stale) out.line(`${relative(real, file)} changed while hamur migrate ran; left as it was`)
   const created = plan.changes.filter((change) => change.before === undefined).length
   const rewrite = plan.changes.length - created
   const rewritten = rewrite - stale.length
-  out.line(
-    `${writing ? "Rewrote" : "Would rewrite"} ${writing ? rewritten : rewrite} of ${plan.files} configs${created ? `, ${writing ? "created" : "create"} ${created}` : ""}${plan.rows.length ? `; ${plan.rows.length} to rewrite by hand` : ""}`,
-  )
+  const line = `${writing ? "Rewrote" : "Would rewrite"} ${writing ? rewritten : rewrite} of ${plan.files} configs${created ? `, ${writing ? "created" : "create"} ${created}` : ""}${plan.rows.length ? `; ${plan.rows.length} to rewrite by hand` : ""}`
+  out.detail(line)
+  out.summary(line)
   return stale.length ? 1 : 0
 }
 
@@ -125,15 +128,26 @@ export const migrate = defineCommand({
     }
     const plan = await planApp(real, source)
     const { migration } = plan
+    const manual = migration.uses.filter((use) => use.status === "manual").length
+    const flagManual = (reportWritten: boolean) => {
+      if (manual)
+        out.diagnostic({
+          severity: "warning",
+          message: `${manual} of ${migration.uses.length} uses need a hand edit`,
+          file: reportWritten ? REPORT : undefined,
+        })
+    }
     if (!write) {
       const report = reportText(source, migration)
       if (dry) {
         out.line(report.slice(0, -1))
+        flagManual(false)
         return 0
       }
       await writeReport(real, report)
       out.line(summaryLine(source, migration))
       out.line(`Wrote ${REPORT}`)
+      flagManual(true)
       return 0
     }
     await checkPlan(real, dir, plan)
@@ -146,6 +160,7 @@ export const migrate = defineCommand({
           .replace(", moved", ", move")
           .replace(", deleted", ", delete")}`,
       )
+      flagManual(false)
       return 0
     }
     if (values.force !== true && uncommitted(real, REPORT))
@@ -154,6 +169,7 @@ export const migrate = defineCommand({
     await writeReport(real, reportText(source, migration, true))
     out.line(summaryLine(source, migration))
     out.line(`${writeLine(plan)} (${REPORT})`)
+    flagManual(true)
     return 0
   },
 })
