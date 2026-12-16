@@ -14,6 +14,22 @@ export const styles = `
   font-weight: 400 600;
   font-display: swap;
 }
+@font-face {
+  font-family: 'Inter Variable Fallback: Arial';
+  src: local('Arial');
+  size-adjust: 107.34%;
+  ascent-override: 90.25%;
+  descent-override: 22.47%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Paper Mono Fallback: Courier New';
+  src: local('Courier New');
+  size-adjust: 100.98%;
+  ascent-override: 94.57%;
+  descent-override: 24.26%;
+  line-gap-override: 0%;
+}
 :root {
   color-scheme: light dark;
   --accent: #149eca;
@@ -31,8 +47,8 @@ export const styles = `
   --code: light-dark(#f2f2ee, #101010);
   --shadow-pop: 0 10px 30px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4));
   --scrim-bg: light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.5));
-  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
-  --font-mono: 'Paper Mono', ui-monospace, monospace;
+  --font-sans: 'Inter Variable', Inter, 'Inter Variable Fallback: Arial', system-ui, sans-serif;
+  --font-mono: 'Paper Mono', 'Paper Mono Fallback: Courier New', ui-monospace, monospace;
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
