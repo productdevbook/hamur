@@ -3,9 +3,7 @@ import content from "@hamur/content"
 
 export default {
   framework: "html",
-  modules: [seo, content],
+  use: [seo({ llms: true }), content({ raw: true })],
   site: { url: "https://example.com", name: "Example", description: "An example site." },
-  content: { raw: true },
-  seo: { llms: true },
   routeRules: { "/admin/**": { noindex: true }, "/old": { redirect: "/about" } },
 }

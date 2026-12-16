@@ -7,7 +7,6 @@ import { serialize } from "./config.ts"
 export interface ModuleRow {
   name: string
   version: string | null
-  configKey: string | null
   options: unknown
 }
 
@@ -35,7 +34,6 @@ export function modulesAnswer(modules: readonly InstalledModule[], rootDir: stri
   return modules.map((module) => ({
     name: module.name,
     version: moduleVersion(module.file, rootDir),
-    configKey: module.configKey ?? null,
     options: serialize(module.options, redactor),
   }))
 }

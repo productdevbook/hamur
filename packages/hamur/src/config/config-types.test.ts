@@ -4,6 +4,7 @@ import {
   env,
   type BuildConfig,
   type ConfigHead,
+  type HamurConfig,
   type PrerenderConfig,
   type HamurHooks,
   type StorageMount,
@@ -21,20 +22,23 @@ test("a mistyped config key, hook name or hook signature is a type error", () =>
   defineConfig({ hooks: { "build:dne": () => {} } })
   // @ts-expect-error the prerender:routes hook takes a Set<string>
   defineConfig({ hooks: { "prerender:routes": (routes: number) => routes } })
-  const config = defineConfig({
+  const config: HamurConfig = {
     hooks: {
       "build:done": (outputs) => {
         expect(outputs.client).toBeDefined()
       },
       "prerender:routes": (routes) => void routes.add("/extra"),
     },
-  })
+  }
+  defineConfig(config)
   expect(Object.keys(config.hooks!)).toEqual(["build:done", "prerender:routes"])
 })
 
 test("framework and preset complete the shipped ids and still take a third-party id", () => {
-  const shipped = defineConfig({ framework: "react", preset: "cloudflare" })
-  const thirdParty = defineConfig({ framework: "acme", preset: "deno-deploy" })
+  const shipped: HamurConfig = { framework: "react", preset: "cloudflare" }
+  const thirdParty: HamurConfig = { framework: "acme", preset: "deno-deploy" }
+  defineConfig(shipped)
+  defineConfig(thirdParty)
   expect([shipped.framework, thirdParty.framework, thirdParty.preset]).toEqual(["react", "acme", "deno-deploy"])
 })
 
@@ -42,7 +46,9 @@ test("build.target is not a config key any more; experimental holds only webmcp"
   // @ts-expect-error removed
   defineConfig({ build: { target: "es2022" } })
   defineConfig({ experimental: {} })
-  expect(defineConfig({ experimental: { webmcp: true } }).experimental).toEqual({ webmcp: true })
+  const config: HamurConfig = { experimental: { webmcp: true } }
+  defineConfig(config)
+  expect(config.experimental).toEqual({ webmcp: true })
   // @ts-expect-error experimental holds only keys with a reader
   defineConfig({ experimental: { x: 1 } })
 })
@@ -68,7 +74,8 @@ test("hamur and hamur/kit export the config part types and the hook map", () => 
   const build: BuildConfig = { minify: false, sourcemap: "external" }
   const prerender: PrerenderConfig = { routes: ["/a"], crawl: true }
   const mount: StorageMount = memory()
-  const config = defineConfig({ app: { head }, build, prerender, storage: { cache: mount } })
+  const config: HamurConfig = { app: { head }, build, prerender, storage: { cache: mount } }
+  defineConfig(config)
   const hooks: KitHooks = {} as HamurHooks
   const route: RouteRecord = { name: "index", path: "/", file: "index.ts", children: [] }
   const extend: HamurHooks["pages:extend"] = (routes: RouteRecord[]) => void routes.push(route)
@@ -95,26 +102,26 @@ test("a storage mount is a typed driver call; a misspelt option or a { driver } 
   const mine = defineStorageDriver<MineOptions>({ driver: "./drivers/mine.ts", presets: ["bun"] })
   // @ts-expect-error bucket is required
   mine({ region: "eu" })
-  const config = defineConfig({
+  const config: HamurConfig = {
     storage: {
       cache: redis({ url: env("REDIS_URL"), base: "c:" }),
       layered: overlay({ layers: [memory({ max: 10 }), fs({ base: ".data/x", readOnly: true })] }),
       own: mine({ bucket: env("BUCKET"), encrypt: env("STORAGE_KEY") }),
     },
-  })
+  }
+  defineConfig(config)
   expect(config.storage?.own?.presets).toEqual(["bun"])
 })
 
-test("env override blocks are typed as partial configs", () => {
-  const config = defineConfig({
-    $env: { staging: { app: { baseURL: "/s/" } } },
-    $production: { build: { minify: false } },
-  })
-  expect(config.$env!.staging!.app!.baseURL).toBe("/s/")
-  // @ts-expect-error baseUrl is not an app key
-  defineConfig({ $env: { staging: { app: { baseUrl: "/s/" } } } })
-  // @ts-expect-error a block cannot hold another block
-  defineConfig({ $production: { $test: {} } })
-  // @ts-expect-error extends is fixed before a block applies
-  defineConfig({ $test: { extends: [] } })
+test("the lists and blocks the module tree replaced are not config keys", () => {
+  // @ts-expect-error modules was removed; a module is called in use
+  defineConfig({ modules: [] })
+  // @ts-expect-error extends was removed; a layer is called in use
+  defineConfig({ extends: ["./base"] })
+  // @ts-expect-error $production was removed; a config function reads the mode
+  defineConfig({ $production: { build: { minify: false } } })
+  // @ts-expect-error $env was removed
+  defineConfig({ $env: { staging: { app: { baseURL: "/s/" } } } })
+  const config = defineConfig(({ mode }) => ({ app: { baseURL: mode === "staging" ? "/s/" : "/" } }))
+  expect(typeof config).toBe("function")
 })

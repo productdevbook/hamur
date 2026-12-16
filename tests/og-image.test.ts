@@ -35,7 +35,7 @@ describe("@hamur/og-image on the bun preset with ogImage.runtime and no run-time
   beforeAll(async () => {
     app = await buildFixture("conformance-html", {
       preset: "bun",
-      config: { modules: [ogImage], site: { url: "https://example.com" }, ogImage: { runtime: {} } },
+      config: { use: [ogImage({ runtime: {} })], site: { url: "https://example.com" } },
       prepare: async (root) => {
         await mkdir(join(root, "app/og"), { recursive: true })
         await mkdir(join(root, "app/pages/og"), { recursive: true })

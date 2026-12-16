@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type Fixture, type FixtureOptions } from "../../../tests/utils/app.ts"
+import content from "./index.ts"
 
 const basicAuth = { username: "admin", password: "a-literal-password" }
 const authorization = `Basic ${btoa("admin:a-literal-password")}`
@@ -12,13 +13,15 @@ const open = (routeRules: Record<string, unknown>, options: FixtureOptions & { c
     ...options,
     config: {
       site: { url: "https://example.com" },
-      content: {
-        search: { collections: ["blog", "docs"] },
-        api: { rest: true, graphql: true },
-        raw: true,
-        llms: { title: "T", sections: [{ title: "Blog", collection: "blog" }] },
-        ...options.content,
-      },
+      use: [
+        content({
+          search: { collections: ["blog", "docs"] },
+          api: { rest: true, graphql: true },
+          raw: true,
+          llms: { title: "T", sections: [{ title: "Blog", collection: "blog" }] },
+          ...options.content,
+        }),
+      ],
       routeRules,
     } as never,
   })

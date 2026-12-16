@@ -30,7 +30,7 @@ test("an app naming the db, blob and i18n modules typechecks their config keys a
     `import { defineConfig } from "hamur";
 import db from "@hamur/db";
 import blob from "@hamur/blob";
-import i18n from "@hamur/i18n";\n\nexport default defineConfig({ framework: "react", modules: [db, blob, i18n], db: { connections: {} }, i18n: { locales: ["en"], defaultLocale: "en" } });\n`,
+import i18n from "@hamur/i18n";\n\nexport default defineConfig({ framework: "react", use: [db({ connections: {} }), blob(), i18n({ locales: ["en"], defaultLocale: "en" })] });\n`,
   )
   await Bun.write(
     join(dir, "server/stores.ts"),
@@ -42,7 +42,7 @@ import i18n from "@hamur/i18n";\n\nexport default defineConfig({ framework: "rea
   expect(tsc.code).toBe(0)
   await Bun.write(
     join(dir, "hamur.config.ts"),
-    (await Bun.file(join(dir, "hamur.config.ts")).text()).replace("db: {", "dbb: {}, db: {"),
+    (await Bun.file(join(dir, "hamur.config.ts")).text()).replace("use: [", "dbb: {}, use: ["),
   )
   const typo = await run(dir, [process.execPath, join(REPO, "node_modules/typescript/bin/tsc"), "-b"])
   expect(typo.code).not.toBe(0)

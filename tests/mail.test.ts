@@ -142,9 +142,8 @@ for (const library of LIBRARIES) {
       app = await buildFixture(`layout-${library}`, {
         preset: "bun",
         config: {
-          modules: [mail],
+          use: [mail({ from: "Acme <hello@acme.dev>" })],
           site: { url: "https://acme.dev" },
-          mail: { from: "Acme <hello@acme.dev>" },
         },
         prepare: async (root) => {
           const files = {

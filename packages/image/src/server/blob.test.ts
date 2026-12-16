@@ -218,7 +218,7 @@ describe("the bun preset", () => {
           join(root, "hamur.config.ts"),
           `import image from "@hamur/image";
 import blob from "@hamur/blob";
-export default { framework: "html", app: { scripts: false }, modules: [image, blob], image: { sources: { blob: { prefix: "/blob/" } } } };\n`,
+export default { framework: "html", app: { scripts: false }, use: [image({ sources: { blob: { prefix: "/blob/" } } }), blob()] };\n`,
         )
         const blob = createBlobStore(async () =>
           openFsDriver({ driver: "fs", base: join(root, ".data/blob") }, () => undefined),

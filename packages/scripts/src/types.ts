@@ -73,7 +73,7 @@ export interface ScriptProps<T = unknown> extends Omit<ScriptInput, "src"> {
   onError?: (error: Error) => void
 }
 
-/** The `scripts` config key. */
+/** What `scripts()` takes. */
 export interface ScriptsOptions {
   /** Registry scripts loaded on every page: the entry's input, or `[input, { trigger }]`. */
   registry?: ScriptsRegistryOptions

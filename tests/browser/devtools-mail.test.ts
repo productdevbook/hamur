@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { join } from "node:path"
 import { browserDescribe, browserTest, devPlayground, SERVER_TIMEOUT } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 const TOOLBAR = `document.querySelector("hamur-devtools")`
 const FRAME = `${TOOLBAR}.shadowRoot.querySelector("iframe")`
@@ -35,10 +36,10 @@ const withMail = async (root: string) => {
   const config = await Bun.file(join(root, "hamur.config.ts")).text()
   await Bun.write(
     join(root, "hamur.config.ts"),
-    config
-      .replace(`import db from "@hamur/db"`, `import db from "@hamur/db"\nimport mail from "@hamur/mail"`)
-      .replace("modules: [devtools,", "modules: [mail, devtools,")
-      .replace(`  framework: "html",`, `  framework: "html",\n  mail: { from: "Acme <hello@example.dev>" },`),
+    withUse(
+      config.replace(`import db from "@hamur/db"`, `import db from "@hamur/db"\nimport mail from "@hamur/mail"`),
+      'mail({ from: "Acme <hello@example.dev>" })',
+    ),
   )
   await Bun.write(join(root, "app/mail/Welcome.ts"), WELCOME)
   await Bun.write(join(root, "server/send-mail.ts"), SEND)

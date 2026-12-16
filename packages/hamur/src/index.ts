@@ -1,4 +1,4 @@
-export { defineConfig } from "./config/load.ts"
+export { defineConfig } from "./config/use.ts"
 export { defineEnv } from "./config/env.ts"
 export type { EnvEntry, EnvOutput, EnvSchema } from "./config/env.ts"
 export { env } from "./shared/env-ref.ts"
@@ -11,9 +11,7 @@ export type {
 } from "./shared/manifest.ts"
 export type {
   HamurConfig,
-  HamurConfigBlock,
   HamurFutureFlags,
-  HamurModuleOptions,
   HamurModuleRouteRules,
   ResolvedConfig,
   HeadInput,

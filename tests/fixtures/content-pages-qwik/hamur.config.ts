@@ -3,6 +3,6 @@ import content from "@hamur/content"
 
 export default defineConfig({
   framework: "qwik",
-  modules: [content],
+  use: [content()],
   routeRules: { "/**": { stream: false } },
 })

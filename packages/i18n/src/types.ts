@@ -1,5 +1,3 @@
-// The augmentation alone does not load "hamur" under TS 7.
-import type {} from "hamur"
 import type {} from "hamur/app"
 import type { HamurContext } from "hamur/kit"
 
@@ -166,12 +164,6 @@ export interface I18nRuntime {
   routeBaseName(name: string): string
   /** The configured locales `Accept-Language` (`navigator.languages` in the browser) matches, best first. */
   preferredLocaleList(): LocaleInfo[]
-}
-
-declare module "hamur" {
-  interface HamurModuleOptions {
-    i18n?: I18nOptions
-  }
 }
 
 declare module "hamur/app" {

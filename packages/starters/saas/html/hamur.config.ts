@@ -3,6 +3,5 @@ import auth from "@hamur/auth"
 
 export default defineConfig({
   framework: "html",
-  modules: [auth],
-  auth: { redirect: { login: "/login", home: "/dashboard" } },
+  use: [auth({ redirect: { login: "/login", home: "/dashboard" } })],
 })

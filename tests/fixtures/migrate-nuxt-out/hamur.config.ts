@@ -3,7 +3,7 @@ import { defineConfig } from "hamur";
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineConfig({
-  modules: [image],
+  use: [image()],
   app: {
     head: { title: "Movies" },
     pageTransition: { name: "page", mode: "out-in" },

@@ -81,9 +81,3 @@ export interface SeoConfig {
   linkChecker?: boolean | LinkCheckerConfig
   llms?: boolean | LlmsConfig
 }
-
-declare module "hamur" {
-  interface HamurModuleOptions {
-    seo?: SeoConfig
-  }
-}

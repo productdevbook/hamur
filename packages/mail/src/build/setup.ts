@@ -109,8 +109,10 @@ export function dkimWarning(
 
 /** The `lang` of a template's document. */
 function language(hamur: HamurContext): string {
-  const { i18n } = hamur.options as unknown as { i18n?: { defaultLocale?: unknown } }
-  return typeof i18n?.defaultLocale === "string" ? i18n.defaultLocale : "en"
+  const defaultLocale = hamur.options.modules.find(
+    (use) => (use["~use"] as { meta?: { name?: string } }).meta?.name === "i18n",
+  )?.options.defaultLocale
+  return typeof defaultLocale === "string" ? defaultLocale : "en"
 }
 
 /** `#hamur/mail/templates`, `MailTemplates`, the style warnings and the dev rebuild. */

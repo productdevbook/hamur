@@ -79,7 +79,7 @@ function resolvedMount(mount: unknown, dir: string): unknown {
   return { ...mount, driver, options }
 }
 
-/** The config with the relative drivers of its `storage` and `devStorage` mounts, in its env blocks too, resolved from `dir`. */
+/** The config with the relative drivers of its `storage` and `devStorage` mounts resolved from `dir`. */
 export function withDriverPaths<T>(config: T, dir: string): T {
   if (!isPlainObject(config)) return config
   const out: Record<string, unknown> = { ...config }
@@ -88,9 +88,5 @@ export function withDriverPaths<T>(config: T, dir: string): T {
     if (isPlainObject(mounts))
       out[key] = Object.fromEntries(Object.entries(mounts).map(([name, mount]) => [name, resolvedMount(mount, dir)]))
   }
-  for (const key of ["$development", "$production", "$test"])
-    if (isPlainObject(out[key])) out[key] = withDriverPaths(out[key], dir)
-  if (isPlainObject(out.$env))
-    out.$env = Object.fromEntries(Object.entries(out.$env).map(([name, block]) => [name, withDriverPaths(block, dir)]))
   return out as T
 }

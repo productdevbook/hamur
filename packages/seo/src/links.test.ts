@@ -5,6 +5,7 @@ import { join } from "node:path"
 import type { HamurContext, PrerenderPage, PrerenderRun } from "hamur/kit"
 import { addBuildLogSink, type LogRecord } from "../../hamur/src/log/index.ts"
 import { buildFixture } from "../../../tests/utils/app.ts"
+import seo from "./index.ts"
 import { createLinkChecker } from "./links/check.ts"
 import { probe, probeAll } from "./links/external.ts"
 import { resolveLinkChecker, type ResolvedLinkChecker } from "./links/options.ts"
@@ -431,7 +432,7 @@ describe("tests/fixtures/seo-links on the static preset", () => {
 
   test("failOnError makes an error finding fail the build with its message", async () => {
     await expect(
-      buildFixture("seo-links", { preset: "static", config: { seo: { linkChecker: { failOnError: true } } } as never }),
+      buildFixture("seo-links", { preset: "static", config: { use: [seo({ linkChecker: { failOnError: true } })] } }),
     ).rejects.toThrow("[seo] link checker found 1 error (seo.linkChecker.failOnError)")
   }, 120_000)
 
@@ -439,7 +440,7 @@ describe("tests/fixtures/seo-links on the static preset", () => {
     const lines = captured()
     const fixture = await buildFixture("seo-links", {
       preset: "static",
-      config: { seo: { linkChecker: false } } as never,
+      config: { use: [seo({ linkChecker: false })] },
     })
     try {
       expect(lines.filter((line) => line.includes("link checker"))).toEqual([])
@@ -451,7 +452,7 @@ describe("tests/fixtures/seo-links on the static preset", () => {
   test("reports go to .hamur/reports, nothing to .output", async () => {
     const fixture = await buildFixture("seo-links", {
       preset: "static",
-      config: { seo: { linkChecker: { report: ["json", "markdown", "html"] } } } as never,
+      config: { use: [seo({ linkChecker: { report: ["json", "markdown", "html"] } })] },
     })
     try {
       expect((await readdir(join(fixture.root, ".hamur/reports"))).sort()).toEqual([

@@ -15,9 +15,8 @@ import notifications from "@hamur/notifications"
 
 export default defineConfig({
   framework: "html",
-  modules: [mail, notifications],
+  use: [mail({ from: "hello@acme.dev", transport: { type: "smtp", host: "127.0.0.1", port: 1 } }), notifications()],
   site: { url: "https://acme.dev" },
-  mail: { from: "hello@acme.dev", transport: { type: "smtp", host: "127.0.0.1", port: 1 } },
 })
 `
 

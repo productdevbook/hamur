@@ -175,7 +175,7 @@ const TICKER = `require("node:fs").appendFileSync(process.env.PIDS, process.pid 
 
 const CONFIG = `import devtools from "@hamur/devtools";
 import watch from "./modules/watch.ts";
-export default { framework: "html", modules: [devtools, watch] };\n`
+export default { framework: "html", use: [devtools(), watch()] };\n`
 
 async function startWithProcesses() {
   const root = await mkdtemp(join(tmpdir(), "hamur-dev-processes-"))

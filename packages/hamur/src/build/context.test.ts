@@ -153,7 +153,7 @@ const moduleDoor = {
   "modules/uid.ts": `export const getUid = defineHandler({ route: "/api/users/:uid", handler: () => "user" });`,
 }
 const moduleConfig = `import users from "./modules/users.ts";
-export default { framework: "fake", modules: [users] };`
+export default { framework: "fake", use: [users()] };`
 
 test("a module's route that matches the URLs of an app route with another param name fails the build, naming both", async () => {
   const { root } = await app(
@@ -185,11 +185,10 @@ test("every #hamur/server-routes record carries its file relative to rootDir on 
   expect(await hamur.vfs.source("#hamur/server-routes", "client")).toBe("export default [];\n")
 })
 
-test("an unknown config key warns with a hint; a module's configKey and a known key do not", async () => {
+test("an unknown config key warns with a hint; use and a known key do not", async () => {
   const created = await app(
-    { "modules/m.ts": `export default { meta: { name: "sitemap", configKey: "sitemapOptions" }, setup() {} };` },
-    `import m from "./modules/m.ts";
-export default { framework: "fake", runtimeconfig: {}, sitemapOptions: { a: 1 }, ssr: true, srcDirr: "app", modules: [m] };`,
+    {},
+    `export default { framework: "fake", runtimeconfig: {}, ssr: true, srcDirr: "app", use: [] };`,
   )
   const warn = spyOn(console, "warn").mockImplementation(() => {})
   try {
@@ -245,7 +244,7 @@ test("ready is called once at the end of createContext with the context, after t
       hamur.hooks.hook("build:manifest", (manifest) => void (manifestEntry = manifest.entry))
     },
   })
-  const hamur = await createContext({ rootDir: root, overrides: { modules: [recording(log), module] } })
+  const hamur = await createContext({ rootDir: root, overrides: { use: [recording(log)(), module()] } })
   expect(log).toEqual(["templates:extend", "prepare:types", "ready"])
   expect(seen).toBe(3)
   await build(hamur)
@@ -262,7 +261,7 @@ test("a change to the manifest in build:manifest reaches the served HTML", async
       hamur.hooks.hook("build:manifest", (manifest) => void manifest.css.push("/injected-by-module.css"))
     },
   })
-  const hamur = await createContext({ rootDir: root, overrides: { modules: [module] } })
+  const hamur = await createContext({ rootDir: root, overrides: { use: [module()] } })
   await build(hamur)
   const server = await import(join(root, ".output/server/index.mjs"))
   const answer: Response = await server.default.fetch(
@@ -284,7 +283,7 @@ test("build:manifest gets the client metafile under the served chunk names, with
       hamur.hooks.hook("build:manifest", (_manifest, client) => void (seen = { metafile: client.metafile }))
     },
   })
-  const hamur = await createContext({ rootDir: root, overrides: { modules: [module] } })
+  const hamur = await createContext({ rootDir: root, overrides: { use: [module()] } })
   await build(hamur)
   const [key, output] = Object.entries(seen!.metafile.outputs).find(([, out]) => out.exports.includes("aboutMarker"))!
   expect(key).toMatch(/^\.\/[0-9a-f]{16}\.js$/)
@@ -305,7 +304,7 @@ test("a failing page import calls build:error once with the build error", async 
       hamur.hooks.hook("build:error", (error) => void errors.push(error))
     },
   })
-  const hamur = await createContext({ rootDir: root, overrides: { modules: [module] } })
+  const hamur = await createContext({ rootDir: root, overrides: { use: [module()] } })
   await expect(build(hamur)).rejects.toThrow("build failed")
   expect(errors).toHaveLength(1)
   expect(String((errors[0] as Error).message)).toContain("build failed")
@@ -324,7 +323,7 @@ test("a hook that throws after build:before calls build:error once and the build
       hamur.hooks.hook("build:error", (error) => void errors.push(error))
     },
   })
-  const hamur = await createContext({ rootDir: root, overrides: { modules: [module] } })
+  const hamur = await createContext({ rootDir: root, overrides: { use: [module()] } })
   await expect(build(hamur)).rejects.toThrow("boom from a hook")
   expect(errors).toHaveLength(1)
   expect((errors[0] as Error).message).toBe("boom from a hook")
@@ -344,7 +343,7 @@ test("a build:error hook that throws is logged and the first error stands", asyn
       })
     },
   })
-  const hamur = await createContext({ rootDir: root, overrides: { modules: [module] } })
+  const hamur = await createContext({ rootDir: root, overrides: { use: [module()] } })
   const error = spyOn(console, "error").mockImplementation(() => {})
   try {
     await expect(build(hamur)).rejects.toThrow("first")
@@ -391,7 +390,7 @@ test("a kit call that adds something throws in ready, as from build:before", asy
       })
     },
   })
-  await expect(createContext({ rootDir: root, overrides: { modules: [module] } })).rejects.toThrow(
+  await expect(createContext({ rootDir: root, overrides: { use: [module()] } })).rejects.toThrow(
     'hamur/kit: addRouteRules() was called in the "ready" hook, after server routes were read',
   )
 })
@@ -440,7 +439,7 @@ export default { name: "html", contract: 1, extensions: [".ts"], clientEntry: "@
   })
   const warn = spyOn(console, "warn").mockImplementation(() => {})
   try {
-    const hamur = await createContext({ rootDir: root, overrides: { modules: [module] } })
+    const hamur = await createContext({ rootDir: root, overrides: { use: [module()] } })
     expect(order).toEqual(["module hooks", "module setup", "html 1", "html 2", "vue", "svelte"])
     const { kitState } = await import("../kit/context.ts")
     expect(kitState(hamur).devHandlers).toEqual([

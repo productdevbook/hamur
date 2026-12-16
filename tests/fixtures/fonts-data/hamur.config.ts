@@ -2,10 +2,11 @@ import fonts from "@hamur/fonts"
 
 export default {
   framework: "html",
-  modules: [fonts],
+  use: [
+    fonts({
+      fallbacks: false,
+      families: [{ name: "Material Symbols Outlined", provider: "googleicons", glyphs: "home search" }],
+    }),
+  ],
   build: { assetsInlineLimit: 0 },
-  fonts: {
-    fallbacks: false,
-    families: [{ name: "Material Symbols Outlined", provider: "googleicons", glyphs: "home search" }],
-  },
 }

@@ -31,7 +31,7 @@ export const hit = defineHandler({
 async function appOf(storage: string, preset: string, db = "{}"): Promise<FakeApp> {
   const config = `import db from "@hamur/db";
 import { dbStorage } from "@hamur/db/storage";
-export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: [db], db: ${db}, storage: ${storage} };`
+export default { framework: "fake", preset: ${JSON.stringify(preset)}, use: [db(${db})], storage: ${storage} };`
   const app = await createApp(
     {
       "app/pages/index.ts": `export default () => "home";`,

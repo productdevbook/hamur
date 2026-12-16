@@ -114,7 +114,16 @@ async function appOf(files: Record<string, string>, modules = "auth, db"): Promi
     { "app/pages/index.ts": `export default () => "home";`, ...files },
     `import auth from "@hamur/auth";
 import db from "@hamur/db";
-export default { framework: "fake", preset: "bun", routeRules: { "/ruled": { swr: 60 } }, modules: [${modules}], auth: { accessTokens: { user: "server/token-user.ts" } }${modules.includes("db") ? `, db: { migrate: "start" }` : ""} };`,
+export default { framework: "fake", preset: "bun", routeRules: { "/ruled": { swr: 60 } }, use: [${modules
+      .split(", ")
+      .map((name) =>
+        name === "auth"
+          ? `auth({ accessTokens: { user: "server/token-user.ts" } })`
+          : name === "db"
+            ? `db({ migrate: "start" })`
+            : `${name}()`,
+      )
+      .join(", ")}] };`,
   )
   await linkPackages(app.root)
   return app
@@ -364,7 +373,7 @@ export const make = defineHandler({
 `,
       },
       `import auth from "@hamur/auth";
-export default { framework: "fake", preset: "bun", modules: [auth] };`,
+export default { framework: "fake", preset: "bun", use: [auth()] };`,
     )
     await linkPackages(app.root)
     await build(await createContext({ rootDir: app.root }))

@@ -1,13 +1,14 @@
 import { afterAll, beforeAll, expect } from "bun:test"
 import { join } from "node:path"
 import { browserDescribe, browserTest, dev, editFile, SERVER_TIMEOUT } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 const MODULE = `import { readFileSync } from "node:fs";
-import { useDevChannel } from "hamur/kit";
+import { defineModule, useDevChannel } from "hamur/kit";
 
 let channel;
 
-export default {
+export default defineModule({
   meta: { name: "content" },
   hooks: {
     "dev:change": (change) => {
@@ -18,7 +19,7 @@ export default {
     channel = useDevChannel();
     channel.on("content:ask", (data, client) => client.send("content:answer", { got: data }));
   },
-};
+});
 `
 
 const PLUGIN = `import { definePlugin, onDevEvent, sendDevEvent } from "hamur/app";
@@ -44,8 +45,7 @@ browserDescribe("dev channel", () => {
         const config = await Bun.file(join(root, "hamur.config.ts")).text()
         await Bun.write(
           join(root, "hamur.config.ts"),
-          'import content from "./modules/content.ts";\n' +
-            config.replace('framework: "html",', 'framework: "html", modules: [content],'),
+          'import content from "./modules/content.ts";\n' + withUse(config, "content()"),
         )
         await Bun.write(join(root, "modules/content.ts"), MODULE)
         await Bun.write(join(root, "content/note.md"), "one")

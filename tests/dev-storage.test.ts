@@ -87,10 +87,10 @@ test("hamur dev takes devStorage over storage, writes files and opens no socket"
   expect(redis.connections()).toBe(0)
 }, 90_000)
 
-test("$development.storage applies first and devStorage on top of it", async () => {
+test("a config function's dev storage applies first and devStorage on top of it", async () => {
   const app = await createApp(
     files,
-    `import { cloudflareKV, fs, memory, redis } from "hamur/storage";\nexport default { framework: "fake", storage: { cache: memory() }, $development: { storage: { cache: fs({ base: ".data/from-block" }) } }, devStorage: { cache: fs({ base: ".data/from-dev-storage" }) } };`,
+    `import { cloudflareKV, fs, memory, redis } from "hamur/storage";\nimport { defineConfig } from "hamur";\nexport default defineConfig(({ dev }) => ({ framework: "fake", storage: { cache: dev ? fs({ base: ".data/from-block" }) : memory() }, devStorage: { cache: fs({ base: ".data/from-dev-storage" }) } }));`,
   )
   apps.push(app)
   const dev = await startDev(app.root)

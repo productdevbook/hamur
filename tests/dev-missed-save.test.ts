@@ -25,9 +25,9 @@ async function drain(stream: ReadableStream<Uint8Array>): Promise<void> {
   for await (const chunk of stream) output += decoder.decode(chunk)
 }
 
-const MODULE = `import { addTransform } from "hamur/kit";
+const MODULE = `import { defineModule, addTransform } from "hamur/kit";
 
-export default {
+export default defineModule({
   meta: { name: "slow" },
   setup() {
     addTransform({
@@ -37,7 +37,7 @@ export default {
       async transform() { console.log("bundling"); await Bun.sleep(${BUNDLE_MS}); return undefined; },
     });
   },
-};
+});
 `
 
 const source = (name: string, text: string) => `export const ${name} = "${name} ${text}";\n`
@@ -49,7 +49,7 @@ test("every file saved while the client bundles reaches the bundle, with no late
   await writeFile(join(root, "modules/slow.ts"), MODULE)
   await writeFile(
     join(root, "hamur.config.ts"),
-    `import slow from "./modules/slow.ts";\nexport default { framework: "html", modules: [slow] };\n`,
+    `import slow from "./modules/slow.ts";\nexport default { framework: "html", use: [slow()] };\n`,
   )
   for (const name of NAMES) await writeFile(join(root, `app/utils/${name}.ts`), source(name, "first"))
   await writeFile(

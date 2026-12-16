@@ -2,7 +2,7 @@ import seo from "@hamur/seo"
 
 export default {
   framework: "html",
-  modules: [seo],
+  use: [seo()],
   site: { url: "https://example.com" },
   routeRules: { "/old": { redirect: "/b" } },
 }

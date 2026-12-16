@@ -2,60 +2,64 @@ import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { HAMUR_E1297 } from "../shared/diagnostics/build/HAMUR_E1297.ts"
 import { realpathSync } from "node:fs"
 import { dirname, relative, resolve, sep } from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { pathToFileURL } from "node:url"
 import type { HamurContext, HamurHooks } from "../build/context.ts"
 import { issuePath } from "../app/action.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
-import type { HamurModuleRouteRules, ModuleEntry, ModuleFunction, RouteRuleKey } from "../config/types.ts"
+import type { ConfigModule, HamurModuleRouteRules, RouteRuleKey } from "../config/types.ts"
 import { RESERVED_RULE_KEYS } from "../config/validate.ts"
 import { show } from "../config/checks.ts"
+import { shownPath } from "../config/errors.ts"
+import { moduleTree, sourcesOf } from "../config/tree.ts"
+import {
+  callName,
+  configSource,
+  createModule,
+  isModule,
+  isUse,
+  moduleFile,
+  moduleLabel,
+  sourceFiles,
+} from "../config/use.ts"
 import { hookCount } from "../hooks/index.ts"
 import { buildLogger, setBuildLogSink, type LogSinkFactory } from "../log/index.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
 import pkg from "../../package.json" with { type: "json" }
 import { kitState, useHamur, withHamur } from "./context.ts"
-import { importSource, isPackageSpecifier, packageNameOf, readImportSources } from "../config/imports.ts"
+import { importSource, isPackageSpecifier, packageNameOf } from "../config/imports.ts"
+
+export { moduleFile, moduleLabel }
 
 export interface ModuleMeta {
-  /** Modules with the same name run once. */
+  /** The module's one name: the label in messages, the dedupe key and the door `#server/<name>`; modules with the same name run once. */
   name?: string
-  /** The config key whose value is this module's options; `name` when absent. */
-  configKey?: string
   /** The hooks this module calls and declares on `HamurHooks`, so a config `hooks` entry naming one is not an unknown hook. */
   hooks?: string[]
-  /** The module's semver; `getModuleVersion` and the dependency ranges read it, else the version of its package. */
+  /** The module's semver; `getModuleVersion` and the install record read it, else the version of its package. */
   version?: string
   /** Where the module runs; a `frameworks` or `presets` miss fails the build, a `hamur` range miss warns. */
   compatibility?: { hamur?: string; frameworks?: string[]; presets?: string[] }
 }
 
-export interface ModuleDependency {
-  /** The dependency, imported in the dependent's file; installed before the dependent when no installed module matches the key. */
-  module?: HamurModule<any> | ModuleFunction
-  /** A semver range of the dependency's version; a miss warns. */
-  version?: string
-  optional?: boolean
-  /** Win over the app's options for that module. */
-  overrides?: Record<string, unknown>
-  /** Lose to the app's options for that module. */
-  defaults?: Record<string, unknown>
-}
-
-/** Keyed by the dependency's package name or `meta.name`. */
-export type ModuleDependencies = Record<string, ModuleDependency>
-
 export type ModuleHooks = { [K in keyof HamurHooks]?: HamurHooks[K] | HamurHooks[K][] }
 
-export interface HamurModule<T extends Record<string, any> = Record<string, any>> {
+/** What a call of a module gives, and what `use` lists: the module and the options it was called with. */
+export interface ModuleUse<O = Record<string, any>> {
+  readonly "~use": HamurModule<any, any> | ConfigModule
+  readonly options: O
+}
+
+/** What `defineModule` takes: `T` is what `setup` gets, `In` what the call and `defaults` take, the schema's input. */
+export interface ModuleDefinition<T extends Record<string, any> = Record<string, any>, In = T> {
   meta?: ModuleMeta
   /** Called once, before the merge, so a default may depend on `hamur.options`. */
-  defaults?: Partial<T> | ((hamur: HamurContext) => Partial<T> | Promise<Partial<T>>)
+  defaults?: Partial<In> | ((hamur: HamurContext) => Partial<In> | Promise<Partial<In>>)
   /** A Standard Schema for the merged options; its output is what `onUpgrade` and `setup` get, an issue fails the build. */
-  schema?: StandardSchemaV1<any, T>
+  schema?: StandardSchemaV1<In, T>
   /** Registered just before `setup`, also for a module without one. */
   hooks?: ModuleHooks
-  /** Read before any `setup` runs: a listed dependency moves before this module, an installed but unlisted one is added. */
-  moduleDependencies?: ModuleDependencies | ((hamur: HamurContext) => ModuleDependencies | Promise<ModuleDependencies>)
+  /** The modules this one needs, each called with its options; they install before it, and the app's options for them win. */
+  use?: ModuleUse<any>[]
   /** `hamur dev` only: the first start that finds this module's `meta.name` absent from `<cacheDir>/modules.json`; runs before `setup`. */
   onInstall?(hamur: HamurContext): void | Promise<void>
   /** `hamur dev` only: `meta.version` differs from the recorded one; runs before `setup`. */
@@ -65,34 +69,22 @@ export interface HamurModule<T extends Record<string, any> = Record<string, any>
   routeRuleKeys?: { readonly [K in keyof HamurModuleRouteRules]?: RouteRuleKey }
 }
 
-const SELF = fileURLToPath(import.meta.url)
-const definedIn = new WeakMap<object, string>()
-
-/** The file of the first stack frame outside this file: where `defineModule` was called. */
-function callerFile(): string | undefined {
-  for (const line of (new Error().stack ?? "").split("\n").slice(1)) {
-    const found = /\(?((?:(?:file:\/\/)?\/|[A-Za-z]:[\\/])[^()]*?):\d+:\d+\)?$/.exec(line.trim())?.[1]
-    if (found === undefined) continue
-    const file = found.startsWith("file:") ? fileURLToPath(found) : found
-    if (file !== SELF) return file
-  }
-  return undefined
+/** A module: its definition, and a function of its options that returns a use of it. */
+export interface HamurModule<T extends Record<string, any> = Record<string, any>, In = T> extends ModuleDefinition<
+  T,
+  In
+> {
+  (options?: Partial<In>): ModuleUse<Partial<In>>
 }
 
+export function defineModule<In extends Record<string, any>, Out extends Record<string, any>>(
+  definition: ModuleDefinition<Out, In> & { schema: StandardSchemaV1<In, Out> },
+): HamurModule<Out, In>
 export function defineModule<T extends Record<string, any> = Record<string, any>>(
-  module: HamurModule<T>,
-): HamurModule<T> {
-  const file = callerFile()
-  if (file !== undefined && !definedIn.has(module)) definedIn.set(module, file)
-  return module
-}
-
-const moduleOf = (raw: ModuleEntry): unknown => (Array.isArray(raw) ? raw[0] : raw)
-
-/** The file a module comes from, the one `defineModule` was called in, else the one a config imported it from. */
-export function moduleFile(value: unknown): string | undefined {
-  if ((typeof value !== "object" || value === null) && typeof value !== "function") return undefined
-  return definedIn.get(value) ?? importSource(value)?.file
+  definition: ModuleDefinition<T>,
+): HamurModule<T>
+export function defineModule(definition: ModuleDefinition<any, any>): HamurModule<any, any> {
+  return createModule(definition)
 }
 
 const realOf = (path: string): string => {
@@ -123,94 +115,71 @@ async function ownerPackage(file: string, roots: string[]): Promise<{ name: stri
   }
 }
 
-/** The files the configured modules come from, watched by `hamur dev`; an inline module has none. */
-export function moduleFiles(modules: ModuleEntry[]): string[] {
-  return modules.flatMap((raw) => moduleFile(moduleOf(raw)) ?? [])
+/** The files the modules of the tree come from, watched by `hamur dev`; a module made inside a function has none. */
+export function moduleFiles(uses: readonly ModuleUse[]): string[] {
+  return uses.flatMap((use) => moduleFile(use["~use"]) ?? [])
 }
 
 const MODULE_REF = "hamur:module"
 
-/** `modules` as JSON for a build in another process, each module named by its file and export; throws for an inline module. */
-export async function modulesToJson(modules: readonly ModuleEntry[], path = "modules"): Promise<unknown[]> {
+/** Uses as JSON for a build in another process, each module named by its file and export with its options; throws for a module no file exports. */
+export async function usesToJson(uses: readonly unknown[], path = "use"): Promise<unknown[]> {
   return Promise.all(
-    modules.map(async (raw, index) => {
-      const value = moduleOf(raw)
-      const files = [definedIn.get(value as object), importSource(value)?.file].filter(
-        (file): file is string => file !== undefined,
-      )
-      for (const file of files) {
+    uses.map(async (use, index) => {
+      if (!isUse(use)) return use
+      const value = use["~use"]
+      for (const file of sourceFiles(value)) {
         const exports = (await import(pathToFileURL(file).href)) as Record<string, unknown>
         const name = Object.keys(exports).find((key) => exports[key] === value)
-        if (name === undefined) continue
-        const ref = { [MODULE_REF]: file, export: name }
-        return Array.isArray(raw) ? [ref, raw[1]] : ref
+        if (name !== undefined) return { [MODULE_REF]: file, export: name, options: use.options }
       }
       throw new DiagnosticError("HAMUR_E1291", diagnostic("HAMUR_E1291", { path, index }))
     }),
   )
 }
 
-/** The `modules` that {@link modulesToJson} wrote, each imported again. */
-export async function modulesFromJson(list: unknown): Promise<ModuleEntry[] | undefined> {
+/** The uses that {@link usesToJson} wrote, each module imported again and called with its options. */
+export async function usesFromJson(list: unknown): Promise<ModuleUse[] | undefined> {
   if (!Array.isArray(list)) return undefined
-  const load = async (ref: unknown): Promise<unknown> => {
-    if (typeof ref !== "object" || ref === null || !(MODULE_REF in ref)) return ref
-    const { [MODULE_REF]: file, export: name } = ref as { [MODULE_REF]: string; export: string }
-    return ((await import(pathToFileURL(file).href)) as Record<string, unknown>)[name]
-  }
   return Promise.all(
-    list.map(async (raw) => (Array.isArray(raw) ? [await load(raw[0]), raw[1]] : await load(raw))),
-  ) as Promise<ModuleEntry[]>
+    list.map(async (ref: unknown) => {
+      if (!isPlainObject(ref) || !(MODULE_REF in ref)) return ref as ModuleUse
+      const {
+        [MODULE_REF]: file,
+        export: name,
+        options,
+      } = ref as { [MODULE_REF]: string; export: string; options: object }
+      const value = ((await import(pathToFileURL(file).href)) as Record<string, unknown>)[name]
+      return (value as HamurModule)(options as never)
+    }),
+  )
 }
 
-/** The bare specifiers a config imports the configured modules by. */
-export function moduleSpecifiers(modules: readonly ModuleEntry[]): string[] {
-  const names = modules.flatMap((raw) => {
-    const specifier = importSource(moduleOf(raw))?.specifier
+/** The bare specifiers the configs import the modules of the tree by. */
+function moduleSpecifiers(uses: readonly ModuleUse[]): string[] {
+  const names = uses.flatMap((use) => {
+    const specifier = importSource(use["~use"])?.specifier
     return specifier !== undefined && isPackageSpecifier(specifier) ? [specifier] : []
   })
   return [...new Set(names)]
 }
 
-/** The name a module is shown by: `meta.name`, else the specifier of its import, else `(inline module)`. */
-export function moduleLabel(raw: ModuleEntry): string {
-  const value = moduleOf(raw)
-  const name = typeof value === "object" && value !== null ? (value as HamurModule).meta?.name : undefined
-  return name ?? importSource(value)?.specifier ?? "(inline module)"
-}
-
-export const modulePackages = (modules: readonly ModuleEntry[]): string[] => [
-  ...new Set(moduleSpecifiers(modules).map(packageNameOf)),
+export const modulePackages = (uses: readonly ModuleUse[]): string[] => [
+  ...new Set(moduleSpecifiers(uses).map(packageNameOf)),
 ]
-
-const wrapped = new WeakMap<object, HamurModule>()
-
-function toModule(value: unknown, label: string): HamurModule {
-  if (typeof value === "function") {
-    if (!wrapped.has(value)) wrapped.set(value, { setup: value as HamurModule["setup"] })
-    return wrapped.get(value)!
-  }
-  if (value !== null && typeof value === "object" && (!("setup" in value) || typeof value.setup === "function"))
-    return value as HamurModule
-  throw new DiagnosticError(
-    "HAMUR_E1290",
-    diagnostic("HAMUR_E1290", { label, problem: "must be defineModule({ ... }) or a setup function" }),
-  )
-}
 
 interface Loaded {
   module: HamurModule
+  /** Every use of the module in the tree merged, before its `defaults`. */
+  options: Record<string, unknown>
+  /** The files whose uses gave the options, as messages show them. */
+  sources: string[]
   /** The specifier of the config's import of the module. */
   entry?: string
-  inline: unknown
   file?: string
   label: string
   packageName?: string
   version?: string
-  links?: Array<{ key: string; target: Loaded; dep: ModuleDependency }>
-  dependents: Array<{ by: Loaded; dep: ModuleDependency }>
-  checked: boolean
-  ruleKeysRead: boolean
   ran: boolean
 }
 
@@ -218,7 +187,6 @@ interface Install {
   byId: Map<unknown, Loaded>
   byName: Map<string, Loaded>
   byPackage: Map<string, Loaded>
-  keys: string[]
   hooks: string[]
   /** Each module rule key to its row, in install order. */
   ruleKeys: Map<string, RouteRuleKey>
@@ -238,7 +206,6 @@ function installOf(hamur: HamurContext): Install {
         byId: new Map(),
         byName: new Map(),
         byPackage: new Map(),
-        keys: [],
         hooks: [],
         ruleKeys: new Map(),
         ruleKeyOwners: new Map(),
@@ -248,30 +215,17 @@ function installOf(hamur: HamurContext): Install {
   return install
 }
 
-const idOf = (module: HamurModule): unknown => module.meta?.name ?? module
-
-async function loadEntry(hamur: HamurContext, raw: unknown): Promise<{ loaded: Loaded; listed: boolean }> {
-  const [value, inline] = Array.isArray(raw) ? raw : [raw, undefined]
-  if (typeof value === "string")
-    throw new DiagnosticError(
-      "HAMUR_E1290",
-      diagnostic("HAMUR_E1290", {
-        label: JSON.stringify(value),
-        problem: "is a string; import the module and pass it",
-      }),
-    )
-  const source = importSource(value)
-  const module = toModule(value, source?.specifier ?? "(inline module)")
-  if ((module.meta?.configKey ?? module.meta?.name) === "authz")
+/** Records a module of the tree, so `hasModule` and `getModuleVersion` see it before any `setup` runs. */
+async function register(hamur: HamurContext, use: ModuleUse): Promise<Loaded> {
+  const module = use["~use"] as HamurModule
+  if (module.meta?.name === "authz")
     throw new DiagnosticError(
       "HAMUR_E1273",
       diagnostic("HAMUR_E1273", { fn: "module", name: '"authz"', owner: "the core" }),
     )
   const install = installOf(hamur)
-  const known = install.byId.get(idOf(module))
-  if (known) return { loaded: known, listed: true }
-  const entry = source?.specifier
-  const file = moduleFile(value)
+  const entry = importSource(module)?.specifier
+  const file = moduleFile(module)
   const owner =
     file === undefined
       ? undefined
@@ -281,71 +235,19 @@ async function loadEntry(hamur: HamurContext, raw: unknown): Promise<{ loaded: L
   const version = module.meta?.version ?? owner?.version
   const loaded: Loaded = {
     module,
+    options: use.options,
+    sources: sourcesOf(use),
     ...(entry === undefined ? {} : { entry }),
-    inline,
     ...(file === undefined ? {} : { file }),
-    label: moduleLabel(value as ModuleEntry),
+    label: moduleLabel(module),
     ...(packageName === undefined ? {} : { packageName }),
     ...(version === undefined ? {} : { version }),
-    dependents: [],
-    checked: false,
-    ruleKeysRead: false,
     ran: false,
   }
-  install.byId.set(idOf(module), loaded)
+  install.byId.set(module, loaded)
   if (module.meta?.name) install.byName.set(module.meta.name, loaded)
   if (packageName) install.byPackage.set(packageName, loaded)
-  return { loaded, listed: false }
-}
-
-async function readDependencies(hamur: HamurContext, loaded: Loaded, found: Loaded[]): Promise<void> {
-  if (loaded.links) return
-  loaded.links = []
-  const install = installOf(hamur)
-  const declared = loaded.module.moduleDependencies
-  const dependencies = typeof declared === "function" ? await declared(hamur) : declared
-  for (const [key, dep] of Object.entries(dependencies ?? {})) {
-    let target = install.byName.get(key) ?? install.byPackage.get(key)
-    if (!target) {
-      if (dep.module === undefined) {
-        if (dep.optional) continue
-        throw new DiagnosticError("HAMUR_E1292", diagnostic("HAMUR_E1292", { name: loaded.label, key }))
-      }
-      const from = definedIn.get(loaded.module) ?? loaded.file
-      if (from !== undefined && moduleFile(dep.module) === undefined) await readImportSources(from)
-      const added = await loadEntry(hamur, dep.module)
-      target = added.loaded
-      if (!added.listed) {
-        found.push(target)
-        await readDependencies(hamur, target, found)
-      }
-      if (!install.byName.has(key) && !install.byPackage.has(key)) install.byName.set(key, target)
-    }
-    loaded.links.push({ key, target, dep })
-    target.dependents.push({ by: loaded, dep })
-  }
-}
-
-function orderOf(roots: Loaded[], skip: (loaded: Loaded) => boolean): Loaded[] {
-  const order: Loaded[] = []
-  const done = new Set<Loaded>()
-  const stack: Loaded[] = []
-  const visit = (loaded: Loaded): void => {
-    if (done.has(loaded) || skip(loaded)) return
-    const at = stack.indexOf(loaded)
-    if (at >= 0)
-      throw new DiagnosticError(
-        "HAMUR_E1293",
-        diagnostic("HAMUR_E1293", { cycle: [...stack.slice(at), loaded].map((m) => m.label).join(" → ") }),
-      )
-    stack.push(loaded)
-    for (const link of loaded.links ?? []) visit(link.target)
-    stack.pop()
-    done.add(loaded)
-    order.push(loaded)
-  }
-  for (const root of roots) visit(root)
-  return order
+  return loaded
 }
 
 const RULE_KEY_NAME = /^[a-z][a-zA-Z\d]*$/
@@ -370,37 +272,6 @@ function readRuleKeys(install: Install, loaded: Loaded): void {
       )
     install.ruleKeys.set(name, row as RouteRuleKey)
     install.ruleKeyOwners.set(name, loaded.label)
-  }
-}
-
-function checkVersions(loaded: Loaded): void {
-  for (const { key, target, dep } of loaded.links ?? []) {
-    if (dep.version === undefined) continue
-    const log = buildLogger("hamur")
-    if (target.version === undefined)
-      log.warn(
-        diagnostic(
-          "HAMUR_W1234",
-          diagnostic("HAMUR_W1234", {
-            module: loaded.label,
-            key,
-            range: dep.version,
-            state: `"${key}" has no meta.version or package version`,
-          }),
-        ),
-      )
-    else if (!Bun.semver.satisfies(target.version, dep.version))
-      log.warn(
-        diagnostic(
-          "HAMUR_W1234",
-          diagnostic("HAMUR_W1234", {
-            module: loaded.label,
-            key,
-            range: dep.version,
-            state: `found ${target.version}`,
-          }),
-        ),
-      )
   }
 }
 
@@ -483,22 +354,20 @@ async function writeRecord(hamur: HamurContext): Promise<void> {
   await Bun.write(recordFile(hamur), `${JSON.stringify({ ...install.record, ...install.next }, null, 2)}\n`)
 }
 
-async function validate(
-  loaded: Loaded,
-  key: string | undefined,
-  options: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
+async function validate(loaded: Loaded, options: Record<string, unknown>): Promise<Record<string, unknown>> {
   const { schema } = loaded.module
   if (!schema) return options
   const result = await schema["~standard"].validate(options)
   if (!result.issues) return result.value as Record<string, unknown>
-  const root = key ?? loaded.label
+  const root = loaded.module.meta?.name ?? loaded.label
+  const sources = loaded.sources.length ? ` (${loaded.sources.join(" › ")})` : ""
   throw new DiagnosticError(
     "HAMUR_E1296",
     result.issues
       .map((issue) =>
         diagnostic("HAMUR_E1296", {
           name: loaded.label,
+          sources,
           path: [root, ...issuePath(issue.path)].join("."),
           issue: issue.message,
         }),
@@ -507,24 +376,13 @@ async function validate(
   )
 }
 
-async function run(hamur: HamurContext, loaded: Loaded, extra?: unknown): Promise<void> {
+async function run(hamur: HamurContext, loaded: Loaded): Promise<void> {
   const { module, entry, file } = loaded
   const install = installOf(hamur)
   loaded.ran = true
-  const key = module.meta?.configKey ?? module.meta?.name
-  if (key) install.keys.push(key)
   install.hooks.push(...(module.meta?.hooks ?? []))
-  const fromConfig = key ? (hamur.options as unknown as Record<string, unknown>)[key] : undefined
   const defaults = typeof module.defaults === "function" ? await module.defaults(hamur) : module.defaults
-  const merged = merge(
-    ...loaded.dependents.map((d) => d.dep.overrides),
-    extra as object | undefined,
-    loaded.inline as object | undefined,
-    fromConfig as object | undefined,
-    ...loaded.dependents.map((d) => d.dep.defaults),
-    defaults,
-  )
-  const options = await validate(loaded, key, merged)
+  const options = await validate(loaded, merge(loaded.options, defaults))
   const pageHooks = hookCount(hamur.hooks, "prerender:page")
   for (const [name, fns] of Object.entries(module.hooks ?? {})) {
     for (const fn of Array.isArray(fns) ? fns : [fns]) hamur.hooks.hook(name as keyof HamurHooks, fn as never)
@@ -535,7 +393,6 @@ async function run(hamur: HamurContext, loaded: Loaded, extra?: unknown): Promis
     name: loaded.label,
     ...(entry === undefined ? {} : { entry }),
     ...(file === undefined ? {} : { file }),
-    ...(key === undefined ? {} : { configKey: key }),
     ...(loaded.version === undefined ? {} : { version: loaded.version }),
     options: options as Record<string, unknown>,
     duration: 0,
@@ -619,44 +476,27 @@ async function applyLogSink(hamur: HamurContext): Promise<void> {
   setBuildLogSink(factory as LogSinkFactory)
 }
 
-async function installAll(hamur: HamurContext, roots: Loaded[], extra?: Map<Loaded, unknown>): Promise<void> {
-  const found: Loaded[] = []
-  for (const root of roots) await readDependencies(hamur, root, found)
-  const order = orderOf([...roots, ...found], (loaded) => loaded.ran)
+async function installAll(hamur: HamurContext, list: Loaded[]): Promise<void> {
   const install = installOf(hamur)
-  for (const loaded of order) {
-    if (loaded.ruleKeysRead) continue
-    loaded.ruleKeysRead = true
-    readRuleKeys(install, loaded)
-  }
-  for (const loaded of order) {
-    if (loaded.checked) continue
-    loaded.checked = true
-    checkVersions(loaded)
-  }
-  for (const loaded of order) checkCompatibility(hamur, loaded)
-  for (const loaded of order) if (!loaded.ran) await run(hamur, loaded, extra?.get(loaded))
+  for (const loaded of list) readRuleKeys(install, loaded)
+  for (const loaded of list) checkCompatibility(hamur, loaded)
+  for (const loaded of list) await run(hamur, loaded)
 }
 
 /**
- * Loads every `modules` entry, reads `moduleDependencies` (a dependency runs before its first dependent),
- * checks compatibility, then runs each `setup` once by `meta.name` (or by identity) with
- * `overrides over inline over config[configKey] over dependents' defaults over own defaults`.
+ * Runs the modules of the tree, `hamur.options.modules`, in their install order: each `setup` once, with the options of every
+ * use merged over the module's `defaults`, after every module's rule keys are read and its compatibility is checked.
  */
 export async function installModules(
   hamur: HamurContext,
-): Promise<{ keys: string[]; hooks: string[]; ruleKeys: ReadonlyMap<string, RouteRuleKey> }> {
+): Promise<{ hooks: string[]; ruleKeys: ReadonlyMap<string, RouteRuleKey> }> {
   const install = installOf(hamur)
   setBuildLogSink(undefined)
-  const roots: Loaded[] = []
-  for (const raw of hamur.options.modules as ModuleEntry[]) {
-    const { loaded, listed } = await loadEntry(hamur, raw)
-    if (listed) buildLogger("hamur").debug(`Module "${loaded.label}" is listed twice; the first listing is used`)
-    else roots.push(loaded)
-  }
-  await installAll(hamur, roots)
+  const list: Loaded[] = []
+  for (const use of hamur.options.modules) list.push(await register(hamur, use))
+  await installAll(hamur, list)
   await writeRecord(hamur)
-  return { keys: install.keys, hooks: install.hooks, ruleKeys: install.ruleKeys }
+  return { hooks: install.hooks, ruleKeys: install.ruleKeys }
 }
 
 /** The module rule keys read so far, each to its row; complete once `installModules` has read the module list. */
@@ -664,20 +504,40 @@ export function moduleRuleKeys(hamur: HamurContext): ReadonlyMap<string, RouteRu
   return installOf(hamur).ruleKeys
 }
 
-/** Installs `entry` now, from a `setup`; a module already installed is a no-op. */
-export async function installModule(entry: ModuleEntry, inlineOptions?: Record<string, unknown>): Promise<void> {
+/** Installs the module of `use` now, from a `setup`, with the use's options over its `defaults`; a module already installed is a no-op. */
+export async function installModule(use: ModuleUse): Promise<void> {
   const hamur = useHamur()
   if (Object.isFrozen(hamur.options))
     throw new DiagnosticError("HAMUR_E1270", diagnostic("HAMUR_E1270", { function: "installModule" }))
-  const { loaded } = await loadEntry(hamur, entry)
-  if (loaded.ran) {
-    buildLogger("hamur").debug(`Module "${loaded.label}" is already installed`)
+  if (isModule(use) || configSource(use) !== undefined)
+    throw new DiagnosticError("HAMUR_E1485", diagnostic("HAMUR_E1485", { name: callName(use) }))
+  if (!isUse(use) || !isModule(use["~use"]))
+    throw new DiagnosticError(
+      "HAMUR_E1290",
+      diagnostic("HAMUR_E1290", {
+        label: `installModule(${show(use)})`,
+        problem: "takes a use of a module: call the module, as in installModule(sitemap())",
+      }),
+    )
+  const install = installOf(hamur)
+  const known = (module: HamurModule): boolean =>
+    install.byId.has(module) || (module.meta?.name !== undefined && install.byName.has(module.meta.name))
+  if (known(use["~use"])) {
+    buildLogger("hamur").debug(`Module "${moduleLabel(use["~use"])}" is already installed`)
     return
   }
-  await installAll(hamur, [loaded], new Map([[loaded, inlineOptions]]))
+  const state = kitState(hamur)
+  const from =
+    state.currentFile === undefined
+      ? (state.currentModule ?? "installModule")
+      : shownPath(hamur.options.rootDir, state.currentFile)
+  const list: Loaded[] = []
+  for (const found of await moduleTree([use], { rootDir: hamur.options.rootDir, from, known }))
+    list.push(await register(hamur, found))
+  await installAll(hamur, list)
 }
 
-/** `true` for a module listed or installed under `meta.name` or its package name `name`. */
+/** `true` for a module of the tree or installed under `meta.name` or its package name `name`. */
 export function hasModule(name: string): boolean {
   return moduleInstalled(useHamur(), name)
 }

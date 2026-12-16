@@ -23,7 +23,7 @@ const probe = defineModule({
 })
 
 beforeAll(async () => {
-  nonced = await buildFixture("qwik-render", { config: { modules: [probe] } })
+  nonced = await buildFixture("qwik-render", { config: { use: [probe()] } })
   hashed = await buildFixture("qwik-render", { config: { server: { csp: { mode: "hash" } } } })
 }, 300_000)
 

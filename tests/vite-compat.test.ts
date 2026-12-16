@@ -29,7 +29,7 @@ async function buildApp(framework: string, files: Record<string, string>, plugin
     await writeFile(join(root, file), content)
   }
   await linkPackages(root)
-  await build(await createContext({ rootDir: root, overrides: { framework, modules: [fromVite(plugin)] } }))
+  await build(await createContext({ rootDir: root, overrides: { framework, use: [fromVite(plugin)] } }))
   return root
 }
 
@@ -232,7 +232,7 @@ test("under hamur dev a page imports virtual:x on the server and in the client b
   await writeFile(
     join(devRoot, "hamur.config.ts"),
     `import virtual from "./modules/virtual.ts";
-export default { framework: "html", modules: [virtual] };\n`,
+export default { framework: "html", use: [virtual()] };\n`,
   )
   await mkdir(join(devRoot, "modules"), { recursive: true })
   await writeFile(join(devRoot, "modules/virtual.ts"), DEV_MODULE)

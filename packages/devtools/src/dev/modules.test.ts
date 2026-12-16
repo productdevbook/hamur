@@ -6,11 +6,10 @@ import { createHead } from "../../../hamur/src/app/head.ts"
 import { createState } from "../../../hamur/src/app/state.ts"
 import { installTiming, marks } from "../../../hamur/src/adapter/timing.ts"
 import { setTiming } from "../../../hamur/src/app/timing.ts"
-import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
-import type { ModuleEntry } from "../../../hamur/src/config/types.ts"
 import {
   createRedactor,
+  defineModule,
   extendDevtoolsRpc,
   useAppPlugins,
   useDevtoolsRegistry,
@@ -38,23 +37,21 @@ async function fixture() {
       "app/plugins/fast.client.ts": `export default () => {};`,
       "app/plugins/server-only.server.ts": `export default () => {};`,
       "local/package.json": `{ "name": "fixture-mod", "version": "2.3.4" }`,
-      "local/mod.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "fixture-mod", configKey: "fixtureMod" }, defaults: { greeting: "hi", apiToken: "t-123", nested: { password: "pw", keep: 1 } } });\n`,
+      "local/mod.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "fixture-mod" }, defaults: { greeting: "hi", apiToken: "t-123", nested: { password: "pw", keep: 1 } } });\n`,
       "server/index.ts": `import { defineServer } from "hamur/server";\nimport { a, b } from "./p.ts";\nimport { c } from "./q.ts";\nexport default defineServer({ plugins: [a, b("web"), c] });\n`,
       "server/p.ts": `export const a = () => {};\nexport const b = (name: string) => () => {};\n`,
       "server/q.ts": `export const c = () => {};\n`,
     },
-    `import mod from "./local/mod.ts";\nexport default { framework: "fake", modules: [[mod, { greeting: "from config" }]] };\n`,
+    `import mod from "./local/mod.ts";\nexport default { framework: "fake", use: [mod({ greeting: "from config" })] };\n`,
   )
   apps.push(app)
-  const { modules } = (await import(join(app.root, "hamur.config.ts"))).default as { modules: ModuleEntry[] }
   let registry: DevtoolsRegistry | undefined
   await createContext({
     rootDir: app.root,
     dev: true,
     overrides: {
-      modules: [
-        ...modules,
-        {
+      use: [
+        defineModule({
           meta: { name: "reader" },
           setup() {
             extendDevtoolsRpc("reader:modules", () => modulesAnswer(useInstalledModules(), app.root, redactor))
@@ -63,24 +60,23 @@ async function fixture() {
             )
             registry = useDevtoolsRegistry()
           },
-        },
+        })(),
       ],
     },
   })
   return { app, registry: registry! }
 }
 
-test("modulesAnswer gives each module its name, version, configKey and options with redacted keys", async () => {
+test("modulesAnswer gives each module its name, version and options with redacted keys", async () => {
   const { registry } = await fixture()
   const rows = (await registry.rpc.get("reader:modules")!.call(undefined)) as ModuleRow[]
   expect(rows).toEqual([
+    { name: "reader", version: null, options: {} },
     {
       name: "fixture-mod",
       version: "2.3.4",
-      configKey: "fixtureMod",
       options: { greeting: "from config", apiToken: "[redacted]", nested: { password: "[redacted]", keep: 1 } },
     },
-    { name: "reader", version: null, configKey: "reader", options: {} },
   ])
 })
 

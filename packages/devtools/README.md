@@ -8,15 +8,14 @@ The devtools of [Hamur](https://docs.productdevbook.com/), a full-stack web fram
 bun add -d @hamur/devtools
 ```
 
-Add it to `modules` in `hamur.config.ts`:
+Add `devtools()` to `use` in `hamur.config.ts`:
 
 ```ts
 import { defineConfig } from "hamur"
 import devtools from "@hamur/devtools"
 
 export default defineConfig({
-  modules: [devtools],
-  devtools: { shortcut: "shift+alt+d", placement: "bottom-center" },
+  use: [devtools({ shortcut: "shift+alt+d", placement: "bottom-center" })],
 })
 ```
 

@@ -14,12 +14,13 @@ import mail from "@hamur/mail"
 
 export default defineConfig({
   framework: "html",
-  modules: [mail],
+  use: [
+    mail({
+      from: "Acme <hello@acme.dev>",
+      transport: { type: "smtp", host: "127.0.0.1", port: 1 },
+    }),
+  ],
   site: { url: "https://acme.dev" },
-  mail: {
-    from: "Acme <hello@acme.dev>",
-    transport: { type: "smtp", host: "127.0.0.1", port: 1 },
-  },
 })
 `
 

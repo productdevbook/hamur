@@ -41,7 +41,7 @@ export default defineEntities({
 })
 
 export const broadcastConfig = (preset: string): string => `import notifications from "@hamur/notifications";
-export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: [notifications] };`
+export default { framework: "fake", preset: ${JSON.stringify(preset)}, use: [notifications()] };`
 
 /** The path of the live handler. */
 export const LIVE_PATH = `/_hamur/fn/${new Bun.CryptoHasher("sha256").update("#server#notificationEvents").digest("hex").slice(0, 16)}`

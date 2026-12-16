@@ -4,14 +4,14 @@ import { createApp, linkPackages } from "../../../tests/utils/app.ts"
 import module from "./index.ts"
 
 test("the module is named icon and declares its hook", () => {
-  expect(module.meta).toEqual({ name: "icon", configKey: "icon", hooks: ["icon:collections"] })
+  expect(module.meta).toEqual({ name: "icon", hooks: ["icon:collections"] })
 })
 
 async function publicConfig(icon: string, own = `site: "x"`): Promise<Record<string, unknown>> {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
     `import icon from "@hamur/icon";
-export default { framework: "fake", modules: [icon], ${icon}runtimeConfig: { public: { ${own} } } };`,
+export default { framework: "fake", use: [icon(${icon})], runtimeConfig: { public: { ${own} } } };`,
   )
   try {
     await linkPackages(app.root)
@@ -24,7 +24,7 @@ export default { framework: "fake", modules: [icon], ${icon}runtimeConfig: { pub
 }
 
 test("mode, size and class of the module options become runtimeConfig.public.icon", async () => {
-  expect(await publicConfig(`icon: { mode: "css", size: 24, class: "big" }, `)).toEqual({
+  expect(await publicConfig(`{ mode: "css", size: 24, class: "big" }`)).toEqual({
     site: "x",
     icon: { mode: "css", size: 24, class: "big" },
   })
@@ -37,7 +37,7 @@ test("without them runtimeConfig.public has no icon", async () => {
 test("the app's runtimeConfig.public.icon wins over the module's default, per key and per alias", async () => {
   expect(
     await publicConfig(
-      `icon: { size: 24, class: "big", aliases: { logo: "brand:logo", home: "mdi:home" } }, `,
+      `{ size: 24, class: "big", aliases: { logo: "brand:logo", home: "mdi:home" } }`,
       `site: "x", icon: { size: "2em", aliases: { logo: "app:logo" } }`,
     ),
   ).toEqual({

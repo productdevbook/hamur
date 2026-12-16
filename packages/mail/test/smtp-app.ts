@@ -32,13 +32,14 @@ import { env } from "hamur";
 export default {
   framework: "fake",
   preset: ${JSON.stringify(preset)},
-  modules: [mail],
+  use: [
+    mail({
+      from: "Acme <hello@acme.dev>",
+      transport: { type: "smtp", host: "localhost", port: ${port}, user: env("SMTP_USER"), password: env("SMTP_PASSWORD") },
+      dkim: { domain: "acme.dev", selector: "mail", privateKey: env("DKIM_PRIVATE_KEY") },
+    }),
+  ],
   site: { url: "https://acme.dev" },
-  mail: {
-    from: "Acme <hello@acme.dev>",
-    transport: { type: "smtp", host: "localhost", port: ${port}, user: env("SMTP_USER"), password: env("SMTP_PASSWORD") },
-    dkim: { domain: "acme.dev", selector: "mail", privateKey: env("DKIM_PRIVATE_KEY") },
-  },
 };`
 
 /** An app that mails three recipients at `POST /send` through the `send_email` binding `EMAIL`; `GET /sent` lists what the binding got. */
@@ -73,7 +74,6 @@ export const cloudflareMailConfig = `import mail from "@hamur/mail";
 export default {
   framework: "fake",
   preset: "cloudflare",
-  modules: [mail],
+  use: [mail({ from: "Acme <hello@acme.dev>", transport: { type: "cloudflare", binding: "EMAIL" } })],
   site: { url: "https://acme.dev" },
-  mail: { from: "Acme <hello@acme.dev>", transport: { type: "cloudflare", binding: "EMAIL" } },
 };`

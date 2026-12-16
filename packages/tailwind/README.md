@@ -8,13 +8,13 @@ The first-party Tailwind module for [Hamur](https://github.com/productdevbook/ha
 bun add -d tailwindcss @tailwindcss/node @tailwindcss/oxide @hamur/tailwind
 ```
 
-Add it to `modules` in `hamur.config.ts`; it has no options:
+Add `tailwind()` to `use` in `hamur.config.ts`; it has no options:
 
 ```ts
 import { defineConfig } from "hamur"
 import tailwind from "@hamur/tailwind"
 
-export default defineConfig({ modules: [tailwind] })
+export default defineConfig({ use: [tailwind()] })
 ```
 
 ## Docs

@@ -1,4 +1,4 @@
-import type { ScriptRegistryEntry, ScriptsOptions } from "./types.ts"
+import type { ScriptRegistryEntry } from "./types.ts"
 
 export { default } from "./module.ts"
 export type {
@@ -44,9 +44,6 @@ export type {
 } from "./runtime/facades.ts"
 
 declare module "hamur" {
-  interface HamurModuleOptions {
-    scripts?: ScriptsOptions
-  }
   interface HamurHooks {
     /** Once in `modules:done`, with the built-in registry entries by name; add an entry or replace one by assigning its name. */
     "scripts:registry": (entries: Record<string, ScriptRegistryEntry>) => void | Promise<void>

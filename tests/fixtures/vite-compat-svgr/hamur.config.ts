@@ -4,5 +4,5 @@ import svgr from "vite-plugin-svgr"
 
 export default defineConfig({
   framework: "react",
-  modules: [fromVite(svgr({ svgrOptions: { svgProps: { "data-svgr": "yes" } } }))],
+  use: [fromVite(svgr({ svgrOptions: { svgProps: { "data-svgr": "yes" } } }))],
 })

@@ -1,4 +1,5 @@
 import { addRouteRules, addTemplate, diagnostic, useLogger, type HamurContext } from "hamur/kit"
+import { optionsOf } from "./modules.ts"
 import { yieldToApp } from "./own.ts"
 import { robotsBody } from "../robots/body.ts"
 import { resolveRobots } from "../robots/options.ts"
@@ -10,7 +11,7 @@ type I18nInput = { locales?: unknown; defaultLocale?: unknown; strategy?: unknow
 
 /** The codes whose pages `@hamur/i18n` copies under `/<code>`. */
 function localePrefixes(hamur: HamurContext): string[] {
-  const i18n = (hamur.options as unknown as { i18n?: I18nInput }).i18n
+  const i18n = optionsOf(hamur.options, "i18n") as I18nInput | undefined
   if (!i18n || !Array.isArray(i18n.locales)) return []
   const codes = i18n.locales
     .map((locale: unknown) => (typeof locale === "string" ? locale : (locale as { code?: unknown } | null)?.code))

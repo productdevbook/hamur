@@ -83,9 +83,9 @@ describe("hamur add in a hamur init app", () => {
         "Wrote modules/audit.ts\nUpdated hamur.config.ts\n",
       )
       const config = await read(dir, "hamur.config.ts")
-      expect(config).toContain('extends: ["./layers/shared"]')
+      expect(config).toContain('import shared from "./layers/shared/hamur.config.ts"\n')
       expect(config).toContain('import audit from "./modules/audit.ts"\n')
-      expect(config).toContain("modules: [devtools, audit]")
+      expect(config).toContain("use: [devtools(), shared(), audit()]")
 
       const build = await hamur(dir, "build")
       expect(build.code, build.stdout + build.stderr).toBe(0)

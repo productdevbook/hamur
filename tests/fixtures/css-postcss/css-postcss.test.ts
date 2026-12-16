@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type FixtureOptions } from "../../utils/app.ts"
 import { devFixture, linkFixtureDeps, outputText } from "../../utils/vite-compat.ts"
+import css from "../../../packages/css/src/index.ts"
 
 const build = (options: FixtureOptions = {}) =>
   buildFixture("css-postcss", {
@@ -33,7 +34,7 @@ test("css-postcss: a Vue <style> block's CSS gets the pass", async () => {
       await writeFile(
         join(root, "hamur.config.ts"),
         `import css from "@hamur/css";
-export default { framework: "vue", modules: [css] };\n`,
+export default { framework: "vue", use: [css()] };\n`,
       )
       await rm(join(root, "app/pages/index.tsx"))
       await writeFile(
@@ -51,8 +52,8 @@ export default { framework: "vue", modules: [css] };\n`,
   }
 }, 120_000)
 
-test("css-postcss: cssCompilers.postcss: false ignores postcss.config.mjs", async () => {
-  const app = await build({ config: { cssCompilers: { postcss: false } } as FixtureOptions["config"] })
+test("css-postcss: css({ postcss: false }) ignores postcss.config.mjs", async () => {
+  const app = await build({ config: { use: [css({ postcss: false })] } })
   try {
     expect(flat(await outputText(join(app.root, ".output/public/_hamur")))).toContain("color:brand")
   } finally {
@@ -65,13 +66,14 @@ const FONTS_CONFIG = `import fonts from "@hamur/fonts";
 import css from "@hamur/css";
 export default {
   framework: "react",
-  modules: [fonts, css],
-  cssCompilers: {
-    postcss: {
-      plugins: [{ postcssPlugin: "family", Once(root) { if (root.nodes.length === 0) root.append("body { font-family: DM Sans, ui-sans-serif, sans-serif }"); } }],
-    },
-  },
-  fonts: { families: [{ name: "DM Sans", provider: "local" }, { name: "Lora", provider: "local" }], fallbacks: false },
+  use: [
+    fonts({ families: [{ name: "DM Sans", provider: "local" }, { name: "Lora", provider: "local" }], fallbacks: false }),
+    css({
+      postcss: {
+        plugins: [{ postcssPlugin: "family", Once(root) { if (root.nodes.length === 0) root.append("body { font-family: DM Sans, ui-sans-serif, sans-serif }"); } }],
+      },
+    }),
+  ],
   build: { assetsInlineLimit: 0 },
 };
 `

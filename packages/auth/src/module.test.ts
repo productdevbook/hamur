@@ -16,7 +16,7 @@ afterEach(async () => {
 })
 
 test("the module is named auth", () => {
-  expect(module.meta).toEqual({ name: "auth", configKey: "auth" })
+  expect(module.meta).toEqual({ name: "auth" })
 })
 
 const ROUTES: Record<string, string> = {
@@ -82,11 +82,11 @@ export default definePlugin((server) => {
 });`,
 }
 
-async function builtApp(config: string, files: Record<string, string> = ROUTES): Promise<FakeApp> {
+async function builtApp(config: string, files: Record<string, string> = ROUTES, options = ""): Promise<FakeApp> {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, ...files },
     `import auth from "@hamur/auth";
-export default { framework: "fake", modules: [auth], ${config} };`,
+export default { framework: "fake", use: [auth(${options})], ${config} };`,
   )
   apps.push(app)
   await linkPackages(app.root)
@@ -94,11 +94,11 @@ export default { framework: "fake", modules: [auth], ${config} };`,
   return app
 }
 
-const buildError = async (config: string): Promise<string> => {
+const buildError = async (config: string, options = ""): Promise<string> => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
     `import auth from "@hamur/auth";
-export default { framework: "fake", modules: [auth], ${config} };`,
+export default { framework: "fake", use: [auth(${options})], ${config} };`,
   )
   apps.push(app)
   await linkPackages(app.root)
@@ -124,7 +124,7 @@ for (const runtime of ["bun", "node"] as const) {
       app = await createApp(
         { "app/pages/index.ts": `export default () => "home";`, ...ROUTES },
         `import auth from "@hamur/auth";
-export default { framework: "fake", preset: "${runtime}", modules: [auth] };`,
+export default { framework: "fake", preset: "${runtime}", use: [auth()] };`,
       )
       await linkPackages(app.root)
       await build(await createContext({ rootDir: app.root }))
@@ -269,7 +269,7 @@ test(
 test(
   "auth.session.storage is checked at build",
   async () => {
-    expect(await buildError(`preset: "vercel", auth: { session: { storage: "session" } }`)).toBe(
+    expect(await buildError(`preset: "vercel"`, `{ session: { storage: "session" } }`)).toBe(
       diagnostic(
         {
           code: "HAMUR_E5102",
@@ -278,7 +278,7 @@ test(
         {},
       ),
     )
-    expect(await buildError(`preset: "cloudflare", auth: { session: { storage: "session" } }`)).toBe(
+    expect(await buildError(`preset: "cloudflare"`, `{ session: { storage: "session" } }`)).toBe(
       diagnostic(
         {
           code: "HAMUR_E5102",
@@ -288,7 +288,7 @@ test(
         {},
       ),
     )
-    expect(await buildError(`preset: "bun", auth: { session: { storage: "users" } }`)).toBe(
+    expect(await buildError(`preset: "bun"`, `{ session: { storage: "users" } }`)).toBe(
       diagnostic(
         {
           code: "HAMUR_E5102",
@@ -304,7 +304,7 @@ test(
 test(
   "a storage session keeps the user in the session store",
   async () => {
-    const app = await builtApp(`preset: "bun", auth: { session: { storage: "session" } }`)
+    const app = await builtApp(`preset: "bun"`, ROUTES, `{ session: { storage: "session" } }`)
     const server = await serveOutput(app.root, "bun", { HAMUR_KEY: KEY })
     try {
       const login = await fetch(`${server.origin}/login`, { method: "POST" })
@@ -338,7 +338,7 @@ test(
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "home";`, ".env": "OTHER=1" },
       `import auth from "@hamur/auth";
-export default { framework: "fake", modules: [auth] };`,
+export default { framework: "fake", use: [auth()] };`,
     )
     apps.push(app)
     await linkPackages(app.root)
@@ -371,7 +371,7 @@ test(
     const warn = spyOn(console, "warn").mockImplementation(() => {})
     let app: FakeApp
     try {
-      app = await builtApp(`preset: "bun", auth: { session: { password: "${"p".repeat(32)}" } }`)
+      app = await builtApp(`preset: "bun"`, ROUTES, `{ session: { password: "${"p".repeat(32)}" } }`)
       expect(
         warn.mock.calls.some((args) =>
           String(args[0]).includes(

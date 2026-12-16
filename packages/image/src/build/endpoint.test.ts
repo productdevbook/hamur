@@ -21,7 +21,7 @@ async function endpointOf(
 ): Promise<{ app: FakeApp; endpoint?: ImageEndpointOptions; text?: string }> {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, "public/a.png": "", "images/b.png": "" },
-    `${modules.map((specifier, i) => `import m${i} from ${JSON.stringify(specifier)};\n`).join("")}export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: [${modules.map((_, i) => `m${i}`).join(", ")}], image: ${image} };`,
+    `${modules.map((specifier, i) => `import m${i} from ${JSON.stringify(specifier)};\n`).join("")}export default { framework: "fake", preset: ${JSON.stringify(preset)}, use: [${modules.map((_, i) => (i === 0 ? `m${i}(${image})` : `m${i}()`)).join(", ")}] };`,
   )
   apps.push(app)
   await linkPackages(app.root)

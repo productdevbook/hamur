@@ -3,7 +3,7 @@ import { memory } from "hamur/storage"
 
 export default {
   framework: "react",
-  modules: [auth],
+  use: [auth()],
   routeRules: { "/cached": { swr: 60 }, "/static": { prerender: true } },
   server: { allowedHosts: ["localhost"] },
   storage: { session: memory() },

@@ -8,7 +8,7 @@ The first-party mail module for [Hamur](https://github.com/productdevbook/hamur)
 bun add @hamur/mail
 ```
 
-Add it to `modules` in `hamur.config.ts` and set the `mail` key.
+Add `mail()` to `use` in `hamur.config.ts` and pass its options.
 
 ## Docs
 

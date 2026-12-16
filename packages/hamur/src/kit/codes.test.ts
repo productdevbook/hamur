@@ -4,7 +4,7 @@ import { build } from "../build/build.ts"
 import { createContext, type HamurContext } from "../build/context.ts"
 import { kitState } from "./context.ts"
 import * as kit from "./index.ts"
-import { modulesToJson } from "./module.ts"
+import { usesToJson } from "./module.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -30,7 +30,7 @@ async function inModule(
   apps.push(app)
   const module = kit.defineModule({ meta: { name: "test" }, setup: (_options, hamur) => setup(hamur) })
   return codeOf(() =>
-    createContext({ rootDir: app.root, dev, overrides: { modules: [module], ...(preset ? { preset } : {}) } }),
+    createContext({ rootDir: app.root, dev, overrides: { use: [module()], ...(preset ? { preset } : {}) } }),
   )
 }
 
@@ -39,11 +39,6 @@ async function withConfig(files: Record<string, string>, config: string, dev = f
   apps.push(app)
   return codeOf(() => createContext({ rootDir: app.root, dev }))
 }
-
-const pkgModule = (name: string, body: string) => ({
-  [`node_modules/${name}/package.json`]: JSON.stringify({ name, version: "1.0.0", type: "module", main: "index.js" }),
-  [`node_modules/${name}/index.js`]: body,
-})
 
 test("the context functions say when they are called out of place", async () => {
   expect(await codeOf(() => kit.useHamur())).toBe("HAMUR_E1267")
@@ -66,7 +61,7 @@ test("a public file emitted after the files were written, twice with other bytes
       kit.emitPublicAsset("/a.txt", "emitted")
     },
   })
-  const hamur = await createContext({ rootDir: app.root, overrides: { preset: "static", modules: [module] } })
+  const hamur = await createContext({ rootDir: app.root, overrides: { preset: "static", use: [module()] } })
   expect(await codeOf(() => build(hamur))).toBe("HAMUR_E1284")
   const clean = await createApp(page)
   apps.push(clean)
@@ -74,11 +69,11 @@ test("a public file emitted after the files were written, twice with other bytes
     rootDir: clean.root,
     overrides: {
       preset: "static",
-      modules: [
+      use: [
         kit.defineModule({
           meta: { name: "late" },
           setup: (_options, context) => void context.hooks.hook("close", () => kit.emitPublicAsset("/late.txt", "x")),
-        }),
+        })(),
       ],
     },
   })
@@ -117,7 +112,7 @@ test("names, paths and options of a kit call are checked", async () => {
     await codeOf(() =>
       createContext({
         rootDir: anonymous.root,
-        overrides: { modules: [kit.defineModule({ setup: () => kit.addServer("/door.ts") })] },
+        overrides: { use: [kit.defineModule({ setup: () => kit.addServer("/door.ts") })()] },
       }),
     ),
   ).toBe("HAMUR_E1299")
@@ -143,7 +138,7 @@ test("an entry that cannot be resolved, a sink that is not a log sink and a sett
     meta: { name: "sink" },
     setup: () => kit.setLogSink(`${app.root}/logs/sink.ts`),
   })
-  expect(await codeOf(() => createContext({ rootDir: app.root, overrides: { modules: [module] } }))).toBe("HAMUR_E1297")
+  expect(await codeOf(() => createContext({ rootDir: app.root, overrides: { use: [module()] } }))).toBe("HAMUR_E1297")
 })
 
 test("a route key that holds an entry list which replaces another rule", async () => {
@@ -156,7 +151,7 @@ test("a route key that holds an entry list which replaces another rule", async (
   })
   expect(
     await codeOf(() =>
-      createContext({ rootDir: app.root, overrides: { routeRules: { "/y": list } as never, modules: [module] } }),
+      createContext({ rootDir: app.root, overrides: { routeRules: { "/y": list } as never, use: [module()] } }),
     ),
   ).toBe("HAMUR_E1287")
 })
@@ -175,60 +170,58 @@ test("a highlight language whose tokens do not join to the code", async () => {
   expect(await codeOf(() => tokenize!("abc"))).toBe("HAMUR_E1298")
 })
 
-test("a modules entry that is not a module, or that no file exports", async () => {
+test("a use entry that is not a use of a module, a module given to installModule, or one no file exports", async () => {
   expect(
     await withConfig(
       { "modules/bad.ts": `export default { setup: 42 };` },
       `import bad from "./modules/bad.ts";
-export default { framework: "fake", modules: [bad] };`,
+export default { framework: "fake", use: [bad] };`,
     ),
   ).toBe("HAMUR_E1290")
-  expect(await codeOf(() => modulesToJson([{ setup() {} }]))).toBe("HAMUR_E1291")
+  const module = kit.defineModule({ meta: { name: "inner" } })
+  expect(await inModule(() => kit.installModule(module as never))).toBe("HAMUR_E1485")
+  expect(await codeOf(() => usesToJson([kit.defineModule({})()]))).toBe("HAMUR_E1291")
 })
 
-test("a module's dependency, compatibility, install and options are checked", async () => {
-  expect(
-    await withConfig(
-      { "modules/a.ts": `export default { meta: { name: "a" }, moduleDependencies: { "hamur-mod-nope": {} } };` },
-      `import a from "./modules/a.ts";
-export default { framework: "fake", modules: [a] };`,
-    ),
-  ).toBe("HAMUR_E1292")
+test("a module's uses, compatibility, install and options are checked", async () => {
   expect(
     await withConfig(
       {
-        "modules/a.ts": `export default { meta: { name: "a" }, moduleDependencies: { b: {} } };`,
-        ...pkgModule("b", `export default { meta: { name: "b" }, moduleDependencies: { a: {} } };`),
+        "modules/pair.ts": `import { defineModule } from "hamur/kit";
+export const a = defineModule({ meta: { name: "a" } });
+export const b = defineModule({ meta: { name: "b" }, use: [a()] });
+a.use = [b()];`,
       },
-      `import a from "./modules/a.ts";
-import b from "b";
-export default { framework: "fake", modules: [a, b] };`,
+      `import { a } from "./modules/pair.ts";
+export default { framework: "fake", use: [a()] };`,
     ),
   ).toBe("HAMUR_E1293")
   expect(
     await withConfig(
-      { "modules/x.ts": `export default { meta: { name: "x", compatibility: { frameworks: ["vue"] } } };` },
+      {
+        "modules/x.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "x", compatibility: { frameworks: ["vue"] } } });`,
+      },
       `import x from "./modules/x.ts";
-export default { framework: "fake", modules: [x] };`,
+export default { framework: "fake", use: [x()] };`,
     ),
   ).toBe("HAMUR_E1294")
   expect(
     await withConfig(
       {
-        "modules/life.ts": `export default { meta: { name: "life", version: "1.0.0" }, onInstall() { throw new Error("no disk"); } };`,
+        "modules/life.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "life", version: "1.0.0" }, onInstall() { throw new Error("no disk"); } });`,
       },
       `import life from "./modules/life.ts";
-export default { framework: "fake", modules: [life] };`,
+export default { framework: "fake", use: [life()] };`,
       true,
     ),
   ).toBe("HAMUR_E1295")
   expect(
     await withConfig(
       {
-        "modules/m.ts": `export default { meta: { name: "myModule", configKey: "myModule" }, schema: { "~standard": { version: 1, vendor: "test", validate() { return { issues: [{ message: "Expected number", path: ["x"] }] }; } } }, setup() {} };`,
+        "modules/m.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "myModule" }, schema: { "~standard": { version: 1, vendor: "test", validate() { return { issues: [{ message: "Expected number", path: ["x"] }] }; } } }, setup() {} });`,
       },
       `import m from "./modules/m.ts";
-export default { framework: "fake", modules: [m], myModule: { x: "a" } };`,
+export default { framework: "fake", use: [m({ x: "a" })] };`,
     ),
   ).toBe("HAMUR_E1296")
 })

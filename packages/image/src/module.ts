@@ -11,7 +11,7 @@ import { DiagnosticError } from "hamur/kit"
 import { HAMUR_E6002 } from "./diagnostics/HAMUR_E6002.ts"
 
 export default defineModule<ImageOptions>({
-  meta: { name: "image", configKey: "image" },
+  meta: { name: "image" },
   async setup(input, hamur) {
     const resolved = resolveOptions(input, {
       rootDir: hamur.options.rootDir,

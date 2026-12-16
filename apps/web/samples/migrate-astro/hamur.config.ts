@@ -7,7 +7,7 @@ export default defineConfig({
   framework: "react",
   preset: "node",
   islands: true,
-  modules: [image, content, seo],
+  use: [image(), content(), seo()],
   app: { baseURL: "/docs/", trailingSlash: "redirect" },
   routeRules: {
     "/old/:slug": { redirect: { to: "/blog/:slug", status: 301 } },

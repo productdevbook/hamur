@@ -26,7 +26,7 @@
 | `@nuxt/image` | `@hamur/image` | manual | `nuxt.config.ts:4` | yes | `bun add @hamur/image`; `<NuxtImg>` becomes `Img` of `@hamur/image/vue` |
 | `@nuxt/ui` | – | none | `nuxt.config.ts:4` | yes | does not run; its components run through a Bun plugin of your own, see `docs/nuxt-ui.md` |
 | `@nuxtjs/color-mode` | – | none | `nuxt.config.ts:4` | yes | write the `useColorMode` composable of `docs/nuxt-ui.md`, which keeps the key `nuxt-color-mode` |
-| `modules` | `modules` | same | `nuxt.config.ts:4` | yes | – |
+| `modules` | `use` | same | `nuxt.config.ts:4` | yes | – |
 | `ui` | – | none | `nuxt.config.ts:5` | yes | the options of `@nuxt/ui`; remove it |
 | `app.head` | `app.head` | same | `nuxt.config.ts:7` | yes | – |
 | `app.pageTransition` | `app.pageTransition` | same | `nuxt.config.ts:8` | yes | – |

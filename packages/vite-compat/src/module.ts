@@ -10,7 +10,7 @@ import {
   slashPath,
   useLogger,
   type HamurContext,
-  type HamurModule,
+  type ModuleUse,
   type SourceMapV3,
   type TransformContext,
   type TransformResult as HamurTransformResult,
@@ -604,11 +604,11 @@ function isServerBuild(config: Bun.BuildConfig | undefined): boolean {
   return config?.target === "bun" || config?.target === "node"
 }
 
-/** A Hamur module that runs the Rollup-hook subset of one Vite plugin, or of a list of them, in Hamur's build and `hamur dev`. */
-export function fromVite(plugin: VitePluginOption): HamurModule {
+/** A use of a Hamur module that runs the Rollup-hook subset of one Vite plugin, or of a list of them, in Hamur's build and `hamur dev`: `use: [fromVite(mdx())]`. */
+export function fromVite(plugin: VitePluginOption): ModuleUse {
   const name = firstName(plugin)
   return defineModule({
     ...(name !== undefined ? { meta: { name: moduleName(name) } } : {}),
     setup: (_options, hamur) => setupPlugins(plugin, hamur, name),
-  })
+  })()
 }

@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
 import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
+import i18n from "../../../packages/i18n/src/index.ts"
 
 const open: Fixture[] = []
 afterAll(() => Promise.all(open.map((fixture) => fixture.close())))
@@ -61,7 +62,7 @@ describe("dropUnusedKeys", () => {
   })
 
   test("keepKeys adds the keys its glob matches", async () => {
-    const { fixture, lines } = await build(undefined, { i18n: { keepKeys: ["status.*"] } })
+    const { fixture, lines } = await build(undefined, { use: [i18n({ keepKeys: ["status.*"] })] })
     expect(marked(await clientJs(fixture), "fr")).toEqual([...USED, ...STATUS].sort())
     expect(lines).toContain("[hamur] i18n: dropped 195 of 200 keys")
   })

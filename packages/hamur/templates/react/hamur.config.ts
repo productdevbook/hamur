@@ -1,4 +1,4 @@
 import { defineConfig } from "hamur"
 import devtools from "@hamur/devtools"
 
-export default defineConfig({ framework: "react", modules: [devtools] })
+export default defineConfig({ framework: "react", use: [devtools()] })

@@ -89,13 +89,16 @@ test("a relative driver resolves from the folder of the config that wrote it, a 
   const root = await app({
     "package.json": pkg({ "@hamur/adapter-react": "1" }),
     "hamur.config.ts": `import { defineStorageDriver, overlay, memory } from ${JSON.stringify(STORAGE)}
-export default {
-  extends: ["./base"],
+import { defineConfig } from ${USE}
+import base from "./base/hamur.config.ts"
+export default defineConfig(({ dev }) => ({
+  use: [base()],
   storage: { mine: ${define("./drivers/mine.ts")}({ a: 1 }), layered: overlay({ layers: [memory(), ${define("../up.ts")}({})] }) },
-  $env: { development: { devStorage: { mine: ${define("./drivers/dev.ts")}({}) } } },
-};`,
+  ...(dev ? { devStorage: { mine: ${define("./drivers/dev.ts")}({}) } } : {}),
+}));`,
     "base/hamur.config.ts": `import { defineStorageDriver } from ${JSON.stringify(STORAGE)}
-export default { storage: { below: ${define("./driver.ts")}({}), pkg: ${define("some-driver")}({}) } };`,
+import { defineConfig } from ${USE}
+export default defineConfig({ storage: { below: ${define("./driver.ts")}({}), pkg: ${define("some-driver")}({}) } });`,
   })
   const config = await loadConfig({
     rootDir: root,
@@ -248,7 +251,6 @@ test("no config file is valid and every default applies", async () => {
   expect(c.build.sri).toBe(false)
   expect(c).not.toHaveProperty("imports")
   expect(c).not.toHaveProperty("components")
-  expect(c.extends).toEqual([])
   expect(c.preset).toBe("bun")
   expect(c.devServer).toEqual({
     port: 3000,
@@ -311,10 +313,10 @@ test("dev flips minify and sourcemap defaults", async () => {
 test("hamur.config.ts is merged over defaults and paths become absolute", async () => {
   const root = await app({
     "src/.keep": "",
-    "m.ts": `export default { meta: { name: "m" }, setup() {} };`,
+    "m.ts": `import { defineModule } from ${KIT};\nexport default defineModule({ meta: { name: "m" }, setup() {} });`,
     "hamur.config.ts": `import m from "./m.ts";
 export default { framework: "svelte", srcDir: "src", outputDir: "dist", ssr: false,
-      app: { baseURL: "/x/" }, runtimeConfig: { secret: "s", public: { a: 1 } }, modules: [m] };`,
+      app: { baseURL: "/x/" }, runtimeConfig: { secret: "s", public: { a: 1 } }, use: [m({ a: 1 })] };`,
   })
   const c = await loadConfig({ rootDir: root })
   expect(c.framework).toBe("svelte")
@@ -324,7 +326,9 @@ export default { framework: "svelte", srcDir: "src", outputDir: "dist", ssr: fal
   expect(c.app.baseURL).toBe("/x/")
   expect(c.app.rootId).toBe("__hamur")
   expect(c.runtimeConfig).toEqual({ secret: "s", public: { a: 1 } })
-  expect(c.modules).toEqual([{ meta: { name: "m" }, setup: expect.any(Function) }])
+  expect(c.modules.map((use) => [(use["~use"] as { meta?: { name?: string } }).meta?.name, use.options])).toEqual([
+    ["m", { a: 1 }],
+  ])
 })
 
 test("config files are tried in the order ts, js, mjs", async () => {
@@ -1132,7 +1136,7 @@ test("node defaults to {}, loads as given and warns no unknown key", async () =>
   })
   const loaded = await loadConfig({ rootDir: set })
   expect(loaded.node).toEqual({ requestTimeout: 1000, headersTimeout: 500, maxConnections: 10, cluster: "auto" })
-  expect(unknownKeyWarnings(["node"], [])).toEqual([])
+  expect(unknownKeyWarnings(["node"])).toEqual([])
 })
 
 test("each bad node value is one line of Invalid config", async () => {
@@ -1565,125 +1569,146 @@ async function withNodeEnv<T>(value: string, run: () => Promise<T>): Promise<T> 
 
 const STORAGE = join(import.meta.dir, "../storage/index.ts")
 
-const BLOCKS = {
-  "package.json": pkg({ "@hamur/adapter-react": "1" }),
-  "hamur.config.ts": `import { fs, memory } from ${JSON.stringify(STORAGE)}
-  export default {
-    build: { minify: true },
-    app: { baseURL: "/base/" },
-    storage: { cache: fs({ base: ".data/cache" }) },
-    $development: { storage: { cache: memory() }, app: { baseURL: "/dev/" } },
-    $production: { build: { minify: false }, app: { baseURL: "/prod/" } },
-    $test: { app: { baseURL: "/test/" } },
-    $env: { staging: { app: { baseURL: "/staging/" } } },
-  };`,
+const USE = JSON.stringify(join(import.meta.dir, "use.ts"))
+const KIT = JSON.stringify(join(import.meta.dir, "../kit/module.ts"))
+const REACT = { "package.json": pkg({ "@hamur/adapter-react": "1" }) }
+
+const MODES = {
+  ...REACT,
+  "hamur.config.ts": `import { defineConfig } from ${USE}
+import { fs, memory } from ${JSON.stringify(STORAGE)}
+export default defineConfig(({ mode, dev, test, command }) => ({
+  build: { minify: !dev },
+  app: { baseURL: test ? "/test/" : mode === "staging" ? "/staging/" : dev ? "/dev/" : "/prod/" },
+  storage: { cache: dev ? memory() : fs({ base: ".data/cache" }) },
+  runtimeConfig: { public: { command: command ?? "none" } },
+}));`,
 }
 
-test("$production applies to build, generate and preview only, $development to dev, $test under NODE_ENV=test", async () => {
-  const root = await app(BLOCKS)
-  const [build, dev, under] = await withNodeEnv("production", async () => [
+test("a config function reads mode, dev, test and command from the config context", async () => {
+  const root = await app(MODES)
+  const [build, dev, under, staging] = await withNodeEnv("production", async () => [
     await loadConfig({ rootDir: root }),
     await loadConfig({ rootDir: root, dev: true }),
     await withNodeEnv("test", () => loadConfig({ rootDir: root, dev: true })),
+    await loadConfig({ rootDir: root, mode: "staging", command: "build" }),
   ])
-  expect([build!.build.minify, build!.app.baseURL, build!.storage.cache!.driver]).toEqual([
-    false,
+  expect([build!.build.minify, build!.app.baseURL, build!.storage.cache!.driver, build!.runtimeConfig.public]).toEqual([
+    true,
     "/prod/",
     fs({ base: "" }).driver,
+    { command: "none" },
   ])
-  expect([dev!.build.minify, dev!.app.baseURL, dev!.storage.cache!.driver]).toEqual([true, "/dev/", memory().driver])
-  expect(under!.app.baseURL).toBe("/test/")
-  for (const key of Object.keys(build!)) expect(key.startsWith("$")).toBe(false)
+  expect([dev!.build.minify, dev!.app.baseURL, dev!.storage.cache!.driver]).toEqual([false, "/dev/", memory().driver])
+  expect([dev!.mode, under!.app.baseURL]).toEqual(["development", "/test/"])
+  expect([staging!.mode, staging!.app.baseURL, staging!.runtimeConfig.public]).toEqual([
+    "staging",
+    "/staging/",
+    { command: "build" },
+  ])
 })
 
-test("$env.<mode> applies with --mode and wins over the kind block, in dev as well", async () => {
-  const root = await app(BLOCKS)
-  await withNodeEnv("production", async () => {
-    expect((await loadConfig({ rootDir: root, mode: "staging" })).app.baseURL).toBe("/staging/")
-    expect((await loadConfig({ rootDir: root, mode: "staging", dev: true })).app.baseURL).toBe("/staging/")
-    expect((await loadConfig({ rootDir: root, mode: "other" })).app.baseURL).toBe("/prod/")
-  })
-})
-
-test("a layer's blocks apply to that layer's keys only and arrays are replaced", async () => {
+test("a layer's function runs once per load with the app's context, and its keys merge under the app's", async () => {
   const root = await app({
-    "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { extends: ["./base"], app: { linkProtocols: ["https"] } };`,
-    "base/hamur.config.ts": `export default { app: { baseURL: "/layer/", linkProtocols: ["http", "ftp"] }, $production: { app: { baseURL: "/layer-prod/" } }, $development: { app: { baseURL: "/layer-dev/" } } };`,
+    ...REACT,
+    "hamur.config.ts": `import base from "./base/hamur.config.ts";
+export default { use: [base()], app: { linkProtocols: ["https"] } };`,
+    "base/hamur.config.ts": `import { defineConfig } from ${USE}
+export default defineConfig(({ mode, dev }) => {
+  globalThis.__hamurLayerCalls = (globalThis.__hamurLayerCalls ?? 0) + 1;
+  return { app: { baseURL: dev ? "/layer-dev/" : \`/layer-\${mode}/\`, linkProtocols: ["http", "ftp"] } };
+});`,
   })
-  await withNodeEnv("production", async () => {
-    const config = await loadConfig({ rootDir: root })
-    expect([config.app.baseURL, config.app.linkProtocols]).toEqual(["/layer-prod/", ["https"]])
-    expect((await loadConfig({ rootDir: root, dev: true })).app.baseURL).toBe("/layer-dev/")
-  })
+  const calls = () => (globalThis as Record<string, unknown>).__hamurLayerCalls
+  const config = await loadConfig({ rootDir: root, mode: "staging" })
+  expect([config.app.baseURL, config.app.linkProtocols, calls()]).toEqual(["/layer-staging/", ["https"], 1])
+  expect((await loadConfig({ rootDir: root, dev: true })).app.baseURL).toBe("/layer-dev/")
+  expect(calls()).toBe(2)
+  delete (globalThis as Record<string, unknown>).__hamurLayerCalls
 })
 
-test("an unknown $ key, a non-object block and a block inside a block fail with the design's messages", async () => {
-  const load = (config: string) =>
-    app({ "package.json": pkg({ "@hamur/adapter-react": "1" }), "hamur.config.ts": `export default ${config};` }).then(
-      (rootDir) => loadConfig({ rootDir }),
+test("the app's function is called a second time with mode production, and an outputDir that depends on the mode fails", async () => {
+  const root = await app({
+    ...REACT,
+    "hamur.config.ts": `import { defineConfig } from ${USE}
+export default defineConfig(({ mode }) => ({ outputDir: mode === "staging" ? "out-staging" : ".output" }));`,
+  })
+  expect((await loadConfig({ rootDir: root })).outputDir).toBe(join(root, ".output"))
+  expect((await loadConfig({ rootDir: root, mode: "other" })).outputDir).toBe(join(root, ".output"))
+  await expect(loadConfig({ rootDir: root, mode: "staging" })).rejects.toThrow(
+    diagnostic(
+      "HAMUR_E0018",
+      "Invalid config (hamur.config.ts):\n  outputDir depends on mode; hamur preview reads hamur.json from outputDir before it knows the mode",
+    ),
+  )
+})
+
+test("extends, modules, the env blocks and dev fail the load with the line that says what replaces each, a layer's too", async () => {
+  const failing = (config: string) =>
+    app({ ...REACT, "hamur.config.ts": `export default ${config};` }).then((rootDir) => loadConfig({ rootDir }))
+  const lines: Array<[string, string]> = [
+    [
+      `{ extends: ["./base"] }`,
+      'extends was removed; import the layer and use it: import base from "./layers/base/hamur.config.ts" and use: [base()]',
+    ],
+    [
+      `{ modules: [] }`,
+      "modules was removed; list each module in use and pass its options to it: use: [sitemap({ … })]",
+    ],
+    [
+      `{ $production: {} }`,
+      "$production was removed; export a function and read the context: defineConfig(({ mode }) => ({ … }))",
+    ],
+    [
+      `{ $development: {} }`,
+      "$development was removed; export a function and read the context: defineConfig(({ dev }) => ({ … }))",
+    ],
+    [`{ $env: {} }`, "$env was removed; export a function and read the context: defineConfig(({ mode }) => ({ … }))"],
+    [`{ $test: {} }`, "$test was removed; export a function and read the context: defineConfig(({ test }) => ({ … }))"],
+    [`{ dev: true }`, "dev is set by the command; read it from the context: defineConfig(({ dev }) => ({ … }))"],
+  ]
+  for (const [config, line] of lines)
+    await expect(failing(config)).rejects.toThrow(
+      diagnostic("HAMUR_E0018", `Invalid config (hamur.config.ts):\n  ${line}`),
     )
-  await expect(load(`{ $prod: {} }`)).rejects.toThrow(
-    'Unknown config key "$prod"; use $development, $production, $test or $env',
+  const layered = await app({
+    ...REACT,
+    "hamur.config.ts": `import base from "./base/hamur.config.ts";\nexport default { use: [base()] };`,
+    "base/hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig({ $production: { ssr: false } });`,
+  })
+  await expect(loadConfig({ rootDir: layered })).rejects.toThrow(
+    "base/hamur.config.ts: $production was removed; export a function and read the context: defineConfig(({ mode }) => ({ … }))",
   )
-  await expect(load(`{ $production: "yes" }`)).rejects.toThrow('$production must be an object (got "yes")')
-  await expect(load(`{ $env: [] }`)).rejects.toThrow("$env must be an object of config objects (got an array)")
-  await expect(load(`{ $env: { staging: 3 } }`)).rejects.toThrow("$env.staging must be an object (got 3)")
-  await expect(load(`{ $production: { $env: {} } }`)).rejects.toThrow(
-    "$production.$env is not allowed; a block cannot hold another block",
+  await expect(loadConfig({ rootDir: await app(REACT), overrides: { modules: [] } as never })).rejects.toThrow(
+    "overrides: modules was removed; list each module in use and pass its options to it: use: [sitemap({ … })]",
   )
-  await expect(load(`{ $production: { extends: [] } }`)).rejects.toThrow(
-    "$production.extends is not allowed: layers load before blocks apply",
-  )
-  await expect(load(`{ $production: { rootDir: "x" } }`)).rejects.toThrow("$production.rootDir is not allowed")
 })
 
-test("block values are validated after the merge", async () => {
+test("a layer's srcDir, serverDir, publicDir and name are its own; rootDir, buildDir, outputDir and cacheDir stay the app's", async () => {
   const root = await app({
-    "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { $production: { build: { minify: "yes" } } };`,
+    ...REACT,
+    "hamur.config.ts": `import base from "./base/hamur.config.ts";\nexport default { use: [base()] };`,
+    "base/hamur.config.ts": `import { defineConfig } from ${USE}
+export default defineConfig({ srcDir: "base-src", publicDir: "static", buildDir: ".layer-build", outputDir: "out", cacheDir: "c", name: "x" });`,
   })
-  await withNodeEnv("production", async () => {
-    await expect(loadConfig({ rootDir: root })).rejects.toThrow("build.minify must be a boolean")
-  })
-})
-
-test("a layer's block cannot set the keys only the app owns, and its modules stay the layer's", async () => {
-  const root = await app({
-    "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { extends: ["./base"] };`,
-    "base/hamur.config.ts": `import mod from "./mod.ts";
-export default { $production: { srcDir: "base-src", buildDir: ".layer-build", name: "x", modules: [mod] } };`,
-    "base/mod.ts": `export default { meta: { name: "m" }, setup() {} };`,
-  })
-  await withNodeEnv("production", async () => {
-    const config = await loadConfig({ rootDir: root })
-    expect(config.srcDir).toBe(join(root, "app"))
-    expect(config.buildDir).toBe(join(root, ".hamur"))
-    expect((config as unknown as Record<string, unknown>).name).toBeUndefined()
-    expect(config.layers[0]!.srcDir).toBe(join(root, "base", "base-src"))
-    expect(config.layers[0]!.modules).toEqual([{ meta: { name: "m" }, setup: expect.any(Function) }])
-  })
-})
-
-test("a $ key in a block, outputDir in $env and a layer's block problem are refused with where they are", async () => {
-  const base = { "package.json": pkg({ "@hamur/adapter-react": "1" }) }
-  const failing = (files: Record<string, string>) =>
-    app({ ...base, ...files }).then((rootDir) => loadConfig({ rootDir }))
-  await expect(failing({ "hamur.config.ts": `export default { $production: { $foo: 1 } };` })).rejects.toThrow(
-    "$production.$foo is not a config key; use $development, $production, $test or $env at the top level",
-  )
-  await expect(
-    failing({ "hamur.config.ts": `export default { $env: { staging: { outputDir: "d" } } };` }),
-  ).rejects.toThrow(
-    "$env.staging.outputDir is not allowed: hamur preview reads hamur.json from outputDir before it knows the mode",
-  )
-  await expect(
-    failing({
-      "hamur.config.ts": `export default { extends: ["./base"] };`,
-      "base/hamur.config.ts": `export default { $prod: {} };`,
-    }),
-  ).rejects.toThrow('base/hamur.config.ts: Unknown config key "$prod"')
+  const config = await loadConfig({ rootDir: root })
+  expect([config.srcDir, config.publicDir, config.buildDir, config.outputDir, config.cacheDir]).toEqual([
+    join(root, "app"),
+    join(root, "public"),
+    join(root, ".hamur"),
+    join(root, ".output"),
+    join(root, "node_modules/.cache/hamur"),
+  ])
+  expect((config as unknown as Record<string, unknown>).name).toBeUndefined()
+  expect(config.layers).toEqual([
+    {
+      name: "x",
+      rootDir: join(root, "base"),
+      srcDir: join(root, "base/base-src"),
+      serverDir: join(root, "base/server"),
+      publicDir: join(root, "base/static"),
+    },
+  ])
 })
 
 test("imports and components were removed: each key fails the load with its line, a layer's too", async () => {
@@ -1708,8 +1733,8 @@ test("imports and components were removed: each key fails the load with its line
   await expect(failing({ "hamur.config.ts": `export default { components: true };` })).rejects.toThrow(components)
   await expect(
     failing({
-      "hamur.config.ts": `export default { extends: ["./base"] };`,
-      "base/hamur.config.ts": `export default { components: false };`,
+      "hamur.config.ts": `import base from "./base/hamur.config.ts";\nexport default { use: [base()] };`,
+      "base/hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig({ components: false });`,
     }),
   ).rejects.toThrow(components)
   const both = await failing({
@@ -1721,18 +1746,6 @@ test("imports and components were removed: each key fails the load with its line
   await expect(loadConfig({ rootDir: await app(base), overrides: { components: true } as never })).rejects.toThrow(
     components,
   )
-})
-
-test("keys of a block that does not apply reach the unknown-key check", async () => {
-  const root = await app({
-    "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { $development: { biuld: {} }, $env: { staging: { srcDirr: "x" } } };`,
-  })
-  let keys: string[] = []
-  await withNodeEnv("production", () =>
-    loadConfig({ rootDir: root, onResolved: (_config, info) => void (keys = info.userKeys) }),
-  )
-  expect(keys).toEqual(expect.arrayContaining(["biuld", "srcDirr"]))
 })
 
 test("build.sri becomes sha384 where hash pages take 'strict-dynamic', implies crossOrigin anonymous, and false there fails at load", async () => {
@@ -2198,12 +2211,30 @@ describe("--config, --set, logLevel, debug and the rc file", () => {
     await expect(loadConfig({ rootDir: root, set: ["rootDir=x"] })).rejects.toThrow(
       "--set rootDir: rootDir is the [root] argument",
     )
+    await expect(loadConfig({ rootDir: root, set: ["dev=true"] })).rejects.toThrow(
+      "--set dev: dev is set by the command",
+    )
     await expect(loadConfig({ rootDir: root, set: ["extends=./base"] })).rejects.toThrow(
-      "--set extends: layers load before overrides apply; set it in the config file",
+      '--set extends=./base: extends was removed; import the layer and use it: import base from "./layers/base/hamur.config.ts" and use: [base()]',
     )
     await expect(loadConfig({ rootDir: root, set: ["$production.ssr=false"] })).rejects.toThrow(
-      "--set $production: blocks are read from the config file",
+      "--set $production.ssr=false: $production was removed; export a function and read the context: defineConfig(({ mode }) => ({ … }))",
     )
+  })
+
+  test("--set refuses use and a module's options, and still reaches a core key", async () => {
+    const root = await app({
+      ...react,
+      "sitemap.ts": `import { defineModule } from ${KIT};\nexport default defineModule({ meta: { name: "sitemap" } });`,
+      "hamur.config.ts": `import sitemap from "./sitemap.ts";\nexport default { use: [sitemap({ hostname: "https://a.example" })] };`,
+    })
+    const refused = diagnostic(
+      "HAMUR_E0264",
+      '--set cannot change use or a module\'s options; read the value with env("NAME") in the config',
+    )
+    for (const set of ["use=[]", "use[]=x", "sitemap.hostname=https://b.example"])
+      await expect(loadConfig({ rootDir: root, set: [set] })).rejects.toThrow(refused)
+    expect((await loadConfig({ rootDir: root, set: ["ssr=false"] })).ssr).toBe(false)
   })
 
   test("--set refuses __proto__, constructor and prototype in its path and pollutes nothing", async () => {

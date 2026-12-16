@@ -1,6 +1,6 @@
 export { defineModule, getModuleVersion, hasModule, installModule } from "./module.ts"
-export type { HamurModule, ModuleDependencies, ModuleDependency, ModuleMeta } from "./module.ts"
-export type { HamurModuleOptions, HamurModuleRouteRules, ResolvedConfig, RouteRuleKey } from "../config/types.ts"
+export type { HamurModule, ModuleMeta, ModuleUse } from "./module.ts"
+export type { HamurModuleRouteRules, ResolvedConfig, RouteRuleKey } from "../config/types.ts"
 export { readImageMeta } from "../build/image-size.ts"
 export { writeAppKey } from "../build/app-key.ts"
 export type { WriteAppKeyResult } from "../build/app-key.ts"

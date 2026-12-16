@@ -108,7 +108,7 @@ describe("MailTemplates", () => {
             "",
           ].join("\n"),
         },
-        `import mail from "@hamur/mail";\nexport default { framework: "fake", modules: [mail], mail: { from: "hello@acme.dev" } };`,
+        `import mail from "@hamur/mail";\nexport default { framework: "fake", use: [mail({ from: "hello@acme.dev" })] };`,
       )
       try {
         await linkPackages(app.root)

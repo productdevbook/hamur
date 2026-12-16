@@ -45,13 +45,16 @@ beforeAll(async () => {
   await cp(join(import.meta.dir, "fixtures/dev-server"), app, { recursive: true })
   await writeFile(
     join(app, "hamur.config.ts"),
-    `import { fs } from "hamur/storage";\nexport default { framework: "html", extends: ["../base"], storage: { files: fs({ base: ".data" }) } };\n`,
+    `import { fs } from "hamur/storage";\nimport base from "../base/hamur.config.ts";\nexport default { framework: "html", use: [base()], storage: { files: fs({ base: ".data" }) } };\n`,
   )
   await writeDoorFiles(app, {
     "POST /api/store": `import { useStorage } from "hamur/server";\n\nexport default async () => {\n  await useStorage("files").setItem("probe", { cwd: process.cwd() });\n  return { ok: true };\n};\n`,
   })
   await mkdir(base, { recursive: true })
-  await writeFile(join(base, "hamur.config.ts"), "export default {};\n")
+  await writeFile(
+    join(base, "hamur.config.ts"),
+    'import { defineConfig } from "hamur";\nexport default defineConfig({});\n',
+  )
   await writeDoorFiles(base, { "/api/layer": route("layer-1") })
   await mkdir(join(base, "app/pages"), { recursive: true })
   await writeFile(join(base, "app/pages/from-layer.ts"), layerPage("layer page 1"))

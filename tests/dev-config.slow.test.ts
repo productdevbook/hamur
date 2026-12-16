@@ -158,10 +158,10 @@ test("starting hamur dev removes probe files a previous run left in the watched 
 
 test("a change to a local module file restarts hamur dev", async () => {
   const module = (value: string) =>
-    `export default { meta: { name: "m" }, setup(options, hamur) { hamur.options.runtimeConfig.public.v = ${JSON.stringify(value)}; } };\n`
+    `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "m" }, setup(options, hamur) { hamur.options.runtimeConfig.public.v = ${JSON.stringify(value)}; } });\n`
   const { root, base, output } = await start({
     "hamur.config.ts": `import m from "./modules/m.ts";
-export default { framework: "html", modules: [m] };\n`,
+export default { framework: "html", use: [m()] };\n`,
     "modules/m.ts": module("one"),
     "/api/v": `import { useRuntimeConfig } from "hamur/server";\nexport default (event) => useRuntimeConfig(event).public;\n`,
   })
@@ -614,8 +614,8 @@ const FAKE_CSS = `{ name: "fake-css", setup(build) { build.onLoad({ filter: /sha
 test("hamur dev builds the server with a CSS-loading plugin, and a client-only kit plugin reaches the client bundler", async () => {
   const { base, output } = await start({
     "hamur.config.ts": `import clientCss from "./modules/client-css.ts";
-export default { framework: "html", modules: [clientCss], build: { plugins: [${FAKE_CSS}] } };\n`,
-    "modules/client-css.ts": `import { addBunPlugin } from "hamur/kit";\nexport default { meta: { name: "client-css" }, setup() { addBunPlugin({ name: "client-only-css", setup(build) { build.onLoad({ filter: /client\\.css$/ }, () => ({ contents: ".client{--client-only-mark:1}", loader: "css" })); } }, { server: false }); } };\n`,
+export default { framework: "html", use: [clientCss()], build: { plugins: [${FAKE_CSS}] } };\n`,
+    "modules/client-css.ts": `import { addBunPlugin, defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "client-css" }, setup() { addBunPlugin({ name: "client-only-css", setup(build) { build.onLoad({ filter: /client\\.css$/ }, () => ({ contents: ".client{--client-only-mark:1}", loader: "css" })); } }, { server: false }); } });\n`,
     "app/pages/styled.ts": `import "../shared.css";\nimport "../client.css";\n\nexport default (): string => "<main>styled</main>";\n`,
     "app/shared.css": `.real{color:red}\n`,
     "app/client.css": `.real{color:blue}\n`,
@@ -640,8 +640,8 @@ export default { framework: "html", modules: [clientCss], build: { plugins: [${F
 
 test("in hamur dev's client bundler, an import hook's { files } names the file", async () => {
   const { base, output } = await start({
-    "hamur.config.ts": `import swap from "./modules/swap.ts";\nexport default { framework: "html", modules: [swap] };\n`,
-    "modules/swap.ts": `import { addImportHook, createResolver } from "hamur/kit";\nconst r = createResolver(import.meta.url);\nexport default { meta: { name: "swap" }, setup() { addImportHook({ name: "swap", target: "client", filter: { id: { files: [r.resolve("../app/real.css")] } }, resolve: () => ({ path: r.resolve("../app/swapped.css") }) }); } };\n`,
+    "hamur.config.ts": `import swap from "./modules/swap.ts";\nexport default { framework: "html", use: [swap()] };\n`,
+    "modules/swap.ts": `import { addImportHook, createResolver, defineModule } from "hamur/kit";\nconst r = createResolver(import.meta.url);\nexport default defineModule({ meta: { name: "swap" }, setup() { addImportHook({ name: "swap", target: "client", filter: { id: { files: [r.resolve("../app/real.css")] } }, resolve: () => ({ path: r.resolve("../app/swapped.css") }) }); } });\n`,
     "app/pages/styled.ts": `import "../real.css";\n\nexport default (): string => "<main>styled</main>";\n`,
     "app/real.css": `.real{--real-mark:1}\n`,
     "app/swapped.css": `.swapped{--swapped-mark:1}\n`,
@@ -783,7 +783,7 @@ const TOKEN_LINE =
 
 const DEVTOOLS_APP = {
   "hamur.config.ts": `import devtools from "@hamur/devtools";
-export default { framework: "html", modules: [devtools], devServer: { allowedHosts: [".ngrok.app"] } };\n`,
+export default { framework: "html", use: [devtools()], devServer: { allowedHosts: [".ngrok.app"] } };\n`,
   "server/index.ts": `export { apiHello } from "./api/hello.ts";\nexport { ws } from "./routes/ws.ts";\nexport { loadIndex } from "./pages/index.ts";\nexport { loadLogBoom } from "./pages/log-boom.ts";\nexport { loadCookie } from "./pages/cookie.ts";\n`,
   "server/pages/cookie.ts": `import { defineHandler } from "hamur/server";\n\nexport const loadCookie = defineHandler({\n  method: "GET",\n  handler(_input: void, { event }) {\n    return { cookie: event.request.headers.get("cookie") ?? "" };\n  },\n});\n`,
   "app/pages/cookie.load.ts": `import { loadCookie } from "#server";\n\nexport const load = () => loadCookie();\n`,

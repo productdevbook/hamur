@@ -19,7 +19,7 @@ afterAll(async () => {
 const linksOf = (html: string) => [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((match) => match[1]!)
 
 const LAYER = {
-  "base/hamur.config.ts": "export default {};\n",
+  "base/hamur.config.ts": 'import { defineConfig } from "hamur";\nexport default defineConfig({});\n',
   "base/app/theme.css": ".layer-mark{color:red}",
   "base/app/plugins/theme.ts": `import "../theme.css";\nexport default () => {};\n`,
   "app/main.css": ".app-mark{color:blue}",
@@ -63,7 +63,7 @@ test("build: the app root's stylesheet and a layer plugin's are linked on every 
       "app/pages/about.ts": `export default () => "about";\n`,
       "GET /order": `export default () => Response.json(globalThis.__order ?? []);\n`,
     },
-    `export default { framework: "fake", preset: "bun", extends: ["./base"] };`,
+    `import base from "./base/hamur.config.ts";\nexport default { framework: "fake", preset: "bun", use: [base()] };`,
   )
   cleanups.push(app.cleanup)
   await linkPackages(app.root)
@@ -103,7 +103,10 @@ test("hamur dev: the app root's stylesheet and a layer plugin's are linked on ev
   const root = await mkdtemp(join(tmpdir(), "hamur-global-imports-"))
   cleanups.push(() => rm(root, { recursive: true, force: true }))
   await cp(join(import.meta.dir, "fixtures/dev-server"), root, { recursive: true })
-  await writeFile(join(root, "hamur.config.ts"), `export default { framework: "html", extends: ["./base"] };\n`)
+  await writeFile(
+    join(root, "hamur.config.ts"),
+    `import base from "./base/hamur.config.ts";\nexport default { framework: "html", use: [base()] };\n`,
+  )
   await writeDoorFiles(root, {
     ...LAYER,
     "app/app.ts": `import { Outlet } from "@hamur/adapter-html";\nimport "./main.css";\nexport default (): string => \`<div class="root">\${Outlet()}</div>\`;\n`,

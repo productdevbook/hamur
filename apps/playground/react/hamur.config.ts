@@ -12,14 +12,23 @@ import db from "@hamur/db"
 
 export default {
   framework: "react",
-  modules: [devtools, icon, image, fonts, seo, ogImage, scripts, content, i18n, css, db],
+  use: [
+    devtools(),
+    icon({ customCollections: [{ prefix: "brand", dir: "./app/assets/icons" }] }),
+    image(),
+    fonts(),
+    seo(),
+    ogImage(),
+    scripts(),
+    content(),
+    i18n({ locales: ["en", "fr"], defaultLocale: "en" }),
+    css(),
+    db({ migrate: "start", connections: { default: { connector: "bun-sqlite", path: ".data/playground.sqlite" } } }),
+  ],
   site: { url: "https://playground.example" },
   app: { head: { titleTemplate: "%s · Hamur React" } },
   server: { openapi: { info: { title: "Hamur React playground", version: "1.0.0" } } },
   islands: true,
-  icon: { customCollections: [{ prefix: "brand", dir: "./app/assets/icons" }] },
-  i18n: { locales: ["en", "fr"], defaultLocale: "en" },
-  db: { migrate: "start", connections: { default: { connector: "bun-sqlite", path: ".data/playground.sqlite" } } },
   routeRules: {
     "/rules/old": { redirect: "/rules" },
     "/rules/cached": { headers: { "x-hamur-playground": "route-rules" }, swr: 30 },

@@ -3,6 +3,8 @@ import { mkdir } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { deflateSync } from "node:zlib"
 import { buildFixture, type Fixture } from "../../../tests/utils/app.ts"
+import imageModule from "./index.ts"
+import type { ImageOptions } from "./types.ts"
 
 function png(width: number, height: number): Uint8Array {
   const chunk = (type: string, data: Uint8Array) => {
@@ -32,10 +34,13 @@ const PAGE = (src: string) => `import { getSizes } from "@hamur/image/html";
 export default () => \`<img src="\${getSizes(${JSON.stringify(src)}, { width: 300 }).src}">\`;
 `
 
+const withImage = ({ image, ...config }: Record<string, unknown>) =>
+  ({ ...config, use: [imageModule((image ?? {}) as ImageOptions)] }) as never
+
 const open = (preset: string, config: Record<string, unknown>, page?: string): Promise<Fixture> =>
   buildFixture("image-endpoint", {
     preset,
-    config: config as never,
+    config: withImage(config),
     prepare: async (root) => {
       for (const name of ["open/a.png", "office/a.png", "office/a b.png", "network/a.png"]) {
         await mkdir(dirname(join(root, "public", name)), { recursive: true })

@@ -5,6 +5,7 @@ import { absoluteUrl, accessRuleOf } from "hamur/server/internal"
 import { htmlToMarkdown } from "../runtime/markdown.ts"
 import { checkOwner, resolveLlms, type ResolvedLlms } from "../llms/options.ts"
 import { markdownPath } from "../llms/paths.ts"
+import { optionsOf } from "./modules.ts"
 import { yieldToApp } from "./own.ts"
 
 const PATH = "/llms.txt"
@@ -13,7 +14,7 @@ const FULL = "/llms-full.txt"
 /** `seo.llms` as it resolved, `undefined` while it is off; fails when `content.llms` serves the same files. */
 export function readLlms(input: unknown, hamur: HamurContext): ResolvedLlms | undefined {
   const llms = resolveLlms(input)
-  if (llms) checkOwner((hamur.options as unknown as { content?: { llms?: unknown } }).content?.llms)
+  if (llms) checkOwner(optionsOf(hamur.options, "content")?.llms)
   return llms
 }
 

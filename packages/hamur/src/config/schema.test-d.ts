@@ -40,7 +40,6 @@ import type {
   DevServerHttps,
   HamurConfig,
   HamurFutureFlags,
-  HamurModuleOptions,
   OpenApiSource,
   PlatformTaskQueue,
   PrerenderConfig,
@@ -54,7 +53,7 @@ import type {
   VercelRuntime,
 } from "./types.ts"
 import type { CONFIG_KEYS } from "./validate.ts"
-import type { HamurModule } from "../kit/module.ts"
+import type { ModuleDefinition } from "../kit/module.ts"
 import type { getRouteRules } from "../server/route-rules.ts"
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
@@ -66,7 +65,7 @@ type RequiredKeys<T> = Exclude<keyof T, OptionalKeys<T>>
 export type DeclaredOnce = [
   Expect<Equal<keyof NonNullable<HamurConfig["app"]>, keyof typeof APP_CONFIG>>,
   Expect<Equal<keyof ResolvedConfig["app"], keyof typeof APP_CONFIG>>,
-  Expect<Equal<Exclude<keyof HamurConfig, keyof HamurModuleOptions | `$${string}`>, (typeof CONFIG_KEYS)[number]>>,
+  Expect<Equal<keyof HamurConfig, (typeof CONFIG_KEYS)[number]>>,
   Expect<Equal<Pick<NonNullable<HamurConfig["app"]>, "trailingSlash">, { trailingSlash?: TrailingSlash }>>,
   Expect<Equal<ResolvedConfig["app"]["trailingSlash"], TrailingSlash>>,
   Expect<Equal<ResolvedConfig["app"]["origin"], string | undefined>>,
@@ -366,7 +365,7 @@ export const moduleRule: HamurConfig = { routeRules: { "/admin/**": { audit: tru
 // @ts-expect-error not the value type the module declares
 export const wrongModuleRule: HamurConfig = { routeRules: { "/x": { audit: "yes" } } }
 
-export const ruleKeyRows: HamurModule = {
+export const ruleKeyRows: ModuleDefinition = {
   routeRuleKeys: {
     audit: {},
     // @ts-expect-error a name HamurModuleRouteRules lacks

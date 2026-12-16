@@ -8,14 +8,14 @@ The first-party Open Graph image module for [Hamur](https://github.com/productde
 bun add @hamur/og-image
 ```
 
-Add it to `modules` in `hamur.config.ts` and set the `ogImage` key:
+Add `ogImage()` to `use` in `hamur.config.ts`:
 
 ```ts
 import { defineConfig } from "hamur"
 import ogImage from "@hamur/og-image"
 
 export default defineConfig({
-  modules: [ogImage],
+  use: [ogImage()],
   site: { url: "https://example.com", name: "Acme" },
 })
 ```

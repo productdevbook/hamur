@@ -42,9 +42,9 @@ async function until<T>(read: () => Promise<T>, done: (value: T) => boolean, wha
 
 const MODULE = `import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { addTemplate, updateTemplates } from "hamur/kit";
+import { defineModule, addTemplate, updateTemplates } from "hamur/kit";
 
-export default {
+export default defineModule({
   meta: { name: "content" },
   hooks: {
     "dev:change": async (change) => {
@@ -57,7 +57,7 @@ export default {
   setup(_options, hamur) {
     addTemplate({ filename: "content.json", write: true, getContents: () => JSON.stringify({ text: readFileSync(join(hamur.options.rootDir, "content/a.md"), "utf8").trim() }) });
   },
-};
+});
 `
 
 test("dev:change runs for a watched file, updateTemplates in it updates a page, rebuildServer starts a generation, a throw is logged", async () => {
@@ -70,7 +70,7 @@ test("dev:change runs for a watched file, updateTemplates in it updates a page, 
   await writeFile(
     join(root, "hamur.config.ts"),
     `import content from "./modules/content.ts";
-export default { framework: "html", modules: [content] };\n`,
+export default { framework: "html", use: [content()] };\n`,
   )
   await writeFile(
     join(root, "app/pages/text.ts"),
@@ -144,7 +144,7 @@ test("an adapter's hooks add a dev handler and send a dev event, and its depende
   await writeFile(
     join(app, "hamur.config.ts"),
     `import adapter from "./adapter/module.ts";
-export default { framework: "dom", modules: [adapter], devServer: { hmr: false } };\n`,
+export default { framework: "dom", use: [adapter()], devServer: { hmr: false } };\n`,
   )
   await writeFile(join(app, "app/pages/stray.txt"), "one")
   await linkPackages(app)
@@ -230,11 +230,12 @@ test("a page and a content file written while the server starts are served and r
   await mkdir(join(app, "content"))
   await writeFile(
     join(app, "hamur.config.ts"),
-    `const module = {
+    `import { defineModule } from "hamur/kit";
+const module = defineModule({
   meta: { name: "log-changes" },
   hooks: { "dev:change": (change) => console.log("changed " + change.type + " " + change.relative) },
-};
-export default { framework: "html", modules: [module] };\n`,
+});
+export default { framework: "html", use: [module()] };\n`,
   )
   await appendFile(
     join(app, "server/index.ts"),

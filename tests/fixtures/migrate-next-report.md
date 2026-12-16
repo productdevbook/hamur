@@ -5,7 +5,7 @@
 | Source | Hamur | Status | Where | Rewrite | Note |
 |---|---|---|---|---|---|
 | `app/**/page.*` | `app/pages/blog/[slug].tsx` | same | `app/blog/[slug]/page.tsx:1` | yes | – |
-| `next/image` | `Img` (`@hamur/image/react`) | manual | `app/blog/[slug]/page.tsx:1` | no | with `@hamur/image` in `modules`; `alt` is required |
+| `next/image` | `Img` (`@hamur/image/react`) | manual | `app/blog/[slug]/page.tsx:1` | no | with `@hamur/image` in `use`; `alt` is required |
 | `notFound` | `notFound` (`hamur/app`) | same | `app/blog/[slug]/page.tsx:2` | yes | – |
 | `metadata` | `useHead` (`@hamur/adapter-react`) | manual | `app/blog/[slug]/page.tsx:5` | no | a static `metadata` is `useHead` in the page; a root layout's is `app.head`, and `useSeoMeta` writes Open Graph and Twitter tags |
 | `generateStaticParams` | `entries` (`x.load.ts`) | manual | `app/blog/[slug]/page.tsx:7` | no | it returns the params of each path |
@@ -19,7 +19,7 @@
 | `next.config.*` | `hamur.config.ts` | manual | `next.config.ts:1` | no | with `defineConfig` of `hamur` and `framework: "react"`; each key has a row of its own |
 | `reactStrictMode` | – | none | `next.config.ts:4` | no | remove it |
 | `basePath` | `app.baseURL` | manual | `next.config.ts:5` | no | it ends with `/` |
-| `images` | `image` | manual | `next.config.ts:6` | no | with `@hamur/image` in `modules` |
+| `images` | `image` | manual | `next.config.ts:6` | no | with `@hamur/image` in `use` |
 | `redirects` | `routeRules` | manual | `next.config.ts:7` | no | value is not a literal; move it by hand |
 | `next` | `hamur`, `@hamur/adapter-react` | manual | `package.json:5` | no | `bun remove next`, then `bun add hamur @hamur/adapter-react` |
 | `next-themes` | – | none | `package.json:6` | no | not in the migration table |

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect } from "bun:test"
 import { join } from "node:path"
 import { browserDescribe, browserTest, dev, openPage, SERVER_TIMEOUT } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 /** The body outside `<hamur-devtools>`, without the scripts and links whose dev bundle URLs differ per server. */
 const SNAPSHOT = `[...document.body.children].filter((node) => !["HAMUR-DEVTOOLS", "HAMUR-INDICATOR", "SCRIPT", "LINK"].includes(node.tagName)).map((node) => node.outerHTML).join("\\n")`
@@ -43,7 +44,7 @@ const withDevtools = async (root: string) => {
   await Bun.write(
     join(root, "hamur.config.ts"),
     'import devtools from "@hamur/devtools";\nimport c855 from "./modules/c855.ts";\n' +
-      config.replace('framework: "html",', 'framework: "html", modules: [devtools, c855],'),
+      withUse(config, "devtools()", "c855()"),
   )
   await Bun.write(join(root, "modules/c855.ts"), MODULE)
   await Bun.write(join(root, "devtools/view.ts"), VIEW)

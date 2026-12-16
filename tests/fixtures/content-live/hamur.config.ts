@@ -3,5 +3,5 @@ import content from "@hamur/content"
 
 export default defineConfig({
   framework: "html",
-  modules: [content],
+  use: [content()],
 })

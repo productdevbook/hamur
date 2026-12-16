@@ -34,7 +34,7 @@ export const send = defineHandler({
 
 async function appOf(mail: string, files: Record<string, string> = {}, preset = "bun"): Promise<FakeApp> {
   const config = `import mail from "@hamur/mail";
-export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: [mail], site: { url: "https://acme.dev" }, mail: ${mail} };`
+export default { framework: "fake", preset: ${JSON.stringify(preset)}, use: [mail(${mail})], site: { url: "https://acme.dev" } };`
   const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files }, config)
   apps.push(app)
   await linkPackages(app.root)
@@ -42,7 +42,7 @@ export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: 
 }
 
 test("the module is named mail", () => {
-  expect(module.meta).toEqual({ name: "mail", configKey: "mail" })
+  expect(module.meta).toEqual({ name: "mail" })
 })
 
 describe("built apps", () => {

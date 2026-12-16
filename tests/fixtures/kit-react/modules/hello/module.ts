@@ -13,7 +13,7 @@ import {
 } from "hamur/kit"
 
 export default defineModule<{ greeting: string; mark: string }>({
-  meta: { name: "hello", configKey: "hello" },
+  meta: { name: "hello" },
   defaults: { greeting: "default", mark: "default" },
   setup(options) {
     const r = createResolver(import.meta.url)

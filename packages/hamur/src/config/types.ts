@@ -33,8 +33,8 @@ import type {
   TYPESCRIPT_CONFIG,
   VERCEL_CONFIG,
 } from "./schema.ts"
-import type { HamurContext, HamurHooks } from "../build/context.ts"
-import type { HamurModule } from "../kit/module.ts"
+import type { HamurHooks } from "../build/context.ts"
+import type { ModuleUse } from "../kit/module.ts"
 import type { MarkdownOptions } from "../markdown/options.ts"
 import type { Secret } from "../server/storage/secrets.ts"
 import type { RouteRule, RouteRuleTable } from "../shared/route-rules.ts"
@@ -121,7 +121,6 @@ export interface ClientReportsConfig {
   traces?: boolean
 }
 
-export type ModuleFunction = (options: any, hamur: HamurContext) => unknown
 /** A dev handler of the config: `route` starts with `/`; `handler` is a file whose default export is a `DevHandler`. */
 export interface DevServerHandler {
   route: string
@@ -135,13 +134,22 @@ export interface DevServerHttps {
   passphrase?: string
 }
 
-/** An imported module, or one and its inline options. */
-export type ModuleEntry = ModuleFunction | HamurModule<any> | [ModuleFunction | HamurModule<any>, unknown]
+/** What a config's function is called with, once per load. */
+export interface ConfigContext {
+  /** `--mode`, else `development` under `hamur dev` and `production` otherwise. */
+  mode: string
+  /** The CLI command that loads the config; `undefined` under `loadHamur`, `loadHamurConfig` and `hamur/test`. */
+  command: string | undefined
+  /** `true` under `hamur dev` and `loadHamur({ dev: true })`. */
+  dev: boolean
+  /** `NODE_ENV === "test"`. */
+  test: boolean
+}
 
-type CheckedEntry<E> = E extends [HamurModule<infer O extends Record<string, any>>, unknown] ? [E[0], Partial<O>] : E
-
-/** `modules` as `defineConfig` checks it: each `[module, options]` pair's options against the module's own options type. */
-export type CheckedModules<M extends ModuleEntry[]> = { [K in keyof M]: CheckedEntry<M[K]> }
+/** What `defineConfig` returns: a module that takes no options, so a config that uses it lists `base()`. */
+export interface ConfigModule {
+  (): ModuleUse<Record<string, never>>
+}
 
 /** `app.head` is serialized to the client, so `titleTemplate` is a string here; `useHead` takes the full HeadInput. */
 export type ConfigHead = Omit<HeadInput, "titleTemplate"> & { titleTemplate?: string }
@@ -208,16 +216,15 @@ export type PresetId =
   | "bun-compile"
   | (string & {})
 
-/** A directory listed in `extends`, with its own app, server and public dirs. */
+/** A config another config uses, with its own app, server and public dirs. */
 export interface Layer {
   /** `name` of the layer's config: its door specifier is `#server/<name>`. */
   name?: string
+  /** The folder of the file that calls `defineConfig`; under `node_modules`, the root of its package. */
   rootDir: string
   srcDir: string
   serverDir: string
   publicDir: string
-  /** The modules the layer's config imports and lists. */
-  modules: ModuleEntry[]
 }
 
 /** `vercel.functions`: merged into the function's `.vc-config.json`; the preset's own keys win. */
@@ -290,11 +297,6 @@ export interface ImportProtectionConfig {
   server?: { deny?: Array<string | RegExp> }
 }
 
-/** A module adds its options under its `configKey`: `declare module "hamur" { interface HamurModuleOptions { sitemap?: { hostname?: string } } }`. */
-export interface HamurModuleOptions {}
-
-type ModuleOptionsConfig = { [K in keyof HamurModuleOptions]?: HamurModuleOptions[K] }
-
 /** The value type of each module rule key; a module augments it: `declare module "hamur" { interface HamurModuleRouteRules { audit: boolean } }`. Empty in the core. */
 export interface HamurModuleRouteRules {}
 
@@ -303,12 +305,6 @@ export interface RouteRuleKey {
   /** Called for a value that is not `undefined`: push one line per problem, each starting with `path` (`routeRules["/x"].audit`). */
   check?(value: unknown, path: string, problems: string[]): void
 }
-
-/** An env override block: config keys for one command or mode; no `rootDir`, `extends` or `dev`, and no block inside. */
-export type HamurConfigBlock = Omit<
-  HamurConfig,
-  "rootDir" | "extends" | "dev" | "$development" | "$production" | "$test" | "$env"
->
 
 export interface TasksConfig extends ConfigInput<typeof TASKS_CONFIG> {}
 
@@ -337,15 +333,9 @@ export interface OpenApiSource {
   baseURL: string
 }
 
-export interface HamurConfig extends ModuleOptionsConfig, ConfigInput<typeof TOP_LEVEL_CONFIG> {
-  /** Applied under `hamur dev`. */
-  $development?: HamurConfigBlock
-  /** Applied under every command but `dev`. */
-  $production?: HamurConfigBlock
-  /** Applied when `NODE_ENV=test`. */
-  $test?: HamurConfigBlock
-  /** Applied by mode: `$env.staging` with `--mode staging`. */
-  $env?: Record<string, HamurConfigBlock>
+export interface HamurConfig extends ConfigInput<typeof TOP_LEVEL_CONFIG> {
+  /** The layers and modules this config uses, each called with its options: `use: [base(), sitemap({ hostname })]`. */
+  use?: ModuleUse<any>[]
   /** The pages and layouts folders the scan reads, relative to `srcDir`; `pages` may list several. `middleware` is the folder `hamur add middleware` writes into; nothing scans it. */
   dir?: ConfigInput<typeof DIR_CONFIG>
   framework?: FrameworkId
@@ -355,13 +345,10 @@ export interface HamurConfig extends ModuleOptionsConfig, ConfigInput<typeof TOP
   site?: ConfigInput<typeof SITE_CONFIG>
   runtimeConfig?: { public?: Record<string, unknown>; [key: string]: unknown }
   routeRules?: RouteRuleTable
-  modules?: ModuleEntry[]
   server?: ConfigInput<typeof SERVER_CONFIG>
   prerender?: PrerenderConfig
   build?: BuildConfig
-  /** Layer folders, relative to this config, or installed packages; a layer from git or a tarball is a dependency named here by its package name. */
-  extends?: string[]
-  /** In a layer's config: what the app's door calls it, `#server/<name>`; default the basename of its `rootDir`. */
+  /** In a layer's config: what the app's door calls it, `#server/<name>`; default the basename of its root. */
   name?: string
   preset?: PresetId
   /** Limits of the server the node preset starts; read by that preset only. */
@@ -424,15 +411,14 @@ export interface ResolvedConfig extends ConfigResolved<typeof TOP_LEVEL_CONFIG> 
   site: ConfigResolved<typeof SITE_CONFIG>
   runtimeConfig: { public: Record<string, unknown>; [key: string]: unknown }
   routeRules: RouteRuleTable
-  modules: ModuleEntry[]
+  /** The modules of the tree in install order, each a use whose options are every use of the module merged, the app's first. */
+  modules: ModuleUse[]
   /** Absolute stylesheet files a module adds to `#hamur/app-modules`, so they are global CSS. */
   css: string[]
   server: ConfigResolved<typeof SERVER_CONFIG>
   prerender: ConfigResolved<typeof PRERENDER_CONFIG>
   build: ConfigResolved<typeof BUILD_CONFIG>
-  /** The entries of `extends`. */
-  extends: string[]
-  /** The layers of `extends`, highest priority first; derived, not a config key. */
+  /** The layers of the tree, highest priority first: each use in list order, a layer before the layers it uses; derived, not a config key. */
   layers: Layer[]
   preset: string
   node: ConfigResolved<typeof NODE_CONFIG>

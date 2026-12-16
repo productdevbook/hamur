@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
+import { withUse } from "../../utils/config.ts"
 
 let fixture: Fixture
 
@@ -135,7 +136,7 @@ const prepareSink = async (root: string) => {
   const config = await Bun.file(`${root}/hamur.config.ts`).text()
   await Bun.write(
     `${root}/hamur.config.ts`,
-    `import logs from "./modules/logs/module.ts";\n${config.replace("modules: [", "modules: [logs, ")}`,
+    `import logs from "./modules/logs/module.ts";\n${withUse(config, "logs()")}`,
   )
 }
 

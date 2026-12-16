@@ -11,11 +11,6 @@ function moduleElement(row: ModuleRow): HTMLElement {
     { className: "flex items-center gap-2 ml-auto font-mono text-xs text-fg-3" },
     element("span", {}, row.version ?? "–"),
   )
-  if (row.configKey !== null) {
-    const chip = element("code", { className: UI.chip }, row.configKey)
-    chip.dataset.configKey = row.configKey
-    chips.append(chip)
-  }
   const empty = row.options !== null && typeof row.options === "object" && Object.keys(row.options).length === 0
   const summary = element(
     "summary",

@@ -3,6 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { browserDescribe, browserTest, editFile, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 const HANDLER = `import { defineHandler } from "hamur/server";
 import { handleMultipartUpload } from "@hamur/blob/server";
@@ -98,8 +99,10 @@ browserDescribe("a file input uploads through useMultipartUpload and handleMulti
 
       beforeAll(async () => {
         server = await previewChanged(library, "blob-upload", async (root) => {
-          await editFile(root, "hamur.config.ts", (source) =>
-            source.replace("export default {", 'import blob from "@hamur/blob";\nexport default {\n  modules: [blob],'),
+          await editFile(
+            root,
+            "hamur.config.ts",
+            (source) => 'import blob from "@hamur/blob";\n' + withUse(source, "blob()"),
           )
           await Bun.write(
             join(root, "app/env.ts"),

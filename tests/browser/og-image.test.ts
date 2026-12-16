@@ -24,7 +24,7 @@ browserDescribe("OG images rasterised by Bun.WebView at build", () => {
   beforeAll(async () => {
     app = await buildFixture("conformance-html", {
       preset: "static",
-      config: { modules: [ogImage], site: { url: "https://example.com" }, prerender: { failOnError: false } },
+      config: { use: [ogImage()], site: { url: "https://example.com" }, prerender: { failOnError: false } },
       prepare: async (root) => {
         await mkdir(join(root, "app/og"), { recursive: true })
         await mkdir(join(root, "app/pages/og"), { recursive: true })
@@ -81,9 +81,8 @@ browserDescribe("fonts inlined into the template, no network", () => {
     app = await buildFixture("conformance-html", {
       preset: "static",
       config: {
-        modules: [ogImage],
+        use: [ogImage({ fonts: ["Inter:400"], emoji: false })],
         site: { url: "https://example.com" },
-        ogImage: { fonts: ["Inter:400"], emoji: false },
         prerender: { failOnError: false },
       },
       prepare: async (root) => {

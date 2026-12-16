@@ -5,10 +5,11 @@ import { defineConfig } from "hamur"
 
 export default defineConfig({
   framework: "react",
-  modules: [css],
-  cssCompilers: {
-    postcss: { plugins: [tailwindcss({ base: import.meta.dir })] },
-  },
+  use: [
+    css({
+      postcss: { plugins: [tailwindcss({ base: import.meta.dir })] },
+    }),
+  ],
   build: {
     plugins: [createMdxPlugin()],
   },

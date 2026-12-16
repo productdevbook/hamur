@@ -37,22 +37,22 @@ afterEach(async () => {
   for (const app of apps.splice(0)) await app.cleanup()
 })
 
-async function builtApp(config: string): Promise<FakeApp> {
+async function builtApp(config: string, options = ""): Promise<FakeApp> {
   const app = await createApp(
     { ...FILES, "app/env.ts": SESSION_ENV },
     `import auth from "@hamur/auth";
-export default { framework: "fake", modules: [auth], ${config} };`,
+export default { framework: "fake", use: [auth(${options})], ${config} };`,
   )
   await linkPackages(app.root)
   await build(await createContext({ rootDir: app.root }))
   return app
 }
 
-async function buildError(config: string): Promise<string> {
+async function buildError(config: string, options = ""): Promise<string> {
   const app = await createApp(
     { ...FILES, "app/env.ts": SESSION_ENV },
     `import auth from "@hamur/auth";
-export default { framework: "fake", modules: [auth], ${config} };`,
+export default { framework: "fake", use: [auth(${options})], ${config} };`,
   )
   apps.push(app)
   await linkPackages(app.root)
@@ -74,7 +74,7 @@ describe("the passkey handlers in a built bun server", () => {
   let app: FakeApp
   let server: ServedOutput
   beforeAll(async () => {
-    app = await builtApp(`preset: "bun", auth: { webauthn: { rpID: "app.test" } }`)
+    app = await builtApp(`preset: "bun"`, `{ webauthn: { rpID: "app.test" } }`)
     server = await serveOutput(app.root, "bun", { HAMUR_KEY: KEY })
   }, TIMEOUT)
   afterAll(async () => {
@@ -200,7 +200,8 @@ test(
   async () => {
     expect(
       await buildError(
-        `preset: "cloudflare", auth: { webauthn: { rpID: "app.test" } }, storage: ${JSON.stringify({ session: cloudflareKV({ binding: "SESSION" }) })}`,
+        `preset: "cloudflare", storage: ${JSON.stringify({ session: cloudflareKV({ binding: "SESSION" }) })}`,
+        `{ webauthn: { rpID: "app.test" } }`,
       ),
     ).toBe(
       diagnostic(

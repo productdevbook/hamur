@@ -1,5 +1,7 @@
+import examples from "./examples/hamur.config.ts"
+
 export default {
   framework: "react",
-  extends: ["./examples"],
+  use: [examples()],
   experimental: { islandLibraries: ["angular"] },
 }

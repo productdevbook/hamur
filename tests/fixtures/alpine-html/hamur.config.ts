@@ -1,3 +1,3 @@
 import alpine from "@hamur/alpine"
 
-export default { framework: "html", modules: [alpine], alpine: { entrypoint: "./app/alpine.ts" } }
+export default { framework: "html", use: [alpine({ entrypoint: "./app/alpine.ts" })] }

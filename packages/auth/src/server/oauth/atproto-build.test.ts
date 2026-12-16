@@ -35,7 +35,7 @@ async function builtApp(preset: string): Promise<FakeApp> {
   const app = await createApp(
     FILES,
     `import auth from "@hamur/auth";
-export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: [auth] };`,
+export default { framework: "fake", preset: ${JSON.stringify(preset)}, use: [auth()] };`,
   )
   await linkPackages(app.root)
   await build(await createContext({ rootDir: app.root }))

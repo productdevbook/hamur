@@ -822,7 +822,7 @@ function configUses(file: SourceFile, context: Context): Found[] {
           const local = importName(from)
           const string = stringAt(masked, source, Array.isArray(written) ? at + 1 : at)
           if (bound.has(from)) fix = { kind: "remove", member: entry, object: list }
-          else if (string && !new RegExp(`(?<![\\w$.])${local}(?![\\w$])`).test(masked)) {
+          else if (string && !Array.isArray(written) && !new RegExp(`(?<![\\w$.])${local}(?![\\w$])`).test(masked)) {
             fix = { kind: "module", entry: string, from, local }
             bound.add(from)
           }
@@ -1276,7 +1276,7 @@ function fileEdits(
       }
     } else if (fix.kind === "delete") edits.push({ ...fix.span, text: "" })
     else if (fix.kind === "module") {
-      edits.push({ ...fix.entry, text: fix.local })
+      edits.push({ ...fix.entry, text: `${fix.local}()` })
       need(0, fix.from, fix.local, fix.local, true)
     } else if (fix.kind === "key" || fix.kind === "remove") keys.push({ ...entry, fix })
   }

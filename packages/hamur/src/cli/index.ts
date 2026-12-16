@@ -221,7 +221,13 @@ async function runCommand(command: Command, given: string[], out: CommandOutput)
     if (logLevel !== undefined) setBuildLogLevel(logLevel)
     else if (debug && !buildLogger().enabled("debug")) setBuildLogLevel("debug")
     const config = command.loadsConfig
-      ? { configFile: named.config as string | undefined, set: named.set as string[] | undefined, logLevel, debug }
+      ? {
+          configFile: named.config as string | undefined,
+          set: named.set as string[] | undefined,
+          logLevel,
+          debug,
+          command: command.name,
+        }
       : {}
     const markdown = named["cpu-prof-md"] === true
     if (command.profiles && (named["cpu-prof"] === true || markdown) && profiled === undefined) {

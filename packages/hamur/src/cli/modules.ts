@@ -57,7 +57,7 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
   plain(
     "vite-compat",
     "Run Vite plugins in a Hamur build",
-    'Wrap a Vite plugin: import { fromVite } from "@hamur/vite-compat" and modules: [fromVite(plugin)] in hamur.config.ts',
+    'Wrap a Vite plugin: import { fromVite } from "@hamur/vite-compat" and use: [fromVite(plugin)] in hamur.config.ts',
   ),
 ]
 

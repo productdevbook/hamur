@@ -88,7 +88,7 @@ test("a layer's public/ file at a path addPublicAssets also gives is a collision
       )
       await writeFile(
         join(root, "hamur.config.ts"),
-        `import assets from "./modules/assets.ts";\n${(await Bun.file(join(root, "hamur.config.ts")).text()).replace("modules: [order,", "modules: [order, assets,")}`,
+        `import assets from "./modules/assets.ts";\n${(await Bun.file(join(root, "hamur.config.ts")).text()).replace("order(),", "order(), assets(),")}`,
       )
     },
   }).then(

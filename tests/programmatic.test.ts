@@ -283,7 +283,7 @@ test("a start that fails after a restart requested before the first ready reject
   ].join("\n")
   const root = await devApp(
     "restart-fail",
-    'import twice from "./modules/twice.ts";\nexport default { framework: "html", modules: [twice] };\n',
+    'import twice from "./modules/twice.ts";\nexport default { framework: "html", use: [twice()] };\n',
     { "modules/twice.ts": module },
   )
   const { marker, value: started } = await withMarker(async () =>

@@ -74,7 +74,7 @@ describe("requireUser and the WebSocket guard on the bun preset", () => {
     app = await createApp(
       FILES,
       `import auth from "@hamur/auth";
-export default { framework: "fake", preset: "bun", modules: [auth] };`,
+export default { framework: "fake", preset: "bun", use: [auth()] };`,
     )
     await linkPackages(app.root)
     await build(await createContext({ rootDir: app.root }))
@@ -178,7 +178,7 @@ test(
       },
       `import { env } from "hamur";
 import auth from "@hamur/auth";
-export default { framework: "fake", preset: "bun", modules: [auth], auth: { session: { password: env("AUTH_PASSWORD") } } };`,
+export default { framework: "fake", preset: "bun", use: [auth({ session: { password: env("AUTH_PASSWORD") } })] };`,
     )
     let server: ServedOutput | undefined
     try {

@@ -200,7 +200,7 @@ test("the migrated copy builds with hamur build and / answers 200", async () => 
         config,
         (await readFile(config, "utf8"))
           .replace('import image from "@hamur/image";\n', "")
-          .replace("  modules: [image],\n", ""),
+          .replace("  use: [image()],\n", ""),
       )
     },
   })

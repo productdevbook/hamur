@@ -347,7 +347,7 @@ test.each<[string, string]>([
       writeFile(
         join(root, "hamur.config.ts"),
         `import content from "@hamur/content";
-export default { framework: "html", modules: [content], content: { search: { collections: ${collections} } } };\n`,
+export default { framework: "html", use: [content({ search: { collections: ${collections} } })] };\n`,
       ),
   })
   await expect(build).rejects.toThrow(message)
@@ -359,7 +359,7 @@ test("content.csv sets the delimiter and header of every csv file", async () => 
       await writeFile(
         join(root, "hamur.config.ts"),
         `import content from "@hamur/content";
-export default { framework: "html", modules: [content], content: { csv: { delimiter: ";", header: false } } };\n`,
+export default { framework: "html", use: [content({ csv: { delimiter: ";", header: false } })] };\n`,
       )
       await writeFile(join(root, "content/tables/scores.csv"), "Ada;1\nGrace;2\n")
     },

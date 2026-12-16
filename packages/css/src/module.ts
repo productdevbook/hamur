@@ -134,7 +134,7 @@ export function cssPlugin(compilers: StyleCompilers, { rootDir, dev }: { rootDir
 }
 
 export default defineModule<CssCompilers>({
-  meta: { name: "css", configKey: "cssCompilers" },
+  meta: { name: "css" },
   setup(input, hamur) {
     const options = checkOptions(input)
     const common = { rootDir: hamur.options.rootDir }

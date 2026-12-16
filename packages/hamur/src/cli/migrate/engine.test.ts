@@ -335,7 +335,7 @@ describe("planApp", () => {
         'import { defineConfig } from "hamur";',
         "",
         "export default defineConfig({",
-        '  modules: [image, "nuxt-unknown"],',
+        '  use: [image(), "nuxt-unknown"],',
         '  css: ["~/assets/main.css"],',
         "  ssr: false,",
         "})",

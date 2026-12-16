@@ -8,7 +8,7 @@ The first-party icon module for [Hamur](https://github.com/productdevbook/hamur)
 bun add @hamur/icon
 ```
 
-Add it to `modules` in `hamur.config.ts` and set the `icon` key.
+Add `icon()` to `use` in `hamur.config.ts` and pass its options: `use: [icon({ size: 24 })]`.
 
 ## Docs
 

@@ -18,7 +18,7 @@ async function vercelImagesOf(
 ): Promise<{ images: Record<string, unknown>; lines: string[] }> {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, ...files },
-    `import m from "@hamur/image";\nexport default { framework: "fake", preset: "vercel", modules: [m], image: ${image} };`,
+    `import m from "@hamur/image";\nexport default { framework: "fake", preset: "vercel", use: [m(${image})] };`,
   )
   apps.push(app)
   await linkPackages(app.root)

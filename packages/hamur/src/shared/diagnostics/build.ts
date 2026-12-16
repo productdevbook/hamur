@@ -1482,6 +1482,7 @@ export const DIAGNOSTICS = {
     message: 'Module "{module}" needs "{key}" {range}; {state}',
     cause: "A module lists another module in its `requires`, and the other has no version, or one outside the range.",
     fix: "Install a version of the other module that is in the range.",
+    retired: true,
   },
   HAMUR_W1235: {
     title: "A module needs a version of hamur that is not installed",
@@ -1860,33 +1861,37 @@ export const DIAGNOSTICS = {
     fix: "Rename the key.",
   },
   HAMUR_E1290: {
-    title: "A modules entry is not a module",
+    title: "A use entry is not a module",
     message: "Module {label} {problem}",
     cause:
-      "An entry of `modules` is a string, or an object that is neither `defineModule({ \u2026 })` nor a `setup` function.",
-    fix: "Import the module and pass the value, or wrap a setup function with `defineModule`.",
+      "An entry of `use` is neither a call of a module made by `defineModule({ \u2026 })` nor a call of a config made by `defineConfig`, for example a plain `setup` function or an object.",
+    fix: "Wrap a setup function with `defineModule`, import the module, and list its call in `use`: `use: [sitemap()]`.",
   },
+
   HAMUR_E1291: {
     title: "A module is exported by no file",
     message:
       "{path}[{index}] is a module no file exports; export it from a file of its own for a build in another process",
     cause:
-      "A module in `modules` is defined inline in a file that does not export it, so a build in another process cannot import it again.",
+      "A module in `use` is defined inline in a file that does not export it, so a build in another process cannot import it again.",
     fix: "Export the module from a file of its own and import it in the config.",
   },
+
   HAMUR_E1292: {
     title: "A module needs a module that is not listed",
     message: 'Module "{name}" needs "{key}"; add it to modules in hamur.config.ts',
     cause:
       "A module lists a dependency in `moduleDependencies` that has no `module` to install and is not in `modules`.",
     fix: "Add the dependency to `modules` in `hamur.config.ts`, or have the dependency give its `module`.",
+    retired: true,
   },
   HAMUR_E1293: {
-    title: "Modules depend on each other",
-    message: "Modules depend on each other: {cycle}",
-    cause: "The `moduleDependencies` of two or more modules form a cycle.",
-    fix: "Remove one of the dependencies in the cycle.",
+    title: "Uses form a cycle",
+    message: "Uses form a cycle: {cycle}",
+    cause: "A module or a layer is in its own `use`, directly or through the modules and layers it uses.",
+    fix: "Remove one of the uses in the cycle.",
   },
+
   HAMUR_E1294: {
     title: "A module does not support the app's framework or preset",
     message: 'Module "{label}" supports {wants}; this {scope} uses {actual}',
@@ -1902,10 +1907,12 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1296: {
     title: "A module's options do not pass its schema",
-    message: 'Invalid options for module "{name}": {path}: {issue}',
-    cause: "The options in the config, inline or from a dependent do not pass the `schema` of the module.",
-    fix: "Fix the option at the path the message names.",
+    message: 'Invalid options for module "{name}"{sources}: {path}: {issue}',
+    cause:
+      "The options of every use of the module in the tree, merged and over its `defaults`, do not pass its `schema`. The files in parentheses gave the merged value, the app first.",
+    fix: "Fix the option at the path the message names, in the call of the module in one of the files the message names.",
   },
+
   HAMUR_E1297: {
     title: "A log sink file does not default-export defineLogSink",
     message: "{file} cannot be the log sink: {reason}",
@@ -3140,5 +3147,12 @@ export const DIAGNOSTICS = {
     cause:
       "A page registers its tools when the app starts in the browser, and the app does not start on an island page.",
     fix: 'Set `meta.hydrate: "full"` on the page, or remove its `tools` export.',
+  },
+  HAMUR_E1485: {
+    title: "installModule is given a module, not a use of one",
+    message: "installModule({name}): {name} is a module, not a use of one; call it: installModule({name}())",
+    cause:
+      "`installModule` takes what calling a module gives, the module and its options; it was given the module itself.",
+    fix: "Call the module, with its options if it takes any: `installModule(sitemap({ hostname }))`.",
   },
 } as const satisfies Record<string, DiagnosticRow>

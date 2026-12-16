@@ -11,7 +11,7 @@ import { resolveOptions } from "./options.ts"
 import type { FontsOptions } from "./types.ts"
 
 export default defineModule<FontsOptions>({
-  meta: { name: "fonts", configKey: "fonts", hooks: ["fonts:providers", "fonts:resolved"] },
+  meta: { name: "fonts", hooks: ["fonts:providers", "fonts:resolved"] },
   async setup(input, hamur) {
     const options = await resolveOptions(input, {
       rootDir: hamur.options.rootDir,

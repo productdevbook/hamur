@@ -8,15 +8,14 @@ The first-party CSS module for [Hamur](https://github.com/productdevbook/hamur),
 bun add @hamur/css sass   # or less, or stylus
 ```
 
-Add it to `modules` in `hamur.config.ts`; its options are the `cssCompilers` key:
+Add `css()` to `use` in `hamur.config.ts`; its options are the compilers, `css({ sass, less, stylus, postcss })`:
 
 ```ts
 import { defineConfig } from "hamur"
 import css from "@hamur/css"
 
 export default defineConfig({
-  modules: [css],
-  cssCompilers: { sass: { additionalData: '@use "#app/styles/vars" as *;', loadPaths: ["styles"] } },
+  use: [css({ sass: { additionalData: '@use "#app/styles/vars" as *;', loadPaths: ["styles"] } })],
 })
 ```
 

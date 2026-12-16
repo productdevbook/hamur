@@ -6,6 +6,7 @@ import { createContext } from "../../../packages/hamur/src/build/context.ts"
 import { BUILT_IN } from "../../../packages/scripts/src/build/registry.ts"
 import plausibleAnalytics from "../../../packages/scripts/src/registry/plausible-analytics.ts"
 import { buildFixture, linkPackages, type Fixture } from "../../utils/app.ts"
+import scriptsModule from "../../../packages/scripts/src/index.ts"
 
 let fixture: Fixture
 
@@ -38,17 +39,18 @@ test("the entry loads on every page: its warmup link is in the head, and its con
   expect(html).toContain("example.com")
 })
 
-async function load(config: Record<string, unknown>): Promise<string | undefined> {
+async function load(config: { hooks?: unknown; scripts?: Record<string, unknown> }): Promise<string | undefined> {
+  const { scripts: options, ...rest } = config
   const root = await mkdtemp(join(tmpdir(), "hamur-scripts-registry-"))
   try {
     await cp(join(import.meta.dir, "app"), join(root, "app"), { recursive: true })
     await Bun.write(
       join(root, "hamur.config.ts"),
       `import scripts from "@hamur/scripts";
-export default { framework: "react", modules: [scripts] };\n`,
+export default { framework: "react", use: [scripts()] };\n`,
     )
     await linkPackages(root)
-    await createContext({ rootDir: root, overrides: config as never })
+    await createContext({ rootDir: root, overrides: { ...rest, use: [scriptsModule(options)] } as never })
     return undefined
   } catch (error) {
     return (error as Error).message
@@ -122,9 +124,8 @@ test("an entry scripts:registry adds with from loads from scripts.registry like 
 import scripts from "@hamur/scripts";
 export default {
   framework: "react",
-  modules: [scripts],
+  use: [scripts({ registry: { customWidget: { id: "w1" } } })],
   hooks: { "scripts:registry": (entries) => { entries.customWidget = { ...custom, from: ${JSON.stringify(from)} }; } },
-  scripts: { registry: { customWidget: { id: "w1" } } },
 };
 `,
       )

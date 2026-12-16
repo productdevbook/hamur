@@ -28,7 +28,7 @@ async function buildApp(
   }
   await linkPackages(root)
   const module = defineModule({ meta: { name: "transforms-test" }, setup: () => transforms.forEach(addTransform) })
-  await build(await createContext({ rootDir: root, overrides: { framework, modules: [module] } }))
+  await build(await createContext({ rootDir: root, overrides: { framework, use: [module()] } }))
   return root
 }
 

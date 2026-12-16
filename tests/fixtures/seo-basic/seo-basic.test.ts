@@ -7,6 +7,7 @@ import { breadcrumbItems, routeOf } from "../../../packages/seo/src/runtime/brea
 import { setSchemaStore, type SchemaStore } from "../../../packages/seo/src/runtime/schema-store.ts"
 import { buildFixture, type Fixture, type FixtureOptions } from "../../utils/app.ts"
 import { devFixture } from "../../utils/vite-compat.ts"
+import seo from "../../../packages/seo/src/index.ts"
 
 const html = { accept: "text/html" }
 
@@ -405,7 +406,7 @@ describe("the app's own robots.txt", () => {
 
 describe("seo.robots: false", () => {
   test("serves no /robots.txt", async () => {
-    const { fixture } = await build({ config: { seo: { robots: false } } as never })
+    const { fixture } = await build({ config: { use: [seo({ robots: false })] } })
     try {
       expect((await fixture.fetch("/robots.txt")).status).toBe(404)
     } finally {

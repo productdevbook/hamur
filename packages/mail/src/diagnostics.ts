@@ -24,7 +24,7 @@ export const DIAGNOSTICS = {
     title: "A build writes mail to the outbox",
     message: "mail.transport is outbox in a build: messages are written to {dir} and never sent",
     cause: "`mail.transport` is `outbox` in a build, so every message lands in files and none is delivered.",
-    fix: "Set `mail.transport` to a sending transport, and keep `outbox` in the `$development` block.",
+    fix: "Set `mail.transport` to a sending transport, and use `outbox` only where the config function's `dev` is true.",
   },
   HAMUR_E6705: {
     title: "An SMTP port Workers do not use",
@@ -36,7 +36,7 @@ export const DIAGNOSTICS = {
     title: "The mail outbox on a preset without files",
     message: "mail.transport outbox writes files, which the {preset} preset has none of",
     cause: "The `outbox` transport writes each message to files, and Cloudflare Workers have no file system.",
-    fix: "Set `mail.transport` to a sending transport, and keep `outbox` in the `$development` block.",
+    fix: "Set `mail.transport` to a sending transport, and use `outbox` only where the config function's `dev` is true.",
   },
   HAMUR_W6707: {
     title: "A mail template has a style block",

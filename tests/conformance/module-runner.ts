@@ -37,8 +37,10 @@ export interface ConformanceModuleFile {
   checks: ConformanceCheck[]
   /** Files written into the fixture's temp copy before the build, by path below its root; pages that use the module's adapter entry for `library`. */
   files?(library: ModuleLibrary): Record<string, string | Uint8Array>
-  /** Config merged over the fixture's, next to `modules: [module]`. */
+  /** Config merged over the fixture's, next to the module listed in `use`. */
   config?: HamurConfig
+  /** The options the module is called with in the fixture's `hamur.config.ts`, as JSON. */
+  options?: Record<string, unknown>
   /** Test values for environment variables the module reads at run time, set in the process for the build and its in-process requests unless already set (as `tests/auth.test.ts` does); never a real secret. */
   env?: Record<string, string>
   /** A fixture under `tests/fixtures` whose devDependencies the temp copy links, for a module that loads a package from the app root (`@hamur/css` and `sass`). */
@@ -135,9 +137,20 @@ export function validateModuleFile(file: string, value: Record<string, unknown>)
     throw new Error(`${file}: export \`env\` must be an object of strings`)
   if (value.files !== undefined && typeof value.files !== "function")
     throw new Error(`${file}: export \`files\` must be a function of the library`)
+  if (value.options !== undefined && (typeof value.options !== "object" || value.options === null))
+    throw new Error(`${file}: export \`options\` must be an object`)
   if (value.fixtureDeps !== undefined && typeof value.fixtureDeps !== "string")
     throw new Error(`${file}: export \`fixtureDeps\` must be the name of a fixture under tests/fixtures`)
   return value as unknown as ConformanceModuleFile
+}
+
+function withOptions(source: string, def: ConformanceModuleFile): string {
+  if (def.options === undefined) return source
+  const name = new RegExp(
+    `^import (\\w+) from ["']${def.module.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}["']`,
+    "m",
+  ).exec(source)?.[1]
+  return name === undefined ? source : source.replace(`${name}()`, `${name}(${JSON.stringify(def.options)})`)
 }
 
 const builds = new Map<string, Promise<Fixture>>()
@@ -165,7 +178,7 @@ export function moduleFixture(
         def.checks.map(({ path }) => path.split(/[/?]/)[1]!),
       )
       const config = join(root, "hamur.config.ts")
-      await writeFile(config, addModule(await readFile(config, "utf8"), def.module, jsxOf(config)))
+      await writeFile(config, withOptions(addModule(await readFile(config, "utf8"), def.module, jsxOf(config)), def))
       if (def.fixtureDeps) await linkFixtureDeps(root, def.fixtureDeps)
       for (const [path, content] of Object.entries(written)) {
         await mkdir(dirname(join(root, path)), { recursive: true })

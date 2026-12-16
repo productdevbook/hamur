@@ -48,7 +48,11 @@ test("one save of a definition, a layer's definition, a door and defineServer se
   try {
     await cp(join(import.meta.dir, "fixtures/dev-server"), app, { recursive: true })
     await linkPackages(dir)
-    await write(app, "hamur.config.ts", `export default { framework: "html", extends: ["../base"] };\n`)
+    await write(
+      app,
+      "hamur.config.ts",
+      `import base from "../base/hamur.config.ts";\nexport default { framework: "html", use: [base()] };\n`,
+    )
     await write(
       app,
       "server/index.ts",
@@ -62,7 +66,7 @@ test("one save of a definition, a layer's definition, a door and defineServer se
     )
     await write(app, "server/step.ts", step("stepA", "first"))
     await write(app, "server/step.ts", step("stepA", "first"))
-    await write(layer, "hamur.config.ts", "export default {};\n")
+    await write(layer, "hamur.config.ts", 'import { defineConfig } from "hamur";\nexport default defineConfig({});\n')
     await write(layer, "server/index.ts", `export { shared } from "./q.ts";\n`)
     await write(layer, "server/q.ts", inLayer("layer-one"))
     child = Bun.spawn([process.execPath, CLI, "dev", app, "--port", "0"], {

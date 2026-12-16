@@ -12,7 +12,9 @@ function defineModule<T extends Record<string, any>>(module: HamurModule<T>): Ha
 
 @include samples/api/kit-define-module.ts
 
-### `HamurModule`, `ModuleMeta`
+### `HamurModule`, `ModuleMeta`, `ModuleUse`
+
+`ModuleUse<O>` is what a call of a module returns and what `use` lists: the frozen object `{ "~use": module, options }`.
 
 `HamurModule<T>` has `meta`, `defaults`, `hooks`, `routeRuleKeys` (the route rule keys the module owns, see [`HamurModuleRouteRules`](#hamurmodulerouterules-routerulekey)) and `setup(options, hamur)`. `setup` receives the options merged in this order, first wins: the inline options of `[module, options]` in `modules`, then `config[meta.configKey]`, then `defaults`. `ModuleMeta` has `name`, so a module listed twice runs once, and `configKey`, the config key that holds the module's options; it defaults to `name`, and `hooks`, the names of the hooks the module calls and declares on `HamurHooks`, so a config `hooks` entry naming one is not reported as an unknown hook. `defaults` is an object, or a function `(hamur) => options` called once before the merge. `hooks` maps hook names to a function or an array of functions, registered just before `setup` (also for a module without `setup`) and not at all for a module skipped as a duplicate. A module file may also default-export a plain setup function. `onInstall(hamur)` and `onUpgrade(hamur, options, previousVersion)` run in `hamur dev` only, before `setup`, the first time the module's `meta.name` is not in `<cacheDir>/modules.json` and when its `meta.version` differs from the recorded one; see [Lifecycle](/modules#lifecycle).
 

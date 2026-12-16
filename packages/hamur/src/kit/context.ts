@@ -90,7 +90,6 @@ export interface KitState {
     name: string
     entry?: string
     file?: string
-    configKey?: string
     version?: string
     options: Record<string, unknown>
     duration: number

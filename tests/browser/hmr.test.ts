@@ -15,6 +15,7 @@ import {
   SERVER_TIMEOUT,
   STATEFUL,
 } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 /** React Fast Refresh, a Vue template rerender, the preact and solid hot runtimes and the svelte one keep the root's state; html re-renders the root without state. */
 const KEEPS_STATE = ["preact", "react", "solid", "svelte", "vue"]
@@ -27,7 +28,7 @@ const START_MS = 1_500
 const HOT_MS = 2_000
 
 /** Logs each change it is called for: the watcher's queue runs one batch at a time, so the line of a later batch proves every earlier batch is handled. */
-const SLOW = `import { addTransform } from "hamur/kit";\n\nexport default {\n  meta: { name: "slow" },\n  hooks: {\n    "dev:change": (change) => console.log("changed " + change.type + " " + change.relative),\n  },\n  setup() {\n    addTransform({ name: "slow", target: "client", filter: { id: /slow\\.ts$/, code: /edited/ }, transform: () => Bun.sleep(${BUNDLE_MS}).then(() => undefined) });\n  },\n};\n`
+const SLOW = `import { addTransform, defineModule } from "hamur/kit";\n\nexport default defineModule({\n  meta: { name: "slow" },\n  hooks: {\n    "dev:change": (change) => console.log("changed " + change.type + " " + change.relative),\n  },\n  setup() {\n    addTransform({ name: "slow", target: "client", filter: { id: /slow\\.ts$/, code: /edited/ }, transform: () => Bun.sleep(${BUNDLE_MS}).then(() => undefined) });\n  },\n});\n`
 const IMPORTS = `import { label } from "../utils/label";\nimport { slow } from "../utils/slow";\n`
 const constant = (name: string, value: string) => `export const ${name} = "${value}";\n`
 
@@ -111,7 +112,7 @@ browserDescribe("dev", () => {
           await write("slow-module.ts", SLOW)
           await Bun.write(
             config,
-            `import slow from "./slow-module.ts";\n${(await Bun.file(config).text()).replace("export default {", "export default {\n  modules: [slow],")}`,
+            `import slow from "./slow-module.ts";\n${withUse(await Bun.file(config).text(), "slow()")}`,
           )
 
           // Each test edits files of its own: a copy of the index page for the ones that edit a page, so no test has to put one back.

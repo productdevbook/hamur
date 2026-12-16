@@ -8,8 +8,8 @@ const options = JSON.parse(await Bun.stdin.text()) as RunnerOptions & {
 }
 await applyTestDotenv({ rootDir: options.rootDir, dotenv: options.testDotenv !== false, mode: options.mode })
 Object.assign(process.env, options.env)
-if (options.overrides?.modules)
-  options.overrides.modules = await (await import("../kit/module.ts")).modulesFromJson(options.overrides.modules)
+if (options.overrides?.use)
+  options.overrides.use = await (await import("../kit/module.ts")).usesFromJson(options.overrides.use)
 
 if (command === "build") {
   const { createContext } = await import("../build/context.ts")

@@ -123,7 +123,7 @@ describe("oauthHandler against a Bun.serve stub provider", () => {
     app = await createApp(
       files(stubOrigin),
       `import auth from "@hamur/auth";
-export default { framework: "fake", preset: "bun", modules: [auth], auth: { redirect: { home: "/welcome" } }, server: { trustProxy: true, originCheck: { allow: ["https://global.idp.test"] } }, routeRules: { "/sso/**": { originCheck: { allow: ["https://idp.test"] } }, "/cors/**": { cors: true } } };`,
+export default { framework: "fake", preset: "bun", use: [auth({ redirect: { home: "/welcome" } })], server: { trustProxy: true, originCheck: { allow: ["https://global.idp.test"] } }, routeRules: { "/sso/**": { originCheck: { allow: ["https://idp.test"] } }, "/cors/**": { cors: true } } };`,
     )
     await linkPackages(app.root)
     await build(await createContext({ rootDir: app.root }))
@@ -450,7 +450,7 @@ describe("the flow cookie under hamur dev on plain http", () => {
         "server/oauth.ts": all["server/oauth.ts"]!,
       },
       `import auth from "@hamur/auth";
-export default { framework: "fake", modules: [auth], auth: { redirect: { home: "/welcome" } } };`,
+export default { framework: "fake", use: [auth({ redirect: { home: "/welcome" } })] };`,
     )
     await linkPackages(app.root)
     const child = Bun.spawn(

@@ -14,12 +14,13 @@ import {
   STATEFUL,
   type Page,
 } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 const prepared = (library: string) => async (root: string) => {
   await editFile(
     root,
     "hamur.config.ts",
-    (config) => 'import scripts from "@hamur/scripts";\n' + config.replace("app: {", "modules: [scripts], app: {"),
+    (config) => 'import scripts from "@hamur/scripts";\n' + withUse(config, "scripts()"),
   )
   for (const [path, content] of Object.entries(files(library as ConformanceLibrary))) {
     await mkdir(dirname(join(root, path)), { recursive: true })

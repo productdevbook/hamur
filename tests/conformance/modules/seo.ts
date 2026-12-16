@@ -2,9 +2,10 @@ import { pagePath, type ConformanceCheck, type ConformanceLibrary } from "../mod
 
 export const module = "@hamur/seo"
 
+export const options = { schemaOrg: { identity: { "@type": "Organization", name: "Acme" } } }
+
 export const config = {
   site: { url: "https://example.com" },
-  seo: { schemaOrg: { identity: { "@type": "Organization", name: "Acme" } } },
 }
 
 const ARTICLE = `useSchemaOrg({ "@type": "Article", headline: "A" });`

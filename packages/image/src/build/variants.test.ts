@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { deflateSync } from "node:zlib"
 import { readImageMeta } from "hamur/kit"
 import { buildFixture, type Fixture } from "../../../../tests/utils/app.ts"
+import image from "../index.ts"
 import { collectImageUrls, sourceUrls } from "./variants.ts"
 
 function chunk(type: string, data: Uint8Array): Uint8Array {
@@ -50,10 +51,10 @@ export default function Home(): string {
 }
 `
 
-const open = (preset: string, extra: Record<string, unknown> = {}): Promise<Fixture> =>
+const open = (preset: string, options: Record<string, unknown> = {}): Promise<Fixture> =>
   buildFixture("image-endpoint", {
     preset,
-    config: { prerender: { routes: ["/"] }, ...extra } as never,
+    config: { prerender: { routes: ["/"] }, use: [image(options)] },
     prepare: async (root) => {
       await mkdir(join(root, "public"), { recursive: true })
       await writeFile(join(root, "public/a.jpg"), await new Bun.Image(png(1000, 500)).jpeg().bytes())
@@ -105,7 +106,7 @@ test("a variant that was not generated answers 404 on the node preset", async ()
 })
 
 test("image.prerender writes every width of a source glob and a missing source fails the build naming where it was asked", async () => {
-  const fixture = await open("node", { image: { widths: [320, 640], prerender: ["/*.jpg"] } })
+  const fixture = await open("node", { widths: [320, 640], prerender: ["/*.jpg"] })
   try {
     const v = /v_([0-9a-f]{8})/.exec((await variantsOf(fixture))[0]!)![1]
     for (const width of [320, 640, 1000]) {
@@ -115,7 +116,7 @@ test("image.prerender writes every width of a source glob and a missing source f
   } finally {
     await fixture.close()
   }
-  await expect(open("node", { image: { widths: [320, 640], prerender: ["/missing.jpg"] } })).rejects.toThrow(
+  await expect(open("node", { widths: [320, 640], prerender: ["/missing.jpg"] })).rejects.toThrow(
     'image: image.prerender "/missing.jpg": source "/missing.jpg" not found',
   )
 })

@@ -30,11 +30,14 @@ export const rows = defineHandler({
 });
 `
 
-async function appOf(files: Record<string, string>, config: string): Promise<FakeApp> {
+const LAYER = `import { defineConfig } from "hamur";\nexport default defineConfig({});\n`
+
+async function appOf(files: Record<string, string>, config: string, db = ""): Promise<FakeApp> {
+  const layered = "layers/base/hamur.config.ts" in files
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, ...files },
     `import db from "@hamur/db";
-export default { framework: "fake", modules: [db], ...${config} };`,
+${layered ? 'import base from "./layers/base/hamur.config.ts";\n' : ""}export default { framework: "fake", use: [${layered ? "base(), " : ""}db(${db})], ...${config} };`,
   )
   apps.push(app)
   await linkPackages(app.root)
@@ -60,12 +63,12 @@ test(
         "server/db/migrations/0002_add.sql": ADD,
         "server/db/migrations/README.md": "notes",
         "server/db/migrations/cache/0001_cache.sql": "create table c (k text);",
-        "layers/base/hamur.config.ts": "export default {};",
+        "layers/base/hamur.config.ts": LAYER,
         "layers/base/server/db/migrations/0001_init.sql": INIT,
         "extra/0010_module.sql": "﻿-- module\r\n",
       },
-      `{ preset: "bun", extends: ["./layers/base"], db: { connections: { default: { connector: "bun-sqlite", path: ".data/db.sqlite" }, cache: { connector: "bun-sqlite", path: ".data/cache.sqlite" } } },
-        hooks: { "db:migrations:dirs": (dirs) => void dirs.push({ connection: "default", dir: Bun.fileURLToPath(new URL("./extra", import.meta.url)) }) } }`,
+      `{ preset: "bun", hooks: { "db:migrations:dirs": (dirs) => void dirs.push({ connection: "default", dir: Bun.fileURLToPath(new URL("./extra", import.meta.url)) }) } }`,
+      `{ connections: { default: { connector: "bun-sqlite", path: ".data/db.sqlite" }, cache: { connector: "bun-sqlite", path: ".data/cache.sqlite" } } }`,
     )
     const warn = spyOn(console, "warn").mockImplementation(() => {})
     let all: Awaited<ReturnType<typeof migrationsOf>>
@@ -90,8 +93,8 @@ test(
 test(
   "a bad name, a shared number and one file in two directories fail naming the files",
   async () => {
-    const config = `{ preset: "bun", extends: ["./layers/base"] }`
-    const layer = { "layers/base/hamur.config.ts": "export default {};" }
+    const config = `{ preset: "bun" }`
+    const layer = { "layers/base/hamur.config.ts": LAYER }
     expect(await failure(migrationsOf(await appOf({ ...layer, "server/db/migrations/init.sql": INIT }, config)))).toBe(
       diagnostic(
         {
@@ -152,7 +155,8 @@ test(
         "server/db/migrations/0001_init.sql": INIT,
         "server/db/migrations/0002_add.sql": ADD,
       },
-      `{ preset: "bun", prerender: { routes: ["/"] }, db: { migrate: "start" } }`,
+      `{ preset: "bun", prerender: { routes: ["/"] } }`,
+      `{ migrate: "start" }`,
     )
     await build(await createContext({ rootDir: app.root }))
     expect(existsSync(join(app.root, ".data/db.sqlite"))).toBe(false)
@@ -190,7 +194,8 @@ export const migrateNow = defineHandler({ route: "/migrate", method: "POST", raw
         "server/migrate.ts": MIGRATE,
         "server/db/migrations/0001_init.sql": INIT,
       },
-      `{ preset: "bun", db: { migrate: false } }`,
+      `{ preset: "bun" }`,
+      `{ migrate: false }`,
     )
     const hamur = await createContext({ rootDir: app.root })
     expect(hamur.tasks.find((task) => task.name === "db:migrate")).toMatchObject({
@@ -219,7 +224,8 @@ test(
   async () => {
     const app = await appOf(
       { "server/db/migrations/0001_init.sql": INIT, "server/db/migrations/0002_add.sql": "this is not sql;" },
-      `{ preset: "bun", db: { migrate: "start" } }`,
+      `{ preset: "bun" }`,
+      `{ migrate: "start" }`,
     )
     await build(await createContext({ rootDir: app.root }))
     const message = await failure(serveOutput(app.root, "bun"))
@@ -239,14 +245,14 @@ test(
     await app.write(
       "hamur.config.ts",
       `import db from "@hamur/db";
-export default { framework: "fake", modules: [db], preset: "bun", db: { migrate: "build", connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(join(app.root, ".data/built.sqlite"))} } } } };`,
+export default { framework: "fake", use: [db({ migrate: "build", connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(join(app.root, ".data/built.sqlite"))} } } })], preset: "bun" };`,
     )
     await build(await createContext({ rootDir: app.root }))
     const db = new SQLite(join(app.root, ".data/built.sqlite"), { readonly: true })
     expect(db.query("select id from _hamur_migrations").all()).toEqual([{ id: "0001" }])
     db.close()
 
-    const other = await appOf({}, `{ preset: "static", db: { migrate: "start" } }`)
+    const other = await appOf({}, `{ preset: "static" }`, `{ migrate: "start" }`)
     expect(await failure(createContext({ rootDir: other.root }).then(build))).toBe(
       diagnostic(
         {

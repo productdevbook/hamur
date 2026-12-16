@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { mkdir, readdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "../../../../tests/utils/app.ts"
+import image from "../index.ts"
 import { BUILT_IN_PROVIDERS } from "../options.ts"
 
 const NAMES = [
@@ -70,8 +71,8 @@ beforeAll(async () => {
     config: {
       prerender: { routes: ["/"] },
       app: { scripts: true },
-      image: { provider: "cloudinary", providers: { cloudinary: { options: { cloudName: "demo" } } } },
-    } as never,
+      use: [image({ provider: "cloudinary", providers: { cloudinary: { options: { cloudName: "demo" } } } })],
+    },
     prepare: async (root) => {
       await mkdir(join(root, "public"), { recursive: true })
       await writeFile(join(root, "app/pages/index.ts"), PAGE)

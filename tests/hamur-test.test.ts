@@ -11,6 +11,7 @@ import {
   type StartedTestApp,
 } from "../packages/hamur/src/test/setup.ts"
 import { createApp, type FakeApp } from "./utils/app.ts"
+import { defineModule } from "../packages/hamur/src/kit/index.ts"
 
 const TEST_SOURCE = join(import.meta.dir, "../packages/hamur/src/test")
 const MARKERS = ["hamur/test: ", "useTestContext", "startTestApp"]
@@ -194,7 +195,7 @@ async function noLeftovers(): Promise<void> {
   expect(await leftovers()).toEqual([])
 }
 
-test("dev: true and the vitest runner take an imported module in overrides.modules; an inline one is refused", async () => {
+test("dev: true and the vitest runner take an imported module in overrides.use; an inline one is refused", async () => {
   const modApp = await createApp({
     "app/pages/index.ts": `export default () => "home";`,
     "modules/mark.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "mark" }, setup(_options, hamur) { hamur.options.runtimeConfig.public.mark = "from-module"; } });\n`,
@@ -207,7 +208,7 @@ test("dev: true and the vitest runner take an imported module in overrides.modul
       [{ runner: "vitest" }, "bun"],
     ] as const) {
       const started = await startTestApp(
-        resolveSetup({ rootDir: modApp.root, ...options, overrides: { modules: [mark] } }),
+        resolveSetup({ rootDir: modApp.root, ...options, overrides: { use: [mark()] } }),
       )
       try {
         expect(
@@ -218,9 +219,11 @@ test("dev: true and the vitest runner take an imported module in overrides.modul
       }
     }
     await expect(
-      startTestApp(resolveSetup({ rootDir: modApp.root, dev: true, overrides: { modules: [{ setup() {} }] } })),
+      startTestApp(
+        resolveSetup({ rootDir: modApp.root, dev: true, overrides: { use: [defineModule({ setup() {} })()] } }),
+      ),
     ).rejects.toThrow(
-      "hamur/test: overrides must be JSON for a build in another process; HAMUR_E1291 overrides.modules[0] is a module no file exports; export it from a file of its own for a build in another process",
+      "hamur/test: overrides must be JSON for a build in another process; HAMUR_E1291 overrides.use[0] is a module no file exports; export it from a file of its own for a build in another process",
     )
   } finally {
     await modApp.cleanup()

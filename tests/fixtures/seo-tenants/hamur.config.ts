@@ -2,7 +2,7 @@ import seo from "@hamur/seo"
 
 export default {
   framework: "html",
-  modules: [seo],
+  use: [seo({ llms: true })],
   site: {
     url: "https://example.com",
     name: "Example",
@@ -13,5 +13,4 @@ export default {
       { hosts: ["c.com"], url: "https://c.com", indexable: false },
     ],
   },
-  seo: { llms: true },
 }

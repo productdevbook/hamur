@@ -3,6 +3,7 @@ import { pageAlternates, readLocales } from "../sitemap/alternates.ts"
 import { clean, sitemapPaths } from "../sitemap/paths.ts"
 import { resolveSitemap, type ResolvedSitemap } from "../sitemap/options.ts"
 import { slashForm } from "hamur/server/internal"
+import { optionsOf } from "./modules.ts"
 import { yieldToApp } from "./own.ts"
 import { HAMUR_E6408 } from "../diagnostics/HAMUR_E6408.ts"
 import { HAMUR_W6411 } from "../diagnostics/HAMUR_W6411.ts"
@@ -64,7 +65,7 @@ export function setupSitemap(served: ResolvedSitemap | undefined, hamur: HamurCo
         rules: ctx.routeRules,
         exclude: sitemap.exclude,
       })
-      const locales = readLocales((ctx.options as unknown as { i18n?: unknown }).i18n)
+      const locales = readLocales(optionsOf(ctx.options, "i18n"))
       const alternates = locales ? pageAlternates(pages, locales, new Set(paths), clean) : {}
       if (hamur.options.app.trailingSlash === "always") {
         return moduleSource({

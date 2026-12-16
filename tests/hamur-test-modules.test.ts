@@ -48,5 +48,5 @@ forEachAdapter(
       expect(app().outputDir).toContain(join(root, library, "node_modules/.cache/hamur-test-"))
     })
   },
-  { overrides: { modules: [demoModule], dir: { pages: ["pages", "module-pages"] } } },
+  { overrides: { use: [demoModule()], dir: { pages: ["pages", "module-pages"] } } },
 )

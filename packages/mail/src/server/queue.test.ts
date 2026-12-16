@@ -182,10 +182,9 @@ import { env } from "hamur";
 export default {
   framework: "fake",
   preset: "cloudflare",
-  modules: [mail],
+  use: [mail({ from: "hello@acme.dev", transport: { type: "resend", apiKey: env("RESEND_API_KEY") } })],
   site: { url: "https://acme.dev" },
   tasks: { queue: { name: "jobs" } },
-  mail: { from: "hello@acme.dev", transport: { type: "resend", apiKey: env("RESEND_API_KEY") } },
 };`,
     )
     await linkPackages(app.root)

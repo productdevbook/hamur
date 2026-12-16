@@ -100,7 +100,7 @@ export default defineEnv({ UPLOAD_SECRET: { default: "${"u".repeat(32)}" }, BLOB
 
 async function appOf(blob: string | undefined, preset: string, files: Record<string, string> = {}): Promise<FakeApp> {
   const config = `import blob from "@hamur/blob";
-export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: [blob]${blob === undefined ? "" : `, blob: ${blob}`} };`
+export default { framework: "fake", preset: ${JSON.stringify(preset)}, use: [blob(${blob ?? ""})] };`
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, "app/env.ts": ENV_FILE, ...files },
     config,
@@ -199,7 +199,7 @@ async function roundTrip(origin: string): Promise<void> {
 }
 
 test("the module is named blob", () => {
-  expect(module.meta).toEqual({ name: "blob", configKey: "blob" })
+  expect(module.meta).toEqual({ name: "blob" })
 })
 
 describe("built apps", () => {
@@ -248,7 +248,7 @@ describe("built apps", () => {
             "hamur.config.ts",
             `import { env } from "hamur";
 import blob from "@hamur/blob";
-export default { framework: "fake", preset: "${runtime}", modules: [blob], blob: ${config} };`,
+export default { framework: "fake", preset: "${runtime}", use: [blob(${config})] };`,
           )
           await build(await createContext({ rootDir: app.root }))
           const served = await serveOutput(app.root, runtime, { BLOB_SECRET: "s" })

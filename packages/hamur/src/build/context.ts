@@ -596,7 +596,6 @@ async function resolveConfig(options: CreateContextOptions, trace = createTrace(
   hooks.hook("restart", () => requestRestart(hamur))
   if (hookStats) kitState(hamur).hookStats = hookStats
 
-  let moduleKeys: string[] = []
   let moduleHooks: string[] = []
   let userKeys: string[] = []
   const resolved = await loadConfig({
@@ -610,6 +609,7 @@ async function resolveConfig(options: CreateContextOptions, trace = createTrace(
     set: options.set,
     logLevel: options.logLevel,
     debug,
+    command: options.command,
     async onResolved(config, info) {
       userKeys = info.userKeys
       for (const [name, fn] of Object.entries(config.hooks)) hooks.hook(name as keyof HamurHooks, fn as never)
@@ -631,12 +631,11 @@ async function resolveConfig(options: CreateContextOptions, trace = createTrace(
           "HAMUR_E0018",
           diagnostic("HAMUR_E0018", { file: "modules", problems: problems.map((line) => `  ${line}`).join("\n") }),
         )
-      moduleKeys = installed.keys
       moduleHooks = installed.hooks
       return installed.hooks
     },
   })
-  return { hamur, hooks, debug, resolved, moduleKeys, moduleHooks, userKeys }
+  return { hamur, hooks, debug, resolved, moduleHooks, userKeys }
 }
 
 /** The Bun plugins `@hamur/css` registered for `rootDir`, from the config and modules alone; the `?inline` child process cannot take them from the parent. */
@@ -677,7 +676,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
   const trace = options.trace ?? createTrace()
   return trace.step("scan", async () => {
     const config: TraceArgs = {}
-    const { hamur, hooks, debug, resolved, moduleKeys, moduleHooks, userKeys } = await trace.step(
+    const { hamur, hooks, debug, resolved, moduleHooks, userKeys } = await trace.step(
       "scan/config",
       async () => {
         const result = await resolveConfig(options, trace)
@@ -723,7 +722,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
 
     await hooks.callHook("modules:done")
     checkHighlightLanguages(hamur)
-    for (const warning of unknownKeyWarnings(userKeys, moduleKeys)) buildLogger("hamur").warn(warning)
+    for (const warning of unknownKeyWarnings(userKeys)) buildLogger("hamur").warn(warning)
     const ruleKeys = moduleRuleKeys(hamur)
     const ruleProblems = moduleRuleProblems(hamur.options.routeRules, ruleKeys)
     if (ruleProblems.length)

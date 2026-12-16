@@ -11,6 +11,7 @@ import {
   SERVER_TIMEOUT,
   type Page,
 } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 const record = `((window as any).__pageEvents ??= []).push({ ...page, seen: document.title })`
 
@@ -90,8 +91,7 @@ browserDescribe("@hamur/scripts page events", () => {
           await editFile(
             root,
             "hamur.config.ts",
-            (config) =>
-              'import scripts from "@hamur/scripts";\n' + config.replace("app: {", "modules: [scripts], app: {"),
+            (config) => 'import scripts from "@hamur/scripts";\n' + withUse(config, "scripts()"),
           )
           for (const [path, content] of Object.entries(pages(library as ConformanceLibrary))) {
             await mkdir(dirname(join(root, path)), { recursive: true })

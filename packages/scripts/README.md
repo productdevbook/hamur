@@ -8,7 +8,7 @@ The first-party third-party script module for [Hamur](https://github.com/product
 bun add @hamur/scripts
 ```
 
-Add it to `modules` in `hamur.config.ts` and call `useScript`, or render `Script`, from `@hamur/scripts/<library>`.
+Add `scripts()` to `use` in `hamur.config.ts` and call `useScript`, or render `Script`, from `@hamur/scripts/<library>`.
 
 ## Docs
 

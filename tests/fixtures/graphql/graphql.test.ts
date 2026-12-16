@@ -101,7 +101,7 @@ test("a module's schema and resolvers merge with the app's: its Query fields ans
     join(root, "extra/resolvers.ts"),
     `export default { Query: { notes: () => [{ text: "from the module" }] } };\n`,
   )
-  const hamur = await createContext({ rootDir: root, overrides: { modules: [graphqlModule(root)] } })
+  const hamur = await createContext({ rootDir: root, overrides: { use: [graphqlModule(root)()] } })
   expect(hamur.graphql?.compact?.types.map((type) => type.n)).toEqual(["Post", "Query", "Note"])
   expect(await hamur.vfs.source("#hamur/graphql-resolvers", "server")).toContain(
     `file: "extra/resolvers.ts", load: () => import(${JSON.stringify(join(root, "extra/resolvers.ts"))})`,
@@ -123,7 +123,7 @@ test("a module type with the name of an app type fails the build, naming both fi
   await mkdir(join(root, "extra"))
   await writeFile(join(root, "extra/schema.graphql"), "type Post { body: String }\ntype Query { posts: Int }\n")
   await writeFile(join(root, "extra/resolvers.ts"), "export default {};\n")
-  const message = await createContext({ rootDir: root, overrides: { modules: [graphqlModule(root)] } }).then(
+  const message = await createContext({ rootDir: root, overrides: { use: [graphqlModule(root)()] } }).then(
     () => "",
     (error: Error) => error.message,
   )

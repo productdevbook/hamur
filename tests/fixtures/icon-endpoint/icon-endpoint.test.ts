@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test"
 import { cp } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
+import icon from "../../../packages/icon/src/index.ts"
 
 const prepare = async (root: string) => {
   for (const prefix of ["mdi", "lucide"])
@@ -62,7 +63,7 @@ test("serverBundle { collections } leaves the other collections out", async () =
   const app = await buildFixture("icon-endpoint", {
     preset: "bun",
     prepare,
-    config: { icon: { serverBundle: { collections: ["mdi"] } } } as never,
+    config: { use: [icon({ serverBundle: { collections: ["mdi"] } })] },
   })
   fixtures.push(app)
   expect((await app.fetch("/_hamur/icons/mdi.json?icons=home")).status).toBe(200)

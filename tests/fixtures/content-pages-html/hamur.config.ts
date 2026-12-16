@@ -3,10 +3,11 @@ import content from "@hamur/content"
 
 export default defineConfig({
   framework: "html",
-  modules: [content],
+  use: [
+    content({
+      raw: true,
+      llms: { title: "Docs", description: "The docs.", sections: [{ title: "Pages", collection: "docs" }] },
+    }),
+  ],
   site: { url: "https://example.com" },
-  content: {
-    raw: true,
-    llms: { title: "Docs", description: "The docs.", sections: [{ title: "Pages", collection: "docs" }] },
-  },
 })

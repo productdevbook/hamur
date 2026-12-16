@@ -36,7 +36,7 @@ function checkDomainHosting(hamur: HamurContext): void {
 }
 
 export default defineModule<I18nOptions>({
-  meta: { name: "i18n", configKey: "i18n" },
+  meta: { name: "i18n" },
   async setup(input, hamur) {
     const options = resolveOptions(input)
     if (options.domains) checkDomainHosting(hamur)

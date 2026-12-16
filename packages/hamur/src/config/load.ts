@@ -27,25 +27,27 @@ import {
   resolveSecurityHeaders,
   resolveTracing,
 } from "./defaults.ts"
-import { applyEnvBlocks, envBlockKind } from "./blocks.ts"
 import { detectFramework } from "./detect.ts"
 import { assertMode, loadDotenv, loadModeDotenv, resetDotenv } from "./dotenv.ts"
 import { buildLogger, readLogEnv, setBuildLogLevel, type LogLevel } from "../log/index.ts"
+import { show } from "./checks.ts"
 import { recordExplicit } from "./explicit.ts"
 import { ConfigError, formatLog, shownPath, type LogPosition } from "./errors.ts"
-import { loadLayers } from "./layers.ts"
 import { loadRedirects } from "./redirects.ts"
 import { assign, parseAssignment, readRcFiles, valueAt, type Assignment, type RcFile } from "./rc.ts"
-import type { CheckedModules, HamurConfig, ModuleEntry, ResolvedConfig } from "./types.ts"
+import type { ConfigContext, HamurConfig, Layer, ResolvedConfig } from "./types.ts"
+import type { HamurModule } from "../kit/module.ts"
+import { buildTree, configValue, removedKeyProblems } from "./tree.ts"
+import { configSource, type ConfigSource } from "./use.ts"
 import { spaLoaderElement } from "../shared/spa-loader.ts"
 import { defaultRootId } from "../shared/app-id.ts"
 import { siteBase } from "../shared/site.ts"
 import { withDriverPaths } from "../storage/built-in.ts"
 import {
+  CONFIG_KEYS,
   configWarnings,
   moveExperimentalKeys,
   normalizePath,
-  stringModuleProblem,
   unknownHookWarnings,
   validateConfig,
 } from "./validate.ts"
@@ -64,6 +66,8 @@ export interface ConfigFlags {
   logLevel?: LogLevel | "silent"
   /** `--debug`: every `debug` kind on, and the level stays the one `--debug` set. */
   debug?: boolean
+  /** The CLI command that loads the config, the `command` of the config context; unset from code. */
+  command?: string
 }
 
 export interface LoadConfigOptions extends ConfigFlags {
@@ -111,8 +115,7 @@ interface SetEntry extends Assignment {
 
 const FIXED_BY_SET: Record<string, string> = {
   rootDir: "rootDir is the [root] argument",
-  extends: "layers load before overrides apply; set it in the config file",
-  dev: "dev is fixed before overrides apply; set it in the config file",
+  dev: "dev is set by the command",
 }
 
 function parseSet(raw: string): SetEntry {
@@ -120,7 +123,7 @@ function parseSet(raw: string): SetEntry {
   const parsed = parseAssignment(raw)
   if (typeof parsed === "string") throw new ConfigError("HAMUR_E0011", diagnostic("HAMUR_E0011", { raw, parsed }))
   const first = parsed.path[0]!
-  if (first.startsWith("$")) throw new ConfigError("HAMUR_E0012", diagnostic("HAMUR_E0012", { first }))
+  if (first === "use") throw new ConfigError("HAMUR_E0264", diagnostic("HAMUR_E0264", {}))
   if (Object.hasOwn(FIXED_BY_SET, first))
     throw new ConfigError("HAMUR_E0013", diagnostic("HAMUR_E0013", { first, FIXED_BY_SET: FIXED_BY_SET[first] }))
   return { ...parsed, raw }
@@ -175,7 +178,7 @@ function describeLoadFailure(error: unknown, file: string, rootDir: string): str
   return at ? `${failure.message}\n  at ${shownPath(rootDir, file)}:${at}` : failure.message
 }
 
-async function readConfigFile(file: string, rootDir: string): Promise<HamurConfig> {
+async function readConfigFile(file: string, rootDir: string): Promise<ConfigSource> {
   let mod: { default?: unknown }
   try {
     mod = await import(pathToFileURL(file).href)
@@ -191,10 +194,54 @@ async function readConfigFile(file: string, rootDir: string): Promise<HamurConfi
   await readImportSources(file)
   const value = mod.default
   if (value === undefined) return {}
+  const source = configSource(value)
+  if (source !== undefined) return source
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     throw new ConfigError("HAMUR_E0015", diagnostic("HAMUR_E0015", { basename: basename(file) }))
   }
-  return withDriverPaths(value as HamurConfig, dirname(file))
+  return value as HamurConfig
+}
+
+const OUTPUT_DIR_BY_MODE =
+  "outputDir depends on mode; hamur preview reads hamur.json from outputDir before it knows the mode"
+
+/** The app's config for `context`; a function is called a second time with `mode: "production"`, whose `outputDir` must be the same. */
+async function appConfig(
+  source: ConfigSource,
+  context: ConfigContext,
+  file: string | undefined,
+  problems: string[],
+): Promise<HamurConfig> {
+  const config = await configValue(source, context)
+  if (!isPlainObject(config)) {
+    problems.push(`defineConfig's function must return a config object (got ${show(config)})`)
+    return {}
+  }
+  if (typeof source === "function" && context.mode !== "production") {
+    const production = await configValue(source, { ...context, mode: "production" })
+    if (
+      JSON.stringify(config.outputDir) !== JSON.stringify(isPlainObject(production) ? production.outputDir : undefined)
+    )
+      problems.push(OUTPUT_DIR_BY_MODE)
+  }
+  return file ? withDriverPaths(config, dirname(file)) : config
+}
+
+/** A config source without `use`, which the tree reads, not the merge. */
+function withoutUse(config: HamurConfig | undefined): HamurConfig | undefined {
+  if (!config || !Object.hasOwn(config, "use")) return config
+  const rest = { ...config }
+  delete rest.use
+  return rest
+}
+
+/** The keys a layer's config sets for itself, not for the app. */
+const LAYER_ONLY = ["name", "use", "rootDir", "srcDir", "serverDir", "publicDir", "buildDir", "outputDir", "cacheDir"]
+
+function layerShared(config: HamurConfig): HamurConfig {
+  const shared: Record<string, unknown> = { ...config }
+  for (const key of LAYER_ONLY) delete shared[key]
+  return shared as HamurConfig
 }
 
 async function directoryProblem(path: string): Promise<boolean> {
@@ -235,30 +282,24 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
 
   const sets = (options.set ?? []).map(parseSet)
   const file = await configFileOf(rootDir, options.configFile)
-  const userConfig = file ? await readConfigFile(file, rootDir) : {}
+  const source = file ? await readConfigFile(file, rootDir) : {}
   const rcFiles = options.rc === false ? [] : await readRcFiles(rootDir)
-  const dev = options.dev ?? userConfig.dev ?? false
-
+  const dev = options.dev ?? false
   const mode = options.mode ?? (dev ? "development" : "production")
-  const kind = envBlockKind(dev)
-  const blockProblems: string[] = []
-  const blockKeys: string[] = []
+  const context: ConfigContext = { mode, command: options.command, dev, test: process.env.NODE_ENV === "test" }
+  const problems: string[] = []
+  const userConfig = await appConfig(source, context, file, problems)
   const overrides = withDriverPaths(options.overrides, rootDir)
-  const appConfig = merge<HamurConfig>(overrides, userConfig)
-  const loaded = await loadLayers(appConfig, rootDir, async (dir) => {
-    const layerFile = await findConfigFile(dir)
-    if (!layerFile) return {}
-    const found: string[] = []
-    const own = applyEnvBlocks(await readConfigFile(layerFile, rootDir), kind, mode, found, blockKeys)
-    const stringModule = stringModuleProblem(own?.modules)
-    if (stringModule) throw new ConfigError("HAMUR_E0220", stringModule, { at: shownPath(rootDir, layerFile) })
-    blockProblems.push(...found.map((line) => `${shownPath(rootDir, layerFile)}: ${line}`))
-    return own ?? {}
-  })
-  const overridden = applyEnvBlocks(overrides, kind, mode, blockProblems)
+  problems.push(...removedKeyProblems(overrides, "overrides: ").filter((line) => !line.startsWith("overrides: dev ")))
+  const tree = await buildTree({ rootDir, context, problems, app: userConfig, overrides, ...(file ? { file } : {}) })
+  const moduleNames = new Set(tree.modules.flatMap((use) => (use["~use"] as HamurModule).meta?.name ?? []))
+  for (const entry of sets)
+    if (moduleNames.has(entry.path[0]!) && !(CONFIG_KEYS as readonly string[]).includes(entry.path[0]!))
+      throw new ConfigError("HAMUR_E0264", diagnostic("HAMUR_E0264", {}))
+  const overridden = withoutUse(overrides)
   const below = [
-    applyEnvBlocks(userConfig, kind, mode, blockProblems, blockKeys),
-    ...loaded.map((entry) => entry.config),
+    withoutUse(userConfig),
+    ...tree.layers.map((layer) => layerShared(layer.config)),
     ...rcFiles.map((rc) => rc.config),
   ]
   const defaults = createDefaults(dev)
@@ -268,13 +309,15 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   const root = resolve(rootDir, merged.rootDir ?? ".")
   const srcDir = resolve(root, merged.srcDir ?? "app")
   const aboveRc = sources.slice(0, sources.length - rcFiles.length)
-  const stringModule = stringModuleProblem(merged.modules)
-  if (stringModule) throw new ConfigError("HAMUR_E0220", stringModule)
   const given = merge<HamurConfig>(...sources)
   const movedWarnings = moveExperimentalKeys(merged, given)
   if (merged.app?.hydrate === "islands" && given.islands === undefined && given.experimental?.islands === undefined)
     merged.islands = true
-  const problems = [...blockProblems, ...validateConfig(merged).map((line) => withSource(line, sets, rcFiles, aboveRc))]
+  problems.push(
+    ...[...removedKeyProblems(fromSet), ...validateConfig(merged)].map((line) =>
+      withSource(line, sets, rcFiles, aboveRc),
+    ),
+  )
   if (merged.srcDir !== undefined && (await directoryProblem(srcDir))) problems.push(`srcDir does not exist: ${srcDir}`)
   if (!problems.length) {
     for (const [index, entry] of (merged.devServer?.handlers ?? []).entries()) {
@@ -380,8 +423,13 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
         got: ` (got ${JSON.stringify(merged.netlify!.edge)})`,
       }),
     )
-  const layers = loaded.map((entry) => entry.layer)
-  const layerModules = layers.toReversed().flatMap((layer) => layer.modules)
+  const layers = tree.layers.map(({ config, root: layerRoot }): Layer => ({
+    ...(config.name !== undefined ? { name: config.name } : {}),
+    rootDir: layerRoot,
+    srcDir: resolve(layerRoot, config.srcDir ?? "app"),
+    serverDir: resolve(layerRoot, config.serverDir ?? "server"),
+    publicDir: resolve(layerRoot, config.publicDir ?? "public"),
+  }))
   const absolute = (value: string | undefined, fallback: string) => resolve(root, value ?? fallback)
 
   const framework = merged.framework ?? (await detectFramework(root))
@@ -432,7 +480,6 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
     debug: resolveDebug(merged.debug, options.debug === true),
     rcFiles: rcFiles.map((rc) => rc.file),
     configFile: file ?? null,
-    extends: merged.extends ?? [],
     framework,
     preset:
       options.generate && !options.overrides?.preset
@@ -446,7 +493,7 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
     dev,
     mode,
     layers,
-    modules: [...layerModules, ...(merged.modules ?? [])],
+    modules: tree.modules,
     css: [],
     site: siteBase(merged.site, mode),
     app: {
@@ -492,7 +539,7 @@ export async function loadConfig(options: LoadConfigOptions = {}): Promise<Resol
   await loadRedirects(resolved)
   recordExplicit(resolved, sources)
   const moduleHooks = await options.onResolved?.(resolved, {
-    userKeys: [...sources.slice(1).flatMap((source) => Object.keys(source ?? {})), ...blockKeys],
+    userKeys: sources.slice(1).flatMap((source) => Object.keys(source ?? {})),
   })
   for (const warning of unknownHookWarnings(Object.keys(merged.hooks ?? {}), moduleHooks ?? [])) log.warn(warning)
   return deepFreeze(resolved)
@@ -509,10 +556,4 @@ async function readSpaLoadingTemplate(
   if (await file.exists()) return file.text()
   if (named !== undefined) throw new ConfigError("HAMUR_E0032", diagnostic("HAMUR_E0032", { named }))
   return ""
-}
-
-export function defineConfig<M extends ModuleEntry[] = ModuleEntry[]>(
-  config: HamurConfig & { modules?: M & NoInfer<CheckedModules<M>> },
-): HamurConfig {
-  return config
 }

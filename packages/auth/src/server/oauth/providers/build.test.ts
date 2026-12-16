@@ -59,7 +59,7 @@ export const other = defineHandler({ route: "/other", method: "POST", raw: true,
       },
       `import { env } from "hamur";
 import auth from "@hamur/auth";
-export default { framework: "fake", preset: "bun", modules: [auth], auth: { oauth: { github: { clientId: env("GITHUB_CLIENT_ID"), clientSecret: "s" }, x: { clientId: env("X_CLIENT_ID"), clientSecret: "s" }, discord: { clientId: env("DISCORD_CLIENT_ID") }, apple: { clientId: "com.example.web", teamId: "T", keyId: "K" } } } };`,
+export default { framework: "fake", preset: "bun", use: [auth({ oauth: { github: { clientId: env("GITHUB_CLIENT_ID"), clientSecret: "s" }, x: { clientId: env("X_CLIENT_ID"), clientSecret: "s" }, discord: { clientId: env("DISCORD_CLIENT_ID") }, apple: { clientId: "com.example.web", teamId: "T", keyId: "K" } } })] };`,
     )
     await linkPackages(app.root)
     hamur = await createContext({ rootDir: app.root })

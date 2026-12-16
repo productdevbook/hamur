@@ -6,6 +6,7 @@ import { createContext } from "../../../packages/hamur/src/build/context.ts"
 import { buildModuleFixture, type TestApp } from "../../../packages/hamur/src/test/index.ts"
 import { linkPackages } from "../../utils/app.ts"
 import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
+import i18n from "../../../packages/i18n/src/index.ts"
 
 const COPY_FILTER = (source: string) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source)
 
@@ -88,7 +89,7 @@ describe("prefix_except_default", () => {
 describe("prefix", () => {
   let fixture: TestApp
   beforeAll(async () => {
-    fixture = await buildModuleFixture(appRoot, { overrides: { i18n: { strategy: "prefix" } } as never })
+    fixture = await buildModuleFixture(appRoot, { overrides: { use: [i18n({ strategy: "prefix" })] } })
   })
   afterAll(() => fixture.close())
 
@@ -114,7 +115,7 @@ describe("prefix with redirectToDefaultLocale", () => {
   let fixture: TestApp
   beforeAll(async () => {
     fixture = await buildModuleFixture(appRoot, {
-      overrides: { i18n: { strategy: "prefix", redirectToDefaultLocale: true } } as never,
+      overrides: { use: [i18n({ strategy: "prefix", redirectToDefaultLocale: true })] },
     })
   })
   afterAll(() => fixture.close())
@@ -138,7 +139,7 @@ describe("prefix_and_default", () => {
   let fixture: TestApp
   beforeAll(async () => {
     fixture = await buildModuleFixture(appRoot, {
-      overrides: { site: { url: "https://example.com" }, i18n: { strategy: "prefix_and_default" } } as never,
+      overrides: { site: { url: "https://example.com" }, use: [i18n({ strategy: "prefix_and_default" })] },
     })
   })
   afterAll(() => fixture.close())
@@ -165,7 +166,7 @@ describe("prefix_and_default", () => {
 describe("detect.redirect false", () => {
   let fixture: TestApp
   beforeAll(async () => {
-    fixture = await buildModuleFixture(appRoot, { overrides: { i18n: { detect: { redirect: false } } } as never })
+    fixture = await buildModuleFixture(appRoot, { overrides: { use: [i18n({ detect: { redirect: false } })] } })
   })
   afterAll(() => fixture.close())
 

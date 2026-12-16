@@ -1,5 +1,7 @@
+import base from "./layers/base/hamur.config.ts"
+
 export default {
   framework: "react",
-  extends: ["./layers/base"],
+  use: [base()],
   experimental: { islandLibraries: ["vue", "svelte", "solid", "angular", "preact", "html"] },
 }

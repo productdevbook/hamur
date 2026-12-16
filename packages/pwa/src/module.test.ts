@@ -11,8 +11,8 @@ afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })
 
-test("the module is named pwa and reads the pwa key", () => {
-  expect(module.meta).toEqual({ name: "pwa", configKey: "pwa" })
+test("the module is named pwa", () => {
+  expect(module.meta).toEqual({ name: "pwa" })
 })
 
 interface Made {
@@ -34,7 +34,7 @@ async function make(
   }
   const hamur = await createContext({
     rootDir: fake.root,
-    overrides: { preset: "static", modules: [module], pwa, app } as never,
+    overrides: { preset: "static", use: [module(pwa)], app } as never,
   })
   const files = new Map<string, Uint8Array>()
   for (const [path, source] of await publicSources(hamur)) if (source.bytes) files.set(path, source.bytes)

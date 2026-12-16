@@ -4,5 +4,5 @@ import icons from "unplugin-icons/vite"
 
 export default defineConfig({
   framework: "react",
-  modules: [fromVite(icons({ compiler: "jsx", jsx: "react", collectionsNodeResolvePath: import.meta.dir }))],
+  use: [fromVite(icons({ compiler: "jsx", jsx: "react", collectionsNodeResolvePath: import.meta.dir }))],
 })

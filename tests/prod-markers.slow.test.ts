@@ -295,7 +295,7 @@ describe("dev-only code and the devtools are absent from production clients and 
         const hamur = await createContext({
           rootDir: root,
           dev: false,
-          overrides: { modules: [devtools, devtoolsUser] },
+          overrides: { use: [devtools(), devtoolsUser()] },
         })
         const outputs = await build(hamur)
         await hamur.hooks.callHook("close")

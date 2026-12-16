@@ -5,7 +5,7 @@ import { nuxtUi } from "./app/nuxt-ui/plugin.ts"
 
 export default defineConfig({
   framework: "vue",
-  modules: [tailwind, fonts],
+  use: [tailwind(), fonts({ defaults: { weights: [400, 500, 600, 700] } })],
   build: {
     plugins: [
       await nuxtUi({
@@ -14,5 +14,4 @@ export default defineConfig({
       }),
     ],
   },
-  fonts: { defaults: { weights: [400, 500, 600, 700] } },
 })

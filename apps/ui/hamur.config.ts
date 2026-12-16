@@ -6,6 +6,7 @@ import { THEME_SCRIPT } from './app/lib/theme.ts'
 import { uiPreview } from './app/lib/ui-gate.ts'
 import { uiPostcss, uiSection } from './app/lib/ui-vite.ts'
 import siteImages from './scripts/og/module.ts'
+import uiExamples from '../ui-examples/hamur.config.ts'
 
 /**
  * Yuva Analytics on the site's own hosts only (hamur.dev and the old ui.productdevbook.com): a
@@ -16,16 +17,15 @@ const ANALYTICS_SCRIPT = `if(['hamur.dev','ui.productdevbook.com'].includes(loca
 export default defineConfig({
   framework: 'react',
   preset: 'cloudflare',
-  extends: ['../ui-examples'],
-  modules: [
-    css,
+  use: [
+    uiExamples(),
+    css({ postcss: { plugins: uiPostcss() } }),
     fromVite(uiSection(uiPreview())),
     fromVite(docsHistory()),
     fromVite(docsHosts()),
     fromVite(docsExamples()),
-    siteImages,
+    siteImages(),
   ],
-  cssCompilers: { postcss: { plugins: uiPostcss() } },
   site: { url: 'https://hamur.dev', name: 'hamur' },
   experimental: { islandLibraries: ['vue', 'svelte', 'solid', 'angular', 'html'], mcp: true },
   cloudflare: { observability: true },

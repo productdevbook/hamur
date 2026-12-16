@@ -873,7 +873,7 @@ test("adding a client part to a module door's handlerMiddleware reaches the dev 
   await withDevServer(
     {
       "hamur.config.ts": `import m from "./modules/m/module.ts";
-export default { framework: "html", modules: [m] };\n`,
+export default { framework: "html", use: [m()] };\n`,
       "modules/m/module.ts": `import { addServer, defineModule } from "hamur/kit";\n\nexport default defineModule({ meta: { name: "m" }, setup() { addServer(import.meta.dir + "/server.ts"); } });\n`,
       "modules/m/server.ts": `export { a } from "./q.ts";\n`,
       "modules/m/q.ts": `import { defineHandler } from "hamur/server";\n\nexport const a = defineHandler({ handler: () => 1 });\n`,

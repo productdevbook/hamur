@@ -3,7 +3,7 @@ import { addAppPlugin, addTemplate, createResolver, defineModule } from "hamur/k
 import { resolveOptions, type AlpineOptions } from "./options.ts"
 
 export default defineModule<AlpineOptions>({
-  meta: { name: "@hamur/alpine", configKey: "alpine", compatibility: { frameworks: ["html"] } },
+  meta: { name: "@hamur/alpine", compatibility: { frameworks: ["html"] } },
   setup(input, hamur) {
     const { entrypoint } = resolveOptions(input, { rootDir: hamur.options.rootDir, exists: existsSync })
     addTemplate({

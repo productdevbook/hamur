@@ -1,1 +1,3 @@
-export default { framework: "react", extends: ["./layers/base"], app: { hydrate: "islands" } }
+import base from "./layers/base/hamur.config.ts"
+
+export default { framework: "react", use: [base()], app: { hydrate: "islands" } }

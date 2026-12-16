@@ -57,7 +57,10 @@ async function appOf(modules: string, files: Record<string, string>): Promise<Fa
     { "app/pages/index.ts": `export default () => "home";`, ...files },
     `import auth from "@hamur/auth";
 import mail from "@hamur/mail";
-export default { framework: "fake", preset: "bun", modules: [${modules}], app: { baseURL: "/base/" }, site: { url: "https://acme.dev", name: "Acme" }${modules.includes("mail") ? `, mail: { from: "hello@acme.dev" }` : ""} };`,
+export default { framework: "fake", preset: "bun", use: [${modules
+      .split(", ")
+      .map((name) => (name === "mail" ? `mail({ from: "hello@acme.dev" })` : `${name}()`))
+      .join(", ")}], app: { baseURL: "/base/" }, site: { url: "https://acme.dev", name: "Acme" } };`,
   )
   await linkPackages(app.root)
   return app
@@ -178,10 +181,11 @@ describe("without @hamur/mail in modules", () => {
       const app = await createApp(
         {
           "app/pages/index.ts": `export default () => "home";`,
-          "layers/base/hamur.config.ts": `import mail from "@hamur/mail";\nexport default { modules: [mail] };`,
+          "layers/base/hamur.config.ts": `import { defineConfig } from "hamur";\nimport mail from "@hamur/mail";\nexport default defineConfig({ use: [mail({ from: "hello@acme.dev" })] });`,
         },
         `import auth from "@hamur/auth";
-export default { framework: "fake", preset: "bun", extends: ["./layers/base"], modules: [auth], site: { url: "https://acme.dev" }, mail: { from: "hello@acme.dev" } };`,
+import base from "./layers/base/hamur.config.ts";
+export default { framework: "fake", preset: "bun", use: [base(), auth()], site: { url: "https://acme.dev" } };`,
       )
       apps.push(app)
       await linkPackages(app.root)

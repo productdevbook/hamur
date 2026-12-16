@@ -30,7 +30,7 @@ async function builtApp(config: string): Promise<FakeApp> {
   const app = await createApp(
     { ...FILES, "app/env.ts": SESSION_ENV },
     `import auth from "@hamur/auth";
-export default { framework: "fake", modules: [auth], ${config} };`,
+export default { framework: "fake", use: [auth()], ${config} };`,
   )
   await linkPackages(app.root)
   await build(await createContext({ rootDir: app.root }))
@@ -41,7 +41,7 @@ async function buildError(config: string): Promise<string> {
   const app = await createApp(
     { ...FILES, "app/env.ts": SESSION_ENV },
     `import auth from "@hamur/auth";
-export default { framework: "fake", modules: [auth], ${config} };`,
+export default { framework: "fake", use: [auth()], ${config} };`,
   )
   apps.push(app)
   await linkPackages(app.root)

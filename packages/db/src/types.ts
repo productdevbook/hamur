@@ -91,9 +91,6 @@ export interface DatabaseClient {
 }
 
 declare module "hamur" {
-  interface HamurModuleOptions {
-    db?: DbConfig
-  }
   interface HamurHooks {
     /** A module adds a directory of `<number>_<name>.sql` files for a connection. */
     "db:migrations:dirs": (dirs: Array<{ connection: string; dir: string }>) => void | Promise<void>

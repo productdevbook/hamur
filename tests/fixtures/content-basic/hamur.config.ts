@@ -3,8 +3,7 @@ import content from "@hamur/content"
 
 export default defineConfig({
   framework: "html",
-  modules: [content],
-  content: { search: { collections: ["blog", "docs"] }, api: { rest: true, graphql: true } },
+  use: [content({ search: { collections: ["blog", "docs"] }, api: { rest: true, graphql: true } })],
   server: { openapi: true, graphql: true },
   hooks: {
     "content:file:afterParse": ({ entry, collection }) => {

@@ -1,5 +1,3 @@
-// The augmentation alone does not load "hamur" under TS 7.
-import type {} from "hamur"
 import type { HamurEvent, Secret } from "hamur/server"
 import type { BlobDriverName } from "./table.ts"
 
@@ -148,9 +146,3 @@ export interface BlobPresignRequest {
 
 /** Resolves an `env("NAME")` option to its value at run time; `option` names it in the error. */
 export type ReadSecret = (option: string, value: Secret | undefined) => string | undefined
-
-declare module "hamur" {
-  interface HamurModuleOptions {
-    blob?: BlobConfig
-  }
-}

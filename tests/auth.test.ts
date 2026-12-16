@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import auth from "../packages/auth/src/index.ts"
 import { buildFixture, writeDoorFiles, type Fixture } from "./utils/app.ts"
 
 const LIBRARIES = ["react", "vue", "preact", "svelte", "solid", "html"]
@@ -113,7 +114,7 @@ describe("auth-react · loadStrategy", () => {
     test(
       `"${loadStrategy}" never reads the session on the server`,
       async () => {
-        const app = await buildFixture("auth-react", { config: { auth: { loadStrategy } } as never })
+        const app = await buildFixture("auth-react", { config: { use: [auth({ loadStrategy })] } })
         try {
           const cookie = await login(app)
           const html = await (await app.fetch("/", { headers: { accept: "text/html", cookie } })).text()

@@ -8,15 +8,14 @@ The first-party database module for [Hamur](https://github.com/productdevbook/ha
 bun add @hamur/db
 ```
 
-Add it to `modules` in `hamur.config.ts` and set the `db` key:
+Add `db()` to `use` in `hamur.config.ts`:
 
 ```ts
 import { defineConfig, env } from "hamur"
 import db from "@hamur/db"
 
 export default defineConfig({
-  modules: [db],
-  db: { connections: { default: { connector: "bun-sql", url: env("DATABASE_URL") } } },
+  use: [db({ connections: { default: { connector: "bun-sql", url: env("DATABASE_URL") } } })],
 })
 ```
 

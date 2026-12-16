@@ -1079,14 +1079,14 @@ export const next: MigrationSource = {
       {
         hamur: importedFrom("Img", "@hamur/image/react"),
         status: "manual",
-        note: "with `@hamur/image` in `modules`; `alt` is required",
+        note: "with `@hamur/image` in `use`; `alt` is required",
       },
     ]),
     ...imports("next/script", [
       {
         hamur: importedFrom("Script", "@hamur/scripts/react"),
         status: "manual",
-        note: "with `@hamur/scripts` in `modules`; `strategy` becomes `trigger`",
+        note: "with `@hamur/scripts` in `use`; `strategy` becomes `trigger`",
       },
     ]),
     ...imports("next/dynamic", [
@@ -1116,7 +1116,7 @@ export const next: MigrationSource = {
     ...imports("next", [{ status: "none", note: "Next's types; type a `load` with `Load` of `hamur/app`" }]),
     ...configKeys([
       { key: "basePath", to: "app.baseURL", status: "manual", note: "it ends with `/`" },
-      { key: "images", to: "image", status: "manual", note: "with `@hamur/image` in `modules`" },
+      { key: "images", to: "image", status: "manual", note: "with `@hamur/image` in `use`" },
       {
         key: "rewrites",
         to: "routeRules",
@@ -1136,7 +1136,7 @@ export const next: MigrationSource = {
         key: "i18n",
         to: "i18n",
         status: "manual",
-        note: "with `@hamur/i18n` in `modules`; messages use ICU MessageFormat",
+        note: "with `@hamur/i18n` in `use`; messages use ICU MessageFormat",
       },
       ...["webpack", "turbopack"].map((key) => ({
         key,

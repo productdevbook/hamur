@@ -62,7 +62,7 @@ export function assertSupports(targets: Target[], framework: string): void {
 const importLine = (specifier: string): string =>
   "import " + importName(specifier) + " from " + JSON.stringify(specifier)
 
-/** `source` (a `hamur.config.ts`, or `undefined` without one) with each target in `modules`, and the lines that say what was done or must be done by hand. */
+/** `source` (a `hamur.config.ts`, or `undefined` without one) with each target imported and called in `use`, and the lines that say what was done or must be done by hand. */
 export function addToModules(
   source: string | undefined,
   targets: Target[],
@@ -76,7 +76,7 @@ export function addToModules(
       continue
     }
     if (source === undefined) {
-      lines.push("No hamur.config.ts; " + importLine(target.package) + " and list it in modules yourself")
+      lines.push("No hamur.config.ts; add " + importName(target.package) + "() to use yourself")
       continue
     }
     let edited: string
@@ -84,11 +84,13 @@ export function addToModules(
       edited = addModule(next, target.package, jsx)
     } catch (error) {
       if (!(error instanceof CliError)) throw error
-      lines.push(importLine(target.package).replace("import", "Import") + " and list it in modules in hamur.config.ts")
+      lines.push(
+        "Add " + importName(target.package) + "() to use in hamur.config.ts, with " + importLine(target.package),
+      )
       continue
     }
     lines.push(
-      edited === next ? target.package + " is already in modules" : "Added " + target.package + " to hamur.config.ts",
+      edited === next ? target.package + " is already in use" : "Added " + target.package + " to hamur.config.ts",
     )
     next = edited
   }

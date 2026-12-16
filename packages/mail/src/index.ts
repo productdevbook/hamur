@@ -1,17 +1,11 @@
 import type { HamurEvent } from "hamur/server"
-import type { MailConfig, MailMessage, MailResult } from "./types.ts"
+import type { MailMessage, MailResult } from "./types.ts"
 
 export { default } from "./module.ts"
 export type { MailAddress, MailConfig, MailMessage, MailResult } from "./types.ts"
 
 /** Filled in by typegen from `app/mail/`: each template's name and its props. */
 export interface MailTemplates {}
-
-declare module "hamur" {
-  interface HamurModuleOptions {
-    mail?: MailConfig
-  }
-}
 
 declare module "hamur/server" {
   interface ServerHooks {

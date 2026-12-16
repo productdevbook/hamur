@@ -36,10 +36,10 @@ async function drain(stream: ReadableStream<Uint8Array>): Promise<void> {
 
 const SCAN_MODULE = `import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { addBunPlugin } from "hamur/kit";
+import { defineModule, addBunPlugin } from "hamur/kit";
 
 const pages = join(import.meta.dir, "../app/pages");
-export default {
+export default defineModule({
   meta: { name: "scan-css" },
   setup() {
     addBunPlugin({
@@ -52,7 +52,7 @@ export default {
       },
     }, { server: false });
   },
-};
+});
 `
 
 const page = (name: string) =>
@@ -64,7 +64,7 @@ test("a class added to a page reaches the CSS a client plugin generates from the
   await writeFile(
     join(root, "hamur.config.ts"),
     `import scanCss from "./modules/scan-css.ts";
-export default { framework: "html", modules: [scanCss] };\n`,
+export default { framework: "html", use: [scanCss()] };\n`,
   )
   await Bun.$`mkdir -p ${join(root, "modules")}`
   await writeFile(join(root, "modules/scan-css.ts"), SCAN_MODULE)

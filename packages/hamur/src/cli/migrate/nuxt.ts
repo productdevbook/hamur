@@ -782,13 +782,13 @@ export const nuxt: MigrationSource = {
         name: "NuxtImg",
         to: "Img",
         from: "@hamur/image/vue",
-        note: "with `@hamur/image` in `modules`; `alt` is required",
+        note: "with `@hamur/image` in `use`; `alt` is required",
       },
       {
         name: "NuxtPicture",
         to: "Picture",
         from: "@hamur/image/vue",
-        note: "with `@hamur/image` in `modules`; `alt` is required",
+        note: "with `@hamur/image` in `use`; `alt` is required",
       },
       { name: "NuxtIsland", to: "ServerIsland", from: VUE, note: "for a component of `app/server-islands/`" },
       { name: "NuxtClientFallback", to: "ClientFallback", from: VUE, note: RENAMED },
@@ -808,7 +808,6 @@ export const nuxt: MigrationSource = {
       ...[
         "runtimeConfig",
         "routeRules",
-        "modules",
         "devServer",
         "srcDir",
         "serverDir",
@@ -817,15 +816,23 @@ export const nuxt: MigrationSource = {
         "dev",
         "ignore",
         "ignorePrefix",
-        "image",
-        "i18n",
       ].map((key) => ({ key, status: "same" as const })),
-      ...["$development", "$production", "$test", "$env"].map((key) => ({ key, status: "same" as const })),
+      { key: "modules", to: "use", status: "same" as const },
+      ...["image", "i18n"].map((key) => ({
+        key,
+        status: "manual" as const,
+        note: `pass its options to the module: \`${key}({ … })\` in \`use\``,
+      })),
+      ...["$development", "$production", "$test", "$env"].map((key) => ({
+        key,
+        status: "manual" as const,
+        note: "export a function and read the context: `defineConfig(({ dev, mode }) => ({ … }))`",
+      })),
       ...["dir.pages", "dir.layouts", "dir.middleware"].map((key) => ({ key, status: "same" as const })),
       {
         key: "extends",
         status: "manual",
-        note: "a `github:`, `gitlab:` or URL layer is a dependency: `bun add github:owner/repo`, then extend its package name; a path or a package name stays",
+        note: 'import the layer and list it in `use`: `import base from "./layers/base/hamur.config.ts"` and `use: [base()]`; a `github:`, `gitlab:` or URL layer is a dependency: `bun add github:owner/repo`, then import its package',
       },
       { key: "appConfig", to: "runtimeConfig.public", status: "manual", note: PUBLIC_CONFIG },
       {
@@ -847,7 +854,7 @@ export const nuxt: MigrationSource = {
         note: 'put each plugin in `app/plugins/`, or re-export it from a file there (`export { default } from "@acme/analytics/plugin"`)',
       },
       { key: "hooks", status: "manual", note: "build hooks, whose names differ from Nuxt's" },
-      { key: "devtools", status: "manual", note: "with `@hamur/devtools` in `modules`" },
+      { key: "devtools", status: "manual", note: "with `@hamur/devtools` in `use`" },
       {
         key: "nitro",
         to: "server",
@@ -876,7 +883,7 @@ export const nuxt: MigrationSource = {
         key: "postcss",
         to: "cssCompilers.postcss",
         status: "manual",
-        note: "with `@hamur/css` in `modules`; `plugins` takes plugin instances",
+        note: "with `@hamur/css` in `use`; `plugins` takes plugin instances",
       },
       {
         key: "sourcemap",
@@ -983,7 +990,7 @@ export const nuxt: MigrationSource = {
       })),
       {
         name: "@nuxtjs/tailwindcss",
-        note: "`bun add -d @hamur/tailwind` and list it in `modules`; see `docs/styling.md`",
+        note: "`bun add -d @hamur/tailwind` and list it in `use`; see `docs/styling.md`",
       },
       {
         name: "@nuxt/ui",

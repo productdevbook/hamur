@@ -2,6 +2,7 @@ import { beforeAll, describe, expect } from "bun:test"
 import { copyFile, mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { browserDescribe, browserTest, editFile, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 const INTER = join(import.meta.dir, "../../apps/web/public/fonts/inter-latin-opsz.woff2")
 const HOLD_MS = 1500
@@ -52,7 +53,7 @@ browserDescribe("fallback faces keep the layout while the font loads", () => {
           await editFile(
             root,
             "hamur.config.ts",
-            (config) => 'import fonts from "@hamur/fonts";\n' + config.replace("app: {", "modules: [fonts], app: {"),
+            (config) => 'import fonts from "@hamur/fonts";\n' + withUse(config, "fonts()"),
           )
           await mkdir(join(root, "app/assets/fonts"), { recursive: true })
           await copyFile(INTER, join(root, "app/assets/fonts/Inter.woff2"))

@@ -3,11 +3,12 @@ import i18n from "@hamur/i18n"
 
 export default defineConfig({
   framework: "react",
-  modules: [i18n],
+  use: [
+    i18n({
+      locales: ["en", { code: "fr", language: "fr-FR" }],
+      defaultLocale: "en",
+      pages: { about: { fr: "/a-propos" } },
+    }),
+  ],
   site: { url: "https://example.com" },
-  i18n: {
-    locales: ["en", { code: "fr", language: "fr-FR" }],
-    defaultLocale: "en",
-    pages: { about: { fr: "/a-propos" } },
-  },
 })

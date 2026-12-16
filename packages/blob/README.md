@@ -8,15 +8,14 @@ The first-party blob module for [Hamur](https://github.com/productdevbook/hamur)
 bun add @hamur/blob
 ```
 
-Add it to `modules` in `hamur.config.ts`. Without a `blob` key the store is `.data/blob` on bun and node and the `BLOB` R2 binding on Cloudflare; vercel and netlify need `s3`:
+Add `blob()` to `use` in `hamur.config.ts`. Called without options the store is `.data/blob` on bun and node and the `BLOB` R2 binding on Cloudflare; vercel and netlify need `s3`:
 
 ```ts
 import { defineConfig, env } from "hamur"
 import blob from "@hamur/blob"
 
 export default defineConfig({
-  modules: [blob],
-  blob: { driver: "s3", bucket: "uploads", secretAccessKey: env("S3_SECRET"), dev: { driver: "fs" } },
+  use: [blob({ driver: "s3", bucket: "uploads", secretAccessKey: env("S3_SECRET"), dev: { driver: "fs" } })],
 })
 ```
 

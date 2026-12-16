@@ -4,7 +4,6 @@ import content from "@hamur/content"
 
 export default defineConfig({
   framework: "html",
-  modules: [i18n, content],
+  use: [i18n({ locales: ["en", "fr"], defaultLocale: "en", detect: { redirect: false } }), content()],
   site: { url: "https://example.com" },
-  i18n: { locales: ["en", "fr"], defaultLocale: "en", detect: { redirect: false } },
 })

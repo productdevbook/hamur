@@ -342,12 +342,12 @@ export function beginTestApp(options: ResolvedSetup): PendingTestApp {
   const late = (what: string) => () => `hamur/test: ${what} did not finish within ${options.setupTimeout} ms`
 
   const jsonOverrides = async (): Promise<HamurConfig> => {
-    if (overrides.modules === undefined) return overrides
-    const { modulesToJson } = await import("../kit/module.ts")
+    if (overrides.use === undefined) return overrides
+    const { usesToJson } = await import("../kit/module.ts")
     try {
       return {
         ...overrides,
-        modules: (await modulesToJson(overrides.modules, "overrides.modules")) as HamurConfig["modules"],
+        use: (await usesToJson(overrides.use, "overrides.use")) as HamurConfig["use"],
       }
     } catch (error) {
       throw new DiagnosticError(

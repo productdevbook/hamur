@@ -1,4 +1,6 @@
+import base from "./layers/base/hamur.config.ts"
+
 export default {
   framework: "html",
-  extends: ["./layers/base"],
+  use: [base()],
 }

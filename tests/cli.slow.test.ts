@@ -15,6 +15,7 @@ import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 import { fakeBin, withPath } from "./utils/fake-bin.ts"
 import { posix } from "./utils/paths.ts"
+import { withUse } from "./utils/config.ts"
 
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let fixture: Fixture
@@ -1009,9 +1010,12 @@ describe("hamur typecheck and build.typecheck", () => {
     const config = await Bun.file(join(dir, "hamur.config.ts")).text()
     await Bun.write(
       join(dir, "hamur.config.ts"),
-      config.replace("defineConfig({", `defineConfig({ extends: ["./layers/base"],`),
+      withUse(config, "base()").replace(/^/, `import base from "./layers/base/hamur.config.ts"\n`),
     )
-    await Bun.write(join(dir, "layers/base/hamur.config.ts"), `export default {};\n`)
+    await Bun.write(
+      join(dir, "layers/base/hamur.config.ts"),
+      `import { defineConfig } from "hamur"\nexport default defineConfig({})\n`,
+    )
     await Bun.write(join(dir, "layers/base/server/index.ts"), `export {};\n`)
     await Bun.write(join(dir, "layers/base/app/pages/lay.tsx"), wrong)
     const failed = await hamur(["typecheck", dir], { cwd: dir })
@@ -1101,7 +1105,7 @@ describe("hamur task", () => {
     "server/tasks/map.ts": task("run: () => new Map([[1, 2n]])"),
     "server/tasks/kv.ts": `import { defineTask, useStorage } from "hamur/server";\nexport default defineTask({ run: () => useStorage("cache").getItem("x") });\n`,
   }
-  const CONFIG = `import { cloudflareKV } from "hamur/storage";\nexport default { framework: "fake", scheduledTasks: { "@daily": "echo" }, tasks: { runOnStart: ["db:seed"] }, $production: { storage: { cache: cloudflareKV({ binding: "CACHE" }) } } };`
+  const CONFIG = `import { defineConfig } from "hamur";\nimport { cloudflareKV } from "hamur/storage";\nexport default defineConfig(({ mode }) => ({ framework: "fake", scheduledTasks: { "@daily": "echo" }, tasks: { runOnStart: ["db:seed"] }, ...(mode === "production" ? { storage: { cache: cloudflareKV({ binding: "CACHE" }) } } : {}) }));`
 
   function freePort(): number {
     const probe = Bun.serve({ port: 0, fetch: () => new Response() })
@@ -2361,7 +2365,7 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     expect(result.code, result.stderr).toBe(0)
     expect(result.stdout).toContain("--- hamur.config.ts\n+++ hamur.config.ts\n")
     expect(result.stdout).toContain('+import i18n from "@hamur/i18n"\n')
-    expect(result.stdout).toContain('+export default defineConfig({ framework: "react", modules: [devtools, i18n] })\n')
+    expect(result.stdout).toContain('+export default defineConfig({ framework: "react", use: [devtools(), i18n()] })\n')
     expect(result.stdout).toContain("--- package.json\n+++ package.json\n")
     expect(result.stdout).toContain('+    "@hamur/i18n": "' + core + '",\n')
     expect(await read(dir, "hamur.config.ts")).toBe(config)
@@ -2377,12 +2381,12 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     expect((await Bun.file(log).text()).split("\n").filter(Boolean)).toHaveLength(1)
     expect(await Bun.file(log).text()).toEndWith(" add @hamur/i18n @hamur/seo\n")
     const listed =
-      'import devtools from "@hamur/devtools"\nimport i18n from "@hamur/i18n"\nimport seo from "@hamur/seo"\n\nexport default defineConfig({ framework: "react", modules: [devtools, i18n, seo] })\n'
+      'import devtools from "@hamur/devtools"\nimport i18n from "@hamur/i18n"\nimport seo from "@hamur/seo"\n\nexport default defineConfig({ framework: "react", use: [devtools(), i18n(), seo()] })\n'
     expect(await read(dir, "hamur.config.ts")).toContain(listed)
     expect(await read(dir, "package.json")).toContain('"@hamur/i18n": "' + core + '"')
     const again = await hamur(["module", "add", "i18n", "@hamur/seo", "--no-install"], { cwd: dir, env: env() })
     expect(again.code, again.stderr).toBe(0)
-    expect(again.stdout).toBe("@hamur/i18n is already in modules\n@hamur/seo is already in modules\n")
+    expect(again.stdout).toBe("@hamur/i18n is already in use\n@hamur/seo is already in use\n")
     expect(await read(dir, "hamur.config.ts")).toContain(listed)
   })
 
@@ -2407,35 +2411,35 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     const { dir, env } = await app(head + 'const c = defineConfig({ framework: "react" });\nexport default c;\n')
     const result = await hamur(["module", "add", "i18n"], { cwd: dir, env: env() })
     expect(result.code, result.stderr).toBe(0)
-    expect(result.stdout).toBe('Import i18n from "@hamur/i18n" and list it in modules in hamur.config.ts\n')
+    expect(result.stdout).toBe('Add i18n() to use in hamur.config.ts, with import i18n from "@hamur/i18n"\n')
     expect(await read(dir, "hamur.config.ts")).toBe(
       head + 'const c = defineConfig({ framework: "react" });\nexport default c;\n',
     )
   })
 
-  test("one-line and multi-line arrays keep their style, and a missing modules key is added first", async () => {
+  test("one-line and multi-line arrays keep their style, and a missing use key is added first", async () => {
     const single = await app(
-      "import { defineConfig } from 'hamur';\nimport seo from '@hamur/seo';\n\nexport default defineConfig({ framework: 'react', modules: [seo] });\n",
+      "import { defineConfig } from 'hamur';\nimport seo from '@hamur/seo';\n\nexport default defineConfig({ framework: 'react', use: [seo()] });\n",
     )
     expect((await hamur(["module", "add", "i18n", "--no-install"], { cwd: single.dir, env: single.env() })).code).toBe(
       0,
     )
     expect(await read(single.dir, "hamur.config.ts")).toBe(
-      "import { defineConfig } from 'hamur';\nimport seo from '@hamur/seo';\nimport i18n from '@hamur/i18n';\n\nexport default defineConfig({ framework: 'react', modules: [seo, i18n] });\n",
+      "import { defineConfig } from 'hamur';\nimport seo from '@hamur/seo';\nimport i18n from '@hamur/i18n';\n\nexport default defineConfig({ framework: 'react', use: [seo(), i18n()] });\n",
     )
 
     const multi = await app(
-      'import { defineConfig } from "hamur";\nimport seo from "@hamur/seo";\nimport db from "@hamur/db";\n\nexport default defineConfig({\n  framework: "react",\n  modules: [\n    seo,\n    db,\n  ],\n});\n',
+      'import { defineConfig } from "hamur";\nimport seo from "@hamur/seo";\nimport db from "@hamur/db";\n\nexport default defineConfig({\n  framework: "react",\n  use: [\n    seo(),\n    db(),\n  ],\n});\n',
     )
     expect((await hamur(["module", "add", "i18n", "--no-install"], { cwd: multi.dir, env: multi.env() })).code).toBe(0)
     expect(await read(multi.dir, "hamur.config.ts")).toBe(
-      'import { defineConfig } from "hamur";\nimport seo from "@hamur/seo";\nimport db from "@hamur/db";\nimport i18n from "@hamur/i18n";\n\nexport default defineConfig({\n  framework: "react",\n  modules: [\n    seo,\n    db,\n    i18n,\n  ],\n});\n',
+      'import { defineConfig } from "hamur";\nimport seo from "@hamur/seo";\nimport db from "@hamur/db";\nimport i18n from "@hamur/i18n";\n\nexport default defineConfig({\n  framework: "react",\n  use: [\n    seo(),\n    db(),\n    i18n(),\n  ],\n});\n',
     )
 
     const none = await app(head + 'export default defineConfig({\n  framework: "react",\n});\n')
     expect((await hamur(["module", "add", "i18n", "--no-install"], { cwd: none.dir, env: none.env() })).code).toBe(0)
     expect(await read(none.dir, "hamur.config.ts")).toBe(
-      'import { defineConfig } from "hamur";\nimport i18n from "@hamur/i18n";\n\nexport default defineConfig({\n  modules: [i18n],\n  framework: "react",\n});\n',
+      'import { defineConfig } from "hamur";\nimport i18n from "@hamur/i18n";\n\nexport default defineConfig({\n  use: [i18n()],\n  framework: "react",\n});\n',
     )
   })
 
@@ -2462,7 +2466,7 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     ])
     expect(result.stdout).toBe(
       '@hamur/test-utils is not a module, so hamur.config.ts is unchanged. Use it in a test: import { mountSuspended } from "@hamur/test-utils/react" (or vue, preact, svelte, solid)\n' +
-        '@hamur/vite-compat is not a module, so hamur.config.ts is unchanged. Wrap a Vite plugin: import { fromVite } from "@hamur/vite-compat" and modules: [fromVite(plugin)] in hamur.config.ts\n',
+        '@hamur/vite-compat is not a module, so hamur.config.ts is unchanged. Wrap a Vite plugin: import { fromVite } from "@hamur/vite-compat" and use: [fromVite(plugin)] in hamur.config.ts\n',
     )
     expect(await read(dir, "hamur.config.ts")).toBe(config)
   })
@@ -2535,14 +2539,14 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     const listed = await hamur(["module", "add", "@acme/plain", "--no-install"], { cwd: dir, env: env() })
     expect(listed.code, listed.stderr).toBe(0)
     expect(listed.stdout).toBe("Added @acme/plain to hamur.config.ts\n")
-    expect(await read(dir, "hamur.config.ts")).toContain("modules: [devtools, plain]")
+    expect(await read(dir, "hamur.config.ts")).toContain("use: [devtools(), plain()]")
   })
 
   test("a name that is a path or could be a flag is refused", async () => {
     const { dir, log, env } = await app()
     const local = await hamur(["module", "add", "./x"], { cwd: dir, env: env() })
     expect(local.stderr).toBe(
-      `${failureText("HAMUR_E0122", "hamur module add takes a package name; list a local file in modules yourself")}\n`,
+      `${failureText("HAMUR_E0122", "hamur module add takes a package name; list a local file in use yourself")}\n`,
     )
     const bad = await hamur(["module", "add", "Bad Name"], { cwd: dir, env: env() })
     expect(bad.code).toBe(2)
@@ -2689,12 +2693,12 @@ describe("--config, --log-level, --set, debug and the rc file", () => {
       `${failureText("HAMUR_E0013", "--set rootDir: rootDir is the [root] argument")}\n`,
     ])
     expect(await run("--set", "extends=./base")).toEqual([
-      2,
-      `${failureText("HAMUR_E0013", "--set extends: layers load before overrides apply; set it in the config file")}\n`,
+      1,
+      `${failureText("HAMUR_E0018", 'Invalid config (hamur.config.ts):\n  --set extends=./base: extends was removed; import the layer and use it: import base from "./layers/base/hamur.config.ts" and use: [base()]')}\n`,
     ])
     expect(await run("--set", "$production.ssr=false")).toEqual([
-      2,
-      `${failureText("HAMUR_E0012", "--set $production: blocks are read from the config file")}\n`,
+      1,
+      `${failureText("HAMUR_E0018", "Invalid config (hamur.config.ts):\n  --set $production.ssr=false: $production was removed; export a function and read the context: defineConfig(({ mode }) => ({ … }))")}\n`,
     ])
     expect(await run("--set", "__proto__.ssr=false")).toEqual([
       1,
@@ -2731,13 +2735,16 @@ describe("--config, --log-level, --set, debug and the rc file", () => {
   }, 90_000)
 
   test("debug templates and modules print each written template and the option keys a module's setup changed", async () => {
-    const module = `export default { meta: { name: "changer" }, setup(_options, hamur) { hamur.options.routeRules = { ...hamur.options.routeRules, "/x": { ssr: false } }; hamur.options.ignorePrefix = "~"; } };`
+    const module = `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "changer" }, setup(_options, hamur) { hamur.options.routeRules = { ...hamur.options.routeRules, "/x": { ssr: false } }; hamur.options.ignorePrefix = "~"; } });`
     const hooks = `hooks: { "templates:extend": (templates) => { templates.push({ filename: "changer.txt", write: true, getContents: () => "x" }); } }`
     const app = await fakeApp(
-      { "modules/changer.ts": module, "modules/quiet.ts": `export default { meta: { name: "quiet" }, setup() {} };` },
+      {
+        "modules/changer.ts": module,
+        "modules/quiet.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "quiet" }, setup() {} });`,
+      },
       `import changer from "./modules/changer.ts";
 import quiet from "./modules/quiet.ts";
-export default { framework: "fake", modules: [changer, quiet], debug: { templates: true, modules: true }, ${hooks} };`,
+export default { framework: "fake", use: [changer(), quiet()], debug: { templates: true, modules: true }, ${hooks} };`,
     )
     const built = await hamur(["build", app.root], { cwd: app.root })
     expect(built.code, built.stderr).toBe(0)
@@ -2828,13 +2835,13 @@ describe("output for every reader", () => {
   })
 
   test("info and routes --format json stay one document while a module logs and prints at load and at setup", async () => {
-    const talk = `import { useLogger } from "hamur/kit";
+    const talk = `import { defineModule, useLogger } from "hamur/kit";
 useLogger("talk").info("loaded");
 console.log("printed at load");
-export default { meta: { name: "talk" }, setup() { useLogger("talk").info("set up"); console.log("printed at setup"); } };`
+export default defineModule({ meta: { name: "talk" }, setup() { useLogger("talk").info("set up"); console.log("printed at setup"); } });`
     const app = await fakeApp(
       { "modules/talk.ts": talk },
-      `import talk from "./modules/talk.ts";\nexport default { framework: "fake", modules: [talk] };`,
+      `import talk from "./modules/talk.ts";\nexport default { framework: "fake", use: [talk()] };`,
     )
     for (const command of ["info", "routes"]) {
       const result = await hamur([command, app.root, "--format", "json"], { cwd: app.root, env: person() })
@@ -3097,7 +3104,7 @@ export default defineModule({ meta: { name: "sink" }, setup() { setLogSink(impor
     "modules/writer.ts": `import { defineLogSink } from "hamur/server";
 export default defineLogSink(() => ({ write(record) { console.error("module sink: " + record.msg); } }));`,
   }
-  const withModule = `import sink from "./modules/sink.ts";\nexport default { framework: "fake", modules: [sink] };`
+  const withModule = `import sink from "./modules/sink.ts";\nexport default { framework: "fake", use: [sink()] };`
 
   for (const [name, files, config] of [
     ["without a module sink", loadFile, undefined],

@@ -15,7 +15,7 @@ afterEach(async () => {
 
 async function appOf(): Promise<FakeApp> {
   const config = `import mail from "@hamur/mail";
-export default { framework: "fake", preset: "bun", modules: [mail], site: { url: "https://acme.dev" }, mail: { from: "Acme <hello@acme.dev>" } };`
+export default { framework: "fake", preset: "bun", use: [mail({ from: "Acme <hello@acme.dev>" })], site: { url: "https://acme.dev" } };`
   const app = await createApp({ "app/pages/index.ts": `export default () => "home";` }, config)
   apps.push(app)
   await linkPackages(app.root)
@@ -39,7 +39,7 @@ const record = (subject: string) =>
 
 test("hamur dev registers the mail tab, its RPCs and the dev door; a build has none of them", async () => {
   const app = await appOf()
-  const dev = await createContext({ rootDir: app.root, dev: true, overrides: { modules: [module] } })
+  const dev = await createContext({ rootDir: app.root, dev: true, overrides: { use: [module()] } })
   const tab = kitState(dev).devtools.tabs.find(({ name }) => name === "mail")!
   expect(tab.module).toBe("mail")
   expect(tab.view).toEqual({ type: "module", entry: join(import.meta.dir, "devtools.ts") })
@@ -48,7 +48,7 @@ test("hamur dev registers the mail tab, its RPCs and the dev door; a build has n
   expect(posix(kitState(dev).serverDoors.find((door) => door.name === "mail")!.file)).toEndWith(
     "/mail/src/server/door-dev.ts",
   )
-  const built = await createContext({ rootDir: app.root, dev: false, overrides: { modules: [module] } })
+  const built = await createContext({ rootDir: app.root, dev: false, overrides: { use: [module()] } })
   expect(kitState(built).devtools.tabs).toEqual([])
   expect(posix(kitState(built).serverDoors.find((door) => door.name === "mail")!.file)).toEndWith(
     "/mail/src/server/door.ts",
@@ -57,7 +57,7 @@ test("hamur dev registers the mail tab, its RPCs and the dev door; a build has n
 
 test("mail:list and mail:message read the outbox, and a name outside it is refused", async () => {
   const app = await appOf()
-  const dev = await createContext({ rootDir: app.root, dev: true, overrides: { modules: [module] } })
+  const dev = await createContext({ rootDir: app.root, dev: true, overrides: { use: [module()] } })
   const dir = join(app.root, ".hamur/mail")
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, "2026-12-03T10-00-00.000Z-1.json"), record("Welcome"))
@@ -82,7 +82,7 @@ test("mail:list and mail:message read the outbox, and a name outside it is refus
 
 test("the outbox pushes devtools:mail to the devtools sockets when a message lands", async () => {
   const app = await appOf()
-  const dev = await createContext({ rootDir: app.root, dev: true, overrides: { modules: [module] } })
+  const dev = await createContext({ rootDir: app.root, dev: true, overrides: { use: [module()] } })
   const pushed: string[] = []
   kitState(dev).devChannel.broadcast = (text, to) => void pushed.push(`${to}:${text}`)
   const dir = join(app.root, ".hamur/mail")
@@ -94,7 +94,7 @@ test("the outbox pushes devtools:mail to the devtools sockets when a message lan
 
 test("mail:render posts the template and props to the dev door and answers its html and text", async () => {
   const app = await appOf()
-  const dev = await createContext({ rootDir: app.root, dev: true, overrides: { modules: [module] } })
+  const dev = await createContext({ rootDir: app.root, dev: true, overrides: { use: [module()] } })
   const render = kitState(dev).devtools.rpc.get("mail:render")!
   await expect(render.call({ template: "Welcome" })).rejects.toThrow("not serving yet")
   const seen: Array<{ path: string; body: unknown }> = []

@@ -42,8 +42,8 @@ test("wasSet is true for a key a config file or an override set, false values in
 
 test("wasSet sees a key set by a layer", async () => {
   const dir = await app({
-    "app/hamur.config.ts": `export default { framework: "react", extends: ["../base"] };`,
-    "base/hamur.config.ts": `export default { prerender: { crawl: true } };`,
+    "app/hamur.config.ts": `import base from "../base/hamur.config.ts";\nexport default { framework: "react", use: [base()] };`,
+    "base/hamur.config.ts": `import { defineConfig } from ${JSON.stringify(join(import.meta.dir, "use.ts"))};\nexport default defineConfig({ prerender: { crawl: true } });`,
   })
   const config = await loadConfig({ rootDir: join(dir, "app") })
   expect(wasSet(config, "prerender.crawl")).toBe(true)
