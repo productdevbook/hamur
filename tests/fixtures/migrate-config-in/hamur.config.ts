@@ -8,4 +8,5 @@ export default defineConfig({
   seo: { robots: false },
   site: { url: "https://example.com" },
   $production: { app: { scripts: false } },
+  $development: { app: { baseURL: "/dev/" } },
 })

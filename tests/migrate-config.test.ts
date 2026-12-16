@@ -3,7 +3,8 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { run, type Io } from "../packages/hamur/src/cli/index.ts"
-import { buildFixture } from "./utils/app.ts"
+import { loadConfig } from "../packages/hamur/src/config/load.ts"
+import { buildFixture, linkPackages } from "./utils/app.ts"
 
 const IN = join(import.meta.dir, "fixtures/migrate-config-in")
 const OUT = join(import.meta.dir, "fixtures/migrate-config-out")
@@ -75,6 +76,42 @@ test("a form it cannot rewrite is a row with its file and line, and the rest is 
   expect(await readFile(join(dir, "other/hamur.config.ts"), "utf8")).toBe(
     'export default makeConfig({ modules: ["@hamur/seo"] })\n',
   )
+})
+
+async function migrated(): Promise<string> {
+  const dir = await copy(IN)
+  expect((await hamur("migrate", "config", dir, "--write")).code).toBe(0)
+  await linkPackages(dir)
+  return dir
+}
+
+async function withNodeEnv<T>(value: string | undefined, run: () => Promise<T>): Promise<T> {
+  const previous = process.env.NODE_ENV
+  if (value === undefined) delete process.env.NODE_ENV
+  else process.env.NODE_ENV = value
+  try {
+    return await run()
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = previous
+  }
+}
+
+test("$production still applies to a build of any mode: --mode staging keeps app.scripts false", async () => {
+  const dir = await migrated()
+  const config = await withNodeEnv("production", () => loadConfig({ rootDir: dir, mode: "staging" }))
+  expect(config.app.scripts).toBe(false)
+  expect(config.app.baseURL).toBe("/")
+})
+
+test("$development still applies under dev but not under NODE_ENV=test, as hamur/test loads", async () => {
+  const dir = await migrated()
+  const tested = await withNodeEnv("test", () => loadConfig({ rootDir: dir, dev: true }))
+  expect(tested.app.baseURL).toBe("/")
+  expect(tested.app.scripts).not.toBe(false)
+  const dev = await withNodeEnv(undefined, () => loadConfig({ rootDir: dir, dev: true }))
+  expect(dev.app.baseURL).toBe("/dev/")
+  expect(dev.app.scripts).not.toBe(false)
 })
 
 test("the rewritten app builds and / answers 200, with the layer's page and title", async () => {

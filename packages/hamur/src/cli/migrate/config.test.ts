@@ -52,7 +52,7 @@ describe("planConfigs", () => {
         'import theme from "./layers/theme/hamur.config.ts";',
         'import image from "@hamur/image";',
         "",
-        "export default defineConfig(({ mode }) => ({",
+        "export default defineConfig(({ mode, dev, test }) => ({",
         '  framework: "react",',
         "  use: [",
         "    base(),",
@@ -61,7 +61,7 @@ describe("planConfigs", () => {
         '    i18n({ strategy: "prefix", fallback: false }),',
         "    image(),",
         "  ],",
-        '  ...(mode === "production" ? { preset: "node" } : {}),',
+        '  ...(!dev && !test ? { preset: "node" } : {}),',
         '  ...(mode === "staging" ? { app: { baseURL: "/s/" } } : {}),',
         "}))",
         "",
@@ -99,6 +99,77 @@ describe("planConfigs", () => {
     ])
     expect(after(plan, "/b/hamur.config.ts")).toBeUndefined()
     expect(after(plan, "/c/hamur.config.ts")).toBeUndefined()
+  })
+
+  test("the kind blocks keep their old rule and an $env block is written after them; a key a block replaces as a whole is a row", async () => {
+    const root = await tree({
+      "hamur.config.ts": [
+        "export default defineConfig({",
+        '  site: { url: "https://x.example" },',
+        '  $env: { production: { site: { name: "P" } } },',
+        '  $production: { site: { name: "Q" }, preset: "node" },',
+        '  $test: { preset: "bun" },',
+        "})",
+        "",
+      ].join("\n"),
+    })
+    const plan = await planConfigs(root)
+    expect(plan.rows.map((row) => `${row.file}:${row.line} ${row.reason}`)).toEqual([
+      "hamur.config.ts:4 site is set by a block and outside it; the block's value replaces it as a whole; merge its nested keys by hand",
+      "hamur.config.ts:3 site is set by a block and outside it; the block's value replaces it as a whole; merge its nested keys by hand",
+    ])
+    expect(after(plan, "/hamur.config.ts")).toBe(
+      [
+        "export default defineConfig(({ mode, dev, test }) => ({",
+        '  site: { url: "https://x.example" },',
+        '  ...(!dev && !test ? { site: { name: "Q" }, preset: "node" } : {}),',
+        '  ...(test ? { preset: "bun" } : {}),',
+        '  ...(mode === "production" ? { site: { name: "P" } } : {}),',
+        "}))",
+        "",
+      ].join("\n"),
+    )
+  })
+
+  test("a block's module option that replaces an object of the module's own options is a row", async () => {
+    const root = await tree({
+      "hamur.config.ts": [
+        'import i18n from "@hamur/i18n"',
+        "",
+        "export default defineConfig({",
+        "  modules: [i18n],",
+        '  i18n: { detect: { cookie: true }, strategy: "prefix" },',
+        '  $production: { i18n: { detect: { header: true }, strategy: "no_prefix" } },',
+        "})",
+        "",
+      ].join("\n"),
+    })
+    const plan = await planConfigs(root)
+    expect(plan.rows.map((row) => `${row.file}:${row.line} ${row.reason}`)).toEqual([
+      "hamur.config.ts:6 i18n.detect is set by a block and outside it; the block's value replaces it as a whole; merge its nested keys by hand",
+    ])
+    expect(after(plan, "/hamur.config.ts")).toContain(
+      'i18n({ detect: { cookie: true }, strategy: "prefix", ...(!dev && !test ? { detect: { header: true }, strategy: "no_prefix" } : {}) })',
+    )
+  })
+
+  test("a layer that is not rewritten to defineConfig, in the tree or outside it, is a row and is not called", async () => {
+    const root = await tree({
+      "app/hamur.config.ts":
+        'export default defineConfig({ extends: ["./layers/base", "../shared", "./layers/ok"] })\n',
+      "app/layers/base/hamur.config.ts": "const config = { routeRules: {} }\nexport default config\n",
+      "app/layers/ok/hamur.config.ts": "export default { app: {} }\n",
+      "shared/hamur.config.ts": "export default { app: {} }\n",
+    })
+    const plan = await planConfigs(join(root, "app"))
+    expect(plan.rows.map((row) => `${row.file}:${row.line} ${row.reason}`)).toEqual([
+      'hamur.config.ts:1 the layer "./layers/base" is not rewritten to defineConfig; import it and add it to use by hand',
+      'hamur.config.ts:1 the layer "../shared" is in ../shared/hamur.config.ts, which the rewrite does not walk, and it does not export defineConfig; import it and add it to use by hand',
+      "layers/base/hamur.config.ts:2 hamur.config.ts has no export default defineConfig({ … }); rewrite it by hand",
+    ])
+    expect(after(plan, "/app/hamur.config.ts")).toBe(
+      'import ok from "./layers/ok/hamur.config.ts"\n\nexport default defineConfig({ use: [ok()] })\n',
+    )
   })
 
   test("a config in the new form is left alone, and node_modules is not walked", async () => {

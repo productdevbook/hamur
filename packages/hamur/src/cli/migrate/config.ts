@@ -30,6 +30,8 @@ export interface ConfigPlan {
 export interface ConfigHost {
   /** The specifier of the layer config that the folder or file `specifier`, written in the config `file`, names. */
   layer(file: string, specifier: string): string | undefined
+  /** Why the layer `specifier`, written in the config `file`, cannot be called once rewritten; `undefined` when it can. */
+  manual(file: string, specifier: string): string | undefined
   /** The key under which the module that `specifier` imports read its options before the tree. */
   moduleKey(file: string, specifier: string): string | undefined
 }
@@ -39,9 +41,10 @@ const SKIP = new Set(["node_modules", ".git", ".hamur", ".output", "dist"])
 const OLD_KEYS = ["modules", "extends", "$development", "$production", "$test", "$env"]
 const KEY = /^\s*(?:([A-Za-z_$][\w$]*)|(["'])( *)\2)\s*:/
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
+// The old blocks were exclusive: $test under NODE_ENV=test, else $development under dev, else $production whatever the mode.
 const BLOCKS: Record<string, string> = {
-  $development: "dev",
-  $production: 'mode === "production"',
+  $development: "dev && !test",
+  $production: "!dev && !test",
   $test: "test",
 }
 
@@ -149,6 +152,13 @@ interface Entry {
   name?: string
   argument?: string
   key?: string
+  /** The option keys its options set so far, with their values; `open` when they may set keys not listed. */
+  known?: Known
+}
+
+interface Known {
+  values: Map<string, string[]>
+  open: boolean
 }
 
 const callText = (entry: Entry): string => entry.raw ?? entry.name + "(" + (entry.argument ?? "") + ")"
@@ -185,17 +195,58 @@ function entryOf(context: Context, span: { start: number; end: number }): Entry 
   return { name, argument: options, key: keyOf(context, specifierOf(context, name)) }
 }
 
-const parts = (context: Context, text: string): Array<{ text: string; key?: string }> | undefined => {
+interface Part {
+  text: string
+  key?: string
+  value: string
+  /** Where the member starts in the text. */
+  at: number
+}
+
+const parts = (context: Context, text: string): Part[] | undefined => {
   const m = mask(text, { jsx: context.jsx })
   if (m[0] !== "{" || closing(m, 0) !== m.length - 1) return undefined
-  const found = members(m, 0, m.length - 1).map((span) => ({
-    text: text.slice(span.start, span.end).trim(),
-    key:
-      KEY.exec(m.slice(span.start, span.end))?.[1] ??
-      (IDENTIFIER.test(m.slice(span.start, span.end).trim()) ? m.slice(span.start, span.end).trim() : undefined),
-  }))
+  const found = members(m, 0, m.length - 1).map((span): Part => {
+    const masked = m.slice(span.start, span.end)
+    const match = KEY.exec(masked)
+    const shorthand = IDENTIFIER.test(masked.trim()) ? masked.trim() : undefined
+    return {
+      text: text.slice(span.start, span.end).trim(),
+      key: match?.[1] ?? shorthand,
+      value: match ? text.slice(span.start + match[0].length, span.end).trim() : (shorthand ?? ""),
+      at: span.start + masked.search(/\S/),
+    }
+  })
   return found.some((item) => item.text.startsWith("...") || item.key === undefined) ? undefined : found
 }
+
+/** Whether the value written as `text` may be an object, which the old blocks merged key by key and a spread replaces. */
+function objectLike(context: Context, text: string): boolean {
+  if (/^(?:"[^"\\\n]*"|'[^'\\\n]*'|-?\d[\w.]*|true|false|null|undefined)$/.test(text)) return false
+  if (text[0] !== "[") return true
+  const m = mask(text, { jsx: context.jsx })
+  return closing(m, 0) !== m.length - 1
+}
+
+/** Whether a block's `value` for `key` (any key when `undefined`) replaces an object `known` holds. */
+function clashes(context: Context, known: Known, key: string | undefined, value: string): boolean {
+  if (!objectLike(context, value)) return false
+  if (known.open) return true
+  const values = key === undefined ? [...known.values.values()].flat() : (known.values.get(key) ?? [])
+  return values.some((text) => objectLike(context, text))
+}
+
+function knownOf(context: Context, entry: Entry): Known {
+  if (entry.known) return entry.known
+  const own = entry.argument === undefined ? [] : parts(context, entry.argument)
+  entry.known = {
+    values: new Map((own ?? []).map((item) => [item.key!, [item.value]])),
+    open: own === undefined,
+  }
+  return entry.known
+}
+
+const MERGE = "the block's value replaces it as a whole; merge its nested keys by hand"
 
 /** The options of `entry` and the value of its key, one object: the entry's own first. */
 function mergedOptions(context: Context, entry: Entry, value: string, at: number): string {
@@ -237,7 +288,7 @@ export function rewriteConfig(
   const located = locateConfig(masked)
   const oldForm = OLD_KEYS.some((key) => new RegExp("(?<![\\w$.])" + key.replace("$", "\\$") + "\\s*:").test(masked))
   if ("reason" in located) {
-    if (oldForm)
+    if (oldForm || options.layer)
       rows.push({
         file,
         line: lineOf(source, Math.max(0, masked.search(/export\s+default/))),
@@ -299,6 +350,15 @@ export function rewriteConfig(
         layers.push(trimmed(source, entry))
         continue
       }
+      const manual = options.host.manual(file, string)
+      if (manual !== undefined) {
+        row(
+          context,
+          entryAt,
+          "the layer " + JSON.stringify(string) + " " + manual + "; import it and add it to use by hand",
+        )
+        continue
+      }
       const specifier = options.host.layer(file, string)
       if (specifier === undefined)
         row(context, entryAt, "the layer " + JSON.stringify(string) + " has no hamur.config file")
@@ -333,61 +393,90 @@ export function rewriteConfig(
   const conditions = new Set<string>()
   const tail: string[] = []
   const blocks = ["$development", "$production", "$test", "$env"]
-  const base = new Set(
-    spans.filter((item) => item.key && !consumed.has(item) && !blocks.includes(item.key)).map((item) => item.key),
-  )
+  const own = spans.filter((item) => !consumed.has(item) && !(item.key && blocks.includes(item.key)))
+  const base: Known = {
+    values: new Map(own.flatMap((item) => (item.key && item.value ? [[item.key, [trimmed(source, item.value)]]] : []))),
+    open: own.some((item) => !item.key),
+  }
+  const pending: Array<() => void> = []
+  const record = (known: Known, key: string | undefined, value: string): void => {
+    pending.push(() => {
+      if (key === undefined) known.open = true
+      else known.values.set(key, [...(known.values.get(key) ?? []), value])
+    })
+  }
+  const startOf = (item: { start: number; end: number }): number =>
+    item.start + masked.slice(item.start, item.end).search(/\S/)
   const apply = (condition: string, body: Member[]): void => {
+    const code = condition.replace(/"(?:[^"\\]|\\.)*"/g, '""')
+    for (const name of ["dev", "test", "mode"]) if (new RegExp("\\b" + name + "\\b").test(code)) conditions.add(name)
     const rest: Member[] = []
     for (const item of body) {
       const entry =
         item.key !== undefined && item.value ? calls.find((call) => call.key === item.key && call.name) : undefined
-      if (entry) entry.argument = conditionalOptions(context, entry, condition, trimmed(source, item.value!))
-      else rest.push(item)
+      if (!entry) {
+        rest.push(item)
+        continue
+      }
+      const value = trimmed(source, item.value!)
+      const known = knownOf(context, entry)
+      const given = parts(context, value)
+      if (!given) {
+        if (clashes(context, known, undefined, value))
+          row(context, startOf(item), item.key + " is set by a block and outside it; " + MERGE)
+        record(known, undefined, value)
+      } else
+        for (const part of given) {
+          if (clashes(context, known, part.key, part.value))
+            row(
+              context,
+              item.value!.start + part.at,
+              item.key + "." + part.key + " is set by a block and outside it; " + MERGE,
+            )
+          record(known, part.key, part.value)
+        }
+      entry.argument = conditionalOptions(context, entry, condition, value)
     }
-    for (const item of rest)
-      if (item.key && base.has(item.key))
-        row(
-          context,
-          item.start + masked.slice(item.start, item.end).search(/\S/),
-          item.key + " is set by a block and by the config; the block's value replaces it as a whole",
-        )
+    for (const item of rest) {
+      const value = item.value ? trimmed(source, item.value) : trimmed(source, item)
+      if (clashes(context, base, item.key, value))
+        row(context, startOf(item), (item.key ?? "a spread") + " is set by a block and outside it; " + MERGE)
+      record(base, item.key, value)
+    }
     if (rest.length)
       tail.push("...(" + condition + " ? { " + rest.map((item) => trimmed(source, item)).join(", ") + " } : {})")
   }
-  for (const m of spans) {
-    if (!m.key || !blocks.includes(m.key) || !m.value) continue
-    const at = m.start + masked.slice(m.start, m.end).search(/\S/)
-    const inner = objectMembers(source, masked, m.value)
+  /** The members of the block `m`, or `undefined` after a row when it cannot be rewritten. */
+  const blockOf = (m: Member): Member[] | undefined => {
+    const inner = m.value ? objectMembers(source, masked, m.value) : undefined
     if (!inner) {
-      row(context, at, m.key + " is not an object literal; rewrite it by hand")
-      continue
+      row(context, startOf(m), m.key + " is not an object literal; rewrite it by hand")
+      return undefined
     }
     const inside = inner.find((item) => item.key !== undefined && (OLD_KEYS.includes(item.key) || item.key === "dev"))
     if (inside) {
-      row(
-        context,
-        inside.start + masked.slice(inside.start, inside.end).search(/\S/),
-        m.key + " holds " + inside.key + "; rewrite it by hand",
-      )
-      continue
+      row(context, startOf(inside), m.key + " holds " + inside.key + "; rewrite it by hand")
+      return undefined
     }
     consumed.add(m)
-    if (m.key !== "$env") {
-      conditions.add(BLOCKS[m.key]!.startsWith("mode") ? "mode" : BLOCKS[m.key]!)
-      apply(BLOCKS[m.key]!, inner)
-      continue
-    }
-    for (const item of inner) {
+    return inner
+  }
+  for (const m of spans) {
+    if (!m.key || !(m.key in BLOCKS) || !m.value) continue
+    const inner = blockOf(m)
+    if (inner) apply(BLOCKS[m.key]!, inner)
+  }
+  // The kind blocks exclude each other, an $env block applies over one of them: it is checked against them, and written after them.
+  for (const run of pending.splice(0)) run()
+  for (const m of spans) {
+    if (m.key !== "$env" || !m.value) continue
+    const inner = blockOf(m)
+    for (const item of inner ?? []) {
       const envInner = item.key && item.value ? objectMembers(source, masked, item.value) : undefined
       if (!envInner) {
-        row(
-          context,
-          item.start + masked.slice(item.start, item.end).search(/\S/),
-          "an entry of $env that is not an object literal; rewrite it by hand",
-        )
+        row(context, startOf(item), "an entry of $env that is not an object literal; rewrite it by hand")
         continue
       }
-      conditions.add("mode")
       apply("mode === " + JSON.stringify(item.key), envInner)
     }
   }
@@ -448,13 +537,22 @@ async function configFiles(root: string): Promise<string[]> {
   return found.sort()
 }
 
-function hostOf(): ConfigHost & { keys: Map<string, string | undefined>; layers: Map<string, string | undefined> } {
+type Host = ConfigHost & {
+  keys: Map<string, string | undefined>
+  layers: Map<string, string | undefined>
+  manuals: Map<string, string>
+}
+
+function hostOf(): Host {
   const keys = new Map<string, string | undefined>()
   const layers = new Map<string, string | undefined>()
+  const manuals = new Map<string, string>()
   return {
     keys,
     layers,
+    manuals,
     layer: (file, specifier) => layers.get(file + "\0" + specifier),
+    manual: (file, specifier) => manuals.get(file + "\0" + specifier),
     moduleKey: (file, specifier) =>
       specifier.startsWith(".") ? keys.get(resolve(dirname(file), specifier)) : undefined,
   }
@@ -486,6 +584,12 @@ async function layerFile(from: string, specifier: string, created: Map<string, s
   return specifier.replace(/\/$/, "") + "/hamur.config.ts"
 }
 
+/** Whether `text` exports a config that can be called: `defineConfig` of an object or a function. */
+function exportsCallable(file: string, text: string): boolean {
+  const found = locateConfig(mask(text, { jsx: jsxOf(file) }))
+  return !("reason" in found) && !found.plain
+}
+
 /** The key `meta.configKey` of a local module's file, else its `meta.name`; read as text. */
 async function localKey(file: string): Promise<string | undefined> {
   const text = await readFile(file, "utf8").catch(() => "")
@@ -501,12 +605,15 @@ export async function planConfigs(root: string): Promise<ConfigPlan> {
   const host = hostOf()
   const callable = new Set<string>()
   const created = new Map<string, string>()
+  const named: Array<{ key: string; path: string }> = []
   for (const file of files) {
     const source = sources.get(file)!
     for (const specifier of extendsOf(file, source)) {
       const found = await layerFile(file, specifier, created)
       host.layers.set(file + "\0" + specifier, found)
-      if (found) callable.add(resolve(dirname(file), found))
+      if (!found) continue
+      callable.add(resolve(dirname(file), found))
+      named.push({ key: file + "\0" + specifier, path: resolve(dirname(file), found) })
     }
     const masked = mask(source, { jsx: jsxOf(file) })
     for (const statement of parseImports(source, masked)) {
@@ -514,6 +621,21 @@ export async function planConfigs(root: string): Promise<ConfigPlan> {
       const local = await localFile(file, statement.specifier)
       if (local) host.keys.set(resolve(dirname(file), statement.specifier), await localKey(local))
     }
+  }
+  const alone: ConfigHost = { ...host, manual: () => undefined }
+  for (const { key, path } of named) {
+    if (created.has(path)) continue
+    const source = sources.get(path)
+    if (source !== undefined) {
+      if (!exportsCallable(path, rewriteConfig(path, source, { layer: true, host: alone }).text))
+        host.manuals.set(key, "is not rewritten to defineConfig")
+    } else if (!exportsCallable(path, await readFile(path, "utf8").catch(() => "")))
+      host.manuals.set(
+        key,
+        "is in " +
+          relative(root, path).split(sep).join("/") +
+          ", which the rewrite does not walk, and it does not export defineConfig",
+      )
   }
   const changes: ConfigChange[] = []
   const rows: ConfigRow[] = []
