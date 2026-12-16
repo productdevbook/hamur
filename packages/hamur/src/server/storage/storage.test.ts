@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, type Mock, setSystemTime, spyOn, test } from "bun:test"
 import { createHash } from "node:crypto"
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readdir, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { connect as netConnect } from "node:net"
 import { join } from "node:path"
@@ -26,6 +26,7 @@ import {
   fakePlanetscale,
 } from "../../../../../tests/utils/fake-planetscale.ts"
 import { fakeRedis } from "../../../../../tests/utils/fake-redis.ts"
+import { removeDirectory } from "../../../../../tests/utils/remove.ts"
 import { fakeS3 } from "../../../../../tests/utils/fake-s3.ts"
 import { serveStorageHandler } from "../../../../../tests/utils/storage-handler.ts"
 import { FAKE_BLOB_TOKEN, fakeVercelBlob } from "../../../../../tests/utils/fake-vercel-blob.ts"
@@ -317,7 +318,7 @@ const mysqlUrl = process.env.HAMUR_TEST_MYSQL_URL
 const openDatabases: SqlDatabase[] = []
 afterAll(async () => {
   await Promise.all(openDatabases.map((db) => db.close()))
-  await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })))
+  await Promise.all(dirs.map((dir) => removeDirectory(dir)))
 })
 
 const shared = new Map<Dialect, SqlDatabase>()

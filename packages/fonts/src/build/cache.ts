@@ -1,5 +1,6 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { replaceFile } from "hamur/server/internal"
 import type { FontResolution } from "../types.ts"
 
 export interface MetaCache {
@@ -24,7 +25,7 @@ export async function writeAtomic(target: string, data: string | Uint8Array): Pr
   await mkdir(join(target, ".."), { recursive: true })
   const part = `${target}.${process.pid}.${++writes}.part`
   await writeFile(part, data)
-  await rename(part, target)
+  await replaceFile(part, target, data)
 }
 
 export function createMetaCache(dir: string): MetaCache {
