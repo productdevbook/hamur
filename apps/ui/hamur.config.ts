@@ -1,7 +1,7 @@
 import css from '@hamur/css'
 import { fromVite } from '@hamur/vite-compat'
 import { defineConfig } from 'hamur'
-import { docsCodePaths, docsExamples, docsHosts } from './app/lib/docs-vite.ts'
+import { docsCodePaths, docsExamples, docsHistory, docsHosts } from './app/lib/docs-vite.ts'
 import { THEME_SCRIPT } from './app/lib/theme.ts'
 import { uiPreview } from './app/lib/ui-gate.ts'
 import { uiPostcss, uiSection } from './app/lib/ui-vite.ts'
@@ -17,7 +17,14 @@ export default defineConfig({
   framework: 'react',
   preset: 'cloudflare',
   extends: ['../ui-examples'],
-  modules: [css, fromVite(uiSection(uiPreview())), fromVite(docsHosts()), fromVite(docsExamples()), siteImages],
+  modules: [
+    css,
+    fromVite(uiSection(uiPreview())),
+    fromVite(docsHistory()),
+    fromVite(docsHosts()),
+    fromVite(docsExamples()),
+    siteImages,
+  ],
   cssCompilers: { postcss: { plugins: uiPostcss() } },
   site: { url: 'https://hamur.dev', name: 'hamur' },
   experimental: { islandLibraries: ['vue', 'svelte', 'solid', 'angular', 'html'], mcp: true },

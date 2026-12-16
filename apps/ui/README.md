@@ -201,4 +201,5 @@ Every CSS class of `app/` is named by its code: `bun scripts/ui/docs/unused-css.
 are not (and exits 1 when there is one).
 
 Data comes only from `scripts/ui/reports/` and the content files in `apps/ui-showcase/src/content`. A value
-nobody measured reads "Not measured yet".
+nobody measured reads "Not measured yet". `scripts/ui/reports/docs/history.json` is not
+committed: the build writes it (`scripts/ui/docs/history.ts`, the `docs-history` plugin of `hamur.config.ts`).

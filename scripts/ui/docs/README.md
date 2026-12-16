@@ -70,30 +70,25 @@ Rules and choices: `docs/design/04-verification.md` (item 8, "As built (BN-250)"
 
 ## History
 
-`bun scripts/ui/docs/history.ts` writes `scripts/ui/reports/docs/history.json` from git; `--check` writes nothing
-and exits 1 when the file is stale. Two runs on the same commit write the same file.
+`bun scripts/ui/docs/history.ts` writes `scripts/ui/reports/docs/history.json`, which is not committed: the docs
+build runs it first (the `docs-history` plugin of `apps/ui/hamur.config.ts`), and the `ui docs` workflow checks out
+the full git history for it. Two runs on the same commit write the same file.
 
-- Points: each entry of `milestones.json` (the first run, the finished milestones M1 to M7, and
-  Solid with Dialog), then `latest`, the newest commit of HEAD that changed
-  `scripts/ui/reports/tests-baseline.json`, `scripts/ui/reports/size-baseline.json` or `scripts/ui/reports/perf.json`. Every file is
-  read with `git show <commit>:<path>`: only committed data counts, so save and commit a baseline,
-  then run the script. A commit that only writes `history.json` keeps it fresh.
-- Tests per framework, summed over the suites of `tests-baseline.json` by project (the name before
-  `/`): `react-next-upstream` and `react-next` are React; `<fw>` and `neutral-<fw>` are that
-  framework (Vue, Svelte, Angular, Solid); `core` and `dom` are `shared`. `<package>/build` rows
-  are build checks counted as one test each, and count nowhere. A project missing from `SUITES`
-  fails the run. A framework with no suite at a point is `null` (Solid before M9), not 0.
-  `failed` per point is the sum over every suite.
-- Sizes per component and framework, one entry per point in `points` order: `bundle` (min and
-  gzip) from `size-baseline.json`, `own`, `shared` and `total` from `perf.json`; `null` where the
-  file or the component is missing at that commit. Upstream's column is not read.
-- Per component: `contributors` (git author names with their commit counts, from `%aN`; no emails,
-  co-author trailers not read), `commits`, `updated`, `changes` (the last eight: date, commit,
-  scope, summary) and `upstreamAuthors` (authors of `tests/ui-upstream/react/src/<id>`). A path belongs to
-  `<id>` when it is `packages/<pkg>/src/<id>/...` or a file whose name before the first dot is
-  `<id>` or its camelCase (`packages/ui-dom/src/radioGroup.ts`), for `core`, `dom`, `react-next`,
-  `vue`, `svelte`, `angular` and `solid`. Shared files (`dom/src/popups`,
-  `slider-prehydration.ts`) belong to no component. Merge commits and `[bot]` authors are left out.
+- Frozen past: `history-imported.json` holds what was computed before the code was imported into this repository,
+  whose commits are not in its git history: the points (the first run, the finished milestones M1 to M7, Solid with
+  Dialog, and `latest` of 2026-11-04), the sizes per point, and per component the contributors, commit count,
+  last date, last commits and upstream authors. It does not change.
+- Hamur's own history is added on top from git: the commits of `packages/ui-{core,dom,react,vue,svelte,angular,solid,web}/src`.
+  A path belongs to `<id>` when it is `src/<id>/...` or a file whose name before the first dot is `<id>` or its
+  camelCase. Per component: `commits` is the frozen count plus the commits here, `contributors` are merged by name
+  (git authors by GitHub login, from the noreply address or `LOGINS`; no other emails; co-author trailers not read),
+  `updated` the newest commit, `changes` the last eight (date, commit, scope, summary; the scope of `feat(vue): ...`
+  is `vue`), `upstreamAuthors` the larger of the frozen count and the authors of `tests/ui-upstream/react/src/<id>`.
+  A component with neither frozen data nor a commit has no entry. Merge commits and `[bot]` authors are left out,
+  and so is the import commit (`234c06122`) for a component the frozen file covers; for any other it is the first commit.
+- Without a `.git` directory (a copy of the tree) the file is the frozen data alone; a shallow clone warns.
+- Tests per framework and sizes of the points are as the frozen file has them: a framework with no suite at a point
+  is `null`.
 
 Milestone totals this mapping gives (passed, React, Vue, Svelte, Angular, Solid; failed; Latest as
 of 2026-11-04):

@@ -4,6 +4,7 @@
  * (`scripts/ui/reports/docs`), so a page's `load`, which runs in the browser too, reads one small
  * module and not every component's report.
  */
+import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import type { VitePluginLike } from '@hamur/vite-compat'
@@ -24,6 +25,18 @@ function hostMap() {
     return data?.parts ? [{ id, parts: data.parts.map((p) => p.name) }] : []
   })
   return Object.fromEntries(extraEntries.map((entry) => [entry.id, hostOf(entry, all)]))
+}
+
+/** Writes `reports/docs/history.json` (git is its source, so it is not committed) before every build and dev start. */
+export function docsHistory(): VitePluginLike {
+  const script = fileURLToPath(new URL('../../../../scripts/ui/docs/history.ts', import.meta.url))
+  return {
+    name: 'docs-history',
+    buildStart() {
+      const run = spawnSync('bun', [script], { encoding: 'utf8' })
+      if (run.status !== 0) throw new Error(`docs history failed:\n${run.stdout}${run.stderr}`)
+    },
+  }
 }
 
 export function docsHosts(): VitePluginLike {
