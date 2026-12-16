@@ -3,11 +3,5 @@ import scripts from "@hamur/scripts";
 
 export default defineConfig({
   framework: "react",
-  use: [
-    scripts({
-    registry: {
-      posthog: { apiKey: "phc_abc123", region: "eu" },
-    },
-  }),
-  ],
+  use: [scripts({ registry: { posthog: { apiKey: "phc_abc123", region: "eu" } } })],
 });

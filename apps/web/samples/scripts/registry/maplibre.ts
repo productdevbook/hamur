@@ -3,11 +3,5 @@ import scripts from "@hamur/scripts";
 
 export default defineConfig({
   framework: "react",
-  use: [
-    scripts({
-    registry: {
-      maplibre: { version: "5.6.0" },
-    },
-  }),
-  ],
+  use: [scripts({ registry: { maplibre: { version: "5.6.0" } } })],
 });

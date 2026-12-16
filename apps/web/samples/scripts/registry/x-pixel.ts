@@ -3,11 +3,5 @@ import scripts from "@hamur/scripts";
 
 export default defineConfig({
   framework: "react",
-  use: [
-    scripts({
-    registry: {
-      xPixel: { id: "o1abc" },
-    },
-  }),
-  ],
+  use: [scripts({ registry: { xPixel: { id: "o1abc" } } })],
 });

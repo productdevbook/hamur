@@ -3,11 +3,5 @@ import scripts from "@hamur/scripts";
 
 export default defineConfig({
   framework: "react",
-  use: [
-    scripts({
-    registry: {
-      metaPixel: { id: "123456789012345" },
-    },
-  }),
-  ],
+  use: [scripts({ registry: { metaPixel: { id: "123456789012345" } } })],
 });

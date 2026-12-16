@@ -3,11 +3,5 @@ import scripts from "@hamur/scripts";
 
 export default defineConfig({
   framework: "react",
-  use: [
-    scripts({
-    registry: {
-      rybbit: { siteId: "1" },
-    },
-  }),
-  ],
+  use: [scripts({ registry: { rybbit: { siteId: "1" } } })],
 });

@@ -3,11 +3,5 @@ import scripts from "@hamur/scripts";
 
 export default defineConfig({
   framework: "react",
-  use: [
-    scripts({
-    registry: {
-      intercom: { appId: "abc12345" },
-    },
-  }),
-  ],
+  use: [scripts({ registry: { intercom: { appId: "abc12345" } } })],
 });

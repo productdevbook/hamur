@@ -3,11 +3,5 @@ import scripts from "@hamur/scripts";
 
 export default defineConfig({
   framework: "react",
-  use: [
-    scripts({
-    registry: {
-      speedcurve: { id: "123456789" },
-    },
-  }),
-  ],
+  use: [scripts({ registry: { speedcurve: { id: "123456789" } } })],
 });

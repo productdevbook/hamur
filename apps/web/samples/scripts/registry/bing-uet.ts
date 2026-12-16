@@ -3,11 +3,5 @@ import scripts from "@hamur/scripts";
 
 export default defineConfig({
   framework: "react",
-  use: [
-    scripts({
-    registry: {
-      bingUet: { id: "12345678" },
-    },
-  }),
-  ],
+  use: [scripts({ registry: { bingUet: { id: "12345678" } } })],
 });
