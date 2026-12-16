@@ -268,6 +268,171 @@ test("an entry of use that is no use fails with HAMUR_E1290", async () => {
   )
 })
 
+const failure = (loaded: Promise<unknown>) =>
+  loaded.then(
+    () => "",
+    (error: Error) => error.message,
+  )
+
+test("every old config form fails the load with its line, in the app's config, a layer's and the overrides", async () => {
+  const rows: Array<[string, unknown, string]> = [
+    [
+      "extends",
+      [],
+      'extends was removed; import the layer and use it: import base from "./layers/base/hamur.config.ts" and use: [base()]',
+    ],
+    ["modules", [], "modules was removed; list each module in use and pass its options to it: use: [sitemap({ … })]"],
+    [
+      "moduleDependencies",
+      {},
+      "moduleDependencies was removed; a module lists the modules it needs in its own use: defineModule({ use: [sitemap({ … })] })",
+    ],
+    [
+      "$production",
+      {},
+      "$production was removed; export a function and read the context: defineConfig(({ mode }) => ({ … }))",
+    ],
+    [
+      "$development",
+      {},
+      "$development was removed; export a function and read the context: defineConfig(({ dev }) => ({ … }))",
+    ],
+    ["$test", {}, "$test was removed; export a function and read the context: defineConfig(({ test }) => ({ … }))"],
+    ["$env", {}, "$env was removed; export a function and read the context: defineConfig(({ mode }) => ({ … }))"],
+    ["dev", true, "dev is set by the command; read it from the context: defineConfig(({ dev }) => ({ … }))"],
+    ["sitemap", {}, "sitemap is the options of a module; pass them to it: use: [sitemap({ … })]"],
+    [
+      "i18n",
+      {},
+      'i18n is the options of @hamur/i18n; import it and use it: import i18n from "@hamur/i18n" and use: [i18n({ … })]',
+    ],
+    [
+      "cssCompilers",
+      {},
+      'cssCompilers is the options of @hamur/css; import it and use it: import css from "@hamur/css" and use: [css({ … })]',
+    ],
+    [
+      "ogImage",
+      {},
+      'ogImage is the options of @hamur/og-image; import it and use it: import ogImage from "@hamur/og-image" and use: [ogImage({ … })]',
+    ],
+  ]
+  for (const [key, value, line] of rows) {
+    const held = JSON.stringify({ [key]: value })
+    const config = (body: string) =>
+      `import sitemap from "./modules/sitemap.ts";\nimport base from "./layers/base/hamur.config.ts";\nimport { defineConfig } from ${USE}\nexport default defineConfig(() => (${body}));`
+    const fixture = (app: string, base: string) =>
+      files({
+        "modules/sitemap.ts": module("sitemap"),
+        "layers/base/hamur.config.ts": layer(base),
+        "hamur.config.ts": config(app),
+      })
+    const uses = "use: [sitemap(), base()]"
+    const inApp = await fixture(`{ framework: "x", ${uses}, ...${held} }`, "{}")
+    expect(await failure(loadConfig({ rootDir: inApp }))).toContain(`\n  ${line}`)
+    const inLayer = await fixture(`{ framework: "x", ${uses} }`, held)
+    expect(await failure(loadConfig({ rootDir: inLayer }))).toContain(`\n  layers/base/hamur.config.ts: ${line}`)
+    if (key === "dev") continue
+    const plain = await fixture(`{ framework: "x", ${uses} }`, "{}")
+    const overrides = { [key]: value } as never
+    expect(await failure(loadConfig({ rootDir: plain, overrides }))).toContain(`\n  overrides: ${line}`)
+  }
+})
+
+test("a module with a moduleDependencies field, an object or a function, fails the load with its label before any setup", async () => {
+  const line = (name: string) =>
+    `Module ${name}: moduleDependencies was removed; list the modules it needs in its use: defineModule({ use: [db()], … })`
+  const common = {
+    "modules/sitemap.ts": module("sitemap", ", moduleDependencies: {}"),
+    "modules/robots.ts": module("robots", ", moduleDependencies: () => ({})"),
+    "modules/feed.ts": `import sitemap from "./sitemap.ts";\n${module("feed", ", use: [sitemap()]")}`,
+    "layers/base/hamur.config.ts": layer("{ use: [sitemap()] }", 'import sitemap from "../../modules/sitemap.ts";\n'),
+  }
+  const app = (imports: string, use: string) =>
+    `${imports}import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [${use}] }));`
+  const direct = await files({
+    ...common,
+    "hamur.config.ts": app(
+      'import sitemap from "./modules/sitemap.ts";\nimport robots from "./modules/robots.ts";\n',
+      "sitemap(), robots()",
+    ),
+  })
+  expect(await failure(loadConfig({ rootDir: direct }))).toContain(`\n  ${line("sitemap")}\n  ${line("robots")}`)
+  const layered = await files({
+    ...common,
+    "hamur.config.ts": app('import base from "./layers/base/hamur.config.ts";\n', "base()"),
+  })
+  expect(await failure(loadConfig({ rootDir: layered }))).toContain(
+    `\n  layers/base/hamur.config.ts: ${line("sitemap")}`,
+  )
+  const nested = await files({
+    ...common,
+    "hamur.config.ts": app('import feed from "./modules/feed.ts";\n', "feed()"),
+  })
+  expect(await failure(loadConfig({ rootDir: nested }))).toContain(`\n  modules/feed.ts: ${line("sitemap")}`)
+  const { default: sitemap } = await import(join(direct, "modules/sitemap.ts"))
+  const bare = await files({ "hamur.config.ts": app("", "") })
+  expect(await failure(loadConfig({ rootDir: bare, overrides: { use: [sitemap()] } }))).toContain(
+    `\n  overrides: ${line("sitemap")}`,
+  )
+})
+
+test("a [module, options] pair in use fails with HAMUR_E1290 and the call to write; any other array keeps its line; a string keeps HAMUR_E0220", async () => {
+  const fixture = async (entry: string) => {
+    const imports = 'import sitemap from "./modules/sitemap.ts";\n'
+    const config = (use: string, at = "") =>
+      `${at ? 'import base from "./layers/base/hamur.config.ts";\n' : imports}import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [${use}] }));`
+    return {
+      app: await files({ "modules/sitemap.ts": module("sitemap"), "hamur.config.ts": config(entry) }),
+      layer: await files({
+        "modules/sitemap.ts": module("sitemap"),
+        "layers/base/hamur.config.ts": layer(
+          `{ use: [${entry}] }`,
+          'import sitemap from "../../modules/sitemap.ts";\n',
+        ),
+        "hamur.config.ts": config("base()", "layer"),
+      }),
+    }
+  }
+  const empty = await files({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x" }));`,
+  })
+  const cases: Array<[string, (sitemap: unknown) => unknown, "HAMUR_E1290" | "HAMUR_E0220", string, string]> = [
+    [
+      "[sitemap, { hostname: 'https://example.com' }]",
+      (sitemap) => [sitemap, { hostname: "https://example.com" }],
+      "HAMUR_E1290",
+      "Module use[0] is a [module, options] pair; call the module with its options: sitemap({ … })",
+      "Module overrides.use[0] is a [module, options] pair; call the module with its options: sitemap({ … })",
+    ],
+    [
+      "[1, 2]",
+      () => [1, 2],
+      "HAMUR_E1290",
+      "Module use[0] is an array, not a use; call a module made by defineModule({ … })",
+      "Module overrides.use[0] is an array, not a use; call a module made by defineModule({ … })",
+    ],
+    [
+      '"./modules/sitemap.ts"',
+      () => "./modules/sitemap.ts",
+      "HAMUR_E0220",
+      'use[0] is "./modules/sitemap.ts", a string; import it and call it: import sitemap from "./modules/sitemap.ts" and use: [sitemap()]',
+      'overrides.use[0] is "./modules/sitemap.ts", a string; import it and call it: import sitemap from "./modules/sitemap.ts" and use: [sitemap()]',
+    ],
+  ]
+  const { default: sitemap } = await import(join(await files({ "sitemap.ts": module("sitemap") }), "sitemap.ts"))
+  for (const [entry, value, code, inList, inOverrides] of cases) {
+    const where = await fixture(entry)
+    await expect(loadConfig({ rootDir: where.app })).rejects.toThrow(diagnostic(code, inList))
+    await expect(loadConfig({ rootDir: where.layer })).rejects.toThrow(
+      `layers/base/hamur.config.ts: ${diagnostic(code, inList)}`,
+    )
+    await expect(loadConfig({ rootDir: empty, overrides: { use: [value(sitemap)] } as never })).rejects.toThrow(
+      `overrides: ${diagnostic(code, inOverrides)}`,
+    )
+  }
+})
+
 test("the overrides' use joins the tree before the app's list and does not replace it", async () => {
   const dir = await files({
     "modules/sitemap.ts": module("sitemap"),

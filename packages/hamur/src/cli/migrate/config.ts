@@ -1,9 +1,9 @@
 import { readdir, readFile, stat } from "node:fs/promises"
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { applyEdits, closing, jsxOf, mask, members, parseImports, type Edit } from "../../build/source-scan.ts"
+import { firstPartyKey } from "../../config/first-party.ts"
 import { importName } from "../../config/imports.ts"
 import { declares, insertImport, locateConfig } from "../config-edit.ts"
-import { FIRST_PARTY_MODULES } from "../modules.ts"
 import { writeAtomically } from "../upgrade.ts"
 
 /** A form the rewrite leaves as it is, with the line where it stands. */
@@ -47,12 +47,6 @@ const BLOCKS: Record<string, string> = {
   $production: "!dev && !test",
   $test: "test",
 }
-
-const FIRST_PARTY_KEYS = new Map<string, string>(
-  FIRST_PARTY_MODULES.map((item) => [item.package, item.name === "css" ? "cssCompilers" : importName(item.name)]),
-)
-
-export const firstPartyKey = (specifier: string): string | undefined => FIRST_PARTY_KEYS.get(specifier)
 
 interface Member {
   start: number
