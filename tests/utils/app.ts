@@ -7,7 +7,7 @@ import { build } from "../../packages/hamur/src/build/build.ts"
 import { createContext, type HamurContext } from "../../packages/hamur/src/build/context.ts"
 import { staticPreviewHandler } from "../../packages/hamur/src/cli/commands/preview.ts"
 import type { HamurConfig } from "../../packages/hamur/src/config/types.ts"
-import { isUse, moduleFile, moduleLabel } from "../../packages/hamur/src/config/use.ts"
+import { configSource, moduleFile } from "../../packages/hamur/src/config/use.ts"
 import { getPreset } from "../../packages/hamur/src/presets/index.ts"
 import { stopProcess, track, trackDirectory } from "./processes.ts"
 import { link, linkOnce } from "./links.ts"
@@ -285,12 +285,30 @@ async function copyFixture(name: string): Promise<string> {
   }
 }
 
-const buildKey = (overrides: HamurConfig): string =>
-  JSON.stringify(overrides, (_key, value: unknown) => {
-    if (!isUse(value)) return value
-    const module = value["~use"] as { setup?: unknown }
-    return { use: moduleLabel(module), file: moduleFile(module), setup: String(module.setup), options: value.options }
+/** The overrides as text: a module or a layer by its file and the source of every function of its definition, objects with sorted keys. */
+function buildKey(overrides: HamurConfig): string {
+  const seen = new Map<object, number>()
+  return JSON.stringify(overrides, (_key, value: unknown) => {
+    if (typeof value === "bigint") return `${value}n`
+    if (typeof value !== "object" && typeof value !== "function") return value
+    if (value === null) return value
+    if (seen.has(value)) return `[seen ${seen.get(value)}]`
+    seen.set(value, seen.size)
+    if (Array.isArray(value)) return value
+    const fields = Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, Reflect.get(value, key)]),
+    )
+    if (typeof value !== "function") return fields
+    const source = configSource(value)
+    return {
+      file: moduleFile(value),
+      ...(source === undefined ? { source: String(value) } : { config: source }),
+      fields,
+    }
   })
+}
 
 const overridesOf = (options: FixtureOptions): HamurConfig => ({
   ...(options.preset ? { preset: options.preset } : {}),
