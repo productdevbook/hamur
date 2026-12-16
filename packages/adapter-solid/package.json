@@ -1,6 +1,6 @@
 {
   "name": "@hamur/adapter-solid",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "engines": {
     "bun": ">=1.4.5"
