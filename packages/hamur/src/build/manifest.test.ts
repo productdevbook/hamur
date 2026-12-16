@@ -224,6 +224,34 @@ describe("records of their own files and the chunk table", () => {
     ])
   })
 
+  test("serverStyles names the CSS file of each style-only entry, none for an entry with no CSS, and is absent when no entry has any", () => {
+    const entry = (css?: string) => ({ ...output([], undefined), ...(css ? { cssBundle: css } : {}) })
+    const outputs: Outputs = {
+      "./entry.js": output([], CLIENT_ENTRY_INPUT),
+      "./app.js": output([], APP_MODULES_INPUT),
+      "./note.js": { ...entry("./note.css"), entryPoint: resolve("/app/.hamur/server-styles/component-Note.js") },
+      "./cart.js": { ...entry("./cart.css"), entryPoint: resolve("/app/.hamur/server-styles/island-Cart.js") },
+      "./bare.js": { ...entry(), entryPoint: resolve("/app/.hamur/server-styles/island-Bare.js") },
+    }
+    const styled = (names: Array<"Note" | "Cart" | "Bare">) =>
+      createManifest({
+        metafile: { inputs: {}, outputs },
+        routes: [],
+        publicPath: "/_hamur/",
+        serverStyles: names.map((name) => ({
+          kind: name === "Note" ? "component" : "island",
+          name,
+          file: resolve(`/app/.hamur/server-styles/${name === "Note" ? "component" : "island"}-${name}.js`),
+        })),
+      })
+    expect(styled(["Note", "Cart", "Bare"]).serverStyles).toEqual({
+      components: { Note: ["/_hamur/note.css"] },
+      islands: { Cart: ["/_hamur/cart.css"] },
+    })
+    expect(styled(["Bare"]).serverStyles).toBeUndefined()
+    expect(styled([]).serverStyles).toBeUndefined()
+  })
+
   test("the app record lists, after the app chunk, each chunk the entry imports statically and no chunk the entry imports with import()", () => {
     const outputs: Outputs = {
       "./entry.js": output(

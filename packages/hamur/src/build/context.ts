@@ -160,6 +160,11 @@ export interface Manifest {
     appLibraries: string[]
     plugins?: IslandPlugin[]
   }
+  /**
+   * The stylesheets of each server-only component and each server island that has some, by name, which `/_hamur/components/<Name>`
+   * and `/_hamur/islands/<Name>` answer in `css`; no page's `css` lists them. Absent when none has, in dev and with a single client bundle.
+   */
+  serverStyles?: { components: Record<string, string[]>; islands: Record<string, string[]> }
   /** The registration script of the service worker, `src/runtime/register-sw.ts`, which every document with scripts loads after its entry; only when the build registers or unregisters a worker. */
   registerSW?: string
   /** The route names, `layout:<name>`, `<name>:not-found` (a route's not-found components) and `:not-found` (the root not-found page), held only on a miss or a failure, and `root` (the app root, plugins and error page) whose module graph, dynamic imports included, reaches an island of a library folder: such a page is buffered and loads `islands-runtime`. */
