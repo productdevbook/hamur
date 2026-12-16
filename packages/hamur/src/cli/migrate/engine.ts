@@ -32,6 +32,7 @@ import { CliError } from "../types.ts"
 import { importName } from "../../config/imports.ts"
 import { isPlainObject } from "../../shared/merge.ts"
 import { unifiedDiff, writeAtomically } from "../upgrade.ts"
+import { configFunction } from "../config-edit.ts"
 import type { FixResult, Match, MigrationRow, MigrationSource, SourceFile, Status } from "./types.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
 
@@ -1609,7 +1610,9 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     let after = before
     if (file) {
       const edits = fileEdits(file, found, results, context, left)
-      const text = applyEdits(before, edits)
+      const edited = applyEdits(before, edits)
+      const text =
+        path === config && /(?:^|\/)hamur\.config\.[cm]?[jt]s$/.test(to) ? configFunction(edited, jsxOf(to)) : edited
       const line = lineAt(text)
       places.set(path, { path: to, line: (at) => (at === 0 ? 1 : line(shifted(at, edits))) })
       after = moves.size ? withRelativeImports(text, path, to, names, aliased) : text

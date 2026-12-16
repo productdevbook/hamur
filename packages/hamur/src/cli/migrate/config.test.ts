@@ -69,7 +69,7 @@ describe("planConfigs", () => {
     )
   })
 
-  test("a layer's plain object becomes defineConfig, and a layer folder with no config gets one", async () => {
+  test("a layer's object becomes defineConfig of a function, and a layer folder with no config gets one", async () => {
     const root = await tree({
       "hamur.config.ts": 'export default defineConfig({ extends: ["./layers/base", "./layers/theme"] })\n',
       "layers/base/hamur.config.ts": 'export default { app: { head: { title: "x" } } }\n',
@@ -77,11 +77,11 @@ describe("planConfigs", () => {
     })
     const plan = await planConfigs(root)
     expect(after(plan, "/layers/base/hamur.config.ts")).toBe(
-      'import { defineConfig } from "hamur"\n\nexport default defineConfig({ app: { head: { title: "x" } } })\n',
+      'import { defineConfig } from "hamur"\n\nexport default defineConfig(() => ({ app: { head: { title: "x" } } }))\n',
     )
     const created = plan.changes.find((change) => change.file.endsWith("/layers/theme/hamur.config.ts"))
     expect(created?.before).toBeUndefined()
-    expect(created?.after).toBe('import { defineConfig } from "hamur"\n\nexport default defineConfig({})\n')
+    expect(created?.after).toBe('import { defineConfig } from "hamur"\n\nexport default defineConfig(() => ({}))\n')
   })
 
   test("a form it cannot rewrite is a row with its file and line, and the file stays as it is", async () => {
@@ -94,7 +94,7 @@ describe("planConfigs", () => {
     const plan = await planConfigs(root)
     expect(plan.rows.map((row) => `${row.file}:${row.line} ${row.reason}`)).toEqual([
       "a/hamur.config.ts:3 a spread in modules; its entries are not called",
-      "b/hamur.config.ts:1 hamur.config.ts has no export default defineConfig({ … }); rewrite it by hand",
+      "b/hamur.config.ts:1 hamur.config.ts has no export default defineConfig(() => ({ … })); rewrite it by hand",
       "c/hamur.config.ts:1 the config has use already; move modules and extends into it by hand",
     ])
     expect(after(plan, "/b/hamur.config.ts")).toBeUndefined()
@@ -165,15 +165,31 @@ describe("planConfigs", () => {
     expect(plan.rows.map((row) => `${row.file}:${row.line} ${row.reason}`)).toEqual([
       'hamur.config.ts:1 the layer "./layers/base" is not rewritten to defineConfig; import it and add it to use by hand',
       'hamur.config.ts:1 the layer "../shared" is in ../shared/hamur.config.ts, which the rewrite does not walk, and it does not export defineConfig; import it and add it to use by hand',
-      "layers/base/hamur.config.ts:2 hamur.config.ts has no export default defineConfig({ … }); rewrite it by hand",
+      "layers/base/hamur.config.ts:2 hamur.config.ts has no export default defineConfig(() => ({ … })); rewrite it by hand",
     ])
     expect(after(plan, "/app/hamur.config.ts")).toBe(
-      'import ok from "./layers/ok/hamur.config.ts"\n\nexport default defineConfig({ use: [ok()] })\n',
+      'import ok from "./layers/ok/hamur.config.ts"\n\nexport default defineConfig(() => ({ use: [ok()] }))\n',
     )
   })
 
-  test("a config in the new form is left alone, and node_modules is not walked", async () => {
-    const config = 'import { defineConfig } from "hamur"\nexport default defineConfig({ use: [] })\n'
+  test("an object, plain or in defineConfig, becomes defineConfig of a function with its text kept", async () => {
+    const root = await tree({
+      "a/hamur.config.ts":
+        'import { defineConfig } from "hamur"\n\nexport default defineConfig({\n  // the site\n  site: { url: "x" },\n})\n',
+      "b/hamur.config.ts": 'import seo from "@hamur/seo"\n\nexport default { framework: "html", use: [seo()] }\n',
+    })
+    const plan = await planConfigs(root)
+    expect(plan.rows).toEqual([])
+    expect(after(plan, "/a/hamur.config.ts")).toBe(
+      'import { defineConfig } from "hamur"\n\nexport default defineConfig(() => ({\n  // the site\n  site: { url: "x" },\n}))\n',
+    )
+    expect(after(plan, "/b/hamur.config.ts")).toBe(
+      'import seo from "@hamur/seo"\nimport { defineConfig } from "hamur"\n\nexport default defineConfig(() => ({ framework: "html", use: [seo()] }))\n',
+    )
+  })
+
+  test("a config in the function form is left alone, and node_modules is not walked", async () => {
+    const config = 'import { defineConfig } from "hamur"\nexport default defineConfig(() => ({ use: [] }))\n'
     const root = await tree({
       "hamur.config.ts": config,
       "node_modules/pkg/hamur.config.ts": "export default { modules: [] }\n",
@@ -194,6 +210,6 @@ describe("writeConfigs", () => {
     const stale = await writeConfigs(plan)
     expect(stale).toEqual([join(root, "hamur.config.ts")])
     expect(await readFile(join(root, "hamur.config.ts"), "utf8")).toBe("// edited\n")
-    expect(await readFile(join(root, "layers/x/hamur.config.ts"), "utf8")).toContain("defineConfig({})")
+    expect(await readFile(join(root, "layers/x/hamur.config.ts"), "utf8")).toContain("defineConfig(() => ({}))")
   })
 })

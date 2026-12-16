@@ -20,7 +20,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0012](/errors/HAMUR_E0012) | --set names a $ block | retired |
 | [HAMUR_E0013](/errors/HAMUR_E0013) | --set names a key the command line cannot change |  |
 | [HAMUR_E0014](/errors/HAMUR_E0014) | The config file fails to load |  |
-| [HAMUR_E0015](/errors/HAMUR_E0015) | The config file default-exports no config object |  |
+| [HAMUR_E0015](/errors/HAMUR_E0015) | The config file does not export defineConfig |  |
 | [HAMUR_E0016](/errors/HAMUR_E0016) | The root directory does not exist |  |
 | [HAMUR_E0017](/errors/HAMUR_E0017) | The root is not a directory |  |
 | [HAMUR_E0018](/errors/HAMUR_E0018) | The config holds invalid values |  |
@@ -270,6 +270,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W0262](/errors/HAMUR_W0262) | An experimental key graduated |  |
 | [HAMUR_W0263](/errors/HAMUR_W0263) | An experimental key was removed |  |
 | [HAMUR_E0264](/errors/HAMUR_E0264) | --set names use or a module's options |  |
+| [HAMUR_E0265](/errors/HAMUR_E0265) | defineConfig is given an object |  |
 
 ## Scan, build and dev (1001 – 1999)
 

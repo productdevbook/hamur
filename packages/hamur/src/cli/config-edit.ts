@@ -68,7 +68,7 @@ function returned(masked: string, start: number): { open: number; close: number 
 
 export type ConfigLocation = { open: number; close: number; plain: boolean; fn: boolean } | { reason: string }
 
-/** The object literal of the config in `export default defineConfig({ … })`, `export default { … }` or the object a config function returns: its `{` and `}` offsets, or why there is none. */
+/** The object literal of the config in `export default defineConfig({ … })`, `export default { … }` or the object a config function returns: its `{` and `}` offsets, or why there is none; `fn` is the function form, the only one a config loads in. */
 export function locateConfig(masked: string): ConfigLocation {
   const call = findCalls(masked, ["defineConfig"]).find((found) =>
     /\bexport\s+default\s+$/.test(masked.slice(0, found.start)),
@@ -85,7 +85,7 @@ export function locateConfig(masked: string): ConfigLocation {
     }
   } else {
     const plain = /\bexport\s+default\s+(?=\{)/.exec(masked)
-    if (!plain) return { reason: "hamur.config.ts has no export default defineConfig({ … })" }
+    if (!plain) return { reason: "hamur.config.ts has no export default defineConfig(() => ({ … }))" }
     open = plain.index + plain[0].length
   }
   const close = closing(masked, open)
@@ -93,9 +93,28 @@ export function locateConfig(masked: string): ConfigLocation {
   return { open, close, plain: call === undefined, fn }
 }
 
+/** `source` with the object of `export default defineConfig({ … })` returned by a function, `defineConfig(() => ({ … }))`; any other form as it is. */
+export function configFunction(source: string, jsx: boolean): string {
+  const found = locateConfig(mask(source, { jsx }))
+  if ("reason" in found || found.fn || found.plain) return source
+  return (
+    source.slice(0, found.open) +
+    "() => (" +
+    source.slice(found.open, found.close + 1) +
+    ")" +
+    source.slice(found.close + 1)
+  )
+}
+
 function configLiteral(masked: string, key: ListKey, entry: string): { open: number; close: number } {
   const found = locateConfig(masked)
   if ("reason" in found) throw cannot(key, entry, found.reason)
+  if (!found.fn)
+    throw cannot(
+      key,
+      entry,
+      "hamur.config.ts exports an object; export a function: export default defineConfig(() => ({ … }))",
+    )
   return found
 }
 

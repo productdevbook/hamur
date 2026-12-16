@@ -29,7 +29,7 @@ async function files(entries: Record<string, string>): Promise<string> {
 const module = (name: string, extra = "") =>
   `import { defineModule } from ${KIT};\nexport default defineModule({ meta: { name: ${JSON.stringify(name)} }${extra} });\n`
 const layer = (body: string, imports = "") =>
-  `import { defineConfig } from ${USE};\n${imports}export default defineConfig(${body});\n`
+  `import { defineConfig } from ${USE};\n${imports}export default defineConfig(() => (${body}));\n`
 const names = (uses: readonly ModuleUse[]) => uses.map((use) => (use["~use"] as HamurModule).meta?.name)
 const optionsOf = (uses: readonly ModuleUse[], name: string) =>
   uses.find((use) => (use["~use"] as HamurModule).meta?.name === name)?.options
@@ -50,7 +50,7 @@ test("modules install in list order, depth first: a layer's modules where the la
 import e from "./modules/e.ts";
 import one from "./layers/one/hamur.config.ts";
 import two from "./layers/two/hamur.config.ts";
-export default { framework: "x", use: [d(), one(), two(), e()] };`,
+import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [d(), one(), two(), e()] }));`,
   })
   const config = await loadConfig({ rootDir: dir })
   expect(names(config.modules)).toEqual(["d", "a", "b", "c", "e"])
@@ -66,7 +66,7 @@ export default defineModule({ meta: { name: "feed" }, use: [sitemap({ hostname: 
 `,
     "hamur.config.ts": `import feed from "./modules/feed.ts";
 import sitemap from "./modules/sitemap.ts";
-export default { framework: "x", use: [feed(), sitemap({ hostname: "https://example.com" })] };`,
+import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [feed(), sitemap({ hostname: "https://example.com" })] }));`,
   })
   const config = await loadConfig({ rootDir: dir })
   expect(names(config.modules)).toEqual(["sitemap", "feed"])
@@ -89,7 +89,7 @@ test("options merge by module in pre-order: the app over a layer, a layer over t
     "hamur.config.ts": `import sitemap from "./modules/sitemap.ts";
 import one from "./layers/one/hamur.config.ts";
 import two from "./layers/two/hamur.config.ts";
-export default { framework: "x", use: [one(), two(), sitemap({ hostname: "https://example.com" })], runtimeConfig: { public: { a: "app" } } };`,
+import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [one(), two(), sitemap({ hostname: "https://example.com" })], runtimeConfig: { public: { a: "app" } } }));`,
   })
   const config = await loadConfig({ rootDir: dir })
   expect(config.runtimeConfig.public).toEqual({ a: "app", b: "one", c: "three", d: "two" })
@@ -119,12 +119,12 @@ test("a layer's root is its config's folder, a package's root under node_modules
     "node_modules/acme-built/dist/hamur.config.js": layer("{}"),
     // A tail call to defineConfig would drop the helper's frame from the stack.
     "layers/helper/make.ts": `import { defineConfig } from ${USE};\nexport const made = [];\nexport const make = (config) => {\n  made.push(defineConfig(config));\n  return made.at(-1);\n};\n`,
-    "layers/made/hamur.config.ts": `import { make } from "../helper/make.ts";\nexport default make({});\n`,
+    "layers/made/hamur.config.ts": `import { make } from "../helper/make.ts";\nexport default make(() => ({}));\n`,
     "hamur.config.ts": `import local from "./layers/local/hamur.config.ts";
 import acme from "acme-layer/layer";
 import built from "acme-built";
 import made from "./layers/made/hamur.config.ts";
-export default { framework: "x", use: [local(), acme(), built(), made()] };`,
+import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [local(), acme(), built(), made()] }));`,
   })
   const config = await loadConfig({ rootDir: dir })
   expect(config.layers.map((entry) => [entry.name ?? null, entry.rootDir, entry.srcDir])).toEqual([
@@ -144,7 +144,7 @@ test("a linked or workspace package is a layer's root without node_modules in it
     "app/layers/plain/hamur.config.ts": layer('{ name: "plain" }'),
     "app/hamur.config.ts": `import ui from "ui-layer/layer";
 import plain from "./layers/plain/hamur.config.ts";
-export default { framework: "x", use: [ui(), plain()] };`,
+import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [ui(), plain()] }));`,
   })
   await mkdir(join(dir, "app/node_modules"))
   await symlink(join(dir, "ui-layer"), join(dir, "app/node_modules/ui-layer"), "dir")
@@ -163,7 +163,7 @@ export const layer = (options) => Object.freeze({ "~use": layer, options: option
 Object.defineProperty(layer, Symbol.for("hamur.config"), { value: { file: import.meta.path, source: { name: "copied-layer" } } });
 `,
     "hamur.config.ts": `import { copy, layer } from "./copy/made.ts";
-export default { framework: "x", use: [layer(), copy({ a: 1 })] };`,
+import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [layer(), copy({ a: 1 })] }));`,
   })
   const config = await loadConfig({ rootDir: dir })
   expect(names(config.modules)).toEqual(["copied"])
@@ -183,7 +183,7 @@ import two from "./modules/copy-two.ts";
 import baseModule from "./modules/base.ts";
 import base from "./layers/base/hamur.config.ts";
 import other from "./layers/other/hamur.config.ts";
-export default { framework: "x", use: [one({ a: 1 }), base(), two({ a: 2, b: 2 }), other(), base(), one({ c: 3 }), baseModule()] };`,
+import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [one({ a: 1 }), base(), two({ a: 2, b: 2 }), other(), base(), one({ c: 3 }), baseModule()] }));`,
   })
   const config = await loadConfig({ rootDir: dir })
   expect(names(config.modules)).toEqual(["x", "base"])
@@ -198,15 +198,15 @@ export const a = defineModule({ meta: { name: "a" } });
 export const b = defineModule({ meta: { name: "b" }, use: [a()] });
 a.use = [b()];
 `,
-    "hamur.config.ts": `import { a } from "./modules/pair.ts";\nexport default { framework: "x", use: [a()] };`,
+    "hamur.config.ts": `import { a } from "./modules/pair.ts";\nimport { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [a()] }));`,
   })
   await expect(loadConfig({ rootDir: modules })).rejects.toThrow(
     diagnostic("HAMUR_E1293", "Uses form a cycle: a → b → a"),
   )
   const layers = await files({
-    "a/hamur.config.ts": layer("() => ({ use: [b()] })", 'import b from "../b/hamur.config.ts";\n'),
-    "b/hamur.config.ts": layer("() => ({ use: [a()] })", 'import a from "../a/hamur.config.ts";\n'),
-    "app/hamur.config.ts": `import a from "../a/hamur.config.ts";\nexport default { framework: "x", use: [a()] };`,
+    "a/hamur.config.ts": layer("{ use: [b()] }", 'import b from "../b/hamur.config.ts";\n'),
+    "b/hamur.config.ts": layer("{ use: [a()] }", 'import a from "../a/hamur.config.ts";\n'),
+    "app/hamur.config.ts": `import a from "../a/hamur.config.ts";\nimport { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [a()] }));`,
   })
   await expect(loadConfig({ rootDir: join(layers, "app") })).rejects.toThrow(
     diagnostic("HAMUR_E1293", "Uses form a cycle: a → b → a"),
@@ -219,7 +219,7 @@ test("a module or a layer that is not called, and a module key at the top of a c
     "layers/base/hamur.config.ts": layer('{ sitemap: { hostname: "https://base.example" } }'),
     "hamur.config.ts": `import sitemap from "./modules/sitemap.ts";
 import base from "./layers/base/hamur.config.ts";
-export default { framework: "x", use: [base(), sitemap, base, sitemap()], sitemap: { hostname: "https://example.com" } };`,
+import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [base(), sitemap, base, sitemap()], sitemap: { hostname: "https://example.com" } }));`,
   })
   await expect(loadConfig({ rootDir: dir })).rejects.toThrow(
     diagnostic(
@@ -236,7 +236,9 @@ export default { framework: "x", use: [base(), sitemap, base, sitemap()], sitema
 })
 
 test("a string in use fails with HAMUR_E0220 and the import to write, naming the layer's file", async () => {
-  const app = await files({ "hamur.config.ts": `export default { framework: "x", use: ["./layers/base"] };` })
+  const app = await files({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: ["./layers/base"] }));`,
+  })
   await expect(loadConfig({ rootDir: app })).rejects.toThrow(
     diagnostic(
       "HAMUR_E0220",
@@ -245,7 +247,7 @@ test("a string in use fails with HAMUR_E0220 and the import to write, naming the
   )
   const layered = await files({
     "layers/base/hamur.config.ts": layer('{ use: ["@hamur/db"] }'),
-    "hamur.config.ts": `import base from "./layers/base/hamur.config.ts";\nexport default { framework: "x", use: [base()] };`,
+    "hamur.config.ts": `import base from "./layers/base/hamur.config.ts";\nimport { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [base()] }));`,
   })
   await expect(loadConfig({ rootDir: layered })).rejects.toThrow(
     `layers/base/hamur.config.ts: ${diagnostic("HAMUR_E0220", 'use[0] is "@hamur/db", a string; import it and call it: import db from "@hamur/db" and use: [db()]')}`,
@@ -253,7 +255,9 @@ test("a string in use fails with HAMUR_E0220 and the import to write, naming the
 })
 
 test("an entry of use that is no use fails with HAMUR_E1290", async () => {
-  const dir = await files({ "hamur.config.ts": `export default { framework: "x", use: [{ setup() {} }] };` })
+  const dir = await files({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [{ setup() {} }] }));`,
+  })
   await expect(loadConfig({ rootDir: dir })).rejects.toThrow(
     diagnostic("HAMUR_E1290", "Module use[0] is an object, not a use; call a module made by defineModule({ … })"),
   )
@@ -265,7 +269,7 @@ test("the overrides' use joins the tree before the app's list and does not repla
     "modules/feed.ts": module("feed"),
     "hamur.config.ts": `import sitemap from "./modules/sitemap.ts";
 import feed from "./modules/feed.ts";
-export default { framework: "x", use: [feed(), sitemap({ hostname: "https://example.com", exclude: ["/a"] })] };`,
+import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [feed(), sitemap({ hostname: "https://example.com", exclude: ["/a"] })] }));`,
   })
   const sitemap = (await import(join(dir, "modules/sitemap.ts"))).default as HamurModule
   const config = await loadConfig({ rootDir: dir, overrides: { use: [sitemap({ hostname: "http://localhost" })] } })

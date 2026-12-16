@@ -15,13 +15,13 @@ import { HOOK_NAMES } from "./validate.ts"
 
 test("a mistyped config key, hook name or hook signature is a type error", () => {
   // @ts-expect-error srcdir is not a key
-  defineConfig({ srcdir: "app" })
+  defineConfig(() => ({ srcdir: "app" }))
   // @ts-expect-error minfy is not a build key
-  defineConfig({ build: { minfy: true } })
+  defineConfig(() => ({ build: { minfy: true } }))
   // @ts-expect-error build:dne is not a hook of HamurHooks
-  defineConfig({ hooks: { "build:dne": () => {} } })
+  defineConfig(() => ({ hooks: { "build:dne": () => {} } }))
   // @ts-expect-error the prerender:routes hook takes a Set<string>
-  defineConfig({ hooks: { "prerender:routes": (routes: number) => routes } })
+  defineConfig(() => ({ hooks: { "prerender:routes": (routes: number) => routes } }))
   const config: HamurConfig = {
     hooks: {
       "build:done": (outputs) => {
@@ -30,27 +30,27 @@ test("a mistyped config key, hook name or hook signature is a type error", () =>
       "prerender:routes": (routes) => void routes.add("/extra"),
     },
   }
-  defineConfig(config)
+  defineConfig(() => config)
   expect(Object.keys(config.hooks!)).toEqual(["build:done", "prerender:routes"])
 })
 
 test("framework and preset complete the shipped ids and still take a third-party id", () => {
   const shipped: HamurConfig = { framework: "react", preset: "cloudflare" }
   const thirdParty: HamurConfig = { framework: "acme", preset: "deno-deploy" }
-  defineConfig(shipped)
-  defineConfig(thirdParty)
+  defineConfig(() => shipped)
+  defineConfig(() => thirdParty)
   expect([shipped.framework, thirdParty.framework, thirdParty.preset]).toEqual(["react", "acme", "deno-deploy"])
 })
 
 test("build.target is not a config key any more; experimental holds only webmcp", () => {
   // @ts-expect-error removed
-  defineConfig({ build: { target: "es2022" } })
-  defineConfig({ experimental: {} })
+  defineConfig(() => ({ build: { target: "es2022" } }))
+  defineConfig(() => ({ experimental: {} }))
   const config: HamurConfig = { experimental: { webmcp: true } }
-  defineConfig(config)
+  defineConfig(() => config)
   expect(config.experimental).toEqual({ webmcp: true })
   // @ts-expect-error experimental holds only keys with a reader
-  defineConfig({ experimental: { x: 1 } })
+  defineConfig(() => ({ experimental: { x: 1 } }))
 })
 
 test("HOOK_NAMES lists every hook of HamurHooks", () => {
@@ -75,7 +75,7 @@ test("hamur and hamur/kit export the config part types and the hook map", () => 
   const prerender: PrerenderConfig = { routes: ["/a"], crawl: true }
   const mount: StorageMount = memory()
   const config: HamurConfig = { app: { head }, build, prerender, storage: { cache: mount } }
-  defineConfig(config)
+  defineConfig(() => config)
   const hooks: KitHooks = {} as HamurHooks
   const route: RouteRecord = { name: "index", path: "/", file: "index.ts", children: [] }
   const extend: HamurHooks["pages:extend"] = (routes: RouteRecord[]) => void routes.push(route)
@@ -95,7 +95,7 @@ test("a storage mount is a typed driver call; a misspelt option or a { driver } 
   // @ts-expect-error fs needs base
   fs({})
   // @ts-expect-error a mount is a driver call, not { driver: "redis" }
-  defineConfig({ storage: { cache: { driver: "redis" } } })
+  defineConfig(() => ({ storage: { cache: { driver: "redis" } } }))
   // @ts-expect-error an overlay layer is a driver call too
   overlay({ layers: [{ driver: "memory" }] })
   type MineOptions = { bucket: string; region?: string }
@@ -109,19 +109,19 @@ test("a storage mount is a typed driver call; a misspelt option or a { driver } 
       own: mine({ bucket: env("BUCKET"), encrypt: env("STORAGE_KEY") }),
     },
   }
-  defineConfig(config)
+  defineConfig(() => config)
   expect(config.storage?.own?.presets).toEqual(["bun"])
 })
 
 test("the lists and blocks the module tree replaced are not config keys", () => {
   // @ts-expect-error modules was removed; a module is called in use
-  defineConfig({ modules: [] })
+  defineConfig(() => ({ modules: [] }))
   // @ts-expect-error extends was removed; a layer is called in use
-  defineConfig({ extends: ["./base"] })
+  defineConfig(() => ({ extends: ["./base"] }))
   // @ts-expect-error $production was removed; a config function reads the mode
-  defineConfig({ $production: { build: { minify: false } } })
+  defineConfig(() => ({ $production: { build: { minify: false } } }))
   // @ts-expect-error $env was removed
-  defineConfig({ $env: { staging: { app: { baseURL: "/s/" } } } })
+  defineConfig(() => ({ $env: { staging: { app: { baseURL: "/s/" } } } }))
   const config = defineConfig(({ mode }) => ({ app: { baseURL: mode === "staging" ? "/s/" : "/" } }))
   expect(typeof config).toBe("function")
 })

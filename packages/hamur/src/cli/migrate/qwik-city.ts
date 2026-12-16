@@ -560,7 +560,7 @@ function hamurConfig(file: SourceFile): FixResult {
   const prelude = [...copied]
     .sort((a, b) => a.start - b.start)
     .map((statement) => source.slice(statement.start, statement.end))
-  const text = `${lines.join("\n")}\n\n${prelude.length ? `${prelude.join("\n")}\n\n` : ""}export default defineConfig({\n${body.join("\n")}\n})${semicolon}\n`
+  const text = `${lines.join("\n")}\n\n${prelude.length ? `${prelude.join("\n")}\n\n` : ""}export default defineConfig(() => ({\n${body.join("\n")}\n}))${semicolon}\n`
   return { edits: [], left: [], files: [{ path: "hamur.config.ts", text }] }
 }
 

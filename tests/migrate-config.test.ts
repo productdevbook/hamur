@@ -70,7 +70,7 @@ test("a form it cannot rewrite is a row with its file and line, and the rest is 
   const { code, out } = await hamur("migrate", "config", dir, "--write")
   expect(code).toBe(0)
   expect(out).toEqual([
-    "other/hamur.config.ts:1 hamur.config.ts has no export default defineConfig({ … }); rewrite it by hand",
+    "other/hamur.config.ts:1 hamur.config.ts has no export default defineConfig(() => ({ … })); rewrite it by hand",
     "Rewrote 2 of 3 configs, created 1; 1 to rewrite by hand",
   ])
   expect(await readFile(join(dir, "other/hamur.config.ts"), "utf8")).toBe(

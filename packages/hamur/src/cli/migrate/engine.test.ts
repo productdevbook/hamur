@@ -270,7 +270,7 @@ describe("planApp", () => {
       {
         path: "nuxt.config.ts",
         to: "hamur.config.ts",
-        after: 'import { defineConfig } from "hamur";\n\nexport default defineConfig({});\n',
+        after: 'import { defineConfig } from "hamur";\n\nexport default defineConfig(() => ({}));\n',
       },
     ])
   })
@@ -334,11 +334,11 @@ describe("planApp", () => {
         'import image from "@hamur/image";',
         'import { defineConfig } from "hamur";',
         "",
-        "export default defineConfig({",
+        "export default defineConfig(() => ({",
         '  use: [image(), "nuxt-unknown"],',
         '  css: ["~/assets/main.css"],',
         "  ssr: false,",
-        "})",
+        "}))",
         "",
       ].join("\n"),
     )
@@ -368,7 +368,7 @@ describe("planApp", () => {
       "nuxt.config.ts": 'export default defineNuxtConfig({\n  modules: ["@nuxt/ui"],\n  ssr: false,\n})\n',
     })
     expect((await planApp(dir, nuxt)).changes.find((change) => change.to === "hamur.config.ts")!.after).toBe(
-      'import { defineConfig } from "hamur";\n\nexport default defineConfig({\n  ssr: false,\n})\n',
+      'import { defineConfig } from "hamur";\n\nexport default defineConfig(() => ({\n  ssr: false,\n}))\n',
     )
     const cjs = await tree({ "nuxt.config.js": 'module.exports = { modules: ["@nuxt/image"] }\n' })
     const plan = await planApp(cjs, nuxt)

@@ -196,11 +196,19 @@ async function readConfigFile(file: string, rootDir: string): Promise<ConfigSour
   if (value === undefined) return {}
   const source = configSource(value)
   if (source !== undefined) return source
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    throw new ConfigError("HAMUR_E0015", diagnostic("HAMUR_E0015", { basename: basename(file) }))
-  }
-  return value as HamurConfig
+  throw new ConfigError("HAMUR_E0015", diagnostic("HAMUR_E0015", { basename: basename(file), what: exported(value) }))
 }
+
+const exported = (value: unknown): string =>
+  isPlainObject(value)
+    ? "an object"
+    : typeof value === "function"
+      ? "a function that defineConfig did not make"
+      : Array.isArray(value)
+        ? "an array"
+        : value === null
+          ? "null"
+          : "a " + typeof value
 
 const OUTPUT_DIR_BY_MODE =
   "outputDir depends on mode; hamur preview reads hamur.json from outputDir before it knows the mode"

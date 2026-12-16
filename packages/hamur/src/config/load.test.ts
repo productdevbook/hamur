@@ -77,7 +77,7 @@ test("build.envPrefix, experimental.envExpansion and a { runtimeConfig } secret 
 test('{ driver: "redis" } fails at load naming redis() of hamur/storage', async () => {
   const root = await app({
     "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { storage: { cache: { driver: "redis" } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ storage: { cache: { driver: "redis" } } }));`,
   })
   await expect(loadConfig({ rootDir: root })).rejects.toThrow(
     'storage.cache: { driver: "redis" } was removed; write redis({ … }) from "hamur/storage"',
@@ -98,7 +98,7 @@ export default defineConfig(({ dev }) => ({
 }));`,
     "base/hamur.config.ts": `import { defineStorageDriver } from ${JSON.stringify(STORAGE)}
 import { defineConfig } from ${USE}
-export default defineConfig({ storage: { below: ${define("./driver.ts")}({}), pkg: ${define("some-driver")}({}) } });`,
+export default defineConfig(() => ({ storage: { below: ${define("./driver.ts")}({}), pkg: ${define("some-driver")}({}) } }));`,
   })
   const config = await loadConfig({
     rootDir: root,
@@ -315,8 +315,8 @@ test("hamur.config.ts is merged over defaults and paths become absolute", async 
     "src/.keep": "",
     "m.ts": `import { defineModule } from ${KIT};\nexport default defineModule({ meta: { name: "m" }, setup() {} });`,
     "hamur.config.ts": `import m from "./m.ts";
-export default { framework: "svelte", srcDir: "src", outputDir: "dist", ssr: false,
-      app: { baseURL: "/x/" }, runtimeConfig: { secret: "s", public: { a: 1 } }, use: [m({ a: 1 })] };`,
+import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "svelte", srcDir: "src", outputDir: "dist", ssr: false,
+      app: { baseURL: "/x/" }, runtimeConfig: { secret: "s", public: { a: 1 } }, use: [m({ a: 1 })] }));`,
   })
   const c = await loadConfig({ rootDir: root })
   expect(c.framework).toBe("svelte")
@@ -333,11 +333,14 @@ export default { framework: "svelte", srcDir: "src", outputDir: "dist", ssr: fal
 
 test("config files are tried in the order ts, js, mjs", async () => {
   const root = await app({
-    "hamur.config.mjs": `export default { framework: "mjs" };`,
-    "hamur.config.js": `export default { framework: "js" };`,
+    "hamur.config.mjs": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "mjs" }));`,
+    "hamur.config.js": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "js" }));`,
   })
   expect((await loadConfig({ rootDir: root })).framework).toBe("js")
-  await writeFile(join(root, "hamur.config.ts"), `export default { framework: "ts" };`)
+  await writeFile(
+    join(root, "hamur.config.ts"),
+    `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "ts" }));`,
+  )
   expect((await loadConfig({ rootDir: root })).framework).toBe("ts")
 })
 
@@ -350,7 +353,9 @@ test("a config without a default export is an empty config", async () => {
 })
 
 test("overrides win over the config file", async () => {
-  const root = await app({ "hamur.config.ts": `export default { framework: "react", preset: "node" };` })
+  const root = await app({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", preset: "node" }));`,
+  })
   const c = await loadConfig({ rootDir: root, overrides: { preset: "static", devServer: { port: 4000 } } })
   expect(c.preset).toBe("static")
   expect(c.devServer).toEqual({
@@ -380,7 +385,7 @@ test("overrides win over the config file", async () => {
 
 test("devServer.allowedHosts entries are lower-cased at load", async () => {
   const root = await app({
-    "hamur.config.ts": `export default { framework: "react", devServer: { allowedHosts: ["My-Box.LAN", ".Ngrok.app"] } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", devServer: { allowedHosts: ["My-Box.LAN", ".Ngrok.app"] } }));`,
   })
   expect((await loadConfig({ rootDir: root })).devServer.allowedHosts).toEqual(["my-box.lan", ".ngrok.app"])
 })
@@ -388,7 +393,9 @@ test("devServer.allowedHosts entries are lower-cased at load", async () => {
 test('devServer.open loads true as "/", keeps a path, and refuses a path without a leading slash', async () => {
   const load = async (open: string) =>
     loadConfig({
-      rootDir: await app({ "hamur.config.ts": `export default { framework: "react", devServer: { open: ${open} } };` }),
+      rootDir: await app({
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", devServer: { open: ${open} } }));`,
+      }),
     })
   expect((await load("true")).devServer.open).toBe("/")
   expect((await load('"/about"')).devServer.open).toBe("/about")
@@ -401,7 +408,7 @@ test('devServer.open loads true as "/", keeps a path, and refuses a path without
 
 test("a rule's cache.maxResolveTime of Infinity loads as 0, so it survives JSON", async () => {
   const root = await app({
-    "hamur.config.ts": `export default { framework: "react", routeRules: { "/a": { cache: { maxAge: 5, maxResolveTime: Infinity } }, "/b": { cache: { maxAge: 5, maxResolveTime: 3 } } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", routeRules: { "/a": { cache: { maxAge: 5, maxResolveTime: Infinity } }, "/b": { cache: { maxAge: 5, maxResolveTime: 3 } } } }));`,
   })
   const { routeRules } = await loadConfig({ rootDir: root })
   expect(routeRules).toEqual({
@@ -412,7 +419,7 @@ test("a rule's cache.maxResolveTime of Infinity loads as 0, so it survives JSON"
 
 test("server.cache.defaults.staleIfError and a rule's cache.staleIfError load as written; a negative one fails the load", async () => {
   const root = await app({
-    "hamur.config.ts": `export default { framework: "react", server: { cache: { defaults: { staleIfError: 600 } } }, routeRules: { "/a": { cache: { maxAge: 5, staleIfError: 60 } } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", server: { cache: { defaults: { staleIfError: 600 } } }, routeRules: { "/a": { cache: { maxAge: 5, staleIfError: 60 } } } }));`,
   })
   const { server, routeRules } = await loadConfig({ rootDir: root })
   expect([server.cache.defaults, routeRules]).toEqual([
@@ -420,7 +427,7 @@ test("server.cache.defaults.staleIfError and a rule's cache.staleIfError load as
     { "/a": { cache: { maxAge: 5, staleIfError: 60 } } },
   ])
   const bad = await app({
-    "hamur.config.ts": `export default { framework: "react", routeRules: { "/a": { cache: { maxAge: 5, staleIfError: -1 } } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", routeRules: { "/a": { cache: { maxAge: 5, staleIfError: -1 } } } }));`,
   })
   await expect(loadConfig({ rootDir: bad })).rejects.toThrow(
     'routeRules["/a"].cache.staleIfError must be a non-negative number of seconds (got -1)',
@@ -429,7 +436,7 @@ test("server.cache.defaults.staleIfError and a rule's cache.staleIfError load as
 
 test("a rule's cors.origin RegExp that is not anchored or uses g or y fails the load, naming the rule", async () => {
   const root = await app({
-    "hamur.config.ts": `export default { framework: "react", routeRules: { "/api/**": { cors: { origin: [/example\\.com$/, "https://a.test"] } }, "/b": { cors: { origin: /^https:\\/\\/b\\.test$/g } }, "/c": { cors: { origin: [/^https:\\/\\/c\\.test$/] } } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", routeRules: { "/api/**": { cors: { origin: [/example\\.com$/, "https://a.test"] } }, "/b": { cors: { origin: /^https:\\/\\/b\\.test$/g } }, "/c": { cors: { origin: [/^https:\\/\\/c\\.test$/] } } } }));`,
   })
   const error = await loadConfig({ rootDir: root }).then(
     () => undefined,
@@ -444,7 +451,7 @@ test("a rule's cors.origin RegExp that is not anchored or uses g or y fails the 
 
 test("every option of a rule's cors fails the load with handleCors's message, naming the rule", async () => {
   const root = await app({
-    "hamur.config.ts": `export default { framework: "react", routeRules: {
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", routeRules: {
       "/a": { cors: { methods: ["GET\\r\\nX: y"] } },
       "/b": { cors: { headers: ["a b"] } },
       "/c": { cors: { exposeHeaders: ["x y"] } },
@@ -455,7 +462,7 @@ test("every option of a rule's cors fails the load with handleCors's message, na
       "/h": { cors: { origin: () => true } },
       "/i": { cors: "yes" },
       "/ok": { cors: { origin: [/^https:\\/\\/a\\.test$/], methods: ["GET"], exposeHeaders: ["x-total"], preflight: { status: 200 }, maxAge: 60, credentials: true } },
-    } };`,
+    } }));`,
   })
   const error = await loadConfig({ rootDir: root }).then(
     () => undefined,
@@ -479,7 +486,7 @@ test("with credentials, a rule's RegExp not starting ^https: warns once at load"
   const warn = spyOn(console, "warn").mockImplementation(() => {})
   try {
     const root = await app({
-      "hamur.config.ts": `export default { framework: "react", routeRules: { "/api/**": { cors: { origin: [/^.*\\.example\\.com$/, /^https:\\/\\/a\\.test$/], credentials: true } }, "/open": { cors: { origin: /^.*\\.other\\.com$/ } } } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", routeRules: { "/api/**": { cors: { origin: [/^.*\\.example\\.com$/, /^https:\\/\\/a\\.test$/], credentials: true } }, "/open": { cors: { origin: /^.*\\.other\\.com$/ } } } }));`,
     })
     await loadConfig({ rootDir: root })
     expect(warn.mock.calls.map((call) => call.join(" "))).toEqual([
@@ -500,7 +507,7 @@ test("app.keepalive in an html app warns at load; in a component app and when of
     const load = async (framework: string, keepalive: string) =>
       loadConfig({
         rootDir: await app({
-          "hamur.config.ts": `export default { framework: "${framework}", app: { keepalive: ${keepalive} } };`,
+          "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "${framework}", app: { keepalive: ${keepalive} } }));`,
         }),
       })
     await load("html", "{ max: 3 }")
@@ -518,7 +525,7 @@ test("app.keepalive in an html app warns at load; in a component app and when of
 
 test("a bodyLimit rule above the default server.maxRequestBodySize fails the load", async () => {
   const root = await app({
-    "hamur.config.ts": `export default { framework: "react", routeRules: { "/upload/**": { bodyLimit: 200000000 } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", routeRules: { "/upload/**": { bodyLimit: 200000000 } } }));`,
   })
   await expect(loadConfig({ rootDir: root })).rejects.toThrow(
     'Route rule "/upload/**" bodyLimit 200000000 is above server.maxRequestBodySize 134217728; the platform refuses the body first',
@@ -527,7 +534,7 @@ test("a bodyLimit rule above the default server.maxRequestBodySize fails the loa
 
 test("server.allowedHosts entries are lower-cased at load", async () => {
   const root = await app({
-    "hamur.config.ts": `export default { framework: "react", server: { allowedHosts: ["A.Example.com", ".Example.ORG"] } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", server: { allowedHosts: ["A.Example.com", ".Example.ORG"] } }));`,
   })
   expect((await loadConfig({ rootDir: root })).server.allowedHosts).toEqual(["a.example.com", ".example.org"])
 })
@@ -550,7 +557,7 @@ test("several adapters is an error listing them", async () => {
 test("--dotenv loads the file before the config", async () => {
   const root = await app({
     ".env.custom": "HAMUR_TEST_PRESET=edge\n",
-    "hamur.config.ts": `export default { framework: "react", preset: process.env.HAMUR_TEST_PRESET };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", preset: process.env.HAMUR_TEST_PRESET }));`,
   })
   delete process.env.HAMUR_TEST_PRESET
   try {
@@ -578,26 +585,28 @@ test("onResolved sees a mutable config, then the config is frozen", async () => 
 
 test("app.head.titleTemplate as a function fails naming the key; a string loads", async () => {
   const fn = await app({
-    "hamur.config.ts": `export default { framework: "react", app: { head: { titleTemplate: (title) => title } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", app: { head: { titleTemplate: (title) => title } } }));`,
   })
   await expect(loadConfig({ rootDir: fn })).rejects.toThrow(
     "app.head.titleTemplate must be a string in hamur.config.ts; use useHead({ titleTemplate }) for a function",
   )
   const str = await app({
-    "hamur.config.ts": `export default { framework: "react", app: { head: { titleTemplate: "%s | Site" } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", app: { head: { titleTemplate: "%s | Site" } } }));`,
   })
   expect((await loadConfig({ rootDir: str })).app.head.titleTemplate).toBe("%s | Site")
 })
 
 test("vercel.functions and netlify.functions default to {}, load as given, and anything but a plain object fails naming the key", async () => {
-  const none = await app({ "hamur.config.ts": `export default { framework: "react" };` })
+  const none = await app({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react" }));`,
+  })
   const defaults = await loadConfig({ rootDir: none })
   expect([defaults.vercel, defaults.netlify]).toEqual([
     { functions: {}, config: {}, runtime: "node" },
     { functions: {}, config: {} },
   ])
   const set = await app({
-    "hamur.config.ts": `export default { framework: "react", vercel: { functions: { maxDuration: 60 } }, netlify: { functions: { region: "fra" } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", vercel: { functions: { maxDuration: 60 } }, netlify: { functions: { region: "fra" } } }));`,
   })
   const loaded = await loadConfig({ rootDir: set })
   expect([loaded.vercel.functions, loaded.netlify.functions]).toEqual([{ maxDuration: 60 }, { region: "fra" }])
@@ -608,7 +617,7 @@ test("vercel.functions and netlify.functions default to {}, load as given, and a
     ["netlify", `"fra"`],
   ] as const) {
     const bad = await app({
-      "hamur.config.ts": `export default { framework: "react", ${key}: { functions: ${value} } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", ${key}: { functions: ${value} } }));`,
     })
     await expect(loadConfig({ rootDir: bad })).rejects.toThrow(`${key}.functions must be an object`)
   }
@@ -617,26 +626,32 @@ test("vercel.functions and netlify.functions default to {}, load as given, and a
 test('vercel.runtime loads "edge", and netlify.edge turns the preset into netlify-edge', async () => {
   const edge = await loadConfig({
     rootDir: await app({
-      "hamur.config.ts": `export default { framework: "react", vercel: { runtime: "edge" }, netlify: { edge: true } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", vercel: { runtime: "edge" }, netlify: { edge: true } }));`,
     }),
   })
   expect([edge.vercel.runtime, edge.preset]).toEqual(["edge", "netlify-edge"])
   const other = await loadConfig({
     rootDir: await app({
-      "hamur.config.ts": `export default { framework: "react", preset: "vercel", netlify: { edge: true } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", preset: "vercel", netlify: { edge: true } }));`,
     }),
   })
   expect(other.preset).toBe("vercel")
-  const bad = await app({ "hamur.config.ts": `export default { framework: "react", netlify: { edge: "yes" } };` })
+  const bad = await app({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", netlify: { edge: "yes" } }));`,
+  })
   await expect(loadConfig({ rootDir: bad })).rejects.toThrow('netlify.edge must be a boolean (got "yes")')
 })
 
 test('vercel.runtime loads "bun" and any other value fails the load', async () => {
   const set = await loadConfig({
-    rootDir: await app({ "hamur.config.ts": `export default { framework: "react", vercel: { runtime: "bun" } };` }),
+    rootDir: await app({
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", vercel: { runtime: "bun" } }));`,
+    }),
   })
   expect(set.vercel.runtime).toBe("bun")
-  const bad = await app({ "hamur.config.ts": `export default { framework: "react", vercel: { runtime: "deno" } };` })
+  const bad = await app({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", vercel: { runtime: "deno" } }));`,
+  })
   await expect(loadConfig({ rootDir: bad })).rejects.toThrow(
     'vercel.runtime must be "node", "bun" or "edge" (got "deno")',
   )
@@ -644,17 +659,19 @@ test('vercel.runtime loads "bun" and any other value fails the load', async () =
 
 test('cloudflare.websocket defaults to "durable", loads "worker" beside cloudflare.env, and any other value fails the load', async () => {
   const defaults = await loadConfig({
-    rootDir: await app({ "hamur.config.ts": `export default { framework: "react" };` }),
+    rootDir: await app({
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react" }));`,
+    }),
   })
   expect(defaults.cloudflare).toEqual({ websocket: "durable", devBindings: true, observability: false })
   const set = await loadConfig({
     rootDir: await app({
-      "hamur.config.ts": `export default { framework: "react", cloudflare: { env: "staging", websocket: "worker" } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", cloudflare: { env: "staging", websocket: "worker" } }));`,
     }),
   })
   expect(set.cloudflare).toEqual({ env: "staging", websocket: "worker", devBindings: true, observability: false })
   const bad = await app({
-    "hamur.config.ts": `export default { framework: "react", cloudflare: { websocket: "pool" } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", cloudflare: { websocket: "pool" } }));`,
   })
   await expect(loadConfig({ rootDir: bad })).rejects.toThrow(
     'cloudflare.websocket must be "durable" or "worker" (got "pool")',
@@ -664,19 +681,19 @@ test('cloudflare.websocket defaults to "durable", loads "worker" beside cloudfla
 test("cloudflare.observability loads true and a non-boolean fails the load", async () => {
   const on = await loadConfig({
     rootDir: await app({
-      "hamur.config.ts": `export default { framework: "react", cloudflare: { observability: true } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", cloudflare: { observability: true } }));`,
     }),
   })
   expect(on.cloudflare.observability).toBe(true)
   const bad = await app({
-    "hamur.config.ts": `export default { framework: "react", cloudflare: { observability: "yes" } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", cloudflare: { observability: "yes" } }));`,
   })
   await expect(loadConfig({ rootDir: bad })).rejects.toThrow('cloudflare.observability must be a boolean (got "yes")')
 })
 
 test("a configured app.head.meta keeps the default charset and viewport; a configured viewport replaces the default one", async () => {
   const extra = await app({
-    "hamur.config.ts": `export default { framework: "react", app: { head: { meta: [{ name: "description", content: "My site" }] } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", app: { head: { meta: [{ name: "description", content: "My site" }] } } }));`,
   })
   expect((await loadConfig({ rootDir: extra })).app.head.meta).toEqual([
     { charset: "utf-8" },
@@ -684,7 +701,7 @@ test("a configured app.head.meta keeps the default charset and viewport; a confi
     { name: "description", content: "My site" },
   ])
   const own = await app({
-    "hamur.config.ts": `export default { framework: "react", app: { head: { meta: [{ name: "viewport", content: "width=800" }] } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", app: { head: { meta: [{ name: "viewport", content: "width=800" }] } } }));`,
   })
   const head = createHead()
   head.push((await loadConfig({ rootDir: own })).app.head)
@@ -812,7 +829,9 @@ test("app.baseURL and app.buildAssetsDir get a leading and a trailing slash", as
   const load = async (section: string) =>
     (
       await loadConfig({
-        rootDir: await app({ "hamur.config.ts": `export default { framework: "react", app: ${section} };` }),
+        rootDir: await app({
+          "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", app: ${section} }));`,
+        }),
       })
     ).app
   expect(await load(`{ baseURL: "docs" }`)).toMatchObject({ baseURL: "/docs/", buildAssetsDir: "/_hamur/" })
@@ -825,7 +844,7 @@ test("app.baseURL and app.buildAssetsDir get a leading and a trailing slash", as
 test("app.baseURL with a scheme, a query or a fragment is a load error", async () => {
   for (const baseURL of ["https://x.test/", "//cdn.test/", "/docs?x=1", "/docs#top"]) {
     const root = await app({
-      "hamur.config.ts": `export default { framework: "react", app: { baseURL: ${JSON.stringify(baseURL)} } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", app: { baseURL: ${JSON.stringify(baseURL)} } }));`,
     })
     await expect(loadConfig({ rootDir: root })).rejects.toThrow(
       `app.baseURL must be a path such as "/docs/" (got ${JSON.stringify(baseURL)})`,
@@ -837,7 +856,9 @@ test("app.cdnURL ends in a slash, makes crossOrigin anonymous outside dev, and a
   const load = async (section: string, dev = false) =>
     (
       await loadConfig({
-        rootDir: await app({ "hamur.config.ts": `export default { framework: "react", app: ${section} };` }),
+        rootDir: await app({
+          "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", app: ${section} }));`,
+        }),
         dev,
       })
     ).app
@@ -863,7 +884,9 @@ test("app.origin is kept as written, and anything but an http(s) origin is a loa
   const load = async (section: string) =>
     (
       await loadConfig({
-        rootDir: await app({ "hamur.config.ts": `export default { framework: "react", app: ${section} };` }),
+        rootDir: await app({
+          "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", app: ${section} }));`,
+        }),
       })
     ).app
   expect((await load(`{ origin: "https://example.com" }`)).origin).toBe("https://example.com")
@@ -905,7 +928,12 @@ test("a runtimeConfig key named like a Hamur variable loads, since no key reads 
   const load = async (runtimeConfig: string) =>
     loadConfig({
       rootDir: await app({
-        "hamur.config.ts": 'export default { framework: "react", runtimeConfig: ' + runtimeConfig + " };",
+        "hamur.config.ts":
+          "import { defineConfig } from " +
+          USE +
+          '\nexport default defineConfig(() => ({ framework: "react", runtimeConfig: ' +
+          runtimeConfig +
+          " }));",
       }),
     })
   expect((await load(`{ origin: "x" }`)).runtimeConfig).toMatchObject({ origin: "x" })
@@ -914,7 +942,11 @@ test("a runtimeConfig key named like a Hamur variable loads, since no key reads 
 
 test("experimental.runtimeBaseURL is a boolean and needs a preset that serves its own files", async () => {
   const load = async (config: string) =>
-    loadConfig({ rootDir: await app({ "hamur.config.ts": `export default { framework: "react", ${config} };` }) })
+    loadConfig({
+      rootDir: await app({
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", ${config} }));`,
+      }),
+    })
   expect((await load(`preset: "bun", experimental: { runtimeBaseURL: true }`)).experimental.runtimeBaseURL).toBe(true)
   expect((await load(`preset: "node", experimental: { runtimeBaseURL: true }`)).experimental.runtimeBaseURL).toBe(true)
   await expect(load(`preset: "bun", experimental: { runtimeBaseURL: "yes" }`)).rejects.toThrow(
@@ -932,7 +964,7 @@ test("a runtimeConfig.app.cdnURL or .baseURL key loads without a warning", async
   try {
     await loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "react", runtimeConfig: { app: { cdnURL: "", baseURL: "/" } } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", runtimeConfig: { app: { cdnURL: "", baseURL: "/" } } }));`,
       }),
     })
     expect(warn.mock.calls).toEqual([])
@@ -943,7 +975,11 @@ test("a runtimeConfig.app.cdnURL or .baseURL key loads without a warning", async
 
 test('app.hydrate "islands" turns an unset islands on and needs islands and ssr', async () => {
   const load = async (config: string) =>
-    loadConfig({ rootDir: await app({ "hamur.config.ts": `export default { framework: "react", ${config} };` }) })
+    loadConfig({
+      rootDir: await app({
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", ${config} }));`,
+      }),
+    })
   expect((await load(`app: { hydrate: "islands" }`)).islands).toBe(true)
   expect((await load(`app: { hydrate: "full" }`)).islands).toBe(false)
   await expect(load(`app: { hydrate: "islands" }, islands: false`)).rejects.toThrow(
@@ -960,7 +996,11 @@ test('app.hydrate "islands" turns an unset islands on and needs islands and ssr'
 
 test('app.history "hash" needs ssr: false; app.history and app.caseSensitive are checked', async () => {
   const load = async (config: string) =>
-    loadConfig({ rootDir: await app({ "hamur.config.ts": `export default { framework: "react", ${config} };` }) })
+    loadConfig({
+      rootDir: await app({
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", ${config} }));`,
+      }),
+    })
   await expect(load(`app: { history: "hash" }`)).rejects.toThrow('app.history "hash" needs ssr: false')
   expect(
     (await load(`ssr: false, app: { history: "hash", caseSensitive: false, trailingSlash: "strict" }`)).app,
@@ -973,7 +1013,11 @@ test('app.history "hash" needs ssr: false; app.history and app.caseSensitive are
 
 test('app.routeDiscovery is "initial" or "lazy"', async () => {
   const load = async (config: string) =>
-    loadConfig({ rootDir: await app({ "hamur.config.ts": `export default { framework: "react", ${config} };` }) })
+    loadConfig({
+      rootDir: await app({
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", ${config} }));`,
+      }),
+    })
   expect((await load(`app: { routeDiscovery: "lazy" }`)).app.routeDiscovery).toBe("lazy")
   await expect(load(`app: { routeDiscovery: "eager" }`)).rejects.toThrow(
     'app.routeDiscovery must be "initial" or "lazy" (got "eager")',
@@ -984,7 +1028,7 @@ test("prerender.conflict takes error, warn or ignore", async () => {
   const load = async (value: string) =>
     loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "react", prerender: { conflict: ${value} } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", prerender: { conflict: ${value} } }));`,
       }),
     })
   expect((await load(`"error"`)).prerender.conflict).toBe("error")
@@ -997,7 +1041,7 @@ test("prerender.onMissingId and onUnseenRoutes take fail, warn or ignore", async
   const load = async (key: string, value: string) =>
     loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "react", prerender: { ${key}: ${value} } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", prerender: { ${key}: ${value} } }));`,
       }),
     })
   expect((await load("onMissingId", `"fail"`)).prerender.onMissingId).toBe("fail")
@@ -1014,7 +1058,7 @@ test("prerender.sharedData is a boolean, true by default", async () => {
   const load = async (value: string) =>
     loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "react", prerender: { sharedData: ${value} } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", prerender: { sharedData: ${value} } }));`,
       }),
     })
   expect((await load("false")).prerender.sharedData).toBe(false)
@@ -1023,7 +1067,7 @@ test("prerender.sharedData is a boolean, true by default", async () => {
 
 test("every type and enum problem is thrown together, one line each", async () => {
   const root = await app({
-    "hamur.config.ts": `export default { framework: "react", devServer: { port: "3000" }, app: { trailingSlash: "yes", notFoundMode: "deep" }, build: { sourcemap: "inline" }, routeRules: { "/a": { redirect: 5 } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", devServer: { port: "3000" }, app: { trailingSlash: "yes", notFoundMode: "deep" }, build: { sourcemap: "inline" }, routeRules: { "/a": { redirect: 5 } } }));`,
   })
   const error = await loadConfig({ rootDir: root }).then(
     () => undefined,
@@ -1042,8 +1086,8 @@ test("every type and enum problem is thrown together, one line each", async () =
 
 test("booleans, positive integers, prerender lists and redirect objects are checked", async () => {
   const root = await app({
-    "hamur.config.ts": `export default { framework: "react", ssr: "no", build: { minify: 1 }, server: { maxBodySize: 0 }, prerender: { concurrency: 1.5, routes: ["about"], ignore: [1], crawl: "yes" },
-      routeRules: { "/b": { redirect: { to: "/c", status: 200 } }, "/ok": { redirect: { to: "/c", status: 301 } }, "/s": { redirect: "/d" } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", ssr: "no", build: { minify: 1 }, server: { maxBodySize: 0 }, prerender: { concurrency: 1.5, routes: ["about"], ignore: [1], crawl: "yes" },
+      routeRules: { "/b": { redirect: { to: "/c", status: 200 } }, "/ok": { redirect: { to: "/c", status: 301 } }, "/s": { redirect: "/d" } } }));`,
   })
   const error = await loadConfig({ rootDir: root }).then(
     () => undefined,
@@ -1069,7 +1113,7 @@ test("booleans, positive integers, prerender lists and redirect objects are chec
 
 test("valid values load: RegExp and function ignores, redirect objects, port 0", async () => {
   const root = await app({
-    "hamur.config.ts": `export default { framework: "react", devServer: { port: 0 }, prerender: { routes: ["/a"], ignore: ["/x", /y/, () => false] }, routeRules: { "/b": { redirect: { to: "/c", status: 308 } } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", devServer: { port: 0 }, prerender: { routes: ["/a"], ignore: ["/x", /y/, () => false] }, routeRules: { "/b": { redirect: { to: "/c", status: 308 } } } }));`,
   })
   const config = await loadConfig({ rootDir: root })
   expect(config.devServer.port).toBe(0)
@@ -1077,7 +1121,9 @@ test("valid values load: RegExp and function ignores, redirect objects, port 0",
 })
 
 test("srcDir set to a missing directory is an error; the missing default app/ is not", async () => {
-  const missing = await app({ "hamur.config.ts": `export default { framework: "react", srcDir: "nonexistent" };` })
+  const missing = await app({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", srcDir: "nonexistent" }));`,
+  })
   await expect(loadConfig({ rootDir: missing })).rejects.toThrow(
     `srcDir does not exist: ${join(missing, "nonexistent")}`,
   )
@@ -1116,23 +1162,44 @@ test("a syntax error in the config names the file, line and column; a thrown err
   )
 })
 
-test("a config that default-exports a function is still an error", async () => {
-  const root = await app({ "hamur.config.ts": `export default () => ({ framework: "react" });` })
-  await expect(loadConfig({ rootDir: root })).rejects.toThrow("hamur.config.ts must default-export a config object")
+test("a config that default-exports an object, or a function defineConfig did not make, is HAMUR_E0015", async () => {
+  const object = await app({ "hamur.config.ts": `export default { framework: "react" };` })
+  await expect(loadConfig({ rootDir: object })).rejects.toThrow(
+    "hamur.config.ts exports an object; export a function: export default defineConfig(() => ({ … }))",
+  )
+  const js = await app({ "hamur.config.js": `export default { framework: "react" };` })
+  await expect(loadConfig({ rootDir: js })).rejects.toThrow("hamur.config.js exports an object; export a function")
+  const bare = await app({ "hamur.config.ts": `export default () => ({ framework: "react" });` })
+  await expect(loadConfig({ rootDir: bare })).rejects.toThrow(
+    "hamur.config.ts exports a function that defineConfig did not make; export a function: export default defineConfig(() => ({ … }))",
+  )
+})
+
+test("defineConfig given an object throws at the call", async () => {
+  const root = await app({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig({ framework: "react" });`,
+  })
+  await expect(loadConfig({ rootDir: root })).rejects.toThrow(
+    "defineConfig takes a function: defineConfig(() => ({ … }))",
+  )
 })
 
 test("onResolved gets the top-level keys the config files set", async () => {
-  const root = await app({ "hamur.config.ts": `export default { framework: "react", runtimeconfig: {}, ssr: true };` })
+  const root = await app({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", runtimeconfig: {}, ssr: true }));`,
+  })
   let keys: string[] = []
   await loadConfig({ rootDir: root, onResolved: (_config, info) => void (keys = info.userKeys) })
   expect(keys).toEqual(["framework", "runtimeconfig", "ssr"])
 })
 
 test("node defaults to {}, loads as given and warns no unknown key", async () => {
-  const none = await app({ "hamur.config.ts": `export default { framework: "react" };` })
+  const none = await app({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react" }));`,
+  })
   expect((await loadConfig({ rootDir: none })).node).toEqual({})
   const set = await app({
-    "hamur.config.ts": `export default { framework: "react", node: { requestTimeout: 1000, headersTimeout: 500, maxConnections: 10, cluster: "auto" } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", node: { requestTimeout: 1000, headersTimeout: 500, maxConnections: 10, cluster: "auto" } }));`,
   })
   const loaded = await loadConfig({ rootDir: set })
   expect(loaded.node).toEqual({ requestTimeout: 1000, headersTimeout: 500, maxConnections: 10, cluster: "auto" })
@@ -1141,7 +1208,7 @@ test("node defaults to {}, loads as given and warns no unknown key", async () =>
 
 test("each bad node value is one line of Invalid config", async () => {
   const root = await app({
-    "hamur.config.ts": `export default { framework: "react", node: { requestTimeout: -1, headersTimeout: "10", maxConnections: 0, cluster: 0 } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", node: { requestTimeout: -1, headersTimeout: "10", maxConnections: 0, cluster: 0 } }));`,
   })
   const error = await loadConfig({ rootDir: root }).then(
     () => undefined,
@@ -1155,21 +1222,25 @@ test("each bad node value is one line of Invalid config", async () => {
     "  node.maxConnections must be a positive integer (got 0)",
     '  node.cluster must be a positive integer or "auto" (got 0)',
   ])
-  const word = await app({ "hamur.config.ts": `export default { framework: "react", node: { cluster: "all" } };` })
+  const word = await app({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", node: { cluster: "all" } }));`,
+  })
   await expect(loadConfig({ rootDir: word })).rejects.toThrow(
     `node.cluster must be a positive integer or "auto" (got "all")`,
   )
   const order = await app({
-    "hamur.config.ts": `export default { framework: "react", node: { requestTimeout: 60000, headersTimeout: 70000 } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", node: { requestTimeout: 60000, headersTimeout: 70000 } }));`,
   })
   await expect(loadConfig({ rootDir: order })).rejects.toThrow(
     "node.headersTimeout must not be above node.requestTimeout (got 70000 > 60000)",
   )
   const zero = await app({
-    "hamur.config.ts": `export default { framework: "react", node: { requestTimeout: 0, headersTimeout: 70000 } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", node: { requestTimeout: 0, headersTimeout: 70000 } }));`,
   })
   expect((await loadConfig({ rootDir: zero })).node).toEqual({ requestTimeout: 0, headersTimeout: 70000 })
-  const text = await app({ "hamur.config.ts": `export default { framework: "react", node: "fast" };` })
+  const text = await app({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", node: "fast" }));`,
+  })
   await expect(loadConfig({ rootDir: text })).rejects.toThrow(`node must be an object (got "fast")`)
 })
 
@@ -1178,7 +1249,7 @@ test("experimental.islands and experimental.offlineRetry still load as islands a
   try {
     const old = await loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "react", experimental: { islands: true, offlineRetry: true } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", experimental: { islands: true, offlineRetry: true } }));`,
       }),
     })
     expect([
@@ -1195,13 +1266,13 @@ test("experimental.islands and experimental.offlineRetry still load as islands a
     warn.mockClear()
     const both = await loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "react", islands: false, app: { offlineRetry: false }, experimental: { islands: true, offlineRetry: true } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", islands: false, app: { offlineRetry: false }, experimental: { islands: true, offlineRetry: true } }));`,
       }),
     })
     expect([both.islands, both.app.offlineRetry]).toEqual([false, false])
     const fresh = await loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "react", islands: true, app: { offlineRetry: true } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", islands: true, app: { offlineRetry: true } }));`,
       }),
     })
     expect([fresh.islands, fresh.app.offlineRetry]).toEqual([true, true])
@@ -1209,7 +1280,7 @@ test("experimental.islands and experimental.offlineRetry still load as islands a
     await expect(
       loadConfig({
         rootDir: await app({
-          "hamur.config.ts": `export default { framework: "react", experimental: { offlineRetry: 1 } };`,
+          "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", experimental: { offlineRetry: 1 } }));`,
         }),
       }),
     ).rejects.toThrow("app.offlineRetry must be a boolean (got 1)")
@@ -1222,7 +1293,7 @@ test("a config that sets build.target logs its removal line; an unknown experime
   const warn = spyOn(console, "warn").mockImplementation(() => {})
   try {
     const root = await app({
-      "hamur.config.ts": `export default { framework: "react", build: { target: "es2020", minify: false }, experimental: { x: 1 } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", build: { target: "es2020", minify: false }, experimental: { x: 1 } }));`,
     })
     const loaded = await loadConfig({ rootDir: root })
     expect(warn.mock.calls.map((call) => call.join(" "))).toEqual([
@@ -1232,11 +1303,15 @@ test("a config that sets build.target logs its removal line; an unknown experime
     expect(loaded.build.minify).toBe(false)
     expect(warn.mock.calls.flat().join("\n")).not.toContain("experimental was removed")
     warn.mockClear()
-    await loadConfig({ rootDir: await app({ "hamur.config.ts": `export default { framework: "react" };` }) })
+    await loadConfig({
+      rootDir: await app({
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react" }));`,
+      }),
+    })
     expect(warn).not.toHaveBeenCalled()
     const typo = await loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "react", experimental: { webmcpp: true } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", experimental: { webmcpp: true } }));`,
       }),
     })
     expect(warn.mock.calls.map((call) => call.join(" "))).toEqual([
@@ -1246,13 +1321,15 @@ test("a config that sets build.target logs its removal line; an unknown experime
     await expect(
       loadConfig({
         rootDir: await app({
-          "hamur.config.ts": `export default { framework: "react", experimental: { webmcp: "yes" } };`,
+          "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", experimental: { webmcp: "yes" } }));`,
         }),
       }),
     ).rejects.toThrow(`experimental.webmcp must be a boolean (got "yes")`)
     await expect(
       loadConfig({
-        rootDir: await app({ "hamur.config.ts": `export default { framework: "react", experimental: 1 };` }),
+        rootDir: await app({
+          "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", experimental: 1 }));`,
+        }),
       }),
     ).rejects.toThrow("experimental must be an object (got 1)")
   } finally {
@@ -1264,7 +1341,7 @@ test("a hooks name that HamurHooks lacks warns with a suggestion; a known name d
   const warn = spyOn(console, "warn").mockImplementation(() => {})
   try {
     const root = await app({
-      "hamur.config.ts": `export default { framework: "react", hooks: { "build:dne": () => {}, "build:done": () => {}, "zzz:other": () => {} } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", hooks: { "build:dne": () => {}, "build:done": () => {}, "zzz:other": () => {} } }));`,
     })
     await loadConfig({ rootDir: root })
     expect(warn.mock.calls.map((call) => call.join(" "))).toEqual([
@@ -1401,7 +1478,7 @@ test("a runtimeConfig key named like the logger's or the metrics endpoint's vari
   const warn = spyOn(console, "warn").mockImplementation(() => {})
   try {
     const root = await app({
-      "hamur.config.ts": `export default { framework: "react", runtimeConfig: { logLevel: "x", metricsToken: "t", apiBase: "/api" } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", runtimeConfig: { logLevel: "x", metricsToken: "t", apiBase: "/api" } }));`,
     })
     await loadConfig({ rootDir: root })
     expect(warn.mock.calls).toEqual([])
@@ -1413,17 +1490,20 @@ test("a runtimeConfig key named like the logger's or the metrics endpoint's vari
 test("app.scripts: false loads in every adapter and only a non-boolean fails", async () => {
   const html = await app({
     "package.json": pkg({ "@hamur/adapter-html": "1" }),
-    "hamur.config.ts": "export default { app: { scripts: false } };",
+    "hamur.config.ts":
+      "import { defineConfig } from " + USE + "\nexport default defineConfig(() => ({ app: { scripts: false } }));",
   })
   expect((await loadConfig({ rootDir: html })).app.scripts).toBe(false)
   const react = await app({
     "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": "export default { app: { scripts: false } };",
+    "hamur.config.ts":
+      "import { defineConfig } from " + USE + "\nexport default defineConfig(() => ({ app: { scripts: false } }));",
   })
   expect((await loadConfig({ rootDir: react })).app.scripts).toBe(false)
   const bad = await app({
     "package.json": pkg({ "@hamur/adapter-html": "1" }),
-    "hamur.config.ts": 'export default { app: { scripts: "no" } };',
+    "hamur.config.ts":
+      "import { defineConfig } from " + USE + '\nexport default defineConfig(() => ({ app: { scripts: "no" } }));',
   })
   await expect(loadConfig({ rootDir: bad })).rejects.toThrow('app.scripts must be true or false (got "no")')
 })
@@ -1431,13 +1511,18 @@ test("app.scripts: false loads in every adapter and only a non-boolean fails", a
 test('app.scripts: false adds scripts: false to a "/**" rule, kept in an entry list\'s first entry', async () => {
   const plain = await app({
     "package.json": pkg({ "@hamur/adapter-html": "1" }),
-    "hamur.config.ts": 'export default { app: { scripts: false }, routeRules: { "/**": { noindex: true } } };',
+    "hamur.config.ts":
+      "import { defineConfig } from " +
+      USE +
+      '\nexport default defineConfig(() => ({ app: { scripts: false }, routeRules: { "/**": { noindex: true } } }));',
   })
   expect((await loadConfig({ rootDir: plain })).routeRules["/**"]).toEqual({ noindex: true, scripts: false })
   const list = await app({
     "package.json": pkg({ "@hamur/adapter-html": "1" }),
     "hamur.config.ts":
-      'export default { app: { scripts: false }, routeRules: { "/**": [{ noindex: true }, { when: { has: [{ type: "header", key: "x" }] }, noindex: false }] } };',
+      "import { defineConfig } from " +
+      USE +
+      '\nexport default defineConfig(() => ({ app: { scripts: false }, routeRules: { "/**": [{ noindex: true }, { when: { has: [{ type: "header", key: "x" }] }, noindex: false }] } }));',
   })
   expect((await loadConfig({ rootDir: list })).routeRules["/**"]).toEqual([
     { noindex: true, scripts: false },
@@ -1447,15 +1532,15 @@ test('app.scripts: false adds scripts: false to a "/**" rule, kept in an entry l
 
 test("server.csp.trustedTypes resolves to the app's policies with every adapter, solid included", async () => {
   const solid = await app({
-    "hamur.config.ts": `export default { framework: "solid", server: { csp: { trustedTypes: true } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "solid", server: { csp: { trustedTypes: true } } }));`,
   })
   expect((await loadConfig({ rootDir: solid })).server.csp).toMatchObject({ trustedTypes: [] })
   const solidPolicies = await app({
-    "hamur.config.ts": `export default { framework: "solid", server: { csp: { trustedTypes: { policies: ["dompurify"] } } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "solid", server: { csp: { trustedTypes: { policies: ["dompurify"] } } } }));`,
   })
   expect((await loadConfig({ rootDir: solidPolicies })).server.csp).toMatchObject({ trustedTypes: ["dompurify"] })
   const malformed = await app({
-    "hamur.config.ts": `export default { framework: "solid", server: { csp: { trustedTypes: "on" } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "solid", server: { csp: { trustedTypes: "on" } } }));`,
   })
   const refusal = await loadConfig({ rootDir: malformed }).then(
     () => "",
@@ -1463,23 +1548,25 @@ test("server.csp.trustedTypes resolves to the app's policies with every adapter,
   )
   expect(refusal).toContain(`server.csp.trustedTypes must be a boolean or { policies: string[] } (got "on")`)
   expect(refusal).not.toContain("@hamur/adapter-solid")
-  const notObject = await app({ "hamur.config.ts": `export default { framework: "solid", server: { csp: true } };` })
+  const notObject = await app({
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "solid", server: { csp: true } }));`,
+  })
   await expect(loadConfig({ rootDir: notObject })).rejects.toThrow(
     `server.csp must be false or an object such as { mode: "auto" } (got true)`,
   )
   const solidOff = await app({
-    "hamur.config.ts": `export default { framework: "solid", server: { csp: { trustedTypes: false } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "solid", server: { csp: { trustedTypes: false } } }));`,
   })
   expect((await loadConfig({ rootDir: solidOff })).server.csp).toMatchObject({ trustedTypes: false })
   const react = await app({
-    "hamur.config.ts": `export default { framework: "react", server: { csp: { trustedTypes: { policies: ["dompurify"] } } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", server: { csp: { trustedTypes: { policies: ["dompurify"] } } } }));`,
   })
   expect((await loadConfig({ rootDir: react })).server.csp).toMatchObject({ trustedTypes: ["dompurify"] })
 })
 
 test("app.linkProtocols entries are lower-cased at load", async () => {
   const root = await app({
-    "hamur.config.ts": `export default { framework: "react", app: { linkProtocols: ["HTTPS", "Web+Hamur"] } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", app: { linkProtocols: ["HTTPS", "Web+Hamur"] } }));`,
   })
   expect((await loadConfig({ rootDir: root })).app.linkProtocols).toEqual(["https", "web+hamur"])
 })
@@ -1487,7 +1574,7 @@ test("app.linkProtocols entries are lower-cased at load", async () => {
 test("app.data merges over its defaults and refuses a negative time or an unknown staleReload", async () => {
   const root = await app({
     "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { app: { data: { staleTime: 10000, staleReload: "background" } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ app: { data: { staleTime: 10000, staleReload: "background" } } }));`,
   })
   expect((await loadConfig({ rootDir: root })).app.data).toEqual({
     staleTime: 10000,
@@ -1498,7 +1585,7 @@ test("app.data merges over its defaults and refuses a negative time or an unknow
   })
   const bad = await app({
     "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { app: { data: { gcTime: -1, staleReload: "eager" } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ app: { data: { gcTime: -1, staleReload: "eager" } } }));`,
   })
   const loading = loadConfig({ rootDir: bad })
   await expect(loading).rejects.toThrow("app.data.gcTime must be a finite number of milliseconds, 0 or more (got -1)")
@@ -1510,7 +1597,7 @@ test("app.data merges over its defaults and refuses a negative time or an unknow
 test("app.data.refreshOnFocus is false or a finite number of ms, refreshOnReconnect and offlineRetry booleans", async () => {
   const root = await app({
     "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { app: { data: { refreshOnFocus: 5000, refreshOnReconnect: true }, offlineRetry: true } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ app: { data: { refreshOnFocus: 5000, refreshOnReconnect: true }, offlineRetry: true } }));`,
   })
   const config = await loadConfig({ rootDir: root })
   expect([config.app.data.refreshOnFocus, config.app.data.refreshOnReconnect, config.app.offlineRetry]).toEqual([
@@ -1526,7 +1613,7 @@ test("app.data.refreshOnFocus is false or a finite number of ms, refreshOnReconn
   ])
   const bad = await app({
     "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { app: { data: { refreshOnFocus: true, refreshOnReconnect: "yes" }, offlineRetry: 1 } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ app: { data: { refreshOnFocus: true, refreshOnReconnect: "yes" }, offlineRetry: 1 } }));`,
   })
   await expect(loadConfig({ rootDir: bad })).rejects.toThrow(
     "app.data.refreshOnFocus must be false or a finite number of milliseconds, 0 or more (got true)",
@@ -1537,7 +1624,7 @@ test("app.data.refreshOnFocus is false or a finite number of ms, refreshOnReconn
   await expect(loadConfig({ rootDir: bad })).rejects.toThrow("app.offlineRetry must be a boolean (got 1)")
   const infinite = await app({
     "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { app: { data: { refreshOnFocus: Infinity } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ app: { data: { refreshOnFocus: Infinity } } }));`,
   })
   await expect(loadConfig({ rootDir: infinite })).rejects.toThrow(
     "app.data.refreshOnFocus must be false or a finite number of milliseconds, 0 or more (got Infinity)",
@@ -1547,7 +1634,7 @@ test("app.data.refreshOnFocus is false or a finite number of ms, refreshOnReconn
 test("app.data refuses Infinity, which the client config could not carry", async () => {
   const root = await app({
     "package.json": pkg({ "@hamur/adapter-react": "1" }),
-    "hamur.config.ts": `export default { app: { data: { staleTime: Infinity, gcTime: Number.POSITIVE_INFINITY } } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ app: { data: { staleTime: Infinity, gcTime: Number.POSITIVE_INFINITY } } }));`,
   })
   await expect(loadConfig({ rootDir: root })).rejects.toThrow(
     "app.data.staleTime must be a finite number of milliseconds, 0 or more (got Infinity)",
@@ -1612,7 +1699,7 @@ test("a layer's function runs once per load with the app's context, and its keys
   const root = await app({
     ...REACT,
     "hamur.config.ts": `import base from "./base/hamur.config.ts";
-export default { use: [base()], app: { linkProtocols: ["https"] } };`,
+import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ use: [base()], app: { linkProtocols: ["https"] } }));`,
     "base/hamur.config.ts": `import { defineConfig } from ${USE}
 export default defineConfig(({ mode, dev }) => {
   globalThis.__hamurLayerCalls = (globalThis.__hamurLayerCalls ?? 0) + 1;
@@ -1645,7 +1732,10 @@ export default defineConfig(({ mode }) => ({ outputDir: mode === "staging" ? "ou
 
 test("extends, modules, the env blocks and dev fail the load with the line that says what replaces each, a layer's too", async () => {
   const failing = (config: string) =>
-    app({ ...REACT, "hamur.config.ts": `export default ${config};` }).then((rootDir) => loadConfig({ rootDir }))
+    app({
+      ...REACT,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => (${config}));`,
+    }).then((rootDir) => loadConfig({ rootDir }))
   const lines: Array<[string, string]> = [
     [
       `{ extends: ["./base"] }`,
@@ -1673,8 +1763,8 @@ test("extends, modules, the env blocks and dev fail the load with the line that 
     )
   const layered = await app({
     ...REACT,
-    "hamur.config.ts": `import base from "./base/hamur.config.ts";\nexport default { use: [base()] };`,
-    "base/hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig({ $production: { ssr: false } });`,
+    "hamur.config.ts": `import base from "./base/hamur.config.ts";\nimport { defineConfig } from ${USE}\nexport default defineConfig(() => ({ use: [base()] }));`,
+    "base/hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ $production: { ssr: false } }));`,
   })
   await expect(loadConfig({ rootDir: layered })).rejects.toThrow(
     "base/hamur.config.ts: $production was removed; export a function and read the context: defineConfig(({ mode }) => ({ … }))",
@@ -1687,9 +1777,9 @@ test("extends, modules, the env blocks and dev fail the load with the line that 
 test("a layer's srcDir, serverDir, publicDir and name are its own; rootDir, buildDir, outputDir and cacheDir stay the app's", async () => {
   const root = await app({
     ...REACT,
-    "hamur.config.ts": `import base from "./base/hamur.config.ts";\nexport default { use: [base()] };`,
+    "hamur.config.ts": `import base from "./base/hamur.config.ts";\nimport { defineConfig } from ${USE}\nexport default defineConfig(() => ({ use: [base()] }));`,
     "base/hamur.config.ts": `import { defineConfig } from ${USE}
-export default defineConfig({ srcDir: "base-src", publicDir: "static", buildDir: ".layer-build", outputDir: "out", cacheDir: "c", name: "x" });`,
+export default defineConfig(() => ({ srcDir: "base-src", publicDir: "static", buildDir: ".layer-build", outputDir: "out", cacheDir: "c", name: "x" }));`,
   })
   const config = await loadConfig({ rootDir: root })
   expect([config.srcDir, config.publicDir, config.buildDir, config.outputDir, config.cacheDir]).toEqual([
@@ -1718,27 +1808,39 @@ test("imports and components were removed: each key fails the load with its line
   const autoImport = "imports.autoImport was removed: import each name in the file that uses it"
   const dirs = "imports.dirs was removed: import each name in the file that uses it"
   const components = "components was removed: import each component in the file that uses it"
-  await expect(failing({ "hamur.config.ts": `export default { imports: { autoImport: true } };` })).rejects.toThrow(
-    autoImport,
-  )
-  await expect(failing({ "hamur.config.ts": `export default { imports: { autoImport: false } };` })).rejects.toThrow(
-    autoImport,
-  )
-  await expect(failing({ "hamur.config.ts": `export default { imports: { dirs: ["app/stores"] } };` })).rejects.toThrow(
-    dirs,
-  )
-  await expect(failing({ "hamur.config.ts": `export default { imports: {} };` })).rejects.toThrow(
-    "imports was removed: import each name in the file that uses it",
-  )
-  await expect(failing({ "hamur.config.ts": `export default { components: true };` })).rejects.toThrow(components)
   await expect(
     failing({
-      "hamur.config.ts": `import base from "./base/hamur.config.ts";\nexport default { use: [base()] };`,
-      "base/hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig({ components: false });`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ imports: { autoImport: true } }));`,
+    }),
+  ).rejects.toThrow(autoImport)
+  await expect(
+    failing({
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ imports: { autoImport: false } }));`,
+    }),
+  ).rejects.toThrow(autoImport)
+  await expect(
+    failing({
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ imports: { dirs: ["app/stores"] } }));`,
+    }),
+  ).rejects.toThrow(dirs)
+  await expect(
+    failing({
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ imports: {} }));`,
+    }),
+  ).rejects.toThrow("imports was removed: import each name in the file that uses it")
+  await expect(
+    failing({
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ components: true }));`,
+    }),
+  ).rejects.toThrow(components)
+  await expect(
+    failing({
+      "hamur.config.ts": `import base from "./base/hamur.config.ts";\nimport { defineConfig } from ${USE}\nexport default defineConfig(() => ({ use: [base()] }));`,
+      "base/hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ components: false }));`,
     }),
   ).rejects.toThrow(components)
   const both = await failing({
-    "hamur.config.ts": `export default { imports: { autoImport: true, dirs: ["x"] }, components: true };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ imports: { autoImport: true, dirs: ["x"] }, components: true }));`,
   }).catch((error: Error) => error.message)
   expect(both).toBe(
     diagnostic("HAMUR_E0018", `Invalid config (hamur.config.ts):\n  ${autoImport}\n  ${dirs}\n  ${components}`),
@@ -1796,13 +1898,13 @@ test("build.sri becomes sha384 where hash pages take 'strict-dynamic', implies c
 test("a devServer.handlers file that does not exist fails at load, one that does loads", async () => {
   const ok = await app({
     "dev/mock.ts": "export default () => undefined;\n",
-    "hamur.config.ts": `export default { framework: "react", devServer: { handlers: [{ route: "/__mock/", handler: "./dev/mock.ts" }] } };\n`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", devServer: { handlers: [{ route: "/__mock/", handler: "./dev/mock.ts" }] } }));\n`,
   })
   expect((await loadConfig({ rootDir: ok })).devServer.handlers).toEqual([
     { route: "/__mock/", handler: "./dev/mock.ts" },
   ])
   const missing = await app({
-    "hamur.config.ts": `export default { framework: "react", devServer: { handlers: [{ route: "/__mock/", handler: "./dev/mock.ts" }] } };\n`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", devServer: { handlers: [{ route: "/__mock/", handler: "./dev/mock.ts" }] } }));\n`,
   })
   await expect(loadConfig({ rootDir: missing })).rejects.toThrow(
     `devServer.handlers[0].handler "./dev/mock.ts" does not exist`,
@@ -1812,7 +1914,9 @@ test("a devServer.handlers file that does not exist fails at load, one that does
 test("prerender.cache is a boolean, false by default, and prerender.cacheKey a function", async () => {
   const load = async (prerender: string) =>
     loadConfig({
-      rootDir: await app({ "hamur.config.ts": `export default { framework: "react", prerender: ${prerender} };` }),
+      rootDir: await app({
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", prerender: ${prerender} }));`,
+      }),
     })
   expect((await load("{ cache: true }")).prerender.cache).toBe(true)
   expect(typeof (await load("{ cacheKey: ({ path }) => path }")).prerender.cacheKey).toBe("function")
@@ -1826,7 +1930,7 @@ test("prerender.errorPages is a boolean or an array of integers, [404] by defaul
   const load = async (value: string) =>
     loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "react", prerender: { errorPages: ${value} } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", prerender: { errorPages: ${value} } }));`,
       }),
     })
   expect((await load("[404, 500]")).prerender.errorPages).toEqual([404, 500])
@@ -1843,7 +1947,7 @@ test("experimental.svelteAsync is a load error outside a svelte app", async () =
   await expect(
     loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "react", experimental: { svelteAsync: true } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", experimental: { svelteAsync: true } }));`,
       }),
     }),
   ).rejects.toThrow(
@@ -1851,13 +1955,13 @@ test("experimental.svelteAsync is a load error outside a svelte app", async () =
   )
   const loaded = await loadConfig({
     rootDir: await app({
-      "hamur.config.ts": `export default { framework: "svelte", experimental: { svelteAsync: true } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "svelte", experimental: { svelteAsync: true } }));`,
     }),
   })
   expect(loaded.experimental.svelteAsync).toBe(true)
   const listed = await loadConfig({
     rootDir: await app({
-      "hamur.config.ts": `export default { framework: "react", experimental: { svelteAsync: true, islandLibraries: ["svelte"] } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", experimental: { svelteAsync: true, islandLibraries: ["svelte"] } }));`,
     }),
   })
   expect(listed.experimental.svelteAsync).toBe(true)
@@ -1866,12 +1970,12 @@ test("experimental.svelteAsync is a load error outside a svelte app", async () =
 test("cloudflare.devBindings loads false and a non-boolean fails the load", async () => {
   const off = await loadConfig({
     rootDir: await app({
-      "hamur.config.ts": `export default { framework: "react", cloudflare: { devBindings: false } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", cloudflare: { devBindings: false } }));`,
     }),
   })
   expect(off.cloudflare.devBindings).toBe(false)
   const bad = await app({
-    "hamur.config.ts": `export default { framework: "react", cloudflare: { devBindings: "no" } };`,
+    "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", cloudflare: { devBindings: "no" } }));`,
   })
   await expect(loadConfig({ rootDir: bad })).rejects.toThrow('cloudflare.devBindings must be a boolean (got "no")')
 })
@@ -1880,7 +1984,7 @@ test("cloudflare.runWorkerFirst loads true or an array of patterns, and anything
   const load = async (value: string) =>
     loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "react", cloudflare: { runWorkerFirst: ${value} } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", cloudflare: { runWorkerFirst: ${value} } }));`,
       }),
     })
   expect((await load("true")).cloudflare.runWorkerFirst).toBe(true)
@@ -2049,7 +2153,7 @@ test("experimental.reactCompiler is a load error outside a react app", async () 
   await expect(
     loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "vue", experimental: { reactCompiler: true } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "vue", experimental: { reactCompiler: true } }));`,
       }),
     }),
   ).rejects.toThrow(
@@ -2057,13 +2161,13 @@ test("experimental.reactCompiler is a load error outside a react app", async () 
   )
   const loaded = await loadConfig({
     rootDir: await app({
-      "hamur.config.ts": `export default { framework: "react", experimental: { reactCompiler: true } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", experimental: { reactCompiler: true } }));`,
     }),
   })
   expect(loaded.experimental.reactCompiler).toBe(true)
   const listed = await loadConfig({
     rootDir: await app({
-      "hamur.config.ts": `export default { framework: "vue", experimental: { reactCompiler: true, islandLibraries: ["react"] } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "vue", experimental: { reactCompiler: true, islandLibraries: ["react"] } }));`,
     }),
   })
   expect(listed.experimental.reactCompiler).toBe(true)
@@ -2072,22 +2176,30 @@ test("experimental.reactCompiler is a load error outside a react app", async () 
 test("react is a load error outside a react app and defaults to strictMode", async () => {
   await expect(
     loadConfig({
-      rootDir: await app({ "hamur.config.ts": `export default { framework: "vue", react: { strictMode: false } };` }),
+      rootDir: await app({
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "vue", react: { strictMode: false } }));`,
+      }),
     }),
   ).rejects.toThrow(`react needs the react adapter (framework is "vue")`)
   const loaded = await loadConfig({
     rootDir: await app({
-      "hamur.config.ts": `export default { framework: "react", react: { identifierPrefix: "x-" } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "react", react: { identifierPrefix: "x-" } }));`,
     }),
   })
   expect(loaded.react).toEqual({ strictMode: true, identifierPrefix: "x-" })
   expect(
-    (await loadConfig({ rootDir: await app({ "hamur.config.ts": `export default { framework: "vue" };` }) })).react,
+    (
+      await loadConfig({
+        rootDir: await app({
+          "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "vue" }));`,
+        }),
+      })
+    ).react,
   ).toEqual({ strictMode: true })
 })
 
 test("the SPA loading template is app/spa-loading-template.html, app.spaLoadingTemplate or nothing", async () => {
-  const cfg = `export default { framework: "html" };`
+  const cfg = `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "html" }));`
   const of = async (files: Record<string, string>) =>
     (await loadConfig({ rootDir: await app({ "hamur.config.ts": cfg, ...files }) })).app.spaLoader
   expect((await of({})).html).toBe("")
@@ -2097,7 +2209,7 @@ test("the SPA loading template is app/spa-loading-template.html, app.spaLoadingT
   expect((await of({ "app/spa-loading-template.html": "" })).html).toBe("")
   const named = await loadConfig({
     rootDir: await app({
-      "hamur.config.ts": `export default { framework: "html", app: { spaLoadingTemplate: "app/loader.html", spaLoader: { tag: "section", attrs: { class: "a&b" }, location: "within" } } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "html", app: { spaLoadingTemplate: "app/loader.html", spaLoader: { tag: "section", attrs: { class: "a&b" }, location: "within" } } }));`,
       "app/loader.html": "x",
       "app/spa-loading-template.html": "ignored",
     }),
@@ -2110,7 +2222,7 @@ test("the SPA loading template is app/spa-loading-template.html, app.spaLoadingT
   })
   const off = await loadConfig({
     rootDir: await app({
-      "hamur.config.ts": `export default { framework: "html", app: { spaLoadingTemplate: false } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "html", app: { spaLoadingTemplate: false } }));`,
       "app/spa-loading-template.html": "x",
     }),
   })
@@ -2121,7 +2233,7 @@ test("a named loading template that is missing fails the load", async () => {
   await expect(
     loadConfig({
       rootDir: await app({
-        "hamur.config.ts": `export default { framework: "html", app: { spaLoadingTemplate: "app/loader.html" } };`,
+        "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "html", app: { spaLoadingTemplate: "app/loader.html" } }));`,
       }),
     }),
   ).rejects.toThrow("app.spaLoadingTemplate file not found: app/loader.html")
@@ -2153,7 +2265,10 @@ describe("--config, --set, logLevel, debug and the rc file", () => {
   })
 
   test("a check's line names a --set only when its value holds the key", async () => {
-    const root = await app({ ...react, "hamur.config.ts": `export default { devServer: { open: 3 } };` })
+    const root = await app({
+      ...react,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ devServer: { open: 3 } }));`,
+    })
     const message = await loadConfig({ rootDir: root, set: ['devServer={"port":4000}'] }).then(
       () => "",
       (error: Error) => error.message,
@@ -2168,8 +2283,8 @@ describe("--config, --set, logLevel, debug and the rc file", () => {
   test("configFile loads that file from the root in place of hamur.config.ts; a missing file and another extension fail", async () => {
     const root = await app({
       ...react,
-      "hamur.config.ts": `export default { app: { baseURL: "/main/" } };`,
-      "hamur.staging.config.ts": `export default { app: { baseURL: "/staging/" } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ app: { baseURL: "/main/" } }));`,
+      "hamur.staging.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ app: { baseURL: "/staging/" } }));`,
     })
     expect((await loadConfig({ rootDir: root })).app.baseURL).toBe("/main/")
     expect((await loadConfig({ rootDir: root, configFile: "hamur.staging.config.ts" })).app.baseURL).toBe("/staging/")
@@ -2184,7 +2299,7 @@ describe("--config, --set, logLevel, debug and the rc file", () => {
   test("--set wins over the config file, reads JSON else a string, and key[]= appends to the config's array", async () => {
     const root = await app({
       ...react,
-      "hamur.config.ts": `export default { app: { baseURL: "/main/" }, devServer: { warmup: ["/a"] } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ app: { baseURL: "/main/" }, devServer: { warmup: ["/a"] } }));`,
     })
     const config = await loadConfig({
       rootDir: root,
@@ -2226,7 +2341,7 @@ describe("--config, --set, logLevel, debug and the rc file", () => {
     const root = await app({
       ...react,
       "sitemap.ts": `import { defineModule } from ${KIT};\nexport default defineModule({ meta: { name: "sitemap" } });`,
-      "hamur.config.ts": `import sitemap from "./sitemap.ts";\nexport default { use: [sitemap({ hostname: "https://a.example" })] };`,
+      "hamur.config.ts": `import sitemap from "./sitemap.ts";\nimport { defineConfig } from ${USE}\nexport default defineConfig(() => ({ use: [sitemap({ hostname: "https://a.example" })] }));`,
     })
     const refused = diagnostic(
       "HAMUR_E0264",
@@ -2285,7 +2400,7 @@ describe("--config, --set, logLevel, debug and the rc file", () => {
     const root = await app({
       ...react,
       ".hamurrc": "devServer.open=true\ndevServer.port=4000\ndevServer.host=0.0.0.0\n",
-      "hamur.config.ts": `export default { devServer: { port: 5000 } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ devServer: { port: 5000 } }));`,
     })
     const config = await loadConfig({ rootDir: root })
     expect(config.devServer.open).toBe("/")
@@ -2309,7 +2424,7 @@ describe("--config, --set, logLevel, debug and the rc file", () => {
     const covered = await app({
       ...react,
       ".hamurrc": "devServer.open=3\n",
-      "hamur.config.ts": `export default { devServer: { open: 4 } };`,
+      "hamur.config.ts": `import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ devServer: { open: 4 } }));`,
     })
     const message = await loadConfig({ rootDir: covered }).then(
       () => "",

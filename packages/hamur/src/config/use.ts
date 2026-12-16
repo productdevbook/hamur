@@ -1,6 +1,8 @@
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isPlainObject } from "../shared/merge.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
+import { ConfigError } from "./errors.ts"
 import { importName, importSource } from "./imports.ts"
 import type { ConfigContext, ConfigModule, HamurConfig } from "./types.ts"
 import type { HamurModule, ModuleDefinition, ModuleUse } from "../kit/module.ts"
@@ -46,9 +48,11 @@ export function createModule(definition: ModuleDefinition<any, any>): HamurModul
   return brand(Object.assign(callable<HamurModule<any, any>>(), definition), MODULE, { file })
 }
 
-export function defineConfig(config: (context: ConfigContext) => HamurConfig): ConfigModule
-export function defineConfig(config: HamurConfig): ConfigModule
-export function defineConfig(config: ConfigSource): ConfigModule {
+/** A key `HamurConfig` lacks becomes `never`, so tsc names it even in what a function returns. */
+type Exact<C> = C & { [K in Exclude<keyof C, keyof HamurConfig>]: never }
+
+export function defineConfig<C extends HamurConfig>(config: (context: ConfigContext) => Exact<C>): ConfigModule {
+  if (typeof config !== "function") throw new ConfigError("HAMUR_E0265", diagnostic("HAMUR_E0265", {}))
   const file = callerFile()
   return brand(callable<ConfigModule>(), CONFIG, { file, source: config })
 }

@@ -105,10 +105,11 @@ export const DIAGNOSTICS = {
     fix: "Fix the error the message shows, then run the command again.",
   },
   HAMUR_E0015: {
-    title: "The config file default-exports no config object",
-    message: "{basename} must default-export a config object",
-    cause: "The config file ran but its default export is neither a config object nor what `defineConfig` returns.",
-    fix: "Export the config with `export default defineConfig({ … })` or `export default { … }`.",
+    title: "The config file does not export defineConfig",
+    message: "{basename} exports {what}; export a function: export default defineConfig(() => ({{ … }}))",
+    cause:
+      "The config file ran but its default export is not what `defineConfig` returns. A config has one form, a function of the config context.",
+    fix: "Export the config with `export default defineConfig(() => ({ … }))`; `hamur migrate config` rewrites an object into it.",
   },
 
   HAMUR_E0016: {
@@ -476,7 +477,7 @@ export const DIAGNOSTICS = {
     title: "The CLI cannot edit the config file",
     message: "{reason}; add {entry} to {key} in hamur.config.ts yourself",
     cause:
-      "`hamur module add` could not edit `hamur.config.ts` itself, because the config is not a plain object literal the command can read. The message gives the reason first.",
+      "`hamur module add` could not edit `hamur.config.ts` itself, because its config function does not return an object literal the command can read, or the file exports an object. The message gives the reason first.",
     fix: "Add the entry to the list named in the message by hand.",
   },
   HAMUR_E0071: {
@@ -1768,5 +1769,13 @@ export const DIAGNOSTICS = {
     cause:
       "A `--set` key is `use`, or its first segment is the `meta.name` of a module in the tree. `--set` reaches the core keys only; a module's options come from its call in `use`.",
     fix: 'Pass the value through the environment: write `env("NAME")` as the option in the config and set `NAME` when you run the command.',
+  },
+  HAMUR_E0265: {
+    title: "defineConfig is given an object",
+    message: "defineConfig takes a function: defineConfig(() => ({{ … }}))",
+    usage: true,
+    cause:
+      "`defineConfig` was called with the config object. A config has one form, a function of the config context that returns the object.",
+    fix: "Wrap the object: `defineConfig(() => ({ … }))`; `hamur migrate config` rewrites every config of the app.",
   },
 } as const satisfies Record<string, DiagnosticRow>

@@ -30,9 +30,11 @@ function typeChecks() {
   sitemap()
 
   // @ts-expect-error a module in use is called, even with no options
-  defineConfig({ use: [sitemap] })
+  defineConfig(() => ({ use: [sitemap] }))
   // @ts-expect-error a string names no module
-  defineConfig({ use: ["./x"] })
+  defineConfig(() => ({ use: ["./x"] }))
+  defineConfig(() => ({ use: [sitemap()] }))
+  // @ts-expect-error a config is a function of the context, not an object
   defineConfig({ use: [sitemap()] })
 
   const stamp = defineModule({
@@ -46,10 +48,10 @@ function typeChecks() {
   // @ts-expect-error the call takes the schema's input, where at is a string
   stamp({ at: new Date() })
 
-  const layerC = defineConfig({
+  const layerC = defineConfig(() => ({
     use: [sitemap({ exclude: ["/admin/**"] })],
     routeRules: { "/admin/**": { cache: { maxAge: 5 } } },
-  })
+  }))
   const layerB = defineConfig(({ mode, dev, test }) => ({
     use: [layerC()],
     app: { head: { title: test ? "Test" : dev ? `Dev ${mode}` : "Shop" } },
@@ -67,13 +69,14 @@ function typeChecks() {
   defineConfig(({ dev }) => ({ use: [sitemap({ hostname: dev })] }))
 
   // @ts-expect-error a module's options go to its call, not to a top-level key
-  defineConfig({ use: [sitemap()], sitemap: {} })
-  defineConfig({ use: [sitemap()], app: { head: { title: "Shop" } }, routeRules: { "/": { cache: { maxAge: 5 } } } })
-  // The one limit: TypeScript checks excess keys of an object literal only where it meets a declared type, not in what a
-  // function returns, so this compiles; loading it fails with "sitemap is the options of a module".
   defineConfig(() => ({ use: [sitemap()], sitemap: {} }))
+  defineConfig(() => ({
+    use: [sitemap()],
+    app: { head: { title: "Shop" } },
+    routeRules: { "/": { cache: { maxAge: 5 } } },
+  }))
 
-  defineConfig({ use: [fromVite({ name: "mdx" })] })
+  defineConfig(() => ({ use: [fromVite({ name: "mdx" })] }))
 
   return { app, stamp }
 }

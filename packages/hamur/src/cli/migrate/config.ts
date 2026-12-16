@@ -308,11 +308,10 @@ export function rewriteConfig(
     added: [],
     taken: new Set(),
   }
-  const wrap =
-    located.plain && (options.layer || spans.some((m) => (m.key !== undefined && m.key in BLOCKS) || m.key === "$env"))
+  const wrap = !located.fn
   const hasOld = spans.some((m) => m.key !== undefined && OLD_KEYS.includes(m.key))
   if (!hasOld && !wrap) return { text: source, rows }
-  if (located.plain && wrap && !/^\s*;?\s*$/.test(masked.slice(located.close + 1).split("\n")[0]!))
+  if (located.plain && !/^\s*;?\s*$/.test(masked.slice(located.close + 1).split("\n")[0]!))
     row(context, located.close, "the object is followed by more code; wrap it in defineConfig by hand")
 
   const consumed = new Set<Member>()
@@ -499,14 +498,16 @@ export function rewriteConfig(
     !source.slice(located.open, located.close + 1).includes("\n") &&
     pieces.every((part) => !part.includes("\n")) &&
     pieces.join(", ").length < 100
-  const body = !pieces.length
-    ? "{}"
-    : flat
-      ? "{ " + pieces.join(", ") + " }"
-      : "{\n" + pieces.map((part) => "  " + part).join(",\n") + ",\n}"
-  const needsCall = located.plain && wrap
+  const body = !hasOld
+    ? source.slice(located.open, located.close + 1)
+    : !pieces.length
+      ? "{}"
+      : flat
+        ? "{ " + pieces.join(", ") + " }"
+        : "{\n" + pieces.map((part) => "  " + part).join(",\n") + ",\n}"
+  const needsCall = located.plain
   let literal = body
-  if (names.length && !located.fn) literal = "({ " + names.join(", ") + " }) => (" + body + ")"
+  if (!located.fn) literal = (names.length ? "({ " + names.join(", ") + " })" : "()") + " => (" + body + ")"
   if (needsCall) literal = "defineConfig(" + literal + ")"
   const edits: Edit[] = [{ start: located.open, end: located.close + 1, text: literal }]
   let text = applyEdits(source, edits)
@@ -569,7 +570,7 @@ async function localFile(from: string, specifier: string): Promise<string | unde
   return undefined
 }
 
-const NEW_LAYER = 'import { defineConfig } from "hamur"\n\nexport default defineConfig({})\n'
+const NEW_LAYER = 'import { defineConfig } from "hamur"\n\nexport default defineConfig(() => ({}))\n'
 
 /** The specifier of the config of the layer `specifier`; a folder without one gets `hamur.config.ts`, returned in `created`. */
 async function layerFile(from: string, specifier: string, created: Map<string, string>): Promise<string | undefined> {
@@ -584,10 +585,10 @@ async function layerFile(from: string, specifier: string, created: Map<string, s
   return specifier.replace(/\/$/, "") + "/hamur.config.ts"
 }
 
-/** Whether `text` exports a config that can be called: `defineConfig` of an object or a function. */
+/** Whether `text` exports a config that can be called: `defineConfig` of a function. */
 function exportsCallable(file: string, text: string): boolean {
   const found = locateConfig(mask(text, { jsx: jsxOf(file) }))
-  return !("reason" in found) && !found.plain
+  return !("reason" in found) && found.fn
 }
 
 /** The key `meta.configKey` of a local module's file, else its `meta.name`; read as text. */
