@@ -10,6 +10,8 @@ import { createFetch } from "../server/fetch.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { sharedClientFiles } from "./static-routes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const files = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "app/pages/about.ts": `export default () => "<h1>about rendered</h1>";`,
@@ -144,7 +146,7 @@ export default () => ticks;`,
 }
 
 const config = (preset: string) =>
-  `export default { framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: { "/about": { prerender: true } }, server: { health: true }, build: { compressPublic: true } };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: { "/about": { prerender: true } }, server: { health: true }, build: { compressPublic: true } }));`
 
 const running: { runtime: "bun" | "node"; app?: FakeApp; served?: ServedOutput }[] = []
 const quiet: Record<string, Promise<string>> = {}
@@ -537,7 +539,7 @@ for (const runtime of ["bun", "node"] as const) {
     const start = async (server: string) => {
       const app = await createApp(
         sizeFiles,
-        `export default { framework: "fake", preset: ${JSON.stringify(runtime)}, server: ${server} };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(runtime)}, server: ${server} }));`,
       )
       await build(await createContext({ rootDir: app.root }))
       const served = await serveOutput(app.root, runtime)
@@ -811,7 +813,10 @@ for (const runtime of ["bun", "node"] as const) {
   test.skipIf(process.platform === "win32")(
     `${runtime}: JSON log lines go to stdout below warn and stderr from warn, HAMUR_LOG_LEVEL drops info, a plugin sink gets every record and flushes at drain (skipped on Windows: SIGTERM ends a process with no handler run)`,
     async () => {
-      const app = await createApp(logFiles, `export default { framework: "fake", preset: ${JSON.stringify(runtime)} };`)
+      const app = await createApp(
+        logFiles,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(runtime)} }));`,
+      )
       const start = async (env: Record<string, string>) => {
         const port = freePort()
         const child = track(
@@ -886,9 +891,10 @@ export const atLoad = useRuntimeConfig();`,
 export default (server) => { globalThis.__pluginConfig = { same: server.runtimeConfig === useRuntimeConfig(), frozen: Object.isFrozen(server.runtimeConfig) }; };`,
         "/api/config": `import { useRuntimeConfig } from "hamur/server";
 import { atLoad } from "../utils/config.ts";
+
 export default () => ({ atLoad, same: atLoad === useRuntimeConfig(), plugin: globalThis.__pluginConfig });`,
       },
-      `import { env } from "hamur";\nexport default { framework: "fake", preset: ${JSON.stringify(runtime)}, runtimeConfig: { apiSecret: env("API_SECRET"), apiToken: "base", public: { site: "s" } } };`,
+      `import { env } from "hamur";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(runtime)}, runtimeConfig: { apiSecret: env("API_SECRET"), apiToken: "base", public: { site: "s" } } }));`,
     )
     let served: ServedOutput | undefined
     try {
@@ -922,7 +928,7 @@ for (const runtime of ["bun", "node"] as const) {
     const built = async (metrics: string, app = "") => {
       const created = await createApp(
         metricsFiles,
-        `export default { framework: "fake", preset: ${JSON.stringify(runtime)}, ${app}server: { metrics: ${metrics} } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(runtime)}, ${app}server: { metrics: ${metrics} } }));`,
       )
       await build(await createContext({ rootDir: created.root }))
       return created
@@ -1035,7 +1041,7 @@ describe("the prerender crawl reads public/ files from disk before the asset tab
         "public/open.txt": "open file",
         "public/page.html": "<p>a file</p>",
       },
-      `export default { framework: "fake", preset: "bun", prerender: { routes: ["/open.txt", "/page.html"] } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/open.txt", "/page.html"] } }));`,
     )
     let served: ServedOutput | undefined
     try {
@@ -1094,7 +1100,7 @@ for (const runtime of ["bun", "node"] as const) {
     test("a 200 MB upload written to a temp file grows the process RSS by less than 100 MB; two fields and a file arrive in order", async () => {
       app = await createApp(
         uploadFiles,
-        `export default { framework: "fake", preset: ${JSON.stringify(runtime)}, server: { maxBodySize: 400 * 1048576, maxRequestBodySize: 400 * 1048576 } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(runtime)}, server: { maxBodySize: 400 * 1048576, maxRequestBodySize: 400 * 1048576 } }));`,
       )
       await build(await createContext({ rootDir: app.root }))
       served = await serveOutput(app.root, runtime)
@@ -1145,7 +1151,7 @@ describe("hashed assets as Bun.serve routes", () => {
         const rules = name === "ruled" ? `routeRules: { "/_hamur/**": { headers: { "x-asset-rule": "on" } } },` : ""
         const app = await createApp(
           assetFiles,
-          `export default { framework: "fake", preset: "bun", ${rules} server: { ${server} } };`,
+          `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", ${rules} server: { ${server} } }));`,
         )
         await build(await createContext({ rootDir: app.root }))
         const manifest = JSON.parse(await readFile(join(app.root, ".output/server/manifest.json"), "utf8")) as Manifest

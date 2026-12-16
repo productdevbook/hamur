@@ -16,6 +16,8 @@ import { freePort, startOnFreePort } from "./ports.ts"
 import { invokeLambda } from "./lambda.ts"
 import { serveWorkerd } from "./workerd.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 const ADAPTER_FILES: Record<string, string> = {
   "adapter.js": `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [] };`,
   "client.js": `export const hydrate = () => {}; export const mount = () => {}; export const update = () => {};`,
@@ -113,7 +115,7 @@ export async function writeDoorFiles(root: string, files: Record<string, string>
 /** Creates a temp app whose framework is a fake adapter: pages are `.ts` files, `render` returns a string. */
 export async function createApp(
   given: Record<string, string>,
-  config = `export default { framework: "fake" };`,
+  config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
 ): Promise<FakeApp> {
   const files = doorFiles(given)
   const root = trackDirectory(await mkdtemp(join(tmpdir(), "hamur-app-")))

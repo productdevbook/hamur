@@ -1,7 +1,10 @@
+import { join } from "node:path"
 import { afterEach, expect, test } from "bun:test"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { createContext } from "./context.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -28,11 +31,11 @@ test("a layer's app/app.config.js fails the scan with the layer's path", async (
   const made = await app(
     {
       "layers/base/hamur.config.ts":
-        "import { defineConfig } from 'hamur';\nexport default defineConfig({ runtimeConfig: { public: { theme: 'layer' } } });",
+        "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({ runtimeConfig: { public: { theme: 'layer' } } }));",
       "layers/base/app/app.config.js": "export default { theme: 'dark' };",
     },
     `import base from "./layers/base/hamur.config.ts";
-export default { framework: "fake", use: [base()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base()] }));`,
   )
   await expect(createContext({ rootDir: made.root })).rejects.toThrow(
     `layers/base/app/app.config.js: ${diagnostic("HAMUR_E1245", REMOVED)}`,
@@ -69,11 +72,11 @@ test("a middleware file name that says global, a side or an order fails the scan
   }
   const layered = await app(
     {
-      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});",
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
       "layers/base/app/middleware/auth.global.ts": MIDDLEWARE,
     },
     `import base from "./layers/base/hamur.config.ts";
-export default { framework: "fake", use: [base()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base()] }));`,
   )
   const layerText =
     "a file name no longer makes a route middleware global; import it in layers/base/app/pages/_meta.ts, whose middleware runs on every route"
@@ -91,10 +94,10 @@ test("without the file the app loads, and a layer's runtimeConfig.public merges 
   const made = await app(
     {
       "layers/base/hamur.config.ts":
-        "import { defineConfig } from 'hamur';\nexport default defineConfig({ runtimeConfig: { public: { theme: { primary: 'layer', dark: true }, brand: 'layer' } } });",
+        "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({ runtimeConfig: { public: { theme: { primary: 'layer', dark: true }, brand: 'layer' } } }));",
     },
     `import base from "./layers/base/hamur.config.ts";
-export default { framework: "fake", use: [base()], runtimeConfig: { public: { theme: { primary: "teal" } } } };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base()], runtimeConfig: { public: { theme: { primary: "teal" } } } }));`,
   )
   const hamur = await createContext({ rootDir: made.root })
   expect(hamur.options.runtimeConfig.public).toEqual({ theme: { primary: "teal", dark: true }, brand: "layer" })
@@ -110,11 +113,12 @@ test("a number prefix in app/plugins fails the scan of the app and of a layer, n
   )
   const layered = await app(
     {
-      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});",
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
       "layers/base/app/plugins/2.track.client.js": PLUGIN,
     },
     `import base from "./layers/base/hamur.config.ts";
-export default { framework: "fake", use: [base()] };`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base()] }));`,
   )
   await expect(createContext({ rootDir: layered.root })).rejects.toThrow(
     `layers/base/app/plugins/2.track.client.js: ${diagnostic("HAMUR_E1247", text("track.client.js"))}`,

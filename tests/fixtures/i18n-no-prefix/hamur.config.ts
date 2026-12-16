@@ -1,6 +1,7 @@
 import i18n from "@hamur/i18n"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "react",
   buildDir: "generated",
   use: [
@@ -13,4 +14,4 @@ export default {
   site: { url: "https://k54.test" },
   server: { cache: { statusHeader: true } },
   routeRules: { "/": { prerender: true }, "/about": { headers: { vary: "X-Theme" } }, "/cached": { swr: 60 } },
-}
+}))

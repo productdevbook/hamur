@@ -4,7 +4,7 @@ import db from "./index.ts"
 
 function typeChecks() {
   db()
-  const configured = defineConfig({ use: [db({ migrate: "start", connections: {} })] })
+  const configured = defineConfig(() => ({ use: [db({ migrate: "start", connections: {} })] }))
   // @ts-expect-error migrate is one of the named moments
   db({ migrate: "later" })
   return configured

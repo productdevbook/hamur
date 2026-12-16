@@ -10,6 +10,8 @@ import { buildServer } from "./server.ts"
 import { typegen } from "./typegen.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const LOAD_TIMEOUT = 30_000
 const REPO = join(import.meta.dir, "../../../..")
 const apps: FakeApp[] = []
@@ -22,9 +24,9 @@ const fn = (name: string, body = `"${name}"`, extra = "") =>
   `export const ${name} = defineHandler({ ${extra}handler: () => ${body} });\n`
 const idOf = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 16)
 const LAYERED = `import base from "./layers/base/hamur.config.ts";
-export default { framework: "fake", use: [base()] };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base()] }));`
 const BASE = {
-  "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});",
+  "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
 }
 
 async function appOf(files: Record<string, string>, config?: string): Promise<FakeApp> {
@@ -124,7 +126,7 @@ test(
     const { doors, roots } = await table(
       {
         "server/index.ts": `export { x, x as y } from "#server/renamed";\n`,
-        "layers/base/hamur.config.ts": `import { defineConfig } from "hamur";\nexport default defineConfig({ name: "renamed" });`,
+        "layers/base/hamur.config.ts": `import { defineConfig } from "hamur";\nexport default defineConfig(() => ({ name: "renamed" }));`,
         "layers/base/server/index.ts": `export { x } from "./q.ts";\n`,
         "layers/base/server/q.ts": H + fn("x"),
       },
@@ -251,9 +253,9 @@ test(
     )
     const two = `import xBase from "./x/base/hamur.config.ts";
 import yBase from "./y/base/hamur.config.ts";
-export default { framework: "fake", use: [xBase(), yBase()] };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [xBase(), yBase()] }));`
     const doorOf = (dir: string) => ({
-      [`${dir}/hamur.config.ts`]: "import { defineConfig } from 'hamur';\nexport default defineConfig({});",
+      [`${dir}/hamur.config.ts`]: "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
       [`${dir}/server/index.ts`]: `export { a } from "./q.ts";\n`,
       [`${dir}/server/q.ts`]: H + fn("a"),
     })
@@ -263,7 +265,7 @@ export default { framework: "fake", use: [xBase(), yBase()] };`
     const module = `import { addServer, defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "base" }, setup() { addServer(import.meta.dir + "/runtime/server.ts"); } });\n`
     const both = `import m from "./modules/m.ts";
 import base from "./layers/base/hamur.config.ts";
-export default { framework: "fake", use: [base(), m()] };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base(), m()] }));`
     expect(
       await refusal(
         {
@@ -280,7 +282,7 @@ export default { framework: "fake", use: [base(), m()] };`
 )
 
 const MODULES = `import m from "./modules/m.ts";
-export default { framework: "fake", use: [m()] };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [m()] }));`
 const kit = (setup: string, meta = `meta: { name: "m" }, `) =>
   `import { addServer, defineModule } from "hamur/kit";\nexport default defineModule({ ${meta}setup() { ${setup} } });\n`
 
@@ -416,6 +418,7 @@ test(
   async () => {
     const module = `import { join } from "node:path";
 import { addPage, addServer, addTemplate, defineModule } from "hamur/kit";
+
 export default defineModule({
   meta: { name: "gen" },
   defaults: { path: "/v1/default" },
@@ -433,7 +436,7 @@ export default defineModule({
         "modules/runtime/page.ts": `import { gen } from "#server";\nexport default () => gen.url;`,
       },
       `import m from "./modules/m.ts";
-export default { framework: "fake", use: [m({ path: "/v1/custom" })] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [m({ path: "/v1/custom" })] }));`,
     )
     const hamur = await createContext({ rootDir: app.root })
     expect(hamur.serverRoutes.map(({ path }) => path)).toContain("/v1/custom")
@@ -823,7 +826,7 @@ test("a module's handlers follow the one rule; app.scripts: false keeps every do
     },
     ["used", "spare"],
     `import m from "./modules/m.ts";
-export default { framework: "fake", use: [m()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [m()] }));`,
     (name) => idOf(`#server/m#${name}`),
   )
   expect(open).toEqual(["used"])
@@ -835,7 +838,7 @@ export default { framework: "fake", use: [m()] };`,
   const scriptless = await endpoints(
     { ...FOUR, ...withPost, ...page(form) },
     undefined,
-    `export default { framework: "html", app: { scripts: false } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", app: { scripts: false } }));`,
   )
   expect(scriptless.open).toEqual(["a", "b", "c", "d"])
   expect(unreachedWarning(scriptless.hamur)).toBeUndefined()
@@ -849,7 +852,13 @@ export default { framework: "fake", use: [m()] };`,
 test("a .vue and a .svelte page follow the rule with no adapter code; a missing name reads the same on both", async () => {
   const vue = `<script setup>\nimport { a, b } from "#server";\nconst x = a.url;\n</script>\n<template><p>{{ x }} {{ b.url }}</p></template>\n`
   expect(
-    (await endpoints({ ...FOUR, "app/pages/index.vue": vue }, undefined, `export default { framework: "vue" };`)).open,
+    (
+      await endpoints(
+        { ...FOUR, "app/pages/index.vue": vue },
+        undefined,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "vue" }));`,
+      )
+    ).open,
   ).toEqual(["a", "b"])
   const svelte = `<script>\nimport { a } from "#server";\n</script>\n<p>{a.url}</p>\n`
   expect(
@@ -857,7 +866,7 @@ test("a .vue and a .svelte page follow the rule with no adapter code; a missing 
       await endpoints(
         { ...FOUR, "app/pages/index.svelte": svelte },
         undefined,
-        `export default { framework: "svelte" };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "svelte" }));`,
       )
     ).open,
   ).toEqual(["a"])
@@ -865,7 +874,10 @@ test("a .vue and a .svelte page follow the rule with no adapter code; a missing 
     ["vue", "app/pages/index.vue", vue.replace("a, b", "a, b, e").replace("a.url;", "a.url + e.url;")],
     ["svelte", "app/pages/index.svelte", svelte.replace("{ a }", "{ a, e }").replace("{a.url}", "{a.url}{e.url}")],
   ] as const) {
-    const app = await appOf({ ...FOUR, [file]: code }, `export default { framework: "${framework}" };`)
+    const app = await appOf(
+      { ...FOUR, [file]: code },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "${framework}" }));`,
+    )
     expect(await run(app, "client"), framework).toContain(
       `${file} imports e from "#server", which server/index.ts does not export; add it: export { e } from "./<file>.ts"`,
     )

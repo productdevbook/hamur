@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { runAppPlugins } from "../../../hamur/src/app/plugin.ts"
@@ -21,6 +22,8 @@ import pkg from "../../package.json" with { type: "json" }
 import { pluginRows } from "../tabs/plugins-model.ts"
 import { modulesAnswer, pluginsAnswer, type ModuleRow, type PluginsAnswer } from "./modules.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   setTiming(undefined)
@@ -43,7 +46,7 @@ async function fixture() {
       "server/p.ts": `export const a = () => {};\nexport const b = (name: string) => () => {};\n`,
       "server/q.ts": `export const c = () => {};\n`,
     },
-    `import mod from "./local/mod.ts";\nexport default { framework: "fake", use: [mod({ greeting: "from config" })] };\n`,
+    `import mod from "./local/mod.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [mod({ greeting: "from config" })] }));\n`,
   )
   apps.push(app)
   let registry: DevtoolsRegistry | undefined

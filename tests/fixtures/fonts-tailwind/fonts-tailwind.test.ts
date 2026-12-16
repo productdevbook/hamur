@@ -5,6 +5,8 @@ import { buildFixture, linkPackages, type Fixture } from "../../utils/app.ts"
 import { outputText } from "../../utils/vite-compat.ts"
 import fonts from "../../../packages/fonts/src/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../packages/hamur/src/config/use.ts"))
+
 const flat = (css: string): string => css.replace(/\s+/g, "")
 
 /** `bun-plugin-tailwind` is installed in the temp copy, never in the repo (D3). */
@@ -21,7 +23,7 @@ async function install(root: string): Promise<void> {
   await writeFile(
     join(root, "hamur.config.ts"),
     `import tailwind from "bun-plugin-tailwind";
-import fonts from "@hamur/fonts";\nexport default { framework: "html", use: [fonts()], build: { plugins: [tailwind], assetsInlineLimit: 0 } };\n`,
+import fonts from "@hamur/fonts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [fonts()], build: { plugins: [tailwind], assetsInlineLimit: 0 } }));\n`,
   )
   const proc = Bun.spawn([process.execPath, "install"], {
     cwd: root,

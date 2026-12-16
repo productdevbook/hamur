@@ -9,6 +9,8 @@ import { doorFiles, linkPackages, writeDoorFiles } from "./utils/app.ts"
 import { stopProcess } from "./utils/processes.ts"
 import { removeDirectory } from "./utils/remove.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const cleanup: Array<() => Promise<void>> = []
 afterEach(async () => {
@@ -52,7 +54,10 @@ async function session(signal: "SIGTERM" | "SIGKILL") {
   const marker = `${process.pid}-${Math.random().toString(36).slice(2)}`
   await mkdir(join(dir, "app/pages"), { recursive: true })
   await writeFile(join(dir, "package.json"), JSON.stringify({ name: "procs", type: "module" }))
-  await writeFile(join(dir, "hamur.config.ts"), `export default { framework: "html" };\n`)
+  await writeFile(
+    join(dir, "hamur.config.ts"),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html" }));\n`,
+  )
   await writeFile(
     join(dir, "app/pages/index.ts"),
     `export default function Home(): string {\n  return "<h1>home</h1>";\n}\n`,
@@ -175,7 +180,8 @@ const TICKER = `require("node:fs").appendFileSync(process.env.PIDS, process.pid 
 
 const CONFIG = `import devtools from "@hamur/devtools";
 import watch from "./modules/watch.ts";
-export default { framework: "html", use: [devtools(), watch()] };\n`
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [devtools(), watch()] }));\n`
 
 async function startWithProcesses() {
   const root = await mkdtemp(join(tmpdir(), "hamur-dev-processes-"))

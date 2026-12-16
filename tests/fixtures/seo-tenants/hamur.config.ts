@@ -1,6 +1,7 @@
 import seo from "@hamur/seo"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
   use: [seo({ llms: true })],
   site: {
@@ -13,4 +14,4 @@ export default {
       { hosts: ["c.com"], url: "https://c.com", indexable: false },
     ],
   },
-}
+}))

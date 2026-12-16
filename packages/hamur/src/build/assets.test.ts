@@ -10,6 +10,8 @@ import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { buildServer } from "./server.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -168,7 +170,7 @@ test("a CSS url(/…) that names a file of public/ stays its URL, is not hashed,
       "app/pages/index.ts": `import "../main.css";\nexport default () => "home";`,
       "app/main.css": `@font-face{font-family:f;src:url(/fonts/a.woff2) format("woff2")}`,
     },
-    `export default { framework: "fake", preset: "node" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node" }));`,
   )
   apps.push(app)
   await Bun.write(join(app.root, "public/fonts/a.woff2"), bytes(20_000, 1))
@@ -191,7 +193,7 @@ test("a CSS url(/…) takes app.baseURL, and a publicAssets entry at its baseURL
       "app/pages/index.ts": `import "../main.css";\nexport default () => "home";`,
       "app/main.css": `.a{background:url(/x.png)}\n.b{background:url(/ext/y.png)}`,
     },
-    `export default { framework: "fake", publicAssets: [{ dir: "extra", baseURL: "/ext/" }] };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", publicAssets: [{ dir: "extra", baseURL: "/ext/" }] }));`,
   )
   apps.push(app)
   await Bun.write(join(app.root, "public/x.png"), bytes(5_000, 2))
@@ -328,7 +330,7 @@ test("a module plugin that loads .scss takes precedence over the preprocessor gu
       "app/pages/index.ts": `import "../main.scss";\nexport default () => "home";`,
       "app/main.scss": `.a { color: red; }`,
     },
-    `export default { framework: "fake", build: { plugins: [${plugin}] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { plugins: [${plugin}] } }));`,
   )
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
@@ -671,7 +673,7 @@ const sqliteError = (file: string, line: number) =>
 async function sqliteApp(framework: string, files: Record<string, string>, transforms: TransformOptions[] = []) {
   const app = await createApp(
     { "app/my.db": "SQLite format 3\0", ...files },
-    `export default { framework: "${framework}" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "${framework}" }));`,
   )
   apps.push(app)
   await linkPackages(app.root)

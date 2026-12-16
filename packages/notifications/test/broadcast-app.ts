@@ -1,6 +1,8 @@
 import { join } from "node:path"
 import { parse, stringify } from "../../hamur/src/shared/serialize.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
+
 const SAMPLE = join(import.meta.dir, "../../../apps/web/samples/notifications/live.ts")
 
 /** An app with the live handler of the docs; `x-user` names the principal, and `GET /send?to=<id>` notifies that user. */
@@ -41,7 +43,7 @@ export default defineEntities({
 })
 
 export const broadcastConfig = (preset: string): string => `import notifications from "@hamur/notifications";
-export default { framework: "fake", preset: ${JSON.stringify(preset)}, use: [notifications()] };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, use: [notifications()] }));`
 
 /** The path of the live handler. */
 export const LIVE_PATH = `/_hamur/fn/${new Bun.CryptoHasher("sha256").update("#server#notificationEvents").digest("hex").slice(0, 16)}`
@@ -56,6 +58,7 @@ export async function adasStream(origin: string): Promise<unknown[]> {
   const reader = response.body!.getReader()
   const decoder = new TextDecoder()
   let text = ""
+
   const read = (async () => {
     while (!text.includes("invoice-paid") || !text.endsWith("\n\n")) {
       const { done, value } = await reader.read()

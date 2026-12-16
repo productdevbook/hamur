@@ -1,3 +1,4 @@
 import base from "./layers/base/hamur.config.ts"
+import { defineConfig } from "hamur"
 
-export default { framework: "html", use: [base()] }
+export default defineConfig(() => ({ framework: "html", use: [base()] }))

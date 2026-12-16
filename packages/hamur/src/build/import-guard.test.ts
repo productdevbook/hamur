@@ -8,6 +8,8 @@ import { ImportGuardError, serverOnlyGuard } from "./import-guard.ts"
 import { carriedHooks } from "./import-hooks.ts"
 import { runChain } from "./transform-chain.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const LOAD_TIMEOUT = 30_000
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -104,7 +106,7 @@ test.each(cases)(
   async (_name, files, loads, protection, refused) => {
     const app = await createApp(
       files,
-      `export default { framework: "fake", build: { importProtection: ${protection || "{}"} } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { importProtection: ${protection || "{}"} } }));`,
     )
     apps.push(app)
     const built = await buildClient(await createContext({ rootDir: app.root })).then(
@@ -482,7 +484,8 @@ test.each([
       target,
       path,
       PAGE,
-      protection && `export default { framework: "fake", build: { importProtection: ${protection} } };`,
+      protection &&
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { importProtection: ${protection} } }));`,
     )
     expect(error).toBeInstanceOf(ImportGuardError)
     expect(error.code).toBe(code)

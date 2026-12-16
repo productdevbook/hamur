@@ -10,6 +10,8 @@ import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { findWasmFiles, readWasmInterface, wasmDeclarations } from "./wasm.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const DEFAULT_IMPORT = `app/pages/index.ts: HAMUR_E1451 "../add.wasm" has no default export; import its exports by name, or use ?init or ?module`
 
 const apps: FakeApp[] = []
@@ -26,7 +28,7 @@ async function wasmApp(
 ): Promise<FakeApp> {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, ...files },
-    `export default { framework: "fake", preset: ${JSON.stringify(preset)} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)} }));`,
   )
   apps.push(app)
   for (const [file, bytes] of Object.entries(binaries)) await Bun.write(join(app.root, file), bytes)
@@ -126,7 +128,7 @@ test("the client compiles the asset URL with compileStreaming whatever build.ass
   const { root } = await wasmApp(
     {
       "app/pages/index.ts": `import { add } from "../add.wasm";\nimport init from "../add.wasm?init";\nimport url from "../add.wasm?url";\nif (typeof window !== "undefined") Object.assign(window, { sums: () => [add(1, 2), init, url] });\nexport default () => "home";`,
-      "hamur.config.ts": `export default { framework: "fake", preset: "bun", build: { assetsInlineLimit: 1000000 } };`,
+      "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", build: { assetsInlineLimit: 1000000 } }));`,
     },
     "bun",
   )
@@ -201,7 +203,7 @@ test("a page that a cloudflare build prerenders gets a WebAssembly.Module, from 
       {
         ...WORKERS_PACKAGE,
         "app/pages/index.load.ts": `import mod from "../add.wasm?module";\nimport { add } from "wasm-package";\nexport const load = () => ({ text: [mod instanceof WebAssembly.Module, add(1, 2)].join() });`,
-        "hamur.config.ts": `export default { framework: "fake", preset: "cloudflare", prerender: { routes: ["/"], workers: ${workers} } };`,
+        "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", prerender: { routes: ["/"], workers: ${workers} } }));`,
       },
       "cloudflare",
       { "app/add.wasm": addWasm(), "node_modules/wasm-package/add.wasm": addWasm() },

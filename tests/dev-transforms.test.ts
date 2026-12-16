@@ -7,6 +7,8 @@ import { freePort, linkPackages } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string | undefined
 let proc: Bun.Subprocess<"ignore", "pipe", "pipe"> | undefined
@@ -58,7 +60,7 @@ test("under hamur dev the chain runs in order in the client and SSR builds, an e
   await writeFile(
     join(root, "hamur.config.ts"),
     `import devTransforms from "./modules/dev-transforms.ts";
-export default { framework: "html", use: [devTransforms()] };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [devTransforms()] }));\n`,
   )
   await mkdir(join(root, "modules"), { recursive: true })
   await writeFile(join(root, "modules/dev-transforms.ts"), MODULE)

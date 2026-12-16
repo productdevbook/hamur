@@ -1,6 +1,7 @@
 import i18n from "@hamur/i18n"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
   use: [
     i18n({
@@ -14,4 +15,4 @@ export default {
   ],
   server: { cache: { statusHeader: true } },
   routeRules: { "/": { isr: 60, prerender: true }, "/cached": { swr: 60 } },
-}
+}))

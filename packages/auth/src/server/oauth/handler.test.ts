@@ -11,6 +11,8 @@ import {
   type FakeApp,
 } from "../../../../../tests/utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../../hamur/src/config/use.ts"))
+
 const TIMEOUT = 120_000
 const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
 const CLIENT_ID = "id:+%x"
@@ -123,7 +125,7 @@ describe("oauthHandler against a Bun.serve stub provider", () => {
     app = await createApp(
       files(stubOrigin),
       `import auth from "@hamur/auth";
-export default { framework: "fake", preset: "bun", use: [auth({ redirect: { home: "/welcome" } })], server: { trustProxy: true, originCheck: { allow: ["https://global.idp.test"] } }, routeRules: { "/sso/**": { originCheck: { allow: ["https://idp.test"] } }, "/cors/**": { cors: true } } };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [auth({ redirect: { home: "/welcome" } })], server: { trustProxy: true, originCheck: { allow: ["https://global.idp.test"] } }, routeRules: { "/sso/**": { originCheck: { allow: ["https://idp.test"] } }, "/cors/**": { cors: true } } }));`,
     )
     await linkPackages(app.root)
     await build(await createContext({ rootDir: app.root }))
@@ -450,7 +452,7 @@ describe("the flow cookie under hamur dev on plain http", () => {
         "server/oauth.ts": all["server/oauth.ts"]!,
       },
       `import auth from "@hamur/auth";
-export default { framework: "fake", use: [auth({ redirect: { home: "/welcome" } })] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [auth({ redirect: { home: "/welcome" } })] }));`,
     )
     await linkPackages(app.root)
     const child = Bun.spawn(
@@ -465,6 +467,7 @@ export default { framework: "fake", use: [auth({ redirect: { home: "/welcome" } 
     )
     dev = child
     let log = ""
+
     for (const stream of [child.stdout, child.stderr]) {
       void (async () => {
         const decoder = new TextDecoder()

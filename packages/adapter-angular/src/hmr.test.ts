@@ -10,6 +10,8 @@ import { adapterContext } from "../../hamur/src/build/shared.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { kitState } from "../../hamur/src/kit/context.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
+
 const { angularDevProgram, compileStep, releaseDevProgram, setDevBaseURL } = await import("./compile.ts")
 
 const FIXTURE = resolve(import.meta.dir, "../../../tests/fixtures/angular-compile")
@@ -82,7 +84,7 @@ let sharedRoot: Promise<string> | undefined
 const shared = () =>
   (sharedRoot ??= app({
     ...COUNTER,
-    "hamur.config.ts": `export default { framework: "angular", app: { baseURL: "/app/" } }\n`,
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "angular", app: { baseURL: "/app/" } }))\n`,
   }))
 
 test("_enableHmr emits Angular's initializer in the shape the rewrite reads, and the rewrite points it at the dev channel and app.baseURL", async () => {

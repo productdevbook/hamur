@@ -8,6 +8,8 @@ import { build } from "./build.ts"
 import { buildCacheDir, buildCacheKeyParts, canonical, pruneBuildCache } from "./build-cache.ts"
 import { createContext } from "./context.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -27,7 +29,7 @@ const files = {
 async function app(cache = true) {
   const created = await createApp(
     files,
-    `export default { framework: "fake", preset: "static", build: { cache: ${cache} } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", build: { cache: ${cache} } }));`,
   )
   await mkdir(join(created.root, "node_modules/@acme"), { recursive: true })
   await symlink(join(created.root, "packages/ui"), join(created.root, "node_modules/@acme/ui"))
@@ -211,10 +213,10 @@ test("one app in two directories has one key; a config path outside rootDir that
     apps.push(created)
     return sha256Of(await buildCacheKeyParts(await createContext({ rootDir: created.root, dotenv: ".env" })))
   }
-  const config = `export default { framework: "fake", preset: "static", build: { cache: true } };`
+  const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", build: { cache: true } }));`
   expect(await keyOf(config)).toBe(await keyOf(config))
   const outside = (dir: string) =>
-    `export default { framework: "fake", preset: "static", build: { cache: true }, cacheDir: ${JSON.stringify(join(tmpdir(), dir))} };`
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", build: { cache: true }, cacheDir: ${JSON.stringify(join(tmpdir(), dir))} }));`
   expect(await keyOf(outside("hamur-cache-a"))).not.toBe(await keyOf(outside("hamur-cache-b")))
 })
 
@@ -224,7 +226,7 @@ test("an output that holds its build directory restores only there; one that hol
   const appIn = async (place: string) => {
     const created = await createApp(
       pages,
-      `export default { framework: "fake", preset: "static", cacheDir: ${JSON.stringify(shared)}, build: { cache: true }, runtimeConfig: { public: { place: ${place} } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", cacheDir: ${JSON.stringify(shared)}, build: { cache: true }, runtimeConfig: { public: { place: ${place} } } }));`,
     )
     apps.push(created)
     return created.root

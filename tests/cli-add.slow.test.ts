@@ -156,7 +156,7 @@ describe("hamur add in a hamur init app", () => {
     const config = await read(dir, "hamur.config.ts")
     await writeFile(
       join(dir, "hamur.config.ts"),
-      config.replace("defineConfig({", "defineConfig({ experimental: { webmcp: true },"),
+      config.replace("defineConfig(() => ({", "defineConfig(() => ({ experimental: { webmcp: true },"),
     )
     const written = await hamur(dir, "add", "tool", "search")
     expect(written.stdout).toBe("Wrote app/tools/search.ts\n")
@@ -306,7 +306,7 @@ describe("hamur add in a hamur init app", () => {
     const dir = await starter("html", "odd-config-app")
     await Bun.write(
       join(dir, "hamur.config.ts"),
-      'import { defineConfig } from "hamur";\n\nconst config = defineConfig({ framework: "html" });\n\nexport default config;\n',
+      'import { defineConfig } from "hamur";\n\nconst config = defineConfig(() => ({ framework: "html" }));\n\nexport default config;\n',
     )
     const result = await hamur(dir, "add", "module", "audit")
     expect(result.code).toBe(1)

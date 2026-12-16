@@ -4,7 +4,7 @@ import content from "./index.ts"
 
 function typeChecks() {
   content()
-  const configured = defineConfig({ use: [content({ clientQuery: "local", chunkSize: 500 })] })
+  const configured = defineConfig(() => ({ use: [content({ clientQuery: "local", chunkSize: 500 })] }))
   // @ts-expect-error clientQuery is api or local
   content({ clientQuery: "remote" })
   return configured

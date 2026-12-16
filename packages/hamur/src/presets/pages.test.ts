@@ -6,12 +6,15 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { DETECTION, getPreset, runtimeName, selectPreset } from "./index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const FILES = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "static/robots.txt": "User-agent: *\n",
 }
 
-const config = (preset: string, extra = "") => `export default { framework: "fake", preset: "${preset}"${extra} };`
+const config = (preset: string, extra = "") =>
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}"${extra} }));`
 const list = async (dir: string) =>
   (await readdir(dir, { recursive: true })).map((entry) => entry.split("\\").join("/")).toSorted()
 

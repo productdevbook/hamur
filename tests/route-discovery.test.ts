@@ -7,6 +7,8 @@ import { createContext, type Manifest } from "../packages/hamur/src/build/contex
 import { parse } from "../packages/hamur/src/shared/serialize.ts"
 import { createApp, type FakeApp } from "./utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const SECTIONS = 100
 const PAGES = 20
 
@@ -34,7 +36,7 @@ interface Built {
 async function buildApp(discovery: "initial" | "lazy"): Promise<Built> {
   const app = await createApp(
     pages(),
-    `export default { framework: "fake", app: { routeDiscovery: ${JSON.stringify(discovery)} } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { routeDiscovery: ${JSON.stringify(discovery)} } }));`,
   )
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root, dev: false })

@@ -8,6 +8,8 @@ import { createContext } from "./context.ts"
 import { runServiceWorkerBuild, serviceWorkerConfig, serviceWorkerOf } from "./service-worker.ts"
 import { devServiceWorkerManifest, type ServiceWorkerFile, type ServiceWorkerManifest } from "./service-worker-types.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -17,7 +19,7 @@ const SW = `import { baseURL, buildId, immutable, prerendered, publicFiles, revi
 
 async function app(
   files: Record<string, string>,
-  config = `export default { framework: "fake", preset: "static" };`,
+  config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
 ): Promise<FakeApp> {
   const created = await createApp(
     {
@@ -89,7 +91,7 @@ describe("the worker's manifest in a build", () => {
   test("an edited public file changes its revision and the overall revision, and not the build id", async () => {
     const { root, write } = await app(
       { "app/sw.ts": SW, "public/robots.txt": "one\n" },
-      `export default { framework: "fake", preset: "static", build: { cache: false } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", build: { cache: false } }));`,
     )
     const first = await built(root)
     await write("public/robots.txt", "two\n")
@@ -103,7 +105,7 @@ describe("the worker's manifest in a build", () => {
   test("every url sits under app.baseURL", async () => {
     const { root } = await app(
       { "app/sw.ts": SW, "public/robots.txt": "x\n" },
-      `export default { framework: "fake", preset: "static", app: { baseURL: "/base/" } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", app: { baseURL: "/base/" } }));`,
     )
     const manifest = await built(root)
     expect(manifest.baseURL).toBe("/base/")
@@ -120,7 +122,7 @@ describe("the worker's manifest in a build", () => {
   test("app.trailingSlash: always gives the page urls their slash", async () => {
     const { root } = await app(
       { "app/sw.ts": SW },
-      `export default { framework: "fake", preset: "static", app: { trailingSlash: "always" } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", app: { trailingSlash: "always" } }));`,
     )
     expect((await built(root)).prerendered.map((file) => file.url)).toEqual([
       "/",
@@ -134,7 +136,7 @@ describe("the worker's manifest in a build", () => {
 test("a server preset lists the prerendered pages and their payload files", async () => {
   const { root } = await app(
     { "app/sw.ts": SW },
-    `export default { framework: "fake", preset: "bun", routeRules: { "/about": { prerender: true } }, prerender: { routes: ["/"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/about": { prerender: true } }, prerender: { routes: ["/"] } }));`,
   )
   expect((await built(root)).prerendered.map((file) => file.url)).toEqual([
     "/",
@@ -188,7 +190,10 @@ describe("the import guard", () => {
 
 describe("hamur dev", () => {
   test('the dev manifest has no files and "dev" for the build id and revision', async () => {
-    const { root } = await app({ "app/sw.ts": SW }, `export default { framework: "fake", app: { baseURL: "/base/" } };`)
+    const { root } = await app(
+      { "app/sw.ts": SW },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { baseURL: "/base/" } }));`,
+    )
     const hamur = await createContext({ rootDir: root, dev: true })
     expect(devServiceWorkerManifest(hamur)).toEqual({
       buildId: "dev",

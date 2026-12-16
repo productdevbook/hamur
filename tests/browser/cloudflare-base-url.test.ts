@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { build } from "../../packages/hamur/src/build/build.ts"
 import { createContext } from "../../packages/hamur/src/build/context.ts"
@@ -5,8 +6,11 @@ import { createApp, linkPackages, type FakeApp } from "../utils/app.ts"
 import { serveWrangler, WRANGLER } from "../utils/wrangler.ts"
 import { browserDescribe, browserTest, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 const page = (name: string) => `import { useState } from "react";
 import { Link } from "@hamur/adapter-react";
+
 export default function Page() {
   const [count, setCount] = useState(0);
   return <><h1>${name}</h1><button onClick={() => setCount(count + 1)}>{"count " + count}</button><Link to="/">Home</Link><Link to="/live">Live</Link></>;
@@ -31,7 +35,7 @@ if (!WRANGLER) {
         beforeAll(async () => {
           app = await createApp(
             files,
-            `export default { framework: "react", preset: ${JSON.stringify(preset)}, app: { baseURL: "/app/" }, prerender: { routes: ["/", "/about"] }, routeRules: ${JSON.stringify(routeRules)} };`,
+            `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react", preset: ${JSON.stringify(preset)}, app: { baseURL: "/app/" }, prerender: { routes: ["/", "/about"] }, routeRules: ${JSON.stringify(routeRules)} }));`,
           )
           await linkPackages(app.root)
           await build(await createContext({ rootDir: app.root }))

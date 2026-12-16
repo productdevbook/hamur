@@ -4,6 +4,8 @@ import { join } from "node:path"
 import { buildFixture } from "../../utils/app.ts"
 import { devFixture, linkFixtureDeps, outputText } from "../../utils/vite-compat.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../packages/hamur/src/config/use.ts"))
+
 const flat = (css: string) => css.replace(/\s+/g, "")
 const HASH = "(?:\\.svelte-[\\w-]+|:where\\(\\.svelte-[\\w-]+\\))?"
 const rule = (selector: string, value: string) => new RegExp(`${selector}${HASH}\\{color:${value};?\\}`)
@@ -40,7 +42,10 @@ test("css-svelte: without @hamur/css in modules the build names the module to in
   const failure = await buildFixture("css-svelte", {
     prepare: async (root) => {
       await linkFixtureDeps(root, "css-svelte")
-      await writeFile(join(root, "hamur.config.ts"), `export default { framework: "svelte" };\n`)
+      await writeFile(
+        join(root, "hamur.config.ts"),
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "svelte" }));\n`,
+      )
     },
   }).then(
     () => "",

@@ -7,6 +7,8 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { linkPackages } from "./utils/app.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const MARKER = "dev-handler-marker-7f3a"
 const roots: string[] = []
@@ -36,7 +38,7 @@ async function app(): Promise<string> {
   await writeFile(
     join(root, "hamur.config.ts"),
     `import mock from "./modules/mock.ts";
-export default { framework: "html", use: [mock()], devServer: { handlers: [{ route: "/__mock/", handler: "./dev/mock.ts" }] } };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [mock()], devServer: { handlers: [{ route: "/__mock/", handler: "./dev/mock.ts" }] } }));\n`,
   )
   await linkPackages(root)
   return root
@@ -81,6 +83,7 @@ test("hamur dev answers a config and a module dev handler before the app, and a 
   })
   procs.push(proc)
   let output = ""
+
   const decoder = new TextDecoder()
   for (const stream of [proc.stdout, proc.stderr]) {
     void (async () => {

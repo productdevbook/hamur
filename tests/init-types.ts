@@ -53,7 +53,7 @@ function sharedStarter(library: string) {
     const config = parts.flatMap((part) => part.config ?? []).join(", ")
     await Bun.write(
       join(dir, "hamur.config.ts"),
-      `import { defineConfig } from "hamur";\n\nexport default defineConfig({ framework: "${library}", runtimeConfig: { public: { ${config} } }${library === "solid" ? `, typescript: { tsConfig: { jsxImportSource: "@solidjs/web" } }` : ""} });\n`,
+      `import { defineConfig } from "hamur";\n\nexport default defineConfig(() => ({ framework: "${library}", runtimeConfig: { public: { ${config} } }${library === "solid" ? `, typescript: { tsConfig: { jsxImportSource: "@solidjs/web" } }` : ""} }));\n`,
     )
     for (const { valid, wrong, template } of parts) {
       const wanted = kind !== "valid" && (kind === "template") === Boolean(template)

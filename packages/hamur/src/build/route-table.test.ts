@@ -5,6 +5,8 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 import { createContext, rescanSources } from "./context.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const KIT = JSON.stringify(join(import.meta.dir, "../kit/index.ts"))
 let app: FakeApp | undefined
 afterEach(() => app?.cleanup())
@@ -24,7 +26,7 @@ const summary = (
 test("two pages directories resolving one path fail the build naming both files", async () => {
   app = await createApp(
     { "app/pages/about.ts": page("a"), "app/admin-pages/about.ts": page("b") },
-    `export default { framework: "fake", dir: { pages: ["pages", "admin-pages"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", dir: { pages: ["pages", "admin-pages"] } }));`,
   )
   await expect(createContext({ rootDir: app.root })).rejects.toThrow(
     `Duplicate route /about: ${join(app.root, "app/pages/about.ts")} and ${join(app.root, "app/admin-pages/about.ts")}`,
@@ -34,7 +36,7 @@ test("two pages directories resolving one path fail the build naming both files"
 test("two pages directories with one route name fail the build naming both files", async () => {
   app = await createApp(
     { "app/pages/a-b.ts": page("a"), "app/more/a/b.ts": page("b") },
-    `export default { framework: "fake", dir: { pages: ["pages", "more"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", dir: { pages: ["pages", "more"] } }));`,
   )
   await expect(createContext({ rootDir: app.root })).rejects.toThrow(
     `Duplicate route name "a-b": ${join(app.root, "app/pages/a-b.ts")} and ${join(app.root, "app/more/a/b.ts")}`,
@@ -50,7 +52,7 @@ test("dir.pages and dir.layouts name the folders the scan reads; dir.middleware 
       "app/views/default.ts": page(""),
       "app/guards/auth.ts": "export default () => {};\n",
     },
-    `export default { framework: "fake", dir: { pages: ["routes-a", "routes-b"], layouts: "views", middleware: "guards" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", dir: { pages: ["routes-a", "routes-b"], layouts: "views", middleware: "guards" } }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   expect(hamur.routes.map((route) => route.path)).toEqual(["/", "/docs"])
@@ -142,7 +144,7 @@ test("a module's pages:extend runs before app/routes.ts, which sees its route", 
       "app/routes.ts": "export default (scanned) => scanned.filter((route) => route.name !== 'extra');\n",
     },
     `import extra from "./modules/extra.ts";
-export default { framework: "fake", use: [extra()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [extra()] }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   expect(hamur.routes.map((route) => route.name)).toEqual(["index"])

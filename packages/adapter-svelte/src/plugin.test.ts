@@ -23,6 +23,8 @@ import {
 } from "./plugin.ts"
 import { cliEnv } from "../../../tests/utils/cli-env.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
+
 const ROOT = "/app"
 const FILE = "/app/app/pages/index.svelte"
 const transform = (source: string) => hotTransform(source, FILE, ROOT, "/hmr.ts")
@@ -484,7 +486,10 @@ describe("compile errors", () => {
     const dir = await mkdtemp(join(tmpdir(), "hamur-svelte-build-error-"))
     try {
       await mkdir(join(dir, "app/pages"), { recursive: true })
-      await writeFile(join(dir, "hamur.config.ts"), `export default { framework: "svelte" };\n`)
+      await writeFile(
+        join(dir, "hamur.config.ts"),
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "svelte" }));\n`,
+      )
       await writeFile(join(dir, "app/pages/index.svelte"), `<h1>Home</h1>\n`)
       await writeFile(
         join(dir, "app/pages/login.svelte"),

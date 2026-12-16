@@ -8,6 +8,8 @@ import { clientBundle } from "./utils/dev.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string | undefined
 let adapterRoot: string | undefined
@@ -70,7 +72,7 @@ test("dev:change runs for a watched file, updateTemplates in it updates a page, 
   await writeFile(
     join(root, "hamur.config.ts"),
     `import content from "./modules/content.ts";
-export default { framework: "html", use: [content()] };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [content()] }));\n`,
   )
   await writeFile(
     join(root, "app/pages/text.ts"),
@@ -144,7 +146,7 @@ test("an adapter's hooks add a dev handler and send a dev event, and its depende
   await writeFile(
     join(app, "hamur.config.ts"),
     `import adapter from "./adapter/module.ts";
-export default { framework: "dom", use: [adapter()], devServer: { hmr: false } };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "dom", use: [adapter()], devServer: { hmr: false } }));\n`,
   )
   await writeFile(join(app, "app/pages/stray.txt"), "one")
   await linkPackages(app)
@@ -235,7 +237,7 @@ const module = defineModule({
   meta: { name: "log-changes" },
   hooks: { "dev:change": (change) => console.log("changed " + change.type + " " + change.relative) },
 });
-export default { framework: "html", use: [module()] };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [module()] }));\n`,
   )
   await appendFile(
     join(app, "server/index.ts"),
@@ -248,6 +250,7 @@ export default defineServer({ plugins: [latePlugin] });
     join(app, "server/late.ts"),
     `import { existsSync, writeFileSync } from "node:fs";
 import { definePlugin } from "hamur/server";
+
 const page = ${JSON.stringify(join(app, "app/pages/late.ts"))};
 export const latePlugin = definePlugin(() => {
   if (existsSync(page)) return;

@@ -7,6 +7,8 @@ import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp }
 import module from "./index.ts"
 import { diagnostic } from "hamur/kit"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
+
 const TIMEOUT = 120_000
 const KEY = Buffer.from(new Uint8Array(32).fill(7)).toString("base64url")
 const apps: FakeApp[] = []
@@ -86,7 +88,7 @@ async function builtApp(config: string, files: Record<string, string> = ROUTES, 
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, ...files },
     `import auth from "@hamur/auth";
-export default { framework: "fake", use: [auth(${options})], ${config} };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [auth(${options})], ${config} }));`,
   )
   apps.push(app)
   await linkPackages(app.root)
@@ -98,7 +100,7 @@ const buildError = async (config: string, options = ""): Promise<string> => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
     `import auth from "@hamur/auth";
-export default { framework: "fake", use: [auth(${options})], ${config} };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [auth(${options})], ${config} }));`,
   )
   apps.push(app)
   await linkPackages(app.root)
@@ -124,7 +126,7 @@ for (const runtime of ["bun", "node"] as const) {
       app = await createApp(
         { "app/pages/index.ts": `export default () => "home";`, ...ROUTES },
         `import auth from "@hamur/auth";
-export default { framework: "fake", preset: "${runtime}", use: [auth()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${runtime}", use: [auth()] }));`,
       )
       await linkPackages(app.root)
       await build(await createContext({ rootDir: app.root }))
@@ -338,7 +340,8 @@ test(
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "home";`, ".env": "OTHER=1" },
       `import auth from "@hamur/auth";
-export default { framework: "fake", use: [auth()] };`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [auth()] }));`,
     )
     apps.push(app)
     await linkPackages(app.root)

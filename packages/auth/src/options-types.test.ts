@@ -4,7 +4,7 @@ import auth from "./index.ts"
 
 function typeChecks() {
   auth()
-  const configured = defineConfig({ use: [auth({ loadStrategy: "client-only" })] })
+  const configured = defineConfig(() => ({ use: [auth({ loadStrategy: "client-only" })] }))
   // @ts-expect-error loadStrategy is one of the named strategies
   auth({ loadStrategy: "later" })
   return configured

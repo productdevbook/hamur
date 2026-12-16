@@ -18,6 +18,8 @@ import {
   virtualName,
 } from "./vfs.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const dirs: string[] = []
 afterEach(async () => {
   for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true })
@@ -293,7 +295,7 @@ test("vfs.set takes a loader, js by default, and the dev client writes the file 
   expect(vfs.loader("#hamur/b.json")).toBe("js")
 })
 
-const TEMPLATES = `export default {
+const TEMPLATES = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   hooks: {
     "templates:extend": (templates) => templates.push(
@@ -302,7 +304,7 @@ const TEMPLATES = `export default {
       { filename: "style.css", getContents: () => "body { color: red }" },
     ),
   },
-};`
+}));`
 
 const FILES = {
   "app/pages/index.ts": `import "#hamur/style.css";\nimport { x } from "#hamur/options.ts";\nimport data from "#hamur/data.json";\nexport default () => "page " + x + " " + data.answer;`,

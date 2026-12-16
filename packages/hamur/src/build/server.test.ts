@@ -12,6 +12,8 @@ import { virtualName } from "./vfs.ts"
 import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 // Every test builds a bundle; bun:test's 5 s default is not enough when the whole suite runs at once.
 const LOAD_TIMEOUT = 60_000
 
@@ -147,7 +149,7 @@ test(
     })
     const other = await createApp(
       { "app/pages/index.ts": `export default () => "x";` },
-      `export default { framework: "fake", preset: "node" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node" }));`,
     )
     apps.push(other)
     await build(await createContext({ rootDir: other.root }))
@@ -200,7 +202,7 @@ test(
   async () => {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "x";` },
-      `export default { framework: "fake", preset: "nope" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "nope" }));`,
     )
     apps.push(app)
     const hamur = await createContext({ rootDir: app.root })
@@ -284,7 +286,10 @@ test(
 test(
   "app.trailingSlash: redirect answers 308 to the canonical path in the built server",
   async () => {
-    const { app } = await built({}, `export default { framework: "fake", app: { trailingSlash: "redirect" } };`)
+    const { app } = await built(
+      {},
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { trailingSlash: "redirect" } }));`,
+    )
     const base = await listen(app)
     const redirect = await fetch(`${base}/about/?a=1`, { redirect: "manual" })
     expect(redirect.status).toBe(308)
@@ -306,7 +311,10 @@ test.each([
 ] as const)(
   "build.sourcemap %s on the server: maps %p, sourceMappingURL %p",
   async (value, hasMaps, hasComment) => {
-    const { app } = await built({}, `export default { framework: "fake", build: { sourcemap: "${value}" } };`)
+    const { app } = await built(
+      {},
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { sourcemap: "${value}" } }));`,
+    )
     expect((await maps(app.root)).length > 0).toBe(hasMaps)
     expect(await linkedComment(app.root)).toBe(hasComment)
   },
@@ -325,7 +333,7 @@ const sourcesOf = async (root: string) =>
   )
 
 const config = (preset: string, sourcemap?: string) =>
-  `export default { framework: "fake", preset: "${preset}"${sourcemap ? `, build: { sourcemap: ${sourcemap} }` : ""} };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}"${sourcemap ? `, build: { sourcemap: ${sourcemap} }` : ""} }));`
 
 test.each(["bun", "cloudflare"])(
   "without build.sourcemap the %s server bundle is linked and its maps carry no sources",
@@ -483,8 +491,18 @@ async function clientSources(root: string, dir: string): Promise<string> {
 
 test.each([
   [undefined, "", "/_hamur/", "_hamur"],
-  [`export default { framework: "fake", app: { baseURL: "/docs/" } };`, "/docs", "/docs/_hamur/", "_hamur"],
-  [`export default { framework: "fake", app: { buildAssetsDir: "/assets/" } };`, "", "/assets/", "assets"],
+  [
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { baseURL: "/docs/" } }));`,
+    "/docs",
+    "/docs/_hamur/",
+    "_hamur",
+  ],
+  [
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { buildAssetsDir: "/assets/" } }));`,
+    "",
+    "/assets/",
+    "assets",
+  ],
 ] as const)(
   "an imported image has one URL in the SSR HTML and the client bundle and is served (%p)",
   async (config, base, prefix, dir) => {
@@ -531,7 +549,7 @@ test(
   async () => {
     const { app } = await built(
       {},
-      `export default { framework: "fake", preset: "node", node: { requestTimeout: 31000, headersTimeout: 11000, maxConnections: 7 } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node", node: { requestTimeout: 31000, headersTimeout: 11000, maxConnections: 7 } }));`,
     )
     const text = await Bun.file(join(app.root, ".output/server/index.mjs")).text()
     expect(text).toMatch(/node:\s*\{\s*requestTimeout:\s*31000,\s*headersTimeout:\s*11000,\s*maxConnections:\s*7\s*\}/)
@@ -556,7 +574,10 @@ export async function render() { return { body: name }; }`,
       "node_modules/@hamur/adapter-fake/bun-renderer.js": `export const name = "BUN_RENDERER_MARK";`,
     }
     const marks = async (preset: string) => {
-      const { app } = await built(files, `export default { framework: "fake", preset: "${preset}" };`)
+      const { app } = await built(
+        files,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}" }));`,
+      )
       const dir = join(app.root, ".output/server")
       const sources = await Promise.all(
         [
@@ -584,7 +605,7 @@ test(
         "app/pages/styled.ts": `import "../styles/app.css"; export default () => "<h1>styled</h1>";`,
         "app/styles/app.css": `.real{color:red}`,
       },
-      `export default { framework: "fake", build: { plugins: [${CSS_PLUGIN}] } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { plugins: [${CSS_PLUGIN}] } }));`,
     )
     const server = (await readdir(join(app.root, ".output/server"), { recursive: true })).map(String)
     expect(server.filter((file) => file.endsWith(".css"))).toEqual([])
@@ -609,7 +630,7 @@ test(
         ].join("\n"),
         "server/index.ts": `export { thing } from "./thing.ts";`,
       },
-      `export default { framework: "fake", build: { minify: true } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { minify: true } }));`,
     )
     const base = await listen(app)
     const response = await fetch(`${base}/api/thing`)
@@ -632,7 +653,7 @@ test(
         "node_modules/wrapper/package.json": JSON.stringify({ name: "wrapper", version: "1.0.0", main: "index.cjs" }),
         "node_modules/wrapper/index.cjs": `let l = require("react");\nl = Object.assign({ wrapped: true }, l);\nmodule.exports = () => l.wrapped + " " + l.version;\n`,
       },
-      `export default { framework: "fake", preset: "node", build: { minify: true } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node", build: { minify: true } }));`,
     )
     const served = await serveOutput(app.root, "node")
     servers.push(served)
@@ -680,7 +701,7 @@ test(
         "app/pages/admin/[id].ts": `export default ({ id }) => "admin " + id;\n`,
         "app/pages/admin/[id].load.ts": `export const load = () => ({ from: "admin-load" });\n`,
       },
-      `export default { framework: "fake", preset: "bun", build: { serverBundles: { admin: ["/admin/**"] } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", build: { serverBundles: { admin: ["/admin/**"] } } }));`,
     )
     expect(await maps(app.root)).toContain(join("admin", "index.mjs.map"))
     expect(await unresolvedSources(app.root)).toEqual([])

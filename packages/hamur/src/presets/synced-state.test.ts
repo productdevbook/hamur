@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import {
@@ -10,6 +11,8 @@ import {
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 const TIMEOUT = 60_000
 const NO_HOOK = "server.syncedState has no syncedState:access hook: every client may read and write every room"
@@ -44,7 +47,7 @@ for (const runtime of ["bun", "node"] as const) {
     beforeAll(async () => {
       app = await built(
         SYNCED_APP,
-        `export default { framework: "fake", preset: "${runtime}", server: { syncedState: ${SYNCED_CONFIG} } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${runtime}", server: { syncedState: ${SYNCED_CONFIG} } }));`,
       )
       served = await serveOutput(app.root, runtime)
     }, TIMEOUT)
@@ -66,7 +69,10 @@ for (const runtime of ["bun", "node"] as const) {
     test(
       "with server.syncedState false the path answers 404",
       async () => {
-        const off = await built(SYNCED_APP, `export default { framework: "fake", preset: "${runtime}" };`)
+        const off = await built(
+          SYNCED_APP,
+          `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${runtime}" }));`,
+        )
         const offServed = await serveOutput(off.root, runtime)
         try {
           const answer = await fetch(`${offServed.origin}/_hamur/synced`)
@@ -89,7 +95,7 @@ test(
   async () => {
     const app = await built(
       { "app/pages/index.ts": `export default () => "home";` },
-      `export default { framework: "fake", preset: "bun", server: { syncedState: { path: "/sync" } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", server: { syncedState: { path: "/sync" } } }));`,
     )
     const served = await serveOutput(app.root, "bun")
     try {
@@ -125,23 +131,29 @@ test(
           (error: Error) => error.message,
         )
     }
-    expect(await failure(`export default { framework: "fake", server: { syncedState: { path: "sync" } } };`)).toContain(
-      'server.syncedState.path must start with "/"',
-    )
+    expect(
+      await failure(
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", server: { syncedState: { path: "sync" } } }));`,
+      ),
+    ).toContain('server.syncedState.path must start with "/"')
     for (const key of ["maxKeys", "maxSubscriptions"]) {
       for (const value of ["0", "1.5", '"10"'])
         expect(
-          await failure(`export default { framework: "fake", server: { syncedState: { ${key}: ${value} } } };`),
+          await failure(
+            `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", server: { syncedState: { ${key}: ${value} } } }));`,
+          ),
         ).toContain(`server.syncedState.${key} must be a positive integer`)
     }
     expect(
-      await failure(`export default { framework: "fake", preset: "netlify", server: { syncedState: true } };`),
+      await failure(
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "netlify", server: { syncedState: true } }));`,
+      ),
     ).toContain(
       'server.syncedState needs WebSockets, which the "netlify" preset cannot run (it runs on: bun, node, cloudflare)',
     )
     expect(
       await failure(
-        `export default { framework: "fake", preset: "cloudflare", cloudflare: { websocket: "worker" }, server: { syncedState: true } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", cloudflare: { websocket: "worker" }, server: { syncedState: true } }));`,
       ),
     ).toContain(
       'server.syncedState needs cloudflare.websocket: "durable": with "worker" each isolate would keep its own values',

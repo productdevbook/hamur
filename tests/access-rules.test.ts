@@ -7,6 +7,8 @@ import { createApp, serveOutput, type FakeApp } from "./utils/app.ts"
 import { posix } from "./utils/paths.ts"
 import { serveWrangler, WRANGLER } from "./utils/wrangler.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const page = (text: string) => `export default () => "<h1>${text}</h1>";`
 const files = {
   "app/pages/index.ts": page("home page"),
@@ -148,7 +150,7 @@ for (const [preset, baseURL] of presets.flatMap((preset) => ["/", "/app/"].map((
     test("an access rule covers every address of its files", async () => {
       const app = await createApp(
         files,
-        `export default { framework: "fake", preset: ${JSON.stringify(preset)}, app: { baseURL: ${JSON.stringify(baseURL)} }, prerender: { routes: ["/", "/about", "/admin", "/office", "/office/plan", "/network"] }, routeRules: ${JSON.stringify(routeRules)} };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, app: { baseURL: ${JSON.stringify(baseURL)} }, prerender: { routes: ["/", "/about", "/admin", "/office", "/office/plan", "/network"] }, routeRules: ${JSON.stringify(routeRules)} }));`,
       )
       apps.push(app)
       await build(await createContext({ rootDir: app.root }))
@@ -186,7 +188,7 @@ test("a file under two access rules with different credentials opens with neithe
   const second = { username: "b", password: "two" }
   const app = await createApp(
     { "app/pages/index.ts": page("home page"), "public/docs/index.html": "docs index" },
-    `export default { framework: "fake", preset: "bun", routeRules: ${JSON.stringify({ "/docs.html": { basicAuth: first }, "/docs/**": { basicAuth: second } })} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: ${JSON.stringify({ "/docs.html": { basicAuth: first }, "/docs/**": { basicAuth: second } })} }));`,
   )
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))

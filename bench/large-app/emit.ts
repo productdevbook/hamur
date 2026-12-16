@@ -1,4 +1,7 @@
+import { join } from "node:path"
 import { specifier, TOKEN, type Framework, type Node } from "./graph.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
 
 export interface EmitInput {
   framework: Framework
@@ -191,13 +194,13 @@ export function emitFiles(input: EmitInput): Map<string, string> {
         text = [
           `import i18n from "@hamur/i18n"`,
           "",
-          "export default {",
+          "import { defineConfig } from " + DEFINE_CONFIG + "\nexport default defineConfig(() => ({",
           `  framework: ${JSON.stringify(framework)},`,
           `  use: [i18n({ locales: ["en", "fr"], defaultLocale: "en", strategy: "prefix_except_default" })],`,
           "  routeRules: {",
           rules,
           "  },",
-          "}",
+          "}))",
           "",
         ].join("\n")
         break

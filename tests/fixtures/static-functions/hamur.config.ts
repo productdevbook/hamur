@@ -1,1 +1,3 @@
-export default { framework: "react", preset: "static" }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "react", preset: "static" }))

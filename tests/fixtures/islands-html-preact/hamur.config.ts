@@ -1,1 +1,7 @@
-export default { framework: "html", islands: true, experimental: { islandLibraries: ["preact", "svelte"] } }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
+  framework: "html",
+  islands: true,
+  experimental: { islandLibraries: ["preact", "svelte"] },
+}))

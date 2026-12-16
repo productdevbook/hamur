@@ -9,6 +9,8 @@ import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { rewriteDynamicImports } from "./dynamic-import.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const FILE = join(import.meta.dir, "app/pages/x.ts")
 const WARNING = "import() with a computed specifier is not bundled; it loads at run time from the page's URL"
 
@@ -125,7 +127,7 @@ export default async (event) => {
   }
 };`,
     },
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))

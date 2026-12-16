@@ -1,6 +1,7 @@
 import i18n from "@hamur/i18n"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
   preset: "static",
   use: [
@@ -13,4 +14,4 @@ export default {
   prerender: { routes: ["/posts/1", "/feed.xml"] },
   site: { url: "https://example.com" },
   routeRules: { "/account": { noindex: true }, "/fr/account": { noindex: true }, "/ar/account": { noindex: true } },
-}
+}))

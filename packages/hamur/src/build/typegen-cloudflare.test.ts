@@ -7,6 +7,8 @@ import { createContext } from "./context.ts"
 import { cloudflareBindings, cloudflareDts, unknownKindWarning } from "./typegen-cloudflare.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const REPO = join(import.meta.dir, "../../../..")
 const SRC = join(REPO, "packages/hamur/src")
 const apps: FakeApp[] = []
@@ -100,6 +102,7 @@ async function typecheck(source: string): Promise<{ output: string; code: number
 test("the generated file types the bindings, and an unknown name is an error", async () => {
   const ok = await typecheck(`
 import { defineHandler } from "hamur/server";
+
 defineHandler({
   handler: async (_, { event }) => {
     await event.runtime.env.DB.prepare("select 1").first();
@@ -119,7 +122,7 @@ defineHandler({
 async function typegenApp(wrangler: string, cloudflare = ""): Promise<FakeApp> {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, "wrangler.toml": wrangler },
-    `export default { framework: "fake", preset: "cloudflare"${cloudflare} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare"${cloudflare} }));`,
   )
   apps.push(app)
   await createContext({ rootDir: app.root })
@@ -158,7 +161,7 @@ test("cloudflare.env selects the bindings of that environment", async () => {
 test("another preset writes no cloudflare.d.ts", async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, "wrangler.toml": `[vars]\nA = "1"\n` },
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   apps.push(app)
   await createContext({ rootDir: app.root })

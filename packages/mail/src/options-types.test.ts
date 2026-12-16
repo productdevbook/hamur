@@ -4,7 +4,7 @@ import mail from "./index.ts"
 
 function typeChecks() {
   mail()
-  const configured = defineConfig({ use: [mail({ from: "hello@acme.dev", queue: true })] })
+  const configured = defineConfig(() => ({ use: [mail({ from: "hello@acme.dev", queue: true })] }))
   // @ts-expect-error queue is a boolean
   mail({ queue: "yes" })
   return configured

@@ -7,6 +7,8 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { linkPackages } from "./utils/app.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const BROWSER = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
 const roots: string[] = []
@@ -20,7 +22,7 @@ afterEach(async () => {
 })
 
 const FILES: Record<string, string> = {
-  "hamur.config.ts": `export default { framework: "html" };\n`,
+  "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html" }));\n`,
   "app/pages/index.ts": `export default (): string => "<main><h1>home</h1></main>";\n`,
   "app/pages/[type]/index.ts": [
     `import type { PageMeta } from "hamur/app";`,

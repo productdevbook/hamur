@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import sitemap from "./modules/sitemap.ts"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   use: [sitemap({ host: "example.com" })],
   typescript: { tsConfig: { noFallthroughCasesInSwitch: true } },
@@ -10,4 +10,4 @@ export default defineConfig({
       contexts.server.include.push("../tools")
     },
   },
-})
+}))

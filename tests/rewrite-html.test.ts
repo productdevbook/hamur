@@ -5,6 +5,8 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, serveOutput, type FakeApp } from "./utils/app.ts"
 import { track } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const TIMEOUT = 120_000
 
 const FILES = {
@@ -31,7 +33,8 @@ const response = await worker.fetch(new Request("http://localhost/feed"), {});
 console.log(JSON.stringify({ status: response.status, body: await response.text() }));
 `
 
-const config = (preset: string) => `export default { framework: "fake", preset: ${JSON.stringify(preset)} };\n`
+const config = (preset: string) =>
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)} }));\n`
 
 async function built(files: Record<string, string>, preset: string): Promise<FakeApp> {
   const app = await createApp({ ...files, "runner.mjs": RUNNER }, config(preset))

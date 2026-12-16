@@ -10,6 +10,8 @@ import { cliEnv } from "./utils/cli-env.ts"
 import { posix } from "./utils/paths.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x30, 0x30, 0x30, 0x30])
 let root: string
@@ -873,7 +875,7 @@ test("adding a client part to a module door's handlerMiddleware reaches the dev 
   await withDevServer(
     {
       "hamur.config.ts": `import m from "./modules/m/module.ts";
-export default { framework: "html", use: [m()] };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [m()] }));\n`,
       "modules/m/module.ts": `import { addServer, defineModule } from "hamur/kit";\n\nexport default defineModule({ meta: { name: "m" }, setup() { addServer(import.meta.dir + "/server.ts"); } });\n`,
       "modules/m/server.ts": `export { a } from "./q.ts";\n`,
       "modules/m/q.ts": `import { defineHandler } from "hamur/server";\n\nexport const a = defineHandler({ handler: () => 1 });\n`,
@@ -1100,6 +1102,7 @@ test("an open /_hamur/logs stream receives a new record before its first : ping 
   const reader = stream.body!.getReader()
   const decoder = new TextDecoder()
   let text = ""
+
   const pump = (async () => {
     try {
       for (;;) {
@@ -1325,7 +1328,10 @@ test("a client module reading process.env.<NAME> is a warning in the terminal, o
 async function welcomeApp(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "hamur-welcome-"))
   await mkdir(join(dir, "server"), { recursive: true })
-  await writeFile(join(dir, "hamur.config.ts"), `export default { framework: "html" };\n`)
+  await writeFile(
+    join(dir, "hamur.config.ts"),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html" }));\n`,
+  )
   await writeFile(join(dir, "server/index.ts"), `export { apiHello } from "./hello.ts";\n`)
   await writeFile(
     join(dir, "server/hello.ts"),
@@ -1615,7 +1621,9 @@ async function warmupDev(
 
 const countingConfig = (counter: string, warmup: string[]) =>
   'import { appendFileSync } from "node:fs";\n\n' +
-  "export default {\n" +
+  "import { defineConfig } from " +
+  DEFINE_CONFIG +
+  "\nexport default defineConfig(() => ({\n" +
   '  framework: "html",\n' +
   "  devServer: { warmup: " +
   JSON.stringify(warmup) +
@@ -1632,7 +1640,7 @@ const countingConfig = (counter: string, warmup: string[]) =>
   "      },\n" +
   "    ],\n" +
   "  },\n" +
-  "};\n"
+  "}));\n"
 
 const ABOUT_LOGGING =
   'export default function About(): string {\n  console.log("about-rendered");\n  return "<main><h1>About</h1></main>";\n}\n'
@@ -1693,7 +1701,12 @@ test("hamur dev warms the client bundle and the listed pages after Local:, outsi
 
 test("a restart right after Local: aborts the warmup without a failure line or an unhandled rejection", async () => {
   const dev = await warmupDev(
-    { "hamur.config.ts": 'export default { framework: "html", devServer: { warmup: ["/about"] } };\n' },
+    {
+      "hamur.config.ts":
+        "import { defineConfig } from " +
+        DEFINE_CONFIG +
+        '\nexport default defineConfig(() => ({ framework: "html", devServer: { warmup: ["/about"] } }));\n',
+    },
     { HAMUR_LOG_LEVEL: "debug", HAMUR_DEV_SHORTCUTS: "1" },
   )
   try {

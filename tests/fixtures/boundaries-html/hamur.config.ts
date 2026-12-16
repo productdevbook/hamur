@@ -1,1 +1,3 @@
-export default { framework: "html", app: { notFoundMode: "fuzzy" } }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "html", app: { notFoundMode: "fuzzy" } }))

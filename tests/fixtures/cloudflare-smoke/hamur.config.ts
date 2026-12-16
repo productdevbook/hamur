@@ -1,4 +1,6 @@
-export default {
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   framework: "html",
   preset: "cloudflare",
   cloudflare: { websocket: "durable" },
@@ -6,4 +8,4 @@ export default {
   routeRules: {
     "/mirror/**": { rewrite: "/**" },
   },
-}
+}))

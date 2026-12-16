@@ -5,6 +5,8 @@ import { createApp, freePort, type FakeApp } from "./utils/app.ts"
 import { track } from "./utils/processes.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const REPO = join(import.meta.dir, "..")
 const BIN = join(REPO, "packages/hamur/bin/hamur.ts")
 const apps: FakeApp[] = []
@@ -58,7 +60,7 @@ test("a redeploy with new loader data keeps the payload URL, serves the new data
       "server/index.ts": `export { loadNews } from "./news.ts";`,
       "server/news.ts": `import { defineHandler } from "hamur/server";\nexport const loadNews = defineHandler({ method: "GET", handler: () => ({ value: process.env.C201_VALUE }) });`,
     },
-    `export default { framework: "fake" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
   )
   apps.push(app)
   const file = Bun.file(join(app.root, ".output/public/news/_payload.json"))

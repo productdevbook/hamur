@@ -6,6 +6,8 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { track } from "../../../../tests/utils/processes.ts"
 import { renderComponent, renderPage } from "./render.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const root = mkdtempSync(join(tmpdir(), "hamur-render-unit-"))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
@@ -214,7 +216,7 @@ export default () => {
         "app/components/counter.ts": `export default (props: { start: number }) => "<b>" + props.start + ":" + String(Reflect.get(globalThis, "fakeModuleMode")) + "</b>";`,
         "probe.ts": MODULE_PROBE,
       },
-      `import fakeModule from "fake-module";\nexport default { framework: "fake", use: [fakeModule()] };`,
+      `import fakeModule from "fake-module";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [fakeModule()] }));`,
     )
     apps.push(app)
     const root = realpathSync(app.root)

@@ -1,6 +1,6 @@
-import { env } from "hamur"
+import { defineConfig, env } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
   preset: "vercel",
   routeRules: {
@@ -15,4 +15,4 @@ export default {
     "/extp/**": { proxy: "https://example.com/docs/**" },
     "/exte/**": { proxy: `${env("SMOKE_UPSTREAM")}/**` },
   },
-}
+}))

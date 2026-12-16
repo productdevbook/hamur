@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { diagnostic } from "hamur/kit"
 import { defineHandler } from "hamur/server"
@@ -6,6 +7,8 @@ import { createContext } from "../../../hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, type FakeApp, type ServedOutput } from "../../../../tests/utils/app.ts"
 import type { User } from "../index.ts"
 import type { requireAccessToken } from "../middleware.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
 
 const TIMEOUT = 120_000
 const KEY = Buffer.from(new Uint8Array(32).fill(4)).toString("base64url")
@@ -114,7 +117,7 @@ async function appOf(files: Record<string, string>, modules = "auth, db"): Promi
     { "app/pages/index.ts": `export default () => "home";`, ...files },
     `import auth from "@hamur/auth";
 import db from "@hamur/db";
-export default { framework: "fake", preset: "bun", routeRules: { "/ruled": { swr: 60 } }, use: [${modules
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/ruled": { swr: 60 } }, use: [${modules
       .split(", ")
       .map((name) =>
         name === "auth"
@@ -123,7 +126,7 @@ export default { framework: "fake", preset: "bun", routeRules: { "/ruled": { swr
             ? `db({ migrate: "start" })`
             : `${name}()`,
       )
-      .join(", ")}] };`,
+      .join(", ")}] }));`,
   )
   await linkPackages(app.root)
   return app
@@ -373,7 +376,7 @@ export const make = defineHandler({
 `,
       },
       `import auth from "@hamur/auth";
-export default { framework: "fake", preset: "bun", use: [auth()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [auth()] }));`,
     )
     await linkPackages(app.root)
     await build(await createContext({ rootDir: app.root }))
@@ -427,6 +430,7 @@ describe("the build checks of auth.accessTokens", () => {
       )
       const cached = `import { requireAccessToken } from "@hamur/auth/middleware";
 import { defineHandler } from "hamur/server";
+
 export const list = defineHandler({ method: "GET", route: "/list", middleware: [requireAccessToken], cache: { maxAge: 60 }, handler: () => 1 });
 `
       expect(

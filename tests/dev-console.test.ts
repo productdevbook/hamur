@@ -5,6 +5,8 @@ import { join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const roots: string[] = []
 const procs: Bun.Subprocess[] = []
@@ -46,7 +48,10 @@ async function start(config: string): Promise<{ base: string; output: () => stri
   const root = await mkdtemp(join(tmpdir(), "hamur-dev-console-"))
   roots.push(root)
   await cp(join(import.meta.dir, "fixtures/dev-server"), root, { recursive: true })
-  await writeFile(join(root, "hamur.config.ts"), `export default { framework: "html", devServer: ${config} };\n`)
+  await writeFile(
+    join(root, "hamur.config.ts"),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", devServer: ${config} }));\n`,
+  )
   await linkPackages(root)
   const port = freePort()
   const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port), "--host", "127.0.0.1"], {

@@ -6,6 +6,8 @@ import { buildFixture, linkPackages } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const WELL_KNOWN = "/.well-known/appspecific/com.chrome.devtools.json"
 const dirs: string[] = []
@@ -27,7 +29,7 @@ async function scratch(config: string, layer = false): Promise<{ dir: string; ap
     await mkdir(join(dir, "base"), { recursive: true })
     await writeFile(
       join(dir, "base/hamur.config.ts"),
-      'import { defineConfig } from "hamur";\nexport default defineConfig({});\n',
+      'import { defineConfig } from "hamur";\nexport default defineConfig(() => ({}));\n',
     )
   }
   await writeFile(join(app, "hamur.config.ts"), config)
@@ -67,7 +69,7 @@ async function start(app: string): Promise<{ origin: string; stop: () => Promise
 }
 
 const config = (devServer: string, extra = "") =>
-  `${extra.includes("base()") ? 'import base from "../base/hamur.config.ts";\n' : ""}export default { framework: "html", devServer: ${devServer}${extra} };\n`
+  `${extra.includes("base()") ? 'import base from "../base/hamur.config.ts";\n' : ""}import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", devServer: ${devServer}${extra} }));\n`
 
 test("by default the dev server answers the workspace file with the root and a uuid that survives a restart", async () => {
   const { dir, app } = await scratch(config("{}"))

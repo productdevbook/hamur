@@ -4,6 +4,8 @@ import { join } from "node:path"
 import { buildFixture, type FixtureOptions } from "../../utils/app.ts"
 import { linkFixtureDeps, outputText } from "../../utils/vite-compat.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../packages/hamur/src/config/use.ts"))
+
 const build = (options: FixtureOptions = {}) =>
   buildFixture("tailwind", {
     ...options,
@@ -43,7 +45,10 @@ test("tailwind: a .css file without Tailwind directives is byte-identical to the
   const without = await build({
     prepare: async (root) => {
       await plain(root)
-      await writeFile(join(root, "hamur.config.ts"), `export default { framework: "react" }\n`)
+      await writeFile(
+        join(root, "hamur.config.ts"),
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react" }))\n`,
+      )
     },
   })
   try {

@@ -7,6 +7,8 @@ import { createApp, linkPackages, type FakeApp } from "../../../tests/utils/app.
 import module from "./index.ts"
 import { posix } from "../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
+
 const apps: FakeApp[] = []
 
 afterEach(async () => {
@@ -15,7 +17,7 @@ afterEach(async () => {
 
 async function appOf(): Promise<FakeApp> {
   const config = `import mail from "@hamur/mail";
-export default { framework: "fake", preset: "bun", use: [mail({ from: "Acme <hello@acme.dev>" })], site: { url: "https://acme.dev" } };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [mail({ from: "Acme <hello@acme.dev>" })], site: { url: "https://acme.dev" } }));`
   const app = await createApp({ "app/pages/index.ts": `export default () => "home";` }, config)
   apps.push(app)
   await linkPackages(app.root)

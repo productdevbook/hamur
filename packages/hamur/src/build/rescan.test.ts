@@ -4,6 +4,8 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createContext, rescanSources } from "./context.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const KIT = join(import.meta.dir, "../kit/index.ts")
 let app: FakeApp | undefined
 afterEach(() => app?.cleanup())
@@ -29,7 +31,7 @@ test("a rescan after files are added keeps the layouts, middleware, plugins and 
       "app/layouts/default.ts": "export default () => '';\n",
     },
     `import rescan from "./modules/rescan.ts";
-export default { framework: "fake", use: [rescan()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [rescan()] }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   await app.write("app/layouts/wide.ts", "export default () => '';\n")
@@ -58,7 +60,7 @@ test("a rescan after a file is removed drops it, and an app file of a module's n
       "app/layouts/module-layout.ts": "export default () => '';\n",
     },
     `import rescan from "./modules/rescan.ts";
-export default { framework: "fake", use: [rescan()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [rescan()] }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   expect(hamur.layouts).toEqual([{ name: "module-layout", file: join(app.root, "app/layouts/module-layout.ts") }])
@@ -89,7 +91,7 @@ test("a server route clash introduced in dev is reported and the previous routes
       "app/pages/index.ts": "export default () => 'home';\n",
     },
     `import routes from "./modules/routes.ts";
-export default { framework: "fake", use: [routes()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [routes()] }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const before = { routes: hamur.routes, serverRoutes: hamur.serverRoutes }
@@ -130,7 +132,8 @@ test("a rescan rewrites the write templates, and updateTemplates rewrites the on
   app = await createApp(
     { "modules/templates.ts": TEMPLATE_MODULE, "app/pages/index.ts": "export default () => 'home';\n" },
     `import templates from "./modules/templates.ts";
-export default { framework: "fake", use: [templates()] };`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [templates()] }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const read = (name: string) => Bun.file(join(app!.root, ".hamur", name)).text()

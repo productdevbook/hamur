@@ -4,6 +4,8 @@ import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/a
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 const procs: Bun.Subprocess[] = []
 afterEach(async () => {
@@ -24,7 +26,10 @@ export default () => ({ href: resolveRoute("blog-slug", { slug: "a" }), match: m
 }
 
 async function app() {
-  const created = await createApp(FILES, `export default { framework: "fake", app: { baseURL: "/base/" } };`)
+  const created = await createApp(
+    FILES,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { baseURL: "/base/" } }));`,
+  )
   await linkPackages(created.root)
   apps.push(created)
   return created

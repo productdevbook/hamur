@@ -1,6 +1,7 @@
 import i18n from "@hamur/i18n"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "react",
   use: [
     i18n({
@@ -10,4 +11,4 @@ export default {
     }),
   ],
   site: { url: "https://drop.test" },
-}
+}))

@@ -1,7 +1,10 @@
+import { join } from "node:path"
 import { afterAll, describe, expect, test } from "bun:test"
 import { createApp, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 const files = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
@@ -9,7 +12,7 @@ const files = {
 }
 
 const config = (preset: string) =>
-  `export default { framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: { "/api/**": { cors: { origin: [/^https:\\/\\/([a-z0-9-]+\\.)?example\\.com$/, "https://app.test"], credentials: true, exposeHeaders: ["X-Total"], preflight: { status: 200 } } } } };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: { "/api/**": { cors: { origin: [/^https:\\/\\/([a-z0-9-]+\\.)?example\\.com$/, "https://app.test"], credentials: true, exposeHeaders: ["X-Total"], preflight: { status: 200 } } } } }));`
 
 const running: Array<{ app?: FakeApp; served?: ServedOutput }> = []
 afterAll(async () => {

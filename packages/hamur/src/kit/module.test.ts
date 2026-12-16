@@ -11,6 +11,8 @@ import { info as infoCommand } from "../cli/commands/info.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { matchRouteRules } from "../shared/route-rules.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -44,7 +46,7 @@ test("a module named authz fails at load", async () => {
   const { root } = await app(
     { "modules/one.ts": mod(`{ meta: { name: "authz" }, setup() {} }`) },
     `import one from "./modules/one.ts";
-export default { framework: "fake", use: [one()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [one()] }));`,
   )
   await expect(createContext({ rootDir: root })).rejects.toThrow('module name "authz" is reserved by the core')
 })
@@ -63,7 +65,7 @@ test("modules run in install order, once per module, with the options of every u
 import one from "./modules/one.ts";
 import hamurModPkg from "hamur-mod-pkg";
 import two from "./modules/two.ts";
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   use: [
     one({ c: "inline" }),
@@ -72,7 +74,7 @@ export default {
     two(),
     one({ b: "again", c: "again" }),
   ],
-};`,
+}));`,
   )
   await createContext({ rootDir: root })
   expect(log()).toEqual([
@@ -87,7 +89,7 @@ test("an entry of use that is not a use of a module fails with its import named"
   const object = await app(
     { "modules/bad.ts": `export default { setup: 42 };` },
     `import bad from "./modules/bad.ts";
-export default { framework: "fake", use: [bad] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [bad] }));`,
   )
   await expect(createContext({ rootDir: object.root })).rejects.toThrow(
     diagnostic(
@@ -98,7 +100,7 @@ export default { framework: "fake", use: [bad] };`,
   const fn = await app(
     { "modules/fn.ts": `export default function () {}` },
     `import fn from "./modules/fn.ts";
-export default { framework: "fake", use: [fn] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [fn] }));`,
   )
   await expect(createContext({ rootDir: fn.root })).rejects.toThrow(
     diagnostic(
@@ -123,7 +125,7 @@ import anon from "./modules/anon.ts";
 import named from "./modules/named.ts";
 import v from "hamur-mod-v";
 import reader from "./modules/reader.ts";
-export default { framework: "fake", use: [anon(), named(), v(), defineModule({ setup() {} })(), reader()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [anon(), named(), v(), defineModule({ setup() {} })(), reader()] }));`,
   )
   await createContext({ rootDir: root })
   expect(log()).toEqual([
@@ -149,7 +151,7 @@ export default defineModule({ meta: { name: "a" }, use: [dep({ x: 2, y: 2 })], s
     `import a from "./modules/a.ts";
 import dep from "hamur-mod-dep";
 import host from "./modules/host.ts";
-export default { framework: "fake", use: [a(), host(), dep({ y: 5 })] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [a(), host(), dep({ y: 5 })] }));`,
   )
   await createContext({ rootDir: root })
   expect(log()).toEqual([["dep", { x: 2, y: 5 }], ["a"], [true, true, "1.2.0"]])
@@ -171,7 +173,7 @@ export default defineModule({ meta: { name: "a" }, use: [c()], setup() { (global
     `import a from "./modules/a.ts";
 import b from "./modules/b.ts";
 import c from "c";
-export default { framework: "fake", use: [a(), b(), c()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [a(), b(), c()] }));`,
   )
   await createContext({ rootDir: root })
   expect(log()).toEqual(["c", "a", "b"])
@@ -195,7 +197,7 @@ test("a defineModule module keeps its package and version through a re-export, o
     files,
     `import { blob } from "./modules/reexport.ts";
 import probe from "./modules/probe.ts";
-export default { framework: "fake", use: [blob(), probe()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [blob(), probe()] }));`,
   )
   await createContext({ rootDir: root })
   const blob = (await import(join(root, "node_modules/acme-blob/index.js"))).default
@@ -204,7 +206,7 @@ export default { framework: "fake", use: [blob(), probe()] };`,
   const installing = await app(
     files,
     `import installer from "./modules/installer.ts";
-export default { framework: "fake", use: [installer()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [installer()] }));`,
   )
   await createContext({ rootDir: installing.root })
   expect(log()).toEqual([
@@ -234,7 +236,7 @@ test("a packaged module's own use reads the version of the package it imports", 
       "node_modules/acme-x/node_modules/acme-y/index.js": mod(`{ meta: { name: "y" } }`),
     },
     `import x from "acme-x";
-export default { framework: "fake", use: [x()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [x()] }));`,
   )
   await createContext({ rootDir: root })
   expect(log()).toEqual([["x", "1.4.0"]])
@@ -255,7 +257,7 @@ export default defineModule({
 });`,
     },
     `import hooks from "./modules/hooks.ts";
-export default { framework: "fake", use: [hooks()], hooks: { "config:resolved": () => { (globalThis.__hamurModuleLog ??= []).push("config:resolved (config)"); } } };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [hooks()], hooks: { "config:resolved": () => { (globalThis.__hamurModuleLog ??= []).push("config:resolved (config)"); } } }));`,
   )
   await buildCommand.run({ root, values: {}, debug: false, config: {}, out: textOutput() } as never)
   expect(log()).toEqual([
@@ -282,7 +284,7 @@ test("a module can change the options before they are frozen", async () => {
       ),
     },
     `import config from "./modules/config.ts";
-export default { framework: "fake", use: [config({ value: 7 })] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [config({ value: 7 })] }));`,
   )
   const hamur = await createContext({ rootDir: root })
   expect(hamur.options.runtimeConfig.public.fromModule).toBe(7)
@@ -294,7 +296,7 @@ test("a module used twice runs once", async () => {
   const { root } = await app(
     { "modules/fn.ts": mod(`{ setup() { (globalThis.__hamurModuleLog ??= []).push(["fn"]); } }`) },
     `import fn from "./modules/fn.ts";
-export default { framework: "fake", use: [fn(), fn()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [fn(), fn()] }));`,
   )
   await createContext({ rootDir: root })
   expect(log()).toEqual([["fn"]])
@@ -307,7 +309,7 @@ test("a hook a module declares in meta.hooks is known to the config's hooks; a m
 export default defineModule({ meta: { name: "feeds", hooks: ["feeds:extend"] }, async setup(_, hamur) { await hamur.hooks.callHook("feeds:extend", ["a"]); } });`,
     },
     `import feeds from "./modules/feeds.ts";
-export default { framework: "fake", use: [feeds()], hooks: { "feeds:extend": (list) => void (globalThis.__hamurModuleLog ??= []).push(list), "feeds:extnd": () => {} } };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [feeds()], hooks: { "feeds:extend": (list) => void (globalThis.__hamurModuleLog ??= []).push(list), "feeds:extnd": () => {} } }));`,
   )
   const warn = spyOn(console, "warn").mockImplementation(() => {})
   try {
@@ -331,7 +333,7 @@ export default defineModule({ setup(options) { (globalThis.__hamurModuleLog ??= 
     },
     `import sitemap from "./modules/sitemap.ts";
 import anonymous from "./modules/anonymous.ts";
-export default { framework: "fake", use: [sitemap({ hostname: "https://x.test" }), anonymous()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [sitemap({ hostname: "https://x.test" }), anonymous()] }));`,
   )
   await createContext({ rootDir: root })
   expect(log()).toEqual([
@@ -352,7 +354,7 @@ export default defineModule({
 });`,
     },
     `import dyn from "./modules/dyn.ts";
-export default { framework: "fake", use: [dyn({ level: "first" }), dyn({ level: "second" })] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [dyn({ level: "first" }), dyn({ level: "second" })] }));`,
   )
   await createContext({ rootDir: root, dev: true })
   expect(log()).toEqual([["dyn", { dev: true, root, calls: 1, level: "first" }]])
@@ -376,7 +378,7 @@ export default defineModule({ meta: { name: "bare" }, hooks: { "modules:done": (
     },
     `import hooked from "./modules/hooked.ts";
 import bare from "./modules/bare.ts";
-export default { framework: "fake", use: [hooked(), bare(), hooked(), bare()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [hooked(), bare(), hooked(), bare()] }));`,
   )
   await createContext({ rootDir: root })
   expect(log()).toEqual(["setup", "done", "setup-hook", "bare", "pages-a", "pages-b"])
@@ -406,7 +408,7 @@ test("compatibility: a framework or preset miss fails the build; a hamur range m
     app(
       { "modules/x.ts": mod(`{ meta: { name: "x", compatibility: ${compat} } }`) },
       `import x from "./modules/x.ts";
-export default { framework: "fake", ${extra} use: [x()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ${extra} use: [x()] }));`,
     )
   const framework = await withCompat(`{ frameworks: ["vue"] }`)
   await expect(createContext({ rootDir: framework.root })).rejects.toThrow(
@@ -432,7 +434,7 @@ test("a compatibility miss stops the build before any setup runs", async () => {
     },
     `import first from "./modules/first.ts";
 import x from "./modules/x.ts";
-export default { framework: "fake", use: [first(), x()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [first(), x()] }));`,
   )
   await expect(
     buildCommand.run({ root, values: {}, debug: false, config: {}, out: textOutput() } as never),
@@ -462,7 +464,7 @@ export default defineModule({ meta: { name: "host" }, async setup() {
     },
     `import host from "./modules/host.ts";
 import later from "./modules/later.ts";
-export default { framework: "fake", use: [host(), later()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [host(), later()] }));`,
   )
   await createContext({ rootDir: root })
   expect(log()).toEqual([
@@ -482,7 +484,7 @@ export default defineModule({ meta: { name: "host" }, async setup() { await inst
       "modules/later.ts": mod(`{ meta: { name: "later" } }`),
     },
     `import host from "./modules/host.ts";
-export default { framework: "fake", use: [host()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [host()] }));`,
   )
   await expect(createContext({ rootDir: root })).rejects.toThrow(
     diagnostic(
@@ -499,7 +501,7 @@ test("installModule outside setup fails once the config is frozen", async () => 
 export default defineModule({ meta: { name: "host" }, hooks: { "modules:done": () => installModule(defineModule({ meta: { name: "z" } })()) } });`,
     },
     `import host from "./modules/host.ts";
-export default { framework: "fake", use: [host()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [host()] }));`,
   )
   await expect(createContext({ rootDir: root })).rejects.toThrow(
     "hamur/kit: installModule() needs the config unfrozen; call it in setup",
@@ -514,7 +516,7 @@ test("getModuleVersion reads the package version when meta has none", async () =
     },
     `import hamurModP from "hamur-mod-p";
 import host from "./modules/host.ts";
-export default { framework: "fake", use: [hamurModP(), host()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [hamurModP(), host()] }));`,
   )
   await createContext({ rootDir: root })
   expect(log()).toEqual([["4.5.6", "4.5.6"]])
@@ -529,7 +531,7 @@ test("hamur info prints each installed module as name version, in install order"
     },
     `import a from "./modules/a.ts";
 import bare from "./modules/bare.ts";
-export default { framework: "fake", use: [a(), bare()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [a(), bare()] }));`,
   )
   const lines: string[] = []
   await infoCommand.run({
@@ -558,7 +560,7 @@ const lifecycleModule = (version: string, extra = "") =>
       'setup() { (globalThis.__hamurModuleLog ??= []).push(["setup"]); } }',
   )
 const lifecycleConfig = `import life from "./modules/life.ts";
-export default { framework: "fake", use: [life()] };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [life()] }));`
 const recordPath = (root: string) => join(root, "node_modules", ".cache", "hamur", "modules.json")
 
 test("onInstall runs once across two dev loads, before setup, and the record holds the version", async () => {
@@ -651,7 +653,7 @@ test("useInstalledModules entries carry version and duration", async () => {
     },
     `import life from "./modules/life.ts";
 import reader from "./modules/reader.ts";
-export default { framework: "fake", use: [life(), reader()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [life(), reader()] }));`,
   )
   await createContext({ rootDir: root })
   expect(log()).toEqual([
@@ -669,7 +671,7 @@ const schemaModule = (extra = "") =>
     `{ meta: { name: "myModule" }, schema: ${numberSchema}, ${extra} setup(options) { (globalThis.__hamurModuleLog ??= []).push(options); } }`,
   )
 const schemaConfig = (options: string) => `import m from "./modules/m.ts";
-export default { framework: "fake", use: [m(${options})] };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [m(${options})] }));`
 
 test("a schema issue fails the build naming the module, the file of its options and the path, and setup does not run", async () => {
   const { root } = await app({ "modules/m.ts": schemaModule() }, schemaConfig(`{ x: "a", y: 1 }`))
@@ -695,7 +697,7 @@ test("a schema issue in options a module gives names each file the options came 
     },
     `import m from "./modules/m.ts";
 import feed from "./modules/feed.ts";
-export default { framework: "fake", use: [feed(), m({ y: 2 })] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [feed(), m({ y: 2 })] }));`,
   )
   await expect(createContext({ rootDir: root })).rejects.toThrow(
     'Invalid options for module "myModule" (hamur.config.ts › modules/feed.ts): myModule.x: Expected number',
@@ -755,7 +757,7 @@ test("a module's routeRuleKeys row checks its key in the config's routeRules and
   const { root } = await app(
     { "modules/audit.ts": auditModule("audit") },
     `import audit from "./modules/audit.ts";
-export default { framework: "fake", use: [audit()], routeRules: { "/x": { audit: "yes" }, "/ok": { audit: true } } };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [audit()], routeRules: { "/x": { audit: "yes" }, "/ok": { audit: true } } }));`,
   )
   await expect(createContext({ rootDir: root })).rejects.toThrow(
     diagnostic(
@@ -771,11 +773,11 @@ test("an unknown route rule key warns with the closest Hamur or module key, and 
     const known = await app(
       { "modules/audit.ts": auditModule("audit") },
       `import audit from "./modules/audit.ts";
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   use: [audit()],
   routeRules: { "/x": { audti: true }, "/l": [{ when: { has: [{ type: "header", key: "x-a" }] }, noindex: true }, { cach: 1 }] },
-};`,
+}));`,
     )
     await createContext({ rootDir: known.root })
     expect(ruleKeyWarnings(warn)).toEqual([
@@ -785,7 +787,10 @@ export default {
         diagnostic("HAMUR_W0259", 'Unknown route rule key "cach" in routeRules["/l"][1] (did you mean "cache"?)'),
     ])
     warn.mockClear()
-    const bare = await app({}, `export default { framework: "fake", routeRules: { "/x": { audit: true } } };`)
+    const bare = await app(
+      {},
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", routeRules: { "/x": { audit: true } } }));`,
+    )
     const hamur = await createContext({ rootDir: bare.root })
     expect(ruleKeyWarnings(warn)).toEqual([
       "[hamur] " + diagnostic("HAMUR_W0259", 'Unknown route rule key "audit" in routeRules["/x"]'),
@@ -803,7 +808,7 @@ export default defineModule({ meta: { name: "early" }, setup() { addRouteRules($
     { "modules/early.ts": adds(`{ "/y": { audit: "yes" } }`), "modules/audit.ts": auditModule("audit") },
     `import early from "./modules/early.ts";
 import audit from "./modules/audit.ts";
-export default { framework: "fake", use: [early(), audit()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [early(), audit()] }));`,
   )
   await expect(createContext({ rootDir: failing.root })).rejects.toThrow(
     diagnostic("HAMUR_E1286", 'routeRules["/y"].audit must be a boolean (got "yes") (from addRouteRules)'),
@@ -814,7 +819,7 @@ export default { framework: "fake", use: [early(), audit()] };`,
       { "modules/early.ts": adds(`{ "/z": { audti: true } }`), "modules/audit.ts": auditModule("audit") },
       `import early from "./modules/early.ts";
 import audit from "./modules/audit.ts";
-export default { framework: "fake", use: [early(), audit()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [early(), audit()] }));`,
     )
     await createContext({ rootDir: warning.root })
     expect(ruleKeyWarnings(warn)).toEqual([
@@ -828,6 +833,7 @@ export default { framework: "fake", use: [early(), audit()] };`,
 
 test("routeRuleKeys fail the build before any setup: a key Hamur owns, a key two modules declare, a name that is not camelCase, a row that is not an object", async () => {
   const declaring = (name: string, keys: string) => `import { defineModule } from "hamur/kit";
+
 export default defineModule({
   meta: { name: ${JSON.stringify(name)} },
   routeRuleKeys: ${keys},
@@ -862,7 +868,7 @@ export default defineModule({
     const { root } = await app(
       files,
       `import a from "./modules/a.ts";
-${second ? 'import b from "./modules/b.ts";\n' : ""}export default { framework: "fake", use: [a()${second ? ", b()" : ""}] };`,
+${second ? 'import b from "./modules/b.ts";\n' : ""}import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [a()${second ? ", b()" : ""}] }));`,
     )
     await expect(createContext({ rootDir: root })).rejects.toThrow(message)
     expect(log()).toEqual([])
@@ -872,7 +878,7 @@ ${second ? 'import b from "./modules/b.ts";\n' : ""}export default { framework: 
 test("an unknown key in a page's meta.rules warns naming the page", async () => {
   const { root } = await app(
     { "app/pages/x.ts": `export const meta = { rules: { cach: 60 } };\nexport default () => "x";` },
-    `export default { framework: "fake" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
   )
   const warn = spyOn(console, "warn").mockImplementation(() => {})
   try {

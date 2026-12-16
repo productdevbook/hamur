@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { createApp, linkPackages, type FakeApp } from "../../../../../tests/utils/app.ts"
 import type { Handler } from "../../app/server-function.ts"
@@ -15,6 +16,8 @@ import { installMcp } from "./endpoint.ts"
 import { MCP_PROTOCOL_VERSIONS } from "./protocol.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../config/use.ts"))
 
 type Schema = StandardSchemaV1 & StandardJSONSchemaV1
 
@@ -412,7 +415,7 @@ describe("mcp at build", () => {
   const ENDPOINT = `${H}const searchPosts = defineHandler({ meta: { description: "Search" }, handler: () => [] });
 export const mcp = defineHandler({ route: "/mcp", mcp: { tools: { searchPosts } } });\n`
   const DOOR = { "server/index.ts": `export { mcp } from "./mcp.ts";\n`, "server/mcp.ts": ENDPOINT }
-  const ON = `export default { framework: "fake", experimental: { mcp: true } };`
+  const ON = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", experimental: { mcp: true } }));`
   const apps: FakeApp[] = []
 
   afterEach(async () => {
@@ -444,7 +447,10 @@ export const mcp = defineHandler({ route: "/mcp", mcp: { tools: { searchPosts } 
     "without experimental.mcp the key fails the build",
     async () => {
       expect(
-        await refusal(`route: "/mcp", mcp: { tools: { searchPosts } }`, `export default { framework: "fake" };`),
+        await refusal(
+          `route: "/mcp", mcp: { tools: { searchPosts } }`,
+          `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+        ),
       ).toBe(`server/mcp.ts#mcp: ${diagnostic("HAMUR_E1171", "the mcp key needs experimental.mcp: true")}`)
     },
     TIMEOUT,

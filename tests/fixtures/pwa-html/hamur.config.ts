@@ -1,6 +1,7 @@
 import pwa from "@hamur/pwa"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
   preset: "static",
   use: [pwa({ icons: { source: "app/icon.png" } })],
@@ -15,4 +16,4 @@ export default {
       background_color: "#ffffff",
     },
   },
-}
+}))

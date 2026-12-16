@@ -1,3 +1,7 @@
+import { join } from "node:path"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 /** The warning a pipeline without `routeRules()` logs when route rules are configured. */
 export const ROUTE_RULES_WARNING =
   "defineServer fetch never calls routeRules(); redirects, rewrites, proxies, CORS, rate limits, body limits, timeouts and headers from route rules are ignored"
@@ -23,4 +27,4 @@ export const DELEGATING_APP = {
 }
 
 export const pipelineConfig = (preset: string) =>
-  `export default { framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: { "/": { headers: { "x-rule": "1" } } } };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: { "/": { headers: { "x-rule": "1" } } } }));`

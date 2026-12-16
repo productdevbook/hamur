@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { diagnostic } from "hamur/kit"
 import { build } from "../../../../../hamur/src/build/build.ts"
@@ -9,6 +10,8 @@ import {
   type ServedOutput,
   type FakeApp,
 } from "../../../../../../tests/utils/app.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../../../hamur/src/config/use.ts"))
 
 const TIMEOUT = 120_000
 const KEY = Buffer.from(new Uint8Array(32).fill(5)).toString("base64url")
@@ -59,7 +62,8 @@ export const other = defineHandler({ route: "/other", method: "POST", raw: true,
       },
       `import { env } from "hamur";
 import auth from "@hamur/auth";
-export default { framework: "fake", preset: "bun", use: [auth({ oauth: { github: { clientId: env("GITHUB_CLIENT_ID"), clientSecret: "s" }, x: { clientId: env("X_CLIENT_ID"), clientSecret: "s" }, discord: { clientId: env("DISCORD_CLIENT_ID") }, apple: { clientId: "com.example.web", teamId: "T", keyId: "K" } } })] };`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [auth({ oauth: { github: { clientId: env("GITHUB_CLIENT_ID"), clientSecret: "s" }, x: { clientId: env("X_CLIENT_ID"), clientSecret: "s" }, discord: { clientId: env("DISCORD_CLIENT_ID") }, apple: { clientId: "com.example.web", teamId: "T", keyId: "K" } } })] }));`,
     )
     await linkPackages(app.root)
     hamur = await createContext({ rootDir: app.root })

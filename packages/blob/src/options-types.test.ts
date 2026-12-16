@@ -4,7 +4,7 @@ import blob from "./index.ts"
 
 function typeChecks() {
   blob()
-  const configured = defineConfig({ use: [blob({ driver: "fs", base: ".data/blob" })] })
+  const configured = defineConfig(() => ({ use: [blob({ driver: "fs", base: ".data/blob" })] }))
   // @ts-expect-error driver names a store
   blob({ driver: 1 })
   return configured

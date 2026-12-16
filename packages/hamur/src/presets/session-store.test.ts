@@ -8,6 +8,8 @@ import { createApp, serveOutput, type FakeApp } from "../../../../tests/utils/ap
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const OPTIONS = `{ password: "a-password-that-is-32-chars-long", maxAge: 600, storage: "session" }`
 const files = {
   "app/pages/index.ts": `export default () => "home";`,
@@ -30,7 +32,7 @@ afterEach(async () => {
 async function built(preset: string, extra: Record<string, string> = {}, config = ""): Promise<FakeApp> {
   const app = await createApp(
     { ...files, ...extra },
-    `export default { framework: "fake", preset: "${preset}"${config} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}"${config} }));`,
   )
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))

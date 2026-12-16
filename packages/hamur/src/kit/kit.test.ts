@@ -16,6 +16,8 @@ import { diagnostic } from "../shared/diagnostics/index.ts"
 import { memory } from "../storage/index.ts"
 import devtools from "../../../devtools/src/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -245,7 +247,7 @@ const litAdapter = (contract: string) =>
 test('framework "lit" loads the adapter a module registered with addAdapter, with no @hamur/adapter-lit package', async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
-    `export default { framework: "lit" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "lit" }));`,
   )
   apps.push(app)
   const from = join(app.root, "lit/adapter.js")
@@ -265,7 +267,7 @@ test('framework "lit" loads the adapter a module registered with addAdapter, wit
 test('framework "qwik", first-party but not published yet, loads the adapter a module registered with addAdapter', async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
-    `export default { framework: "qwik" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "qwik" }));`,
   )
   apps.push(app)
   const from = join(app.root, "qwik/adapter.js")
@@ -283,7 +285,7 @@ test("a module in its own directory registers the adapter package installed next
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
     `import lit from "./mods/lit/module.ts";
-export default { framework: "lit", use: [lit()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "lit", use: [lit()] }));`,
   )
   apps.push(app)
   await app.write(
@@ -319,7 +321,7 @@ test("addAdapter refuses a call after setup, a first-party name, a name two modu
   )
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
-    `export default { framework: "lit" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "lit" }));`,
   )
   apps.push(app)
   await app.write("lit/none.js", litAdapter(""))
@@ -352,7 +354,7 @@ test("addAdapter refuses a call after setup, a first-party name, a name two modu
 test("isIgnored answers the scans' rules from a module: prefix, dot, globs and .hamurignore, never a reserved name", async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, ".hamurignore": "scratch/\n" },
-    `export default { framework: "fake", ignore: ["**/*.draft.*"] };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ignore: ["**/*.draft.*"] }));`,
   )
   apps.push(app)
   let answers: boolean[] = []
@@ -1828,10 +1830,11 @@ test("addTypeTemplate refuses a context that is not app, server, shared or node"
   })
 })
 
-const LAYER = (config: string) => `import { defineConfig } from "hamur";\nexport default defineConfig(${config});\n`
+const LAYER = (config: string) =>
+  `import { defineConfig } from "hamur";\nexport default defineConfig(() => (${config}));\n`
 const LAYERS_CONFIG = `import one from "./layers/one/hamur.config.ts";
 import two from "./layers/two/hamur.config.ts";
-export default { framework: "fake", use: [one(), two()] };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [one(), two()] }));`
 
 test("getLayerDirectories lists the app and two layers in priority order with absolute paths ending in /", async () => {
   let dirs: kit.LayerDirectories[] = []
@@ -1883,7 +1886,8 @@ test("a layer srcDir changes its app entry and the four app* entries", async () 
       "layers/one/hamur.config.ts": LAYER(`{ name: "one", srcDir: "src" }`),
     },
     `import one from "./layers/one/hamur.config.ts";
-export default { framework: "fake", use: [one()] };`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [one()] }));`,
   )
   apps.push(app)
   await createContext({
@@ -1913,7 +1917,7 @@ test("dir.pages with several entries gives one appPages path each", async () => 
   let dirs: kit.LayerDirectories[] = []
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, "app/docs/a.ts": `export default () => "a";` },
-    `export default { framework: "fake", dir: { pages: ["pages", "docs"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", dir: { pages: ["pages", "docs"] } }));`,
   )
   apps.push(app)
   await createContext({

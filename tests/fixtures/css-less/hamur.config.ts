@@ -1,6 +1,7 @@
 import css from "@hamur/css"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "react",
   use: [
     css({
@@ -8,4 +9,4 @@ export default {
       stylus: { loadPaths: ["styles-root"], additionalData: "d = green" },
     }),
   ],
-}
+}))

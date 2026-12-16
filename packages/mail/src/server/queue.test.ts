@@ -12,6 +12,8 @@ import type { MailMessage } from "../types.ts"
 import { packMail, sendOnce, sendQueued, unpackMail, type QueuedMail } from "./queue.ts"
 import { createSendMail, type TransmitDeps } from "./send.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
+
 async function rendered(fields: Record<string, unknown> = {}): Promise<OutgoingMail> {
   const queued: OutgoingMail[] = []
   const sendMail = createSendMail({
@@ -179,13 +181,14 @@ export const send = defineHandler({
       },
       `import mail from "@hamur/mail";
 import { env } from "hamur";
-export default {
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   preset: "cloudflare",
   use: [mail({ from: "hello@acme.dev", transport: { type: "resend", apiKey: env("RESEND_API_KEY") } })],
   site: { url: "https://acme.dev" },
   tasks: { queue: { name: "jobs" } },
-};`,
+}));`,
     )
     await linkPackages(app.root)
     await build(await createContext({ rootDir: app.root }))

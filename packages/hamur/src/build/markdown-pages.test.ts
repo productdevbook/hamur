@@ -23,6 +23,8 @@ import { queryPlugin } from "./query.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const dirs: string[] = []
 afterEach(async () => {
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
@@ -411,7 +413,7 @@ test("with @hamur/image installed the URL comes from its getSizes", async () => 
     }),
     "node_modules/@hamur/image/index.js": `import { defineModule } from ${JSON.stringify(join(import.meta.dir, "../kit/index.ts"))};\nexport default defineModule({ meta: { name: "image" } });\n`,
     "node_modules/@hamur/image/test.js": `export const getSizes = (meta) => ({ src: "/img" + meta.src, width: meta.width, height: meta.height });\n`,
-    "hamur.config.ts": `import image from "@hamur/image";\nexport default { use: [image()] };\n`,
+    "hamur.config.ts": `import image from "@hamur/image";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ use: [image()] }));\n`,
   })
   expect(await run(hamur, "entry.ts")).toContain(
     '<img src="/img/assets/x.png" alt="a" width="30" height="20" loading="lazy" decoding="async" />',

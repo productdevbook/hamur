@@ -1,4 +1,6 @@
-export default {
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   framework: "html",
   routeRules: {
     "/api/count": { swr: 60 },
@@ -7,4 +9,4 @@ export default {
     "GET /feed": { swr: 60 },
     "/": [{ when: { has: [{ type: "cookie", key: "beta" }] }, rewrite: "/beta" }],
   },
-}
+}))

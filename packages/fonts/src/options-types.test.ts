@@ -4,7 +4,7 @@ import fonts from "./index.ts"
 
 function typeChecks() {
   fonts()
-  const configured = defineConfig({ use: [fonts({ priority: ["local", "google"], fallbacks: false })] })
+  const configured = defineConfig(() => ({ use: [fonts({ priority: ["local", "google"], fallbacks: false })] }))
   // @ts-expect-error priority is a list
   fonts({ priority: "local" })
   return configured

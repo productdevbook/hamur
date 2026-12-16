@@ -51,7 +51,10 @@ browserDescribe("<hamur-app> is no box of its own", () => {
         server = await previewFixture(fixture, "app-host", async (root) => {
           await prepare(root)
           await editFile(root, "hamur.config.ts", (source) =>
-            source.replace("export default {", "export default {\n  server: { csp: {} },"),
+            source.replace(
+              "export default defineConfig(() => ({",
+              "export default defineConfig(() => ({\n  server: { csp: {} },",
+            ),
           )
         })
       }, SERVER_TIMEOUT)

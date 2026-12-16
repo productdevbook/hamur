@@ -7,6 +7,8 @@ import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const LOAD_TIMEOUT = 120_000
 
 const FILES: Record<string, string> = {
@@ -93,7 +95,7 @@ const RENDERED = {
 async function built(preset: "bun" | "node", driver: string): Promise<FakeApp> {
   const app = await createApp(
     FILES,
-    `export default { framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: ${RULES} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: ${RULES} }));`,
   )
   await build(await createContext({ rootDir: app.root }))
   await writeFile(join(app.root, "driver.mjs"), driver)

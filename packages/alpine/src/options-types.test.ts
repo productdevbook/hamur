@@ -4,7 +4,7 @@ import alpine from "./index.ts"
 
 function typeChecks() {
   alpine()
-  const configured = defineConfig({ use: [alpine({ entrypoint: "./app/alpine.ts" })] })
+  const configured = defineConfig(() => ({ use: [alpine({ entrypoint: "./app/alpine.ts" })] }))
   // @ts-expect-error entrypoint is a file name
   alpine({ entrypoint: 1 })
   return configured

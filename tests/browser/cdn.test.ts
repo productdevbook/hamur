@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { join } from "node:path"
 import { browserDescribe, browserTest, editFile, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 /** Records every `securitypolicyviolation` of the page, from before its first script runs. */
 async function watchViolations(page: Page): Promise<() => Promise<string[]>> {
   await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
@@ -35,9 +37,11 @@ browserDescribe("app.cdnURL", () => {
       })
       cdnOrigin = `http://127.0.0.1:${cdn.port}`
       const config =
-        'export default { framework: "html", preset: "bun", app: { cdnURL: ' +
+        "import { defineConfig } from " +
+        DEFINE_CONFIG +
+        '\nexport default defineConfig(() => ({ framework: "html", preset: "bun", app: { cdnURL: ' +
         JSON.stringify(`${cdnOrigin}/`) +
-        " }, server: { csp: {} } };\n"
+        " }, server: { csp: {} } }));\n"
       server = await previewFixture("cdn", "cdn", async (at) => {
         root = at
         await Bun.write(join(at, "hamur.config.ts"), config)
@@ -101,8 +105,8 @@ browserDescribe("app.cdnURL", () => {
         root = at
         await editFile(at, "hamur.config.ts", (source) =>
           source.replace(
-            "export default {",
-            `export default {\n  app: { cdnURL: ${JSON.stringify(`${cdnOrigin}/`)} },`,
+            "export default defineConfig(() => ({",
+            `export default defineConfig(() => ({\n  app: { cdnURL: ${JSON.stringify(`${cdnOrigin}/`)} },`,
           ),
         )
       })

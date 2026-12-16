@@ -5,6 +5,8 @@ import { join } from "node:path"
 import { linkPackages } from "../../utils/app.ts"
 import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../packages/hamur/src/config/use.ts"))
+
 const TIMEOUT = 60_000
 const BIN = join(import.meta.dir, "../../../packages/hamur/bin/hamur.ts")
 const roots: string[] = []
@@ -146,7 +148,12 @@ test(
   "without @hamur/i18n in the modules the command names the package",
   async () => {
     const root = await copy()
-    await writeFile(join(root, "hamur.config.ts"), 'export default { framework: "react" };\n')
+    await writeFile(
+      join(root, "hamur.config.ts"),
+      "import { defineConfig } from " +
+        DEFINE_CONFIG +
+        '\nexport default defineConfig(() => ({ framework: "react" }));\n',
+    )
     await rm(join(root, "node_modules/@hamur/i18n"), { force: true })
     const result = await hamur(root, "extract")
     expect(result.code).toBe(1)

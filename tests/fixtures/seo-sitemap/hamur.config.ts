@@ -1,7 +1,8 @@
 import seo from "@hamur/seo"
 import i18n from "@hamur/i18n"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
   use: [
     seo({ sitemap: { sources: ["/_sitemap/posts"] } }),
@@ -12,4 +13,4 @@ export default {
     }),
   ],
   site: { url: "https://example.com" },
-}
+}))

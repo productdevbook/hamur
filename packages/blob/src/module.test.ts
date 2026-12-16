@@ -8,6 +8,8 @@ import { useMultipartUpload } from "./client/index.ts"
 import module from "./index.ts"
 import { diagnostic } from "hamur/kit"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
+
 const TIMEOUT = 90_000
 const apps: FakeApp[] = []
 
@@ -100,7 +102,7 @@ export default defineEnv({ UPLOAD_SECRET: { default: "${"u".repeat(32)}" }, BLOB
 
 async function appOf(blob: string | undefined, preset: string, files: Record<string, string> = {}): Promise<FakeApp> {
   const config = `import blob from "@hamur/blob";
-export default { framework: "fake", preset: ${JSON.stringify(preset)}, use: [blob(${blob ?? ""})] };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, use: [blob(${blob ?? ""})] }));`
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, "app/env.ts": ENV_FILE, ...files },
     config,
@@ -248,7 +250,7 @@ describe("built apps", () => {
             "hamur.config.ts",
             `import { env } from "hamur";
 import blob from "@hamur/blob";
-export default { framework: "fake", preset: "${runtime}", use: [blob(${config})] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${runtime}", use: [blob(${config})] }));`,
           )
           await build(await createContext({ rootDir: app.root }))
           const served = await serveOutput(app.root, runtime, { BLOB_SECRET: "s" })
@@ -296,6 +298,7 @@ export default { framework: "fake", preset: "${runtime}", use: [blob(${config})]
 })
 
 const RUNNER = `import { registerHooks } from "node:module";
+
 registerHooks({ resolve: (specifier, context, next) => (specifier === "cloudflare:workers" ? { url: "data:text/javascript,export const env = globalThis.__env;", shortCircuit: true } : next(specifier, context)) });
 const objects = new Map();
 const objectOf = (key) => objects.get(key).object;

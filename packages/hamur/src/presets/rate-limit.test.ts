@@ -8,6 +8,8 @@ import { buildServer } from "../build/server.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { redis as redisMount } from "../storage/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const LOAD_TIMEOUT = 60_000
 const apps: FakeApp[] = []
 const served: ServedOutput[] = []
@@ -30,7 +32,7 @@ const API = { "/api/items": `export default () => ({ ok: true });` }
 const CALLER = { "app/pages/login.ts": `import { login } from "#server";\nexport default () => String(typeof login);` }
 
 const config = (preset: string, extra: Record<string, unknown> = {}) =>
-  `export default ${JSON.stringify({ framework: "fake", preset, ...extra })};`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => (${JSON.stringify({ framework: "fake", preset, ...extra })}));`
 
 async function appOf(files: Record<string, string>, configText: string): Promise<FakeApp> {
   const app = await createApp({ ...PAGES, ...files }, configText)

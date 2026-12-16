@@ -1,7 +1,10 @@
+import { join } from "node:path"
 import { expect, test } from "bun:test"
 import { createApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 const TASK = {
   "app/pages/index.ts": `export default () => "home";`,
@@ -11,7 +14,7 @@ const TASK = {
 async function failure(preset: string): Promise<string> {
   const app = await createApp(
     TASK,
-    `export default { framework: "fake", preset: ${JSON.stringify(preset)}, tasks: { queue: { driver: "db" } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, tasks: { queue: { driver: "db" } } }));`,
   )
   try {
     await build(await createContext({ rootDir: app.root }))

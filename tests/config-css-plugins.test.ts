@@ -9,6 +9,8 @@ import { freePort } from "./utils/ports.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 
 const cleanups: Array<() => Promise<void>> = []
@@ -19,7 +21,7 @@ afterAll(async () => {
 const linksOf = (html: string) => [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((match) => match[1]!)
 
 const LAYER = {
-  "base/hamur.config.ts": 'import { defineConfig } from "hamur";\nexport default defineConfig({});\n',
+  "base/hamur.config.ts": 'import { defineConfig } from "hamur";\nexport default defineConfig(() => ({}));\n',
   "base/app/theme.css": ".layer-mark{color:red}",
   "base/app/plugins/theme.ts": `import "../theme.css";\nexport default () => {};\n`,
   "app/main.css": ".app-mark{color:blue}",
@@ -63,7 +65,7 @@ test("build: the app root's stylesheet and a layer plugin's are linked on every 
       "app/pages/about.ts": `export default () => "about";\n`,
       "GET /order": `export default () => Response.json(globalThis.__order ?? []);\n`,
     },
-    `import base from "./base/hamur.config.ts";\nexport default { framework: "fake", preset: "bun", use: [base()] };`,
+    `import base from "./base/hamur.config.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [base()] }));`,
   )
   cleanups.push(app.cleanup)
   await linkPackages(app.root)
@@ -105,7 +107,7 @@ test("hamur dev: the app root's stylesheet and a layer plugin's are linked on ev
   await cp(join(import.meta.dir, "fixtures/dev-server"), root, { recursive: true })
   await writeFile(
     join(root, "hamur.config.ts"),
-    `import base from "./base/hamur.config.ts";\nexport default { framework: "html", use: [base()] };\n`,
+    `import base from "./base/hamur.config.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [base()] }));\n`,
   )
   await writeDoorFiles(root, {
     ...LAYER,

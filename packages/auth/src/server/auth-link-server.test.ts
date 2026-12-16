@@ -7,6 +7,8 @@ import { clearSentMail, sentMail, type MailRecord } from "../../../mail/src/test
 import { createApp, linkPackages, serveOutput, type FakeApp, type ServedOutput } from "../../../../tests/utils/app.ts"
 import { diagnostic } from "hamur/kit"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
+
 const TIMEOUT = 120_000
 const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
 const SAMPLES = new URL("../../../../apps/web/samples/auth/", import.meta.url)
@@ -57,10 +59,10 @@ async function appOf(modules: string, files: Record<string, string>): Promise<Fa
     { "app/pages/index.ts": `export default () => "home";`, ...files },
     `import auth from "@hamur/auth";
 import mail from "@hamur/mail";
-export default { framework: "fake", preset: "bun", use: [${modules
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [${modules
       .split(", ")
       .map((name) => (name === "mail" ? `mail({ from: "hello@acme.dev" })` : `${name}()`))
-      .join(", ")}], app: { baseURL: "/base/" }, site: { url: "https://acme.dev", name: "Acme" } };`,
+      .join(", ")}], app: { baseURL: "/base/" }, site: { url: "https://acme.dev", name: "Acme" } }));`,
   )
   await linkPackages(app.root)
   return app
@@ -181,11 +183,12 @@ describe("without mail() in use", () => {
       const app = await createApp(
         {
           "app/pages/index.ts": `export default () => "home";`,
-          "layers/base/hamur.config.ts": `import { defineConfig } from "hamur";\nimport mail from "@hamur/mail";\nexport default defineConfig({ use: [mail({ from: "hello@acme.dev" })] });`,
+          "layers/base/hamur.config.ts": `import { defineConfig } from "hamur";\nimport mail from "@hamur/mail";\nexport default defineConfig(() => ({ use: [mail({ from: "hello@acme.dev" })] }));`,
         },
         `import auth from "@hamur/auth";
 import base from "./layers/base/hamur.config.ts";
-export default { framework: "fake", preset: "bun", use: [base(), auth()], site: { url: "https://acme.dev" } };`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [base(), auth()], site: { url: "https://acme.dev" } }));`,
       )
       apps.push(app)
       await linkPackages(app.root)

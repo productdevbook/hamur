@@ -6,6 +6,8 @@ import { linkPackages } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string
 let proc: Bun.Subprocess<"ignore", "pipe", "pipe">
@@ -24,7 +26,7 @@ beforeAll(async () => {
   await cp(join(import.meta.dir, "fixtures/dev-server"), root, { recursive: true })
   await writeFile(
     join(root, "hamur.config.ts"),
-    `export default { framework: "html", routeRules: { "/api/**": { cors: { origin: "https://app.test" } } } };\n`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", routeRules: { "/api/**": { cors: { origin: "https://app.test" } } } }));\n`,
   )
   await linkPackages(root)
   const port = freePort()

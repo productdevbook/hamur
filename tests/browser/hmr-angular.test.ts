@@ -10,6 +10,8 @@ import {
   type Page,
 } from "./runner.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 const COUNTER = "app/components/counter.ts"
 const TEMPLATE = "app/components/counter.html"
 const STYLE = "app/components/counter.css"
@@ -179,7 +181,7 @@ browserDescribe("angular HMR", () => {
         void (server = await devFixture("angular-hmr", "hmr-base", async (root) => {
           await Bun.write(
             join(root, "hamur.config.ts"),
-            `export default { framework: "angular", app: { baseURL: "/app/" } }\n`,
+            `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "angular", app: { baseURL: "/app/" } }))\n`,
           )
         })),
       SERVER_TIMEOUT,
@@ -212,7 +214,7 @@ browserDescribe("angular HMR", () => {
         void (server = await devFixture("angular-hmr", "hmr-off", async (root) => {
           await Bun.write(
             join(root, "hamur.config.ts"),
-            `export default { framework: "angular", devServer: { hmr: false } }\n`,
+            `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "angular", devServer: { hmr: false } }))\n`,
           )
         })),
       SERVER_TIMEOUT,

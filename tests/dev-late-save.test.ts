@@ -6,6 +6,8 @@ import { freePort, linkPackages } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const BUILD_MS = 3_000
 let root: string | undefined
@@ -49,7 +51,7 @@ test("a page waits for a save the watcher has not reported, while another page's
   // Polled once a minute, the watcher reports no save while the test runs: only the requests' own scan finds them.
   await writeFile(
     join(root, "hamur.config.ts"),
-    `import slow from "./modules/slow.ts";\nexport default { framework: "html", use: [slow()], devServer: { watch: { poll: 60_000 } } };\n`,
+    `import slow from "./modules/slow.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [slow()], devServer: { watch: { poll: 60_000 } } }));\n`,
   )
   for (const name of ["one", "two"]) {
     await writeFile(join(root, `app/utils/${name}.ts`), source(name, "first"))

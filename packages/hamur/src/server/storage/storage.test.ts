@@ -79,6 +79,8 @@ import {
 } from "./index.ts"
 import { diagnostic, DiagnosticError } from "../../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../config/use.ts"))
+
 const dirs: string[] = []
 const sqlites: Array<{ dispose(): Promise<void> }> = []
 const openSqlite = (options: Parameters<typeof sqliteDriver>[0]) => {
@@ -3418,7 +3420,7 @@ export default async () => {
   return { hits: await useStorage("files").getItem("hits"), keys: await useStorage("files").getKeys() };
 };`,
       },
-      `export default { framework: "fake", storage: ${JSON.stringify({ files: mounts.fs({ base: data }) })} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", storage: ${JSON.stringify({ files: mounts.fs({ base: data }) })} }));`,
     )
     apps.push(app)
     const hamur = await createContext({ rootDir: app.root })
@@ -3442,7 +3444,7 @@ export default async () => {
   return { hits: await db.getItem("hits") };
 };`,
       },
-      `export default { framework: "fake", storage: ${JSON.stringify({ db: mounts.sqlite({ path }) })} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", storage: ${JSON.stringify({ db: mounts.sqlite({ path }) })} }));`,
     )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))
@@ -3492,7 +3494,7 @@ export default async () => {
     }
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "home";`, "/api/overlay": overlayRoute },
-      `export default { framework: "fake", preset: ${JSON.stringify(preset)}, storage: ${JSON.stringify(storage)} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, storage: ${JSON.stringify(storage)} }));`,
     )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))
@@ -3545,7 +3547,7 @@ export default async () => {
     const mount = mounts.s3({ bucket: "test", endpoint: s3.endpoint, accessKeyId: "k", secretAccessKey: "s", base })
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "home";`, "/api/s3": s3Route },
-      `export default { framework: "fake", preset: ${JSON.stringify(preset)}, storage: { files: ${JSON.stringify(mount)} } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, storage: { files: ${JSON.stringify(mount)} } }));`,
     )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))
@@ -3613,7 +3615,7 @@ export default async () => {
 export default defineEnv({ S3_SECRET: { default: "" }, STORAGE_KEY: { default: "[]", schema: (raw) => JSON.parse(raw) } });
 `,
       },
-      `export default { framework: "fake", preset: ${JSON.stringify(preset)}, storage: ${JSON.stringify({ files, sealed })} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, storage: ${JSON.stringify({ files, sealed })} }));`,
     )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))
@@ -3640,7 +3642,7 @@ export default defineEnv({ S3_SECRET: { default: "" }, STORAGE_KEY: { default: "
     for (const [config, message] of cases) {
       const app = await createApp(
         { "app/pages/index.ts": `export default () => "home";` },
-        `export default { framework: "fake", preset: "node", ${config} };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node", ${config} }));`,
       )
       apps.push(app)
       await expect(createContext({ rootDir: app.root }).then(build)).rejects.toThrow(message)
@@ -3717,7 +3719,7 @@ export default async () => {
     const mount = mounts.redis({ url, base })
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "home";`, "/api/redis": redisRoute },
-      `export default { framework: "fake", preset: ${JSON.stringify(preset)}, storage: { cache: ${JSON.stringify(mount)} } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, storage: { cache: ${JSON.stringify(mount)} } }));`,
     )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))
@@ -3794,6 +3796,7 @@ process.stdout.write(JSON.stringify({ bun: typeof Bun !== "undefined", status: r
 
   const driverModule = `import { writeFileSync } from "node:fs";
 import { implementStorageDriver } from "hamur/server";
+
 const entries = new Map();
 export default implementStorageDriver((options) => ({
   async getItem(key) { return entries.get(key); },
@@ -3837,7 +3840,7 @@ export default async () => {
   return { mine: [await useStorage("mine").getItem("a"), await useStorage("mine").getKeys()], x: [await useStorage("x").getItem("b"), await useStorage("x").getKeys()] };
 };`,
         },
-        `import { defineStorageDriver } from "hamur/storage";\nconst mine = defineStorageDriver({ driver: "./server/drivers/mine.ts", presets: ["bun", "node"] });\nexport default { framework: "fake", preset: ${JSON.stringify(runtime === "bun" ? "bun" : "node")}, storage: { mine: mine({ label: "mine:", marker: ${JSON.stringify(marker)} }) } };`,
+        `import { defineStorageDriver } from "hamur/storage";\nconst mine = defineStorageDriver({ driver: "./server/drivers/mine.ts", presets: ["bun", "node"] });\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(runtime === "bun" ? "bun" : "node")}, storage: { mine: mine({ label: "mine:", marker: ${JSON.stringify(marker)} }) } }));`,
       )
       apps.push(app)
       await build(await createContext({ rootDir: app.root }))
@@ -3911,7 +3914,7 @@ export default () => ({
           "/api/pkg": `import { useStorage } from "hamur/server";
 export default async () => ({ value: await useStorage("pkg").getItem("any") });`,
         },
-        `import { defineStorageDriver } from "hamur/storage";\nconst everywhere = ["bun", "node", "cloudflare"];\nexport default { framework: "fake", preset: ${JSON.stringify(preset)}, storage: { pkg: defineStorageDriver({ driver: "hamur-test-driver", presets: everywhere })({}), mine: defineStorageDriver({ driver: "./server/drivers/mine.ts", presets: everywhere })({ label: "", marker: "" }) } };`,
+        `import { defineStorageDriver } from "hamur/storage";\nconst everywhere = ["bun", "node", "cloudflare"];\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, storage: { pkg: defineStorageDriver({ driver: "hamur-test-driver", presets: everywhere })({}), mine: defineStorageDriver({ driver: "./server/drivers/mine.ts", presets: everywhere })({ label: "", marker: "" }) } }));`,
       )
       apps.push(app)
       await conditionalPackage(app)
@@ -3935,7 +3938,7 @@ export default async () => ({ value: await useStorage("pkg").getItem("any") });`
     ] as const) {
       const app = await createApp(
         { "app/pages/index.ts": `export default () => "home";`, [file]: source },
-        `import { defineStorageDriver } from "hamur/storage";\nexport default { framework: "fake", storage: { y: defineStorageDriver({ driver: ${JSON.stringify(driver)}, presets: ["bun"] })({}) } };`,
+        `import { defineStorageDriver } from "hamur/storage";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", storage: { y: defineStorageDriver({ driver: ${JSON.stringify(driver)}, presets: ["bun"] })({}) } }));`,
       )
       apps.push(app)
       if (!driver.startsWith("."))
@@ -3962,7 +3965,7 @@ export default async () => ({ value: await useStorage("pkg").getItem("any") });`
     for (const driver of ["./x.ts", "nope"]) {
       const app = await createApp(
         { "app/pages/index.ts": `export default () => "home";` },
-        `import { defineStorageDriver } from "hamur/storage";\nexport default { framework: "fake", storage: { y: defineStorageDriver({ driver: ${JSON.stringify(driver)}, presets: ["bun"] })({}) } };`,
+        `import { defineStorageDriver } from "hamur/storage";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", storage: { y: defineStorageDriver({ driver: ${JSON.stringify(driver)}, presets: ["bun"] })({}) } }));`,
       )
       apps.push(app)
       const hamur = await createContext({ rootDir: app.root })

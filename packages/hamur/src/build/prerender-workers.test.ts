@@ -8,6 +8,8 @@ import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { prerenderWorkers } from "./prerender.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -61,7 +63,7 @@ test("500 crawled pages and a binary answer built with workers: 4 write the .out
 };`,
       "/data.bin": `export default (event) => { event.response.headers.set("content-type", "application/octet-stream"); return new Uint8Array([0, 255, 1, 254, 128]); };`,
     },
-    `export default { framework: "fake", preset: "static" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
   )
   const one = await quietBuild(root)
   const single = await publicFiles(root)
@@ -80,7 +82,7 @@ test("a page error in a worker fails the build with the page path, as with one w
       "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
       "app/pages/broken.ts": `export default () => { throw new Error("broken"); };`,
     },
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/about", "/broken", "/missing"], workers: 2 } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/about", "/broken", "/missing"], workers: 2 } }));`,
   )
   await expect(quietBuild(root)).rejects.toThrow("Prerender failed for 2 routes:\n  /broken: 500\n  /missing: 404")
 }, 180_000)
@@ -91,7 +93,7 @@ test("a worker that dies fails the build naming the path it held", async () => {
       "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
       "app/pages/die.ts": `export default () => { if (!Bun.isMainThread) process.exit(3); return "<h1>alive</h1>"; };`,
     },
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/about", "/die"], workers: 2, concurrency: 1 } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/about", "/die"], workers: 2, concurrency: 1 } }));`,
   )
   await expect(quietBuild(root)).rejects.toThrow(/^Prerender worker [12] exited with code 3 while rendering \/die$/)
 }, 180_000)
@@ -108,7 +110,7 @@ test("a server plugin starts once per worker, and once with one worker", async (
         ),
         "plugin count": `import { appendFileSync } from "node:fs";\nexport default () => { appendFileSync(${JSON.stringify(log)}, "start\\n"); };`,
       },
-      `export default { framework: "fake", preset: "bun", prerender: { routes: ${JSON.stringify(routes.map((name) => `/${name}`))}, workers: ${workers}, concurrency: 1 } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ${JSON.stringify(routes.map((name) => `/${name}`))}, workers: ${workers}, concurrency: 1 } }));`,
     )
     await quietBuild(root)
     return (await Bun.file(log).text()).trim().split("\n").length
@@ -129,7 +131,7 @@ test('under server.csp.mode "nonce" the redirect component and 404.html keep the
         "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
         "app/redirect.ts": `export default ({ from, to }) => '<meta http-equiv="refresh" content="0; url=' + to + '"><p id="r">' + from + " " + to + "</p>";`,
       },
-      `export default { framework: "fake", preset: "static", server: { csp: { mode: "nonce" } }, routeRules: { "/old": { redirect: { to: "/about", status: 301 } } }, prerender: { routes: ["/old"], failOnError: false, workers: ${workers} } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", server: { csp: { mode: "nonce" } }, routeRules: { "/old": { redirect: { to: "/about", status: 301 } } }, prerender: { routes: ["/old"], failOnError: false, workers: ${workers} } }));`,
     )
     await quietBuild(root)
     const out = (path: string) => Bun.file(join(root, ".output/public", path))

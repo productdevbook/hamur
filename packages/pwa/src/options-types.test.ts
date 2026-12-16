@@ -4,7 +4,7 @@ import pwa from "./index.ts"
 
 function typeChecks() {
   pwa()
-  const configured = defineConfig({ use: [pwa({ registerType: "autoUpdate" })] })
+  const configured = defineConfig(() => ({ use: [pwa({ registerType: "autoUpdate" })] }))
   // @ts-expect-error registerType is prompt or autoUpdate
   pwa({ registerType: "never" })
   return configured

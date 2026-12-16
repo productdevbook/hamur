@@ -1,3 +1,4 @@
 import hover from "./modules/hover/module.ts"
+import { defineConfig } from "hamur"
 
-export default { framework: "react", islands: true, use: [hover()] }
+export default defineConfig(() => ({ framework: "react", islands: true, use: [hover()] }))

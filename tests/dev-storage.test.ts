@@ -8,6 +8,8 @@ import { createApp, serveOutput, type FakeApp } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 
 const apps: FakeApp[] = []
@@ -76,7 +78,7 @@ test("hamur dev takes devStorage over storage, writes files and opens no socket"
   stops.push(async () => redis.stop())
   const app = await createApp(
     files,
-    `import { cloudflareKV, fs, memory, redis } from "hamur/storage";\nexport default { framework: "fake", storage: { cache: redis({ url: "redis://127.0.0.1:${redis.port}" }) }, devStorage: { cache: fs({ base: ".data/dev-cache" }) } };`,
+    `import { cloudflareKV, fs, memory, redis } from "hamur/storage";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", storage: { cache: redis({ url: "redis://127.0.0.1:${redis.port}" }) }, devStorage: { cache: fs({ base: ".data/dev-cache" }) } }));`,
   )
   apps.push(app)
   const dev = await startDev(app.root)
@@ -117,13 +119,13 @@ test("the build bundles the storage driver and the prerender uses devStorage", a
   const app = await createApp(
     files,
     `import { fs, redis } from "hamur/storage";
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   preset: "node",
   storage: { cache: redis({ url: "redis://127.0.0.1:${redis.port}" }) },
   devStorage: { cache: fs({ base: new URL("./.data/prerender-cache", import.meta.url).pathname }) },
   prerender: { routes: ["/api/cache"] },
-};`,
+}));`,
   )
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))
@@ -144,7 +146,10 @@ export default {
 
 for (const runtime of ["node", "bun"] as const) {
   test(`on the ${runtime} preset the default data mount is .data/kv beside .output, whatever the working directory`, async () => {
-    const app = await createApp(files, `export default { framework: "fake", preset: "${runtime}" };`)
+    const app = await createApp(
+      files,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${runtime}" }));`,
+    )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))
     const elsewhere = await mkdtemp(join(tmpdir(), "hamur-cwd-"))
@@ -163,13 +168,14 @@ test("a cloudflare build prerenders through a devStorage fs mount that its bundl
   const app = await createApp(
     files,
     `import { cloudflareKV, fs } from "hamur/storage";
-export default {
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   preset: "cloudflare",
   storage: { cache: cloudflareKV({ binding: "KV" }) },
   devStorage: { cache: fs({ base: new URL("./.data/cf-cache", import.meta.url).pathname }) },
   prerender: { routes: ["/api/cache"] },
-};`,
+}));`,
   )
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))
@@ -186,7 +192,10 @@ export default {
 }, 90_000)
 
 test("a preset whose file system does not keep files gets a memory data mount, and the entry names the preset", async () => {
-  const app = await createApp(files, `export default { framework: "fake", preset: "vercel" };`)
+  const app = await createApp(
+    files,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel" }));`,
+  )
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
   const source = await hamur.vfs.source("#hamur/server-entry", "server")

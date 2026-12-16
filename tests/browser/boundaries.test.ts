@@ -3,6 +3,8 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type ConsoleEntry } from "./runner.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 const LIBRARIES = ["angular", "html", "preact", "react", "solid", "svelte", "vue"]
 const PATHS = ["/dash/broken", "/dash/render-broken"]
 const MISMATCH = /mismatch|hydrat/i
@@ -146,7 +148,7 @@ browserDescribe("the site head on a not-found page", () => {
     server = await previewFixture("boundaries-html", "c503", (root) =>
       writeFile(
         join(root, "hamur.config.ts"),
-        `export default { framework: "html", app: { notFoundMode: "fuzzy" }, site: { url: "https://example.com" } }\n`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", app: { notFoundMode: "fuzzy" }, site: { url: "https://example.com" } }))\n`,
       ),
     )
   }, SERVER_TIMEOUT)

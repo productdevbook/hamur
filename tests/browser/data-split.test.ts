@@ -178,7 +178,10 @@ browserDescribe("K75 on the static preset", () => {
             "k75-static",
             (root) =>
               editFile(root, "hamur.config.ts", (source) =>
-                source.replace("export default {", "export default {\n  prerender: { failOnError: false },"),
+                source.replace(
+                  "export default defineConfig(() => ({",
+                  "export default defineConfig(() => ({\n  prerender: { failOnError: false },",
+                ),
               ),
             ["k75"],
           )),

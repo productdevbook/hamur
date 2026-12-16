@@ -6,14 +6,16 @@ import { createApp, type FakeApp } from "./utils/app.ts"
 import { track } from "./utils/processes.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const TIMEOUT = 120_000
 
 const CONFIG = `import { env } from "hamur";
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   preset: "cloudflare",
   runtimeConfig: { apiSecret: env("API_SECRET"), apiUrl: env("API_URL"), public: { site: env("SITE") } },
-};
+}));
 `
 
 const SERVER = {
@@ -30,6 +32,7 @@ export const readConfig = () => {
 `,
   "server/index.ts": `import { defineServer } from "hamur/server";
 import { readConfig } from "./config.ts";
+
 export { config } from "./config.ts";
 export default defineServer({ plugins: [readConfig] });
 `,
@@ -163,7 +166,7 @@ describe("#1943 · env references in a static build", () => {
   test(
     "static output and the SPA shell keep the public value read from the build's env",
     async () => {
-      const config = `import { env } from "hamur";\nexport default { framework: "fake", preset: "static", runtimeConfig: { public: { site: env("BUILD_SITE") } } };\n`
+      const config = `import { env } from "hamur";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", runtimeConfig: { public: { site: env("BUILD_SITE") } } }));\n`
       const app = await createApp(
         {
           "app/pages/index.ts": `export default () => "home";\n`,

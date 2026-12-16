@@ -8,6 +8,8 @@ import { bindSite, resolveSite, siteBase, type SiteInput } from "../shared/site.
 import { createEvent } from "./event.ts"
 import { feed, type FeedInput } from "./feed.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -365,7 +367,7 @@ describe("static output", () => {
         "server/index.ts": `export * from "./feed.ts";\n`,
         "server/feed.ts": `import { defineHandler, feed } from "hamur/server";\nexport const rss = defineHandler({ route: "/feed.xml", method: "GET", raw: true, handler: feed(() => ({ title: "Blog", items: [{ title: "A", link: "/a", published: "2026-11-01" }] })) });\n`,
       },
-      `export default { framework: "fake", preset: "static", site: { url: "https://example.com" } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", site: { url: "https://example.com" } }));`,
     )
     apps.push(created)
     await build(await createContext({ rootDir: created.root }))

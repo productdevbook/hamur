@@ -7,6 +7,8 @@ import { addRouteMiddleware, defineModule } from "../kit/index.ts"
 import { createContext } from "./context.ts"
 import { routeRulesSource, startTriggerSource } from "./modules/server-entry.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const KIT = join(import.meta.dir, "../kit/index.ts")
 
 let app: FakeApp | undefined
@@ -252,12 +254,13 @@ test("#hamur/middleware lists the root _meta.ts of the app's first pages folder 
       "app/pages/admin/_meta.ts": "export const meta = {};\n",
       "app/more/_meta.ts": "export const meta = {};\n",
       "app/more/more.ts": "export default () => 'more';\n",
-      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});\n",
+      "layers/base/hamur.config.ts":
+        "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));\n",
       "layers/base/app/pages/from-layer.ts": "export default () => 'layer';\n",
       "layers/base/app/pages/_meta.mts": "export const meta = {};\n",
     },
     `import base from "./layers/base/hamur.config.ts";
-export default { framework: "fake", dir: { pages: ["pages", "more"] }, use: [base()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", dir: { pages: ["pages", "more"] }, use: [base()] }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const entry = (file: string) =>
@@ -311,11 +314,12 @@ test("#hamur/router-options merges every layer's app/router.options.ts, the app'
     {
       "app/pages/index.ts": "export default () => 'home';\n",
       "app/router.options.ts": options("app"),
-      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});\n",
+      "layers/base/hamur.config.ts":
+        "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));\n",
       "layers/base/app/router.options.js": options("base"),
     },
     `import base from "./layers/base/hamur.config.ts";
-export default { framework: "fake", ssr: false, use: [base()], app: { history: "hash", caseSensitive: false } };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ssr: false, use: [base()], app: { history: "hash", caseSensitive: false } }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const merged = await hamur.vfs.source("#hamur/router-options", "client")
@@ -350,7 +354,10 @@ test('under app.routeDiscovery "lazy" the client #hamur/routes holds the root an
     "app/pages/blog/[slug].ts": "export default () => 'post';\n",
     "app/pages/about.ts": "export default () => 'about';\n",
   }
-  app = await createApp(pages, `export default { framework: "fake", app: { routeDiscovery: "lazy" } };`)
+  app = await createApp(
+    pages,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { routeDiscovery: "lazy" } }));`,
+  )
   const lazy = await createContext({ rootDir: app.root })
   const client = await lazy.vfs.source("#hamur/routes", "client")
   expect(client).toContain('file: "app/pages/index.ts"')
@@ -380,15 +387,17 @@ test('under app.routeDiscovery "lazy" the client #hamur/routes holds the root an
 
 test("#hamur/reroute imports the highest layer's app/reroute.ts and registers it; without a file it is undefined; every entry imports it", async () => {
   const reroute = "export function input() {}\nexport function output() {}\n"
+
   app = await createApp(
     {
       "app/pages/index.ts": "export default () => 'home';\n",
       "app/reroute.ts": reroute,
-      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});\n",
+      "layers/base/hamur.config.ts":
+        "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));\n",
       "layers/base/app/reroute.ts": reroute,
     },
     `import base from "./layers/base/hamur.config.ts";
-export default { framework: "fake", ssr: false, use: [base()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ssr: false, use: [base()] }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const source = await hamur.vfs.source("#hamur/reroute", "client")
@@ -540,7 +549,7 @@ test("a plugin from a package outside the root is named <package name>/<path ins
         "/api/hello": "export default () => 'hi';\n",
         "modules/kit.ts": `import { addAppPlugin, defineModule } from ${JSON.stringify(KIT)};\nexport default defineModule({ meta: { name: "kit" }, setup() { addAppPlugin(${JSON.stringify(join(outside, "src/runtime/plugin.ts"))}); } });\n`,
       },
-      `import kit from "./modules/kit.ts";\nexport default { framework: "fake", use: [kit()] };`,
+      `import kit from "./modules/kit.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [kit()] }));`,
     )
     const hamur = await createContext({ rootDir: app.root })
     for (const target of ["client", "server"] as const) {

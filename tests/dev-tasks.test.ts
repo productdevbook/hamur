@@ -6,6 +6,8 @@ import type { TaskRunRecord } from "../packages/hamur/src/kit/index.ts"
 import { linkPackages, writeDoorFiles } from "./utils/app.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const roots: string[] = []
 const procs: Bun.Subprocess[] = []
@@ -40,7 +42,7 @@ async function start() {
   await mkdir(join(root, "server/tasks"), { recursive: true })
   await writeFile(
     join(root, "hamur.config.ts"),
-    `import devtools from "@hamur/devtools";\nexport default { framework: "html", use: [devtools()], tasks: { runOnStart: ["boot"] } };\n`,
+    `import devtools from "@hamur/devtools";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [devtools()], tasks: { runOnStart: ["boot"] } }));\n`,
   )
   await writeFile(join(root, "server/tasks/echo.ts"), task("run: (payload: unknown) => payload"))
   await writeFile(join(root, "server/tasks/boot.ts"), task("run: () => 'booted'"))

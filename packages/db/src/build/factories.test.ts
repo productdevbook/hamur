@@ -6,6 +6,8 @@ import { build } from "../../../hamur/src/build/build.ts"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
+
 const TIMEOUT = 120_000
 const BIN = join(import.meta.dir, "../../../hamur/bin/hamur.ts")
 const apps: FakeApp[] = []
@@ -80,7 +82,7 @@ export const count = defineHandler({
 
 async function appOf(files: Record<string, string>, db = "{ migrate: false }"): Promise<FakeApp> {
   const config = `import db from "@hamur/db";
-export default { framework: "fake", preset: "bun", use: [db(${db})] };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [db(${db})] }));`
   const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files }, config)
   apps.push(app)
   await linkPackages(app.root)

@@ -7,6 +7,8 @@ import type { HamurServer } from "../packages/hamur/src/kit/programmatic.ts"
 import { linkPackages } from "./utils/app.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const roots: string[] = []
 const procs: Bun.Subprocess[] = []
@@ -133,7 +135,7 @@ test("hamur dev answers ttlMs 0 and an edit of the endpoint or a listed handler 
 }, 120_000)
 
 const DEV_FIXTURE = join(import.meta.dir, "fixtures/dev-server")
-const CONFIG = `export default { framework: "html", runtimeConfig: { dbUrl: "c1044-private-value", public: { site: "c1044-public-site", apiKey: "c1044-api-key-value" } } };\n`
+const CONFIG = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", runtimeConfig: { dbUrl: "c1044-private-value", public: { site: "c1044-public-site", apiKey: "c1044-api-key-value" } } }));\n`
 const devRoots: string[] = []
 
 afterAll(async () => {
@@ -351,7 +353,9 @@ describe("the dev MCP endpoint", () => {
 })
 
 test("devServer.mcp: false leaves /_hamur/dev/mcp unanswered (404)", async () => {
-  const root = await fixture(`export default { framework: "html", devServer: { mcp: false } };\n`)
+  const root = await fixture(
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", devServer: { mcp: false } }));\n`,
+  )
   const server = await createDevServer({ rootDir: root, port: 0 })
   try {
     const response = await post(server, { jsonrpc: "2.0", id: 1, method: "tools/list" })

@@ -7,13 +7,15 @@ import { createContext } from "./context.ts"
 import { buildServer } from "./server.ts"
 import { transportFiles } from "./transport.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })
 
 const LAYERED = `import base from "./layers/base/hamur.config.ts";
-export default { framework: "fake", use: [base()] };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base()] }));`
 const entry = (name: string, mark: string) =>
   `  ${name}: { encode: (value) => value === "${mark}" && 1, decode: (data) => data },`
 const file = (...entries: string[]) =>
@@ -23,7 +25,7 @@ async function app(files: Record<string, string>, config?: string) {
   const created = await createApp(
     {
       "app/pages/index.ts": `export default () => "home";`,
-      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig({});",
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
       ...files,
     },
     config,

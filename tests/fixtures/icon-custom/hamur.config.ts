@@ -1,6 +1,7 @@
 import icon from "@hamur/icon"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
   use: [
     icon({
@@ -10,4 +11,4 @@ export default {
       ],
     }),
   ],
-}
+}))

@@ -1,1 +1,3 @@
-export default { framework: "solid" }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "solid" }))

@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import content from "@hamur/content"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   use: [content({ search: { collections: ["blog", "docs"] }, api: { rest: true, graphql: true } })],
   server: { openapi: true, graphql: true },
@@ -13,4 +13,4 @@ export default defineConfig({
     "markdown:highlight": ({ code, language }: { code: string; language: string }) =>
       language === "hooked" ? ["span", { class: "hooked" }, code] : undefined,
   },
-})
+}))

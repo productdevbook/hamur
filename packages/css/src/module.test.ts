@@ -16,6 +16,8 @@ import { createSass, importFromRoot, MISSING_SASS } from "./sass.ts"
 import { createStylus, MISSING_STYLUS } from "./stylus.ts"
 import { diagnostic } from "hamur/kit"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
+
 const MODULE = join(import.meta.dir, "index.ts")
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -30,7 +32,7 @@ const PAGE = {
 async function context(files: Record<string, string>, options: Record<string, unknown> = {}, sass = false) {
   const app = await createApp(
     files,
-    `import css from ${JSON.stringify(MODULE)};\nexport default { framework: "fake", use: [css(${JSON.stringify(options)})] };`,
+    `import css from ${JSON.stringify(MODULE)};\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [css(${JSON.stringify(options)})] }));`,
   )
   apps.push(app)
   if (sass) await linkFixtureDeps(app.root, "css-sass")

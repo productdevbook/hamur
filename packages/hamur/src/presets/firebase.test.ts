@@ -9,6 +9,9 @@ import { validateConfig } from "../config/validate.ts"
 import { addBuildLogSink, type LogRecord } from "../log/index.ts"
 import { getPreset, runtimeName, selectPreset } from "./index.ts"
 import { yamlLines } from "./firebase-output.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 import hamurPackage from "../../package.json" with { type: "json" }
 
 const FILES = {
@@ -22,7 +25,7 @@ describe("firebase-app-hosting", () => {
   beforeAll(async () => {
     app = await createApp(
       FILES,
-      `export default { framework: "fake", preset: "firebase-app-hosting", firebase: { appHosting: { cpu: 2, memoryMiB: 1024, maxInstances: 4, minInstances: 0, concurrency: 80 } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "firebase-app-hosting", firebase: { appHosting: { cpu: 2, memoryMiB: 1024, maxInstances: 4, minInstances: 0, concurrency: 80 } } }));`,
     )
     await build(await createContext({ rootDir: app.root }))
   }, 60_000)
@@ -93,7 +96,10 @@ describe("firebase-app-hosting", () => {
   }, 30_000)
 
   test("without firebase.appHosting the run config is the command alone", async () => {
-    const created = await createApp(FILES, `export default { framework: "fake", preset: "firebase-app-hosting" };`)
+    const created = await createApp(
+      FILES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "firebase-app-hosting" }));`,
+    )
     try {
       await build(await createContext({ rootDir: created.root }))
       expect((await Bun.file(join(created.root, ".apphosting/bundle.yaml")).text()).split("\n").slice(0, 4)).toEqual([
@@ -172,7 +178,10 @@ describe("cloud-run", () => {
   })
 
   test("the config accepts the alias and the build is node's with the container hint logged", async () => {
-    const created = await createApp(FILES, `export default { framework: "fake", preset: "cloud-run" };`)
+    const created = await createApp(
+      FILES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloud-run" }));`,
+    )
     const records: LogRecord[] = []
     const remove = addBuildLogSink({ write: (record) => void records.push(record) })
     try {

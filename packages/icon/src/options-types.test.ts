@@ -4,7 +4,7 @@ import icon from "./index.ts"
 
 function typeChecks() {
   icon()
-  const configured = defineConfig({ use: [icon({ cssClasses: true, size: 24 })] })
+  const configured = defineConfig(() => ({ use: [icon({ cssClasses: true, size: 24 })] }))
   // @ts-expect-error cssClasses is a boolean
   icon({ cssClasses: "yes" })
   return configured

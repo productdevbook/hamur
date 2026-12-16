@@ -6,6 +6,8 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const RULES = { "/api/export/**": { function: { maxDuration: 300 } } }
 
 async function built(
@@ -18,7 +20,7 @@ async function built(
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       "/api/export/all": `export default () => ({ ok: true });`,
     },
-    `export default { framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: ${JSON.stringify(rules)}${extra} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: ${JSON.stringify(rules)}${extra} }));`,
   )
   const warnings: string[] = []
   const warn = console.warn

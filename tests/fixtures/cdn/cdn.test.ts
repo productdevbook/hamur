@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { buildFixture, serveOutput, type Fixture } from "../../utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../packages/hamur/src/config/use.ts"))
+
 const CDN = "https://cdn.test/_hamur/"
 
 const importMap = (html: string) =>
@@ -97,7 +99,7 @@ describe("app.cdnURL with server.csp: {}", () => {
   beforeAll(async () => {
     fixture = await buildFixture("cdn", {
       prepare: withConfig(
-        `export default { framework: "html", preset: "bun", app: { cdnURL: "https://cdn.test/" }, server: { csp: {} } };\n`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", preset: "bun", app: { cdnURL: "https://cdn.test/" }, server: { csp: {} } }));\n`,
       ),
     })
   }, 120_000)
@@ -123,7 +125,7 @@ describe("experimental.runtimeBaseURL", () => {
   beforeAll(async () => {
     fixture = await buildFixture("cdn", {
       prepare: withConfig(
-        `export default { framework: "html", preset: "bun", experimental: { runtimeBaseURL: true }, routeRules: { "/about": { prerender: true } } };\n`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", preset: "bun", experimental: { runtimeBaseURL: true }, routeRules: { "/about": { prerender: true } } }));\n`,
       ),
     })
   }, 120_000)

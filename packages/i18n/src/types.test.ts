@@ -7,7 +7,7 @@ import type plugin from "./runtime/plugin.ts"
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 
 test("the options of i18n are typed by its call", () => {
-  const config = defineConfig({ use: [i18n({ locales: ["en"], defaultLocale: "en" })] })
+  const config = defineConfig(() => ({ use: [i18n({ locales: ["en"], defaultLocale: "en" })] }))
   i18n({ locales: ["en"], defaultLocale: "en", strategy: "no_prefix" })
   i18n({ locales: ["en"], defaultLocale: "en", strategy: "prefix_and_default" })
   // @ts-expect-error an unknown strategy

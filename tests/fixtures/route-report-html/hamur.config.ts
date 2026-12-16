@@ -1,4 +1,6 @@
-export default {
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   framework: "html",
   preset: "node",
   routeRules: {
@@ -8,4 +10,4 @@ export default {
     "/free": { scripts: false },
     "/old": { redirect: "/about" },
   },
-}
+}))

@@ -1,4 +1,6 @@
-export default {
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   framework: "angular",
   islands: true,
   app: { head: { titleTemplate: "%s · Conformance" } },
@@ -9,4 +11,4 @@ export default {
     "/stream-off": { stream: false },
     "/server-island": { prerender: false },
   },
-}
+}))

@@ -7,6 +7,8 @@ import { createContext, rescanSources } from "./context.ts"
 import { standaloneHydrateChanged } from "./islands.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -19,7 +21,7 @@ async function context(files: Record<string, string>, config = "", adapter = ISL
   const app = await createApp(
     files,
     `import { defineModule } from "hamur/kit";
-export default { framework: "fake", app: { hydrate: "islands" }, ${config} };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { hydrate: "islands" }, ${config} }));`,
   )
   apps.push(app)
   if (adapter) await app.write("node_modules/@hamur/adapter-fake/adapter.js", adapter)
@@ -149,6 +151,7 @@ test("a module that sets app.hydrate turns islands on, and fails when the config
 }, 60_000)
 
 const ADMIN = "app/pages/admin.ts is an island page by app.hydrate and needs ssr, but "
+
 const HINT = '; set meta.hydrate: "full" on it'
 
 const SSR_OFF: Array<[string, Record<string, string>, string, string]> = [

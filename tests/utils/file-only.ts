@@ -1,5 +1,7 @@
 import { join } from "node:path"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 /** Prerendered pages under a layout with a not-found component; `/docs/:slug` lists only `b` under `dynamicParams = false`, and its load file's `headers` keeps it in the server bundle. */
 export const NOT_FOUND_DOCS = {
   "app/pages/index.ts": `export default () => "home";`,
@@ -12,7 +14,7 @@ export const NOT_FOUND_DOCS = {
 }
 
 export const notFoundDocsConfig = (preset: string, mode: "root" | "fuzzy") =>
-  `export default { framework: "fake", preset: "${preset}", app: { notFoundMode: "${mode}" }, routeRules: { "/docs": { prerender: true }, "/docs/a": { prerender: true } } };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", app: { notFoundMode: "${mode}" }, routeRules: { "/docs": { prerender: true }, "/docs/a": { prerender: true } } }));`
 
 /** Text only the file-only page modules of `NOT_FOUND_DOCS` hold, the text of the modules that stay (the page whose unlisted param the not-found component catches among them), and the 404 as it renders. */
 export const NOT_FOUND_TEXTS = {

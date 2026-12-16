@@ -3,7 +3,7 @@ import { defineConfig } from "hamur"
 import tailwind from "./index.ts"
 
 function typeChecks() {
-  const configured = defineConfig({ use: [tailwind()] })
+  const configured = defineConfig(() => ({ use: [tailwind()] }))
   // @ts-expect-error tailwind takes no options
   tailwind({ prefix: "tw" })
   return configured

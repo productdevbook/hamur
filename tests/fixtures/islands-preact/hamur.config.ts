@@ -1,1 +1,3 @@
-export default { framework: "preact", islands: true }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "preact", islands: true }))

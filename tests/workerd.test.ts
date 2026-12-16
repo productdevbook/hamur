@@ -30,6 +30,8 @@ import { COMPOSED_APP, DELEGATING_APP, pipelineConfig, ROUTE_RULES_WARNING } fro
 import { diagnostic } from "../packages/hamur/src/shared/diagnostic-link.ts"
 import { parse, stringify } from "../packages/hamur/src/shared/serialize.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const FIXTURES = join(import.meta.dir, "fixtures")
 const pageNames = (library: string) =>
   readdirSync(join(FIXTURES, `conformance-${library}`, "app/pages")).map((file) => file.split(".")[0])
@@ -215,6 +217,7 @@ async function evictable(root: string): Promise<void> {
     join(server, "index.mjs"),
     `import { DurableObject } from "cloudflare:workers";
 import * as app from "./hamur.mjs";
+
 export * from "./hamur.mjs";
 export class HamurWebSocket extends DurableObject {
   #inner;
@@ -253,7 +256,7 @@ if (!findWorkerd()) {
       beforeAll(async () => {
         app = await createApp(
           SOCKET_APP,
-          `export default { framework: "fake", preset: "cloudflare", cloudflare: { websocket: ${JSON.stringify(websocket)} } };`,
+          `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", cloudflare: { websocket: ${JSON.stringify(websocket)} } }));`,
         )
         await linkPackages(app.root)
         await build(await createContext({ rootDir: app.root }))
@@ -521,7 +524,7 @@ if (!findWorkerd()) {
     beforeAll(async () => {
       app = await createApp(
         { "app/pages/index.ts": `export default () => "home";` },
-        `export default { framework: "fake", preset: "cloudflare", routeRules: { "/docs/**": { redirect: "/wide" }, "/docs/:page(a|b)/:fw": { redirect: "/narrow" } } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", routeRules: { "/docs/**": { redirect: "/wide" }, "/docs/:page(a|b)/:fw": { redirect: "/narrow" } } }));`,
       )
       await linkPackages(app.root)
       await build(await createContext({ rootDir: app.root }))
@@ -549,7 +552,7 @@ if (!findWorkerd()) {
     beforeAll(async () => {
       app = await createApp(
         SYNCED_APP,
-        `export default { framework: "fake", preset: "cloudflare", server: { syncedState: ${SYNCED_CONFIG} } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", server: { syncedState: ${SYNCED_CONFIG} } }));`,
       )
       await linkPackages(app.root)
       await build(await createContext({ rootDir: app.root }))
@@ -600,7 +603,10 @@ if (!findWorkerd()) {
     const roomsUrl = (who: string, query = "") => `${served!.origin.replace("http", "ws")}/_rooms/${who}${query}`
 
     beforeAll(async () => {
-      app = await createApp(SOCKET_APP, `export default { framework: "fake", preset: "cloudflare" };`)
+      app = await createApp(
+        SOCKET_APP,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
+      )
       await linkPackages(app.root)
       await build(await createContext({ rootDir: app.root }))
       await evictable(app.root)
@@ -800,7 +806,7 @@ if (!findWorkerd()) {
         "public/plain.txt": "plain\n",
         "public/shared/note.txt": "note\n",
       },
-      `export default { framework: "fake", preset: "cloudflare", routeRules: { "/shared/**": { cors: true }, "/shared": { prerender: true } }, server: { requestLog: { assets: true } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", routeRules: { "/shared/**": { cors: true }, "/shared": { prerender: true } }, server: { requestLog: { assets: true } } }));`,
     )
     let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
     try {
@@ -840,7 +846,7 @@ if (!findWorkerd()) {
         "app/pages/about.ts": `export default () => "<h1>${text}</h1>";`,
         "/via": `import { $fetch } from "hamur/server";\nexport default async () => new Response(await $fetch("/about", { responseType: "text", headers: { accept: "text/html" } }), { headers: { "content-type": "text/plain" } });`,
       },
-      `export default { framework: "fake", preset: "cloudflare", cloudflare: { runWorkerFirst: true }, routeRules: { "/about": { prerender: true } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", cloudflare: { runWorkerFirst: true }, routeRules: { "/about": { prerender: true } } }));`,
     )
     let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
     try {
@@ -902,7 +908,7 @@ if (!findWorkerd()) {
         "app/pages/index.ts": `export default () => "home";`,
         "app/pages/admin.ts": `export default () => "<h1>admin</h1>";`,
       },
-      `export default { framework: "fake", preset: "cloudflare", app: { trailingSlash: "always" }, routeRules: { "/admin": { prerender: true, basicAuth: { username: "a", password: "pw" } } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", app: { trailingSlash: "always" }, routeRules: { "/admin": { prerender: true, basicAuth: { username: "a", password: "pw" } } } }));`,
     )
     let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
     try {
@@ -935,7 +941,7 @@ if (!findWorkerd()) {
         "server/index.ts": `import { defineServer } from "hamur/server";\nimport { Counter } from "./counter.ts";\nexport default defineServer({ exports: { Counter } });\n`,
         "GET /count": `export default (event) => {\n  const counters = event.runtime.env.COUNTER;\n  return counters.get(counters.idFromName("one")).fetch("https://counter/");\n};\n`,
       },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
     let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
     try {
@@ -958,7 +964,7 @@ if (!findWorkerd()) {
         "server/seen.ts": `import { defineHandler } from "hamur/server";\nimport { seen } from "./read-env.ts";\nexport const readSeen = defineHandler({ route: "/seen", method: "GET", raw: true, handler: () => new Response(seen) });\n`,
         "server/index.ts": `import { defineServer } from "hamur/server";\nimport { readEnv } from "./read-env.ts";\nexport { readSeen } from "./seen.ts";\nexport default defineServer({ plugins: [readEnv] });\n`,
       },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
     let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
     try {
@@ -1015,7 +1021,10 @@ if (!findWorkerd()) {
   }, 120_000)
 
   test("renderMarkdownAst gives in workerd the string it gives in Bun", async () => {
-    const app = await createApp(MARKDOWN_APP, `export default { framework: "fake", preset: "cloudflare" };`)
+    const app = await createApp(
+      MARKDOWN_APP,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
+    )
     let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
     try {
       await linkPackages(app.root)
@@ -1029,7 +1038,10 @@ if (!findWorkerd()) {
   }, 120_000)
 
   test("sendPush in workerd sends the RFC 8291 body and a VAPID JWT that verify, and 410 is gone", async () => {
-    const app = await createApp(PUSH_ROUTES, `export default { framework: "fake", preset: "cloudflare" };`)
+    const app = await createApp(
+      PUSH_ROUTES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
+    )
     let served: Awaited<ReturnType<typeof serveWorkerd>> | undefined
     try {
       await linkPackages(app.root)

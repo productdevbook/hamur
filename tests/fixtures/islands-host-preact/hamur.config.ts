@@ -1,1 +1,3 @@
-export default { framework: "preact", experimental: { islandLibraries: ["react", "solid"] } }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "preact", experimental: { islandLibraries: ["react", "solid"] } }))

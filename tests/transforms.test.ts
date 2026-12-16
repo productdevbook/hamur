@@ -7,6 +7,8 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { addTransform, defineModule, type TransformOptions } from "../packages/hamur/src/kit/index.ts"
 import { linkPackages } from "./utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const roots: string[] = []
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
@@ -88,7 +90,10 @@ test.each(cases)(
     const calls: Call[] = []
     const root = await buildApp(
       framework,
-      { "hamur.config.ts": `export default { framework: "${framework}" };`, [`app/pages/${page}`]: source },
+      {
+        "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "${framework}" }));`,
+        [`app/pages/${page}`]: source,
+      },
       ordered(calls),
     )
     for (const target of ["client", "server"]) {
@@ -120,7 +125,7 @@ test("a transform with filter.id /\\.md$/ turns a Markdown file no plugin loads 
   const root = await buildApp(
     "react",
     {
-      "hamur.config.ts": `export default { framework: "react" };`,
+      "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react" }));`,
       "app/intro.md": "Hello from markdown\n",
       "app/pages/index.tsx": `import intro from "../intro.md";\nexport default function Page() {\n  return <p>{intro}</p>;\n}\n`,
     },
@@ -138,7 +143,7 @@ test("a transform that throws fails the build, naming the transform and the file
     },
   }
   const files = {
-    "hamur.config.ts": `export default { framework: "react" };`,
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react" }));`,
     "app/pages/index.tsx": `export default function Page() {\n  return <p>x</p>;\n}\n`,
   }
   await expect(buildApp("react", files, [boom])).rejects.toThrow(

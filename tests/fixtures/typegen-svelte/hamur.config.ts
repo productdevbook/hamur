@@ -1,4 +1,6 @@
-export default {
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   framework: "svelte",
   buildDir: "generated",
   runtimeConfig: {
@@ -7,4 +9,4 @@ export default {
     retries: 3,
     public: { apiBase: "/api", features: ["search"], theme: { color: "dark" }, title: "Typed" },
   },
-}
+}))

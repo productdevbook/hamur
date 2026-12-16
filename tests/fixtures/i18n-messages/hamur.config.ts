@@ -1,7 +1,8 @@
 import i18n from "@hamur/i18n"
 import base from "./layers/base/hamur.config.ts"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   use: [
     base(),
     i18n({
@@ -10,4 +11,4 @@ export default {
       timeZone: "UTC",
     }),
   ],
-}
+}))

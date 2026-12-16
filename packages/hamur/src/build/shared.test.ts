@@ -10,6 +10,8 @@ import { buildServer } from "./server.ts"
 import { basePublicPath, defines, publicPath } from "./shared.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const LOAD_TIMEOUT = 30_000
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -17,7 +19,7 @@ afterEach(async () => {
 })
 
 const config = (protection = "") =>
-  `export default { framework: "fake", build: { importProtection: ${protection || "{}"} } };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { importProtection: ${protection || "{}"} } }));`
 
 async function start(
   files: Record<string, string>,
@@ -139,12 +141,12 @@ test(
       {
         "app/pages/index.ts": `export default () => "home";`,
         "node_modules/base-layer/package.json": `{ "name": "base-layer", "type": "module" }`,
-        "node_modules/base-layer/hamur.config.ts": `import { defineConfig } from "hamur";\nexport default defineConfig({});`,
+        "node_modules/base-layer/hamur.config.ts": `import { defineConfig } from "hamur";\nexport default defineConfig(() => ({}));`,
         "node_modules/base-layer/app/utils/b.server.ts": `export const b = 1;`,
         "node_modules/base-layer/app/pages/other.ts": `import { b } from "../utils/b.server.ts";\nexport default () => String(b);`,
       },
       `import baseLayer from "base-layer/hamur.config.ts";
-export default { framework: "fake", use: [baseLayer()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [baseLayer()] }));`,
     )
     apps.push(layered)
     for (const build of [buildServer, buildClient]) {
@@ -821,7 +823,7 @@ test(
 
 async function serverMessage(
   files: Record<string, string>,
-  config = `export default { framework: "fake" };`,
+  config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
 ): Promise<string> {
   const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files }, config)
   apps.push(app)
@@ -862,7 +864,7 @@ test(
   async () => {
     const message = await serverMessage(
       { "app/pages/index.ts": `import same from "#hamur/uses-internal";\nexport default () => String(same);` },
-      `export default { framework: "fake", hooks: { "templates:extend": (t) => t.push({ filename: "uses-internal", getContents: () => 'import { timingSafeEqual } from "hamur/server/internal";\\nexport default timingSafeEqual("a", "a");' }) } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", hooks: { "templates:extend": (t) => t.push({ filename: "uses-internal", getContents: () => 'import { timingSafeEqual } from "hamur/server/internal";\\nexport default timingSafeEqual("a", "a");' }) } }));`,
     )
     expect(message).toContain(`${INTERNAL_MESSAGE}: app/pages/index.ts → #hamur/uses-internal`)
   },
@@ -1017,7 +1019,7 @@ test(
   async () => {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "home";` },
-      `export default { framework: "fake", server: { csp: { trustedTypes: { policies: ["dompurify"] } } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", server: { csp: { trustedTypes: { policies: ["dompurify"] } } } }));`,
     )
     apps.push(app)
     await app.write(
@@ -1034,7 +1036,7 @@ test(
 
     const off = await createApp(
       { "app/pages/index.ts": `export default () => "home";` },
-      `export default { framework: "fake", server: { csp: {} } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", server: { csp: {} } }));`,
     )
     apps.push(off)
     const plain = await createContext({ rootDir: off.root })
@@ -1050,7 +1052,7 @@ test(
     const sides = async (preset: string, sourcemap: string) => {
       const app = await createApp(
         { "app/pages/index.ts": `export default () => "home";` },
-        `export default { framework: "fake", preset: ${JSON.stringify(preset)}${sourcemap ? `, build: { sourcemap: ${sourcemap} }` : ""} };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}${sourcemap ? `, build: { sourcemap: ${sourcemap} }` : ""} }));`,
       )
       apps.push(app)
       const hamur = await createContext({ rootDir: app.root })
@@ -1075,7 +1077,7 @@ test(
         "app/pages/about.ts": `export default () => "about";`,
         "app/layouts/default.ts": `export default (props: { children: string }) => props.children;`,
       },
-      `export default { framework: "fake", server: { csp: { trustedTypes: true } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", server: { csp: { trustedTypes: true } } }));`,
     )
     apps.push(app)
     const hamur = await createContext({ rootDir: app.root })

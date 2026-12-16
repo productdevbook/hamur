@@ -9,6 +9,8 @@ import { resolvedOptions } from "../module.ts"
 import { loadMigrations } from "./migrations.ts"
 import { diagnostic } from "hamur/kit"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
+
 const TIMEOUT = 60_000
 const apps: FakeApp[] = []
 
@@ -30,14 +32,14 @@ export const rows = defineHandler({
 });
 `
 
-const LAYER = `import { defineConfig } from "hamur";\nexport default defineConfig({});\n`
+const LAYER = `import { defineConfig } from "hamur";\nexport default defineConfig(() => ({}));\n`
 
 async function appOf(files: Record<string, string>, config: string, db = ""): Promise<FakeApp> {
   const layered = "layers/base/hamur.config.ts" in files
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, ...files },
     `import db from "@hamur/db";
-${layered ? 'import base from "./layers/base/hamur.config.ts";\n' : ""}export default { framework: "fake", use: [${layered ? "base(), " : ""}db(${db})], ...${config} };`,
+${layered ? 'import base from "./layers/base/hamur.config.ts";\n' : ""}import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [${layered ? "base(), " : ""}db(${db})], ...${config} }));`,
   )
   apps.push(app)
   await linkPackages(app.root)
@@ -245,7 +247,7 @@ test(
     await app.write(
       "hamur.config.ts",
       `import db from "@hamur/db";
-export default { framework: "fake", use: [db({ migrate: "build", connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(join(app.root, ".data/built.sqlite"))} } } })], preset: "bun" };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [db({ migrate: "build", connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(join(app.root, ".data/built.sqlite"))} } } })], preset: "bun" }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     const db = new SQLite(join(app.root, ".data/built.sqlite"), { readonly: true })
@@ -289,6 +291,7 @@ test(
       },
     )
     let output = ""
+
     for (const stream of [child.stdout, child.stderr]) {
       void (async () => {
         for await (const chunk of stream) output += new TextDecoder().decode(chunk)

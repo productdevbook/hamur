@@ -8,6 +8,8 @@ import { clientBundle } from "./utils/dev.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const NAMES = ["slow", "one", "two", "three"]
 const BUNDLE_MS = 1_500
@@ -49,7 +51,7 @@ test("every file saved while the client bundles reaches the bundle, with no late
   await writeFile(join(root, "modules/slow.ts"), MODULE)
   await writeFile(
     join(root, "hamur.config.ts"),
-    `import slow from "./modules/slow.ts";\nexport default { framework: "html", use: [slow()] };\n`,
+    `import slow from "./modules/slow.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [slow()] }));\n`,
   )
   for (const name of NAMES) await writeFile(join(root, `app/utils/${name}.ts`), source(name, "first"))
   await writeFile(

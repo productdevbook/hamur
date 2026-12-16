@@ -1,7 +1,10 @@
+import { join } from "node:path"
 import { expect, test } from "bun:test"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, linkPackages } from "../../../tests/utils/app.ts"
 import module from "./index.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
 
 test("the module is named icon and declares its hook", () => {
   expect(module.meta).toEqual({ name: "icon", hooks: ["icon:collections"] })
@@ -11,7 +14,7 @@ async function publicConfig(icon: string, own = `site: "x"`): Promise<Record<str
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
     `import icon from "@hamur/icon";
-export default { framework: "fake", use: [icon(${icon})], runtimeConfig: { public: { ${own} } } };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [icon(${icon})], runtimeConfig: { public: { ${own} } } }));`,
   )
   try {
     await linkPackages(app.root)

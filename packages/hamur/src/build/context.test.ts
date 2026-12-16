@@ -7,6 +7,8 @@ import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -76,7 +78,7 @@ test("every listed virtual module resolves in a build", async () => {
 test("#hamur/config exposes only public runtime config to the client", async () => {
   const { root } = await app(
     {},
-    `export default { framework: "fake", runtimeConfig: { secret: "s3", public: { site: "x" } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", runtimeConfig: { secret: "s3", public: { site: "x" } } }));`,
   )
   const hamur = await createContext({ rootDir: root })
   const client = await hamur.vfs.source("#hamur/config", "client")
@@ -87,7 +89,10 @@ test("#hamur/config exposes only public runtime config to the client", async () 
 })
 
 test("#hamur/config carries app.htmlLimitedBots as { source, flags } to the server only", async () => {
-  const { root } = await app({}, `export default { framework: "fake", app: { htmlLimitedBots: /MyBot/i } };`)
+  const { root } = await app(
+    {},
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { htmlLimitedBots: /MyBot/i } }));`,
+  )
   const hamur = await createContext({ rootDir: root })
   expect(await hamur.vfs.source("#hamur/config", "server")).toContain(
     '"htmlLimitedBots":{"source":"MyBot","flags":"i"}',
@@ -98,7 +103,7 @@ test("#hamur/config carries app.htmlLimitedBots as { source, flags } to the serv
 test("addTemplate-style templates become #hamur/<filename>", async () => {
   const { root } = await app(
     {},
-    `export default { framework: "fake", hooks: { "templates:extend": (t) => t.push({ filename: "hello", getContents: () => "export default 42;" }) } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", hooks: { "templates:extend": (t) => t.push({ filename: "hello", getContents: () => "export default 42;" }) } }));`,
   )
   const hamur = await createContext({ rootDir: root })
   expect(await hamur.vfs.source("#hamur/hello", "client")).toBe("export default 42;")
@@ -107,7 +112,7 @@ test("addTemplate-style templates become #hamur/<filename>", async () => {
 test("pages:extend can change the routes before the module is generated", async () => {
   const { root } = await app(
     {},
-    `export default { framework: "fake", hooks: { "pages:extend": (routes) => routes.splice(1) } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", hooks: { "pages:extend": (routes) => routes.splice(1) } }));`,
   )
   const hamur = await createContext({ rootDir: root })
   expect(hamur.routes).toHaveLength(1)
@@ -153,7 +158,7 @@ const moduleDoor = {
   "modules/uid.ts": `export const getUid = defineHandler({ route: "/api/users/:uid", handler: () => "user" });`,
 }
 const moduleConfig = `import users from "./modules/users.ts";
-export default { framework: "fake", use: [users()] };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [users()] }));`
 
 test("a module's route that matches the URLs of an app route with another param name fails the build, naming both", async () => {
   const { root } = await app(
@@ -188,7 +193,7 @@ test("every #hamur/server-routes record carries its file relative to rootDir on 
 test("an unknown config key warns with a hint; use and a known key do not", async () => {
   const created = await app(
     {},
-    `export default { framework: "fake", runtimeconfig: {}, ssr: true, srcDirr: "app", use: [] };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", runtimeconfig: {}, ssr: true, srcDirr: "app", use: [] }));`,
   )
   const warn = spyOn(console, "warn").mockImplementation(() => {})
   try {
@@ -232,7 +237,10 @@ function recording(log: string[]) {
 }
 
 test("ready is called once at the end of createContext with the context, after typegen and before build:before; build:manifest follows the client build", async () => {
-  const { root } = await app({}, `export default { framework: "fake", preset: "bun" };`)
+  const { root } = await app(
+    {},
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   await linkPackages(root)
   const log: string[] = []
   let seen = 0
@@ -253,7 +261,10 @@ test("ready is called once at the end of createContext with the context, after t
 }, 60_000)
 
 test("a change to the manifest in build:manifest reaches the served HTML", async () => {
-  const { root } = await app({}, `export default { framework: "fake", preset: "bun" };`)
+  const { root } = await app(
+    {},
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   await linkPackages(root)
   const module = defineModule({
     meta: { name: "manifest" },
@@ -273,7 +284,7 @@ test("a change to the manifest in build:manifest reaches the served HTML", async
 test("build:manifest gets the client metafile under the served chunk names, with each chunk's exports", async () => {
   const { root } = await app(
     { "app/pages/about.ts": `export const aboutMarker = 1;\nexport default () => "about";` },
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   await linkPackages(root)
   let seen: { metafile: Bun.BuildMetafile } | undefined
@@ -294,7 +305,7 @@ test("build:manifest gets the client metafile under the served chunk names, with
 test("a failing page import calls build:error once with the build error", async () => {
   const { root } = await app(
     { "app/pages/bad.ts": `import "./missing-file.ts";\nexport default () => "bad";` },
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   await linkPackages(root)
   const errors: unknown[] = []
@@ -311,7 +322,10 @@ test("a failing page import calls build:error once with the build error", async 
 }, 60_000)
 
 test("a hook that throws after build:before calls build:error once and the build fails with that error", async () => {
-  const { root } = await app({}, `export default { framework: "fake", preset: "bun" };`)
+  const { root } = await app(
+    {},
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   await linkPackages(root)
   const errors: unknown[] = []
   const module = defineModule({
@@ -330,7 +344,10 @@ test("a hook that throws after build:before calls build:error once and the build
 }, 60_000)
 
 test("a build:error hook that throws is logged and the first error stands", async () => {
-  const { root } = await app({}, `export default { framework: "fake", preset: "bun" };`)
+  const { root } = await app(
+    {},
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   await linkPackages(root)
   const module = defineModule({
     meta: { name: "double" },
@@ -354,7 +371,10 @@ test("a build:error hook that throws is logged and the first error stands", asyn
 }, 60_000)
 
 test("restart in hamur build logs at debug and does nothing", async () => {
-  const { root } = await app({}, `export default { framework: "fake", preset: "bun" };`)
+  const { root } = await app(
+    {},
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   const hamur = await createContext({ rootDir: root })
   const out = spyOn(console, "log").mockImplementation(() => {})
   const previous = setBuildLogLevel("debug")
@@ -411,6 +431,7 @@ test("adapter hooks run after the modules' modules:done, the app's adapter befor
       ...fakeAdapterPackage(
         "html",
         `import { addDevServerHandler } from "hamur/kit";
+
 export default { name: "html", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], hooks: {
   "modules:done": [() => { globalThis.__hookOrder.push("html 1"); addDevServerHandler({ route: "/x", handler: () => undefined }); }, () => { globalThis.__hookOrder.push("html 2"); }],
   "dev:chnage": () => {},
@@ -425,7 +446,7 @@ export default { name: "html", contract: 1, extensions: [".ts"], clientEntry: "@
         `export default { name: "vue", contract: 1, extensions: [".vue"], clientEntry: "c", serverEntry: "s", islandEntry: "i", peers: [], hooks: { "modules:done": () => { globalThis.__hookOrder.push("vue"); } } };`,
       ),
     },
-    `export default { framework: "html", experimental: { islandLibraries: ["vue", "svelte"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", experimental: { islandLibraries: ["vue", "svelte"] } }));`,
   )
   const order: string[] = []
   const scope = globalThis as { __hookOrder?: string[] }

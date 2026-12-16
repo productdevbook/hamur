@@ -12,7 +12,7 @@ const TIMEOUT = 60_000
 const CONFIG = `import { defineConfig } from "hamur"
 import mail from "@hamur/mail"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   use: [
     mail({
@@ -21,7 +21,7 @@ export default defineConfig({
     }),
   ],
   site: { url: "https://acme.dev" },
-})
+}))
 `
 
 const SEND = `import { defineHandler } from "hamur/server"

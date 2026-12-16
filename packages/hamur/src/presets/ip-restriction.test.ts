@@ -5,6 +5,8 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const files = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "app/pages/admin.ts": `export default () => "<h1>admin rendered</h1>";`,
@@ -20,7 +22,7 @@ const restricted = {
   "/about": { ipRestriction: { allow: ["198.51.100.0/24", "2001:db8::/32"] } },
 }
 const config = (preset: string, rules: Record<string, unknown> = restricted) =>
-  `export default { framework: "fake", preset: ${JSON.stringify(preset)}, server: { requestIP: { xForwardedFor: true } }, routeRules: ${JSON.stringify(rules)} };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, server: { requestIP: { xForwardedFor: true } }, routeRules: ${JSON.stringify(rules)} }));`
 
 const running: Array<{ app?: FakeApp; served?: ServedOutput }> = []
 afterAll(async () => {

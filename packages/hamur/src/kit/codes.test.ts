@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { afterEach, expect, test } from "bun:test"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
@@ -5,6 +6,8 @@ import { createContext, type HamurContext } from "../build/context.ts"
 import { kitState } from "./context.ts"
 import * as kit from "./index.ts"
 import { usesToJson } from "./module.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -175,7 +178,7 @@ test("a use entry that is not a use of a module, a module given to installModule
     await withConfig(
       { "modules/bad.ts": `export default { setup: 42 };` },
       `import bad from "./modules/bad.ts";
-export default { framework: "fake", use: [bad] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [bad] }));`,
     ),
   ).toBe("HAMUR_E1290")
   const module = kit.defineModule({ meta: { name: "inner" } })
@@ -193,7 +196,7 @@ export const b = defineModule({ meta: { name: "b" }, use: [a()] });
 a.use = [b()];`,
       },
       `import { a } from "./modules/pair.ts";
-export default { framework: "fake", use: [a()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [a()] }));`,
     ),
   ).toBe("HAMUR_E1293")
   expect(
@@ -202,7 +205,7 @@ export default { framework: "fake", use: [a()] };`,
         "modules/x.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "x", compatibility: { frameworks: ["vue"] } } });`,
       },
       `import x from "./modules/x.ts";
-export default { framework: "fake", use: [x()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [x()] }));`,
     ),
   ).toBe("HAMUR_E1294")
   expect(
@@ -211,7 +214,7 @@ export default { framework: "fake", use: [x()] };`,
         "modules/life.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "life", version: "1.0.0" }, onInstall() { throw new Error("no disk"); } });`,
       },
       `import life from "./modules/life.ts";
-export default { framework: "fake", use: [life()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [life()] }));`,
       true,
     ),
   ).toBe("HAMUR_E1295")
@@ -221,7 +224,8 @@ export default { framework: "fake", use: [life()] };`,
         "modules/m.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "myModule" }, schema: { "~standard": { version: 1, vendor: "test", validate() { return { issues: [{ message: "Expected number", path: ["x"] }] }; } } }, setup() {} });`,
       },
       `import m from "./modules/m.ts";
-export default { framework: "fake", use: [m({ x: "a" })] };`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [m({ x: "a" })] }));`,
     ),
   ).toBe("HAMUR_E1296")
 })

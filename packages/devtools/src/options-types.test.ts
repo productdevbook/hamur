@@ -4,7 +4,7 @@ import devtools from "./index.ts"
 
 function typeChecks() {
   devtools()
-  const configured = defineConfig({ use: [devtools({ shortcut: false, placement: "bottom-center" })] })
+  const configured = defineConfig(() => ({ use: [devtools({ shortcut: false, placement: "bottom-center" })] }))
   // @ts-expect-error shortcut is a string or false
   devtools({ shortcut: 1 })
   return configured

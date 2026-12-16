@@ -2,6 +2,8 @@ import { afterAll, expect, test } from "bun:test"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const CLI = join(import.meta.dir, "../../bin/hamur.ts")
 const apps: FakeApp[] = []
 afterAll(async () => {
@@ -21,7 +23,7 @@ test("hamur build and hamur preview load .env.production, not .env.development, 
       ".env.production": "API_BASE=prod\n",
       ".env.development": "API_BASE=dev\n",
     },
-    `export default { framework: "fake", runtimeConfig: { public: { apiBase: process.env.API_BASE ?? "unset" } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", runtimeConfig: { public: { apiBase: process.env.API_BASE ?? "unset" } } }));`,
   )
   apps.push(app)
 
@@ -75,7 +77,7 @@ test("a variable set in the shell still wins over the production files", async (
       ".env.production": "API_BASE=prod\n",
       ".env.development": "API_BASE=dev\n",
     },
-    `export default { framework: "fake", runtimeConfig: { public: { apiBase: process.env.API_BASE ?? "unset" } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", runtimeConfig: { public: { apiBase: process.env.API_BASE ?? "unset" } } }));`,
   )
   apps.push(app)
   const built = Bun.spawn([process.execPath, CLI, "build", app.root], {

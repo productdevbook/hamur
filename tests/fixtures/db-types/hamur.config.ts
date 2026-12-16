@@ -1,6 +1,7 @@
 import db from "@hamur/db"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
   buildDir: "generated",
   use: [
@@ -11,4 +12,4 @@ export default {
       },
     }),
   ],
-}
+}))

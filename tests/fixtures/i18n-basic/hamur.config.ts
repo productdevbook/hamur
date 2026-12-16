@@ -1,6 +1,7 @@
 import i18n from "@hamur/i18n"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   use: [
     i18n({
       locales: ["en", { code: "fr", language: "fr-FR" }, { code: "ar", language: "ar-EG" }],
@@ -8,4 +9,4 @@ export default {
       pages: { about: { fr: "/a-propos", ar: "/hawl" } },
     }),
   ],
-}
+}))

@@ -7,6 +7,8 @@ import { createContext } from "../build/context.ts"
 import { getPreset, runtimeName, selectPreset } from "./index.ts"
 import { iisWebConfig, mergeWebConfig, parseXml, xmlAttr } from "./iis-output.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const FILES = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "public/robots.txt": "User-agent: *\n",
@@ -176,7 +178,10 @@ describe("build", () => {
   afterAll(() => Promise.all(apps.map((app) => app.cleanup())))
 
   async function built(preset: string, extra: Record<string, string> = {}): Promise<FakeApp> {
-    const app = await createApp({ ...FILES, ...extra }, `export default { framework: "fake", preset: "${preset}" };`)
+    const app = await createApp(
+      { ...FILES, ...extra },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}" }));`,
+    )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))
     return app

@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { join } from "node:path"
 import { browserDescribe, browserTest, dev, devPlayground, editFile, SERVER_TIMEOUT } from "./runner.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 const PAGE = "app/pages/index.ts"
 const LAYOUT = "app/layouts/default.ts"
 
@@ -116,7 +118,7 @@ browserDescribe("html script-free pages · dev", () => {
         void (server = await dev("html", async (root) => {
           await Bun.write(
             join(root, "hamur.config.ts"),
-            `export default { framework: "html", islands: true, app: { scripts: false } };\n`,
+            `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", islands: true, app: { scripts: false } }));\n`,
           )
         })),
       SERVER_TIMEOUT,

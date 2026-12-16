@@ -11,6 +11,8 @@ import { track } from "./utils/processes.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const REPO = join(import.meta.dir, "..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
 
@@ -34,7 +36,10 @@ async function linkedApp(
     await writeFile(join(root, file), content)
   }
   await write("package.json", JSON.stringify({ name: "linked", type: "module" }))
-  await write("hamur.config.ts", `export default { framework: ${JSON.stringify(framework)} };\n`)
+  await write(
+    "hamur.config.ts",
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: ${JSON.stringify(framework)} }));\n`,
+  )
   for (const [file, content] of Object.entries(files)) await write(file, content)
   await mkdir(join(root, "node_modules/@hamur"), { recursive: true })
   await symlink(join(REPO, "packages/hamur"), join(root, "node_modules/hamur"))

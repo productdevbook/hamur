@@ -4,7 +4,7 @@ import css from "./index.ts"
 
 function typeChecks() {
   css()
-  const configured = defineConfig({ use: [css({ sass: { loadPaths: ["styles"] }, postcss: false })] })
+  const configured = defineConfig(() => ({ use: [css({ sass: { loadPaths: ["styles"] }, postcss: false })] }))
   // @ts-expect-error postcss is a boolean or an object
   css({ postcss: "yes" })
   return configured

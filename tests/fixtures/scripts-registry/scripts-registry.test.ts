@@ -8,6 +8,8 @@ import plausibleAnalytics from "../../../packages/scripts/src/registry/plausible
 import { buildFixture, linkPackages, type Fixture } from "../../utils/app.ts"
 import scriptsModule from "../../../packages/scripts/src/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../packages/hamur/src/config/use.ts"))
+
 let fixture: Fixture
 
 beforeAll(async () => {
@@ -47,7 +49,7 @@ async function load(config: { hooks?: unknown; scripts?: Record<string, unknown>
     await Bun.write(
       join(root, "hamur.config.ts"),
       `import scripts from "@hamur/scripts";
-export default { framework: "react", use: [scripts()] };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react", use: [scripts()] }));\n`,
     )
     await linkPackages(root)
     await createContext({ rootDir: root, overrides: { ...rest, use: [scriptsModule(options)] } as never })
@@ -122,11 +124,12 @@ test("an entry scripts:registry adds with from loads from scripts.registry like 
         join(root, "hamur.config.ts"),
         `import custom from ${JSON.stringify(from)};
 import scripts from "@hamur/scripts";
-export default {
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "react",
   use: [scripts({ registry: { customWidget: { id: "w1" } } })],
   hooks: { "scripts:registry": (entries) => { entries.customWidget = { ...custom, from: ${JSON.stringify(from)} }; } },
-};
+}));
 `,
       )
     },

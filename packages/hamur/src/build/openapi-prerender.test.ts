@@ -4,6 +4,8 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const files = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "/api/ping": `export default () => ({ ok: true });`,
@@ -11,7 +13,7 @@ const files = {
 }
 
 const config = (preset: string, baseURL: string, openapi: string) =>
-  `export default { framework: "fake", preset: ${JSON.stringify(preset)}, app: { baseURL: ${JSON.stringify(baseURL)} }, server: { openapi: ${openapi} } };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, app: { baseURL: ${JSON.stringify(baseURL)} }, server: { openapi: ${openapi} } }));`
 const OPENAPI = `{ info: { title: "Shop API", version: "1.4.0" }, prerender: true }`
 
 const apps: FakeApp[] = []

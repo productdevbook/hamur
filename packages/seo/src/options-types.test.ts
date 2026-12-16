@@ -4,7 +4,7 @@ import seo from "./index.ts"
 
 function typeChecks() {
   seo()
-  const configured = defineConfig({ use: [seo({ sitemap: false, llms: true })] })
+  const configured = defineConfig(() => ({ use: [seo({ sitemap: false, llms: true })] }))
   // @ts-expect-error sitemap is a boolean or an object
   seo({ sitemap: 1 })
   return configured

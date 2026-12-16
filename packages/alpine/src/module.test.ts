@@ -1,10 +1,12 @@
 import { afterEach, expect, test } from "bun:test"
-import { resolve } from "node:path"
+import { join, resolve } from "node:path"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, linkPackages, type FakeApp } from "../../../tests/utils/app.ts"
 import module from "./index.ts"
 import { resolveOptions } from "./options.ts"
 import { diagnostic } from "hamur/kit"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
 
 const apps: FakeApp[] = []
 
@@ -14,11 +16,13 @@ afterEach(async () => {
 
 async function appOf(framework: string, alpine: string, files: Record<string, string> = {}): Promise<FakeApp> {
   const config =
-    'import alpine from "@hamur/alpine";\nexport default { framework: ' +
+    'import alpine from "@hamur/alpine";\nimport { defineConfig } from ' +
+    DEFINE_CONFIG +
+    "\nexport default defineConfig(() => ({ framework: " +
     JSON.stringify(framework) +
     ", use: [alpine(" +
     alpine +
-    ")] };"
+    ")] }));"
   const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files }, config)
   apps.push(app)
   await linkPackages(app.root)

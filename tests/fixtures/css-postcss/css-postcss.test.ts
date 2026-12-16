@@ -5,6 +5,8 @@ import { buildFixture, type FixtureOptions } from "../../utils/app.ts"
 import { devFixture, linkFixtureDeps, outputText } from "../../utils/vite-compat.ts"
 import css from "../../../packages/css/src/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../packages/hamur/src/config/use.ts"))
+
 const build = (options: FixtureOptions = {}) =>
   buildFixture("css-postcss", {
     ...options,
@@ -34,7 +36,7 @@ test("css-postcss: a Vue <style> block's CSS gets the pass", async () => {
       await writeFile(
         join(root, "hamur.config.ts"),
         `import css from "@hamur/css";
-export default { framework: "vue", use: [css()] };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "vue", use: [css()] }));\n`,
       )
       await rm(join(root, "app/pages/index.tsx"))
       await writeFile(
@@ -64,7 +66,8 @@ test("css-postcss: css({ postcss: false }) ignores postcss.config.mjs", async ()
 const WOFF2 = new Uint8Array([0x77, 0x4f, 0x46, 0x32, ...new Array(12).fill(0)])
 const FONTS_CONFIG = `import fonts from "@hamur/fonts";
 import css from "@hamur/css";
-export default {
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "react",
   use: [
     fonts({ families: [{ name: "DM Sans", provider: "local" }, { name: "Lora", provider: "local" }], fallbacks: false }),
@@ -75,7 +78,7 @@ export default {
     }),
   ],
   build: { assetsInlineLimit: 0 },
-};
+}));
 `
 
 test("@hamur/fonts writes the faces of a family named only in PostCSS output and in Sass output", async () => {

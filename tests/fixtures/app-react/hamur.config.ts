@@ -1,6 +1,6 @@
-import { env } from "hamur"
+import { defineConfig, env } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "react",
   buildDir: "generated",
   runtimeConfig: {
@@ -13,4 +13,4 @@ export default {
       nested: { a: 1, b: 2 },
     },
   },
-}
+}))

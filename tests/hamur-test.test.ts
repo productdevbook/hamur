@@ -13,6 +13,8 @@ import {
 import { createApp, type FakeApp } from "./utils/app.ts"
 import { defineModule } from "../packages/hamur/src/kit/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const TEST_SOURCE = join(import.meta.dir, "../packages/hamur/src/test")
 const MARKERS = ["hamur/test: ", "useTestContext", "startTestApp"]
 
@@ -282,7 +284,7 @@ describe("an app with app.baseURL /sub/", () => {
         "app/pages/index.ts": `export default () => "sub home";`,
         "/api/greet": `export default () => ({ hello: "sub" });`,
       },
-      `export default { framework: "fake", app: { baseURL: "/sub/" } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { baseURL: "/sub/" } }));`,
     )
   })
   afterAll(() => sub.cleanup())

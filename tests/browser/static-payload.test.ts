@@ -8,7 +8,10 @@ browserDescribe("static payload files", () => {
       beforeAll(async () => {
         server = await generateAndPreview(library, "generate", (root) =>
           editFile(root, "hamur.config.ts", (source) =>
-            source.replace("export default {", "export default {\n  prerender: { failOnError: false },"),
+            source.replace(
+              "export default defineConfig(() => ({",
+              "export default defineConfig(() => ({\n  prerender: { failOnError: false },",
+            ),
           ),
         )
       }, SERVER_TIMEOUT)

@@ -29,6 +29,8 @@ import jsBackend, { pbkdf2Sha256 } from "./password/pbkdf2.ts"
 import { scrypt } from "./password/scrypt.ts"
 import subtleBackend, { pbkdf2Subtle } from "./password/subtle.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const encoder = new TextEncoder()
 const bytes = (text: string) => encoder.encode(text)
 const hex = (data: Uint8Array) => Array.from(data, (byte) => byte.toString(16).padStart(2, "0")).join("")
@@ -458,7 +460,7 @@ describe("built presets", () => {
   async function built(preset: string, config = ""): Promise<string> {
     const app = await createApp(
       ROUTES,
-      `export default { framework: "fake", preset: ${JSON.stringify(preset)}${config} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}${config} }));`,
     )
     apps.push(app)
     const warn = console.warn
@@ -558,7 +560,7 @@ describe("built presets", () => {
   test("argon2id on the node preset fails the build with the key and the preset", async () => {
     const app = await createApp(
       ROUTES,
-      `export default { framework: "fake", preset: "node", server: { passwordHash: { algorithm: "argon2id" } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node", server: { passwordHash: { algorithm: "argon2id" } } }));`,
     )
     apps.push(app)
     await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(

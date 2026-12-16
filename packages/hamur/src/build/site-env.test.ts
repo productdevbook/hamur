@@ -16,7 +16,7 @@ async function load(config: string, mode?: string) {
   await Bun.write(join(dir, "package.json"), JSON.stringify({ dependencies: { "@hamur/adapter-react": "1" } }))
   await Bun.write(
     join(dir, "hamur.config.ts"),
-    `import { defineConfig } from ${JSON.stringify(join(import.meta.dir, "../index.ts"))};\nexport default defineConfig(${config});`,
+    `import { defineConfig } from ${JSON.stringify(join(import.meta.dir, "../index.ts"))};\nexport default defineConfig(${config.startsWith("{") ? `() => (${config})` : config});`,
   )
   return loadConfig({ rootDir: dir, mode })
 }

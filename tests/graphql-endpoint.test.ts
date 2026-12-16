@@ -15,6 +15,8 @@ import {
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FIXTURE = join(import.meta.dir, "fixtures/graphql")
 const roots: string[] = []
@@ -68,7 +70,7 @@ const post = (origin: string, path: string, body: unknown, headers: Record<strin
     body: JSON.stringify(body),
   })
 
-const CONFIG = `export default { framework: "html", preset: "bun", server: { graphql: true } };\n`
+const CONFIG = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", preset: "bun", server: { graphql: true } }));\n`
 let served: ServedOutput
 let guarded: ServedOutput
 let prefixed: ServedOutput
@@ -78,7 +80,7 @@ beforeAll(async () => {
   guarded = await serve(await prepare(CONFIG, { "middleware guard": GUARD }))
   prefixed = await serve(
     await prepare(
-      `export default { framework: "html", preset: "bun", app: { baseURL: "/base/" }, server: { graphql: true } };\n`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", preset: "bun", app: { baseURL: "/base/" }, server: { graphql: true } }));\n`,
     ),
   )
 }, 120_000)
@@ -198,7 +200,9 @@ const cliDev = (root: string, port: number) =>
   })
 
 test("hamur dev answers an introspection query by default", async () => {
-  const root = await prepare(`export default { framework: "html", preset: "bun", server: { graphql: true } };\n`)
+  const root = await prepare(
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", preset: "bun", server: { graphql: true } }));\n`,
+  )
   const probe = Bun.serve({ port: 0, fetch: () => new Response() })
   const port = probe.port!
   probe.stop(true)
@@ -231,7 +235,9 @@ async function outputText(root: string, dir: string): Promise<string> {
 }
 
 test("a build without introspection refuses it and carries no introspection code or descriptions", async () => {
-  const root = await prepare(`export default { framework: "html", preset: "bun", server: { graphql: true } };\n`)
+  const root = await prepare(
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", preset: "bun", server: { graphql: true } }));\n`,
+  )
   const off = await serve(root)
   try {
     const response = await post(off.origin, "/api/graphql", INTROSPECTION)
@@ -247,7 +253,7 @@ test("a build without introspection refuses it and carries no introspection code
 
 test("a build with introspection: true answers it and carries the descriptions", async () => {
   const root = await prepare(
-    `export default { framework: "html", preset: "bun", server: { graphql: { introspection: true } } };\n`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", preset: "bun", server: { graphql: { introspection: true } } }));\n`,
   )
   const on = await serve(root)
   try {

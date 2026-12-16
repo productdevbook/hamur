@@ -1,7 +1,10 @@
+import { join } from "node:path"
 import { afterEach, expect, test } from "bun:test"
 import { createApp, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 const LOAD_TIMEOUT = 60_000
 const apps: FakeApp[] = []
@@ -28,7 +31,7 @@ for (const runtime of ["bun", "node"] as const) {
     async () => {
       const app = await createApp(
         files,
-        `export default { framework: "fake", preset: "${runtime}", prerender: { ignore: ["/blog/b"] } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${runtime}", prerender: { ignore: ["/blog/b"] } }));`,
       )
       apps.push(app)
       await build(await createContext({ rootDir: app.root }))
@@ -59,7 +62,7 @@ test(
   async () => {
     const app = await createApp(
       { ...files, "app/pages/blog/[slug].not-found.ts": `export default () => "<h1>no such post</h1>";` },
-      `export default { framework: "fake", preset: "bun" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
     )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))

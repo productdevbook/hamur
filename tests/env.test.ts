@@ -11,6 +11,8 @@ import { track } from "./utils/processes.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const REPO = join(import.meta.dir, "..")
 const TIMEOUT = 120_000
 
@@ -210,7 +212,7 @@ describe("import.meta.env and import.meta.prerender in a built app", () => {
         "app/pages/live.ts": `export default () => "live";\n`,
         "app/pages/live.load.ts": WHERE,
       },
-      `export default { framework: "fake", preset: "bun", app: { baseURL: "/base/" }, routeRules: { "/pre": { prerender: true } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", app: { baseURL: "/base/" }, routeRules: { "/pre": { prerender: true } } }));`,
     )
     await buildWith(app, { X: "public-at-build", SECRET: "topsecret", HAMUR_PUBLIC_Y: "no-prefix-reads-me" })
   }, TIMEOUT)
@@ -400,7 +402,7 @@ describe("build-time checks", () => {
   test(
     "a prerendered route validates with the build's env and fails the build with a thrown error, not an exit",
     async () => {
-      const config = `export default { framework: "fake", routeRules: { "/": { prerender: true } } };`
+      const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", routeRules: { "/": { prerender: true } } }));`
       const failing = await createApp({ "app/env.ts": ENV, "app/pages/index.ts": PAGE }, config)
       // Another app: Bun keeps a module whose evaluation threw, and the rebuilt chunk would have the same URL.
       const passing = await createApp({ "app/env.ts": ENV, "app/pages/index.ts": PAGE }, config)
@@ -462,12 +464,12 @@ const REF_ENV = `import { defineEnv } from "hamur";
 export default defineEnv({ API_SECRET: {}, API_BASE: { public: true }, DB_URL: { default: "postgres://local" } });
 `
 const REF_CONFIG = `import { env } from "hamur";
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   preset: "bun",
   runtimeConfig: { apiSecret: env("API_SECRET"), plain: "base", public: { apiBase: env("API_BASE") } },
   routeRules: { "/pre": { prerender: true } },
-};
+}));
 `
 const REF_FILES = {
   "app/env.ts": REF_ENV,
@@ -476,6 +478,7 @@ const REF_FILES = {
   "/api/config": `import { useRuntimeConfig } from "hamur/server";\nexport default (event) => useRuntimeConfig(event);\n`,
 }
 const BUILD_SECRET = "secret-of-the-build-1943"
+
 const START_SECRET = "secret-at-start-1943"
 
 describe("#1943 · env references in runtimeConfig", () => {

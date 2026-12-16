@@ -6,6 +6,8 @@ import { wasSet } from "./explicit.ts"
 import { loadConfig } from "./load.ts"
 import type { ResolvedConfig } from "./types.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "use.ts"))
+
 const roots: string[] = []
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
@@ -28,7 +30,7 @@ test("wasSet is false for every tracked key of a config that sets none", async (
 test("wasSet is true for a key a config file or an override set, false values included, and only for that key", async () => {
   const off = await app({
     ...react,
-    "hamur.config.ts": `export default { prerender: { crawl: false }, devServer: { host: "0.0.0.0" } };`,
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ prerender: { crawl: false }, devServer: { host: "0.0.0.0" } }));`,
   })
   const config = await loadConfig({ rootDir: off })
   expect(wasSet(config, "prerender.crawl")).toBe(true)
@@ -42,8 +44,8 @@ test("wasSet is true for a key a config file or an override set, false values in
 
 test("wasSet sees a key set by a layer", async () => {
   const dir = await app({
-    "app/hamur.config.ts": `import base from "../base/hamur.config.ts";\nexport default { framework: "react", use: [base()] };`,
-    "base/hamur.config.ts": `import { defineConfig } from ${JSON.stringify(join(import.meta.dir, "use.ts"))};\nexport default defineConfig({ prerender: { crawl: true } });`,
+    "app/hamur.config.ts": `import base from "../base/hamur.config.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react", use: [base()] }));`,
+    "base/hamur.config.ts": `import { defineConfig } from ${JSON.stringify(join(import.meta.dir, "use.ts"))};\nexport default defineConfig(() => ({ prerender: { crawl: true } }));`,
   })
   const config = await loadConfig({ rootDir: join(dir, "app") })
   expect(wasSet(config, "prerender.crawl")).toBe(true)
@@ -54,7 +56,7 @@ test("the resolved config carries no flag of its own and stays frozen", async ()
   const config = await loadConfig({
     rootDir: await app({
       ...react,
-      "hamur.config.ts": `export default { prerender: { crawl: true }, build: { sourcemap: "none" }, devServer: { port: 4000 } };`,
+      "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ prerender: { crawl: true }, build: { sourcemap: "none" }, devServer: { port: 4000 } }));`,
     }),
   })
   expect(config.prerender).toEqual({

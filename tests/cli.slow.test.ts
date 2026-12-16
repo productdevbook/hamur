@@ -17,6 +17,8 @@ import { fakeBin, withPath } from "./utils/fake-bin.ts"
 import { posix } from "./utils/paths.ts"
 import { withUse } from "./utils/config.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let fixture: Fixture
 
@@ -162,7 +164,10 @@ test("hamur preview serves the built output and /_hamur assets", async () => {
 test("hamur preview without a build fails with a hint", async () => {
   const empty = await mkdtemp(join(tmpdir(), "hamur-preview-empty-"))
   try {
-    await Bun.write(join(empty, "hamur.config.ts"), `export default { framework: "react" };`)
+    await Bun.write(
+      join(empty, "hamur.config.ts"),
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react" }));`,
+    )
     const proc = Bun.spawn([process.execPath, bin, "preview", empty], { env: cliEnv(), stdout: "pipe", stderr: "pipe" })
     const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited])
     expect(code).toBe(1)
@@ -177,7 +182,7 @@ async function previewApp(preset: "static" | "bun"): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), `hamur-preview-${preset}-`))
   await writeFile(
     join(root, "hamur.config.ts"),
-    `export default { framework: "html", preset: ${JSON.stringify(preset)} };\n`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", preset: ${JSON.stringify(preset)} }));\n`,
   )
   await mkdir(join(root, ".output/public"), { recursive: true })
   await mkdir(join(root, ".output/server"), { recursive: true })
@@ -310,11 +315,13 @@ describe("hamur preview --open and HTTPS", () => {
     const root = await mkdtemp(join(tmpdir(), "hamur-preview-https-" + preset + "-"))
     await writeFile(
       join(root, "hamur.config.ts"),
-      'export default { framework: "html", preset: ' +
+      "import { defineConfig } from " +
+        DEFINE_CONFIG +
+        '\nexport default defineConfig(() => ({ framework: "html", preset: ' +
         JSON.stringify(preset) +
         ", devServer: { https: " +
         https +
-        " } };\n",
+        " } }));\n",
     )
     await mkdir(join(root, ".output/public"), { recursive: true })
     await mkdir(join(root, ".output/server"), { recursive: true })
@@ -577,7 +584,7 @@ async function fakeApp(files: Record<string, string>, config?: string): Promise<
 test("hamur generate exits when a server plugin keeps a timer open, and its piped output ends with Built", async () => {
   const app = await fakeApp(
     { "plugin tick": `export default () => { setInterval(() => {}, 1000); };` },
-    `export default { framework: "fake", prerender: { routes: ["/"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", prerender: { routes: ["/"] } }));`,
   )
   const result = await hamur(["generate", app.root], { cwd: app.root, timeout: 30_000 })
   expect(result.code, result.stdout + result.stderr).toBe(0)
@@ -623,7 +630,7 @@ test("build --docker exposes the UDP port when HAMUR_HTTP3 is set at build time 
 test("build --docker probes over https when the config sets server.https, and by the container's environment when not", async () => {
   const secure = await fakeApp(
     {},
-    `export default { framework: "fake", server: { https: { key: "key.pem", cert: "cert.pem" } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", server: { https: { key: "key.pem", cert: "cert.pem" } } }));`,
   )
   const built = await hamur(["build", secure.root, "--preset", "node", "--docker"], {
     cwd: secure.root,
@@ -656,7 +663,7 @@ test("a failing build still exits 1 with the location", async () => {
 })
 
 test("a command reads the .env of its root, not of the directory it is run from", async () => {
-  const site = `export default { framework: "fake", prerender: { routes: ["/"] }, buildDir: process.env.BUILD_DIR ?? ".hamur", preset: process.env.PRESET ?? "static", app: { head: { meta: [{ name: "site", content: process.env.SITE ?? "NOENV" }] } } };`
+  const site = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", prerender: { routes: ["/"] }, buildDir: process.env.BUILD_DIR ?? ".hamur", preset: process.env.PRESET ?? "static", app: { head: { meta: [{ name: "site", content: process.env.SITE ?? "NOENV" }] } } }));`
   const app = await fakeApp({ ".env": "SITE=FromDotenv\nBUILD_DIR=.fromdotenv\nPRESET=static\n" }, site)
   const elsewhere = await mkdtemp(join(tmpdir(), "hamur-elsewhere-"))
   try {
@@ -690,7 +697,7 @@ function relativeTo(from: string, to: string): string {
 test("--dotenv is read from the root when the command runs from another directory", async () => {
   const app = await fakeApp(
     { ".env.ci": "BUILD_DIR=.fromci\n" },
-    `export default { framework: "fake", buildDir: process.env.BUILD_DIR ?? ".hamur" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", buildDir: process.env.BUILD_DIR ?? ".hamur" }));`,
   )
   const elsewhere = await mkdtemp(join(tmpdir(), "hamur-elsewhere-"))
   try {
@@ -718,7 +725,7 @@ test("a syntax error in hamur.config.ts prints the file, line and column", async
 test("an invalid config prints one line per problem and no stack", async () => {
   const app = await fakeApp(
     {},
-    `export default { framework: "fake", devServer: { port: "3000" }, build: { sourcemap: "inline" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", devServer: { port: "3000" }, build: { sourcemap: "inline" } }));`,
   )
   const result = await hamur(["build", app.root], { cwd: app.root })
   expect(result.code).toBe(1)
@@ -773,7 +780,7 @@ test("a build with thousands of public files prints a grouped table; --debug pri
 
 describe("--mode and the mode files", () => {
   const letters = ["a", "b", "c", "d", "e"]
-  const config = `export default { framework: "fake", prerender: { routes: ["/"] }, preset: "static", app: { head: { meta: [${letters.map((l) => `{ name: "${l}", content: process.env.${l.toUpperCase()} ?? "UNSET" }`).join(", ")}] } } };`
+  const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", prerender: { routes: ["/"] }, preset: "static", app: { head: { meta: [${letters.map((l) => `{ name: "${l}", content: process.env.${l.toUpperCase()} ?? "UNSET" }`).join(", ")}] } } }));`
   const page = `export default () => "<h1>" + import.meta.env.MODE + ":" + import.meta.env.X + "</h1>";`
   const files = {
     "app/pages/index.ts": page,
@@ -968,7 +975,7 @@ describe("hamur typecheck and build.typecheck", () => {
     const config = await Bun.file(join(dir, "hamur.config.ts")).text()
     await Bun.write(
       join(dir, "hamur.config.ts"),
-      config.replace("defineConfig({", "defineConfig({ build: { typecheck: true },"),
+      config.replace("defineConfig(() => ({", "defineConfig(() => ({ build: { typecheck: true },"),
     )
     const configured = await hamur(["build", dir], { cwd: dir })
     expect(configured.code, configured.stdout + configured.stderr).toBe(1)
@@ -1014,7 +1021,7 @@ describe("hamur typecheck and build.typecheck", () => {
     )
     await Bun.write(
       join(dir, "layers/base/hamur.config.ts"),
-      `import { defineConfig } from "hamur"\nexport default defineConfig({})\n`,
+      `import { defineConfig } from "hamur"\nexport default defineConfig(() => ({}))\n`,
     )
     await Bun.write(join(dir, "layers/base/server/index.ts"), `export {};\n`)
     await Bun.write(join(dir, "layers/base/app/pages/lay.tsx"), wrong)
@@ -1082,7 +1089,10 @@ describe("hamur typecheck and build.typecheck", () => {
   }, 120_000)
 
   test("build.typecheck must be a boolean", async () => {
-    const app = await fakeApp({}, `export default { framework: "fake", build: { typecheck: "yes" } };`)
+    const app = await fakeApp(
+      {},
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { typecheck: "yes" } }));`,
+    )
     const result = await hamur(["build", app.root], { cwd: app.root })
     expect(result.code).toBe(1)
     expect(result.stderr).toContain(`build.typecheck must be a boolean (got "yes")`)
@@ -1199,7 +1209,10 @@ describe("hamur task", () => {
 
   test("hamur dev runs tasks.runOnStart once, to the end across a hot rebuild; hamur task run goes through it only when its x-hamur-root is this root's", async () => {
     const app = await fakeApp(TASKS, CONFIG)
-    const other = await fakeApp(TASKS, `export default { framework: "fake" };`)
+    const other = await fakeApp(
+      TASKS,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+    )
     const port = String(freePort())
     const dev = await startDev(app.root, Number(port))
     try {
@@ -1242,7 +1255,7 @@ describe("hamur task", () => {
         ),
         "/api/kick": `import { enqueue } from "hamur/server";\nexport default async () => (await enqueue("late", undefined, { delay: 2 }), "queued");`,
       },
-      `export default { framework: "fake" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
     )
     const port = freePort()
     const dev = await startDev(app.root, port)
@@ -1300,7 +1313,10 @@ describe("hamur deploy", () => {
 
   beforeAll(async () => {
     app = await mkdtemp(join(tmpdir(), "hamur-deploy-"))
-    await writeFile(join(app, "hamur.config.ts"), `export default { framework: "html", preset: "bun" };\n`)
+    await writeFile(
+      join(app, "hamur.config.ts"),
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", preset: "bun" }));\n`,
+    )
     await linkPackages(app)
     fakes = await mkdtemp(join(tmpdir(), "hamur-fake-cli-"))
     empty = await mkdtemp(join(tmpdir(), "hamur-no-cli-"))
@@ -1430,7 +1446,7 @@ process.exitCode = Number(process.env.FAKE_EXIT ?? 0);
 describe("hamur preview --check", () => {
   const ABOUT = { "app/pages/about.ts": `export default () => "<h1>about</h1>";` }
   const CONFIG = (preset: string, extra = "") =>
-    `export default { framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: { "/about": { prerender: true } }${extra} };`
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: { "/about": { prerender: true } }${extra} }));`
 
   test("a healthy build prints one line per path and exits 0", async () => {
     const app = await fakeApp(ABOUT, CONFIG("node"))
@@ -1466,7 +1482,7 @@ describe("hamur preview --check", () => {
   test("a build with app.cdnURL prints where its files must be uploaded first", async () => {
     const app = await fakeApp(
       ABOUT,
-      `export default { framework: "fake", preset: "node", app: { cdnURL: "https://cdn.test/" } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node", app: { cdnURL: "https://cdn.test/" } }));`,
     )
     const built = await hamur(["build", app.root], { cwd: app.root, timeout: 30_000 })
     expect(built.code, built.stdout + built.stderr).toBe(0)
@@ -1735,7 +1751,12 @@ describe("hamur upgrade", () => {
 
   test("the installed binary rewrites the agent rules block, and the step reports its line", async () => {
     const { root, env } = await app()
-    await writeFile(join(root, "hamur.config.ts"), 'export default { framework: "react" };\n')
+    await writeFile(
+      join(root, "hamur.config.ts"),
+      "import { defineConfig } from " +
+        DEFINE_CONFIG +
+        '\nexport default defineConfig(() => ({ framework: "react" }));\n',
+    )
     await writeFile(
       join(root, "AGENTS.md"),
       "# app\n\nmine\n\n<!-- hamur:begin -->\nold rules\n<!-- hamur:end -->\n\nmore of mine\n",
@@ -2231,7 +2252,12 @@ describe("hamur cleanup", () => {
   })
 
   test("a directory that holds node_modules is refused, and a directory inside a removed one is not listed", async () => {
-    const held = await fakeApp({}, 'export default { framework: "fake", outputDir: "node_modules" };')
+    const held = await fakeApp(
+      {},
+      "import { defineConfig } from " +
+        DEFINE_CONFIG +
+        '\nexport default defineConfig(() => ({ framework: "fake", outputDir: "node_modules" }));',
+    )
     await fill(held.root)
     const refused = await hamur(["cleanup", held.root])
     expect(refused.code).toBe(1)
@@ -2239,7 +2265,12 @@ describe("hamur cleanup", () => {
       `${failureText("HAMUR_E0186", "Refusing to remove node_modules: it holds node_modules")}\n`,
     )
     expect(await exists(join(held.root, ".hamur/sub/file"))).toBe(true)
-    const nested = await fakeApp({}, 'export default { framework: "fake", cacheDir: ".hamur/cache" };')
+    const nested = await fakeApp(
+      {},
+      "import { defineConfig } from " +
+        DEFINE_CONFIG +
+        '\nexport default defineConfig(() => ({ framework: "fake", cacheDir: ".hamur/cache" }));',
+    )
     await fill(nested.root)
     await mkdir(join(nested.root, ".hamur/cache"), { recursive: true })
     const result = await hamur(["cleanup", nested.root])
@@ -2251,7 +2282,14 @@ describe("hamur cleanup", () => {
     const outside = await mkdtemp(join(tmpdir(), "hamur-cleanup-outside-"))
     try {
       await writeFile(join(outside, "keep"), "x")
-      const app = await fakeApp({}, 'export default { framework: "fake", outputDir: ' + JSON.stringify(outside) + " };")
+      const app = await fakeApp(
+        {},
+        "import { defineConfig } from " +
+          DEFINE_CONFIG +
+          '\nexport default defineConfig(() => ({ framework: "fake", outputDir: ' +
+          JSON.stringify(outside) +
+          " }));",
+      )
       await fill(app.root)
       const result = await hamur(["cleanup", app.root])
       expect(result.code).toBe(1)
@@ -2365,7 +2403,9 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     expect(result.code, result.stderr).toBe(0)
     expect(result.stdout).toContain("--- hamur.config.ts\n+++ hamur.config.ts\n")
     expect(result.stdout).toContain('+import i18n from "@hamur/i18n"\n')
-    expect(result.stdout).toContain('+export default defineConfig({ framework: "react", use: [devtools(), i18n()] })\n')
+    expect(result.stdout).toContain(
+      '+export default defineConfig(() => ({ framework: "react", use: [devtools(), i18n()] }))\n',
+    )
     expect(result.stdout).toContain("--- package.json\n+++ package.json\n")
     expect(result.stdout).toContain('+    "@hamur/i18n": "' + core + '",\n')
     expect(await read(dir, "hamur.config.ts")).toBe(config)
@@ -2381,7 +2421,7 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     expect((await Bun.file(log).text()).split("\n").filter(Boolean)).toHaveLength(1)
     expect(await Bun.file(log).text()).toEndWith(" add @hamur/i18n @hamur/seo\n")
     const listed =
-      'import devtools from "@hamur/devtools"\nimport i18n from "@hamur/i18n"\nimport seo from "@hamur/seo"\n\nexport default defineConfig({ framework: "react", use: [devtools(), i18n(), seo()] })\n'
+      'import devtools from "@hamur/devtools"\nimport i18n from "@hamur/i18n"\nimport seo from "@hamur/seo"\n\nexport default defineConfig(() => ({ framework: "react", use: [devtools(), i18n(), seo()] }))\n'
     expect(await read(dir, "hamur.config.ts")).toContain(listed)
     expect(await read(dir, "package.json")).toContain('"@hamur/i18n": "' + core + '"')
     const again = await hamur(["module", "add", "i18n", "@hamur/seo", "--no-install"], { cwd: dir, env: env() })
@@ -2408,38 +2448,40 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
   })
 
   test("a config that is not export default defineConfig prints the line and exits 0", async () => {
-    const { dir, env } = await app(head + 'const c = defineConfig({ framework: "react" });\nexport default c;\n')
+    const { dir, env } = await app(
+      head + 'const c = defineConfig(() => ({ framework: "react" }));\nexport default c;\n',
+    )
     const result = await hamur(["module", "add", "i18n"], { cwd: dir, env: env() })
     expect(result.code, result.stderr).toBe(0)
     expect(result.stdout).toBe('Add i18n() to use in hamur.config.ts, with import i18n from "@hamur/i18n"\n')
     expect(await read(dir, "hamur.config.ts")).toBe(
-      head + 'const c = defineConfig({ framework: "react" });\nexport default c;\n',
+      head + 'const c = defineConfig(() => ({ framework: "react" }));\nexport default c;\n',
     )
   })
 
   test("one-line and multi-line arrays keep their style, and a missing use key is added first", async () => {
     const single = await app(
-      "import { defineConfig } from 'hamur';\nimport seo from '@hamur/seo';\n\nexport default defineConfig({ framework: 'react', use: [seo()] });\n",
+      "import { defineConfig } from 'hamur';\nimport seo from '@hamur/seo';\n\nexport default defineConfig(() => ({ framework: 'react', use: [seo()] }));\n",
     )
     expect((await hamur(["module", "add", "i18n", "--no-install"], { cwd: single.dir, env: single.env() })).code).toBe(
       0,
     )
     expect(await read(single.dir, "hamur.config.ts")).toBe(
-      "import { defineConfig } from 'hamur';\nimport seo from '@hamur/seo';\nimport i18n from '@hamur/i18n';\n\nexport default defineConfig({ framework: 'react', use: [seo(), i18n()] });\n",
+      "import { defineConfig } from 'hamur';\nimport seo from '@hamur/seo';\nimport i18n from '@hamur/i18n';\n\nexport default defineConfig(() => ({ framework: 'react', use: [seo(), i18n()] }));\n",
     )
 
     const multi = await app(
-      'import { defineConfig } from "hamur";\nimport seo from "@hamur/seo";\nimport db from "@hamur/db";\n\nexport default defineConfig({\n  framework: "react",\n  use: [\n    seo(),\n    db(),\n  ],\n});\n',
+      'import { defineConfig } from "hamur";\nimport seo from "@hamur/seo";\nimport db from "@hamur/db";\n\nexport default defineConfig(() => ({\n  framework: "react",\n  use: [\n    seo(),\n    db(),\n  ],\n}));\n',
     )
     expect((await hamur(["module", "add", "i18n", "--no-install"], { cwd: multi.dir, env: multi.env() })).code).toBe(0)
     expect(await read(multi.dir, "hamur.config.ts")).toBe(
-      'import { defineConfig } from "hamur";\nimport seo from "@hamur/seo";\nimport db from "@hamur/db";\nimport i18n from "@hamur/i18n";\n\nexport default defineConfig({\n  framework: "react",\n  use: [\n    seo(),\n    db(),\n    i18n(),\n  ],\n});\n',
+      'import { defineConfig } from "hamur";\nimport seo from "@hamur/seo";\nimport db from "@hamur/db";\nimport i18n from "@hamur/i18n";\n\nexport default defineConfig(() => ({\n  framework: "react",\n  use: [\n    seo(),\n    db(),\n    i18n(),\n  ],\n}));\n',
     )
 
-    const none = await app(head + 'export default defineConfig({\n  framework: "react",\n});\n')
+    const none = await app(head + 'export default defineConfig(() => ({\n  framework: "react",\n}));\n')
     expect((await hamur(["module", "add", "i18n", "--no-install"], { cwd: none.dir, env: none.env() })).code).toBe(0)
     expect(await read(none.dir, "hamur.config.ts")).toBe(
-      'import { defineConfig } from "hamur";\nimport i18n from "@hamur/i18n";\n\nexport default defineConfig({\n  use: [i18n()],\n  framework: "react",\n});\n',
+      'import { defineConfig } from "hamur";\nimport i18n from "@hamur/i18n";\n\nexport default defineConfig(() => ({\n  use: [i18n()],\n  framework: "react",\n}));\n',
     )
   })
 
@@ -2647,7 +2689,7 @@ describe("--config, --log-level, --set, debug and the rc file", () => {
 
   test("build --config hamur.staging.config.ts uses its app.baseURL; a missing file and another extension fail", async () => {
     const app = await fakeApp({
-      "hamur.staging.config.ts": `export default { framework: "fake", preset: "bun", app: { baseURL: "/staging/" } };`,
+      "hamur.staging.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", app: { baseURL: "/staging/" } }));`,
     })
     const built = await hamur(["build", app.root, "--config", "hamur.staging.config.ts"], { cwd: app.root })
     expect(built.code, built.stdout + built.stderr).toBe(0)
@@ -2666,7 +2708,10 @@ describe("--config, --log-level, --set, debug and the rc file", () => {
   }, 60_000)
 
   test("--set app.baseURL=/docs/ --set outputDir=out writes out/ with /docs/_hamur/ URLs", async () => {
-    const app = await fakeApp({}, `export default { framework: "fake", preset: "bun" };`)
+    const app = await fakeApp(
+      {},
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+    )
     const built = await hamur(["build", app.root, "--set", "app.baseURL=/docs/", "--set", "outputDir=out"], {
       cwd: app.root,
     })
@@ -2712,7 +2757,10 @@ describe("--config, --log-level, --set, debug and the rc file", () => {
   }, 60_000)
 
   test("debug: { hooks: true } prints one line per hook call; --log-level warn prints no info line and still the error of a failing build", async () => {
-    const app = await fakeApp({}, `export default { framework: "fake", debug: { hooks: true } };`)
+    const app = await fakeApp(
+      {},
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", debug: { hooks: true } }));`,
+    )
     const built = await hamur(["build", app.root], { cwd: app.root })
     expect(built.code, built.stderr).toBe(0)
     expect(built.stdout.match(/^\[hamur\] hook pages:extend \d+ ms$/gm)).toHaveLength(1)
@@ -2744,7 +2792,8 @@ describe("--config, --log-level, --set, debug and the rc file", () => {
       },
       `import changer from "./modules/changer.ts";
 import quiet from "./modules/quiet.ts";
-export default { framework: "fake", use: [changer(), quiet()], debug: { templates: true, modules: true }, ${hooks} };`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [changer(), quiet()], debug: { templates: true, modules: true }, ${hooks} }));`,
     )
     const built = await hamur(["build", app.root], { cwd: app.root })
     expect(built.code, built.stderr).toBe(0)
@@ -2761,7 +2810,7 @@ export default { framework: "fake", use: [changer(), quiet()], debug: { template
       await writeFile(join(home, ".hamurrc"), "devServer.open=true\n")
       const app = await fakeApp(
         { ".hamurrc": "# project\ndevServer.port=4000\n" },
-        `export default { framework: "fake", devServer: { port: 5000 } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", devServer: { port: 5000 } }));`,
       )
       const env = { ...cleanEnv(), HOME: home }
       const info = await hamur(["info", app.root, "--format", "json"], { cwd: app.root, env })
@@ -2841,7 +2890,7 @@ console.log("printed at load");
 export default defineModule({ meta: { name: "talk" }, setup() { useLogger("talk").info("set up"); console.log("printed at setup"); } });`
     const app = await fakeApp(
       { "modules/talk.ts": talk },
-      `import talk from "./modules/talk.ts";\nexport default { framework: "fake", use: [talk()] };`,
+      `import talk from "./modules/talk.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [talk()] }));`,
     )
     for (const command of ["info", "routes"]) {
       const result = await hamur([command, app.root, "--format", "json"], { cwd: app.root, env: person() })
@@ -3081,7 +3130,7 @@ describe("commands that run until stopped, and output a child writes", () => {
         "app/pages/index.ts": `export default () => { console.log("logged by a page"); return "<h1>home</h1>"; };`,
         "app/pages/about.ts": `export default () => { console.log("logged by a page"); return "<h1>about</h1>"; };`,
       },
-      `export default { framework: "fake", preset: "static", prerender: { workers: 2, routes: ["/about"] } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { workers: 2, routes: ["/about"] } }));`,
     )
     const result = await hamur(["build", app.root, "--format", "json"], { cwd: app.root, env: reader() })
     expect(result.code, result.stderr).toBe(0)
@@ -3104,7 +3153,7 @@ export default defineModule({ meta: { name: "sink" }, setup() { setLogSink(impor
     "modules/writer.ts": `import { defineLogSink } from "hamur/server";
 export default defineLogSink(() => ({ write(record) { console.error("module sink: " + record.msg); } }));`,
   }
-  const withModule = `import sink from "./modules/sink.ts";\nexport default { framework: "fake", use: [sink()] };`
+  const withModule = `import sink from "./modules/sink.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [sink()] }));`
 
   for (const [name, files, config] of [
     ["without a module sink", loadFile, undefined],
@@ -3157,7 +3206,7 @@ describe("hamur build and generate for every reader", () => {
     const { HAMUR_FORMAT: _format, FORCE_COLOR: _force, ...env } = cleanEnv()
     return { ...env, AI_AGENT: "0", CI: "false", ...extra }
   }
-  const staticConfig = `export default { framework: "fake", preset: "static", prerender: { routes: ["/"] } };`
+  const staticConfig = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { routes: ["/"] } }));`
   const bad = { "app/pages/bad.ts": `import x from "./nothere";\nexport default () => x;\n` }
 
   for (const command of ["build", "generate"] as const) {

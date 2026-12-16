@@ -22,6 +22,8 @@ import { cspHash } from "../shared/csp.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -111,7 +113,7 @@ test("on a server preset only rules, prerender.routes and hook additions are pre
       ...pages,
       "/feed.xml": `export default (event) => { event.response.headers.set("content-type", "application/xml"); return "<feed/>"; };`,
     },
-    `export default { framework: "fake", preset: "bun", routeRules: { "/about": { prerender: true } }, prerender: { routes: ["/"] }, hooks: { "prerender:routes": (routes) => { routes.add("/feed.xml"); } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/about": { prerender: true } }, prerender: { routes: ["/"] }, hooks: { "prerender:routes": (routes) => { routes.add("/feed.xml"); } } }));`,
   )
   const hamur = await createContext({ rootDir: root })
   await build(hamur)
@@ -134,7 +136,7 @@ const IGNORE_HINT =
 test("a non-2xx answer fails the build naming route and status, or warns with failOnError: false", async () => {
   const failing = await app(
     pages,
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/broken", "/missing", "/about"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/broken", "/missing", "/about"] } }));`,
   )
   const quiet = console.error
   console.error = () => {}
@@ -144,7 +146,7 @@ test("a non-2xx answer fails the build naming route and status, or warns with fa
     )
     const lenient = await app(
       pages,
-      `export default { framework: "fake", preset: "bun", prerender: { routes: ["/missing", "/about"], failOnError: false } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/missing", "/about"], failOnError: false } }));`,
     )
     const warnings: string[] = []
     const warn = console.warn
@@ -174,7 +176,7 @@ test("a server preset writes no payload file for an isr page or a page the brows
         ]),
       ),
     },
-    `export default { framework: "fake", preset: "bun", routeRules: { "/fresh": { prerender: true, isr: 60 }, "/spa": { prerender: true, ssr: false } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/fresh": { prerender: true, isr: 60 }, "/spa": { prerender: true, ssr: false } } }));`,
   )
   await build(await createContext({ rootDir: root }))
   for (const name of ["fresh", "spa"])
@@ -187,7 +189,7 @@ test("a /** rule with prerender: true does not ask for the files the build write
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
     },
-    `export default { framework: "fake", preset: "bun", routeRules: { "/**": { prerender: true }, "/": { prerender: true } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/**": { prerender: true }, "/": { prerender: true } } }));`,
   )
   await build(await createContext({ rootDir: root }))
   expect((await Bun.file(join(root, ".output/hamur.json")).json()).prerendered).toEqual(["/"])
@@ -210,10 +212,10 @@ test("_payloads.json lists the pages from the crawl, entries, prerender.routes a
       "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
       "app/pages/blog/[slug].load.ts": `export const entries = () => [{ slug: "çalı" }];\nexport const load = () => ({ ok: true });`,
     },
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/"], crawl: true },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/"], crawl: true },
       routeRules: { "/ruled": { prerender: true }, "/fresh": { isr: 60 }, "/guarded": { basicAuth: { username: "a", password: "pw" } },
         "/spa": { ssr: false } },
-      hooks: { "prerender:routes": (routes) => { for (const path of ["/hooked", "/fresh", "/guarded", "/spa"]) routes.add(path); } } };`,
+      hooks: { "prerender:routes": (routes) => { for (const path of ["/hooked", "/fresh", "/guarded", "/spa"]) routes.add(path); } } }));`,
   )
   await build(await createContext({ rootDir: root }))
   const list = await outFile(root, "public/_payloads.json").json()
@@ -229,7 +231,10 @@ test("_payloads.json lists the pages from the crawl, entries, prerender.routes a
 })
 
 test("an empty prerender writes paths: []; hamur dev and ssr: false write no payload list; the static preset writes paths: [] and its empty keys", async () => {
-  const empty = await app(listPage("about"), `export default { framework: "fake", preset: "bun" };`)
+  const empty = await app(
+    listPage("about"),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   const context = await createContext({ rootDir: empty.root })
   await build(context)
   expect(await outFile(empty.root, "public/_payloads.json").json()).toEqual({ buildId: expect.any(String), paths: [] })
@@ -238,7 +243,7 @@ test("an empty prerender writes paths: []; hamur dev and ssr: false write no pay
   expect(await dev.vfs.source("#hamur/client-paths", "client")).not.toContain("payloads")
   const spa = await app(
     { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ...listPage("about") },
-    `export default { framework: "fake", preset: "bun", ssr: false, prerender: { routes: ["/", "/about"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", ssr: false, prerender: { routes: ["/", "/about"] } }));`,
   )
   const spaBuild = await createContext({ rootDir: spa.root })
   expect(await spaBuild.vfs.source("#hamur/client-paths", "client")).not.toContain("payloads")
@@ -246,7 +251,7 @@ test("an empty prerender writes paths: []; hamur dev and ssr: false write no pay
   expect(await outFile(spa.root, "public/_payloads.json").exists()).toBe(false)
   const site = await app(
     { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ...listPage("about") },
-    `export default { framework: "fake", preset: "static" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
   )
   const staticBuild = await createContext({ rootDir: site.root })
   expect(await staticBuild.vfs.source("#hamur/client-paths", "client")).toContain('"payloads":true')
@@ -276,9 +281,9 @@ test("a page whose payload file holds nothing and that renders no loader is list
       "app/pages/slotted/@side/a.ts": `export default () => "<p>side a</p>";`,
       "app/pages/slotted/@side/a.load.ts": `export const load = () => ({ side: "a" });`,
     },
-    `export default { framework: "fake", preset: "bun",
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun",
       prerender: { routes: ["/", "/about", "/docs/intro", "/loaded", "/headonly", "/slotted", "/fresh", "/guarded"] },
-      routeRules: { "/docs/**": { prerender: true }, "/fresh": { isr: 60 }, "/guarded": { basicAuth: { username: "a", password: "pw" } } } };`,
+      routeRules: { "/docs/**": { prerender: true }, "/fresh": { isr: 60 }, "/guarded": { basicAuth: { username: "a", password: "pw" } } } }));`,
   )
   await quietBuild(root)
   const list = await outFile(root, "public/_payloads.json").json()
@@ -293,7 +298,7 @@ test("a layout loader, a useAsyncData entry or a useState value keeps every page
     "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
     "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
   }
-  const config = `export default { framework: "fake", preset: "bun", prerender: { routes: ["/", "/about"] } };`
+  const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/", "/about"] } }));`
   const extras: Array<Record<string, string>> = [
     {
       "app/layouts/default.ts": `export default ({ children }) => children;`,
@@ -320,7 +325,7 @@ test("route data of 1024 bytes or more that two payload files hold is one part n
       "app/pages/solo.ts": `export default () => "<h1>solo</h1>";`,
       "app/pages/solo.load.ts": `export const load = () => ({ n: "y".repeat(4000) });`,
     },
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/blog/a", "/blog/b", "/solo"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/blog/a", "/blog/b", "/solo"] } }));`,
   )
   await build(await createContext({ rootDir: root }))
   const partsDir = join(root, ".output/public/_hamur/payload")
@@ -350,7 +355,10 @@ test("route data of 1024 bytes or more that two payload files hold is one part n
 })
 
 test("only the static preset's client entry reads prerendered data files", async () => {
-  const { root } = await app(pages, `export default { framework: "fake" };`)
+  const { root } = await app(
+    pages,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+  )
   const staticBuild = await createContext({ rootDir: root, overrides: { preset: "static" } })
   expect(await staticBuild.vfs.source("#hamur/client-entry", "client")).toContain("setPrerenderedData(true);")
   const serverBuild = await createContext({ rootDir: root, overrides: { preset: "bun" } })
@@ -366,7 +374,7 @@ test("percent-encoded paths are written under their decoded names, from links an
       "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
       "app/pages/blog/[slug].load.ts": `export const load = () => ({ ok: true });`,
     },
-    `export default { framework: "fake", preset: "static", prerender: { crawl: true, routes: ["/blog/çalı"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { crawl: true, routes: ["/blog/çalı"] } }));`,
   )
   await build(await createContext({ rootDir: root }))
   const out = (path: string) => Bun.file(join(root, ".output/public", path))
@@ -393,7 +401,7 @@ test("a rebuild removes the previous build's chunks, prerendered files and owned
       "app/pages/index.ts": `export default () => '<a href="/about">about</a>';`,
       "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
     },
-    `export default { framework: "fake", preset: "static", prerender: { crawl: true } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { crawl: true } }));`,
   )
   await cli(root)
   const out = (path: string) => Bun.file(join(root, ".output", path))
@@ -422,7 +430,7 @@ test("the static preset warns once after prerender about what it drops, and writ
       "/feed.xml": `export default (event) => { event.response.headers.set("content-type", "application/xml"); return "<feed/>"; };`,
       "middleware auth": `export default () => {};`,
     },
-    `export default { framework: "fake", preset: "static", server: { openapi: true }, routeRules: { "/api/**": { proxy: "https://example.com/**" }, "/blog/**": { swr: 60 }, "/about": { headers: { "x-a": "1" } } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", server: { openapi: true }, routeRules: { "/api/**": { proxy: "https://example.com/**" }, "/blog/**": { swr: 60 }, "/about": { headers: { "x-a": "1" } } } }));`,
   )
   const warnings: string[] = []
   const warn = console.warn
@@ -458,7 +466,7 @@ test("a page's meta.rules headers go into _headers on the static preset", async 
       "app/pages/index.ts": `export default () => "home";`,
       "app/pages/about.ts": `export const meta = { rules: { headers: { "x-a": "1" } } };\nexport default () => "about";`,
     },
-    `export default { framework: "fake", preset: "static" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
   )
   await build(await createContext({ rootDir: root }))
   expect(await Bun.file(join(root, ".output/public/_headers")).text()).toContain("/about\n  x-a: 1\n")
@@ -471,7 +479,7 @@ test("hamur.json lists the params-free pages and GET routes whose rule caches un
       "/api/list": `export default () => ({ ok: true });`,
       "app/pages/post/[id].ts": `export default () => "<h1>post</h1>";`,
     },
-    `export default { framework: "fake", preset: "bun", routeRules: { "/about": { swr: 60 }, "/api/list": { cache: { maxAge: 10 } }, "/post/**": { swr: 60 } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/about": { swr: 60 }, "/api/list": { cache: { maxAge: 10 } }, "/post/**": { swr: 60 } } }));`,
   )
   await build(await createContext({ rootDir: root }))
   expect((await Bun.file(join(root, ".output/hamur.json")).json()).cached).toEqual(["/about", "/api/list"])
@@ -483,7 +491,7 @@ test("the static preset writes an isr path as a file and warns once that it need
       "app/pages/index.ts": `export default () => '<a href="/news">news</a>';`,
       "app/pages/news.ts": `export default () => "<h1>news</h1>";`,
     },
-    `export default { framework: "fake", preset: "static", routeRules: { "/news": { isr: 60 } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", routeRules: { "/news": { isr: 60 } } }));`,
   )
   const warnings: string[] = []
   const warn = console.warn
@@ -504,7 +512,7 @@ test("the static preset writes an isr path as a file and warns once that it need
 test("the static preset does not warn when it drops nothing", async () => {
   const { root } = await app(
     { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-    `export default { framework: "fake", preset: "static" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
   )
   const warnings: string[] = []
   const warn = console.warn
@@ -563,7 +571,7 @@ test("generate does not request crawled links to public files or to file-like pa
       "/feed.xml": `export default () => "<feed/>";`,
       "middleware log": LOGGER,
     },
-    `export default { framework: "fake" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
   )
   await Bun.write(requestLog(root), "")
   const result = await generate(root, { REQUEST_LOG: requestLog(root) })
@@ -586,7 +594,7 @@ test("prerenderRoutes queues the paths a seeded handler names, as a crawled link
       "/part-2.xml": `export default () => "<two/>";`,
       "/part-3.xml": `export default () => "<three/>";`,
     },
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/list.xml"], crawl: false } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/list.xml"], crawl: false } }));`,
   )
   const hamur = await createContext({ rootDir: root })
   await build(hamur)
@@ -601,7 +609,7 @@ test("prerenderRoutes queues the paths a seeded handler names, as a crawled link
 test("a warm route cache does not keep a handler under swr from handing over its paths", async () => {
   const cache = await mkdtemp(join(tmpdir(), "hamur-route-cache-"))
   const config = () =>
-    `import { fs } from "hamur/storage";\nexport default { framework: "fake", preset: "bun", routeRules: { "/list.xml": { swr: 600 } }, storage: { cache: fs({ base: ${JSON.stringify(cache)} }) } };`
+    `import { fs } from "hamur/storage";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/list.xml": { swr: 600 } }, storage: { cache: fs({ base: ${JSON.stringify(cache)} }) } }));`
   try {
     const { root } = await app(
       {
@@ -633,7 +641,7 @@ test("a seed naming a public file is still requested", async () => {
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       "middleware log": LOGGER,
     },
-    `export default { framework: "fake", preset: "static", prerender: { routes: ["/file.txt"], failOnError: false } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { routes: ["/file.txt"], failOnError: false } }));`,
   )
   await Bun.write(requestLog(root), "")
   process.env.REQUEST_LOG = requestLog(root)
@@ -653,7 +661,7 @@ const redirectPages = {
 test("a redirect answer is written as a redirect page and its target is prerendered", async () => {
   const { root } = await linked(
     redirectPages,
-    `export default { framework: "fake", routeRules: { "/old": { redirect: "/about" } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", routeRules: { "/old": { redirect: "/about" } } }));`,
   )
   const result = await generate(root)
   expect(result.code).toBe(0)
@@ -674,7 +682,7 @@ test("a redirect page never replaces the real page of the same file, in either o
         "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
         "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
       },
-      `export default { framework: "fake", preset: "bun", app: { trailingSlash: "redirect" }, prerender: { routes: ${JSON.stringify(routes)}, concurrency: 1 } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", app: { trailingSlash: "redirect" }, prerender: { routes: ${JSON.stringify(routes)}, concurrency: 1 } }));`,
     )
     await quietBuild(root)
     expect(await outFile(root, "public/about/index.html").text()).toContain("<h1>about</h1>")
@@ -684,7 +692,7 @@ test("a redirect page never replaces the real page of the same file, in either o
 test("a redirect target is escaped in the redirect page", async () => {
   const { root } = await linked(
     { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-    `export default { framework: "fake", preset: "bun", routeRules: { "/go": { redirect: '/a"><script>x' } }, prerender: { routes: ["/go"], failOnError: false } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/go": { redirect: '/a"><script>x' } }, prerender: { routes: ["/go"], failOnError: false } }));`,
   )
   await quietBuild(root)
   const page = await outFile(root, "public/go/index.html").text()
@@ -701,7 +709,7 @@ test("prerender: false beats links and every seed", async () => {
   for (const extra of ["", ', prerender: { routes: ["/skipme"] }']) {
     const { root } = await linked(
       withSkip,
-      `export default { framework: "fake", preset: "static", routeRules: { "/skipme": { prerender: false } }${extra} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", routeRules: { "/skipme": { prerender: false } }${extra} }));`,
     )
     await quietBuild(root)
     expect(await outFile(root, "public/skipme/index.html").exists()).toBe(false)
@@ -715,7 +723,7 @@ test("prerender.ignore matches strings with their subpaths, regular expressions 
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       "app/pages/[...rest].ts": `export default () => "<h1>page</h1>";`,
     },
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/admin", "/admin/a", "/administrator", "/y.secret", "/x", "/ok"], ignore: ["/admin", /\\.secret$/, (path) => path === "/x"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/admin", "/admin/a", "/administrator", "/y.secret", "/x", "/ok"], ignore: ["/admin", /\\.secret$/, (path) => path === "/x"] } }));`,
   )
   await quietBuild(root)
   expect((await outFile(root, "hamur.json").json()).prerendered).toEqual(["/administrator", "/ok"])
@@ -727,10 +735,16 @@ const crawlPages = {
 }
 
 test("prerender.crawl: false turns crawling off for generate, and unset crawls", async () => {
-  const off = await linked(crawlPages, `export default { framework: "fake", prerender: { crawl: false } };`)
+  const off = await linked(
+    crawlPages,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", prerender: { crawl: false } }));`,
+  )
   expect((await generate(off.root)).code).toBe(0)
   expect(await outFile(off.root, "public/blog/x/index.html").exists()).toBe(false)
-  const unset = await linked(crawlPages, `export default { framework: "fake" };`)
+  const unset = await linked(
+    crawlPages,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+  )
   expect((await generate(unset.root)).code).toBe(0)
   expect(await outFile(unset.root, "public/blog/x/index.html").exists()).toBe(true)
 })
@@ -740,7 +754,10 @@ test("with app.origin the crawl follows an absolute link on that origin", async 
     "app/pages/index.ts": "export default () => '<a href=\"https://example.com/blog/x\">x</a>';",
     "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
   }
-  const pinned = await linked(pages, `export default { framework: "fake", app: { origin: "https://example.com" } };`)
+  const pinned = await linked(
+    pages,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { origin: "https://example.com" } }));`,
+  )
   expect((await generate(pinned.root)).code).toBe(0)
   expect(await outFile(pinned.root, "public/blog/x/index.html").exists()).toBe(true)
 })
@@ -752,14 +769,17 @@ test("a route that cannot be written is reported by name, and failOnError: false
     "/api/hello/sub": `export default () => ({ b: 2 });`,
   }
   const seeds = `routes: ["/api/hello", "/api/hello/sub"], concurrency: 1`
-  const strict = await linked(files, `export default { framework: "fake", preset: "bun", prerender: { ${seeds} } };`)
+  const strict = await linked(
+    files,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { ${seeds} } }));`,
+  )
   await expect(build(await createContext({ rootDir: strict.root }))).rejects.toThrow(
     "Prerender failed for 1 route:\n  /api/hello/sub: " +
       diagnostic("HAMUR_E1413", "cannot write api/hello/sub because api/hello is a file"),
   )
   const lenient = await linked(
     files,
-    `export default { framework: "fake", preset: "bun", prerender: { ${seeds}, failOnError: false } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { ${seeds}, failOnError: false } }));`,
   )
   const warnings = await quietBuild(lenient.root)
   expect(warnings).toContain(
@@ -779,7 +799,10 @@ test("a route written after one below it is reported by name", async () => {
     "/api/hello/sub": `export default () => ({ b: 2 });`,
   }
   const seeds = `routes: ["/api/hello/sub", "/api/hello"], concurrency: 1`
-  const strict = await linked(files, `export default { framework: "fake", preset: "bun", prerender: { ${seeds} } };`)
+  const strict = await linked(
+    files,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { ${seeds} } }));`,
+  )
   await expect(build(await createContext({ rootDir: strict.root }))).rejects.toThrow(
     "Prerender failed for 1 route:\n  /api/hello: " +
       diagnostic("HAMUR_E1414", "cannot write api/hello because api/hello/sub is written below it"),
@@ -795,7 +818,7 @@ const mine = {
   "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
 }
 const mineConfig = (preset: string) =>
-  `export default { framework: "fake", preset: "${preset}", routeRules: { "/old": { redirect: "/about" }, "/about": { headers: { "x-a": "1" } } } };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", routeRules: { "/old": { redirect: "/about" }, "/about": { headers: { "x-a": "1" } } } }));`
 
 test("the static preset keeps the user's rule files and pages and merges Hamur's after them", async () => {
   const { root } = await linked(mine, mineConfig("static"))
@@ -837,7 +860,7 @@ const crawled = {
 test("a crawled 404 fails generate naming the linking page and the way out; a seeded one names no page", async () => {
   const strict = await linked(
     crawled,
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/", "/nothing"], crawl: true } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/", "/nothing"], crawl: true } }));`,
   )
   const quiet = console.error
   console.error = () => {}
@@ -857,7 +880,7 @@ test("a crawled 404 fails generate naming the linking page and the way out; a se
 test("a crawled 404 only warns with failOnError: false, and prerender.ignore leaves it out", async () => {
   const lenient = await linked(
     crawled,
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/"], crawl: true, failOnError: false } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/"], crawl: true, failOnError: false } }));`,
   )
   const warnings = await quietBuild(lenient.root)
   expect(warnings).toContain(
@@ -869,7 +892,7 @@ test("a crawled 404 only warns with failOnError: false, and prerender.ignore lea
   )
   const ignoring = await linked(
     crawled,
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/"], crawl: true, ignore: ["/products/404"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/"], crawl: true, ignore: ["/products/404"] } }));`,
   )
   expect(await quietBuild(ignoring.root)).toEqual([])
 })
@@ -886,7 +909,7 @@ const guarded = {
 test("a page whose route middleware redirects is skipped with a warning; rule and loader redirects are still written", async () => {
   const { root } = await linked(
     guarded,
-    `export default { framework: "fake", preset: "bun", routeRules: { "/old": { redirect: "/login" } }, prerender: { routes: ["/"], crawl: true } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/old": { redirect: "/login" } }, prerender: { routes: ["/"], crawl: true } }));`,
   )
   const warnings = await quietBuild(root)
   expect(await outFile(root, "public/account/index.html").exists()).toBe(false)
@@ -904,7 +927,7 @@ test("a guarded page with meta.ssr: false is written as a shell", async () => {
       ...guarded,
       "app/pages/account.ts": `import auth from "../middleware/auth.ts"; export const meta = { middleware: [auth], ssr: false }; export default () => "<h1>account</h1>";`,
     },
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/account"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/account"] } }));`,
   )
   const warnings = await quietBuild(root)
   expect(await outFile(root, "public/account/index.html").exists()).toBe(true)
@@ -918,7 +941,7 @@ test("a page whose answer sets a cookie is written and warned about once by path
       "app/pages/login.ts": `export default () => "<h1>login</h1>";`,
       "middleware cookie": `export default (event) => { if (new URL(event.request.url).pathname === "/login") event.response.headers.append("set-cookie", "t=v; Path=/"); };`,
     },
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/", "/login"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/", "/login"] } }));`,
   )
   const warnings: string[] = []
   const warn = console.warn
@@ -953,7 +976,10 @@ const counted = (key: string) => ({
 })
 
 test("generate runs each page's loaders once and writes <path>/_payload.json from the page's own payload", async () => {
-  const { root } = await linked(counted("__c201runs"), `export default { framework: "fake", preset: "static" };`)
+  const { root } = await linked(
+    counted("__c201runs"),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
+  )
   await quietBuild(root)
   expect([...(globalThis as { __c201runs?: string[] }).__c201runs!].sort()).toEqual(["a", "b"])
   for (const [dir, route] of [
@@ -988,7 +1014,7 @@ test("the bun and node presets write the payload file from the one render", asyn
   for (const preset of ["bun", "node"]) {
     const { root } = await linked(
       counted(`__c201${preset}`),
-      `export default { framework: "fake", preset: "${preset}", routeRules: { "/blog/a": { prerender: true } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", routeRules: { "/blog/a": { prerender: true } } }));`,
     )
     await quietBuild(root)
     expect(await outFile(root, "public/blog/a/index.html").exists()).toBe(true)
@@ -1006,7 +1032,7 @@ test("a never route is out of the page's inline payload and in its payload file,
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       "app/pages/index.load.ts": `export const serialization = "never"; export const load = () => ({ big: "z".repeat(20000) });`,
     },
-    `export default { framework: "fake", preset: "static" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
   )
   await quietBuild(root)
   const page = inlinePayload(await outFile(root, "public/index.html").text())
@@ -1023,7 +1049,7 @@ test("a page whose payload script a render:html hook removed fails with the payl
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       "plugin strip": `export default ({ hooks }) => { hooks.hook("render:html", (parts) => { parts.bodyAppend = parts.bodyAppend.filter((part) => !part.includes("__hamur_payload")); }); };`,
     },
-    `export default { framework: "fake", preset: "static" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
   )
   await expect(quietBuild(root)).rejects.toThrow(
     "Prerender failed for 1 route:\n  /: " +
@@ -1038,7 +1064,7 @@ test("a prerendered path whose answer carries a CSP nonce fails with the CSP non
       "app/pages/secure.ts": `export default () => "<h1>secure</h1>";`,
       "middleware csp": `import { createNonce } from "hamur/server"; export default (event) => { if (event.url.pathname === "/secure") event.context.nonce = createNonce(); };`,
     },
-    `export default { framework: "fake", preset: "static" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
   )
   await expect(quietBuild(root)).rejects.toThrow(
     "Prerender failed for 1 route:\n  /secure: the page carries a CSP nonce; a prerendered page cannot use one (allow the import map with its sha256 source)",
@@ -1053,7 +1079,7 @@ test("under server.csp a prerendered page carries a meta policy listing the hash
       "app/pages/index.ts": `export default () => '<h1>home</h1><a href="/injected">i</a>';`,
       "app/pages/injected.ts": `export default () => "<script>alert(1)</script>";`,
     },
-    `export default { framework: "fake", preset: "static", app: { head: { script: [{ innerHTML: "window.head = 1" }] } }, server: { csp: {} } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", app: { head: { script: [{ innerHTML: "window.head = 1" }] } }, server: { csp: {} } }));`,
   )
   expect(await quietBuild(root)).toEqual([])
   for (const path of ["public/index.html", "public/injected/index.html"]) {
@@ -1095,7 +1121,7 @@ test("under server.csp a prerendered page carries a meta policy listing the hash
 test("with server.csp.report a prerendered page's meta has no report directive, and _headers /* carries them with Reporting-Endpoints", async () => {
   const { root } = await linked(
     { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-    `export default { framework: "fake", preset: "static", server: { csp: { report: true } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", server: { csp: { report: true } } }));`,
   )
   expect(await quietBuild(root)).toEqual([])
   const html = await outFile(root, "public/index.html").text()
@@ -1112,14 +1138,14 @@ test('server.csp.mode "nonce" fails each prerendered page beside the other failu
     `  ${path}: server.csp.mode "nonce" cannot be used with a prerendered page: a nonce is made per request; set server.csp.mode to "hash" or "auto"`
   const strict = await linked(
     files,
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/", "/about", "/missing"] }, server: { csp: { mode: "nonce" } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/", "/about", "/missing"] }, server: { csp: { mode: "nonce" } } }));`,
   )
   await expect(quietBuild(strict.root)).rejects.toThrow(
     `Prerender failed for 3 routes:\n${line("/")}\n${line("/about")}\n  /missing: 404\n${IGNORE_HINT}`,
   )
   const lenient = await linked(
     files,
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/", "/about"], ignore: ["/about"], failOnError: false }, server: { csp: { mode: "nonce" } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/", "/about"], ignore: ["/about"], failOnError: false }, server: { csp: { mode: "nonce" } } }));`,
   )
   expect(await quietBuild(lenient.root)).toEqual([
     "[hamur] " + diagnostic("HAMUR_W1213", `Prerender failed for 1 route:\n${line("/")}\n${IGNORE_HINT}`),
@@ -1134,7 +1160,7 @@ test("server.csp.reportOnly with prerendered pages writes no meta and warns once
       "app/pages/index.ts": `export default () => '<a href="/about">a</a>';`,
       "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
     },
-    `export default { framework: "fake", preset: "static", server: { csp: { reportOnly: true } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", server: { csp: { reportOnly: true } } }));`,
   )
   expect(await quietBuild(root)).toEqual([
     "[hamur] " +
@@ -1158,7 +1184,7 @@ test("the static preset's output has no public/ dotfile except below .well-known
       "public/a/.hidden": "x",
       "public/.well-known/security.txt": "Contact: mailto:a@example.com\n",
     },
-    `export default { framework: "fake", preset: "static" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
   )
   await build(await createContext({ rootDir: root }))
   expect(await publicDotfiles(join(root, ".output/public"))).toEqual([])
@@ -1176,7 +1202,7 @@ const CONFLICT = "Prerender: /blog/new is produced by blog/new.ts and blog/[slug
 async function conflictBuild(conflict: string): Promise<{ root: string; warnings: string[]; error?: Error }> {
   const { root } = await app(
     conflictPages,
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/blog/new", "/blog/first", "/blog/new/"]${conflict} }, routeRules: { "/": { prerender: true } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/blog/new", "/blog/first", "/blog/new/"]${conflict} }, routeRules: { "/": { prerender: true } } }));`,
   )
   const warnings: string[] = []
   const warn = console.warn
@@ -1220,13 +1246,13 @@ const hookPages = {
 test("prerender:page runs once per written file with the body, the status and the links, and what it assigns is written", async () => {
   const { root } = await linked(
     hookPages,
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/", "/feed.xml"], crawl: true }, routeRules: { "/old": { redirect: "/about", prerender: true } }, hooks: {
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/", "/feed.xml"], crawl: true }, routeRules: { "/old": { redirect: "/about", prerender: true } }, hooks: {
       "prerender:page": (page) => {
         (globalThis.__hookSeen ??= []).push({ path: page.path, status: page.status, type: page.headers.get("content-type"), text: typeof page.body === "string", links: [...page.links] });
         if (typeof page.body === "string" && page.headers.get("content-type")?.startsWith("text/html")) page.body += "<!-- seen -->";
       },
       "prerender:done": (pages) => { globalThis.__hookDone = pages; },
-    } };`,
+    } }));`,
   )
   ;(globalThis as Record<string, unknown>).__hookSeen = []
   await quietBuild(root)
@@ -1259,9 +1285,9 @@ test("prerender:page runs once per written file with the body, the status and th
 test("page.prerenderRoutes queues a path as a crawled link: ignore and prerender: false apply", async () => {
   const { root } = await linked(
     hookPages,
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/"], crawl: false, ignore: ["/secret"] }, routeRules: { "/skip": { prerender: false } }, hooks: {
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/"], crawl: false, ignore: ["/secret"] }, routeRules: { "/skip": { prerender: false } }, hooks: {
       "prerender:page": (page) => { if (page.path === "/") page.prerenderRoutes("/about", "/secret", "/skip"); },
-    } };`,
+    } }));`,
   )
   await quietBuild(root)
   expect(await outFile(root, "public/about/index.html").exists()).toBe(true)
@@ -1277,9 +1303,9 @@ test("prerender:page hooks see the body earlier hooks assigned, and a Uint8Array
       "/pixel.bin": `export default (event) => { event.response.headers.set("content-type", "application/octet-stream"); return new Uint8Array([1, 2, 3]); };`,
     },
     `import { defineModule } from "hamur/kit";
-export default { framework: "fake", preset: "bun", prerender: { routes: ["/about", "/pixel.bin"], crawl: false }, hooks: {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/about", "/pixel.bin"], crawl: false }, hooks: {
       "prerender:page": (page) => { if (typeof page.body === "string") page.body += "<!-A->"; },
-    }, use: [defineModule({ meta: { name: "second" }, setup(_options, hamur) { hamur.hooks.hook("prerender:page", (page) => { globalThis.__hookKinds = { ...globalThis.__hookKinds, [page.path]: typeof page.body === "string" ? page.body.slice(-6) : [...page.body] }; }); } })()] };`,
+    }, use: [defineModule({ meta: { name: "second" }, setup(_options, hamur) { hamur.hooks.hook("prerender:page", (page) => { globalThis.__hookKinds = { ...globalThis.__hookKinds, [page.path]: typeof page.body === "string" ? page.body.slice(-6) : [...page.body] }; }); } })()] }));`,
   )
   await quietBuild(root)
   expect((globalThis as Record<string, any>).__hookKinds).toMatchObject({ "/about": "<!-A->", "/pixel.bin": [1, 2, 3] })
@@ -1290,7 +1316,7 @@ export default { framework: "fake", preset: "bun", prerender: { routes: ["/about
 test("prerender:done runs once on a build that prerendered nothing, with an empty list", async () => {
   const { root } = await linked(
     hookPages,
-    `export default { framework: "fake", preset: "bun", hooks: { "prerender:done": (pages) => { (globalThis.__hookNone ??= []).push(pages); } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", hooks: { "prerender:done": (pages) => { (globalThis.__hookNone ??= []).push(pages); } } }));`,
   )
   await quietBuild(root)
   expect((globalThis as Record<string, any>).__hookNone).toEqual([[]])
@@ -1315,7 +1341,8 @@ const entryPages = {
   "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
 }
 const withEntries = (body: string) => ({ ...entryPages, "app/pages/blog/[slug].load.ts": body })
-const configFor = (preset: string) => `export default { framework: "fake", preset: "${preset}" };`
+const configFor = (preset: string) =>
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}" }));`
 
 async function buildLines(root: string): Promise<string[]> {
   const lines: string[] = []
@@ -1369,7 +1396,7 @@ test("a catch-all value is a segment list and fills the pattern with slashes", a
 test("prerender.ignore still beats an entry", async () => {
   const { root } = await app(
     withEntries(`export const entries = () => [{ slug: "a" }, { slug: "b" }];`),
-    `export default { framework: "fake", preset: "bun", prerender: { ignore: ["/blog/b"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { ignore: ["/blog/b"] } }));`,
   )
   await quietBuild(root)
   expect(await outFile(root, "public/blog/a/index.html").exists()).toBe(true)
@@ -1549,7 +1576,7 @@ test("a param set listed with several queries is rendered once, and counted once
 test("a page the prerender writes no payload file for gets no query file", async () => {
   const { root } = await app(
     queryPages(QUERY_ENTRIES),
-    `export default { framework: "fake", preset: "bun", routeRules: { "/docs/tabs": { isr: 60 } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/docs/tabs": { isr: 60 } } }));`,
   )
   await quietBuild(root)
   expect(await outFile(root, "public/docs/dialog/_search/framework~3Dvue/_payload.json").exists()).toBe(true)
@@ -1563,7 +1590,7 @@ test("a query render goes through the page's checks: a request read under ensure
     queryPages(QUERY_ENTRIES, {
       "app/pages/docs/[component].load.ts": `export const searchKeys = ["framework"];\nexport const load = ({ params, query, event }) => ({ component: params.component, cookie: query.framework ? event.request.headers.get("cookie") : null });\n${QUERY_ENTRIES}`,
     }),
-    `export default { framework: "fake", preset: "bun", routeRules: { "/docs/**": { ensureStatic: true } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/docs/**": { ensureStatic: true } } }));`,
   )
   const error = await build(await createContext({ rootDir: root })).then(
     () => "",
@@ -1596,7 +1623,7 @@ test("a page whose own payload file is not written renders none of its queries",
     queryPages(QUERY_ENTRIES, {
       "app/pages/docs/[component].load.ts": `export const searchKeys = ["framework"];\nexport const load = ({ params, query }) => { (globalThis.__queryLoads ??= []).push(query.framework ?? null); return { component: params.component }; };\n${QUERY_ENTRIES}`,
     }),
-    `export default { framework: "fake", preset: "bun", prerender: { workers: 1 }, routeRules: { "/docs/**": { ssr: false } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { workers: 1 }, routeRules: { "/docs/**": { ssr: false } } }));`,
   )
   await quietBuild(root)
   expect(await outFile(root, "public/docs/dialog/_payload.json").exists()).toBe(false)
@@ -1724,7 +1751,7 @@ test("a config rule on the page's own pattern beats meta.rules and the build say
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       "app/pages/x.ts": `export const meta = { rules: { prerender: false } };\nexport default () => "<h1>x</h1>";`,
     },
-    `export default { framework: "fake", preset: "bun", routeRules: { "/x": { prerender: true } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/x": { prerender: true } } }));`,
   )
   const lines = await buildLines(root)
   expect(await outFile(root, "public/x/index.html").exists()).toBe(true)
@@ -1737,7 +1764,7 @@ test("hamur generate leaves a prerender: false page out, exits 0 and names it", 
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       "app/pages/dash.ts": `export const meta = { rules: { prerender: false } };\nexport default () => "<h1>dash</h1>";`,
     },
-    `export default { framework: "fake", preset: "static" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
   )
   const { code, out, err } = await generate(root)
   expect(code).toBe(0)
@@ -1758,7 +1785,7 @@ const staticPagesApp = {
 test("prerender.staticPages seeds the pages without params and without a loader", async () => {
   const { root } = await app(
     staticPagesApp,
-    `export default { framework: "fake", preset: "bun", prerender: { staticPages: true } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { staticPages: true } }));`,
   )
   const summary = await summaryOf(root)
   for (const path of ["index.html", "team/index.html"])
@@ -1777,7 +1804,7 @@ test("without prerender.staticPages a server preset writes no unmarked page", as
 test("prerender.staticPages must be a boolean", async () => {
   const { root } = await app(
     staticPagesApp,
-    `export default { framework: "fake", preset: "bun", prerender: { staticPages: "yes" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { staticPages: "yes" } }));`,
   )
   await expect(createContext({ rootDir: root })).rejects.toThrow('prerender.staticPages must be a boolean (got "yes")')
 })
@@ -1892,7 +1919,7 @@ for (const preset of ["bun", "static"]) {
   test(`prerender.routes as a function gets the page paths without params and writes what it returns on the ${preset} preset`, async () => {
     const { root } = await app(
       listPages,
-      `import { writeFileSync } from "node:fs";\nexport default { framework: "fake", preset: "${preset}", prerender: { routes: async ({ staticPaths }) => { writeFileSync(import.meta.dir + "/static-paths.json", JSON.stringify(staticPaths)); return [...staticPaths, "/blog/a"]; } } };`,
+      `import { writeFileSync } from "node:fs";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", prerender: { routes: async ({ staticPaths }) => { writeFileSync(import.meta.dir + "/static-paths.json", JSON.stringify(staticPaths)); return [...staticPaths, "/blog/a"]; } } }));`,
     )
     await quietBuild(root)
     expect(await Bun.file(join(root, "static-paths.json")).json()).toEqual(["/", "/about", "/team"])
@@ -1905,7 +1932,7 @@ for (const preset of ["bun", "static"]) {
 test("with ssr: false the listed paths hold markup, every other path is the 200.html shell", async () => {
   const { root } = await app(
     listPages,
-    `export default { framework: "fake", preset: "static", ssr: false, prerender: { crawl: false, routes: async () => ["/about", "/blog/a"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false, prerender: { crawl: false, routes: async () => ["/about", "/blog/a"] } }));`,
   )
   await quietBuild(root)
   expect(await outFile(root, "public/about/index.html").text()).toContain("<h1>about</h1>")
@@ -1920,7 +1947,7 @@ test("the loading template is in 200.html and in a shell page, and not in a page
   const loader = '<div id="__hamur_loader"><p>wait</p></div>'
   const { root } = await app(
     { ...listPages, "app/spa-loading-template.html": "<p>wait</p>" },
-    `export default { framework: "fake", preset: "static", ssr: false, routeRules: { "/about": { ssr: false } }, prerender: { crawl: false, routes: ["/about", "/team"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false, routeRules: { "/about": { ssr: false } }, prerender: { crawl: false, routes: ["/about", "/team"] } }));`,
   )
   await quietBuild(root)
   expect(await outFile(root, "public/200.html").text()).toContain(
@@ -1935,7 +1962,7 @@ test("the loading template is in 200.html and in a shell page, and not in a page
 test("with ssr: false a listed path whose rule says ssr: false stays a shell", async () => {
   const { root } = await app(
     listPages,
-    `export default { framework: "fake", preset: "static", ssr: false, routeRules: { "/about": { ssr: false } }, prerender: { crawl: false, routes: ["/about", "/team"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false, routeRules: { "/about": { ssr: false } }, prerender: { crawl: false, routes: ["/about", "/team"] } }));`,
   )
   await quietBuild(root)
   expect(await outFile(root, "public/about/index.html").text()).not.toContain("<h1>about</h1>")
@@ -1946,7 +1973,7 @@ test("a throwing function and a result that is not a list of paths fail the buil
   const run = async (body: string) => {
     const { root } = await app(
       listPages,
-      `export default { framework: "fake", preset: "bun", prerender: { routes: ${body} } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ${body} } }));`,
     )
     try {
       await build(await createContext({ rootDir: root }))
@@ -1972,7 +1999,7 @@ test("a throwing function and a result that is not a list of paths fail the buil
 test("prerender.routes that is neither a list nor a function is refused", async () => {
   const { root } = await app(
     listPages,
-    `export default { framework: "fake", preset: "bun", prerender: { routes: "/about" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: "/about" } }));`,
   )
   await expect(createContext({ rootDir: root })).rejects.toThrow(
     'prerender.routes must be an array of paths starting with "/" or a function returning one (got "/about")',
@@ -2000,7 +2027,10 @@ const idPages = {
 }
 
 test("a link to an id the written page lacks warns with the page, the link and the id", async () => {
-  const { root } = await app(idPages, `export default { framework: "fake", preset: "static" };`)
+  const { root } = await app(
+    idPages,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
+  )
   const lines = await buildLines(root)
   expect(lines).toContain(
     diagnostic(
@@ -2013,14 +2043,14 @@ test("a link to an id the written page lacks warns with the page, the link and t
 test("prerender.onMissingId fail throws the lines, ignore says nothing", async () => {
   const strict = await app(
     idPages,
-    `export default { framework: "fake", preset: "static", prerender: { onMissingId: "fail" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { onMissingId: "fail" } }));`,
   )
   await expect(build(await createContext({ rootDir: strict.root }))).rejects.toThrow(
     '/ links to /about#nope, but /about has no element with id "nope"',
   )
   const quiet = await app(
     idPages,
-    `export default { framework: "fake", preset: "static", prerender: { onMissingId: "ignore" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { onMissingId: "ignore" } }));`,
   )
   expect((await buildLines(quiet.root)).filter((line) => line.includes("has no element"))).toEqual([])
 })
@@ -2033,18 +2063,21 @@ const UNSEEN =
   'Prerender wrote no path for routes marked for prerender: /blog/:slug (app/pages/blog/[slug].ts); give them entries, link to them, or set prerender.onUnseenRoutes: "ignore"'
 
 test("on the static preset a dynamic route without entries is unseen: warned by default, thrown under fail, silent under ignore", async () => {
-  const warned = await app(unseenPages, `export default { framework: "fake", preset: "static" };`)
+  const warned = await app(
+    unseenPages,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
+  )
   const lines = await buildLines(warned.root)
   expect(lines).toContain(diagnostic("HAMUR_W1206", UNSEEN))
   expect(lines.some((line) => line.includes("skipped dynamic routes"))).toBe(false)
   const strict = await app(
     unseenPages,
-    `export default { framework: "fake", preset: "static", prerender: { onUnseenRoutes: "fail", failOnError: false } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { onUnseenRoutes: "fail", failOnError: false } }));`,
   )
   await expect(build(await createContext({ rootDir: strict.root }))).rejects.toThrow(UNSEEN)
   const quiet = await app(
     unseenPages,
-    `export default { framework: "fake", preset: "static", prerender: { onUnseenRoutes: "ignore" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { onUnseenRoutes: "ignore" } }));`,
   )
   expect((await buildLines(quiet.root)).some((line) => line.includes("wrote no path"))).toBe(false)
 })
@@ -2056,7 +2089,7 @@ test("a prerender: true dynamic route without entries fails a server preset unde
   }
   const { root } = await app(
     files,
-    `export default { framework: "fake", preset: "bun", prerender: { onUnseenRoutes: "fail" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { onUnseenRoutes: "fail" } }));`,
   )
   await expect(build(await createContext({ rootDir: root }))).rejects.toThrow(UNSEEN)
 })
@@ -2070,7 +2103,7 @@ const errorApp = {
 test("errorPages writes each status through the app error page and leaves out one that is not an error status", async () => {
   const { root } = await app(
     errorApp,
-    `export default { framework: "fake", preset: "static", prerender: { errorPages: [500, 404, 302, 500] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { errorPages: [500, 404, 302, 500] } }));`,
   )
   const lines = await buildLines(root)
   expect(await outFile(root, "public/404.html").text()).toContain("error 404")
@@ -2089,7 +2122,7 @@ test("errorPages defaults to 404.html, true is the default and false writes none
   ] as const) {
     const { root } = await app(
       errorApp,
-      `export default { framework: "fake", preset: "static", prerender: { errorPages: ${value} } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: { errorPages: ${value} } }));`,
     )
     await buildLines(root)
     expect(await outFile(root, "public/404.html").exists()).toBe(expected)
@@ -2100,7 +2133,7 @@ test("errorPages defaults to 404.html, true is the default and false writes none
 test("a set errorPages on a preset that does not prerender everything warns once", async () => {
   const { root } = await app(
     errorApp,
-    `export default { framework: "fake", preset: "bun", prerender: { errorPages: [404, 500] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { errorPages: [404, 500] } }));`,
   )
   const lines = await buildLines(root)
   expect(lines.filter((line) => line.includes("prerender.errorPages"))).toEqual([
@@ -2109,7 +2142,10 @@ test("a set errorPages on a preset that does not prerender everything warns once
       "prerender.errorPages is read by the static preset; on the bun preset the server renders error pages",
     ),
   ])
-  const plain = await app(errorApp, `export default { framework: "fake", preset: "bun" };`)
+  const plain = await app(
+    errorApp,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   expect((await buildLines(plain.root)).filter((line) => line.includes("prerender.errorPages"))).toEqual([])
 })
 
@@ -2125,7 +2161,7 @@ test("app/redirect renders every redirect page with from, to and status", async 
       ...redirectApp,
       "app/redirect.ts": `export default ({ from, to, status }) => '<meta http-equiv="refresh" content="0; url=' + to + '"><p id="r">' + from + ' ' + to + ' ' + status + '</p>';`,
     },
-    `export default { framework: "fake", preset: "static", ${redirectRules} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ${redirectRules} }));`,
   )
   await buildLines(root)
   const page = await outFile(root, "public/old/index.html").text()
@@ -2136,7 +2172,7 @@ test("app/redirect renders every redirect page with from, to and status", async 
 test("app/redirect output without a meta refresh to the target fails the build", async () => {
   const { root } = await app(
     { ...redirectApp, "app/redirect.ts": `export default ({ to }) => "<p>moved to " + to + "</p>";` },
-    `export default { framework: "fake", preset: "static", ${redirectRules} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ${redirectRules} }));`,
   )
   await expect(buildLines(root)).rejects.toThrow("app/redirect must render a meta refresh to /about (for /old)")
 })
@@ -2147,7 +2183,7 @@ test("a meta refresh to another target fails the build, and an entity-escaped ta
       ...redirectApp,
       "app/redirect.ts": `export default () => '<meta http-equiv="refresh" content="0; url=/elsewhere">';`,
     },
-    `export default { framework: "fake", preset: "static", ${redirectRules} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ${redirectRules} }));`,
   )
   await expect(buildLines(wrong.root)).rejects.toThrow("app/redirect must render a meta refresh to /about (for /old)")
   const escaped = await app(
@@ -2155,7 +2191,7 @@ test("a meta refresh to another target fails the build, and an entity-escaped ta
       ...redirectApp,
       "app/redirect.ts": `export default ({ to }) => '<meta http-equiv="refresh" content="0; url=' + to.replace(/\\//g, "&#x2F;") + '">';`,
     },
-    `export default { framework: "fake", preset: "static", ${redirectRules} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ${redirectRules} }));`,
   )
   await buildLines(escaped.root)
   expect(await outFile(escaped.root, "public/old/index.html").text()).toContain("&#x2F;about")
@@ -2192,13 +2228,16 @@ const islandFiles = {
 test("a prerendered page keeps its server island dynamic; the static preset refuses a page that renders one", async () => {
   const served = await app(
     islandFiles,
-    `export default { framework: "fake", islands: true, routeRules: { "/cart": { prerender: true } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", islands: true, routeRules: { "/cart": { prerender: true } } }));`,
   )
   await build(await createContext({ rootDir: served.root }))
   const html = await Bun.file(join(served.root, ".output/public/cart/index.html")).text()
   expect(html).toContain('<hamur-server-island name="Cart" uid="s0"><p>loading</p></hamur-server-island>')
   expect(html).not.toContain("your cart")
-  const site = await app(islandFiles, `export default { framework: "fake", preset: "static", islands: true };`)
+  const site = await app(
+    islandFiles,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", islands: true }));`,
+  )
   await expect(build(await createContext({ rootDir: site.root }))).rejects.toThrow(
     "Server islands need a server preset (page /cart uses Cart)",
   )
@@ -2211,7 +2250,7 @@ test("the static preset refuses a server island in the 404 page too", async () =
       "app/pages/cart.ts": `export default () => "<h1>cart</h1>";`,
       "app/pages/_not-found.ts": `export default () => ({ island: "Cart" });`,
     },
-    `export default { framework: "fake", preset: "static", islands: true };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", islands: true }));`,
   )
   await expect(build(await createContext({ rootDir: site.root }))).rejects.toThrow(
     "Server islands need a server preset (page /404.html uses Cart)",
@@ -2230,7 +2269,10 @@ const READ = `import { reader } from "#server"; export const load = async () => 
 
 test("an ensureStatic page whose load calls a handler that reads the cookie fails the build naming the load file and the read", async () => {
   const handler = `export const reader = defineHandler({ method: "GET", handler: (_input: void, { event }) => getCookie(event, "x") ?? null });`
-  const { root } = await app(staticPage(READ, handler), `export default { framework: "fake", preset: "bun" };`)
+  const { root } = await app(
+    staticPage(READ, handler),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   const error = await build(await createContext({ rootDir: root })).then(
     () => "",
     (thrown) => String(thrown),
@@ -2247,7 +2289,7 @@ test("a header read in a helper the handler calls counts, and the same page with
       "app/pages/y.ts": `export const meta = { rules: { prerender: true } };\nexport default () => "<h1>y</h1>";`,
       "app/pages/y.load.ts": READ,
     },
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   const error = await build(await createContext({ rootDir: root })).then(
     () => "",
@@ -2268,7 +2310,7 @@ test("a page without ensureStatic that called the handler first does not hide it
       "app/pages/a.load.ts": `${READ} globalThis.prerenderOrder = ["a"];`,
       "app/pages/x.load.ts": `${READ} globalThis.prerenderOrder?.push("x");`,
     },
-    `export default { framework: "fake", preset: "bun", prerender: { concurrency: 1 } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { concurrency: 1 } }));`,
   )
   const order = globalThis as { prerenderOrder?: string[] }
   const error = await build(await createContext({ rootDir: root })).then(
@@ -2287,7 +2329,7 @@ test("a page without ensureStatic that called the handler first does not hide it
 test("a load that reads event.request.headers directly fails the build", async () => {
   const { root } = await app(
     staticPage(`export const load = ({ event }) => ({ cookie: event.request.headers.get("cookie") });`),
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   const error = await build(await createContext({ rootDir: root })).then(
     () => "",
@@ -2300,7 +2342,7 @@ test("a static page that reads nothing builds, and a rule on a path that is not 
   const files = staticPage(`export const load = () => ({ ok: true });`)
   const { root } = await app(
     files,
-    `export default { framework: "fake", preset: "bun", routeRules: { "/nowhere": { ensureStatic: true } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/nowhere": { ensureStatic: true } } }));`,
   )
   const warnings = await quietBuild(root)
   expect(await outFile(root, "public/x/index.html").text()).toContain("<h1>x</h1>")
@@ -2317,7 +2359,7 @@ test("a static page that reads nothing builds, and a rule on a path that is not 
 test("an ensureStatic page that answers 404 fails the build", async () => {
   const { root } = await app(
     staticPage(`import { notFound } from "hamur/app"; export const load = () => notFound();`),
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   await expect(build(await createContext({ rootDir: root }))).rejects.toThrow("/x: 404")
 })

@@ -169,7 +169,10 @@ browserDescribe("useSyncedState", () => {
         server = await previewChanged(library, "synced-state", async (root) => {
           const [file, source] = PAGES[library]!
           await editFile(root, "hamur.config.ts", (config) =>
-            config.replace("export default {", "export default {\n  server: { syncedState: true },"),
+            config.replace(
+              "export default defineConfig(() => ({",
+              "export default defineConfig(() => ({\n  server: { syncedState: true },",
+            ),
           )
           await Bun.write(join(root, "app/pages", file), source)
         })

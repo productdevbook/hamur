@@ -7,6 +7,8 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { getPreset, selectPreset } from "./index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const FILES = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "public/robots.txt": "User-agent: *\n",
@@ -14,7 +16,7 @@ const FILES = {
   "/api/echo": `export default async (event) => Response.json({ url: event.request.url, body: await event.request.text() })`,
 }
 
-const CONFIG = `export default {
+const CONFIG = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   preset: "edgeone-pages",
   routeRules: {
@@ -23,10 +25,11 @@ const CONFIG = `export default {
     "/gone": { redirect: { to: "/home", status: 301 } },
     "/by/:name": { redirect: "/to/:name" },
   },
-};`
+}));`
 
 const HARNESS = `import { createServer } from "node:http";
 import handler from "./.edgeone/cloud-functions/ssr-node/handler.js";
+
 createServer(async (req, res) => {
   const response = await handler(req);
   res.writeHead(response.status, Object.fromEntries(response.headers));

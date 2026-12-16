@@ -1,7 +1,10 @@
+import { join } from "node:path"
 import { expect, test } from "bun:test"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, serveOutput, type ServedOutput } from "./utils/app.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
 
 const REMARK_UPPER = `export default function remarkUpper() {
   return (tree) => {
@@ -28,11 +31,11 @@ const REHYPE_H2_CLASS = `export default function rehypeH2Class(options = {}) {
 const CONFIG = `import remarkUpper from "./plugins/remark-upper.js";
 import rehypeH2Class from "./plugins/rehype-h2-class.js";
 
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   preset: "node",
   markdown: { remarkPlugins: [remarkUpper], rehypePlugins: [[rehypeH2Class, { className: "section" }]] },
-};
+}));
 `
 
 test("a local remark plugin uppercases the text and a rehype plugin adds a class to every h2 of an .md import", async () => {
@@ -78,7 +81,7 @@ test("a plugin entry [plugin, a, b] calls the attacher with both parameters on a
       "content/post.md": "Some text.\n",
       "GET /md": `import post from "../../content/post.md";\nexport default () => new Response(post.html, { headers: { "content-type": "text/plain; charset=utf-8" } });\n`,
     },
-    `import remarkWrap from "./plugins/remark-wrap.js";\nexport default { framework: "fake", preset: "node", markdown: { remarkPlugins: [[remarkWrap, "<", ">"]] } };\n`,
+    `import remarkWrap from "./plugins/remark-wrap.js";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node", markdown: { remarkPlugins: [[remarkWrap, "<", ">"]] } }));\n`,
   )
   let served: ServedOutput | undefined
   try {

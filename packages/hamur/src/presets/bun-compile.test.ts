@@ -9,6 +9,8 @@ import { createContext } from "../build/context.ts"
 import { compileBuildOptions, executableName } from "./bun-compile-output.ts"
 import { getPreset, resolveFeatures, selectPreset } from "./index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const FILES = {
   "app/big.png": "p".repeat(6000),
   "app/pages/index.ts": `import png from "../big.png";\nexport default () => "<h1>home</h1><img src=" + png + ">";`,
@@ -18,7 +20,8 @@ const FILES = {
 }
 
 const APP = executableName({})
-const config = (extra = "") => `export default { framework: "fake", preset: "bun-compile"${extra} };`
+const config = (extra = "") =>
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun-compile"${extra} }));`
 const COMPRESSED = `, build: { compressPublic: true, bytecode: false }`
 const make = (files: Record<string, string>, extra = "") => createApp(files, config(extra))
 
@@ -166,13 +169,16 @@ describe("build.bytecode", () => {
     for (const preset of ["bun", "node"]) {
       const failing = await createApp(
         app,
-        `export default { framework: "fake", preset: "${preset}", build: { bytecode: true } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", build: { bytecode: true } }));`,
       )
       await expect(build(await createContext({ rootDir: failing.root }))).rejects.toThrow(
         "build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable",
       )
       for (const extra of ["", ", build: { bytecode: false }"]) {
-        const ok = await createApp(app, `export default { framework: "fake", preset: "${preset}"${extra} };`)
+        const ok = await createApp(
+          app,
+          `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}"${extra} }));`,
+        )
         await build(await createContext({ rootDir: ok.root }))
       }
     }

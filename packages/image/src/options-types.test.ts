@@ -4,7 +4,7 @@ import image from "./index.ts"
 
 function typeChecks() {
   image()
-  const configured = defineConfig({ use: [image({ widths: [320, 640] })] })
+  const configured = defineConfig(() => ({ use: [image({ widths: [320, 640] })] }))
   // @ts-expect-error widths is a list of numbers
   image({ widths: "320" })
   return configured

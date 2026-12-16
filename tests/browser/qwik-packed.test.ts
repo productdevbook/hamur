@@ -15,8 +15,8 @@ async function installPacked(root: string): Promise<void> {
   })
   await editFile(root, "hamur.config.ts", (source) =>
     source.replace(
-      "export default {",
-      `export default {\n  routeRules: { "/": { prerender: true }, "/about": { prerender: true } },`,
+      "export default defineConfig(() => ({",
+      `export default defineConfig(() => ({\n  routeRules: { "/": { prerender: true }, "/about": { prerender: true } },`,
     ),
   )
 }

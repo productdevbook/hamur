@@ -20,6 +20,8 @@ import {
   verdict,
 } from "./lib.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 async function tree(n: number) {
   const dir = await mkdtemp(join(tmpdir(), "bench-tree-"))
   await generateTree(dir, n)
@@ -130,7 +132,10 @@ test("a tree of 7 built with an external source map gives rows that sum to the w
   const root = await mkdtemp(join(tmpdir(), "bench-client-bytes-"))
   try {
     await mkdir(join(root, "app/pages"), { recursive: true })
-    await writeFile(join(root, "hamur.config.ts"), `export default { framework: "react" };\n`)
+    await writeFile(
+      join(root, "hamur.config.ts"),
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react" }));\n`,
+    )
     await writeFile(join(root, "app/pages/index.tsx"), pageSource(7))
     await generateTree(join(root, "app/tree"), 7)
     await linkPackages(root)

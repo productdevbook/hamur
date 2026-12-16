@@ -14,6 +14,8 @@ import { diagnostic } from "hamur/kit"
 import { env } from "hamur"
 import { cloudflareKV, redis } from "hamur/storage"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../../hamur/src/config/use.ts"))
+
 const TIMEOUT = 120_000
 const KEY = Buffer.from(new Uint8Array(32).fill(5)).toString("base64url")
 const COOKIE = "__Host-hamur-webauthn-5b4e7758ae274a7b"
@@ -41,7 +43,7 @@ async function builtApp(config: string, options = ""): Promise<FakeApp> {
   const app = await createApp(
     { ...FILES, "app/env.ts": SESSION_ENV },
     `import auth from "@hamur/auth";
-export default { framework: "fake", use: [auth(${options})], ${config} };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [auth(${options})], ${config} }));`,
   )
   await linkPackages(app.root)
   await build(await createContext({ rootDir: app.root }))
@@ -52,7 +54,8 @@ async function buildError(config: string, options = ""): Promise<string> {
   const app = await createApp(
     { ...FILES, "app/env.ts": SESSION_ENV },
     `import auth from "@hamur/auth";
-export default { framework: "fake", use: [auth(${options})], ${config} };`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [auth(${options})], ${config} }));`,
   )
   apps.push(app)
   await linkPackages(app.root)

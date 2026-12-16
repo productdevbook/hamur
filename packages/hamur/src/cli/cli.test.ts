@@ -9,6 +9,8 @@ import { failureText } from "./output.ts"
 import { findCommand } from "./registry.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const bin = join(import.meta.dir, "../../bin/hamur.ts")
 let root: string
 
@@ -46,7 +48,7 @@ beforeAll(async () => {
   await writeFile(
     join(root, "hamur.config.ts"),
     `import a from "./modules/a.ts";
-export default { preset: "node", use: [a()] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ preset: "node", use: [a()] }));`,
   )
 })
 afterAll(() => rm(root, { recursive: true, force: true }))

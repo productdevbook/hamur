@@ -20,6 +20,8 @@ import { NOOP_SPAN, withSpan, type ReadonlySpan } from "./trace.ts"
 import type { RequestStore } from "../context.ts"
 import { rawRoutes, rootPlugins } from "../../../../../tests/utils/route.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../config/use.ts"))
+
 const TRACE = "4bf92f3577b34da6a3ce929d0e0e4736"
 const PARENT = "00f067aa0ba902b7"
 const HEAD: HeadInput = { meta: [{ charset: "utf-8" }, { name: "viewport", content: "width=device-width" }] }
@@ -478,7 +480,7 @@ test("a prerendered page of a build with tracing on has no traceparent meta", as
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       "app/pages/live.ts": `export default () => "<h1>live</h1>";`,
     },
-    `export default { framework: "fake", preset: "bun", routeRules: { "/": { prerender: true } }, server: { tracing: { sample: 1, otlp: false } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/": { prerender: true } }, server: { tracing: { sample: 1, otlp: false } } }));`,
   )
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))
@@ -501,7 +503,7 @@ test("a prerendered page whose loader fetches another page in process has no tra
       "server/live.ts": `import { $fetch, defineHandler } from "hamur/server";\nexport const readLive = defineHandler({ method: "GET", handler: async () => $fetch("/live", { headers: { accept: "text/html" }, responseType: "text" }) });`,
       "app/pages/live.ts": `export default () => "<h1>live</h1>";`,
     },
-    `export default { framework: "fake", preset: "bun", routeRules: { "/": { prerender: true } }, server: { tracing: { sample: 1, otlp: false } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/": { prerender: true } }, server: { tracing: { sample: 1, otlp: false } } }));`,
   )
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))

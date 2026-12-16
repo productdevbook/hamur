@@ -17,6 +17,8 @@ import { isUiFolder } from "./lib/source.ts"
 import { slashPath } from "../packages/hamur/src/shared/slash-path.ts"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const repo = resolve(import.meta.dir, "..")
 const version = "9.8.7"
 let copy = ""
@@ -478,11 +480,11 @@ test("an app on the published mail and auth typechecks a mail template and an au
       "hamur.config.ts": `import auth from "@hamur/auth"
 import mail from "@hamur/mail"
 
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "html",
   use: [auth(), mail({ from: "app@example.com" })],
   site: { url: "https://example.com" },
-}
+}))
 `,
       "app/pages/index.ts": `export default function Home(): string {\n  return "<h1>Home</h1>"\n}\n`,
       "app/mail/Welcome.ts": `export default function Welcome(props: { name: string }): string {\n  return \`<p>Hi \${props.name}</p>\`\n}\n`,

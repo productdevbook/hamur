@@ -8,7 +8,7 @@ test("a public runtime config key typechecks without a cast and a typo fails", a
   const dir = await starter("config-app", "react")
   await Bun.write(
     join(dir, "hamur.config.ts"),
-    `import { defineConfig } from "hamur";\n\nexport default defineConfig({ framework: "react", runtimeConfig: { public: { apiBase: "/api" } } });\n`,
+    `import { defineConfig } from "hamur";\n\nexport default defineConfig(() => ({ framework: "react", runtimeConfig: { public: { apiBase: "/api" } } }));\n`,
   )
   const handler = (key: string) =>
     `import { defineHandler, useRuntimeConfig } from "hamur/server";\nexport const base = defineHandler({ handler: (_, { event }) => ({ base: useRuntimeConfig(event).public.${key} }) });\n`
@@ -30,7 +30,7 @@ test("an app naming the db, blob and i18n modules typechecks their config keys a
     `import { defineConfig } from "hamur";
 import db from "@hamur/db";
 import blob from "@hamur/blob";
-import i18n from "@hamur/i18n";\n\nexport default defineConfig({ framework: "react", use: [db({ connections: {} }), blob(), i18n({ locales: ["en"], defaultLocale: "en" })] });\n`,
+import i18n from "@hamur/i18n";\n\nexport default defineConfig(() => ({ framework: "react", use: [db({ connections: {} }), blob(), i18n({ locales: ["en"], defaultLocale: "en" })] }));\n`,
   )
   await Bun.write(
     join(dir, "server/stores.ts"),

@@ -3,6 +3,8 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const bin = join(import.meta.dir, "../../bin/hamur.ts")
 const apps: FakeApp[] = []
 
@@ -38,7 +40,9 @@ let failing: FakeApp
 let built: Awaited<ReturnType<typeof hamur>>
 
 beforeAll(async () => {
-  failing = await app(`export default { framework: "fake", preset: "bun" };`)
+  failing = await app(
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   built = await hamur("build", failing.root, "--check-links")
 }, 120_000)
 
@@ -55,14 +59,18 @@ test("the check pass writes no page into .output/public", async () => {
 })
 
 test("prerender.failOnError: false reports the finding and exits 0", async () => {
-  const lenient = await app(`export default { framework: "fake", preset: "bun", prerender: { failOnError: false } };`)
+  const lenient = await app(
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { failOnError: false } }));`,
+  )
   const r = await hamur("build", lenient.root, "--check-links")
   expect(r.code).toBe(0)
   expect(r.all).toContain("link to /missing answers 404")
 }, 120_000)
 
 test("a build without the flag runs no link check", async () => {
-  const plain = await app(`export default { framework: "fake", preset: "bun" };`)
+  const plain = await app(
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   const r = await hamur("build", plain.root)
   expect(r.code).toBe(0)
   expect(r.all).not.toContain("link checker")
