@@ -127,6 +127,8 @@ interface Queried {
   inputs: Set<string>
   /** Set once the file is imported with `?script`. */
   pageScript?: true
+  /** The `src` of its built page script. */
+  src?: string
 }
 
 const registries = new WeakMap<HamurContext, Map<string, Queried>>()
@@ -144,6 +146,15 @@ function queriedOf(hamur: HamurContext, file: string): Queried {
 export function queryInputs(hamur: HamurContext): string[] {
   const shown = fromRealPath([hamur.options.rootDir])
   return [...(registries.get(hamur) ?? [])].flatMap(([file, { inputs }]) => [file, ...inputs].map(shown))
+}
+
+/** The `src` of each page script of the last build, by real source file. */
+export function pageScriptSources(hamur: HamurContext): Map<string, string> {
+  return new Map(
+    [...(registries.get(hamur) ?? [])].flatMap(([file, { pageScript, src }]) =>
+      pageScript && src !== undefined ? [[file, src] as const] : [],
+    ),
+  )
 }
 
 /** The files the page scripts of the last build were built from. */
@@ -272,9 +283,9 @@ export function queryPlugin(
           const built = await bundleFile(hamur, file, shownPath(rootDir, file), pageScriptJob(hamur, file))
           noteInputs(file, built.inputs.keys())
           await checkPageScriptEnv(hamur, built.inputs.keys(), built.text)
-          return JSON.stringify(
-            await pageScriptValue(hamur, file, built, async (text) => url(await written(file, text))),
-          )
+          const value = await pageScriptValue(hamur, file, built, async (text) => url(await written(file, text)))
+          queried(file).src = value.src
+          return JSON.stringify(value)
         } catch (error) {
           if (error instanceof PageScriptImportError) noteInputs(file, error.inputs)
           throw error

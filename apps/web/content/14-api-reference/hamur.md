@@ -183,7 +183,7 @@ interface ImageMeta {
 
 ### `BuildReport`
 
-What every `hamur build` writes to `.output/report.json`: the data of the printed route report. `routes` has one entry per page route, sorted by `path`, with the `mode` the report marks (`"script-free"` `∅`, `"spa"` `◌`, `"prerendered"` `○`, `"cached"` `◇`, `"request"` `λ`; the first that holds) and the `firstLoad` of the client entry, the app chunks and the route's chunks, as raw bytes, gzip bytes and the files under `.output/`. `hydrate: "islands"` marks an island page: its `firstLoad` is the islands runtime, which a document with an island loads beside the chunks of its islands, empty in a build with no island, and it has no `navigation`. `navigation`, in the same form, is what a client navigation to the route preloads beyond `firstLoad` for its render imports, the code that the adapter's client render loads with `import()`; it is there only when the adapter reports them (Qwik does). `server` lists each server route's path with its methods (`"*"` for a handler that answers every method).
+What every `hamur build` writes to `.output/report.json`: the data of the printed route report. `routes` has one entry per page route, sorted by `path`, with the `mode` the report marks (`"script-free"` `∅`, `"spa"` `◌`, `"prerendered"` `○`, `"cached"` `◇`, `"request"` `λ`; the first that holds) and the `firstLoad` of the client entry, the app chunks and the route's chunks, plus the [page scripts](/head#a-script-of-your-own) the route may name, as raw bytes, gzip bytes and the files under `.output/`. `scripts` lists the source files of those page scripts, from the root directory, and is absent when the route has none: a page script counts when the import graph of the server build reaches it from the route's page, the pages of its chain, the app root or its layout (the literal `meta.layout`, else `default`), so a page whose component names one only sometimes still counts it, and a layout chosen at run time does not. A script-free page that ships a page script shows its size. `hydrate: "islands"` marks an island page: its `firstLoad` is the islands runtime, which a document with an island loads beside the chunks of its islands, empty in a build with no island, and it has no `navigation`. `navigation`, in the same form, is what a client navigation to the route preloads beyond `firstLoad` for its render imports, the code that the adapter's client render loads with `import()`; it is there only when the adapter reports them (Qwik does). `server` lists each server route's path with its methods (`"*"` for a handler that answers every method).
 
 ```ts
 interface BuildReport {
@@ -193,6 +193,7 @@ interface BuildReport {
     mode: "script-free" | "spa" | "prerendered" | "cached" | "request"
     hydrate?: "islands"
     firstLoad: { bytes: number; gzip: number; files: string[] }
+    scripts?: string[]
     navigation?: { bytes: number; gzip: number; files: string[] }
     serverModule: boolean
   }>

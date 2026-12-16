@@ -25,6 +25,8 @@ export interface BuildReport {
     /** `"islands"` for an island page: `firstLoad` is the islands runtime, which a document with an island loads beside the chunks of its islands, and there is no `navigation`. */
     hydrate?: "islands"
     firstLoad: { bytes: number; gzip: number; files: string[] }
+    /** The source files of the page scripts `firstLoad` counts; absent when the route names none. */
+    scripts?: string[]
     /** The files the navigator preloads for the route's render imports beyond `firstLoad`; only when the adapter reports render imports. */
     navigation?: { bytes: number; gzip: number; files: string[] }
     /** `false` for a page served as its prerendered file only, whose modules the deployed server bundle leaves out. */
@@ -86,6 +88,7 @@ function manifestUrls(hamur: HamurContext): string[] {
   return [
     ...new Set(
       [
+        ...Object.values(manifest.pageScripts ?? {}).flatMap((list) => list.flatMap(({ url }) => url ?? [])),
         manifest.entry,
         ...chunkClosure(
           manifest,
@@ -187,9 +190,26 @@ async function navigationUrls(hamur: HamurContext): Promise<Map<string, string[]
 
 /** Read straight after the client build, before a later step such as the inline bundle removes the files. */
 export async function clientSizes(hamur: HamurContext, args: TraceArgs = {}): Promise<ClientSizes> {
-  const found: { url: string; path: string }[] = []
   const navigation = await navigationUrls(hamur)
-  const urls = new Set([...manifestUrls(hamur), ...[...(navigation?.values() ?? [])].flat()])
+  const sizes: ClientSizes = new Map()
+  if (navigation) sizes.navigation = navigation
+  await measure(hamur, new Set([...manifestUrls(hamur), ...[...(navigation?.values() ?? [])].flat()]), sizes, args)
+  return sizes
+}
+
+/** The sizes of the page script files the manifest lists, added to `sizes`; read after the server build, which may be the first to write one. */
+export async function addPageScriptSizes(hamur: HamurContext, sizes: ClientSizes): Promise<void> {
+  const urls = Object.values(hamur.manifest.pageScripts ?? {}).flatMap((list) => list.flatMap(({ url }) => url ?? []))
+  await measure(hamur, new Set(urls.filter((url) => !sizes.has(url))), sizes)
+}
+
+async function measure(
+  hamur: HamurContext,
+  urls: Set<string>,
+  sizes: ClientSizes,
+  args: TraceArgs = {},
+): Promise<void> {
+  const found: { url: string; path: string }[] = []
   for (const url of urls) {
     const path = fileOf(hamur, url)
     if (await Bun.file(path).exists()) found.push({ url, path })
@@ -201,8 +221,6 @@ export async function clientSizes(hamur: HamurContext, args: TraceArgs = {}): Pr
   const gzip = await meter.gzip(paths, stats)
   args.files = found.length
   args.gzipped = meter.gzipped - before
-  const sizes: ClientSizes = new Map()
-  if (navigation) sizes.navigation = navigation
   found.forEach(({ url, path }, i) =>
     sizes.set(url, {
       file: relative(hamur.options.outputDir, path).split("\\").join("/"),
@@ -210,7 +228,6 @@ export async function clientSizes(hamur: HamurContext, args: TraceArgs = {}): Pr
       gzip: gzip[i]!,
     }),
   )
-  return sizes
 }
 
 export function createReport(
@@ -251,7 +268,11 @@ export function createReport(
                 ].filter(Boolean),
               ),
             ]
-    const files = urls.flatMap((url) => sizes.get(url) ?? [])
+    const scripts = manifest.pageScripts?.[route.name] ?? []
+    const files = [
+      ...urls.flatMap((url) => sizes.get(url) ?? []),
+      ...scripts.flatMap(({ url }) => (url === undefined ? [] : (sizes.get(url) ?? []))),
+    ]
     const total = (list: typeof files) => ({
       bytes: list.reduce((sum, f) => sum + f.bytes, 0),
       gzip: list.reduce((sum, f) => sum + f.gzip, 0),
@@ -265,6 +286,7 @@ export function createReport(
       mode,
       ...(island ? { hydrate: "islands" as const } : {}),
       firstLoad: total(files),
+      ...(scripts.length ? { scripts: scripts.map(({ source }) => source) } : {}),
       ...(preloaded
         ? { navigation: total(preloaded.filter((url) => !loaded.has(url)).flatMap((url) => sizes.get(url) ?? [])) }
         : {}),

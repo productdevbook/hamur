@@ -120,6 +120,12 @@ export interface Template {
 
 export type { AppPlugin, Layout, MiddlewareEntry }
 
+/** A page script of a route: its source file from the root directory, and its URL when a built file serves it (none under `build.clientBundle: "inline"`). */
+export interface PageScriptEntry {
+  source: string
+  url?: string
+}
+
 export interface Manifest {
   /** The prefix every URL here starts with, the CDN URL's or `app.baseURL`'s; absent in dev. */
   publicPath?: string
@@ -140,6 +146,8 @@ export interface Manifest {
   outletNotFound?: Record<string, { js: string[]; css: string[] }>
   /** The assets of the folder configs covering each route, by route name; no CSS. */
   folderConfig?: Record<string, { js: string[]; css: string[] }>
+  /** By route name, the page scripts (`import x from "./x.ts?script"`) its page, the pages of its chain, the app root and its layout may name; only for a route that has some. */
+  pageScripts?: Record<string, PageScriptEntry[]>
   /** The assets of the pending component covering each route, by route name. */
   pending?: Record<string, { js: string[]; css: string[] }>
   /** The chunks of the app plugins that run in the browser before the app mounts; every fully hydrated page preloads them with their static imports, an island page only its island plugins' (`islands.plugins`). Only when a plugin has its own chunk. */

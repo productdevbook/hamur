@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { RouteRecord } from "../scan/types.ts"
-import type { HamurContext } from "./context.ts"
+import type { HamurContext, Manifest } from "./context.ts"
 import { createReport, formatReport, renderClosure, type BuildReport, type ClientSizes } from "./route-report.ts"
 
 const phases = {} as BuildReport["phases"]
@@ -30,7 +30,7 @@ test("a route with render imports ends its line with what a navigation preloads 
   ])
 })
 
-const context = (routes: RouteRecord[], islands: boolean) =>
+const context = (routes: RouteRecord[], islands: boolean, pageScripts?: Manifest["pageScripts"]) =>
   ({
     options: { app: { scripts: true, caseSensitive: true }, ssr: true },
     routeRules: {},
@@ -40,6 +40,7 @@ const context = (routes: RouteRecord[], islands: boolean) =>
       publicPath: "/_hamur/",
       entry: "/_hamur/e.js",
       css: [],
+      ...(pageScripts ? { pageScripts } : {}),
       routes: { text: { js: ["/_hamur/text.js"], css: [] }, full: { js: ["/_hamur/full.js"], css: [] } },
       ...(islands ? { islands: { runtime: "/_hamur/islands.js", js: [], chunks: {}, appLibraries: [] } } : {}),
     },
@@ -87,4 +88,61 @@ test("renderClosure walks static and render imports from each named chunk, depen
     "page",
     "layout",
   ])
+})
+
+test("firstLoad adds the page scripts a route may name, once, and scripts lists their sources", () => {
+  const routes: RouteRecord[] = [
+    { name: "free", path: "/free", file: "/app/free.ts", children: [] },
+    { name: "text", path: "/text", file: "/app/text.ts", islands: true, children: [] },
+    { name: "full", path: "/full", file: "/app/full.ts", children: [] },
+    { name: "none", path: "/none", file: "/app/none.ts", children: [] },
+  ]
+  const sizes: ClientSizes = new Map(
+    ["e", "text", "full", "none", "islands", "toggle", "theme"].map((name) => [
+      `/_hamur/${name}.js`,
+      { file: `public/_hamur/${name}.js`, bytes: 400, gzip: 200 },
+    ]),
+  )
+  const toggle = { source: "app/components/toggle.ts", url: "/_hamur/toggle.js" }
+  const theme = { source: "app/layouts/theme.ts", url: "/_hamur/theme.js" }
+  const hamur = context(routes, true, {
+    free: [toggle],
+    text: [toggle, theme],
+    full: [theme, toggle],
+  })
+  const { routes: rows } = createReport(hamur, sizes, [], new Set())
+  const byPath = Object.fromEntries(rows.map((row) => [row.path, row]))
+  expect(byPath["/full"]!.firstLoad.files).toEqual([
+    "public/_hamur/e.js",
+    "public/_hamur/full.js",
+    "public/_hamur/theme.js",
+    "public/_hamur/toggle.js",
+  ])
+  expect(byPath["/full"]!.scripts).toEqual(["app/layouts/theme.ts", "app/components/toggle.ts"])
+  expect(byPath["/text"]!.firstLoad.files).toEqual([
+    "public/_hamur/islands.js",
+    "public/_hamur/toggle.js",
+    "public/_hamur/theme.js",
+  ])
+  expect(byPath["/none"]!.scripts).toBeUndefined()
+  expect(byPath["/none"]!.firstLoad.files).toEqual(["public/_hamur/e.js"])
+})
+
+test("a script-free page that ships a page script shows its size, not 0 B", () => {
+  const routes: RouteRecord[] = [{ name: "free", path: "/free", file: "/app/free.ts", children: [] }]
+  const sizes: ClientSizes = new Map([
+    ["/_hamur/toggle.js", { file: "public/_hamur/toggle.js", bytes: 2000, gzip: 1000 }],
+  ])
+  const hamur = context(routes, false, {
+    free: [{ source: "app/toggle.ts", url: "/_hamur/toggle.js" }],
+  })
+  hamur.options.app.scripts = false
+  const report = createReport(hamur, sizes, [])
+  expect(report.routes[0]!.mode).toBe("script-free")
+  expect(report.routes[0]!.firstLoad).toEqual({
+    bytes: 2000,
+    gzip: 1000,
+    files: ["public/_hamur/toggle.js"],
+  })
+  expect(formatReport({ ...report, phases, cache: "off" }).slice(2, 3)).toEqual(["  ∅ /free  1.00 kB"])
 })
