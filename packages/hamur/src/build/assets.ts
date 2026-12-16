@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from "node:fs"
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { basename, extname, join, relative } from "node:path"
 import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
 import { shownPath } from "../config/errors.ts"
@@ -15,6 +15,7 @@ import { publicPath } from "./shared.ts"
 import { parseSvg } from "./svg.ts"
 import type { ChainStep } from "./transform-chain.ts"
 import { relativeFileImports } from "./vfs.ts"
+import { replaceFile } from "../server/storage/replace-file.ts"
 
 export const ASSET_EXTENSIONS = [
   "png",
@@ -129,7 +130,7 @@ export function svgModules(hamur: HamurContext) {
       // The client and server builds write the same file at once; a rename never shows the other a partial one.
       const temporary = `${path}.${process.pid}-${Math.random().toString(36).slice(2)}.tmp`
       await writeFile(temporary, contents)
-      await rename(temporary, path)
+      await replaceFile(temporary, path, contents)
     }
     return path
   }
