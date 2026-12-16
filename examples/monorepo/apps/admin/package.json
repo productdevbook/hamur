@@ -1,0 +1,17 @@
+{
+  "name": "@acme/admin",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "scripts": {
+    "dev": "hamur dev --port 3001",
+    "build": "hamur build",
+    "preview": "hamur preview --port 3001",
+    "typecheck": "hamur typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@acme/base": "workspace:*"
+  }
+}

@@ -7,6 +7,7 @@ import { providerStub } from "../packages/auth/test/oauth.ts"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { linkPackages, serveOutput } from "./utils/app.ts"
+import { link } from "./utils/links.ts"
 import { fs, memory } from "../packages/hamur/src/storage/index.ts"
 
 const EXAMPLES = join(import.meta.dir, "../examples")
@@ -607,6 +608,57 @@ describe("multi-zones", () => {
     } finally {
       await served.stop()
     }
+  }, 180_000)
+})
+
+describe("monorepo", () => {
+  test("two apps share a package layer; admin adds a local layer and overrides the layer's seo option", async () => {
+    const root = await mkdtemp(join(tmpdir(), "hamur-example-monorepo-"))
+    roots.push(root)
+    await cp(join(EXAMPLES, "monorepo"), root, {
+      recursive: true,
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur|\.data)$/.test(source),
+    })
+    await linkPackages(root)
+    await mkdir(join(root, "node_modules/@acme"), { recursive: true })
+    await link(join(root, "packages/base"), join(root, "node_modules/@acme/base"))
+    const serve = async (name: string) => {
+      const dir = join(root, "apps", name)
+      await build(await createContext({ rootDir: dir }))
+      const mod = (await import(join(dir, ".output/server/index.mjs"))) as {
+        default: { fetch(request: Request): Promise<Response> }
+      }
+      return async (path: string) => {
+        const response = await mod.default.fetch(
+          new Request(new URL(path, "http://localhost"), { headers: { accept: "text/html" } }),
+        )
+        expect(response.status, `${name} ${path}`).toBe(200)
+        return response
+      }
+    }
+    const web = await serve("web")
+    const admin = await serve("admin")
+    const page = async (app: typeof web, path: string) =>
+      (await (await app(path)).text()).replace(/<!--[\s\S]*?-->/g, "")
+
+    const home = await page(web, "/")
+    expect(home).toContain('<div class="base-layout">')
+    expect(home).toContain(
+      '<section class="acme-card"><h2>Shared</h2><p>This card comes from the base layer.</p></section>',
+    )
+    expect(home).not.toContain("theme-layout")
+
+    const dashboard = await page(admin, "/")
+    expect(dashboard).toContain('<div class="theme-layout">')
+    expect(dashboard).not.toContain("base-layout")
+    expect(dashboard).toContain('<section class="acme-card"><h2>Users</h2>')
+    expect(await page(admin, "/users")).toContain("<h1>Users</h1>")
+    expect(await page(web, "/about")).toContain("<h1>About Acme</h1>")
+
+    for (const app of [web, admin]) expect(await (await app("/api/health")).json()).toEqual({ status: "ok" })
+
+    expect(await (await web("/robots.txt")).text()).toBe("User-agent: *\nDisallow: /drafts/\n")
+    expect(await (await admin("/robots.txt")).text()).toBe("User-agent: *\nDisallow: /\n")
   }, 180_000)
 })
 

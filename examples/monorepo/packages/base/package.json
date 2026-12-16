@@ -1,0 +1,12 @@
+{
+  "name": "@acme/base",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./hamur.config.ts",
+    "./app/*": "./app/*"
+  },
+  "imports": {
+    "#app/*": "./app/*"
+  }
+}
