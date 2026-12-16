@@ -15,6 +15,7 @@ import {
   type ServerComponentTable,
 } from "../server-components.ts"
 import { sealedPropsOpen, serverIslandCacheText, serverIslandInput, type ServerIslandTable } from "../server-islands.ts"
+import type { Manifest } from "../../build/context.ts"
 import { fromOtherBuild } from "../skew.ts"
 import { cacheOptions, siteKey, type CachedHandler } from "./cache.ts"
 
@@ -22,6 +23,8 @@ import { cacheOptions, siteKey, type CachedHandler } from "./cache.ts"
 export interface ServerComponentContext {
   serverComponents: ServerComponentTable
   serverIslands: ServerIslandTable
+  /** `Manifest.serverStyles`: the stylesheets each endpoint answers in `css`. */
+  serverStyles: Manifest["serverStyles"]
   dev: boolean
   buildId: Promise<string>
   componentCaches: Map<string, CachedHandler>
@@ -67,6 +70,7 @@ export async function serverComponentRoute(
       `component:${name}`,
       module,
       await serverComponentInput(on, name, module, dev, limit),
+      context.serverStyles?.components[name] ?? [],
     )
   }
   const options = request.method === "POST" || isPrerender(request) ? undefined : cacheOptions(rule, request)
@@ -125,6 +129,7 @@ export async function serverIslandRoute(
       `island:${name}`,
       module,
       await serverIslandInput(on, name, module, await buildId, dev, limit),
+      context.serverStyles?.islands[name] ?? [],
     )
   }
   const options = request.method === "POST" || isPrerender(request) ? undefined : cacheOptions(rule, request)
@@ -161,11 +166,12 @@ async function renderAlone(
   id: string,
   module: ServerComponentModule,
   props: Record<string, unknown>,
+  css: readonly string[],
 ): Promise<Response> {
   const { html, head } = await renderIsolated(event, id, module, props)
   const headers = new Headers(event.response.headers)
   headers.set("content-type", "application/json; charset=utf-8")
-  return new Response(event.method === "HEAD" ? null : serverComponentBody(html, [], head), {
+  return new Response(event.method === "HEAD" ? null : serverComponentBody(html, css, head), {
     status: event.response.status,
     headers,
   })

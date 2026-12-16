@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
+import { readdir } from "node:fs/promises"
 import { basename, isAbsolute, join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addBuildLogSink } from "../log/index.ts"
@@ -9,7 +10,7 @@ import { createContext, rescanSources } from "./context.ts"
 import { kitState } from "../kit/context.ts"
 import { ssrBuildConfig } from "../dev/ssr.ts"
 import { createDevPageStyles, pageStyles, preparePageStyles } from "./page-styles.ts"
-import { pageComponentFile } from "./server-only-pages.ts"
+import { pageComponentFile, serverComponentFile, serverStyleEntries } from "./server-only-pages.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -357,4 +358,102 @@ test("in dev a save the lists do not depend on runs no build; an edit of a file 
   expect(await styles.refresh([])).toBe(true)
   expect(builds).toBe(3)
   expect(errors).toEqual([])
+}, 60_000)
+
+const COMPONENT_ADAPTER = `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [], serverComponent: { module: ({ name, target, file }) => ({ contents: target === "server" && file ? "import component from " + JSON.stringify(file) + ";\\nexport default component;\\n" : "export default " + JSON.stringify(name) + ";\\n", extension: ".js" }) } };`
+
+/** An app whose fake adapter has server-only components, with server islands on. */
+async function componentApp(files: Record<string, string>) {
+  const app = await createApp(files, `export default { framework: "fake", islands: true };`)
+  apps.push(app)
+  await app.write("node_modules/@hamur/adapter-fake/adapter.js", COMPONENT_ADAPTER)
+  return app
+}
+
+const STYLED = {
+  "app/components/badge.module.css": sheet("badge"),
+  "app/components/note.css": sheet("note"),
+  "app/components/Note.server.ts": `import styles from "./badge.module.css"; import "./note.css"; export default () => styles["sheet-badge"];`,
+  "app/server-islands/cart.css": sheet("cart"),
+  "app/server-islands/Cart.ts": `import "./cart.css"; export default () => "cart";`,
+  "app/styles/home.css": sheet("home"),
+  "app/pages/index.ts": `import Note from "../components/Note.server.ts"; import "../styles/home.css"; export default () => String(Note);`,
+  "app/pages/plain.ts": `export default () => "plain";`,
+}
+
+test("a server-only component and a server island each list their stylesheets, in the order of a client build", async () => {
+  const app = await componentApp(STYLED)
+  const hamur = await createContext({ rootDir: app.root })
+  const entries = serverStyleEntries(hamur)
+  expect(entries.map(({ kind, name }) => `${kind}:${name}`)).toEqual(["component:Note", "island:Cart"])
+  await preparePageStyles(hamur)
+  const note = entries[0]!
+  const wrapper = await Bun.file(serverComponentFile(hamur, note, "client")).text()
+  const imported = [...wrapper.matchAll(/^import "([^"]+)";$/gm)].map((match) => basename(match[1]!))
+  expect(imported).toHaveLength(2)
+  expect(imported[0]).toStartWith("badge")
+  expect(imported[1]).toBe("note.css")
+  expect(await Bun.file(serverComponentFile(hamur, note, "server")).text()).not.toContain(".css")
+}, 60_000)
+
+test("the client build answers each endpoint's stylesheets in a file of its own, and ships no script for it", async () => {
+  const app = await componentApp(STYLED)
+  const hamur = await createContext({ rootDir: app.root })
+  const { manifest } = await buildClient(hamur)
+  const read = async (urls: string[] | undefined) => {
+    expect(urls).toHaveLength(1)
+    return Bun.file(join(app.root, ".output/public", urls![0]!)).text()
+  }
+  expect(Object.keys(manifest.serverStyles!.components)).toEqual(["Note"])
+  expect(Object.keys(manifest.serverStyles!.islands)).toEqual(["Cart"])
+  const note = await read(manifest.serverStyles!.components["Note"])
+  expect(note).toContain("sheet-badge")
+  expect(note).toContain("sheet-note")
+  expect(await read(manifest.serverStyles!.islands["Cart"])).toContain("sheet-cart")
+  const linked = await Promise.all(
+    manifest.routes["index"]!.css.map((url) => Bun.file(join(app.root, ".output/public", url)).text()),
+  )
+  expect(linked.join("\n")).toContain("sheet-note")
+  expect(manifest.routes["plain"]!.css).toEqual([])
+  const files = await readdir(join(app.root, ".output/public"), { recursive: true })
+  expect(files.filter((name) => /(?:component|island)-(?:Note|Cart)-\w+\.js/.test(name))).toEqual([])
+  expect(manifest.chunks?.urls.filter((url) => /(?:component|island)-/.test(url))).toEqual([])
+}, 60_000)
+
+test("an app with no stylesheet in them has no serverStyles", async () => {
+  const app = await componentApp({
+    "app/components/Note.server.ts": `export default () => "note";`,
+    "app/server-islands/Cart.ts": `export default () => "cart";`,
+    "app/pages/index.ts": `import Note from "../components/Note.server.ts"; export default () => String(Note);`,
+  })
+  const hamur = await createContext({ rootDir: app.root })
+  const { manifest } = await buildClient(hamur)
+  expect(manifest.serverStyles).toBeUndefined()
+}, 60_000)
+
+test("hamur dev writes the browser module of a component again when its list changes, and reloads for a server island's", async () => {
+  const app = await componentApp(STYLED)
+  const hamur = await createContext({ rootDir: app.root, dev: true })
+  const at = (path: string) => join(app.root, path)
+  const styles = createDevPageStyles(
+    hamur,
+    (context, entrypoints, marks) => ({
+      ...ssrBuildConfig(context, at(".hamur/dev"), [], async (file) => file, marks),
+      entrypoints,
+    }),
+    () => {},
+  )
+  expect(await styles.refresh()).toBe(true)
+  const [note] = serverStyleEntries(hamur)
+  expect(await Bun.file(serverComponentFile(hamur, note!, "client")).text()).toContain("app/components/note.css")
+
+  await app.write("app/components/Note.server.ts", `import "../styles/home.css"; export default () => "note";`)
+  expect(await styles.refresh([at("app/components/Note.server.ts")])).toBe(true)
+  const text = await Bun.file(serverComponentFile(hamur, note!, "client")).text()
+  expect(text).toContain("app/styles/home.css")
+  expect(text).not.toContain("note.css")
+
+  await app.write("app/server-islands/Cart.ts", `export default () => "cart";`)
+  expect(await styles.refresh([at("app/server-islands/Cart.ts")])).toBe(true)
+  expect(await styles.refresh([at("app/server-islands/Cart.ts")])).toBe(false)
 }, 60_000)

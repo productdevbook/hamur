@@ -28,7 +28,7 @@ import type { ChainStep } from "./transform-chain.ts"
 import { importHook, importTargets, withImportHooks, type ImportHook } from "./import-hooks.ts"
 import { VIRTUAL_NAMESPACE, virtualId, type BuildTarget } from "./vfs.ts"
 import type { ComponentEntry } from "../scan/components.ts"
-import { writeGenerated } from "./server-only-pages.ts"
+import { serverComponentFile, writeGenerated } from "./server-only-pages.ts"
 import { islandReferenceFile, islandServerDir, islandServerFile } from "./islands.ts"
 import { fileLibraries } from "./island-plugins.ts"
 import type { IslandEntry } from "../scan/islands.ts"
@@ -834,12 +834,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
 
   /** The adapter's module for a server-only component in this build, written under `<buildDir>/server-components` so its compile plugin reads it as a file. */
   function componentModule(entry: ComponentEntry): string {
-    const { contents, extension } = hamur.adapter.serverComponent!.module({
-      name: entry.name,
-      target,
-      ...(target === "server" ? { file: entry.file } : {}),
-    })
-    return writeGenerated(join(componentDir, `${entry.name}-${target}${extension}`), contents)
+    return serverComponentFile(hamur, entry, target)
   }
 
   /** The adapter's module for a client-only component in this build, written under `<buildDir>/client-components`. */

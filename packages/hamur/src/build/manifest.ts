@@ -42,6 +42,8 @@ export interface ManifestOptions {
   islands?: Array<{ key: string; file: string }>
   /** The libraries whose islands read the islands' app (`islandAppLibraries`). */
   islandAppLibraries?: string[]
+  /** The modules of server-only components and server islands whose stylesheets the endpoints answer, entries of the build with no code. */
+  serverStyles?: Array<{ kind: "component" | "island"; name: string; file: string }>
   /** The registration script, a file entry of the build beside the client entry. */
   registration?: string
   /** The app plugin files that run in the browser before the app mounts. */
@@ -74,6 +76,7 @@ export function createManifest({
   pageFile = (route) => route.file,
   islands = [],
   islandAppLibraries = [],
+  serverStyles = [],
   registration,
   plugins = [],
   chunkURLs = {},
@@ -201,6 +204,19 @@ export function createManifest({
       chunks,
       appLibraries: islandAppLibraries,
     }
+  }
+  if (serverStyles.length) {
+    const found: NonNullable<Manifest["serverStyles"]> = { components: {}, islands: {} }
+    for (const { kind, name, file } of serverStyles) {
+      const chunk = byEntry.get(realPath(file))
+      if (!chunk)
+        throw new Error(
+          `The client build produced no chunk for the stylesheets of the server ${kind} ${name} (${file}).`,
+        )
+      const bundle = outputs[chunk]!.cssBundle
+      if (bundle) (kind === "component" ? found.components : found.islands)[name] = [url(bundle)]
+    }
+    if (Object.keys(found.components).length || Object.keys(found.islands).length) manifest.serverStyles = found
   }
   if (registration) {
     const chunk = byEntry.get(realPath(registration))

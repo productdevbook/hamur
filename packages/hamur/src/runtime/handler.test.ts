@@ -5791,6 +5791,32 @@ describe("server islands", () => {
     expect(((await posted.json()) as { html: string }).html).toBe("<p>tea in your cart</p>")
   })
 
+  test("the endpoints answer the stylesheets the manifest lists for their name, and no page links them", async () => {
+    const handler = createAppHandler({
+      routes: [route("shop", "/shop")],
+      adapter: islandAdapter,
+      rootId: "r",
+      manifest: {
+        entry: "/_hamur/e.js",
+        css: [],
+        routes: { shop: { js: [], css: [] } },
+        serverStyles: { components: { Note: ["/_hamur/note.css"] }, islands: { Cart: ["/_hamur/cart.css"] } },
+      },
+      serverComponents: new Map([["Note", async () => ({ default: () => "<p>note</p>" })]]),
+      serverIslands: new Map([["Cart", async () => ({ default: () => "<p>cart</p>" })]]),
+    })
+    const at = (path: string) =>
+      handler.fetch(new Request(`http://localhost${path}`, { headers: { accept: "application/json" } }))
+    expect(await (await at("/_hamur/components/Note")).json()).toEqual({
+      html: "<p>note</p>",
+      css: ["/_hamur/note.css"],
+    })
+    expect(await (await at("/_hamur/islands/Cart")).json()).toEqual({ html: "<p>cart</p>", css: ["/_hamur/cart.css"] })
+    const page = await (await handler.fetch(pageRequest("/shop"))).text()
+    expect(page).not.toContain("note.css")
+    expect(page).not.toContain("cart.css")
+  })
+
   test("a changed byte in p answers 400; an unknown island 404; another method 405", async () => {
     const { sealedOf, island, handler } = islandApp()
     const sealed = await sealedOf()

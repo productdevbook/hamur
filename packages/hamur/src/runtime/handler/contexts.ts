@@ -814,6 +814,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     dev,
     buildId,
     serverIslands,
+    serverStyles: manifest.serverStyles,
     shellAnswers,
     sent,
     ignoredWrite,
@@ -930,6 +931,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
   const serverComponentContext: ServerComponentContext = {
     serverComponents,
     serverIslands,
+    serverStyles: manifest.serverStyles,
     dev,
     buildId,
     componentCaches: new Map(),

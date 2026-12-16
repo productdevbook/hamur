@@ -6,7 +6,15 @@ import { assetPlugin, devAssetUrl } from "./assets.ts"
 import type { HamurContext } from "./context.ts"
 import { resetIslandOnly } from "./island-only.ts"
 import { metafilePath, realPath, realPathOf } from "./paths.ts"
-import { generatedPages, pageComponentFile, setPageStyles } from "./server-only-pages.ts"
+import {
+  generatedPages,
+  pageComponentFile,
+  serverComponentFile,
+  serverStyleEntries,
+  serverStyleSource,
+  setPageStyles,
+  styleListOf,
+} from "./server-only-pages.ts"
 import { completeServerConfig, serverConfig, serverPlugins } from "./server.ts"
 import { placedHooks, runBuild } from "./shared.ts"
 import { createStyleMarks, isLost, lostName } from "./style-marks.ts"
@@ -48,6 +56,22 @@ const isInside = (dir: string, file: string) => {
   return path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path)
 }
 
+/** A file whose stylesheets the pass lists, and the module it builds from: the file itself for a page, a module of its own for a server-only component. */
+interface Listed {
+  file: string
+  entry: string
+}
+
+const ofFiles = (files: string[]): Listed[] => files.map((file) => ({ file, entry: file }))
+
+/** The pages whose client module stands for the page file, and the server-only components and server islands. */
+function listedFiles(hamur: HamurContext): Listed[] {
+  return [
+    ...ofFiles(generatedPages(hamur).map((route) => route.file)),
+    ...serverStyleEntries(hamur).map((entry) => ({ file: entry.file, entry: serverStyleSource(hamur, entry) })),
+  ]
+}
+
 interface PageStyles {
   styles: Map<string, string[]>
   /** The real path of each file the build read. */
@@ -72,9 +96,9 @@ function unmarkedStyle({ inputs, outputs }: Bun.BuildMetafile, bundle: string, i
   return found
 }
 
-async function readPageStyles(hamur: HamurContext, files: string[], graph: ServerGraph): Promise<PageStyles> {
+async function readPageStyles(hamur: HamurContext, listed: Listed[], graph: ServerGraph): Promise<PageStyles> {
   const styles = new Map<string, string[]>()
-  const entrypoints = [...new Set(files)]
+  const entrypoints = [...new Set(listed.map(({ entry }) => entry))]
   resetIslandOnly(hamur)
   const marks = createStyleMarks(hamur)
   const config = await graph(hamur, entrypoints, marks.plugins)
@@ -106,8 +130,8 @@ async function readPageStyles(hamur: HamurContext, files: string[], graph: Serve
   for (const [path, { entryPoint, cssBundle }] of Object.entries(metafile.outputs))
     if (entryPoint !== undefined && !path.endsWith(".css"))
       bundles.set(realPath(metafilePath(entryPoint)), cssBundle && outputKey(cssBundle))
-  for (const file of entrypoints) {
-    const entry = realPath(file)
+  for (const { file, entry: path } of listed) {
+    const entry = realPath(path)
     if (!bundles.has(entry)) throw new Error(`The build of the page stylesheets produced no output for ${file}.`)
     const bundle = bundles.get(entry)
     const css = bundle === undefined ? "" : await artifacts.get(bundle)!.text()
@@ -135,24 +159,23 @@ export async function pageStyles(
   files: string[],
   graph: ServerGraph = productionConfig,
 ): Promise<Map<string, string[]>> {
-  return files.length ? (await readPageStyles(hamur, files, graph)).styles : new Map()
+  return files.length ? (await readPageStyles(hamur, ofFiles(files), graph)).styles : new Map()
 }
 
-/** Lists the stylesheets of each page whose client module stands for the page file, so `pageComponentFile` can import them; no build runs without such a page. */
+/**
+ * Lists the stylesheets of each page whose client module stands for the page file, and of each server-only component and server
+ * island, so their client modules can import them; no build runs without such a file.
+ */
 export async function preparePageStyles(hamur: HamurContext): Promise<void> {
-  setPageStyles(
-    hamur,
-    await pageStyles(
-      hamur,
-      generatedPages(hamur).map((route) => route.file),
-    ),
-  )
+  const listed = listedFiles(hamur)
+  setPageStyles(hamur, listed.length ? (await readPageStyles(hamur, listed, productionConfig)).styles : new Map())
 }
 
 export interface DevPageStyles {
   /**
    * Lists the stylesheets again, when no `files` are given, the last listing read one of them, or other pages need a list, and
-   * writes the client module of each page whose list changed; true when one did. Any other save runs no build. A failed build
+   * writes the client module of each page and server-only component whose list changed; true when one did, or a server
+   * island's does, as its imports are in the client entry. Any other save runs no build. A failed build
    * keeps the last lists, as the server rebuild of the same save reports it; a stylesheet the client cannot import is reported
    * here, as that build does not see it.
    */
@@ -170,7 +193,7 @@ export function createDevPageStyles(
   let listed = ""
   return {
     async refresh(files) {
-      const pages = generatedPages(hamur)
+      const pages = listedFiles(hamur)
       if (!pages.length) {
         inputs = new Set()
         listed = ""
@@ -179,7 +202,7 @@ export function createDevPageStyles(
       }
       const known = inputs
       const before = listed
-      listed = JSON.stringify(pages.map((route) => route.file))
+      listed = JSON.stringify(pages.map(({ file }) => file))
       if (
         files &&
         known &&
@@ -189,20 +212,20 @@ export function createDevPageStyles(
         return false
       let read: PageStyles
       try {
-        read = await readPageStyles(
-          hamur,
-          pages.map((route) => route.file),
-          graph,
-        )
+        read = await readPageStyles(hamur, pages, graph)
       } catch (error) {
         inputs = undefined
         if (error instanceof DiagnosticError && error.code === "HAMUR_E1477") report(error)
         return false
       }
       inputs = read.inputs
+      const entries = serverStyleEntries(hamur)
+      const was = entries.map((entry) => JSON.stringify(styleListOf(hamur, entry.file)))
       const changed = setPageStyles(hamur, read.styles)
       for (const route of changed) pageComponentFile(hamur, route, "client")
-      return changed.length > 0
+      const moved = entries.filter((entry, at) => was[at] !== JSON.stringify(styleListOf(hamur, entry.file)))
+      for (const entry of moved) if (entry.kind === "component") serverComponentFile(hamur, entry, "client")
+      return changed.length + moved.length > 0
     },
   }
 }
