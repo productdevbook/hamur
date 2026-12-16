@@ -313,9 +313,9 @@ const sectionLife =
   }
 
 /**
- * The Body: a function child (a default slot that declares a parameter, or a function among its
- * children) is called for each visible row in order and renders its `Treegrid.Row`; other
- * children render as they are.
+ * The Body: its default slot gets `{ rows }`, the visible rows in order; a slot that declares two
+ * parameters, or a function among its children, is called for each row in order and renders its
+ * `Treegrid.Row`. Other children render as they are.
  */
 const bodyLife: PartLife = (instance, props) => {
   const key = useId()
@@ -341,8 +341,8 @@ const bodyLife: PartLife = (instance, props) => {
         ?.default
       return (() => {
         if (typeof raw !== 'function') return []
-        if (raw.length > 0) return renderRows((row, index) => (slot as Function)(row, index))
-        const nodes = raw() as unknown
+        if (raw.length > 1) return renderRows((row, index) => (slot as Function)(row, index))
+        const nodes = raw({ rows: rows.value }) as unknown
         return ([] as unknown[])
           .concat(nodes)
           .flatMap((node) =>

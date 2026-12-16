@@ -1905,7 +1905,7 @@ export const compositions: Composition[] = [
               h(Treegrid.ColumnHeader, null, () => 'Size'),
             ]),
           ),
-          h(Treegrid.Body, null, (row: { value: string }) =>
+          h(Treegrid.Body, null, (row: { value: string }, _index: number) =>
             h(Treegrid.Row, { row, label: row.value }, () => [
               h(Treegrid.RowHeader, null, () => [
                 h(Treegrid.RowToggle, { keepMounted: true }, () => '>'),
