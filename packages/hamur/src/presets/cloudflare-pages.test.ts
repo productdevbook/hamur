@@ -8,7 +8,10 @@ import { selectPreset } from "./index.ts"
 import { pathGlob } from "./cloudflare-output.ts"
 import { globCovers, pagesRoutes, ROUTE_LENGTH, ROUTES_LIMIT } from "./pages-routes.ts"
 
-const config = (extra = "") => `export default { framework: "fake", preset: "cloudflare-pages"${extra} };`
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
+const config = (extra = "") =>
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare-pages"${extra} }));`
 const routesOf = async (app: FakeApp) =>
   (await Bun.file(join(app.root, ".output/public/_routes.json")).json()) as {
     version: number
@@ -185,7 +188,7 @@ describe("paths the route rules need on the worker are never excluded", () => {
   test("an exclude beside a protected page builds", async () => {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "home";`, "public/admin.css": "a" },
-      `export default { framework: "fake", preset: "cloudflare-pages", routeRules: { "/admin": { basicAuth: { username: "a", password: "a-literal-password" } } }, cloudflarePages: { routes: { exclude: ["/admin.css"] } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare-pages", routeRules: { "/admin": { basicAuth: { username: "a", password: "a-literal-password" } } }, cloudflarePages: { routes: { exclude: ["/admin.css"] } } }));`,
     )
     try {
       await build(await createContext({ rootDir: app.root }))

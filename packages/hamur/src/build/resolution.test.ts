@@ -6,6 +6,8 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 const dirs: string[] = []
 afterEach(async () => {
@@ -16,7 +18,10 @@ afterEach(async () => {
 })
 
 async function built(files: Record<string, string>, buildConfig: string, prepare?: (app: FakeApp) => Promise<void>) {
-  const app = await createApp(files, `export default { framework: "fake", build: ${buildConfig} };`)
+  const app = await createApp(
+    files,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: ${buildConfig} }));`,
+  )
   apps.push(app)
   await prepare?.(app)
   const outputs = await build(await createContext({ rootDir: app.root }))
@@ -144,7 +149,7 @@ test("build.drop.server removes console.debug from the server bundle only", asyn
 test("build.drop.server refuses the calls the server logger writes through", async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "page";\n` },
-    `export default { framework: "fake", build: { drop: { server: ["console.warn"] } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { drop: { server: ["console.warn"] } } }));`,
   )
   apps.push(app)
   await expect(createContext({ rootDir: app.root })).rejects.toThrow(

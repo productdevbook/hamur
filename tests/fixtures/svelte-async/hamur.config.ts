@@ -1,1 +1,3 @@
-export default { framework: "svelte", experimental: { svelteAsync: true } }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "svelte", experimental: { svelteAsync: true } }))

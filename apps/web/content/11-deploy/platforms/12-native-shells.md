@@ -10,7 +10,7 @@ Render every route in the browser, list the paths a user can open directly, and 
 
 - `ssr: false` sends the single-page shell for every route. A path in `prerender.routes` is written as full HTML, and every other path keeps the `200.html` shell. The shells load files and know nothing of `200.html`, so list each route a user can reload on.
 - `hamur generate` builds the `static` preset: no function, no server routes. Server routes, `proxy`, `cors`, `swr` and `cache` rules and `server.fallbackProxy` are dropped, and the build warns with the list. Storage, sessions and server routes work during the build and nowhere after it. See [Static](/deploy/presets/static#output).
-- A webview loads the app from its own origin, so `/api/...` points at the shell. Read the API from `useRuntimeConfig().public.apiBase`, set to an absolute URL, with a different value under `hamur dev` through `$development` as in the sample. See [Runtime config](/configuration#runtime-config).
+- A webview loads the app from its own origin, so `/api/...` points at the shell. Read the API from `useRuntimeConfig().public.apiBase`, set to an absolute URL, with a different value under `hamur dev` through `dev` of the config function, as in the sample. See [Runtime config](/configuration#runtime-config).
 - `app.baseURL` stays `/`.
 
 The API app answers from another origin, so it needs a `cors` rule for the origins the shells use:

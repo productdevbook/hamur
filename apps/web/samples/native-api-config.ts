@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   routeRules: {
     "/api/**": {
@@ -10,4 +10,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

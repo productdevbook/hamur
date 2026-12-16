@@ -5,6 +5,8 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, linkPackages } from "./utils/app.ts"
 import { outputText } from "./utils/vite-compat.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CSS =
   ".box { color: red }\n.my-box { color: tan }\n.wide { composes: box; margin: 0 }\n:global(.plain) .box { color: red }\n"
 const PAGE =
@@ -26,7 +28,11 @@ async function built(page: string, cssModules?: object) {
   const config = { framework: "fake", ...(cssModules ? { build: { cssModules } } : {}) }
   const app = await createApp(
     { "app/pages/a.module.css": CSS, "app/pages/index.ts": page },
-    "export default " + JSON.stringify(config) + ";",
+    "import { defineConfig } from " +
+      DEFINE_CONFIG +
+      "\nexport default defineConfig(() => (" +
+      JSON.stringify(config) +
+      "));",
   )
   cleanups.push(app.cleanup)
   await linkPackages(app.root)

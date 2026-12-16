@@ -1,7 +1,6 @@
 import { mkdir, readdir, rm } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path"
 import { kitState, type KitState, type TypeContext } from "../kit/context.ts"
-import { moduleSpecifiers } from "../kit/module.ts"
 import { runtimeName } from "../presets/index.ts"
 import { fillMixed, parsePattern, type Segment } from "../router/pattern.ts"
 import { pluginName } from "../scan/plugins.ts"
@@ -1319,7 +1318,6 @@ function tsconfigs(hamur: HamurContext, wasm: boolean, imports: Record<string, s
         ["bun"],
         [
           rel(join(rootDir, "hamur.config.ts")),
-          ...(typedModules(hamur).length ? ["./types/modules.d.ts"] : []),
           ...(hamur.env?.declarations.length ? ["./types/env-names.d.ts"] : []),
           ...templateFiles(hamur, "node").map((template) => `./${templateDir(template)}/${template.filename}`),
         ],
@@ -1550,24 +1548,6 @@ declare global {
 }
 `
 
-/** `.hamur/types/modules.d.ts`: loads the package of each module a config imports in the node project, so its `declare module "hamur"` types its config key. */
-/** The module packages the app's types import: a layer's package that does not resolve from the app root is left out. */
-function typedModules(hamur: HamurContext): string[] {
-  return moduleSpecifiers(hamur.options.modules).filter((specifier) => {
-    try {
-      Bun.resolveSync(specifier, hamur.options.rootDir)
-      return true
-    } catch {
-      return false
-    }
-  })
-}
-
-const modulesDts = (hamur: HamurContext) =>
-  `${typedModules(hamur)
-    .map((name) => `import type {} from ${JSON.stringify(name)};`)
-    .join("\n")}\n`
-
 /** `.hamur/types-sw/` for the service worker context, or nothing (and no `tsconfig.sw.json`) when the app has no worker. */
 async function writeServiceWorkerTypes(hamur: HamurContext, present: boolean): Promise<void> {
   const { buildDir } = hamur.options
@@ -1646,7 +1626,6 @@ export async function typegen(hamur: HamurContext): Promise<void> {
     ...(runtimeName(hamur.options.preset) === "cloudflare"
       ? [{ filename: "cloudflare.d.ts", getContents: cloudflareTypes }]
       : []),
-    ...(typedModules(hamur).length ? [{ filename: "modules.d.ts", getContents: modulesDts }] : []),
     ...(hamur.env?.declarations.length
       ? [
           { filename: "env-vars.d.ts", getContents: envVarsDts },

@@ -57,7 +57,7 @@ import {
   TYPESCRIPT_CONFIG,
 } from "./schema.ts"
 
-/** The top-level keys of `HamurConfig`; a module's `configKey` is the only other key that does not warn. */
+/** The top-level keys of `HamurConfig`; any other key warns, and one that names a module of the tree fails at load. */
 export const CONFIG_KEYS = [
   "rootDir",
   "srcDir",
@@ -76,7 +76,7 @@ export const CONFIG_KEYS = [
   "runtimeConfig",
   "routeRules",
   "redirects",
-  "modules",
+  "use",
   "ignore",
   "ignorePrefix",
   "agentRules",
@@ -85,7 +85,6 @@ export const CONFIG_KEYS = [
   "server",
   "prerender",
   "build",
-  "extends",
   "name",
   "preset",
   "node",
@@ -364,17 +363,6 @@ function highlightProblems(value: unknown, problems: string[]): void {
     if (typeof name !== "string" || !THEME_NAMES.includes(name))
       problems.push(`markdown.highlight.theme.${key} ${show(name)} is not a theme (have: ${THEME_NAMES.join(", ")})`)
   }
-}
-
-/** The first string of `modules`, as an entry or the module of a pair, with the import line to write in its place. */
-export function stringModuleProblem(modules: unknown): string | undefined {
-  if (!Array.isArray(modules)) return undefined
-  for (const [index, entry] of modules.entries()) {
-    const [at, value] = Array.isArray(entry) ? [`modules[${index}][0]`, entry[0]] : [`modules[${index}]`, entry]
-    if (typeof value === "string")
-      return diagnostic("HAMUR_E0220", { at, value: JSON.stringify(value), name: importName(value) })
-  }
-  return undefined
 }
 
 /** Type and enum problems of the merged config, one line each. Defaults are valid, so a line always names a user value. */
@@ -867,11 +855,10 @@ export function normalizePath(value: string): string {
   return trimmed ? `/${trimmed}/` : "/"
 }
 
-/** One warning per key of the user's config that is neither a Hamur key nor a loaded module's `configKey`. */
-export function unknownKeyWarnings(userKeys: Iterable<string>, moduleKeys: Iterable<string>): string[] {
+/** One warning per key of the user's config that is no Hamur key. */
+export function unknownKeyWarnings(userKeys: Iterable<string>): string[] {
   const known = new Set<string>([
     ...CONFIG_KEYS,
-    ...moduleKeys,
     ...REMOVED_IMPORT_KEYS,
     "appConfig",
     "alias",

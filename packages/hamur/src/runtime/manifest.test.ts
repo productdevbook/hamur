@@ -9,6 +9,8 @@ import { siteBase, type SiteInput } from "../shared/site.ts"
 import { headWithManifest, manifestBody } from "../shared/manifest.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const buildManifest = { entry: "/_hamur/e.js", css: [], routes: {}, importMap: {} }
 const index: LazyRoute = { name: "index", path: "/", children: [], component: async () => ({ default: "index" }) }
 const adapter = { render: async (_ctx: RenderContext) => ({ body: "<p>index</p>" }) } as never
@@ -101,7 +103,10 @@ afterEach(async () => {
 const pages = { "app/pages/index.ts": `export default () => "<h1>home</h1>";` }
 
 test("public/manifest.webmanifest together with app.manifest fails the build and names both", async () => {
-  const created = await createApp(pages, `export default { framework: "fake", app: { manifest: { name: "A" } } };`)
+  const created = await createApp(
+    pages,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { manifest: { name: "A" } } }));`,
+  )
   apps.push(created)
   await mkdir(join(created.root, "public"), { recursive: true })
   await writeFile(join(created.root, "public/manifest.webmanifest"), "{}")
@@ -114,7 +119,7 @@ test("public/manifest.webmanifest together with app.manifest fails the build and
 test("the static preset writes manifest.webmanifest, and app.manifest: false writes none", async () => {
   const on = await createApp(
     pages,
-    `export default { framework: "fake", preset: "static", site: { name: "Example" }, app: { manifest: { display: "standalone" } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", site: { name: "Example" }, app: { manifest: { display: "standalone" } } }));`,
   )
   apps.push(on)
   await build(await createContext({ rootDir: on.root }))
@@ -127,7 +132,7 @@ test("the static preset writes manifest.webmanifest, and app.manifest: false wri
 
   const off = await createApp(
     pages,
-    `export default { framework: "fake", preset: "static", app: { manifest: false } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", app: { manifest: false } }));`,
   )
   apps.push(off)
   await build(await createContext({ rootDir: off.root }))

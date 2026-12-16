@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { deflateSync } from "node:zlib"
 import { readImageMeta } from "hamur/kit"
 import { buildFixture, type Fixture } from "../../../../tests/utils/app.ts"
+import image from "../index.ts"
 import type { ImageEndpointOptions, ImageSources } from "../types.ts"
 import {
   createImageEndpoint,
@@ -325,7 +326,7 @@ describe("the bun preset", () => {
       buildFixture("image-endpoint", {
         preset: "bun",
         serve: "bun",
-        config: { image: { widths: [320, 640], dir: "images" } } as never,
+        config: { use: [image({ widths: [320, 640], dir: "images" })] },
         prepare: async (root) => {
           await mkdir(join(root, "images/team"), { recursive: true })
           await writeFile(join(root, "images/team/b.png"), PHOTO)

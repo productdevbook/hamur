@@ -21,6 +21,8 @@ import { bunServe, startCron, unpublishServer, type CronRuntime } from "./bun.ts
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const closed: { code: number; reason: string; id: string }[] = []
 const errors: unknown[] = []
 const streamClosed: string[] = []
@@ -643,7 +645,7 @@ describe("the entry options of server.http2 and server.http3", () => {
   async function options(preset: string, server: string): Promise<string> {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-      `export default { framework: "fake", preset: "${preset}", server: ${server} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", server: ${server} }));`,
     )
     made.push(app)
     await build(await createContext({ rootDir: app.root, debug: true }))

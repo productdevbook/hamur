@@ -1,15 +1,18 @@
+import { join } from "node:path"
 import { describe, expect, test } from "bun:test"
 import { createApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const files = { "app/pages/index.ts": `export default () => "<h1>home</h1>";` }
 
 async function warnings(preset: string, routeRules: Record<string, unknown>, extra = ""): Promise<string[]> {
   const app = await createApp(
     files,
-    `export default { framework: "fake", preset: ${JSON.stringify(preset)}, ${extra}routeRules: ${JSON.stringify(routeRules)} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, ${extra}routeRules: ${JSON.stringify(routeRules)} }));`,
   )
   const lines: string[] = []
   const warn = console.warn

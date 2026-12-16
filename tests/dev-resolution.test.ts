@@ -7,6 +7,8 @@ import { freePort, linkPackages } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const roots: string[] = []
 const procs: Bun.Subprocess<"ignore", "pipe", "pipe">[] = []
@@ -38,7 +40,10 @@ async function devClient(build: string): Promise<{ source: string; log: string }
   const root = await mkdtemp(join(tmpdir(), "hamur-dev-resolution-"))
   roots.push(root)
   await cp(join(import.meta.dir, "fixtures/dev-server"), root, { recursive: true })
-  await writeFile(join(root, "hamur.config.ts"), `export default { framework: "html", build: ${build} };\n`)
+  await writeFile(
+    join(root, "hamur.config.ts"),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", build: ${build} }));\n`,
+  )
   await writeFile(join(root, "app/pages/resolution.ts"), PAGE)
   await linkPackages(root)
   await mkdir(join(root, "node_modules/pick"), { recursive: true })

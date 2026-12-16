@@ -9,6 +9,8 @@ import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { externalPackages, nativePackages, packageName, traceExternals } from "./trace-externals.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const TIMEOUT = 120_000
 
 const PACKAGES = {
@@ -36,7 +38,7 @@ const PACKAGES = {
 }
 
 const config = (preset: string, build: string) =>
-  `export default { framework: "fake", preset: "${preset}", build: ${build} };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", build: ${build} }));`
 const ROUTES = { "/api/native": `import answer from "native-ish";\nexport default () => new Response(answer());` }
 
 describe("traced externals", () => {

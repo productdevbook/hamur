@@ -10,6 +10,7 @@ import { build as runBuild } from "../../../hamur/src/build/build.ts"
 import { buildFixture, type Fixture, type FixtureOptions } from "../../../../tests/utils/app.ts"
 import { outputText } from "../../../../tests/utils/vite-compat.ts"
 import { fixture } from "../../test/fixtures.ts"
+import fonts from "../index.ts"
 
 const GOOGLE_CSS = "https://fonts.googleapis.com/css2?family=Inter:wght@400&display=swap"
 const original = globalThis.fetch
@@ -122,7 +123,7 @@ describe("remote font files", () => {
 
   test("fonts.throwOnError fails the build on a failed download", async () => {
     stub(503)
-    await expect(build({ config: { fonts: { throwOnError: true } } as never })).rejects.toThrow(
+    await expect(build({ config: { use: [fonts({ throwOnError: true })] } })).rejects.toThrow(
       /Could not download https:\/\/fonts\.gstatic\.com\/.+: 503/,
     )
   }, 120_000)
@@ -200,12 +201,12 @@ describe("the font cache", () => {
 
   test("fonts.cache: false keeps nothing below the cache dir and asks again", async () => {
     stub()
-    const { app: first } = await build({ config: { fonts: { cache: false } } as never })
+    const { app: first } = await build({ config: { use: [fonts({ cache: false })] } })
     try {
       expect(existsSync(join(first.root, FONTS_CACHE))).toBe(false)
       const asked = stub()
       await runBuild(
-        await createContext({ rootDir: first.root, overrides: { preset: "static", fonts: { cache: false } } as never }),
+        await createContext({ rootDir: first.root, overrides: { preset: "static", use: [fonts({ cache: false })] } }),
       )
       expect(asked).toHaveLength(2)
     } finally {

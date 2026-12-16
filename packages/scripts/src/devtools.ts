@@ -89,7 +89,7 @@ export default defineDevtoolsApp({
     const paint = () => {
       const hook = (window.parent as unknown as Record<string, ScriptsHook | undefined>)[SCRIPTS_HOOK]
       if (!hook) {
-        const text = "This page has no scripts registry; @hamur/scripts is in modules, but the page has not loaded it"
+        const text = "This page has no scripts registry; scripts() is in use, but the page has not loaded it"
         if (last === text) return
         last = text
         ctx.setBadge(undefined)

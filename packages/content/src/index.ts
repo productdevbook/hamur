@@ -78,9 +78,6 @@ export type LiveEntryFilter<N extends string> =
   LiveDefinitionOf<N> extends { loader: { loadEntry(filter: infer F): unknown } } ? F : unknown
 
 declare module "hamur" {
-  interface HamurModuleOptions {
-    content?: import("./types.ts").ContentOptions
-  }
   /** What `hamur dev` sends a page when a content file is saved. */
   interface HamurDevEvents {
     "content:update": import("./build/dev.ts").ContentUpdate

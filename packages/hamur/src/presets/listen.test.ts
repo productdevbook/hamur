@@ -22,6 +22,8 @@ import { claimUnixSocket, listenUrl, resolveHttps, resolveProtocols, unixSocketP
 import { listenNode, nodeListener, nodeUpgradeListener } from "./node.ts"
 import { nodeWebSockets } from "./node-ws.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 let dir: string
 let keyFile: string
 let certFile: string
@@ -299,7 +301,7 @@ describe("the bun server on a port in use", () => {
   beforeAll(async () => {
     const app = await createApp(
       { "/api/ping": `export default () => ({ ok: true });` },
-      `export default { framework: "fake", preset: "bun" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
     )
     apps.push(app)
     root = app.root
@@ -346,10 +348,13 @@ for (const runtime of ["bun", "node"] as const) {
 
     beforeAll(async () => {
       const files = { "/api/ping": `export default () => ({ ok: true });` }
-      const plain = await createApp(files, `export default { framework: "fake", preset: "${runtime}" };`)
+      const plain = await createApp(
+        files,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${runtime}" }));`,
+      )
       const unreadable = await createApp(
         files,
-        `export default { framework: "fake", preset: "${runtime}", server: { https: { key: "/nowhere/key.pem", cert: "/nowhere/cert.pem" } } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${runtime}", server: { https: { key: "/nowhere/key.pem", cert: "/nowhere/cert.pem" } } }));`,
       )
       apps.push(plain, unreadable)
       root = plain.root
@@ -603,7 +608,10 @@ describe("the bun server with HTTP/2 and HTTP/3", () => {
   let root: string
 
   beforeAll(async () => {
-    const app = await createApp(PROTOCOL_FILES, `export default { framework: "fake", preset: "bun" };`)
+    const app = await createApp(
+      PROTOCOL_FILES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+    )
     apps.push(app)
     root = app.root
     await build(await createContext({ rootDir: root }))
@@ -769,7 +777,7 @@ describe("the bun server with HTTP/2 and HTTP/3", () => {
   test("an alt-svc header of a route rule is sent beside Bun's own, not instead of it", async () => {
     const custom = await createApp(
       PROTOCOL_FILES,
-      `export default { framework: "fake", preset: "bun", routeRules: { "/api/**": { headers: { "alt-svc": 'h3=":443"; ma=3600' } } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/api/**": { headers: { "alt-svc": 'h3=":443"; ma=3600' } } } }));`,
     )
     apps.push(custom)
     await build(await createContext({ rootDir: custom.root }))
@@ -858,7 +866,7 @@ process.exit(0);`,
   test("a server.https path that cannot be read is one line and no stack", async () => {
     const unreadable = await createApp(
       PROTOCOL_FILES,
-      `export default { framework: "fake", preset: "bun", server: { https: { key: "/nowhere/key.pem", cert: "/nowhere/cert.pem" } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", server: { https: { key: "/nowhere/key.pem", cert: "/nowhere/cert.pem" } } }));`,
     )
     apps.push(unreadable)
     await build(await createContext({ rootDir: unreadable.root }))

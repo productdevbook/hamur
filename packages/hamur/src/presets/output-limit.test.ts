@@ -11,6 +11,8 @@ import { outputLimitOf, PRESETS } from "./index.ts"
 import { presetProblem } from "./define.ts"
 import { formatMiB, limitText, outputLimitWarning } from "./output-limit.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const MIB = 1024 * 1024
 const SOURCE = "https://example.com/limits"
 const dirs: string[] = []
@@ -187,7 +189,10 @@ export default definePreset({
       "presets/roomy.ts": preset("roomy", 1000 * MIB),
     }
     const run = async (file: string): Promise<string[]> => {
-      const app = await createApp(files, `export default { framework: "fake", preset: "./presets/${file}.ts" };`)
+      const app = await createApp(
+        files,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "./presets/${file}.ts" }));`,
+      )
       apps.push(app)
       const records: LogRecord[] = []
       const remove = addBuildLogSink({ write: (record) => void records.push(record) })
@@ -213,7 +218,7 @@ describe("the vercel runtime", () => {
       {
         "app/pages/index.ts": `const big = ${JSON.stringify(big)};\nexport default () => "<pre>" + big + "</pre>";`,
       },
-      `export default { framework: "fake", preset: "vercel", vercel: { runtime: ${JSON.stringify(runtime)} } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel", vercel: { runtime: ${JSON.stringify(runtime)} } }));`,
     )
     apps.push(app)
     const records: LogRecord[] = []

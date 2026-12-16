@@ -9,6 +9,8 @@ import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp }
 import type { User } from "./index.ts"
 import type { requireUser } from "./middleware.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
+
 const TIMEOUT = 120_000
 const KEY = Buffer.from(new Uint8Array(32).fill(7)).toString("base64url")
 const fnId = (name: string) => new Bun.CryptoHasher("sha256").update(`#server#${name}`).digest("hex").slice(0, 16)
@@ -74,7 +76,7 @@ describe("requireUser and the WebSocket guard on the bun preset", () => {
     app = await createApp(
       FILES,
       `import auth from "@hamur/auth";
-export default { framework: "fake", preset: "bun", modules: [auth] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [auth()] }));`,
     )
     await linkPackages(app.root)
     await build(await createContext({ rootDir: app.root }))
@@ -178,7 +180,8 @@ test(
       },
       `import { env } from "hamur";
 import auth from "@hamur/auth";
-export default { framework: "fake", preset: "bun", modules: [auth], auth: { session: { password: env("AUTH_PASSWORD") } } };`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [auth({ session: { password: env("AUTH_PASSWORD") } })] }));`,
     )
     let server: ServedOutput | undefined
     try {

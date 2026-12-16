@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   islands: true,
   app: { htmlLimitedBots: /facebookexternalhit|Slackbot|Twitterbot/i, streamTimeout: 5000 },
@@ -12,4 +12,4 @@ export default defineConfig({
     "/legal/**": { scripts: false },
     "/product/**": { prerender: "shell" },
   },
-})
+}))

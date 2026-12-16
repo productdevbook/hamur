@@ -1,5 +1,5 @@
 import { lstat, realpath, stat } from "node:fs/promises"
-import { join } from "node:path"
+import { join, relative } from "node:path"
 import { astro } from "../migrate/astro.ts"
 import {
   checkPlan,
@@ -13,17 +13,20 @@ import {
   writePlan,
   writeReport,
 } from "../migrate/engine.ts"
+import { planConfigs, writeConfigs } from "../migrate/config.ts"
 import { next } from "../migrate/next.ts"
 import { nuxt } from "../migrate/nuxt.ts"
 import { qwikCity } from "../migrate/qwik-city.ts"
 import { sveltekit } from "../migrate/sveltekit.ts"
 import type { MigrationSource } from "../migrate/types.ts"
+import type { Output } from "../output.ts"
+import { unifiedDiff } from "../upgrade.ts"
 import { CliError, defineCommand } from "../types.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const SOURCES: Record<string, MigrationSource> = { nuxt, next, sveltekit, astro, "qwik-city": qwikCity }
 
-const names = Object.keys(SOURCES)
+const names = [...Object.keys(SOURCES), "config"]
 const listed = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`
 
 async function packagesOf(dir: string): Promise<Set<string>> {
@@ -45,11 +48,38 @@ async function recognised(dir: string, source: MigrationSource): Promise<boolean
   return source.packages.some((name) => names.has(name))
 }
 
+async function migrateConfig(
+  dir: string,
+  mode: { write: boolean; dry: boolean; force: boolean },
+  out: Output,
+): Promise<number> {
+  const real = await realpath(dir).catch(() => undefined)
+  if (!real || !(await stat(real)).isDirectory()) throw new CliError("HAMUR_E0200", diagnostic("HAMUR_E0200", { dir }))
+  const plan = await planConfigs(real)
+  if (mode.write && !mode.dry && !mode.force && uncommitted(real))
+    throw new CliError("HAMUR_E0205", diagnostic("HAMUR_E0205", { dir }))
+  const writing = mode.write && !mode.dry
+  if (!writing)
+    for (const change of plan.changes)
+      for (const line of unifiedDiff(relative(real, change.file), change.before ?? "", change.after)) out.line(line)
+  const stale = writing ? await writeConfigs(plan) : []
+  for (const item of plan.rows) out.line(`${item.file}:${item.line} ${item.reason}`)
+  for (const file of stale) out.line(`${relative(real, file)} changed while hamur migrate ran; left as it was`)
+  const created = plan.changes.filter((change) => change.before === undefined).length
+  const rewrite = plan.changes.length - created
+  const rewritten = rewrite - stale.length
+  out.line(
+    `${writing ? "Rewrote" : "Would rewrite"} ${writing ? rewritten : rewrite} of ${plan.files} configs${created ? `, ${writing ? "created" : "create"} ${created}` : ""}${plan.rows.length ? `; ${plan.rows.length} to rewrite by hand` : ""}`,
+  )
+  return stale.length ? 1 : 0
+}
+
 export const migrate = defineCommand({
   name: "migrate",
   summary:
     "Report what an app of another framework uses and its Hamur equivalent, in hamur-migration.md, and rewrite it with --write",
-  usage: "hamur migrate <from> [dir] [--write] [--dry-run] [--force] [--debug]",
+  usage:
+    "hamur migrate <from> [dir] [--write] [--dry-run] [--force] [--debug] | hamur migrate config [root] [--write] [--force] [--debug]",
   positional: "dir",
   positionals: 2,
   rootOf: (positionals) => positionals[1],
@@ -66,6 +96,7 @@ export const migrate = defineCommand({
     if (values.force === true && !write) throw new CliError("HAMUR_E0203", diagnostic("HAMUR_E0203", {}))
     if (from === undefined) throw new CliError("HAMUR_E0199", diagnostic("HAMUR_E0199", { given: "", sources: listed }))
     const source = Object.hasOwn(SOURCES, from) ? SOURCES[from]! : undefined
+    if (from === "config") return migrateConfig(dir, { write, dry, force: values.force === true }, out)
     if (!source)
       throw new CliError(
         "HAMUR_E0199",

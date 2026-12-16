@@ -26,7 +26,7 @@ import type { OgImageOptions } from "./index.ts"
 import { resolveOptions, runtimeRasteriser, runtimeWarnings } from "./options.ts"
 
 export default defineModule<OgImageOptions>({
-  meta: { name: "og-image", configKey: "ogImage" },
+  meta: { name: "og-image" },
   setup(input, hamur) {
     const options = resolveOptions(input)
     const { rootDir, srcDir, layers, app, preset, buildDir, dir, dev, outputDir } = hamur.options
@@ -83,7 +83,9 @@ export default defineModule<OgImageOptions>({
     })
     let source: FontSource | undefined
     const fontSource = (): FontSource => {
-      const fonts = (hamur.options as unknown as { fonts?: { priority?: unknown } }).fonts
+      const fonts = hamur.options.modules.find(
+        (use) => (use["~use"] as { meta?: { name?: string } }).meta?.name === "fonts",
+      )?.options
       const priority =
         Array.isArray(fonts?.priority) && fonts.priority.every((name) => typeof name === "string")
           ? (fonts.priority as string[])

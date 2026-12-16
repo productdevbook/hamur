@@ -97,7 +97,7 @@ export function appsSource(registry: DevtoolsRegistry): string {
 }
 
 export default defineModule<DevtoolsOptions>({
-  meta: { name: "devtools", configKey: "devtools" },
+  meta: { name: "devtools" },
   setup(input, hamur) {
     const options = resolveOptions(input)
     if (!hamur.options.dev || !options.enabled) return

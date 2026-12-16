@@ -7,6 +7,8 @@ import { freePort, linkPackages } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 let root: string | undefined
 let proc: Bun.Subprocess<"ignore", "pipe", "pipe"> | undefined
@@ -37,17 +39,17 @@ async function until<T>(read: () => Promise<T>, done: (value: T) => boolean, wha
 
 const MODULE = `import { appendFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { addTransform } from "hamur/kit";
+import { defineModule, addTransform } from "hamur/kit";
 
 const log = join(import.meta.dir, "../calls.log");
-export default {
+export default defineModule({
   meta: { name: "dev-transforms" },
   setup() {
     addTransform({ name: "count", transform(code, ctx) { appendFileSync(log, ctx.target + ":" + basename(ctx.id) + ":" + Bun.hash(code) + "\\n"); return undefined; } });
     addTransform({ name: "normal", filter: { id: /styled\\.ts$/ }, transform: (code) => code + "\\nglobalThis.__normalSaw = \\"normal saw " + code.includes("__A_PRE__") + "\\";" });
     addTransform({ name: "pre", enforce: "pre", filter: { id: /styled\\.ts$/, code: /__A__/ }, transform: (code) => code.replaceAll("__A__", "__A_PRE__") });
   },
-};
+});
 `
 
 const page = (text: string) => `export default (): string => "<main>${text} __A__</main>";\n`
@@ -58,7 +60,7 @@ test("under hamur dev the chain runs in order in the client and SSR builds, an e
   await writeFile(
     join(root, "hamur.config.ts"),
     `import devTransforms from "./modules/dev-transforms.ts";
-export default { framework: "html", modules: [devTransforms] };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [devTransforms()] }));\n`,
   )
   await mkdir(join(root, "modules"), { recursive: true })
   await writeFile(join(root, "modules/dev-transforms.ts"), MODULE)

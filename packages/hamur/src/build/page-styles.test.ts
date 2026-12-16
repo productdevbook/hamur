@@ -12,6 +12,8 @@ import { ssrBuildConfig } from "../dev/ssr.ts"
 import { createDevPageStyles, pageStyles, preparePageStyles } from "./page-styles.ts"
 import { pageComponentFile, serverComponentFile, serverStyleEntries } from "./server-only-pages.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -57,7 +59,10 @@ test.each([
 ] as const)(
   "with the %s preset each page lists its stylesheets in the order of the client build, and nothing is written",
   async (preset, target) => {
-    const app = await createApp(FILES, `export default { framework: "fake", preset: "${preset}" };`)
+    const app = await createApp(
+      FILES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}" }));`,
+    )
     apps.push(app)
     const hamur = await createContext({ rootDir: app.root })
     expect(serverTargetOf(hamur.options)).toBe(target)
@@ -105,7 +110,7 @@ const ISLAND_ADAPTER = `export default { name: "fake", contract: 1, extensions: 
 /** An app whose fake adapter renders islands. */
 async function islandApp(
   files: Record<string, string>,
-  config = `export default { framework: "fake", islands: true };`,
+  config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", islands: true }));`,
 ) {
   const app = await createApp(files, config)
   apps.push(app)
@@ -126,7 +131,7 @@ test("a style language's file, its CSS module and a template's .css are listed, 
     },
     `import { addTemplate, defineModule } from "hamur/kit";
 const extra = defineModule({ meta: { name: "extra" }, setup() { addTemplate({ filename: "extra.css", getContents: () => ".extra { color: red }" }); } });
-export default { framework: "fake", modules: [extra] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [extra()] }));`,
   )
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
@@ -180,7 +185,7 @@ test.each([
         "app/components/Card.ts": `import "./card.scss"; export const card = () => "card";`,
         "app/pages/index.ts": `import "../styles/first.css"; import { card } from "../components/Card.ts"; import "virtual:theme.css"; import "../styles/last.css"; export const meta = { hydrate: "islands" }; export default () => card();`,
       },
-      `export default { framework: "fake", islands: true, build: { plugins: [${themePlugin(server)}] } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", islands: true, build: { plugins: [${themePlugin(server)}] } }));`,
     )
     const hamur = await createContext({ rootDir: app.root })
     const page = hamur.routes[0]!.file
@@ -207,7 +212,7 @@ test("a stylesheet a plugin answers for a relative import with no file fails nam
   build.onResolve({ filter: /^\\.\\/theme\\.css$/ }, () => ({ path: "theme", namespace: "acme" }));
   build.onLoad({ filter: /.*/, namespace: "acme" }, () => ({ contents: ".theme { color: red }", loader: "css" }));
 } };
-export default { framework: "fake", build: { plugins: [theme] } };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { plugins: [theme] } }));`,
   )
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
@@ -223,7 +228,7 @@ test("an import a plugin answers with an empty module on the server, by a name t
   build.onResolve({ filter: /^virtual:theme$/ }, () => ({ path: "theme", namespace: "acme" }));
   build.onLoad({ filter: /.*/, namespace: "acme" }, () => ({ contents: "", loader: "js" }));
 } };
-export default { framework: "fake", build: { plugins: [theme] } };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { plugins: [theme] } }));`,
   )
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
@@ -241,18 +246,21 @@ export default { framework: "fake", build: { plugins: [theme] } };`,
 }, 60_000)
 
 test("a page of a layer outside the app's folder is listed and built beside a page of the app", async () => {
-  const layer = await createApp({
-    "app/components/card.css": sheet("card"),
-    "app/components/Card.ts": `import "./card.css"; export const card = () => "card";`,
-    "app/pages/terms.ts": `import { card } from "../components/Card.ts"; export const meta = { hydrate: "islands" }; export default () => card();`,
-  })
+  const layer = await createApp(
+    {
+      "app/components/card.css": sheet("card"),
+      "app/components/Card.ts": `import "./card.css"; export const card = () => "card";`,
+      "app/pages/terms.ts": `import { card } from "../components/Card.ts"; export const meta = { hydrate: "islands" }; export default () => card();`,
+    },
+    `import { defineConfig } from "hamur";\nexport default defineConfig(() => ({}));`,
+  )
   apps.push(layer)
   const app = await islandApp(
     {
       "app/styles/home.css": sheet("home"),
       "app/pages/index.ts": `import "../styles/home.css"; export const meta = { hydrate: "islands" }; export default () => "home";`,
     },
-    `export default { framework: "fake", islands: true, extends: [${JSON.stringify(layer.root)}] };`,
+    `import layer from ${JSON.stringify(join(layer.root, "hamur.config.ts"))};\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", islands: true, use: [layer()] }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const { manifest } = await buildClient(hamur)
@@ -364,7 +372,10 @@ const COMPONENT_ADAPTER = `export default { name: "fake", contract: 1, extension
 
 /** An app whose fake adapter has server-only components, with server islands on. */
 async function componentApp(files: Record<string, string>) {
-  const app = await createApp(files, `export default { framework: "fake", islands: true };`)
+  const app = await createApp(
+    files,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", islands: true }));`,
+  )
   apps.push(app)
   await app.write("node_modules/@hamur/adapter-fake/adapter.js", COMPONENT_ADAPTER)
   return app

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { rename } from "node:fs/promises"
 import { join } from "node:path"
 import { browserDescribe, browserTest, dev, SERVER_TIMEOUT } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 const PAGES: Record<string, { file: string; source: string }> = {
   react: {
@@ -120,8 +121,7 @@ const prepare = (library: string) => async (root: string) => {
   const config = await Bun.file(join(root, "hamur.config.ts")).text()
   await Bun.write(
     join(root, "hamur.config.ts"),
-    'import content from "@hamur/content";\n' +
-      config.replace(`framework: "${library}",`, `framework: "${library}", modules: [content],`),
+    'import content from "@hamur/content";\n' + withUse(config, "content()"),
   )
   await Bun.write(join(root, "content.config.ts"), CONTENT_CONFIG)
   await Bun.write(join(root, POST), post("One", "Body one."))

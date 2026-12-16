@@ -1,8 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(({ dev }) => ({
   framework: "html",
-  $development: {
-    routeRules: { "/backend/**": { proxy: "http://127.0.0.1:8080/**" } },
-  },
-})
+  ...(dev ? { routeRules: { "/backend/**": { proxy: "http://127.0.0.1:8080/**" } } } : {}),
+}))

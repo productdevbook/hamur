@@ -71,6 +71,8 @@ import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { cspHash } from "../shared/csp.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 declare module "hamur" {
   interface HamurModuleRouteRules {
     mine: { list: string[]; match: RegExp }
@@ -231,7 +233,7 @@ test("the import map is the first head tag after the charset and viewport metas 
 test("the static preset's prerendered index.html, 200.html and 404.html carry the import map", async () => {
   const app = await createApp(
     { ...pages, "app/error.ts": `export default () => "<h1>error</h1>";` },
-    `export default { framework: "fake", preset: "static" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
   )
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
@@ -248,7 +250,7 @@ test("an unknown path is 404", async () => {
 test("public runtime config reaches the payload, private config does not", async () => {
   const { fetch } = await builtFetch(
     pages,
-    `export default { framework: "fake", runtimeConfig: { secret: "S3CRET", public: { site: "demo", theme: { dark: true } } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", runtimeConfig: { secret: "S3CRET", public: { site: "demo", theme: { dark: true } } } }));`,
   )
   const html = await (await fetch("/")).text()
   expect(html).not.toContain("S3CRET")
@@ -259,13 +261,13 @@ test("public runtime config reaches the payload, private config does not", async
 test("app.head is rendered as tags with escaped attributes", async () => {
   const { fetch } = await builtFetch(
     pages,
-    `export default { framework: "fake", app: { head: {
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { head: {
       title: "Hi <b>", titleTemplate: "%s | Site",
       htmlAttrs: { lang: "en" }, bodyAttrs: { class: 'a"b' },
       meta: [{ name: "description", content: "d" }],
       link: [{ rel: "icon", href: "/favicon.ico" }],
       script: [{ innerHTML: "var a = '</script>'" }],
-    } } };`,
+    } } }));`,
   )
   const html = await (await fetch("/")).text()
   expect(html).toContain('<html lang="en" data-hamur-head-attrs="lang">')
@@ -280,11 +282,11 @@ test("app.head is rendered as tags with escaped attributes", async () => {
 test("app.head's bodyOpen tags start <body> and its bodyClose tags end it after the entry script; base follows the viewport before the import map", async () => {
   const { hamur, fetch } = await builtFetch(
     pages,
-    `export default { framework: "fake", app: { head: {
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { head: {
       base: { href: "/docs/" },
       noscript: [{ innerHTML: "<p>no js</p>", tagPosition: "bodyOpen" }],
       script: [{ src: "/late.js", tagPosition: "bodyClose" }],
-    } } };`,
+    } } }));`,
   )
   const html = await (await fetch("/")).text()
   expect(html).toContain('<body><noscript data-hamur-head><p>no js</p></noscript><div id="__hamur">')
@@ -2067,7 +2069,7 @@ test("a dynamic page's chunks are served from URLs without brackets", async () =
 test("routeRules from hamur.config.ts reach the built server", async () => {
   const { fetch } = await builtFetch(
     pages,
-    `export default { framework: "fake", routeRules: { "/": { noindex: true }, "/spa-rule": { redirect: "/" } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", routeRules: { "/": { noindex: true }, "/spa-rule": { redirect: "/" } } }));`,
   )
   expect((await fetch("/")).headers.get("x-robots-tag")).toBe("noindex")
   expect((await fetch("/spa-rule")).headers.get("location")).toBe("/")
@@ -3587,12 +3589,12 @@ export default (event) => {
   "plugin parts": `export default ({ hooks }) => { hooks.hook("render:html", (parts) => { parts.bodyAppend.push('<i data-parts-nonce="' + (parts.nonce ?? "none") + '"></i>'); }); };`,
   "POST /api/echo": `export default () => "posted";`,
 }
-const NONCE_CONFIG = `export default {
+const NONCE_CONFIG = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   app: { head: { script: [{ src: "/head.js" }, { src: "/own.js", nonce: "b3duLW5vbmNlLW93bi1ub25jZQ==" }] } },
   routeRules: { "/swr": { swr: 60 } },
   server: { securityHeaders: { "x-frame-options": false, "permissions-policy": "camera=()" }, originCheck: { allow: ["https://idp.example"] } },
-};`
+}));`
 
 test("with event.context.nonce set by server middleware every script and modulepreload of the document carries it, with the csp-nonce meta, no-store and the hook part", async () => {
   const N = "Tk9OQ0Utbm9uY2Utbm9uY2UtMTI="
@@ -4865,7 +4867,7 @@ test("entries a streamed body writes after the payload script follow in #__hamur
 test("site.indexable false puts X-Robots-Tag and the robots meta on every HTML answer and replaces a robots meta of the head", async () => {
   const { fetch } = await builtFetch(
     pages,
-    `export default { framework: "fake", site: { indexable: false }, app: { head: { meta: [{ name: "robots", content: "index, follow" }] } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", site: { indexable: false }, app: { head: { meta: [{ name: "robots", content: "index, follow" }] } } }));`,
   )
   for (const path of ["/", "/spa"]) {
     const response = await fetch(path, { headers: { accept: "text/html" } })
@@ -4880,7 +4882,7 @@ test("site.indexable false puts X-Robots-Tag and the robots meta on every HTML a
 test("an indexable site sends neither the header nor the robots meta, and a route rule noindex keeps its own header", async () => {
   const { fetch } = await builtFetch(
     pages,
-    `export default { framework: "fake", routeRules: { "/spa": { noindex: true } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", routeRules: { "/spa": { noindex: true } } }));`,
   )
   const home = await fetch("/", { headers: { accept: "text/html" } })
   expect(home.headers.get("x-robots-tag")).toBeNull()

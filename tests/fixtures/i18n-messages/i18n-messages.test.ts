@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir, readFile } from "node:fs/promises"
 import { basename, join } from "node:path"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
+import i18n from "../../../packages/i18n/src/index.ts"
 
 const CODES = ["en", "fr", "ar"] as const
 const MARKS = { en: "ENMARK", fr: "FRMARK", ar: "ARMARK" } as const
@@ -97,7 +98,7 @@ describe("fallback default", () => {
 describe("fallback false", () => {
   let strict: Fixture
   beforeAll(async () => {
-    strict = await buildFixture("i18n-messages", { config: { i18n: { fallback: false } } as never })
+    strict = await buildFixture("i18n-messages", { config: { use: [i18n({ fallback: false })] } })
   })
   afterAll(() => strict.close())
 

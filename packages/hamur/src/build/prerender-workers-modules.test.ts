@@ -5,6 +5,8 @@ import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { loadServer } from "./prerender-server.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const TIMEOUT = 60_000
 const apps: FakeApp[] = []
 
@@ -38,7 +40,7 @@ export const chat = defineHandler({
 });
 `,
       },
-      `export default { framework: "fake", preset: "cloudflare", cloudflare: { websocket: "durable" }, prerender: { routes: ["/"] } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", cloudflare: { websocket: "durable" }, prerender: { routes: ["/"] } }));`,
     )
     apps.push(app)
     await linkPackages(app.root)
@@ -61,6 +63,7 @@ test(
       `import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { EmailMessage } from "cloudflare:email";
 import { connect } from "cloudflare:sockets";
+
 class Room extends DurableObject {}
 const specifier = "cloudflare:workers";
 const dynamic = await import(specifier).then(() => "loaded", () => "missing");

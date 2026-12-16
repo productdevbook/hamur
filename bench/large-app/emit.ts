@@ -190,15 +190,15 @@ export function emitFiles(input: EmitInput): Map<string, string> {
         const rules = input.prerenderPaths.map((path) => `    ${JSON.stringify(path)}: { prerender: true },`).join("\n")
         text = [
           `import i18n from "@hamur/i18n"`,
+          `import { defineConfig } from "hamur"`,
           "",
-          "export default {",
+          "export default defineConfig(() => ({",
           `  framework: ${JSON.stringify(framework)},`,
-          "  modules: [i18n],",
-          `  i18n: { locales: ["en", "fr"], defaultLocale: "en", strategy: "prefix_except_default" },`,
+          `  use: [i18n({ locales: ["en", "fr"], defaultLocale: "en", strategy: "prefix_except_default" })],`,
           "  routeRules: {",
           rules,
           "  },",
-          "}",
+          "}))",
           "",
         ].join("\n")
         break

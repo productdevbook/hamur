@@ -1,6 +1,7 @@
 import icons from "./modules/icons.ts"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
-  modules: [icons],
-}
+  use: [icons()],
+}))

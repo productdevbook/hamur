@@ -28,8 +28,8 @@ async function context(
 ): Promise<HamurContext> {
   const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files })
   apps.push(app)
-  const modules = setup ? [defineModule({ meta: { name: "mock" }, setup })] : []
-  return createContext({ rootDir: app.root, overrides: { ...config, modules } })
+  const use = setup ? [defineModule({ meta: { name: "mock" }, setup })()] : []
+  return createContext({ rootDir: app.root, overrides: { ...config, use } })
 }
 
 const get = (path: string, headers: Record<string, string> = {}) =>

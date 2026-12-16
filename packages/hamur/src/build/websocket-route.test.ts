@@ -8,6 +8,8 @@ import { createContext } from "./context.ts"
 import { doorFiles, functionTableModule } from "./functions.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const TIMEOUT = 60_000
 const ANSWER = "websocket cannot be used with input, output, events, raw or status: a socket has hooks, not an answer"
 const H = `import { defineHandler } from "hamur/server";\n`
@@ -139,7 +141,7 @@ test(
         "server/index.ts": `import { defineServer } from "hamur/server";\nimport { gate } from "./gate.ts";\nexport { chat } from "./chat.ts";\nexport default defineServer({ handlerMiddleware: [gate] });\n`,
         "server/gate.ts": `import { defineMiddleware, createError } from "hamur/server";\nexport const gate = defineMiddleware(({ event }) => { if (event.url.searchParams.has("deny")) throw createError({ status: 401 }); });\n`,
       },
-      `export default { framework: "fake", server: { openapi: true } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", server: { openapi: true } }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     const served = await serveOutput(app.root, "bun")
@@ -209,12 +211,18 @@ test(
   "static, vercel and netlify refuse the build, naming the door; cloudflare builds it",
   async () => {
     for (const preset of ["static", "vercel", "netlify"]) {
-      const app = await appOf(DOOR, `export default { framework: "fake", preset: ${JSON.stringify(preset)} };`)
+      const app = await appOf(
+        DOOR,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)} }));`,
+      )
       await expect(createContext({ rootDir: app.root }).then(build)).rejects.toThrow(
         `WebSockets are not supported by the ${preset} preset (server/chat.ts#chat)`,
       )
     }
-    const cloudflare = await appOf(DOOR, `export default { framework: "fake", preset: "cloudflare" };`)
+    const cloudflare = await appOf(
+      DOOR,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
+    )
     await build(await createContext({ rootDir: cloudflare.root }))
     expect(await Bun.file(join(cloudflare.root, ".output/server/index.mjs")).exists()).toBe(true)
   },
@@ -224,7 +232,10 @@ test(
 test(
   "node .output/server/index.mjs answers the echo; a plain request gets 426",
   async () => {
-    const app = await appOf(DOOR, `export default { framework: "fake", preset: "node" };`)
+    const app = await appOf(
+      DOOR,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node" }));`,
+    )
     await build(await createContext({ rootDir: app.root }))
     const served = await serveOutput(app.root, "node")
     try {

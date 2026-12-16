@@ -8,6 +8,8 @@ import { buildClient } from "./client.ts"
 import { addQueryImporter, queryDependents, queryInputs } from "./query.ts"
 import { createContext } from "./context.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -19,7 +21,10 @@ const CSS = `.a { color: red; .b { color: blue } }`
 const LIST =
   "?raw, ?url, ?inline, ?script, ?worker, ?sharedworker; ?meta, ?placeholder, ?component for images; ?init, ?module for .wasm"
 
-async function queryApp(page: string, config = `export default { framework: "fake" };`) {
+async function queryApp(
+  page: string,
+  config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+) {
   const app = await createApp(
     { "app/pages/index.ts": page, "app/a.svg": RAW, "app/w.ts": `export {};`, "app/x.css": CSS },
     config,
@@ -66,7 +71,7 @@ test("?url of a PNG is the one hashed asset URL in both bundles, and the file is
 test("?url under app.baseURL /docs/ starts with /docs/_hamur/", async () => {
   const { app, hamur } = await queryApp(
     `import url from "../a.png?url";\nexport default () => url;`,
-    `export default { framework: "fake", app: { baseURL: "/docs/" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { baseURL: "/docs/" } }));`,
   )
   await buildOutput(hamur)
   for (const bundle of await bundles(app.root)) expect(bundle).toMatch(/\/docs\/_hamur\/a-[a-z0-9]+\.png/)
@@ -167,7 +172,7 @@ test("a plugin resolving ?react after hamur-query wins over the guard", async ()
   const stub = `{ name: "stub-react", setup(build) { build.onResolve({ filter: /\\?react$/ }, () => ({ path: "logo", namespace: "stub-react" })); build.onLoad({ filter: /.*/, namespace: "stub-react" }, () => ({ contents: "export default 'STUB-REACT-MARK';", loader: "js" })); } }`
   const { app, hamur } = await queryApp(
     `import logo from "../a.svg?react";\nexport default () => logo;`,
-    `export default { framework: "fake", build: { plugins: [${stub}] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { plugins: [${stub}] } }));`,
   )
   await buildOutput(hamur)
   for (const bundle of await bundles(app.root)) expect(bundle).toContain("STUB-REACT-MARK")

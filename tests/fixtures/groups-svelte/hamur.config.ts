@@ -1,1 +1,3 @@
-export default { framework: "svelte" }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "svelte" }))

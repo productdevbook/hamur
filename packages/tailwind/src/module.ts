@@ -133,7 +133,7 @@ export function tailwindPlugin({ rootDir, ignored }: TailwindSetup): BunPlugin {
   }
 }
 
-export default defineModule({
+export default defineModule<Record<string, never>>({
   meta: { name: "tailwind" },
   setup(_, hamur) {
     const { rootDir, buildDir, outputDir } = hamur.options

@@ -8,6 +8,8 @@ import { MAX_DIR_FILES, clientPaths, payloadListPaths, payloadPatterns, scanPubl
 import { createContext } from "./context.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 let app: FakeApp | undefined
 afterEach(() => app?.cleanup())
 
@@ -87,7 +89,7 @@ test("fallbackProxy is a flag, present only when server.fallbackProxy is set, an
   expect("fallbackProxy" in clientPaths([], [])).toBe(false)
   app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
-    `export default { framework: "fake", server: { fallbackProxy: "https://legacy.example/private" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", server: { fallbackProxy: "https://legacy.example/private" } }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const source = await hamur.vfs.source("#hamur/client-paths", "client")
@@ -233,7 +235,7 @@ test("#hamur/client-paths exports the list, and the client entry passes it to st
 test("the static preset's client path list says the build writes _payloads.json and names no prerender pattern", async () => {
   app = await createApp(
     { "app/pages/index.ts": "export default () => 'home';\n" },
-    `export default { framework: "fake", preset: "static", routeRules: { "/docs/**": { prerender: true } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", routeRules: { "/docs/**": { prerender: true } } }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const source = await hamur.vfs.source("#hamur/client-paths", "client")
@@ -342,7 +344,7 @@ test("payloadPatterns leaves out the pages an access rule covers inside a preren
 test("a server build's client path list has the prerendered patterns; dev and a static build have none", async () => {
   app = await createApp(
     { "app/pages/about.ts": `export const meta = { rules: { prerender: true } };\nexport default () => "about";` },
-    `export default { framework: "fake" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
   )
   const source = async (preset: "bun" | "node" | "cloudflare" | "vercel" | "netlify" | "static", dev = false) =>
     (await createContext({ rootDir: app!.root, dev, overrides: { preset } })).vfs.source(

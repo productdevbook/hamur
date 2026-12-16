@@ -1,6 +1,6 @@
 # Modules
 
-A module extends Hamur at build time. It can do everything you can do with files: add pages, layouts, route middleware, app plugins, a server door with its handlers, plugins and middleware, Bun plugins, generated files and types. A module lives in a package or in a file the `modules` list names; a `modules/` folder is not scanned. Layers have [their own page](/layers), and [Plugins and hooks](/plugins-and-hooks) lists the places a module can run code.
+A module extends Hamur at build time. It can do everything you can do with files: add pages, layouts, route middleware, app plugins, a server door with its handlers, plugins and middleware, Bun plugins, generated files and types. A module lives in a package or in a file that `hamur.config.ts` imports and calls in `use`; a `modules/` folder is not scanned. Layers have [their own page](/layers), and [Plugins and hooks](/plugins-and-hooks) lists the places a module can run code.
 
 ## Write a module
 
@@ -18,27 +18,28 @@ The door is read like `server/index.ts`: its named exports are handlers, its def
 
 | Field                                                            | Is                                                                                                                                                                                                    |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `meta.name`                                                      | makes a module run once even if it is listed twice; it names the module's door and its `moduleDependencies` entries                                                                                   |
-| `meta.configKey`                                                 | the config key that holds the module's options; defaults to `meta.name`, so `meta: { name: "sitemap" }` reads `config.sitemap`                                                                        |
-| `meta.version`                                                   | the module's semver; without it Hamur reads the `version` of its package. `getModuleVersion` and dependency ranges read it                                                                            |
+| `meta.name`                                                      | the label in messages, devtools and timings; two modules with one `meta.name`, such as two copies of one package, are one module; it names the module's door                                          |
+| `meta.version`                                                   | the module's semver; without it Hamur reads the `version` of its package. `getModuleVersion` and the install record read it                                                                           |
 | `meta.compatibility`                                             | `{ hamur?, frameworks?, presets? }`, see [Compatibility](#compatibility)                                                                                                                              |
 | `meta.hooks`                                                     | the names of the build hooks the module calls itself and declares on `HamurHooks`, so a `hooks` entry of the config that names one is not reported as an unknown hook                                 |
 | `defaults`                                                       | an object or a function of the build context, `(hamur) => ({ dev: hamur.options.dev })`, called once                                                                                                  |
 | `schema`                                                         | a Standard Schema for the merged options, see [Option schemas](#option-schemas)                                                                                                                       |
-| `moduleDependencies`                                             | the modules this one needs, see [Dependencies](#dependencies)                                                                                                                                         |
+| `use`                                                            | the modules this one needs, each called with its options, see [Dependencies](#dependencies)                                                                                                           |
 | `hooks`                                                          | build hooks registered just before `setup`, also for a module without one: `hooks: { "modules:done": fn }`, each value a function or an array of them. A module listed twice registers its hooks once |
 | `onInstall(hamur)`, `onUpgrade(hamur, options, previousVersion)` | first start and version change in `hamur dev`, see [Lifecycle](#lifecycle)                                                                                                                            |
 | `setup(options, hamur)`                                          | adds what the module gives the app                                                                                                                                                                    |
 
-The options `setup` receives are the inline options of the `modules` entry, over the value at `configKey`, over `defaults`. To type the options in `defineConfig`, add the module's key to `HamurModuleOptions` with `declare module "hamur"`, as the [`hamur`](/api-reference/hamur) page shows; without it the key is a type error. A module's default export may also be a plain `setup(options, hamur)` function.
+The options `setup` receives are every call of the module in the tree, merged with the app's first ([Options merge by module](#options-merge-by-module)), over `defaults`. The call is typed by the module's own options type, so `defineConfig` checks `use: [shop({ currency: 1 })]` in the editor with no declaration to write. `defineModule` returns a function; a plain `setup(options, hamur)` function is not a module, so wrap it in `defineModule({ setup })`.
 
 @include samples/modules/definition.ts
 
 ### Dependencies
 
-A module that needs another lists it in `moduleDependencies`, an object or a function of the build context, keyed by the dependency's package name or `meta.name`. The dependency runs first, once, even when the app also lists it. Each entry has `module` (the dependency, imported in your module's file, which is installed when the app does not list it), `version` (a semver range; a miss warns), `optional`, `defaults` and `overrides`: the app's own options win over `defaults` and lose to `overrides`. A dependency the app does not list and that has no `module` fails the build with `Module "a" needs "b"; add it to modules in hamur.config.ts`, unless it is `optional`, which skips it. Modules that need each other fail with `Modules depend on each other: a → b → a`. To install a module only when an option asks for it, call `installModule(module, options)` in `setup` with the imported module; `hasModule(name)` and `getModuleVersion(name)` ask what is installed.
+A module that needs another lists it in its own `use`, called with the options it wants, as an app does. The dependency installs before the module, once, even when the app also lists it. The options of every call are merged, the app's first, so the options a module gives its dependency are defaults the app may change. A module cannot force an option on a dependency: one that needs a value reads it in `setup` and fails, naming it. A dependency that is optional is a `hasModule(name)` check in `setup`, and the user's list order is its order. To install a module only when an option asks for it, call `installModule(use)` in `setup` with the call of the module, `installModule(seo({ … }))`; a module that is already in the tree is left as it is, and the log says so at `debug`. `hasModule(name)` and `getModuleVersion(name)` take a `meta.name` or a package name, and see every module of the tree before any `setup` runs. A version range is the `peerDependencies` of your package, which the package manager checks.
 
 @include samples/api/kit-module-dependencies.ts
+
+Modules and layers that use each other fail with `Uses form a cycle: a → b → a`. A module given to `installModule` without its call fails with `installModule(sitemap): sitemap is a module, not a use of one; call it: installModule(sitemap())`.
 
 ### Compatibility
 
@@ -52,17 +53,27 @@ For one module, in this order: the module is loaded with every other, its depend
 
 ### Option schemas
 
-A module that sets `schema` to a Standard Schema (a Zod, Valibot or ArkType schema, or any object with `~standard`) has its merged options validated before `onInstall`, `onUpgrade` and `setup`. The schema's output is what they get, so its defaults and transforms apply, and an issue fails the build with `Invalid options for module "sitemap": sitemap.hostname: <message>`.
+A module that sets `schema` to a Standard Schema (a Zod, Valibot or ArkType schema, or any object with `~standard`) has its merged options validated before `onInstall`, `onUpgrade` and `setup`. The schema's output is what they get, so its defaults and transforms apply, and an issue fails the build with `Invalid options for module "sitemap" (hamur.config.ts › layers/base/hamur.config.ts): sitemap.hostname: <message>`. The files in parentheses are the ones whose calls gave the merged value, the app first.
 
 ### Options at run time
 
-There is no function that reads a module's options in the browser or the server. `setup` copies what the run-time code needs into the runtime config with `updateRuntimeConfig`, and the code reads it with `useRuntimeConfig().public.<configKey>` (`useRuntimeConfig(event).<configKey>` for a private key on the server). In the sample above, `setup` writes `public.shop.currency`, and a component reads `useRuntimeConfig().public.shop.currency`. An option the user writes as `env("NAME")` keeps the reference through the copy and is read when the server starts, as every [env reference](/environment#env-references-in-the-config) is. See [`hamur/kit`](/api-reference/kit) for the messages of every call.
+There is no function that reads a module's options in the browser or the server. `setup` copies what the run-time code needs into the runtime config with `updateRuntimeConfig`, and the code reads it with `useRuntimeConfig().public.<name>` (`useRuntimeConfig(event).<name>` for a private key on the server), where `<name>` is the key `setup` wrote, by convention `meta.name`. In the sample above, `setup` writes `public.shop.currency`, and a component reads `useRuntimeConfig().public.shop.currency`. An option the user writes as `env("NAME")` keeps the reference through the copy and is read when the server starts, as every [env reference](/environment#env-references-in-the-config) is. See [`hamur/kit`](/api-reference/kit) for the messages of every call.
 
 ## Use a module
 
-`modules` takes modules you import in `hamur.config.ts`: the imported module, or `[module, options]`, whose options TypeScript checks against the module's own options type. Modules run in array order. A module may also be a plain `setup(options, hamur)` function. A string in `modules` fails with [`HAMUR_E0220`](/errors/HAMUR_E0220), which shows the import line to write; the import is what lets the editor find a typo or a package that is not installed.
+A module is called, and `use` takes the call. Import the module in `hamur.config.ts`, call it with its options, and list the result: `sitemap({ hostname })`. TypeScript checks the options against the module's own options type, so a typo or a wrong type is an error in the editor, and a module that is not installed fails the import. Modules run in list order, each once, after the modules and layers it uses. A string, a module that is not called or a plain `setup` function fails with [`HAMUR_E0220`](/errors/HAMUR_E0220), `use[1] is a module, not a use of one; call it: sitemap()` or [`HAMUR_E1290`](/errors/HAMUR_E1290).
 
 @include samples/modules-config.ts
+
+A required option with no default may be left out of a call, since a layer can give some options and the app the rest: the schema, or `setup`, checks the merged value. A call takes the input type of the module's `schema` when it has one, and `setup` gets the schema's output.
+
+### Options merge by module
+
+Every call of one module in the tree is merged into one set of options: the app's calls first, then each layer in list order, a layer before the layers it uses, then the module's `defaults`. The first value wins, so the app overrides a layer and a layer overrides the modules it uses. Here a layer calls `sitemap` and the app calls it too, and `setup` gets the app's `hostname`:
+
+@include samples/modules/merge-layer.ts
+
+@include samples/modules/merge-app.ts
 
 `@hamur/i18n` is a first-party module: see [Internationalization](/i18n). So are [`@hamur/content`](/content), which reads collections of Markdown and data files, [`@hamur/fonts`](/fonts), which self-hosts the fonts your CSS names, [`@hamur/icon`](/icons), which draws icons by name, [`@hamur/scripts`](/scripts), which loads third-party scripts and has a page for each of its [registry scripts](/scripts/registry), and [`@hamur/alpine`](/alpine), which starts Alpine.js in html apps.
 
@@ -157,7 +168,7 @@ Nothing registers a library's components: the app imports them by package path, 
 
 ## Test a module
 
-`hamur/test` builds a small app with your module and calls it as a client does. `buildModuleFixture(rootDir, { overrides })` builds one app, in place and into a temp dir, and returns the test app; `overrides` adds the module to `modules` and, through an extra `dir.pages` folder, a page. `forEachAdapter(rootDir, body)` does it once for each of `react`, `vue`, `preact`, `svelte`, `solid` and `html` below `rootDir`, in a `describe` named after the library, so a module with an adapter entry is checked in every library it supports.
+`hamur/test` builds a small app with your module and calls it as a client does. `buildModuleFixture(rootDir, { overrides })` builds one app, in place and into a temp dir, and returns the test app; `overrides` adds the module to `use`, `use: [module()]`, and, through an extra `dir.pages` folder, a page. `forEachAdapter(rootDir, body)` does it once for each of `react`, `vue`, `preact`, `svelte`, `solid` and `html` below `rootDir`, in a `describe` named after the library, so a module with an adapter entry is checked in every library it supports.
 
 @include samples/modules/test.ts
 
@@ -169,7 +180,7 @@ A script, a test runner or another tool drives Hamur without the CLI through fiv
 
 ## Types
 
-`hamur typegen` writes `.hamur/tsconfig.json`, the four context files `.hamur/tsconfig.app.json` (`app/`, `shared/`), `tsconfig.server.json` (`server/`, `shared/`), `tsconfig.shared.json` (`shared/`, without Bun's types, so `Bun` there is an error) and `tsconfig.node.json` (`hamur.config.ts`), and the type files in `.hamur/types/`, without building. `hamur dev`, `hamur build` and `hamur generate` write them too. `typescript.strict` (default `true`) and `typescript.tsConfig` in the config go into the `compilerOptions` of all five (`paths` are added to the generated ones, `rootDirs` appended), the node context also includes the `addTypeTemplate` files so a module's options are typed in `hamur.config.ts`, and a module changes one context in the `prepare:types` hook, which gets `{ app, server, shared, node }`, each `{ compilerOptions, include, exclude }`, before they are written. All four keep the DOM library for now: Hamur ships its TypeScript sources, and its server and config types reach its client code.
+`hamur typegen` writes `.hamur/tsconfig.json`, the four context files `.hamur/tsconfig.app.json` (`app/`, `shared/`), `tsconfig.server.json` (`server/`, `shared/`), `tsconfig.shared.json` (`shared/`, without Bun's types, so `Bun` there is an error) and `tsconfig.node.json` (`hamur.config.ts`), and the type files in `.hamur/types/`, without building. `hamur dev`, `hamur build` and `hamur generate` write them too. `typescript.strict` (default `true`) and `typescript.tsConfig` in the config go into the `compilerOptions` of all five (`paths` are added to the generated ones, `rootDirs` appended), the node context also includes the `addTypeTemplate` files, and a module changes one context in the `prepare:types` hook, which gets `{ app, server, shared, node }`, each `{ compilerOptions, include, exclude }`, before they are written. All four keep the DOM library for now: Hamur ships its TypeScript sources, and its server and config types reach its client code.
 
 @include samples/typegen.sh
 

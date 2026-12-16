@@ -11,6 +11,7 @@ import {
   SERVER_TIMEOUT,
   type Page,
 } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 const CHAT_LIBRARIES = (["react", "html"] as const satisfies readonly ConformanceLibrary[]).filter((library) =>
   LIBRARIES.includes(library),
@@ -116,8 +117,7 @@ browserDescribe("@hamur/scripts chat facades", () => {
           await editFile(
             root,
             "hamur.config.ts",
-            (config) =>
-              'import scripts from "@hamur/scripts";\n' + config.replace("app: {", "modules: [scripts], app: {"),
+            (config) => 'import scripts from "@hamur/scripts";\n' + withUse(config, "scripts()"),
           )
           for (const [path, content] of Object.entries(pages(library))) {
             await mkdir(dirname(join(root, path)), { recursive: true })

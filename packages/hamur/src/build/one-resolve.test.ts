@@ -33,6 +33,8 @@ import { writeGenerated } from "./server-only-pages.ts"
 import { runChain, scriptLoader } from "./transform-chain.ts"
 import { VIRTUAL_NAMESPACE, type BuildTarget } from "./vfs.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 // The import guard before it narrowed (import-guard.ts at 77269cdac), kept as the oracle of the differential test.
 /** Bun's own browser polyfills (`node:timers` imports `node:timers/promises`) load from this tree; it is not app code. */
 const BUN_POLYFILLS = "/bun-vfs$$/"
@@ -531,7 +533,7 @@ async function stage(fixture: string, files: Record<string, string> = {}): Promi
 async function app(files: Record<string, string>, protection = "{}"): Promise<string> {
   const made = await createApp(
     files,
-    `export default { framework: "fake", build: { importProtection: ${protection} } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { importProtection: ${protection} } }));`,
   )
   apps.push(made)
   await linkPackages(made.root)
@@ -545,7 +547,7 @@ test(
     roots.push(root)
     await write(root, {
       "package.json": JSON.stringify({ name: "scale-200", private: true, type: "module" }),
-      "hamur.config.ts": `export default { framework: "react" };\n`,
+      "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react" }));\n`,
       "app/pages/index.tsx": pageSource(200),
     })
     await generateTree(join(root, "app/tree"), 200)
@@ -580,7 +582,7 @@ test(
         type: "module",
         imports: { "#app/*": "./app/*" },
       }),
-      "hamur.config.ts": `export default { framework: "react" };\n`,
+      "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react" }));\n`,
       "app/pages/index.tsx": `import "#app/style.css";\n${pageSource(200).replace('"../tree/C0"', '"#app/tree/C0"')}`,
       "app/style.css": `@import "#app/x.css";\nmain { color: red; }\n`,
       "app/x.css": `.imported-through-app { color: blue; }\n`,
@@ -1127,7 +1129,7 @@ test(
   TIMEOUT,
 )
 
-const WORKER_PLUGIN = `export default {
+const WORKER_PLUGIN = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   build: {
     worker: {
@@ -1141,7 +1143,7 @@ const WORKER_PLUGIN = `export default {
       ],
     },
   },
-};`
+}));`
 
 test(
   "a file build.worker.plugins loads is scanned: its import of a server/ file is refused",

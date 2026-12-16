@@ -7,12 +7,17 @@ import { buildIdOf } from "../runtime/build-id.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })
 
-async function app(files: Record<string, string>, config = `export default { framework: "fake" };`): Promise<FakeApp> {
+async function app(
+  files: Record<string, string>,
+  config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+): Promise<FakeApp> {
   const created = await createApp({ "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ...files }, config)
   apps.push(created)
   return created
@@ -39,18 +44,27 @@ test("the version file carries the build id of the payload", async () => {
 }, 60_000)
 
 test("the static, netlify and vercel presets write it into their public directory with a no-cache row", async () => {
-  const stat = await app({}, `export default { framework: "fake", preset: "static" };`)
+  const stat = await app(
+    {},
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
+  )
   await build(await createContext({ rootDir: stat.root }))
   expect((await versionOf(join(stat.root, ".output/public/_version.json"))).buildId).toMatch(/^[0-9a-f]{16}$/)
 
-  const netlify = await app({}, `export default { framework: "fake", preset: "netlify", app: { baseURL: "/base/" } };`)
+  const netlify = await app(
+    {},
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "netlify", app: { baseURL: "/base/" } }));`,
+  )
   await build(await createContext({ rootDir: netlify.root }))
   expect((await versionOf(join(netlify.root, "dist/base/_version.json"))).buildId).toMatch(/^[0-9a-f]{16}$/)
   expect(await readFile(join(netlify.root, "dist/_headers"), "utf8")).toContain(
     "/base/_version.json\n  cache-control: no-cache\n",
   )
 
-  const vercel = await app({}, `export default { framework: "fake", preset: "vercel" };`)
+  const vercel = await app(
+    {},
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel" }));`,
+  )
   await build(await createContext({ rootDir: vercel.root }))
   expect((await versionOf(join(vercel.root, ".vercel/output/static/_version.json"))).buildId).toMatch(/^[0-9a-f]{16}$/)
   const config = (await Bun.file(join(vercel.root, ".vercel/output/config.json")).json()) as {
@@ -70,7 +84,7 @@ test("the rule table revalidates the version file, the app's own rule for the ke
   })
   const own = await app(
     {},
-    `export default { framework: "fake", routeRules: { "/_version.json": { headers: { "cache-control": "max-age=60" } } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", routeRules: { "/_version.json": { headers: { "cache-control": "max-age=60" } } } }));`,
   )
   expect((await createContext({ rootDir: own.root })).routeRules["/_version.json"]).toEqual({
     headers: { "cache-control": "max-age=60" },

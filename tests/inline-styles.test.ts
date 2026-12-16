@@ -5,6 +5,8 @@ import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp } from "./utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const cleanups: Array<() => Promise<void>> = []
 afterAll(async () => {
   for (const cleanup of cleanups.reverse()) await cleanup()
@@ -16,7 +18,7 @@ const SMALL = rules("small", 45)
 const LARGE = rules("large", 450)
 
 const config = (preset: string, extra = "") =>
-  `export default { framework: "fake", preset: "${preset}", build: { inlineStyles: 4096 }, ${extra} };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", build: { inlineStyles: 4096 }, ${extra} }));`
 
 async function built(preset: string, extra?: string): Promise<FakeApp> {
   const app = await createApp(

@@ -5,6 +5,8 @@ import { join } from "node:path"
 import { assertMode, bunDotenvNames, loadModeDotenv, loadDotenv, parseDotenv, resetDotenv } from "./dotenv.ts"
 import { loadConfig } from "./load.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "use.ts"))
+
 test("parses plain, quoted, exported and commented lines", () => {
   const parsed = parseDotenv(
     ["# comment", "A=1", "export B = two", 'C="x # y"', "D='q'", "E=val # trailing", 'F="a\\nb"', "", "bad line"].join(
@@ -107,7 +109,9 @@ test("a second loadConfig drops the first one's dotenv values and keeps a variab
     await writeFile(join(dir, ".env.staging"), "C378_FROM_MODE=file\n")
     await writeFile(
       join(dir, "hamur.config.ts"),
-      'process.env.C378_FROM_CONFIG ??= "config";\nexport default { framework: "fake" };\n',
+      'process.env.C378_FROM_CONFIG ??= "config";\nimport { defineConfig } from ' +
+        DEFINE_CONFIG +
+        '\nexport default defineConfig(() => ({ framework: "fake" }));\n',
     )
     await loadConfig({ rootDir: dir, mode: "staging" })
     expect(process.env.C378_FROM_MODE).toBe("file")

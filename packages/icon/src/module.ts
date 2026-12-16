@@ -10,7 +10,7 @@ import { iconDefaults, iconDefaultsUnder, resolveOptions } from "./options.ts"
 import type { IconifyJSON, IconOptions } from "./types.ts"
 
 export default defineModule<IconOptions>({
-  meta: { name: "icon", configKey: "icon", hooks: ["icon:collections"] },
+  meta: { name: "icon", hooks: ["icon:collections"] },
   setup(input, hamur) {
     const { rootDir, preset } = hamur.options
     const options = resolveOptions(input, {

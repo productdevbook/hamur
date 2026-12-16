@@ -12,6 +12,8 @@ import { resolvedOptions } from "./module.ts"
 import { diagnostic } from "hamur/kit"
 import { posix } from "../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
+
 const TIMEOUT = 60_000
 const apps: FakeApp[] = []
 
@@ -58,7 +60,7 @@ export const other = defineHandler({
 
 async function appOf(files: Record<string, string>, db = "{}", preset = "bun"): Promise<FakeApp> {
   const config = `import db from "@hamur/db";
-export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: [db], db: ${db} };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, use: [db(${db})] }));`
   const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files }, config)
   apps.push(app)
   await linkPackages(app.root)
@@ -74,12 +76,12 @@ const buildError = (app: FakeApp) =>
     )
 
 test("the module is named db and declares its hook", () => {
-  expect(module.meta).toEqual({ name: "db", configKey: "db", hooks: ["db:migrations:dirs"] })
+  expect(module.meta).toEqual({ name: "db", hooks: ["db:migrations:dirs"] })
 })
 
 test("in hamur dev the database tab follows the built-in devtools tabs and the door adds api/db/*; a build has neither", async () => {
   const app = await appOf({})
-  const dev = await createContext({ rootDir: app.root, dev: true, overrides: { modules: [devtools, module] } })
+  const dev = await createContext({ rootDir: app.root, dev: true, overrides: { use: [devtools(), module()] } })
   const tabs = kitState(dev).devtools.tabs.map(({ name, module: owner }) => [name, owner])
   expect(tabs).toEqual([
     ["overview", "devtools"],
@@ -108,7 +110,7 @@ test("in hamur dev the database tab follows the built-in devtools tabs and the d
     "/db/src/server/door-dev.ts",
   )
   await dev.hooks.callHook("close")
-  const built = await createContext({ rootDir: app.root, dev: false, overrides: { modules: [devtools, module] } })
+  const built = await createContext({ rootDir: app.root, dev: false, overrides: { use: [devtools(), module()] } })
   expect(kitState(built).devtools.tabs).toEqual([])
   expect(posix(kitState(built).serverDoors.find((door) => door.name === "db")!.file)).toEndWith(
     "/db/src/server/door.ts",
@@ -625,7 +627,7 @@ test(
   "the prerender writes to dev, never opening the url, on a build that bundles bun-sql",
   async () => {
     const config = `import db from "@hamur/db";
-export default { framework: "fake", preset: "bun", modules: [db], prerender: { routes: ["/stamp"] }, db: ${WITH_DEV} };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [db(${WITH_DEV})], prerender: { routes: ["/stamp"] } }));`
     const app = await createApp(
       {
         "app/pages/index.ts": `export default () => "home";`,
@@ -705,7 +707,7 @@ test(
   async () => {
     const db = `{ migrate: false, connections: { default: { connector: "bun-sqlite", path: ".data/prod.sqlite", dev: { connector: "bun-sqlite", path: ".data/dev.sqlite" } } } }`
     const config = `import db from "@hamur/db";
-export default { framework: "fake", preset: "bun", modules: [db], prerender: { routes: ["/count"] }, db: ${db} };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [db(${db})], prerender: { routes: ["/count"] } }));`
     const app = await createApp(
       {
         "app/pages/index.ts": `export default () => "home";`,
@@ -785,7 +787,7 @@ test(
       expect(notesIn(process.env.CLIENT_DB)).toBe(1)
 
       const config = `import db from "@hamur/db";
-export default { framework: "fake", preset: "bun", modules: [db], prerender: { routes: ["/count"] }, db: { migrate: false, connections: { default: { connector: "bun-sqlite", path: ".data/prod.sqlite", dev: ${CLIENT} } } } };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [db({ migrate: false, connections: { default: { connector: "bun-sqlite", path: ".data/prod.sqlite", dev: ${CLIENT} } } })], prerender: { routes: ["/count"] } }));`
       const dev = await createApp(
         {
           "app/pages/index.ts": `export default () => "home";`,

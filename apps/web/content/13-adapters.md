@@ -205,7 +205,7 @@ Angular's `@boundary` and `@error` blocks are `ErrorBoundary`. The `@error` bloc
 
 ## A third-party adapter
 
-An adapter Hamur does not publish is registered by a module: its `setup` calls `addAdapter({ name, from })` of `hamur/kit`, where `from` is the file whose default export is the adapter, as an absolute path or a package specifier. The app lists the module in `modules` and sets `framework` to `name` itself, since detection only looks for `@hamur/adapter-<library>` packages.
+An adapter Hamur does not publish is registered by a module: its `setup` calls `addAdapter({ name, from })` of `hamur/kit`, where `from` is the file whose default export is the adapter, as an absolute path or a package specifier. The app lists the module in `use` and sets `framework` to `name` itself, since detection only looks for `@hamur/adapter-<library>` packages.
 
 @include samples/api/kit-add-adapter.ts
 

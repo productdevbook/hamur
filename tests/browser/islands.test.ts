@@ -13,6 +13,8 @@ import {
   type Page,
 } from "./runner.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 for (const library of ["react", "preact", "vue", "svelte", "solid", "html"])
   browserDescribe(`island directives · ${library}`, () => {
     let server: Awaited<ReturnType<typeof previewFixture>> | undefined
@@ -269,7 +271,10 @@ for (const library of ["react", "preact", "vue", "svelte"])
     beforeAll(async () => {
       server = await previewFixture(`islands-${library}`, `islands-${library}-trusted-types`, async (root) => {
         await editFile(root, "hamur.config.ts", (source) =>
-          source.replace("export default {", "export default { server: { csp: { trustedTypes: true } },"),
+          source.replace(
+            "export default defineConfig(() => ({",
+            "export default defineConfig(() => ({ server: { csp: { trustedTypes: true } },",
+          ),
         )
       })
     }, SERVER_TIMEOUT)
@@ -793,7 +798,7 @@ for (const cdn of [false, true])
           root = at
           await Bun.write(
             join(at, "hamur.config.ts"),
-            `export default { framework: "preact", experimental: { islandLibraries: ["react", "solid"] }, routeRules: { "/later": { prerender: true } }${cdn ? `, app: { cdnURL: ${JSON.stringify(`${cdnOrigin}/`)} }` : ""} }`,
+            `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "preact", experimental: { islandLibraries: ["react", "solid"] }, routeRules: { "/later": { prerender: true } }${cdn ? `, app: { cdnURL: ${JSON.stringify(`${cdnOrigin}/`)} }` : ""} }))`,
           )
           await Bun.write(
             join(at, "app/islands/react/Later.tsx"),
@@ -816,6 +821,7 @@ export default function From() {
             `import { Island } from "@hamur/adapter-preact"
 import Later from "#app/islands/react/Later"
 import Below from "#app/islands/react/Counter"
+
 export default function LaterPage() {
   return <main><h1>Later</h1><Island component={Later} props={{ start: 5 }} /><div style={{ height: "300vh" }} /><Island component={Below} props={{ start: 7, label: "Below" }} on="visible" /></main>
 }`,
@@ -888,7 +894,7 @@ browserDescribe('an angular app under appId "acme" hosting react and vue islands
   beforeAll(async () => {
     server = await previewFixture("islands-host-angular", "islands-host-angular-acme", async (root) => {
       await editFile(root, "hamur.config.ts", (source) =>
-        source.replace("export default {", 'export default { appId: "acme",'),
+        source.replace("export default defineConfig(() => ({", 'export default defineConfig(() => ({ appId: "acme",'),
       )
     })
   }, SERVER_TIMEOUT)

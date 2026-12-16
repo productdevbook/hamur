@@ -1,0 +1,7 @@
+{
+  "name": "@acme/hamur-layer",
+  "exports": {
+    ".": "./hamur.config.ts",
+    "./layer": "./hamur.config.ts"
+  }
+}

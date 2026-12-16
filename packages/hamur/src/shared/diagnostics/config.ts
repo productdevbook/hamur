@@ -22,6 +22,7 @@ export const DIAGNOSTICS = {
     cause:
       "An `extends` entry that is a local path points at a folder that does not exist, counting from the file that lists it.",
     fix: "Fix the path, or install the package if the entry names one. A local layer is a folder with `hamur.config.ts`, `app/` or `server/`.",
+    retired: true,
   },
   HAMUR_E0004: {
     title: "An extends entry has the wrong shape",
@@ -86,15 +87,16 @@ export const DIAGNOSTICS = {
     cause:
       "A `--set` key starts with `$`. The `$production` and `$development` blocks are read from the config file only.",
     fix: "Put the block in `hamur.config.ts` and set the key there.",
+    retired: true,
   },
   HAMUR_E0013: {
     title: "--set names a key the command line cannot change",
     message: "--set {first}: {FIXED_BY_SET}",
     usage: true,
-    cause:
-      "A `--set` key is `rootDir`, `extends` or `dev`. Layers load, and the root is fixed, before `--set` applies.",
-    fix: "Pass the root as the `[root]` argument, or set `extends` and `dev` in the config file.",
+    cause: "A `--set` key is `rootDir` or `dev`. The root is the command's argument and `dev` is set by the command.",
+    fix: "Pass the root as the `[root]` argument; run `hamur dev` for development.",
   },
+
   HAMUR_E0014: {
     title: "The config file fails to load",
     message: "Cannot load {basename}:\n{describeLoadFailure}",
@@ -103,11 +105,13 @@ export const DIAGNOSTICS = {
     fix: "Fix the error the message shows, then run the command again.",
   },
   HAMUR_E0015: {
-    title: "The config file default-exports no config object",
-    message: "{basename} must default-export a config object",
-    cause: "The config file ran but its default export is not an object.",
-    fix: "Export the config with `export default defineConfig({ … })` or `export default { … }`.",
+    title: "The config file does not export defineConfig",
+    message: "{basename} exports {what}; export a function: export default defineConfig(() => ({{ … }}))",
+    cause:
+      "The config file ran but its default export is not what `defineConfig` returns. A config has one form, a function of the config context.",
+    fix: "Export the config with `export default defineConfig(() => ({ … }))`; `hamur migrate config` rewrites an object into it.",
   },
+
   HAMUR_E0016: {
     title: "The root directory does not exist",
     message: "Root directory not found: {rootDir}",
@@ -473,7 +477,7 @@ export const DIAGNOSTICS = {
     title: "The CLI cannot edit the config file",
     message: "{reason}; add {entry} to {key} in hamur.config.ts yourself",
     cause:
-      "`hamur module add` could not edit `hamur.config.ts` itself, because the config is not a plain object literal the command can read. The message gives the reason first.",
+      "`hamur module add` could not edit `hamur.config.ts` itself, because its config function does not return an object literal the command can read, or the file exports an object. The message gives the reason first.",
     fix: "Add the entry to the list named in the message by hand.",
   },
   HAMUR_E0071: {
@@ -676,9 +680,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0102: {
     title: "The command needs a module that is not installed",
-    message: "hamur {command} needs {package} (bun add {package}, then add it to modules)",
+    message: "hamur {command} needs {package} (bun add {package}, then add its call to use)",
     cause: "`hamur i18n` runs code of `@hamur/i18n`, which cannot be resolved from the app.",
-    fix: "Install `@hamur/i18n` and add it to `modules`.",
+    fix: "Install `@hamur/i18n` and add `i18n()` to `use`.",
   },
   HAMUR_E0103: {
     title: "hamur inspect has no file",
@@ -803,10 +807,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0122: {
     title: "hamur module add is given a local path",
-    message: "hamur module add takes a package name; list a local file in modules yourself",
+    message: "hamur module add takes a package name; list a local file in use yourself",
     usage: true,
     cause: "The argument of `hamur module add` is a path. The command adds packages.",
-    fix: "Pass a package name, or add the local file to `modules` by hand.",
+    fix: "Pass a package name, or add the local file to `use` by hand.",
   },
   HAMUR_E0123: {
     title: "hamur module add is given an invalid package name",
@@ -1458,12 +1462,13 @@ export const DIAGNOSTICS = {
     fix: "Delete all but one block, and run `hamur agents` again.",
   },
   HAMUR_E0220: {
-    title: "A modules entry is a string",
-    message: "{at} is {value}, a string; import the module and list it: import {name} from {value}",
+    title: "A use entry is a string",
+    message: "{at} is {value}, a string; import it and call it: import {name} from {from} and use: [{name}()]",
     cause:
-      "An entry of `modules`, or the first item of a `[module, options]` pair, is a module specifier written as a string. `modules` takes the imported module, so TypeScript checks it in the editor and types its options.",
-    fix: 'Import the module at the top of `hamur.config.ts` with the line the message shows, and list the imported name in `modules` in place of the string, as in `modules: [db, [sitemap, { hostname: "https://example.com" }]]`.',
+      "An entry of `use` is a module specifier or a layer's path written as a string. `use` takes what calling an imported module or layer gives, so TypeScript checks it in the editor and types its options.",
+    fix: 'Import the module or the layer at the top of the config with the line the message shows, and call it in `use` in place of the string, as in `use: [base(), sitemap({ hostname: "https://example.com" })]`.',
   },
+
   HAMUR_E0221: {
     title: "An extends entry is a remote layer",
     message:
@@ -1471,6 +1476,7 @@ export const DIAGNOSTICS = {
     cause:
       "An entry of `extends` starts with `github:`, `gh:`, `gitlab:` or `https:`. Hamur no longer downloads layers while the config loads: a layer from git or a tarball is a package dependency, installed and locked by the package manager.",
     fix: 'Add the layer as a dependency with the command the message shows, for example `bun add github:acme/base#v2`, and list its package name in `extends`, as in `extends: ["@acme/base"]`. A private repository authenticates through `.npmrc` or `bunfig.toml`.',
+    retired: true,
   },
   HAMUR_E0222: {
     title: "An extends entry is not a string",
@@ -1478,6 +1484,7 @@ export const DIAGNOSTICS = {
     cause:
       "An entry of `extends` is not a string. An entry is a folder relative to the config or an installed package's name; the `[entry, { auth, install }]` form of remote layers was removed.",
     fix: "Write the entry as a string. For a layer from git or a tarball, add it as a dependency and list its package name.",
+    retired: true,
   },
   HAMUR_E0223: {
     title: "hamur down or hamur up without server.maintenance",
@@ -1522,7 +1529,7 @@ export const DIAGNOSTICS = {
     message: 'hamur task {command} needs tasks.queue: {{ driver: "db" }} in hamur.config.ts',
     cause:
       '`hamur task failed` and `hamur task retry` read the table of the durable queue, and `tasks.queue` is not `{ driver: "db" }`.',
-    fix: 'Set `tasks: { queue: { driver: "db" } }` in `hamur.config.ts`, with `@hamur/db` in `modules`.',
+    fix: 'Set `tasks: { queue: { driver: "db" } }` in `hamur.config.ts`, with `@hamur/db` in `use`.',
   },
   HAMUR_E0229: {
     title: "hamur task retry has no run id",
@@ -1716,8 +1723,8 @@ export const DIAGNOSTICS = {
     title: "A package added with hamur module add has no default export",
     message: "{package} has no default export, so it is not a module and hamur.config.ts is unchanged{removal}",
     cause:
-      "`hamur module add` lists a package in `modules` as its default export, and this package has none. It has only named exports or subpath exports.",
-    fix: "Import what the package exports where you use it. Add a local file or a package that has a default module export to `modules`.",
+      "`hamur module add` lists a package in `use` as its default export, and this package has none. It has only named exports or subpath exports.",
+    fix: "Import what the package exports where you use it. Add a local file or a package that has a default module export to `use`.",
   },
   HAMUR_W0259: {
     title: "A route rule has an unknown key",
@@ -1754,5 +1761,21 @@ export const DIAGNOSTICS = {
     message: "experimental.{key} was removed in {version}: {replacement}",
     cause: "The config sets a key under `experimental` that Hamur removed. The key has no effect.",
     fix: "Remove the key from the config. The message says what replaces it.",
+  },
+  HAMUR_E0264: {
+    title: "--set names use or a module's options",
+    message: '--set cannot change use or a module\'s options; read the value with env("NAME") in the config',
+    usage: true,
+    cause:
+      "A `--set` key is `use`, or its first segment is the `meta.name` of a module in the tree. `--set` reaches the core keys only; a module's options come from its call in `use`.",
+    fix: 'Pass the value through the environment: write `env("NAME")` as the option in the config and set `NAME` when you run the command.',
+  },
+  HAMUR_E0265: {
+    title: "defineConfig is given an object",
+    message: "defineConfig takes a function: defineConfig(() => ({{ … }}))",
+    usage: true,
+    cause:
+      "`defineConfig` was called with the config object. A config has one form, a function of the config context that returns the object.",
+    fix: "Wrap the object: `defineConfig(() => ({ … }))`; `hamur migrate config` rewrites every config of the app.",
   },
 } as const satisfies Record<string, DiagnosticRow>

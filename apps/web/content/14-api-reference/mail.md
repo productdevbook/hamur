@@ -1,34 +1,34 @@
 # `@hamur/mail`
 
-The first-party mail module. Add it to `modules` and set its options under the `mail` config key. It writes each message as MIME itself and hands it to one transport per app; `hamur dev` and tests write to the `outbox` instead of sending. Set the transport in `$production`: a `$development` block is merged over the file's keys, so `{ type: "outbox" }` would keep the other transport's keys and be refused.
+The first-party mail module. Add it to `use` and pass its options to its call, `mail({ … })`. It writes each message as MIME itself and hands it to one transport per app; `hamur dev` and tests write to the `outbox` instead of sending. Set the transport only where the config function's `mode` is `"production"`: with no transport, `hamur dev` and tests use the `outbox`.
 
 ```ts
 // hamur.config.ts
 import mail from "@hamur/mail"
 import { defineConfig, env } from "hamur"
 
-export default defineConfig({
-  modules: [mail],
-  site: { url: "https://acme.dev" },
-  mail: { from: "Acme <hello@acme.dev>" },
-  $production: {
-    mail: {
+export default defineConfig(({ mode }) => ({
+  use: [
+    mail({
       from: "Acme <hello@acme.dev>",
-      transport: {
-        type: "smtp",
-        host: "smtp.postmarkapp.com",
-        port: 587,
-        user: env("SMTP_USER"),
-        password: env("SMTP_PASSWORD"),
-      },
-    },
-  },
-})
+      ...(mode === "production" && {
+        transport: {
+          type: "smtp",
+          host: "smtp.postmarkapp.com",
+          port: 587,
+          user: env("SMTP_USER"),
+          password: env("SMTP_PASSWORD"),
+        },
+      }),
+    }),
+  ],
+  site: { url: "https://acme.dev" },
+}))
 ```
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "mail", configKey: "mail" } })`. Its setup checks the options (a wrong value is an error naming the key, such as `mail.transport.port must be an integer from 1 to 65535 (got 0)`), picks the transport, and refuses `@hamur/mail/server` in client code.
+The module, as `defineModule({ meta: { name: "mail" } })`. Its setup checks the options (a wrong value is an error naming the key, such as `mail.transport.port must be an integer from 1 to 65535 (got 0)`), picks the transport, and refuses `@hamur/mail/server` in client code.
 
 A secret (`password`, `apiKey`, `serverToken`, `accessKeyId`, `secretAccessKey`) must be `env("NAME")`: `mail.transport.password must be env("NAME"); a secret in the config file ends up in the repository`. `secure: false` is allowed for `localhost` only.
 

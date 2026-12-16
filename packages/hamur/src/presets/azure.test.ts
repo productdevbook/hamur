@@ -9,6 +9,8 @@ import { toCookie, type AzureHttpRequest, type AzureHttpResponse } from "./azure
 import { DETECTION, getPreset, selectPreset } from "./index.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff])
 
 const FILES = {
@@ -95,7 +97,10 @@ describe("the azure-functions preset", () => {
   let handler: Handler
 
   beforeAll(async () => {
-    app = await createApp(FILES, `export default { framework: "fake", preset: "azure-functions" };`)
+    app = await createApp(
+      FILES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "azure-functions" }));`,
+    )
     await build(await createContext({ rootDir: app.root }))
     Object.assign(exported, await import(join(app.root, ".output/server/index.mjs")))
     handler = exported.handler as Handler
@@ -207,7 +212,7 @@ describe("the azure-swa preset", () => {
           platform: { language: "x" },
         }),
       },
-      `export default { framework: "fake", preset: "azure-swa", routeRules: ${JSON.stringify(RULES)} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "azure-swa", routeRules: ${JSON.stringify(RULES)} }));`,
     )
     const remove = addBuildLogSink({ write: (record) => void records.push(record) })
     try {
@@ -316,7 +321,7 @@ describe("the app's own apiRuntime and size", () => {
   test("an apiRuntime in the app's file is kept", async () => {
     const created = await createApp(
       { ...FILES, "public/staticwebapp.config.json": JSON.stringify({ platform: { apiRuntime: "node:20" } }) },
-      `export default { framework: "fake", preset: "azure-swa" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "azure-swa" }));`,
     )
     try {
       await build(await createContext({ rootDir: created.root }))
@@ -332,7 +337,7 @@ describe("the app's own apiRuntime and size", () => {
     const failing = async (text: string, message: string) => {
       const created = await createApp(
         { ...FILES, "public/staticwebapp.config.json": text },
-        `export default { framework: "fake", preset: "azure-swa" };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "azure-swa" }));`,
       )
       try {
         await expect(build(await createContext({ rootDir: created.root }))).rejects.toThrow(message)
@@ -353,7 +358,7 @@ describe("the app's own apiRuntime and size", () => {
     }))
     const created = await createApp(
       { ...FILES, "public/staticwebapp.config.json": JSON.stringify({ routes }) },
-      `export default { framework: "fake", preset: "azure-swa" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "azure-swa" }));`,
     )
     try {
       await expect(build(await createContext({ rootDir: created.root }))).rejects.toThrow(

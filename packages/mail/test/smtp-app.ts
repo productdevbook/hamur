@@ -1,4 +1,7 @@
+import { join } from "node:path"
 import { dkimKeys } from "./dkim.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
 
 const dkim = await dkimKeys()
 
@@ -29,17 +32,18 @@ export const SMTP_DKIM_RECORDS = { "mail._domainkey.acme.dev": dkim.record }
 
 export const smtpConfig = (preset: string, port: number): string => `import mail from "@hamur/mail";
 import { env } from "hamur";
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   preset: ${JSON.stringify(preset)},
-  modules: [mail],
+  use: [
+    mail({
+      from: "Acme <hello@acme.dev>",
+      transport: { type: "smtp", host: "localhost", port: ${port}, user: env("SMTP_USER"), password: env("SMTP_PASSWORD") },
+      dkim: { domain: "acme.dev", selector: "mail", privateKey: env("DKIM_PRIVATE_KEY") },
+    }),
+  ],
   site: { url: "https://acme.dev" },
-  mail: {
-    from: "Acme <hello@acme.dev>",
-    transport: { type: "smtp", host: "localhost", port: ${port}, user: env("SMTP_USER"), password: env("SMTP_PASSWORD") },
-    dkim: { domain: "acme.dev", selector: "mail", privateKey: env("DKIM_PRIVATE_KEY") },
-  },
-};`
+}));`
 
 /** An app that mails three recipients at `POST /send` through the `send_email` binding `EMAIL`; `GET /sent` lists what the binding got. */
 export const CLOUDFLARE_MAIL_APP = {
@@ -70,10 +74,9 @@ export const sent = defineHandler({
 }
 
 export const cloudflareMailConfig = `import mail from "@hamur/mail";
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   preset: "cloudflare",
-  modules: [mail],
+  use: [mail({ from: "Acme <hello@acme.dev>", transport: { type: "cloudflare", binding: "EMAIL" } })],
   site: { url: "https://acme.dev" },
-  mail: { from: "Acme <hello@acme.dev>", transport: { type: "cloudflare", binding: "EMAIL" } },
-};`
+}));`

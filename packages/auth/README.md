@@ -8,7 +8,7 @@ The first-party auth module for [Hamur](https://github.com/productdevbook/hamur)
 bun add @hamur/auth
 ```
 
-Add it to `modules` in `hamur.config.ts` and set the `auth` key.
+Add `auth()` to `use` in `hamur.config.ts` and pass its options.
 
 ## Docs
 

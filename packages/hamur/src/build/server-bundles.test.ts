@@ -7,12 +7,14 @@ import { createContext } from "./context.ts"
 import { serverBundles } from "./server-bundles.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 let app: FakeApp | undefined
 afterEach(() => app?.cleanup())
 
 const page = (name: string) => `export default () => ${JSON.stringify(name)};\n`
 const config = (serverBundles: Record<string, string[]>) =>
-  `export default { framework: "fake", preset: "bun", build: { serverBundles: ${JSON.stringify(serverBundles)} } };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", build: { serverBundles: ${JSON.stringify(serverBundles)} } }));`
 
 async function mjsFiles(dir: string): Promise<string[]> {
   return ((await readdir(dir, { recursive: true })) as string[]).filter((file) => file.endsWith(".mjs")).sort()

@@ -10,6 +10,8 @@ import { SMTP_APP, SMTP_DKIM_RECORDS, SMTP_ENV, smtpConfig } from "../test/smtp-
 import { startSmtpServer } from "../test/smtp-server.ts"
 import module from "./index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
+
 const TIMEOUT = 90_000
 const apps: FakeApp[] = []
 
@@ -34,7 +36,7 @@ export const send = defineHandler({
 
 async function appOf(mail: string, files: Record<string, string> = {}, preset = "bun"): Promise<FakeApp> {
   const config = `import mail from "@hamur/mail";
-export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: [mail], site: { url: "https://acme.dev" }, mail: ${mail} };`
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, use: [mail(${mail})], site: { url: "https://acme.dev" } }));`
   const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files }, config)
   apps.push(app)
   await linkPackages(app.root)
@@ -42,7 +44,7 @@ export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: 
 }
 
 test("the module is named mail", () => {
-  expect(module.meta).toEqual({ name: "mail", configKey: "mail" })
+  expect(module.meta).toEqual({ name: "mail" })
 })
 
 describe("built apps", () => {

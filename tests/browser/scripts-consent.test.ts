@@ -11,6 +11,7 @@ import {
   SERVER_TIMEOUT,
   type Page,
 } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 /** The app keeps the choice itself: it writes localStorage on each button and hands the stored value back through `consent`. */
 const files: Record<string, string> = {
@@ -56,8 +57,7 @@ browserDescribe("@hamur/scripts consent", () => {
           await editFile(
             root,
             "hamur.config.ts",
-            (config) =>
-              'import scripts from "@hamur/scripts";\n' + config.replace("app: {", "modules: [scripts], app: {"),
+            (config) => 'import scripts from "@hamur/scripts";\n' + withUse(config, "scripts()"),
           )
           for (const [path, content] of Object.entries(files)) {
             await mkdir(dirname(join(root, path)), { recursive: true })

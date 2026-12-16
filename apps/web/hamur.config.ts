@@ -12,14 +12,29 @@ const published = new Set(["/roadmap", ...(await docsEntries(import.meta.dir)).m
 // An older major can lack a page of the menu.
 const docsMissingPages = SECTIONS.flatMap(pagesOf).filter((path) => !published.has(path))
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   islands: true,
-  modules: [content, seo],
+  use: [
+    content({
+      search: { collections: ["docs"] },
+      prerender: true,
+      clientQuery: "local",
+      raw: "body",
+      llms: {
+        title: "Hamur",
+        description:
+          "Hamur is a full-stack web framework for Bun: one core for React, Vue, Preact, Svelte, Solid, Angular and plain HTML, with file routing, data loading, a server, a build and deploy presets.",
+        sections: llmsSections(),
+      },
+    }),
+    seo(
+      older
+        ? { linkChecker: { failOnError: true }, sitemap: false, robots: false }
+        : { linkChecker: { failOnError: true }, sitemap: { sources: ["/_sitemap/docs"] } },
+    ),
+  ],
   site: { url: "https://server.hamur.dev", name: "Hamur" },
-  seo: older
-    ? { linkChecker: { failOnError: true }, sitemap: false, robots: false }
-    : { linkChecker: { failOnError: true }, sitemap: { sources: ["/_sitemap/docs"] } },
   runtimeConfig: { public: { docsMissingPages, ...(older && { docsOlderMajor: older }) } },
   hooks: {
     // @hamur/seo adds these two only on the preset named static.
@@ -58,16 +73,4 @@ export default defineConfig({
   },
   experimental: { mcp: true },
   markdown: { highlight: false },
-  content: {
-    search: { collections: ["docs"] },
-    prerender: true,
-    clientQuery: "local",
-    raw: "body",
-    llms: {
-      title: "Hamur",
-      description:
-        "Hamur is a full-stack web framework for Bun: one core for React, Vue, Preact, Svelte, Solid, Angular and plain HTML, with file routing, data loading, a server, a build and deploy presets.",
-      sections: llmsSections(),
-    },
-  },
-})
+}))

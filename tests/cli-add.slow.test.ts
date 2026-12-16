@@ -83,9 +83,9 @@ describe("hamur add in a hamur init app", () => {
         "Wrote modules/audit.ts\nUpdated hamur.config.ts\n",
       )
       const config = await read(dir, "hamur.config.ts")
-      expect(config).toContain('extends: ["./layers/shared"]')
+      expect(config).toContain('import shared from "./layers/shared/hamur.config.ts"\n')
       expect(config).toContain('import audit from "./modules/audit.ts"\n')
-      expect(config).toContain("modules: [devtools, audit]")
+      expect(config).toContain("use: [devtools(), shared(), audit()]")
 
       const build = await hamur(dir, "build")
       expect(build.code, build.stdout + build.stderr).toBe(0)
@@ -156,7 +156,7 @@ describe("hamur add in a hamur init app", () => {
     const config = await read(dir, "hamur.config.ts")
     await writeFile(
       join(dir, "hamur.config.ts"),
-      config.replace("defineConfig({", "defineConfig({ experimental: { webmcp: true },"),
+      config.replace("defineConfig(() => ({", "defineConfig(() => ({ experimental: { webmcp: true },"),
     )
     const written = await hamur(dir, "add", "tool", "search")
     expect(written.stdout).toBe("Wrote app/tools/search.ts\n")
@@ -306,12 +306,12 @@ describe("hamur add in a hamur init app", () => {
     const dir = await starter("html", "odd-config-app")
     await Bun.write(
       join(dir, "hamur.config.ts"),
-      'import { defineConfig } from "hamur";\n\nconst config = defineConfig({ framework: "html" });\n\nexport default config;\n',
+      'import { defineConfig } from "hamur";\n\nconst config = defineConfig(() => ({ framework: "html" }));\n\nexport default config;\n',
     )
     const result = await hamur(dir, "add", "module", "audit")
     expect(result.code).toBe(1)
     expect(result.stderr).toContain(
-      'add audit (import audit from "./modules/audit.ts") to modules in hamur.config.ts yourself',
+      'add audit() (import audit from "./modules/audit.ts") to use in hamur.config.ts yourself',
     )
     expect(await exists(dir, "modules/audit.ts")).toBe(false)
   })

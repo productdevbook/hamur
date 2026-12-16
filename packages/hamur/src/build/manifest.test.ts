@@ -11,6 +11,8 @@ import type { RouteRecord } from "../scan/types.ts"
 import type { Manifest } from "./context.ts"
 import type { ChunkGraph } from "../runtime/preload.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -30,7 +32,7 @@ const files = {
 async function build(extra: Record<string, string> = {}, minChunkSize = 0) {
   const app = await createApp(
     { ...files, ...extra },
-    `export default { framework: "fake", build: { minChunkSize: ${minChunkSize} } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { minChunkSize: ${minChunkSize} } }));`,
   )
   apps.push(app)
   return { app, build: async () => buildClient(await createContext({ rootDir: app.root })) }

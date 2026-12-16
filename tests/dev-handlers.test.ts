@@ -7,6 +7,8 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { linkPackages } from "./utils/app.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const MARKER = "dev-handler-marker-7f3a"
 const roots: string[] = []
@@ -21,7 +23,7 @@ afterEach(async () => {
 
 const mock = (answer: string) =>
   `export default (request: Request): Response | undefined => (new URL(request.url).pathname.startsWith("/__mock/skip") ? undefined : new Response("${answer} ${MARKER}"));\n`
-const MODULE = `export default { meta: { name: "dev-mock" }, setup(options, hamur) { addDevServerHandler({ route: "/__devtools/", handler: () => new Response("module ${MARKER}") }); addWatchFile("./data/watched.json"); } };\n`
+const MODULE = `export default defineModule({ meta: { name: "dev-mock" }, setup(options, hamur) { addDevServerHandler({ route: "/__devtools/", handler: () => new Response("module ${MARKER}") }); addWatchFile("./data/watched.json"); } });\n`
 
 async function app(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "hamur-dev-handlers-"))
@@ -31,12 +33,12 @@ async function app(): Promise<string> {
   await Bun.write(join(root, "data/watched.json"), "1")
   await Bun.write(
     join(root, "modules/mock.ts"),
-    `import { addDevServerHandler, addWatchFile } from "hamur/kit";\n${MODULE}`,
+    `import { addDevServerHandler, addWatchFile, defineModule } from "hamur/kit";\n${MODULE}`,
   )
   await writeFile(
     join(root, "hamur.config.ts"),
     `import mock from "./modules/mock.ts";
-export default { framework: "html", modules: [mock], devServer: { handlers: [{ route: "/__mock/", handler: "./dev/mock.ts" }] } };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [mock()], devServer: { handlers: [{ route: "/__mock/", handler: "./dev/mock.ts" }] } }));\n`,
   )
   await linkPackages(root)
   return root
@@ -81,6 +83,7 @@ test("hamur dev answers a config and a module dev handler before the app, and a 
   })
   procs.push(proc)
   let output = ""
+
   const decoder = new TextDecoder()
   for (const stream of [proc.stdout, proc.stderr]) {
     void (async () => {
@@ -164,7 +167,7 @@ test("a watched file outside the app restarts hamur dev; a sibling in its folder
   await writeFile(join(outside, "sibling.txt"), "1")
   await Bun.write(
     join(root, "modules/mock.ts"),
-    `import { addWatchFile } from "hamur/kit";\nexport default { meta: { name: "outside" }, setup() { addWatchFile(${JSON.stringify(join(outside, "watched.txt"))}); } };\n`,
+    `import { addWatchFile, defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "outside" }, setup() { addWatchFile(${JSON.stringify(join(outside, "watched.txt"))}); } });\n`,
   )
   const port = freePort()
   const proc = Bun.spawn([process.execPath, CLI, "dev", root, "--port", String(port), "--host", "127.0.0.1"], {

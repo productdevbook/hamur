@@ -5,6 +5,8 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const basic = (credentials: string) => `Basic ${Buffer.from(credentials).toString("base64")}`
 const CHALLENGE = 'Basic realm="Hamur", charset="UTF-8"'
 
@@ -34,7 +36,7 @@ const config = (
   },
   extra = "",
 ) =>
-  `export default { framework: "fake", preset: ${JSON.stringify(preset)}, ${extra}routeRules: ${JSON.stringify(rules)} };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, ${extra}routeRules: ${JSON.stringify(rules)} }));`
 
 /** A GET sent over TCP as written: the client's URL handling does not reach the request target (`//admin/help`). */
 async function rawGet(origin: string, target: string): Promise<string> {

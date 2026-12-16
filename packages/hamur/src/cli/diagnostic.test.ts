@@ -8,6 +8,8 @@ import { loadRows, parseDiagnosticMessage, recordDiagnostic, toDiagnostic } from
 import { CliError } from "./types.ts"
 import { ConfigError } from "../config/errors.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 test("parseDiagnosticMessage reads the location, the code and the text, and the URL must be the code's own", () => {
   const text = 'Unknown export "laod" in app/x.load.ts'
   expect(parseDiagnosticMessage(diagnostic("HAMUR_W1242", text))).toEqual({ code: "HAMUR_W1242", text })
@@ -166,17 +168,17 @@ test("hamur build writes the fix of a package code from the package's own table"
     { "app/pages/index.ts": `export default () => "home";` },
     [
       'import { defineModule, DiagnosticError } from "hamur/kit"',
-      "export default {",
+      "import { defineConfig } from " + DEFINE_CONFIG + "\nexport default defineConfig(() => ({",
       '  framework: "fake",',
-      "  modules: [",
+      "  use: [",
       "    defineModule({",
       '      meta: { name: "css-test" },',
       "      setup() {",
       '        throw new DiagnosticError({ code: "HAMUR_E5498", message: "The css test module stops the build" } as const, {})',
       "      },",
-      "    }),",
+      "    })(),",
       "  ],",
-      "}",
+      "}))",
       "",
     ].join("\n"),
   )

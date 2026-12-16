@@ -10,6 +10,8 @@ import { createContext } from "./context.ts"
 import { readPrerenderIndex } from "./prerender-cache.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 type Spied = { __loads: string[]; __cacheKeys: Record<string, string>; __slugs: string[] }
 const spied = globalThis as unknown as Spied
 
@@ -32,7 +34,7 @@ const files = {
 }
 
 const config = (prerender = `{ cache: true, cacheKey: () => "v1" }`, extra = "") =>
-  `export default { framework: "fake", preset: "static", prerender: ${prerender}${extra} };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", prerender: ${prerender}${extra} }));`
 
 async function app(given: Record<string, string> = files, configText = config()) {
   const created = await createApp(given, configText)
@@ -166,10 +168,10 @@ test("the log names the module that registered prerender:page", async () => {
   reset()
   const { root } = await app(
     files,
-    config(
+    `import { defineModule } from "hamur/kit";\n${config(
       undefined,
-      `, modules: [{ meta: { name: "page-hook" }, setup(_options, hamur) { hamur.hooks.hook("prerender:page", () => {}); } }]`,
-    ),
+      `, use: [defineModule({ meta: { name: "page-hook" }, setup(_options, hamur) { hamur.hooks.hook("prerender:page", () => {}); } })()]`,
+    )}`,
   )
   const { lines } = await generate(root)
   expect(lines).toContain("prerender.cache: off while prerender:page is used (by page-hook)")
@@ -283,7 +285,7 @@ test("a page's query files are keyed by their own entries' cacheKey: a changed k
         `export const load = ({ params, query }) => ({ slug: params.slug, lang: query.lang ?? null });`,
       ].join("\n"),
     },
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/"], cache: true, cacheKey: () => "v1" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/"], cache: true, cacheKey: () => "v1" } }));`,
   )
   const file = (lang: string) => Bun.file(join(root, `.output/public/blog/a/_search/lang~3D${lang}/_payload.json`))
   expect((await generate(root)).count).toBe("Prerender: 2 rendered, 0 reused")

@@ -1,7 +1,7 @@
 import { defineConfig, env } from "hamur"
 import { fs } from "hamur/storage"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "vue",
   ssr: true,
   app: { baseURL: "/", head: { titleTemplate: "%s · Shop" } },
@@ -9,4 +9,4 @@ export default defineConfig({
   routeRules: { "/blog/**": { prerender: true }, "/admin/**": { ssr: false } },
   storage: { cache: fs({ base: ".data/cache" }) },
   preset: "node",
-})
+}))

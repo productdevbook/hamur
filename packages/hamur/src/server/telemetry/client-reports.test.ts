@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import type { LogRecord } from "../../log/index.ts"
@@ -13,6 +14,8 @@ import { rootPlugins } from "../../../../../tests/utils/route.ts"
 import { createApp, serveOutput, type ServedOutput, type FakeApp } from "../../../../../tests/utils/app.ts"
 import { build } from "../../build/build.ts"
 import { createContext } from "../../build/context.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../config/use.ts"))
 
 const TRACEPARENT = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
 const setting: ClientReportsSetting = { path: "/_hamur/reports", errors: true, vitals: true, maxPerPage: 10 }
@@ -631,7 +634,7 @@ for (const runtime of ["bun", "node"] as const) {
     beforeAll(async () => {
       app = await createApp(
         { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-        `export default { framework: "fake", preset: "${runtime}", server: { csp: { report: true } } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${runtime}", server: { csp: { report: true } } }));`,
       )
       await build(await createContext({ rootDir: app.root }))
       served = await serveOutput(app.root, runtime)

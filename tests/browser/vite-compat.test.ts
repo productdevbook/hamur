@@ -44,7 +44,7 @@ browserDescribe("dev with a Vite plugin", () => {
             const config = await Bun.file(join(root, "hamur.config.ts")).text()
             await Bun.write(
               join(root, "hamur.config.ts"),
-              `import { fromVite } from "@hamur/vite-compat"\n${config.replace("{", () => `{\n  modules: [fromVite(${plugin.replace("LIBRARY", library)})],`)}`,
+              `import { fromVite } from "@hamur/vite-compat"\n${config.replace("({", () => `({\n  use: [fromVite(${plugin.replace("LIBRARY", library)})],`)}`,
             )
             await Bun.write(join(root, "app/utils/label.ts"), LABEL)
             await Bun.write(join(root, "app/pages", file), source(made))

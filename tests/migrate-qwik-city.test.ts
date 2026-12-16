@@ -110,7 +110,10 @@ test("the migrated copy builds, and /, /docs (the MDX page), /blog/hello and the
     prepare: async (root) => {
       const { code, err } = await hamur("migrate", "qwik-city", root, "--write")
       expect([code, err]).toEqual([0, []])
-      await writeFile(join(root, "hamur.config.ts"), 'export default { framework: "qwik", preset: "bun" };\n')
+      await writeFile(
+        join(root, "hamur.config.ts"),
+        'import { defineConfig } from "hamur";\nexport default defineConfig(() => ({ framework: "qwik", preset: "bun" }));\n',
+      )
     },
   })
   const text = (html: string) => html.replace(/<!--.*?-->/g, "")

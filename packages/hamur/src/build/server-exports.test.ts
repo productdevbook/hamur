@@ -7,6 +7,8 @@ import { doorTable, serverExports } from "./functions.ts"
 import { buildServer } from "./server.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const LOAD_TIMEOUT = 60_000
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -127,11 +129,13 @@ test(
       {
         "server/index.ts": DOOR(`{ exports: { Counter } }`, `import { Counter } from "./counter.ts";\n`),
         ...COUNTER,
-        "layers/billing/hamur.config.ts": "export default {};",
+        "layers/billing/hamur.config.ts":
+          "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
         "layers/billing/server/index.ts": DOOR(`{ exports: { Counter } }`, `import { Counter } from "./counter.ts";\n`),
         "layers/billing/server/counter.ts": `export class Counter {}\n`,
       },
-      `export default { framework: "fake", extends: ["./layers/billing"] };`,
+      `import billing from "./layers/billing/hamur.config.ts";
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [billing()] }));`,
     )
     expect(message).toBe(
       diagnostic("HAMUR_E1175", `exports "Counter" is exported by server/index.ts and by layer "billing"`),
@@ -167,7 +171,7 @@ test(
   async () => {
     const app = await appOf(
       { "server/index.ts": DOOR(`{ exports: { Counter } }`, `import { Counter } from "./counter.ts";\n`), ...COUNTER },
-      `export default { framework: "fake", preset: "node" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node" }));`,
     )
     await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(
       `defineServer exports "Counter" is a Durable Object, which the "node" preset cannot run (it runs on: cloudflare)`,
@@ -195,7 +199,7 @@ test(
           ],
         }),
       },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     const wrangler = await Bun.file(join(app.root, ".output/wrangler.json")).json()

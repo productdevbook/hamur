@@ -1,29 +1,30 @@
 # `@hamur/blob`
 
-The first-party blob module. Add it to `modules` and set its options under the `blob` config key. Files of any size, with their type and metadata, on the disk, on S3 (or any S3 API: R2, MinIO) or on R2 through its binding. A body is streamed, never held whole in memory, except where `get` says so.
+The first-party blob module. Add it to `use` and pass its options to its call, `blob({ … })`. Files of any size, with their type and metadata, on the disk, on S3 (or any S3 API: R2, MinIO) or on R2 through its binding. A body is streamed, never held whole in memory, except where `get` says so.
 
 ```ts
 // hamur.config.ts
 import blob from "@hamur/blob"
 import { defineConfig, env } from "hamur"
 
-export default defineConfig({
-  modules: [blob],
-  blob: {
-    driver: "s3",
-    bucket: "uploads",
-    endpoint: "https://<account>.r2.cloudflarestorage.com",
-    region: "auto",
-    accessKeyId: "AKIA…",
-    secretAccessKey: env("S3_SECRET"),
-    dev: { driver: "fs" },
-  },
-})
+export default defineConfig(() => ({
+  use: [
+    blob({
+      driver: "s3",
+      bucket: "uploads",
+      endpoint: "https://<account>.r2.cloudflarestorage.com",
+      region: "auto",
+      accessKeyId: "AKIA…",
+      secretAccessKey: env("S3_SECRET"),
+      dev: { driver: "fs" },
+    }),
+  ],
+}))
 ```
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "blob", configKey: "blob" } })`. Its setup checks the options (a wrong value is a build error naming the key), picks the driver, refuses `@hamur/blob/server` in client code, and fails the build when the driver cannot run on the preset.
+The module, as `defineModule({ meta: { name: "blob" } })`. Its setup checks the options (a wrong value is a build error naming the key), picks the driver, refuses `@hamur/blob/server` in client code, and fails the build when the driver cannot run on the preset.
 
 Without a `blob` key the store is `fs` at `.data/blob` on bun, node, static and under `hamur dev`, and the `cloudflare-r2` binding `BLOB` on cloudflare. On vercel and netlify the build fails: `@hamur/blob needs blob.driver on the vercel preset: its file system does not keep files; use "s3"`. A cloudflare build whose wrangler config (`wrangler.json` or `wrangler.jsonc`, with the `cloudflare.env` block) declares no `r2_buckets` entry for the binding fails: `blob uses the cloudflare-r2 binding "BLOB", which the app's wrangler config does not declare; add an r2_buckets entry with binding "BLOB"`.
 

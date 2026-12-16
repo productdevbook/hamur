@@ -3,6 +3,9 @@ import { readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type FixtureOptions } from "../../utils/app.ts"
 import { devFixture, linkFixtureDeps, outputText } from "../../utils/vite-compat.ts"
+import css from "../../../packages/css/src/index.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../packages/hamur/src/config/use.ts"))
 
 const build = (options: FixtureOptions = {}) =>
   buildFixture("css-sass", { prepare: (root) => linkFixtureDeps(root, "css-sass"), ...options })
@@ -53,11 +56,11 @@ test("css-sass: ?inline of a .scss file is its compiled, minified text, ?url wri
   }
 }, 120_000)
 
-test("css-sass: cssCompilers.sass.additionalData is prepended, so $c: blue; wins over the file's default", async () => {
+test("css-sass: the sass additionalData of css() is prepended, so $c: blue; wins over the file's default", async () => {
   const app = await build({
     config: {
-      cssCompilers: { sass: { loadPaths: ["styles-root"], additionalData: "$c: blue;" } },
-    } as FixtureOptions["config"],
+      use: [css({ sass: { loadPaths: ["styles-root"], additionalData: "$c: blue;" } })],
+    },
   })
   try {
     expect(flat(await outputText(join(app.root, ".output/public/_hamur")))).toMatch(rule("h1", "(?:blue|#00f)"))
@@ -111,7 +114,7 @@ test("css-sass: under hamur dev with the html framework, the page's .scss import
     await writeFile(
       join(root, "hamur.config.ts"),
       `import css from "@hamur/css";
-export default { framework: "html", modules: [css], cssCompilers: { sass: { loadPaths: ["styles-root"] } } };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [css({ sass: { loadPaths: ["styles-root"] } })] }));\n`,
     )
     await rm(join(root, "app/pages/index.tsx"))
     await writeFile(
@@ -121,6 +124,7 @@ export default { framework: "html", modules: [css], cssCompilers: { sass: { load
   })
   try {
     let seen = ""
+
     const read = async () => {
       await fetch(dev.base, { headers: { accept: "text/html" } })
       const shell = await (await fetch(`${dev.base}/_hamur/shell`)).text()

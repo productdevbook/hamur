@@ -8,4 +8,4 @@ const head = {
   link: [{ rel: "icon", href: "/favicon.svg" }],
 } satisfies HeadInput
 
-export default defineConfig({ app: { head } })
+export default defineConfig(() => ({ app: { head } }))

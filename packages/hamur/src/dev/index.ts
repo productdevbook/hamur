@@ -7,7 +7,7 @@ import { sourceDirs } from "../build/layers.ts"
 import { reportVersionWarnings } from "../build/peers.ts"
 import { CONFIG_FILE_NAMES, loadConfig } from "../config/load.ts"
 import { buildLogger, fromWire, setBuildLogLevel, type WireLogRecord } from "../log/index.ts"
-import { modulesToJson } from "../kit/module.ts"
+import { usesToJson } from "../kit/module.ts"
 import { openUrl } from "../cli/open.ts"
 import { qrMatrix } from "../cli/qr.ts"
 import { createAppKey, DEV_KEY_ENV } from "../server/crypto/app-key.ts"
@@ -153,7 +153,13 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
     for (const [key, value] of Object.entries(await loadedFromDotenv(process.env, process.cwd()))) {
       if (env[key] === value) delete env[key]
     }
-    const flags = { configFile: options.configFile, set: options.set, logLevel: options.logLevel, debug: options.debug }
+    const flags = {
+      configFile: options.configFile,
+      set: options.set,
+      logLevel: options.logLevel,
+      debug: options.debug,
+      command: options.command,
+    }
     const initial = await loadConfig({
       rootDir,
       dev: true,
@@ -162,10 +168,8 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
       overrides: options.overrides,
       ...flags,
     })
-    const runnerModules =
-      options.overrides?.modules === undefined
-        ? undefined
-        : await modulesToJson(options.overrides.modules, "overrides.modules")
+    const runnerUses =
+      options.overrides?.use === undefined ? undefined : await usesToJson(options.overrides.use, "overrides.use")
     const taken = await takeDevLock(initial.buildDir)
     if ("held" in taken) {
       failure =
@@ -293,7 +297,7 @@ export function devSession(options: RunnerOptions, stdout: "inherit" | 2 = "inhe
               [DEV_TOKEN_ENV]: devToken,
               [RUNNER_ENV]: JSON.stringify({
                 ...options,
-                ...(runnerModules === undefined ? {} : { overrides: { ...options.overrides, modules: runnerModules } }),
+                ...(runnerUses === undefined ? {} : { overrides: { ...options.overrides, use: runnerUses } }),
                 rootDir,
                 port,
                 inspect,

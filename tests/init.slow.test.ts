@@ -11,6 +11,8 @@ import { track } from "./utils/processes.ts"
 import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { failureText } from "../packages/hamur/src/cli/output.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const libraries = ["react", "vue", "preact", "svelte", "solid", "html", "angular", "qwik"]
 const versions = pkg.hamur.templateVersions
@@ -309,7 +311,13 @@ function tarball(
 
 const SITE = [
   { path: "site-1a2b3c/package.json", body: JSON.stringify({ name: "{{name}}", private: true }) },
-  { path: "site-1a2b3c/hamur.config.ts", body: 'export default { framework: "html" };\n' },
+  {
+    path: "site-1a2b3c/hamur.config.ts",
+    body:
+      "import { defineConfig } from " +
+      DEFINE_CONFIG +
+      '\nexport default defineConfig(() => ({ framework: "html" }));\n',
+  },
   { path: "site-1a2b3c/_gitignore", body: "node_modules\n" },
   { path: "site-1a2b3c/app/pages/index.ts", body: "export default () => `<h1>{{name}}</h1>`;\n" },
 ]

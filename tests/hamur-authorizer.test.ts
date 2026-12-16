@@ -10,7 +10,18 @@ const TIMEOUT = 60_000
 const roots: string[] = []
 afterAll(() => Promise.all(roots.map((root) => rm(root, { recursive: true, force: true }))))
 
-const authz = await createAuthorizer({ rootDir: FIXTURE })
+const copyFixture = async (): Promise<string> => {
+  const root = await mkdtemp(join(tmpdir(), "hamur-authorizer-"))
+  roots.push(root)
+  await cp(FIXTURE, root, {
+    recursive: true,
+    filter: (source) => !/(^|[\\/])(node_modules|\.hamur|\.output)$|authz\.test\.ts$/.test(source),
+  })
+  await linkPackages(root)
+  return root
+}
+
+const authz = await createAuthorizer({ rootDir: await copyFixture() })
 
 const clerk = (id: string) => ({ type: "Clerk", id })
 const pallet = (id: string) => ({ type: "Pallet", id })

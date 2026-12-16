@@ -1,1 +1,3 @@
-export default { framework: "preact", app: { notFoundMode: "fuzzy" } }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "preact", app: { notFoundMode: "fuzzy" } }))

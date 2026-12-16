@@ -39,7 +39,7 @@ function pass(setup: Partial<PostcssSetup>) {
   return { ...created, warned }
 }
 
-test("cssCompilers.postcss.plugins run in order on the CSS", async () => {
+test("css.postcss.plugins run in order on the CSS", async () => {
   const { process } = pass({ options: { plugins: [rename("brand", "mid"), rename("mid", "#00f")] } })
   expect(await process("h1 { color: brand }", join(FIXTURE, "app/a.css"))).toBe("h1 { color: #00f }")
 })
@@ -71,9 +71,7 @@ test("on with no file and no plugins logs once and leaves the CSS as it is", asy
   expect(await empty.process("a { color: red }", join(root, "a.css"))).toBeUndefined()
   expect(await empty.process("a { color: red }", join(root, "b.css"))).toBeUndefined()
   expect(empty.warned).toEqual([diagnostic({ code: "HAMUR_W5411", message: NO_PLUGINS }, {})])
-  expect(NO_PLUGINS).toBe(
-    "cssCompilers.postcss is on and has no plugins: add postcss.config.mjs or cssCompilers.postcss.plugins",
-  )
+  expect(NO_PLUGINS).toBe("css.postcss is on and has no plugins: add postcss.config.mjs or css.postcss.plugins")
 })
 
 test("a plugin Bun's CSS bundler covers is logged once", async () => {

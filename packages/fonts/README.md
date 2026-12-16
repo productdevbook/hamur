@@ -8,7 +8,7 @@ The first-party fonts module for [Hamur](https://github.com/productdevbook/hamur
 bun add @hamur/fonts
 ```
 
-Add it to `modules` in `hamur.config.ts` and set the `fonts` key.
+Add `fonts()` to `use` in `hamur.config.ts` and pass its options.
 
 ## Docs
 

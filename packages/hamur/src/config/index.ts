@@ -1,4 +1,5 @@
-export { defineConfig, loadConfig, findConfigFile, CONFIG_FILE_NAMES } from "./load.ts"
+export { loadConfig, findConfigFile, CONFIG_FILE_NAMES } from "./load.ts"
+export { defineConfig } from "./use.ts"
 export type { LoadConfigOptions } from "./load.ts"
 export { detectFramework, findAdapterDependencies } from "./detect.ts"
 export { parseDotenv, loadDotenv } from "./dotenv.ts"

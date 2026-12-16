@@ -6,6 +6,8 @@ import { build } from "../../build/build.ts"
 import { createContext } from "../../build/context.ts"
 import { cliEnv } from "../../../../../tests/utils/cli-env.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../config/use.ts"))
+
 const CLI = join(import.meta.dir, "../../../bin/hamur.ts")
 const apps: FakeApp[] = []
 afterAll(async () => {
@@ -18,7 +20,7 @@ async function builtWith(configPreset: string | undefined, buildPreset: string):
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       "/api/runtime": `export default () => ({ node: typeof globalThis.Bun === "undefined" });`,
     },
-    `export default { framework: "fake"${configPreset ? `, preset: ${JSON.stringify(configPreset)}` : ""} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake"${configPreset ? `, preset: ${JSON.stringify(configPreset)}` : ""} }));`,
   )
   apps.push(app)
   await build(await createContext({ rootDir: app.root, overrides: { preset: buildPreset } }))
@@ -32,7 +34,7 @@ async function built(preset: string): Promise<FakeApp> {
       "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
       "/api/runtime": `export default () => ({ node: typeof globalThis.Bun === "undefined" });`,
     },
-    `export default { framework: "fake", preset: ${JSON.stringify(preset)} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)} }));`,
   )
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))
@@ -148,7 +150,7 @@ describe("hamur preview", () => {
         "public/robots.txt": "User-agent: *\n",
         "/api/runtime": `export default () => ({ node: typeof globalThis.Bun === "undefined" });`,
       },
-      `export default { framework: "fake", preset: "standard" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "standard" }));`,
     )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))
@@ -173,7 +175,7 @@ describe("hamur preview", () => {
   test("without a build it says to run hamur build", async () => {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "x";` },
-      `export default { framework: "fake", preset: "node" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node" }));`,
     )
     apps.push(app)
     const run = preview(app.root)

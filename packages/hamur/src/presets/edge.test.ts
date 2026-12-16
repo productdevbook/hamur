@@ -7,6 +7,8 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { fs, memory, redis, sqlite } from "../storage/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const FILES = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
@@ -18,7 +20,10 @@ async function built(
   config: string,
   files: Record<string, string> = FILES,
 ): Promise<{ root: string; cleanup(): Promise<void> }> {
-  const app = await createApp(files, `export default { framework: "fake", ${config} };`)
+  const app = await createApp(
+    files,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ${config} }));`,
+  )
   try {
     await build(await createContext({ rootDir: app.root }))
   } catch (error) {
@@ -124,7 +129,7 @@ describe("netlify-edge", () => {
     ] as const) {
       const created = await createApp(
         {},
-        `export default { framework: "fake", preset: "netlify-edge", storage: ${JSON.stringify({ data: mount })} };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "netlify-edge", storage: ${JSON.stringify({ data: mount })} }));`,
       )
       try {
         await expect(build(await createContext({ rootDir: created.root }))).rejects.toThrow(
@@ -269,7 +274,10 @@ describe("vercel edge", () => {
 
   test("bun- and node-only storage drivers, queues and isr rules are refused with the edge runtime", async () => {
     const refused = async (config: string, message: string) => {
-      const created = await createApp({}, `export default { framework: "fake", preset: "vercel", ${config} };`)
+      const created = await createApp(
+        {},
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel", ${config} }));`,
+      )
       try {
         await expect(build(await createContext({ rootDir: created.root }))).rejects.toThrow(message)
       } finally {

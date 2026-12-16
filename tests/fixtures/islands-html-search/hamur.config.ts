@@ -1,8 +1,8 @@
 import content from "@hamur/content"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
   islands: true,
-  modules: [content],
-  content: { search: { collections: ["docs"] } },
-}
+  use: [content({ search: { collections: ["docs"] } })],
+}))

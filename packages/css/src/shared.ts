@@ -80,7 +80,7 @@ export async function located(
   }
   const dataLines = data ? lines(data).length : 0
   if (line <= dataLines)
-    return new Error(frame(`cssCompilers.${language}.additionalData`, line, column, message, lines(data)[line - 1]), {
+    return new Error(frame(`css.${language}.additionalData`, line, column, message, lines(data)[line - 1]), {
       cause,
     })
   line -= dataLines

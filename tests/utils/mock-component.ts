@@ -6,6 +6,8 @@ import { linkPackages } from "./app.ts"
 import { track } from "./processes.ts"
 import { trackDirectory } from "./processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 export interface MockLibrary {
   ext: string
   button: string
@@ -50,7 +52,7 @@ export async function mockComponentApp(library: string, tests: Record<string, st
   await linkPackages(root)
   const { ext, button, page, card, mock } = MOCK_LIBRARIES[library]!
   const files: Record<string, string> = {
-    "hamur.config.ts": `export default { framework: ${JSON.stringify(library)} };\n`,
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: ${JSON.stringify(library)} }));\n`,
     [`app/pages/index${ext}`]: page,
     [`app/components/base/Button${ext}`]: button,
     [`app/components/Card${ext}`]: card,

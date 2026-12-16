@@ -14,7 +14,6 @@ import {
   moveExperimentalKeys,
   normalizePath,
   shellRuleProblems,
-  stringModuleProblem,
   unknownKeyWarnings,
   validateConfig,
 } from "./validate.ts"
@@ -39,8 +38,8 @@ test("validateConfig accepts an empty config", () => {
   expect(validateConfig({})).toEqual([])
 })
 
-test("unknownKeyWarnings suggests a known key ignoring case or within edit distance 2, and skips module keys", () => {
-  expect(unknownKeyWarnings(["runtimeconfig", "buidl", "sitemap", "ssr", "zzzzzz"], ["sitemap"])).toEqual([
+test("unknownKeyWarnings suggests a known key ignoring case or within edit distance 2; use is a key", () => {
+  expect(unknownKeyWarnings(["runtimeconfig", "buidl", "use", "ssr", "zzzzzz"])).toEqual([
     diagnostic("HAMUR_W0196", `Unknown config key "runtimeconfig" (did you mean "runtimeConfig"?)`),
     diagnostic("HAMUR_W0196", `Unknown config key "buidl" (did you mean "build"?)`),
     diagnostic("HAMUR_W0196", `Unknown config key "zzzzzz"`),
@@ -170,7 +169,7 @@ test("appConfig fails as a removed key pointing at runtimeConfig.public, and is 
   expect(validateConfig({ appConfig: { theme: "dark" } } as never)).toEqual([
     "appConfig: the app config was removed; move its keys under runtimeConfig.public in hamur.config.ts",
   ])
-  expect(unknownKeyWarnings(["appConfig"], [])).toEqual([])
+  expect(unknownKeyWarnings(["appConfig"])).toEqual([])
 })
 
 test("alias fails as a removed key pointing at package.json imports, and is not an unknown key", () => {
@@ -178,7 +177,7 @@ test("alias fails as a removed key pointing at package.json imports, and is not 
     'alias was removed; add the entries to "imports" in package.json ("#name/*": "./path/*")',
   ])
   expect(validateConfig({ alias: {} } as never)).toHaveLength(1)
-  expect(unknownKeyWarnings(["alias"], [])).toEqual([])
+  expect(unknownKeyWarnings(["alias"])).toEqual([])
 })
 
 test("the { runtimeConfig } secret form fails wherever it stands, named once by its path; runtimeConfig holds app values", () => {
@@ -823,7 +822,7 @@ test("experimental is an object whose webmcp is a boolean; unknown keys warn wit
     "experimental.islandLibraries lists vue twice",
     "experimental.islandLibraries lists react, which is the framework; its islands are the files of app/islands/ outside the library folders",
   ])
-  expect(unknownKeyWarnings(["experimental"], [])).toEqual([])
+  expect(unknownKeyWarnings(["experimental"])).toEqual([])
   expect(configWarnings({ experimental: { webmcpp: true, webmcp: true, zzzzzz: 1 } } as never)).toEqual([
     diagnostic("HAMUR_W0191", `Unknown experimental key "webmcpp" (did you mean "webmcp"?)`),
     diagnostic("HAMUR_W0191", `Unknown experimental key "zzzzzz"`),
@@ -839,7 +838,7 @@ test("typescript is an object whose typedPaths is a boolean, true by default", (
     "typescript.typedPaths must be a boolean (got 1)",
   ])
   expect(validateConfig({ typescript: { nope: true } } as never)).toEqual(["typescript.nope is not an option"])
-  expect(unknownKeyWarnings(["typescript"], [])).toEqual([])
+  expect(unknownKeyWarnings(["typescript"])).toEqual([])
 })
 
 test("typescript.openapi entries need a name, a file or https: source and an http(s) baseURL", () => {
@@ -865,7 +864,7 @@ test("typescript.openapi entries need a name, a file or https: source and an htt
 })
 
 test("markdown is a known key whose toc.depth is a range from 1 to 6", () => {
-  expect(unknownKeyWarnings(["markdown"], [])).toEqual([])
+  expect(unknownKeyWarnings(["markdown"])).toEqual([])
   expect(
     validateConfig({ markdown: { html: true, autolinks: { www: false }, toc: { depth: [1, 6], searchDepth: 0 } } }),
   ).toEqual([])
@@ -1655,7 +1654,7 @@ test("future is an object of flags; an unknown key logs one line naming the know
   expect(createDefaults(false).future).toEqual({})
   expect(validateConfig({ future: {} })).toEqual([])
   expect(validateConfig({ future: 1 } as never)).toEqual(["future must be an object (got 1)"])
-  expect(unknownKeyWarnings(["future"], [])).toEqual([])
+  expect(unknownKeyWarnings(["future"])).toEqual([])
   expect(configWarnings({ future: {} })).toEqual([])
   expect(configWarnings({ future: { zzz: true } } as never)).toEqual([
     diagnostic("HAMUR_W0191", `Unknown future key "zzz"; known keys: none`),
@@ -1675,7 +1674,7 @@ test('appId defaults to "hamur" and is lower-case letters, digits and "-", start
   expect(validateConfig({ appId: 1 } as never)).toEqual([
     'appId must be lower-case letters, digits and "-", starting with a letter (got 1)',
   ])
-  expect(unknownKeyWarnings(["appId"], [])).toEqual([])
+  expect(unknownKeyWarnings(["appId"])).toEqual([])
   expect(
     validateConfig({
       appId: "a",
@@ -2291,7 +2290,7 @@ test("css and plugins fail as removed keys pointing at app imports, and are not 
   expect(validateConfig({ plugins: [{ src: "#app/a.ts", mode: "client" }] } as never)).toEqual([plugins])
   expect(validateConfig({ css: [], plugins: [] } as never)).toEqual([css, plugins])
   expect(validateConfig({ build: { plugins: [] } })).toEqual([])
-  expect(unknownKeyWarnings(["css", "plugins"], [])).toEqual([])
+  expect(unknownKeyWarnings(["css", "plugins"])).toEqual([])
 })
 
 test("agentRules is a boolean", () => {
@@ -2459,17 +2458,6 @@ test("markdown.remarkPlugins and rehypePlugins list imported plugins or [plugin,
   expect(validateConfig({ markdown: { rehypePlugins: "rehype-z" } } as never)).toEqual([
     `markdown.rehypePlugins must be an array (got "rehype-z")`,
   ])
-})
-
-test("a string in modules names the first one and the import line to write", () => {
-  const module = { setup() {} }
-  expect(stringModuleProblem([module, [module, {}]])).toBeUndefined()
-  expect(stringModuleProblem([module, "@hamur/og-image"])).toBe(
-    'modules[1] is "@hamur/og-image", a string; import the module and list it: import ogImage from "@hamur/og-image"',
-  )
-  expect(stringModuleProblem([["./modules/m/module.ts", { a: 1 }], "@hamur/db"])).toBe(
-    'modules[0][0] is "./modules/m/module.ts", a string; import the module and list it: import m from "./modules/m/module.ts"',
-  )
 })
 
 test("devServer.updateCheck is a boolean, false by default", () => {

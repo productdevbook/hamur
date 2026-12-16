@@ -1,7 +1,7 @@
 import { defineConfig, env } from "hamur"
 import { redis } from "hamur/storage"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   server: { requestIP: { xForwardedFor: true, trustedHops: 1 } },
   storage: { ratelimit: redis({ url: env("REDIS_URL") }) },
@@ -12,4 +12,4 @@ export default defineConfig({
     "/upload/**": { bodyLimit: 10 * 1024 * 1024, timeout: 120 },
     "/api/report": { timeout: 15 },
   },
-})
+}))

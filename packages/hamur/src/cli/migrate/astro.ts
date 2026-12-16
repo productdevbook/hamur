@@ -192,7 +192,7 @@ export const astro: MigrationSource = {
     dependency("@astrojs/sitemap", code("@hamur/seo"), "manual", "the sitemap of `@hamur/seo`"),
     dependency("@astrojs/rss", code("@hamur/seo"), "manual", "the feeds of `@hamur/seo`, or a raw handler"),
     dependency("@astrojs/db", code("@hamur/db"), "manual", "its tables are SQL migrations of `@hamur/db`"),
-    dependency("@astrojs/tailwind", code("@hamur/css"), "manual", "`@hamur/css` in `modules`"),
+    dependency("@astrojs/tailwind", code("@hamur/css"), "manual", "`@hamur/css` in `use`"),
     ...exported([
       {
         name: "getStaticPaths",
@@ -319,13 +319,13 @@ export const astro: MigrationSource = {
         name: "Image",
         hamur: importedFrom("Img", "@hamur/image/react"),
         status: "manual",
-        note: "with `@hamur/image` in `modules`; `alt` is required",
+        note: "with `@hamur/image` in `use`; `alt` is required",
       },
       {
         name: "Picture",
         hamur: importedFrom("Picture", "@hamur/image/react"),
         status: "manual",
-        note: "with `@hamur/image` in `modules`",
+        note: "with `@hamur/image` in `use`",
       },
       {
         name: "getImage",
@@ -394,7 +394,7 @@ export const astro: MigrationSource = {
         },
       ]),
     ),
-    ...imports("astro:i18n", [{ hamur: code("useI18n()"), status: "manual", note: "with `@hamur/i18n` in `modules`" }]),
+    ...imports("astro:i18n", [{ hamur: code("useI18n()"), status: "manual", note: "with `@hamur/i18n` in `use`" }]),
     ...imports("astro:env/server", [
       {
         hamur: code("#hamur/env/private"),
@@ -424,7 +424,7 @@ export const astro: MigrationSource = {
       { key: "adapter", to: "preset", status: "manual", note: "the build target is a preset" },
       {
         key: "integrations",
-        to: "modules",
+        to: "use",
         status: "manual",
         note: "one UI library for the app: its `framework` and `@hamur/adapter-<library>`",
       },
@@ -440,15 +440,15 @@ export const astro: MigrationSource = {
         note: "`build` is `Bun.build` options; a Vite plugin needs `@hamur/vite-compat`",
       },
       { key: "markdown", to: "markdown", status: "manual", note: "`remark` and `rehype` plugins go under `markdown`" },
-      { key: "image", to: "image", status: "manual", note: "with `@hamur/image` in `modules`" },
+      { key: "image", to: "image", status: "manual", note: "with `@hamur/image` in `use`" },
       { key: "env.schema", to: "app/env.ts", status: "manual", note: "`defineEnv` of `hamur`" },
       {
         key: "i18n",
         to: "i18n",
         status: "manual",
-        note: "with `@hamur/i18n` in `modules`; messages use ICU MessageFormat",
+        note: "with `@hamur/i18n` in `use`; messages use ICU MessageFormat",
       },
-      { key: "devToolbar", to: "@hamur/devtools", status: "manual", note: "in `modules`" },
+      { key: "devToolbar", to: "@hamur/devtools", status: "manual", note: "in `use`" },
       { key: "prefetch", to: "app.link", status: "manual", note: "`Link prefetch` sets it for one link" },
       {
         key: "experimental",

@@ -8,6 +8,8 @@ import { build } from "./build.ts"
 import { createContext, type HamurContext } from "./context.ts"
 import { holdsNothing, writePayloadParts } from "./payload-files.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const dirs: string[] = []
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -170,7 +172,7 @@ test("a build links the layout part two prerendered pages share, in the document
       "app/pages/blog/[slug].ts": `export default (params) => "<h1>" + params.slug + "</h1>";`,
       "app/pages/blog/[slug].load.ts": `export const load = ({ params }) => ({ slug: params.slug });`,
     },
-    `export default { framework: "fake", preset: "bun", prerender: { routes: ["/blog/a", "/blog/b"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/blog/a", "/blog/b"] } }));`,
   )
   apps.push(created)
   await build(await createContext({ rootDir: created.root }))

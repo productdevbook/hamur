@@ -10,8 +10,7 @@ const brand = {
   },
 }
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
-  modules: [css],
-  cssCompilers: { postcss: { plugins: [brand] } },
-})
+  use: [css({ postcss: { plugins: [brand] } })],
+}))

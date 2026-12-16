@@ -13,6 +13,7 @@ import {
   SERVER_TIMEOUT,
   type Page,
 } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 const prepared = (library: string, registerType: string) => async (root: string) => {
   await editFile(
@@ -20,9 +21,9 @@ const prepared = (library: string, registerType: string) => async (root: string)
     "hamur.config.ts",
     (config) =>
       'import pwa from "@hamur/pwa";\n' +
-      config.replace(
+      withUse(config, `pwa({ registerType: "${registerType}" })`).replace(
         "app: {",
-        `modules: [pwa], pwa: { registerType: "${registerType}" }, serviceWorker: { generate: "precache" }, app: {`,
+        `serviceWorker: { generate: "precache" }, app: {`,
       ),
   )
   for (const [path, content] of Object.entries(files(library as ConformanceLibrary))) {

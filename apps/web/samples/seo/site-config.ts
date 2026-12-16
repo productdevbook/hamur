@@ -1,22 +1,20 @@
-import type { SeoConfig } from "@hamur/seo"
 import { defineConfig } from "hamur"
-import seo2 from "@hamur/seo"
+import seo from "@hamur/seo"
 
-const seo = {
-  robots: { groups: [{ userAgent: "*", disallow: ["/drafts/"] }], blockAiBots: true },
-  sitemap: { sources: ["/_sitemap/posts"], exclude: ["/legal/**"] },
-} satisfies SeoConfig
-
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
-  modules: [seo2],
+  use: [
+    seo({
+      robots: { groups: [{ userAgent: "*", disallow: ["/drafts/"] }], blockAiBots: true },
+      sitemap: { sources: ["/_sitemap/posts"], exclude: ["/legal/**"] },
+    }),
+  ],
   site: {
     url: "https://example.com",
     name: "Example",
     description: "Notes on building for the web",
     canonicalQuery: ["page"],
   },
-  seo,
   routeRules: { "/admin/**": { noindex: true } },
   app: {
     head: { link: [{ rel: "alternate", type: "application/rss+xml", title: "Blog", href: "/feed.xml" }] },
@@ -27,4 +25,4 @@ export default defineConfig({
       icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }],
     },
   },
-})
+}))

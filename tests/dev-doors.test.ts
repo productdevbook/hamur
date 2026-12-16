@@ -6,6 +6,8 @@ import { linkPackages } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const FIXTURE_LOADS = `export { loadIndex } from "./pages/index.ts";\nexport { loadLogBoom } from "./pages/log-boom.ts";\n`
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
@@ -48,7 +50,11 @@ test("one save of a definition, a layer's definition, a door and defineServer se
   try {
     await cp(join(import.meta.dir, "fixtures/dev-server"), app, { recursive: true })
     await linkPackages(dir)
-    await write(app, "hamur.config.ts", `export default { framework: "html", extends: ["../base"] };\n`)
+    await write(
+      app,
+      "hamur.config.ts",
+      `import base from "../base/hamur.config.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [base()] }));\n`,
+    )
     await write(
       app,
       "server/index.ts",
@@ -62,7 +68,11 @@ test("one save of a definition, a layer's definition, a door and defineServer se
     )
     await write(app, "server/step.ts", step("stepA", "first"))
     await write(app, "server/step.ts", step("stepA", "first"))
-    await write(layer, "hamur.config.ts", "export default {};\n")
+    await write(
+      layer,
+      "hamur.config.ts",
+      'import { defineConfig } from "hamur";\nexport default defineConfig(() => ({}));\n',
+    )
     await write(layer, "server/index.ts", `export { shared } from "./q.ts";\n`)
     await write(layer, "server/q.ts", inLayer("layer-one"))
     child = Bun.spawn([process.execPath, CLI, "dev", app, "--port", "0"], {

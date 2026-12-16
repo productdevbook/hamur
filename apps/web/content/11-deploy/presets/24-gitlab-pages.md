@@ -43,7 +43,7 @@ No `hamur deploy` command: it exits 1 for this preset. Point `pages.publish` at 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 
 ```ts
-export default defineConfig({ preset: "gitlab-pages", publicDir: "static", gitlabPages: { publicDir: true } })
+export default defineConfig(() => ({ preset: "gitlab-pages", publicDir: "static", gitlabPages: { publicDir: true } }))
 ```
 
 With `gitlabPages.publicDir: true` the build copies `.output/public/` to `public/` at the app root and puts a `.hamur-output` file in it. The next build replaces that folder; a `public/` without the file is never touched and the build fails naming it. Hamur's own `publicDir` defaults to `public/`, which is the same folder, so set `publicDir` to another folder first or the build fails (`gitlabPages.publicDir would overwrite the app's public/; set publicDir in hamur.config.ts to another folder`).

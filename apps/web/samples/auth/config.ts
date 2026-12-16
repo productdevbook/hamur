@@ -1,13 +1,14 @@
 import { defineConfig } from "hamur"
 import auth from "@hamur/auth"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
-  modules: [auth],
-  auth: {
-    session: { maxAge: 60 * 60 * 24 * 30, idleTimeout: 60 * 60 * 24 * 7 },
-    loadStrategy: "server-first",
-    redirect: { login: "/login", home: "/" },
-    webauthn: { rpID: "example.com", rpName: "Example" },
-  },
-})
+  use: [
+    auth({
+      session: { maxAge: 60 * 60 * 24 * 30, idleTimeout: 60 * 60 * 24 * 7 },
+      loadStrategy: "server-first",
+      redirect: { login: "/login", home: "/" },
+      webauthn: { rpID: "example.com", rpName: "Example" },
+    }),
+  ],
+}))

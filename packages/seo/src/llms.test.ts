@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type Fixture, type FixtureOptions } from "../../../tests/utils/app.ts"
+import content from "../../content/src/index.ts"
+import seo from "./index.ts"
 import { addBuildLogSink, type LogRecord } from "../../hamur/src/log/index.ts"
 import { checkOwner, resolveLlms } from "./llms/options.ts"
 import { markdownPath, pageOfMarkdown, pathBelow, prefersMarkdown } from "./llms/paths.ts"
@@ -271,7 +273,7 @@ describe("a request path that names another host", () => {
 describe("seo.llms options", () => {
   test("title, description and exclude shape the file", async () => {
     const { fixture } = await build({
-      config: { seo: { llms: { title: "Mine", description: "Custom.", exclude: ["/plain"] } } } as never,
+      config: { use: [seo({ llms: { title: "Mine", description: "Custom.", exclude: ["/plain"] } })] },
     })
     try {
       const text = await (await fixture.fetch("/llms.txt", { headers: html })).text()
@@ -285,7 +287,7 @@ describe("seo.llms options", () => {
   })
 
   test("seo.llms: false serves neither file, no Markdown and no Vary", async () => {
-    const { fixture } = await build({ config: { seo: { llms: false } } as never })
+    const { fixture } = await build({ config: { use: [seo({ llms: false })] } })
     try {
       expect((await fixture.fetch("/llms.txt", { headers: html })).status).toBe(404)
       expect((await fixture.fetch("/llms-full.txt", { headers: html })).status).toBe(404)
@@ -303,15 +305,17 @@ describe("seo.llms options", () => {
     await expect(
       build({
         config: {
-          seo: { llms: true },
-          content: { raw: true, llms: { title: "Docs", sections: [{ title: "Pages", collection: "docs" }] } },
-        } as never,
+          use: [
+            seo({ llms: true }),
+            content({ raw: true, llms: { title: "Docs", sections: [{ title: "Pages", collection: "docs" }] } }),
+          ],
+        },
       }),
     ).rejects.toThrow("seo.llms and content.llms both serve /llms.txt; set one")
   })
 
   test("a wrong value is a build error naming the key", async () => {
-    await expect(build({ config: { seo: { llms: "yes" } } as never })).rejects.toThrow(
+    await expect(build({ config: { use: [seo({ llms: "yes" as never })] } })).rejects.toThrow(
       'seo.llms must be a boolean or an object (got "yes")',
     )
   })
@@ -333,7 +337,7 @@ describe("seo.llms options", () => {
   })
 
   test("the list is read from the sitemap whether or not the module serves /sitemap.xml", async () => {
-    const { fixture } = await build({ config: { seo: { llms: true, sitemap: false } } as never })
+    const { fixture } = await build({ config: { use: [seo({ llms: true, sitemap: false })] } })
     try {
       expect((await fixture.fetch("/sitemap.xml", { headers: html })).status).toBe(404)
       expect(await (await fixture.fetch("/llms.txt", { headers: html })).text()).toContain("https://example.com/about")

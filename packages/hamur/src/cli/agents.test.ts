@@ -7,6 +7,8 @@ import { agentsBlock, BEGIN, END, hasAgentsBlock, writeAgents } from "./agents.t
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { failureText } from "./output.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 let parent: string
 let count = 0
 
@@ -15,7 +17,12 @@ beforeAll(async () => {
 })
 afterAll(() => rm(parent, { recursive: true, force: true }))
 
-async function app(agents?: string, config = 'export default { framework: "react" };\n'): Promise<string> {
+async function app(
+  agents?: string,
+  config = "import { defineConfig } from " +
+    DEFINE_CONFIG +
+    '\nexport default defineConfig(() => ({ framework: "react" }));\n',
+): Promise<string> {
   const dir = join(parent, "app-" + ++count)
   await Bun.write(join(dir, "package.json"), '{ "name": "my-app" }\n')
   await Bun.write(join(dir, "hamur.config.ts"), config)
@@ -152,7 +159,12 @@ describe("hamur agents", () => {
   })
 
   test("agentRules: false leaves the file as it is", async () => {
-    const dir = await app("mine\n", 'export default { framework: "react", agentRules: false };\n')
+    const dir = await app(
+      "mine\n",
+      "import { defineConfig } from " +
+        DEFINE_CONFIG +
+        '\nexport default defineConfig(() => ({ framework: "react", agentRules: false }));\n',
+    )
     expect(await cli("agents", dir)).toEqual({
       out: ["agentRules is false; AGENTS.md is left as it is"],
       err: [],
@@ -167,7 +179,12 @@ describe("hamur agents", () => {
   })
 
   test("agentRules must be a boolean", async () => {
-    const dir = await app("mine\n", 'export default { framework: "react", agentRules: "no" };\n')
+    const dir = await app(
+      "mine\n",
+      "import { defineConfig } from " +
+        DEFINE_CONFIG +
+        '\nexport default defineConfig(() => ({ framework: "react", agentRules: "no" }));\n',
+    )
     const result = await cli("agents", dir)
     expect(result.code).toBe(1)
     expect(result.err.join("\n")).toContain('agentRules must be a boolean (got "no")')

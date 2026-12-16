@@ -12,7 +12,7 @@ const stage: BunPlugin = {
   },
 }
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   build: { plugins: [stage] },
-})
+}))

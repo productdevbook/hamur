@@ -27,6 +27,8 @@ import { createContentMemo } from "./memo.ts"
 import { islandChunkEntries } from "./islands.ts"
 import { installPreload, type ChunkGraph } from "../runtime/preload.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 const dirs: string[] = []
 afterEach(async () => {
@@ -694,7 +696,7 @@ describe("stableChunks", () => {
   test("two modules the entry imports and import() loads too each get a chunk that re-exports them, under keys of their own", async () => {
     const { hamur } = await build(
       PAGES,
-      `export default { framework: "fake", app: { pageTransition: { name: "page" }, viewTransition: true } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { pageTransition: { name: "page" }, viewTransition: true } }));`,
     )
     const urls = Object.values(hamur.chunkURLs!)
     expect(new Set(urls).size).toBe(urls.length)
@@ -742,7 +744,7 @@ describe("stableChunks", () => {
         "app/islands/Counter.ts": `export default () => "counter";`,
         "app/pages/post.ts": `export const meta = { hydrate: "islands" };\nexport default () => "post";`,
       },
-      `export default { framework: "fake", islands: true };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", islands: true }));`,
     )
     const urls = hamur.chunkURLs!
     const keys = islandChunkEntries(hamur).map(({ key }) => key)
@@ -825,7 +827,10 @@ describe("stableChunks", () => {
   }, 60_000)
 
   test("build.sri lists the chunk graph's file in integrity", async () => {
-    const { manifest, read } = await build(PAGES, `export default { framework: "fake", build: { sri: "sha384" } };`)
+    const { manifest, read } = await build(
+      PAGES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { sri: "sha384" } }));`,
+    )
     const url = manifest.importMap!["#hamur-chunk/graph"]!
     const digest = new Bun.CryptoHasher("sha384").update(await read(url)).digest("base64")
     expect(manifest.integrity![url]).toBe(`sha384-${digest}`)
@@ -837,7 +842,7 @@ describe("stableChunks", () => {
         ...PAGES,
         "app/pages/about.ts": `import { shout } from "../utils/shared.ts";\nexport default () => shout("about") + String(globalThis.aboutMarker);\n`,
       },
-      `export default { framework: "fake", build: { sourcemap: "linked" } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { sourcemap: "linked" } }));`,
     )
     const url = manifest.routes.about!.js.at(-1)!
     const name = url.split("/").at(-1)!
@@ -880,7 +885,7 @@ describe("stableChunks", () => {
 
   test("a composed map lists the node_modules source and not the app source in x_google_ignoreList", async () => {
     const { map } = await aboutMap(
-      `export default { framework: "fake", build: { sourcemap: "linked", minify: true } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { sourcemap: "linked", minify: true } }));`,
     )
     const dom = map.sources.findIndex((source) => source.includes("node_modules/react-dom/"))
     const app = map.sources.findIndex((source) => source.endsWith("app/pages/about.ts"))
@@ -892,7 +897,7 @@ describe("stableChunks", () => {
 
   test("build.sourcemapIgnoreList: false writes no list", async () => {
     const { map } = await aboutMap(
-      `export default { framework: "fake", build: { sourcemap: "linked", sourcemapIgnoreList: false } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { sourcemap: "linked", sourcemapIgnoreList: false } }));`,
     )
     expect(map).not.toHaveProperty("x_google_ignoreList")
   }, 60_000)
@@ -907,7 +912,7 @@ describe("stableChunks", () => {
   test("build.compileHints starts the entry, pages and their static imports with the comment, and not a chunk loaded only by import()", async () => {
     const { manifest, read, dir } = await build(
       WITH_LAZY,
-      `export default { framework: "fake", build: { compileHints: true } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { compileHints: true } }));`,
     )
     const texts = new Map<string, string>()
     for (const file of (await readdir(dir)).filter((name) => name.endsWith(".js")))
@@ -935,7 +940,7 @@ describe("stableChunks", () => {
         ...PAGES,
         "app/pages/about.ts": `import { shout } from "../utils/shared.ts";\nexport default () => shout("about") + String(globalThis.aboutMarker);\n`,
       },
-      `export default { framework: "fake", build: { sourcemap: "linked", compileHints: true } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { sourcemap: "linked", compileHints: true } }));`,
     )
     const url = manifest.routes.about!.js.at(-1)!
     const code = await read(url)

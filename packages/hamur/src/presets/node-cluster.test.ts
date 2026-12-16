@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { afterAll, describe, expect, test } from "bun:test"
 import { availableParallelism } from "node:os"
 import { createApp, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
@@ -8,6 +9,8 @@ import { SHUTDOWN_TIMEOUT } from "./drain.ts"
 import { checkPreset, getPreset } from "./index.ts"
 import { clusterSize, RESPAWN_FIRST, RESPAWN_MAX, RESPAWN_RESET, respawnDelay } from "./node-cluster.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 const FILES = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
@@ -92,7 +95,10 @@ describe("clusterSize and respawnDelay", () => {
 
 describe("the build log of node.cluster", () => {
   test("node logs that memory storage and caches are per worker; another preset says node.cluster is not read", async () => {
-    const app = await createApp(FILES, `export default { framework: "fake", preset: "node", node: { cluster: 2 } };`)
+    const app = await createApp(
+      FILES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node", node: { cluster: 2 } }));`,
+    )
     apps.push(app)
     const records: LogRecord[] = []
     const remove = addBuildLogSink({ write: (record) => void records.push(record) })
@@ -119,7 +125,10 @@ describe("HAMUR_CLUSTER_WORKERS=2 node .output/server/index.mjs", () => {
   let server: ServedOutput
 
   test("50 requests are answered by two distinct worker pids, neither the primary's", async () => {
-    const app = await createApp(FILES, `export default { framework: "fake", preset: "node", node: { cluster: 3 } };`)
+    const app = await createApp(
+      FILES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node", node: { cluster: 3 } }));`,
+    )
     apps.push(app)
     root = app.root
     await build(await createContext({ rootDir: root }))

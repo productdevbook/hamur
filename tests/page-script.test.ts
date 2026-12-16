@@ -6,6 +6,8 @@ import { buildFixture, linkPackages, type Fixture } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const TAG = /<script\b[^>]*\bdata-hamur-script\b[^>]*>/
 /** What a page the client hydrates holds in the tag's place. */
@@ -60,7 +62,9 @@ test("the route report counts the page script of a script-free page, and a build
     await cp(join(import.meta.dir, "fixtures/page-script"), root, { recursive: true })
     await writeFile(
       join(root, "hamur.config.ts"),
-      'export default { framework: "html", app: { scripts: false }, build: { cache: true } }\n',
+      "import { defineConfig } from " +
+        DEFINE_CONFIG +
+        '\nexport default defineConfig(() => ({ framework: "html", app: { scripts: false }, build: { cache: true } }))\n',
     )
     await linkPackages(root)
     const first = await build()

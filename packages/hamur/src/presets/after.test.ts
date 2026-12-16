@@ -7,6 +7,8 @@ import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const FILES: Record<string, string> = {
   "/api/slow": `import { after } from "hamur/server";
 export default (event) => {
@@ -79,7 +81,10 @@ const apps: FakeApp[] = []
 afterAll(() => Promise.all(apps.map((app) => app.cleanup())))
 
 async function built(preset: string): Promise<string> {
-  const app = await createApp(FILES, `export default { framework: "fake", preset: ${JSON.stringify(preset)} };`)
+  const app = await createApp(
+    FILES,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)} }));`,
+  )
   apps.push(app)
   const warn = console.warn
   console.warn = () => {}

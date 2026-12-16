@@ -1,4 +1,6 @@
-export default {
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   framework: "qwik",
   preset: "bun",
   routeRules: {
@@ -7,4 +9,4 @@ export default {
     "/big-go": { stream: false },
     "/never": { timeout: 1 },
   },
-}
+}))

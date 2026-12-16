@@ -4,6 +4,8 @@ import { join } from "node:path"
 import { addBuildLogSink, type LogRecord } from "../../../packages/hamur/src/log/index.ts"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../packages/hamur/src/config/use.ts"))
+
 async function serverFiles(root: string): Promise<string> {
   const dir = join(root, ".output/server")
   const names = (await readdir(dir, { recursive: true })).filter((name) => /\.m?js$/.test(name))
@@ -347,7 +349,7 @@ test.each<[string, string]>([
       writeFile(
         join(root, "hamur.config.ts"),
         `import content from "@hamur/content";
-export default { framework: "html", modules: [content], content: { search: { collections: ${collections} } } };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [content({ search: { collections: ${collections} } })] }));\n`,
       ),
   })
   await expect(build).rejects.toThrow(message)
@@ -359,7 +361,8 @@ test("content.csv sets the delimiter and header of every csv file", async () => 
       await writeFile(
         join(root, "hamur.config.ts"),
         `import content from "@hamur/content";
-export default { framework: "html", modules: [content], content: { csv: { delimiter: ";", header: false } } };\n`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [content({ csv: { delimiter: ";", header: false } })] }));\n`,
       )
       await writeFile(join(root, "content/tables/scores.csv"), "Ada;1\nGrace;2\n")
     },

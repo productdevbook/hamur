@@ -5,6 +5,8 @@ import { basename, join } from "node:path"
 import type { MarkdownSource } from "../adapter/types.ts"
 import { markdownPageCode } from "../adapter/markdown.ts"
 import { readImportSources } from "../config/imports.ts"
+import { configValue } from "../config/tree.ts"
+import { configSource } from "../config/use.ts"
 import { assetPlugin } from "./assets.ts"
 import type { HamurContext, HamurHooks } from "./context.ts"
 import { createHooks, type Hooks } from "../hooks/index.ts"
@@ -22,6 +24,8 @@ import {
 import { queryPlugin } from "./query.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -325,7 +329,17 @@ async function withImages(files: Record<string, string>, extra: { routes?: unkno
   }
   await writeFile(join(root, "x.png"), PNG)
   const config = files["hamur.config.ts"] === undefined ? undefined : join(root, "hamur.config.ts")
-  const modules = config === undefined ? [] : ((await import(config)).default as { modules: unknown[] }).modules
+  const modules =
+    config === undefined
+      ? []
+      : (
+          await configValue(configSource((await import(config)).default)!, {
+            mode: "production",
+            command: "build",
+            dev: false,
+            test: true,
+          })
+        ).use
   if (config !== undefined) await readImportSources(config)
   const hamur = {
     options: {
@@ -409,9 +423,9 @@ test("with @hamur/image installed the URL comes from its getSizes", async () => 
       type: "module",
       exports: { ".": "./index.js", "./test": "./test.js" },
     }),
-    "node_modules/@hamur/image/index.js": `export default { meta: { name: "image" } };\n`,
+    "node_modules/@hamur/image/index.js": `import { defineModule } from ${JSON.stringify(join(import.meta.dir, "../kit/index.ts"))};\nexport default defineModule({ meta: { name: "image" } });\n`,
     "node_modules/@hamur/image/test.js": `export const getSizes = (meta) => ({ src: "/img" + meta.src, width: meta.width, height: meta.height });\n`,
-    "hamur.config.ts": `import image from "@hamur/image";\nexport default { modules: [image] };\n`,
+    "hamur.config.ts": `import image from "@hamur/image";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ use: [image()] }));\n`,
   })
   expect(await run(hamur, "entry.ts")).toContain(
     '<img src="/img/assets/x.png" alt="a" width="30" height="20" loading="lazy" decoding="async" />',

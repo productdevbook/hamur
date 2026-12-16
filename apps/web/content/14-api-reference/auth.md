@@ -1,20 +1,19 @@
 # `@hamur/auth`
 
-The first-party auth module. Add it to `modules` and set its options under the `auth` config key. It keeps the signed-in user in a session on core `useSession`, answers that session at `<baseURL>_hamur/auth/session`, and lets server plugins add to it or reject it.
+The first-party auth module. Add it to `use` and pass its options to its call, `auth({ … })`. It keeps the signed-in user in a session on core `useSession`, answers that session at `<baseURL>_hamur/auth/session`, and lets server plugins add to it or reject it.
 
 ```ts
 // hamur.config.ts
 import auth from "@hamur/auth"
 
-export default defineConfig({
-  modules: [auth],
-  auth: { session: { maxAge: 60 * 60 * 24 * 30, storage: "session" } },
-})
+export default defineConfig(() => ({
+  use: [auth({ session: { maxAge: 60 * 60 * 24 * 30, storage: "session" } })],
+}))
 ```
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "auth", configKey: "auth" } })`. Its setup checks the options (a wrong value is a build error naming the key), refuses `@hamur/auth/server` in client code, adds the session endpoint and its hooks, and checks `auth.session.storage` against the mounts of the build's preset.
+The module, as `defineModule({ meta: { name: "auth" } })`. Its setup checks the options (a wrong value is a build error naming the key), refuses `@hamur/auth/server` in client code, adds the session endpoint and its hooks, and checks `auth.session.storage` against the mounts of the build's preset.
 
 The session is sealed with the app key `HAMUR_KEY`. A built server without one does not start: `@hamur/auth needs HAMUR_KEY (run hamur create-key --env, or set it in the deployment)`. On cloudflare, vercel and netlify, where the server plugins run at the first request, that request answers the error. Under `hamur dev`, with no `HAMUR_KEY` in the environment and no line of `<rootDir>/.env` that sets it to a value, the module writes a new key to `.env` (in place of an empty `HAMUR_KEY=`, else appended) and logs `Wrote HAMUR_KEY to .env` once; when git does not ignore `.env` it also warns `.env holds HAMUR_KEY and is not ignored by git; add .env to .gitignore`. `auth.session.password` replaces the app key for the user session only (the check at start is then skipped).
 
@@ -260,14 +259,13 @@ function createAccessToken(
 function revokeAccessToken(event: HamurEvent, id: string): Promise<void>
 ```
 
-Personal access tokens let a script call the app's routes as the user who created the token. They need `@hamur/db` in `modules`, the table below, and `auth.accessTokens.user`: a file that default-exports a function from the user id to the user, or to `null` when the account is gone. The function runs on every request with a token, so a change of the user's role counts at once.
+Personal access tokens let a script call the app's routes as the user who created the token. They need `@hamur/db` in `use`, the table below, and `auth.accessTokens.user`: a file that default-exports a function from the user id to the user, or to `null` when the account is gone. The function runs on every request with a token, so a change of the user's role counts at once.
 
 ```ts
 // hamur.config.ts
-export default defineConfig({
-  modules: [auth, db],
-  auth: { accessTokens: { user: "server/token-user.ts" } },
-})
+export default defineConfig(() => ({
+  use: [auth({ accessTokens: { user: "server/token-user.ts" } }), db()],
+}))
 
 // server/token-user.ts
 export default async (userId: string): Promise<User | null> => (await findUser(userId)) ?? null
@@ -330,7 +328,7 @@ The link is `site.url`, `app.baseURL`, the page and `?token=<token>`. It is neve
 
 `sendAuthLink` looks no account up, so it resolves the same way for every address. When you send only to addresses with an account, look the address up and send in [`after`](/api-reference/server): a failed mail then does not change the answer, and the answer takes the same time, except on `aws-lambda` (without `awsLambda.streaming`), `lambda-edge`, `azure-swa`, `azure-functions`, `edgeone-pages` and `stormkit`, which finish that work before they answer.
 
-A server file that imports `sendAuthLink` in an app without `@hamur/mail` fails the build: `@hamur/auth: sendAuthLink needs @hamur/mail in modules`.
+A server file that imports `sendAuthLink` in an app without `@hamur/mail` fails the build: `@hamur/auth: sendAuthLink needs mail() in use`.
 
 ### `createTotp`, `verifyTotp`, `createRecoveryCodes`, `matchRecoveryCode`, `TotpOptions`, `VerifyTotpOptions`
 

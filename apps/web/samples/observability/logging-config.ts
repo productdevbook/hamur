@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   server: {
     logLevel: "info",
@@ -9,4 +9,4 @@ export default defineConfig({
     requestIdHeader: "x-request-id",
     trustProxy: true,
   },
-})
+}))

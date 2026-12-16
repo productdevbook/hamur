@@ -7,6 +7,8 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { graphqlEntry } from "../packages/hamur/src/build/modules/server-entry.ts"
 import { linkPackages, serveOutput, type ServedOutput } from "./utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const FIXTURE = join(import.meta.dir, "fixtures/graphql")
 const roots: string[] = []
 
@@ -21,6 +23,7 @@ fragment A on Post { id }
 `
 const LOADER = `import { $graphql } from "hamur/app";
 import { Posts } from "#hamur/graphql-operations";
+
 export const load = async () => ({ result: await $graphql(Posts) });
 `
 const PAGE = `import { Posts } from "#hamur/graphql-operations";
@@ -52,7 +55,7 @@ const FRAGMENTS_ID = sha256(
 )
 
 const CONFIG = (graphql: string) =>
-  `export default { framework: "html", preset: "bun", server: { graphql: ${graphql} } };\n`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", preset: "bun", server: { graphql: ${graphql} } }));\n`
 const post = (origin: string, body: unknown) =>
   fetch(`${origin}/api/graphql`, {
     method: "POST",

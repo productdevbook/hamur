@@ -1,5 +1,8 @@
-export default {
+import examples from "./examples/hamur.config.ts"
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   framework: "react",
-  extends: ["./examples"],
+  use: [examples()],
   experimental: { islandLibraries: ["angular"] },
-}
+}))

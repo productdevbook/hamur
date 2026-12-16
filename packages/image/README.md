@@ -8,16 +8,15 @@ The first-party image module for [Hamur](https://github.com/productdevbook/hamur
 bun add @hamur/image
 ```
 
-Add it to `modules` in `hamur.config.ts` and set the `image` key:
+Add `image()` to `use` in `hamur.config.ts`:
 
 ```ts
 import { defineConfig } from "hamur"
 import image from "@hamur/image"
 
-export default defineConfig({
-  modules: [image],
-  image: { format: ["webp"], quality: 75, domains: ["images.example.com"] },
-})
+export default defineConfig(() => ({
+  use: [image({ format: ["webp"], quality: 75, domains: ["images.example.com"] })],
+}))
 ```
 
 ## Docs

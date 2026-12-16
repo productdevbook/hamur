@@ -16,6 +16,8 @@ import { LOCATOR_ICON, TAB_ICONS } from "../packages/devtools/src/icons.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const roots: string[] = []
 const procs: Bun.Subprocess[] = []
@@ -158,10 +160,10 @@ test("starting hamur dev removes probe files a previous run left in the watched 
 
 test("a change to a local module file restarts hamur dev", async () => {
   const module = (value: string) =>
-    `export default { meta: { name: "m" }, setup(options, hamur) { hamur.options.runtimeConfig.public.v = ${JSON.stringify(value)}; } };\n`
+    `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "m" }, setup(options, hamur) { hamur.options.runtimeConfig.public.v = ${JSON.stringify(value)}; } });\n`
   const { root, base, output } = await start({
     "hamur.config.ts": `import m from "./modules/m.ts";
-export default { framework: "html", modules: [m] };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [m()] }));\n`,
     "modules/m.ts": module("one"),
     "/api/v": `import { useRuntimeConfig } from "hamur/server";\nexport default (event) => useRuntimeConfig(event).public;\n`,
   })
@@ -264,7 +266,7 @@ test("devServer.https serves the dev server over TLS", async () => {
   )
   expect(made.exitCode).toBe(0)
   const { base, output, root } = await start({
-    "hamur.config.ts": `export default { framework: "html", devServer: { https: { key: ${JSON.stringify(join(dir, "key.pem"))}, cert: ${JSON.stringify(join(dir, "cert.pem"))} } } };\n`,
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", devServer: { https: { key: ${JSON.stringify(join(dir, "key.pem"))}, cert: ${JSON.stringify(join(dir, "cert.pem"))} } } }));\n`,
   })
   expect(output()).toContain("Local: https://")
   const tls = { tls: { rejectUnauthorized: false } }
@@ -279,7 +281,12 @@ const HTTPS_NOTICE =
   "[hamur] HTTPS with a self-signed certificate; the browser warns until you trust .hamur/dev/cert/cert.pem"
 
 test("hamur dev --https serves a dev certificate that a restart keeps", async () => {
-  const first = await start({ "hamur.config.ts": `export default { framework: "html" };\n` }, { args: ["--https"] })
+  const first = await start(
+    {
+      "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html" }));\n`,
+    },
+    { args: ["--https"] },
+  )
   expect(first.base.startsWith("https://localhost:")).toBe(true)
   const certFile = join(first.root, ".hamur/dev/cert/cert.pem")
   const keyFile = join(first.root, ".hamur/dev/cert/key.pem")
@@ -304,7 +311,7 @@ test("hamur dev --https serves a dev certificate that a restart keeps", async ()
 
   await writeFile(
     join(first.root, "hamur.config.ts"),
-    `export default { framework: "html", devServer: { https: true } };\n`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", devServer: { https: true } }));\n`,
   )
   const second = spawnDev(first.root)
   const base = await until(
@@ -372,7 +379,7 @@ test.skipIf(process.platform === "win32")(
 
 test("app.trailingSlash: redirect applies in hamur dev", async () => {
   const { base } = await start({
-    "hamur.config.ts": `export default { framework: "html", app: { trailingSlash: "redirect" } };\n`,
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", app: { trailingSlash: "redirect" } }));\n`,
     "app/pages/about.ts": `export default () => "<h1>about</h1>";\n`,
   })
   const response = await fetch(`${base}/about/`, { redirect: "manual", headers: { accept: "text/html" } })
@@ -382,7 +389,7 @@ test("app.trailingSlash: redirect applies in hamur dev", async () => {
 
 test("build.define reaches the client bundle of hamur dev", async () => {
   const { base } = await start({
-    "hamur.config.ts": `export default { framework: "html", build: { define: { __DEV_DEFINE__: JSON.stringify("defined-value") } } };\n`,
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", build: { define: { __DEV_DEFINE__: JSON.stringify("defined-value") } } }));\n`,
     "app/pages/index.ts": `declare const __DEV_DEFINE__: string | undefined;\nexport default () => \`<h1>\${typeof __DEV_DEFINE__ === "string" ? __DEV_DEFINE__ : "fallback-value"}</h1>\`;\n`,
   })
   const html = await (await fetch(base, { headers: { accept: "text/html" } })).text()
@@ -394,7 +401,7 @@ test("build.define reaches the client bundle of hamur dev", async () => {
 }, 60_000)
 
 const ENV_APP = {
-  "hamur.config.ts": `import { env } from "hamur";\nexport default { framework: "html", runtimeConfig: { secret: env("APP_SECRET") } };\n`,
+  "hamur.config.ts": `import { env } from "hamur";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", runtimeConfig: { secret: env("APP_SECRET") } }));\n`,
   "app/env.ts": `import { defineEnv } from "hamur";\nexport default defineEnv({ APP_SECRET: {} });\n`,
   ".env": `MY_VAR=one\nAPP_SECRET=one\n`,
   "/api/env": `import { useRuntimeConfig } from "hamur/server";\nexport default (event) => ({ my: process.env.MY_VAR, secret: useRuntimeConfig(event).secret });\n`,
@@ -415,7 +422,7 @@ for (const from of ["the root", "another cwd"]) {
 
 test("hamur dev --mode staging reads the mode files, restarts once after an edit of .env.staging, and has MODE staging", async () => {
   const files = {
-    "hamur.config.ts": `export default { framework: "html" };\n`,
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html" }));\n`,
     ".env": `MY_VAR=base\nOTHER=base\n`,
     ".env.staging": `MY_VAR=one\n`,
     ".env.development.local": `MY_VAR=development-local\nOTHER=development-local\n`,
@@ -614,8 +621,8 @@ const FAKE_CSS = `{ name: "fake-css", setup(build) { build.onLoad({ filter: /sha
 test("hamur dev builds the server with a CSS-loading plugin, and a client-only kit plugin reaches the client bundler", async () => {
   const { base, output } = await start({
     "hamur.config.ts": `import clientCss from "./modules/client-css.ts";
-export default { framework: "html", modules: [clientCss], build: { plugins: [${FAKE_CSS}] } };\n`,
-    "modules/client-css.ts": `import { addBunPlugin } from "hamur/kit";\nexport default { meta: { name: "client-css" }, setup() { addBunPlugin({ name: "client-only-css", setup(build) { build.onLoad({ filter: /client\\.css$/ }, () => ({ contents: ".client{--client-only-mark:1}", loader: "css" })); } }, { server: false }); } };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [clientCss()], build: { plugins: [${FAKE_CSS}] } }));\n`,
+    "modules/client-css.ts": `import { addBunPlugin, defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "client-css" }, setup() { addBunPlugin({ name: "client-only-css", setup(build) { build.onLoad({ filter: /client\\.css$/ }, () => ({ contents: ".client{--client-only-mark:1}", loader: "css" })); } }, { server: false }); } });\n`,
     "app/pages/styled.ts": `import "../shared.css";\nimport "../client.css";\n\nexport default (): string => "<main>styled</main>";\n`,
     "app/shared.css": `.real{color:red}\n`,
     "app/client.css": `.real{color:blue}\n`,
@@ -640,8 +647,8 @@ export default { framework: "html", modules: [clientCss], build: { plugins: [${F
 
 test("in hamur dev's client bundler, an import hook's { files } names the file", async () => {
   const { base, output } = await start({
-    "hamur.config.ts": `import swap from "./modules/swap.ts";\nexport default { framework: "html", modules: [swap] };\n`,
-    "modules/swap.ts": `import { addImportHook, createResolver } from "hamur/kit";\nconst r = createResolver(import.meta.url);\nexport default { meta: { name: "swap" }, setup() { addImportHook({ name: "swap", target: "client", filter: { id: { files: [r.resolve("../app/real.css")] } }, resolve: () => ({ path: r.resolve("../app/swapped.css") }) }); } };\n`,
+    "hamur.config.ts": `import swap from "./modules/swap.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [swap()] }));\n`,
+    "modules/swap.ts": `import { addImportHook, createResolver, defineModule } from "hamur/kit";\nconst r = createResolver(import.meta.url);\nexport default defineModule({ meta: { name: "swap" }, setup() { addImportHook({ name: "swap", target: "client", filter: { id: { files: [r.resolve("../app/real.css")] } }, resolve: () => ({ path: r.resolve("../app/swapped.css") }) }); } });\n`,
     "app/pages/styled.ts": `import "../real.css";\n\nexport default (): string => "<main>styled</main>";\n`,
     "app/real.css": `.real{--real-mark:1}\n`,
     "app/swapped.css": `.swapped{--swapped-mark:1}\n`,
@@ -720,7 +727,7 @@ async function answer(url: string, headers: Record<string, string> = {}) {
 
 test("hamur dev refuses a host that is not allowed on every path and lets local hosts and allowedHosts in", async () => {
   const { base, output } = await start({
-    "hamur.config.ts": `export default { framework: "html", devServer: { allowedHosts: [".ngrok.app"] } };\n`,
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", devServer: { allowedHosts: [".ngrok.app"] } }));\n`,
   })
   const port = new URL(base).port
   for (const path of ["/", "/api/hello", "/_hamur/logs"])
@@ -783,7 +790,7 @@ const TOKEN_LINE =
 
 const DEVTOOLS_APP = {
   "hamur.config.ts": `import devtools from "@hamur/devtools";
-export default { framework: "html", modules: [devtools], devServer: { allowedHosts: [".ngrok.app"] } };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [devtools()], devServer: { allowedHosts: [".ngrok.app"] } }));\n`,
   "server/index.ts": `export { apiHello } from "./api/hello.ts";\nexport { ws } from "./routes/ws.ts";\nexport { loadIndex } from "./pages/index.ts";\nexport { loadLogBoom } from "./pages/log-boom.ts";\nexport { loadCookie } from "./pages/cookie.ts";\n`,
   "server/pages/cookie.ts": `import { defineHandler } from "hamur/server";\n\nexport const loadCookie = defineHandler({\n  method: "GET",\n  handler(_input: void, { event }) {\n    return { cookie: event.request.headers.get("cookie") ?? "" };\n  },\n});\n`,
   "app/pages/cookie.load.ts": `import { loadCookie } from "#server";\n\nexport const load = () => loadCookie();\n`,
@@ -808,6 +815,7 @@ test("dev data routes take the same origin and a local request or the dev token;
   ))!
   const cookie = `hamur-dev-${port}=${devCookieValue(token, Number(port))}`
   const tabs = "/_hamur/devtools/api/tabs"
+
   const status = (url: string, headers: Record<string, string> = {}) =>
     fetch(url, { headers, redirect: "manual" }).then(
       async (response) => (await response.body?.cancel(), response.status),
@@ -972,7 +980,7 @@ for (const preset of ["bun", "node", "static"]) {
   test(`hamur preview of the ${preset} preset refuses a host that is not allowed and lets local hosts and allowedHosts in`, async () => {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-      `export default { framework: "fake", preset: ${JSON.stringify(preset)}, devServer: { allowedHosts: [".ngrok.app"] } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, devServer: { allowedHosts: [".ngrok.app"] } }));`,
     )
     roots.push(app.root)
     await build(await createContext({ rootDir: app.root }))
@@ -1010,7 +1018,7 @@ for (const preset of ["bun", "node", "static"]) {
 test("a built server started without hamur preview answers any host", async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   roots.push(app.root)
   await build(await createContext({ rootDir: app.root }))
@@ -1076,7 +1084,8 @@ test.skipIf(process.platform === "win32")(
   "devServer.open true opens / and a bare --open overrides a path in the config (skipped on Windows: the opener is a sh script)",
   async () => {
     const first = await recorder()
-    const config = (open: string) => `export default { framework: "html", devServer: { open: ${open} } };\n`
+    const config = (open: string) =>
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", devServer: { open: ${open} } }));\n`
     const started = await start(
       { "hamur.config.ts": config("true") },
       { env: { ...process.env, BROWSER: first.script } },
@@ -1138,7 +1147,7 @@ test("--qr with --host prints the QR code of the first Network: URL after the Ne
 
 test("a route rule's headers are on a page, a public file and an imported asset", async () => {
   const { base } = await start({
-    "hamur.config.ts": `export default { framework: "html", routeRules: { "/**": { headers: { "cross-origin-opener-policy": "same-origin" } } } };\n`,
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", routeRules: { "/**": { headers: { "cross-origin-opener-policy": "same-origin" } } } }));\n`,
     "public/note.txt": "note",
     "app/logo.svg": `<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>`,
     "app/pages/img.ts": 'import logo from "../logo.svg";\n\nexport default (): string => `<img src="${logo}">`;\n',
@@ -1158,7 +1167,7 @@ test("a route rule's headers are on a page, a public file and an imported asset"
 
 test("app.origin prints Public:, admits its host and counts its origin as same-site", async () => {
   const { base, output } = await start({
-    "hamur.config.ts": `export default { framework: "html", app: { origin: "https://dev.example.test" } };\n`,
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", app: { origin: "https://dev.example.test" } }));\n`,
   })
   expect(output()).toContain("[hamur] Public: https://dev.example.test")
   expect((await answer(`${base}/api/hello`, { host: "dev.example.test" })).status).toBe(200)
@@ -1344,7 +1353,7 @@ test.skipIf(process.platform === "win32")(
     const home = await mkdtemp(join(tmpdir(), "hamur-dev-home-"))
     roots.push(home)
     await writeFile(join(home, ".hamurrc"), "# mine\ndevServer.open=true\n")
-    const config = `export default { framework: "html" };\n`
+    const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html" }));\n`
     const { root, base, output } = await start(
       { "hamur.dev.config.ts": config },
       { args: ["--config", "hamur.dev.config.ts"], env: { ...process.env, HOME: home, BROWSER: script } },

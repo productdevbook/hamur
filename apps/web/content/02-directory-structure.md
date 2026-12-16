@@ -71,7 +71,7 @@ A handler is `defineHandler({ … })` in any file under `server/`. What a page c
 
 ## Styles
 
-Importing a `.scss`, `.sass`, `.less` or `.styl` file fails the build with `app/main.scss: Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules` (Less and Stylus name their own tools), unless a module plugin compiles the file. Compile the file to CSS before the build and import the `.css` file, or add a module whose plugin compiles the extension.
+Importing a `.scss`, `.sass`, `.less` or `.styl` file fails the build with `app/main.scss: Sass needs the @hamur/css module: install @hamur/css and sass and add css() to use in hamur.config.ts` (Less and Stylus name their own tools), unless a module plugin compiles the file. Compile the file to CSS before the build and import the `.css` file, or add a module whose plugin compiles the extension.
 
 @include samples/compile-sass.sh
 

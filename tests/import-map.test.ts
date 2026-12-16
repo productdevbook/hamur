@@ -7,6 +7,8 @@ import { buildFixture, freePort, linkPackages, type Fixture, type FixtureOptions
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const REPO = join(import.meta.dir, "..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
 const URL_OF_WIDGET = "https://r.test/w.js"
@@ -115,7 +117,7 @@ test('hamur dev writes a document import map of these entries only and leaves im
   await cp(join(import.meta.dir, "fixtures/base-html"), root, { recursive: true })
   await writeFile(
     join(root, "hamur.config.ts"),
-    `export default { framework: "html", app: { importMap: ${JSON.stringify(IMPORT_MAP)} } };\n`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", app: { importMap: ${JSON.stringify(IMPORT_MAP)} } }));\n`,
   )
   for (const [file, source] of Object.entries(WIDGET_FILES))
     await writeFile(join(root, file), source.replace("<h1>Home</h1>", "<h1>IMPORT_MAP_MARKER</h1>"))

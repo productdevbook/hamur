@@ -7,13 +7,16 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { getPreset, selectPreset } from "./index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const FILES = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "public/robots.txt": "User-agent: *\n",
   "public/img/a.png": "png",
 }
 
-const config = (extra = "") => `export default { framework: "fake", preset: "aws-amplify"${extra} };`
+const config = (extra = "") =>
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "aws-amplify"${extra} }));`
 const manifestOf = (app: FakeApp) => Bun.file(join(app.root, ".amplify-hosting/deploy-manifest.json")).json()
 
 const TARGET_KEYS = ["kind", "src", "cacheControl"]

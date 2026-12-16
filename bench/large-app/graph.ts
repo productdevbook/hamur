@@ -1,4 +1,4 @@
-export const PLAN_VERSION = 1
+export const PLAN_VERSION = 2
 export const TOKEN = "LA-EDIT:0"
 
 export type Framework = "react" | "vue"

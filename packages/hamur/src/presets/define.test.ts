@@ -23,6 +23,8 @@ import {
   sqlite,
 } from "../storage/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 
 afterEach(async () => {
@@ -73,7 +75,7 @@ export default definePreset({
 `
 }
 
-const CONFIG = `export default { framework: "fake", preset: "./presets/echo.ts", routeRules: { "/about": { prerender: true }, "/api/**": { function: { maxDuration: 30 } } } };`
+const CONFIG = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "./presets/echo.ts", routeRules: { "/about": { prerender: true }, "/api/**": { function: { maxDuration: 30 } } } }));`
 
 async function app(files: Record<string, string>, config = CONFIG): Promise<FakeApp> {
   const created = await createApp({ ...PAGES, ...files }, config)
@@ -106,7 +108,7 @@ describe("a preset from a path", () => {
   test("hamur preview loads the preset again from presetSource of hamur.json, in a process that never loaded it", async () => {
     const created = await app(
       { "presets/echo.ts": echoPreset({ name: "echo-preview" }) },
-      `export default { framework: "fake" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
     )
     expect(() => getPreset("echo-preview")).toThrow('Unknown preset "echo-preview"')
     const preset = await builtPreset(
@@ -120,7 +122,7 @@ describe("a preset from a path", () => {
   test("HAMUR_PRESET may name a path too, and the build records it as presetSource", async () => {
     const created = await app(
       { "presets/echo.ts": echoPreset({ name: "echo-env" }) },
-      `export default { framework: "fake" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
     )
     const saved = process.env.HAMUR_PRESET
     process.env.HAMUR_PRESET = "./presets/echo.ts"
@@ -152,7 +154,10 @@ describe("a preset from a path", () => {
       "presets/echo.ts": `export default { name: "plain", serverTarget: "bun", entry: "/x.ts" };`,
     })
     await expect(loadConfig({ rootDir: plain.root })).rejects.toThrow('Preset "./presets/echo.ts" has no runtime')
-    const missing = await app({}, `export default { framework: "fake", preset: "./presets/missing.ts" };`)
+    const missing = await app(
+      {},
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "./presets/missing.ts" }));`,
+    )
     await expect(loadConfig({ rootDir: missing.root })).rejects.toThrow(
       'Preset "./presets/missing.ts" failed to load: ',
     )
@@ -177,7 +182,7 @@ describe("a preset from a package", () => {
           entry: `fileURLToPath(new URL("../hamur/src/presets/bun.ts", import.meta.url))`,
         }),
       },
-      `export default { framework: "fake", preset: "hamur-preset-echo" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "hamur-preset-echo" }));`,
     )
     expect((await loadConfig({ rootDir: created.root })).preset).toBe("echo-package")
     const preset = getPreset("echo-package")
@@ -191,7 +196,10 @@ describe("a preset from a package", () => {
   })
 
   test("a name that is neither a preset, a path nor a package keeps the Unknown preset error of the build", async () => {
-    const created = await app({}, `export default { framework: "fake", preset: "nope" };`)
+    const created = await app(
+      {},
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "nope" }));`,
+    )
     const hamur = await createContext({ rootDir: created.root })
     expect(hamur.options.preset).toBe("nope")
     await expect(build(hamur)).rejects.toThrow('Unknown preset "nope". Known: bun, node, static')

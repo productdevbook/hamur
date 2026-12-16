@@ -7,6 +7,8 @@ import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { STATIC_HINT } from "./static-hint.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -25,7 +27,7 @@ async function built(files: Record<string, string>, rules: Record<string, unknow
   const routeRules = { "/": { prerender: true }, "/about": { prerender: true }, ...rules }
   const app = await createApp(
     files,
-    `export default { framework: "fake", preset: "bun", routeRules: ${JSON.stringify(routeRules)} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: ${JSON.stringify(routeRules)} }));`,
   )
   apps.push(app)
   const lines: string[] = []

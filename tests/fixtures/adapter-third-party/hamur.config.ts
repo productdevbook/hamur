@@ -1,7 +1,8 @@
 import adapter from "./adapter/module.ts"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "dom",
-  modules: [adapter],
+  use: [adapter()],
   app: { head: { titleTemplate: "%s · Conformance" } },
-}
+}))

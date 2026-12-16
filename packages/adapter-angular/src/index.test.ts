@@ -24,6 +24,8 @@ import { createContext } from "../../hamur/src/build/context.ts"
 import { linkPackages, serveOutput, type ServedOutput } from "../../../tests/utils/app.ts"
 import { compileStep, linkStep } from "./compile.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
+
 const TEST_ROOT = resolve(import.meta.dir, "../test")
 const build_: AdapterBuildContext = {
   target: "server",
@@ -401,7 +403,7 @@ describe("islands", () => {
 })
 
 const APP_FILES: Record<string, string> = {
-  "hamur.config.ts": `export default { framework: "angular" }\n`,
+  "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "angular" }))\n`,
   "app/error.ts": `import { Component, input } from "@angular/core"
 import type { ErrorPageProps } from "hamur/app"
 

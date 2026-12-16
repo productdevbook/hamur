@@ -1,4 +1,6 @@
-export default {
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   framework: "html",
   preset: "netlify",
   routeRules: {
@@ -10,4 +12,4 @@ export default {
     "/mirror/**": { rewrite: "/**" },
     "/extp/**": { proxy: "https://example.com/docs/**" },
   },
-}
+}))

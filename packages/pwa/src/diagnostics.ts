@@ -33,9 +33,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6206: {
     title: "usePwa runs without @hamur/pwa",
-    message: "usePwa() needs the @hamur/pwa module in hamur.config.ts modules",
-    cause: "`usePwa` is called in an app where `@hamur/pwa` is not in `modules`.",
-    fix: "Add `@hamur/pwa` to `modules`.",
+    message: "usePwa() needs pwa() in use in hamur.config.ts",
+    cause: "`usePwa` is called in an app where `pwa()` is not in `use`.",
+    fix: "Add `pwa()` to `use`.",
   },
   HAMUR_E6207: {
     title: "subscribePush has no service worker",

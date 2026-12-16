@@ -1,1 +1,3 @@
-export default { framework: "html", experimental: { mcp: true } }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "html", experimental: { mcp: true } }))

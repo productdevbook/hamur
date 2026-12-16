@@ -77,11 +77,15 @@ test("a missing or unknown source, a missing directory and an app that is not Nu
   const empty = await mkdtemp(join(tmpdir(), "hamur-migrate-empty-"))
   made.push(empty)
   const cases: Array<[string[], number, string]> = [
-    [["migrate"], 2, "HAMUR_E0199 hamur migrate needs a source it reads: nuxt, next, sveltekit, astro or qwik-city"],
+    [
+      ["migrate"],
+      2,
+      "HAMUR_E0199 hamur migrate needs a source it reads: nuxt, next, sveltekit, astro, qwik-city or config",
+    ],
     [
       ["migrate", "remix"],
       2,
-      'HAMUR_E0199 hamur migrate needs a source it reads (got "remix"): nuxt, next, sveltekit, astro or qwik-city',
+      'HAMUR_E0199 hamur migrate needs a source it reads (got "remix"): nuxt, next, sveltekit, astro, qwik-city or config',
     ],
     [["migrate", "nuxt", join(empty, "missing")], 1, `HAMUR_E0200 Directory not found: ${join(empty, "missing")}`],
     [
@@ -200,7 +204,7 @@ test("the migrated copy builds with hamur build and / answers 200", async () => 
         config,
         (await readFile(config, "utf8"))
           .replace('import image from "@hamur/image";\n', "")
-          .replace("  modules: [image],\n", ""),
+          .replace("  use: [image()],\n", ""),
       )
     },
   })

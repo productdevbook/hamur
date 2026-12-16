@@ -12,6 +12,7 @@ import {
   SERVER_TIMEOUT,
 } from "./runner.ts"
 import { angularPage } from "./angular-page.ts"
+import { withUse } from "../utils/config.ts"
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
@@ -78,7 +79,7 @@ browserDescribe("Img events", () => {
           await editFile(
             root,
             "hamur.config.ts",
-            (config) => 'import image from "@hamur/image";\n' + config.replace("app: {", "modules: [image], app: {"),
+            (config) => 'import image from "@hamur/image";\n' + withUse(config, "image()"),
           )
           for (const [path, content] of [
             ["public/a.png", PNG],

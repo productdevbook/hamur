@@ -8,7 +8,7 @@ The first-party content module for [Hamur](https://github.com/productdevbook/ham
 bun add @hamur/content
 ```
 
-Add it to `modules` in `hamur.config.ts` and set the `content` key.
+Add `content()` to `use` in `hamur.config.ts` and pass its options.
 
 ## Docs
 

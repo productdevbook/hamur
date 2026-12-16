@@ -8,7 +8,7 @@ import { resolveSitemap } from "./sitemap/options.ts"
 import type { SeoConfig } from "./types.ts"
 
 export default defineModule<SeoConfig>({
-  meta: { name: "seo", configKey: "seo" },
+  meta: { name: "seo" },
   setup(input, hamur) {
     const sitemap = resolveSitemap(input.sitemap)
     setupRobots(input.robots, hamur, sitemap !== undefined)

@@ -6,6 +6,8 @@ import { build } from "./build.ts"
 import { createContext, type HamurContext } from "./context.ts"
 import { fileOnlyRecords, holdsDraftMode, type WrittenPages } from "./file-only.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 let app: FakeApp | undefined
 afterEach(() => app?.cleanup())
 
@@ -26,7 +28,10 @@ async function decide(
   draftMode = false,
   prepare?: (hamur: HamurContext) => void,
 ) {
-  app = await createApp({ ...PAGES, ...files }, `export default ${config};`)
+  app = await createApp(
+    { ...PAGES, ...files },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => (${config}));`,
+  )
   const hamur = await createContext({ rootDir: app.root })
   prepare?.(hamur)
   const { records, kept } = await fileOnlyRecords(hamur, done, draftMode)
@@ -111,7 +116,7 @@ test("a page with params and no dynamicParams = false is kept; one whose fixed e
       "app/pages/post/[slug].ts": `export default () => "post";`,
       "app/pages/post/[slug].load.ts": `export const entries = () => [{ slug: "a" }, { slug: "b" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`,
     },
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const post = hamur.routes.find((route) => route.path === "/post/:slug")!
@@ -164,7 +169,7 @@ async function decideGuide(files: Record<string, string>, change?: (slug: RouteR
       "app/pages/guide/[slug].load.ts": GUIDE_LOAD,
       ...files,
     },
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const slug = hamur.routes.find((route) => route.path === "/guide")!.children[0]!
@@ -264,7 +269,10 @@ test("slots keep no page: a page with a slot whose URL was written leaves the bu
 })
 
 test("a document with a payload script whose payload file was not written keeps its page", async () => {
-  app = await createApp(PAGES, `export default { framework: "fake", preset: "bun" };`)
+  app = await createApp(
+    PAGES,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   const hamur = await createContext({ rootDir: app.root })
   await Bun.write(
     join(hamur.options.outputDir, "public/about/index.html"),
@@ -287,7 +295,7 @@ test("a page that a written form posts a handler to without JavaScript is kept; 
       "server/forms.ts": `import { defineHandler } from "hamur/server";\nexport const save = defineHandler({ handler: () => 1 });\n`,
       "server/index.ts": `export { save } from "./forms.ts";\n`,
     },
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   await linkPackages(app.root)
   const hamur = await createContext({ rootDir: app.root })
@@ -317,7 +325,7 @@ test("a written file that a request for its path does not find keeps its page", 
       "app/pages/post/[slug].ts": `export default () => "post";`,
       "app/pages/post/[slug].load.ts": `export const entries = () => [{ slug: "a/b" }];\nexport const dynamicParams = false;\nexport const load = () => ({});\n`,
     },
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const post = hamur.routes.find((route) => route.path === "/post/:slug")!
@@ -338,7 +346,7 @@ test("a written file that a request for its path does not find keeps its page", 
 
 for (const preset of ["bun", "cloudflare"])
   test(`on ${preset} a server that imports only defineHandler holds no useDraftMode; one that calls it keeps the page in the bundle`, async () => {
-    const config = `export default { framework: "fake", preset: "${preset}", routeRules: { "/about": { prerender: true } } };`
+    const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", routeRules: { "/about": { prerender: true } } }));`
     app = await createApp({ ...PAGES, "/api/a": `export default () => "a";` }, config)
     await linkPackages(app.root)
     const plain = await build(await createContext({ rootDir: app.root }))

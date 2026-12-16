@@ -7,6 +7,8 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { startPreview } from "../cli/commands/preview.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterAll(() => Promise.all(apps.map((app) => app.cleanup())))
 
@@ -21,7 +23,7 @@ async function built(preset: string, routeRules: object = {}): Promise<{ app: Fa
       "public/private/plan.txt": "plan",
       "public/_redirects": "/app/old /app/about 301\n",
     },
-    `export default { framework: "fake", preset: ${JSON.stringify(preset)}, app: { baseURL: "/app/" }, prerender: { routes: ["/", "/about"] }, routeRules: ${JSON.stringify(routeRules)} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, app: { baseURL: "/app/" }, prerender: { routes: ["/", "/about"] }, routeRules: ${JSON.stringify(routeRules)} }));`,
   )
   apps.push(app)
   const lines: string[] = []

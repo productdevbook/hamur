@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { runAppPlugins } from "../../../hamur/src/app/plugin.ts"
@@ -6,11 +7,10 @@ import { createHead } from "../../../hamur/src/app/head.ts"
 import { createState } from "../../../hamur/src/app/state.ts"
 import { installTiming, marks } from "../../../hamur/src/adapter/timing.ts"
 import { setTiming } from "../../../hamur/src/app/timing.ts"
-import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
-import type { ModuleEntry } from "../../../hamur/src/config/types.ts"
 import {
   createRedactor,
+  defineModule,
   extendDevtoolsRpc,
   useAppPlugins,
   useDevtoolsRegistry,
@@ -18,8 +18,11 @@ import {
   useServerPlugins,
   type DevtoolsRegistry,
 } from "hamur/kit"
+import pkg from "../../package.json" with { type: "json" }
 import { pluginRows } from "../tabs/plugins-model.ts"
 import { modulesAnswer, pluginsAnswer, type ModuleRow, type PluginsAnswer } from "./modules.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -38,23 +41,21 @@ async function fixture() {
       "app/plugins/fast.client.ts": `export default () => {};`,
       "app/plugins/server-only.server.ts": `export default () => {};`,
       "local/package.json": `{ "name": "fixture-mod", "version": "2.3.4" }`,
-      "local/mod.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "fixture-mod", configKey: "fixtureMod" }, defaults: { greeting: "hi", apiToken: "t-123", nested: { password: "pw", keep: 1 } } });\n`,
+      "local/mod.ts": `import { defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "fixture-mod" }, defaults: { greeting: "hi", apiToken: "t-123", nested: { password: "pw", keep: 1 } } });\n`,
       "server/index.ts": `import { defineServer } from "hamur/server";\nimport { a, b } from "./p.ts";\nimport { c } from "./q.ts";\nexport default defineServer({ plugins: [a, b("web"), c] });\n`,
       "server/p.ts": `export const a = () => {};\nexport const b = (name: string) => () => {};\n`,
       "server/q.ts": `export const c = () => {};\n`,
     },
-    `import mod from "./local/mod.ts";\nexport default { framework: "fake", modules: [[mod, { greeting: "from config" }]] };\n`,
+    `import mod from "./local/mod.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [mod({ greeting: "from config" })] }));\n`,
   )
   apps.push(app)
-  const { modules } = (await import(join(app.root, "hamur.config.ts"))).default as { modules: ModuleEntry[] }
   let registry: DevtoolsRegistry | undefined
   await createContext({
     rootDir: app.root,
     dev: true,
     overrides: {
-      modules: [
-        ...modules,
-        {
+      use: [
+        defineModule({
           meta: { name: "reader" },
           setup() {
             extendDevtoolsRpc("reader:modules", () => modulesAnswer(useInstalledModules(), app.root, redactor))
@@ -63,24 +64,23 @@ async function fixture() {
             )
             registry = useDevtoolsRegistry()
           },
-        },
+        })(),
       ],
     },
   })
   return { app, registry: registry! }
 }
 
-test("modulesAnswer gives each module its name, version, configKey and options with redacted keys", async () => {
+test("modulesAnswer gives each module its name, version and options with redacted keys", async () => {
   const { registry } = await fixture()
   const rows = (await registry.rpc.get("reader:modules")!.call(undefined)) as ModuleRow[]
   expect(rows).toEqual([
+    { name: "reader", version: pkg.version, options: {} },
     {
       name: "fixture-mod",
       version: "2.3.4",
-      configKey: "fixtureMod",
       options: { greeting: "from config", apiToken: "[redacted]", nested: { password: "[redacted]", keep: 1 } },
     },
-    { name: "reader", version: null, configKey: "reader", options: {} },
   ])
 })
 

@@ -5,7 +5,7 @@ import { HAMUR_E5601 } from "./diagnostics/HAMUR_E5601.ts"
 import { HAMUR_E5602 } from "./diagnostics/HAMUR_E5602.ts"
 import { HAMUR_E5603 } from "./diagnostics/HAMUR_E5603.ts"
 
-/** The `devtools` config key. */
+/** What `devtools()` takes. */
 export interface DevtoolsOptions {
   enabled?: boolean
   shortcut?: string | false

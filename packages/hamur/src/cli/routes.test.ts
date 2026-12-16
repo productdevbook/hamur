@@ -4,6 +4,8 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const bin = join(import.meta.dir, "../../bin/hamur.ts")
 const apps: FakeApp[] = []
 
@@ -44,7 +46,7 @@ const FILES = {
   "app/pages/a.ts": `export default () => "page-a-marker";`,
   "app/pages/b.ts": `export default () => "page-b-marker";`,
 }
-const CONFIG = `export default { framework: "fake", preset: "bun", routeRules: { "/a": { prerender: true }, "/b": { prerender: true } } };`
+const CONFIG = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/a": { prerender: true }, "/b": { prerender: true } } }));`
 
 let routed: FakeApp
 let built: Awaited<ReturnType<typeof hamur>>
@@ -108,7 +110,7 @@ test("--debug-prerender stops at the failing page and prints its request path an
         "};",
       ].join("\n"),
     },
-    `export default { framework: "fake" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
   )
   const r = await hamur("generate", failing.root, "--debug-prerender")
   expect(r.code).toBe(1)

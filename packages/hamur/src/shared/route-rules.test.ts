@@ -30,6 +30,8 @@ import {
   type RouteRuleTable,
 } from "./route-rules.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 test("exact, one-segment and deep patterns", () => {
   const rules = createRouteRules({ "/about": { noindex: true }, "/api/*": { cors: true }, "/blog/**": { swr: 60 } })
   expect(rules.match("/about").rule).toEqual({ noindex: true })
@@ -898,7 +900,7 @@ test("the redirects file is read with the design's messages", async () => {
 test("named params go into _redirects as :name, **:name as * and :splat; a regex constraint stays on the function", async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
-    `export default { framework: "fake", preset: "netlify", routeRules: { "/u/:id": { redirect: "/users/:id" }, "/docs/**:path": { redirect: "/d/:path" }, "/n/:id(\\\\d+)": { redirect: "/num/:id" }, "/l/:lang?": { redirect: "/lang/:lang" } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "netlify", routeRules: { "/u/:id": { redirect: "/users/:id" }, "/docs/**:path": { redirect: "/d/:path" }, "/n/:id(\\\\d+)": { redirect: "/num/:id" }, "/l/:lang?": { redirect: "/lang/:lang" } } }));`,
   )
   try {
     const { redirects } = ruleFiles(await createContext({ rootDir: app.root }))
@@ -917,7 +919,7 @@ test("a 10 000-entry redirects file answers a listed path 301; cloudflare writes
   const entries = Array.from({ length: 10000 }, (_, i) => ({ from: `/old/${i}`, to: `/new/${i}`, status: 301 }))
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, "redirects.json": JSON.stringify(entries) },
-    `export default { framework: "fake", preset: "cloudflare", redirects: "redirects.json", routeRules: { "/u/:id": { redirect: "/users/:id" } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", redirects: "redirects.json", routeRules: { "/u/:id": { redirect: "/users/:id" } } }));`,
   )
   const lines: string[] = []
   const log = console.log
@@ -971,7 +973,7 @@ test("a redirects file from that is a file of the output fails the build", async
       "public/about.txt": "about",
       "redirects.csv": "from,to\n/about.txt,/about\n",
     },
-    `export default { framework: "fake", preset: "bun", redirects: "redirects.csv" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", redirects: "redirects.csv" }));`,
   )
   try {
     await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(
@@ -1087,7 +1089,7 @@ test("rule and file redirects that an access rule may cover stay out of _redirec
         { from: "/public", to: "/p" },
       ]),
     },
-    `import { env } from "hamur";\nexport default { framework: "fake", preset: "netlify", redirects: "redirects.json", routeRules: { "/admin/**": { basicAuth: { username: "a", password: env("PW") } }, "/admin/old": { redirect: "/admin/new" }, "/old": { redirect: "/new" } } };`,
+    `import { env } from "hamur";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "netlify", redirects: "redirects.json", routeRules: { "/admin/**": { basicAuth: { username: "a", password: env("PW") } }, "/admin/old": { redirect: "/admin/new" }, "/old": { redirect: "/new" } } }));`,
   )
   try {
     const { redirects, listed, held } = ruleFiles(await createContext({ rootDir: app.root }))
@@ -1116,7 +1118,7 @@ test("a redirect line is left out of _redirects when a more specific key that th
   const read = async (preset: string) => {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "home";`, "redirects.json": JSON.stringify(entries) },
-      `export default { framework: "fake", preset: "${preset}", redirects: "redirects.json", routeRules: ${routeRules} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", redirects: "redirects.json", routeRules: ${routeRules} }));`,
     )
     try {
       return ruleFiles(await createContext({ rootDir: app.root }))

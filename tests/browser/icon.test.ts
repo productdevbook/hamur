@@ -14,6 +14,7 @@ import {
   previewChanged,
   SERVER_TIMEOUT,
 } from "./runner.ts"
+import { withUse } from "../utils/config.ts"
 
 /** Each `<svg>` under `<main>` as its elements, their namespace, attributes and text; comments and Solid's `_hk` are hydration bookkeeping. */
 const SHAPE = `(root) => {
@@ -45,7 +46,7 @@ const prepared =
       "hamur.config.ts",
       (config) =>
         'import icon from "@hamur/icon";\n' +
-        config.replace("app: {", `modules: [icon], icon: { aliases: { logo: "test:dot" }${icon} }, ${HOOK}app: {`),
+        withUse(config, `icon({ aliases: { logo: "test:dot" }${icon} })`).replace("app: {", `${HOOK}app: {`),
     )
     for (const [path, content] of Object.entries(files(library as ModuleLibrary))) {
       await mkdir(dirname(join(root, path)), { recursive: true })

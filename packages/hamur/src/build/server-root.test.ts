@@ -10,6 +10,8 @@ import { buildServer } from "./server.ts"
 import { doorTable } from "./functions.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const LOAD_TIMEOUT = 60_000
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -19,8 +21,11 @@ afterEach(async () => {
 const H = `import { defineHandler } from "hamur/server";\n`
 const M = `import { defineMiddleware } from "hamur/app";\n`
 const idOf = (text: string) => new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 16)
-const LAYERED = `export default { framework: "fake", extends: ["./layers/base"] };`
-const BASE = { "layers/base/hamur.config.ts": "export default {};" }
+const LAYERED = `import base from "./layers/base/hamur.config.ts";
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base()] }));`
+const BASE = {
+  "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
+}
 const LOG = `globalThis.__order ??= [];\n`
 
 async function appOf(files: Record<string, string>, config?: string): Promise<FakeApp> {
@@ -295,7 +300,8 @@ test(
       },
       `import one from "./modules/one/module.ts";
 import two from "./modules/two/module.ts";
-export default { framework: "fake", extends: ["./layers/base"], modules: [one, two] };`,
+import base from "./layers/base/hamur.config.ts";
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base(), one(), two()] }));`,
     )
     await get("/")
     expect(order()).toEqual([
@@ -719,6 +725,7 @@ test(
       ROUTED(
         `
 import { getCallContext, createError } from "hamur/server";
+
 export const who = defineHandler({ method: "GET", route: "/who", handler: (_, { event, context, clientContext }) => ({ context, clientContext, call: getCallContext(event) }) });
 export const form = defineHandler({ route: "/form", handler: () => "ran" });
 export const fail = defineHandler({ method: "GET", route: "/fail", handler: () => { throw new Error("secret"); } });
@@ -842,7 +849,7 @@ test(
         "server/plugins/p.ts": `import { writeFileSync } from "node:fs";\nexport default () => writeFileSync(${JSON.stringify(marker)}, "ran");\n`,
         "server/middleware/m.ts": `export default (event) => { event.response.headers.set("x-stray", "1"); };\n`,
       },
-      `export default { framework: "fake", preset: "bun" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     const served = await serveOutput(app.root, "bun")

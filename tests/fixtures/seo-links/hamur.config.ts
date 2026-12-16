@@ -1,8 +1,9 @@
 import seo from "@hamur/seo"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
-  modules: [seo],
+  use: [seo()],
   site: { url: "https://example.com" },
   routeRules: { "/old": { redirect: "/b" } },
-}
+}))

@@ -10,6 +10,8 @@ import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const TIMEOUT = 60_000
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -19,7 +21,8 @@ afterEach(async () => {
 const PAGE = `export default () => "page";`
 /** The error classes of the parser, the validator and the evaluator: each sets its name as a string, which survives minification. */
 const ENGINE_MARKER = /Cedar[A-Za-z]*Error/
-const LAYERED = `export default { framework: "fake", extends: ["./layers/base"] };`
+const LAYERED = `import base from "./layers/base/hamur.config.ts";
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base()] }));`
 
 const SCHEMA = `entity Role;
 entity User in [Role] { name: String, email: String };
@@ -52,6 +55,7 @@ permit (principal == ?principal, action == Action::"view", resource in ?resource
 `
 
 const ENTITIES = `import { defineEntities } from "hamur/server";
+
 export default defineEntities({
   principal: () => null,
   sources: {
@@ -81,7 +85,7 @@ const failure = (run: Promise<unknown>) =>
   )
 
 const LAYER = {
-  "layers/base/hamur.config.ts": "export default {};",
+  "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
   "layers/base/server/policies/docs.cedar": `@id("layer-docs")\npermit (principal, action, resource);\n`,
   "layers/base/server/policies/folders.cedar": `permit (principal is User, action == Action::"list", resource is Folder)\nwhen { resource.owner == principal };\n`,
   "layers/base/server/policies/lists.cedarschema": `action list appliesTo { principal: [User], resource: [Folder] };\n`,
@@ -370,14 +374,20 @@ export const show = defineHandler({
     const refused = async (more: Record<string, string>, config: string) =>
       failure(build(await (await context({ ...files, ...more }, config)).run()))
     expect(
-      await refused({}, `export default { framework: "fake", routeRules: { "/api/show": { prerender: true } } };`),
+      await refused(
+        {},
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", routeRules: { "/api/show": { prerender: true } } }));`,
+      ),
     ).toContain(
       "/api/show cannot be prerendered: server/documents.ts#show has authorize, and a stored answer is not checked",
     )
     const load = `import { show } from "#server";\nexport const load = () => show().catch(() => null);\n`
     for (const config of [`preset: "static"`, `routeRules: { "/": { prerender: true } }`])
       expect(
-        await refused({ "app/pages/index.load.ts": load }, `export default { framework: "fake", ${config} };`),
+        await refused(
+          { "app/pages/index.load.ts": load },
+          `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ${config} }));`,
+        ),
       ).toContain(
         "/ cannot be prerendered: it calls server/documents.ts#show, which has authorize, and a stored answer is not checked",
       )
@@ -426,7 +436,7 @@ test("the errors of one stage are reported together, a layer's file by its path 
     {
       "server/policies/schema.cedarschema": SCHEMA,
       "server/policies/a.cedar": "permit (principal action, resource);",
-      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
       "layers/base/server/policies/b.cedar": "forbid (principal, action resource);",
     },
     LAYERED,

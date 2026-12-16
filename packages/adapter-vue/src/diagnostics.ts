@@ -10,9 +10,9 @@ export const DIAGNOSTICS = {
   HAMUR_E4102: {
     title: "A Vue <style> block needs the @hamur/css module",
     message:
-      '<style lang="{lang}"> needs the @hamur/css module: install @hamur/css and {preprocessed} and add "@hamur/css" to modules',
-    cause: 'A Vue `<style lang="…">` needs a preprocessor, and `@hamur/css` is not in `modules`.',
-    fix: 'Install `@hamur/css` and the preprocessor the message names, and add `"@hamur/css"` to `modules`.',
+      '<style lang="{lang}"> needs the @hamur/css module: install @hamur/css and {preprocessed} and add css() to use in hamur.config.ts',
+    cause: 'A Vue `<style lang="…">` needs a preprocessor, and `css()` is not in `use`.',
+    fix: "Install `@hamur/css` and the preprocessor the message names, and add `css()` to `use`.",
   },
   HAMUR_E4103: {
     title: "A Vue <style src> file is not found",

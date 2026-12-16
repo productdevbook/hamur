@@ -6,6 +6,8 @@ import { createApp, linkPackages, type FakeApp } from "../../../../tests/utils/a
 import type { ImageEndpointOptions } from "../types.ts"
 import { diagnostic } from "hamur/kit"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
+
 const TIMEOUT = 60_000
 const apps: FakeApp[] = []
 
@@ -21,7 +23,7 @@ async function endpointOf(
 ): Promise<{ app: FakeApp; endpoint?: ImageEndpointOptions; text?: string }> {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, "public/a.png": "", "images/b.png": "" },
-    `${modules.map((specifier, i) => `import m${i} from ${JSON.stringify(specifier)};\n`).join("")}export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: [${modules.map((_, i) => `m${i}`).join(", ")}], image: ${image} };`,
+    `${modules.map((specifier, i) => `import m${i} from ${JSON.stringify(specifier)};\n`).join("")}import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, use: [${modules.map((_, i) => (i === 0 ? `m${i}(${image})` : `m${i}()`)).join(", ")}] }));`,
   )
   apps.push(app)
   await linkPackages(app.root)
@@ -81,9 +83,9 @@ const BLOB = `{ sources: { blob: { prefix: "/blob/" } } }`
 const WITH_BLOB = ["@hamur/image", "@hamur/blob"]
 
 test(
-  "image.sources.blob without @hamur/blob in modules fails the load",
+  "image.sources.blob without blob() in use fails the load",
   async () => {
-    await expect(endpointOf("bun", false, BLOB)).rejects.toThrow('image.sources.blob needs "@hamur/blob" in modules')
+    await expect(endpointOf("bun", false, BLOB)).rejects.toThrow("image.sources.blob needs blob() in use")
   },
   TIMEOUT,
 )

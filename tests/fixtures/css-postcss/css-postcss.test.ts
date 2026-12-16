@@ -3,6 +3,9 @@ import { mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type FixtureOptions } from "../../utils/app.ts"
 import { devFixture, linkFixtureDeps, outputText } from "../../utils/vite-compat.ts"
+import css from "../../../packages/css/src/index.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../packages/hamur/src/config/use.ts"))
 
 const build = (options: FixtureOptions = {}) =>
   buildFixture("css-postcss", {
@@ -33,7 +36,7 @@ test("css-postcss: a Vue <style> block's CSS gets the pass", async () => {
       await writeFile(
         join(root, "hamur.config.ts"),
         `import css from "@hamur/css";
-export default { framework: "vue", modules: [css] };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "vue", use: [css()] }));\n`,
       )
       await rm(join(root, "app/pages/index.tsx"))
       await writeFile(
@@ -51,8 +54,8 @@ export default { framework: "vue", modules: [css] };\n`,
   }
 }, 120_000)
 
-test("css-postcss: cssCompilers.postcss: false ignores postcss.config.mjs", async () => {
-  const app = await build({ config: { cssCompilers: { postcss: false } } as FixtureOptions["config"] })
+test("css-postcss: css({ postcss: false }) ignores postcss.config.mjs", async () => {
+  const app = await build({ config: { use: [css({ postcss: false })] } })
   try {
     expect(flat(await outputText(join(app.root, ".output/public/_hamur")))).toContain("color:brand")
   } finally {
@@ -63,17 +66,19 @@ test("css-postcss: cssCompilers.postcss: false ignores postcss.config.mjs", asyn
 const WOFF2 = new Uint8Array([0x77, 0x4f, 0x46, 0x32, ...new Array(12).fill(0)])
 const FONTS_CONFIG = `import fonts from "@hamur/fonts";
 import css from "@hamur/css";
-export default {
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "react",
-  modules: [fonts, css],
-  cssCompilers: {
-    postcss: {
-      plugins: [{ postcssPlugin: "family", Once(root) { if (root.nodes.length === 0) root.append("body { font-family: DM Sans, ui-sans-serif, sans-serif }"); } }],
-    },
-  },
-  fonts: { families: [{ name: "DM Sans", provider: "local" }, { name: "Lora", provider: "local" }], fallbacks: false },
+  use: [
+    fonts({ families: [{ name: "DM Sans", provider: "local" }, { name: "Lora", provider: "local" }], fallbacks: false }),
+    css({
+      postcss: {
+        plugins: [{ postcssPlugin: "family", Once(root) { if (root.nodes.length === 0) root.append("body { font-family: DM Sans, ui-sans-serif, sans-serif }"); } }],
+      },
+    }),
+  ],
   build: { assetsInlineLimit: 0 },
-};
+}));
 `
 
 test("@hamur/fonts writes the faces of a family named only in PostCSS output and in Sass output", async () => {

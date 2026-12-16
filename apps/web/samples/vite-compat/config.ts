@@ -16,7 +16,7 @@ const markdown: VitePluginLike = {
   },
 }
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
-  modules: [fromVite([buildInfo, markdown])],
-})
+  use: [fromVite([buildInfo, markdown])],
+}))

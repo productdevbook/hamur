@@ -1,8 +1,8 @@
 import { defineConfig } from "hamur";
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "qwik",
   app: {
     trailingSlash: "always",
   },
-});
+}));

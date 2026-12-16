@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
 import { buildFixture, type FixtureOptions } from "../../utils/app.ts"
 import { devFixture, outputText } from "../../utils/vite-compat.ts"
+import fonts from "../../../packages/fonts/src/index.ts"
 
 const links = (html: string): string[] => html.match(/<link rel="preload" as="font"[^>]*>/g) ?? []
 const hrefs = (html: string): string[] => links(html).map((link) => /href="([^"]*)"/.exec(link)![1]!)
@@ -51,13 +52,13 @@ describe("fonts-preload build", () => {
 
   test("fonts.defaults.preload: false writes none; a family with preload: true still gets its link", async () => {
     const config = {
-      fonts: { fallbacks: false, defaults: { preload: false }, families: [{ name: "Alpha", preload: true }] },
-    } as never
+      use: [fonts({ fallbacks: false, defaults: { preload: false }, families: [{ name: "Alpha", preload: true }] })],
+    }
     await pages({ config }, async (html) => {
       expect(hrefs(await html("/"))).toHaveLength(1)
       expect(hrefs(await html("/about"))).toEqual([])
     })
-    await pages({ config: { fonts: { fallbacks: false, defaults: { preload: false } } } as never }, async (html) => {
+    await pages({ config: { use: [fonts({ fallbacks: false, defaults: { preload: false } })] } }, async (html) => {
       expect(links(await html("/"))).toEqual([])
     })
   }, 240_000)

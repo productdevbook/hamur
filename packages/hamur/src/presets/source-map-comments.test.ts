@@ -6,6 +6,8 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { PRESETS, resolveServerSourcemap, type Preset } from "./index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 
 afterEach(async () => {
@@ -66,7 +68,10 @@ async function checkBuild(name: string, preset: string, extra: string): Promise<
   const writesByDefault =
     resolveServerSourcemap(PRESETS.find((candidate) => candidate.name === preset)!).default === "linked"
   for (const sourcemap of [...(writesByDefault ? [""] : []), `, build: { sourcemap: { server: "linked" } }`]) {
-    const app = await createApp(FILES, `export default { framework: "fake", preset: "${preset}"${extra}${sourcemap} };`)
+    const app = await createApp(
+      FILES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}"${extra}${sourcemap} }));`,
+    )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))
     expect(await dangling(app.root), `${name}${sourcemap}`).toEqual([])

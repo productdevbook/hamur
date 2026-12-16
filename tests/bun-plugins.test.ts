@@ -65,7 +65,7 @@ test("a plugin of build.plugins comes before one added with addBunPlugin", async
   })
   const { client, server } = await bundles(PAGE, {
     build: { plugins: [answering("first", "from-config")] },
-    modules: [module],
+    use: [module()],
   })
   for (const bundle of [client, server]) {
     expect(bundle).toContain("from-config")
@@ -165,7 +165,7 @@ test("addBunPlugin with server: false runs in the client build only, and with cl
       addBunPlugin(targets("only-server", onlyServer), { client: false })
     },
   })
-  await bundles({ "app/pages/index.ts": `export default () => "x";\n` }, { modules: [module] })
+  await bundles({ "app/pages/index.ts": `export default () => "x";\n` }, { use: [module()] })
   expect([...onlyClient]).toEqual(["browser"])
   expect([...onlyServer]).toEqual(["bun"])
 })

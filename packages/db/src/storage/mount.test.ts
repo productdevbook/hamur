@@ -1,7 +1,10 @@
+import { join } from "node:path"
 import { afterEach, expect, test } from "bun:test"
 import { build } from "../../../hamur/src/build/build.ts"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
 
 const TIMEOUT = 60_000
 const apps: FakeApp[] = []
@@ -31,7 +34,8 @@ export const hit = defineHandler({
 async function appOf(storage: string, preset: string, db = "{}"): Promise<FakeApp> {
   const config = `import db from "@hamur/db";
 import { dbStorage } from "@hamur/db/storage";
-export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: [db], db: ${db}, storage: ${storage} };`
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, use: [db(${db})], storage: ${storage} }));`
   const app = await createApp(
     {
       "app/pages/index.ts": `export default () => "home";`,

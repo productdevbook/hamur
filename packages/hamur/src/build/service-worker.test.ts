@@ -15,6 +15,8 @@ import {
   UNREGISTER_WORKER,
 } from "./service-worker.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -28,7 +30,10 @@ const IMPORTS = JSON.stringify({
   imports: { "#app/*": "./app/*", "#shared/*": "./shared/*" },
 })
 
-async function app(files: Record<string, string>, config = `export default { framework: "fake" };`): Promise<FakeApp> {
+async function app(
+  files: Record<string, string>,
+  config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+): Promise<FakeApp> {
   const created = await createApp({ "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ...files }, config)
   apps.push(created)
   return created
@@ -135,7 +140,7 @@ describe("the headers", () => {
     })
     const own = await app(
       { "app/sw.ts": SW, "app/sw/reply.ts": REPLY },
-      `export default { framework: "fake", routeRules: { "/sw.js": { headers: { "cache-control": "max-age=60", "x-own": "1" } } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", routeRules: { "/sw.js": { headers: { "cache-control": "max-age=60", "x-own": "1" } } } }));`,
     )
     expect((await createContext({ rootDir: own.root })).routeRules["/sw.js"]).toEqual({
       headers: { "cache-control": "max-age=60", "x-own": "1" },
@@ -147,7 +152,7 @@ describe("the headers", () => {
   test("netlify writes sw.js and its no-cache row in _headers, and vercel in config.json, without Service-Worker-Allowed", async () => {
     const netlify = await app(
       { "app/sw.ts": SW, "app/sw/reply.ts": REPLY },
-      `export default { framework: "fake", preset: "netlify" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "netlify" }));`,
     )
     await build(await createContext({ rootDir: netlify.root }))
     expect(await readFile(join(netlify.root, "dist/sw.js"), "utf8")).toContain("sw-marker")
@@ -156,7 +161,7 @@ describe("the headers", () => {
     expect(headers.toLowerCase()).not.toContain("service-worker-allowed")
     const vercel = await app(
       { "app/sw.ts": SW, "app/sw/reply.ts": REPLY },
-      `export default { framework: "fake", preset: "vercel" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel" }));`,
     )
     await build(await createContext({ rootDir: vercel.root }))
     expect(await readFile(join(vercel.root, ".vercel/output/static/sw.js"), "utf8")).toContain("sw-marker")
@@ -173,7 +178,7 @@ describe("the headers", () => {
   test("under app.baseURL the worker is served at <base>sw.js on each preset, with its no-cache row for that URL", async () => {
     const files = { "app/sw.ts": SW, "app/sw/reply.ts": REPLY }
     const config = (preset: string) =>
-      `export default { framework: "fake", preset: ${JSON.stringify(preset)}, app: { baseURL: "/base/" } };`
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, app: { baseURL: "/base/" } }));`
     const netlify = await app(files, config("netlify"))
     await build(await createContext({ rootDir: netlify.root }))
     expect(await readFile(join(netlify.root, "dist/base/sw.js"), "utf8")).toContain("sw-marker")
@@ -206,10 +211,16 @@ describe("registration and dev", () => {
     const files = { "app/sw.ts": SW, "app/sw/reply.ts": REPLY }
     const on = await app(files)
     expect(registersServiceWorker(await createContext({ rootDir: on.root }))).toBe(true)
-    const off = await app(files, `export default { framework: "fake", serviceWorker: { register: false } };`)
+    const off = await app(
+      files,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", serviceWorker: { register: false } }));`,
+    )
     expect(registersServiceWorker(await createContext({ rootDir: off.root }))).toBe(false)
     expect(registersServiceWorker(await createContext({ rootDir: on.root, dev: true }))).toBe(false)
-    const dev = await app(files, `export default { framework: "fake", serviceWorker: { dev: true } };`)
+    const dev = await app(
+      files,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", serviceWorker: { dev: true } }));`,
+    )
     expect(registersServiceWorker(await createContext({ rootDir: dev.root, dev: true }))).toBe(true)
     const none = await app({})
     expect(registersServiceWorker(await createContext({ rootDir: none.root }))).toBe(false)
@@ -220,7 +231,7 @@ describe("registration and dev", () => {
     const entries = async (given: Record<string, string>, config?: string, dev = false) =>
       registrationEntries(await createContext({ rootDir: (await app(given, config)).root, dev }))
     const config = (serviceWorker: string, extra = "") =>
-      `export default { framework: "fake", serviceWorker: ${serviceWorker}${extra} };`
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", serviceWorker: ${serviceWorker}${extra} }));`
     expect(await entries(files)).toEqual([{ key: "register-sw", file: REGISTER_SW }])
     expect(await entries(files, config("{ register: false }"))).toEqual([])
     expect(await entries({})).toEqual([])
@@ -251,7 +262,8 @@ describe("registration and dev", () => {
 
   test("app.scripts false with a worker fails the build unless serviceWorker.register is false", async () => {
     const files = { "app/sw.ts": SW, "app/sw/reply.ts": REPLY }
-    const scripts = (extra = "") => `export default { framework: "fake", app: { scripts: false }${extra} };`
+    const scripts = (extra = "") =>
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { scripts: false }${extra} }));`
     const refusal = (worker: string) =>
       `${worker} is built but never registered: app.scripts is false, so no page runs a script; set serviceWorker.register: false and register it yourself, or remove ${worker}`
     const sw = await app(files, scripts())
@@ -274,7 +286,7 @@ describe("registration and dev", () => {
 
 describe("serviceWorker.generate", () => {
   const generated = (generate: string, extra = "") =>
-    `export default { framework: "fake", preset: "static", serviceWorker: { generate: ${JSON.stringify(generate)}${extra} } };`
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", serviceWorker: { generate: ${JSON.stringify(generate)}${extra} } }));`
 
   test("app/sw.ts beside generate fails the build, and so does public/sw.js beside generate", async () => {
     const both = await app({ "app/sw.ts": SW, "app/sw/reply.ts": REPLY }, generated("precache"))

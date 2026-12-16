@@ -89,7 +89,7 @@ function samplePage(entry: ScriptRegistryEntry): string {
     ([key, value]) => `${key}: ${JSON.stringify(value)}`,
   )
   const body = pairs.length ? `{ ${pairs.join(", ")} }` : "{}"
-  return `import { defineConfig } from "hamur";\nimport scripts from "@hamur/scripts";\n\nexport default defineConfig({\n  framework: "react",\n  modules: [scripts],\n  scripts: {\n    registry: {\n      ${entry.name}: ${body},\n    },\n  },\n});\n`
+  return `import { defineConfig } from "hamur";\nimport scripts from "@hamur/scripts";\n\nexport default defineConfig(() => ({\n  framework: "react",\n  use: [scripts({ registry: { ${entry.name}: ${body} } })],\n}));\n`
 }
 
 function flags(privacy: Record<string, boolean | undefined>): string {

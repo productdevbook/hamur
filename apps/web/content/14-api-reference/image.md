@@ -1,20 +1,21 @@
 # `@hamur/image`
 
-The first-party image module. Add it to `modules` and set its options under the `image` config key. It gives one pair of plain functions, `getImage` and `getSizes`, that build image URLs from the config: the same output on the server and in the browser, with no hook and no `$img`.
+The first-party image module. Add it to `use` and pass its options to its call, `image({ … })`. It gives one pair of plain functions, `getImage` and `getSizes`, that build image URLs from the config: the same output on the server and in the browser, with no hook and no `$img`.
 
 ```ts
 // hamur.config.ts
 import image from "@hamur/image"
 
-export default defineConfig({
-  modules: [image],
-  image: {
-    format: ["webp"],
-    quality: 75,
-    domains: ["images.example.com", "https://cms.example.com/uploads/**"],
-    presets: { avatar: { modifiers: { width: 64, height: 64, fit: "outside" } } },
-  },
-})
+export default defineConfig(() => ({
+  use: [
+    image({
+      format: ["webp"],
+      quality: 75,
+      domains: ["images.example.com", "https://cms.example.com/uploads/**"],
+      presets: { avatar: { modifiers: { width: 64, height: 64, fit: "outside" } } },
+    }),
+  ],
+}))
 ```
 
 ```ts
@@ -28,7 +29,7 @@ getSizes("/photos/a.jpg", { sizes: "100vw md:50vw" })
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "image", configKey: "image" } })`. Its setup checks the options (a wrong value is a build error naming the key) and writes three virtual modules: `#hamur/image/options` (the part of the config a URL needs, so the browser holds no `dir`, `maxPixels` or `prerender`), `#hamur/image/providers` (an import of each provider in use, and none other) and `#hamur/image/sources` (one entry per image file of the source dirs: size, format and the `v_` hash).
+The module, as `defineModule({ meta: { name: "image" } })`. Its setup checks the options (a wrong value is a build error naming the key) and writes three virtual modules: `#hamur/image/options` (the part of the config a URL needs, so the browser holds no `dir`, `maxPixels` or `prerender`), `#hamur/image/providers` (an import of each provider in use, and none other) and `#hamur/image/sources` (one entry per image file of the source dirs: size, format and the `v_` hash).
 
 Under `hamur dev` and on the presets whose `features.imageTransforms` is not `unsupported` (`bun`) the setup also adds the route that serves `hamur` URLs, `GET` and `HEAD` `/_hamur/image/**` (below `app.baseURL`, after public files; `image.endpoint.path` moves it, and the `hamur` URLs and build variants with it); on every other preset the same URLs are files written at build (below), and a server preset answers an unwritten one with `GET /_hamur/image/**` 404 `image variant not generated at build; add its source to image.prerender or use a provider` (the `static` preset has no route).
 
@@ -63,7 +64,7 @@ A source below `image.sources.blob.prefix` (`/_hamur/image/w_64/blob/avatars/1.p
 | `dir`                   | `string`                                                                                                                                     | the public dirs                                                                                                                                                                                                                                              |
 | `maxPixels`, `maxBytes` | `number`                                                                                                                                     | `50000000`, `26214400`: the most pixels a source may have (413) and the most bytes read from a remote or blob source (413)                                                                                                                                   |
 | `prerender`             | `string[]`                                                                                                                                   | `[]`: build variants beyond the prerendered pages: a `/_hamur/image/…` URL, or a source path or glob below the source dir (`/photos/**`), which gives every `widths` entry up to the source's width, and its own, in each of `format` that `hamur` makes     |
-| `sources`               | `{ blob?: { prefix: string } }`                                                                                                              | `{}`: a `src` below `prefix` (starting and ending with `/`, not `/` and not below `/_hamur/`) is a `@hamur/blob` key, publicly readable; without `@hamur/blob` in `modules` the load fails with `image.sources.blob needs "@hamur/blob" in modules`          |
+| `sources`               | `{ blob?: { prefix: string } }`                                                                                                              | `{}`: a `src` below `prefix` (starting and ending with `/`, not `/` and not below `/_hamur/`) is a `@hamur/blob` key, publicly readable; without `@hamur/blob` in `use` the load fails with `image.sources.blob needs blob() in use`                         |
 | `endpoint`              | `{ path?: string; maxAge?: number }`                                                                                                         | `{ path: "/_hamur/image/", maxAge: 3600 }`: `path` is the `hamur` route below `app.baseURL` (starting and ending with `/`, path segments only, not below `/_hamur/` but the default); `maxAge` the `max-age` in seconds of an answer whose URL is not pinned |
 
 The load errors name the key: `image.densities must be numbers from 1 to 4 (got 0.5)`, `image.domains[0] "*" allows every host; name the hosts`, `image.screens.md must be a positive integer (got 0)`, `image.format[0] "gif" is not an output format (avif, webp, jpeg, png)`, `image.alias key "cms" must start with "/"`, `image.dir "assets/img" does not exist`, `image.endpoint.path "/img" must start and end with "/" and hold only path segments`, `image.endpoint.maxAge must be a whole number of seconds (got 1.5)`. A provider option named `key`, `secret` or `salt` fails with `would be sent to every browser; signed URLs are not supported`.
@@ -290,7 +291,7 @@ import { Img } from "@hamur/image/react"
 //      alt="" loading="lazy" decoding="async">
 ```
 
-An `<img>` whose `src`, `srcset` and `sizes` are what `getSizes` gives for the props. The app imports `Img` from `@hamur/image/<library>`, with `modules: [image]` (`import image from "@hamur/image"`) in the config; in html, `Img(props): string` returns a string placed in the page.
+An `<img>` whose `src`, `srcset` and `sizes` are what `getSizes` gives for the props. The app imports `Img` from `@hamur/image/<library>`, with `use: [image()]` (`import image from "@hamur/image"`) in the config; in html, `Img(props): string` returns a string placed in the page.
 
 | Prop                       | Type                                                                                                                                                                          | Default                                                                                              |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -352,7 +353,7 @@ import { Picture } from "@hamur/image/react"
 // </picture>
 ```
 
-`Img`'s props with two changes. `format` is one `ImageFormat` or a list (default `image.format`): the result has one `<source type="image/<format>" srcset sizes>` per entry the provider can make, in order, except `legacyFormat`. `legacyFormat` (default `png` for a PNG, WebP or GIF source, by its extension or its `ImageMeta` format, so transparency is kept; else `jpeg`) is the format of the `<img>`, which is the fallback every browser reads. Every other prop and attribute goes on the `<img>`, as with `Img`; there is no `imgAttrs`. A provider with `formats: []` (`none`, `vercel`) and a source that is not transformed (an SVG, an animated WebP) render the `<img>` alone, without `<picture>`. With `modules: [image]` (`import image from "@hamur/image"`) the component is registered as `Picture` in the React, Preact, Vue, Svelte and Solid apps; html imports `Picture(props): string`. In Angular `Picture` is the component `<hamur-picture>`: its inputs are the props above, it draws the `<picture>` or the `<img>` inside its own element, and an attribute or class written on `<hamur-picture>` stays on that element.
+`Img`'s props with two changes. `format` is one `ImageFormat` or a list (default `image.format`): the result has one `<source type="image/<format>" srcset sizes>` per entry the provider can make, in order, except `legacyFormat`. `legacyFormat` (default `png` for a PNG, WebP or GIF source, by its extension or its `ImageMeta` format, so transparency is kept; else `jpeg`) is the format of the `<img>`, which is the fallback every browser reads. Every other prop and attribute goes on the `<img>`, as with `Img`; there is no `imgAttrs`. A provider with `formats: []` (`none`, `vercel`) and a source that is not transformed (an SVG, an animated WebP) render the `<img>` alone, without `<picture>`. With `use: [image()]` (`import image from "@hamur/image"`) the component is registered as `Picture` in the React, Preact, Vue, Svelte and Solid apps; html imports `Picture(props): string`. In Angular `Picture` is the component `<hamur-picture>`: its inputs are the props above, it draws the `<picture>` or the `<img>` inside its own element, and an attribute or class written on `<hamur-picture>` stays on that element.
 
 ### `PictureProps`
 

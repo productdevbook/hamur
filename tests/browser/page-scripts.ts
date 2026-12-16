@@ -185,7 +185,7 @@ export default function CopyButton() {
     await write(`pages/${name}.${library === "html" ? "ts" : "tsx"}`, (library === "html" ? htmlPage : reactPage)(page))
   if (config)
     await editFile(root, "hamur.config.ts", (source) =>
-      source.replace("export default {", `export default { ${config},`),
+      source.replace("export default defineConfig(() => ({", `export default defineConfig(() => ({ ${config},`),
     )
 }
 

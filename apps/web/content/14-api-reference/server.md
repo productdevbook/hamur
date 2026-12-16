@@ -599,7 +599,9 @@ Ended spans wait in a queue of at most 2048 (a full queue drops new spans with o
 With tracing on and an endpoint known, Hamur sends the spans itself to an OpenTelemetry collector or any OTLP/HTTP backend, in the OTLP JSON encoding (no protobuf, no gRPC, no dependency). The endpoint is `server.tracing.otlp.endpoint` as written, else `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` as written, else `OTEL_EXPORTER_OTLP_ENDPOINT` with `/v1/traces` added. `server.tracing.otlp: false` turns it off.
 
 ```ts
-export default {
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   server: {
     tracing: {
       serviceName: "shop",
@@ -610,7 +612,7 @@ export default {
       },
     },
   },
-}
+}))
 ```
 
 Headers come from `otlp.headers`, else `OTEL_EXPORTER_OTLP_TRACES_HEADERS`, else `OTEL_EXPORTER_OTLP_HEADERS` (`a=1,b=x%20y`); the timeout from `otlp.timeout`, else `OTEL_EXPORTER_OTLP_TIMEOUT`, else 10000 ms. `OTEL_EXPORTER_OTLP_PROTOCOL` set to anything but `http/json` logs one warning and JSON is sent anyway. A flush goes out in requests of at most 512 spans. A network error, 429, 502, 503 or 504 is retried once after `Retry-After` seconds (at most 5) or 1 second; a timeout and every other status drop the batch with the warning above. The exporter uses `globalThis.fetch`, so its request has no `traceparent` and makes no span.
@@ -686,9 +688,11 @@ An exporter added with `addMetricExporter` gets the snapshot every `server.metri
 `server.metrics.prometheus` serves the metrics to Prometheus at `<app.baseURL>_hamur/metrics` (`prometheus.path` changes the part after the base URL) in the text format 0.0.4: `http_server_request_duration_seconds_bucket{…,le="0.005"}`, `_sum`, `_count`, `_total` on counters. A scrape needs `authorization: Bearer <token>`, the token from `prometheus.token` or else `HAMUR_METRICS_TOKEN`; a missing or wrong token answers 401, a method other than `GET` or `HEAD` 405. With no token at all the path answers 404 and the server logs one warning at start; `token: false` makes the endpoint public. A scrape is not counted, logged or traced.
 
 ```ts
-export default {
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   server: { metrics: { interval: 30000, prometheus: true } }, // HAMUR_METRICS_TOKEN=… in the environment
-}
+}))
 ```
 
 #### `server.metrics.otlp`
@@ -778,9 +782,11 @@ interface ClientCspReport {
 ```
 
 ```ts
-export default {
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   server: { clientReports: { vitals: 0.1, maxPerPage: 10, navigations: true, chunks: false, traces: false } }, // true is { errors: true, vitals: true, navigations: true, chunks: false, traces: false }
-}
+}))
 ```
 
 `errors`, `vitals` and `navigations` switch each kind (`vitals` as a number is the share of page loads that report them), `maxPerPage` caps the distinct errors one page sends and, counted apart, its navigation reports (10 each by default; the same message and first stack line count once). A navigation report is queued when a client navigation is on screen and sent with the vitals when the page is hidden. Errors go 1 s after the last one or when the page is hidden, vitals once when it is first hidden, through `navigator.sendBeacon`, else `fetch` with `keepalive`. The vitals come from Hamur's own `PerformanceObserver` code, with web.dev's thresholds for the ratings. `chunks` (default `false`) adds one `chunks` report per finished page, listing the client JS files the page load or navigation fetched; `hamur build --analyze=html --insights <reports.json>` reads a file of them and shows, per route, the share of page loads that fetched each chunk. A chunk report is logged at `info` as `chunks /about 0123456789abcdef.js`.
@@ -794,9 +800,11 @@ With `server.csp.report` on, the policy carries `report-uri <app.baseURL>_hamur/
 ### `server.health`
 
 ```ts
-export default {
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   server: { health: true }, // true is { path: "/_hamur/health" }, below app.baseURL
-}
+}))
 ```
 
 `server.health: boolean | { path?: string }` (default `false`) answers `GET` and `HEAD` at `<app.baseURL>_hamur/health` (`path` changes the part after the base URL) for a load balancer or an orchestrator. `200 {"status":"ok"}` once the server plugins have run, `503 {"status":"starting"}` before, `503 {"status":"draining"}` from the first `SIGTERM` or `SIGINT` on `bun` and `node` (a Worker has no drain). Another method is `405` with `Allow: GET, HEAD`. Every answer is `application/json` with `Cache-Control: no-store`. It is answered before the origin check, `request` hook and `middleware`, so an auth middleware cannot block it, and it writes no request log record, no span and no metric. A `path` that does not start with `/` fails at load: `server.health.path must be a path starting with "/" (got "up")`.

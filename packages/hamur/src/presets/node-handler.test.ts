@@ -9,6 +9,8 @@ import { createEvent, eventInternals } from "../server/event.ts"
 import { fromNodeHandler } from "../server/node-handler.ts"
 import "./node-handler.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const BUILD_TIMEOUT = 120_000
 const apps: FakeApp[] = []
 
@@ -193,7 +195,7 @@ const FILES = {
 async function created(preset: string): Promise<FakeApp> {
   const app = await createApp(
     FILES,
-    `export default { framework: "fake", preset: ${JSON.stringify(preset)}, server: { maxBodySize: 1000 } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, server: { maxBodySize: 1000 } }));`,
   )
   apps.push(app)
   return app

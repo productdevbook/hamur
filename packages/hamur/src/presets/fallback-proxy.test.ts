@@ -7,6 +7,8 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { droppedByStatic } from "./static.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const BUILD_TIMEOUT = 120_000
 const apps: FakeApp[] = []
 let upstream: ReturnType<typeof Bun.serve>
@@ -58,7 +60,7 @@ const FILES = {
 async function built(files: Record<string, string>, preset: string): Promise<FakeApp> {
   const app = await createApp(
     files,
-    `export default { framework: "fake", preset: ${JSON.stringify(preset)}, server: { fallbackProxy: ${JSON.stringify(origin)} } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, server: { fallbackProxy: ${JSON.stringify(origin)} } }));`,
   )
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))
@@ -169,7 +171,7 @@ describe("beside node-middleware", () => {
 test("the static preset lists server.fallbackProxy as dropped", async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
-    `export default { framework: "fake", preset: "static", server: { fallbackProxy: "https://legacy.example" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", server: { fallbackProxy: "https://legacy.example" } }));`,
   )
   apps.push(app)
   expect(await droppedByStatic(await createContext({ rootDir: app.root }))).toEqual(["server.fallbackProxy"])

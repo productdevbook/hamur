@@ -36,7 +36,7 @@ const probe = defineModule({
 
 beforeAll(async () => {
   fixture = await buildFixture("qwik-build", {
-    config: { modules: [probe] },
+    config: { use: [probe()] },
     async prepare(root) {
       const compiled = await compileLibrary(join(root, "qwik-badge"), ADAPTER)
       const dist = join(root, "node_modules/qwik-badge/dist")

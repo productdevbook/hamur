@@ -34,7 +34,7 @@ test("overviewAnswer counts what the build resolved of a fixture", async () => {
     rootDir: app.root,
     dev: true,
     overrides: {
-      modules: [
+      use: [
         defineModule({
           meta: { name: "reader" },
           setup() {
@@ -42,7 +42,7 @@ test("overviewAnswer counts what the build resolved of a fixture", async () => {
             extendDevtoolsRpc("reader:overview", () => overviewAnswer(context, useServerPlugins()))
             registry = useDevtoolsRegistry()
           },
-        }),
+        })(),
       ],
     },
   })

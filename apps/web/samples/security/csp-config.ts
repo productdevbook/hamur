@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   server: {
     csp: {
@@ -13,4 +13,4 @@ export default defineConfig({
       report: true,
     },
   },
-})
+}))

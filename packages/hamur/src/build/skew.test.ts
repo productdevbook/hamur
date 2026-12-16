@@ -7,6 +7,8 @@ import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { skewDir } from "./skew.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -17,8 +19,8 @@ const page = (text: string) => `export default () => "<h1>${text}</h1>";`
 async function app(keep: number | undefined): Promise<FakeApp> {
   const config =
     keep === undefined
-      ? `export default { framework: "fake" };`
-      : `export default { framework: "fake", skewProtection: { keep: ${keep} } };`
+      ? `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`
+      : `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", skewProtection: { keep: ${keep} } }));`
   const created = await createApp({ "app/pages/index.ts": page("one") }, config)
   apps.push(created)
   return created

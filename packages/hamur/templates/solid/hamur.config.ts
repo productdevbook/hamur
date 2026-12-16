@@ -1,8 +1,8 @@
 import { defineConfig } from "hamur"
 import devtools from "@hamur/devtools"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "solid",
-  modules: [devtools],
+  use: [devtools()],
   typescript: { tsConfig: { jsxImportSource: "@solidjs/web" } },
-})
+}))

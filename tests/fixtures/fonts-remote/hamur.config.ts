@@ -1,6 +1,7 @@
 import fonts from "@hamur/fonts"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
-  modules: [fonts],
-}
+  use: [fonts()],
+}))

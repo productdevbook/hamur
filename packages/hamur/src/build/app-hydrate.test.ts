@@ -7,6 +7,8 @@ import { createContext, rescanSources } from "./context.ts"
 import { standaloneHydrateChanged } from "./islands.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -15,8 +17,12 @@ afterEach(async () => {
 const ISLAND_ADAPTER = `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", islandEntry: "@hamur/adapter-fake/client", peers: [] };`
 const page = (meta = "{}") => `export const meta = ${meta}; export default () => "page";`
 
-async function context(files: Record<string, string>, config = "", adapter = ISLAND_ADAPTER) {
-  const app = await createApp(files, `export default { framework: "fake", app: { hydrate: "islands" }, ${config} };`)
+async function context(files: Record<string, string>, config = "", adapter = ISLAND_ADAPTER, imports = "") {
+  const app = await createApp(
+    files,
+    `import { defineModule } from "hamur/kit";
+${imports}import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { hydrate: "islands" }, ${config} }));`,
+  )
   apps.push(app)
   if (adapter) await app.write("node_modules/@hamur/adapter-fake/adapter.js", adapter)
   return createContext({ rootDir: app.root })
@@ -68,18 +74,18 @@ test("an adapter without an island entry fails, when every page is full too", as
   )
 }, 60_000)
 
-const COPY = `({ setup(_, hamur) {
+const COPY = `defineModule({ setup(_, hamur) {
   hamur.hooks.hook("pages:extend", (routes) => {
     const copies = routes.map((route) => ({ ...route, name: route.name + "___en", path: "/en" + route.path }))
     routes.splice(0, routes.length, ...copies)
   })
-} })`
+} })()`
 
 test("a copied record keeps what its page says", async () => {
-  expect(await failure({ "app/pages/admin.ts": page("{ ssr: false }") }, `modules: [${COPY}]`)).toContain(
+  expect(await failure({ "app/pages/admin.ts": page("{ ssr: false }") }, `use: [${COPY}]`)).toContain(
     'app/pages/admin.ts is an island page by app.hydrate and needs ssr, but meta.ssr is false; set meta.hydrate: "full" on it',
   )
-  const hamur = await context({ "app/pages/admin.ts": page('{ alias: "/a", hydrate: "full" }') }, `modules: [${COPY}]`)
+  const hamur = await context({ "app/pages/admin.ts": page('{ alias: "/a", hydrate: "full" }') }, `use: [${COPY}]`)
   expect(hamur.routes.map(({ name, islands }) => [name, islands])).toEqual([["admin___en", undefined]])
   expect(readLiterals(hamur.routes[0]!)).toEqual({ alias: ["/a"], hydrate: "full" })
 }, 60_000)
@@ -93,9 +99,9 @@ test("a record of addPage or app/routes.ts takes meta.hydrate and meta.ssr of it
     "app/screens/text.ts": page(),
     "app/screens/added.ts": page('{ hydrate: "full" }'),
     "app/routes.ts": `import { route } from ${KIT};\nexport default (scanned) => [...scanned, route("/editor", "screens/editor.ts"), route("/text", "screens/text.ts")];\n`,
-    "modules/added.ts": `import { join } from "node:path";\nimport { addPage } from ${KIT};\nexport default { meta: { name: "added" }, setup(_, hamur) { addPage({ name: "added", path: "/added", file: join(hamur.options.srcDir, "screens/added.ts") }); } };\n`,
+    "modules/added.ts": `import { join } from "node:path";\nimport { addPage, defineModule } from ${KIT};\nexport default defineModule({ meta: { name: "added" }, setup(_, hamur) { addPage({ name: "added", path: "/added", file: join(hamur.options.srcDir, "screens/added.ts") }); } });\n`,
   }
-  const hamur = await context(files, 'modules: [(await import("./modules/added.ts")).default]')
+  const hamur = await context(files, "use: [added()]", ISLAND_ADAPTER, 'import added from "./modules/added.ts"\n')
   const island = () => hamur.routes.filter((route) => route.islands).map((route) => route.name)
   expect(island()).toEqual(["index", "text"])
   const added = join(hamur.options.srcDir, "screens/added.ts")
@@ -133,7 +139,7 @@ test("an edit of meta.hydrate in the not-found or error page asks for a scan, an
 }, 60_000)
 
 test("a module that sets app.hydrate turns islands on, and fails when the config turned them off", async () => {
-  const module = 'app: {}, modules: [{ setup(_, hamur) { hamur.options.app.hydrate = "islands" } }]'
+  const module = 'app: {}, use: [defineModule({ setup(_, hamur) { hamur.options.app.hydrate = "islands" } })()]'
   const files = { "app/pages/index.ts": page() }
   const hamur = await context(files, module)
   expect(hamur.options.islands).toBe(true)
@@ -145,6 +151,7 @@ test("a module that sets app.hydrate turns islands on, and fails when the config
 }, 60_000)
 
 const ADMIN = "app/pages/admin.ts is an island page by app.hydrate and needs ssr, but "
+
 const HINT = '; set meta.hydrate: "full" on it'
 
 const SSR_OFF: Array<[string, Record<string, string>, string, string]> = [

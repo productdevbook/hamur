@@ -2,14 +2,18 @@ import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { join } from "node:path"
 import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, WAIT, type Page } from "./runner.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 type Preview = Awaited<ReturnType<typeof previewFixture>>
 
 const config = (appId: string, baseURL: string) =>
-  'export default { framework: "react", appId: ' +
+  "import { defineConfig } from " +
+  DEFINE_CONFIG +
+  '\nexport default defineConfig(() => ({ framework: "react", appId: ' +
   JSON.stringify(appId) +
   ", app: { baseURL: " +
   JSON.stringify(baseURL) +
-  " } };\n"
+  " } }));\n"
 
 /** The inner HTML of the first `<tag …>` … last `</tag>` of `html`. */
 function inner(html: string, tag: string): string {

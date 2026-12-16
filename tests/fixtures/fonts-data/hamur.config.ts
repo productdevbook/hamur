@@ -1,11 +1,13 @@
 import fonts from "@hamur/fonts"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
-  modules: [fonts],
+  use: [
+    fonts({
+      fallbacks: false,
+      families: [{ name: "Material Symbols Outlined", provider: "googleicons", glyphs: "home search" }],
+    }),
+  ],
   build: { assetsInlineLimit: 0 },
-  fonts: {
-    fallbacks: false,
-    families: [{ name: "Material Symbols Outlined", provider: "googleicons", glyphs: "home search" }],
-  },
-}
+}))

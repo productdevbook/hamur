@@ -48,7 +48,7 @@ The levels are the `features` of the preset: `hamur build` warns or fails when t
 - A project site is served under `/<repository>/`. With `app.baseURL` unset and `GITHUB_REPOSITORY=owner/repo`, the build logs `app.baseURL is "/"; a project site is served under "/repo/"` and changes nothing; set the base yourself:
 
 ```ts
-export default defineConfig({ app: { baseURL: "/repo/" } })
+export default defineConfig(() => ({ app: { baseURL: "/repo/" } }))
 ```
 
 Upload `.output/public/` with `actions/upload-pages-artifact` and publish it with `actions/deploy-pages`.

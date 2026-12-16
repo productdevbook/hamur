@@ -132,7 +132,7 @@ describe("the CLI shell samples that make no request", () => {
     await Bun.write(join(root, "package.json"), JSON.stringify({ name: "cli-sample", private: true, type: "module" }))
     await Bun.write(
       join(root, "hamur.config.ts"),
-      'import { defineConfig } from "hamur";\n\nexport default defineConfig({ framework: "html" });\n',
+      'import { defineConfig } from "hamur";\n\nexport default defineConfig(() => ({ framework: "html" }));\n',
     )
     await Bun.write(
       join(root, "app/pages/index.ts"),

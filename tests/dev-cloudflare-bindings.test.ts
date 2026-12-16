@@ -6,6 +6,8 @@ import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const WRANGLER = process.env.HAMUR_TEST_WRANGLER
 const UNAVAILABLE =
@@ -56,7 +58,8 @@ async function startDev(root: string): Promise<{ origin: string; log: () => stri
   throw new Error(`the dev server did not start:\n${log}`)
 }
 
-const config = (extra = "") => `export default { framework: "fake", preset: "cloudflare"${extra} };`
+const config = (extra = "") =>
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare"${extra} }));`
 
 test("without wrangler in the app, dev starts and logs once that Cloudflare bindings are not available", async () => {
   const app = await createApp(files, config())

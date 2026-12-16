@@ -42,6 +42,8 @@ import { HAMUR_E2155 } from "../shared/diagnostics/server/HAMUR_E2155.ts"
 import { HAMUR_E2156 } from "../shared/diagnostics/server/HAMUR_E2156.ts"
 import { cloudflareKV, cloudflareR2 } from "../storage/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 afterAll(() => setRequestScopedFlights(false))
 
 describe("the cloudflare preset output", () => {
@@ -72,7 +74,7 @@ export default (event) => ({ ip: getRequestIP(event) ?? null });`,
   server.addLogSink({ write() {}, flush: async () => void (globalThis.__cfFlushes = (globalThis.__cfFlushes ?? 0) + 1) });
 };`,
       },
-      `export default { framework: "fake", preset: "cloudflare", server: { health: true } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", server: { health: true } }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     worker = (await import(join(app.root, ".output/server/index.mjs"))).default
@@ -222,7 +224,7 @@ describe("the cloudflare entry flushes spans through ctx.waitUntil", () => {
   beforeAll(async () => {
     app = await createApp(
       TRACED_FILES,
-      `export default { framework: "fake", preset: "cloudflare", server: { tracing: { sample: 1, otlp: false } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", server: { tracing: { sample: 1, otlp: false } } }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     worker = (await import(join(app.root, ".output/server/index.mjs"))).default
@@ -255,7 +257,7 @@ describe("the deploy hint", () => {
   test("a cloudflare build logs the wrangler command once", async () => {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
     const lines: string[] = []
     const log = console.log
@@ -293,7 +295,7 @@ describe("an app-level wrangler config", () => {
   "assets": { "directory": "static", "html_handling": "none" },
 }`,
       },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
   })
 
@@ -355,7 +357,7 @@ describe("the paths of an app-level wrangler config", () => {
         "wrangler.jsonc": config,
         Dockerfile: "FROM scratch\n",
       },
-      `export default { framework: "fake", preset: ${JSON.stringify(preset)} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)} }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     const output = (await Bun.file(join(app.root, ".output/wrangler.json")).json()) as Record<string, any>
@@ -397,7 +399,7 @@ describe("a wrangler.toml", () => {
         "app/pages/index.ts": `export default () => "home";`,
         "wrangler.toml": `name = "from-toml"\n\n[[kv_namespaces]]\nbinding = "K"\nid = "1"\n\n[vars]\nGREETING = "hi"\n`,
       },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
     try {
       await build(await createContext({ rootDir: app.root }))
@@ -428,7 +430,7 @@ export const read = () => useRuntimeConfig();`,
         "/api/config": `import { read } from "../utils/config.ts";
 export default () => ({ config: read(), plugin: globalThis.__cfPluginSecret });`,
       },
-      `import { env } from "hamur";\nexport default { framework: "fake", preset: "cloudflare", runtimeConfig: { apiSecret: env("API_SECRET"), public: {} } };`,
+      `import { env } from "hamur";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", runtimeConfig: { apiSecret: env("API_SECRET"), public: {} } }));`,
     )
     try {
       await build(await createContext({ rootDir: app.root }))
@@ -489,7 +491,7 @@ describe("compatibility_date, cloudflare.env and the deploy config", () => {
           env: { staging: { vars: { GREETING: "staging" }, name: "shop-staging" }, production: { vars: {} } },
         }),
       },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
   })
 
@@ -658,7 +660,7 @@ describe("run_worker_first and the assets binding", () => {
         "package.json": JSON.stringify({ name: "shop", type: "module" }),
         "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
   })
 
@@ -963,7 +965,7 @@ export default async () => {
   }
 };`,
       },
-      `import { cloudflareCache, cloudflareR2 } from "hamur/storage";\nexport default { framework: "fake", preset: "cloudflare", storage: { files: cloudflareR2({ binding: "FILES", base: "app/" }), memo: cloudflareCache() } };`,
+      `import { cloudflareCache, cloudflareR2 } from "hamur/storage";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", storage: { files: cloudflareR2({ binding: "FILES", base: "app/" }), memo: cloudflareCache() } }));`,
     )
     try {
       await build(await createContext({ rootDir: app.root }))
@@ -990,7 +992,7 @@ export default async () => {
   test("a preset other than cloudflare refuses the mounts at build", async () => {
     const other = await createApp(
       { "app/pages/index.ts": `export default () => "home";` },
-      `import { cloudflareR2 } from "hamur/storage";\nexport default { framework: "fake", preset: "node", storage: { files: cloudflareR2({ binding: "FILES" }) } };`,
+      `import { cloudflareR2 } from "hamur/storage";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node", storage: { files: cloudflareR2({ binding: "FILES" }) } }));`,
     )
     try {
       await expect(build(await createContext({ rootDir: other.root }))).rejects.toThrow(
@@ -1013,7 +1015,7 @@ describe("tasks.queue on the cloudflare preset", () => {
   beforeAll(async () => {
     app = await createApp(
       QUEUED,
-      `export default { framework: "fake", preset: "cloudflare", tasks: { queue: { name: "jobs" } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", tasks: { queue: { name: "jobs" } } }));`,
     )
     await build(await createContext({ rootDir: app.root }))
   })
@@ -1098,7 +1100,7 @@ describe("tasks.queue on the cloudflare preset", () => {
   test("another preset warns that tasks.queue is not used there", async () => {
     const other = await createApp(
       QUEUED,
-      `export default { framework: "fake", preset: "node", tasks: { queue: { name: "jobs" } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node", tasks: { queue: { name: "jobs" } } }));`,
     )
     const warn = spyOn(console, "warn").mockImplementation(() => {})
     try {
@@ -1221,13 +1223,13 @@ describe("the Workers scheduled, queue, email and tail handlers", () => {
 };`,
       },
       `import { env } from "hamur";
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   preset: "cloudflare",
   runtimeConfig: { apiSecret: env("API_SECRET"), public: {} },
   scheduledTasks: { "*/5 * * * *": "report", "@hourly": "cleanup", "0 9 * * 1": "weekly" },
   tasks: { queue: { name: "jobs" } },
-};`,
+}));`,
     )
     await build(await createContext({ rootDir: app.root }))
     worker = (await import(join(app.root, ".output/server/index.mjs"))).default
@@ -1356,7 +1358,7 @@ export default {
   test("with no listener, a batch of another queue throws and a mail is rejected with No email handler; no scheduledTasks or tasks.queue writes no triggers or queues", async () => {
     const bare = await createApp(
       { "app/pages/index.ts": `export default () => "home";` },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
     try {
       await build(await createContext({ rootDir: bare.root }))
@@ -1402,7 +1404,7 @@ describe("storage mounts on cloudflare-kv and cloudflare-r2 write kv_namespaces 
   beforeAll(async () => {
     app = await createApp(
       { "app/pages/index.ts": `export default () => "home";` },
-      `import { cloudflareKV, cloudflareR2 } from "hamur/storage";\nexport default { framework: "fake", preset: "cloudflare", storage: ${STORAGE} };`,
+      `import { cloudflareKV, cloudflareR2 } from "hamur/storage";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", storage: ${STORAGE} }));`,
     )
   })
 
@@ -1414,6 +1416,7 @@ describe("storage mounts on cloudflare-kv and cloudflare-r2 write kv_namespaces 
 
   test("an id from the environment or from cloudflare.bindings writes the entry; the bucket name is the R2 id", async () => {
     process.env.HAMUR_CF_CACHE_ID = "kv-1"
+
     process.env.HAMUR_CF_FILES_ID = "uploads"
     expect((await rebuild()).filter((line) => line.includes("has no id"))).toEqual([])
     const config = await wrangler()
@@ -1641,7 +1644,10 @@ describe("a WebSocket route in a cloudflare build", () => {
   const entry = (app: FakeApp) => Bun.file(join(app.root, ".output/server/index.mjs")).text()
 
   test("durable (the default) binds HAMUR_WS with hamur-ws-v1 and exports HamurWebSocket", async () => {
-    const app = await createApp(FILES, `export default { framework: "fake", preset: "cloudflare" };`)
+    const app = await createApp(
+      FILES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
+    )
     try {
       await build(await createContext({ rootDir: app.root }))
       const config = await wrangler(app)
@@ -1670,7 +1676,7 @@ describe("a WebSocket route in a cloudflare build", () => {
   test("worker writes no class, binding or migration", async () => {
     const app = await createApp(
       FILES,
-      `export default { framework: "fake", preset: "cloudflare", cloudflare: { websocket: "worker" } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", cloudflare: { websocket: "worker" } }));`,
     )
     try {
       await build(await createContext({ rootDir: app.root }))
@@ -1690,7 +1696,7 @@ describe("a WebSocket route in a cloudflare build", () => {
         "server/index.ts": `export { roomMembers } from "./live.ts";\n`,
         "server/live.ts": `import { defineHandler } from "hamur/server";\nimport * as server from "hamur/server";\nexport const roomMembers = defineHandler({ live: true, async *handler(input, { signal }) { for await (const list of server.presence(input.topic, { id: input.id }, { signal })) yield list; } });\n`,
       },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
     const reader = await createApp(
       {
@@ -1698,7 +1704,7 @@ describe("a WebSocket route in a cloudflare build", () => {
         "server/index.ts": `export { docEvents } from "./live.ts";\n`,
         "server/live.ts": `import { defineHandler, subscribe } from "hamur/server";\nexport const docEvents = defineHandler({ live: true, async *handler(input, { signal }) { yield null; for await (const message of subscribe(input.topic, { signal })) yield message; } });\n`,
       },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
     const none = await createApp(
       {
@@ -1706,7 +1712,7 @@ describe("a WebSocket route in a cloudflare build", () => {
         "server/index.ts": `export { hello } from "./hello.ts";\n`,
         "server/hello.ts": `import { defineHandler, type HandlerContext } from "hamur/server";\n// subscribe is not used here\nexport const hello = defineHandler({ handler: (_: unknown, _ctx: HandlerContext) => "subscribe" });\n`,
       },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
     try {
       await build(await createContext({ rootDir: reader.root }))
@@ -1734,7 +1740,7 @@ describe("a WebSocket route in a cloudflare build", () => {
   test("cloudflare.websocket must be durable or worker", async () => {
     const app = await createApp(
       FILES,
-      `export default { framework: "fake", preset: "cloudflare", cloudflare: { websocket: "pool" } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", cloudflare: { websocket: "pool" } }));`,
     )
     try {
       await expect(createContext({ rootDir: app.root })).rejects.toThrow(
@@ -2318,7 +2324,7 @@ describe("assets.html_handling follows app.trailingSlash", () => {
     ] as const) {
       const app = await createApp(
         { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-        `export default { framework: "fake", preset: "cloudflare", app: { trailingSlash: ${JSON.stringify(setting)} } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", app: { trailingSlash: ${JSON.stringify(setting)} } }));`,
       )
       try {
         await build(await createContext({ rootDir: app.root }))
@@ -2364,7 +2370,7 @@ describe("source maps over what Cloudflare takes", () => {
         "package.json": JSON.stringify({ name: "big-maps", type: "module" }),
         "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
   })
 

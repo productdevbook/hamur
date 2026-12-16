@@ -26,6 +26,8 @@ import { HAMUR_W3005 } from "../shared/diagnostics/client/HAMUR_W3005.ts"
 import { HAMUR_W3006 } from "../shared/diagnostics/client/HAMUR_W3006.ts"
 
 type Attrs = Record<string, string>
+// A tag list a function returns widens each tag with `?: undefined` for the attributes only its siblings set.
+type TagAttrs = Record<string, string | undefined>
 
 export type JsonLdThing = { "@context"?: string; "@type": string | string[]; "@id"?: string; [key: string]: unknown }
 export type JsonLdGraph = { "@context"?: string; "@graph": JsonLdThing[] }
@@ -60,9 +62,9 @@ export interface HeadInput {
   titleTemplate?: string | ((title?: string) => string)
   templateParams?: Record<string, string | Record<string, string>>
   base?: { href?: string; target?: string }
-  meta?: Array<Attrs & TagOptions>
-  link?: Array<Attrs & BodyOk>
-  script?: Array<(Attrs & BodyOk & { innerHTML?: string }) | FunctionScript>
+  meta?: Array<TagAttrs & TagOptions>
+  link?: Array<TagAttrs & BodyOk>
+  script?: Array<(TagAttrs & BodyOk & { innerHTML?: string }) | FunctionScript>
   style?: Array<BodyOk & { innerHTML: string; media?: string }>
   noscript?: Array<BodyOk & { innerHTML: string }>
   jsonLd?: JsonLdThing | JsonLdGraph | Array<JsonLdThing | JsonLdGraph>
@@ -258,7 +260,7 @@ function scriptKey(attrs: Attrs): string | undefined {
   return attrs.id ?? attrs.src
 }
 
-type TagInput = Attrs & BodyOk
+type TagInput = TagAttrs & BodyOk
 
 /** The attributes of a tag input without its options (`key`, `tagPosition`, `tagPriority`, which are never written as attributes). */
 function split(input: TagInput): {
@@ -269,10 +271,11 @@ function split(input: TagInput): {
 } {
   const attrs: Attrs = {}
   for (const name of Object.keys(input)) {
-    if (name === "key" || name === "tagPosition" || name === "tagPriority") continue
+    const value = input[name]
+    if (value === undefined || name === "key" || name === "tagPosition" || name === "tagPriority") continue
     if (name === "__proto__")
-      Object.defineProperty(attrs, name, { value: input[name], enumerable: true, writable: true, configurable: true })
-    else attrs[name] = input[name]!
+      Object.defineProperty(attrs, name, { value, enumerable: true, writable: true, configurable: true })
+    else attrs[name] = value
   }
   return { key: input.key, position: input.tagPosition, priority: input.tagPriority, attrs }
 }

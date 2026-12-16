@@ -18,6 +18,8 @@ import {
 import { COMPATIBILITY_DATE } from "./output.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const MARKERS = ["VERCEL", "NETLIFY", "CF_PAGES", "WORKERS_CI", "HAMUR_PRESET", "GITHUB_PAGES", "GITHUB_ACTIONS"]
 
 const FILES = {
@@ -27,7 +29,8 @@ const FILES = {
 }
 
 const RULES = `, routeRules: { "/docs/**": { headers: { "x-docs": "1" } }, "/old": { redirect: { to: "/about", status: 308 } }, "/moved/**": { redirect: "/new/**" } }`
-const config = (extra = "") => `export default { framework: "fake"${extra} };`
+const config = (extra = "") =>
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake"${extra} }));`
 const list = async (dir: string) =>
   (await readdir(dir, { recursive: true })).map((entry) => entry.split("\\").join("/")).toSorted()
 

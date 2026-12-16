@@ -9,6 +9,8 @@ import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { createEvent } from "./event.ts"
 import { getQuery } from "./utils.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const SECRET = "TOP SECRET 7f3a"
 const PASSWORD = "a-session-password-of-at-least-32-chars"
 
@@ -66,7 +68,7 @@ for (const runtime of ["bun", "node"] as const) {
     beforeAll(async () => {
       app = await createApp(
         files,
-        `export default { framework: "fake", preset: "${runtime}", server: { maxBodySize: 1024 } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${runtime}", server: { maxBodySize: 1024 } }));`,
       )
       await Bun.write(join(app.root, ".output-secret.txt"), SECRET)
       await build(await createContext({ rootDir: app.root }))
@@ -293,7 +295,7 @@ describe("route rule redirects at build time", () => {
   async function buildWith(preset: string, routeRules: Record<string, unknown>): Promise<FakeApp> {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-      `export default { framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: ${JSON.stringify(routeRules)} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: ${JSON.stringify(routeRules)} }));`,
     )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))

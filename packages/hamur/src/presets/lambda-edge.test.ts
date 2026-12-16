@@ -15,6 +15,8 @@ import {
 import { getPreset, selectPreset } from "./index.ts"
 import originRequest from "./lambda-edge-events/origin-request.json"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const FILES = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "public/robots.txt": "User-agent: *\n",
@@ -164,7 +166,10 @@ describe("the lambda-edge preset", () => {
   const exported = {} as Record<string, unknown>
 
   beforeAll(async () => {
-    app = await createApp(FILES, `export default { framework: "fake", preset: "lambda-edge" };`)
+    app = await createApp(
+      FILES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "lambda-edge" }));`,
+    )
     await build(await createContext({ rootDir: app.root }))
     Object.assign(exported, await import(join(app.root, ".output/server/index.mjs")))
     handler = exported.handler as Handler

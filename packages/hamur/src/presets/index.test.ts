@@ -22,6 +22,8 @@ import {
 } from "./index.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 const ENV_KEYS = ["HAMUR_PRESET", "VERCEL", "NETLIFY", "CF_PAGES", "WORKERS_CI"]
 const saved = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]))
@@ -34,7 +36,10 @@ afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })
 
-async function app(files: Record<string, string>, config = `export default { framework: "fake" };`): Promise<FakeApp> {
+async function app(
+  files: Record<string, string>,
+  config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+): Promise<FakeApp> {
   const created = await createApp({ "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ...files }, config)
   apps.push(created)
   return created
@@ -131,7 +136,10 @@ describe("selectPreset", () => {
   })
 
   test("--preset heroku builds node, logs the host and the Procfile line, and hamur.json records the alias", async () => {
-    const created = await app({}, `export default { framework: "fake", preset: "heroku" };`)
+    const created = await app(
+      {},
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "heroku" }));`,
+    )
     const records: LogRecord[] = []
     const remove = addBuildLogSink({ write: (record) => void records.push(record) })
     try {
@@ -149,7 +157,10 @@ describe("selectPreset", () => {
 
   test("--preset, then config, then HAMUR_PRESET, then the table, through loadConfig", async () => {
     const plain = await app({})
-    const configured = await app({}, `export default { framework: "fake", preset: "node" };`)
+    const configured = await app(
+      {},
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node" }));`,
+    )
     process.env.VERCEL = "1"
     expect((await loadConfig({ rootDir: plain.root })).preset).toBe("vercel")
     process.env.HAMUR_PRESET = "netlify"
@@ -245,7 +256,10 @@ describe("build checks", () => {
   }
 
   test("a WebSocket door fails the netlify build, naming the preset and the door's file and export", async () => {
-    const created = await app(ws, `export default { framework: "fake", preset: "netlify" };`)
+    const created = await app(
+      ws,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "netlify" }));`,
+    )
     const hamur = await createContext({ rootDir: created.root })
     await expect(build(hamur)).rejects.toThrow(
       new Error("WebSockets are not supported by the netlify preset (server/x.ts#chat)"),
@@ -256,7 +270,7 @@ describe("build checks", () => {
     for (const preset of ["node", "static"]) {
       const created = await app(
         {},
-        `export default { framework: "fake", preset: ${JSON.stringify(preset)}, server: { pubsub: { driver: "redis" } } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, server: { pubsub: { driver: "redis" } } }));`,
       )
       await expect(build(await createContext({ rootDir: created.root }))).rejects.toThrow(
         `server.pubsub needs Bun.redis, which the "${preset}" preset cannot run (it runs on: bun)`,
@@ -264,7 +278,7 @@ describe("build checks", () => {
     }
     const bun = await app(
       {},
-      `export default { framework: "fake", preset: "bun", server: { pubsub: { driver: "redis" } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", server: { pubsub: { driver: "redis" } } }));`,
     )
     await build(await createContext({ rootDir: bun.root }))
   })
@@ -272,7 +286,7 @@ describe("build checks", () => {
   test("a storage driver the preset cannot run fails the build, naming the mount", async () => {
     const created = await app(
       {},
-      `import { fs } from "hamur/storage";\nexport default { framework: "fake", preset: "cloudflare", storage: { data: fs({ base: ".data" }) } };`,
+      `import { fs } from "hamur/storage";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", storage: { data: fs({ base: ".data" }) } }));`,
     )
     const hamur = await createContext({ rootDir: created.root })
     await expect(build(hamur)).rejects.toThrow(
@@ -466,7 +480,7 @@ describe("build checks", () => {
   test("on bun the same app builds and hamur.json names the preset", async () => {
     const created = await app(
       ws,
-      `import { fs } from "hamur/storage";\nexport default { framework: "fake", storage: { data: fs({ base: ".data" }) } };`,
+      `import { fs } from "hamur/storage";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", storage: { data: fs({ base: ".data" }) } }));`,
     )
     const hamur = await createContext({ rootDir: created.root })
     await build(hamur)
@@ -498,7 +512,7 @@ describe("build checks", () => {
           `export const given = defineHandler({ route: "/ws/given", websocket: hooks });`,
         ].join("\n"),
       },
-      `export default { framework: "fake", preset: "cloudflare" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
     )
     const records: LogRecord[] = []
     const remove = addBuildLogSink({ write: (record) => void records.push(record) })
@@ -527,7 +541,7 @@ describe("server.metrics on a preset without one long-lived process", () => {
         {
           "/api/hello": `import { useMetrics } from "hamur/server";\nexport default () => { useMetrics().counter("app.hello").add(1); return "ok"; };`,
         },
-        `export default { framework: "fake", preset: ${JSON.stringify(preset)}, server: { metrics: { prometheus: { token: "t" } } } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, server: { metrics: { prometheus: { token: "t" } } } }));`,
       )
       const records: LogRecord[] = []
       const remove = addBuildLogSink({ write: (record) => void records.push(record) })
@@ -554,7 +568,7 @@ describe("server.metrics on a preset without one long-lived process", () => {
     test(`${preset}: with server.metrics.otlp set the build does not warn and the bundle holds the metrics code`, async () => {
       const created = await app(
         {},
-        `export default { framework: "fake", preset: ${JSON.stringify(preset)}, server: { metrics: { otlp: {} } } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, server: { metrics: { otlp: {} } } }));`,
       )
       const records: LogRecord[] = []
       const remove = addBuildLogSink({ write: (record) => void records.push(record) })
@@ -579,7 +593,7 @@ describe("server.metrics on a preset without one long-lived process", () => {
   test("static keeps the warning with server.metrics.otlp set", async () => {
     const created = await app(
       {},
-      `export default { framework: "fake", preset: "static", server: { metrics: { otlp: {} } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", server: { metrics: { otlp: {} } } }));`,
     )
     const records: LogRecord[] = []
     const remove = addBuildLogSink({ write: (record) => void records.push(record) })
@@ -604,7 +618,7 @@ describe("server.metrics on a preset without one long-lived process", () => {
     for (const preset of ["bun", "node"]) {
       const created = await app(
         {},
-        `export default { framework: "fake", preset: ${JSON.stringify(preset)}, server: { metrics: true } };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, server: { metrics: true } }));`,
       )
       const records: LogRecord[] = []
       const remove = addBuildLogSink({ write: (record) => void records.push(record) })
@@ -638,7 +652,10 @@ describe("the build log of server.http2 and server.http3", () => {
   })
 
   async function warnings(preset: string, server: string): Promise<string[]> {
-    const created = await app({}, `export default { framework: "fake", preset: "${preset}", server: ${server} };`)
+    const created = await app(
+      {},
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", server: ${server} }));`,
+    )
     const records: LogRecord[] = []
     const remove = addBuildLogSink({ write: (record) => void records.push(record) })
     try {

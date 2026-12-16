@@ -18,6 +18,8 @@ import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
 import { createAppHandler, type AppHandlerOptions, type LazyRoute } from "./handler.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const typedLoad = <T>(load: Loader<T>) => load
 
 const dirs: string[] = []
@@ -100,7 +102,7 @@ test("config merging ignores __proto__ and constructor.prototype from the config
     '{"__proto__":{"polluted":1},"constructor":{"prototype":{"polluted":1}},"app":{"__proto__":{"polluted":1}},"runtimeConfig":{"public":{"__proto__":{"polluted":1}}}}'
   await writeFile(
     join(root, "hamur.config.ts"),
-    `export default { framework: "fake", ...JSON.parse(${JSON.stringify(hostile)}) };\n`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ...JSON.parse(${JSON.stringify(hostile)}) }));\n`,
   )
   const config = await loadConfig({ rootDir: root, overrides: JSON.parse(hostile) })
   const record = config as unknown as Record<string, any>

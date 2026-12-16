@@ -6,7 +6,7 @@ import { ScanError } from "../../scan/pages.ts"
 import { findConfigFile, loadConfig } from "../../config/load.ts"
 import { importName } from "../../config/imports.ts"
 import { jsxOf } from "../../build/source-scan.ts"
-import { addModule, addToList } from "../config-edit.ts"
+import { addModule } from "../config-edit.ts"
 import { findFirstPartyModule } from "../modules.ts"
 import {
   camelName,
@@ -176,7 +176,7 @@ export const add = defineCommand({
     const pagesDir = join(config.srcDir, config.dir.pages[0]!)
     const leaf = name?.split("/").pop() ?? ""
     let doorLine: { path: string; exportName: string; specifier: string } | undefined
-    let listEdit: { key: "modules" | "extends"; entry: string } | undefined
+    let listEdit: { specifier: string; name: string | undefined } | undefined
     let hint: string | undefined
 
     switch (template) {
@@ -243,11 +243,11 @@ export const add = defineCommand({
       }
       case "layer":
         file(join(root, "layers", name!, "hamur.config.ts"), layerSource(name!))
-        listEdit = { key: "extends", entry: `./layers/${name}` }
+        listEdit = { specifier: `./layers/${name}/hamur.config.ts`, name: camelName(leaf) || undefined }
         break
       case "module":
         file(join(root, "modules", `${name}.ts`), moduleSource(name!))
-        listEdit = { key: "modules", entry: `./modules/${name}.ts` }
+        listEdit = { specifier: `./modules/${name}.ts`, name: camelName(leaf) || undefined }
         break
     }
 
@@ -277,18 +277,12 @@ export const add = defineCommand({
         throw new CliError(
           "HAMUR_E0184",
           diagnostic("HAMUR_E0184", {
-            action:
-              listEdit.key === "modules"
-                ? `import ${importName(listEdit.entry)} from ${JSON.stringify(listEdit.entry)} and list it in modules`
-                : `add ${JSON.stringify(listEdit.entry)} to ${listEdit.key}`,
+            action: `add ${listEdit.name ?? importName(listEdit.specifier)}() to use, with import ${listEdit.name ?? importName(listEdit.specifier)} from ${JSON.stringify(listEdit.specifier)}`,
           }),
         )
       await assertNoLinks(root, configFile)
       const source = await Bun.file(configFile).text()
-      const next =
-        listEdit.key === "modules"
-          ? addModule(source, listEdit.entry, jsxOf(configFile))
-          : addToList(source, listEdit.key, listEdit.entry, jsxOf(configFile))
+      const next = addModule(source, listEdit.specifier, jsxOf(configFile), listEdit.name)
       if (next !== source) plan.edits.push({ path: configFile, content: next })
     }
 

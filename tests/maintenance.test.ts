@@ -7,6 +7,8 @@ import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, type FakeApp, type ServedOutput } from "./utils/app.ts"
 import { findWorkerd, serveWorkerd } from "./utils/workerd.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const bin = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const SECRET = "k2Hq9-preview-gate"
 const TOKEN = "m".repeat(40)
@@ -60,7 +62,7 @@ for (const runtime of ["bun", "node"] as const) {
       cleanups.push(() => rm(data, { recursive: true, force: true }))
       const app = await built(
         PAGE,
-        `import { fs } from "hamur/storage";\nexport default { framework: "fake", preset: ${JSON.stringify(runtime)}, storage: { data: fs({ base: ${JSON.stringify(data)} }) }, server: { maintenance: true } };`,
+        `import { fs } from "hamur/storage";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(runtime)}, storage: { data: fs({ base: ${JSON.stringify(data)} }) }, server: { maintenance: true } }));`,
       )
       await build(await createContext({ rootDir: app.root }))
       const served: ServedOutput = await serveOutput(app.root, runtime, { HAMUR_KEY: KEY })
@@ -101,7 +103,10 @@ for (const runtime of ["bun", "node"] as const) {
 
 describe("the errors of hamur down", () => {
   test("without server.maintenance, with a bad secret, and with --url and no token", async () => {
-    const app = await built(PAGE, `export default { framework: "fake" };`)
+    const app = await built(
+      PAGE,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
+    )
     const off = await hamur(["down", app.root])
     expect([off.code, off.stderr]).toEqual([
       1,
@@ -115,7 +120,7 @@ describe("the errors of hamur down", () => {
     )
     const enabled = await built(
       { ...PAGE, "app/env.ts": ENV },
-      `import { env } from "hamur";\nexport default { framework: "fake", server: { maintenance: true }, tasks: { http: { token: env("TASKS_TOKEN") } } };`,
+      `import { env } from "hamur";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", server: { maintenance: true }, tasks: { http: { token: env("TASKS_TOKEN") } } }));`,
     )
     const { TASKS_TOKEN: _token, ...without } = process.env
     const url = await hamur(["down", enabled.root, "--url", "http://127.0.0.1:1"], without as Record<string, string>)
@@ -125,7 +130,10 @@ describe("the errors of hamur down", () => {
   }, 120_000)
 
   test("without --url, an in-memory mount is refused", async () => {
-    const app = await built(PAGE, `export default { framework: "fake", server: { maintenance: true } };`)
+    const app = await built(
+      PAGE,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", server: { maintenance: true } }));`,
+    )
     for (const command of ["down", "up"]) {
       const result = await hamur([command, app.root])
       expect([result.code, result.stdout]).toEqual([1, ""])
@@ -141,7 +149,7 @@ describe("the errors of hamur down", () => {
         ...PAGE,
         "server/tasks/hamur/down.ts": `import { defineTask } from "hamur/server";\nexport default defineTask({ run: () => 1 });\n`,
       },
-      `export default { framework: "fake" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
       true,
     )
     await expect(createContext({ rootDir: app.root })).rejects.toThrow(
@@ -152,7 +160,7 @@ describe("the errors of hamur down", () => {
 
 describe("the build per preset", () => {
   const maintenance = (preset: string, storage = "") =>
-    `import { cloudflareKV } from "hamur/storage";\nexport default { framework: "fake", preset: ${JSON.stringify(preset)}, ${storage} server: { maintenance: true } };`
+    `import { cloudflareKV } from "hamur/storage";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, ${storage} server: { maintenance: true } }));`
 
   test("vercel, netlify and cloudflare with the in-memory data mount, and static, fail the build", async () => {
     for (const preset of ["vercel", "netlify", "cloudflare"]) {
@@ -180,7 +188,7 @@ if (!findWorkerd()) {
     test("hamur down --url refuses the app, the bypass lets the secret holder in, hamur up --url reopens it", async () => {
       const app = await built(
         { ...PAGE, "app/env.ts": ENV },
-        `import { env } from "hamur";\nimport { cloudflareKV } from "hamur/storage";\nexport default { framework: "fake", preset: "cloudflare", cloudflare: { bindings: { DATA: { id: "test" } } }, storage: { data: cloudflareKV({ binding: "DATA" }) }, server: { maintenance: true, health: true }, tasks: { http: { token: env("TASKS_TOKEN") } } };`,
+        `import { env } from "hamur";\nimport { cloudflareKV } from "hamur/storage";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", cloudflare: { bindings: { DATA: { id: "test" } } }, storage: { data: cloudflareKV({ binding: "DATA" }) }, server: { maintenance: true, health: true }, tasks: { http: { token: env("TASKS_TOKEN") } } }));`,
         true,
       )
       await build(await createContext({ rootDir: app.root }))

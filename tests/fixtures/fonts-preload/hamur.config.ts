@@ -1,8 +1,8 @@
 import fonts from "@hamur/fonts"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
-  modules: [fonts],
+  use: [fonts({ fallbacks: false, families: [{ name: "Gamma", preload: false }] })],
   build: { assetsInlineLimit: 100 },
-  fonts: { fallbacks: false, families: [{ name: "Gamma", preload: false }] },
-}
+}))

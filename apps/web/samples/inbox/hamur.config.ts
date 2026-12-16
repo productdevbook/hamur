@@ -6,13 +6,19 @@ import { defineConfig, env } from "hamur"
 
 const from = "Acme <hello@acme.example>"
 
-export default defineConfig({
+export default defineConfig(({ mode, dev }) => ({
   framework: "react",
   buildDir: "generated",
   preset: "bun",
-  modules: [auth, db, mail, notifications],
+  use: [
+    auth(),
+    db(),
+    mail({
+      from,
+      ...(mode === "production" ? { from, transport: { type: "resend", apiKey: env("RESEND_API_KEY") } } : {}),
+    }),
+    notifications(),
+  ],
   site: { url: "https://acme.example" },
-  mail: { from },
-  $development: { site: { url: "http://localhost:3000" } },
-  $production: { mail: { from, transport: { type: "resend", apiKey: env("RESEND_API_KEY") } } },
-})
+  ...(dev ? { site: { url: "http://localhost:3000" } } : {}),
+}))

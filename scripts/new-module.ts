@@ -47,11 +47,11 @@ function docsPage(name: string, serverOnly: boolean): string {
   const lines = [
     `# \`@hamur/${name}\``,
     "",
-    `The first-party ${name} module. Add it to \`modules\` and set its options under the \`${name}\` config key.`,
+    `The first-party ${name} module. Add \`${name}()\` to \`use\` and pass its options to the call.`,
     "",
     "### `default`",
     "",
-    `The module, as \`defineModule({ meta: { name: "${name}", configKey: "${name}" } })\`.`,
+    `The module, as \`defineModule({ meta: { name: "${name}" } })\`.`,
     "",
     `## \`@hamur/${name}/server\``,
     "",
@@ -74,7 +74,7 @@ function readme(name: string): string {
     `bun add @hamur/${name}`,
     "```",
     "",
-    `Add it to \`modules\` in \`hamur.config.ts\` and set the \`${name}\` key.`,
+    `Add \`${name}()\` to \`use\` in \`hamur.config.ts\`.`,
     "",
     "## Docs",
     "",
@@ -128,13 +128,13 @@ export function newModule(root: string, name: string, options: NewModuleOptions 
   write(
     root,
     `${dir}/src/module.ts`,
-    `import { defineModule } from "hamur/kit"\n\nexport default defineModule({\n  meta: { name: "${name}", configKey: "${name}" },\n  setup() {},\n})\n`,
+    `import { defineModule } from "hamur/kit"\n\nexport default defineModule({\n  meta: { name: "${name}" },\n  setup() {},\n})\n`,
   )
   write(root, `${dir}/src/server/index.ts`, "export {}\n")
   write(
     root,
     `${dir}/src/module.test.ts`,
-    `import { expect, test } from "bun:test"\nimport module from "./index.ts"\n\ntest("the module is named ${name}", () => {\n  expect(module.meta).toEqual({ name: "${name}", configKey: "${name}" })\n})\n`,
+    `import { expect, test } from "bun:test"\nimport module from "./index.ts"\n\ntest("the module is named ${name}", () => {\n  expect(module.meta).toEqual({ name: "${name}" })\n})\n`,
   )
   if (!serverOnly) for (const library of LIBRARIES) write(root, `${dir}/src/adapters/${library}.ts`, "export {}\n")
   write(root, `apps/web/content/14-api-reference/${name}.md`, docsPage(name, serverOnly))

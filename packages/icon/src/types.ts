@@ -55,7 +55,7 @@ export interface IconDefaults {
   aliases?: Record<string, string>
 }
 
-/** `icon` in `hamur.config.ts`. */
+/** What `icon()` takes. */
 export interface IconOptions extends IconDefaults {
   provider?: "server" | "iconify" | "none"
   iconifyApiEndpoint?: string

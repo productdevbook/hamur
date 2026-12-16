@@ -7,6 +7,8 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { getPreset, selectPreset } from "./index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const FILES = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "public/robots.txt": "User-agent: *\n",
@@ -16,7 +18,8 @@ const FILES = {
   "/api/bin": `export default () => new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "application/octet-stream" } })`,
 }
 
-const config = (preset: string) => `export default { framework: "fake", preset: "${preset}" };`
+const config = (preset: string) =>
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}" }));`
 const list = async (dir: string) =>
   (await readdir(dir, { recursive: true })).map((entry) => entry.split("\\").join("/")).toSorted()
 const built = async (preset: string, files: Record<string, string> = FILES) => {

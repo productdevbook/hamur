@@ -8,18 +8,17 @@ The first-party SEO module for [Hamur](https://github.com/productdevbook/hamur),
 bun add @hamur/seo
 ```
 
-Add it to `modules` in `hamur.config.ts` and set the `seo` key:
+Add `seo()` to `use` in `hamur.config.ts`:
 
 ```ts
 import { defineConfig } from "hamur"
 import seo from "@hamur/seo"
 
-export default defineConfig({
-  modules: [seo],
+export default defineConfig(() => ({
+  use: [seo({ robots: { groups: [{ userAgent: "*", disallow: ["/drafts/"] }], blockAiBots: true } })],
   site: { url: "https://example.com" },
-  seo: { robots: { groups: [{ userAgent: "*", disallow: ["/drafts/"] }], blockAiBots: true } },
   routeRules: { "/admin/**": { noindex: true } },
-})
+}))
 ```
 
 ## Docs

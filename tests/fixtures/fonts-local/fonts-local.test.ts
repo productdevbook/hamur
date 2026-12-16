@@ -8,6 +8,7 @@ import { addBuildLogSink, type LogRecord } from "../../../packages/hamur/src/log
 import { buildFixture, type Fixture, type FixtureOptions } from "../../utils/app.ts"
 import { devFixture, outputText } from "../../utils/vite-compat.ts"
 import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
+import fonts from "../../../packages/fonts/src/index.ts"
 
 const flat = (css: string): string => css.replace(/\s+/g, "")
 
@@ -87,7 +88,7 @@ describe("fonts-local build", () => {
 
   test("fonts.enabled: false writes no face and asks no provider", async () => {
     const { app, logs } = await build({
-      config: { fonts: { enabled: false } } as never,
+      config: { use: [fonts({ enabled: false })] },
       prepare: (root) => appendFile(join(root, "app/pages/index.css"), "a { font-family: Nope; }\n"),
     })
     try {
@@ -147,7 +148,7 @@ describe("fonts-local build", () => {
   }, 120_000)
 
   test("fonts.fallbacks: false writes no fallback face and reads no file", async () => {
-    const { app, logs } = await build({ config: { fonts: { fallbacks: false } } as never })
+    const { app, logs } = await build({ config: { use: [fonts({ fallbacks: false })] } })
     try {
       expect(await builtCss(app)).not.toContain("Fallback")
       expect(logs.filter((line) => line.startsWith("[fonts] HAMUR_W5730 No fallback metrics"))).toEqual([])
@@ -157,7 +158,7 @@ describe("fonts-local build", () => {
   }, 120_000)
 
   test("a wrong fonts value is a build error naming the key", async () => {
-    await expect(build({ config: { fonts: { cache: 1 } } as never })).rejects.toThrow(
+    await expect(build({ config: { use: [fonts({ cache: 1 as never })] } })).rejects.toThrow(
       "fonts.cache must be a boolean (got 1)",
     )
   }, 120_000)

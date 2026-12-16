@@ -6,6 +6,8 @@ import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, linkPackages } from "./utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const KIT = join(import.meta.dir, "../packages/hamur/src/kit/index.ts")
 const cleanups: Array<() => Promise<void>> = []
 afterEach(async () => {
@@ -36,9 +38,9 @@ test("the JS of a production build names neither the app root nor a plugin packa
       "app/pages/about.ts": "export default () => 'about';\n",
       "app/pages/about.load.ts": "export const load = () => 1;\n",
       "/api/hello": "export default () => 'hi';\n",
-      "modules/kit.ts": `import { addAppPlugin } from ${JSON.stringify(KIT)};\nexport default { meta: { name: "kit" }, setup() { addAppPlugin(${JSON.stringify(join(outside, "src/runtime/plugin.ts"))}); } };\n`,
+      "modules/kit.ts": `import { addAppPlugin, defineModule } from ${JSON.stringify(KIT)};\nexport default defineModule({ meta: { name: "kit" }, setup() { addAppPlugin(${JSON.stringify(join(outside, "src/runtime/plugin.ts"))}); } });\n`,
     },
-    `import kit from "./modules/kit.ts";\nexport default { framework: "fake", modules: [kit] };`,
+    `import kit from "./modules/kit.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [kit()] }));`,
   )
   cleanups.push(app.cleanup)
   await build(await createContext({ rootDir: app.root }))

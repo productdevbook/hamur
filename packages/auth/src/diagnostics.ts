@@ -43,16 +43,16 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5107: {
     title: "sendAuthLink is used without @hamur/mail",
-    message: "@hamur/auth: sendAuthLink needs @hamur/mail in modules",
+    message: "@hamur/auth: sendAuthLink needs mail() in use",
     cause:
-      "A server file imports `sendAuthLink` from `@hamur/auth/server`, which sends through `@hamur/mail`, and `@hamur/mail` is not in `modules`.",
-    fix: "Install `@hamur/mail`, add it to `modules` and set `mail`, or mail a `createAuthToken` link with your own mailer.",
+      "A server file imports `sendAuthLink` from `@hamur/auth/server`, which sends through `@hamur/mail`, and `mail()` is not in `use`.",
+    fix: "Install `@hamur/mail`, add `mail()` to `use` and pass its options to the call, or mail a `createAuthToken` link with your own mailer.",
   },
   HAMUR_E5108: {
     title: "auth.accessTokens is set without @hamur/db",
-    message: "@hamur/auth: auth.accessTokens needs @hamur/db in modules",
-    cause: "Access tokens are rows of the app's table `access_tokens`, and `@hamur/db` is not in `modules`.",
-    fix: "Install `@hamur/db` and add it to `modules`, or remove `auth.accessTokens`.",
+    message: "@hamur/auth: auth.accessTokens needs db() in use",
+    cause: "Access tokens are rows of the app's table `access_tokens`, and `db()` is not in `use`.",
+    fix: "Install `@hamur/db` and add `db()` to `use`, or remove `auth.accessTokens`.",
   },
   HAMUR_E5109: {
     title: "The access_tokens table is missing or lacks a column",

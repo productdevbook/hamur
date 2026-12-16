@@ -9,6 +9,8 @@ import { adapterLabelOf } from "../kit/context.ts"
 import type { Adapter, RenderImportsInput } from "../adapter/types.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -105,7 +107,7 @@ test("code behind import.meta.server is absent from the client output", async ()
 test("build:client:config can change the Bun.build config", async () => {
   const { app } = await build(
     { "app/pages/about.ts": `declare const HOOK_VALUE: string; export default () => HOOK_VALUE;` },
-    `export default { framework: "fake", hooks: { "build:client:config": (c) => { c.define = { ...c.define, HOOK_VALUE: JSON.stringify("SET_BY_THE_HOOK") }; } } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", hooks: { "build:client:config": (c) => { c.define = { ...c.define, HOOK_VALUE: JSON.stringify("SET_BY_THE_HOOK") }; } } }));`,
   )
   const dir = join(app.root, ".output/public/_hamur")
   const text = (
@@ -165,19 +167,25 @@ test("without build.sourcemap a production build writes no client source maps", 
 }, 60_000)
 
 test("build.sourcemap: external publishes the client maps", async () => {
-  const { app, manifest } = await build({}, `export default { framework: "fake", build: { sourcemap: "external" } };`)
+  const { app, manifest } = await build(
+    {},
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { sourcemap: "external" } }));`,
+  )
   expect((await maps(app.root)).some((file) => file === `_hamur/${manifest.entry.split("/").at(-1)}.map`)).toBe(true)
 }, 60_000)
 
 test("app.baseURL without a leading slash serves the manifest under /docs/_hamur/", async () => {
-  const { manifest } = await build({}, `export default { framework: "fake", app: { baseURL: "docs" } };`)
+  const { manifest } = await build(
+    {},
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { baseURL: "docs" } }));`,
+  )
   expect(manifest.entry).toMatch(/^\/docs\/_hamur\/[0-9a-f]{16}\.js$/)
 }, 60_000)
 
 test("buildAssetsDir and baseURL set the manifest's public URLs", async () => {
   const { manifest } = await build(
     {},
-    `export default { framework: "fake", app: { baseURL: "/docs/", buildAssetsDir: "/assets/" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { baseURL: "/docs/", buildAssetsDir: "/assets/" } }));`,
   )
   expect(manifest.entry).toMatch(/^\/docs\/assets\/[0-9a-f]{16}\.js$/)
 }, 60_000)
@@ -359,7 +367,7 @@ test("every JS and CSS base name under _hamur is hex, and an asset keeps <name>-
       "app/pages/about.ts": `import "./about.css"; export default () => "about";`,
       "app/pages/about.css": `.a{background:url(../pic.png)}`,
     },
-    `export default { framework: "fake", build: { assetsInlineLimit: 0 } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { assetsInlineLimit: 0 } }));`,
     PIC,
   )
   const files = await readdir(join(app.root, ".output/public/_hamur"))
@@ -376,7 +384,7 @@ test("build.hashSalt renames every JS and CSS file and no asset", async () => {
     "app/pages/about.css": `.a{background:url(../pic.png)}`,
   }
   const config = (salt: string) =>
-    `export default { framework: "fake", build: { assetsInlineLimit: 0, hashSalt: ${JSON.stringify(salt)} } };`
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { assetsInlineLimit: 0, hashSalt: ${JSON.stringify(salt)} } }));`
   const names = async (salt: string) =>
     (await readdir(join((await build(pages, config(salt), PIC)).app.root, ".output/public/_hamur"))).sort()
   const plain = await names("")
@@ -414,7 +422,7 @@ describe("Adapter.renderImports", () => {
     let called = 0
     const { hamur } = await withRenderImports(
       () => (called++, {}),
-      `export default { framework: "fake", app: { scripts: false } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { scripts: false } }));`,
     )
     await buildClient(hamur)
     expect(called).toBe(0)

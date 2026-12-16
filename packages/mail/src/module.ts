@@ -4,7 +4,7 @@ import { resolveOptions } from "./options.ts"
 import type { MailConfig } from "./types.ts"
 
 export default defineModule<MailConfig>({
-  meta: { name: "mail", configKey: "mail" },
+  meta: { name: "mail" },
   setup(input, hamur) {
     setupMail(resolveOptions(input), hamur)
   },

@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { buildFixture, linkPackages, type Fixture, type FixtureOptions } from "../../utils/app.ts"
 import { cliEnv } from "../../utils/cli-env.ts"
 import { stopProcess } from "../../utils/processes.ts"
+import i18n from "../../../packages/i18n/src/index.ts"
 
 const CLI = join(import.meta.dir, "../../../packages/hamur/bin/hamur.ts")
 
@@ -109,7 +110,7 @@ describe("detect.redirect", () => {
   let all: Fixture
   beforeAll(async () => {
     all = await buildFixture("i18n-server", {
-      config: { i18n: { detect: { redirect: "all" } } } as FixtureOptions["config"],
+      config: { use: [i18n({ detect: { redirect: "all" } })] },
       prepare: async (root) => {
         await mkdir(join(root, "public"), { recursive: true })
         await writeFile(join(root, "public/logo.png"), "png")
@@ -148,7 +149,7 @@ describe("detect.redirect", () => {
 describe("pages.blog.fr = false", () => {
   const withMode = (missingPage: "404" | "redirect" | "rewrite") =>
     buildFixture("i18n-server", {
-      config: { site: { url: "https://example.com" }, i18n: { missingPage } } as FixtureOptions["config"],
+      config: { site: { url: "https://example.com" }, use: [i18n({ missingPage })] } as FixtureOptions["config"],
     })
 
   test('"404" (the default) answers the French 404 page at /fr/blog, and /blog stays English', async () => {

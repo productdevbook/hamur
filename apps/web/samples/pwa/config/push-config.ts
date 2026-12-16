@@ -2,9 +2,9 @@ import { defineConfig, env } from "hamur"
 import { fs } from "hamur/storage"
 import pwa from "@hamur/pwa"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
-  modules: [pwa],
+  use: [pwa()],
   storage: {
     push: fs({ base: ".data/push" }),
   },
@@ -15,4 +15,4 @@ export default defineConfig({
       privateKey: env("VAPID_PRIVATE_KEY"),
     },
   },
-})
+}))

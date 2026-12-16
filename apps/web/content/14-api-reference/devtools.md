@@ -1,20 +1,19 @@
 # `@hamur/devtools`
 
-The devtools of `hamur dev`: a toolbar on every page and a panel at `<app.baseURL>_hamur/devtools/`. They are plain DOM, custom elements and CSS, with no UI library, so they look and work the same with every adapter. Install it as a dev dependency and add it to `modules`; set its options under the `devtools` config key. `hamur init` writes both.
+The devtools of `hamur dev`: a toolbar on every page and a panel at `<app.baseURL>_hamur/devtools/`. They are plain DOM, custom elements and CSS, with no UI library, so they look and work the same with every adapter. Install it as a dev dependency and add it to `use`, `devtools({ … })`. `hamur init` writes both.
 
 ```ts
 // hamur.config.ts
 import devtools from "@hamur/devtools"
 
-export default defineConfig({
-  modules: [devtools],
-  devtools: { shortcut: "shift+alt+d", placement: "bottom-center" },
-})
+export default defineConfig(() => ({
+  use: [devtools({ shortcut: "shift+alt+d", placement: "bottom-center" })],
+}))
 ```
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "devtools", configKey: "devtools" } })`. Its setup checks `devtools`; in a build, in `hamur typegen` and with `enabled: false` it then returns and registers nothing, so no file of the module reaches `.output/` and `GET <app.baseURL>_hamur/devtools/` answers 404. In `hamur dev` it adds `@hamur/devtools/client` as a client app plugin and the dev handler of `<app.baseURL>_hamur/devtools/`, which answers:
+The module, as `defineModule({ meta: { name: "devtools" } })`. Its setup checks its options; in a build, in `hamur typegen` and with `enabled: false` it then returns and registers nothing, so no file of the module reaches `.output/` and `GET <app.baseURL>_hamur/devtools/` answers 404. In `hamur dev` it adds `@hamur/devtools/client` as a client app plugin and the dev handler of `<app.baseURL>_hamur/devtools/`, which answers:
 
 - the panel document at `<app.baseURL>_hamur/devtools/`, with `cache-control: no-store`, `content-security-policy: frame-ancestors 'self'`, `x-frame-options: SAMEORIGIN` and `referrer-policy: no-referrer`; the panel's script is built with `Bun.build` on the first request and kept in memory, and an edit of one of its files builds it again and reloads an open panel. A failed build shows its error in the panel;
 - the data routes `<app.baseURL>_hamur/devtools/api/<name>`, JSON with `cache-control: no-store` and `x-content-type-options: nosniff`, an error as `{ "error": "<message>" }`: `api/tabs` answers `{ tabs: [{ name, title, icon, view, module }], apps: [{ name, title, icon, module }] }` (a module tab's `view` as `{ type: "module" }`, its entry kept on the server) in the order `addDevtoolsTab` and `addDevtoolsApp` (`hamur/kit`) were called, `api/overview` answers `{ versions: { hamur, adapter, library, bun }, counts: { pages, serverRoutes, components, imports, modules, appPlugins, serverPlugins } }` for the Overview tab (a version that does not resolve and an unknown server plugin count are `null`); a name the dev handler does not answer goes on to the server process, where a module's door may answer it, and one no door answers is 404 `{ "error": "No devtools data route \"<name>\"" }`;

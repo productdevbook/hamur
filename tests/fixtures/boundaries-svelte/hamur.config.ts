@@ -1,1 +1,3 @@
-export default { framework: "svelte", app: { notFoundMode: "fuzzy" } }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "svelte", app: { notFoundMode: "fuzzy" } }))

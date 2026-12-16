@@ -1,5 +1,4 @@
 import type { HamurEvent } from "hamur/server"
-import type { AuthConfig } from "./types.ts"
 
 export { default } from "./module.ts"
 export type { AuthConfig, AuthLoadStrategy, AuthSessionConfig } from "./types.ts"
@@ -22,12 +21,6 @@ export type PublicUserSession = Omit<UserSessionData, "secure">
 export interface AccessToken {
   id: string
   scopes: string[]
-}
-
-declare module "hamur" {
-  interface HamurModuleOptions {
-    auth?: AuthConfig
-  }
 }
 
 declare module "hamur/server" {

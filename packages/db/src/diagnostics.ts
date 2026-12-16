@@ -2,10 +2,10 @@ import type { DiagnosticRow } from "hamur/kit"
 
 export const DIAGNOSTICS = {
   HAMUR_E5501: {
-    title: "hamur db runs in an app without @hamur/db in modules",
-    message: "hamur db needs @hamur/db: bun add @hamur/db, then add it to modules",
-    cause: "`hamur db` is run, and `@hamur/db` is not in the app's `modules`.",
-    fix: "Install `@hamur/db` and add it to `modules`.",
+    title: "hamur db runs in an app without db() in use",
+    message: "hamur db needs @hamur/db: bun add @hamur/db, then add db() to use",
+    cause: "`hamur db` is run, and `@hamur/db` is not in the app's `use`.",
+    fix: "Install `@hamur/db` and add `db()` to `use`.",
   },
   HAMUR_E5502: {
     title: "hamur db names a connection the config does not set",
@@ -140,9 +140,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5522: {
     title: "The db queue is set without @hamur/db",
-    message: 'tasks.queue.driver "db" is set, and @hamur/db is not in modules',
-    cause: '`tasks.queue: { driver: "db" }` keeps its rows through `@hamur/db`, which is not in the app\'s `modules`.',
-    fix: "Add `@hamur/db` to `modules`.",
+    message: 'tasks.queue.driver "db" is set, and db() is not in use',
+    cause: '`tasks.queue: { driver: "db" }` keeps its rows through `@hamur/db`, which is not in the app\'s `use`.',
+    fix: "Add `db()` to `use`.",
   },
   HAMUR_E5523: {
     title: "hamur task retry names no failed run",

@@ -528,12 +528,12 @@ The [wrangler environment](/deploy/presets/cloudflare) whose `env.<name>` block 
 
 ## Build
 
-### `cssCompilers`
+### `css(...)`
 
-Default: unset.
+Default: not in `use`.
 
-- The options of the `@hamur/css` module: `sass`, `less`, `stylus` (each `{ additionalData?, loadPaths? }`) and `postcss` (`boolean`, or `{ config?, plugins? }`).
-- Typed once the module is installed.
+- The options of the `@hamur/css` module, passed to its call, `css({ … })`: `sass`, `less`, `stylus` (each `{ additionalData?, loadPaths? }`) and `postcss` (`boolean`, or `{ config?, plugins? }`).
+- Typed by the module's call.
 - See [Styling](/styling#sass-less-and-stylus) and the [reference](/api-reference/css).
 
 ### `cacheDir`

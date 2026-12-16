@@ -8,7 +8,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | --- | --- | --- |
 | [HAMUR_E0001](/errors/HAMUR_E0001) | More than one adapter is installed |  |
 | [HAMUR_E0002](/errors/HAMUR_E0002) | No adapter is installed |  |
-| [HAMUR_E0003](/errors/HAMUR_E0003) | A local layer cannot be found |  |
+| [HAMUR_E0003](/errors/HAMUR_E0003) | A local layer cannot be found | retired |
 | [HAMUR_E0004](/errors/HAMUR_E0004) | An extends entry has the wrong shape | retired |
 | [HAMUR_E0005](/errors/HAMUR_E0005) | A local layer is given remote layer options | retired |
 | [HAMUR_E0006](/errors/HAMUR_E0006) | A remote layer's auth is not a string | retired |
@@ -17,10 +17,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0009](/errors/HAMUR_E0009) | The config file does not exist |  |
 | [HAMUR_E0010](/errors/HAMUR_E0010) | --set has no key=value |  |
 | [HAMUR_E0011](/errors/HAMUR_E0011) | A key=value setting cannot be parsed |  |
-| [HAMUR_E0012](/errors/HAMUR_E0012) | --set names a $ block |  |
+| [HAMUR_E0012](/errors/HAMUR_E0012) | --set names a $ block | retired |
 | [HAMUR_E0013](/errors/HAMUR_E0013) | --set names a key the command line cannot change |  |
 | [HAMUR_E0014](/errors/HAMUR_E0014) | The config file fails to load |  |
-| [HAMUR_E0015](/errors/HAMUR_E0015) | The config file default-exports no config object |  |
+| [HAMUR_E0015](/errors/HAMUR_E0015) | The config file does not export defineConfig |  |
 | [HAMUR_E0016](/errors/HAMUR_E0016) | The root directory does not exist |  |
 | [HAMUR_E0017](/errors/HAMUR_E0017) | The root is not a directory |  |
 | [HAMUR_E0018](/errors/HAMUR_E0018) | The config holds invalid values |  |
@@ -225,9 +225,9 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0217](/errors/HAMUR_E0217) | AGENTS.md has a hamur begin line without an end line |  |
 | [HAMUR_E0218](/errors/HAMUR_E0218) | AGENTS.md has a hamur end line before the begin line |  |
 | [HAMUR_E0219](/errors/HAMUR_E0219) | AGENTS.md has more than one hamur block |  |
-| [HAMUR_E0220](/errors/HAMUR_E0220) | A modules entry is a string |  |
-| [HAMUR_E0221](/errors/HAMUR_E0221) | An extends entry is a remote layer |  |
-| [HAMUR_E0222](/errors/HAMUR_E0222) | An extends entry is not a string |  |
+| [HAMUR_E0220](/errors/HAMUR_E0220) | A use entry is a string |  |
+| [HAMUR_E0221](/errors/HAMUR_E0221) | An extends entry is a remote layer | retired |
+| [HAMUR_E0222](/errors/HAMUR_E0222) | An extends entry is not a string | retired |
 | [HAMUR_E0223](/errors/HAMUR_E0223) | hamur down or hamur up without server.maintenance |  |
 | [HAMUR_E0224](/errors/HAMUR_E0224) | hamur down --secret is not a valid secret |  |
 | [HAMUR_E0225](/errors/HAMUR_E0225) | hamur down or hamur up --url cannot call the task endpoint |  |
@@ -269,6 +269,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W0261](/errors/HAMUR_W0261) | server.csp.directives connect-src does not allow the CDN |  |
 | [HAMUR_W0262](/errors/HAMUR_W0262) | An experimental key graduated |  |
 | [HAMUR_W0263](/errors/HAMUR_W0263) | An experimental key was removed |  |
+| [HAMUR_E0264](/errors/HAMUR_E0264) | --set names use or a module's options |  |
+| [HAMUR_E0265](/errors/HAMUR_E0265) | defineConfig is given an object |  |
 
 ## Scan, build and dev (1001 – 1999)
 
@@ -507,7 +509,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W1231](/errors/HAMUR_W1231) | The dev certificate leaves out a host that is not a valid host name |  |
 | [HAMUR_W1232](/errors/HAMUR_W1232) | A module's WebMCP tool is shadowed by another tool of the same name |  |
 | [HAMUR_W1233](/errors/HAMUR_W1233) | A routeRules entry overrides a page's meta.rules |  |
-| [HAMUR_W1234](/errors/HAMUR_W1234) | A module needs a version of another module that is not installed |  |
+| [HAMUR_W1234](/errors/HAMUR_W1234) | A module needs a version of another module that is not installed | retired |
 | [HAMUR_W1235](/errors/HAMUR_W1235) | A module needs a version of hamur that is not installed |  |
 | [HAMUR_W1236](/errors/HAMUR_W1236) | A module's setup is slow |  |
 | [HAMUR_W1237](/errors/HAMUR_W1237) | The wrangler config binds a kind Hamur does not type |  |
@@ -563,10 +565,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1287](/errors/HAMUR_E1287) | A route key holds an entry list that replaces another rule |  |
 | [HAMUR_E1288](/errors/HAMUR_E1288) | A dev event has a bad name or data that is not JSON |  |
 | [HAMUR_E1289](/errors/HAMUR_E1289) | A dev runtime config edit holds an unsafe key |  |
-| [HAMUR_E1290](/errors/HAMUR_E1290) | A modules entry is not a module |  |
+| [HAMUR_E1290](/errors/HAMUR_E1290) | A use entry is not a module |  |
 | [HAMUR_E1291](/errors/HAMUR_E1291) | A module is exported by no file |  |
-| [HAMUR_E1292](/errors/HAMUR_E1292) | A module needs a module that is not listed |  |
-| [HAMUR_E1293](/errors/HAMUR_E1293) | Modules depend on each other |  |
+| [HAMUR_E1292](/errors/HAMUR_E1292) | A module needs a module that is not listed | retired |
+| [HAMUR_E1293](/errors/HAMUR_E1293) | Uses form a cycle |  |
 | [HAMUR_E1294](/errors/HAMUR_E1294) | A module does not support the app's framework or preset |  |
 | [HAMUR_E1295](/errors/HAMUR_E1295) | A module's onInstall or onUpgrade fails |  |
 | [HAMUR_E1296](/errors/HAMUR_E1296) | A module's options do not pass its schema |  |
@@ -758,6 +760,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1482](/errors/HAMUR_E1482) | A page that inherits island hydration has ssr off |  |
 | [HAMUR_E1483](/errors/HAMUR_E1483) | A slot page sets meta.hydrate |  |
 | [HAMUR_W1484](/errors/HAMUR_W1484) | An island page exports tools |  |
+| [HAMUR_E1485](/errors/HAMUR_E1485) | installModule is given a module, not a use of one |  |
 
 ## Server (2001 – 2999)
 
@@ -1593,17 +1596,17 @@ Every error and warning that Hamur writes for the app's config, files or command
 
 | Code | Title | Retired |
 | --- | --- | --- |
-| [HAMUR_E5401](/errors/HAMUR_E5401) | cssCompilers names a compiler Hamur does not know |  |
-| [HAMUR_E5402](/errors/HAMUR_E5402) | A cssCompilers language entry is not an object |  |
-| [HAMUR_E5403](/errors/HAMUR_E5403) | cssCompilers additionalData is not a string or a function |  |
-| [HAMUR_E5404](/errors/HAMUR_E5404) | cssCompilers loadPaths is not an array of strings |  |
-| [HAMUR_E5405](/errors/HAMUR_E5405) | cssCompilers.postcss is not a boolean or an object |  |
-| [HAMUR_E5406](/errors/HAMUR_E5406) | cssCompilers.postcss.config is not a string |  |
-| [HAMUR_E5407](/errors/HAMUR_E5407) | cssCompilers.postcss.plugins is not an array |  |
+| [HAMUR_E5401](/errors/HAMUR_E5401) | css names a compiler Hamur does not know |  |
+| [HAMUR_E5402](/errors/HAMUR_E5402) | A css language entry is not an object |  |
+| [HAMUR_E5403](/errors/HAMUR_E5403) | css additionalData is not a string or a function |  |
+| [HAMUR_E5404](/errors/HAMUR_E5404) | css loadPaths is not an array of strings |  |
+| [HAMUR_E5405](/errors/HAMUR_E5405) | css.postcss is not a boolean or an object |  |
+| [HAMUR_E5406](/errors/HAMUR_E5406) | css.postcss.config is not a string |  |
+| [HAMUR_E5407](/errors/HAMUR_E5407) | css.postcss.plugins is not an array |  |
 | [HAMUR_E5408](/errors/HAMUR_E5408) | The PostCSS config file cannot be found |  |
 | [HAMUR_E5409](/errors/HAMUR_E5409) | A style compiler is not installed in the app |  |
 | [HAMUR_E5410](/errors/HAMUR_E5410) | A PostCSS config plugin is not installed in the app |  |
-| [HAMUR_W5411](/errors/HAMUR_W5411) | cssCompilers.postcss is on without plugins |  |
+| [HAMUR_W5411](/errors/HAMUR_W5411) | css.postcss is on without plugins |  |
 | [HAMUR_W5412](/errors/HAMUR_W5412) | A PostCSS plugin does what Bun's CSS bundler already does |  |
 | [HAMUR_E5413](/errors/HAMUR_E5413) | A style block has a language the module does not compile |  |
 
@@ -1611,7 +1614,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 
 | Code | Title | Retired |
 | --- | --- | --- |
-| [HAMUR_E5501](/errors/HAMUR_E5501) | hamur db runs in an app without @hamur/db in modules |  |
+| [HAMUR_E5501](/errors/HAMUR_E5501) | hamur db runs in an app without db() in use |  |
 | [HAMUR_E5502](/errors/HAMUR_E5502) | hamur db names a connection the config does not set |  |
 | [HAMUR_E5503](/errors/HAMUR_E5503) | hamur db new has no migration name |  |
 | [HAMUR_E5504](/errors/HAMUR_E5504) | A migration name holds characters other than a-z, 0-9 and _ |  |

@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import remarkTodos from "./remark-todos.ts"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   site: { url: "https://example.com" },
   markdown: {
@@ -12,4 +12,4 @@ export default defineConfig({
     remarkPlugins: [remarkTodos],
     highlight: { theme: { light: "github-light", dark: "github-dark" } },
   },
-})
+}))

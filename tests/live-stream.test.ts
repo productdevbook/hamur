@@ -7,6 +7,8 @@ import { createApp, type FakeApp } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FILES = {
   "server/state.ts": `export const state = { gone: false, flooded: 0, aborted: false, cancelled: false };\n`,
@@ -135,7 +137,10 @@ async function functionUrls(origin: string): Promise<string[]> {
 }
 
 async function dev(): Promise<{ origin: string; log: () => string }> {
-  const app = await createApp(FILES, `export default { framework: "fake", preset: "bun" };`)
+  const app = await createApp(
+    FILES,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   apps.push(app)
   const log = run(["dev", app.root, "--port", "0"], app.root)
   const origin = (await until(
@@ -187,7 +192,10 @@ test("hamur dev cancels the body and aborts the request of a client that left be
 }, 120_000)
 
 test("hamur preview answers the same live handler's event stream as it is written and aborts the handler when the client leaves", async () => {
-  const app = await createApp(FILES, `export default { framework: "fake", preset: "bun" };`)
+  const app = await createApp(
+    FILES,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
+  )
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))
   const log = run(["preview", app.root, "--port", "0", "--host", "127.0.0.1"], app.root)

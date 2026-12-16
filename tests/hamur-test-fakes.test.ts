@@ -147,7 +147,7 @@ test(
       'import mount from "./modules/mount.ts";\nimport { fs } from "hamur/storage";\n' +
         config.replace(
           'framework: "react",',
-          `framework: "react",\n  modules: [mount],\n  storage: { cfg: fs({ base: ${base} }) },`,
+          `framework: "react",\n  use: [mount()],\n  storage: { cfg: fs({ base: ${base} }) },`,
         ),
     )
     await writeFile(join(root, "fakes.test.ts"), SETUP_TEST)

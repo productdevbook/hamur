@@ -6,6 +6,8 @@ import { buildFixture, linkPackages } from "./utils/app.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const WELL_KNOWN = "/.well-known/appspecific/com.chrome.devtools.json"
 const dirs: string[] = []
@@ -25,7 +27,10 @@ async function scratch(config: string, layer = false): Promise<{ dir: string; ap
   await cp(join(import.meta.dir, "fixtures/dev-server"), app, { recursive: true })
   if (layer) {
     await mkdir(join(dir, "base"), { recursive: true })
-    await writeFile(join(dir, "base/hamur.config.ts"), "export default {};\n")
+    await writeFile(
+      join(dir, "base/hamur.config.ts"),
+      'import { defineConfig } from "hamur";\nexport default defineConfig(() => ({}));\n',
+    )
   }
   await writeFile(join(app, "hamur.config.ts"), config)
   await linkPackages(dir)
@@ -64,7 +69,7 @@ async function start(app: string): Promise<{ origin: string; stop: () => Promise
 }
 
 const config = (devServer: string, extra = "") =>
-  `export default { framework: "html", devServer: ${devServer}${extra} };\n`
+  `${extra.includes("base()") ? 'import base from "../base/hamur.config.ts";\n' : ""}import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", devServer: ${devServer}${extra} }));\n`
 
 test("by default the dev server answers the workspace file with the root and a uuid that survives a restart", async () => {
   const { dir, app } = await scratch(config("{}"))
@@ -87,7 +92,7 @@ test("chromeWorkspace false answers 404", async () => {
 }, 60_000)
 
 test("the root is the common directory when a layer sits outside the app", async () => {
-  const { dir, app } = await scratch(config("{}", `, extends: ["../base"]`), true)
+  const { dir, app } = await scratch(config("{}", `, use: [base()]`), true)
   const server = await start(app)
   const body = (await (await fetch(`${server.origin}${WELL_KNOWN}`)).json()) as { workspace: { root: string } }
   expect(body.workspace.root).toBe(dir)

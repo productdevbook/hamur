@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   typescript: {
     strict: true,
@@ -8,4 +8,4 @@ export default defineConfig({
     typedPaths: true,
   },
   build: { typecheck: true },
-})
+}))

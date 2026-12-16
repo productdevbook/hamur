@@ -5,7 +5,7 @@ each kind of thing moves, what has moved, and how the rest splits into parts tha
 
 ## The shape
 
-- `apps/ui-examples` is a layer both apps extend (`extends: ["../ui-examples"]`). It holds:
+- `apps/ui-examples` is a layer both apps use (`use: [uiExamples()]`). It holds:
   - the examples, one folder per library: `app/islands/<library>/<File>.<ext>`;
   - the web examples, `app/islands/html/<File>.html`, each the file a reader writes (its markup and a module script), and
     `<File>.ts`, the island that renders the markup and runs the script (`app/web-island.ts`); the page shows the `.html`

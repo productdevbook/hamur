@@ -7,6 +7,8 @@ import { freePort } from "./utils/ports.ts"
 import { track } from "./utils/processes.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const WRANGLER = process.env.HAMUR_TEST_WRANGLER
 
 const apps: FakeApp[] = []
@@ -28,11 +30,13 @@ async function serve(preset: string, trailingSlash: string, wrangler?: Record<st
       "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
       "app/pages/about.ts": `export default () => "<h1>about</h1>";`,
     },
-    "export default { framework: 'fake', preset: " +
+    "import { defineConfig } from " +
+      DEFINE_CONFIG +
+      "\nexport default defineConfig(() => ({ framework: 'fake', preset: " +
       JSON.stringify(preset) +
       ", app: { trailingSlash: " +
       JSON.stringify(trailingSlash) +
-      " }, prerender: { routes: ['/', '/about'] } };",
+      " }, prerender: { routes: ['/', '/about'] } }));",
   )
   apps.push(app)
   if (wrangler) await app.write("wrangler.jsonc", JSON.stringify(wrangler))

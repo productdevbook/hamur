@@ -1,6 +1,7 @@
 import paintH3 from "./paint-h3.ts"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   markdown: { rehypePlugins: [paintH3] },
   framework: "solid",
   islands: true,
@@ -12,4 +13,4 @@ export default {
     "/stream-off": { stream: false },
     "/server-island": { prerender: false },
   },
-}
+}))

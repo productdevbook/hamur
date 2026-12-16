@@ -5,6 +5,8 @@ import { createApp, type FakeApp } from "../../../../../tests/utils/app.ts"
 import { run } from "../index.ts"
 import { failureText } from "../output.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../config/use.ts"))
+
 let app: FakeApp
 let server: ReturnType<typeof Bun.serve>
 let seen: { path: string; warm: string | null; accept: string | null }[] = []
@@ -13,7 +15,7 @@ const origin = () => `http://localhost:${server.port}`
 beforeAll(async () => {
   app = await createApp(
     { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-    `export default { framework: "fake" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
   )
   await mkdir(join(app.root, ".output"), { recursive: true })
   await writeFile(
@@ -109,7 +111,7 @@ test("bad input is reported", async () => {
 test("without a build it says so", async () => {
   const bare = await createApp(
     { "app/pages/index.ts": `export default () => "x";` },
-    `export default { framework: "fake" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
   )
   try {
     expect((await warm(origin(), bare.root)).errors[0]).toBe(`${failureText("HAMUR_E0111", "Run hamur build first")}`)

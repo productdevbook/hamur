@@ -11,6 +11,8 @@ import { writeNetlifyConfig } from "./netlify-output.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const routeRules = {
   "/about": { prerender: true },
   "/blog/**": { headers: { "x-section": "blog" } },
@@ -94,7 +96,7 @@ async function built(
       "/api/ip": `import { getRequestIP } from "hamur/server";
 export default (event) => ({ ip: getRequestIP(event) ?? null });`,
     },
-    `export default { framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: ${JSON.stringify(rules)}${options.extra ?? ""} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, routeRules: ${JSON.stringify(rules)}${options.extra ?? ""} }));`,
   )
   try {
     await build(await createContext({ rootDir: app.root }))
@@ -220,7 +222,7 @@ describe("the netlify preset output", () => {
     ] as const) {
       const app = await createApp(
         { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-        `export default { framework: "fake", preset: "netlify", routeRules: ${JSON.stringify(rules)} };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "netlify", routeRules: ${JSON.stringify(rules)} }));`,
       )
       try {
         const hamur = await createContext({ rootDir: app.root })
@@ -234,7 +236,7 @@ describe("the netlify preset output", () => {
   test("a .netlify/v1/config.json that is not an object fails the images settings with its code", async () => {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ".netlify/v1/config.json": "[]" },
-      `export default { framework: "fake", preset: "netlify", netlify: { config: { images: { remote_images: ["https://example.com/.*"] } } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "netlify", netlify: { config: { images: { remote_images: ["https://example.com/.*"] } } } }));`,
     )
     try {
       await expect(writeNetlifyConfig(await createContext({ rootDir: app.root }))).rejects.toThrow(
@@ -858,11 +860,11 @@ test("_headers on netlify gives a shell path private, no-store and no-store CDN 
   const rules = `routeRules: { "/**": { headers: { "cache-control": "public, max-age=600" } }, "/product": { prerender: "shell" }, "/shop/**": { prerender: "shell" } }`
   const netlify = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
-    `export default { framework: "fake", preset: "netlify", ${rules} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "netlify", ${rules} }));`,
   )
   const cloudflare = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
-    `export default { framework: "fake", preset: "cloudflare", ${rules} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", ${rules} }));`,
   )
   try {
     const shell =

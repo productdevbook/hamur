@@ -295,19 +295,18 @@ export async function useDevHooks(): Promise<DevHook[]> {
   return rows.sort((a, b) => b.totalMs - a.totalMs || a.hook.localeCompare(b.hook))
 }
 
-/** A module `installModules` ran: `entry` as `modules` wrote it, `file` the path it resolves to (neither for an inline module), `options` as its `setup` received them. */
+/** A module `installModules` ran: `entry` the specifier a config imported it by, `file` the path it resolves to (neither for an inline module), `options` as its `setup` received them. */
 export interface InstalledModule {
   readonly name: string
   readonly entry?: string
   readonly file?: string
-  readonly configKey?: string
   readonly version?: string
   readonly options: Readonly<Record<string, unknown>>
   /** Milliseconds from the module's `defaults` to the end of its `setup`, `onInstall` and `onUpgrade` included. */
   readonly duration: number
 }
 
-/** The modules that ran, in `modules` order, one per `meta.name`. Needs an active context. */
+/** The modules that ran, in install order, one per `meta.name`. Needs an active context. */
 export function useInstalledModules(): InstalledModule[] {
   return kitState(useHamur()).modules.map((module) => ({ ...module }))
 }

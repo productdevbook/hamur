@@ -8,7 +8,7 @@ The first-party notifications module for [Hamur](https://github.com/productdevbo
 bun add @hamur/notifications
 ```
 
-Add it to `modules` in `hamur.config.ts` and set the `notifications` key.
+Add `notifications()` to `use` in `hamur.config.ts` and pass its options.
 
 ## Docs
 

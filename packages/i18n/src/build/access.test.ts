@@ -6,6 +6,8 @@ import { accessRuleOf } from "hamur/server/internal"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { linkPackages } from "../../../../tests/utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
+
 const FIXTURE = join(import.meta.dir, "../../../../tests/fixtures/i18n-types")
 const page = 'export default function Page(): string {\n  return "<h1>Page</h1>"\n}\n'
 let dir: string
@@ -26,7 +28,7 @@ async function guarded(i18n: object, routeRules: object): Promise<(path: string)
   await writeFile(join(root, "app/pages/blog/[slug].ts"), page)
   await writeFile(
     join(root, "hamur.config.ts"),
-    `import i18n from "@hamur/i18n"\nexport default { framework: "html", buildDir: "generated", modules: [i18n], i18n: ${JSON.stringify(i18n)}, routeRules: ${JSON.stringify(routeRules)} }\n`,
+    `import i18n from "@hamur/i18n"\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", buildDir: "generated", use: [i18n(${JSON.stringify(i18n)})], routeRules: ${JSON.stringify(routeRules)} }))\n`,
   )
   await linkPackages(root)
   const hamur = await createContext({ rootDir: root })

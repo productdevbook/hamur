@@ -1,4 +1,6 @@
-export default {
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({
   framework: "react",
   dir: { pages: ["pages", "admin-pages"] },
   routeRules: {
@@ -7,4 +9,4 @@ export default {
     "/admin/**": { appLayout: "wide" },
     "/wide/**": { appLayout: "wide" },
   },
-}
+}))

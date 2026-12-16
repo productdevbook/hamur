@@ -1,8 +1,7 @@
 import { defineConfig } from "hamur"
 import css from "@hamur/css"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
-  modules: [css],
-  cssCompilers: { postcss: false },
-})
+  use: [css({ postcss: false })],
+}))

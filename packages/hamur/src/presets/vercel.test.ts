@@ -18,6 +18,8 @@ import { resolveCsp, SECURITY_HEADERS } from "../config/defaults.ts"
 import type { HamurContext } from "../build/context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const routeRules = {
   "/about": { prerender: true },
   "/blog/**": { headers: { "x-section": "blog", "x-level": "1" } },
@@ -43,7 +45,7 @@ describe("the vercel preset output", () => {
         "public/.well-known/security.txt": "Contact: mailto:a@example.com\n",
         "/api/hello": `export default () => ({ hello: "world" });`,
       },
-      `export default { framework: "fake", preset: "vercel", routeRules: ${JSON.stringify(routeRules)} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel", routeRules: ${JSON.stringify(routeRules)} }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     out = join(app.root, ".vercel/output")
@@ -166,7 +168,7 @@ describe("the vercel entry's waitUntil", () => {
   server.hooks.hook("afterResponse", (event) => { globalThis.__after++; event.waitUntil(Promise.resolve("after")); });
 };`,
       },
-      `export default { framework: "fake", preset: "vercel", routeRules: { "/": { swr: 1 } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel", routeRules: { "/": { swr: 1 } } }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     func = join(app.root, ".vercel/output/functions/__hamur.func/index.mjs")
@@ -245,7 +247,7 @@ export default async () => {
   server.addSpanExporter({ export: async (spans) => void globalThis.__spans.push(...spans.map((span) => span.name)) });
 };`,
       },
-      `export default { framework: "fake", preset: "vercel", server: { tracing: { sample: 1, otlp: false } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel", server: { tracing: { sample: 1, otlp: false } } }));`,
     )
     await build(await createContext({ rootDir: app.root }))
   })
@@ -299,7 +301,10 @@ export default (event) => ({ ip: getRequestIP(event) ?? null });`,
   }
 
   async function builtWith(extra: string): Promise<FakeApp> {
-    const app = await createApp(files, `export default { framework: "fake", preset: "vercel"${extra} };`)
+    const app = await createApp(
+      files,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel"${extra} }));`,
+    )
     try {
       await build(await createContext({ rootDir: app.root }))
     } catch (error) {
@@ -377,7 +382,7 @@ describe("scheduledTasks on vercel", () => {
         "server/tasks/tick.ts": `import { defineTask } from "hamur/server";
 export default defineTask({ run: (_, ctx) => { (globalThis.__ticks ??= []).push(ctx.cron); } });`,
       },
-      `export default { framework: "fake", preset: "vercel", routeRules: { "/**": { headers: { "cache-control": "public, s-maxage=86400" } } }, scheduledTasks: { "@daily": "tick", "0 0 * * *": "tick", "0 9 * * MON": "tick", "*/15 * * * *": "tick" } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel", routeRules: { "/**": { headers: { "cache-control": "public, s-maxage=86400" } } }, scheduledTasks: { "@daily": "tick", "0 0 * * *": "tick", "0 9 * * MON": "tick", "*/15 * * * *": "tick" } }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     out = join(app.root, ".vercel/output")
@@ -404,7 +409,7 @@ export default defineTask({ run: (_, ctx) => { (globalThis.__ticks ??= []).push(
   test("a build without scheduledTasks writes no crons", async () => {
     const plain = await createApp(
       { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-      `export default { framework: "fake", preset: "vercel" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel" }));`,
     )
     try {
       await build(await createContext({ rootDir: plain.root }))
@@ -650,7 +655,7 @@ export default async (event) => { const { payload, delay, task = "echo" } = awai
 export default async () => { try { await enqueue("echo", {}); } catch (error) { return error.message; } return "queued"; };`,
         "plugin errors": `export default (server) => { server.hooks.hook("task:error", (error, info) => { (globalThis.__vq678 ??= { runs: [], errors: [] }).errors.push([info.name, info.trigger, error.message]); }); };`,
       },
-      `export default { framework: "fake", preset: "vercel", vercel: { functions: { maxDuration: 300 } }, tasks: { queue: { name: "jobs" } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel", vercel: { functions: { maxDuration: 300 } }, tasks: { queue: { name: "jobs" } } }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     out = join(app.root, ".vercel/output")
@@ -720,7 +725,7 @@ export default async () => { try { await enqueue("echo", {}); } catch (error) { 
   test("a build without tasks.queue writes no consumer function", async () => {
     const plain = await createApp(
       { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-      `export default { framework: "fake", preset: "vercel" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel" }));`,
     )
     try {
       await build(await createContext({ rootDir: plain.root }))
@@ -1051,7 +1056,7 @@ describe("isr on vercel is a prerender function per pattern, revalidated on dema
         "POST /api/revalidate": `import { invalidateRouteCache, revalidatePath } from "hamur/server";
 export default async (event) => { const { path, url } = await event.request.json(); if (url) await invalidateRouteCache(url); else await revalidatePath(path); return "ok"; };`,
       },
-      `export default { framework: "fake", preset: "vercel", routeRules: ${JSON.stringify(rules)} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel", routeRules: ${JSON.stringify(rules)} }));`,
     )
     process.env.HAMUR_ISR_BYPASS_TOKEN = TOKEN
     try {
@@ -1392,7 +1397,7 @@ describe("HAMUR_ISR_BYPASS_TOKEN", () => {
   async function builtWith(token: string | undefined): Promise<{ app: FakeApp; warnings: string[] }> {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-      `export default { framework: "fake", preset: "vercel", routeRules: { "/**": { isr: 60 } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel", routeRules: { "/**": { isr: 60 } } }));`,
     )
     if (token === undefined) delete process.env.HAMUR_ISR_BYPASS_TOKEN
     else process.env.HAMUR_ISR_BYPASS_TOKEN = token
@@ -1445,7 +1450,7 @@ describe('vercel.runtime "bun"', () => {
   beforeAll(async () => {
     app = await createApp(
       { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-      `export default { framework: "fake", preset: "vercel", vercel: { runtime: "bun", functions: { maxDuration: 30, runtime: "x", bunVersion: "9" } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "vercel", vercel: { runtime: "bun", functions: { maxDuration: 30, runtime: "x", bunVersion: "9" } } }));`,
     )
     await build(await createContext({ rootDir: app.root }))
   })

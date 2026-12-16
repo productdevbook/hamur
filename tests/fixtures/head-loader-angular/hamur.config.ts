@@ -1,1 +1,3 @@
-export default { framework: "angular" }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "angular" }))

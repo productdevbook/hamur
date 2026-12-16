@@ -8,6 +8,8 @@ import { buildClient } from "./client.ts"
 import { createContext, type HamurContext } from "./context.ts"
 import { devWorkerFile, rewriteWorkers, workerChunkName } from "./workers.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const CLASSIC =
   "a classic worker is not supported; Hamur builds module workers, which every browser of the import-map baseline runs"
 const sha = (text: string) => createHash("sha256").update(`\0${text}`).digest("hex").slice(0, 16)
@@ -209,7 +211,7 @@ export default () => {
   }
 };`,
     },
-    `export default { framework: "fake", preset: "bun" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun" }));`,
   )
   await build(await createContext({ rootDir: root }))
   const served = await serveOutput(root, "bun")
@@ -276,7 +278,7 @@ test("import.meta.worker is true in the worker build and false in the client bui
 }, 60_000)
 
 const GLSL = `import { resolve } from "node:path";
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   build: {
     worker: {
@@ -291,7 +293,7 @@ export default {
       ],
     },
   },
-};`
+}));`
 
 test("a build.worker.plugins entry loads .glsl as text in the worker only", async () => {
   const files = {

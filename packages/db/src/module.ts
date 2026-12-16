@@ -14,7 +14,7 @@ const DATABASE_ICON =
 export const resolvedOptions = new WeakMap<HamurContext, ResolvedDbOptions>()
 
 export default defineModule<DbConfig>({
-  meta: { name: "db", configKey: "db", hooks: ["db:migrations:dirs"] },
+  meta: { name: "db", hooks: ["db:migrations:dirs"] },
   async setup(input, hamur) {
     const options = resolveOptions(input)
     const dialects = Object.fromEntries(

@@ -5,6 +5,8 @@ import { join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const roots: string[] = []
 const procs: Bun.Subprocess[] = []
@@ -70,7 +72,7 @@ async function start(options: {
   }
   await writeFile(
     join(root, "hamur.config.ts"),
-    `export default { framework: "html", devServer: ${options.devServer ?? "{}"}, routeRules: ${options.routeRules ?? "{}"} };\n`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", devServer: ${options.devServer ?? "{}"}, routeRules: ${options.routeRules ?? "{}"} }));\n`,
   )
   await linkPackages(root)
   const port = freePort()

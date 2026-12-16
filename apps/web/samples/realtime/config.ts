@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   preset: "cloudflare",
   cloudflare: { websocket: "durable" },
@@ -8,4 +8,4 @@ export default defineConfig({
     pubsub: false,
     syncedState: { path: "/_hamur/synced", maxKeys: 10000, maxSubscriptions: 1000 },
   },
-})
+}))

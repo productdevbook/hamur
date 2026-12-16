@@ -440,7 +440,7 @@ const list = (elements: string[], indent: number): string =>
     ? `[${elements.join(", ")}]`
     : `[\n${elements.map((element) => `${" ".repeat(indent)}${element},`).join("\n")}\n${" ".repeat(indent - 2)}]`
 
-/** `qwikRouter({ … })` of `vite.config.*` becomes a new `hamur.config.ts`: `app.trailingSlash: "always"` for its trailing slash, `@hamur/tailwind` in `modules` for `@tailwindcss/vite`, and its `mdx` and `mdxPlugins` as `markdown`, with the imports and top-level statements its plugins use. */
+/** `qwikRouter({ … })` of `vite.config.*` becomes a new `hamur.config.ts`: `app.trailingSlash: "always"` for its trailing slash, `@hamur/tailwind` in `use` for `@tailwindcss/vite`, and its `mdx` and `mdxPlugins` as `markdown`, with the imports and top-level statements its plugins use. */
 function hamurConfig(file: SourceFile): FixResult {
   const { source, masked } = file
   const statements = parseImports(source, masked)
@@ -452,7 +452,7 @@ function hamurConfig(file: SourceFile): FixResult {
       .filter((at): at is number => at !== undefined)
       .map((at) => ({ at, reason })),
   })
-  if (!found) return leave("the file does not call `qwikRouter`; add `@hamur/tailwind` to `modules` by hand")
+  if (!found) return leave("the file does not call `qwikRouter`; add `@hamur/tailwind` to `use` by hand")
   const call = findCalls(masked, [regExp(found.local)])[0]
   if (!call) return { edits: [], left: [] }
   const options = call.open + 1 + masked.slice(call.open + 1, call.close).search(/\S|$/)
@@ -547,7 +547,7 @@ function hamurConfig(file: SourceFile): FixResult {
   ]
   const body = [
     `  framework: ${string("qwik")},`,
-    ...(tailwind ? ["  modules: [tailwind],"] : []),
+    ...(tailwind ? ["  use: [tailwind()],"] : []),
     ...(trailing?.text === "false" ? [] : [`  app: {\n    trailingSlash: ${string("always")},\n  },`]),
     ...(markdown.length ? [`  markdown: {\n${markdown.join("\n")}\n  },`] : []),
   ]
@@ -560,7 +560,7 @@ function hamurConfig(file: SourceFile): FixResult {
   const prelude = [...copied]
     .sort((a, b) => a.start - b.start)
     .map((statement) => source.slice(statement.start, statement.end))
-  const text = `${lines.join("\n")}\n\n${prelude.length ? `${prelude.join("\n")}\n\n` : ""}export default defineConfig({\n${body.join("\n")}\n})${semicolon}\n`
+  const text = `${lines.join("\n")}\n\n${prelude.length ? `${prelude.join("\n")}\n\n` : ""}export default defineConfig(() => ({\n${body.join("\n")}\n}))${semicolon}\n`
   return { edits: [], left: [], files: [{ path: "hamur.config.ts", text }] }
 }
 
@@ -1121,9 +1121,9 @@ export const qwikCity: MigrationSource = {
     },
     {
       match: { kind: "import", from: "@tailwindcss/vite" },
-      hamur: `${code("@hamur/tailwind")} in ${code("modules")}`,
+      hamur: `${code("@hamur/tailwind")} in ${code("use")}`,
       status: "same",
-      note: '`import tailwind from "@hamur/tailwind"` and `modules: [tailwind]` in the new `hamur.config.ts`; `modules: ["@hamur/tailwind"]` fails with `HAMUR_E0220`',
+      note: '`import tailwind from "@hamur/tailwind"` and `use: [tailwind()]` in the new `hamur.config.ts`; `use: ["@hamur/tailwind"]` fails with `HAMUR_E0220`',
       rewrite: { kind: "transform", name: "hamurConfig" },
     },
     {

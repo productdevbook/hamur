@@ -1,10 +1,12 @@
 import { afterEach, expect, test } from "bun:test"
-import { resolve } from "node:path"
+import { join, resolve } from "node:path"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, linkPackages, type FakeApp } from "../../../tests/utils/app.ts"
 import module from "./index.ts"
 import { resolveOptions } from "./options.ts"
 import { diagnostic } from "hamur/kit"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
 
 const apps: FakeApp[] = []
 
@@ -14,11 +16,13 @@ afterEach(async () => {
 
 async function appOf(framework: string, alpine: string, files: Record<string, string> = {}): Promise<FakeApp> {
   const config =
-    'import alpine from "@hamur/alpine";\nexport default { framework: ' +
+    'import alpine from "@hamur/alpine";\nimport { defineConfig } from ' +
+    DEFINE_CONFIG +
+    "\nexport default defineConfig(() => ({ framework: " +
     JSON.stringify(framework) +
-    ", modules: [alpine]" +
+    ", use: [alpine(" +
     alpine +
-    " };"
+    ")] }));"
   const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files }, config)
   apps.push(app)
   await linkPackages(app.root)
@@ -32,7 +36,7 @@ const failure = (app: FakeApp) =>
   )
 
 test("the module is named @hamur/alpine and supports html only", () => {
-  expect(module.meta).toEqual({ name: "@hamur/alpine", configKey: "alpine", compatibility: { frameworks: ["html"] } })
+  expect(module.meta).toEqual({ name: "@hamur/alpine", compatibility: { frameworks: ["html"] } })
 })
 
 test("another adapter fails the build with the compatibility message", async () => {
@@ -40,7 +44,7 @@ test("another adapter fails the build with the compatibility message", async () 
 })
 
 test("a missing entrypoint fails at setup", async () => {
-  const app = await appOf("html", ', alpine: { entrypoint: "./app/alpine.ts" }')
+  const app = await appOf("html", '{ entrypoint: "./app/alpine.ts" }')
   const error = await createContext({ rootDir: app.root }).catch((e: unknown) => e)
   expect(error).toMatchObject({
     code: "HAMUR_E5002",
@@ -50,7 +54,7 @@ test("a missing entrypoint fails at setup", async () => {
 })
 
 test("an entrypoint that exists passes, and the app builds its template", async () => {
-  const app = await appOf("html", ', alpine: { entrypoint: "./app/alpine.ts" }', {
+  const app = await appOf("html", '{ entrypoint: "./app/alpine.ts" }', {
     "app/alpine.ts": "export default () => {};",
   })
   expect(await failure(app)).toBe("")

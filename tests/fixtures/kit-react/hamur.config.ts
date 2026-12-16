@@ -1,9 +1,9 @@
 import hello from "./modules/hello/module.ts"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "react",
-  modules: [[hello, { greeting: "Hello from the module" }]],
+  use: [hello({ greeting: "Hello from the module", mark: "CONFIG_KEY_MARK" })],
   app: { head: { title: "App title" } },
   runtimeConfig: { public: { theme: "app" } },
-  hello: { mark: "CONFIG_KEY_MARK" },
-}
+}))

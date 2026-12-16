@@ -3,6 +3,8 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { addBuildLogSink, type LogRecord } from "../../hamur/src/log/index.ts"
 import { buildFixture, type Fixture, type FixtureOptions } from "../../../tests/utils/app.ts"
+import seo from "./index.ts"
+import type { SitemapConfig } from "./types.ts"
 import { slashed } from "./build/sitemap.ts"
 import { mergeUrls, oversize, partCount, partRange, rootXml } from "./sitemap/answer.ts"
 import { pageAlternates, readLocales } from "./sitemap/alternates.ts"
@@ -610,9 +612,9 @@ describe("seo.sitemap", () => {
   test("exclude leaves a path out, a redirect rule does too", async () => {
     const { fixture } = await build({
       config: {
-        seo: { sitemap: { exclude: ["/about"] } },
+        use: [seo({ sitemap: { exclude: ["/about"] } })],
         routeRules: { "/admin/**": { noindex: true }, "/": { redirect: "/about" } },
-      } as never,
+      },
     })
     try {
       expect(locs(await (await fixture.fetch("/sitemap.xml")).text())).toEqual(["https://example.com/og"])
@@ -622,7 +624,7 @@ describe("seo.sitemap", () => {
   })
 
   test("false serves no sitemap and drops the Sitemap line", async () => {
-    const { fixture } = await build({ config: { seo: { sitemap: false } } as never })
+    const { fixture } = await build({ config: { use: [seo({ sitemap: false })] } })
     try {
       expect((await fixture.fetch("/sitemap.xml")).status).toBe(404)
       expect(await (await fixture.fetch("/robots.txt")).text()).not.toContain("Sitemap:")
@@ -632,7 +634,7 @@ describe("seo.sitemap", () => {
   })
 
   test("a wrong value is a build error naming the key", async () => {
-    await expect(build({ config: { seo: { sitemap: "yes" } } as never })).rejects.toThrow(
+    await expect(build({ config: { use: [seo({ sitemap: "yes" as never })] } })).rejects.toThrow(
       'seo.sitemap must be a boolean or an object (got "yes")',
     )
   })
@@ -712,7 +714,9 @@ const PAGES = [
   "https://example.com/fr/a-propos",
 ]
 const POSTS = ["https://example.com/blog/a", "https://example.com/blog/b?x=1&amp;y=2", "https://example.com/blog/c"]
-const seoSitemap = (sitemap: Record<string, unknown>): FixtureOptions => ({ config: { seo: { sitemap } } as never })
+const seoSitemap = (sitemap: Record<string, unknown>): FixtureOptions => ({
+  config: { use: [seo({ sitemap: sitemap as SitemapConfig })] },
+})
 
 test("a source's URL under an access rule is left out", async () => {
   const routeRules = { "/blog/a": { basicAuth: { username: "a", password: "b" } } }
@@ -915,7 +919,7 @@ describe("seo-sitemap: one run for the index and its parts", () => {
 
 describe("seo.sitemap: false", () => {
   test("serves neither /sitemap.xml nor a part", async () => {
-    const { fixture } = await build({ config: { seo: { sitemap: false } } as never }, {}, "seo-sitemap")
+    const { fixture } = await build({ config: { use: [seo({ sitemap: false })] } }, {}, "seo-sitemap")
     try {
       expect((await fixture.fetch("/sitemap.xml")).status).toBe(404)
       expect((await fixture.fetch("/sitemap-1.xml")).status).toBe(404)

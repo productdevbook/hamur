@@ -168,7 +168,7 @@ export interface LoadedContentConfig extends ContentConfig {
   live: Record<string, LiveCollectionDefinition>
 }
 
-/** The `content` key of `hamur.config.ts`. */
+/** What `content()` takes. */
 export interface ContentOptions {
   /** How `queryCollection` runs in the browser: `"api"` posts to `/_hamur/content/query`, `"local"` fetches the collection once. Default `"api"`, `"local"` on the `static` preset. */
   clientQuery?: "api" | "local"

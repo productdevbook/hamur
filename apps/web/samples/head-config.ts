@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   app: {
     head: {
@@ -8,4 +8,4 @@ export default defineConfig({
       meta: [{ name: "description", content: "My app" }],
     },
   },
-})
+}))

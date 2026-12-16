@@ -11,6 +11,8 @@ import restV1 from "./aws-lambda-events/rest-v1.json"
 import httpV2 from "./aws-lambda-events/http-v2.json"
 import functionUrl from "./aws-lambda-events/function-url.json"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff, 0xfe])
 
 const FILES = {
@@ -129,7 +131,10 @@ describe("the aws-lambda preset, buffered", () => {
   const exported = {} as Record<string, unknown>
 
   beforeAll(async () => {
-    app = await createApp(FILES, `export default { framework: "fake", preset: "aws-lambda" };`)
+    app = await createApp(
+      FILES,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "aws-lambda" }));`,
+    )
     const hamur = await createContext({ rootDir: app.root })
     await build(hamur)
     Object.assign(exported, await import(join(app.root, ".output/server/index.mjs")))
@@ -237,7 +242,7 @@ describe("the aws-lambda preset, streaming", () => {
     }
     app = await createApp(
       FILES,
-      `export default { framework: "fake", preset: "aws-lambda", awsLambda: { streaming: true } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "aws-lambda", awsLambda: { streaming: true } }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     handler = (await import(join(app.root, ".output/server/index.mjs"))).handler

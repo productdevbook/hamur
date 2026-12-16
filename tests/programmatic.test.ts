@@ -9,6 +9,8 @@ import { track } from "./utils/processes.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { posix } from "./utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FIXTURE = join(import.meta.dir, "fixtures/app-react")
 const roots: string[] = []
@@ -197,7 +199,10 @@ async function noneLeft(marker: string): Promise<void> {
 }
 
 test("createDevServer({ port: 0 }) answers / with 200, and close() leaves no SSR process and no open port", async () => {
-  const root = await devApp("dev", 'export default { framework: "html" };\n')
+  const root = await devApp(
+    "dev",
+    "import { defineConfig } from " + DEFINE_CONFIG + '\nexport default defineConfig(() => ({ framework: "html" }));\n',
+  )
   const { marker, value: server } = await withMarker(() => createDevServer({ rootDir: root, port: 0 }))
   try {
     expect(server.url).toMatch(/^http:\/\/localhost:\d+\/$/)
@@ -222,7 +227,7 @@ test("a close hook that throws still leaves no process and no open port, and two
     'import { appendFileSync } from "node:fs";',
     'import { join } from "node:path";',
     "",
-    "export default {",
+    "import { defineConfig } from " + DEFINE_CONFIG + "\nexport default defineConfig(() => ({",
     '  framework: "html",',
     "  hooks: {",
     "    close() {",
@@ -230,7 +235,7 @@ test("a close hook that throws still leaves no process and no open port, and two
     '      throw new Error("close boom");',
     "    },",
     "  },",
-    "};",
+    "}));",
     "",
   ].join("\n")
   const root = await devApp("close-hook", config)
@@ -252,7 +257,10 @@ test("a close hook that throws still leaves no process and no open port, and two
 }, 90_000)
 
 test("createDevServer rejects with the startup error's message", async () => {
-  const root = await devApp("fail", 'export default { framework: "html" };\n')
+  const root = await devApp(
+    "fail",
+    "import { defineConfig } from " + DEFINE_CONFIG + '\nexport default defineConfig(() => ({ framework: "html" }));\n',
+  )
   const busy = Bun.serve({ port: 0, fetch: () => new Response() })
   try {
     await expect(createDevServer({ rootDir: root, port: busy.port })).rejects.toThrow(
@@ -283,7 +291,9 @@ test("a start that fails after a restart requested before the first ready reject
   ].join("\n")
   const root = await devApp(
     "restart-fail",
-    'import twice from "./modules/twice.ts";\nexport default { framework: "html", modules: [twice] };\n',
+    'import twice from "./modules/twice.ts";\nimport { defineConfig } from ' +
+      DEFINE_CONFIG +
+      '\nexport default defineConfig(() => ({ framework: "html", use: [twice()] }));\n',
     { "modules/twice.ts": module },
   )
   const { marker, value: started } = await withMarker(async () =>

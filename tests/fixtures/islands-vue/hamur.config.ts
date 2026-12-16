@@ -1,1 +1,3 @@
-export default { framework: "vue", islands: true }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "vue", islands: true }))

@@ -13,6 +13,8 @@ import { posix } from "./utils/paths.ts"
 import devtools from "../packages/devtools/src/index.ts"
 import { readRows } from "../scripts/check-diagnostics.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const FIXTURES = join(import.meta.dir, "fixtures")
 const STORE = join(import.meta.dir, "../node_modules/.bun")
 
@@ -135,7 +137,7 @@ test("build:client:config sees the production conditions and can change them", a
     await mkdir(join(root, "app/pages"), { recursive: true })
     await writeFile(
       join(root, "hamur.config.ts"),
-      `export default { framework: "html", hooks: { "build:client:config": (c: any) => { (globalThis as any).__seenConditions = c.conditions; c.conditions = ["browser"]; } } };\n`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", hooks: { "build:client:config": (c: any) => { (globalThis as any).__seenConditions = c.conditions; c.conditions = ["browser"]; } } }));\n`,
     )
     await writeFile(join(root, "app/pages/index.ts"), `export default () => "x";\n`)
     await linkPackages(root)
@@ -152,6 +154,7 @@ test("build:client:config sees the production conditions and can change them", a
 describe("svelte folds esm-env", () => {
   const ENTRY = `import { mount, hydrate, getContext, onDestroy, onMount, untrack } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
+
 export { mount, hydrate, getContext, onDestroy, onMount, untrack, createSubscriber };
 export * as internal from "svelte/internal/client";
 `
@@ -295,7 +298,7 @@ describe("dev-only code and the devtools are absent from production clients and 
         const hamur = await createContext({
           rootDir: root,
           dev: false,
-          overrides: { modules: [devtools, devtoolsUser] },
+          overrides: { use: [devtools(), devtoolsUser()] },
         })
         const outputs = await build(hamur)
         await hamur.hooks.callHook("close")
@@ -631,7 +634,11 @@ describe("a server without an mcp key holds no MCP code", () => {
       await writeFile(join(root, "server/index.ts"), `export { listPosts } from "./tools.ts";\n`)
       await rm(join(root, "server/mcp.ts"))
     }
-    if (mode === "off") await writeFile(join(root, "hamur.config.ts"), `export default { framework: "html" };\n`)
+    if (mode === "off")
+      await writeFile(
+        join(root, "hamur.config.ts"),
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html" }));\n`,
+      )
     await linkPackages(root)
     const hamur = await createContext({ rootDir: root, dev: false })
     await build(hamur)
@@ -737,7 +744,10 @@ describe("client features reach the client only when asked for", () => {
     const root = await mkdtemp(join(tmpdir(), `hamur-features-${label}-`))
     roots.push(root)
     await mkdir(join(root, "app/pages"), { recursive: true })
-    await writeFile(join(root, "hamur.config.ts"), `export default { framework: "html", ${config} };\n`)
+    await writeFile(
+      join(root, "hamur.config.ts"),
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", ${config} }));\n`,
+    )
     await writeFile(join(root, "app/pages/index.ts"), `export default () => "home";\n`)
     await writeFile(join(root, "app/pages/legal.ts"), `export default () => "legal";\n`)
     await writeFile(

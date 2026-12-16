@@ -7,6 +7,8 @@ import { freePort } from "./utils/ports.ts"
 import { track } from "./utils/processes.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const WRANGLER = process.env.HAMUR_TEST_WRANGLER
 
 const apps: FakeApp[] = []
@@ -22,7 +24,7 @@ if (!WRANGLER) {
   test("wrangler pages dev serves the cloudflare-pages output: the worker answers /, Pages serves a public file", async () => {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, "public/robots.txt": "User-agent: *\n" },
-      `export default { framework: "fake", preset: "cloudflare-pages" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare-pages" }));`,
     )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))

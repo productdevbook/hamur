@@ -7,6 +7,8 @@ import { createApp, linkPackages, type FakeApp } from "../utils/app.ts"
 import { ASSETS_FRONT } from "../utils/workerd.ts"
 import { browserDescribe, browserTest, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 const page = (name: string) =>
   `import { useData } from "@hamur/adapter-react";\nexport default function Page() { return <h1>{"${name} " + useData<{ from: string }>().from}</h1>; }`
 const load = `export const load = () => ({ from: typeof document === "undefined" ? "build" : "browser" });`
@@ -59,6 +61,7 @@ export default function Account({ children }) {
   ),
   "app/layouts/guide.tsx": `import { useMemo } from "react";
 import { useData } from "@hamur/adapter-react";
+
 export default function Guide({ children }) {
   const data = useData<{ items: string[] }>();
   const items = useMemo(() => {
@@ -100,11 +103,11 @@ export const signIn = defineHandler({
   ),
 }
 
-const config = `export default { framework: "react", preset: "cloudflare", islands: true, routeRules: {
+const config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react", preset: "cloudflare", islands: true, routeRules: {
   "/open": { prerender: true }, "/gone": { prerender: true }, "/live": { prerender: true }, "/welcome": { prerender: true },
   "/start": { prerender: true }, "/plans": { prerender: true },
   "/admin": { prerender: true, basicAuth: { username: "a", password: "pw" } },
-}, hooks: { "prerender:routes": (routes) => { routes.add("/guide-a"); routes.add("/guide-b"); } } };`
+}, hooks: { "prerender:routes": (routes) => { routes.add("/guide-a"); routes.add("/guide-b"); } } }));`
 
 browserDescribe("payload files on the cloudflare preset", () => {
   let app: FakeApp
@@ -357,11 +360,11 @@ for (const preset of ["cloudflare", "static"] as const)
     beforeAll(async () => {
       app = await createApp(
         emptyFiles,
-        `export default { framework: "react", preset: "${preset}", app: { update: { pollInterval: false } }${
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react", preset: "${preset}", app: { update: { pollInterval: false } }${
           preset === "cloudflare"
             ? `, routeRules: { ${["/", "/links", "/about", "/data", "/other"].map((path) => `"${path}": { prerender: true }`).join(", ")} }`
             : ""
-        } };`,
+        } }));`,
       )
       await linkPackages(app.root)
       await build(await createContext({ rootDir: app.root }))

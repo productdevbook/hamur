@@ -34,7 +34,7 @@ function withRealPaths(dirs: string[]): string[] {
 export interface PostcssSetup {
   rootDir: string
   srcDirs: string[]
-  /** `cssCompilers.postcss`; `undefined` turns the pass on when `rootDir` has a config file. */
+  /** `css.postcss`; `undefined` turns the pass on when `rootDir` has a config file. */
   options: boolean | { config?: string; plugins?: unknown[] } | undefined
   /** Imports a package from the app root, `undefined` when it is not installed. */
   load?: (name: string) => Promise<unknown>
@@ -61,7 +61,7 @@ const pluginName = (plugin: unknown): string | undefined => {
   return typeof name === "string" && name ? name : undefined
 }
 
-/** The config file the pass reads: `cssCompilers.postcss.config`, else the first `postcss.config.{js,mjs,ts}` of `rootDir`. */
+/** The config file the pass reads: `css.postcss.config`, else the first `postcss.config.{js,mjs,ts}` of `rootDir`. */
 export function configFile(rootDir: string, options: PostcssSetup["options"]): string | undefined {
   if (options === false) return undefined
   if (typeof options === "object" && options.config !== undefined) return resolve(rootDir, options.config)

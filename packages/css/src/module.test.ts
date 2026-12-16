@@ -16,6 +16,8 @@ import { createSass, importFromRoot, MISSING_SASS } from "./sass.ts"
 import { createStylus, MISSING_STYLUS } from "./stylus.ts"
 import { diagnostic } from "hamur/kit"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
+
 const MODULE = join(import.meta.dir, "index.ts")
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -27,10 +29,10 @@ const PAGE = {
   "app/main.scss": "$c: red; h1 { color: $c }",
 }
 
-async function context(files: Record<string, string>, config: Record<string, unknown> = {}, sass = false) {
+async function context(files: Record<string, string>, options: Record<string, unknown> = {}, sass = false) {
   const app = await createApp(
     files,
-    `import css from ${JSON.stringify(MODULE)};\nexport default { framework: "fake", modules: [css], ...${JSON.stringify(config)} };`,
+    `import css from ${JSON.stringify(MODULE)};\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [css(${JSON.stringify(options)})] }));`,
   )
   apps.push(app)
   if (sass) await linkFixtureDeps(app.root, "css-sass")
@@ -46,8 +48,8 @@ const texts = async (dir: string, extension: RegExp) =>
     )
   ).join("\n")
 
-test("the module is named css and reads cssCompilers", () => {
-  expect(module.meta).toEqual({ name: "css", configKey: "cssCompilers" })
+test("the module is named css", () => {
+  expect(module.meta).toEqual({ name: "css" })
 })
 
 test.each([
@@ -141,12 +143,12 @@ test("a dev-resolved .less.css and .styl.css path names the real file when its c
 })
 
 test.each([
-  [{ css: {} }, "cssCompilers.css is not a compiler; use sass, less, stylus or postcss"],
-  [{ sass: { additionalData: 1 } }, "cssCompilers.sass.additionalData must be a string or a function (got 1)"],
-  [{ sass: { loadPaths: "styles" } }, 'cssCompilers.sass.loadPaths must be an array of strings (got "styles")'],
-  [{ postcss: "yes" }, 'cssCompilers.postcss must be a boolean or { config?, plugins? } (got "yes")'],
-] as const)("cssCompilers %j is a load error", async (cssCompilers, message) => {
-  await expect(context(PAGE, { cssCompilers })).rejects.toThrow(message)
+  [{ css: {} }, "css.css is not a compiler; use sass, less, stylus or postcss"],
+  [{ sass: { additionalData: 1 } }, "css.sass.additionalData must be a string or a function (got 1)"],
+  [{ sass: { loadPaths: "styles" } }, 'css.sass.loadPaths must be an array of strings (got "styles")'],
+  [{ postcss: "yes" }, 'css.postcss must be a boolean or { config?, plugins? } (got "yes")'],
+] as const)("css(%j) is a load error", async (options, message) => {
+  await expect(context(PAGE, options)).rejects.toThrow(message)
 })
 
 test("setup loads no compiler: an app without one builds until it imports a Sass file, which fails the client build at that file", async () => {

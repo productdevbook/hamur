@@ -1,9 +1,9 @@
 import { defineConfig } from "hamur"
 import icon from "@hamur/icon"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
-  modules: [icon],
+  use: [icon()],
   hooks: {
     "icon:collections": (collections) => {
       collections.brand = {
@@ -14,4 +14,4 @@ export default defineConfig({
       }
     },
   },
-})
+}))

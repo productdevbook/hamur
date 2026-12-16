@@ -1,7 +1,10 @@
+import { join } from "node:path"
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, type FakeApp } from "./utils/app.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
 
 const ORIGIN = "https://example.com"
 const FORM = { "content-type": "application/x-www-form-urlencoded" }
@@ -24,7 +27,11 @@ function files(): Record<string, string> {
 async function built(preset: "bun" | "node"): Promise<FakeApp> {
   const app = await createApp(
     files(),
-    'export default { framework: "fake", preset: "' + preset + '", server: { trustProxy: true } };',
+    "import { defineConfig } from " +
+      DEFINE_CONFIG +
+      '\nexport default defineConfig(() => ({ framework: "fake", preset: "' +
+      preset +
+      '", server: { trustProxy: true } }));',
   )
   cleanups.push(app.cleanup)
   await linkPackages(app.root)

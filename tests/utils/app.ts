@@ -7,6 +7,7 @@ import { build } from "../../packages/hamur/src/build/build.ts"
 import { createContext, type HamurContext } from "../../packages/hamur/src/build/context.ts"
 import { staticPreviewHandler } from "../../packages/hamur/src/cli/commands/preview.ts"
 import type { HamurConfig } from "../../packages/hamur/src/config/types.ts"
+import { configSource, moduleFile } from "../../packages/hamur/src/config/use.ts"
 import { getPreset } from "../../packages/hamur/src/presets/index.ts"
 import { stopProcess, track, trackDirectory } from "./processes.ts"
 import { link, linkOnce } from "./links.ts"
@@ -14,6 +15,8 @@ import { removeDirectory } from "./remove.ts"
 import { freePort, startOnFreePort } from "./ports.ts"
 import { invokeLambda } from "./lambda.ts"
 import { serveWorkerd } from "./workerd.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
 
 const ADAPTER_FILES: Record<string, string> = {
   "adapter.js": `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", peers: [] };`,
@@ -112,7 +115,7 @@ export async function writeDoorFiles(root: string, files: Record<string, string>
 /** Creates a temp app whose framework is a fake adapter: pages are `.ts` files, `render` returns a string. */
 export async function createApp(
   given: Record<string, string>,
-  config = `export default { framework: "fake" };`,
+  config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
 ): Promise<FakeApp> {
   const files = doorFiles(given)
   const root = trackDirectory(await mkdtemp(join(tmpdir(), "hamur-app-")))
@@ -284,6 +287,31 @@ async function copyFixture(name: string): Promise<string> {
   }
 }
 
+/** The overrides as text: a module or a layer by its file and the source of every function of its definition, objects with sorted keys. */
+function buildKey(overrides: HamurConfig): string {
+  const seen = new Map<object, number>()
+  return JSON.stringify(overrides, (_key, value: unknown) => {
+    if (typeof value === "bigint") return `${value}n`
+    if (typeof value !== "object" && typeof value !== "function") return value
+    if (value === null) return value
+    if (seen.has(value)) return `[seen ${seen.get(value)}]`
+    seen.set(value, seen.size)
+    if (Array.isArray(value)) return value
+    const fields = Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, Reflect.get(value, key)]),
+    )
+    if (typeof value !== "function") return fields
+    const source = configSource(value)
+    return {
+      file: moduleFile(value),
+      ...(source === undefined ? { source: String(value) } : { config: source }),
+      fields,
+    }
+  })
+}
+
 const overridesOf = (options: FixtureOptions): HamurConfig => ({
   ...(options.preset ? { preset: options.preset } : {}),
   ...(options.framework ? { framework: options.framework } : {}),
@@ -383,7 +411,7 @@ export function fixtureWorkspace(name: string): FixtureWorkspace {
   return {
     async open({ serve, ...options } = {}) {
       const overrides = overridesOf(options)
-      const key = JSON.stringify(overrides)
+      const key = buildKey(overrides)
       let made = builds.get(key)
       if (!made) builds.set(key, (made = make(overrides, builds.size)))
       const { root, options: resolved, clientModules } = await made

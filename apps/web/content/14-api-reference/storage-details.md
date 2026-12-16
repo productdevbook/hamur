@@ -47,7 +47,7 @@ The drivers, options and limits behind the [Storage and cache](/storage-and-cach
 ## Development-only mounts
 
 - `devStorage` replaces the `storage` mount of the same name, options and all, under `hamur dev` and in the prerender of every preset.
-- A `$development.storage` block applies first, then `devStorage` on top; `devStorage` is the key that also covers the prerender, where a platform driver such as `cloudflare-kv` cannot run.
+- The `storage` a config function returns when `dev` is true applies first, then `devStorage` on top; `devStorage` is the key that also covers the prerender, where a platform driver such as `cloudflare-kv` cannot run.
 - A mount replaced this way imports no driver and opens no connection.
 - The build checks `storage` drivers against the preset, not `devStorage` drivers, and a Cloudflare bundle carries no `devStorage` driver.
 
@@ -421,12 +421,12 @@ Each kind of entry has its own mount, and a kind you do not mount uses `cache`, 
 
 ```ts
 // hamur.config.ts
-export default defineConfig({
+export default defineConfig(() => ({
   storage: {
     "cache:pages": fs({ base: ".data/pages" }),
     "cache:functions": redis({ url: "redis://cache.internal:6379" }),
   },
-})
+}))
 ```
 
 - A kind's mount is one the config or `mountStorage` names; a mount made at run time takes over from `cache` with the next call.
@@ -444,13 +444,13 @@ export default defineConfig({
 
 ```ts
 // hamur.config.ts
-export default defineConfig({
+export default defineConfig(() => ({
   storage: {
     "cache-mem": memory({ maxBytes: 20_000_000 }),
     "cache-redis": redis({ url: "redis://cache.internal:6379" }),
   },
   routeRules: { "/blog/**": { cache: { maxAge: 300, base: ["cache-mem", "cache-redis"] } } },
-})
+}))
 ```
 
 ```ts
@@ -544,11 +544,11 @@ A CMS or a deploy script that runs outside the app can revalidate its caches ove
 
 ```ts
 // hamur.config.ts
-import { env } from "hamur"
+import { defineConfig, env } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   server: { revalidate: { token: env("REVALIDATE_TOKEN") } },
-}
+}))
 ```
 
 - Without `token`, the token is the `HAMUR_REVALIDATE_TOKEN` environment variable. It must be at least 32 characters; a missing or shorter token stops the bun and node servers at start with `server.revalidate needs HAMUR_REVALIDATE_TOKEN or server.revalidate.token` or `server.revalidate token must be at least 32 characters (got 12)`, and on the other presets every request answers 500.
@@ -683,15 +683,15 @@ Netlify-Cache-Tag: posts,path:/blog/a,route:blog-slug,layout:/blog/a,layout:/blo
 
 ```ts
 // hamur.config.ts
-import { env } from "hamur"
+import { defineConfig, env } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   server: {
     cdnPurge: {
       vercel: { projectId: "your-project-id", token: env("VERCEL_PURGE_TOKEN") },
     },
   },
-}
+}))
 ```
 
 | Preset       | Credentials                                                                                                                          | Call                                                                                                                                                                                                                                                      |

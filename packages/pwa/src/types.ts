@@ -10,7 +10,7 @@ export interface PwaIcons {
   apple?: boolean
 }
 
-/** The `pwa` config key. */
+/** What `pwa()` takes. */
 export interface PwaOptions {
   registerType?: "prompt" | "autoUpdate"
   icons?: PwaIcons | false

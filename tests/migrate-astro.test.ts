@@ -116,7 +116,10 @@ test("the migrated copy builds, and each migrated endpoint answers the JSON of e
       const { code, err } = await hamur("migrate", "astro", root, "--write")
       expect([code, err]).toEqual([0, []])
       // What the report leaves to the user before a build: the config written, and a page in place of the .astro one.
-      await writeFile(join(root, "hamur.config.ts"), 'export default { framework: "html" };\n')
+      await writeFile(
+        join(root, "hamur.config.ts"),
+        'import { defineConfig } from "hamur";\nexport default defineConfig(() => ({ framework: "html" }));\n',
+      )
       await mkdir(join(root, "app/pages"), { recursive: true })
       await writeFile(
         join(root, "app/pages/index.ts"),

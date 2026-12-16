@@ -2,6 +2,7 @@ import { afterAll, expect, test } from "bun:test"
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "../../utils/app.ts"
+import icon from "../../../packages/icon/src/index.ts"
 
 const fixtures: Fixture[] = []
 
@@ -55,7 +56,7 @@ test("a prefix of an installed collection fails the build", async () => {
     buildFixture("icon-custom", {
       preset: "bun",
       prepare,
-      config: { icon: { customCollections: [{ prefix: "mdi", dir: "./app/assets/icons" }] } } as never,
+      config: { use: [icon({ customCollections: [{ prefix: "mdi", dir: "./app/assets/icons" }] })] },
     }),
   ).rejects.toThrow('icon.customCollections[0].prefix "mdi" is already an installed collection')
 }, 120_000)

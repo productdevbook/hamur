@@ -453,7 +453,11 @@ export function handlerSource(exportName: string, route: string | undefined, met
 }
 
 export const layerSource = (name: string): string =>
-  text('import { defineConfig } from "hamur"', "", `export default defineConfig({ name: ${JSON.stringify(name)} })`)
+  text(
+    'import { defineConfig } from "hamur"',
+    "",
+    `export default defineConfig(() => ({ name: ${JSON.stringify(name)} }))`,
+  )
 
 export const moduleSource = (name: string): string =>
   text(

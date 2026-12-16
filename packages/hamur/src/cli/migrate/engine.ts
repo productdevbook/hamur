@@ -32,6 +32,7 @@ import { CliError } from "../types.ts"
 import { importName } from "../../config/imports.ts"
 import { isPlainObject } from "../../shared/merge.ts"
 import { unifiedDiff, writeAtomically } from "../upgrade.ts"
+import { configFunction } from "../config-edit.ts"
 import type { FixResult, Match, MigrationRow, MigrationSource, SourceFile, Status } from "./types.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
 
@@ -780,7 +781,7 @@ function configUses(file: SourceFile, context: Context): Found[] {
       else {
         const to = row.rewrite?.kind === "key" && row.match.key === path ? row.rewrite.to : undefined
         const fix: Fix | undefined =
-          to === undefined || to === path
+          to === undefined || to === path || (cjs && path === "modules")
             ? undefined
             : {
                 kind: "key",
@@ -822,7 +823,7 @@ function configUses(file: SourceFile, context: Context): Found[] {
           const local = importName(from)
           const string = stringAt(masked, source, Array.isArray(written) ? at + 1 : at)
           if (bound.has(from)) fix = { kind: "remove", member: entry, object: list }
-          else if (string && !new RegExp(`(?<![\\w$.])${local}(?![\\w$])`).test(masked)) {
+          else if (string && !Array.isArray(written) && !new RegExp(`(?<![\\w$.])${local}(?![\\w$])`).test(masked)) {
             fix = { kind: "module", entry: string, from, local }
             bound.add(from)
           }
@@ -1276,7 +1277,7 @@ function fileEdits(
       }
     } else if (fix.kind === "delete") edits.push({ ...fix.span, text: "" })
     else if (fix.kind === "module") {
-      edits.push({ ...fix.entry, text: fix.local })
+      edits.push({ ...fix.entry, text: `${fix.local}()` })
       need(0, fix.from, fix.local, fix.local, true)
     } else if (fix.kind === "key" || fix.kind === "remove") keys.push({ ...entry, fix })
   }
@@ -1609,8 +1610,10 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
     let after = before
     if (file) {
       const edits = fileEdits(file, found, results, context, left)
-      const text = applyEdits(before, edits)
-      const line = lineAt(text)
+      const edited = applyEdits(before, edits)
+      const text =
+        path === config && /(?:^|\/)hamur\.config\.[cm]?[jt]s$/.test(to) ? configFunction(edited, jsxOf(to)) : edited
+      const line = lineAt(edited)
       places.set(path, { path: to, line: (at) => (at === 0 ? 1 : line(shifted(at, edits))) })
       after = moves.size ? withRelativeImports(text, path, to, names, aliased) : text
     }

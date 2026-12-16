@@ -4,7 +4,7 @@ import { resolveOptions } from "./options.ts"
 import type { NotificationsConfig } from "./types.ts"
 
 export default defineModule<NotificationsConfig>({
-  meta: { name: "notifications", configKey: "notifications" },
+  meta: { name: "notifications" },
   setup(input, hamur) {
     setupNotifications(resolveOptions(input), hamur)
   },

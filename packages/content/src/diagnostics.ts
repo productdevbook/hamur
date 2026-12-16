@@ -4,7 +4,7 @@ export const DIAGNOSTICS = {
   HAMUR_E5301: {
     title: "content.config.ts is missing",
     message: "@hamur/content needs content.config.ts in {rootDir}",
-    cause: "`@hamur/content` is in `modules` and the app has no `content.config.ts`.",
+    cause: "`content()` is in `use` and the app has no `content.config.ts`.",
     fix: "Create `content.config.ts` in the root of the app.",
   },
   HAMUR_E5302: {
@@ -506,9 +506,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5382: {
     title: "useContentPage runs without @hamur/content",
-    message: "useContentPage: add @hamur/content to modules",
-    cause: "`useContentPage` is called and `@hamur/content` is not in `modules`.",
-    fix: "Add `@hamur/content` to `modules`.",
+    message: "useContentPage: add content() to use",
+    cause: "`useContentPage` is called and `content()` is not in `use`.",
+    fix: "Add `content()` to `use`.",
   },
   HAMUR_E5383: {
     title: "The refresh request body is not valid",

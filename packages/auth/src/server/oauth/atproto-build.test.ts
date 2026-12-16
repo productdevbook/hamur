@@ -12,6 +12,8 @@ import {
   type FakeApp,
 } from "../../../../../tests/utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../../hamur/src/config/use.ts"))
+
 const TIMEOUT = 120_000
 const KEY = Buffer.from(new Uint8Array(32).fill(5)).toString("base64url")
 const UNRESOLVED = "AT Protocol handle could not be resolved"
@@ -35,7 +37,7 @@ async function builtApp(preset: string): Promise<FakeApp> {
   const app = await createApp(
     FILES,
     `import auth from "@hamur/auth";
-export default { framework: "fake", preset: ${JSON.stringify(preset)}, modules: [auth] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, use: [auth()] }));`,
   )
   await linkPackages(app.root)
   await build(await createContext({ rootDir: app.root }))
@@ -101,6 +103,7 @@ describe("oauthAtproto in a built node server", () => {
         .map((entry) => entry.reason)
     const expected =
       "https://alice.bsky.social/.well-known/atproto-did: resolves to 127.0.0.1, a private, loopback or link-local address"
+
     const deadline = performance.now() + 2_000
     while (!reasons().includes(expected) && performance.now() < deadline) await Bun.sleep(25)
     expect(reasons()).toContain(expected)

@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import { cloudflareKV, fs, memory } from "hamur/storage"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   storage: {
     kv: cloudflareKV({ binding: "KV" }),
@@ -11,4 +11,4 @@ export default defineConfig({
     kv: fs({ base: ".data/kv" }),
     cache: memory(),
   },
-})
+}))

@@ -8,6 +8,8 @@ import { build } from "./build.ts"
 import { createContext, rescanSources } from "./context.ts"
 import { scheduledTaskTable, taskRootId, tasksModule } from "./tasks.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -23,7 +25,7 @@ const TOKEN_ENV = `import { defineEnv } from "hamur";\nexport default defineEnv(
 
 async function context(
   files: Record<string, string>,
-  config = `export default { framework: "fake" };`,
+  config = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`,
   overrides?: HamurConfig,
 ) {
   const app = await createApp({ "app/pages/index.ts": PAGE, ...files }, config)
@@ -116,25 +118,26 @@ test("a layer's task of the app's name is replaced by the app's; a module's task
   const { app } = await context(
     {
       "server/tasks/db/seed.ts": task(`description: "app", `),
-      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
       "layers/base/server/tasks/db/seed.ts": task(`description: "layer", `),
       "layers/base/server/tasks/db/migrate.ts": task(`description: "layer migrate", `),
       "modules/db/vacuum.ts": task(`description: "module", `),
     },
-    `export default { framework: "fake", extends: ["./layers/base"] };`,
+    `import base from "./layers/base/hamur.config.ts";
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base()] }));`,
   )
   const module = (name: string) =>
     kit.defineModule({
       meta: { name: "@hamur/db" },
       setup: () => kit.addTask({ name, file: join(app.root, "modules/db/vacuum.ts") }),
     })
-  const hamur = await createContext({ rootDir: app.root, overrides: { modules: [module("db:vacuum")] } })
+  const hamur = await createContext({ rootDir: app.root, overrides: { use: [module("db:vacuum")()] } })
   expect(hamur.tasks.map(({ name, description }) => [name, description])).toEqual([
     ["db:seed", "app"],
     ["db:migrate", "layer migrate"],
     ["db:vacuum", "module"],
   ])
-  await expect(createContext({ rootDir: app.root, overrides: { modules: [module("db:migrate")] } })).rejects.toThrow(
+  await expect(createContext({ rootDir: app.root, overrides: { use: [module("db:migrate")()] } })).rejects.toThrow(
     'Task "db:migrate" is defined twice: module @hamur/db and layers/base/server/tasks/db/migrate.ts',
   )
   await app.write("server/tasks/report.ts", task())
@@ -145,7 +148,7 @@ test("a layer's task of the app's name is replaced by the app's; a module's task
 test("addTask checks the name and the file", async () => {
   const { app } = await context({})
   const add = (input: { name: string; file: string }) =>
-    createContext({ rootDir: app.root, overrides: { modules: [() => kit.addTask(input)] } })
+    createContext({ rootDir: app.root, overrides: { use: [kit.defineModule({ setup: () => kit.addTask(input) })()] } })
   await expect(add({ name: "db:My Task", file: join(app.root, "t.ts") })).rejects.toThrow(
     'hamur/kit: addTask name "db:My Task" must have segments of A-Z, a-z, 0-9, _ and - only (got "My Task")',
   )
@@ -180,13 +183,13 @@ test("scheduledTasks is checked at createContext: its shape, each expression and
   for (const [scheduledTasks, message] of cases) {
     const { run } = await context(
       files,
-      `export default { framework: "fake", scheduledTasks: ${JSON.stringify(scheduledTasks)} };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", scheduledTasks: ${JSON.stringify(scheduledTasks)} }));`,
     )
     await expect(run()).rejects.toThrow(message)
   }
   const { app, run } = await context(
     files,
-    `export default { framework: "fake", scheduledTasks: { "@weekly": ["cache:warm", "report"], "0 9 * * MON": "report" } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", scheduledTasks: { "@weekly": ["cache:warm", "report"], "0 9 * * MON": "report" } }));`,
   )
   const hamur = await run()
   expect(scheduledTaskTable(hamur)).toEqual([
@@ -285,12 +288,15 @@ test('tasks.http.token takes env("NAME") only, and tasks.runOnStart names known 
     [`{ runOnStart: ["db:seed", "db:sed"] }`, 'tasks.runOnStart: no task named "db:sed" (tasks: db:seed, report)'],
   ]
   for (const [tasks, message] of cases) {
-    const { run } = await context(files, `${IMPORT_ENV}export default { framework: "fake", tasks: ${tasks} };`)
+    const { run } = await context(
+      files,
+      `${IMPORT_ENV}import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", tasks: ${tasks} }));`,
+    )
     await expect(run()).rejects.toThrow(message)
   }
   const { run } = await context(
     files,
-    `${IMPORT_ENV}export default { framework: "fake", tasks: { http: { token: env("TASKS_TOKEN") } }, $development: { tasks: { runOnStart: ["db:seed"] } } };`,
+    `${IMPORT_ENV}import { defineConfig } from "hamur";\nexport default defineConfig(({ dev }) => ({ framework: "fake", tasks: { http: { token: env("TASKS_TOKEN") }, ...(dev ? { runOnStart: ["db:seed"] } : {}) } }));`,
   )
   const hamur = await run()
   expect(hamur.options.tasks).toEqual({ http: { token: { "~env": "TASKS_TOKEN" } }, runOnStart: [] })
@@ -301,7 +307,7 @@ test("a bun or node entry runs tasks.runOnStart after ready() and before serve, 
   const entry = async (preset: string, tasks = `{ runOnStart: ["db:seed", "report"] }`) => {
     const { run } = await context(
       files,
-      `${IMPORT_ENV}export default { framework: "fake", preset: ${JSON.stringify(preset)}, tasks: ${tasks} };`,
+      `${IMPORT_ENV}import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}, tasks: ${tasks} }));`,
     )
     return (await run()).vfs.source("#hamur/server-entry", "server")
   }
@@ -338,7 +344,7 @@ test("x-hamur-root is 16 hex digits of the SHA-256 of the root's real path", asy
 test("on static tasks.runOnStart runs once in the build, before the prerender writes the pages", async () => {
   const { app, run } = await context(
     { "server/tasks/db/seed.ts": task() },
-    `export default { framework: "fake", preset: "static", tasks: { runOnStart: ["db:seed"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", tasks: { runOnStart: ["db:seed"] } }));`,
   )
   await app.write(
     "server/tasks/db/seed.ts",

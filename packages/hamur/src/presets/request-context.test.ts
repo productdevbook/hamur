@@ -10,6 +10,8 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const OUTSIDE = diagnostic("HAMUR_E2427", "useEvent() was called outside a request")
 const OFF = diagnostic(
   "HAMUR_E2428",
@@ -60,6 +62,7 @@ export const cached = defineHandler({ route: "/api/cached", method: "GET", cache
 export const load = ({ params }) => whoMark({ id: params.id });`,
   "server/who.ts": `import { defineHandler, useEvent } from "hamur/server";
 import { currentPath } from "./utils/user.ts";
+
 export const whoMark = defineHandler({
   method: "GET",
   handler: async ({ id }) => ({ mark: (await currentPath()) === useEvent().url.pathname ? "ok-" + id : "bad-" + id }),
@@ -114,7 +117,7 @@ afterAll(() => Promise.all(apps.map((app) => app.cleanup())))
 async function built(preset: string, config = ""): Promise<string> {
   const app = await createApp(
     FILES,
-    `export default { framework: "fake", preset: ${JSON.stringify(preset)}${config} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)}${config} }));`,
   )
   apps.push(app)
   const warn = console.warn

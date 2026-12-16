@@ -11,6 +11,8 @@ import {
 import { linkPackages } from "./utils/app.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const REPO = join(import.meta.dir, "..")
 const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
 
@@ -112,7 +114,7 @@ beforeAll(async () => {
   await linkPackages(root)
   await Bun.write(
     join(root, "hamur.config.ts"),
-    `export default { framework: "html", typescript: { openapi: { petstore: { source: "petstore.json", baseURL: "https://petstore.test" } } } };\n`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", typescript: { openapi: { petstore: { source: "petstore.json", baseURL: "https://petstore.test" } } } }));\n`,
   )
   await Bun.write(join(root, "petstore.json"), JSON.stringify(PETSTORE))
   await Bun.write(
@@ -175,7 +177,7 @@ describe("typescript.openapi", () => {
   test("a URL not fetched yet warns once in a command that does not fetch, and writes no types", async () => {
     await Bun.write(
       join(root, "remote.config.ts"),
-      `export default { framework: "html", typescript: { openapi: { petstore: { source: "https://petstore.test/openapi.json", baseURL: "https://petstore.test" } } } };\n`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", typescript: { openapi: { petstore: { source: "https://petstore.test/openapi.json", baseURL: "https://petstore.test" } } } }));\n`,
     )
     const result = await run([process.execPath, CLI, "routes", root, "--config", "remote.config.ts"])
     expect(result.code).toBe(0)

@@ -3,6 +3,8 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "./utils/app.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const NOTICE =
   "server.http2 and server.http3 apply to the built server; hamur dev serves HTTP/1.1 (try them with hamur preview and devServer.https)"
@@ -19,7 +21,10 @@ afterEach(async () => {
 })
 
 async function appWith(server: string): Promise<FakeApp> {
-  const app = await createApp(FILES, `export default { framework: "fake", preset: "bun", server: ${server} };`)
+  const app = await createApp(
+    FILES,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", server: ${server} }));`,
+  )
   apps.push(app)
   return app
 }
@@ -89,7 +94,7 @@ test("hamur preview of a bun build with server.http3 stops with HAMUR_E2084 unti
 
   await app.write(
     "hamur.config.ts",
-    `export default { framework: "fake", preset: "bun", server: { http3: true }, devServer: { https: true } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", server: { http3: true }, devServer: { https: true } }));`,
   )
   const served = run(["preview", app.root, "--port", "0", "--host", "127.0.0.1"], app.root)
   await until(

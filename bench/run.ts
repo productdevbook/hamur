@@ -37,6 +37,8 @@ import {
   type SectionName,
 } from "./readme.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const BENCH = import.meta.dir
 const REPO = join(BENCH, "..")
 const WORK = join(BENCH, ".work")
@@ -412,7 +414,10 @@ async function graphqlScenario(): Promise<Section[]> {
       await rm(join(dir, "app/graphql"), { recursive: true, force: true })
     }
     const server = variant.graphql ? `, server: { graphql: ${JSON.stringify(variant.graphql)} }` : ""
-    await writeFile(join(dir, "hamur.config.ts"), `export default { framework: "html"${server} };\n`)
+    await writeFile(
+      join(dir, "hamur.config.ts"),
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html"${server} }));\n`,
+    )
     await linkPackages(dir)
     run(buildCommand("hamur", "bun"), dir, { NODE_ENV: "production" })
     bytes[variant.id] = await serverBytes(dir)
@@ -798,7 +803,7 @@ async function observabilityScenario(): Promise<Section[]> {
       await cp(base.dir, dir, { recursive: true })
       await writeFile(
         join(dir, "hamur.config.ts"),
-        `export default { framework: "react"${variant.server ? `, server: { ${variant.server} }` : ""} };\n`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react"${variant.server ? `, server: { ${variant.server} }` : ""} }));\n`,
       )
       if (variant.plugin) {
         await mkdir(join(dir, "server/plugins"), { recursive: true })
@@ -883,7 +888,7 @@ async function observabilityScenario(): Promise<Section[]> {
   out.push(
     `- Acceptance: the median of the defaults row sits inside the lowest to highest range of the reference row of the same run. ${verdicts.join("; ")}.`,
     `- ${machineLine({ startedAt, loadAtStart, loadAtEnd }, [`Node ${nodeVersion}`])} Load generator: oha image \`${OHA_IMAGE}\`.`,
-    `- Variants: four builds of \`bench/hamur-react-app\` per preset (\`bun packages/hamur/bin/hamur.ts build . --preset bun\` and \`--preset node\`), each with its own \`hamur.config.ts\`: \`export default { framework: "react" }\` for the reference and the defaults, with \`server: { requestLog: true }\` for the request log, and with \`server: { tracing: { sample: 1, otlp: false } }\` plus a server plugin that calls \`server.addSpanExporter({ export: async () => {} })\` for tracing. With \`sample: 1\` every request makes a request span and its child spans, and each ended span goes to the exporter's queue. The request log writes one line per request to the server's standard output, which the harness sends to \`/dev/null\`.`,
+    `- Variants: four builds of \`bench/hamur-react-app\` per preset (\`bun packages/hamur/bin/hamur.ts build . --preset bun\` and \`--preset node\`), each with its own \`hamur.config.ts\`: \`export default defineConfig(() => ({ framework: "react" }))\` for the reference and the defaults, with \`server: { requestLog: true }\` for the request log, and with \`server: { tracing: { sample: 1, otlp: false } }\` plus a server plugin that calls \`server.addSpanExporter({ export: async () => {} })\` for tracing. With \`sample: 1\` every request makes a request span and its child spans, and each ended span goes to the exporter's queue. The request log writes one line per request to the server's standard output, which the harness sends to \`/dev/null\`.`,
     `- Throughput: all ${servers.length} servers run at the same time. Each is warmed for ${WARMUP} s on \`/\`, then ${OBS_ROUNDS} rounds run one after another (every server once per round, in a fixed order), \`-z ${DURATION}s -c ${CONNECTIONS}\` with the oha image above. Every round visits every variant, so a load spike of the host lands on all of them; the table shows the median of the ${OBS_ROUNDS} rounds and the lowest and highest values.`,
     `- ${READ_AS_RELATIVE}`,
     "",
@@ -1038,12 +1043,11 @@ function i18nMessages(code: string): string {
 
 function i18nConfig(codes: string[]): string {
   return `import i18n from "@hamur/i18n";
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "react",
-  modules: [i18n],
+  use: [i18n({ locales: ${JSON.stringify(codes)}, defaultLocale: "en" })],
   site: { url: "https://bench.example" },
-  i18n: { locales: ${JSON.stringify(codes)}, defaultLocale: "en" },
-};
+}));
 `
 }
 
@@ -1217,7 +1221,7 @@ async function i18nScenario(): Promise<Section[]> {
   out.push(
     "",
     `- ${machineLine({ startedAt, loadAtStart, loadAtEnd }, [`Node ${nodeVersion}`])} Load generator: ${ohaText}.`,
-    `- Apps: \`bench/hamur-react-app\` three times. The plain copy is untouched. The i18n copies add \`modules: [i18n]\` (imported from \`@hamur/i18n\`), \`site: { url: "https://bench.example" }\`, \`i18n: { locales: [...], defaultLocale: "en" }\` (the first 2 of \`${I18N_CODES.join(", ")}\`, or all 6), a \`locales/<code>.json\` of 26 messages per locale (a plural, a date argument and 20 plain sentences) and a \`posts.tsx\` that renders its heading with \`useI18n().t("posts.title")\`. Built with \`bun packages/hamur/bin/hamur.ts build . --preset bun\` and \`--preset node\`; the 6-locale build is for the byte count only.`,
+    `- Apps: \`bench/hamur-react-app\` three times. The plain copy is untouched. The i18n copies add \`use: [i18n({ locales: [...], defaultLocale: "en" })]\` (imported from \`@hamur/i18n\`), \`site: { url: "https://bench.example" }\` (the first 2 of \`${I18N_CODES.join(", ")}\`, or all 6), a \`locales/<code>.json\` of 26 messages per locale (a plural, a date argument and 20 plain sentences) and a \`posts.tsx\` that renders its heading with \`useI18n().t("posts.title")\`. Built with \`bun packages/hamur/bin/hamur.ts build . --preset bun\` and \`--preset node\`; the 6-locale build is for the byte count only.`,
     `- Throughput: the ${rows.length} servers of the table run at the same time; each is warmed for ${WARMUP} s, then ${I18N_ROUNDS} rounds run one after another (every row once per round), \`-z ${DURATION}s -c ${CONNECTIONS}\` with the oha above. Every response was checked to contain \`<h2>Post 20</h2>\` before the runs. A difference between rows that lies inside the reference row's lowest to highest range is noise.`,
     "- Client bytes: the `src` of every `<script>` and the `href` of every `modulepreload` link in the HTML of the page, each fetched once and gzipped at level 6, as in the tables above. The server writes a `modulepreload` for the page's locale chunk, so that chunk is counted; the chunks of the other locales are not fetched.",
     "",
@@ -1251,11 +1255,15 @@ const AC_HELLO = `import { defineHandler } from "hamur/server";
 export const hello = defineHandler({ route: "/api/hello", method: "GET", handler: () => ({ hello: "world" }) });
 `
 const AC_VARIANTS = [
-  { id: "on", label: "`server.asyncContext: true` (the default)", config: `export default { framework: "vue" };\n` },
+  {
+    id: "on",
+    label: "`server.asyncContext: true` (the default)",
+    config: `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "vue" }));\n`,
+  },
   {
     id: "off",
     label: "`server.asyncContext: false`",
-    config: `export default { framework: "vue", server: { asyncContext: false } };\n`,
+    config: `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "vue", server: { asyncContext: false } }));\n`,
   },
 ]
 
@@ -1512,7 +1520,10 @@ async function buildScaleScenario(): Promise<Section[]> {
         2,
       ),
     )
-    await writeFile(join(hamurDir, "hamur.config.ts"), `export default { framework: "react" };\n`)
+    await writeFile(
+      join(hamurDir, "hamur.config.ts"),
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react" }));\n`,
+    )
     await writeFile(join(hamurDir, "app/pages/index.tsx"), pageSource(n))
     await generateTree(join(hamurDir, "app/tree"), n)
     run(["bun", "install"], hamurDir)
@@ -1795,7 +1806,10 @@ async function clientBytesScenario(): Promise<Section[]> {
     const hamurDir = join(root, `hamur-${n}`)
     await rm(hamurDir, { recursive: true, force: true })
     await mkdir(join(hamurDir, "app/pages"), { recursive: true })
-    await writeFile(join(hamurDir, "hamur.config.ts"), `export default { framework: "react" };\n`)
+    await writeFile(
+      join(hamurDir, "hamur.config.ts"),
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react" }));\n`,
+    )
     await writeFile(join(hamurDir, "app/pages/index.tsx"), pageSource(n))
     await generateTree(join(hamurDir, "app/tree"), n)
     await install(hamurDir, `client-bytes-hamur-${n}`)

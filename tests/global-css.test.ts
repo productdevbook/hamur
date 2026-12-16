@@ -10,6 +10,8 @@ import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 import { posix } from "./utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const GLOBAL = ".global-mark{color:red}"
 const PAGE = ".page-mark{color:blue}"
@@ -39,7 +41,7 @@ function files(): Record<string, string> {
 }
 
 const config = (preset: string, extra = "") =>
-  `export default { framework: "fake", preset: "${preset}", app: { baseURL: "/base/", buildAssetsDir: "/_a/" }, ${extra} };`
+  `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", app: { baseURL: "/base/", buildAssetsDir: "/_a/" }, ${extra} }));`
 
 async function built(preset: string, extra?: string): Promise<FakeApp> {
   const app = await createApp(files(), config(preset, extra))
@@ -98,7 +100,10 @@ test("hamur dev: GET /base/doc links the shell's stylesheets and follows a new r
   const root = await mkdtemp(join(tmpdir(), "hamur-global-css-"))
   cleanups.push(() => rm(root, { recursive: true, force: true }))
   await cp(join(import.meta.dir, "fixtures/dev-server"), root, { recursive: true })
-  await writeFile(join(root, "hamur.config.ts"), `export default { framework: "html", app: { baseURL: "/base/" } };\n`)
+  await writeFile(
+    join(root, "hamur.config.ts"),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", app: { baseURL: "/base/" } }));\n`,
+  )
   await writeDoorFiles(root, {
     ...files(),
     "app/pages/index.ts": `import "./index.css";\nexport default (): string => "home";\n`,

@@ -1,4 +1,4 @@
-import type { FontFaceData, FontProvider, FontsOptions } from "./types.ts"
+import type { FontFaceData, FontProvider } from "./types.ts"
 
 export { default } from "./module.ts"
 export type {
@@ -13,9 +13,6 @@ export type {
 } from "./types.ts"
 
 declare module "hamur" {
-  interface HamurModuleOptions {
-    fonts?: FontsOptions
-  }
   interface HamurHooks {
     /** Once in `modules:done`; add a provider or replace one by name. */
     "fonts:providers": (providers: Record<string, FontProvider>) => void | Promise<void>

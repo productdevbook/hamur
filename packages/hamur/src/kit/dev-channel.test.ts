@@ -17,7 +17,7 @@ async function channelOf(dev: boolean): Promise<{ hamur: HamurContext; channel: 
   const hamur = await createContext({
     rootDir: app.root,
     dev,
-    overrides: { modules: [defineModule({ meta: { name: "test" }, setup: () => void (channel = useDevChannel()) })] },
+    overrides: { use: [defineModule({ meta: { name: "test" }, setup: () => void (channel = useDevChannel()) })()] },
   })
   return { hamur, channel: channel! }
 }

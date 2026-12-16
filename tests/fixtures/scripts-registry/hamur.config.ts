@@ -1,7 +1,7 @@
 import scripts from "@hamur/scripts"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "react",
-  modules: [scripts],
-  scripts: { registry: { plausibleAnalytics: { domain: "example.com" } } },
-}
+  use: [scripts({ registry: { plausibleAnalytics: { domain: "example.com" } } })],
+}))

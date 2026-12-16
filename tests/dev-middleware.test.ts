@@ -6,6 +6,8 @@ import { join } from "node:path"
 import { linkPackages, writeDoorFiles } from "./utils/app.ts"
 import { track } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const STALE = "The Hamur config changed; restart the host"
 const MISSING_CONFIG =
   "createDevMiddleware needs Bun to start with the generated config: run bun --config=.hamur/dev/bunfig.toml <file>"
@@ -94,7 +96,10 @@ async function hostApp(home = HOME): Promise<string> {
   roots.push(root)
   await mkdir(join(root, "app/pages"), { recursive: true })
   await writeFile(join(root, "package.json"), JSON.stringify({ name: "dev-middleware", type: "module" }))
-  await writeFile(join(root, "hamur.config.ts"), 'export default { framework: "html" };\n')
+  await writeFile(
+    join(root, "hamur.config.ts"),
+    "import { defineConfig } from " + DEFINE_CONFIG + '\nexport default defineConfig(() => ({ framework: "html" }));\n',
+  )
   await writeFile(join(root, "app/pages/index.ts"), home)
   await writeDoorFiles(root, {
     "POST /api/echo": 'export default async (event) => new Response("echo " + (await event.request.text()));\n',
@@ -229,7 +234,9 @@ test.skipIf(!linux)(
 
     await writeFile(
       join(root, "hamur.config.ts"),
-      'export default { framework: "html", app: { head: { title: "edited" } } };\n',
+      "import { defineConfig } from " +
+        DEFINE_CONFIG +
+        '\nexport default defineConfig(() => ({ framework: "html", app: { head: { title: "edited" } } }));\n',
     )
     const stale = await until(
       () => fetch(origin + "/").then(async (response) => ({ status: response.status, text: await response.text() })),

@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   server: {
     graphql: {
@@ -10,4 +10,4 @@ export default defineConfig({
       cost: { "Query.posts": 5, "Post.author": 2 },
     },
   },
-})
+}))

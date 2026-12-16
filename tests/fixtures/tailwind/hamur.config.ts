@@ -1,6 +1,7 @@
 import tailwind from "@hamur/tailwind"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "react",
-  modules: [tailwind],
-}
+  use: [tailwind()],
+}))

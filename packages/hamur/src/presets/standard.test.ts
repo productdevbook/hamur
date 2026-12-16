@@ -6,6 +6,8 @@ import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { getPreset, selectPreset } from "./index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 describe("the standard preset", () => {
   let app: FakeApp
   let entry: { fetch(request: Request, ctx?: { waitUntil(promise: Promise<unknown>): void }): Promise<Response> }
@@ -17,7 +19,7 @@ describe("the standard preset", () => {
         "public/robots.txt": "User-agent: *\n",
         "/api/later": `export default (event) => { event.waitUntil(Promise.resolve("later")); return { ok: true }; }`,
       },
-      `export default { framework: "fake", preset: "standard" };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "standard" }));`,
     )
     await build(await createContext({ rootDir: app.root }))
     entry = (await import(join(app.root, ".output/server/index.mjs"))).default

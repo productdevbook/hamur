@@ -1,22 +1,21 @@
 # `@hamur/pwa`
 
-The first-party PWA module. It fills the core's `app.manifest` (its `display`, its icons and a `theme-color` meta) and makes the manifest icons, and the iOS home screen icon, from one source image. Add it to `modules` and set its options under the `pwa` config key. It sets no `serviceWorker` key: an app opts into a worker with `app/sw.ts` or `serviceWorker.generate`.
+The first-party PWA module. It fills the core's `app.manifest` (its `display`, its icons and a `theme-color` meta) and makes the manifest icons, and the iOS home screen icon, from one source image. Add it to `use` and pass its options to its call, `pwa({ … })`. It sets no `serviceWorker` key: an app opts into a worker with `app/sw.ts` or `serviceWorker.generate`.
 
 ```ts
 // hamur.config.ts
 import pwa from "@hamur/pwa"
 
-export default defineConfig({
-  modules: [pwa],
+export default defineConfig(() => ({
+  use: [pwa({ icons: { source: "app/pwa-icon.png", maskable: "app/pwa-maskable.png" } })],
   app: { manifest: { name: "Todo", short_name: "Todo", theme_color: "#102030", background_color: "#ffffff" } },
-  pwa: { icons: { source: "app/pwa-icon.png", maskable: "app/pwa-maskable.png" } },
   serviceWorker: { generate: "precache" },
-})
+}))
 ```
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "pwa", configKey: "pwa" } })`. Its setup checks `pwa` (a wrong value is a load error naming the key), then:
+The module, as `defineModule({ meta: { name: "pwa" } })`. Its setup checks its options (a wrong value is a load error naming the key), then:
 
 - **The manifest is the core's.** The module sets `app.manifest.display` to `"standalone"` when `app.manifest` is unset or has no `display`, appends its icons to `app.manifest.icons`, and keeps every member the app set. With `app.manifest: false` it leaves the manifest off. There is no `pwa.manifest` key.
 - **`theme-color`.** When the manifest has `theme_color` and `app.head` has no `theme-color` meta, the module adds `<meta name="theme-color" content="<theme_color>">`.
@@ -156,7 +155,7 @@ export const notify = defineHandler({
 
 ## `@hamur/pwa/react`, `@hamur/pwa/vue`, `@hamur/pwa/preact`, `@hamur/pwa/svelte`, `@hamur/pwa/solid`, `@hamur/pwa/html`
 
-One entry per adapter. Each exports `usePwa` and the types `PwaState` and `PwaActions`, with the same names in all six. `usePwa()` reads `useApp().pwa` and throws `usePwa() needs the @hamur/pwa module in hamur.config.ts modules` without the module.
+One entry per adapter. Each exports `usePwa` and the types `PwaState` and `PwaActions`, with the same names in all six. `usePwa()` reads `useApp().pwa` and throws `usePwa() needs pwa() in use in hamur.config.ts` without the module.
 
 ### `usePwa()`
 

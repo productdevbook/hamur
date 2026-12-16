@@ -1,6 +1,7 @@
 import css from "@hamur/css"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "vue",
-  modules: [css],
-}
+  use: [css()],
+}))

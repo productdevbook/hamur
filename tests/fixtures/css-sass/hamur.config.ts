@@ -1,7 +1,7 @@
 import css from "@hamur/css"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "react",
-  modules: [css],
-  cssCompilers: { sass: { loadPaths: ["styles-root"] } },
-}
+  use: [css({ sass: { loadPaths: ["styles-root"] } })],
+}))

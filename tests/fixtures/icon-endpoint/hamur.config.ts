@@ -1,6 +1,7 @@
 import icon from "@hamur/icon"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "html",
-  modules: [icon],
-}
+  use: [icon()],
+}))

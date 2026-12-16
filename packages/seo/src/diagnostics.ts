@@ -83,9 +83,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6414: {
     title: "useSchemaOrg runs without @hamur/seo",
-    message: 'useSchemaOrg() needs the "@hamur/seo" module in modules',
-    cause: "`useSchemaOrg` is called in an app where `@hamur/seo` is not in `modules`.",
-    fix: "Add `@hamur/seo` to `modules`.",
+    message: "useSchemaOrg() needs seo() in use",
+    cause: "`useSchemaOrg` is called in an app where `seo()` is not in `use`.",
+    fix: "Add `seo()` to `use`.",
   },
   HAMUR_E6415: {
     title: "useSchemaOrg is called outside an app",

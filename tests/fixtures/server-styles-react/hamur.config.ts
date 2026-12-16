@@ -1,1 +1,3 @@
-export default { framework: "react", islands: true }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "react", islands: true }))

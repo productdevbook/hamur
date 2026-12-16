@@ -3,12 +3,14 @@ import { defineConfig } from "hamur"
 
 const from = "Acme <hello@acme.example>"
 
-export default defineConfig({
+export default defineConfig(({ dev, mode }) => ({
   framework: "react",
   preset: "cloudflare",
-  modules: [mail],
-  site: { url: "https://acme.example" },
-  mail: { from },
-  $development: { site: { url: "http://localhost:3000" } },
-  $production: { mail: { from, transport: { type: "cloudflare", binding: "EMAIL" } } },
-})
+  use: [
+    mail({
+      from,
+      transport: mode === "production" ? { type: "cloudflare", binding: "EMAIL" } : undefined,
+    }),
+  ],
+  site: { url: dev ? "http://localhost:3000" : "https://acme.example" },
+}))

@@ -7,6 +7,8 @@ import { failureText } from "../packages/hamur/src/cli/output.ts"
 import type { DiagnosticCode } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { linkPackages } from "./utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const FIXTURE = join(import.meta.dir, "fixtures/dev-server")
 const roots: string[] = []
@@ -168,7 +170,10 @@ test("a lock whose pid is dead is stale for status, stop and the next hamur dev"
 
 test("--background with a config error prints the log lines and exits 1", async () => {
   const root = await fixture()
-  await writeFile(join(root, "hamur.config.ts"), `export default { framework: "html", devServer: { mcp: "yes" } };\n`)
+  await writeFile(
+    join(root, "hamur.config.ts"),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", devServer: { mcp: "yes" } }));\n`,
+  )
   const started = await hamur(root, "dev", root, "--background", "--port=0")
   expect(started.code).toBe(1)
   expect(started.stdout).toContain('devServer.mcp must be a boolean (got "yes")')

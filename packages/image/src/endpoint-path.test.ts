@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type Fixture } from "../../../tests/utils/app.ts"
+import image from "./index.ts"
 
 const ONE_PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
@@ -15,7 +16,7 @@ export default () => \`<img src="\${getSizes("/a.png", { width: 300 }).src}">\`;
 const open = (preset: string, extra: Record<string, unknown> = {}): Promise<Fixture> =>
   buildFixture("image-endpoint", {
     preset,
-    config: { image: { endpoint: { path: "/img/", maxAge: 600 } }, ...extra } as never,
+    config: { use: [image({ endpoint: { path: "/img/", maxAge: 600 } })], ...extra },
     prepare: async (root) => {
       await mkdir(join(root, "public"), { recursive: true })
       await Bun.write(join(root, "public/a.png"), await new Bun.Image(ONE_PIXEL).resize(700, 350).png().bytes())

@@ -5,6 +5,8 @@ import { join } from "node:path"
 import { linkPackages } from "./utils/app.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
 const CHALLENGE = 'Basic realm="Hamur", charset="UTF-8"'
 const basic = (credentials: string) => `Basic ${Buffer.from(credentials).toString("base64")}`
@@ -28,7 +30,7 @@ beforeAll(async () => {
   await writeFile(join(root, "public/open.txt"), "open file")
   await writeFile(
     join(root, "hamur.config.ts"),
-    `import { env } from "hamur";\nexport default { framework: "html", routeRules: { "/admin/**": { basicAuth: { username: "admin", password: env("ADMIN_PASSWORD") } } } };\n`,
+    `import { env } from "hamur";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", routeRules: { "/admin/**": { basicAuth: { username: "admin", password: env("ADMIN_PASSWORD") } } } }));\n`,
   )
   await writeFile(
     join(root, "app/env.ts"),

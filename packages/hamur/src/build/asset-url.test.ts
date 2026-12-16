@@ -10,6 +10,8 @@ import type { HamurContext } from "./context.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { importPath } from "./paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const RUNTIME = join(import.meta.dir, "../runtime/asset-base.ts")
 const runtimeFrom = (file: string) => JSON.stringify(importPath(join(root, file), RUNTIME))
 let root = ""
@@ -142,7 +144,7 @@ test("the step skips a server-only file in the server build and sees it in the c
 test(".href is the request origin plus one hashed asset, written once, and the client bundle has no file: URL", async () => {
   const app = await createApp(
     { "app/pages/u.ts": `export default () => new URL("../a.svg", import.meta.url).href;`, "app/a.svg": SVG },
-    `export default { framework: "fake", preset: "bun", prerender: { ignore: ["/u"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { ignore: ["/u"] } }));`,
   )
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))

@@ -33,7 +33,7 @@ test("a name that is no file of server/notifications throws HAMUR_E6814", async 
 
 test("the mail channel without @hamur/mail throws HAMUR_E6804", async () => {
   await expect(deliverDeps.deliverMail({} as never, { id: "1", queued: false }, { error() {} })).rejects.toThrow(
-    diagnostic({ code: "HAMUR_E6804", message: "the mail channel needs @hamur/mail in modules" }, {}),
+    diagnostic({ code: "HAMUR_E6804", message: "the mail channel needs mail() in use" }, {}),
   )
 })
 

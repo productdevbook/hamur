@@ -10,6 +10,8 @@ import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { buildServer } from "./server.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -168,7 +170,7 @@ test("a CSS url(/…) that names a file of public/ stays its URL, is not hashed,
       "app/pages/index.ts": `import "../main.css";\nexport default () => "home";`,
       "app/main.css": `@font-face{font-family:f;src:url(/fonts/a.woff2) format("woff2")}`,
     },
-    `export default { framework: "fake", preset: "node" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node" }));`,
   )
   apps.push(app)
   await Bun.write(join(app.root, "public/fonts/a.woff2"), bytes(20_000, 1))
@@ -191,7 +193,7 @@ test("a CSS url(/…) takes app.baseURL, and a publicAssets entry at its baseURL
       "app/pages/index.ts": `import "../main.css";\nexport default () => "home";`,
       "app/main.css": `.a{background:url(/x.png)}\n.b{background:url(/ext/y.png)}`,
     },
-    `export default { framework: "fake", publicAssets: [{ dir: "extra", baseURL: "/ext/" }] };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", publicAssets: [{ dir: "extra", baseURL: "/ext/" }] }));`,
   )
   apps.push(app)
   await Bun.write(join(app.root, "public/x.png"), bytes(5_000, 2))
@@ -286,12 +288,21 @@ test("two importers giving one file different types fail the build", async () =>
 })
 
 test.each([
-  ["scss", `HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`],
-  ["sass", `HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`],
-  ["less", `HAMUR_E1426 Less needs the @hamur/css module: install @hamur/css and less and add "@hamur/css" to modules`],
+  [
+    "scss",
+    `HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add css() to use in hamur.config.ts`,
+  ],
+  [
+    "sass",
+    `HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add css() to use in hamur.config.ts`,
+  ],
+  [
+    "less",
+    `HAMUR_E1426 Less needs the @hamur/css module: install @hamur/css and less and add css() to use in hamur.config.ts`,
+  ],
   [
     "styl",
-    `HAMUR_E1426 Stylus needs the @hamur/css module: install @hamur/css and stylus and add "@hamur/css" to modules`,
+    `HAMUR_E1426 Stylus needs the @hamur/css module: install @hamur/css and stylus and add css() to use in hamur.config.ts`,
   ],
 ] as const)(
   "an uncompiled .%s import fails the client and server builds and emits no file",
@@ -319,7 +330,7 @@ test("a module plugin that loads .scss takes precedence over the preprocessor gu
       "app/pages/index.ts": `import "../main.scss";\nexport default () => "home";`,
       "app/main.scss": `.a { color: red; }`,
     },
-    `export default { framework: "fake", build: { plugins: [${plugin}] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", build: { plugins: [${plugin}] } }));`,
   )
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
@@ -662,12 +673,12 @@ const sqliteError = (file: string, line: number) =>
 async function sqliteApp(framework: string, files: Record<string, string>, transforms: TransformOptions[] = []) {
   const app = await createApp(
     { "app/my.db": "SQLite format 3\0", ...files },
-    `export default { framework: "${framework}" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "${framework}" }));`,
   )
   apps.push(app)
   await linkPackages(app.root)
   const module = defineModule({ meta: { name: "sqlite-guard-test" }, setup: () => transforms.forEach(addTransform) })
-  return createContext({ rootDir: app.root, overrides: { modules: [module] } })
+  return createContext({ rootDir: app.root, overrides: { use: [module()] } })
 }
 
 test("hamur:sqlite-guard names the line of the .tsx as written when a pre transform shifts it by two lines", async () => {
@@ -713,6 +724,6 @@ test("hamur:sqlite-guard still reads a file that a plugin put first by build:cli
     setup: (_options, hamur) =>
       void hamur.hooks.hook("build:client:config", (config) => void (config.plugins ??= []).unshift(first)),
   })
-  const hamur = await createContext({ rootDir: app.root, overrides: { modules: [module] } })
+  const hamur = await createContext({ rootDir: app.root, overrides: { use: [module()] } })
   await expect(buildClient(hamur)).rejects.toThrow(sqliteError("app/pages/index.ts", 1))
 }, 30_000)

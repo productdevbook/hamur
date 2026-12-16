@@ -4,12 +4,14 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createContext, rescanSources } from "./context.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const KIT = join(import.meta.dir, "../kit/index.ts")
 let app: FakeApp | undefined
 afterEach(() => app?.cleanup())
 
-const MODULE = `import { addAppPlugin, addLayout, addPage, addRouteMiddleware, createResolver } from ${JSON.stringify(KIT)};
-export default {
+const MODULE = `import { addAppPlugin, addLayout, addPage, addRouteMiddleware, createResolver, defineModule } from ${JSON.stringify(KIT)};
+export default defineModule({
   meta: { name: "rescan" },
   setup() {
     const r = createResolver(import.meta.url);
@@ -18,7 +20,7 @@ export default {
     addAppPlugin(r.resolve("./runtime/plugin.ts"));
     addPage({ name: "module-page", path: "/module", file: r.resolve("./runtime/page.ts") });
   },
-};
+});
 `
 
 test("a rescan after files are added keeps the layouts, middleware, plugins and pages modules added", async () => {
@@ -29,7 +31,7 @@ test("a rescan after files are added keeps the layouts, middleware, plugins and 
       "app/layouts/default.ts": "export default () => '';\n",
     },
     `import rescan from "./modules/rescan.ts";
-export default { framework: "fake", modules: [rescan] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [rescan()] }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   await app.write("app/layouts/wide.ts", "export default () => '';\n")
@@ -58,7 +60,7 @@ test("a rescan after a file is removed drops it, and an app file of a module's n
       "app/layouts/module-layout.ts": "export default () => '';\n",
     },
     `import rescan from "./modules/rescan.ts";
-export default { framework: "fake", modules: [rescan] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [rescan()] }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   expect(hamur.layouts).toEqual([{ name: "module-layout", file: join(app.root, "app/layouts/module-layout.ts") }])
@@ -69,13 +71,13 @@ export default { framework: "fake", modules: [rescan] };`,
   expect(hamur.layouts).toEqual([{ name: "module-layout", file: join(app.root, "modules/runtime/layout.ts") }])
 })
 
-const ROUTES_MODULE = `import { addServer, createResolver } from ${JSON.stringify(KIT)};
-export default {
+const ROUTES_MODULE = `import { addServer, createResolver, defineModule } from ${JSON.stringify(KIT)};
+export default defineModule({
   meta: { name: "routes" },
   setup() {
     addServer(createResolver(import.meta.url).resolve("./door.ts"));
   },
-};
+});
 `
 const DEFINE_USERS = (name: string, route: string) =>
   `export const ${name} = defineHandler({ route: "${route}", handler: () => "user" });\n`
@@ -89,7 +91,7 @@ test("a server route clash introduced in dev is reported and the previous routes
       "app/pages/index.ts": "export default () => 'home';\n",
     },
     `import routes from "./modules/routes.ts";
-export default { framework: "fake", modules: [routes] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [routes()] }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const before = { routes: hamur.routes, serverRoutes: hamur.serverRoutes }
@@ -111,9 +113,9 @@ export default { framework: "fake", modules: [routes] };`,
   expect(hamur.serverRoutes.map((route) => route.path)).toEqual(["/api/users/:uid"])
 })
 
-const TEMPLATE_MODULE = `import { addTemplate, updateTemplates } from ${JSON.stringify(KIT)};
+const TEMPLATE_MODULE = `import { addTemplate, defineModule, updateTemplates } from ${JSON.stringify(KIT)};
 globalThis.__hamurStamp = 1;
-export default {
+export default defineModule({
   meta: { name: "templates" },
   hooks: {
     "dev:ready": () => updateTemplates({ filter: (template) => template.filename === "a.json" }),
@@ -123,14 +125,15 @@ export default {
     addTemplate({ filename: "a.json", write: true, getContents: () => JSON.stringify({ stamp: globalThis.__hamurStamp }) });
     addTemplate({ filename: "b.json", write: true, getContents: () => JSON.stringify({ stamp: globalThis.__hamurStamp }) });
   },
-};
+});
 `
 
 test("a rescan rewrites the write templates, and updateTemplates rewrites the ones its filter accepts", async () => {
   app = await createApp(
     { "modules/templates.ts": TEMPLATE_MODULE, "app/pages/index.ts": "export default () => 'home';\n" },
     `import templates from "./modules/templates.ts";
-export default { framework: "fake", modules: [templates] };`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [templates()] }));`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const read = (name: string) => Bun.file(join(app!.root, ".hamur", name)).text()

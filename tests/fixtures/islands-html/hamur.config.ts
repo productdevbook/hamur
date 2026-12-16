@@ -1,1 +1,3 @@
-export default { framework: "html", islands: true }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "html", islands: true }))

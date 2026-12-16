@@ -3,11 +3,18 @@ import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { HamurContext } from "hamur/kit"
 import { buildFixture, type Fixture } from "../../../../tests/utils/app.ts"
+import imageModule from "../index.ts"
 import { resolveProvider } from "../build/endpoint.ts"
 import { mergeImages, netlifyImages, qualities, remoteImages, remotePatterns, vercelImages } from "../build/platform.ts"
 import { resolveOptions, type ResolveEnvironment } from "../options.ts"
 import { createImage } from "../runtime/image.ts"
-import type { ImageBuildOptions, ImageProvider, ImageProviderName, ImageRuntimeOptions } from "../types.ts"
+import type {
+  ImageBuildOptions,
+  ImageOptions,
+  ImageProvider,
+  ImageProviderName,
+  ImageRuntimeOptions,
+} from "../types.ts"
 import cloudflare from "./cloudflare.ts"
 import netlify from "./netlify.ts"
 import none from "./none.ts"
@@ -199,7 +206,8 @@ async function builtOn(
 ): Promise<Fixture> {
   const fixture = await buildFixture("image-endpoint", {
     preset,
-    config: config as never,
+    config: (({ image, ...rest }: Record<string, unknown>) =>
+      ({ ...rest, use: [imageModule((image ?? {}) as ImageOptions)] }) as never)(config),
     ...(prepare ? { prepare } : {}),
   })
   fixtures.push(fixture)

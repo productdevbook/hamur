@@ -7,6 +7,8 @@ import { build } from "../../../hamur/src/build/build.ts"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { adasStream, broadcastApp, broadcastConfig, LIVE_PATH } from "../../test/broadcast-app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
+
 const apps: FakeApp[] = []
 const saved = process.env.MAILGUN_API_KEY
 afterAll(async () => {
@@ -79,7 +81,7 @@ test("an app without @hamur/mail builds, holds none of it and refuses a private 
       "server/notifications/invoice-paid.ts": notification("webhook: (input) => input"),
     },
     `import notifications from "@hamur/notifications";
-export default { framework: "fake", preset: "cloudflare", modules: [notifications] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", use: [notifications()] }));`,
   )
   const response: Response = await server.fetch(new Request("http://x/send"), {}, context)
   expect(await response.text()).toBe(
@@ -112,14 +114,16 @@ test("a queued mail links to the tenant notify was called for, keeps its Message
     `import mail from "@hamur/mail";
 import notifications from "@hamur/notifications";
 import { env } from "hamur";
-export default {
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "html",
   preset: "cloudflare",
-  modules: [notifications, mail],
+  use: [
+    notifications(),
+    mail({ from: "hello@acme.dev", transport: { type: "mailgun", domain: "acme.dev", apiKey: env("MAILGUN_API_KEY") } }),
+  ],
   site: { url: "https://acme.dev", tenants: [{ hosts: ["beta.dev"], url: "https://beta.dev" }] },
   tasks: { queue: { name: "jobs" } },
-  mail: { from: "hello@acme.dev", transport: { type: "mailgun", domain: "acme.dev", apiKey: env("MAILGUN_API_KEY") } },
-};`,
+}));`,
   )
   const refused: Response = await server.fetch(new Request("http://beta.dev/both"), env, context)
   expect(await refused.text()).toStartWith('notify("invoice-paid"): mail to User::"8": ')
@@ -191,7 +195,16 @@ async function databaseApp(files: Record<string, string>, modules: string): Prom
     },
     `import db from "@hamur/db";
 import notifications from "@hamur/notifications";
-export default { framework: "fake", preset: "bun", modules: [${modules}], notifications: { table: "inbox" }${modules.includes("db") ? `, db: { migrate: "start" }` : ""} };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", use: [${modules
+      .split(", ")
+      .map((name) =>
+        name === "notifications"
+          ? `notifications({ table: "inbox" })`
+          : name === "db"
+            ? `db({ migrate: "start" })`
+            : `${name}()`,
+      )
+      .join(", ")}] }));`,
   )
   apps.push(app)
   await linkPackages(app.root)
@@ -202,6 +215,7 @@ export default { framework: "fake", preset: "bun", modules: [${modules}], notifi
 const OPEN = `import { useDatabase } from "@hamur/db/server";
 import { listNotifications, notify } from "@hamur/notifications/server";
 import { defineHandler } from "hamur/server";
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const open = defineHandler({
   route: "/open",
@@ -324,7 +338,7 @@ test("the build refuses a broadcast channel where nothing can be published", asy
       {},
     ),
   )
-  const worker = broadcastConfig("cloudflare").replace("modules:", `cloudflare: { websocket: "worker" }, modules:`)
+  const worker = broadcastConfig("cloudflare").replace("use:", `cloudflare: { websocket: "worker" }, use:`)
   expect(await errorOf(worker)).toBe(
     diagnostic(
       { code: "HAMUR_E6806", message: `${file}: the broadcast channel needs cloudflare.websocket: "durable"` },

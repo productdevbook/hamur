@@ -3,12 +3,13 @@ import tailwindcss from "@tailwindcss/postcss"
 import { createMdxPlugin } from "fumadocs-mdx/bun"
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
-  modules: [css],
-  cssCompilers: {
-    postcss: { plugins: [tailwindcss({ base: import.meta.dir })] },
-  },
+  use: [
+    css({
+      postcss: { plugins: [tailwindcss({ base: import.meta.dir })] },
+    }),
+  ],
   build: {
     plugins: [createMdxPlugin()],
   },
@@ -18,4 +19,4 @@ export default defineConfig({
       bodyAttrs: { class: "flex flex-col min-h-screen" },
     },
   },
-})
+}))

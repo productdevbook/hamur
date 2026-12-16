@@ -17,8 +17,9 @@ export const TEST_COLLECTION: IconifyJSON = {
   },
 }
 
+export const options = { aliases: { logo: "test:dot" } }
+
 export const config = {
-  icon: { aliases: { logo: "test:dot" } },
   hooks: {
     "icon:collections": (collections) => {
       collections.test = TEST_COLLECTION

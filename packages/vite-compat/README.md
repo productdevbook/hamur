@@ -8,14 +8,14 @@ Runs the Rollup-hook part of Vite plugins (`resolveId`, `load`, `transform`, `co
 bun add @hamur/vite-compat
 ```
 
-Wrap the plugin with `fromVite` in `hamur.config.ts`:
+Wrap the plugin with `fromVite`, which returns a use, in `hamur.config.ts`:
 
 ```ts
 import { defineConfig } from "hamur"
 import { fromVite } from "@hamur/vite-compat"
 import svgr from "vite-plugin-svgr"
 
-export default defineConfig({ modules: [fromVite(svgr())] })
+export default defineConfig(() => ({ use: [fromVite(svgr())] }))
 ```
 
 ## Docs

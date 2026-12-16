@@ -77,7 +77,7 @@ async function makeIcons(
 }
 
 export default defineModule<PwaOptions>({
-  meta: { name: "pwa", configKey: "pwa" },
+  meta: { name: "pwa" },
   async setup(input, hamur) {
     const options = resolveOptions(input)
     const { app } = hamur.options

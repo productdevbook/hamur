@@ -1,6 +1,6 @@
 # `@hamur/tailwind`
 
-The first-party Tailwind module. It compiles Tailwind v4 with `compile` of `@tailwindcss/node` and scans your sources with `Scanner` of `@tailwindcss/oxide`, the two packages that `@tailwindcss/vite` and `@tailwindcss/postcss` are hosts over. It uses no PostCSS and has no options. The [Styling](/styling) page shows it with a sample; install it with the three packages it needs, as peers, and add it to `modules`.
+The first-party Tailwind module. It compiles Tailwind v4 with `compile` of `@tailwindcss/node` and scans your sources with `Scanner` of `@tailwindcss/oxide`, the two packages that `@tailwindcss/vite` and `@tailwindcss/postcss` are hosts over. It uses no PostCSS and has no options. The [Styling](/styling) page shows it with a sample; install it with the three packages it needs, as peers, and add it to `use`.
 
 ```sh
 bun add -d tailwindcss @tailwindcss/node @tailwindcss/oxide @hamur/tailwind
@@ -10,9 +10,9 @@ bun add -d tailwindcss @tailwindcss/node @tailwindcss/oxide @hamur/tailwind
 // hamur.config.ts
 import tailwind from "@hamur/tailwind"
 
-export default defineConfig({
-  modules: [tailwind],
-})
+export default defineConfig(() => ({
+  use: [tailwind()],
+}))
 ```
 
 ```tsx

@@ -16,6 +16,8 @@ import { diagnostic } from "../shared/diagnostics/index.ts"
 import { memory } from "../storage/index.ts"
 import devtools from "../../../devtools/src/index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -27,7 +29,7 @@ async function withModule(setup: (hamur: HamurContext) => void | Promise<void>, 
   return createContext({
     rootDir: app.root,
     dev,
-    overrides: { modules: [kit.defineModule({ meta: { name: "test" }, setup: (_options, hamur) => setup(hamur) })] },
+    overrides: { use: [kit.defineModule({ meta: { name: "test" }, setup: (_options, hamur) => setup(hamur) })()] },
   })
 }
 
@@ -153,9 +155,9 @@ test("setStylePreprocessor gives the adapters preprocessStyle, which is absent w
   const twice = createContext({
     rootDir: app.root,
     overrides: {
-      modules: [
-        kit.defineModule({ meta: { name: "@hamur/css" }, setup: () => kit.setStylePreprocessor(preprocess) }),
-        kit.defineModule({ meta: { name: "other" }, setup: () => kit.setStylePreprocessor(preprocess) }),
+      use: [
+        kit.defineModule({ meta: { name: "@hamur/css" }, setup: () => kit.setStylePreprocessor(preprocess) })(),
+        kit.defineModule({ meta: { name: "other" }, setup: () => kit.setStylePreprocessor(preprocess) })(),
       ],
     },
   })
@@ -177,8 +179,8 @@ test("setLogSink switches the build logger when the setup returns, and the sink 
     await createContext({
       rootDir: app.root,
       overrides: {
-        modules: [
-          kit.defineModule({ meta: { name: "logs" }, setup: () => kit.setLogSink(join(app.root, "logs/sink.ts")) }),
+        use: [
+          kit.defineModule({ meta: { name: "logs" }, setup: () => kit.setLogSink(join(app.root, "logs/sink.ts")) })(),
         ],
       },
     })
@@ -209,11 +211,11 @@ test("a second setLogSink names both modules, and a file without a defineLogSink
       createContext({
         rootDir: app.root,
         overrides: {
-          modules: [
+          use: [
             kit.defineModule({
               meta: { name: "both" },
               setup: () => (kit.setLogSink(join(app.root, "logs/a.ts")), kit.setLogSink(join(app.root, "logs/b.ts"))),
-            }),
+            })(),
           ],
         },
       }),
@@ -221,16 +223,16 @@ test("a second setLogSink names both modules, and a file without a defineLogSink
       'hamur/kit: the log sink is set twice, by module "both" (logs/a.ts) and module "both" (logs/b.ts)',
     )
     await expect(
-      createContext({ rootDir: app.root, overrides: { modules: [use("a", "logs/a.ts"), use("b", "logs/b.ts")] } }),
+      createContext({ rootDir: app.root, overrides: { use: [use("a", "logs/a.ts")(), use("b", "logs/b.ts")()] } }),
     ).rejects.toThrow('hamur/kit: the log sink is set twice, by module "a" (logs/a.ts) and module "b" (logs/b.ts)')
     await expect(
-      createContext({ rootDir: app.root, overrides: { modules: [use("bad", "logs/bad.ts")] } }),
+      createContext({ rootDir: app.root, overrides: { use: [use("bad", "logs/bad.ts")()] } }),
     ).rejects.toThrow("logs/bad.ts cannot be the log sink: it must default-export defineLogSink(…)")
     await expect(
       createContext({
         rootDir: app.root,
         overrides: {
-          modules: [kit.defineModule({ meta: { name: "rel" }, setup: () => kit.setLogSink("./logs/a.ts") })],
+          use: [kit.defineModule({ meta: { name: "rel" }, setup: () => kit.setLogSink("./logs/a.ts") })()],
         },
       }),
     ).rejects.toThrow('hamur/kit: setLogSink src "./logs/a.ts" must be an absolute path or a package specifier')
@@ -245,7 +247,7 @@ const litAdapter = (contract: string) =>
 test('framework "lit" loads the adapter a module registered with addAdapter, with no @hamur/adapter-lit package', async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
-    `export default { framework: "lit" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "lit" }));`,
   )
   apps.push(app)
   const from = join(app.root, "lit/adapter.js")
@@ -253,7 +255,7 @@ test('framework "lit" loads the adapter a module registered with addAdapter, wit
   const hamur = await createContext({
     rootDir: app.root,
     overrides: {
-      modules: [kit.defineModule({ meta: { name: "lit" }, setup: () => kit.addAdapter({ name: "lit", from }) })],
+      use: [kit.defineModule({ meta: { name: "lit" }, setup: () => kit.addAdapter({ name: "lit", from }) })()],
     },
   })
   expect(hamur.adapter.name).toBe("lit")
@@ -265,7 +267,7 @@ test('framework "lit" loads the adapter a module registered with addAdapter, wit
 test('framework "qwik", first-party but not published yet, loads the adapter a module registered with addAdapter', async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
-    `export default { framework: "qwik" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "qwik" }));`,
   )
   apps.push(app)
   const from = join(app.root, "qwik/adapter.js")
@@ -273,7 +275,7 @@ test('framework "qwik", first-party but not published yet, loads the adapter a m
   const hamur = await createContext({
     rootDir: app.root,
     overrides: {
-      modules: [kit.defineModule({ meta: { name: "qwik" }, setup: () => kit.addAdapter({ name: "qwik", from }) })],
+      use: [kit.defineModule({ meta: { name: "qwik" }, setup: () => kit.addAdapter({ name: "qwik", from }) })()],
     },
   })
   expect(hamur.adapter.name).toBe("qwik")
@@ -283,7 +285,7 @@ test("a module in its own directory registers the adapter package installed next
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
     `import lit from "./mods/lit/module.ts";
-export default { framework: "lit", modules: [lit] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "lit", use: [lit()] }));`,
   )
   apps.push(app)
   await app.write(
@@ -319,7 +321,7 @@ test("addAdapter refuses a call after setup, a first-party name, a name two modu
   )
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";` },
-    `export default { framework: "lit" };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "lit" }));`,
   )
   apps.push(app)
   await app.write("lit/none.js", litAdapter(""))
@@ -327,7 +329,7 @@ test("addAdapter refuses a call after setup, a first-party name, a name two modu
   const add = (name: string, file: string) =>
     kit.defineModule({ meta: { name }, setup: () => kit.addAdapter({ name: "lit", from: join(app.root, file) }) })
   await expect(
-    createContext({ rootDir: app.root, overrides: { modules: [add("a", "lit/none.js"), add("b", "lit/two.js")] } }),
+    createContext({ rootDir: app.root, overrides: { use: [add("a", "lit/none.js")(), add("b", "lit/two.js")()] } }),
   ).rejects.toThrow('hamur/kit: addAdapter "lit" is already registered by module "a", and module "b" adds it again')
   const twice = kit.defineModule({
     meta: { name: "a" },
@@ -336,15 +338,15 @@ test("addAdapter refuses a call after setup, a first-party name, a name two modu
       kit.addAdapter({ name: "lit", from: join(app.root, "lit/two.js") })
     ),
   })
-  await expect(createContext({ rootDir: app.root, overrides: { modules: [twice] } })).rejects.toThrow(
+  await expect(createContext({ rootDir: app.root, overrides: { use: [twice()] } })).rejects.toThrow(
     'hamur/kit: addAdapter "lit" is already registered by module "a"',
   )
   const none = join(app.root, "lit/none.js")
-  await expect(createContext({ rootDir: app.root, overrides: { modules: [add("a", "lit/none.js")] } })).rejects.toThrow(
+  await expect(createContext({ rootDir: app.root, overrides: { use: [add("a", "lit/none.js")()] } })).rejects.toThrow(
     none + " (" + none + ") sets no contract; this hamur supports adapter contract 1",
   )
   const two = join(app.root, "lit/two.js")
-  await expect(createContext({ rootDir: app.root, overrides: { modules: [add("a", "lit/two.js")] } })).rejects.toThrow(
+  await expect(createContext({ rootDir: app.root, overrides: { use: [add("a", "lit/two.js")()] } })).rejects.toThrow(
     'Adapter "lit" (' + two + ") implements contract 2; this hamur supports adapter contract 1",
   )
 })
@@ -352,14 +354,14 @@ test("addAdapter refuses a call after setup, a first-party name, a name two modu
 test("isIgnored answers the scans' rules from a module: prefix, dot, globs and .hamurignore, never a reserved name", async () => {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, ".hamurignore": "scratch/\n" },
-    `export default { framework: "fake", ignore: ["**/*.draft.*"] };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ignore: ["**/*.draft.*"] }));`,
   )
   apps.push(app)
   let answers: boolean[] = []
   await createContext({
     rootDir: app.root,
     overrides: {
-      modules: [
+      use: [
         kit.defineModule({
           meta: { name: "test" },
           setup: () => {
@@ -374,7 +376,7 @@ test("isIgnored answers the scans' rules from a module: prefix, dot, globs and .
               join(app.root, "app/pages/a.draft.ts"),
             ].map((path) => kit.isIgnored(path))
           },
-        }),
+        })(),
       ],
     },
   })
@@ -392,11 +394,11 @@ test("hasStorageMount answers for a declared mount, the preset's session default
       overrides: {
         preset,
         storage: { cache: memory() },
-        modules: [
+        use: [
           kit.defineModule({
             meta: { name: "test" },
             setup: () => void (seen[preset] = names.map(kit.hasStorageMount)),
-          }),
+          })(),
         ],
       },
     })
@@ -417,7 +419,7 @@ test("hasStorageMount answers for a declared mount, the preset's session default
     rootDir: app.root,
     overrides: {
       preset: "cloudflare",
-      modules: [kit.defineModule({ meta: { name: "test" }, setup: () => void (kv = kit.hasStorageMount("session")) })],
+      use: [kit.defineModule({ meta: { name: "test" }, setup: () => void (kv = kit.hasStorageMount("session")) })()],
     },
   })
   expect(kv).toBe(true)
@@ -476,14 +478,16 @@ test("an app layout of the same name wins over the module's; module middleware a
   const hamur = await createContext({
     rootDir: app.root,
     overrides: {
-      modules: [
-        () => {
-          kit.addLayout({ name: "default", file: "/module/default.ts" })
-          kit.addLayout({ name: "wide", file: "/module/wide.ts" })
-          kit.addRouteMiddleware({ path: "/module/track.ts", global: true })
-          kit.addRouteMiddleware({ path: "/module/audit.ts", global: true })
-          kit.addAppPlugin({ src: "/module/plugin.ts", mode: "client" })
-        },
+      use: [
+        kit.defineModule({
+          setup: () => {
+            kit.addLayout({ name: "default", file: "/module/default.ts" })
+            kit.addLayout({ name: "wide", file: "/module/wide.ts" })
+            kit.addRouteMiddleware({ path: "/module/track.ts", global: true })
+            kit.addRouteMiddleware({ path: "/module/audit.ts", global: true })
+            kit.addAppPlugin({ src: "/module/plugin.ts", mode: "client" })
+          },
+        })(),
       ],
     },
   })
@@ -504,7 +508,7 @@ test("the kit addRouteMiddleware refuses a name and a call without global: true"
     await expect(
       createContext({
         rootDir: app.root,
-        overrides: { modules: [() => kit.addRouteMiddleware(entry as never)] },
+        overrides: { use: [kit.defineModule({ setup: () => kit.addRouteMiddleware(entry as never) })()] },
       }),
     ).rejects.toThrow(message)
   }
@@ -934,7 +938,7 @@ async function withRouteRules(routeRules: Record<string, RouteRule>, setup: () =
       })
     },
   })
-  const hamur = await createContext({ rootDir: app.root, overrides: { routeRules, modules: [module] } })
+  const hamur = await createContext({ rootDir: app.root, overrides: { routeRules, use: [module()] } })
   return { app, hamur }
 }
 
@@ -1142,7 +1146,7 @@ test("a basicAuth rule added in server:extend guards before, during and after a 
       })
     },
   })
-  hamur = await createContext({ rootDir: app.root, overrides: { modules: [module] } })
+  hamur = await createContext({ rootDir: app.root, overrides: { use: [module()] } })
   await look("before")
   await rescanSources(hamur)
   await look("after")
@@ -1186,7 +1190,7 @@ test("two modules adding one island directive fail, naming both", async () => {
   const adding = (name: string) =>
     kit.defineModule({ meta: { name }, setup: () => kit.addIslandDirective({ name: "hover", entry: "/hover.ts" }) })
   await expect(
-    createContext({ rootDir: app.root, overrides: { modules: [adding("@acme/a"), adding("@acme/b")] } }),
+    createContext({ rootDir: app.root, overrides: { use: [adding("@acme/a")(), adding("@acme/b")()] } }),
   ).rejects.toThrow(
     'hamur/kit: addIslandDirective name "hover" is already registered by @acme/a, and @acme/b adds it again',
   )
@@ -1234,7 +1238,7 @@ test("two tabs added by two modules are listed in registration order in /_hamur/
   const hamur = await createContext({
     rootDir: app.root,
     dev: true,
-    overrides: { modules: [devtools, adding("@acme/b", "zeta"), adding("@acme/a", "alpha")] },
+    overrides: { use: [devtools(), adding("@acme/b", "zeta")(), adding("@acme/a", "alpha")()] },
   })
   const handler = kitState(hamur).devHandlers.find(({ route }) => route === "/_hamur/devtools/")!.handler
   const answer = (await handler(new Request("http://localhost:3000/_hamur/devtools/api/tabs")))!
@@ -1289,7 +1293,7 @@ test("a duplicate tab, app or RPC name fails naming the module that registered i
   })
   const again = (call: () => void) => kit.defineModule({ meta: { name: "@acme/second" }, setup: call })
   const create = (call: () => void) =>
-    createContext({ rootDir: app.root, dev: true, overrides: { modules: [first, again(call)] } })
+    createContext({ rootDir: app.root, dev: true, overrides: { use: [first(), again(call)()] } })
   await expect(create(() => kit.addDevtoolsTab(tab))).rejects.toThrow(
     'hamur/kit: addDevtoolsTab name "x" is already registered by @acme/first',
   )
@@ -1315,7 +1319,7 @@ test("the devtools kit calls check their arguments with their messages", async (
     rootDir: app.root,
     dev: true,
     overrides: {
-      modules: [
+      use: [
         kit.defineModule({
           meta: { name: "test" },
           setup() {
@@ -1340,7 +1344,7 @@ test("the devtools kit calls check their arguments with their messages", async (
             attempt(() => kit.extendDevtoolsRpc("hamur:ping", () => 1))
             attempt(() => kit.extendDevtoolsRpc("my-module:ping", "nope" as never))
           },
-        }),
+        })(),
       ],
     },
   })
@@ -1367,11 +1371,11 @@ test("in a build the calls check their arguments and record nothing; without @ha
       kit.extendDevtoolsRpc("test:ping", () => "pong")
     },
   })
-  const built = await createContext({ rootDir: app.root, dev: false, overrides: { modules: [registering] } })
+  const built = await createContext({ rootDir: app.root, dev: false, overrides: { use: [registering()] } })
   expect(kitState(built).devtools.tabs).toEqual([])
   expect(kitState(built).devtools.apps).toEqual([])
   expect(kitState(built).devtools.rpc.size).toBe(0)
-  const dev = await createContext({ rootDir: app.root, dev: true, overrides: { modules: [registering] } })
+  const dev = await createContext({ rootDir: app.root, dev: true, overrides: { use: [registering()] } })
   expect(kitState(dev).devtools.tabs.map(({ name, module }) => [name, module])).toEqual([["x", "test"]])
   expect(kitState(dev).devHandlers.some(({ route }) => route === "/_hamur/devtools/")).toBe(false)
 })
@@ -1383,13 +1387,13 @@ test("an RPC function runs with its module's context and is called over api/rpc/
     rootDir: app.root,
     dev: true,
     overrides: {
-      modules: [
-        devtools,
+      use: [
+        devtools(),
         kit.defineModule({
           meta: { name: "test" },
           setup: () =>
             kit.extendDevtoolsRpc<{ n: number }, number>("test:double", ({ n }) => ((seen = kit.useHamur()), n * 2)),
-        }),
+        })(),
       ],
     },
   })
@@ -1413,15 +1417,15 @@ test("useDevtoolsRegistry gives frozen copies that see later calls, and a read-o
     rootDir: app.root,
     dev: true,
     overrides: {
-      modules: [
-        kit.defineModule({ meta: { name: "reader" }, setup: () => void (registry = kit.useDevtoolsRegistry()) }),
+      use: [
+        kit.defineModule({ meta: { name: "reader" }, setup: () => void (registry = kit.useDevtoolsRegistry()) })(),
         kit.defineModule({
           meta: { name: "writer" },
           setup() {
             kit.addDevtoolsTab({ name: "x", title: "X", icon: "X", view: { type: "iframe", src: "/x" } })
             kit.extendDevtoolsRpc("writer:ping", () => "pong")
           },
-        }),
+        })(),
       ],
     },
   })
@@ -1442,7 +1446,7 @@ test("overlapping RPC calls that await keep their module's context", async () =>
     rootDir: app.root,
     dev: true,
     overrides: {
-      modules: [
+      use: [
         kit.defineModule({
           meta: { name: "test" },
           setup() {
@@ -1452,7 +1456,7 @@ test("overlapping RPC calls that await keep their module's context", async () =>
             })
             registry = kit.useDevtoolsRegistry()
           },
-        }),
+        })(),
       ],
     },
   })
@@ -1475,14 +1479,14 @@ test("useServerPlugins gives a frozen server plugin count and files; the registr
     rootDir: app.root,
     dev: true,
     overrides: {
-      modules: [
+      use: [
         kit.defineModule({
           meta: { name: "reader" },
           setup() {
             kit.extendDevtoolsRpc("reader:read", () => kit.useServerPlugins())
             registry = kit.useDevtoolsRegistry()
           },
-        }),
+        })(),
       ],
     },
   })
@@ -1712,7 +1716,7 @@ async function withOptions(overrides: Record<string, unknown>, setup: () => void
   apps.push(app)
   return createContext({
     rootDir: app.root,
-    overrides: { ...overrides, modules: [kit.defineModule({ meta: { name: "test" }, setup })] } as never,
+    overrides: { ...overrides, use: [kit.defineModule({ meta: { name: "test" }, setup })()] } as never,
   })
 }
 
@@ -1765,7 +1769,7 @@ test("createResolver().resolvePath applies package.json imports first and names 
   await createContext({
     rootDir: app.root,
     overrides: {
-      modules: [
+      use: [
         kit.defineModule({
           meta: { name: "test" },
           setup: () => {
@@ -1777,7 +1781,7 @@ test("createResolver().resolvePath applies package.json imports first and names 
               errors.push((error as { text: string }).text)
             }
           },
-        }),
+        })(),
       ],
     },
   })
@@ -1826,15 +1830,19 @@ test("addTypeTemplate refuses a context that is not app, server, shared or node"
   })
 })
 
-const LAYERS_CONFIG = `export default { framework: "fake", extends: ["./layers/one", "./layers/two"] };`
+const LAYER = (config: string) =>
+  `import { defineConfig } from "hamur";\nexport default defineConfig(() => (${config}));\n`
+const LAYERS_CONFIG = `import one from "./layers/one/hamur.config.ts";
+import two from "./layers/two/hamur.config.ts";
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [one(), two()] }));`
 
 test("getLayerDirectories lists the app and two layers in priority order with absolute paths ending in /", async () => {
   let dirs: kit.LayerDirectories[] = []
   const app = await createApp(
     {
       "app/pages/index.ts": `export default () => "home";`,
-      "layers/one/hamur.config.ts": `export default { name: "one" };`,
-      "layers/two/hamur.config.ts": `export default { name: "two" };`,
+      "layers/one/hamur.config.ts": LAYER(`{ name: "one" }`),
+      "layers/two/hamur.config.ts": LAYER(`{ name: "two" }`),
     },
     LAYERS_CONFIG,
   )
@@ -1842,13 +1850,13 @@ test("getLayerDirectories lists the app and two layers in priority order with ab
   await createContext({
     rootDir: app.root,
     overrides: {
-      modules: [
+      use: [
         kit.defineModule({
           meta: { name: "test" },
           setup: () => {
             dirs = kit.getLayerDirectories()
           },
-        }),
+        })(),
       ],
     },
   })
@@ -1875,21 +1883,23 @@ test("a layer srcDir changes its app entry and the four app* entries", async () 
   const app = await createApp(
     {
       "app/pages/index.ts": `export default () => "home";`,
-      "layers/one/hamur.config.ts": `export default { name: "one", srcDir: "src" };`,
+      "layers/one/hamur.config.ts": LAYER(`{ name: "one", srcDir: "src" }`),
     },
-    `export default { framework: "fake", extends: ["./layers/one"] };`,
+    `import one from "./layers/one/hamur.config.ts";
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [one()] }));`,
   )
   apps.push(app)
   await createContext({
     rootDir: app.root,
     overrides: {
-      modules: [
+      use: [
         kit.defineModule({
           meta: { name: "test" },
           setup: () => {
             dirs = kit.getLayerDirectories()
           },
-        }),
+        })(),
       ],
     },
   })
@@ -1907,19 +1917,19 @@ test("dir.pages with several entries gives one appPages path each", async () => 
   let dirs: kit.LayerDirectories[] = []
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, "app/docs/a.ts": `export default () => "a";` },
-    `export default { framework: "fake", dir: { pages: ["pages", "docs"] } };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", dir: { pages: ["pages", "docs"] } }));`,
   )
   apps.push(app)
   await createContext({
     rootDir: app.root,
     overrides: {
-      modules: [
+      use: [
         kit.defineModule({
           meta: { name: "test" },
           setup: () => {
             dirs = kit.getLayerDirectories()
           },
-        }),
+        })(),
       ],
     },
   })
@@ -1935,8 +1945,8 @@ test("hamur info lists each layer as name (root)", async () => {
   const app = await createApp(
     {
       "app/pages/index.ts": `export default () => "home";`,
-      "layers/one/hamur.config.ts": `export default { name: "one" };`,
-      "layers/two/hamur.config.ts": `export default {};`,
+      "layers/one/hamur.config.ts": LAYER(`{ name: "one" }`),
+      "layers/two/hamur.config.ts": LAYER("{}"),
     },
     LAYERS_CONFIG,
   )
@@ -1974,14 +1984,14 @@ test("addTool adds a module tool to #hamur/webmcp; an app tool of its name wins 
       rootDir: app.root,
       overrides: {
         experimental: { webmcp: true },
-        modules: [
+        use: [
           kit.defineModule({
             meta: { name: "x" },
             setup() {
               kit.addTool({ src: join(app.root, "tools/lookup.ts") })
               kit.addTool({ src: join(app.root, "tools/search.ts") })
             },
-          }),
+          })(),
         ],
       },
     })
@@ -2017,11 +2027,11 @@ test("with experimental.webmcp off, addTool adds nothing and logs nothing", asyn
     const hamur = await createContext({
       rootDir: app.root,
       overrides: {
-        modules: [
+        use: [
           kit.defineModule({
             meta: { name: "x" },
             setup: () => kit.addTool({ src: join(app.root, "tools/search.ts") }),
-          }),
+          })(),
         ],
       },
     })

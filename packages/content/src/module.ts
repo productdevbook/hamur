@@ -13,7 +13,6 @@ import type { ContentOptions } from "./types.ts"
 export default defineModule<ContentOptions>({
   meta: {
     name: "content",
-    configKey: "content",
     hooks: ["content:file:beforeParse", "content:file:afterParse"],
     compatibility: { frameworks: ["html", "preact", "qwik", "react", "solid", "svelte", "vue"] },
   },

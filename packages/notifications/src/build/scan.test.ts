@@ -104,7 +104,7 @@ test("the build errors, word for word", async () => {
     ),
   )
   expect(await errorOf(define("mail: () => 1"), { mail: false })).toBe(
-    diagnostic({ code: "HAMUR_E6804", message: `${file}: the mail channel needs @hamur/mail in modules` }, {}),
+    diagnostic({ code: "HAMUR_E6804", message: `${file}: the mail channel needs mail() in use` }, {}),
   )
   expect(await errorOf(define("database: () => 1"), { db: false })).toBe(
     diagnostic(

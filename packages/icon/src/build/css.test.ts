@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { addBuildLogSink, type LogRecord } from "../../../hamur/src/log/index.ts"
 import { buildFixture, type Fixture, type FixtureOptions } from "../../../../tests/utils/app.ts"
 import type { IconifyJSON } from "../types.ts"
+import icon from "../index.ts"
 import { createClassesCss } from "./css.ts"
 
 const MDI: IconifyJSON = {
@@ -113,7 +114,7 @@ describe("icon-classes build", () => {
   }, 120_000)
 
   test("cssClasses false writes no rule", async () => {
-    const { app } = await build({ config: { icon: { cssClasses: false } } as never })
+    const { app } = await build({ config: { use: [icon({ cssClasses: false })] } })
     try {
       expect(await builtCss(app)).not.toContain(".i-mdi-home")
     } finally {
@@ -122,7 +123,7 @@ describe("icon-classes build", () => {
   }, 120_000)
 
   test("cssLayer wraps the rules in @layer", async () => {
-    const { app } = await build({ config: { icon: { cssClasses: true, cssLayer: "icons" } } as never })
+    const { app } = await build({ config: { use: [icon({ cssClasses: true, cssLayer: "icons" })] } })
     try {
       expect(await builtCss(app)).toMatch(/@layer icons\s*\{[^@]*\.i-mdi-home/)
     } finally {

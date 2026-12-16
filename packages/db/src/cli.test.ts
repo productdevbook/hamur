@@ -13,10 +13,10 @@ afterEach(async () => {
   for (const app of apps.splice(0)) await app.cleanup()
 })
 
-async function appOf(files: Record<string, string>, config = `{ preset: "bun", modules: [db] }`): Promise<FakeApp> {
+async function appOf(files: Record<string, string>, config = `{ preset: "bun", use: [db()] }`): Promise<FakeApp> {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, ...files },
-    `import db from "@hamur/db";\nexport default { framework: "fake", ...${config} };`,
+    `import db from "@hamur/db";\nimport { defineConfig } from "hamur";\nexport default defineConfig(({ mode }) => ({ framework: "fake", ...${config} }));`,
   )
   apps.push(app)
   await linkPackages(app.root)
@@ -122,7 +122,7 @@ test(
   async () => {
     const app = await appOf(
       { "server/db/migrations/0001_init.sql": INIT },
-      `{ preset: "bun", modules: [db], $production: { db: { connections: { default: { connector: "bun-sqlite", path: ".data/prod.sqlite" } } } } }`,
+      `{ preset: "bun", use: [db(mode === "production" ? { connections: { default: { connector: "bun-sqlite", path: ".data/prod.sqlite" } } } : {})] }`,
     )
     expect((await hamur("migrate", "--prod", app.root)).out.split("\n").at(-1)).toBe('1 migration applied to "default"')
     expect((await hamur("status", app.root)).out).toBe("0001_init  pending")
@@ -132,7 +132,7 @@ test(
     expect(await hamur("status", bare.root)).toEqual({
       code: 1,
       out: "",
-      err: `${failureText("HAMUR_E5501", "hamur db needs @hamur/db: bun add @hamur/db, then add it to modules")}`,
+      err: `${failureText("HAMUR_E5501", "hamur db needs @hamur/db: bun add @hamur/db, then add db() to use")}`,
     })
   },
   TIMEOUT,
@@ -141,7 +141,7 @@ test(
 test(
   "migrate and status on a d1 connection name wrangler and exit 0; the other connections run",
   async () => {
-    const config = `{ preset: "cloudflare", modules: [db], db: { connections: { default: { connector: "d1", binding: "DB" }, local: { connector: "bun-sqlite", path: ".data/local.sqlite" } } } }`
+    const config = `{ preset: "cloudflare", use: [db({ connections: { default: { connector: "d1", binding: "DB" }, local: { connector: "bun-sqlite", path: ".data/local.sqlite" } } })] }`
     const app = await appOf(
       { "server/db/migrations/0001_init.sql": INIT, "server/db/migrations/local/0001_init.sql": INIT },
       config,

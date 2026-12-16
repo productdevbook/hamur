@@ -1,7 +1,10 @@
+import { join } from "node:path"
 import { afterEach, describe, expect, test } from "bun:test"
 import { createApp, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 const apps: FakeApp[] = []
 const stops: Array<() => Promise<void>> = []
@@ -20,7 +23,7 @@ const FILES = {
 async function stackOf(sourcemap: string, env: Record<string, string> = {}): Promise<string> {
   const app = await createApp(
     FILES,
-    `export default { framework: "fake", preset: "node"${sourcemap ? `, build: { sourcemap: ${sourcemap} }` : ""} };`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node"${sourcemap ? `, build: { sourcemap: ${sourcemap} }` : ""} }));`,
   )
   apps.push(app)
   await build(await createContext({ rootDir: app.root }))

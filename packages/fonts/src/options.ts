@@ -412,7 +412,7 @@ export function checkPriority(priority: readonly string[], providers: Iterable<s
   })
 }
 
-/** Checks the `fonts` config key and fills in its defaults; the first wrong value throws a message naming its key. */
+/** Checks the options of `fonts()` and fills in their defaults; the first wrong value throws a message naming its key. */
 export async function resolveOptions(input: unknown, ctx: OptionsContext): Promise<ResolvedFontsOptions> {
   const given = input ?? {}
   if (!isObject(given))

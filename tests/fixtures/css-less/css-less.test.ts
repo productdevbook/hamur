@@ -3,6 +3,9 @@ import { rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildFixture, type FixtureOptions } from "../../utils/app.ts"
 import { devFixture, linkFixtureDeps, outputText } from "../../utils/vite-compat.ts"
+import css from "../../../packages/css/src/index.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../packages/hamur/src/config/use.ts"))
 
 const build = (options: FixtureOptions = {}) =>
   buildFixture("css-less", { ...options, prepare: (root) => linkFixtureDeps(root, "css-less") })
@@ -38,14 +41,16 @@ test("css-less: the client CSS holds the compiled a.less and b.styl, their #app/
   }
 }, 120_000)
 
-test("css-less: cssCompilers.less.additionalData and cssCompilers.stylus.additionalData are prepended", async () => {
+test("css-less: the less and stylus additionalData of css() are prepended", async () => {
   const config = {
-    cssCompilers: {
-      less: { loadPaths: ["styles-root"], additionalData: "@d: blue;" },
-      stylus: { loadPaths: ["styles-root"], additionalData: "d = blue" },
-    },
+    use: [
+      css({
+        less: { loadPaths: ["styles-root"], additionalData: "@d: blue;" },
+        stylus: { loadPaths: ["styles-root"], additionalData: "d = blue" },
+      }),
+    ],
   }
-  const app = await build({ config: config as FixtureOptions["config"] })
+  const app = await build({ config })
   try {
     const css = flat(await outputText(join(app.root, ".output/public/_hamur")))
     expect(css).toMatch(rule("h5", BLUE))
@@ -109,7 +114,7 @@ test("css-less: under hamur dev with the html framework, the page's .less and .s
     await writeFile(
       join(root, "hamur.config.ts"),
       `import css from "@hamur/css";
-export default { framework: "html", modules: [css], cssCompilers: { less: { loadPaths: ["styles-root"], additionalData: "@d: green;" }, stylus: { loadPaths: ["styles-root"], additionalData: "d = green" } } };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [css({ less: { loadPaths: ["styles-root"], additionalData: "@d: green;" }, stylus: { loadPaths: ["styles-root"], additionalData: "d = green" } })] }));\n`,
     )
     await rm(join(root, "app/pages/index.tsx"))
     await writeFile(
@@ -119,6 +124,7 @@ export default { framework: "html", modules: [css], cssCompilers: { less: { load
   })
   try {
     let seen = ""
+
     const read = async () => {
       await fetch(dev.base, { headers: { accept: "text/html" } })
       const shell = await (await fetch(`${dev.base}/_hamur/shell`)).text()

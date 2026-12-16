@@ -8,17 +8,16 @@ The first-party internationalization module for [Hamur](https://github.com/produ
 bun add @hamur/i18n
 ```
 
-Add it to `modules` in `hamur.config.ts` and set the `i18n` key:
+Add `i18n()` to `use` in `hamur.config.ts`:
 
 ```ts
 import { defineConfig } from "hamur"
 import i18n from "@hamur/i18n"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
-  modules: [i18n],
-  i18n: { locales: ["en", "fr"], defaultLocale: "en" },
-})
+  use: [i18n({ locales: ["en", "fr"], defaultLocale: "en" })],
+}))
 ```
 
 ## Example

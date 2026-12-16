@@ -551,7 +551,7 @@ describe("style blocks", () => {
       await expect(
         styled(`${SCRIPT}\n<style lang="${lang}">\n.a {}\n</style>\n`, { preprocessStyle: undefined }),
       ).rejects.toThrow(
-        `<style lang="${lang}"> needs the @hamur/css module: install @hamur/css and ${compiler} and add "@hamur/css" to modules`,
+        `<style lang="${lang}"> needs the @hamur/css module: install @hamur/css and ${compiler} and add css() to use in hamur.config.ts`,
       )
     }
   })

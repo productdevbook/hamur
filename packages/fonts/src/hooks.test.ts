@@ -4,6 +4,7 @@ import { join } from "node:path"
 import type { HamurConfig } from "hamur"
 import { buildFixture } from "../../../tests/utils/app.ts"
 import { outputText } from "../../../tests/utils/vite-compat.ts"
+import fonts from "./index.ts"
 import { checkPriority } from "./options.ts"
 import type { FontProvider } from "./types.ts"
 
@@ -35,7 +36,7 @@ describe("fonts hooks", () => {
     const app = await buildFixture("fonts-remote", {
       preset: "static",
       config: {
-        fonts: { priority: ["mine"], fallbacks: false },
+        use: [fonts({ priority: ["mine"], fallbacks: false })],
         hooks: {
           "fonts:providers": (providers) => void (providers.mine = mine),
           "fonts:resolved": (resolved) => void seen.push(resolved),
@@ -59,7 +60,7 @@ describe("fonts hooks", () => {
     const app = await buildFixture("fonts-remote", {
       preset: "static",
       config: {
-        fonts: { priority: ["mine"], fallbacks: false, localSources: false },
+        use: [fonts({ priority: ["mine"], fallbacks: false, localSources: false })],
         hooks: { "fonts:providers": (providers) => void (providers.mine = mine) },
       },
     })
@@ -75,7 +76,7 @@ describe("fonts hooks", () => {
   test("fonts.throwOnError turns the warning of a failed download into the build error", async () => {
     stub(503)
     const config: HamurConfig = {
-      fonts: { priority: ["mine"], fallbacks: false },
+      use: [fonts({ priority: ["mine"], fallbacks: false })],
       hooks: { "fonts:providers": (providers) => void (providers.mine = mine) },
     }
     const app = await buildFixture("fonts-remote", { preset: "static", config })
@@ -83,7 +84,7 @@ describe("fonts hooks", () => {
     await expect(
       buildFixture("fonts-remote", {
         preset: "static",
-        config: { ...config, fonts: { priority: ["mine"], fallbacks: false, throwOnError: true } },
+        config: { ...config, use: [fonts({ priority: ["mine"], fallbacks: false, throwOnError: true })] },
       }),
     ).rejects.toThrow(`Could not download ${FILE}: 503`)
   }, 120_000)

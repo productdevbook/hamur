@@ -1,12 +1,7 @@
 import { defineConfig } from "hamur";
 import scripts from "@hamur/scripts";
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
-  modules: [scripts],
-  scripts: {
-    registry: {
-      leaflet: { version: "1.9.4" },
-    },
-  },
-});
+  use: [scripts({ registry: { leaflet: { version: "1.9.4" } } })],
+}));

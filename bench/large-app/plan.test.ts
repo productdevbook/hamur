@@ -3,8 +3,8 @@ import { planLargeApp, PLAN_VERSION, type LargeAppPlan } from "./plan.ts"
 
 const FRAMEWORKS = ["react", "vue"] as const
 const PINNED = {
-  react: "e9b841ad7982b8d1cf8d652da8fe8d5d511722865efd51dd3d80907cb5e73798",
-  vue: "76dc6889c69af0ba5f1253519708b74df8bdb621ae400f3edf8bd68003baa03b",
+  react: "d357a9bfb1bf708241adc3ec7efd51d7120f3da83a7ee2093db755d5c556642b",
+  vue: "8b37912092a2a5d9027418beea7bb91cff2933280da8a4cf641304e095403b51",
 }
 
 function digest(plan: LargeAppPlan): string {
@@ -95,7 +95,7 @@ test("files.size is size at 100, 600 and 45,000 for both frameworks", () => {
 })
 
 test(`the SHA-256 of size 200, seed 1 is the pinned value of PLAN_VERSION ${PLAN_VERSION}`, () => {
-  expect(PLAN_VERSION).toBe(1)
+  expect(PLAN_VERSION).toBe(2)
   for (const framework of FRAMEWORKS) expect(digest(planLargeApp(200, 1, framework))).toBe(PINNED[framework])
 })
 

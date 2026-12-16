@@ -10,6 +10,8 @@ import {
   type Page,
 } from "./runner.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 const INJECT_PAGE = `export default function Inject() {
   return (
     <main>
@@ -38,7 +40,10 @@ browserDescribe("server.csp in auto mode", () => {
         server = await previewChanged(library, "csp", async (root) => {
           await editFile(root, "hamur.config.ts", (source) =>
             source
-              .replace("export default {", "export default {\n  server: { csp: {} },")
+              .replace(
+                "export default defineConfig(() => ({",
+                "export default defineConfig(() => ({\n  server: { csp: {} },",
+              )
               .replace("routeRules: {", `routeRules: { "/about": { prerender: true }, "/csp-inject": { swr: 60 },`),
           )
           if (library === "react") await Bun.write(join(root, "app/pages/csp-inject.tsx"), INJECT_PAGE)
@@ -145,8 +150,8 @@ browserDescribe("style nonces", () => {
         server = await previewChanged(library, "csp-style", async (root) => {
           await editFile(root, "hamur.config.ts", (source) =>
             source.replace(
-              "export default {",
-              `export default {\n  server: { csp: { mode: "nonce", directives: { "style-src": [] } } },`,
+              "export default defineConfig(() => ({",
+              `export default defineConfig(() => ({\n  server: { csp: { mode: "nonce", directives: { "style-src": [] } } },`,
             ),
           )
           for (const [file, source] of Object.entries({ ...STYLE_FILES, ...STYLE_PAGES[library] }))
@@ -198,7 +203,10 @@ browserDescribe("build.sri", () => {
     beforeAll(async () => {
       server = await previewChanged("react", "sri-hash", async (root) => {
         await editFile(root, "hamur.config.ts", (source) =>
-          source.replace("export default {", `export default {\n  server: { csp: { mode: "hash" } },`),
+          source.replace(
+            "export default defineConfig(() => ({",
+            `export default defineConfig(() => ({\n  server: { csp: { mode: "hash" } },`,
+          ),
         )
       })
     }, SERVER_TIMEOUT)
@@ -241,7 +249,7 @@ browserDescribe("build.sri", () => {
       server = await previewFixture("basic-react", "sri", async (root) => {
         await Bun.write(
           join(root, "hamur.config.ts"),
-          `export default { framework: "react", build: { sri: "sha384" } };\n`,
+          `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react", build: { sri: "sha384" } }));\n`,
         )
       })
     }, SERVER_TIMEOUT)
@@ -284,8 +292,8 @@ browserDescribe("build.sri", () => {
         // the chunk is changed after start, and a static route serves the bytes it read then
         await editFile(root, "hamur.config.ts", (source) =>
           source.replace(
-            "export default {",
-            `export default {\n  build: { sri: "sha384" },\n  server: { staticRoutesMax: 0 },`,
+            "export default defineConfig(() => ({",
+            `export default defineConfig(() => ({\n  build: { sri: "sha384" },\n  server: { staticRoutesMax: 0 },`,
           ),
         )
       })
@@ -336,7 +344,10 @@ browserDescribe("islands · build.sri", () => {
     beforeAll(async () => {
       server = await previewFixture("islands-react", "islands-sri-hash", async (root) => {
         await editFile(root, "hamur.config.ts", (source) =>
-          source.replace("export default {", `export default {\n  server: { csp: { mode: "hash" } },`),
+          source.replace(
+            "export default defineConfig(() => ({",
+            `export default defineConfig(() => ({\n  server: { csp: { mode: "hash" } },`,
+          ),
         )
       })
     }, SERVER_TIMEOUT)
@@ -380,8 +391,8 @@ browserDescribe("islands · build.sri", () => {
         // the chunk is changed after start, and a static route serves the bytes it read then
         await editFile(root, "hamur.config.ts", (source) =>
           source.replace(
-            "export default {",
-            `export default {\n  build: { sri: "sha384" },\n  server: { staticRoutesMax: 0 },`,
+            "export default defineConfig(() => ({",
+            `export default defineConfig(() => ({\n  build: { sri: "sha384" },\n  server: { staticRoutesMax: 0 },`,
           ),
         )
       })
@@ -423,7 +434,10 @@ browserDescribe("conformance-angular · server.csp.trustedTypes", () => {
       "csp",
       async (root) => {
         await editFile(root, "hamur.config.ts", (source) =>
-          source.replace("export default {", "export default {\n  server: { csp: { trustedTypes: true } },"),
+          source.replace(
+            "export default defineConfig(() => ({",
+            "export default defineConfig(() => ({\n  server: { csp: { trustedTypes: true } },",
+          ),
         )
       },
       ["nested"],

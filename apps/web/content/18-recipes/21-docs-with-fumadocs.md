@@ -11,7 +11,7 @@ bun add @hamur/fumadocs @hamur/css fumadocs-core fumadocs-mdx fumadocs-ui
 bun add -d tailwindcss @tailwindcss/postcss postcss @types/mdx
 ```
 
-2. Configure the build. `fumadocs-mdx`'s Bun plugin turns `.mdx` files into modules, and `cssCompilers.postcss` runs Tailwind. Modules and plugins are imported, never named as strings:
+2. Configure the build. `fumadocs-mdx`'s Bun plugin turns `.mdx` files into modules, and `css({ postcss })` runs Tailwind. Modules and plugins are imported, never named as strings:
 
 @include examples/fumadocs/hamur.config.ts
 

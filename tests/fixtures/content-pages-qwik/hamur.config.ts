@@ -1,8 +1,8 @@
 import { defineConfig } from "hamur"
 import content from "@hamur/content"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "qwik",
-  modules: [content],
+  use: [content()],
   routeRules: { "/**": { stream: false } },
-})
+}))

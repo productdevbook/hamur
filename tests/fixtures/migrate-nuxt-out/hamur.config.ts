@@ -2,8 +2,8 @@ import image from "@hamur/image";
 import { defineConfig } from "hamur";
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
-export default defineConfig({
-  modules: [image],
+export default defineConfig(() => ({
+  use: [image()],
   app: {
     head: { title: "Movies" },
     pageTransition: { name: "page", mode: "out-in" },
@@ -12,4 +12,4 @@ export default defineConfig({
     apiKey: process.env.API_KEY,
   },
   preset: "bun",
-});
+}));

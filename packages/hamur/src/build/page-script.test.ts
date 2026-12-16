@@ -11,6 +11,8 @@ import { pageScriptGuard, pageScriptJob } from "./page-script.ts"
 import { pageScriptChanged, pageScriptInputs, queryPlugin } from "./query.ts"
 import type { BuildTarget } from "./vfs.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const apps: FakeApp[] = []
 const globals = globalThis as { document?: unknown; pageScriptCalls?: string[]; reportError?: unknown }
 afterEach(async () => {
@@ -24,7 +26,7 @@ const PAGE = `import script from "../copy.ts?script";\nexport default () => JSON
 async function scriptApp(files: Record<string, string>, config: object = {}, page = PAGE) {
   const app = await createApp(
     { "app/pages/index.ts": page, ...files },
-    `export default ${JSON.stringify({ framework: "fake", ...config })};`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => (${JSON.stringify({ framework: "fake", ...config })}));`,
   )
   apps.push(app)
   return { app, hamur: await createContext({ rootDir: app.root }) }
@@ -260,10 +262,10 @@ const REFUSED: Record<string, string> = {
   "looks/style.css": CODE_ONLY,
   looks: CODE_ONLY,
 }
-const DENY_CONFIG = `export default {
+const DENY_CONFIG = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({
   framework: "fake",
   build: { importProtection: { client: { deny: ["secret-sdk", /^internal-/] } } },
-};
+}));
 `
 
 async function refusedBy(app: FakeApp): Promise<Array<[importer: string, specifier: string, reason: string]>> {
@@ -310,6 +312,7 @@ test("import() and require() of server code are refused, and a package's own fil
 import type { HeadInput } from "hamur/app";
 import { type Head, helper } from "#app/helper.ts";
 import settings from "./settings.json";
+
 export type All = HeadInput | Head;
 document.title = label + helper + settings.name;
 void import("../server/a.ts");

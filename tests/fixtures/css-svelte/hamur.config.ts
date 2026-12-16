@@ -1,6 +1,7 @@
 import css from "@hamur/css"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "svelte",
-  modules: [css],
-}
+  use: [css()],
+}))

@@ -8,6 +8,8 @@ import { createApp, linkPackages } from "../../../../tests/utils/app.ts"
 import { scanTemplates, styleWarnings, templatesModule, templateTypes } from "./templates.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
+
 const REPO = resolve(import.meta.dir, "../../../..")
 const TIMEOUT = 120_000
 
@@ -108,7 +110,7 @@ describe("MailTemplates", () => {
             "",
           ].join("\n"),
         },
-        `import mail from "@hamur/mail";\nexport default { framework: "fake", modules: [mail], mail: { from: "hello@acme.dev" } };`,
+        `import mail from "@hamur/mail";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [mail({ from: "hello@acme.dev" })] }));`,
       )
       try {
         await linkPackages(app.root)

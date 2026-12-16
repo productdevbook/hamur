@@ -12,6 +12,8 @@ import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { cliEnv } from "./utils/cli-env.ts"
 import { stopProcess } from "./utils/processes.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const roots: string[] = []
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })))
@@ -22,14 +24,14 @@ async function buildApp(framework: string, files: Record<string, string>, plugin
   roots.push(root)
   for (const [file, content] of Object.entries({
     "package.json": JSON.stringify({ name: "vite-compat", type: "module" }),
-    "hamur.config.ts": `export default { framework: "${framework}" };`,
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "${framework}" }));`,
     ...files,
   })) {
     await mkdir(dirname(join(root, file)), { recursive: true })
     await writeFile(join(root, file), content)
   }
   await linkPackages(root)
-  await build(await createContext({ rootDir: root, overrides: { framework, modules: [fromVite(plugin)] } }))
+  await build(await createContext({ rootDir: root, overrides: { framework, use: [fromVite(plugin)] } }))
   return root
 }
 
@@ -232,7 +234,7 @@ test("under hamur dev a page imports virtual:x on the server and in the client b
   await writeFile(
     join(devRoot, "hamur.config.ts"),
     `import virtual from "./modules/virtual.ts";
-export default { framework: "html", modules: [virtual] };\n`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", use: [virtual] }));\n`,
   )
   await mkdir(join(devRoot, "modules"), { recursive: true })
   await writeFile(join(devRoot, "modules/virtual.ts"), DEV_MODULE)

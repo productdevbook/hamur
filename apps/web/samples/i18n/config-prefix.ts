@@ -1,13 +1,14 @@
 import { defineConfig } from "hamur"
 import i18n from "@hamur/i18n"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
-  modules: [i18n],
+  use: [
+    i18n({
+      locales: ["en", "fr"],
+      defaultLocale: "en",
+      strategy: "prefix",
+    }),
+  ],
   site: { url: "https://example.com" },
-  i18n: {
-    locales: ["en", "fr"],
-    defaultLocale: "en",
-    strategy: "prefix",
-  },
-})
+}))

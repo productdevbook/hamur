@@ -1,3 +1,3 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({ framework: "vue" })
+export default defineConfig(() => ({ framework: "vue" }))

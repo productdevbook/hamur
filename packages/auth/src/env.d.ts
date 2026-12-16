@@ -48,7 +48,7 @@ declare module "#hamur/auth/email" {
   export const siteUrl: string | null
   /** The names of the `app/mail/` templates. */
   export const templates: readonly string[]
-  /** `sendMail` of `@hamur/mail/server`, with the template a plain string; `undefined` when `@hamur/mail` is not in `modules`. */
+  /** `sendMail` of `@hamur/mail/server`, with the template a plain string; `undefined` when `mail()` is not in `use`. */
   export const loadMail:
     | (() => Promise<{
         sendMail(message: {

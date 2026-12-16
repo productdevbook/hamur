@@ -6,6 +6,8 @@ import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { linkPackages, serveOutput, type ServedOutput, writeDoorFiles } from "./utils/app.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../packages/hamur/src/config/use.ts"))
+
 const FIXTURE = join(import.meta.dir, "fixtures/graphql")
 const roots: string[] = []
 const servers: ServedOutput[] = []
@@ -64,7 +66,7 @@ async function prepare(preset: string, graphql: string): Promise<App> {
   })
   await writeFile(
     join(root, "hamur.config.ts"),
-    `export default { framework: "html", preset: ${JSON.stringify(preset)}, server: { graphql: ${graphql} } };\n`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", preset: ${JSON.stringify(preset)}, server: { graphql: ${graphql} } }));\n`,
   )
   await writeFile(join(root, "server/graphql/events.graphql"), SCHEMA)
   await writeFile(join(root, "server/graphql/events.resolver.ts"), RESOLVERS)

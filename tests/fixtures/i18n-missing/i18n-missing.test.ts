@@ -1,12 +1,13 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
-import { buildFixture, type FixtureOptions } from "../../utils/app.ts"
+import { buildFixture } from "../../utils/app.ts"
+import i18n from "../../../packages/i18n/src/index.ts"
 
 const built = async <T>(
   missingPage: "404" | "redirect" | "rewrite",
   check: (read: (file: string) => Promise<string | undefined>) => Promise<T>,
 ): Promise<T> => {
-  const fixture = await buildFixture("i18n-missing", { config: { i18n: { missingPage } } as FixtureOptions["config"] })
+  const fixture = await buildFixture("i18n-missing", { config: { use: [i18n({ missingPage })] } })
   try {
     return await check(async (file) => {
       const handle = Bun.file(join(fixture.root, ".output/public", file))

@@ -5,21 +5,25 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addWasm } from "../../../../tests/utils/wasm.ts"
 import { ASSET_EXTENSIONS } from "./assets.ts"
-import { addLayout, addRouteMiddleware } from "../kit/index.ts"
+import { addLayout, addRouteMiddleware, defineModule } from "../kit/index.ts"
 import { createContext } from "./context.ts"
 import { declaredPluginName, isSolutionTsconfig, providedKeys } from "./typegen.ts"
 import { writePageTypes } from "./typegen-pages.ts"
+
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })
 
-const config = (body: string) => `export default { framework: "fake", ${body} };`
+const config = (body: string, imports = "") =>
+  `${imports}import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", ${body} }));`
+const BASE = `import base from "./layers/base/hamur.config.ts";\n`
 const types = async (app: FakeApp) => (await readdir(join(app.root, ".hamur/types"))).sort()
 
-async function typegenApp(files: Record<string, string>, body: string): Promise<FakeApp> {
-  const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files }, config(body))
+async function typegenApp(files: Record<string, string>, body: string, imports = ""): Promise<FakeApp> {
+  const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files }, config(body, imports))
   apps.push(app)
   await createContext({ rootDir: app.root })
   return app
@@ -54,12 +58,13 @@ test("a page of a root with its own door keeps its route name in the app's progr
   const app = await typegenApp(
     {
       "server/index.ts": "",
-      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
       "layers/base/server/index.ts": "",
       "layers/base/app/pages/from-layer.ts": `export default () => "layer";`,
       "layers/base/app/pages/from-layer.load.ts": `export const load = () => ({ a: 1 });`,
     },
-    `extends: ["./layers/base"]`,
+    "use: [base()]",
+    BASE,
   )
   const loaders = await Bun.file(join(app.root, ".hamur/types/loaders.d.ts")).text()
   const search = await Bun.file(join(app.root, ".hamur/types/search.d.ts")).text()
@@ -168,18 +173,20 @@ test("routes.d.ts names each layout of the app, its layers and modules, and no m
     {
       "app/pages/index.ts": fn,
       "app/layouts/default.ts": fn,
-      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
       "layers/base/app/layouts/admin.ts": fn,
       "app/middleware/myAuth.ts": fn,
     },
-    config(`extends: ["./layers/base"]`),
+    config("use: [base()]", BASE),
   )
   apps.push(app)
-  const module = () => {
-    addLayout({ name: "wide", file: "/module/wide.ts" })
-    addRouteMiddleware({ path: "/module/count.ts", global: true })
-  }
-  await createContext({ rootDir: app.root, overrides: { modules: [module] } })
+  const module = defineModule({
+    setup() {
+      addLayout({ name: "wide", file: "/module/wide.ts" })
+      addRouteMiddleware({ path: "/module/count.ts", global: true })
+    },
+  })
+  await createContext({ rootDir: app.root, overrides: { use: [module()] } })
   const routes = await Bun.file(join(app.root, ".hamur/types/routes.d.ts")).text()
   const block = (name: string) =>
     routes.slice(
@@ -243,7 +250,7 @@ test("a module's files are typed from the declarations its package's types condi
   }
   const app = await createApp(
     files,
-    `import published from "@acme/published";\nimport workspace from "@acme/workspace";\nexport default { framework: "fake", modules: [published, workspace] };`,
+    `import published from "@acme/published";\nimport workspace from "@acme/workspace";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [published(), workspace()] }));`,
   )
   apps.push(app)
   await createContext({ rootDir: app.root })
@@ -562,10 +569,11 @@ test("a route types file per page under types/pages; a deleted page's file and t
       "app/pages/blog.load.ts": `export const load = () => ({ a: 1 });`,
       "app/pages/blog/[slug].ts": PAGE,
       "app/pages/docs/deep/[[id]].ts": PAGE,
-      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
       "layers/base/app/pages/from-layer.ts": PAGE,
     },
-    `extends: ["./layers/base"]`,
+    "use: [base()]",
+    BASE,
   )
   const types = join(app.root, ".hamur/types/pages")
   const pages = join(types, "app/pages")
@@ -600,7 +608,7 @@ test("ParentData follows the inherited meta.layout, Errors the page's export, ro
   const outer = await realpath(await mkdtemp(join(tmpdir(), "hamur-outer-")))
   try {
     for (const [file, text] of Object.entries({
-      "hamur.config.ts": `export default { name: "outer" };`,
+      "hamur.config.ts": `import { defineConfig } from ${JSON.stringify(join(REPO, "packages/hamur/src/index.ts"))};\nexport default defineConfig(() => ({ name: "outer" }));`,
       "server/index.ts": "",
       "app/pages/outer-page.ts": `import type { Route } from "./+types/outer-page";\nexport const name: Route.Name = "outer-page";\n${PAGE}`,
     }))
@@ -623,12 +631,14 @@ test("ParentData follows the inherited meta.layout, Errors the page's export, ro
         "app/pages/errors.ts": `export interface Errors { 404: { slug: string } }\n${PAGE}`,
         "app/pages/commented.ts": `// export type Errors = { 404: {} };\n${PAGE}`,
         "app/pages/over.ts": `import { helper } from "../utils/helper";\nexport default () => helper;`,
-        "layers/base/hamur.config.ts": "export default {};",
+        "layers/base/hamur.config.ts":
+          "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
         "layers/base/server/index.ts": "",
         "layers/base/app/utils/helper.ts": `export const helper = "h";`,
         "layers/base/app/pages/from-layer.ts": `import type { Route } from "./+types/from-layer";\nexport const name: Route.Name = "from-layer";\n${PAGE}`,
       },
-      `extends: ["./layers/base", ${JSON.stringify(outer)}]`,
+      "use: [base(), outer()]",
+      `${BASE}import outer from ${JSON.stringify(join(outer, "hamur.config.ts"))};\n`,
     )
     await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
     await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
@@ -1104,11 +1114,12 @@ test("an island project maps the folder keys of package.json imports, so a speci
           "#dep/*": "some-package/*",
         },
       }),
-      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
       "layers/base/package.json": JSON.stringify({ name: "base", type: "module", imports: { "#app/*": "./app/*" } }),
       "layers/base/app/pages/index.ts": `export default () => "layer";`,
     },
-    `extends: ["./layers/base"], ${ISLANDS}`,
+    `use: [base()], ${ISLANDS}`,
+    BASE,
   )
   const project = (await Bun.file(join(app.root, ".hamur/tsconfig.islands-solid.json")).json()) as {
     compilerOptions: { paths: Record<string, string[]> }
@@ -1124,12 +1135,13 @@ test("the app project maps the folder keys of package.json imports, so a layer's
     {
       "package.json": JSON.stringify({ name: "fixture", type: "module", imports: { "#app/*": "./app/*" } }),
       "app/utils/shared.ts": `export const shared: number = 1;`,
-      "layers/base/hamur.config.ts": "export default {};",
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
       "layers/base/package.json": JSON.stringify({ name: "base", type: "module", imports: { "#base/*": "./app/*" } }),
       "layers/base/app/utils/helper.ts": `export const helper: number = 2;`,
       "layers/base/app/pages/from-layer.ts": `import { helper } from "#base/utils/helper";\nimport { shared } from "#app/utils/shared";\nexport const sum: number = helper + shared;\nexport default () => String(sum);`,
     },
-    `extends: ["./layers/base"]`,
+    "use: [base()]",
+    BASE,
   )
   for (const file of ["tsconfig.json", "tsconfig.app.json"]) {
     const { compilerOptions } = (await Bun.file(join(app.root, ".hamur", file)).json()) as {

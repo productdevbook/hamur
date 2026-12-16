@@ -9,6 +9,8 @@ import { createBlobStore } from "../../../blob/src/runtime/store.ts"
 import type { ImageBlobStore } from "../types.ts"
 import { createImageEndpoint } from "./endpoint.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
+
 function chunk(type: string, data: Uint8Array): Uint8Array {
   const out = new Uint8Array(12 + data.length)
   const view = new DataView(out.buffer)
@@ -218,7 +220,8 @@ describe("the bun preset", () => {
           join(root, "hamur.config.ts"),
           `import image from "@hamur/image";
 import blob from "@hamur/blob";
-export default { framework: "html", app: { scripts: false }, modules: [image, blob], image: { sources: { blob: { prefix: "/blob/" } } } };\n`,
+
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", app: { scripts: false }, use: [image({ sources: { blob: { prefix: "/blob/" } } }), blob()] }));\n`,
         )
         const blob = createBlobStore(async () =>
           openFsDriver({ driver: "fs", base: join(root, ".data/blob") }, () => undefined),

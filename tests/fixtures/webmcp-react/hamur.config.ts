@@ -1,1 +1,3 @@
-export default { framework: "react", experimental: { webmcp: true } }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "react", experimental: { webmcp: true } }))

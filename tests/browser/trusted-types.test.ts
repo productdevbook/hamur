@@ -86,8 +86,8 @@ browserDescribe("server.csp.trustedTypes", () => {
         server = await previewChanged(library, "trusted-types", async (root) => {
           await editFile(root, "hamur.config.ts", (source) =>
             source.replace(
-              "export default {",
-              `export default {\n  server: { csp: { trustedTypes: true, directives: { "script-src": ["'self'", ${JSON.stringify(INLINE_HASH)}] } } },`,
+              "export default defineConfig(() => ({",
+              `export default defineConfig(() => ({\n  server: { csp: { trustedTypes: true, directives: { "script-src": ["'self'", ${JSON.stringify(INLINE_HASH)}] } } },`,
             ),
           )
           for (const [file, content] of Object.entries(SCRIPT_PAGES[library] ?? {}))

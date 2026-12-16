@@ -52,7 +52,7 @@ import { wasSet } from "../config/explicit.ts"
 import { ConfigError, shownPath } from "../config/errors.ts"
 import { loadRedirects, redirectsFile } from "../config/redirects.ts"
 import { HamurError } from "../app/error.ts"
-import { moduleFiles, modulesFromJson } from "../kit/module.ts"
+import { moduleFiles, usesFromJson } from "../kit/module.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
 import {
   addBuildLogSink,
@@ -298,6 +298,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     configFile: options.configFile,
     set: options.set,
     logLevel: options.logLevel,
+    command: options.command,
   })
   let stale = false
   if (kitState(hamur).restartRequested) {
@@ -1526,7 +1527,7 @@ if (import.meta.main) {
     process.listenerCount("SIGTERM") ? process.emit("SIGTERM", "SIGTERM") : process.exit(0),
   )
   const options = JSON.parse(process.env[RUNNER_ENV] ?? "{}") as RunnerOptions
-  if (options.overrides?.modules) options.overrides.modules = await modulesFromJson(options.overrides.modules)
+  if (options.overrides?.use) options.overrides.use = await usesFromJson(options.overrides.use)
   try {
     await runDev(options)
   } catch (error) {

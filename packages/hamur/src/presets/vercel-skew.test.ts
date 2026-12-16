@@ -5,6 +5,8 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const KEYS = ["VERCEL_SKEW_PROTECTION_ENABLED", "VERCEL_DEPLOYMENT_ID"]
 const apps: FakeApp[] = []
 const saved = Object.fromEntries(KEYS.map((name) => [name, process.env[name]]))
@@ -44,7 +46,7 @@ for (const preset of ["vercel", "vercel-static"]) {
   test(`the ${preset} output without both variables is byte-identical to one built without either`, async () => {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-      `export default { framework: "fake", preset: "${preset}", routeRules: { "/": { prerender: true } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", routeRules: { "/": { prerender: true } } }));`,
     )
     apps.push(app)
     const plain = await snapshot(await built(app, {}))
@@ -59,7 +61,7 @@ for (const preset of ["vercel", "vercel-static"]) {
   test(`the ${preset} build with both variables pins the import map, the entry and the links to the deployment`, async () => {
     const app = await createApp(
       { "app/pages/index.ts": `export default () => "<h1>home</h1>";` },
-      `export default { framework: "fake", preset: "${preset}", routeRules: { "/": { prerender: true } } };`,
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", routeRules: { "/": { prerender: true } } }));`,
     )
     apps.push(app)
     const out = await built(app, { VERCEL_SKEW_PROTECTION_ENABLED: "1", VERCEL_DEPLOYMENT_ID: "dpl_test" })

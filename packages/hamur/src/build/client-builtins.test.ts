@@ -5,13 +5,15 @@ import { buildClient, clientOutDir } from "./client.ts"
 import { createContext } from "./context.ts"
 import { CLIENT_NODE_BUILTINS, serverOnlyGuard } from "./import-guard.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const LOAD_TIMEOUT = 30_000
 const apps: FakeApp[] = []
 afterEach(async () => {
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })
 
-const CONFIG = `export default { framework: "fake" };`
+const CONFIG = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake" }));`
 const PAGE = `const mark = (target: new () => object, _context?: unknown): void => {
   Object.assign(target, { marked: "yes" });
 };

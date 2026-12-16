@@ -16,7 +16,9 @@ import { kitState } from "../../hamur/src/kit/context.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 import { fromVite } from "./index.ts"
 import type { VitePluginOption } from "./types.ts"
-import { diagnostic, slashPath } from "hamur/kit"
+import { diagnostic, slashPath, type HamurModule, type ModuleUse } from "hamur/kit"
+
+const metaOf = (use: ModuleUse) => (use["~use"] as HamurModule).meta
 
 const apps: FakeApp[] = []
 
@@ -30,7 +32,7 @@ async function context(
 ) {
   const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files })
   apps.push(app)
-  const hamur = await createContext({ rootDir: app.root, dev, overrides: { modules: [fromVite(plugin)] } })
+  const hamur = await createContext({ rootDir: app.root, dev, overrides: { use: [fromVite(plugin)] } })
   return { app, hamur }
 }
 
@@ -106,10 +108,10 @@ function warnings(run: () => Promise<unknown>): Promise<string[]> {
 }
 
 test("the module is named after the first plugin, a second call with that name gets its own, and a promise first leaves it unnamed", () => {
-  const first = fromVite([null, false, [{ name: "named-first" }], { name: "b" }]).meta!.name!
+  const first = metaOf(fromVite([null, false, [{ name: "named-first" }], { name: "b" }]))!.name!
   expect(first).toMatch(/^vite:named-first(?::\d+)?$/)
-  expect(fromVite({ name: "named-first" }).meta!.name).not.toBe(first)
-  expect(fromVite(Promise.resolve({ name: "a" })).meta).toBeUndefined()
+  expect(metaOf(fromVite({ name: "named-first" }))!.name).not.toBe(first)
+  expect(metaOf(fromVite(Promise.resolve({ name: "a" })))).toBeUndefined()
 })
 
 test("two fromVite calls whose first plugin has one name both run", async () => {
@@ -118,7 +120,7 @@ test("two fromVite calls whose first plugin has one name both run", async () => 
   const hamur = await createContext({
     rootDir: app.root,
     overrides: {
-      modules: [fromVite({ name: "dup", transform: () => null }), fromVite({ name: "dup", transform: () => null })],
+      use: [fromVite({ name: "dup", transform: () => null }), fromVite({ name: "dup", transform: () => null })],
     },
   })
   expect(transforms(hamur).map(({ name }) => name)).toEqual(["vite:dup", "vite:dup:2"])

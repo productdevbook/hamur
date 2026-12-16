@@ -9,6 +9,8 @@ import { failureText } from "./output.ts"
 import { findCommand } from "./registry.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
+
 const bin = join(import.meta.dir, "../../bin/hamur.ts")
 let root: string
 
@@ -39,11 +41,14 @@ beforeAll(async () => {
     JSON.stringify({ name: "@hamur/adapter-react", version: "1.2.3", exports: { "./adapter": "./adapter.js" } }),
   )
   await mkdir(join(root, "modules"))
-  await writeFile(join(root, "modules/a.ts"), "export default () => {};\n")
+  await writeFile(
+    join(root, "modules/a.ts"),
+    `import { defineModule } from ${JSON.stringify(join(import.meta.dir, "../kit/index.ts"))};\nexport default defineModule({ setup() {} });\n`,
+  )
   await writeFile(
     join(root, "hamur.config.ts"),
     `import a from "./modules/a.ts";
-export default { preset: "node", modules: [a] };`,
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ preset: "node", use: [a()] }));`,
   )
 })
 afterAll(() => rm(root, { recursive: true, force: true }))

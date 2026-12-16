@@ -9,6 +9,8 @@ import { track } from "../../../../tests/utils/processes.ts"
 import { PUSH_ROUTES, pushRequest, readSent, RFC, type SentPush } from "../../test/push.ts"
 import { generateVapidKeys } from "./index.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../../hamur/src/config/use.ts"))
+
 const DRIVER = `const mod = await import(process.env.ENTRY);
 const out = [];
 for (const body of JSON.parse(process.env.BODIES)) {
@@ -29,7 +31,7 @@ describe("sendPush in a built app", () => {
     for (const preset of ["bun", "node"]) {
       const app = await createApp(
         PUSH_ROUTES,
-        `export default { framework: "fake", preset: ${JSON.stringify(preset)} };`,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: ${JSON.stringify(preset)} }));`,
       )
       apps.push(app)
       await linkPackages(app.root)

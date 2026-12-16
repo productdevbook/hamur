@@ -110,7 +110,7 @@ export const info = defineCommand({
     try {
       ;({ modules, adapters } = await loadInstalledModules(root, flags))
     } catch {
-      modules = config.modules.map((entry) => ({ name: moduleLabel(entry) }))
+      modules = config.modules.map((use) => ({ name: moduleLabel(use["~use"]) }))
     }
     const registered = adapters.find((adapter) => adapter.name === config.framework)
     const { configFile } = config

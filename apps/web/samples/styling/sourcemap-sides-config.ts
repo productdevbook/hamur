@@ -1,7 +1,9 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   framework: "react",
-  build: { sourcemap: { client: "linked" } },
-  $production: { build: { sourcemap: { server: "linked", serverSources: true } } },
-})
+  build: {
+    sourcemap:
+      mode === "production" ? { client: "linked", server: "linked", serverSources: true } : { client: "linked" },
+  },
+}))

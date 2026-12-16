@@ -17,6 +17,8 @@ import {
   type Page,
 } from "./runner.ts"
 
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
+
 browserDescribe("navigation", () => {
   eachPreview((library, target) => {
     browserTest(
@@ -999,7 +1001,7 @@ browserDescribe("K66 · loading indicator, pending state and the pending link", 
 })
 
 const unheldFiles: Record<string, string> = {
-  "hamur.config.ts": `export default { framework: "react", app: { navigation: { pendingMs: 300, pendingMinMs: 3000 } } }
+  "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react", app: { navigation: { pendingMs: 300, pendingMinMs: 3000 } } }))
 `,
   "app/pages/unheld.jsx": `import { Link } from "@hamur/adapter-react"
 
@@ -1200,7 +1202,7 @@ browserDescribe("back and forward show what the entry showed", () => {
 })
 
 const closureFiles: Record<string, string> = {
-  "hamur.config.ts": `export default { framework: "react", app: { link: { prefetch: false } } }\n`,
+  "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "react", app: { link: { prefetch: false } } }))\n`,
   "app/components/Count.jsx": `import { useState } from "react"
 
 export default function Count({ label }) {

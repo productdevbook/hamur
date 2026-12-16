@@ -4,9 +4,9 @@ export const DIAGNOSTICS = {
   HAMUR_E4201: {
     title: "A Svelte <style> block needs the @hamur/css module",
     message:
-      '<style lang="{lang}"> needs the @hamur/css module: install @hamur/css and {preprocessed} and add "@hamur/css" to modules',
-    cause: 'A Svelte `<style lang="…">` needs a preprocessor, and `@hamur/css` is not in `modules`.',
-    fix: 'Install `@hamur/css` and the preprocessor the message names, and add `"@hamur/css"` to `modules`.',
+      '<style lang="{lang}"> needs the @hamur/css module: install @hamur/css and {preprocessed} and add css() to use in hamur.config.ts',
+    cause: 'A Svelte `<style lang="…">` needs a preprocessor, and `css()` is not in `use`.',
+    fix: "Install `@hamur/css` and the preprocessor the message names, and add `css()` to `use`.",
   },
   HAMUR_E4202: {
     title: "A Svelte hook or component of Hamur is used outside a Hamur app",

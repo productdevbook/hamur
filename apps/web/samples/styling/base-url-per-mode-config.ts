@@ -1,9 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   framework: "react",
-  app: { baseURL: "/" },
-  $env: {
-    pages: { app: { baseURL: "/my-repo/" } },
-  },
-})
+  app: { baseURL: mode === "pages" ? "/my-repo/" : "/" },
+}))

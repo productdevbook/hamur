@@ -8,7 +8,7 @@ The first-party PWA module for [Hamur](https://github.com/productdevbook/hamur),
 bun add @hamur/pwa
 ```
 
-Add it to `modules` in `hamur.config.ts` and set the `pwa` key. It fills `app.manifest` and makes the manifest icons from one source image.
+Add `pwa()` to `use` in `hamur.config.ts` and pass its options. It fills `app.manifest` and makes the manifest icons from one source image.
 
 ## Docs
 
