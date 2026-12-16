@@ -603,11 +603,12 @@ describe("the devtools flag", () => {
   })
 })
 
-test("appModuleId names no module of a package or on another Windows drive than the app", () => {
+test("appModuleId writes a Windows app file with / and names no module of a package, the build dir or another Windows drive", () => {
   const root = "C:\\Temp\\hamur-app-x\\app"
   const appModule = appModuleId(root, `${root}\\.hamur`)
-  expect(appModule(`${root}\\components\\Z20.vue`)).toBe("components\\Z20.vue")
+  expect(appModule(`${root}\\components\\Z20.vue`)).toBe("components/Z20.vue")
   expect(appModule(`${root}\\node_modules\\vue\\index.mjs`)).toBeUndefined()
+  expect(appModule(`${root}\\.hamur\\dev\\virtual\\x.vue`)).toBeUndefined()
   expect(appModule("D:\\a\\hamur\\hamur\\packages\\adapter-vue\\src\\index.ts")).toBeUndefined()
   expect(appModule("D:\\a\\hamur\\hamur\\node_modules\\.bun\\vue@3.5.44\\node_modules\\vue\\index.mjs")).toBeUndefined()
 })
