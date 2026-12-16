@@ -1468,6 +1468,10 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     for (const network of networks) log(`Network: ${network}`)
     if (publicOrigin !== undefined) log(`Public: ${publicOrigin}`)
   }
+  // Before `Local:`: whoever reads it may stop the server at once, and a signal with no handler ends it without its close.
+  const stop = () => void closeAndExit(0)
+  process.on("SIGINT", stop)
+  process.on("SIGTERM", stop)
   printUrls(true)
   if (options.qr && networks[0] !== undefined) for (const line of qrLines(networks[0])) log(line)
   if (debuggerLine !== undefined && !options.inspect?.brk) log(debuggerLine)
@@ -1503,9 +1507,6 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   await hamur.hooks.callHook("dev:ready", { url })
   processes.start()
 
-  const stop = () => void closeAndExit(0)
-  process.on("SIGINT", stop)
-  process.on("SIGTERM", stop)
   if (shortcuts) {
     readShortcuts(process.stdin, {
       log,
