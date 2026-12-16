@@ -50,7 +50,9 @@ test("hamur dev registers the mail tab, its RPCs and the dev door; a build has n
   )
   const built = await createContext({ rootDir: app.root, dev: false, overrides: { modules: [module] } })
   expect(kitState(built).devtools.tabs).toEqual([])
-  expect(kitState(built).serverDoors.find((door) => door.name === "mail")!.file).toEndWith("/mail/src/server/door.ts")
+  expect(posix(kitState(built).serverDoors.find((door) => door.name === "mail")!.file)).toEndWith(
+    "/mail/src/server/door.ts",
+  )
 })
 
 test("mail:list and mail:message read the outbox, and a name outside it is refused", async () => {

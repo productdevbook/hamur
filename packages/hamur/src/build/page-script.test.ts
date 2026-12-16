@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { copyFile, readdir } from "node:fs/promises"
-import { join, resolve } from "node:path"
+import { basename, join, resolve } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import type { HeadInput, PageScript } from "../app/index.ts"
 import { build as buildOutput } from "./build.ts"
@@ -280,7 +280,7 @@ async function refusedBy(app: FakeApp): Promise<Array<[importer: string, specifi
   })
   expect(result.logs.filter(({ level }) => level === "error").map(({ message }) => message)).toEqual([])
   guard.inspect(result.metafile!)
-  return guard.refused().map(({ importer, specifier, reason }) => [importer.split("/").at(-1)!, specifier, reason])
+  return guard.refused().map(({ importer, specifier, reason }) => [basename(importer), specifier, reason])
 }
 
 test.each(["copy.ts", "helper.ts"])(
@@ -390,7 +390,7 @@ test("a page script is built from its imports, which a save in dev is compared w
   const first = await valueIn(app, hamur, "server")
   expect(
     pageScriptInputs(hamur)
-      .map((file) => file.split("/").at(-1)!)
+      .map((file) => basename(file))
       .sort(),
   ).toEqual(["copy.ts", "title.ts"])
   expect(pageScriptChanged(hamur, [join(app.root, "app/title.ts")])).toBe(true)

@@ -666,7 +666,7 @@ export function addServer(file: string, { root }: { root?: string } = {}): void 
       diagnostic("HAMUR_E1274", {
         fn: "addServer",
         subject: `door of module ${JSON.stringify(name)}`,
-        by: `${other.file}; list its handlers in that file`,
+        by: `${slashPath(other.file)}; list its handlers in that file`,
       }),
     )
   const door = appFile(hamur, file)

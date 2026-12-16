@@ -505,12 +505,14 @@ describe("style blocks", () => {
     const source = `${SCRIPT}\n<style scoped>\n.a { color: red; }\n</style>\n<style module>\n.box { color: red; }\n</style>\n`
     const client = await styled(source)
     const server = await styled(source, { target: "server", styleMarks: true })
-    const ids = [...server.contents.matchAll(/^import "(hamur-vue-style:[^"]+)";$/gm)].map((match) => match[1]!)
+    const idsOf = (text: string) =>
+      [...text.matchAll(/^import ("hamur-vue-style:(?:[^"\\]|\\.)*");$/gm)].map(
+        (match) => JSON.parse(match[1]!) as string,
+      )
+    const ids = idsOf(server.contents)
     const file = join(dir, "styled.vue")
     expect(ids.toSorted()).toEqual([`hamur-vue-style:${file}.0.css`, `hamur-vue-style:${file}.1.css`])
-    expect(ids).toEqual(
-      [...client.contents.matchAll(/^import "(hamur-vue-style:[^"]+)";$/gm)].map((match) => match[1]!),
-    )
+    expect(ids).toEqual(idsOf(client.contents))
     expect(modulesOf(server.contents)).toEqual(modulesOf(client.contents))
     expect(await server.sheet(0)).toBe(styleMark(`hamur-vue-style:${file}.0.css`))
   })
