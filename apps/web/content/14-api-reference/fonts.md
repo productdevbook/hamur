@@ -6,9 +6,9 @@ The first-party fonts module. It finds the font families a stylesheet names, ask
 // hamur.config.ts
 import fonts from "@hamur/fonts"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [fonts({ families: [{ name: "Brand", src: "#app/assets/fonts/Brand.woff2", weights: [600] }] })],
-})
+}))
 ```
 
 ```css

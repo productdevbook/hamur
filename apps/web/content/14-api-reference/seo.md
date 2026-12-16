@@ -6,7 +6,7 @@ The first-party seo module. Add it to `use` and pass its options to its call, `s
 // hamur.config.ts
 import seo from "@hamur/seo"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [
     seo({
       robots: { groups: [{ userAgent: "*", disallow: ["/drafts/"] }], blockAiBots: true },
@@ -15,7 +15,7 @@ export default defineConfig({
   ],
   site: { url: "https://example.com" },
   routeRules: { "/admin/**": { noindex: true } },
-})
+}))
 ```
 
 ### `default`

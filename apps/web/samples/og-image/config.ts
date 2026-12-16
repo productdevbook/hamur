@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import ogImage from "@hamur/og-image"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [
     ogImage({
       template: "Post",
@@ -10,4 +10,4 @@ export default defineConfig({
     }),
   ],
   site: { url: "https://example.com", name: "Example" },
-})
+}))

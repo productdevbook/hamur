@@ -1,6 +1,6 @@
 import { defineConfig, env } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   preset: "vercel",
   routeRules: {
@@ -12,4 +12,4 @@ export default defineConfig({
     revalidate: { token: env("REVALIDATE_TOKEN") },
     cdnPurge: { vercel: { projectId: "prj_example", token: env("VERCEL_PURGE_TOKEN") } },
   },
-})
+}))

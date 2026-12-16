@@ -14,9 +14,9 @@ Add `db()` to `use` in `hamur.config.ts`:
 import { defineConfig, env } from "hamur"
 import db from "@hamur/db"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [db({ connections: { default: { connector: "bun-sql", url: env("DATABASE_URL") } } })],
-})
+}))
 ```
 
 `DATABASE_URL` is declared in `app/env.ts` (`defineEnv({ DATABASE_URL: {} })`) and read when the server starts.

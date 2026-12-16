@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   prerender: {
     routes: ({ staticPaths }) => staticPaths.filter((path) => !path.startsWith("/internal")),
@@ -9,4 +9,4 @@ export default defineConfig({
     errorPages: [404, 500],
     sharedData: true,
   },
-})
+}))

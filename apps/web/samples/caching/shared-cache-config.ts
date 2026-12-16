@@ -1,7 +1,7 @@
 import { defineConfig, env } from "hamur"
 import { redis } from "hamur/storage"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   preset: "node",
   storage: {
@@ -10,4 +10,4 @@ export default defineConfig({
   routeRules: {
     "/blog/**": { isr: 600, cache: { tags: ["posts"] } },
   },
-})
+}))

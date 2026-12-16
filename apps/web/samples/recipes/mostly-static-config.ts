@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   preset: "node",
   prerender: { routes: ["/about", "/pricing"], crawl: true, failOnError: true },
@@ -9,4 +9,4 @@ export default defineConfig({
     "/blog/**": { swr: 600 },
     "/dashboard/**": { ssr: false },
   },
-})
+}))

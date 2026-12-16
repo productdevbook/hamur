@@ -10,7 +10,7 @@ const uploadthing = defineStorageDriver({
   presets: ["bun", "node", "vercel"],
 })
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   storage: {
     notes: mongodb({ url: env("MONGO_URL"), database: "app" }),
@@ -20,4 +20,4 @@ export default defineConfig({
     notes: fs({ base: ".data/notes" }),
     files: memory(),
   },
-})
+}))

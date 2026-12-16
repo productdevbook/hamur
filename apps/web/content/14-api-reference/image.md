@@ -6,7 +6,7 @@ The first-party image module. Add it to `use` and pass its options to its call, 
 // hamur.config.ts
 import image from "@hamur/image"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [
     image({
       format: ["webp"],
@@ -15,7 +15,7 @@ export default defineConfig({
       presets: { avatar: { modifiers: { width: 64, height: 64, fit: "outside" } } },
     }),
   ],
-})
+}))
 ```
 
 ```ts

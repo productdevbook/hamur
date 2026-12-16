@@ -6,8 +6,9 @@ import seo from "@hamur/seo"
 import i18n from "@hamur/i18n"
 import css from "@hamur/css"
 import db from "@hamur/db"
+import { defineConfig } from "hamur"
 
-export default {
+export default defineConfig(() => ({
   framework: "angular",
   use: [
     devtools(),
@@ -27,4 +28,4 @@ export default {
     "/rules/old": { redirect: "/rules" },
     "/rules/cached": { headers: { "x-hamur-playground": "route-rules" }, swr: 30 },
   },
-}
+}))

@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   experimental: {
     webmcp: true,
@@ -8,4 +8,4 @@ export default defineConfig({
     islandLibraries: ["react"],
     runtimeBaseURL: true,
   },
-})
+}))

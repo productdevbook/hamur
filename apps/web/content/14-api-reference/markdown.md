@@ -180,12 +180,12 @@ import { defineConfig } from "hamur"
 import remarkUpper from "./plugins/remark-upper.ts"
 import rehypeH2Class from "rehype-h2-class"
 
-export default defineConfig({
+export default defineConfig(() => ({
   markdown: {
     remarkPlugins: [remarkUpper],
     rehypePlugins: [[rehypeH2Class, { className: "section" }]],
   },
-})
+}))
 ```
 
 - A transformer may return a new tree, a promise, or take a third parameter `next(error, tree)`, as in unified.
@@ -213,12 +213,12 @@ Code blocks are coloured where the document is parsed, at build (and by `parseMa
 // hamur.config.ts
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   hooks: {
     "markdown:highlight": ({ code, language }) =>
       language === "diff" ? ["span", { class: "my-diff" }, code] : undefined,
   },
-})
+}))
 ```
 
 The tokenizer writes classes; the colours come from the [theme](#themes) CSS, or from the app's own CSS for `.tok-keyword`, `.tok-string` and the other kinds when the app styles them itself. A module adds a language with [`addHighlightLanguage`](/api-reference/kit#addhighlightlanguage-highlighttoken); the build's tokenizer uses it, and the `bun` preset's run-time `parseMarkdown` does not.

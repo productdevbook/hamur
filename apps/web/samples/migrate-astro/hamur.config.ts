@@ -3,7 +3,7 @@ import image from "@hamur/image"
 import content from "@hamur/content"
 import seo from "@hamur/seo"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   preset: "node",
   islands: true,
@@ -13,4 +13,4 @@ export default defineConfig({
     "/old/:slug": { redirect: { to: "/blog/:slug", status: 301 } },
     "/blog/**": { prerender: true },
   },
-})
+}))

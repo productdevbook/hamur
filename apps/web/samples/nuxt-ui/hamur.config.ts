@@ -3,7 +3,7 @@ import fonts from "@hamur/fonts"
 import tailwind from "@hamur/tailwind"
 import { nuxtUi } from "./app/nuxt-ui/plugin.ts"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "vue",
   use: [tailwind(), fonts({ defaults: { weights: [400, 500, 600, 700] } })],
   build: {
@@ -14,4 +14,4 @@ export default defineConfig({
       }),
     ],
   },
-})
+}))

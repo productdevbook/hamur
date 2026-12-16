@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import i18n from "@hamur/i18n"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   use: [
     i18n({
@@ -11,4 +11,4 @@ export default defineConfig({
     }),
   ],
   site: { url: "https://example.com" },
-})
+}))

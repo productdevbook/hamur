@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   hooks: {
     "pages:extend": (routes) => {
@@ -13,4 +13,4 @@ export default defineConfig({
     },
     "build:done": ({ report }) => console.log(report),
   },
-})
+}))

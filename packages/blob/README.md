@@ -14,9 +14,9 @@ Add `blob()` to `use` in `hamur.config.ts`. Called without options the store is 
 import { defineConfig, env } from "hamur"
 import blob from "@hamur/blob"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [blob({ driver: "s3", bucket: "uploads", secretAccessKey: env("S3_SECRET"), dev: { driver: "fs" } })],
-})
+}))
 ```
 
 `S3_SECRET` is declared in `app/env.ts` and read when the server starts.

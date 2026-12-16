@@ -6,11 +6,11 @@ The first-party PWA module. It fills the core's `app.manifest` (its `display`, i
 // hamur.config.ts
 import pwa from "@hamur/pwa"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [pwa({ icons: { source: "app/pwa-icon.png", maskable: "app/pwa-maskable.png" } })],
   app: { manifest: { name: "Todo", short_name: "Todo", theme_color: "#102030", background_color: "#ffffff" } },
   serviceWorker: { generate: "precache" },
-})
+}))
 ```
 
 ### `default`

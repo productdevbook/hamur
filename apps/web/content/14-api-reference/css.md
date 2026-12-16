@@ -10,9 +10,9 @@ bun add @hamur/css sass
 // hamur.config.ts
 import css from "@hamur/css"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [css({ sass: { additionalData: '@use "#app/styles/vars" as *;', loadPaths: ["styles"] } })],
-})
+}))
 ```
 
 ### `default`

@@ -6,9 +6,9 @@ The first-party module for third-party scripts: analytics, tag managers, chat wi
 // hamur.config.ts
 import scripts from "@hamur/scripts"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [scripts()],
-})
+}))
 ```
 
 ```tsx
@@ -34,7 +34,7 @@ The `scripts` config key: `{ registry?: ScriptsRegistryOptions; globals?: Script
 // hamur.config.ts
 import scripts from "@hamur/scripts"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [
     scripts({
       registry: {
@@ -43,7 +43,7 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))
 ```
 
 The inputs are written to `runtimeConfig.public.scripts.registry.<name>`; the inputs and the trigger are the build's. The client bundle holds only the configured entries' files, so a build that configures Plausible alone ships no other vendor's code.
@@ -64,7 +64,7 @@ The inputs are written to `runtimeConfig.public.scripts.registry.<name>`; the in
 // hamur.config.ts
 import scripts from "@hamur/scripts"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [
     scripts({
       globals: {
@@ -73,7 +73,7 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))
 ```
 
 Each global is written to `runtimeConfig.public.scripts.globals.<name>` as `{ src, … }` (the tuple's input, without the trigger, which is the build's).
@@ -99,14 +99,14 @@ Each global is written to `runtimeConfig.public.scripts.globals.<name>` as `{ sr
 // hamur.config.ts
 import scripts from "@hamur/scripts"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [
     scripts({
       registry: { plausibleAnalytics: { domain: "example.com" } },
       bundle: ["plausibleAnalytics", "https://cdn.example.com/widget.js"],
     }),
   ],
-})
+}))
 ```
 
 A failed download fails the build with `scripts.bundle "https://cdn.example.com/widget.js": could not download (503)` (or the reason: `timed out after 30 s`, `larger than 5 MiB`, `redirected to http://…, which is not https`); with `bundleFallback: true` the build logs `[scripts] could not bundle https://cdn.example.com/widget.js: 503; the remote URL is used` and keeps the remote URL.
@@ -131,7 +131,7 @@ An empty body or an HTML page answered with 200 counts as a failed download (`20
 // hamur.config.ts
 import scripts from "@hamur/scripts"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [
     scripts({
       registry: { googleAnalytics: [{ id: "G-ABCDEF1234" }, { privacy: { language: false } }] },
@@ -139,7 +139,7 @@ export default defineConfig({
       privacy: { ip: true },
     }),
   ],
-})
+}))
 ```
 
 `PrivacyFlags` is `{ ip?; userAgent?; language?; screen?; timezone?; hardware? }`, each a boolean; a flag left out is off. Each entry has a default tier (`proxy.privacy`: all six for `googleAnalytics` and `mixpanel`, none for `plausibleAnalytics` and `umamiAnalytics`); a flag `scripts.privacy` gives replaces the tier's, and a flag of the entry's `[input, { privacy }]` replaces both.

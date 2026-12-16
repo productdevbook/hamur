@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   site: {
     url: "https://example.com",
@@ -10,4 +10,4 @@ export default defineConfig({
       { hosts: ["globex.test"], url: "https://globex.test", name: "Globex", indexable: false },
     ],
   },
-})
+}))

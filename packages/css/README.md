@@ -14,9 +14,9 @@ Add `css()` to `use` in `hamur.config.ts`; its options are the compilers, `css({
 import { defineConfig } from "hamur"
 import css from "@hamur/css"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [css({ sass: { additionalData: '@use "#app/styles/vars" as *;', loadPaths: ["styles"] } })],
-})
+}))
 ```
 
 ## Docs

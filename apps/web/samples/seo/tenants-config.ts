@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import seo from "@hamur/seo"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [seo()],
   site: {
     url: "https://example.com",
@@ -11,4 +11,4 @@ export default defineConfig({
       { hosts: ["staging.b.com"], url: "https://staging.b.com", indexable: false },
     ],
   },
-})
+}))

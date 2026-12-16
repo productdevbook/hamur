@@ -14,11 +14,11 @@ Add `seo()` to `use` in `hamur.config.ts`:
 import { defineConfig } from "hamur"
 import seo from "@hamur/seo"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [seo({ robots: { groups: [{ userAgent: "*", disallow: ["/drafts/"] }], blockAiBots: true } })],
   site: { url: "https://example.com" },
   routeRules: { "/admin/**": { noindex: true } },
-})
+}))
 ```
 
 ## Docs

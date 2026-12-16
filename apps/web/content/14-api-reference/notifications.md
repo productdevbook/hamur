@@ -8,13 +8,13 @@ import mail from "@hamur/mail"
 import notifications from "@hamur/notifications"
 import { defineConfig, env } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [
     mail({ from: "hello@acme.dev", transport: { type: "resend", apiKey: env("RESEND_API_KEY") } }),
     notifications(),
   ],
   site: { url: "https://acme.dev" },
-})
+}))
 ```
 
 ### `default`

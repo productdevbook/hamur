@@ -6,10 +6,10 @@ The first-party Open Graph image module. Add it to `use` and pass its options to
 // hamur.config.ts
 import ogImage from "@hamur/og-image"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [ogImage({ runtime: { bun: true } })],
   site: { url: "https://example.com", name: "Acme" },
-})
+}))
 ```
 
 ### `default`

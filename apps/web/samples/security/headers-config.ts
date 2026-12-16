@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   server: {
     securityHeaders: {
@@ -10,4 +10,4 @@ export default defineConfig({
       crossOriginEmbedderPolicy: "credentialless",
     },
   },
-})
+}))

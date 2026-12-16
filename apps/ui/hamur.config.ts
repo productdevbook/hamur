@@ -14,7 +14,7 @@ import uiExamples from '../ui-examples/hamur.config.ts'
  */
 const ANALYTICS_SCRIPT = `if(['hamur.dev','ui.productdevbook.com'].includes(location.hostname)){var s=document.createElement('script');s.defer=true;s.src='https://app.useyuva.com/yuva-analytics.js';s.dataset.key='yuva_ak_LgxVPSh1Cf5YtBjvQDSgBtZ9';s.setAttribute('data-outbound','');document.head.appendChild(s)}`
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: 'react',
   preset: 'cloudflare',
   use: [
@@ -75,4 +75,4 @@ export default defineConfig({
       ],
     },
   },
-})
+}))

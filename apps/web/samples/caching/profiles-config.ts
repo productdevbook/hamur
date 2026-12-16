@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   server: {
     cache: {
@@ -12,4 +12,4 @@ export default defineConfig({
     "/blog/**": { cache: "blog" },
     "/prices": { swr: "minutes" },
   },
-})
+}))

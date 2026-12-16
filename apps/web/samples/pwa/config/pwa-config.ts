@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import pwa from "@hamur/pwa"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   use: [
     pwa({
@@ -13,4 +13,4 @@ export default defineConfig({
     manifest: { name: "Todo", short_name: "Todo", theme_color: "#102030", background_color: "#ffffff" },
   },
   serviceWorker: { generate: "precache" },
-})
+}))

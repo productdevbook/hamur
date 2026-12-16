@@ -1,3 +1,3 @@
 import { defineConfig } from 'hamur'
 
-export default defineConfig({ name: 'ui-examples' })
+export default defineConfig(() => ({ name: 'ui-examples' }))

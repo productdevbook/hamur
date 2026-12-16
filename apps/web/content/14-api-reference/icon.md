@@ -6,9 +6,9 @@ The first-party icon module. It gives every adapter one component, `Icon`, that 
 // hamur.config.ts
 import icon from "@hamur/icon"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [icon({ serverBundle: { collections: ["mdi"] }, cssLayer: "icons" })],
-})
+}))
 ```
 
 ```tsx
@@ -46,7 +46,7 @@ With `fallbackToApi`, the icons or the collection the bundle lacks are fetched f
 // hamur.config.ts
 import icon from "@hamur/icon"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [icon()],
   hooks: {
     "icon:collections": (collections) => {
@@ -58,7 +58,7 @@ export default defineConfig({
       }
     },
   },
-})
+}))
 ```
 
 ### `IconOptions`
@@ -86,7 +86,7 @@ The load errors name the key: `icon.provider "cdn" is not "server", "iconify" or
 `size`, `class`, `mode` and `aliases` reach the browser as `runtimeConfig.public.icon`, which `Icon` reads through `useRuntimeConfig().public`; a prop of `Icon` wins over them. A key the app sets itself under `runtimeConfig.public.icon` wins over the option of that key, and `aliases` merge per alias, the app's winning. `customize(content, name, prefix)` is a prop of `Icon` only: a function cannot be sent to the browser, so `icon.customize` fails as an unknown option.
 
 ```ts
-export default defineConfig({ use: [icon({ size: "1.25em", aliases: { logo: "brand:logo" } })] })
+export default defineConfig(() => ({ use: [icon({ size: "1.25em", aliases: { logo: "brand:logo" } })] }))
 ```
 
 ### `IconProps`

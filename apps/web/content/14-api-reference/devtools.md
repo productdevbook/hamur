@@ -6,9 +6,9 @@ The devtools of `hamur dev`: a toolbar on every page and a panel at `<app.baseUR
 // hamur.config.ts
 import devtools from "@hamur/devtools"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [devtools({ shortcut: "shift+alt+d", placement: "bottom-center" })],
-})
+}))
 ```
 
 ### `default`

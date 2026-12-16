@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import fonts from "@hamur/fonts"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   use: [
     fonts({
@@ -13,4 +13,4 @@ export default defineConfig({
       ],
     }),
   ],
-})
+}))

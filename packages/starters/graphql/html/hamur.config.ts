@@ -1,3 +1,3 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({ framework: "html", server: { graphql: true } })
+export default defineConfig(() => ({ framework: "html", server: { graphql: true } }))

@@ -14,10 +14,10 @@ Add `i18n()` to `use` in `hamur.config.ts`:
 import { defineConfig } from "hamur"
 import i18n from "@hamur/i18n"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   use: [i18n({ locales: ["en", "fr"], defaultLocale: "en" })],
-})
+}))
 ```
 
 ## Example

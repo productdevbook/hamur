@@ -14,7 +14,7 @@ Add `tailwind()` to `use` in `hamur.config.ts`; it has no options:
 import { defineConfig } from "hamur"
 import tailwind from "@hamur/tailwind"
 
-export default defineConfig({ use: [tailwind()] })
+export default defineConfig(() => ({ use: [tailwind()] }))
 ```
 
 ## Docs

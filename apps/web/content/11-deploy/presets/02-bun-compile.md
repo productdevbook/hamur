@@ -51,7 +51,7 @@ No `hamur deploy` command: it exits 1 for this preset. Copy `.output/<name>` to 
 The levels are the `features` of the preset: `hamur build` warns or fails when the app uses a feature the preset does not run (see [Preset features](/deploy#preset-features)).
 
 ```ts
-export default defineConfig({ preset: "bun-compile", bunCompile: { target: "bun-linux-x64", name: "site" } })
+export default defineConfig(() => ({ preset: "bun-compile", bunCompile: { target: "bun-linux-x64", name: "site" } }))
 ```
 
 `bunCompile.target` is any `Bun.Build.CompileTarget` (`bun-linux-x64`, `bun-linux-arm64-musl`, `bun-darwin-arm64`, `bun-windows-x64`, and the `-baseline` and `-modern` forms); unset it is the machine that builds, and another target makes Bun download that platform's runtime. `bunCompile.name` is the file name below `.output/` (default `app`, and `.exe` is added for a `bun-windows-*` target, or on Windows when no target is set). A target that is not one of Bun's fails the load: `bunCompile.target "bun-linux" is not a Bun compile target`.

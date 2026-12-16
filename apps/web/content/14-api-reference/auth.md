@@ -6,9 +6,9 @@ The first-party auth module. Add it to `use` and pass its options to its call, `
 // hamur.config.ts
 import auth from "@hamur/auth"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [auth({ session: { maxAge: 60 * 60 * 24 * 30, storage: "session" } })],
-})
+}))
 ```
 
 ### `default`
@@ -263,9 +263,9 @@ Personal access tokens let a script call the app's routes as the user who create
 
 ```ts
 // hamur.config.ts
-export default defineConfig({
+export default defineConfig(() => ({
   use: [auth({ accessTokens: { user: "server/token-user.ts" } }), db()],
-})
+}))
 
 // server/token-user.ts
 export default async (userId: string): Promise<User | null> => (await findUser(userId)) ?? null

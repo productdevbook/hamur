@@ -207,10 +207,10 @@ A handler's or middleware's `setHeader(event, "x-frame-options", "DENY")` wins, 
 
 ```ts
 // hamur.config.ts
-export default defineConfig({
+export default defineConfig(() => ({
   server: { securityHeaders: { "permissions-policy": "camera=()" } },
   routeRules: { "/embed/**": { headers: { "x-frame-options": false } } },
-})
+}))
 ```
 
 The `static`, `vercel`, `netlify` and `cloudflare` presets write the same headers into the files the platform serves. On Cloudflare a rule's `false` or string replaces the default in those files too. On Netlify and with the static preset the host joins the values of every matching block, so a rule cannot remove or replace a default header there: the build warns, and `server.securityHeaders` with that header set to `false` leaves it to your rules. The server's own answers always follow the rule.
@@ -219,9 +219,9 @@ The server also refuses a cross-origin form post. A `POST`, `PUT`, `PATCH` or `D
 
 ```ts
 // hamur.config.ts
-export default defineConfig({
+export default defineConfig(() => ({
   routeRules: { "/auth/apple": { originCheck: { allow: ["https://appleid.apple.com"] } } },
-})
+}))
 ```
 
 `server.originCheck.allow` lists origins for every route.
@@ -301,9 +301,9 @@ A page with a nonce answers `cache-control: no-store`, even when a route rule se
 
 ```ts
 // hamur.config.ts
-export default defineConfig({
+export default defineConfig(() => ({
   build: { sri: "sha384" },
-})
+}))
 ```
 
 With `server.csp` in `hash` or `auto` mode, a hash page lists the digests of its entry and `modulepreload` links in `script-src` with `'strict-dynamic'`, and `build.sri` defaults to `"sha384"`; `build.sri: false` there fails at load unless `server.csp.strictDynamic` is `false`. A `useHead` script or `modulepreload` that names one of the build's files gets its `integrity` and joins the list too; under `'strict-dynamic'` any other external script without a listed `integrity`, such as a `useHead` script from another site on a hash page, is refused. Safari loads such a page from Safari 18.2 on ([WebKit bug 270784](https://bugs.webkit.org/show_bug.cgi?id=270784), fixed in [282577@main](https://commits.webkit.org/282577@main)); earlier releases block the entry script.

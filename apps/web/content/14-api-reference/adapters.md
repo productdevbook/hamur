@@ -308,7 +308,7 @@ Any app may hold islands of other UI libraries: `experimental.islandLibraries: [
 
 ```ts
 // hamur.config.ts
-export default { framework: "html", islands: true, experimental: { islandLibraries: ["react"] } }
+export default defineConfig(() => ({ framework: "html", islands: true, experimental: { islandLibraries: ["react"] } }))
 
 // package.json: "imports": { "#app/*": "./app/*" }
 
@@ -316,6 +316,7 @@ export default { framework: "html", islands: true, experimental: { islandLibrari
 import { island } from "@hamur/adapter-html"
 import type { PageMeta } from "hamur/app"
 import Counter from "#app/islands/react/Counter"
+import { defineConfig } from "hamur"
 
 export const meta = { hydrate: "islands" } satisfies PageMeta
 

@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import seo from "@hamur/seo"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   use: [
     seo({
@@ -25,4 +25,4 @@ export default defineConfig({
       icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }],
     },
   },
-})
+}))

@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   devServer: {
     port: 4000,
@@ -12,4 +12,4 @@ export default defineConfig({
     tasks: true,
     handlers: [{ route: "/__mock/", handler: "./dev/mock.ts" }],
   },
-})
+}))

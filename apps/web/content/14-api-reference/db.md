@@ -7,7 +7,7 @@ The first-party db module. Add it to `use` and pass its options to its call, `db
 import db from "@hamur/db"
 import { defineConfig, env } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [
     db({
       connections: {
@@ -16,7 +16,7 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))
 ```
 
 ### `default`

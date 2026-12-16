@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import css from "@hamur/css"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "vue",
   use: [
     css({
@@ -9,4 +9,4 @@ export default defineConfig({
       stylus: { additionalData: (_source, file) => `file = "${file}"` },
     }),
   ],
-})
+}))

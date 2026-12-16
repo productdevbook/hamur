@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import seo from "@hamur/seo"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [
     seo({
       linkChecker: {
@@ -14,4 +14,4 @@ export default defineConfig({
     }),
   ],
   site: { url: "https://example.com" },
-})
+}))

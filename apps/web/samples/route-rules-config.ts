@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   preset: "node",
   routeRules: {
@@ -11,4 +11,4 @@ export default defineConfig({
     "/api/**": { cors: true },
     "/legacy/**": { proxy: "https://legacy.example.com/**" },
   },
-})
+}))

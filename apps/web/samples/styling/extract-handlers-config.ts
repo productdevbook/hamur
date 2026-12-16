@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   preset: "static",
   build: { extractAsyncDataHandlers: true },
-})
+}))

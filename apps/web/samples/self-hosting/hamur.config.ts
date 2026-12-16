@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import { redis } from "hamur/storage"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   preset: "node",
   server: {
@@ -12,4 +12,4 @@ export default defineConfig({
   storage: {
     cache: redis(),
   },
-})
+}))

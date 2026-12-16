@@ -14,9 +14,9 @@ Add `image()` to `use` in `hamur.config.ts`:
 import { defineConfig } from "hamur"
 import image from "@hamur/image"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [image({ format: ["webp"], quality: 75, domains: ["images.example.com"] })],
-})
+}))
 ```
 
 ## Docs

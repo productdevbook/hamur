@@ -61,7 +61,7 @@ The function does not serve `.output/public/`. Upload it to S3 and put it behind
 ## Response streaming
 
 ```ts
-export default defineConfig({ preset: "aws-lambda", awsLambda: { streaming: true } })
+export default defineConfig(() => ({ preset: "aws-lambda", awsLambda: { streaming: true } }))
 ```
 
 With `awsLambda.streaming: true` the handler is wrapped in `awslambda.streamifyResponse`, which Lambda's Node.js runtime provides. It writes the status and headers (and `cookies`) first and then the body as the app produces it, so streamed pages reach the client early. Streaming needs a function URL with invoke mode `RESPONSE_STREAM` or the API Gateway proxy integration with response streaming, and is not available through a function URL inside a VPC. Streamed answers may be up to 200 MB, against 6 MB buffered.

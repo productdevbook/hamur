@@ -12,7 +12,7 @@ const published = new Set(["/roadmap", ...(await docsEntries(import.meta.dir)).m
 // An older major can lack a page of the menu.
 const docsMissingPages = SECTIONS.flatMap(pagesOf).filter((path) => !published.has(path))
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "html",
   islands: true,
   use: [
@@ -73,4 +73,4 @@ export default defineConfig({
   },
   experimental: { mcp: true },
   markdown: { highlight: false },
-})
+}))

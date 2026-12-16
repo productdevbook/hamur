@@ -8,7 +8,9 @@ bun add hamur @hamur/adapter-qwik @qwik.dev/core@2.0.0-rc.6
 
 ```ts
 // hamur.config.ts
-export default { framework: "qwik" }
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "qwik" }))
 ```
 
 The only peer is `@qwik.dev/core`, pinned to the one release candidate the adapter is tested on, `2.0.0-rc.6`. The package has no dependency. [`examples/qwik-basic`](https://github.com/productdevbook/hamur/tree/main/examples/qwik-basic) is a small app to clone: a layout, a page with a `load`, a handler with a route and a counter that resumes.

@@ -6,9 +6,9 @@ The first-party content module; the guide is [Content](/content). Add it to `use
 // hamur.config.ts
 import content from "@hamur/content"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [content()],
-})
+}))
 ```
 
 ```ts

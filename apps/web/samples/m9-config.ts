@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   devServer: { allowedHosts: [".ngrok.app", "app.test"] },
   server: { trustProxy: true, allowedHosts: ["example.com", ".example.com"] },
@@ -12,4 +12,4 @@ export default defineConfig({
   },
   prerender: { conflict: "error" },
   cloudflare: { env: "staging" },
-})
+}))

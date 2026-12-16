@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import image from "@hamur/image"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   use: [
     image({
@@ -12,4 +12,4 @@ export default defineConfig({
       presets: { avatar: { modifiers: { width: 64, height: 64, fit: "outside" } } },
     }),
   ],
-})
+}))

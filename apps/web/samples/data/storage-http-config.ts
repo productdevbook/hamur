@@ -1,7 +1,7 @@
 import { defineConfig } from "hamur"
 import { http } from "hamur/storage"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   storage: {
     shared: http({
@@ -9,4 +9,4 @@ export default defineConfig({
       headers: { authorization: `Bearer ${process.env.STORAGE_TOKEN}` },
     }),
   },
-})
+}))

@@ -1,7 +1,7 @@
 import { defineConfig, env } from "hamur"
 import blob from "@hamur/blob"
 
-export default defineConfig({
+export default defineConfig(() => ({
   framework: "react",
   use: [
     blob({
@@ -14,4 +14,4 @@ export default defineConfig({
       dev: { driver: "fs", base: ".data/blob" },
     }),
   ],
-})
+}))

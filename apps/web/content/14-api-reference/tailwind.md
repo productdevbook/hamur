@@ -10,9 +10,9 @@ bun add -d tailwindcss @tailwindcss/node @tailwindcss/oxide @hamur/tailwind
 // hamur.config.ts
 import tailwind from "@hamur/tailwind"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [tailwind()],
-})
+}))
 ```
 
 ```tsx

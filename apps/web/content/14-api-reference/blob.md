@@ -7,7 +7,7 @@ The first-party blob module. Add it to `use` and pass its options to its call, `
 import blob from "@hamur/blob"
 import { defineConfig, env } from "hamur"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [
     blob({
       driver: "s3",
@@ -19,7 +19,7 @@ export default defineConfig({
       dev: { driver: "fs" },
     }),
   ],
-})
+}))
 ```
 
 ### `default`

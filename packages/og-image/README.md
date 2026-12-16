@@ -14,10 +14,10 @@ Add `ogImage()` to `use` in `hamur.config.ts`:
 import { defineConfig } from "hamur"
 import ogImage from "@hamur/og-image"
 
-export default defineConfig({
+export default defineConfig(() => ({
   use: [ogImage()],
   site: { url: "https://example.com", name: "Acme" },
-})
+}))
 ```
 
 ```ts
