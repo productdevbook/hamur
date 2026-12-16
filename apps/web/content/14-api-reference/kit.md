@@ -16,19 +16,19 @@ function defineModule<T extends Record<string, any>>(module: HamurModule<T>): Ha
 
 `ModuleUse<O>` is what a call of a module returns and what `use` lists: the frozen object `{ "~use": module, options }`.
 
-`HamurModule<T>` has `meta`, `defaults`, `hooks`, `routeRuleKeys` (the route rule keys the module owns, see [`HamurModuleRouteRules`](#hamurmodulerouterules-routerulekey)) and `setup(options, hamur)`. `setup` receives the options merged in this order, first wins: the inline options of `[module, options]` in `modules`, then `config[meta.configKey]`, then `defaults`. `ModuleMeta` has `name`, so a module listed twice runs once, and `configKey`, the config key that holds the module's options; it defaults to `name`, and `hooks`, the names of the hooks the module calls and declares on `HamurHooks`, so a config `hooks` entry naming one is not reported as an unknown hook. `defaults` is an object, or a function `(hamur) => options` called once before the merge. `hooks` maps hook names to a function or an array of functions, registered just before `setup` (also for a module without `setup`) and not at all for a module skipped as a duplicate. A module file may also default-export a plain setup function. `onInstall(hamur)` and `onUpgrade(hamur, options, previousVersion)` run in `hamur dev` only, before `setup`, the first time the module's `meta.name` is not in `<cacheDir>/modules.json` and when its `meta.version` differs from the recorded one; see [Lifecycle](/modules#lifecycle).
+`HamurModule<T>` is a function: calling it with options gives a `ModuleUse`. It has `meta`, `defaults`, `hooks`, `routeRuleKeys` (the route rule keys the module owns, see [`HamurModuleRouteRules`](#hamurmodulerouterules-routerulekey)), `use` (the calls of the modules it needs) and `setup(options, hamur)`. `setup` receives the options of every call of the module in the tree, merged with the app's calls first and the first value winning, then `defaults`; see [Options merge by module](/modules#options-merge-by-module). `ModuleMeta` has `name`, so two modules with one name run once, and `hooks`, the names of the hooks the module calls and declares on `HamurHooks`, so a config `hooks` entry naming one is not reported as an unknown hook. `defaults` is an object, or a function `(hamur) => options` called once before the merge. `hooks` maps hook names to a function or an array of functions, registered just before `setup` (also for a module without `setup`) and not at all for a module skipped as a duplicate. `onInstall(hamur)` and `onUpgrade(hamur, options, previousVersion)` run in `hamur dev` only, before `setup`, the first time the module's `meta.name` is not in `<cacheDir>/modules.json` and when its `meta.version` differs from the recorded one; see [Lifecycle](/modules#lifecycle).
 
-### `ModuleDependency`, `ModuleDependencies`
+### `use` of a module
 
-`moduleDependencies` of a module is an object, or a function `(hamur) => object` that may be async, keyed by the dependency's package name or `meta.name`. Each value has `module`, the dependency imported in the dependent's file, `version`, a semver range, `optional`, `overrides` and `defaults`. `installModules` loads every entry first, then reads the dependencies, then checks compatibility, then runs the setups. A dependency that is installed (listed in `modules`, by a layer, or by another dependency) moves before its first dependent; one that is not is installed from its `module` and put before it. One with neither fails with `Module "a" needs "b"; add it to modules in hamur.config.ts`, unless it is `optional`, which skips it with its `overrides` and `defaults`. A cycle fails with `Modules depend on each other: a → b → a`. A dependency whose version misses `version` warns `Module "a" needs "b" ^2.0.0; found 1.4.0`. The dependency's options merge in this order, first wins: `overrides` of each dependent, the inline options, `config[configKey]`, `defaults` of each dependent, the module's own `defaults`; several dependents count in list order.
+`use` of a module is a list of the calls of the modules it needs, `use: [image({ format: ["webp"] })]`, the same list a config has; it may also hold a layer's config. The modules of the tree install depth first: a module's `use` before it, in list order, each module once. An entry that is not a use fails with [`HAMUR_E1290`](/errors/HAMUR_E1290), and uses that form a cycle with `Uses form a cycle: a → b → a` ([`HAMUR_E1293`](/errors/HAMUR_E1293)). A module's call in `use` gives options that the app's own call may override: the first value wins, the app's calls before any module's. There is no version range, no `optional` and no `overrides`; a range is the `peerDependencies` of the package, and an optional need is `hasModule(name)` in `setup`.
 
-`schema` of a module is a Standard Schema. After the options merge and before `onInstall`, `onUpgrade` and `setup`, `await schema["~standard"].validate(options)` runs; the `value` of a success is what `onUpgrade` and `setup` get, so a schema's defaults and transforms apply, and `useInstalledModules()` lists it as `options`. Each issue is one line of the build error: `Invalid options for module "sitemap": sitemap.hostname: <issue message>`, the path being `configKey` (else `meta.name`) followed by the issue's `path` joined with `.`. A module without `schema` gets the merged options as they are.
+`schema` of a module is a Standard Schema. After the options merge and before `onInstall`, `onUpgrade` and `setup`, `await schema["~standard"].validate(options)` runs; the `value` of a success is what `onUpgrade` and `setup` get, so a schema's defaults and transforms apply, and `useInstalledModules()` lists it as `options`. Each issue is one line of the build error: `Invalid options for module "sitemap" (hamur.config.ts): sitemap.hostname: <issue message>`, the path being `meta.name` followed by the issue's `path` joined with `.`, and the files in parentheses the configs whose calls gave the options. A module without `schema` gets the merged options as they are.
 
 `ModuleMeta` also has `version`, the module's semver (else the `version` of its package), and `compatibility: { hamur?, frameworks?, presets? }`, checked before any `setup`. A `frameworks` miss fails the build with `Module "x" supports vue; this app uses react`, and a `presets` miss with `Module "x" supports the bun, node presets; this build uses cloudflare` (`hamur build` only; `hamur dev` runs on Bun whatever the preset). A `hamur` range miss warns `Module "x" needs hamur ^2.0.0; this is 1.25.0`.
 
 ### `installModule`, `hasModule`, `getModuleVersion`
 
-`installModule(module, inline?)` installs a module at once from a `setup` and resolves after its `setup`: it takes an imported module, or any other form of a `modules` entry, and runs the same load, dependency and compatibility steps. A module already installed is a no-op logged at `debug`; one listed later in `modules` runs now, with `inline` over its listed options, and its listing does not run again. Outside `setup` it throws `hamur/kit: installModule() needs the config unfrozen; call it in setup`. A fixed need belongs in `moduleDependencies`. `hasModule(name)` is `true` for a module listed or installed under `meta.name` or its package name. `getModuleVersion(name)` returns `meta.version`, else the version of the module's package, else `undefined`. `hamur info` prints each installed module under `Modules:` as `name version`.
+`installModule(use)` installs a module at once from a `setup` and resolves after its `setup`: it takes the call of a module, `installModule(seo({ sitemap: true }))`, and runs the same load and compatibility steps, with the call's options over the module's `defaults`. A module already installed is a no-op logged at `debug`; the options of the call do not change a module that is in the tree. A module that is not called fails with `installModule(sitemap): sitemap is a module, not a use of one; call it: installModule(sitemap())` ([`HAMUR_E1485`](/errors/HAMUR_E1485)). Outside `setup` it throws `hamur/kit: installModule() needs the config unfrozen; call it in setup`. A fixed need belongs in the module's `use`. `hasModule(name)` is `true` for a module of the tree or installed under `meta.name` or its package name. `getModuleVersion(name)` returns `meta.version`, else the version of the module's package, else `undefined`. `hamur info` prints each installed module under `Modules:` as `name version`.
 
 ```ts
 function installModule(module: ModuleEntry, inline?: Record<string, unknown>): Promise<void>
@@ -51,18 +51,14 @@ The kit keeps Nuxt's names where the job is the same (`installModule`, `hasModul
 | `addServerScanDir`, `addServerHandler`, `addServerPlugin`                                                        | `addServer(file)`                                                                                                                                                                                                             |
 | `injectScript(stage, content)`                                                                                   | `setGlobalHead({ script: [{ innerHTML }] })` for an inline head script, which gets the CSP nonce and hash; `addAppPlugin({ src, mode: "client" })` for client code. The run-time `injectScript` of `hamur/app` keeps its name |
 | `resolvePath`, `findPath`, `resolveFiles`                                                                        | `createResolver(base).resolvePath(id)`, and `new Bun.Glob(pattern).scan(dir)` with `isIgnored`                                                                                                                                |
-| `useModuleOptions`                                                                                               | `useRuntimeConfig().public.<configKey>`, see [Options at run time](/modules#options-at-run-time)                                                                                                                              |
+| `useModuleOptions`                                                                                               | `useRuntimeConfig().public.<name>`, see [Options at run time](/modules#options-at-run-time)                                                                                                                                   |
 | `checkCompatibility`                                                                                             | `meta.compatibility` of `defineModule`                                                                                                                                                                                        |
 | `addRenderer`                                                                                                    | `addAdapter`: what a module registers is an adapter                                                                                                                                                                           |
 | `mergeConfig`                                                                                                    | `overrides` of `loadHamur`                                                                                                                                                                                                    |
 
-### `HamurModuleOptions`
-
-The interface a module augments to type its options under its `configKey`, as shown on the [`hamur`](/api-reference/hamur) page. It is the same type that `hamur` exports.
-
 ### `HamurModuleRouteRules`, `RouteRuleKey`
 
-A module owns a top-level route rule key, a **module rule key**, in two parts. It types the key by adding a member to `HamurModuleRouteRules`, an empty interface in the core, and it checks the key with a row of `routeRuleKeys` on `defineModule`. `RouteRule` is Hamur's keys and these, each optional, with no other key: `routeRules`, a page's `meta.rules` and `addRouteRules` then type-check the key, and `getRouteRules(event).audit` is `boolean | undefined`. `routeRuleKeys` takes only names that `HamurModuleRouteRules` has. Write the member without `?` in a file the module's package entry reaches, so the app's `.hamur/types` bring it in; a module whose server code reads the key keeps the augmentation in a file its server entry reaches as well. An app's own rule key is one of a module it writes, a file listed in `modules`. Both types are the ones `hamur` exports.
+A module owns a top-level route rule key, a **module rule key**, in two parts. It types the key by adding a member to `HamurModuleRouteRules`, an empty interface in the core, and it checks the key with a row of `routeRuleKeys` on `defineModule`. `RouteRule` is Hamur's keys and these, each optional, with no other key: `routeRules`, a page's `meta.rules` and `addRouteRules` then type-check the key, and `getRouteRules(event).audit` is `boolean | undefined`. `routeRuleKeys` takes only names that `HamurModuleRouteRules` has. Write the member without `?` in a file the module's package entry reaches, so the app's `.hamur/types` bring it in; a module whose server code reads the key keeps the augmentation in a file its server entry reaches as well. An app's own rule key is one of a module it writes, a file called in `use`. Both types are the ones `hamur` exports.
 
 ```ts
 interface HamurModuleRouteRules {}
@@ -425,7 +421,7 @@ function addTask(task: { name: string; file: string }): void
 
 ### `addTool`
 
-Adds a module's WebMCP tool to the `#hamur/webmcp` list. `src` is an absolute `.ts`, `.js` or `.mjs` path of a file whose default export is `defineTool(…)`; the tool's name is `name`, else the `name` inside `defineTool`, else the file name, and follows the rule of `app/tools` names. The app wins over layers and layers over modules, and modules go in `modules` order: a tool whose name is taken is dropped and the build logs once `WebMCP tool "search" from module "x" is shadowed by app/tools/search.ts`. With `experimental.webmcp` off the call does nothing and logs nothing. An adding call: from `build:before` on it throws as the others do.
+Adds a module's WebMCP tool to the `#hamur/webmcp` list. `src` is an absolute `.ts`, `.js` or `.mjs` path of a file whose default export is `defineTool(…)`; the tool's name is `name`, else the `name` inside `defineTool`, else the file name, and follows the rule of `app/tools` names. The app wins over layers and layers over modules, and modules go in `use` order: a tool whose name is taken is dropped and the build logs once `WebMCP tool "search" from module "x" is shadowed by app/tools/search.ts`. With `experimental.webmcp` off the call does nothing and logs nothing. An adding call: from `build:before` on it throws as the others do.
 
 ```ts
 function addTool(tool: { name?: string; src: string }): void
@@ -470,7 +466,7 @@ hamur.hooks.hook("build:before", () => {
 
 ### `getLayerDirectories`, `LayerDirectories`
 
-The directories of the app and of each layer in `extends`, highest priority first, the app first. Every path is absolute and ends in `/`. `name` is the layer's name and is absent for the app. `appPages` holds one path for each entry of `dir.pages`; `app` is the `srcDir`, and a layer's own `srcDir` changes `app` and the four `app*` entries. `shared` is `<root>/shared/`. It works anywhere a module runs.
+The directories of the app and of each layer in the tree of `use`, highest priority first, the app first. Every path is absolute and ends in `/`. `name` is the layer's name and is absent for the app. `appPages` holds one path for each entry of `dir.pages`; `app` is the `srcDir`, and a layer's own `srcDir` changes `app` and the four `app*` entries. `shared` is `<root>/shared/`. It works anywhere a module runs.
 
 ```ts
 interface LayerDirectories {
@@ -705,7 +701,7 @@ function addImportHook(hook: ImportHook): void
 
 ### `setStylePreprocessor`
 
-Sets the one function that compiles a `scss`, `sass`, `less`, `styl` or `stylus` style block of a component, which the vue and svelte adapters read as `AdapterBuildContext.preprocessStyle`; without a call it is absent and an adapter that meets such a block fails the build. `@hamur/css` is the module that calls it. A second call throws `hamur/kit: a style preprocessor is set twice, by "@hamur/css" and "<module>"`, naming the `modules` entries of both. From `build:before` on it throws.
+Sets the one function that compiles a `scss`, `sass`, `less`, `styl` or `stylus` style block of a component, which the vue and svelte adapters read as `AdapterBuildContext.preprocessStyle`; without a call it is absent and an adapter that meets such a block fails the build. `@hamur/css` is the module that calls it. A second call throws `hamur/kit: a style preprocessor is set twice, by "@hamur/css" and "<module>"`, naming both modules. From `build:before` on it throws.
 
 ```ts
 function setStylePreprocessor(
@@ -1163,15 +1159,16 @@ function renderAnalyzeTreemap(client: DevAnalyzeReport["client"]): string
 
 ### `useInstalledModules`, `InstalledModule`
 
-The modules `modules` installed, in order, one per `meta.name`. `name` is the module's `meta.name`, or its entry string, or `(inline module)`; `entry` is the entry as `modules` wrote it and `file` the path it resolves to (neither for an inline module); `configKey` is the key its options came from; `options` are the options its `setup` received, merged from the inline options, the config key and `defaults`. It needs an active context. The devtools Modules tab reads it and redacts the options.
+The modules that ran, in install order, one per `meta.name`. `name` is the module's `meta.name`; `entry` and `file` are the specifier and the path of the module's file, when it has one; `version` is `meta.version` or the version of its package; `options` are the options its `setup` received, merged from every call and `defaults`; `duration` is the milliseconds from its `defaults` to the end of its `setup`. It needs an active context. The devtools Modules tab reads it and redacts the options.
 
 ```ts
 interface InstalledModule {
   readonly name: string
   readonly entry?: string
   readonly file?: string
-  readonly configKey?: string
+  readonly version?: string
   readonly options: Readonly<Record<string, unknown>>
+  readonly duration: number
 }
 function useInstalledModules(): InstalledModule[]
 ```
@@ -1247,7 +1244,7 @@ function addWatchFile(path: string): void
 
 ### `loadHamurConfig`, `ResolvedConfig`
 
-`loadHamurConfig(options?)` loads `hamur.config.*` of `rootDir` (default the working directory) with its layers, `.env` files and `overrides`, and returns the merged, validated and frozen config. No module runs, so what a module would change in `options` is not in it. It needs no module context and runs on Bun only, as do the functions below. [`ResolvedConfig`](/api-reference/hamur#hamurconfig-hamurconfigblock-resolvedconfig) is the type `hamur` exports.
+`loadHamurConfig(options?)` loads `hamur.config.*` of `rootDir` (default the working directory) with its layers, `.env` files and `overrides`, and returns the merged, validated and frozen config. No module runs, so what a module would change in `options` is not in it. It needs no module context and runs on Bun only, as do the functions below. [`ResolvedConfig`](/api-reference/hamur#hamurconfig-resolvedconfig-configcontext) is the type `hamur` exports.
 
 ```ts
 function loadHamurConfig(options?: {
