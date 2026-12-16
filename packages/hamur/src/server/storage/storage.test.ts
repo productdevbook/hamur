@@ -80,6 +80,12 @@ import {
 import { diagnostic, DiagnosticError } from "../../shared/diagnostics/index.ts"
 
 const dirs: string[] = []
+const sqlites: Array<{ dispose(): Promise<void> }> = []
+const openSqlite = (options: Parameters<typeof sqliteDriver>[0]) => {
+  const driver = sqliteDriver(options)
+  sqlites.push(driver)
+  return driver
+}
 let warn: Mock<typeof console.warn>
 beforeEach(() => {
   setServerLogger(createLogger({ sink: createConsoleSink("json") }))
@@ -318,6 +324,7 @@ const mysqlUrl = process.env.HAMUR_TEST_MYSQL_URL
 const openDatabases: SqlDatabase[] = []
 afterAll(async () => {
   await Promise.all(openDatabases.map((db) => db.close()))
+  await Promise.all(sqlites.map((driver) => driver.dispose()))
   await Promise.all(dirs.map((dir) => removeDirectory(dir)))
 })
 
@@ -395,7 +402,7 @@ const drivers: Array<[string, () => Promise<Storage>, string?]> = [
         ),
       ),
   ],
-  ["sqlite", async () => createStorage(sqliteDriver({ path: join(await tempDir(), "db/storage.sqlite") }))],
+  ["sqlite", async () => createStorage(openSqlite({ path: join(await tempDir(), "db/storage.sqlite") }))],
   ["redis", async () => createStorage(redisDriver({ url: redis.url, base: `t${++mountId}:` }))],
   ["redis over RESP", async () => createStorage(redisDriver({ url: redis.url, base: `t${++mountId}:` }, "node"))],
   [
@@ -963,12 +970,12 @@ describe("increment is atomic across instances of a native driver", () => {
     `
     const file = join(await tempDir(), "add.ts")
     await writeFile(file, script)
-    await createStorage(sqliteDriver({ path })).getKeys()
+    await createStorage(openSqlite({ path })).getKeys()
     const runs = Array.from({ length: 4 }, () => Bun.spawn([process.execPath, file], { stderr: "pipe" }))
     const codes = await Promise.all(runs.map((run) => run.exited))
     const errors = await Promise.all(runs.map((run) => new Response(run.stderr).text()))
     expect({ codes, errors }).toEqual({ codes: [0, 0, 0, 0], errors: ["", "", "", ""] })
-    expect(await createStorage(sqliteDriver({ path })).getItem("count")).toBe(200)
+    expect(await createStorage(openSqlite({ path })).getItem("count")).toBe(200)
   })
 
   test("redis: two drivers on one base add 100 concurrently", async () => {
@@ -1151,7 +1158,7 @@ describe("storage metadata details", () => {
       new TextEncoder().encode("1"),
     )
     db.close()
-    const kv = createStorage(sqliteDriver({ path }))
+    const kv = createStorage(openSqlite({ path }))
     expect(await kv.getMeta("old")).toEqual({ size: 1 })
     expect(await kv.increment("old")).toBe(2)
     expect((await kv.getMeta("old")).mtime).toBeInstanceOf(Date)
@@ -1698,7 +1705,7 @@ describe("batch commands", () => {
   })
 
   test("sqlite writes a batch in one transaction: a failure in the middle leaves nothing", async () => {
-    const driver = sqliteDriver({ path: join(await tempDir(), "batch.sqlite") })
+    const driver = openSqlite({ path: join(await tempDir(), "batch.sqlite") })
     await driver.setItem("before", new Uint8Array([1]))
     const bad = { key: "bad", value: Symbol("x") as never }
     await expect(
@@ -1740,7 +1747,7 @@ describe("batch commands", () => {
 describe("batch details", () => {
   test("sqlite setItems is one transaction over values, <key>$ records and removals", async () => {
     const path = join(await tempDir(), "tx.sqlite")
-    const kv = createStorage(sqliteDriver({ path }))
+    const kv = createStorage(openSqlite({ path }))
     await kv.setItem("m", 1)
     await kv.setMeta("m", { tag: "m" })
     await kv.setItem("gone", 1)
@@ -3255,10 +3262,10 @@ describe("memory driver", () => {
 describe("sqlite driver database", () => {
   test("items persist across drivers on one file; :memory: works; a bad table name is refused", async () => {
     const path = join(await tempDir(), "kv.sqlite")
-    await createStorage(sqliteDriver({ path, table: "cache_items" })).setItem("k", { v: 1 })
-    expect(await createStorage(sqliteDriver({ path, table: "cache_items" })).getItem("k")).toEqual({ v: 1 })
-    expect(await createStorage(sqliteDriver({ path })).getItem("k")).toBeUndefined()
-    const memory = createStorage(sqliteDriver({ path: ":memory:" }))
+    await createStorage(openSqlite({ path, table: "cache_items" })).setItem("k", { v: 1 })
+    expect(await createStorage(openSqlite({ path, table: "cache_items" })).getItem("k")).toEqual({ v: 1 })
+    expect(await createStorage(openSqlite({ path })).getItem("k")).toBeUndefined()
+    const memory = createStorage(openSqlite({ path: ":memory:" }))
     await memory.setItem("m", 2)
     expect(await memory.getKeys()).toEqual(["m"])
     expect(() => sqliteDriver({ path, table: 'x"; DROP TABLE y; --' })).toThrow("Invalid sqlite storage table name")
@@ -3380,7 +3387,7 @@ describe("mounting at run time", () => {
   })
 
   test("sqlite dispose closes the database, and every call after it rejects", async () => {
-    const driver = sqliteDriver({ path: join(await tempDir(), "dispose.sqlite") })
+    const driver = openSqlite({ path: join(await tempDir(), "dispose.sqlite") })
     await driver.setItem("k", new Uint8Array([1]), undefined)
     await driver.dispose()
     await expect(driver.getItem("k")).rejects.toThrow("The sqlite storage driver is closed (dispose was called)")
@@ -3439,10 +3446,14 @@ export default async () => {
     )
     apps.push(app)
     await build(await createContext({ rootDir: app.root }))
-    const mod = await import(join(app.root, ".output/server/index.mjs"))
-    const call = async () => (await mod.default.fetch(new Request("http://localhost/api/kv"))).json()
-    expect(await call()).toEqual({ hits: 1 })
-    expect(await call()).toEqual({ hits: 2 })
+    const served = await serveOutput(app.root, "bun")
+    try {
+      const call = async () => (await fetch(`${served.origin}/api/kv`)).json()
+      expect(await call()).toEqual({ hits: 1 })
+      expect(await call()).toEqual({ hits: 2 })
+    } finally {
+      await served.stop()
+    }
     expect(await Bun.file(path).exists()).toBe(true)
   })
 
