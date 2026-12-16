@@ -67,6 +67,9 @@ const pageSetsMarker = (library: string, name: string) => {
   )
 }
 
+const PAGE_SCRIPT_TAG = /<script\b[^>]*\bdata-hamur-script\b[^>]*>/g
+const PAGE_SCRIPT_LINK = /<link\b[^>]*\bdata-hamur-script\b[^>]*>/g
+
 const rootContent = (html: string) => html.match(/<div id="__hamur">([\s\S]*?)<\/div><script/)?.[1] ?? ""
 const visible = (html: string) => rootContent(html).replace(/<!--[\s\S]*?-->/g, "")
 const decodeText = (text: string) =>
@@ -396,6 +399,36 @@ function pages(library: string) {
         const html = visible(await app.html("/"))
         expect(html).toMatch(/<header[^>]*>Conformance<\/header>[\s\S]*Home/)
       })
+
+      kTest(
+        "page scripts · /page-script-static, a script-free page, holds the one tag of copy.ts?script and no other module",
+        async () => {
+          const html = await app.html("/page-script-static")
+          expect(html.match(/<button\b[^>]*\bdata-copy\b/g)).toHaveLength(2)
+          expect(html.match(PAGE_SCRIPT_TAG)).toHaveLength(1)
+          expect(html.match(PAGE_SCRIPT_LINK)).toBeNull()
+          expect(html.match(/<script\b[^>]*\btype="module"/g)).toHaveLength(1)
+          expect(html).not.toContain("modulepreload")
+        },
+      )
+
+      kTest(
+        "page scripts · /page-script, a page the client runs, names its script once: a link before hydration, and qwik's resumed page the tag",
+        async () => {
+          const html = await app.html("/page-script")
+          expect(html.match(/<button\b[^>]*\bdata-copy\b/g)).toHaveLength(2)
+          const tags = html.match(PAGE_SCRIPT_TAG) ?? []
+          const links = html.match(PAGE_SCRIPT_LINK) ?? []
+          if (library === "qwik") {
+            expect(tags).toHaveLength(1)
+            expect(links).toHaveLength(0)
+          } else {
+            expect(tags).toHaveLength(0)
+            expect(links).toHaveLength(1)
+            expect(links[0]).toContain('rel="modulepreload"')
+          }
+        },
+      )
 
       kTest(
         "K82 · /about, a Markdown page, renders inside the default layout with the title and description of its frontmatter",

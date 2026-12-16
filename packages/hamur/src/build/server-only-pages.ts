@@ -5,6 +5,7 @@ import { serverPageOf } from "../scan/page-meta.ts"
 import { ScanError } from "../scan/pages.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
+import type { ComponentEntry } from "../scan/components.ts"
 import type { Adapter } from "../adapter/types.ts"
 import type { HamurContext } from "./context.ts"
 import { relativeFileImports, type BuildTarget } from "./vfs.ts"
@@ -53,11 +54,69 @@ export function setPageStyles(hamur: HamurContext, lists: ReadonlyMap<string, re
   )
 }
 
+/** The stylesheets of the page, server-only component or server island `file`, in cascade order, as import specifiers. */
+export const styleListOf = (hamur: HamurContext, file: string): readonly string[] => styles.get(hamur)?.get(file) ?? []
+
 /** One import of the module at `path` per stylesheet of the page `file`, in cascade order. */
 export const styleImports = (hamur: HamurContext, path: string, file: string): string =>
-  (styles.get(hamur)?.get(file) ?? [])
+  styleListOf(hamur, file)
     .map((id) => `import ${JSON.stringify(isAbsolute(id) ? importPath(path, id) : id)};\n`)
     .join("")
+
+/** A server-only component or a server island, whose stylesheets reach the browser through no page's module. */
+export interface ServerStyleEntry {
+  kind: "component" | "island"
+  name: string
+  /** The component's own file, which its list is kept under. */
+  file: string
+}
+
+/** The server-only components and the server islands of the build. */
+export const serverStyleEntries = (hamur: HamurContext): ServerStyleEntry[] => [
+  ...(hamur.adapter?.serverComponent === undefined
+    ? []
+    : (hamur.serverComponents ?? []).map(({ name, file }): ServerStyleEntry => ({ kind: "component", name, file }))),
+  ...(hamur.serverIslands ?? []).map(({ name, file }): ServerStyleEntry => ({ kind: "island", name, file })),
+]
+
+/**
+ * The module the styles pass builds for `entry`: a server island's own file, and for a server-only component a module of
+ * its folder that imports the file, which the import guard hands to the build as it hands it to the component's server wrapper.
+ */
+export function serverStyleSource(hamur: HamurContext, { kind, name, file }: ServerStyleEntry): string {
+  if (kind === "island") return file
+  return writeGenerated(
+    join(hamur.options.buildDir, "server-components", `${name}-styles.js`),
+    `import ${JSON.stringify(file)};\n`,
+  )
+}
+
+/** The module the client build takes as an entry for the stylesheets of `entry`, with no code; `undefined` for an entry with none. */
+export function serverStyleModule(hamur: HamurContext, { kind, name, file }: ServerStyleEntry): string | undefined {
+  if (!styleListOf(hamur, file).length) return undefined
+  const path = join(hamur.options.buildDir, "server-styles", `${kind}-${name}.js`)
+  return writeGenerated(path, `${styleImports(hamur, path, file)}export default null;\n`)
+}
+
+/** The imports of the stylesheets of every server island, for a module that is not a file, as the dev client entry is; the build links them through each island's own entry. */
+export const serverIslandStyleImports = (hamur: HamurContext): string[] =>
+  (hamur.serverIslands ?? []).flatMap(({ file }) =>
+    styleListOf(hamur, file).map((id) => `import ${JSON.stringify(id)};`),
+  )
+
+/**
+ * The adapter's module for a server-only component in the build for `target`, written under `<buildDir>/server-components` so
+ * its compile plugin reads it as a file. The browser's imports the stylesheets of the component's server render.
+ */
+export function serverComponentFile(hamur: HamurContext, entry: ComponentEntry, target: BuildTarget): string {
+  const { contents, extension } = hamur.adapter.serverComponent!.module({
+    name: entry.name,
+    target,
+    ...(target === "server" ? { file: entry.file } : {}),
+  })
+  const path = join(hamur.options.buildDir, "server-components", `${entry.name}-${target}${extension}`)
+  return writeGenerated(path, target === "client" ? `${contents}${styleImports(hamur, path, entry.file)}` : contents)
+}
 
 const prepared = new WeakMap<HamurContext, Map<string, MdxMarkdownPage>>()
 

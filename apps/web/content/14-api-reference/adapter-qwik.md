@@ -200,6 +200,19 @@ The modules a server-only component (`app/components/**/<Name>.server.tsx`) and 
 
 `useHead(input)` adds `input`, or what a function returns, to the page's head; the function is read again on each render of the component. On the server the entry joins the document's head when the component renders before the first byte; the page carries the server's entries to the browser's head, which then follows each render and drops an entry when its component leaves. `titleTemplate` is a string with `%s`, as `app.head`'s is: the page carries the head as JSON, which a function cannot be, so a function given anyway throws in the render with `@hamur/adapter-qwik: useHead({ titleTemplate }) got a function, which the page cannot carry to the browser; use a string with %s`. `useSeoMeta` takes the meta names of `hamur/app` (`title`, `description`, `ogImage`, …); `useHeadSafe` keeps only the tags and attributes that cannot run code.
 
+A script of its own is one more entry. The import `./copy.ts?script` is a `PageScript`, and a resumed page writes its tag in `<head>`, which starts it when the document is parsed ([A script of your own](/head#a-script-of-your-own)):
+
+```tsx
+import { component$ } from "@qwik.dev/core"
+import { useHead } from "@hamur/adapter-qwik"
+import copy from "./copy.ts?script"
+
+export default component$(() => {
+  useHead({ script: [copy] })
+  return <button data-copy="">Copy</button>
+})
+```
+
 ### `HeadTitle`, `HeadMeta`, `HeadLink`, `HeadScript`, `HeadStyle`, `HtmlAttrs`, `BodyAttrs`
 
 `component$`s that render nothing and add their props to the head: `HeadTitle` takes `title` and `template`, `HtmlAttrs` and `BodyAttrs` the attributes of `<html>` and `<body>`, the others the attributes of their tag.

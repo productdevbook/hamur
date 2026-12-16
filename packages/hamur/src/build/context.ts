@@ -120,6 +120,12 @@ export interface Template {
 
 export type { AppPlugin, Layout, MiddlewareEntry }
 
+/** A page script of a route: its source file from the root directory, and its URL when a built file serves it (none under `build.clientBundle: "inline"`). */
+export interface PageScriptEntry {
+  source: string
+  url?: string
+}
+
 export interface Manifest {
   /** The prefix every URL here starts with, the CDN URL's or `app.baseURL`'s; absent in dev. */
   publicPath?: string
@@ -140,6 +146,8 @@ export interface Manifest {
   outletNotFound?: Record<string, { js: string[]; css: string[] }>
   /** The assets of the folder configs covering each route, by route name; no CSS. */
   folderConfig?: Record<string, { js: string[]; css: string[] }>
+  /** By route name, the page scripts (`import x from "./x.ts?script"`) its page, the pages of its chain, the app root and its layout may name; only for a route that has some. */
+  pageScripts?: Record<string, PageScriptEntry[]>
   /** The assets of the pending component covering each route, by route name. */
   pending?: Record<string, { js: string[]; css: string[] }>
   /** The chunks of the app plugins that run in the browser before the app mounts; every fully hydrated page preloads them with their static imports, an island page only its island plugins' (`islands.plugins`). Only when a plugin has its own chunk. */
@@ -160,6 +168,11 @@ export interface Manifest {
     appLibraries: string[]
     plugins?: IslandPlugin[]
   }
+  /**
+   * The stylesheets of each server-only component and each server island that has some, by name, which `/_hamur/components/<Name>`
+   * and `/_hamur/islands/<Name>` answer in `css`; no page's `css` lists them. Absent when none has, in dev and with a single client bundle.
+   */
+  serverStyles?: { components: Record<string, string[]>; islands: Record<string, string[]> }
   /** The registration script of the service worker, `src/runtime/register-sw.ts`, which every document with scripts loads after its entry; only when the build registers or unregisters a worker. */
   registerSW?: string
   /** The route names, `layout:<name>`, `<name>:not-found` (a route's not-found components) and `:not-found` (the root not-found page), held only on a miss or a failure, and `root` (the app root, plugins and error page) whose module graph, dynamic imports included, reaches an island of a library folder: such a page is buffered and loads `islands-runtime`. */

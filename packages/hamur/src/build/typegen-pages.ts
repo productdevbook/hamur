@@ -133,6 +133,16 @@ export function metaLayout(code: string): LayoutValue | undefined {
   return UNKNOWN
 }
 
+/** The layout a page's `meta` literal names: a string, `false` for none, `undefined` when it sets none or sets it with something the build cannot read. */
+export async function literalMetaLayout(file: string): Promise<string | false | undefined> {
+  const source = await Bun.file(file)
+    .text()
+    .catch(() => undefined)
+  if (source === undefined) return undefined
+  const layout = metaLayout(pageCode(file, markdownSource(file, source)))
+  return layout === UNKNOWN ? undefined : layout
+}
+
 function layoutValue(rest: string): LayoutValue {
   const literal = /^(["'])((?:(?!\1)[^\\\n])*)\1\s*[,}]/.exec(rest) ?? /^`([^`$\\]*)`\s*[,}]/.exec(rest)
   if (literal) return literal[2] ?? literal[1]!

@@ -121,7 +121,7 @@ function sponsorsRail(): string {
   const items = SPONSORS.sponsors
     .map(
       (sponsor) =>
-        `<li><a href="https://github.com/${escapeHtml(sponsor.login)}" rel="noreferrer" class="ds-sponsor" title="${escapeHtml(sponsor.name)}"><img src="${escapeHtml(sponsor.avatar)}" alt="" width="20" height="20" loading="lazy"><span>${escapeHtml(sponsor.name)}</span></a></li>`,
+        `<li><a href="https://github.com/${escapeHtml(sponsor.login)}" rel="noreferrer" class="ds-sponsor" title="${escapeHtml(sponsor.name)}"><img src="${escapeHtml(sponsor.avatarSmall)}" alt="" width="20" height="20" loading="lazy"><span>${escapeHtml(sponsor.name)}</span></a></li>`,
     )
     .join("")
   return `<section class="ds-rail-sec" aria-labelledby="ds-sponsors-title"><h2 id="ds-sponsors-title" class="ds-group-title">Sponsors</h2>${items ? `<ul class="ds-sponsors">${items}</ul>` : ""}<a href="${SPONSOR.url}" class="ds-become" rel="noreferrer">${ICONS.heart}Become a sponsor</a></section>`

@@ -26,6 +26,7 @@ import {
 import { WEBMCP_APP, webmcpPageRecords, webmcpRecords } from "../build/modules/webmcp.ts"
 import { unknownVirtualModule, unlistedGenerator, virtualFileName } from "../build/vfs.ts"
 import { realPathOf } from "../build/paths.ts"
+import { serverIslandStyleImports } from "../build/server-only-pages.ts"
 import { replaceFile } from "../server/storage/replace-file.ts"
 import { REGISTER_SW, registrationMode } from "../build/service-worker.ts"
 import {
@@ -391,6 +392,7 @@ export function createDevVirtual(
       ...reportsImport(hamur),
       ...webmcpImport(hamur),
       ...serverIslandsImport(hamur),
+      ...serverIslandStyleImports(hamur),
       ...islandImports(),
       ...(registrationMode(hamur) === false ? [] : [`import ${q(REGISTER_SW)};`]),
       ...featureImports(hamur),

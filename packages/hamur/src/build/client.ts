@@ -41,7 +41,7 @@ import {
 import { discoversLazily } from "./route-manifest.ts"
 import { assetsPath, defines, plugins, publicPath, runBuild } from "./shared.ts"
 import { preparePageStyles } from "./page-styles.ts"
-import { pageComponentFile } from "./server-only-pages.ts"
+import { pageComponentFile, serverStyleEntries, serverStyleModule } from "./server-only-pages.ts"
 import {
   buildsIslandPages,
   foreignIslands,
@@ -173,6 +173,33 @@ async function dropRouteChunks(
   }
 }
 
+/** The entries of the client build that exist for the stylesheets of a server-only component or a server island alone, with the module of each. */
+const serverStyleModules = (hamur: HamurContext): Array<{ kind: "component" | "island"; name: string; file: string }> =>
+  serverStyleEntries(hamur).flatMap(({ kind, name, file }) => {
+    const module = serverStyleModule(hamur, { kind, name, file })
+    return module === undefined ? [] : [{ kind, name, file: module }]
+  })
+
+/** The scripts of those entries are deleted; their CSS stays. */
+async function dropStyleScripts(
+  metafile: Bun.BuildMetafile,
+  chunkURLs: Record<string, string>,
+  outdir: string,
+  base: string,
+  files: string[],
+): Promise<void> {
+  const own = new Set(files.map(realPath))
+  for (const [path, output] of Object.entries(metafile.outputs)) {
+    const { entryPoint } = output
+    if (!path.endsWith(".js") || entryPoint === undefined || entryPoint.startsWith("hamur-virtual:")) continue
+    if (!own.has(realPath(metafilePath(entryPoint)))) continue
+    const name = path.replace(/^\.\//, "")
+    for (const [specifier, url] of Object.entries(chunkURLs)) if (url === `${base}${name}`) delete chunkURLs[specifier]
+    delete metafile.outputs[path]
+    await Promise.all([rm(join(outdir, name), { force: true }), rm(join(outdir, `${name}.map`), { force: true })])
+  }
+}
+
 async function dropScripts(metafile: Bun.BuildMetafile, outdir: string): Promise<void> {
   for (const path of Object.keys(metafile.outputs)) {
     if (!path.endsWith(".js")) continue
@@ -221,6 +248,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const islands = stylesOnly ? [] : islandChunkEntries(hamur)
   const once = !stylesOnly && bundlesOnce(hamur)
   const registration = stylesOnly || once ? [] : registrationEntries(hamur)
+  const serverStyles = stylesOnly || once ? [] : serverStyleModules(hamur)
   if (once && islands.length) throw islandsBundleError(hamur)
   const inline = once && options.build.clientBundle === "inline"
   const maps = clientSourcemap(options)
@@ -235,6 +263,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
           ...(islands.length
             ? [...(buildsIslandPages(hamur) ? ["#hamur/islands"] : []), ...islands.map((island) => island.file)]
             : []),
+          ...serverStyles.map(({ file }) => file),
         ],
     root: options.rootDir,
     outdir: clientOutDir(hamur),
@@ -362,6 +391,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     pageFile: (route) => pageComponentFile(hamur, route, "client"),
     islands,
     islandAppLibraries: islandAppLibraries(hamur),
+    serverStyles,
     ...(registration[0] ? { registration: registration[0].file } : {}),
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
     chunkURLs: urls,
@@ -369,6 +399,13 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       ? { reference: referenceInput(hamur), onForeign: (key, libraries) => void held.set(key, libraries) }
       : {}),
   })
+  await dropStyleScripts(
+    metafile,
+    urls,
+    config.outdir!,
+    publicPath(hamur),
+    serverStyles.map(({ file }) => file),
+  )
   if (held.size) warnStreamedIslands(hamur, held)
   if (manifest.islands) {
     const table = islandPluginTable(hamur, metafile, publicPath(hamur))

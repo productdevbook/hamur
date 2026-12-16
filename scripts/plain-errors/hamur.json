@@ -153,6 +153,10 @@
       "reason": "fault"
     },
     {
+      "message": "`The client build produced no chunk for the stylesheets of the server ${kind} ${name} (${file}).`",
+      "reason": "fault"
+    },
+    {
       "message": "`The client build produced no chunk for the root not-found component (${notFound}).`",
       "reason": "fault"
     },

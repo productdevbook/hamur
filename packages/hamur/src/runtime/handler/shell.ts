@@ -4,6 +4,7 @@ import type { BaseLoaderContext, LoaderRoute, runLoaders, RunLoadersOptions } fr
 import type { LazyRoute, TableMatch } from "../../app/routes.ts"
 import type { HamurEvent } from "../../server/event.ts"
 import type { DeferredValues } from "../deferred.ts"
+import type { Manifest } from "../../build/context.ts"
 import type { ServerComponentModule } from "../server-components.ts"
 import { createError } from "../../app/error.ts"
 import { sealResponse } from "../../app/response.ts"
@@ -11,6 +12,7 @@ import { slotInput, slotLoads } from "../../app/routes.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { markStreamBody } from "../../server/telemetry/trace.ts"
 import { deferredEntries, settledOf } from "../../shared/deferred.ts"
+import { escapeHtml } from "../../shared/escape.ts"
 import { HAMUR_E3069 } from "../../shared/diagnostics/client/HAMUR_E3069.ts"
 import { fill } from "../../shared/diagnostics/row.ts"
 import { formatPath } from "../../shared/serialize.ts"
@@ -31,6 +33,7 @@ export interface ShellContext {
   dev: boolean
   buildId: Promise<string>
   serverIslands: ServerIslandTable
+  serverStyles: Manifest["serverStyles"]
   /** The answers that are a stored shell; their `cache-control` is `private, no-store` whatever a rule set. */
   shellAnswers: WeakSet<HamurEvent>
   sent: WeakSet<HamurEvent>
@@ -281,7 +284,7 @@ async function holeValues(
 
 /** The HTML of a shell's server island for this request, from the props the build sealed; it renders as the island endpoint renders it. */
 async function islandHoleHtml(
-  { serverIslands, buildId, dev, renderIsolated }: ShellContext,
+  { serverIslands, serverStyles, buildId, dev, renderIsolated }: ShellContext,
   event: HamurEvent,
   hole: { name: string; p?: string },
 ): Promise<string> {
@@ -290,5 +293,9 @@ async function islandHoleHtml(
     throw createError({ status: 404, message: fill(HAMUR_E3069.code, HAMUR_E3069.message, { name: hole.name }) })
   const module = await load()
   const props = await sealedServerIslandProps(hole.name, module, await buildId, hole.p, dev)
-  return (await renderIsolated(event, `island:${hole.name}`, module, props)).html
+  const { html } = await renderIsolated(event, `island:${hole.name}`, module, props)
+  const links = (serverStyles?.islands[hole.name] ?? []).map(
+    (href) => `<link rel="stylesheet" href="${escapeHtml(href)}">`,
+  )
+  return `${links.join("")}${html}`
 }
