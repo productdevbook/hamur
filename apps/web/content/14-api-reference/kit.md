@@ -4,10 +4,13 @@ The module author's tools. A module's `setup` runs while the build is configured
 
 ### `defineModule`
 
-Returns the module unchanged and types its options.
+Returns the module as a function: calling it with its options gives the `ModuleUse` a `use` list takes. With a `schema`, the call takes the schema's input and `setup` gets its output.
 
 ```ts
-function defineModule<T extends Record<string, any>>(module: HamurModule<T>): HamurModule<T>
+function defineModule<In extends Record<string, any>, Out extends Record<string, any>>(
+  definition: ModuleDefinition<Out, In> & { schema: StandardSchemaV1<In, Out> },
+): HamurModule<Out, In>
+function defineModule<T extends Record<string, any>>(definition: ModuleDefinition<T>): HamurModule<T>
 ```
 
 @include samples/api/kit-define-module.ts
