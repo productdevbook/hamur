@@ -4,6 +4,8 @@ import { join } from "node:path"
 const OUT = join(import.meta.dir, "../lib/sponsors-data.ts")
 const AVATARS = join(import.meta.dir, "../public/sponsors")
 const ACCOUNT = "productdevbook"
+const SIZES = { avatar: 64, avatarSmall: 40 }
+const QUALITY = 80
 
 const QUERY = `{ user(login: "${ACCOUNT}") { sponsors(first: 100) { nodes { ... on User { login name avatarUrl } ... on Organization { login name avatarUrl } } } } }`
 
@@ -28,15 +30,22 @@ for (const node of nodes) {
   url.searchParams.set("s", "64")
   const response = await fetch(url)
   if (!response.ok) throw new Error(`${response.status} ${url}`)
-  const ext = response.headers.get("content-type") === "image/jpeg" ? "jpg" : "png"
-  await Bun.write(join(AVATARS, `${node.login}.${ext}`), await response.arrayBuffer())
-  sponsors.push({ login: node.login, name: node.name ?? node.login, avatar: `/sponsors/${node.login}.${ext}` })
+  const source = await response.arrayBuffer()
+  const files = {} as Record<keyof typeof SIZES, string>
+  for (const [key, size] of Object.entries(SIZES) as Array<[keyof typeof SIZES, number]>) {
+    const name = `${node.login}-${size}.webp`
+    const bytes = await new Bun.Image(source).resize(size, size, { fit: "fill" }).webp({ quality: QUALITY }).bytes()
+    await Bun.write(join(AVATARS, name), bytes)
+    files[key] = `/sponsors/${name}`
+  }
+  sponsors.push({ login: node.login, name: node.name ?? node.login, ...files })
 }
 
 const source = `export interface Sponsor {
   login: string;
   name: string;
   avatar: string;
+  avatarSmall: string;
 }
 
 export const SPONSORS: { generatedAt: string; sponsors: Sponsor[] } = ${JSON.stringify({ generatedAt: new Date().toISOString(), sponsors }, null, 2)};
