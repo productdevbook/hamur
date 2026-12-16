@@ -5617,7 +5617,7 @@
   },
   "treegrid": {
     "core": 328,
-    "dom": 1979,
+    "dom": 1982,
     "packages": {
       "react-next": {
         "lines": 1274,
@@ -5627,7 +5627,7 @@
         "eventKey": 0
       },
       "vue": {
-        "lines": 0,
+        "lines": 598,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,

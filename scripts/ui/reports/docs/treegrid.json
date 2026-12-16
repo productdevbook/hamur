@@ -9,7 +9,8 @@
   },
   "frameworks": {
     "vue": {
-      "status": "notPorted"
+      "status": "ported",
+      "source": "packages/ui-vue/src/treegrid/index.ts"
     },
     "svelte": {
       "status": "notPorted"
@@ -41,6 +42,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -53,6 +58,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -69,6 +78,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         },
@@ -83,6 +96,10 @@
             "react": {
               "name": "children",
               "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
             }
           }
         }
@@ -113,6 +130,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -125,6 +146,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -141,6 +166,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         }
@@ -171,6 +200,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -183,6 +216,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -199,6 +236,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         },
@@ -211,6 +252,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "columnIndex",
+              "via": "prop"
+            },
+            "vue": {
               "name": "columnIndex",
               "via": "prop"
             }
@@ -255,6 +300,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -267,6 +316,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -283,6 +336,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         },
@@ -295,6 +352,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
               "name": "keepMounted",
               "via": "prop"
             }
@@ -327,6 +388,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -339,6 +404,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -355,6 +424,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         },
@@ -367,6 +440,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "column",
+              "via": "prop"
+            },
+            "vue": {
               "name": "column",
               "via": "prop"
             }
@@ -383,6 +460,10 @@
             "react": {
               "name": "label",
               "via": "prop"
+            },
+            "vue": {
+              "name": "label",
+              "via": "prop"
             }
           }
         },
@@ -395,6 +476,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "columnIndex",
+              "via": "prop"
+            },
+            "vue": {
               "name": "columnIndex",
               "via": "prop"
             }
@@ -439,6 +524,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -451,6 +540,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -467,6 +560,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         }
@@ -497,6 +594,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -509,6 +610,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -525,6 +630,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         }
@@ -555,6 +664,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -567,6 +680,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -583,6 +700,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         }
@@ -613,6 +734,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -625,6 +750,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -641,6 +770,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         },
@@ -653,6 +786,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "items",
+              "via": "prop"
+            },
+            "vue": {
               "name": "items",
               "via": "prop"
             }
@@ -669,6 +806,10 @@
             "react": {
               "name": "getItemChildren",
               "via": "prop"
+            },
+            "vue": {
+              "name": "getItemChildren",
+              "via": "prop"
             }
           }
         },
@@ -681,6 +822,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "itemToStringLabel",
+              "via": "prop"
+            },
+            "vue": {
               "name": "itemToStringLabel",
               "via": "prop"
             }
@@ -697,6 +842,10 @@
             "react": {
               "name": "itemToStringValue",
               "via": "prop"
+            },
+            "vue": {
+              "name": "itemToStringValue",
+              "via": "prop"
             }
           }
         },
@@ -709,6 +858,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "isItemEqualToValue",
+              "via": "prop"
+            },
+            "vue": {
               "name": "isItemEqualToValue",
               "via": "prop"
             }
@@ -725,6 +878,10 @@
             "react": {
               "name": "isItemDisabled",
               "via": "prop"
+            },
+            "vue": {
+              "name": "isItemDisabled",
+              "via": "prop"
             }
           }
         },
@@ -737,6 +894,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "isItemSelectable",
+              "via": "prop"
+            },
+            "vue": {
               "name": "isItemSelectable",
               "via": "prop"
             }
@@ -753,6 +914,10 @@
             "react": {
               "name": "expanded",
               "via": "prop"
+            },
+            "vue": {
+              "name": "expanded",
+              "via": "prop"
             }
           }
         },
@@ -765,6 +930,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "defaultExpanded",
+              "via": "prop"
+            },
+            "vue": {
               "name": "defaultExpanded",
               "via": "prop"
             }
@@ -781,6 +950,10 @@
             "react": {
               "name": "onExpandedChange",
               "via": "prop"
+            },
+            "vue": {
+              "name": "expandedChange",
+              "via": "emit"
             }
           }
         },
@@ -793,6 +966,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "expandOnPress",
+              "via": "prop"
+            },
+            "vue": {
               "name": "expandOnPress",
               "via": "prop"
             }
@@ -809,6 +986,10 @@
             "react": {
               "name": "loadChildren",
               "via": "prop"
+            },
+            "vue": {
+              "name": "loadChildren",
+              "via": "prop"
             }
           }
         },
@@ -823,6 +1004,10 @@
             "react": {
               "name": "onLoadChildrenError",
               "via": "prop"
+            },
+            "vue": {
+              "name": "loadChildrenError",
+              "via": "emit"
             }
           }
         },
@@ -835,6 +1020,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "value",
+              "via": "prop"
+            },
+            "vue": {
               "name": "value",
               "via": "prop"
             }
@@ -851,6 +1040,10 @@
             "react": {
               "name": "defaultValue",
               "via": "prop"
+            },
+            "vue": {
+              "name": "defaultValue",
+              "via": "prop"
             }
           }
         },
@@ -865,6 +1058,10 @@
             "react": {
               "name": "onValueChange",
               "via": "prop"
+            },
+            "vue": {
+              "name": "valueChange",
+              "via": "emit"
             }
           }
         },
@@ -877,6 +1074,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "vue": {
               "name": "selectable",
               "via": "prop"
             }
@@ -893,6 +1094,10 @@
             "react": {
               "name": "multiple",
               "via": "prop"
+            },
+            "vue": {
+              "name": "multiple",
+              "via": "prop"
             }
           }
         },
@@ -905,6 +1110,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "selectOnPress",
+              "via": "prop"
+            },
+            "vue": {
               "name": "selectOnPress",
               "via": "prop"
             }
@@ -921,6 +1130,10 @@
             "react": {
               "name": "disallowEmptySelection",
               "via": "prop"
+            },
+            "vue": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
             }
           }
         },
@@ -933,6 +1146,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "cascade",
+              "via": "prop"
+            },
+            "vue": {
               "name": "cascade",
               "via": "prop"
             }
@@ -949,6 +1166,10 @@
             "react": {
               "name": "cascadeValue",
               "via": "prop"
+            },
+            "vue": {
+              "name": "cascadeValue",
+              "via": "prop"
             }
           }
         },
@@ -961,6 +1182,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "sort",
+              "via": "prop"
+            },
+            "vue": {
               "name": "sort",
               "via": "prop"
             }
@@ -977,6 +1202,10 @@
             "react": {
               "name": "defaultSort",
               "via": "prop"
+            },
+            "vue": {
+              "name": "defaultSort",
+              "via": "prop"
             }
           }
         },
@@ -991,6 +1220,10 @@
             "react": {
               "name": "onSortChange",
               "via": "prop"
+            },
+            "vue": {
+              "name": "sortChange",
+              "via": "emit"
             }
           }
         },
@@ -1003,6 +1236,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "virtualized",
+              "via": "prop"
+            },
+            "vue": {
               "name": "virtualized",
               "via": "prop"
             }
@@ -1019,6 +1256,10 @@
             "react": {
               "name": "onRowHighlighted",
               "via": "prop"
+            },
+            "vue": {
+              "name": "rowHighlighted",
+              "via": "emit"
             }
           }
         },
@@ -1031,6 +1272,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "columnCount",
+              "via": "prop"
+            },
+            "vue": {
               "name": "columnCount",
               "via": "prop"
             }
@@ -1047,6 +1292,10 @@
             "react": {
               "name": "disabled",
               "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
             }
           }
         },
@@ -1061,11 +1310,30 @@
             "react": {
               "name": "labels",
               "via": "prop"
+            },
+            "vue": {
+              "name": "labels",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "vue": [
+          {
+            "name": "update:expanded",
+            "reason": "v-model of `expanded`"
+          },
+          {
+            "name": "update:value",
+            "reason": "v-model of `value`"
+          },
+          {
+            "name": "update:sort",
+            "reason": "v-model of `sort`"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1111,6 +1379,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -1123,6 +1395,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -1139,6 +1415,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         },
@@ -1153,6 +1433,10 @@
             "react": {
               "name": "children",
               "via": "prop"
+            },
+            "vue": {
+              "name": "default",
+              "via": "slot"
             }
           }
         },
@@ -1165,6 +1449,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "row",
+              "via": "prop"
+            },
+            "vue": {
               "name": "row",
               "via": "prop"
             }
@@ -1181,6 +1469,10 @@
             "react": {
               "name": "label",
               "via": "prop"
+            },
+            "vue": {
+              "name": "label",
+              "via": "prop"
             }
           }
         },
@@ -1195,6 +1487,10 @@
             "react": {
               "name": "onAction",
               "via": "prop"
+            },
+            "vue": {
+              "name": "onAction",
+              "via": "prop"
             }
           }
         },
@@ -1207,6 +1503,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "index",
+              "via": "prop"
+            },
+            "vue": {
               "name": "index",
               "via": "prop"
             }
@@ -1271,6 +1571,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -1283,6 +1587,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -1299,6 +1607,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         },
@@ -1313,6 +1625,10 @@
             "react": {
               "name": "disabled",
               "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
             }
           }
         },
@@ -1325,6 +1641,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
               "name": "nativeButton",
               "via": "prop"
             }
@@ -1357,6 +1677,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -1369,6 +1693,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -1385,6 +1713,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         },
@@ -1397,6 +1729,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "columnIndex",
+              "via": "prop"
+            },
+            "vue": {
               "name": "columnIndex",
               "via": "prop"
             }
@@ -1429,6 +1765,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -1441,6 +1781,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -1457,6 +1801,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         },
@@ -1469,6 +1817,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            },
+            "vue": {
               "name": "keepMounted",
               "via": "prop"
             }
@@ -1501,6 +1853,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -1513,6 +1869,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -1529,6 +1889,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         },
@@ -1543,6 +1907,10 @@
             "react": {
               "name": "disabled",
               "via": "prop"
+            },
+            "vue": {
+              "name": "disabled",
+              "via": "prop"
             }
           }
         },
@@ -1555,6 +1923,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
               "name": "nativeButton",
               "via": "prop"
             }
@@ -1587,6 +1959,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -1599,6 +1975,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -1615,6 +1995,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         }
@@ -1645,6 +2029,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
             }
           }
         },
@@ -1657,6 +2045,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "vue": {
               "name": "render",
               "via": "prop"
             }
@@ -1673,6 +2065,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
             }
           }
         },
@@ -1685,6 +2081,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "vue": {
               "name": "nativeButton",
               "via": "prop"
             }
@@ -1701,6 +2101,10 @@
             "react": {
               "name": "firstDirection",
               "via": "prop"
+            },
+            "vue": {
+              "name": "firstDirection",
+              "via": "prop"
             }
           }
         },
@@ -1713,6 +2117,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "vue": {
               "name": "disabled",
               "via": "prop"
             }

@@ -29,6 +29,7 @@ import { ContextMenu } from '../../src/context-menu'
 import { CSPProvider } from '../../src/csp-provider'
 import { CurrencyInput } from '../../src/currency-input'
 import { DataTable } from '../../src/data-table'
+import { Treegrid } from '../../src/treegrid'
 import { DateField } from '../../src/date-field'
 import { DatePicker } from '../../src/date-picker'
 import { DateRangePicker } from '../../src/date-range-picker'
@@ -1875,6 +1876,45 @@ export const compositions: Composition[] = [
             ),
             h(DataTable.Empty, null, () => h(DataTable.Cell, { colSpan: 3 }, () => 'No members')),
           ]),
+        ],
+      ),
+  },
+  {
+    name: 'Treegrid',
+    render: () =>
+      h(
+        Treegrid.Root,
+        {
+          items: ['src', 'docs'],
+          getItemChildren: (value: string) => (value === 'src' ? ['app'] : undefined),
+          defaultExpanded: ['src'],
+          selectable: true,
+          multiple: true,
+          cascade: true,
+        },
+        () => [
+          h(Treegrid.Caption, null, () => 'Files'),
+          h(Treegrid.Header, null, () =>
+            h(Treegrid.Row, null, () => [
+              h(Treegrid.ColumnHeader, { column: 'name' }, () =>
+                h(Treegrid.SortTrigger, null, () => [
+                  'Name',
+                  h(Treegrid.SortIndicator, null, () => '^'),
+                ]),
+              ),
+              h(Treegrid.ColumnHeader, null, () => 'Size'),
+            ]),
+          ),
+          h(Treegrid.Body, null, (row: { value: string }) =>
+            h(Treegrid.Row, { row, label: row.value }, () => [
+              h(Treegrid.RowHeader, null, () => [
+                h(Treegrid.RowToggle, { keepMounted: true }, () => '>'),
+                h(Treegrid.RowCheckbox, null, () => h(Treegrid.CheckboxIndicator, null, () => '*')),
+                row.value,
+              ]),
+              h(Treegrid.Cell, null, () => h('button', { type: 'button' }, 'Open')),
+            ]),
+          ),
         ],
       ),
   },
