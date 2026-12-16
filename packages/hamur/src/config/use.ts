@@ -48,8 +48,8 @@ export function createModule(definition: ModuleDefinition<any, any>): HamurModul
   return brand(Object.assign(callable<HamurModule<any, any>>(), definition), MODULE, { file })
 }
 
-/** A key `HamurConfig` lacks becomes `never`, so tsc names it even in what a function returns. */
-type Exact<C> = C & { [K in Exclude<keyof C, keyof HamurConfig>]: never }
+/** A key `HamurConfig` lacks gets a type that names it, so tsc reports it even in what a function returns. */
+type Exact<C> = C & { [K in Exclude<keyof C, keyof HamurConfig>]: `${K & string} is not a key of HamurConfig` }
 
 export function defineConfig<C extends HamurConfig>(config: (context: ConfigContext) => Exact<C>): ConfigModule {
   if (typeof config !== "function") throw new ConfigError("HAMUR_E0265", diagnostic("HAMUR_E0265", {}))

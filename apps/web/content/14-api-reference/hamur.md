@@ -8,7 +8,7 @@ Takes a function of the context `{ mode, command, dev, test }` that returns the 
 
 ````ts
 function defineConfig<C extends HamurConfig>(
-  config: (context: ConfigContext) => C & { [K in Exclude<keyof C, keyof HamurConfig>]: never },
+  config: (context: ConfigContext) => C & { [K in Exclude<keyof C, keyof HamurConfig>]: `${K & string} is not a key of HamurConfig` },
 ): ConfigModule
 
 interface ConfigContext {
