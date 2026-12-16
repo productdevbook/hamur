@@ -1040,9 +1040,8 @@ function i18nConfig(codes: string[]): string {
   return `import i18n from "@hamur/i18n";
 export default {
   framework: "react",
-  modules: [i18n],
+  use: [i18n({ locales: ${JSON.stringify(codes)}, defaultLocale: "en" })],
   site: { url: "https://bench.example" },
-  i18n: { locales: ${JSON.stringify(codes)}, defaultLocale: "en" },
 };
 `
 }
@@ -1217,7 +1216,7 @@ async function i18nScenario(): Promise<Section[]> {
   out.push(
     "",
     `- ${machineLine({ startedAt, loadAtStart, loadAtEnd }, [`Node ${nodeVersion}`])} Load generator: ${ohaText}.`,
-    `- Apps: \`bench/hamur-react-app\` three times. The plain copy is untouched. The i18n copies add \`modules: [i18n]\` (imported from \`@hamur/i18n\`), \`site: { url: "https://bench.example" }\`, \`i18n: { locales: [...], defaultLocale: "en" }\` (the first 2 of \`${I18N_CODES.join(", ")}\`, or all 6), a \`locales/<code>.json\` of 26 messages per locale (a plural, a date argument and 20 plain sentences) and a \`posts.tsx\` that renders its heading with \`useI18n().t("posts.title")\`. Built with \`bun packages/hamur/bin/hamur.ts build . --preset bun\` and \`--preset node\`; the 6-locale build is for the byte count only.`,
+    `- Apps: \`bench/hamur-react-app\` three times. The plain copy is untouched. The i18n copies add \`use: [i18n({ locales: [...], defaultLocale: "en" })]\` (imported from \`@hamur/i18n\`), \`site: { url: "https://bench.example" }\` (the first 2 of \`${I18N_CODES.join(", ")}\`, or all 6), a \`locales/<code>.json\` of 26 messages per locale (a plural, a date argument and 20 plain sentences) and a \`posts.tsx\` that renders its heading with \`useI18n().t("posts.title")\`. Built with \`bun packages/hamur/bin/hamur.ts build . --preset bun\` and \`--preset node\`; the 6-locale build is for the byte count only.`,
     `- Throughput: the ${rows.length} servers of the table run at the same time; each is warmed for ${WARMUP} s, then ${I18N_ROUNDS} rounds run one after another (every row once per round), \`-z ${DURATION}s -c ${CONNECTIONS}\` with the oha above. Every response was checked to contain \`<h2>Post 20</h2>\` before the runs. A difference between rows that lies inside the reference row's lowest to highest range is noise.`,
     "- Client bytes: the `src` of every `<script>` and the `href` of every `modulepreload` link in the HTML of the page, each fetched once and gzipped at level 6, as in the tables above. The server writes a `modulepreload` for the page's locale chunk, so that chunk is counted; the chunks of the other locales are not fetched.",
     "",
