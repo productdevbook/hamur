@@ -825,12 +825,14 @@ export const nuxt: MigrationSource = {
       })),
       ...["$development", "$production", "$test", "$env"].map((key) => ({
         key,
+        to: "defineConfig(({ mode, dev, test }) => ({ … }))",
         status: "manual" as const,
         note: "export a function and read the context: `defineConfig(({ dev, mode }) => ({ … }))`",
       })),
       ...["dir.pages", "dir.layouts", "dir.middleware"].map((key) => ({ key, status: "same" as const })),
       {
         key: "extends",
+        to: "use",
         status: "manual",
         note: 'import the layer and list it in `use`: `import base from "./layers/base/hamur.config.ts"` and `use: [base()]`; a `github:`, `gitlab:` or URL layer is a dependency: `bun add github:owner/repo`, then import its package',
       },
