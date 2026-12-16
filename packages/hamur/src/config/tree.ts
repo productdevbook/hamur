@@ -23,7 +23,7 @@ import type { HamurModule, ModuleUse } from "../kit/module.ts"
 /** A layer of the tree: its config as its function returned it, and its root. */
 export interface TreeLayer {
   config: HamurConfig
-  /** The folder of the file that called `defineConfig`, the root of its package under `node_modules`. */
+  /** The folder of the file that called `defineConfig`, or the root of the package it is in when that is not the app's. */
   root: string
   /** Its config file as messages show it. */
   shown: string
@@ -187,12 +187,18 @@ async function visitModule(walk: Walk, found: Found): Promise<void> {
   walk.order.push(found)
 }
 
-/** A layer's root: the folder of its config file, else, inside `node_modules`, the folder of the nearest `package.json`. */
-async function layerRoot(file: string): Promise<string> {
+/**
+ * A layer's root: the folder of the nearest `package.json` above its config file, a package installed, linked or compiled to
+ * `dist/`; the config file's folder when that `package.json` is the app's own or above it, or there is none.
+ */
+async function layerRoot(file: string, rootDir: string): Promise<string> {
   const dir = dirname(file)
-  if (!file.split(sep).includes("node_modules")) return dir
+  const app = await realpath(rootDir).catch(() => rootDir)
   for (let at = dir; ; at = dirname(at)) {
-    if (await Bun.file(join(at, "package.json")).exists()) return at
+    if (await Bun.file(join(at, "package.json")).exists()) {
+      const real = await realpath(at).catch(() => at)
+      return real === app || app.startsWith(real.endsWith(sep) ? real : real + sep) ? dir : at
+    }
     if (dirname(at) === at) return dir
   }
 }
@@ -206,7 +212,7 @@ async function visitLayer(walk: Walk, layer: unknown, list: List): Promise<void>
     )
     return
   }
-  const root = await layerRoot(file)
+  const root = await layerRoot(file, walk.rootDir)
   const real = await realpath(root).catch(() => root)
   const shown = shownPath(walk.rootDir, file)
   const at = walk.stack.findIndex((entry) => entry.key === real)

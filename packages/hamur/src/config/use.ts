@@ -9,9 +9,20 @@ import type { HamurModule, ModuleDefinition, ModuleUse } from "../kit/module.ts"
 export type ConfigSource = HamurConfig | ((context: ConfigContext) => HamurConfig | Promise<HamurConfig>)
 
 const OWN = [fileURLToPath(import.meta.url), join(dirname(dirname(fileURLToPath(import.meta.url))), "kit", "module.ts")]
-const definedIn = new WeakMap<object, string>()
-const modules = new WeakSet<object>()
-const configs = new WeakMap<object, ConfigSource>()
+// Symbol.for, not a registry: a module or a layer made by a second copy of hamur is still recognised.
+const MODULE = Symbol.for("hamur.module")
+const CONFIG = Symbol.for("hamur.config")
+
+interface Brand {
+  file: string | undefined
+  source?: ConfigSource
+}
+
+const brandOf = (value: unknown, symbol: symbol): Brand | undefined =>
+  typeof value === "function" ? (value as unknown as Record<symbol, Brand | undefined>)[symbol] : undefined
+
+const brand = <M extends object>(module: M, symbol: symbol, value: Brand): M =>
+  Object.defineProperty(module, symbol, { value: Object.freeze(value) })
 
 /** The file of the first stack frame outside this file and `src/kit/module.ts`: where `defineModule` or `defineConfig` was called. */
 function callerFile(): string | undefined {
@@ -27,47 +38,43 @@ function callerFile(): string | undefined {
 function callable<M extends object>(): M {
   const module = ((options?: Record<string, unknown>): ModuleUse =>
     Object.freeze({ "~use": module as unknown as HamurModule, options: options ?? {} })) as unknown as M
-  const file = callerFile()
-  if (file !== undefined) definedIn.set(module, file)
   return module
 }
 
 export function createModule(definition: ModuleDefinition<any, any>): HamurModule<any, any> {
-  const module = Object.assign(callable<HamurModule<any, any>>(), definition)
-  modules.add(module)
-  return module
+  const file = callerFile()
+  return brand(Object.assign(callable<HamurModule<any, any>>(), definition), MODULE, { file })
 }
 
 export function defineConfig(config: (context: ConfigContext) => HamurConfig): ConfigModule
 export function defineConfig(config: HamurConfig): ConfigModule
 export function defineConfig(config: ConfigSource): ConfigModule {
-  const module = callable<ConfigModule>()
-  configs.set(module, config)
-  return module
+  const file = callerFile()
+  return brand(callable<ConfigModule>(), CONFIG, { file, source: config })
 }
 
-export const isModule = (value: unknown): value is HamurModule<any, any> =>
-  typeof value === "function" && modules.has(value)
+export const isModule = (value: unknown): value is HamurModule<any, any> => brandOf(value, MODULE) !== undefined
 
 /** The object or function a `defineConfig` module was made from; `undefined` for any other value. */
-export const configSource = (value: unknown): ConfigSource | undefined =>
-  typeof value === "function" ? configs.get(value) : undefined
+export const configSource = (value: unknown): ConfigSource | undefined => brandOf(value, CONFIG)?.source
 
 export const isUse = (value: unknown): value is ModuleUse =>
   isPlainObject(value) &&
   Object.hasOwn(value, "~use") &&
   (isModule(value["~use"]) || configSource(value["~use"]) !== undefined)
 
+const definedFile = (value: unknown): string | undefined => (brandOf(value, MODULE) ?? brandOf(value, CONFIG))?.file
+
 /** The file a module or a config comes from: the one `defineModule` or `defineConfig` was called in, else the one a config imported it from. */
 export function moduleFile(value: unknown): string | undefined {
   if ((typeof value !== "object" || value === null) && typeof value !== "function") return undefined
-  return definedIn.get(value) ?? importSource(value)?.file
+  return definedFile(value) ?? importSource(value)?.file
 }
 
 /** The files a module or a config may be exported from, for a build in another process to import it again. */
 export function sourceFiles(value: unknown): string[] {
   if ((typeof value !== "object" || value === null) && typeof value !== "function") return []
-  return [definedIn.get(value), importSource(value)?.file].filter((file): file is string => file !== undefined)
+  return [definedFile(value), importSource(value)?.file].filter((file): file is string => file !== undefined)
 }
 
 /** The name a module is shown by: `meta.name`, else the specifier of its import, else `(inline module)`. */

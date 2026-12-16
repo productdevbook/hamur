@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -133,6 +133,42 @@ export default { framework: "x", use: [local(), acme(), built(), made()] };`,
     [null, join(dir, "node_modules/acme-built"), join(dir, "node_modules/acme-built/app")],
     [null, join(dir, "layers/helper"), join(dir, "layers/helper/app")],
   ])
+})
+
+test("a linked or workspace package is a layer's root without node_modules in its real path; a folder without package.json in the app is its own", async () => {
+  const dir = await files({
+    "package.json": `{ "name": "workspace", "private": true }`,
+    "ui-layer/package.json": `{ "name": "ui-layer", "type": "module", "exports": { "./layer": "./dist/hamur.config.js" } }`,
+    "ui-layer/dist/hamur.config.js": layer('{ name: "ui" }'),
+    "app/package.json": `{ "name": "app", "private": true }`,
+    "app/layers/plain/hamur.config.ts": layer('{ name: "plain" }'),
+    "app/hamur.config.ts": `import ui from "ui-layer/layer";
+import plain from "./layers/plain/hamur.config.ts";
+export default { framework: "x", use: [ui(), plain()] };`,
+  })
+  await mkdir(join(dir, "app/node_modules"))
+  await symlink(join(dir, "ui-layer"), join(dir, "app/node_modules/ui-layer"), "dir")
+  const config = await loadConfig({ rootDir: join(dir, "app") })
+  expect(config.layers.map((entry) => [entry.name, entry.rootDir, entry.srcDir])).toEqual([
+    ["ui", join(dir, "ui-layer"), join(dir, "ui-layer/app")],
+    ["plain", join(dir, "app/layers/plain"), join(dir, "app/layers/plain/app")],
+  ])
+})
+
+test("a module and a layer made by a second copy of hamur are recognised by their Symbol.for brand", async () => {
+  const dir = await files({
+    "copy/made.ts": `export const copy = Object.assign((options) => Object.freeze({ "~use": copy, options: options ?? {} }), { meta: { name: "copied" } });
+Object.defineProperty(copy, Symbol.for("hamur.module"), { value: { file: undefined } });
+export const layer = (options) => Object.freeze({ "~use": layer, options: options ?? {} });
+Object.defineProperty(layer, Symbol.for("hamur.config"), { value: { file: import.meta.path, source: { name: "copied-layer" } } });
+`,
+    "hamur.config.ts": `import { copy, layer } from "./copy/made.ts";
+export default { framework: "x", use: [layer(), copy({ a: 1 })] };`,
+  })
+  const config = await loadConfig({ rootDir: dir })
+  expect(names(config.modules)).toEqual(["copied"])
+  expect(optionsOf(config.modules, "copied")).toEqual({ a: 1 })
+  expect(config.layers.map((entry) => [entry.name, entry.rootDir])).toEqual([["copied-layer", join(dir, "copy")]])
 })
 
 test("a module installs once, by object or by meta.name; a layer loads once, by its root; a layer and a module never match", async () => {
