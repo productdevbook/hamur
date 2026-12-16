@@ -15,7 +15,8 @@
       "status": "notPorted"
     },
     "angular": {
-      "status": "notPorted"
+      "status": "ported",
+      "source": "packages/ui-angular/src/treegrid/index.ts"
     },
     "solid": {
       "status": "notPorted"
@@ -41,6 +42,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -55,6 +60,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -69,6 +78,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         },
@@ -83,6 +96,10 @@
             "react": {
               "name": "children",
               "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
             }
           }
         }
@@ -113,6 +130,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -127,6 +148,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -141,6 +166,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         }
@@ -171,6 +200,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -185,6 +218,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -199,6 +236,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         },
@@ -213,6 +254,10 @@
             "react": {
               "name": "columnIndex",
               "via": "prop"
+            },
+            "angular": {
+              "name": "columnIndex",
+              "via": "input"
             }
           }
         }
@@ -255,6 +300,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -269,6 +318,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -283,6 +336,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         },
@@ -297,6 +354,10 @@
             "react": {
               "name": "keepMounted",
               "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
             }
           }
         }
@@ -327,6 +388,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -341,6 +406,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -355,6 +424,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         },
@@ -369,6 +442,10 @@
             "react": {
               "name": "column",
               "via": "prop"
+            },
+            "angular": {
+              "name": "column",
+              "via": "input"
             }
           }
         },
@@ -383,6 +460,10 @@
             "react": {
               "name": "label",
               "via": "prop"
+            },
+            "angular": {
+              "name": "label",
+              "via": "input"
             }
           }
         },
@@ -397,6 +478,10 @@
             "react": {
               "name": "columnIndex",
               "via": "prop"
+            },
+            "angular": {
+              "name": "columnIndex",
+              "via": "input"
             }
           }
         }
@@ -439,6 +524,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -453,6 +542,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -467,6 +560,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         }
@@ -497,6 +594,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -511,6 +612,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -525,6 +630,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         }
@@ -555,6 +664,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -569,6 +682,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -583,6 +700,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         }
@@ -613,6 +734,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -627,6 +752,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -641,6 +770,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         },
@@ -655,6 +788,10 @@
             "react": {
               "name": "items",
               "via": "prop"
+            },
+            "angular": {
+              "name": "items",
+              "via": "input"
             }
           }
         },
@@ -669,6 +806,10 @@
             "react": {
               "name": "getItemChildren",
               "via": "prop"
+            },
+            "angular": {
+              "name": "getItemChildren",
+              "via": "input"
             }
           }
         },
@@ -683,6 +824,10 @@
             "react": {
               "name": "itemToStringLabel",
               "via": "prop"
+            },
+            "angular": {
+              "name": "itemToStringLabel",
+              "via": "input"
             }
           }
         },
@@ -697,6 +842,10 @@
             "react": {
               "name": "itemToStringValue",
               "via": "prop"
+            },
+            "angular": {
+              "name": "itemToStringValue",
+              "via": "input"
             }
           }
         },
@@ -711,6 +860,10 @@
             "react": {
               "name": "isItemEqualToValue",
               "via": "prop"
+            },
+            "angular": {
+              "name": "isItemEqualToValue",
+              "via": "input"
             }
           }
         },
@@ -725,6 +878,10 @@
             "react": {
               "name": "isItemDisabled",
               "via": "prop"
+            },
+            "angular": {
+              "name": "isItemDisabled",
+              "via": "input"
             }
           }
         },
@@ -739,6 +896,10 @@
             "react": {
               "name": "isItemSelectable",
               "via": "prop"
+            },
+            "angular": {
+              "name": "isItemSelectable",
+              "via": "input"
             }
           }
         },
@@ -753,6 +914,10 @@
             "react": {
               "name": "expanded",
               "via": "prop"
+            },
+            "angular": {
+              "name": "expanded",
+              "via": "input"
             }
           }
         },
@@ -767,6 +932,10 @@
             "react": {
               "name": "defaultExpanded",
               "via": "prop"
+            },
+            "angular": {
+              "name": "defaultExpanded",
+              "via": "input"
             }
           }
         },
@@ -781,6 +950,10 @@
             "react": {
               "name": "onExpandedChange",
               "via": "prop"
+            },
+            "angular": {
+              "name": "expandedChange",
+              "via": "output"
             }
           }
         },
@@ -795,6 +968,10 @@
             "react": {
               "name": "expandOnPress",
               "via": "prop"
+            },
+            "angular": {
+              "name": "expandOnPress",
+              "via": "input"
             }
           }
         },
@@ -809,6 +986,10 @@
             "react": {
               "name": "loadChildren",
               "via": "prop"
+            },
+            "angular": {
+              "name": "loadChildren",
+              "via": "input"
             }
           }
         },
@@ -823,6 +1004,10 @@
             "react": {
               "name": "onLoadChildrenError",
               "via": "prop"
+            },
+            "angular": {
+              "name": "loadChildrenError",
+              "via": "output"
             }
           }
         },
@@ -837,6 +1022,10 @@
             "react": {
               "name": "value",
               "via": "prop"
+            },
+            "angular": {
+              "name": "value",
+              "via": "input"
             }
           }
         },
@@ -851,6 +1040,10 @@
             "react": {
               "name": "defaultValue",
               "via": "prop"
+            },
+            "angular": {
+              "name": "defaultValue",
+              "via": "input"
             }
           }
         },
@@ -865,6 +1058,10 @@
             "react": {
               "name": "onValueChange",
               "via": "prop"
+            },
+            "angular": {
+              "name": "valueChange",
+              "via": "output"
             }
           }
         },
@@ -879,6 +1076,10 @@
             "react": {
               "name": "selectable",
               "via": "prop"
+            },
+            "angular": {
+              "name": "selectable",
+              "via": "input"
             }
           }
         },
@@ -893,6 +1094,10 @@
             "react": {
               "name": "multiple",
               "via": "prop"
+            },
+            "angular": {
+              "name": "multiple",
+              "via": "input"
             }
           }
         },
@@ -907,6 +1112,10 @@
             "react": {
               "name": "selectOnPress",
               "via": "prop"
+            },
+            "angular": {
+              "name": "selectOnPress",
+              "via": "input"
             }
           }
         },
@@ -921,6 +1130,10 @@
             "react": {
               "name": "disallowEmptySelection",
               "via": "prop"
+            },
+            "angular": {
+              "name": "disallowEmptySelection",
+              "via": "input"
             }
           }
         },
@@ -935,6 +1148,10 @@
             "react": {
               "name": "cascade",
               "via": "prop"
+            },
+            "angular": {
+              "name": "cascade",
+              "via": "input"
             }
           }
         },
@@ -949,6 +1166,10 @@
             "react": {
               "name": "cascadeValue",
               "via": "prop"
+            },
+            "angular": {
+              "name": "cascadeValue",
+              "via": "input"
             }
           }
         },
@@ -963,6 +1184,10 @@
             "react": {
               "name": "sort",
               "via": "prop"
+            },
+            "angular": {
+              "name": "sort",
+              "via": "input"
             }
           }
         },
@@ -977,6 +1202,10 @@
             "react": {
               "name": "defaultSort",
               "via": "prop"
+            },
+            "angular": {
+              "name": "defaultSort",
+              "via": "input"
             }
           }
         },
@@ -991,6 +1220,10 @@
             "react": {
               "name": "onSortChange",
               "via": "prop"
+            },
+            "angular": {
+              "name": "sortChange",
+              "via": "output"
             }
           }
         },
@@ -1005,6 +1238,10 @@
             "react": {
               "name": "virtualized",
               "via": "prop"
+            },
+            "angular": {
+              "name": "virtualized",
+              "via": "input"
             }
           }
         },
@@ -1019,6 +1256,10 @@
             "react": {
               "name": "onRowHighlighted",
               "via": "prop"
+            },
+            "angular": {
+              "name": "rowHighlighted",
+              "via": "output"
             }
           }
         },
@@ -1033,6 +1274,10 @@
             "react": {
               "name": "columnCount",
               "via": "prop"
+            },
+            "angular": {
+              "name": "columnCount",
+              "via": "input"
             }
           }
         },
@@ -1047,6 +1292,10 @@
             "react": {
               "name": "disabled",
               "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
             }
           }
         },
@@ -1061,6 +1310,10 @@
             "react": {
               "name": "labels",
               "via": "prop"
+            },
+            "angular": {
+              "name": "labels",
+              "via": "input"
             }
           }
         }
@@ -1111,6 +1364,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -1125,6 +1382,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -1139,6 +1400,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         },
@@ -1153,6 +1418,10 @@
             "react": {
               "name": "children",
               "via": "prop"
+            },
+            "angular": {
+              "name": "ng-content",
+              "via": "content"
             }
           }
         },
@@ -1167,6 +1436,10 @@
             "react": {
               "name": "row",
               "via": "prop"
+            },
+            "angular": {
+              "name": "row",
+              "via": "input"
             }
           }
         },
@@ -1181,6 +1454,10 @@
             "react": {
               "name": "label",
               "via": "prop"
+            },
+            "angular": {
+              "name": "label",
+              "via": "input"
             }
           }
         },
@@ -1195,7 +1472,8 @@
             "react": {
               "name": "onAction",
               "via": "prop"
-            }
+            },
+            "angular": null
           }
         },
         {
@@ -1209,11 +1487,22 @@
             "react": {
               "name": "index",
               "via": "prop"
+            },
+            "angular": {
+              "name": "index",
+              "via": "input"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "angular": [
+          {
+            "name": "onAction",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1271,6 +1560,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -1285,6 +1578,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -1299,6 +1596,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         },
@@ -1313,6 +1614,10 @@
             "react": {
               "name": "disabled",
               "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
             }
           }
         },
@@ -1327,6 +1632,10 @@
             "react": {
               "name": "nativeButton",
               "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
             }
           }
         }
@@ -1357,6 +1666,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -1371,6 +1684,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -1385,6 +1702,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         },
@@ -1399,6 +1720,10 @@
             "react": {
               "name": "columnIndex",
               "via": "prop"
+            },
+            "angular": {
+              "name": "columnIndex",
+              "via": "input"
             }
           }
         }
@@ -1429,6 +1754,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -1443,6 +1772,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -1457,6 +1790,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         },
@@ -1471,6 +1808,10 @@
             "react": {
               "name": "keepMounted",
               "via": "prop"
+            },
+            "angular": {
+              "name": "keepMounted",
+              "via": "input"
             }
           }
         }
@@ -1501,6 +1842,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -1515,6 +1860,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -1529,6 +1878,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         },
@@ -1543,6 +1896,10 @@
             "react": {
               "name": "disabled",
               "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
             }
           }
         },
@@ -1557,6 +1914,10 @@
             "react": {
               "name": "nativeButton",
               "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
             }
           }
         }
@@ -1587,6 +1948,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -1601,6 +1966,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -1615,6 +1984,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         }
@@ -1645,6 +2018,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
             }
           }
         },
@@ -1659,6 +2036,10 @@
             "react": {
               "name": "render",
               "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
             }
           }
         },
@@ -1673,6 +2054,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
             }
           }
         },
@@ -1687,6 +2072,10 @@
             "react": {
               "name": "nativeButton",
               "via": "prop"
+            },
+            "angular": {
+              "name": "nativeButton",
+              "via": "input"
             }
           }
         },
@@ -1701,6 +2090,10 @@
             "react": {
               "name": "firstDirection",
               "via": "prop"
+            },
+            "angular": {
+              "name": "firstDirection",
+              "via": "input"
             }
           }
         },
@@ -1715,6 +2108,10 @@
             "react": {
               "name": "disabled",
               "via": "prop"
+            },
+            "angular": {
+              "name": "disabled",
+              "via": "input"
             }
           }
         }
@@ -1731,6 +2128,13 @@
     }
   ],
   "otherExports": [],
-  "parity": [],
+  "parity": [
+    {
+      "id": "angular:Row:onAction:missing",
+      "message": "angular Row lacks `onAction` (expected `action`)",
+      "allowed": "Row's `onAction` is a function input in Angular, not an `action` output: whether a row has an action decides what Enter and a press do, and an output cannot tell whether anything listens.",
+      "tracked": null
+    }
+  ],
   "upstream": []
 }

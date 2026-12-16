@@ -1,6 +1,6 @@
 # @hamur/ui-angular
 
-Angular 22.2.4 adapter of the framework-agnostic `@hamur/ui-core` and `@hamur/ui-dom`. Standalone directives, signals, zoneless: no `NgModule`, no Zone.js. Ported: Switch, Field, Fieldset, Form, Dialog, Toolbar, Tabs, Accordion, ScrollArea, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Listbox, Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, DateField, TimeField, DateTimeField, MonthField, YearField, DatePicker, DateRangePicker, MonthPicker, MonthRangePicker, YearPicker, YearRangePicker, Pagination, Rating, RatingDisplay, FileUpload, ColorPicker, ColorSwatch, ColorSwatchPicker, Tree, TreeSelect, Carousel, GridList, EmojiPicker, DataTable, Stepper, Splitter, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode, Timer, FloatingPanel (Menu has its own section below), Marquee, SegmentGroup, MediaPlayer, Scheduler, TransferList, MaskedInput, MentionInput, CurrencyInput, PhoneInput, TextareaAutosize, WeekCalendar, WeekPicker (Menu has its own section below).
+Angular 22.2.4 adapter of the framework-agnostic `@hamur/ui-core` and `@hamur/ui-dom`. Standalone directives, signals, zoneless: no `NgModule`, no Zone.js. Ported: Switch, Field, Fieldset, Form, Dialog, Toolbar, Tabs, Accordion, ScrollArea, PreviewCard, Drawer, Toast, NavigationMenu, Select, Combobox, Autocomplete, Listbox, Calendar, RangeCalendar, MonthCalendar, MonthRangeCalendar, YearCalendar, YearRangeCalendar, DateField, TimeField, DateTimeField, MonthField, YearField, DatePicker, DateRangePicker, MonthPicker, MonthRangePicker, YearPicker, YearRangePicker, Pagination, Rating, RatingDisplay, FileUpload, ColorPicker, ColorSwatch, ColorSwatchPicker, Tree, TreeSelect, Carousel, GridList, EmojiPicker, DataTable, Treegrid, Stepper, Splitter, Breadcrumb, PasswordInput, TagsInput, TagGroup, Tour, Editable, SearchField, Cascader, ImageCropper, SignaturePad, Composite, FocusTrap, MeterGroup, ProgressGroup, AngleSlider, Clipboard, Virtualizer, QrCode, Timer, FloatingPanel (Menu has its own section below), Marquee, SegmentGroup, MediaPlayer, Scheduler, TransferList, MaskedInput, MentionInput, CurrencyInput, PhoneInput, TextareaAutosize, WeekCalendar, WeekPicker (Menu has its own section below).
 
 This package is a port of [Base UI](https://github.com/mui/base-ui) and is not affiliated with or
 endorsed by MUI. Base UI is MIT licensed, Copyright (c) 2019 Material-UI SAS; this package keeps
@@ -859,6 +859,47 @@ The members that were not inputs, outputs, `state()`, `controller` or a document
 members of `TreeSelectRoot` that were not inputs or outputs (`tree`, `openState`, `labelId`,
 `inputElement`, `treeId`, `triggerElement`, `isDisabled`, `currentInputValue`, `filtering`,
 `setOpen`, `setInputValue` and `getValidationProps`) with `injectTreeSelectRootContext`.
+
+### Treegrid
+
+Not in upstream: `docs/design/log/treegrid-research.md` and `tests/ui/src/treegrid` are the spec.
+`Treegrid` is the array of its sixteen parts, each applied to the native table element upstream
+renders (`table`, `caption`, `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`, `span` for the toggle, the
+checkboxes and the indicators, `button` for SortTrigger), generated over dom's `treegridPrimitive`
+(`bun scripts/ui/gen-parts.ts treegrid --framework angular`: `src/treegrid/parts/`; the hooks are
+`src/treegrid/treegridParts.ts`). The root (`hamurTreegridRoot`) emits `valueChange`,
+`expandedChange`, `sortChange` (`{ value, details }`), `rowHighlighted` and `loadChildrenError`
+(`{ item, error }`); `getItemChildren`, `itemToStringLabel`, `itemToStringValue`,
+`isItemEqualToValue`, `isItemDisabled`, `isItemSelectable` and `loadChildren` are function inputs, as
+`Row`'s `onAction`. The status region is inserted after the table as its next sibling.
+
+There is no function child: the Root and the Body hold `rows()`, the visible rows in order, which a
+template loops over (`@for`) and gives each `Row` as `[row]`.
+
+```html
+<table hamurTreegridRoot #grid="hamurTreegridRoot" aria-label="Files" [items]="files" [getItemChildren]="childrenOf">
+  <thead hamurTreegridHeader>
+    <tr hamurTreegridRow>
+      <th hamurTreegridColumnHeader column="name">Name</th>
+      <th hamurTreegridColumnHeader>Size</th>
+    </tr>
+  </thead>
+  <tbody hamurTreegridBody>
+    @for (row of grid.rows(); track row.value) {
+    <tr hamurTreegridRow [row]="row">
+      <th hamurTreegridRowHeader><span hamurTreegridRowToggle></span>{{ row.value }}</th>
+      <td hamurTreegridCell>1 KB</td>
+    </tr>
+    }
+  </tbody>
+</table>
+```
+
+- A row registers with the controller when it is bound, so the server markup and the render that
+  hydrates have no cell `tabindex`; the tab stop appears once hydrated.
+- `RowToggle` (a leaf without `keepMounted`), `CheckboxIndicator` (unchecked, without `keepMounted`)
+  and `Empty` (while there are rows) leave the document with a comment where upstream renders
+  nothing.
 
 ### Carousel
 
