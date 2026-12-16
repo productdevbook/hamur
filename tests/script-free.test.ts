@@ -22,6 +22,8 @@ const SCRIPT_MARKS = [
   'property="csp-nonce"',
 ]
 
+const PAGE_SCRIPT_FILE = /^copy-[0-9a-f]{16}\.js(\.map)?$/
+
 async function files(dir: string): Promise<string[]> {
   return (await readdir(dir, { recursive: true }).catch(() => [] as string[])).map((name) => posix(String(name)))
 }
@@ -81,15 +83,26 @@ describe("script-free pages", () => {
   })
 
   for (const library of ["react", "preact", "vue", "svelte", "solid"]) {
-    test(`app.scripts: false in ${library} ships no JavaScript and writes no script`, async () => {
+    test(`app.scripts: false in ${library} ships no JavaScript of Hamur's and writes only the page scripts the pages name`, async () => {
       const app = await buildFixture(`conformance-${library}`, { config: { app: { scripts: false } } })
       open.push(app)
       const names = await files(join(app.root, ".output/public/_hamur"))
-      expect(names.filter((name) => /\.js(\.map)?$/.test(name))).toEqual([])
+      const scripts = names.filter((name) => /\.js(\.map)?$/.test(name))
+      expect(scripts.filter((name) => !PAGE_SCRIPT_FILE.test(name))).toEqual([])
+      expect(scripts.filter((name) => name.endsWith(".js"))).toHaveLength(1)
       for (const path of ["/", "/about", "/static", "/legal"]) {
         const html = await app.html(path)
         for (const mark of SCRIPT_MARKS) expect(html, `${path} ${mark}`).not.toContain(mark)
         expect(html, path).not.toContain("<script")
+      }
+      for (const path of ["/page-script", "/page-script-static"]) {
+        const html = await app.html(path)
+        for (const mark of SCRIPT_MARKS.slice(1)) expect(html, `${path} ${mark}`).not.toContain(mark)
+        const tags = html.match(/<script\b[^>]*>/g) ?? []
+        expect(tags, path).toHaveLength(1)
+        expect(tags[0], path).toContain('type="module"')
+        expect(tags[0], path).toContain("data-hamur-script")
+        expect(scripts, path).toContain(tags[0]!.match(/src="\/_hamur\/(copy-[0-9a-f]{16}\.js)"/)?.[1])
       }
       const lost = await app.fetch("/unknown")
       expect(lost.status).toBe(404)

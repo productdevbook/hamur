@@ -66,7 +66,23 @@ describe("build.sri with a hash policy: the digests of the served files, crossor
       integrity: Record<string, string>
     }
     const manifest = JSON.parse(await readFile(join(fixture.root, ".output/server/manifest.json"), "utf8")) as Manifest
-    const files = (await readdir(join(fixture.root, ".output/public/_hamur"))).filter((file) => file.endsWith(".js"))
+    const page = await (await fixture.fetch("/page-script", { headers: { accept: "text/html" } })).text()
+    const pageScripts = [...page.matchAll(/<(?:script|link)\b[^>]*\bdata-hamur-script\b[^>]*>/g)].map(([tag]) =>
+      attributesOf(tag),
+    )
+    expect(pageScripts).toHaveLength(1)
+    const pageScript = pageScripts[0]!
+    const pageScriptUrl = pageScript.src ?? pageScript.href!
+    expect(pageScriptUrl).toMatch(/^\/_hamur\/copy-[0-9a-f]{16}\.js$/)
+    expect(pageScript).toMatchObject({
+      integrity: digest("sha384", await served(pageScriptUrl)),
+      crossorigin: "anonymous",
+    })
+    expect(Object.keys(map.integrity)).not.toContain(pageScriptUrl)
+    expect(Object.keys(manifest.integrity!)).not.toContain(pageScriptUrl)
+    const files = (await readdir(join(fixture.root, ".output/public/_hamur"))).filter(
+      (file) => file.endsWith(".js") && `/_hamur/${file}` !== pageScriptUrl,
+    )
     expect(files.length).toBeGreaterThan(Object.keys(map.imports).length)
     for (const file of files) expect(Object.keys(map.integrity)).toContain(`/_hamur/${file}`)
     expect(Object.keys(map.integrity).sort()).toEqual(Object.keys(manifest.integrity!).sort())
