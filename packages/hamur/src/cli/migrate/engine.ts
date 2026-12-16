@@ -780,7 +780,7 @@ function configUses(file: SourceFile, context: Context): Found[] {
       else {
         const to = row.rewrite?.kind === "key" && row.match.key === path ? row.rewrite.to : undefined
         const fix: Fix | undefined =
-          to === undefined || to === path
+          to === undefined || to === path || (cjs && path === "modules")
             ? undefined
             : {
                 kind: "key",
