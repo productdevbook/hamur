@@ -190,6 +190,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'scheduler',
   'transfer-list',
   'data-table',
+  'treegrid',
   'tour',
   'media-player',
   'spotlight',

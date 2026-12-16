@@ -70,6 +70,11 @@ each point from the Root's box) and its cases in `src/image-compare/ImageCompare
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,
 click and read the hidden input) and its cases in `src/phone-input/PhoneInput.test.tsx`.
+`treegrid` has its fixture in `src/treegrid/fixtures.tsx` (a file tree with a parent whose children
+are not loaded, a Name column whose RowHeader holds the RowToggle and an optional RowCheckbox, a
+Size column, an optional Actions column with two buttons, and a virtualized grid of a hundred files
+whose window follows `onRowHighlighted`) and its cases in `src/treegrid/Treegrid.test.tsx`; it runs
+on the React package only until the other adapters have the component.
 
 `menu` also has `src/menu/MenuFilterReorder.test.tsx` (BN-618): a reorder of the items under an empty filter
 query clears the highlight, the case of dom's `bindList` observer.

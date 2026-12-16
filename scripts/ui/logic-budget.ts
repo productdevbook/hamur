@@ -223,6 +223,7 @@ const NEW_COMPONENTS = [
   'transfer-list',
   'tree',
   'tree-select',
+  'treegrid',
   'virtualizer',
   'year-calendar',
   'year-field',

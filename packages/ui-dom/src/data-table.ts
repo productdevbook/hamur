@@ -25,14 +25,15 @@ import { ownerDocument, ownerWindow } from '@hamur/ui-utils/owner'
 import { activeElement, contains, getTarget } from '@hamur/ui-utils/shadowDom'
 import { warn } from '@hamur/ui-utils/warn'
 import { Timeout } from './popups/timeout'
-import { isEditableTarget } from './editable-target'
+import { TabEntry, getTabbableOutside, handleItemTab, isInsideControl } from './item-controls'
 import {
-  TabEntry,
-  getItemControls,
-  getTabbableOutside,
-  handleItemTab,
-  isInsideControl,
-} from './item-controls'
+  getCellControls,
+  getCellTarget,
+  getRowCells,
+  handleCellControlKey,
+  hasTextSelectionIn,
+  isCellElement,
+} from './cell-controls'
 import { RowSelection } from './row-selection'
 import type { RowSelectionEvent, RowSelectionView } from './row-selection'
 import { LiveStatus } from './live-status'
@@ -179,11 +180,6 @@ interface Remembered {
   bodyIndex: number
 }
 
-/** Inputs that take no arrow keys or text, so the cell's keys work from them (decision 30). */
-const NON_EDITABLE_INPUT_TYPES = ['checkbox', 'button', 'submit', 'reset', 'image', 'file', 'color']
-
-const CELL_ROLES = new Set(['columnheader', 'rowheader', 'cell', 'gridcell'])
-
 const SECTION_ORDER: Record<DataTableSection, number> = { header: 0, body: 1, footer: 2 }
 
 const SELECTION_MOVES = new Set<DataTableMove>([
@@ -195,13 +191,9 @@ const SELECTION_MOVES = new Set<DataTableMove>([
   'last',
 ])
 
-function isCellElement(element: Element) {
-  return CELL_ROLES.has(element.getAttribute('role') ?? '')
-}
-
 /** The cells of a row: its cell children in document order. */
 export function getDataTableRowCells(row: Element): HTMLElement[] {
-  return Array.from(row.children).filter(isCellElement) as HTMLElement[]
+  return getRowCells(row)
 }
 
 export class DataTableController {
@@ -646,22 +638,13 @@ export class DataTableController {
    */
   private getCellTarget(cell: HTMLElement): HTMLElement {
     const entry = cell.parentElement ? this.rowRegistrations.get(cell.parentElement) : undefined
-    if (entry && this.isRowDisabled(entry.getMeta())) {
-      return cell
-    }
-    const controls = this.getControls(cell)
-    if (
-      controls.length === 1 &&
-      !isEditableTarget(controls[0], cell, { allowInputTypes: NON_EDITABLE_INPUT_TYPES })
-    ) {
-      return controls[0]
-    }
-    return cell
+    const disabled = Boolean(entry && this.isRowDisabled(entry.getMeta()))
+    return getCellTarget(cell, disabled ? [] : this.getControls(cell), disabled)
   }
 
   /** A cell's controls: its tabbable descendants, minus those of a nested grid or table. */
   private getControls(cell: HTMLElement) {
-    return getItemControls(cell, (element) => this.isInNested(element))
+    return getCellControls(cell, (element) => this.isInNested(element))
   }
 
   /** The cell holding the tab stop, as a row element and a column position. */
@@ -1084,20 +1067,6 @@ export class DataTableController {
     meta.onAction?.(createGenericEventDetails(reason, event) as DataTableActionDetails)
   }
 
-  /** Whether a press ended with selected text inside the table (decision 25). */
-  private hasTextSelection() {
-    if (!this.root) {
-      return false
-    }
-    const selection = ownerWindow(this.root).getSelection?.()
-    if (!selection || selection.isCollapsed || selection.toString() === '') {
-      return false
-    }
-    const node = selection.anchorNode
-    const element = node && node.nodeType === 1 ? (node as Element) : (node?.parentElement ?? null)
-    return contains(this.root, element)
-  }
-
   /** A click on a row: in grid mode focus its cell, then select (`selectOnPress`) or run `onAction`. */
   onRowClick(element: HTMLElement, rawEvent: any) {
     this.invalidateOrder()
@@ -1112,7 +1081,7 @@ export class DataTableController {
       return
     }
     const params = this.getParams()
-    if (params.disabled || this.hasTextSelection()) {
+    if (params.disabled || hasTextSelectionIn(this.root)) {
       return
     }
     const meta = entry.getMeta()
@@ -1341,44 +1310,15 @@ export class DataTableController {
     cell: HTMLElement,
     target: Element,
   ) {
-    const params = this.getParams()
-    const { key } = event
-    const anyModifier = event.shiftKey || event.ctrlKey || event.metaKey || event.altKey
-    if ((key === 'F2' || key === 'Escape') && !anyModifier) {
-      event.preventDefault()
-      this.focusElement(cell)
-      return
-    }
-    if (
-      anyModifier ||
-      isEditableTarget(target, cell, { allowInputTypes: NON_EDITABLE_INPUT_TYPES })
-    ) {
-      return
-    }
-    if (key === 'ArrowDown' || key === 'ArrowUp') {
-      event.preventDefault()
-      this.moveFocus(entry, cell, key === 'ArrowDown' ? 'down' : 'up', toNativeEvent(event))
-      return
-    }
-    if (key !== 'ArrowRight' && key !== 'ArrowLeft') {
-      return
-    }
-    const forward = (key === 'ArrowRight') !== (params.direction === 'rtl')
-    const controls = this.getControls(cell)
-    const index = controls.findIndex((control) => contains(control, target))
-    if (forward) {
-      if (index !== -1 && index + 1 < controls.length) {
-        event.preventDefault()
-        controls[index + 1].focus()
-      }
-      return
-    }
-    event.preventDefault()
-    if (index > 0) {
-      controls[index - 1].focus()
-    } else {
-      this.focusElement(cell)
-    }
+    handleCellControlKey(event, {
+      cell,
+      target,
+      controls: this.getControls(cell),
+      direction: this.getParams().direction,
+      focusCell: () => this.focusElement(cell),
+      moveVertical: (down) =>
+        this.moveFocus(entry, cell, down ? 'down' : 'up', toNativeEvent(event)),
+    })
   }
 
   private handleCellKey(

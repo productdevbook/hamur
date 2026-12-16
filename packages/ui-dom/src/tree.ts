@@ -66,6 +66,7 @@ import { Timeout } from './popups/timeout'
 import { getListboxHiddenInputs } from './listbox'
 import { isEditableTarget } from './editable-target'
 import { LiveStatus } from './live-status'
+import { ChildLoader } from './child-loader'
 import { autoScrollOnDrag } from './drag-auto-scroll'
 import {
   defineOptions,
@@ -294,32 +295,6 @@ const NO_STORE = { select: () => null }
 /** React Aria's DropZone activation delay: a hovered closed parent opens after it. */
 const DRAG_EXPAND_DELAY = 800
 
-/** A list of values compared with the tree's comparer. */
-class ValueList {
-  values: unknown[] = []
-
-  constructor(private readonly getComparer: () => ItemEqualityComparer) {}
-
-  has(value: unknown) {
-    const comparer = this.getComparer()
-    return this.values.some((entry) => compareItemEquality(entry, value, comparer))
-  }
-
-  add(value: unknown) {
-    if (!this.has(value)) {
-      this.values = [...this.values, value]
-    }
-  }
-
-  delete(value: unknown) {
-    const comparer = this.getComparer()
-    const next = this.values.filter((entry) => !compareItemEquality(entry, value, comparer))
-    const changed = next.length !== this.values.length
-    this.values = next
-    return changed
-  }
-}
-
 export class TreeController {
   private registrations = new Map<HTMLElement, Registration>()
   private revision = 0
@@ -336,10 +311,7 @@ export class TreeController {
   /** The highlighted item: the focused one, or TreeSelect.Input's active descendant. */
   private highlightedValue: unknown = undefined
   private anchor: { value: unknown; baseValue: unknown[] } | null = null
-  private loads: Array<{ value: unknown; controller: AbortController }> = []
-  private loadErrors: ValueList
-  private emptied: ValueList
-  private loaded: ValueList
+  private loader: ChildLoader
   private moving: unknown[] | null = null
   private dropTarget: { value: unknown; position: TreeDropPosition } | null = null
   private dragExpand = new Timeout()
@@ -361,10 +333,22 @@ export class TreeController {
   } | null = null
 
   constructor(private readonly getParams: () => TreeControllerParams) {
-    const comparer = () => this.getParams().isItemEqualToValue
-    this.loadErrors = new ValueList(comparer)
-    this.emptied = new ValueList(comparer)
-    this.loaded = new ValueList(comparer)
+    this.loader = new ChildLoader(() => {
+      const params = this.getParams()
+      return {
+        isItemEqualToValue: params.isItemEqualToValue,
+        loadChildren: params.loadChildren,
+        onLoadChildrenError: params.onLoadChildrenError,
+        getName: (node) => this.getNodeText(node),
+        announce: (announcement) => this.announceEvent(announcement),
+        onChange: () => this.touch(),
+        onEmptied: () => this.invalidate(),
+        getRenderedCount: (value) => {
+          const current = this.findNodeIn(this.getSnapshot().model, value)
+          return Array.isArray(current?.children) ? current.children.length : 0
+        },
+      }
+    })
     this.typeahead = new Typeahead(
       () => ({
         store: NO_STORE,
@@ -548,7 +532,7 @@ export class TreeController {
       const isItemBranch = params.isItemBranch
       return createTreeModelFromItems(params.items, {
         getItemChildren: (item) => {
-          if (this.emptied.has(item)) {
+          if (this.loader.emptied.has(item)) {
             return undefined
           }
           if (openOnly && !isOpen(item)) {
@@ -566,7 +550,7 @@ export class TreeController {
     }
     const entries: TreeEntry[] = this.getOrderedRegistrations().map((entry) => {
       const meta = entry.getMeta()
-      const emptied = this.emptied.has(meta.value)
+      const emptied = this.loader.emptied.has(meta.value)
       const branch = (meta.hasGroup || meta.expandable) && !emptied
       return {
         value: meta.value,
@@ -753,8 +737,8 @@ export class TreeController {
       disabled: params.disabled || Boolean(node?.disabled),
       tabStop: Boolean(node && snapshot.tabStop === node),
       highlighted: this.matches(this.highlightedValue, value),
-      loading: this.loads.some((load) => this.matches(load.value, value)),
-      loadError: this.loadErrors.has(value),
+      loading: this.loader.isLoading(value),
+      loadError: this.loader.hasError(value),
       match: Boolean(filter?.active && node && filter.matches.has(node)),
       hidden: Boolean(filter?.active && node && !filter.shown.has(node)),
       moving: Boolean(this.moving?.some((entry) => this.matches(entry, value))),
@@ -787,10 +771,7 @@ export class TreeController {
     this.typeahead.dispose()
     this.pendingTimeout.clear()
     this.dragExpand.clear()
-    for (const load of this.loads) {
-      load.controller.abort()
-    }
-    this.loads = []
+    this.loader.dispose()
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1047,92 +1028,7 @@ export class TreeController {
   // -------------------------------------------------------------------------------------------
 
   private needsLoad(node: TreeNode) {
-    const params = this.getParams()
-    if (!params.loadChildren || node.children !== null || this.loaded.has(node.value)) {
-      return false
-    }
-    return !this.getRegistration(node.value)?.getMeta().hasGroup
-  }
-
-  private isLoading(value: unknown) {
-    return this.loads.some((load) => this.matches(load.value, value))
-  }
-
-  private abortLoad(value: unknown) {
-    const kept = []
-    for (const load of this.loads) {
-      if (this.matches(load.value, value)) {
-        load.controller.abort()
-      } else {
-        kept.push(load)
-      }
-    }
-    if (kept.length !== this.loads.length) {
-      this.loads = kept
-      this.touch()
-    }
-  }
-
-  /** Loads the children of an item; resolves with the number of children, or rejects. */
-  private load(node: TreeNode): Promise<number | null> {
-    const params = this.getParams()
-    const value = node.value
-    this.abortLoad(value)
-    const controller = new AbortController()
-    this.loads = [...this.loads, { value, controller }]
-    this.loadErrors.delete(value)
-    this.touch()
-    const name = this.getNodeText(node)
-    this.announceEvent({ type: 'loading', name })
-    let result: unknown
-    try {
-      result = params.loadChildren!(value, { signal: controller.signal })
-    } catch (error) {
-      result = Promise.reject(error)
-    }
-    return Promise.resolve(result).then(
-      (children) => {
-        if (controller.signal.aborted) {
-          return null
-        }
-        this.loads = this.loads.filter((load) => load.controller !== controller)
-        this.loaded.add(value)
-        const count = Array.isArray(children) ? children.length : null
-        if (count === 0) {
-          this.emptied.add(value)
-          this.invalidate()
-          this.announceEvent({ type: 'empty', name })
-          return 0
-        }
-        this.touch()
-        return count ?? -1
-      },
-      (error) => {
-        if (controller.signal.aborted) {
-          return null
-        }
-        this.loads = this.loads.filter((load) => load.controller !== controller)
-        this.loadErrors.add(value)
-        this.touch()
-        this.getParams().onLoadChildrenError?.(value, error)
-        this.announceEvent({ type: 'loadError', name })
-        return null
-      },
-    )
-  }
-
-  private announceLoaded(node: TreeNode, count: number) {
-    const name = this.getNodeText(node)
-    if (count >= 0) {
-      this.announceEvent({ type: 'loaded', name, count })
-      return
-    }
-    // The promise gave no children: count the ones that render once the expansion commits.
-    setTimeout(() => {
-      const current = this.findNodeIn(this.getSnapshot().model, node.value)
-      const rendered = Array.isArray(current?.children) ? current.children.length : 0
-      this.announceEvent({ type: 'loaded', name, count: rendered })
-    }, 0)
+    return this.loader.canLoad(node) && !this.getRegistration(node.value)?.getMeta().hasGroup
   }
 
   /** Opens or closes an item: an open that needs children loads them first. */
@@ -1149,8 +1045,8 @@ export class TreeController {
     const expanded = params.getExpanded()
     const isOpen = createTreeValueMatcher(expanded, params.isItemEqualToValue)(node.value)
     if (!open) {
-      if (this.isLoading(node.value)) {
-        this.abortLoad(node.value)
+      if (this.loader.isLoading(node.value)) {
+        this.loader.abort(node.value)
         return
       }
       if (!isOpen) {
@@ -1183,10 +1079,10 @@ export class TreeController {
       return
     }
     if (this.needsLoad(node)) {
-      if (this.isLoading(node.value)) {
+      if (this.loader.isLoading(node.value)) {
         return
       }
-      void this.load(node).then((count) => {
+      void this.loader.load(node).then((count) => {
         if (count == null || count === 0) {
           return
         }
@@ -1201,7 +1097,7 @@ export class TreeController {
             open: true,
           })
         ) {
-          this.announceLoaded(node, count)
+          this.loader.announceLoaded(node, count)
         }
       })
       return
@@ -1235,7 +1131,7 @@ export class TreeController {
     if (!node) {
       return
     }
-    const open = this.getSnapshot().isExpanded(node) || this.isLoading(value)
+    const open = this.getSnapshot().isExpanded(node) || this.loader.isLoading(value)
     this.setExpanded(value, !open, reason, event)
   }
 
@@ -1264,7 +1160,7 @@ export class TreeController {
       this.announceEvent({ type: 'expandedSiblings', count: now.length })
       return
     }
-    void Promise.all(later.map((sibling) => this.load(sibling))).then((counts) => {
+    void Promise.all(later.map((sibling) => this.loader.load(sibling))).then((counts) => {
       const loadedSiblings = later.filter(
         (_, index) => counts[index] != null && counts[index] !== 0,
       )
@@ -1359,7 +1255,7 @@ export class TreeController {
             )
           : []
       if (unloaded.length > 0) {
-        void Promise.all(unloaded.map((entry) => this.load(entry)))
+        void Promise.all(unloaded.map((entry) => this.loader.load(entry)))
           .then(
             // The app renders the loaded children before they count.
             () => new Promise((resolve) => setTimeout(resolve, 0)),

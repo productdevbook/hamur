@@ -1703,6 +1703,12 @@ cell: `TabEntry`, the capture listeners that land a Tab entry on the tab stop; `
 the anchor, `toggle`, `selectRange` and `selectAll` over an index view, with `commit` and
 `announce` callbacks) are shared by Grid List and Data Table.
 
+`cell-controls.ts` (a row's cells, a cell's controls and its focus target, the keys on a control
+inside a cell, the text-selection guard of a press) is shared by Data Table and Treegrid, and
+`child-loader.ts` (`ChildLoader`: `canLoad`, `isLoading`, `hasError`, `abort`, `load` with an
+`AbortSignal` and `announceLoaded`, the loading, empty and error states and their announcements)
+by Tree and Treegrid.
+
 ## Data Table
 
 `data-table` exports `DataTableController` (constructed with `getParams()`, disposed with
@@ -1731,6 +1737,37 @@ controller gains `changes`, raised with the registry, a cell's measure and the f
 parts' `revision` is raised at once for the first bind of a task and once more for the rest, at the
 Root's next `sync()` or a microtask later (a table's first render binds a part per cell); a release
 raises at once, up to twenty a task (BN-522 fix-up). Its tests: `test/primitive/data-table.test.ts`.
+
+## Treegrid
+
+`treegrid` exports `TreegridController` (constructed with `getParams()`, disposed with
+`dispose()`): the body rows are the visible rows of a tree given as data (Tree's model from
+`items` and `getItemChildren`, rebuilt only when an input changes), the header and footer rows the
+mounted ones. `subscribe`, `notify` and `changes`; `registerRow` (by section; a body row by its
+item), `rowChanged`, `invalidateOrder`, `registerColumn`, `registerToggle` (a press on a RowToggle
+is not the row's), `cellChanged` and `cellRemoved` (`cell-controls.ts`' cell-target rule);
+`getRows`, `getRowInfo` (level, position, size, expanded, selected or checked, the tab stop,
+loading, the row index when virtualized), `getCellInfo`, `getRowCheckboxInfo` (mixed under
+`cascade`), `getSelectAllInfo`, `getRowCount`, `isEmpty`, `getTabStopTarget` (Tree's
+`getTreeTabStop` from the model, so the server writes it: the remembered row, the first selected,
+the first row; a remembered cell keeps its column); `setRootElement` (focus tracking and the Tab
+entry), `onKeyDown` (core's `getTreegridKeyMove` and `getTreegridKeyTarget` on rows and cells,
+Enter, Space, the Shift ranges and Ctrl+A, `*`, typeahead on rows, `itemcontrols` at row and cell
+level, F2 and Escape), `setExpanded` and `toggleExpanded` (`ChildLoader` for a parent whose
+children are `null`), `onRowClick`, `onToggleClick`, `onRowCheckboxPress`, `onSelectAllPress`,
+`onSortTriggerPress`, `syncSort`, `getRowName`, `checkTable` and `setStatusElement`. A focused row
+that leaves the model gives focus to its nearest remaining ancestor (`getTreeRemovalTarget`); in a
+virtualized treegrid a key that targets a row that is not mounted calls `onRowHighlighted` and
+focuses it once it mounts. Beside it: `createTreegridChangeDetails`,
+`createTreegridExpandedChangeDetails`, `createTreegridSortChangeDetails`, `TreegridNameCheck` and
+the `checkTreegrid*` warnings. `treegrid-primitive` is the component as `treegridPrimitive`,
+`treegridTags` and `treegridTree`: the Root (`role="treegrid"`, `keysAfterRows`), Caption, the
+keyed Header, Body and Footer, Rows (a body Row with the `TreeRow` the Body gives it), ColumnHeaders,
+RowHeaders (`--treegrid-row-level`) and Cells, the RowToggle, the SortTrigger on `pressable`, the
+SortIndicator, the RowCheckbox, SelectAllCheckbox and CheckboxIndicator, the Empty row and the
+status region, on one controller per instance made with the state. `getTreegridRows` gives the
+visible rows a renderer's Body maps. Its tests: `test/primitive/treegrid.test.ts` and the neutral
+suite in `tests/ui/src/treegrid/`.
 
 ## Stepper
 

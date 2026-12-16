@@ -1,0 +1,1736 @@
+{
+  "component": "Treegrid",
+  "origin": "new",
+  "generatedBy": "bun scripts/ui/docs/gen.ts",
+  "sources": {
+    "react-next": "packages/ui-react/src/treegrid/index.ts",
+    "react": null,
+    "react reference": null
+  },
+  "frameworks": {
+    "vue": {
+      "status": "notPorted"
+    },
+    "svelte": {
+      "status": "notPorted"
+    },
+    "angular": {
+      "status": "notPorted"
+    },
+    "solid": {
+      "status": "notPorted"
+    },
+    "web": {
+      "status": "notPorted"
+    }
+  },
+  "parts": [
+    {
+      "name": "Body",
+      "export": "TreegridBody",
+      "description": "The body row group. A function child is called for each visible row in order, and renders its\n`Treegrid.Row`; other children (`Treegrid.Empty`, a Virtualizer) render as they are.\nRenders a `<tbody>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridBodyState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridBodyState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridBodyState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode | TreegridBodyRenderRow | (React.ReactNode | TreegridBodyRenderRow)[]",
+          "default": null,
+          "required": false,
+          "description": "A function of each visible row and its index that renders its `Treegrid.Row`, and other\nchildren such as `Treegrid.Empty`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Caption",
+      "export": "TreegridCaption",
+      "description": "The title of the treegrid: it names the treegrid unless `aria-label` or `aria-labelledby` is\npassed to the root. Place it as the first child of `Treegrid.Root`.\nRenders a `<caption>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridCaptionState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridCaptionState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridCaptionState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Cell",
+      "export": "TreegridCell",
+      "description": "A data cell of a row: a `gridcell` that takes focus, or whose single control does.\nRenders a `<td>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridCellState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridCellState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridCellState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "columnIndex",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The 0-based position of the cell's column among all columns, rendered or not. Written as\n`aria-colindex` when the root has `columnCount`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "columnIndex",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-selected",
+          "description": "Present when the cell's row is selected."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the cell's row is disabled."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when focus is on the cell or inside it."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "CheckboxIndicator",
+      "export": "TreegridCheckboxIndicator",
+      "description": "Shows the tick of a `Treegrid.RowCheckbox` or `Treegrid.SelectAllCheckbox`, rendered while it\nis checked or mixed.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridCheckboxIndicatorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridCheckboxIndicatorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridCheckboxIndicatorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to keep the element in the DOM when the checkbox is not checked.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "ColumnHeader",
+      "export": "TreegridColumnHeader",
+      "description": "The header of a column. It carries `aria-sort` while the root's `sort` is on its `column`.\nRenders a `<th>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridColumnHeaderState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridColumnHeaderState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridColumnHeaderState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "column",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The column's key: the header carries `aria-sort` while the root's `sort.column` equals it,\nand its `Treegrid.SortTrigger` sorts by it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "column",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The column's name in the sort announcement. By default the text of its sort trigger, else\nits own text.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "label",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "columnIndex",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The 0-based position of the column among all columns, rendered or not. Written as\n`aria-colindex` when the root has `columnCount`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "columnIndex",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-sortable",
+          "description": "Present when the header holds a `Treegrid.SortTrigger`."
+        },
+        {
+          "name": "data-sort-direction",
+          "description": "The direction of the column's sort, while it is sorted."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when focus is on the header or inside it."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Empty",
+      "export": "TreegridEmpty",
+      "description": "The row shown while there are no items; put a `Treegrid.Cell` with `colSpan` inside. It is not\na grid row: arrows skip it, and its controls are reached by Tab. Renders nothing otherwise.\nPlace it inside `Treegrid.Body`.\nRenders a `<tr>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridEmptyState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridEmptyState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridEmptyState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Footer",
+      "export": "TreegridFooter",
+      "description": "The footer row group: summary rows.\nRenders a `<tfoot>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridFooterState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridFooterState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridFooterState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Header",
+      "export": "TreegridHeader",
+      "description": "The header row group: the rows of column headers.\nRenders a `<thead>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridHeaderState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridHeaderState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridHeaderState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Root",
+      "export": "TreegridRoot",
+      "description": "Groups all parts of the treegrid: a table whose body rows are the visible rows of a tree, with\nrow and cell focus. Renders a `<table>` element, followed by the status region.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridRootState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridRootState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridRootState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "items",
+          "type": "readonly Item[]",
+          "default": null,
+          "required": true,
+          "description": "The top-level items of the tree.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "items",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "getItemChildren",
+          "type": "((item: Item) => readonly Item[] | null | undefined)",
+          "default": null,
+          "required": false,
+          "description": "The children of an item: an array, `null` when they are not loaded yet (`loadChildren` loads\nthem), or `undefined` for a leaf.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "getItemChildren",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "itemToStringLabel",
+          "type": "((item: Item) => string)",
+          "default": null,
+          "required": false,
+          "description": "The name of an item, for typeahead and the announcements when its row header has no text.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "itemToStringLabel",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "itemToStringValue",
+          "type": "((item: Item) => string)",
+          "default": null,
+          "required": false,
+          "description": "The string form of an item, which keys the rows `Treegrid.Body` renders.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "itemToStringValue",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "isItemEqualToValue",
+          "type": "((item: Item, value: Item) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Custom comparison logic used to determine if an item matches a selected or expanded value.\nDefaults to `Object.is` comparison.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isItemEqualToValue",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "isItemDisabled",
+          "type": "((item: Item) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Whether an item is disabled; its descendants are too. A disabled row takes focus and moves,\nand does not expand, select or act.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isItemDisabled",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "isItemSelectable",
+          "type": "((item: Item) => boolean)",
+          "default": null,
+          "required": false,
+          "description": "Whether an item can be selected, in a treegrid that is `selectable`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "isItemSelectable",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "expanded",
+          "type": "readonly Item[]",
+          "default": null,
+          "required": false,
+          "description": "The expanded items. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "expanded",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "defaultExpanded",
+          "type": "readonly Item[]",
+          "default": null,
+          "required": false,
+          "description": "The uncontrolled expanded items when the treegrid is initially rendered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultExpanded",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "onExpandedChange",
+          "type": "((expanded: Item[], eventDetails: TreegridRootExpandedChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when a row expands or collapses.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onExpandedChange",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "expandOnPress",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether a press on a parent row outside its controls toggles it.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "expandOnPress",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "loadChildren",
+          "type": "((item: Item, options: TreegridLoadChildrenOptions) => Promise<void | readonly Item[]>)",
+          "default": null,
+          "required": false,
+          "description": "Loads the children of an item whose `getItemChildren` is `null`, when it is first expanded.\nThe row is busy meanwhile; a collapse aborts the load through `signal`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "loadChildren",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "onLoadChildrenError",
+          "type": "((item: Item, error: unknown) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called when `loadChildren` fails.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onLoadChildrenError",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "value",
+          "type": "TreegridInputValue<Item, Multiple> | null",
+          "default": null,
+          "required": false,
+          "description": "The selected items. Use when controlled.\nAn array when `multiple` is `true`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "value",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "defaultValue",
+          "type": "TreegridInputValue<Item, Multiple> | null",
+          "default": null,
+          "required": false,
+          "description": "The uncontrolled selected items when the treegrid is initially rendered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "onValueChange",
+          "type": "((value: TreegridOutputValue<Item, Multiple>, eventDetails: TreegridRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when the selection changes, once per gesture.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onValueChange",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "selectable",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether rows can be selected at all.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "selectable",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "multiple",
+          "type": "Multiple",
+          "default": "false",
+          "required": false,
+          "description": "Whether several rows can be selected.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "multiple",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "selectOnPress",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether a press on a selectable row outside its controls selects it. Otherwise a press runs\nthe row's `onAction`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "selectOnPress",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "disallowEmptySelection",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the gesture that would clear the last selected row is refused.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "cascade",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "With `multiple`: whether checking a parent checks its descendants, and a parent whose\ndescendants are partly checked shows mixed. A row is selected only when fully checked.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "cascade",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "cascadeValue",
+          "type": "TreeCascadeValue",
+          "default": "'all'",
+          "required": false,
+          "description": "With `cascade`: which checked items the value holds.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "cascadeValue",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "sort",
+          "type": "DataTableSort",
+          "default": null,
+          "required": false,
+          "description": "The current sort: a column and its direction, or `null`. Use when controlled.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "sort",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "defaultSort",
+          "type": "DataTableSort",
+          "default": null,
+          "required": false,
+          "description": "The uncontrolled sort when the treegrid is initially rendered.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "defaultSort",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "onSortChange",
+          "type": "((sort: DataTableSort, eventDetails: { reason: \"trigger-press\"; event: MouseEvent | PointerEvent | KeyboardEvent | TouchEvent; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "Event handler called when a `Treegrid.SortTrigger` is pressed. The app orders its items.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onSortChange",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "virtualized",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the app renders only some visible rows (a virtualizer), each with its `index`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "virtualized",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "onRowHighlighted",
+          "type": "((item: Item, eventDetails: TreegridHighlightDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Virtualized only: called when a key targets a row that is not rendered. Scroll it into view;\nfocus lands on it once it mounts.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onRowHighlighted",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "columnCount",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The number of columns the treegrid has, rendered or not. Writes `aria-colcount`, and\n`aria-colindex` from each cell's `columnIndex`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "columnCount",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "labels",
+          "type": "Partial<TreegridLabels>",
+          "default": null,
+          "required": false,
+          "description": "The texts of the status region and the checkboxes. `{name}`, `{column}` and `{count}` are\nreplaced; an empty text is not announced.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "labels",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-selectable",
+          "description": "Present when rows can be selected."
+        },
+        {
+          "name": "data-multiple",
+          "description": "Present when several rows can be selected."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the treegrid is disabled."
+        },
+        {
+          "name": "data-empty",
+          "description": "Present when there are no rows."
+        },
+        {
+          "name": "data-sorted",
+          "description": "Present when a sort is set."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "Row",
+      "export": "TreegridRow",
+      "description": "A row of the treegrid: in the body, one visible row of the tree, which takes focus before its\ncells; in the header and footer, a row of cells.\nRenders a `<tr>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridRowState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridRowState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridRowState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "children",
+          "type": "React.ReactNode",
+          "default": null,
+          "required": false,
+          "description": "",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "children",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "row",
+          "type": "TreeRow<any>",
+          "default": null,
+          "required": false,
+          "description": "The visible row `Treegrid.Body`'s children function gives. Required in the body; header and\nfooter rows take none.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "row",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": null,
+          "required": false,
+          "description": "The row's name for typeahead and the announcements. By default the text of its\n`Treegrid.RowHeader`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "label",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "onAction",
+          "type": "((eventDetails: TreegridActionDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called when the row is activated: Enter on the row or on a cell without controls, or a press\nthat does not select.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onAction",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "index",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "Virtualized only: the position of the row among the visible rows.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "index",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-expanded",
+          "description": "Present when the row is expanded."
+        },
+        {
+          "name": "data-leaf",
+          "description": "Present when the row has no children."
+        },
+        {
+          "name": "data-level",
+          "description": "The row's level in the tree, from 1."
+        },
+        {
+          "name": "data-selected",
+          "description": "Present when the row is selected."
+        },
+        {
+          "name": "data-disabled",
+          "description": "Present when the row is disabled."
+        },
+        {
+          "name": "data-highlighted",
+          "description": "Present when focus is on the row or in one of its cells."
+        },
+        {
+          "name": "data-loading",
+          "description": "Present while the row's children are loading."
+        },
+        {
+          "name": "data-load-error",
+          "description": "Present when loading the row's children failed."
+        },
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "RowCheckbox",
+      "export": "TreegridRowCheckbox",
+      "description": "The checkbox that selects its row; mixed for a parent whose descendants are partly checked\nunder `cascade`. A press or Space toggles the row; with Shift it selects the range from the\nlast toggled row. Not a tab stop: the row's Space does the same.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridRowCheckboxState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridRowCheckboxState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridRowCheckboxState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `true` if the rendered element is a native button.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "RowHeader",
+      "export": "TreegridRowHeader",
+      "description": "The cell that names its row and holds its toggle and checkbox. Sets `--treegrid-row-level` to\nthe row's level, for its indentation.\nRenders a `<th>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridRowHeaderState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridRowHeaderState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridRowHeaderState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "columnIndex",
+          "type": "number",
+          "default": null,
+          "required": false,
+          "description": "The 0-based position of the cell's column among all columns, rendered or not. Written as\n`aria-colindex` when the root has `columnCount`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "columnIndex",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "RowToggle",
+      "export": "TreegridRowToggle",
+      "description": "Expands and collapses its row without selecting it. Hidden from assistive technology and not\nfocusable: the row's keys do the same. Renders nothing on a leaf unless `keepMounted`.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridRowToggleState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridRowToggleState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridRowToggleState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "keepMounted",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether to render the toggle on leaf rows too, to align them.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "keepMounted",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "SelectAllCheckbox",
+      "export": "TreegridSelectAllCheckbox",
+      "description": "The checkbox that selects every row, or clears them when all are selected; mixed while some\nare. Disabled rows keep their state. Needs a `multiple` treegrid.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridSelectAllCheckboxState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridSelectAllCheckboxState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridSelectAllCheckboxState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `true` if the rendered element is a native button.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "SortIndicator",
+      "export": "TreegridSortIndicator",
+      "description": "Shows the direction of its column's sort; hidden from assistive technology, which reads\n`aria-sort`. Always rendered. Place it inside a `Treegrid.ColumnHeader`.\nRenders a `<span>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridSortIndicatorState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridSortIndicatorState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridSortIndicatorState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    },
+    {
+      "name": "SortTrigger",
+      "export": "TreegridSortTrigger",
+      "description": "The button that sorts its column. Its content is its name. Place it inside a\n`Treegrid.ColumnHeader` that has a `column`.\nRenders a `<button>` element.",
+      "props": [
+        {
+          "name": "className",
+          "type": "string | ((state: TreegridSortTriggerState) => string | undefined)",
+          "default": null,
+          "required": false,
+          "description": "CSS class applied to the element, or a function that\nreturns a class based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "className",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "render",
+          "type": "React.ReactElement<unknown, string | React.JSXElementConstructor<any>> | ComponentRenderFn<HTMLProps, TreegridSortTriggerState>",
+          "default": null,
+          "required": false,
+          "description": "Allows you to replace the component's HTML element\nwith a different tag, or compose it with another component.\n\nAccepts a `ReactElement` or a function that returns the element to render.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "render",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "style",
+          "type": "React.CSSProperties | ((state: TreegridSortTriggerState) => React.CSSProperties | undefined)",
+          "default": null,
+          "required": false,
+          "description": "Style applied to the element, or a function that\nreturns a style object based on the component's state.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "style",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "nativeButton",
+          "type": "boolean",
+          "default": "true",
+          "required": false,
+          "description": "Whether the component renders a native `<button>` element when replacing it\nvia the `render` prop.\nSet to `false` if the rendered element is not a button (for example, `<div>`).",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "firstDirection",
+          "type": "DataTableSortDirection",
+          "default": "'ascending'",
+          "required": false,
+          "description": "The direction a press sorts an unsorted column in.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "firstDirection",
+              "via": "prop"
+            }
+          }
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "required": false,
+          "description": "Whether the component should ignore user interaction.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "disabled",
+              "via": "prop"
+            }
+          }
+        }
+      ],
+      "frameworkOnly": {},
+      "element": null,
+      "dataAttributes": [
+        {
+          "name": "data-slot",
+          "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
+        }
+      ],
+      "cssVariables": []
+    }
+  ],
+  "otherExports": [],
+  "parity": [],
+  "upstream": []
+}
