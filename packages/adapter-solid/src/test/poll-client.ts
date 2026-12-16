@@ -52,7 +52,7 @@ const dispose = createRoot((dispose) => {
 })
 await wait(20)
 const mountedWith = { seen: seen.at(-1) }
-await wait(130)
+for (let waited = 0; refreshed.length < 2 && waited < 5000; waited += 10) await wait(10)
 const polled = refreshed.length
 onLine = false
 fire("offline")
