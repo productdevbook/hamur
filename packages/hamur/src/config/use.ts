@@ -1,4 +1,4 @@
-import { dirname, join, sep } from "node:path"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isPlainObject } from "../shared/merge.ts"
 import { importName, importSource } from "./imports.ts"
@@ -8,19 +8,18 @@ import type { HamurModule, ModuleDefinition, ModuleUse } from "../kit/module.ts"
 /** What a config file or a layer gives: the config object, or the function of the config context that returns it. */
 export type ConfigSource = HamurConfig | ((context: ConfigContext) => HamurConfig | Promise<HamurConfig>)
 
-const SRC = dirname(dirname(fileURLToPath(import.meta.url)))
-const OWN = [join(SRC, "config") + sep, join(SRC, "kit") + sep]
+const OWN = [fileURLToPath(import.meta.url), join(dirname(dirname(fileURLToPath(import.meta.url))), "kit", "module.ts")]
 const definedIn = new WeakMap<object, string>()
 const modules = new WeakSet<object>()
 const configs = new WeakMap<object, ConfigSource>()
 
-/** The file of the first stack frame outside `src/config/` and `src/kit/`: where `defineModule` or `defineConfig` was called. */
+/** The file of the first stack frame outside this file and `src/kit/module.ts`: where `defineModule` or `defineConfig` was called. */
 function callerFile(): string | undefined {
   for (const line of (new Error().stack ?? "").split("\n").slice(1)) {
     const found = /\(?((?:(?:file:\/\/)?\/|[A-Za-z]:[\\/])[^()]*?):\d+:\d+\)?$/.exec(line.trim())?.[1]
     if (found === undefined) continue
     const file = found.startsWith("file:") ? fileURLToPath(found) : found
-    if (!OWN.some((dir) => file.startsWith(dir))) return file
+    if (!OWN.includes(file)) return file
   }
   return undefined
 }
