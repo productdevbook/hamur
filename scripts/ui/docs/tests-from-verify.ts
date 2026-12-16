@@ -101,7 +101,8 @@ async function main() {
     return
   }
   throw new Error(
-    `No successful ${WORKFLOW} run on main in the last ${RUNS} that tested everything and printed BY_COMPONENT lines`,
+    `No successful ${WORKFLOW} run on main in the last ${RUNS} ran its verify jobs and printed BY_COMPONENT lines. ` +
+      'A push the gate skipped runs none; the nightly run (03:00 UTC) or a manual dispatch of ui verify does.',
   )
 }
 
