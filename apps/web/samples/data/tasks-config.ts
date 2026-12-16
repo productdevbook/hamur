@@ -1,6 +1,6 @@
 import { defineConfig, env } from "hamur"
 
-export default defineConfig({
+export default defineConfig(({ dev }) => ({
   framework: "react",
   scheduledTasks: {
     "*/15 * * * *": "cache:warm",
@@ -9,9 +9,8 @@ export default defineConfig({
   },
   tasks: {
     http: { token: env("TASKS_TOKEN") },
-    runOnStart: ["cache:warm"],
+    runOnStart: dev ? ["cache:warm", "db:seed"] : ["cache:warm"],
     queue: { name: "jobs" },
   },
   devServer: { tasks: true },
-  $development: { tasks: { runOnStart: ["db:seed"] } },
-})
+}))

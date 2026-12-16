@@ -2,7 +2,7 @@ import { defineConfig } from "hamur"
 import seo from "@hamur/seo"
 
 export default defineConfig({
-  modules: [seo],
+  use: [seo()],
   site: {
     url: "https://example.com",
     name: "Example",

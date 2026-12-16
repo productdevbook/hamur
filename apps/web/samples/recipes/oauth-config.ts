@@ -3,8 +3,9 @@ import auth from "@hamur/auth"
 
 export default defineConfig({
   framework: "react",
-  modules: [auth],
-  auth: {
-    oauth: { github: { clientId: env("GITHUB_CLIENT_ID"), clientSecret: env("GITHUB_CLIENT_SECRET") } },
-  },
+  use: [
+    auth({
+      oauth: { github: { clientId: env("GITHUB_CLIENT_ID"), clientSecret: env("GITHUB_CLIENT_SECRET") } },
+    }),
+  ],
 })

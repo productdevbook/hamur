@@ -3,14 +3,15 @@ import scripts from "@hamur/scripts"
 
 export default defineConfig({
   framework: "react",
-  modules: [scripts],
-  scripts: {
-    registry: {
-      plausibleAnalytics: { domain: "example.com" },
-      googleAnalytics: [{ id: "G-ABCDEF1234" }, { trigger: "manual" }],
-    },
-    globals: { support: "https://cdn.example.com/widget.js" },
-    defaultScriptOptions: { trigger: "client", warmupStrategy: "preload" },
-    debug: false,
-  },
+  use: [
+    scripts({
+      registry: {
+        plausibleAnalytics: { domain: "example.com" },
+        googleAnalytics: [{ id: "G-ABCDEF1234" }, { trigger: "manual" }],
+      },
+      globals: { support: "https://cdn.example.com/widget.js" },
+      defaultScriptOptions: { trigger: "client", warmupStrategy: "preload" },
+      debug: false,
+    }),
+  ],
 })

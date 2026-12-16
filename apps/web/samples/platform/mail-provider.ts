@@ -3,13 +3,16 @@ import { defineConfig, env } from "hamur"
 
 const from = "Acme <hello@acme.example>"
 
-export default defineConfig({
+export default defineConfig(({ dev, mode }) => ({
   framework: "react",
-  modules: [mail],
-  site: { url: "https://acme.example" },
-  mail: { from },
-  $development: { site: { url: "http://localhost:3000" } },
-  $production: {
-    mail: { from, transport: { type: "postmark", serverToken: env("POSTMARK_TOKEN"), messageStream: "outbound" } },
-  },
-})
+  use: [
+    mail({
+      from,
+      transport:
+        mode === "production"
+          ? { type: "postmark", serverToken: env("POSTMARK_TOKEN"), messageStream: "outbound" }
+          : undefined,
+    }),
+  ],
+  site: { url: dev ? "http://localhost:3000" : "https://acme.example" },
+}))

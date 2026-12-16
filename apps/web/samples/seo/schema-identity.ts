@@ -1,20 +1,18 @@
-import type { SeoConfig } from "@hamur/seo"
 import { defineConfig } from "hamur"
-import seo2 from "@hamur/seo"
-
-const seo = {
-  schemaOrg: {
-    identity: {
-      "@type": "Organization",
-      name: "Example Ltd",
-      logo: "/logo.png",
-      sameAs: ["https://github.com/example", "https://mastodon.social/@example"],
-    },
-  },
-} satisfies SeoConfig
+import seo from "@hamur/seo"
 
 export default defineConfig({
-  modules: [seo2],
+  use: [
+    seo({
+      schemaOrg: {
+        identity: {
+          "@type": "Organization",
+          name: "Example Ltd",
+          logo: "/logo.png",
+          sameAs: ["https://github.com/example", "https://mastodon.social/@example"],
+        },
+      },
+    }),
+  ],
   site: { url: "https://example.com", name: "Example" },
-  seo,
 })

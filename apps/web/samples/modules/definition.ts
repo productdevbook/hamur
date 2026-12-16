@@ -23,7 +23,6 @@ const schema: StandardSchemaV1<unknown, ShopOptions> = {
 export default defineModule<ShopOptions>({
   meta: {
     name: "shop",
-    configKey: "shop",
     version: "1.2.0",
     compatibility: { hamur: ">=1.0.0", frameworks: ["react", "vue"], presets: ["bun", "node"] },
   },

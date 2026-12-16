@@ -1,19 +1,17 @@
-import type { SeoConfig } from "@hamur/seo"
 import { defineConfig } from "hamur"
-import seo2 from "@hamur/seo"
-
-const seo = {
-  linkChecker: {
-    failOnError: true,
-    external: false,
-    report: ["markdown"],
-    exclude: ["/legacy/**"],
-    rules: { "trailing-slash": false, uppercase: "error" },
-  },
-} satisfies SeoConfig
+import seo from "@hamur/seo"
 
 export default defineConfig({
-  modules: [seo2],
+  use: [
+    seo({
+      linkChecker: {
+        failOnError: true,
+        external: false,
+        report: ["markdown"],
+        exclude: ["/legacy/**"],
+        rules: { "trailing-slash": false, uppercase: "error" },
+      },
+    }),
+  ],
   site: { url: "https://example.com" },
-  seo,
 })

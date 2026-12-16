@@ -3,7 +3,7 @@ import icon from "@hamur/icon"
 
 export default defineConfig({
   framework: "react",
-  modules: [icon],
+  use: [icon()],
   hooks: {
     "icon:collections": (collections) => {
       collections.brand = {

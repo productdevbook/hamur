@@ -1,13 +1,11 @@
-import type { SeoConfig } from "@hamur/seo"
 import { defineConfig } from "hamur"
-import seo2 from "@hamur/seo"
-
-const seo = {
-  llms: { title: "Example docs", description: "Guides and the API reference.", exclude: ["/drafts/**"] },
-} satisfies SeoConfig
+import seo from "@hamur/seo"
 
 export default defineConfig({
-  modules: [seo2],
+  use: [
+    seo({
+      llms: { title: "Example docs", description: "Guides and the API reference.", exclude: ["/drafts/**"] },
+    }),
+  ],
   site: { url: "https://example.com", name: "Example" },
-  seo,
 })

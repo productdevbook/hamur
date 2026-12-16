@@ -1,6 +1,6 @@
 import { defineConfig } from "hamur"
 
-export default defineConfig({
+export default defineConfig(({ dev }) => ({
   framework: "react",
-  $development: { tasks: { runOnStart: ["db:seed"] } },
-})
+  ...(dev ? { tasks: { runOnStart: ["db:seed"] } } : {}),
+}))

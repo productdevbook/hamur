@@ -4,7 +4,7 @@ import pwa from "@hamur/pwa"
 
 export default defineConfig({
   framework: "react",
-  modules: [pwa],
+  use: [pwa()],
   storage: {
     push: fs({ base: ".data/push" }),
   },

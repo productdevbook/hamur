@@ -1,7 +1,7 @@
 import { defineModule } from "hamur/kit"
 import type { HamurModule, ModuleMeta } from "hamur/kit"
 
-const meta: ModuleMeta = { name: "analytics", configKey: "analytics" }
+const meta: ModuleMeta = { name: "analytics" }
 
 const analytics: HamurModule<{ id: string }> = {
   meta,

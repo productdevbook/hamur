@@ -4,7 +4,7 @@ import module from "./sitemap.ts"
 
 test("the module adds its route to a plain app", async () => {
   const app = await buildModuleFixture(import.meta.dir + "/fixtures/basic", {
-    overrides: { modules: [module], dir: { pages: ["pages", "module-pages"] } },
+    overrides: { use: [module()], dir: { pages: ["pages", "module-pages"] } },
   })
   try {
     expect((await app.fetch("/added")).status).toBe(200)

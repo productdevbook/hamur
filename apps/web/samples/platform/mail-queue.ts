@@ -4,13 +4,17 @@ import { defineConfig, env } from "hamur"
 
 const from = "Acme <hello@acme.example>"
 
-export default defineConfig({
+export default defineConfig(({ dev, mode }) => ({
   framework: "react",
   preset: "bun",
-  modules: [db, mail],
-  site: { url: "https://acme.example" },
-  mail: { from, queue: true },
+  use: [
+    db(),
+    mail({
+      from,
+      queue: true,
+      transport: mode === "production" ? { type: "resend", apiKey: env("RESEND_API_KEY") } : undefined,
+    }),
+  ],
+  site: { url: dev ? "http://localhost:3000" : "https://acme.example" },
   tasks: { queue: { driver: "db", maxAttempts: 5 } },
-  $development: { site: { url: "http://localhost:3000" } },
-  $production: { mail: { from, queue: true, transport: { type: "resend", apiKey: env("RESEND_API_KEY") } } },
-})
+}))

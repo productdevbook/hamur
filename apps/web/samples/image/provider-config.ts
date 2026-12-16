@@ -4,10 +4,12 @@ import blob from "@hamur/blob"
 
 export default defineConfig({
   framework: "react",
-  modules: [image, blob],
-  image: {
-    provider: "cloudinary",
-    providers: { cloudinary: { options: { cloudName: "demo" } } },
-    sources: { blob: { prefix: "/blob/" } },
-  },
+  use: [
+    image({
+      provider: "cloudinary",
+      providers: { cloudinary: { options: { cloudName: "demo" } } },
+      sources: { blob: { prefix: "/blob/" } },
+    }),
+    blob(),
+  ],
 })

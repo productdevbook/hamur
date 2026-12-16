@@ -3,10 +3,11 @@ import scripts from "@hamur/scripts";
 
 export default defineConfig({
   framework: "react",
-  modules: [scripts],
-  scripts: {
+  use: [
+    scripts({
     registry: {
       hotjar: { id: "1234567" },
     },
-  },
+  }),
+  ],
 });

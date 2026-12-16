@@ -1,7 +1,7 @@
 import { addServer, createResolver, defineModule, updateRuntimeConfig, useLogger } from "hamur/kit"
 
 export default defineModule<{ hostname: string }>({
-  meta: { name: "sitemap", configKey: "sitemap" },
+  meta: { name: "sitemap" },
   defaults: { hostname: "" },
   setup(options) {
     const resolver = createResolver(import.meta.url)
