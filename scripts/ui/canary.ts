@@ -244,6 +244,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'emoji-picker': /^(EmojiPicker|emoji-picker\.)/,
   splitter: /^(Splitter|splitter\.)/,
   'data-table': /^(DataTable|data-table\.)/,
+  treegrid: /^(Treegrid|treegrid\.)/,
   stepper: /^(Stepper|stepper\.)/,
   breadcrumb: /^(Breadcrumb|breadcrumb\.)/,
   'password-input': /^(PasswordInput|password-input\.)/,
@@ -1578,6 +1579,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       file: 'packages/ui-svelte/src/data-table/parts/DataTableRoot.svelte',
       insertAfter: /<script lang="ts" generics="[^"]*">\n/,
       tests: ['packages/ui-svelte/test/data-table-idioms.svelte.test.ts'],
+    },
+    treegrid: {
+      file: 'packages/ui-svelte/src/treegrid/parts/TreegridRoot.svelte',
+      insertAfter: /<script lang="ts" generics="[^"]*">\n/,
     },
     stepper: {
       file: 'packages/ui-svelte/src/stepper/parts/StepperRoot.svelte',

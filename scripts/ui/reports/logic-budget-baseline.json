@@ -5617,7 +5617,7 @@
   },
   "treegrid": {
     "core": 328,
-    "dom": 1979,
+    "dom": 1982,
     "packages": {
       "react-next": {
         "lines": 1274,
@@ -5634,7 +5634,7 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 0,
+        "lines": 1125,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -6258,7 +6258,7 @@
         "eventKey": 0
       },
       "svelte": {
-        "lines": 3397,
+        "lines": 3398,
         "addEventListener": 3,
         "setTimeout": 0,
         "requestAnimationFrame": 1,
