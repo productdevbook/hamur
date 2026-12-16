@@ -1,4 +1,5 @@
 import type { JavaScriptLoader, OnLoadArgs } from "bun"
+import { readFileSync } from "node:fs"
 
 const KEY = Symbol.for("hamur.configFiles")
 const registry = globalThis as typeof globalThis & { [KEY]?: true }
@@ -16,9 +17,10 @@ const tail = (path: string): string => {
 `
 }
 
-async function load(args: OnLoadArgs): Promise<{ contents: string; loader: JavaScriptLoader }> {
+// A runtime whose module loader is synchronous (require(), an in-browser Bun) rejects an onLoad that returns a Promise.
+function load(args: OnLoadArgs): { contents: string; loader: JavaScriptLoader } {
   const loader: JavaScriptLoader = /\.m?ts$/.test(args.path) ? "ts" : "js"
-  return { contents: `${await Bun.file(args.path).text()}\n${tail(args.path)}`, loader }
+  return { contents: `${readFileSync(args.path, "utf8")}\n${tail(args.path)}`, loader }
 }
 
 /**
