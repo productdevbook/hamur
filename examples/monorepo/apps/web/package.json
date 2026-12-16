@@ -1,0 +1,17 @@
+{
+  "name": "@acme/web",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*"
+  },
+  "scripts": {
+    "dev": "hamur dev",
+    "build": "hamur build",
+    "preview": "hamur preview",
+    "typecheck": "hamur typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@acme/base": "workspace:*"
+  }
+}
