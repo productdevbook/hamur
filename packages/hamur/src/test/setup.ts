@@ -150,7 +150,7 @@ export function resolveSetup(options: SetupOptions = {}): ResolvedSetup {
     )
   const server: TestServer = options.dev ? "dev" : (options.server ?? (runner === "vitest" ? "bun" : "in-process"))
   if (server === "dev" || runner === "vitest") {
-    const problem = nonJson({ ...overrides, modules: undefined }, "overrides")
+    const problem = nonJson({ ...overrides, use: undefined }, "overrides")
     if (problem)
       throw new DiagnosticError(
         "HAMUR_E1337",

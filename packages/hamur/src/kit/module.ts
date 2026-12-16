@@ -117,7 +117,7 @@ async function ownerPackage(file: string, roots: string[]): Promise<{ name: stri
 
 /** The files the modules of the tree come from, watched by `hamur dev`; a module made inside a function has none. */
 export function moduleFiles(uses: readonly ModuleUse[]): string[] {
-  return uses.flatMap((use) => moduleFile(use["~use"]) ?? [])
+  return [...new Set(uses.flatMap((use) => sourceFiles(use["~use"])))]
 }
 
 const MODULE_REF = "hamur:module"
