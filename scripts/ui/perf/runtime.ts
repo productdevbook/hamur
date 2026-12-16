@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { withTypescript6 } from '../lib/sources'
 import { POPUP_KINDS } from './app/popups'
 import { FRAMEWORKS, parseGroups, type Framework, type Plan } from './groups'
 
@@ -42,6 +43,7 @@ function buildApp() {
     cwd: DIR,
     stdio: 'inherit',
     timeout: 600_000,
+    env: { ...process.env, NODE_OPTIONS: withTypescript6() },
   })
   if (result.status !== 0) {
     throw new Error('The production build failed')

@@ -24,6 +24,15 @@ export default defineConfig({
     svelte(),
     angular({ jit: false, tsconfig: resolve(DIR, 'tsconfig.json'), workspaceRoot: DIR }),
   ],
+  resolve: {
+    // The benchmark package does not depend on the upstream column's package; its source is the workspace's copy.
+    alias: [
+      {
+        find: /^@base-ui\/react\/(.*)$/,
+        replacement: `${resolve(DIR, '../../../tests/ui-upstream/react/src')}/$1`,
+      },
+    ],
+  },
   define: {
     __VUE_OPTIONS_API__: 'true',
     __VUE_PROD_DEVTOOLS__: 'false',
