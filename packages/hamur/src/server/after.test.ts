@@ -187,11 +187,11 @@ test("after called once the answer was sent runs at once, behind the tasks alrea
   ])
   await (await get("/api/late")).text()
   after(kept!, () => void log.push("late"))
-  await sleep(40)
+  await until(() => log.length >= 2)
   expect(log).toEqual(["queued", "late"])
   await get("/api/bare")
   after(bare!, () => void log.push("bare"))
-  await sleep(5)
+  await until(() => log.length >= 3)
   expect(log).toEqual(["queued", "late", "bare"])
 })
 
