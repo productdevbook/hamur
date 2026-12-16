@@ -1,21 +1,20 @@
 # `@hamur/og-image`
 
-The first-party Open Graph image module. Add it to `modules` and set its options under the `ogImage` config key. A page calls `defineOgImage`, and the module writes the `og:image` and `twitter:image` tags of an image drawn from an HTML template in `app/og/`.
+The first-party Open Graph image module. Add it to `use` and pass its options to its call, `ogImage({ … })`. A page calls `defineOgImage`, and the module writes the `og:image` and `twitter:image` tags of an image drawn from an HTML template in `app/og/`.
 
 ```ts
 // hamur.config.ts
 import ogImage from "@hamur/og-image"
 
 export default defineConfig({
-  modules: [ogImage],
+  use: [ogImage({ runtime: { bun: true } })],
   site: { url: "https://example.com", name: "Acme" },
-  ogImage: { runtime: { bun: true } },
 })
 ```
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "og-image", configKey: "ogImage" } })`. Its setup checks `ogImage`, reads the templates of `app/og/` and of each layer's `app/og/` (the file is scanned, not run), adds the server-side app plugin that writes the tags once the page finished rendering, and adds the route `GET <app.baseURL>_hamur/og/**`. Typegen writes `.hamur/types/og-image.d.ts`, which gives `OgTemplates` the props of each template.
+The module, as `defineModule({ meta: { name: "og-image" } })`. Its setup checks its options, reads the templates of `app/og/` and of each layer's `app/og/` (the file is scanned, not run), adds the server-side app plugin that writes the tags once the page finished rendering, and adds the route `GET <app.baseURL>_hamur/og/**`. Typegen writes `.hamur/types/og-image.d.ts`, which gives `OgTemplates` the props of each template.
 
 Build errors: `og-image: app/og/post.ts: a template name starts with an upper-case letter`, `og-image: app/og/Post.ts must export default defineOgTemplate(…)`, `og-image: app/og/Post.tsx must export a default component`, `og-image: two templates named "Post": app/og/Post.ts, app/og/Post.vue` (one folder holds a `.ts` template and a component of one name) and `ogImage.template "Post" is not a template in app/og/ (have: Default)`. A `runtimeConfig` key that reads `HAMUR_OG_SECRET` fails at load: `runtimeConfig.ogSecret reads HAMUR_OG_SECRET, which signs the og-image URLs; rename the key`.
 

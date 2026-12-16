@@ -1,6 +1,6 @@
 # `@hamur/db`
 
-The first-party db module. Add it to `modules` and set its options under the `db` config key. SQL through one small API: every `${value}` of a tagged query is a bound parameter, never text. No query builder.
+The first-party db module. Add it to `use` and pass its options to its call, `db({ … })`. SQL through one small API: every `${value}` of a tagged query is a bound parameter, never text. No query builder.
 
 ```ts
 // hamur.config.ts
@@ -8,19 +8,20 @@ import db from "@hamur/db"
 import { defineConfig, env } from "hamur"
 
 export default defineConfig({
-  modules: [db],
-  db: {
-    connections: {
-      default: { connector: "bun-sql", url: env("DATABASE_URL") },
-      cache: { connector: "bun-sqlite", path: ".data/cache.sqlite" },
-    },
-  },
+  use: [
+    db({
+      connections: {
+        default: { connector: "bun-sql", url: env("DATABASE_URL") },
+        cache: { connector: "bun-sqlite", path: ".data/cache.sqlite" },
+      },
+    }),
+  ],
 })
 ```
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "db", configKey: "db" } })`. Its setup checks the options (a wrong value is a build error naming the key), gives `default` the preset's own database when none is configured (`bun-sqlite` at `.data/db.sqlite` on bun, static and under `hamur dev`, `node-sqlite` at the same path on node, `d1` with binding `DB` on cloudflare), refuses `@hamur/db/server` in client code, closes every open connection when the server drains, and fails the build when a connection's connector cannot run on the preset (`bun-sql` and `bun-sqlite` run on bun and static, `node-sqlite` on node, `d1` on cloudflare, `client` on every preset) or when a `d1` binding has no `d1_databases` entry in the app's wrangler config: `db.connections.default uses the d1 binding "DB", which the app's wrangler config does not declare; add a d1_databases entry with binding "DB"`.
+The module, as `defineModule({ meta: { name: "db" } })`. Its setup checks the options (a wrong value is a build error naming the key), gives `default` the preset's own database when none is configured (`bun-sqlite` at `.data/db.sqlite` on bun, static and under `hamur dev`, `node-sqlite` at the same path on node, `d1` with binding `DB` on cloudflare), refuses `@hamur/db/server` in client code, closes every open connection when the server drains, and fails the build when a connection's connector cannot run on the preset (`bun-sql` and `bun-sqlite` run on bun and static, `node-sqlite` on node, `d1` on cloudflare, `client` on every preset) or when a `d1` binding has no `d1_databases` entry in the app's wrangler config: `db.connections.default uses the d1 binding "DB", which the app's wrangler config does not declare; add a d1_databases entry with binding "DB"`.
 
 ### `DbConfig`, `Connection`
 
@@ -262,7 +263,7 @@ The build scans `server/db/factories/<table>.ts` of the app and each layer for `
 
 `fake` is written by Hamur: a seeded xoshiro128** generator and English word lists, with `name()`, `firstName()`, `lastName()`, `email(n?)`, `word()`, `words(k)`, `sentence()`, `paragraph()`, `int(min, max)`, `float(min, max)`, `bool(p?)`, `pick(list)`, `date({ from, to })`, `uuid()`, `slug()` and `url()`. `int` includes both ends, `float` excludes `max`, `bool` is `true` with probability `p` (default 0.5), and `date` takes a `Date`, a string or a time in milliseconds. `email(n)` is `<word><n>@example.com`, so it is unique per `n`. The seed is the env variable `HAMUR_FAKE_SEED` (an integer, default `1`) mixed with the connection and table of each `factory` value, so two runs give the same rows and one table's rows do not depend on another factory having run. Its lists reach only a server bundle whose code imports `factory`.
 
-A seeder is a task: `server/tasks/db/seed.ts` calls `factory(...).create(...)`, and `hamur task run db:seed` runs it; `tasks.runOnStart: ["db:seed"]` under `$development` seeds a dev database.
+A seeder is a task: `server/tasks/db/seed.ts` calls `factory(...).create(...)`, and `hamur task run db:seed` runs it; `tasks.runOnStart: ["db:seed"]` where the config function's `dev` is true seeds a dev database.
 
 ### `Row`, `Insert`, `DatabaseName`, `TableName`, `DefaultDatabase`, `HamurDatabases`
 
@@ -347,7 +348,7 @@ The body of `hamur db`: the core CLI makes the context (the dev config, or the p
 | `hamur db status [--connection <name>] [--prod] [--mode <name>] [root]`  | `0001_init  applied  2026-11-02T10:00:00.000Z`, `0002_add_tags  pending`, `0001_init  changed`, `0003_x  missing file`     |
 | `hamur db new <name> [--connection <name>] [root]`                       | `Created server/db/migrations/0003_add_index.sql`, a file holding `-- add_index`                                           |
 
-A failure exits 1 with its message. `migrate` and `status` on a d1 connection print `db.connections.default uses d1; run wrangler d1 migrations apply or list` and go on. `new` takes a-z, 0-9 and `_` only: `Migration name "Add users!" may hold only a-z, 0-9 and _`. Without the module: `hamur db needs @hamur/db (bun add @hamur/db, then add it to modules)`.
+A failure exits 1 with its message. `migrate` and `status` on a d1 connection print `db.connections.default uses d1; run wrangler d1 migrations apply or list` and go on. `new` takes a-z, 0-9 and `_` only: `Migration name "Add users!" may hold only a-z, 0-9 and _`. Without the module: `hamur db needs @hamur/db: bun add @hamur/db, then add db() to use`.
 
 ## `@hamur/db/diagnostics`
 

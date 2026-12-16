@@ -1,13 +1,13 @@
 # `@hamur/content`
 
-The first-party content module; the guide is [Content](/content). Add it to `modules`; it reads collections of Markdown, YAML and JSON files under `content/`, declared in `content.config.ts` at the app root, and the build writes each collection into the server bundle as JSON data.
+The first-party content module; the guide is [Content](/content). Add it to `use`; it reads collections of Markdown, YAML and JSON files under `content/`, declared in `content.config.ts` at the app root, and the build writes each collection into the server bundle as JSON data.
 
 ```ts
 // hamur.config.ts
 import content from "@hamur/content"
 
 export default defineConfig({
-  modules: [content],
+  use: [content()],
 })
 ```
 
@@ -26,7 +26,7 @@ export default defineContentConfig({
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "content", configKey: "content", hooks: [...] } })`. Its setup imports `content.config.ts` (without it: `@hamur/content needs content.config.ts in <rootDir>`) and checks each collection: a name matches `[a-z][A-Za-z0-9]*` (`content.config.ts: collection name "my-blog" must match [a-z][A-Za-z0-9]*`), `type` is `"page"` or `"data"`, and exactly one of `source` and `loader` is set. Before the build it reads every collection; any error below fails the build. A collection's index, with a digest per entry, is written to `.hamur/content/<collection>.json`; the next build parses only the entries whose digest changed. Each collection becomes JSON chunks of `content.chunkSize` entries in the server bundle, imported together on the collection's first read in a process; a query of one collection imports no other collection's chunks. On a preset that puts the bundle in one module the chunks are in it, and the answer is the same. A collection reaches the client bundle only under `content.clientQuery: "local"`, and only when it is exposed.
+The module, as `defineModule({ meta: { name: "content", hooks: [...] } })`. Its setup imports `content.config.ts` (without it: `@hamur/content needs content.config.ts in <rootDir>`) and checks each collection: a name matches `[a-z][A-Za-z0-9]*` (`content.config.ts: collection name "my-blog" must match [a-z][A-Za-z0-9]*`), `type` is `"page"` or `"data"`, and exactly one of `source` and `loader` is set. Before the build it reads every collection; any error below fails the build. A collection's index, with a digest per entry, is written to `.hamur/content/<collection>.json`; the next build parses only the entries whose digest changed. Each collection becomes JSON chunks of `content.chunkSize` entries in the server bundle, imported together on the collection's first read in a process; a query of one collection imports no other collection's chunks. On a preset that puts the bundle in one module the chunks are in it, and the answer is the same. A collection reaches the client bundle only under `content.clientQuery: "local"`, and only when it is exposed.
 
 The module adds `POST <baseURL>_hamur/content/query` (not on the `static` preset), the endpoint `queryCollection` uses in the browser under `content.clientQuery: "api"`; see `@hamur/content/query` below.
 

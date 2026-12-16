@@ -2,7 +2,7 @@
 
 Goal: accept an image from a form, refuse what is too large or not an image, keep it, and serve it back. This replaces `readMultipartFormData` and NuxtHub's blob upload.
 
-1. Add `@hamur/blob` to the app and to `modules`. With no `blob` key it stores on the disk under `.data/blob` on `bun`, `node`, `static` and under `hamur dev`, and in R2 on `cloudflare`. For S3, R2 over S3 or any host without a disk, set the driver:
+1. Add `@hamur/blob` to the app and to `use`. With no `blob` key it stores on the disk under `.data/blob` on `bun`, `node`, `static` and under `hamur dev`, and in R2 on `cloudflare`. For S3, R2 over S3 or any host without a disk, set the driver:
 
 @include samples/recipes/file-uploads-config.ts
 

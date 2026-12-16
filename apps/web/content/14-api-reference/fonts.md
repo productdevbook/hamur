@@ -1,14 +1,13 @@
 # `@hamur/fonts`
 
-The first-party fonts module. It finds the font families a stylesheet names, asks a font provider for their faces at build time and writes the `@font-face` rules into that stylesheet, so a page ships no font JavaScript and the browser asks no font host. Add it to `modules` and set its options under the `fonts` config key.
+The first-party fonts module. It finds the font families a stylesheet names, asks a font provider for their faces at build time and writes the `@font-face` rules into that stylesheet, so a page ships no font JavaScript and the browser asks no font host. Add it to `use` and pass its options to its call, `fonts({ … })`.
 
 ```ts
 // hamur.config.ts
 import fonts from "@hamur/fonts"
 
 export default defineConfig({
-  modules: [fonts],
-  fonts: { families: [{ name: "Brand", src: "#app/assets/fonts/Brand.woff2", weights: [600] }] },
+  use: [fonts({ families: [{ name: "Brand", src: "#app/assets/fonts/Brand.woff2", weights: [600] }] })],
 })
 ```
 
@@ -31,7 +30,7 @@ With `public/Inter.woff2` the stylesheet is built with one rule added after its 
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "fonts", configKey: "fonts" } })`. Its setup checks `fonts` (a wrong value is a build error naming the key), returns when `fonts.enabled` is `false`, and adds the transform `fonts:css`.
+The module, as `defineModule({ meta: { name: "fonts" } })`. Its setup checks its options (a wrong value is a build error naming the key), returns when `fonts.enabled` is `false`, and adds the transform `fonts:css`.
 
 `fonts:css` runs in `hamur build` and `hamur dev` on every CSS module of the client build: a `.css` file, a `.vue` or `.svelte` style block after its compiler, and `@hamur/css` output. It is client only, because the server build empties CSS. A `?inline` stylesheet is built by a child build with no plugins and is not seen.
 
@@ -47,7 +46,7 @@ The module, as `defineModule({ meta: { name: "fonts", configKey: "fonts" } })`. 
 
 | Key                   | Type                                              | Default                                                                                                                                                                                                                                                                                                                    |
 | --------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`             | `boolean`                                         | `true`: `false` adds no transform. `fonts: false` never reaches the module, since a `false` section is skipped by the config merge; per mode, `$development: { fonts: { enabled: false } }`                                                                                                                                |
+| `enabled`             | `boolean`                                         | `true`: `false` adds no transform. `fonts: false` never reaches the module, since a `false` section is skipped by the config merge; per mode, `fonts({ enabled: !dev })` in a config function                                                                                                                              |
 | `priority`            | `string[]`                                        | `["local", "npm", "google", "bunny", "fontshare", "fontsource", "googleicons", "adobe"]`: the order in which providers are asked; a name is a built-in or a key of `providers`. A name without a provider is skipped                                                                                                       |
 | `providers`           | `Record<string, false \| string \| { options? }>` | `{}`: `false` removes a built-in, a string is the file of a custom provider (from the app root; a `package.json` `imports` key works) that default-exports a `FontProvider`, `{ options }` sets a built-in's options                                                                                                       |
 | `defaults`            | `Partial<FontDefaults>`                           | see `FontDefaults`                                                                                                                                                                                                                                                                                                         |

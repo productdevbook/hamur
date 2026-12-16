@@ -1,12 +1,12 @@
 # `@hamur/alpine`
 
-Alpine.js in html apps. Add it to `modules` and set its option under the `alpine` config key; `alpinejs` (`^3`) is a peer dependency you install.
+Alpine.js in html apps. Add it to `use` and pass its option to its call, `alpine({ entrypoint })`; `alpinejs` (`^3`) is a peer dependency you install.
 
 @include samples/alpine/config.ts
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "@hamur/alpine", configKey: "alpine", compatibility: { frameworks: ["html"] } } })`. An app on another adapter fails the build with `Module "@hamur/alpine" supports html; this app uses react`; the module throws nothing of its own. Its setup checks `alpine`, writes the template `alpine/entrypoint` and adds `@hamur/alpine/client` as a client app plugin, so a script-free page, which loads no client code, gets no Alpine.
+The module, as `defineModule({ meta: { name: "@hamur/alpine", compatibility: { frameworks: ["html"] } } })`. An app on another adapter fails the build with `Module "@hamur/alpine" supports html; this app uses react`; the module throws nothing of its own. Its setup checks its option, writes the template `alpine/entrypoint` and adds `@hamur/alpine/client` as a client app plugin, so a script-free page, which loads no client code, gets no Alpine.
 
 ### `@hamur/alpine/client`
 

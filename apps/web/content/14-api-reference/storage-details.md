@@ -47,7 +47,7 @@ The drivers, options and limits behind the [Storage and cache](/storage-and-cach
 ## Development-only mounts
 
 - `devStorage` replaces the `storage` mount of the same name, options and all, under `hamur dev` and in the prerender of every preset.
-- A `$development.storage` block applies first, then `devStorage` on top; `devStorage` is the key that also covers the prerender, where a platform driver such as `cloudflare-kv` cannot run.
+- The `storage` a config function returns when `dev` is true applies first, then `devStorage` on top; `devStorage` is the key that also covers the prerender, where a platform driver such as `cloudflare-kv` cannot run.
 - A mount replaced this way imports no driver and opens no connection.
 - The build checks `storage` drivers against the preset, not `devStorage` drivers, and a Cloudflare bundle carries no `devStorage` driver.
 

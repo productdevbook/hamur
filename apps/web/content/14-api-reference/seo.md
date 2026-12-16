@@ -1,25 +1,26 @@
 # `@hamur/seo`
 
-The first-party seo module. Add it to `modules` and set its options under the `seo` config key. It serves `/robots.txt` and `/sitemap.xml` and, with `site.indexable` false, tells every crawler to stay away.
+The first-party seo module. Add it to `use` and pass its options to its call, `seo({ … })`. It serves `/robots.txt` and `/sitemap.xml` and, with `site.indexable` false, tells every crawler to stay away.
 
 ```ts
 // hamur.config.ts
 import seo from "@hamur/seo"
 
 export default defineConfig({
-  modules: [seo],
+  use: [
+    seo({
+      robots: { groups: [{ userAgent: "*", disallow: ["/drafts/"] }], blockAiBots: true },
+      sitemap: { exclude: ["/legal/**"] },
+    }),
+  ],
   site: { url: "https://example.com" },
-  seo: {
-    robots: { groups: [{ userAgent: "*", disallow: ["/drafts/"] }], blockAiBots: true },
-    sitemap: { exclude: ["/legal/**"] },
-  },
   routeRules: { "/admin/**": { noindex: true } },
 })
 ```
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "seo", configKey: "seo" } })`. Its setup checks `seo.robots` and `seo.sitemap` (a wrong value is a build error naming the key), adds the server routes `GET /robots.txt`, `GET /sitemap.xml` and `GET /sitemap-:n.xml` (the parts of a sitemap index), `/robots.txt` with the route rule `swr: 600` (the app's own rule wins) and the sitemap with a cached URL list, and on the `static` preset adds the first two to the prerender routes, so `.output/public/robots.txt` and `.output/public/sitemap.xml` are written, and the sitemap hands its parts to `prerenderRoutes`.
+The module, as `defineModule({ meta: { name: "seo" } })`. Its setup checks `robots` and `sitemap` (a wrong value is a build error naming the key), adds the server routes `GET /robots.txt`, `GET /sitemap.xml` and `GET /sitemap-:n.xml` (the parts of a sitemap index), `/robots.txt` with the route rule `swr: 600` (the app's own rule wins) and the sitemap with a cached URL list, and on the `static` preset adds the first two to the prerender routes, so `.output/public/robots.txt` and `.output/public/sitemap.xml` are written, and the sitemap hands its parts to `prerenderRoutes`.
 
 The app's own answer wins. A `public/robots.txt`, or a handler whose literal `route` is `/robots.txt`, makes the module drop its route in `server:extend` and log `public/robots.txt exists; @hamur/seo serves no /robots.txt` (or `server/robots.ts#robots answers /robots.txt; @hamur/seo serves none`); the build does not fail. `/sitemap.xml` follows the same rule, and the part route goes with it. With `app.baseURL` other than `/` the build warns that crawlers read `robots.txt` only at the origin's root.
 

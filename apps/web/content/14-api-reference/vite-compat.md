@@ -8,7 +8,7 @@ import { defineConfig } from "hamur"
 import { fromVite } from "@hamur/vite-compat"
 import svgr from "vite-plugin-svgr"
 
-export default defineConfig({ modules: [fromVite(svgr())] })
+export default defineConfig({ use: [fromVite(svgr())] })
 ```
 
 ### `fromVite`

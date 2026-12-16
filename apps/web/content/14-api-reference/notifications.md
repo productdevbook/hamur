@@ -1,6 +1,6 @@
 # `@hamur/notifications`
 
-The first-party notifications module: it tells a recipient that something happened, by mail, by webhook, in a list your app shows and live in the open page. Add it to `modules` and set its options under the `notifications` config key. The mail channel needs [`@hamur/mail`](/api-reference/mail) in `modules` too, and the database channel [`@hamur/db`](/api-reference/db).
+The first-party notifications module: it tells a recipient that something happened, by mail, by webhook, in a list your app shows and live in the open page. Add it to `use` and pass its options to its call, `notifications({ … })`. The mail channel needs [`@hamur/mail`](/api-reference/mail) in `use` too, and the database channel [`@hamur/db`](/api-reference/db).
 
 ```ts
 // hamur.config.ts
@@ -9,15 +9,17 @@ import notifications from "@hamur/notifications"
 import { defineConfig, env } from "hamur"
 
 export default defineConfig({
-  modules: [mail, notifications],
+  use: [
+    mail({ from: "hello@acme.dev", transport: { type: "resend", apiKey: env("RESEND_API_KEY") } }),
+    notifications(),
+  ],
   site: { url: "https://acme.dev" },
-  mail: { from: "hello@acme.dev", transport: { type: "resend", apiKey: env("RESEND_API_KEY") } },
 })
 ```
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "notifications", configKey: "notifications" } })`. Its setup checks the options, reads `server/notifications/`, adds the task `notifications:deliver`, and refuses `@hamur/notifications/server` in client code.
+The module, as `defineModule({ meta: { name: "notifications" } })`. Its setup checks the options, reads `server/notifications/`, adds the task `notifications:deliver`, and refuses `@hamur/notifications/server` in client code.
 
 ### `NotificationsConfig`
 
@@ -88,7 +90,7 @@ A notification is a file of `server/notifications/`, named by its path below tha
 
 `via(to, input)` narrows the channels for a recipient. A channel it names that the notification does not have is skipped with a warning.
 
-The build reads the channels from the keys of the object, so write them out. A file that is wrong fails the build, such as `server/notifications/invoice-paid.ts has no channel: give it mail, database, broadcast or webhook` and `server/notifications/invoice-paid.ts: the mail channel needs @hamur/mail in modules`.
+The build reads the channels from the keys of the object, so write them out. A file that is wrong fails the build, such as `server/notifications/invoice-paid.ts has no channel: give it mail, database, broadcast or webhook` and `server/notifications/invoice-paid.ts: the mail channel needs mail() in use`.
 
 ### `notify`
 

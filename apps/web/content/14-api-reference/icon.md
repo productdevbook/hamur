@@ -1,14 +1,13 @@
 # `@hamur/icon`
 
-The first-party icon module. It gives every adapter one component, `Icon`, that draws an icon of an icon collection by name, as inline `<svg>` or as a CSS rule. Collections are the app's `@iconify-json/<prefix>` packages and those a module adds with the `icon:collections` hook; the module imports no Iconify package and reads the Iconify JSON format itself. Add it to `modules` and set its options under the `icon` config key.
+The first-party icon module. It gives every adapter one component, `Icon`, that draws an icon of an icon collection by name, as inline `<svg>` or as a CSS rule. Collections are the app's `@iconify-json/<prefix>` packages and those a module adds with the `icon:collections` hook; the module imports no Iconify package and reads the Iconify JSON format itself. Add it to `use` and pass its options to its call, `icon({ … })`.
 
 ```ts
 // hamur.config.ts
 import icon from "@hamur/icon"
 
 export default defineConfig({
-  modules: [icon],
-  icon: { serverBundle: { collections: ["mdi"] }, cssLayer: "icons" },
+  use: [icon({ serverBundle: { collections: ["mdi"] }, cssLayer: "icons" })],
 })
 ```
 
@@ -20,7 +19,7 @@ export default defineConfig({
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "icon", configKey: "icon", hooks: ["icon:collections"] } })`. Its setup checks `icon` (a wrong value is a build error naming the key) and generates the options the library entries read; the app imports `Icon` from `@hamur/icon/<library>`.
+The module, as `defineModule({ meta: { name: "icon", hooks: ["icon:collections"] } })`. Its setup checks its options (a wrong value is a build error naming the key) and generates the options the library entries read; the app imports `Icon` from `@hamur/icon/<library>`.
 
 - **The icon server bundle.** In `modules:done` the module reads each collection of `icon.serverBundle` (`node_modules/@iconify-json/<prefix>/icons.json`, looked for from the app root up, so a hoisted workspace install is found; `@iconify/json/json/<prefix>.json` for a prefix `serverBundle.collections` lists), calls `icon:collections` with them by prefix, and writes each as `<buildDir>/icons/<prefix>.json`, mounted as `useStorage("assets:icons")`: data in the server bundle on every preset, never a public file. The server reads every collection once per process, before the first render.
 - **The size line.** The build logs the bundle once, `[icon] server bundle: lucide 0.9 MB, mdi 4.1 MB`.
@@ -48,7 +47,7 @@ With `fallbackToApi`, the icons or the collection the bundle lacks are fetched f
 import icon from "@hamur/icon"
 
 export default defineConfig({
-  modules: [icon],
+  use: [icon()],
   hooks: {
     "icon:collections": (collections) => {
       collections.brand = {
@@ -87,7 +86,7 @@ The load errors name the key: `icon.provider "cdn" is not "server", "iconify" or
 `size`, `class`, `mode` and `aliases` reach the browser as `runtimeConfig.public.icon`, which `Icon` reads through `useRuntimeConfig().public`; a prop of `Icon` wins over them. A key the app sets itself under `runtimeConfig.public.icon` wins over the option of that key, and `aliases` merge per alias, the app's winning. `customize(content, name, prefix)` is a prop of `Icon` only: a function cannot be sent to the browser, so `icon.customize` fails as an unknown option.
 
 ```ts
-export default defineConfig({ modules: [icon], icon: { size: "1.25em", aliases: { logo: "brand:logo" } } })
+export default defineConfig({ use: [icon({ size: "1.25em", aliases: { logo: "brand:logo" } })] })
 ```
 
 ### `IconProps`
@@ -107,7 +106,7 @@ The Iconify JSON format: `{ prefix, icons: Record<string, IconifyIcon>, aliases?
 
 ## `@hamur/icon/react`, `@hamur/icon/vue`, `@hamur/icon/preact`, `@hamur/icon/svelte`, `@hamur/icon/solid`, `@hamur/icon/html`
 
-Each exports `Icon` for its library, imported where it is used (`import { Icon } from "@hamur/icon/vue"`), with `modules: [icon]` (`import icon from "@hamur/icon"`) in the config. In html, `Icon({ name, size, mode }): string` is imported and its string placed in the page.
+Each exports `Icon` for its library, imported where it is used (`import { Icon } from "@hamur/icon/vue"`), with `icon()` in `use` (`import icon from "@hamur/icon"`). In html, `Icon({ name, size, mode }): string` is imported and its string placed in the page.
 
 ### `Icon`
 

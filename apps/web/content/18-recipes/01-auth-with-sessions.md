@@ -6,7 +6,7 @@ Goal: users sign up with a name and a password, stay signed in across requests, 
 
 @include samples/recipes/auth-setup.sh
 
-2. List the module in `modules`:
+2. List the module in `use`:
 
 @include samples/recipes/auth-config.ts
 

@@ -1,13 +1,13 @@
 # `@hamur/scripts`
 
-The first-party module for third-party scripts: analytics, tag managers, chat widgets, maps. It gives every adapter `useScript` and a `Script` component that load a script once per page session, after hydration by default, with a status the page can read. Every tag is added by `injectScript` of `hamur/app`, so it carries the page's CSP nonce and passes Trusted Types. Add it to `modules`.
+The first-party module for third-party scripts: analytics, tag managers, chat widgets, maps. It gives every adapter `useScript` and a `Script` component that load a script once per page session, after hydration by default, with a status the page can read. Every tag is added by `injectScript` of `hamur/app`, so it carries the page's CSP nonce and passes Trusted Types. Add it to `use`.
 
 ```ts
 // hamur.config.ts
 import scripts from "@hamur/scripts"
 
 export default defineConfig({
-  modules: [scripts],
+  use: [scripts()],
 })
 ```
 
@@ -22,7 +22,7 @@ export default function Page() {
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "scripts", configKey: "scripts", hooks: ["scripts:registry"] } })`. Its setup adds a client app plugin that tells the triggers when the app mounted and starts the scripts an html server render recorded. With `scripts.registry`, `scripts.globals`, `scripts.defaultScriptOptions` or `scripts.debug` set it also adds the app plugin that sets the defaults and loads those scripts on every page, before the client app plugin. With `scripts.bundle` in a build, the first of its app plugins hands the app `#hamur/scripts/bundled`, the table of first-party copies (below).
+The module, as `defineModule({ meta: { name: "scripts", hooks: ["scripts:registry"] } })`. Its setup adds a client app plugin that tells the triggers when the app mounted and starts the scripts an html server render recorded. With `scripts.registry`, `scripts.globals`, `scripts.defaultScriptOptions` or `scripts.debug` set it also adds the app plugin that sets the defaults and loads those scripts on every page, before the client app plugin. With `scripts.bundle` in a build, the first of its app plugins hands the app `#hamur/scripts/bundled`, the table of first-party copies (below).
 
 **Hook `scripts:registry`.** `(entries: Record<string, ScriptRegistryEntry>) => void | Promise<void>`, once in `modules:done`, with the built-in entries by name; a module adds an entry or replaces one by assigning its name, with `from` set to the module that default-exports it (an absolute path, as `createResolver(import.meta.url).resolve("./runtime/widget.ts")` gives, or a package specifier), which the client imports when `scripts.registry` names the entry. A value that is not an entry fails the build with `scripts:registry: entries["bad"] must be a registry entry { name, schema, script, use, trigger, hosts }`; an added entry that `scripts.registry` names without `from` fails with `scripts.registry.custom names an entry added by scripts:registry without from; set from to the module that default-exports it, which the client imports`, and a relative `from` with `scripts:registry: entries["custom"].from "./x.ts" must be an absolute path or a package specifier`.
 
@@ -35,13 +35,14 @@ The `scripts` config key: `{ registry?: ScriptsRegistryOptions; globals?: Script
 import scripts from "@hamur/scripts"
 
 export default defineConfig({
-  modules: [scripts],
-  scripts: {
-    registry: {
-      plausibleAnalytics: { domain: "example.com" },
-      googleAnalytics: [{ id: "G-ABCDEF1234" }, { trigger: "manual" }],
-    },
-  },
+  use: [
+    scripts({
+      registry: {
+        plausibleAnalytics: { domain: "example.com" },
+        googleAnalytics: [{ id: "G-ABCDEF1234" }, { trigger: "manual" }],
+      },
+    }),
+  ],
 })
 ```
 
@@ -64,13 +65,14 @@ The inputs are written to `runtimeConfig.public.scripts.registry.<name>`; the in
 import scripts from "@hamur/scripts"
 
 export default defineConfig({
-  modules: [scripts],
-  scripts: {
-    globals: {
-      support: "https://cdn.example.com/widget.js",
-      chat: [{ src: "https://chat.example.com/loader.js", defer: true }, { trigger: "manual" }],
-    },
-  },
+  use: [
+    scripts({
+      globals: {
+        support: "https://cdn.example.com/widget.js",
+        chat: [{ src: "https://chat.example.com/loader.js", defer: true }, { trigger: "manual" }],
+      },
+    }),
+  ],
 })
 ```
 
@@ -98,11 +100,12 @@ Each global is written to `runtimeConfig.public.scripts.globals.<name>` as `{ sr
 import scripts from "@hamur/scripts"
 
 export default defineConfig({
-  modules: [scripts],
-  scripts: {
-    registry: { plausibleAnalytics: { domain: "example.com" } },
-    bundle: ["plausibleAnalytics", "https://cdn.example.com/widget.js"],
-  },
+  use: [
+    scripts({
+      registry: { plausibleAnalytics: { domain: "example.com" } },
+      bundle: ["plausibleAnalytics", "https://cdn.example.com/widget.js"],
+    }),
+  ],
 })
 ```
 
@@ -129,12 +132,13 @@ An empty body or an HTML page answered with 200 counts as a failed download (`20
 import scripts from "@hamur/scripts"
 
 export default defineConfig({
-  modules: [scripts],
-  scripts: {
-    registry: { googleAnalytics: [{ id: "G-ABCDEF1234" }, { privacy: { language: false } }] },
-    bundle: ["googleAnalytics"],
-    privacy: { ip: true },
-  },
+  use: [
+    scripts({
+      registry: { googleAnalytics: [{ id: "G-ABCDEF1234" }, { privacy: { language: false } }] },
+      bundle: ["googleAnalytics"],
+      privacy: { ip: true },
+    }),
+  ],
 })
 ```
 
@@ -297,7 +301,7 @@ The view of the `scripts` tab of `@hamur/devtools`, which the module registers w
 
 ## `@hamur/scripts/react`, `@hamur/scripts/vue`, `@hamur/scripts/preact`, `@hamur/scripts/svelte`, `@hamur/scripts/solid`, `@hamur/scripts/html`
 
-Each exports `useScript`, `useScripts`, `Script` and every `useScript<Name>` for its library; the app imports them from the entry of its library, with the module in `modules`.
+Each exports `useScript`, `useScripts`, `Script` and every `useScript<Name>` for its library; the app imports them from the entry of its library, with the module in `use`.
 
 ### `useScript`
 
