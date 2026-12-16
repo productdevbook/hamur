@@ -80,6 +80,18 @@ test("a form it cannot rewrite is a row with its file and line, and the rest is 
   )
 })
 
+test("the agent format counts a row as a warning and puts the result on the verdict line", async () => {
+  const dir = await copy(IN)
+  await mkdir(join(dir, "other"))
+  await writeFile(join(dir, "other/hamur.config.ts"), 'export default makeConfig({ modules: ["@hamur/seo"] })\n')
+  const { code, out } = await hamur("migrate", "config", dir, "--write", "--format", "agent")
+  expect(code).toBe(0)
+  expect(out).toEqual([
+    "hamur migrate: ok. 1 warning. Rewrote 2 of 3 configs, created 1; 1 to rewrite by hand.",
+    "warning other/hamur.config.ts:1 hamur.config.ts has no export default defineConfig(() => ({ … })); rewrite it by hand.",
+  ])
+})
+
 async function migrated(): Promise<string> {
   const dir = await copy(IN)
   expect((await hamur("migrate", "config", dir, "--write")).code).toBe(0)

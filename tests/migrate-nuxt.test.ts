@@ -64,6 +64,18 @@ test("hamur migrate nuxt writes tests/fixtures/migrate-nuxt-report.md byte for b
   expect(after).toEqual(before)
 })
 
+test("the agent format says how many uses need a hand edit instead of no problems", async () => {
+  const dir = await copy()
+  const { code, out } = await hamur("migrate", "nuxt", dir, "--format", "agent")
+  expect(code).toBe(0)
+  expect(out).toEqual([
+    "hamur migrate: ok. 1 warning.",
+    "warning hamur-migration.md 31 of 53 uses need a hand edit.",
+    "hamur migrate nuxt: 53 uses in 13 files: 16 same, 31 manual, 6 none",
+    "Wrote hamur-migration.md",
+  ])
+})
+
 test("--dry-run prints the report and writes nothing", async () => {
   const dir = await copy()
   const before = await snapshot(dir)
