@@ -286,12 +286,21 @@ test("two importers giving one file different types fail the build", async () =>
 })
 
 test.each([
-  ["scss", `HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`],
-  ["sass", `HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`],
-  ["less", `HAMUR_E1426 Less needs the @hamur/css module: install @hamur/css and less and add "@hamur/css" to modules`],
+  [
+    "scss",
+    `HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add css() to use in hamur.config.ts`,
+  ],
+  [
+    "sass",
+    `HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add css() to use in hamur.config.ts`,
+  ],
+  [
+    "less",
+    `HAMUR_E1426 Less needs the @hamur/css module: install @hamur/css and less and add css() to use in hamur.config.ts`,
+  ],
   [
     "styl",
-    `HAMUR_E1426 Stylus needs the @hamur/css module: install @hamur/css and stylus and add "@hamur/css" to modules`,
+    `HAMUR_E1426 Stylus needs the @hamur/css module: install @hamur/css and stylus and add css() to use in hamur.config.ts`,
   ],
 ] as const)(
   "an uncompiled .%s import fails the client and server builds and emits no file",

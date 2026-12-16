@@ -21,16 +21,16 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6804: {
     title: "A mail channel without @hamur/mail",
-    message: "{place}the mail channel needs @hamur/mail in modules",
+    message: "{place}the mail channel needs mail() in use",
     cause: "The notification has a `mail` channel and the app has no `@hamur/mail` to send it.",
-    fix: "Add `@hamur/mail` to `modules`, or remove the `mail` channel.",
+    fix: "Add `mail()` to `use`, or remove the `mail` channel.",
   },
   HAMUR_E6805: {
     title: "A database channel without its table",
     message:
       "{file}: the database channel needs @hamur/db and the table {table} in db {connection}; add a migration that creates it",
     cause: "The notification has a `database` channel and the app has no table to keep it in.",
-    fix: "Add `@hamur/db` to `modules` and the table `notifications` to a migration, or remove the `database` channel.",
+    fix: "Add `db()` to `use` and the table `notifications` to a migration, or remove the `database` channel.",
   },
   HAMUR_E6806: {
     title: "A broadcast channel on a preset that does not publish",

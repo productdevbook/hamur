@@ -259,7 +259,7 @@ export function addTool({ name, src }: { name?: string; src: string }): void {
   })
 }
 
-/** The scanned app and layer tools first, then the modules' in `modules` order; a name already taken is shadowed and logged once. */
+/** The scanned app and layer tools first, then the modules' in install order; a name already taken is shadowed and logged once. */
 export async function mergeModuleTools(hamur: HamurContext, scanned: ToolEntry[]): Promise<ToolEntry[]> {
   const tools = [...scanned]
   const owner = new Map(

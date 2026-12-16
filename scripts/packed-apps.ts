@@ -22,13 +22,15 @@ const CHANGE_MS = 60_000
 /** A package's `dist/` is for Node alone: in a bundle it is a second copy of a module that the bundle has from `src/`. */
 const SECOND_COPY = /node_modules\/(?:@hamur\/[\w-]+|hamur)\/dist\/[^"'\s]*/
 
-/** Packages with a `.` entry that is no module for `modules`. */
+/** Packages with a `.` entry that is no module for `use`. */
 const NOT_MODULES = new Set(["@hamur/fumadocs", "@hamur/vite-compat"])
-const MODULE_OPTIONS = `
+const SITE = `
   site: { url: "https://packed.example" },
-  mail: { from: "packed@packed.example" },
-  i18n: { locales: ["en", "fr"], defaultLocale: "en" },
   `
+const MODULE_CALLS: Record<string, string> = {
+  "@hamur/mail": '{ from: "packed@packed.example" }',
+  "@hamur/i18n": '{ locales: ["en", "fr"], defaultLocale: "en" }',
+}
 const MODULE_FILES = {
   "locales/en.json": `{ "hello": "Hello" }\n`,
   "locales/fr.json": `{ "hello": "Bonjour" }\n`,
@@ -262,12 +264,15 @@ class App {
       .filter(({ name, exports }) => exports["."] && name !== "@hamur/devtools" && !NOT_MODULES.has(name))
       .map(({ name }, at) => ({ name, id: `module${at}` }))
     const configFile = join(this.dir, "hamur.config.ts")
-    const listed = "modules: [devtools]"
+    const listed = "use: [devtools()]"
     this.check(config.includes(listed), `hamur.config.ts has ${listed}`)
     writeFileSync(
       configFile,
       modules.map(({ name, id }) => `import ${id} from "${name}"\n`).join("") +
-        config.replace(listed, `${MODULE_OPTIONS}modules: [devtools, ${modules.map(({ id }) => id).join(", ")}]`),
+        config.replace(
+          listed,
+          `${SITE}use: [devtools(), ${modules.map(({ id, name }) => `${id}(${MODULE_CALLS[name] ?? ""})`).join(", ")}]`,
+        ),
     )
     for (const [file, text] of Object.entries(MODULE_FILES)) {
       mkdirSync(dirname(join(this.dir, file)), { recursive: true })

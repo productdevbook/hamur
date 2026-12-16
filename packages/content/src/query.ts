@@ -51,7 +51,7 @@ export function queryCollection(name: string): CollectionQueryBuilder<any, never
   if (!import.meta.server) return inBrowser(name)
   return createQuery((query) => {
     const store = serverStore()
-    if (!store) throw new QueryError("the content store is not loaded; add @hamur/content to modules")
+    if (!store) throw new QueryError("the content store is not loaded; add content() to use")
     return queryStore(store, name, query)
   })
 }

@@ -2777,9 +2777,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1426: {
     title: "A stylesheet needs the css module",
-    message: '{language} needs the @hamur/css module: install @hamur/css and {library} and add "@hamur/css" to modules',
+    message:
+      "{language} needs the @hamur/css module: install @hamur/css and {library} and add css() to use in hamur.config.ts",
     cause: "A `.scss`, `.sass`, `.less` or `.styl` file is imported and the app does not use `@hamur/css`.",
-    fix: 'Install `@hamur/css` and the preprocessor and add `"@hamur/css"` to `modules`.',
+    fix: "Install `@hamur/css` and the preprocessor and add `css()` to `use`.",
   },
   HAMUR_E1427: {
     title: "A file has no loader",

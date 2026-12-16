@@ -81,9 +81,9 @@ const BLOB = `{ sources: { blob: { prefix: "/blob/" } } }`
 const WITH_BLOB = ["@hamur/image", "@hamur/blob"]
 
 test(
-  "image.sources.blob without @hamur/blob in modules fails the load",
+  "image.sources.blob without blob() in use fails the load",
   async () => {
-    await expect(endpointOf("bun", false, BLOB)).rejects.toThrow('image.sources.blob needs "@hamur/blob" in modules')
+    await expect(endpointOf("bun", false, BLOB)).rejects.toThrow("image.sources.blob needs blob() in use")
   },
   TIMEOUT,
 )

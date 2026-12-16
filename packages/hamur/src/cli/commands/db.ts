@@ -38,7 +38,7 @@ export const db = defineCommand({
     const hamur = await createContext({
       rootDir: rest[0] ?? ".",
       dev: !prod,
-      mode: values.mode,
+      mode: values.mode ?? (prod ? "production" : undefined),
       debug,
       ...config,
     })

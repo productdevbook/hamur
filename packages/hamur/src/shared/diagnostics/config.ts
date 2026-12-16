@@ -679,9 +679,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E0102: {
     title: "The command needs a module that is not installed",
-    message: "hamur {command} needs {package} (bun add {package}, then add it to use)",
+    message: "hamur {command} needs {package} (bun add {package}, then add its call to use)",
     cause: "`hamur i18n` runs code of `@hamur/i18n`, which cannot be resolved from the app.",
-    fix: "Install `@hamur/i18n` and add it to `use`.",
+    fix: "Install `@hamur/i18n` and add `i18n()` to `use`.",
   },
   HAMUR_E0103: {
     title: "hamur inspect has no file",

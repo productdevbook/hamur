@@ -128,7 +128,7 @@ async function installed(root: string, name: string): Promise<boolean> {
   }
 }
 
-/** True when `name` is installed for `root` and has no default export to list in `modules`; a package that is not installed or does not load is not judged. */
+/** True when `name` is installed for `root` and has no default export to list in `use`; a package that is not installed or does not load is not judged. */
 async function lacksDefaultExport(root: string, name: string): Promise<boolean> {
   if (!(await installed(root, name))) return false
   let entry: string

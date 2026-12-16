@@ -3,9 +3,9 @@ import type { DiagnosticRow } from "hamur/kit"
 export const DIAGNOSTICS = {
   HAMUR_E5801: {
     title: "hamur i18n runs in an app without @hamur/i18n",
-    message: "hamur i18n needs @hamur/i18n: bun add @hamur/i18n, then add it to modules",
-    cause: "`hamur i18n` is run and `@hamur/i18n` is not in `modules`.",
-    fix: "Install `@hamur/i18n` and add it to `modules`.",
+    message: "hamur i18n needs @hamur/i18n: bun add @hamur/i18n, then add i18n() to use",
+    cause: "`hamur i18n` is run and `i18n()` is not in `use`.",
+    fix: "Install `@hamur/i18n` and add `i18n()` to `use`.",
   },
   HAMUR_E5802: {
     title: "A locale domain is set with a static preset",
@@ -221,15 +221,15 @@ export const DIAGNOSTICS = {
   HAMUR_E5836: {
     title: "useI18n runs without @hamur/i18n",
     message: 'useI18n() needs the "@hamur/i18n" module: app.i18n is missing',
-    cause: "`useI18n` is called in an app that has no `app.i18n`: `@hamur/i18n` is not in `modules`.",
-    fix: "Add `@hamur/i18n` to `modules`.",
+    cause: "`useI18n` is called in an app that has no `app.i18n`: `i18n()` is not in `use`.",
+    fix: "Add `i18n()` to `use`.",
   },
   HAMUR_E5837: {
     title: "useTranslation runs before the i18n app plugin",
     message: 'useTranslation(ctx) needs the "@hamur/i18n" module: its app plugin has not run',
     cause:
-      "`useTranslation(ctx)` is called where the app plugin of `@hamur/i18n` has not run: the module is not in `modules`, or the call is outside a request.",
-    fix: "Add `@hamur/i18n` to `modules`, and call it in a loader or a handler.",
+      "`useTranslation(ctx)` is called where the app plugin of `@hamur/i18n` has not run: `i18n()` is not in `use`, or the call is outside a request.",
+    fix: "Add `i18n()` to `use`, and call it in a loader or a handler.",
   },
   HAMUR_E5838: {
     title: "The file of i18n.catalog has no defineCatalog default export",

@@ -206,7 +206,7 @@ function dbQueueProblems(hamur: HamurContext, preset: Preset): string[] {
     problems.push(
       `tasks.queue.driver "db" runs on the bun and node presets (got ${JSON.stringify(preset.name)}); use tasks.queue: { name } there`,
     )
-  if (!moduleInstalled(hamur, "db")) problems.push('tasks.queue.driver "db" needs @hamur/db in modules')
+  if (!moduleInstalled(hamur, "db")) problems.push('tasks.queue.driver "db" needs db() in use')
   return problems
 }
 

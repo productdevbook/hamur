@@ -9,9 +9,9 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6002: {
     title: "image.sources.blob is set without @hamur/blob",
-    message: 'image.sources.blob needs "@hamur/blob" in modules',
-    cause: "`image.sources.blob` is set and `@hamur/blob` is not in `modules`.",
-    fix: "Install `@hamur/blob` and add it to `modules`.",
+    message: "image.sources.blob needs blob() in use",
+    cause: "`image.sources.blob` is set and `blob()` is not in `use`.",
+    fix: "Install `@hamur/blob` and add `blob()` to `use`.",
   },
   HAMUR_E6003: {
     title: "An image.prerender source is not found",

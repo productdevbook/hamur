@@ -47,7 +47,7 @@ test("css-svelte: without @hamur/css in modules the build names the module to in
     (error: Error) => error.message,
   )
   expect(failure).toContain(
-    `<style lang="scss"> needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`,
+    `<style lang="scss"> needs the @hamur/css module: install @hamur/css and sass and add css() to use in hamur.config.ts`,
   )
   expect(failure.match(/index\.svelte: <style lang/g)?.length ?? 0).toBeLessThanOrEqual(1)
 }, 120_000)

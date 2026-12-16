@@ -26,10 +26,10 @@ export const DIAGNOSTICS = {
   HAMUR_E4604: {
     title: "An Angular styleUrl needs the @hamur/css module",
     message:
-      '{file}: styleUrl "{styleUrl}" needs the @hamur/css module: install @hamur/css and {preprocessor} and add "@hamur/css" to modules',
+      '{file}: styleUrl "{styleUrl}" needs the @hamur/css module: install @hamur/css and {preprocessor} and add css() to use in hamur.config.ts',
     cause:
-      "A component's `styleUrl` is a Sass, Less or Stylus file, which needs a preprocessor, and `@hamur/css` is not in `modules`.",
-    fix: 'Install `@hamur/css` and the preprocessor the message names, and add `"@hamur/css"` to `modules`.',
+      "A component's `styleUrl` is a Sass, Less or Stylus file, which needs a preprocessor, and `css()` is not in `use`.",
+    fix: "Install `@hamur/css` and the preprocessor the message names, and add `css()` to `use`.",
   },
   HAMUR_E4605: {
     title: "The Angular compiler reports problems in the app's components",

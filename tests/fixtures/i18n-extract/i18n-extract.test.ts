@@ -150,7 +150,7 @@ test(
     await rm(join(root, "node_modules/@hamur/i18n"), { force: true })
     const result = await hamur(root, "extract")
     expect(result.code).toBe(1)
-    expect(result.err).toContain("hamur i18n needs @hamur/i18n (bun add @hamur/i18n, then add it to modules)")
+    expect(result.err).toContain("hamur i18n needs @hamur/i18n (bun add @hamur/i18n, then add its call to use)")
   },
   TIMEOUT,
 )

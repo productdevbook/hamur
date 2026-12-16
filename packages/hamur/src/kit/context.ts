@@ -101,13 +101,13 @@ export interface KitState {
   /** `addTransform` calls in call order. */
   transforms: TransformOptions[]
   importHooks: ImportHook[]
-  /** The `setStylePreprocessor` call, with the `modules` entry that made it. */
+  /** The `setStylePreprocessor` call, with the `use` entry that made it. */
   stylePreprocessor?: { preprocess: NonNullable<AdapterBuildContext["preprocessStyle"]>; by: string }
   /** `addHighlightLanguage` calls in call order. */
   highlightLanguages: Language[]
   /** `meta.name` of the module whose setup is running. */
   currentModule?: string
-  /** The `modules` entry of that module as written (`"@hamur/css"`), or its `meta.name` for an inline module. */
+  /** The `use` entry of that module, or its `meta.name` for an inline module. */
   currentEntry?: string
   /** The resolved file of that module; absent for an inline module. */
   currentFile?: string

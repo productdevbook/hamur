@@ -7,6 +7,7 @@ import { build } from "../../packages/hamur/src/build/build.ts"
 import { createContext, type HamurContext } from "../../packages/hamur/src/build/context.ts"
 import { staticPreviewHandler } from "../../packages/hamur/src/cli/commands/preview.ts"
 import type { HamurConfig } from "../../packages/hamur/src/config/types.ts"
+import { isUse, moduleFile, moduleLabel } from "../../packages/hamur/src/config/use.ts"
 import { getPreset } from "../../packages/hamur/src/presets/index.ts"
 import { stopProcess, track, trackDirectory } from "./processes.ts"
 import { link, linkOnce } from "./links.ts"
@@ -284,6 +285,13 @@ async function copyFixture(name: string): Promise<string> {
   }
 }
 
+const buildKey = (overrides: HamurConfig): string =>
+  JSON.stringify(overrides, (_key, value: unknown) => {
+    if (!isUse(value)) return value
+    const module = value["~use"] as { setup?: unknown }
+    return { use: moduleLabel(module), file: moduleFile(module), setup: String(module.setup), options: value.options }
+  })
+
 const overridesOf = (options: FixtureOptions): HamurConfig => ({
   ...(options.preset ? { preset: options.preset } : {}),
   ...(options.framework ? { framework: options.framework } : {}),
@@ -383,7 +391,7 @@ export function fixtureWorkspace(name: string): FixtureWorkspace {
   return {
     async open({ serve, ...options } = {}) {
       const overrides = overridesOf(options)
-      const key = JSON.stringify(overrides)
+      const key = buildKey(overrides)
       let made = builds.get(key)
       if (!made) builds.set(key, (made = make(overrides, builds.size)))
       const { root, options: resolved, clientModules } = await made

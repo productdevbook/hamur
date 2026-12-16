@@ -423,7 +423,7 @@ describe("the build checks of auth.accessTokens", () => {
         diagnostic({ code: "HAMUR_E5583", message: 'no migration of "default" creates table "access_tokens"' }, {}),
       )
       expect(await buildError(USER, "auth")).toBe(
-        diagnostic({ code: "HAMUR_E5108", message: "@hamur/auth: auth.accessTokens needs @hamur/db in modules" }, {}),
+        diagnostic({ code: "HAMUR_E5108", message: "@hamur/auth: auth.accessTokens needs db() in use" }, {}),
       )
       const cached = `import { requireAccessToken } from "@hamur/auth/middleware";
 import { defineHandler } from "hamur/server";

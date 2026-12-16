@@ -28,9 +28,9 @@ test("tasks.queue.driver db fails the build off bun and node, and without @hamur
   expect(vercel).toContain(
     'tasks.queue.driver "db" runs on the bun and node presets (got "vercel"); use tasks.queue: { name } there',
   )
-  expect(vercel).toContain('tasks.queue.driver "db" needs @hamur/db in modules')
+  expect(vercel).toContain('tasks.queue.driver "db" needs db() in use')
   expect(vercel).not.toContain("tasks.queue is not supported")
   const node = await failure("node")
-  expect(node).toContain('tasks.queue.driver "db" needs @hamur/db in modules')
+  expect(node).toContain('tasks.queue.driver "db" needs db() in use')
   expect(node).not.toContain("runs on the bun and node presets")
 }, 60_000)

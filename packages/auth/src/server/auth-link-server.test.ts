@@ -169,7 +169,7 @@ describe("sendAuthLink in a built app", () => {
   })
 })
 
-describe("without @hamur/mail in modules", () => {
+describe("without mail() in use", () => {
   const apps: FakeApp[] = []
   afterEach(async () => {
     for (const app of apps.splice(0)) await app.cleanup()
@@ -215,7 +215,7 @@ export default { framework: "fake", preset: "bun", use: [base(), auth()], site: 
           (error: Error) => error.message,
         )
       expect(message).toBe(
-        diagnostic({ code: "HAMUR_E5107", message: "@hamur/auth: sendAuthLink needs @hamur/mail in modules" }, {}),
+        diagnostic({ code: "HAMUR_E5107", message: "@hamur/auth: sendAuthLink needs mail() in use" }, {}),
       )
     },
     TIMEOUT,

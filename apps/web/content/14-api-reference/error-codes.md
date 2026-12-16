@@ -1595,17 +1595,17 @@ Every error and warning that Hamur writes for the app's config, files or command
 
 | Code | Title | Retired |
 | --- | --- | --- |
-| [HAMUR_E5401](/errors/HAMUR_E5401) | cssCompilers names a compiler Hamur does not know |  |
-| [HAMUR_E5402](/errors/HAMUR_E5402) | A cssCompilers language entry is not an object |  |
-| [HAMUR_E5403](/errors/HAMUR_E5403) | cssCompilers additionalData is not a string or a function |  |
-| [HAMUR_E5404](/errors/HAMUR_E5404) | cssCompilers loadPaths is not an array of strings |  |
-| [HAMUR_E5405](/errors/HAMUR_E5405) | cssCompilers.postcss is not a boolean or an object |  |
-| [HAMUR_E5406](/errors/HAMUR_E5406) | cssCompilers.postcss.config is not a string |  |
-| [HAMUR_E5407](/errors/HAMUR_E5407) | cssCompilers.postcss.plugins is not an array |  |
+| [HAMUR_E5401](/errors/HAMUR_E5401) | css names a compiler Hamur does not know |  |
+| [HAMUR_E5402](/errors/HAMUR_E5402) | A css language entry is not an object |  |
+| [HAMUR_E5403](/errors/HAMUR_E5403) | css additionalData is not a string or a function |  |
+| [HAMUR_E5404](/errors/HAMUR_E5404) | css loadPaths is not an array of strings |  |
+| [HAMUR_E5405](/errors/HAMUR_E5405) | css.postcss is not a boolean or an object |  |
+| [HAMUR_E5406](/errors/HAMUR_E5406) | css.postcss.config is not a string |  |
+| [HAMUR_E5407](/errors/HAMUR_E5407) | css.postcss.plugins is not an array |  |
 | [HAMUR_E5408](/errors/HAMUR_E5408) | The PostCSS config file cannot be found |  |
 | [HAMUR_E5409](/errors/HAMUR_E5409) | A style compiler is not installed in the app |  |
 | [HAMUR_E5410](/errors/HAMUR_E5410) | A PostCSS config plugin is not installed in the app |  |
-| [HAMUR_W5411](/errors/HAMUR_W5411) | cssCompilers.postcss is on without plugins |  |
+| [HAMUR_W5411](/errors/HAMUR_W5411) | css.postcss is on without plugins |  |
 | [HAMUR_W5412](/errors/HAMUR_W5412) | A PostCSS plugin does what Bun's CSS bundler already does |  |
 | [HAMUR_E5413](/errors/HAMUR_E5413) | A style block has a language the module does not compile |  |
 
@@ -1613,7 +1613,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 
 | Code | Title | Retired |
 | --- | --- | --- |
-| [HAMUR_E5501](/errors/HAMUR_E5501) | hamur db runs in an app without @hamur/db in modules |  |
+| [HAMUR_E5501](/errors/HAMUR_E5501) | hamur db runs in an app without db() in use |  |
 | [HAMUR_E5502](/errors/HAMUR_E5502) | hamur db names a connection the config does not set |  |
 | [HAMUR_E5503](/errors/HAMUR_E5503) | hamur db new has no migration name |  |
 | [HAMUR_E5504](/errors/HAMUR_E5504) | A migration name holds characters other than a-z, 0-9 and _ |  |

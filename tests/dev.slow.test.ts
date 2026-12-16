@@ -1278,7 +1278,7 @@ test("importing a .scss file that no plugin compiles is a build error in the ter
     async () => output,
     (text) =>
       text.includes(
-        `app/main.scss: HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules`,
+        `app/main.scss: HAMUR_E1426 Sass needs the @hamur/css module: install @hamur/css and sass and add css() to use in hamur.config.ts`,
       ),
     "the build error",
   )

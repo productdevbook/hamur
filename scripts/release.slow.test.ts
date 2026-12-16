@@ -480,9 +480,8 @@ import mail from "@hamur/mail"
 
 export default {
   framework: "html",
-  modules: [auth, mail],
+  use: [auth(), mail({ from: "app@example.com" })],
   site: { url: "https://example.com" },
-  mail: { from: "app@example.com" },
 }
 `,
       "app/pages/index.ts": `export default function Home(): string {\n  return "<h1>Home</h1>"\n}\n`,

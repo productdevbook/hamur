@@ -634,7 +634,7 @@ describe("<style lang>", () => {
 
   test("without preprocessStyle the error names the compiler and the module to add", async () => {
     await expect(preprocessStyles(STYLED, FILE, undefined)).rejects.toThrow(
-      '<style lang="scss"> needs the @hamur/css module: install @hamur/css and sass and add "@hamur/css" to modules',
+      '<style lang="scss"> needs the @hamur/css module: install @hamur/css and sass and add css() to use in hamur.config.ts',
     )
   })
 
