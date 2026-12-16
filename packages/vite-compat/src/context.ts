@@ -15,6 +15,9 @@ import { HAMUR_E6601 } from "./diagnostics/HAMUR_E6601.ts"
 import { HAMUR_E6602 } from "./diagnostics/HAMUR_E6602.ts"
 import { HAMUR_E6603 } from "./diagnostics/HAMUR_E6603.ts"
 
+/** One save can reach a watcher as two events, so a module's file can be touched twice before the first touch's event arrives. */
+const TOUCHES_KEPT = 4
+
 /** Rollup context functions that need a module graph or a bundle, which Hamur does not keep. */
 const UNAVAILABLE = ["getModuleInfo", "getModuleIds", "parse", "load", "setAssetSource"] as const
 
@@ -53,7 +56,7 @@ export class Runtime {
   /** By chain id: bumped when a file the module's hooks watch changes, so the transform chain's dev cache misses. */
   private readonly versions = new Map<string, number>()
   /** The mtime this module last set on a file, so the watcher of that file does not take the touch for an edit. */
-  private readonly touches = new Map<string, number>()
+  private readonly touches = new Map<string, number[]>()
 
   constructor(hamur: HamurContext) {
     this.hamur = hamur
@@ -133,12 +136,12 @@ export class Runtime {
       this.watchers.set(
         key,
         watch(path, () => {
-          const touch = this.touches.get(path)
-          if (touch !== undefined && Math.abs(mtimeOf(path) - touch) < 1) return
+          const mtime = mtimeOf(path)
+          if (this.touches.get(path)?.some((touch) => Math.abs(mtime - touch) < 1)) return
           this.versions.set(module.key, (this.versions.get(module.key) ?? 0) + 1)
           const now = new Date()
           for (const target of touched) {
-            this.touches.set(target, now.getTime())
+            this.touches.set(target, [...(this.touches.get(target) ?? []), now.getTime()].slice(-TOUCHES_KEPT))
             void utimes(target, now, now).catch(() => {})
           }
         }),
