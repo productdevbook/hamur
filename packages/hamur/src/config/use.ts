@@ -48,10 +48,20 @@ export function createModule(definition: ModuleDefinition<any, any>): HamurModul
   return brand(Object.assign(callable<HamurModule<any, any>>(), definition), MODULE, { file })
 }
 
-/** A key `HamurConfig` lacks gets a type that names it, so tsc reports it even in what a function returns. */
-type Exact<C> = C & { [K in Exclude<keyof C, keyof HamurConfig>]: `${K & string} is not a key of HamurConfig` }
+type UnknownKeys<F> = F extends (context: ConfigContext) => infer R
+  ? R extends object
+    ? Exclude<keyof R, keyof HamurConfig>
+    : never
+  : never
 
-export function defineConfig<C extends HamurConfig>(config: (context: ConfigContext) => Exact<C>): ConfigModule {
+// F is only inferred, so its constraint gives the returned object the contextual type HamurConfig; a key HamurConfig lacks asks for a second argument that names it.
+export function defineConfig<F extends (context: ConfigContext) => HamurConfig>(
+  config: F,
+  ...unknownKey: [UnknownKeys<F>] extends [never]
+    ? []
+    : [unknownKey: `${UnknownKeys<F> & string} is not a key of HamurConfig`]
+): ConfigModule
+export function defineConfig(config: (context: ConfigContext) => HamurConfig): ConfigModule {
   if (typeof config !== "function") throw new ConfigError("HAMUR_E0265", diagnostic("HAMUR_E0265", {}))
   const file = callerFile()
   return brand(callable<ConfigModule>(), CONFIG, { file, source: config })

@@ -7,8 +7,10 @@
 Takes a function of the context `{ mode, command, dev, test }` that returns the config, and returns a `ConfigModule`: a config that is also a layer, called with no options, `base()`. It exists so the editor checks the keys and, in `use`, the options of each call against that module's own options type. `use` takes calls of imported modules and layers only; a string fails with [`HAMUR_E0220`](/errors/HAMUR_E0220). See [Configuration](/configuration#one-config-for-every-mode).
 
 ````ts
-function defineConfig<C extends HamurConfig>(
-  config: (context: ConfigContext) => C & { [K in Exclude<keyof C, keyof HamurConfig>]: `${K & string} is not a key of HamurConfig` },
+function defineConfig<F extends (context: ConfigContext) => HamurConfig>(
+  config: F,
+  // a top-level key HamurConfig lacks makes this a required argument named after the key
+  ...unknownKey: [] | [unknownKey: `${string} is not a key of HamurConfig`]
 ): ConfigModule
 
 interface ConfigContext {
