@@ -16,8 +16,14 @@ const FILE_IO: RemoveIo = {
 }
 
 /** Windows never deletes a native addon that this process has loaded, however long one waits: the run leaves its directory behind. */
-const keepsAddon = (dir: string): boolean =>
-  process.platform === "win32" && !new Bun.Glob("**/*.node").scanSync({ cwd: dir, dot: true }).next().done
+const keepsAddon = (dir: string): boolean => {
+  if (process.platform !== "win32") return false
+  try {
+    return !new Bun.Glob("**/*.node").scanSync({ cwd: dir, dot: true }).next().done
+  } catch {
+    return false
+  }
+}
 
 const held = (error: unknown) => HELD.has((error as NodeJS.ErrnoException).code ?? "")
 
