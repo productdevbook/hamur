@@ -76,7 +76,7 @@ test("in the dev SSR build of conformance-html each file crosses one Hamur onLoa
       })
     },
   })
-  const hamur = await createContext({ rootDir: root, dev: true, overrides: { modules: [module] } })
+  const hamur = await createContext({ rootDir: root, dev: true, overrides: { use: [module()] } })
   const assets = createDevAssets(hamur)
   const devDir = join(hamur.options.buildDir, "dev")
   createSsrWorkers(hamur, devDir, [assets.serverQuery, assets.serverWasm, assets.plugin])

@@ -126,7 +126,7 @@ test("a style language's file, its CSS module and a template's .css are listed, 
     },
     `import { addTemplate, defineModule } from "hamur/kit";
 const extra = defineModule({ meta: { name: "extra" }, setup() { addTemplate({ filename: "extra.css", getContents: () => ".extra { color: red }" }); } });
-export default { framework: "fake", modules: [extra] };`,
+export default { framework: "fake", use: [extra()] };`,
   )
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
@@ -241,18 +241,21 @@ export default { framework: "fake", build: { plugins: [theme] } };`,
 }, 60_000)
 
 test("a page of a layer outside the app's folder is listed and built beside a page of the app", async () => {
-  const layer = await createApp({
-    "app/components/card.css": sheet("card"),
-    "app/components/Card.ts": `import "./card.css"; export const card = () => "card";`,
-    "app/pages/terms.ts": `import { card } from "../components/Card.ts"; export const meta = { hydrate: "islands" }; export default () => card();`,
-  })
+  const layer = await createApp(
+    {
+      "app/components/card.css": sheet("card"),
+      "app/components/Card.ts": `import "./card.css"; export const card = () => "card";`,
+      "app/pages/terms.ts": `import { card } from "../components/Card.ts"; export const meta = { hydrate: "islands" }; export default () => card();`,
+    },
+    `import { defineConfig } from "hamur";\nexport default defineConfig({});`,
+  )
   apps.push(layer)
   const app = await islandApp(
     {
       "app/styles/home.css": sheet("home"),
       "app/pages/index.ts": `import "../styles/home.css"; export const meta = { hydrate: "islands" }; export default () => "home";`,
     },
-    `export default { framework: "fake", islands: true, extends: [${JSON.stringify(layer.root)}] };`,
+    `import layer from ${JSON.stringify(join(layer.root, "hamur.config.ts"))};\nexport default { framework: "fake", islands: true, use: [layer()] };`,
   )
   const hamur = await createContext({ rootDir: app.root })
   const { manifest } = await buildClient(hamur)

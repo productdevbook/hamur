@@ -31,7 +31,7 @@ async function make({
   const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files })
   apps.push(app)
   const module = kit.defineModule({ meta: { name: "fonts" }, setup: (_options, hamur) => setup(hamur) })
-  return { root: app.root, hamur: createContext({ rootDir: app.root, overrides: { preset, modules: [module] } }) }
+  return { root: app.root, hamur: createContext({ rootDir: app.root, overrides: { preset, use: [module()] } }) }
 }
 
 const out = (root: string, path: string) => Bun.file(join(root, ".output", path))

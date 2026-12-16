@@ -311,7 +311,7 @@ describe("hamur add in a hamur init app", () => {
     const result = await hamur(dir, "add", "module", "audit")
     expect(result.code).toBe(1)
     expect(result.stderr).toContain(
-      'add audit (import audit from "./modules/audit.ts") to modules in hamur.config.ts yourself',
+      'add audit() (import audit from "./modules/audit.ts") to use in hamur.config.ts yourself',
     )
     expect(await exists(dir, "modules/audit.ts")).toBe(false)
   })

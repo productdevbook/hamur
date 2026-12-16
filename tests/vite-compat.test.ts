@@ -232,7 +232,7 @@ test("under hamur dev a page imports virtual:x on the server and in the client b
   await writeFile(
     join(devRoot, "hamur.config.ts"),
     `import virtual from "./modules/virtual.ts";
-export default { framework: "html", use: [virtual()] };\n`,
+export default { framework: "html", use: [virtual] };\n`,
   )
   await mkdir(join(devRoot, "modules"), { recursive: true })
   await writeFile(join(devRoot, "modules/virtual.ts"), DEV_MODULE)

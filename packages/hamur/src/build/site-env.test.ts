@@ -14,7 +14,10 @@ async function load(config: string, mode?: string) {
   const dir = await mkdtemp(join(tmpdir(), "hamur-site-env-"))
   roots.push(dir)
   await Bun.write(join(dir, "package.json"), JSON.stringify({ dependencies: { "@hamur/adapter-react": "1" } }))
-  await Bun.write(join(dir, "hamur.config.ts"), `export default ${config};`)
+  await Bun.write(
+    join(dir, "hamur.config.ts"),
+    `import { defineConfig } from ${JSON.stringify(join(import.meta.dir, "../index.ts"))};\nexport default defineConfig(${config});`,
+  )
   return loadConfig({ rootDir: dir, mode })
 }
 
@@ -25,16 +28,16 @@ test("a --mode build with site.url and no site.env warns that every page is noin
   expect(modeNoindexWarning(await load(`{ site: { url: "https://example.com" } }`, "staging"), {})).toBe(WARNING)
 })
 
-test("a mode that only selects a preset through $env still warns", async () => {
+test("a mode that only selects a preset in the config function still warns", async () => {
   const config = await load(
-    `{ site: { url: "https://example.com" }, $env: { staging: { preset: "node" } } }`,
+    `({ mode }) => ({ site: { url: "https://example.com" }, ...(mode === "staging" ? { preset: "node" } : {}) })`,
     "staging",
   )
   expect(config.preset).toBe("node")
   expect(modeNoindexWarning(config, {})).toBe(WARNING)
 })
 
-test("an explicit site.env or site.indexable silences the warning, the mode's own name and a $env block included", async () => {
+test("an explicit site.env or site.indexable silences the warning, the mode's own name set for that mode included", async () => {
   expect(
     modeNoindexWarning(await load(`{ site: { url: "https://example.com", env: "production" } }`, "staging"), {}),
   ).toBeUndefined()
@@ -47,7 +50,7 @@ test("an explicit site.env or site.indexable silences the warning, the mode's ow
   expect(
     modeNoindexWarning(
       await load(
-        `{ site: { url: "https://example.com" }, $env: { staging: { site: { env: "staging" } } } }`,
+        `({ mode }) => ({ site: { url: "https://example.com", ...(mode === "staging" ? { env: "staging" } : {}) } })`,
         "staging",
       ),
       {},

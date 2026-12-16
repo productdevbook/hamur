@@ -17,6 +17,7 @@ import {
   useServerPlugins,
   type DevtoolsRegistry,
 } from "hamur/kit"
+import pkg from "../../package.json" with { type: "json" }
 import { pluginRows } from "../tabs/plugins-model.ts"
 import { modulesAnswer, pluginsAnswer, type ModuleRow, type PluginsAnswer } from "./modules.ts"
 
@@ -71,7 +72,7 @@ test("modulesAnswer gives each module its name, version and options with redacte
   const { registry } = await fixture()
   const rows = (await registry.rpc.get("reader:modules")!.call(undefined)) as ModuleRow[]
   expect(rows).toEqual([
-    { name: "reader", version: null, options: {} },
+    { name: "reader", version: pkg.version, options: {} },
     {
       name: "fixture-mod",
       version: "2.3.4",
