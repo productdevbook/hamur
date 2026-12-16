@@ -55,7 +55,7 @@ export interface ModuleDefinition<T extends Record<string, any> = Record<string,
   /** Called once, before the merge, so a default may depend on `hamur.options`. */
   defaults?: Partial<In> | ((hamur: HamurContext) => Partial<In> | Promise<Partial<In>>)
   /** A Standard Schema for the merged options; its output is what `onUpgrade` and `setup` get, an issue fails the build. */
-  schema?: StandardSchemaV1<In, T>
+  schema?: StandardSchemaV1<In, T> | StandardSchemaV1<unknown, T>
   /** Registered just before `setup`, also for a module without one. */
   hooks?: ModuleHooks
   /** The modules this one needs, each called with its options; they install before it, and the app's options for them win. */
