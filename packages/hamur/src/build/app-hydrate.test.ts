@@ -17,11 +17,11 @@ afterEach(async () => {
 const ISLAND_ADAPTER = `export default { name: "fake", contract: 1, extensions: [".ts"], clientEntry: "@hamur/adapter-fake/client", serverEntry: "@hamur/adapter-fake/server", islandEntry: "@hamur/adapter-fake/client", peers: [] };`
 const page = (meta = "{}") => `export const meta = ${meta}; export default () => "page";`
 
-async function context(files: Record<string, string>, config = "", adapter = ISLAND_ADAPTER) {
+async function context(files: Record<string, string>, config = "", adapter = ISLAND_ADAPTER, imports = "") {
   const app = await createApp(
     files,
     `import { defineModule } from "hamur/kit";
-import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { hydrate: "islands" }, ${config} }));`,
+${imports}import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", app: { hydrate: "islands" }, ${config} }));`,
   )
   apps.push(app)
   if (adapter) await app.write("node_modules/@hamur/adapter-fake/adapter.js", adapter)
@@ -101,7 +101,7 @@ test("a record of addPage or app/routes.ts takes meta.hydrate and meta.ssr of it
     "app/routes.ts": `import { route } from ${KIT};\nexport default (scanned) => [...scanned, route("/editor", "screens/editor.ts"), route("/text", "screens/text.ts")];\n`,
     "modules/added.ts": `import { join } from "node:path";\nimport { addPage, defineModule } from ${KIT};\nexport default defineModule({ meta: { name: "added" }, setup(_, hamur) { addPage({ name: "added", path: "/added", file: join(hamur.options.srcDir, "screens/added.ts") }); } });\n`,
   }
-  const hamur = await context(files, 'use: [(await import("./modules/added.ts")).default()]')
+  const hamur = await context(files, "use: [added()]", ISLAND_ADAPTER, 'import added from "./modules/added.ts"\n')
   const island = () => hamur.routes.filter((route) => route.islands).map((route) => route.name)
   expect(island()).toEqual(["index", "text"])
   const added = join(hamur.options.srcDir, "screens/added.ts")

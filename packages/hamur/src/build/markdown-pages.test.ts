@@ -5,6 +5,8 @@ import { basename, join } from "node:path"
 import type { MarkdownSource } from "../adapter/types.ts"
 import { markdownPageCode } from "../adapter/markdown.ts"
 import { readImportSources } from "../config/imports.ts"
+import { configValue } from "../config/tree.ts"
+import { configSource } from "../config/use.ts"
 import { assetPlugin } from "./assets.ts"
 import type { HamurContext, HamurHooks } from "./context.ts"
 import { createHooks, type Hooks } from "../hooks/index.ts"
@@ -327,7 +329,17 @@ async function withImages(files: Record<string, string>, extra: { routes?: unkno
   }
   await writeFile(join(root, "x.png"), PNG)
   const config = files["hamur.config.ts"] === undefined ? undefined : join(root, "hamur.config.ts")
-  const modules = config === undefined ? [] : ((await import(config)).default as { use: unknown[] }).use
+  const modules =
+    config === undefined
+      ? []
+      : (
+          await configValue(configSource((await import(config)).default)!, {
+            mode: "production",
+            command: "build",
+            dev: false,
+            test: true,
+          })
+        ).use
   if (config !== undefined) await readImportSources(config)
   const hamur = {
     options: {

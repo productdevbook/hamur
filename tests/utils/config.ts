@@ -2,5 +2,5 @@
 export function withUse(config: string, ...calls: string[]): string {
   const list = calls.join(", ")
   if (/\buse: \[/.test(config)) return config.replace(/\buse: \[/, () => `use: [${list}, `)
-  return config.replace(/export default (?:defineConfig\()?\{/, (open) => `${open}\n  use: [${list}],`)
+  return config.replace(/export default (?:defineConfig\((?:\(\) => \()?)?\{/, (open) => `${open}\n  use: [${list}],`)
 }

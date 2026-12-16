@@ -3,8 +3,8 @@ import { planLargeApp, PLAN_VERSION, type LargeAppPlan } from "./plan.ts"
 
 const FRAMEWORKS = ["react", "vue"] as const
 const PINNED = {
-  react: "ccb37ecf821c1b14703124e4624af86110a3b25faf78d93816ad6e243941df40",
-  vue: "6cb63015dc4d7a35345c75788b1e1bfb5fe332ee0f49f1776c70c38c0cc97c5e",
+  react: "d357a9bfb1bf708241adc3ec7efd51d7120f3da83a7ee2093db755d5c556642b",
+  vue: "8b37912092a2a5d9027418beea7bb91cff2933280da8a4cf641304e095403b51",
 }
 
 function digest(plan: LargeAppPlan): string {

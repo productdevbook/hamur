@@ -97,7 +97,10 @@ test("an App Router app builds after --write and the manual rows of the report, 
     prepare: async (root) => {
       const { code, err } = await hamur("migrate", "next", root, "--write")
       expect([code, err]).toEqual([0, []])
-      await writeFile(join(root, "hamur.config.ts"), 'export default { framework: "react" };\n')
+      await writeFile(
+        join(root, "hamur.config.ts"),
+        'import { defineConfig } from "hamur";\nexport default defineConfig(() => ({ framework: "react" }));\n',
+      )
       const nav = join(root, "components/nav.tsx")
       const text = await readFile(nav, "utf8")
       await writeFile(
@@ -164,7 +167,10 @@ test("the migrated copy builds, /posts shows data its page calls with useAsyncDa
       const { code, err } = await hamur("migrate", "next", root, "--write")
       expect([code, err]).toEqual([0, []])
       // What the report leaves to the user before a build: the config written, and the Server Component turned into a page with a load.
-      await writeFile(join(root, "hamur.config.ts"), 'export default { framework: "react" };\n')
+      await writeFile(
+        join(root, "hamur.config.ts"),
+        'import { defineConfig } from "hamur";\nexport default defineConfig(() => ({ framework: "react" }));\n',
+      )
       for (const path of ["app/blog", "app/pages/blog"]) await rm(join(root, path), { recursive: true })
     },
   })

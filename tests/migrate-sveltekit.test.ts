@@ -116,7 +116,10 @@ test("the migrated copy builds, and /, /about, /blog/hello and the endpoint answ
       const { code, err } = await hamur("migrate", "sveltekit", root, "--write")
       expect([code, err]).toEqual([0, []])
       // What the report leaves to the user before a build: the config written, and the page's `data` prop read with `useData()`.
-      await writeFile(join(root, "hamur.config.ts"), 'export default { framework: "svelte" };\n')
+      await writeFile(
+        join(root, "hamur.config.ts"),
+        'import { defineConfig } from "hamur";\nexport default defineConfig(() => ({ framework: "svelte" }));\n',
+      )
       await writeFile(
         join(root, "app/pages/blog/[slug].svelte"),
         '<script lang="ts">\n  import { useData } from "@hamur/adapter-svelte";\n\n  const data = useData<{ slug: string; title: string }>();\n</script>\n\n<h1>{data.value.title}</h1>\n<p>Post {data.value.slug}, read by load</p>\n',

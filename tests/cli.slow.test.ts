@@ -745,13 +745,24 @@ for (const command of ["build", "dev", "preview", "typegen", "info"]) {
 }
 
 test("hamur info prints the Hamur version and the package manager", async () => {
-  const result = await hamur(["info", join(import.meta.dir, "fixtures/basic-react")])
-  expect(result.code, result.stderr).toBe(0)
-  const lines = result.stdout.split("\n")
-  expect(lines[0]).toMatch(new RegExp(`^Hamur\\s+${pkg.version.replaceAll(".", "\\.")}$`))
-  expect(lines[1]).toMatch(/^Bun\s+/)
-  expect(lines[2]).toMatch(/^Node\s+/)
-  expect(lines[3]).toMatch(/^Package manager\s+bun \(bun\.lock\)$/)
+  const root = await mkdtemp(join(tmpdir(), "hamur-info-"))
+  try {
+    await cp(join(import.meta.dir, "fixtures/basic-react"), root, {
+      recursive: true,
+      filter: (source) => !/(^|[\\/])(node_modules|\.output|\.hamur)$|\.test\.ts$/.test(source),
+    })
+    await linkPackages(root)
+    await writeFile(join(root, "bun.lock"), "")
+    const result = await hamur(["info", root])
+    expect(result.code, result.stderr).toBe(0)
+    const lines = result.stdout.split("\n")
+    expect(lines[0]).toMatch(new RegExp(`^Hamur\\s+${pkg.version.replaceAll(".", "\\.")}$`))
+    expect(lines[1]).toMatch(/^Bun\s+/)
+    expect(lines[2]).toMatch(/^Node\s+/)
+    expect(lines[3]).toMatch(/^Package manager\s+bun \(bun\.lock\)$/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test("a build with thousands of public files prints a grouped table; --debug prints every file, in full through a pipe", async () => {

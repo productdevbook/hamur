@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test"
 import { defineConfig, type HamurConfig, type HeadInput } from "hamur"
 import { configSource } from "./use.ts"
+import { configValue } from "./tree.ts"
 import type { HeadInput as AppHeadInput } from "hamur/app"
 
-test("hamur and hamur/app share one HeadInput, and app.head takes its keys and a string titleTemplate", () => {
+test("hamur and hamur/app share one HeadInput, and app.head takes its keys and a string titleTemplate", async () => {
   const same: HeadInput = {} as AppHeadInput
   const back: AppHeadInput = same
   const config = defineConfig(() => ({
@@ -14,5 +15,11 @@ test("hamur and hamur/app share one HeadInput, and app.head takes its keys and a
   // @ts-expect-error a meta tag's attributes are strings
   defineConfig(() => ({ app: { head: { meta: [{ name: 1 }] } } }))
   expect(back).toBe(same)
-  expect((configSource(config) as HamurConfig).app?.head?.meta?.[0]?.key).toBe("a")
+  const value: HamurConfig = await configValue(configSource(config)!, {
+    mode: "production",
+    command: undefined,
+    dev: false,
+    test: true,
+  })
+  expect(value.app?.head?.meta?.[0]?.key).toBe("a")
 })
