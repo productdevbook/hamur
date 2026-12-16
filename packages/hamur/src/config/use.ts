@@ -54,13 +54,12 @@ type UnknownKeys<F> = F extends (context: ConfigContext) => infer R
     : never
   : never
 
-// F is only inferred, so its constraint gives the returned object the contextual type HamurConfig; a key HamurConfig lacks asks for a second argument that names it.
-export function defineConfig<F extends (context: ConfigContext) => HamurConfig>(
-  config: F,
-  ...unknownKey: [UnknownKeys<F>] extends [never]
-    ? []
-    : [unknownKey: `${UnknownKeys<F> & string} is not a key of HamurConfig`]
-): ConfigModule
+type KnownKeys<F> = [UnknownKeys<F>] extends [never]
+  ? unknown
+  : `${UnknownKeys<F> & string} is not a key of HamurConfig`
+
+// F's constraint gives the returned object the contextual type HamurConfig; a key HamurConfig lacks makes the parameter a string that names it.
+export function defineConfig<F extends (context: ConfigContext) => HamurConfig>(config: F & KnownKeys<F>): ConfigModule
 export function defineConfig(config: (context: ConfigContext) => HamurConfig): ConfigModule {
   if (typeof config !== "function") throw new ConfigError("HAMUR_E0265", diagnostic("HAMUR_E0265", {}))
   const file = callerFile()

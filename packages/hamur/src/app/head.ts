@@ -273,7 +273,8 @@ function split(input: TagInput): {
   for (const name of Object.keys(input)) {
     const value = input[name]
     if (value === undefined || name === "key" || name === "tagPosition" || name === "tagPriority") continue
-    if (name === "__proto__") Object.defineProperty(attrs, name, { value, enumerable: true, writable: true, configurable: true })
+    if (name === "__proto__")
+      Object.defineProperty(attrs, name, { value, enumerable: true, writable: true, configurable: true })
     else attrs[name] = value
   }
   return { key: input.key, position: input.tagPosition, priority: input.tagPriority, attrs }

@@ -8,9 +8,8 @@ Takes a function of the context `{ mode, command, dev, test }` that returns the 
 
 ````ts
 function defineConfig<F extends (context: ConfigContext) => HamurConfig>(
-  config: F,
-  // a top-level key HamurConfig lacks makes this a required argument named after the key
-  ...unknownKey: [] | [unknownKey: `${string} is not a key of HamurConfig`]
+  // a top-level key HamurConfig lacks turns the parameter into a string that names the key
+  config: F & (unknown | `${string} is not a key of HamurConfig`),
 ): ConfigModule
 
 interface ConfigContext {
