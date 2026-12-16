@@ -34,6 +34,28 @@ test("a mistyped config key, hook name or hook signature is a type error", () =>
   expect(Object.keys(config.hooks!)).toEqual(["build:done", "prerender:routes"])
 })
 
+test("a config function takes head lists whose tags set different attributes, beside a hook", () => {
+  const config = defineConfig(() => ({
+    hooks: { "prerender:routes": (routes) => void routes.add("/feed.xml") },
+    app: {
+      head: {
+        link: [
+          { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+          { rel: "preconnect", href: "https://cdn.example.com" },
+          { rel: "preload", href: "/font.woff2", as: "font", type: "font/woff2", crossorigin: "" },
+        ],
+        script: [
+          { innerHTML: "document.documentElement.dataset.theme = 'dark'", key: "theme" },
+          { src: "/analytics.js", defer: "", "data-key": "abc", key: "analytics" },
+        ],
+      },
+    },
+  }))
+  // @ts-expect-error srcdir is not a key
+  defineConfig(() => ({ srcdir: "app", hooks: { "prerender:routes": (routes) => void routes.add("/") } }))
+  expect(typeof config).toBe("function")
+})
+
 test("framework and preset complete the shipped ids and still take a third-party id", () => {
   const shipped: HamurConfig = { framework: "react", preset: "cloudflare" }
   const thirdParty: HamurConfig = { framework: "acme", preset: "deno-deploy" }
