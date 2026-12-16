@@ -399,10 +399,13 @@ export async function runDocs(o: {
     }
     /**
      * The value a status card metric must show for a framework (`components/StatusCard.tsx`):
-     * `'present'` when only its presence is known, `undefined` for a metric this check does not
-     * know.
+     * `'present'` when only its presence is known, `'absent'` for a metric no framework measures
+     * (the card shows no cell for it), `undefined` for a metric this check does not know.
      */
-    const expected = (metric: string, fw: Fw): number | null | undefined | 'present' => {
+    const expected = (
+      metric: string,
+      fw: Fw,
+    ): number | null | undefined | 'present' | 'absent' => {
       const timing = perf.runtime.timing?.[runKey(fw)]?.[id] as Record<string, number>[] | undefined
       switch (metric) {
         case 'size':
@@ -410,10 +413,12 @@ export async function runDocs(o: {
         case 'tests':
           return testsOf(fw)
         case 'memory':
+          if (!FRAMEWORKS.some((f) => perf.runtime.memory?.[runKey(f)]?.[id]?.length))
+            return 'absent'
           return perf.runtime.memory?.[runKey(fw)]?.[id]?.length ? 'present' : null
-        // Shown only when no timing was measured: it never has a number.
+        // The card has no Speed cell: a timing it shows is Open or Close.
         case 'speed':
-          return timing?.length ? 'present' : null
+          return 'absent'
       }
       // A timing (`open`, `close`): measured when the loads hold it.
       const anyTiming = Object.values(perf.runtime.timing ?? {}).some((byId) =>
@@ -1851,10 +1856,13 @@ function unmarkedParts(src: string, data: Data) {
   return [...out]
 }
 
-/* The status card: a number only with a measurement, "Not measured yet" only without one. */
+/*
+ * The status card: a number only with a measurement, "Not measured yet" only without one in a
+ * framework while another measures it, and no Memory or Speed for a component none measures.
+ */
 async function metrics(
   page: Page,
-  expected: (metric: string, fw: Fw) => number | null | undefined | 'present',
+  expected: (metric: string, fw: Fw) => number | null | undefined | 'present' | 'absent',
   label: string,
   labels: string[],
   history: History,
@@ -1882,6 +1890,10 @@ async function metrics(
       notes.push(`${r.metric} ${f} has no value and no "Not measured yet"`)
     const want = expected(r.metric, f)
     if (want === undefined) continue
+    if (want === 'absent') {
+      notes.push(`${r.metric} ${f} is shown, but no framework measures it`)
+      continue
+    }
     if (want === null && !shownNone)
       notes.push(`${r.metric} ${f} shows ${r.value} with no measurement`)
     else if (want !== null && shownNone)
@@ -1892,6 +1904,11 @@ async function metrics(
     )
       notes.push(`${r.metric} ${f} shows ${r.value}, report ${want}`)
   }
+  if (
+    FRAMEWORKS.some((f) => expected('memory', f) === 'present') &&
+    !rows.some((r) => r.metric === 'memory')
+  )
+    notes.push('memory is measured but the status card has no Memory')
   // The card's own text: not the commit subjects or who worked on it, which may name anything.
   let text = await page.evaluate(() => {
     const card = document.querySelector('#status')!.cloneNode(true) as HTMLElement

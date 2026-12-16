@@ -201,5 +201,6 @@ Every CSS class of `app/` is named by its code: `bun scripts/ui/docs/unused-css.
 are not (and exits 1 when there is one).
 
 Data comes only from `scripts/ui/reports/` and the content files in `apps/ui-showcase/src/content`. A value
-nobody measured reads "Not measured yet". `scripts/ui/reports/docs/history.json` is not
+nobody measured reads "Not measured yet"; Memory and Speed are left out of the status card and the
+Compare frameworks table for a component no framework measures. `scripts/ui/reports/docs/history.json` is not
 committed: the build writes it (`scripts/ui/docs/history.ts`, the `docs-history` plugin of `hamur.config.ts`).

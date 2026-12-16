@@ -3,14 +3,14 @@
  * framework, large; Size, the measured timings and Memory, small; who worked on it and its commit
  * count; Compare frameworks and Recent commits as our Collapsible. Every number comes from
  * `scripts/ui/reports/` and every commit from `scripts/ui/reports/docs/history.json`; a value nobody measured reads "Not
- * measured yet". Compared with our own frameworks only.
+ * measured yet", and Memory and Speed are left out for a component no framework measures. Compared with our own frameworks only.
  */
 import { Avatar } from '@hamur/ui-react/avatar'
 import { Button } from '@hamur/ui-react/button'
 import { Collapsible } from '@hamur/ui-react/collapsible'
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { frameworkById, frameworks } from '../../../ui-showcase/src/site'
-import { kib, nf, type Fw } from '../lib/data'
+import { METRIC_FWS, kib, nf, type Fw } from '../lib/data'
 import { byBoardOrder } from '../lib/live'
 import {
   NOT_MEASURED,
@@ -38,7 +38,7 @@ const day = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 const initials = (name: string) => name.slice(0, 2).toUpperCase()
 
-/** Size, each timing measured for this component (Open, Close), Memory. */
+/** Size, each timing measured for this component (Open, Close), Memory when any framework measures it. */
 function smallMetrics(input: MetricsInput): Metric[] {
   return [
     {
@@ -53,12 +53,16 @@ function smallMetrics(input: MetricsInput): Metric[] {
       get: (f) => timingOf(input, f, m)?.median ?? null,
       show: (v) => `${ms(v)} ms`,
     })),
-    {
-      id: 'memory',
-      label: 'Memory',
-      get: (f) => memoryOf(input, f)?.heap ?? null,
-      show: (v) => `${v.toFixed(2)} MiB`,
-    },
+    ...(METRIC_FWS.some((f) => memoryOf(input, f.id))
+      ? [
+          {
+            id: 'memory',
+            label: 'Memory',
+            get: (f: Fw) => memoryOf(input, f)?.heap ?? null,
+            show: (v: number) => `${v.toFixed(2)} MiB`,
+          },
+        ]
+      : []),
   ]
 }
 
@@ -67,7 +71,6 @@ export function StatusCard({ ctx }: { ctx: Ctx }) {
   const fw = ctx.fwId
   const tests = testsOf(input, fw)
   const small = smallMetrics(input)
-  const timed = small.length > 2
   const hist = ctx.hist
   const perf = input.perf
   const note = `Size is gzip with core and dom; timings are the median of ${perf.runtime.loads} page loads in Chromium ${perf.runtime.chromium} on ${input.perfMachine || 'one machine'}, measured ${day(perf.date)}; memory is the heap held after one open and close. Tests are ${input.label}'s own suites per framework.`
@@ -93,14 +96,6 @@ export function StatusCard({ ctx }: { ctx: Ctx }) {
             </div>
           )
         })}
-        {!timed && (
-          <div className="u-stat" data-metric="speed" data-fw={fw} data-value="">
-            <b className="u-stat-v" data-mono="" data-none="">
-              {NOT_MEASURED}
-            </b>
-            <span className="u-stat-k">Speed</span>
-          </div>
-        )}
       </div>
       <div className="u-row cp-people">
         {hist ? (
