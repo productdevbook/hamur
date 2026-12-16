@@ -73,6 +73,8 @@ const REMOVED: Record<string, string> = {
   extends:
     'extends was removed; import the layer and use it: import base from "./layers/base/hamur.config.ts" and use: [base()]',
   modules: "modules was removed; list each module in use and pass its options to it: use: [sitemap({ … })]",
+  moduleDependencies:
+    "moduleDependencies was removed; a module lists the modules it needs in its own use: defineModule({ use: [sitemap({ … })] })",
   $production: "$production was removed; export a function and read the context: defineConfig(({ mode }) => ({ … }))",
   $development: "$development was removed; export a function and read the context: defineConfig(({ dev }) => ({ … }))",
   $test: "$test was removed; export a function and read the context: defineConfig(({ test }) => ({ … }))",

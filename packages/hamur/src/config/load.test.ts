@@ -1746,6 +1746,10 @@ test("extends, modules, the env blocks and dev fail the load with the line that 
       "modules was removed; list each module in use and pass its options to it: use: [sitemap({ … })]",
     ],
     [
+      `{ moduleDependencies: {} }`,
+      "moduleDependencies was removed; a module lists the modules it needs in its own use: defineModule({ use: [sitemap({ … })] })",
+    ],
+    [
       `{ $production: {} }`,
       "$production was removed; export a function and read the context: defineConfig(({ mode }) => ({ … }))",
     ],

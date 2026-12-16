@@ -144,6 +144,35 @@ test("the lists and blocks the module tree replaced are not config keys", () => 
   defineConfig(() => ({ $production: { build: { minify: false } } }))
   // @ts-expect-error $env was removed
   defineConfig(() => ({ $env: { staging: { app: { baseURL: "/s/" } } } }))
+  // @ts-expect-error moduleDependencies was removed; a module lists what it needs in its own use
+  defineConfig(() => ({ moduleDependencies: {} }))
   const config = defineConfig(({ mode }) => ({ app: { baseURL: mode === "staging" ? "/s/" : "/" } }))
   expect(typeof config).toBe("function")
+})
+
+test("a key that only one branch of the returned config has is a type error too", () => {
+  // @ts-expect-error nope is not a key, though only the dev branch has it
+  defineConfig(({ dev }) => (dev ? { nope: 1 } : {}))
+  // @ts-expect-error nope is not a key beside a key both branches share
+  defineConfig(({ dev }) => (dev ? { use: [], nope: 1 } : { use: [] }))
+  // @ts-expect-error nope is not a key in a spread of a condition
+  defineConfig(({ dev }) => ({ ...(dev && { nope: 1 }) }))
+  // @ts-expect-error nope is not a key in a spread of a condition beside a known key
+  defineConfig(({ dev }) => ({ use: [], ...(dev && { nope: 1 }) }))
+  // @ts-expect-error nope is not a key in a spread of a conditional object
+  defineConfig(({ dev }) => ({ use: [], ...(dev ? { nope: 1 } : {}) }))
+  // @ts-expect-error nope is not a key in one of two returns
+  defineConfig(({ dev }) => {
+    if (dev) return { use: [], nope: 1 }
+    return { use: [] }
+  })
+  const older = Math.random() > 0.5 ? { major: 1 } : undefined
+  const config = defineConfig(({ dev }) => ({
+    ...(dev ? { build: { minify: false } } : {}),
+    runtimeConfig: { public: { ...(older && { olderMajor: older }) } },
+    app: { ...(older && { baseURL: `/v${older.major}/` }), head: { title: dev ? "Dev" : "Shop" } },
+    hooks: { "prerender:routes": (routes) => void (older || routes.add("/sitemap.xml")) },
+  }))
+  const branches = defineConfig(({ dev }) => (dev ? { build: { minify: false } } : { app: { baseURL: "/" } }))
+  expect([typeof config, typeof branches]).toEqual(["function", "function"])
 })
