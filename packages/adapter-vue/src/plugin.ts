@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises"
 import { realpathSync } from "node:fs"
 import { dirname, extname, join, posix, relative, resolve, win32 } from "node:path"
 import { styleMark, type AdapterBuildContext, type AdapterTransform } from "hamur/adapter"
-import { DiagnosticError, importPath } from "hamur/kit"
+import { DiagnosticError, importPath, slashPath } from "hamur/kit"
 import { HAMUR_E4101 } from "./diagnostics/HAMUR_E4101.ts"
 import { HAMUR_E4102 } from "./diagnostics/HAMUR_E4102.ts"
 import { HAMUR_E4103 } from "./diagnostics/HAMUR_E4103.ts"
@@ -169,13 +169,13 @@ export function appModuleId(rootDir: string, buildDir: string): (path: string) =
     real = realpathSync(rootDir)
   } catch {}
   const roots = [...new Set([rootDir, real])]
-  const build = at.relative(rootDir, buildDir)
+  const build = slashPath(at.relative(rootDir, buildDir))
   const inBuild = (id: string) =>
     build !== "" && !build.startsWith("..") && (id === build || id.startsWith(`${build}/`))
   return (path) => {
     if (NODE_MODULES.test(path)) return undefined
     for (const root of roots) {
-      const id = at.relative(root, path)
+      const id = slashPath(at.relative(root, path))
       if (!id.startsWith("..") && !at.isAbsolute(id)) return inBuild(id) ? undefined : id
     }
     return undefined
@@ -388,7 +388,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
         if (pieces.length > 0) {
           const inline = {
             version: 3,
-            sources: [relative(ctx.rootDir, path).split("\\").join("/")],
+            sources: [slashPath(relative(ctx.rootDir, path))],
             sourcesContent: [source],
             names: [],
             mappings: mergeMappings(pieces),

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import adapter from "./adapter.ts"
-import { hotTransform } from "./plugin.ts"
+import { appModuleId, hotTransform, htmlPlugin } from "./plugin.ts"
 import { hot } from "./runtime/hmr.ts"
 
 const context = (overrides: { dev: boolean; target: "client" | "server"; hmr?: boolean }) => ({
@@ -61,6 +61,38 @@ describe("hotTransform", () => {
     const source = `export const meta = {};\n`
     expect(hotTransform(source, "app/pages/x.ts")).toBe(source)
   })
+})
+
+describe("htmlPlugin", () => {
+  const root = "C:\\Temp\\hamur-app-x"
+  const transform = htmlPlugin({
+    target: "client",
+    dev: true,
+    hmr: true,
+    rootDir: root,
+    buildDir: `${root}\\.hamur`,
+  }).transform
+  const run = async (id: string) =>
+    (await transform("export default function Home() {}\n", { id } as never)) as string | undefined
+
+  test("keys a Windows page by its path from the root, written with /", async () => {
+    expect(await run(`${root}\\app\\pages\\blog\\[slug].ts`)).toContain(`__hamurHot("app/pages/blog/[slug].ts", Home)`)
+  })
+
+  test("leaves a package, a build file and a file on another drive untransformed", async () => {
+    expect(await run(`${root}\\node_modules\\x\\pages\\index.ts`)).toBeUndefined()
+    expect(await run(`${root}\\.hamur\\dev\\pages\\index.ts`)).toBeUndefined()
+    expect(await run("D:\\a\\hamur\\app\\pages\\index.ts")).toBeUndefined()
+  })
+})
+
+test("appModuleId writes a Windows app file with / and names no package, build file or file on another drive", () => {
+  const root = "C:\\Temp\\hamur-app-x"
+  const id = appModuleId(root, `${root}\\.hamur`)
+  expect(id(`${root}\\app\\pages\\blog\\[slug].ts`)).toBe("app/pages/blog/[slug].ts")
+  expect(id(`${root}\\node_modules\\x\\index.ts`)).toBeUndefined()
+  expect(id(`${root}\\.hamur\\dev\\virtual\\x.ts`)).toBeUndefined()
+  expect(id("D:\\a\\hamur\\packages\\adapter-html\\src\\index.ts")).toBeUndefined()
 })
 
 describe("hot", () => {
