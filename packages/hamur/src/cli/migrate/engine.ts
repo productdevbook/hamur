@@ -1613,7 +1613,7 @@ export async function planApp(dir: string, source: MigrationSource): Promise<Pla
       const edited = applyEdits(before, edits)
       const text =
         path === config && /(?:^|\/)hamur\.config\.[cm]?[jt]s$/.test(to) ? configFunction(edited, jsxOf(to)) : edited
-      const line = lineAt(text)
+      const line = lineAt(edited)
       places.set(path, { path: to, line: (at) => (at === 0 ? 1 : line(shifted(at, edits))) })
       after = moves.size ? withRelativeImports(text, path, to, names, aliased) : text
     }
