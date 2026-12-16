@@ -1864,7 +1864,7 @@ export const DIAGNOSTICS = {
     title: "A use entry is not a module",
     message: "Module {label} {problem}",
     cause:
-      "An entry of `use` is neither a call of a module made by `defineModule({ \u2026 })` nor a call of a config made by `defineConfig`, for example a plain `setup` function or an object.",
+      "An entry of `use` is neither a call of a module made by `defineModule({ \u2026 })` nor a call of a config made by `defineConfig`, for example a plain `setup` function, an object or a `[module, options]` pair.",
     fix: "Wrap a setup function with `defineModule`, import the module, and list its call in `use`: `use: [sitemap()]`.",
   },
 

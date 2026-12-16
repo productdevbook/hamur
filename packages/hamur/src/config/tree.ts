@@ -5,6 +5,7 @@ import { merge } from "../shared/merge.ts"
 import { withDriverPaths } from "../storage/built-in.ts"
 import { isObject, show } from "./checks.ts"
 import { ConfigError, shownPath } from "./errors.ts"
+import { firstPartyOfKey } from "./first-party.ts"
 import { importSource, readImportSources } from "./imports.ts"
 import type { ConfigContext, HamurConfig } from "./types.ts"
 import {
@@ -129,6 +130,15 @@ function useOf(walk: Walk, value: unknown, at: string, list: List): ModuleUse | 
     walk.problems.push(`${list.prefix}${at} is a module, not a use of one; call it: ${callName(value)}()`)
     return undefined
   }
+  if (Array.isArray(value) && (isModule(value[0]) || configSource(value[0]) !== undefined))
+    throw new ConfigError(
+      "HAMUR_E1290",
+      diagnostic("HAMUR_E1290", {
+        label: at,
+        problem: `is a [module, options] pair; call the module with its options: ${callName(value[0])}({ … })`,
+      }),
+      shown,
+    )
   if (!isUse(value))
     throw new ConfigError(
       "HAMUR_E1290",
@@ -173,17 +183,21 @@ async function visit(walk: Walk, lists: List[]): Promise<void> {
   }
   for (const { use, list } of children) {
     const target = use["~use"]
-    if (isModule(target)) await visitModule(walk, foundOf(walk, target)!)
+    if (isModule(target)) await visitModule(walk, foundOf(walk, target)!, list.prefix)
     else await visitLayer(walk, target, list)
   }
 }
 
-async function visitModule(walk: Walk, found: Found): Promise<void> {
+async function visitModule(walk: Walk, found: Found, prefix: string): Promise<void> {
   const label = moduleLabel(found.module)
   const at = walk.stack.findIndex((entry) => entry.key === found)
   if (at >= 0) throw cycle(walk, at, label)
   if (found.visited) return
   found.visited = true
+  if (Object.hasOwn(found.module, "moduleDependencies"))
+    walk.problems.push(
+      `${prefix}Module ${label}: moduleDependencies was removed; list the modules it needs in its use: defineModule({ use: [db()], … })`,
+    )
   const file = moduleFile(found.module)
   const shown = file === undefined ? label : shownPath(walk.rootDir, file)
   walk.stack.push({ key: found, label })
@@ -291,18 +305,27 @@ export async function buildTree(input: TreeInput): Promise<Tree> {
   problems.push(...removedKeyProblems(input.app))
   walk.stack.push({ key: realRoot, label: input.app.name ?? basename(rootDir) })
   await visit(walk, [
-    { uses: input.overrides?.use, at: "overrides.use", from: "overrides", prefix: "" },
+    { uses: input.overrides?.use, at: "overrides.use", from: "overrides", prefix: "overrides: " },
     { uses: input.app.use, at: "use", from: shown, prefix: "", ...(input.file ? { file: input.file } : {}) },
   ])
   const names = new Set(walk.order.flatMap((found) => found.module.meta?.name ?? []))
   const core = new Set<string>(CONFIG_KEYS)
-  for (const [config, prefix] of [
+  const configs: Array<[HamurConfig, string]> = [
     [input.app, ""],
     ...walk.layers.map((layer): [HamurConfig, string] => [layer.config, `${layer.shown}: `]),
-  ] as Array<[HamurConfig, string]>) {
-    for (const key of Object.keys(config))
-      if (!core.has(key) && names.has(key))
+  ]
+  if (input.overrides) configs.push([input.overrides, "overrides: "])
+  for (const [config, prefix] of configs) {
+    for (const key of Object.keys(config)) {
+      if (core.has(key)) continue
+      const first = firstPartyOfKey(key)
+      if (names.has(key))
         problems.push(`${prefix}${key} is the options of a module; pass them to it: use: [${key}({ … })]`)
+      else if (first)
+        problems.push(
+          `${prefix}${key} is the options of ${first.package}; import it and use it: import ${first.bind} from "${first.package}" and use: [${first.bind}({ … })]`,
+        )
+    }
   }
   return { layers: walk.layers, modules: treeModules(walk) }
 }
