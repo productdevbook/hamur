@@ -39,6 +39,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          persist-credentials: false
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: npm install -g bun@1.4.5
       - run: bun install --frozen-lockfile
@@ -64,10 +65,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -q -m "chore(ui): refresh test counts and runtime measurements of the docs status card"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git pull -q --rebase origin main
           git push origin HEAD:main
           echo "pushed=true" >> "$GITHUB_OUTPUT"
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
       - if: steps.commit.outputs.pushed == 'true'
         name: Deploy the docs
         run: |
@@ -79,5 +83,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - if: steps.tests.outcome == 'failure' || steps.perf.outcome == 'failure'
         run: |
-          echo "::error::a step failed: tests ${{ steps.tests.outcome }}, perf ${{ steps.perf.outcome }}"
+          echo "::error::a step failed: tests $TESTS, perf $PERF"
           exit 1
+        env:
+          TESTS: ${{ steps.tests.outcome }}
+          PERF: ${{ steps.perf.outcome }}
