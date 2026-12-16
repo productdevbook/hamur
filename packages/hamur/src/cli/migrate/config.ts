@@ -486,24 +486,24 @@ export function rewriteConfig(
     useList.some((item) => item.includes("\n")) || useList.join(", ").length > 90
       ? "use: [\n" + useList.map((item) => "    " + item).join(",\n") + ",\n  ]"
       : "use: [" + useList.join(", ") + "]"
-  const parts: string[] = []
+  const pieces: string[] = []
   spans.forEach((m, index) => {
-    if (index === firstOld && useList.length) parts.push(useText())
-    if (!consumed.has(m)) parts.push(trimmed(source, m))
+    if (index === firstOld && useList.length) pieces.push(useText())
+    if (!consumed.has(m)) pieces.push(trimmed(source, m))
   })
-  parts.push(...tail)
-  if (firstOld === -1 && useList.length) parts.unshift(useText())
+  pieces.push(...tail)
+  if (firstOld === -1 && useList.length) pieces.unshift(useText())
 
   const names = ["mode", "dev", "test"].filter((name) => conditions.has(name))
   const flat =
     !source.slice(located.open, located.close + 1).includes("\n") &&
-    parts.every((part) => !part.includes("\n")) &&
-    parts.join(", ").length < 100
-  const body = !parts.length
+    pieces.every((part) => !part.includes("\n")) &&
+    pieces.join(", ").length < 100
+  const body = !pieces.length
     ? "{}"
     : flat
-      ? "{ " + parts.join(", ") + " }"
-      : "{\n" + parts.map((part) => "  " + part).join(",\n") + ",\n}"
+      ? "{ " + pieces.join(", ") + " }"
+      : "{\n" + pieces.map((part) => "  " + part).join(",\n") + ",\n}"
   const needsCall = located.plain && wrap
   let literal = body
   if (names.length && !located.fn) literal = "({ " + names.join(", ") + " }) => (" + body + ")"
