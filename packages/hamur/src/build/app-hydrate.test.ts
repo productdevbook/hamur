@@ -93,7 +93,7 @@ test("a record of addPage or app/routes.ts takes meta.hydrate and meta.ssr of it
     "app/screens/text.ts": page(),
     "app/screens/added.ts": page('{ hydrate: "full" }'),
     "app/routes.ts": `import { route } from ${KIT};\nexport default (scanned) => [...scanned, route("/editor", "screens/editor.ts"), route("/text", "screens/text.ts")];\n`,
-    "modules/added.ts": `import { addPage } from ${KIT};\nexport default { meta: { name: "added" }, setup(_, hamur) { addPage({ name: "added", path: "/added", file: hamur.options.srcDir + "/screens/added.ts" }); } };\n`,
+    "modules/added.ts": `import { join } from "node:path";\nimport { addPage } from ${KIT};\nexport default { meta: { name: "added" }, setup(_, hamur) { addPage({ name: "added", path: "/added", file: join(hamur.options.srcDir, "screens/added.ts") }); } };\n`,
   }
   const hamur = await context(files, 'modules: [(await import("./modules/added.ts")).default]')
   const island = () => hamur.routes.filter((route) => route.islands).map((route) => route.name)

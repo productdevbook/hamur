@@ -1,4 +1,4 @@
-import { join, relative } from "node:path"
+import { isAbsolute, join, relative } from "node:path"
 import type { ResolvedConfig } from "../config/types.ts"
 import type { Adapter } from "../adapter/types.ts"
 import { folderSsr, hydrateOf, metaLiteralsOf, readLiterals, type SsrLiteral } from "../scan/page-meta.ts"
@@ -458,7 +458,7 @@ export function islandPluginTable(
   const inputs = metafile.inputs
   const inputOf = new Map<string, string>()
   for (const input of Object.keys(inputs))
-    if (!/^[\w-]+:/.test(input)) inputOf.set(realPath(metafilePath(input)), input)
+    if (!/^[\w-]+:/.test(input) || isAbsolute(input)) inputOf.set(realPath(metafilePath(input)), input)
   const chunkOf = new Map<string, string>()
   for (const [path, output] of Object.entries(metafile.outputs))
     if (output.entryPoint && !output.entryPoint.startsWith("hamur-virtual:") && path.endsWith(".js"))

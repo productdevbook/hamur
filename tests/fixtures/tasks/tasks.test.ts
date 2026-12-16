@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { buildFixture, serveOutput, type Fixture } from "../../utils/app.ts"
+import { posix } from "../../utils/paths.ts"
 
 const fixtures: Partial<Record<"bun" | "node", Fixture>> = {}
 
@@ -70,11 +71,13 @@ for (const runtime of ["bun", "node"] as const) {
   })
 
   test(`the built ${runtime} server runs a scheduled task at the minute boundary with ctx.scheduledTime and ctx.cron (clock 3 s before a boundary)`, async () => {
-    const preload = pathToFileURL(join(import.meta.dir, "near-minute.mjs")).href
+    const preload = join(import.meta.dir, "near-minute.mjs")
     const served = await serveOutput(
       fixtures[runtime]!.root,
       runtime,
-      runtime === "bun" ? { BUN_OPTIONS: `--preload ${preload}` } : { NODE_OPTIONS: `--import ${preload}` },
+      runtime === "bun"
+        ? { BUN_OPTIONS: `--preload ${posix(preload)}` }
+        : { NODE_OPTIONS: `--import ${pathToFileURL(preload).href}` },
     )
     try {
       const deadline = performance.now() + 10_000

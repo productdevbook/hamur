@@ -375,7 +375,10 @@ describe("bunCompile", () => {
   })
 
   test("a name that collides with a file of .output/ fails the build", async () => {
-    const app = await make({ "app/pages/index.ts": `export default () => "x";` }, `, bunCompile: { name: "public" }`)
+    const app = await make(
+      { "app/pages/index.ts": `export default () => "x";` },
+      `, bunCompile: { name: "public", target: "bun-linux-x64" }`,
+    )
     await expect(build(await createContext({ rootDir: app.root }))).rejects.toThrow(
       'bunCompile.name "public" is a file Hamur writes into .output/; choose another name',
     )

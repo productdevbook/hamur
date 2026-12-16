@@ -7,6 +7,7 @@ import { linkPackages } from "./utils/app.ts"
 import { clientBundle } from "./utils/dev.ts"
 import { diagnostic } from "../packages/hamur/src/shared/diagnostics/index.ts"
 import { cliEnv } from "./utils/cli-env.ts"
+import { posix } from "./utils/paths.ts"
 import { stopProcess } from "./utils/processes.ts"
 
 const CLI = join(import.meta.dir, "../packages/hamur/bin/hamur.ts")
@@ -787,7 +788,7 @@ test("a server plugin that throws at boot answers every page with the overlay na
       expect(refused.status).toBe(500)
       expect(refused.headers.get("x-hamur-overlay")).toBe("1")
       const html = await refused.text()
-      expect(html).toContain("server/plugins/boot.ts")
+      expect(posix(html)).toContain("server/plugins/boot.ts")
       expect(html).toContain("boot &lt;b&gt;failed&lt;/b&gt;")
       expect(html).not.toContain("<b>failed</b>")
       expect((await fetch(`${base}/about`, { headers: { accept: "text/html" } })).status).toBe(500)

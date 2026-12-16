@@ -160,7 +160,7 @@ test("the generated door re-exports the package's handlers by relative path, the
       "",
     ].join("\n"),
   )
-  expect(restDoor(CONFIG, "/pkg/src/server", "/app/.hamur/content/server", true)).toContain(
+  expect(restDoor(CONFIG, resolve("/pkg/src/server"), resolve("/app/.hamur/content/server"), true)).toContain(
     'export { contentRefresh } from "../../../../pkg/src/server/refresh.ts";',
   )
 })

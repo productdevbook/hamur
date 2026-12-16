@@ -22,6 +22,7 @@ import { useLogger } from "../server/event.ts"
 import { pubsubUrl, startPubsub } from "../server/pubsub.ts"
 import { cancelTaskRun, runOnStart, watchEnqueued, watchTaskRuns } from "../server/task.ts"
 import { escapeHtml } from "../shared/escape.ts"
+import { slashPath } from "../shared/slash-path.ts"
 import type { ServerHooks } from "../server/plugin.ts"
 import { addPublisher, socketHandlers, type PlatformSocket, type SocketBinding } from "../server/websocket.ts"
 import { setRuntimeEnv } from "../server/runtime-env.ts"
@@ -132,14 +133,15 @@ export function listen(
     const store = clientTags.getStore()
     if (store) store.error = error
   })
-  const root = options.devRoot?.replace(/\/+$/, "")
+  const root = options.devRoot && slashPath(options.devRoot).replace(/\/+$/, "")
   const devLinkCheck: AppHandlerOptions["devLinkCheck"] = (table, paths, baseURL, warn) => {
     const pageFile = (): string | undefined => {
       const event = requestStore()?.event
       if (!event) return undefined
       try {
         const file = table.match(event.url.pathname)?.chain.at(-1)?.file
-        return file && root && file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file
+        const shown = file && slashPath(file)
+        return shown && root && shown.startsWith(`${root}/`) ? shown.slice(root.length + 1) : shown
       } catch {
         return undefined
       }

@@ -45,7 +45,7 @@ interface Call {
   code: string
 }
 
-const PAGE = /app\/pages\/index\.(?:vue|tsx)$/
+const PAGE = /app[\\/]pages[\\/]index\.(?:vue|tsx)$/
 
 /** Registered normal first, so the order seen comes from `enforce`, not from the calls. */
 function ordered(calls: Call[]): TransformOptions[] {
@@ -132,7 +132,7 @@ test("a transform with filter.id /\\.md$/ turns a Markdown file no plugin loads 
 test("a transform that throws fails the build, naming the transform and the file", async () => {
   const boom: TransformOptions = {
     name: "boom",
-    filter: { id: /app\/pages\/index\.tsx$/ },
+    filter: { id: /app[\\/]pages[\\/]index\.tsx$/ },
     transform() {
       throw new Error("nope")
     },

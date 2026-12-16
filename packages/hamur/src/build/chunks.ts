@@ -292,7 +292,7 @@ export function chunkGraph(
   for (const path of [entry, ...paths])
     for (const input of Object.keys(outputs[path]?.inputs ?? {})) {
       chunkOf.set(input, path)
-      if (!/^[\w-]+:/.test(input)) byFile.set(realPath(metafilePath(input)), path)
+      if (!/^[\w-]+:/.test(input) || isAbsolute(input)) byFile.set(realPath(metafilePath(input)), path)
     }
   const edges: Record<string, number[]> = {}
   for (const [module, targets] of Object.entries(render.imports)) {
