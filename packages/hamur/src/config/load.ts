@@ -39,6 +39,7 @@ import type { ConfigContext, HamurConfig, Layer, ResolvedConfig } from "./types.
 import type { HamurModule } from "../kit/module.ts"
 import { buildTree, configValue, removedKeyProblems } from "./tree.ts"
 import { configSource, type ConfigSource } from "./use.ts"
+import { registerConfigFiles } from "./config-file.ts"
 import { spaLoaderElement } from "../shared/spa-loader.ts"
 import { defaultRootId } from "../shared/app-id.ts"
 import { siteBase } from "../shared/site.ts"
@@ -277,6 +278,7 @@ function resolveOpenAPI(value: boolean | OpenAPIConfig | undefined): ResolvedCon
 }
 
 export async function loadConfig(options: LoadConfigOptions = {}): Promise<ResolvedConfig> {
+  registerConfigFiles()
   const rootDir = resolve(options.rootDir ?? process.cwd())
   const rootInfo = await stat(rootDir).catch(() => undefined)
   if (!rootInfo) throw new ConfigError("HAMUR_E0016", diagnostic("HAMUR_E0016", { rootDir }))

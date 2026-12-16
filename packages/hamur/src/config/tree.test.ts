@@ -110,28 +110,30 @@ import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framew
   ])
 })
 
-test("a layer's root is its config's folder, a package's root under node_modules, compiled or not, and a helper's folder", async () => {
+test("a layer's root is its config file's folder, a package's root under node_modules, compiled or not, whatever helper made it", async () => {
   const dir = await files({
     "layers/local/hamur.config.ts": layer("{}"),
     "node_modules/acme-layer/package.json": `{ "name": "acme-layer", "exports": { "./layer": "./config/hamur.config.ts" } }`,
     "node_modules/acme-layer/config/hamur.config.ts": layer('{ name: "acme" }'),
     "node_modules/acme-built/package.json": `{ "name": "acme-built", "type": "module", "exports": "./dist/hamur.config.js" }`,
     "node_modules/acme-built/dist/hamur.config.js": layer("{}"),
-    // A tail call to defineConfig would drop the helper's frame from the stack.
-    "layers/helper/make.ts": `import { defineConfig } from ${USE};\nexport const made = [];\nexport const make = (config) => {\n  made.push(defineConfig(config));\n  return made.at(-1);\n};\n`,
-    "layers/made/hamur.config.ts": `import { make } from "../helper/make.ts";\nexport default make(() => ({}));\n`,
+    "layers/shared.ts": `import { defineConfig } from ${USE};\nexport const tail = (name) => defineConfig(() => ({ name }));\nexport const kept = (name) => {\n  const config = defineConfig(() => ({ name }));\n  return config;\n};\n`,
+    "layers/base/hamur.config.ts": `import { tail } from "../shared.ts";\nexport default tail("base");\n`,
+    "layers/other/hamur.config.ts": `import { kept } from "../shared.ts";\nexport default kept("other");\n`,
     "hamur.config.ts": `import local from "./layers/local/hamur.config.ts";
 import acme from "acme-layer/layer";
 import built from "acme-built";
-import made from "./layers/made/hamur.config.ts";
-import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [local(), acme(), built(), made()] }));`,
+import base from "./layers/base/hamur.config.ts";
+import other from "./layers/other/hamur.config.ts";
+import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [local(), acme(), built(), base(), other()] }));`,
   })
   const config = await loadConfig({ rootDir: dir })
   expect(config.layers.map((entry) => [entry.name ?? null, entry.rootDir, entry.srcDir])).toEqual([
     [null, join(dir, "layers/local"), join(dir, "layers/local/app")],
     ["acme", join(dir, "node_modules/acme-layer"), join(dir, "node_modules/acme-layer/app")],
     [null, join(dir, "node_modules/acme-built"), join(dir, "node_modules/acme-built/app")],
-    [null, join(dir, "layers/helper"), join(dir, "layers/helper/app")],
+    ["base", join(dir, "layers/base"), join(dir, "layers/base/app")],
+    ["other", join(dir, "layers/other"), join(dir, "layers/other/app")],
   ])
 })
 
@@ -159,10 +161,13 @@ test("a module and a layer made by a second copy of hamur are recognised by thei
   const dir = await files({
     "copy/made.ts": `export const copy = Object.assign((options) => Object.freeze({ "~use": copy, options: options ?? {} }), { meta: { name: "copied" } });
 Object.defineProperty(copy, Symbol.for("hamur.module"), { value: { file: undefined } });
-export const layer = (options) => Object.freeze({ "~use": layer, options: options ?? {} });
-Object.defineProperty(layer, Symbol.for("hamur.config"), { value: { file: import.meta.path, source: { name: "copied-layer" } } });
 `,
-    "hamur.config.ts": `import { copy, layer } from "./copy/made.ts";
+    "copy/hamur.config.ts": `const layer = (options) => Object.freeze({ "~use": layer, options: options ?? {} });
+Object.defineProperty(layer, Symbol.for("hamur.config"), { value: { source: { name: "copied-layer" } } });
+export default layer;
+`,
+    "hamur.config.ts": `import { copy } from "./copy/made.ts";
+import layer from "./copy/hamur.config.ts";
 import { defineConfig } from ${USE}\nexport default defineConfig(() => ({ framework: "x", use: [layer(), copy({ a: 1 })] }));`,
   })
   const config = await loadConfig({ rootDir: dir })

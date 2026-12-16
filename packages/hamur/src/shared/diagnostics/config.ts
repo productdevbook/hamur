@@ -1778,4 +1778,12 @@ export const DIAGNOSTICS = {
       "`defineConfig` was called with the config object. A config has one form, a function of the config context that returns the object.",
     fix: "Wrap the object: `defineConfig(() => ({ … }))`; `hamur migrate config` rewrites every config of the app.",
   },
+  HAMUR_E0266: {
+    title: "A layer is not the default export of a hamur.config file",
+    message:
+      "{at} is {name}(), a layer that no hamur.config file default-exports; export it from one: export default defineConfig(() => ({{ … }}))",
+    cause:
+      "A config in use was not loaded as the default export of a hamur.config.ts, .mts, .js or .mjs file, so the folder that is the layer's root is unknown.",
+    fix: "Put the layer in a hamur.config.ts of its own folder that ends in export default defineConfig(() => ({ … })), or export default makeLayer(…) for a helper, then import that file and call it in use. A script, or a test without hamur/test/preload, cannot pass a layer in overrides.use; list it in the app's config.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

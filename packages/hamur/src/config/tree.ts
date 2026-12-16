@@ -23,7 +23,7 @@ import type { HamurModule, ModuleUse } from "../kit/module.ts"
 /** A layer of the tree: its config as its function returned it, and its root. */
 export interface TreeLayer {
   config: HamurConfig
-  /** The folder of the file that called `defineConfig`, or the root of the package it is in when that is not the app's. */
+  /** The folder of the `hamur.config.*` file that default-exports its config, or the root of the package it is in when that is not the app's. */
   root: string
   /** Its config file as messages show it. */
   shown: string
@@ -162,7 +162,12 @@ async function visit(walk: Walk, lists: List[]): Promise<void> {
         const found = foundOf(walk, target)
         if (!found) continue
         found.values.push({ options: isObject(use.options) ? use.options : {}, from: list.from })
-      }
+      } else if (moduleFile(target) === undefined)
+        throw new ConfigError(
+          "HAMUR_E0266",
+          diagnostic("HAMUR_E0266", { at: `${list.at}[${index}]`, name: callName(target) }),
+          list.prefix ? { at: list.prefix.slice(0, -2) } : undefined,
+        )
       children.push({ use, list })
     }
   }
@@ -207,10 +212,10 @@ async function layerRoot(file: string, rootDir: string): Promise<string> {
 
 async function visitLayer(walk: Walk, layer: unknown, list: List): Promise<void> {
   const source = configSource(layer)!
-  const file = moduleFile(layer)
-  if (!walk.context || file === undefined) {
+  const file = moduleFile(layer)!
+  if (!walk.context) {
     walk.problems.push(
-      `${list.prefix}${callName(layer)}() is a config whose file is unknown; call defineConfig in the layer's own config file`,
+      `${list.prefix}${callName(layer)}() is a layer; installModule installs modules, list the layer in use`,
     )
     return
   }

@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url"
 import { isPlainObject } from "../shared/merge.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { ConfigError } from "./errors.ts"
+import { recordedFile } from "./config-file.ts"
 import { importName, importSource } from "./imports.ts"
 import type { ConfigContext, ConfigModule, HamurConfig } from "./types.ts"
 import type { HamurModule, ModuleDefinition, ModuleUse } from "../kit/module.ts"
@@ -16,7 +17,7 @@ const MODULE = Symbol.for("hamur.module")
 const CONFIG = Symbol.for("hamur.config")
 
 interface Brand {
-  file: string | undefined
+  file?: string | undefined
   source?: ConfigSource
 }
 
@@ -26,7 +27,7 @@ const brandOf = (value: unknown, symbol: symbol): Brand | undefined =>
 const brand = <M extends object>(module: M, symbol: symbol, value: Brand): M =>
   Object.defineProperty(module, symbol, { value: Object.freeze(value) })
 
-/** The file of the first stack frame outside this file and `src/kit/module.ts`: where `defineModule` or `defineConfig` was called. */
+/** The file of the first stack frame outside this file and `src/kit/module.ts`: where `defineModule` was called. */
 function callerFile(): string | undefined {
   for (const line of (new Error().stack ?? "").split("\n").slice(1)) {
     const found = /\(?((?:(?:file:\/\/)?\/|[A-Za-z]:[\\/])[^()]*?):\d+:\d+\)?$/.exec(line.trim())?.[1]
@@ -62,8 +63,7 @@ type KnownKeys<F> = [UnknownKeys<F>] extends [never]
 export function defineConfig<F extends (context: ConfigContext) => HamurConfig>(config: F & KnownKeys<F>): ConfigModule
 export function defineConfig(config: (context: ConfigContext) => HamurConfig): ConfigModule {
   if (typeof config !== "function") throw new ConfigError("HAMUR_E0265", diagnostic("HAMUR_E0265", {}))
-  const file = callerFile()
-  return brand(callable<ConfigModule>(), CONFIG, { file, source: config })
+  return brand(callable<ConfigModule>(), CONFIG, { source: config })
 }
 
 export const isModule = (value: unknown): value is HamurModule<any, any> => brandOf(value, MODULE) !== undefined
@@ -76,11 +76,15 @@ export const isUse = (value: unknown): value is ModuleUse =>
   Object.hasOwn(value, "~use") &&
   (isModule(value["~use"]) || configSource(value["~use"]) !== undefined)
 
-const definedFile = (value: unknown): string | undefined => (brandOf(value, MODULE) ?? brandOf(value, CONFIG))?.file
+const definedFile = (value: unknown): string | undefined => brandOf(value, MODULE)?.file ?? recordedFile(value)
 
-/** The file a module or a config comes from: the one `defineModule` or `defineConfig` was called in, else the one a config imported it from. */
+/**
+ * The file a module or a config comes from: for a module the one `defineModule` was called in, else the one a config imported
+ * it from; for a config the `hamur.config.*` file that default-exports it, and no other.
+ */
 export function moduleFile(value: unknown): string | undefined {
   if ((typeof value !== "object" || value === null) && typeof value !== "function") return undefined
+  if (configSource(value) !== undefined) return recordedFile(value)
   return definedFile(value) ?? importSource(value)?.file
 }
 
