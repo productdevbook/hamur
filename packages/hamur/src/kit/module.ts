@@ -10,6 +10,7 @@ import type { ConfigModule, HamurModuleRouteRules, RouteRuleKey } from "../confi
 import { RESERVED_RULE_KEYS } from "../config/validate.ts"
 import { show } from "../config/checks.ts"
 import { shownPath } from "../config/errors.ts"
+import { registerConfigFiles } from "../config/config-file.ts"
 import { moduleTree, sourcesOf } from "../config/tree.ts"
 import {
   callName,
@@ -141,6 +142,7 @@ export async function usesToJson(uses: readonly unknown[], path = "use"): Promis
 /** The uses that {@link usesToJson} wrote, each module imported again and called with its options. */
 export async function usesFromJson(list: unknown): Promise<ModuleUse[] | undefined> {
   if (!Array.isArray(list)) return undefined
+  registerConfigFiles()
   return Promise.all(
     list.map(async (ref: unknown) => {
       if (!isPlainObject(ref) || !(MODULE_REF in ref)) return ref as ModuleUse

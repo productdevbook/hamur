@@ -271,6 +271,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W0263](/errors/HAMUR_W0263) | An experimental key was removed |  |
 | [HAMUR_E0264](/errors/HAMUR_E0264) | --set names use or a module's options |  |
 | [HAMUR_E0265](/errors/HAMUR_E0265) | defineConfig is given an object |  |
+| [HAMUR_E0266](/errors/HAMUR_E0266) | A layer is not the default export of a hamur.config file |  |
 
 ## Scan, build and dev (1001 – 1999)
 

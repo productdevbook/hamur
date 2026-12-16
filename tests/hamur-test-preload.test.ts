@@ -160,4 +160,29 @@ describe("hamur/test/preload in apps made by hamur init", () => {
     },
     TIMEOUT,
   )
+
+  test(
+    "a layer the test file imports and passes in overrides.use is rooted at its hamur.config.ts",
+    async () => {
+      const root = await initApp("react", {
+        "layers/base/hamur.config.ts": `import { defineConfig } from "hamur";\nexport default defineConfig(() => ({}));\n`,
+        "layers/base/app/pages/from-layer.tsx": `export default function FromLayer() {\n  return <p>From the layer</p>;\n}\n`,
+        "layer.test.ts": [
+          `import { expect, test } from "bun:test";`,
+          `import { fetch, setup } from "hamur/test";`,
+          `import base from "./layers/base/hamur.config.ts";`,
+          ``,
+          `setup({ overrides: { use: [base()] } });`,
+          ``,
+          `test("the layer's page answers", async () => {`,
+          `  expect(await (await fetch("/from-layer")).text()).toContain("From the layer");`,
+          `});`,
+          ``,
+        ].join("\n"),
+      })
+      const result = await bunTest(root)
+      expect({ code: result.code, output: result.output }).toMatchObject({ code: 0 })
+    },
+    TIMEOUT,
+  )
 })
