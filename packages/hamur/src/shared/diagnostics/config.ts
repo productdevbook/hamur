@@ -1784,6 +1784,6 @@ export const DIAGNOSTICS = {
       "{at} is {name}(), a layer that no hamur.config file default-exports; export it from one: export default defineConfig(() => ({{ … }}))",
     cause:
       "A config in use was not loaded as the default export of a hamur.config.ts, .mts, .js or .mjs file, so the folder that is the layer's root is unknown.",
-    fix: "Put the layer in a hamur.config.ts of its own folder that ends in export default defineConfig(() => ({ … })), or export default makeLayer(…) for a helper, then import that file and call it in use. A script, or a test without hamur/test/preload, cannot pass a layer in overrides.use; list it in the app's config.",
+    fix: "Put the layer in a hamur.config.ts of its own folder that ends in export default defineConfig(() => ({ … })), or export default makeLayer(…) for a helper, then import that file and call it in use. A script, or a bun test run without hamur/test/preload, cannot pass a layer in overrides.use; list it in the app's config. Under Vitest nothing is needed.",
   },
 } as const satisfies Record<string, DiagnosticRow>

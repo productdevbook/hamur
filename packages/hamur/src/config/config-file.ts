@@ -37,6 +37,9 @@ export function registerConfigFiles(): void {
   })
 }
 
+/** Whether this process loads `hamur.config.*` files through the plugin, so every config file's record is the plugin's. */
+export const configFilesRegistered = (): boolean => registry[KEY] === true
+
 /** The path of the `hamur.config.*` file that default-exports `value`, as Bun loaded it. */
 export function recordedFile(value: unknown): string | undefined {
   if (typeof value !== "function") return undefined

@@ -5,6 +5,7 @@ import { dirname, join } from "node:path"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { usesToJson } from "../kit/module.ts"
 import { recordedFile, registerConfigFiles } from "./config-file.ts"
+import { defineConfig, moduleFile, sourceFiles } from "./use.ts"
 import { loadConfig } from "./load.ts"
 
 const roots: string[] = []
@@ -107,4 +108,39 @@ test("a second registration adds no plugin", () => {
   } finally {
     plugin.mockRestore()
   }
+})
+
+const REGISTERED = Symbol.for("hamur.configFiles")
+const FILE = Symbol.for("hamur.configFile")
+
+function withoutPlugin<T>(body: () => T): T {
+  const registry = globalThis as unknown as Record<symbol, unknown>
+  const before = registry[REGISTERED]
+  delete registry[REGISTERED]
+  try {
+    return body()
+  } finally {
+    registry[REGISTERED] = before
+  }
+}
+
+test("a config made where no plugin loads config files keeps the file that called defineConfig", () => {
+  const config = withoutPlugin(() => defineConfig(() => ({})))
+  expect(recordedFile(config)).toBeUndefined()
+  expect(moduleFile(config)).toBe(import.meta.path)
+  expect(sourceFiles(config)).toContain(import.meta.path)
+})
+
+test("a file the plugin recorded wins over the file that called defineConfig", () => {
+  const config = withoutPlugin(() => defineConfig(() => ({})))
+  Object.defineProperty(config, FILE, { value: "/layers/base/hamur.config.ts" })
+  expect(moduleFile(config)).toBe("/layers/base/hamur.config.ts")
+  expect(sourceFiles(config)[0]).toBe("/layers/base/hamur.config.ts")
+})
+
+test("a config made where the plugin loads config files and recorded nowhere has no file", () => {
+  registerConfigFiles()
+  const config = defineConfig(() => ({}))
+  expect(moduleFile(config)).toBeUndefined()
+  expect(sourceFiles(config)).toEqual([])
 })
