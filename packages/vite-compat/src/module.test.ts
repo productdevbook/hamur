@@ -16,7 +16,7 @@ import { kitState } from "../../hamur/src/kit/context.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 import { fromVite } from "./index.ts"
 import type { VitePluginOption } from "./types.ts"
-import { diagnostic } from "hamur/kit"
+import { diagnostic, slashPath } from "hamur/kit"
 
 const apps: FakeApp[] = []
 
@@ -223,7 +223,7 @@ test("a hook filter narrows Bun's filter, gates the call, and gives load an onLo
   expect(calls).toEqual(["virtual:a"])
   expect(client.loads.map(({ constraints }) => [constraints.namespace, constraints.filter.source])).toEqual([
     ["vite", ".*"],
-    ["file", "\\.md$"],
+    ["file", process.platform === "win32" ? ".*" : "\\.md$"],
   ])
   expect(await loadWith(client, "/app/a.md", "file")).toEqual({ contents: `export default "/app/a.md"`, loader: "js" })
   expect(await loadWith(client, "/app/draft.md", "file")).toBeUndefined()
@@ -581,8 +581,8 @@ test("this.resolve resolves from the importer's directory and through package.js
     'vite plugin "ctx": broken',
   )
   expect(results).toEqual([
-    { id: join(hamur.options.rootDir, "app/pages/util.ts"), external: false },
-    { id: join(hamur.options.rootDir, "app/util.ts"), external: false },
+    { id: slashPath(join(hamur.options.rootDir, "app/pages/util.ts")), external: false },
+    { id: slashPath(join(hamur.options.rootDir, "app/util.ts")), external: false },
     null,
     diagnostic(
       { code: "HAMUR_E6601", message: 'vite plugin "ctx": this.parse is not available in @hamur/vite-compat' },
