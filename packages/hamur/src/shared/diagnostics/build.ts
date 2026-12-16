@@ -1887,9 +1887,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1293: {
     title: "Uses form a cycle",
-    message: "Uses form a cycle: {cycle}",
+    message:
+      "Uses form a cycle: {cycle}; move what both need into a module both use, or have one read the other in a modules:done hook instead of listing it in use",
     cause: "A module or a layer is in its own `use`, directly or through the modules and layers it uses.",
-    fix: "Remove one of the uses in the cycle.",
+    fix: "Move what both modules need into a module both use, or have one read the other in a `modules:done` hook with `hasModule(name)` instead of listing it in `use`.",
   },
 
   HAMUR_E1294: {
