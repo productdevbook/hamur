@@ -12,6 +12,7 @@ export function useGoto() {
   return {
     toPost: (slug: string) => router.navigate(`/blog/${slug}`),
     toRoute: (slug: string) => router.navigate({ name: "blog-slug", params: { slug } }),
+    toPage: (page: number) => router.navigate({ name: "search", query: { page } }),
     toExternal: () => router.navigate("https://example.com", { external: true }),
   }
 }

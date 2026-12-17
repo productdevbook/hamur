@@ -1,6 +1,5 @@
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { isQueryLocation, pageTarget, type RouteLocation } from "./location.ts"
-import { queryOf } from "./routes.ts"
 import { searchCodecFor, searchOf } from "./search-codec.ts"
 
 type Query = Record<string, unknown>
@@ -174,7 +173,7 @@ export function retainTarget(to: string | RouteLocation, route: SearchRoute | un
   if (typeof to !== "string") {
     const added = retainedMissing(route, (key) => Object.hasOwn(to.query ?? {}, key))
     if (!Object.keys(added).length) return to
-    return { ...to, query: { ...queryOf(new URLSearchParams(codec.stringify(added))), ...to.query } } as RouteLocation
+    return { ...to, query: { ...added, ...to.query } } as RouteLocation
   }
   const text = searchOf(to)
   let own: Record<string, unknown>
@@ -205,9 +204,10 @@ export function searchTarget(
   const page = isQueryLocation(to) ? to : undefined
   if (!update && !page) return retainTarget(to, route)
   const next = update ? update(route.search as never) : page!.query
-  const search = encodeSearch(withRetained(route, { ...uncoveredQuery(route), ...next }))
-  if (page) return pageTarget(route.path ?? "/", search, page.hash)
-  if (typeof to !== "string") return { ...to, query: queryOf(new URLSearchParams(search)) } as RouteLocation
+  const query = withRetained(route, { ...uncoveredQuery(route), ...next })
+  if (page) return pageTarget(route.path ?? "/", encodeSearch(query), page.hash)
+  if (typeof to !== "string") return { ...to, query } as RouteLocation
+  const search = encodeSearch(query)
   const [, path, hash] = /^([^?#]*)(?:\?[^#]*)?(#.*)?$/s.exec(to)!
   return `${path}${search ? `?${search}` : ""}${hash ?? ""}`
 }

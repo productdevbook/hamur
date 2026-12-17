@@ -11,6 +11,8 @@ import {
   withoutBase,
   type RouteLocation,
 } from "./location.ts"
+import { resolveSearch, toResolvedRoute } from "./routes.ts"
+import { setSearchCodec } from "./search-codec.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const routes = [
@@ -263,4 +265,47 @@ test("pathTarget gives the path of a target that needs no route table and throws
   expect(pathTarget("/a", named)).toBe("/a")
   expect(pathTarget({ path: "/a", query: { b: 1 } }, named)).toBe("/a?b=1")
   expect(() => pathTarget({ name: "blog" }, named)).toThrow("no table for blog")
+})
+
+test("the query of a location is written as Link query writes it, so resolveSearch reads back what was given", async () => {
+  const list = { name: "list", path: "/list", children: [], component: async () => ({}) }
+  const search = {
+    "~standard": {
+      version: 1,
+      vendor: "test",
+      validate: (value: unknown) => ({ value }),
+      jsonSchema: {
+        input: () => ({
+          type: "object",
+          properties: { range: { type: "object" }, page: { type: "number" }, tags: { type: "array" } },
+        }),
+        output: () => ({}),
+      },
+    },
+  }
+  const query = { range: { min: 1 }, page: 2, tags: ["a", "b"] }
+  const href = locationHref([list], { name: "list", query })
+  expect(decodeURIComponent(href)).toBe('/list?range={"min":1}&page=2&tags=a&tags=b')
+  const url = new URL(href, "http://localhost")
+  const match = { params: {}, path: "/list", chain: [list] } as never
+  const modules = [{ default: {}, search }] as never
+  expect((await resolveSearch(toResolvedRoute(url, match, modules), modules)).search).toEqual(query)
+  expect(locationHref([list], { name: "list", query: { tag: ["b", "a b"], q: "x&y" } })).toBe(
+    "/list?tag=b&tag=a+b&q=x%26y",
+  )
+})
+
+test("the query of every location goes through the codec of app/search.ts", () => {
+  setSearchCodec({ parse: () => ({}), stringify: (value) => `q=${btoa(JSON.stringify(value))}` })
+  try {
+    const query = { page: 2 }
+    for (const [to, path] of [
+      [{ name: "blog", query }, "/blog"],
+      [{ path: "/blog", query }, "/blog"],
+      [{ query }, ""],
+    ] as const)
+      expect(locationHref(routes, to)).toBe(`${path}?q=${btoa('{"page":2}')}`)
+  } finally {
+    setSearchCodec(undefined)
+  }
 })

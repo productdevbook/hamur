@@ -36,7 +36,7 @@ test("a Link target carries the untrimmed query of the updater and the raw keys 
   expect(searchTarget("/posts?page=9#top", route, update as never)).toBe("/posts?region=eu&page=1#top")
   expect(searchTarget({ name: "posts" } as never, route, update as never)).toEqual({
     name: "posts",
-    query: { region: "eu", page: "1" },
+    query: { region: "eu", page: 1 },
   })
   expect(searchTarget("/posts", { search: {} }, (() => ({})) as never)).toBe("/posts")
 })

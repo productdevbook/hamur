@@ -7,7 +7,7 @@ import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E3079 } from "../shared/diagnostics/client/HAMUR_E3079.ts"
 import { HAMUR_E3040 } from "../shared/diagnostics/client/HAMUR_E3040.ts"
 import { HAMUR_W3003 } from "../shared/diagnostics/client/HAMUR_W3003.ts"
-import type { HamurSearchKeys } from "./registry.ts"
+import type { HamurSearchInput, HamurSearchKeys } from "./registry.ts"
 import { searchCodecFor } from "./search-codec.ts"
 
 /**
@@ -40,13 +40,14 @@ export type Entries<Name extends string = string, Parent extends string = never>
   parent?: [Parent] extends [never] ? undefined : Params<Parent>
 }) => Entry<Name, Parent>[] | Promise<Entry<Name, Parent>[]>
 
-type NamedLocation = {
-  [N in Names]: { name: N; path?: never; query?: Record<string, LocationValue>; hash?: string } & ({} extends Params<N>
-    ? { params?: Params<N> }
-    : { params: Params<N> })
-}[Names]
+type SearchInput<N> = N extends keyof HamurSearchInput ? HamurSearchInput[N] : Record<string, unknown>
 
-type LocationValue = string | null | undefined | ReadonlyArray<string | null | undefined>
+type NamedLocation = {
+  [N in Names]: { name: N; path?: never; hash?: string } & ({} extends Params<N>
+    ? { params?: Params<N> }
+    : { params: Params<N> }) &
+    ({} extends SearchInput<N> ? { query?: SearchInput<N> } : { query: SearchInput<N> })
+}[Names]
 
 interface PathLocation {
   path: Typed extends true ? PathPattern : string
@@ -65,7 +66,7 @@ export interface QueryLocation {
   params?: never
 }
 
-/** A page by `name` and `params`, an app path without its query and hash, or the page on screen with another `query`; `name`, `params` and `path` are checked once typegen ran. */
+/** A page by `name`, `params` and `query`, an app path without its query and hash, or the page on screen with another `query`; `name`, its `params` and `query`, and `path` are checked once typegen ran. */
 export type RouteLocation = NamedLocation | PathLocation | QueryLocation
 
 /**
@@ -269,11 +270,10 @@ export function pathTarget(to: string | RouteLocation, named: (name: string) => 
 export function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL = "/"): string {
   const reason = refusedLocation(to)
   if (reason) throw new DiagnosticError(HAMUR_E3079, { to: JSON.stringify(to), reason })
-  if (to.name === undefined) {
-    const query = searchCodecFor().stringify(to.query ?? {})
-    if (to.path === undefined) return `?${query}${hashOf(to.hash)}`
-    return `${withBase(to.path, baseURL)}${query ? `?${query}` : ""}${hashOf(to.hash)}`
-  }
+  const query = searchCodecFor().stringify((to.query ?? {}) as Record<string, unknown>)
+  const rest = `${query ? `?${query}` : ""}${hashOf(to.hash)}`
+  if (to.name === undefined)
+    return to.path === undefined ? `?${query}${hashOf(to.hash)}` : `${withBase(to.path, baseURL)}${rest}`
   const route = find(routes, to.name)
   if (!route) throw new DiagnosticError(HAMUR_E3040, { name: to.name })
   const params = (to.params ?? {}) as Record<string, string | string[] | null | undefined>
@@ -319,11 +319,7 @@ export function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL = 
     }
   })
   const path = segments.join("/") || "/"
-  const search = new URLSearchParams()
-  for (const [key, value] of Object.entries(to.query ?? {}))
-    for (const item of [value].flat()) if (item !== undefined && item !== null) search.append(key, item)
-  const query = search.size ? `?${search}` : ""
-  return `${baseURL.replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}${query}${hashOf(to.hash)}`
+  return `${baseURL.replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}${rest}`
 }
 
 const UNBASED = /^(?:\/\/|[^/])/

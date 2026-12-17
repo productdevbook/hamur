@@ -432,6 +432,10 @@ interface History {
 
 An empty interface that typegen fills in `.hamur/types/search.d.ts` with `declare module "hamur/app"`: a route name to the output type of its page's `search` export, or `Record<string, string | string[]>` when the page has none. `useRoute()` narrowed by `route.name` reads it as `route.search`. For a `.vue` or `.svelte` page the type resolves under `vue-tsc` and `svelte-check`; plain `tsc` sees the string record.
 
+### `HamurSearchInput`
+
+An empty interface that typegen fills in `.hamur/types/search.d.ts` with `declare module "hamur/app"`: a route name to the input type of the `search` exports of its page and the pages above it, intersected, or `Record<string, unknown>` when none has one. It is the type of `query` in a `{ name, query }` [location](#routelocation-hamurroutes).
+
 ### `HamurSearchKeys`
 
 An empty interface that typegen fills in `.hamur/types/search.d.ts` with `declare module "hamur/app"`: a route name to the union of the keys its load file's `searchKeys` names (`never` for `[]`); a route whose file declares none has no entry. `Entries<Name>` reads it to type the query keys an entry may carry.
@@ -776,7 +780,7 @@ function markdownPageOf(
 
 ### `RouteLocation`, `HamurRoutes`
 
-`RouteLocation` is `{ name, params?, query?, hash? }`, `{ path, query?, hash? }` or `{ query, hash? }`, the page on screen with that query ([the three forms](/api-reference/navigation-details#the-router)). Before typegen `name` and `path` are any string; after it, `name` is a route name, `params` is checked against that route and `path` is a path of `HamurRoutePaths`. `HamurRoutes` is the empty interface typegen fills with route names and their params.
+`RouteLocation` is `{ name, params?, query?, hash? }`, `{ path, query?, hash? }` or `{ query, hash? }`, the page on screen with that query ([the three forms](/api-reference/navigation-details#the-router)). Before typegen `name` and `path` are any string; after it, `name` is a route name, `params` and `query` are checked against that route, `query` as the input of its `search` schemas ([`HamurSearchInput`](#hamursearchinput)), and `path` is a path of `HamurRoutePaths`. `HamurRoutes` is the empty interface typegen fills with route names and their params.
 
 ### `AppPath`, `ExternalURL`, `LinkTarget`, `HamurRoutePaths`, `HamurLinkProtocols`
 

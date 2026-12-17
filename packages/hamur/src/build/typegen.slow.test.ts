@@ -810,6 +810,54 @@ test("a location is a page by name, a path the app answers or a query: tsc refus
   )
 }, 60_000)
 
+test("the query of a named location is the input of the search schemas of its page and the pages above it", async () => {
+  const uses = (lines: string[]) =>
+    [`import { redirect } from "hamur/app";`, "export const uses = () => [", ...lines, "];", ""].join("\n")
+  const page = (input: string) =>
+    [
+      `import type { StandardSchemaV1 } from "hamur/server";`,
+      `export const search = {} as StandardSchemaV1<${input}, { ok: true }>;`,
+      PAGE,
+    ].join("\n")
+  const app = await typegenApp(
+    {
+      "app/pages/about.ts": PAGE,
+      "app/pages/list.ts": page("{ page?: number }"),
+      "app/pages/list/[id].ts": page("{ tab?: string }"),
+      "app/pages/list/[id]/raw.ts": PAGE,
+      "app/pages/report.ts": page("{ year: number; range?: { min: number } }"),
+      "app/links.ts": uses([
+        `redirect({ name: "list", query: { page: 2 } }),`,
+        `redirect({ name: "list" }),`,
+        `redirect({ name: "list-id", params: { id: "1" }, query: { page: 2, tab: "a" } }),`,
+        `redirect({ name: "list-id-raw", params: { id: "1" }, query: { page: 2 } }),`,
+        `redirect({ name: "report", query: { year: 2026, range: { min: 1 } } }),`,
+        `redirect({ name: "about", query: { any: 1 } }),`,
+        `redirect("/list?pge=x"),`,
+      ]),
+    },
+    "",
+  )
+  await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
+  await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
+  expect(await tsc(app, "tsconfig.json")).toEqual({ code: 0, errors: [] })
+  await app.write(
+    "app/links.ts",
+    uses([
+      `redirect({ name: "list", query: { page: "x" } }),`,
+      `redirect({ name: "list", query: { pge: 2 } }),`,
+      `redirect({ name: "report" }),`,
+      `redirect({ name: "report", query: { range: { min: 1 } } }),`,
+      `redirect({ name: "list-id", params: { id: "1" }, query: { page: "x" } }),`,
+      `redirect({ name: "list", query: { page: 2 } }),`,
+    ]),
+  )
+  const wrong = await tsc(app, "tsconfig.json")
+  expect(new Set(wrong.errors.map((error) => error.split(" ")[0]))).toEqual(
+    new Set([3, 4, 5, 6, 7].map((line) => `app/links.ts:${line}`)),
+  )
+}, 60_000)
+
 test("Entries of a route with searchKeys types those keys beside the params, and a misspelt key fails tsc", async () => {
   const load = (entry: string) =>
     [
