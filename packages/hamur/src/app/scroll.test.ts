@@ -17,7 +17,7 @@ import {
   takeEarlyScroll,
   type ScrollInput,
 } from "./scroll.ts"
-import { install, scrollBehaviors, scrolled, uninstall } from "./navigator/test-helpers.ts"
+import { container, install, scrollBehaviors, scrolled, uninstall } from "./navigator/test-helpers.ts"
 
 test("the store keeps a position per key and copies it", () => {
   const store = createScrollStore()
@@ -169,11 +169,7 @@ describe("the order of the default rule", () => {
 })
 
 describe("scroll containers", () => {
-  const element = (id: string | null, scrollTop = 0, scrollLeft = 0) => ({
-    getAttribute: (name: string) => (name === "data-hamur-scroll-restore" ? id : null),
-    scrollTop,
-    scrollLeft,
-  })
+  const element = (id: string | null, scrollTop = 0, scrollLeft = 0) => container(id as string, scrollTop, scrollLeft)
   const root = (...elements: ReturnType<typeof element>[]) =>
     ({ querySelectorAll: () => elements }) as unknown as ParentNode
 
@@ -192,8 +188,22 @@ describe("scroll containers", () => {
     restoreContainers(root(nav, twin), { nav: { x: 2, y: 400 }, gone: { x: 1, y: 1 } })
     expect([nav.scrollLeft, nav.scrollTop]).toEqual([2, 400])
     expect([twin.scrollLeft, twin.scrollTop]).toEqual([0, 0])
+    expect(nav.behaviors).toEqual(["instant"])
     expect(() => restoreContainers(root(), { nav: { x: 0, y: 1 } })).not.toThrow()
     expect(() => restoreContainers(root(nav), undefined)).not.toThrow()
+  })
+
+  test("restoreContainers passes the behavior it is given, and skips a container that moved when it is told to", () => {
+    const nav = element("nav")
+    const moved = element("list", 8)
+    restoreContainers(
+      root(nav, moved),
+      { nav: { x: 0, y: 40 }, list: { x: 0, y: 90 } },
+      { behavior: "smooth", untouched: true },
+    )
+    expect(nav.behaviors).toEqual(["smooth"])
+    expect(moved.scrollTop).toBe(8)
+    expect(moved.behaviors).toEqual([])
   })
 
   test("the store keeps the containers of a position, copies them and caps them per entry", () => {

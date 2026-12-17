@@ -1051,6 +1051,36 @@ browserDescribe("swaps between island pages · react", () => {
     )
   })
 
+  browserTest(
+    "a swap is at the top, and Back at the saved value, under scroll-behavior: smooth",
+    target,
+    async (page) => {
+      await page.viewport(1000, 60)
+      await page.gotoScriptFree("/swap-a")
+      await page.evaluate(
+        `document.head.insertAdjacentHTML("beforeend", "<style>html { scroll-behavior: smooth }</style>")`,
+      )
+      await page.waitFor(
+        async () => (await page.evaluate(`scrollTo({ top: 30, behavior: "instant" })`), page.scrollY()),
+        (y) => y === 30,
+        "scrollY 30",
+      )
+      const frameAfterHeading = (text: string, action: string) =>
+        page.evaluate<number>(
+          `new Promise((resolve) => {
+          const poll = () =>
+            document.querySelector("h1")?.textContent === ${JSON.stringify(text)}
+              ? requestAnimationFrame(() => resolve(scrollY))
+              : requestAnimationFrame(poll)
+          ${action}
+          poll()
+        })`,
+        )
+      expect(await frameAfterHeading("Swap B", `document.querySelector('a[href="/swap-b"]').click()`)).toBe(0)
+      expect(await frameAfterHeading("Swap A", "history.back()")).toBe(30)
+    },
+  )
+
   const playButton = (page: Page) =>
     page.evaluate<string | null>(`document.getElementById("play")?.textContent ?? null`)
   const startedPlayer = async (page: Page) => {

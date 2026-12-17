@@ -1485,7 +1485,7 @@ export function createNavigate(context: NavigateState) {
     afterNavigate(record.nav)
     // The scroll ran before onAfterNavigate, so a call there puts the position back in the same task, before a paint.
     if (record.keepScroll && scrollBefore && (scrollX !== scrollBefore.x || scrollY !== scrollBefore.y))
-      scrollTo(scrollBefore.x, scrollBefore.y)
+      scrollTo({ left: scrollBefore.x, top: scrollBefore.y, behavior: "instant" })
     settle(record, { commit: true })
     routeHooks(entered)
     if (options.intercept === undefined || id !== state.counter) return

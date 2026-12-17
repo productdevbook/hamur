@@ -396,8 +396,9 @@ export function createHistory(context: HistoryContext) {
         : undefined
     if (saved) {
       const restore = () => {
-        if (!early || (!early.reached && scrollX === early.at.x && scrollY === early.at.y)) scrollTo(saved.x, saved.y)
-        restoreContainers(globalThis.document, saved.containers, true)
+        if (!early || (!early.reached && scrollX === early.at.x && scrollY === early.at.y))
+          scrollTo({ left: saved.x, top: saved.y, behavior: "instant" })
+        restoreContainers(globalThis.document, saved.containers, { untouched: true })
       }
       if (app.hooks) app.hooks.hookOnce("app:mounted", restore)
       else restore()

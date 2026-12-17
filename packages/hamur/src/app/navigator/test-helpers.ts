@@ -313,6 +313,22 @@ export function pop(to: string, state: unknown): void {
 
 export const entry = () => history.state as { hamurKey: string; hamurIndex: number }
 
+/** A scroll container: `scrollTo` sets its offsets and records the `behavior` it got. */
+export function container(id: string, scrollTop = 0, scrollLeft = 0) {
+  const element = {
+    getAttribute: (name: string) => (name === "data-hamur-scroll-restore" ? id : null),
+    scrollTop,
+    scrollLeft,
+    behaviors: [] as Array<ScrollBehavior | undefined>,
+    scrollTo(options: ScrollToOptions) {
+      element.scrollLeft = options.left ?? element.scrollLeft
+      element.scrollTop = options.top ?? element.scrollTop
+      element.behaviors.push(options.behavior)
+    },
+  }
+  return element
+}
+
 export async function userScroll(y: number): Promise<void> {
   ;(globalThis as { scrollY: number }).scrollY = y
   for (const fn of windowListeners.get("scroll") ?? []) fn({} as never)

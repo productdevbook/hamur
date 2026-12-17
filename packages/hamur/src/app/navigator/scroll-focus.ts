@@ -79,14 +79,15 @@ export function createScrollFocus(context: ScrollFocusState) {
 
   function applyScroll(action: ScrollAction): void {
     if (!dom || action.type === "none") return
-    const behavior = action.behavior
+    const behavior = action.behavior ?? "instant"
     if (action.type === "position") {
-      behavior ? scrollTo({ left: action.x, top: action.y, behavior }) : scrollTo(action.x, action.y)
-      return restoreContainers(globalThis.document, action.containers)
+      scrollTo({ left: action.x, top: action.y, behavior })
+      return restoreContainers(globalThis.document, action.containers, { behavior })
     }
     if (action.type === "hash") {
       const element = document.getElementById(action.id) ?? document.getElementsByName(action.id)[0]
-      if (element) return behavior ? element.scrollIntoView({ behavior }) : element.scrollIntoView()
+      if (element)
+        return action.behavior ? element.scrollIntoView({ behavior: action.behavior }) : element.scrollIntoView()
     }
     if (action.type === "top" && action.container !== undefined) {
       const element = containerElement(globalThis.document, action.container)
@@ -96,7 +97,7 @@ export function createScrollFocus(context: ScrollFocusState) {
         `scrollBehavior: no element has data-hamur-scroll-restore="${action.container}"`,
       )
     }
-    behavior ? scrollTo({ top: 0, left: 0, behavior }) : scrollTo(0, 0)
+    scrollTo({ top: 0, left: 0, behavior })
   }
 
   /** The scroll of a navigation from `from` to `to`, by `scrollBehavior` when `app/router.options.ts` sets one; a promise only when it returned one, whose answer is dropped once `live()` is false. */

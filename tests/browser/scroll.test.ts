@@ -351,3 +351,67 @@ browserDescribe("the scroll position of an entry outlives the document", () => {
     )
   })
 })
+
+const smoothPage = (name: string, to: string) => `import { useHead } from "@hamur/adapter-html"
+
+export default function Smooth${name.toUpperCase()}(): string {
+  useHead({ style: [{ innerHTML: "html { scroll-behavior: smooth }" }] })
+  return '<h1>Smooth ${name.toUpperCase()}</h1><a href="/smooth-${to}">To ${to.toUpperCase()}</a> <a href="#end">Down</a><div style="height: 3000px"></div><p id="end">End</p>'
+}
+`
+
+browserDescribe("a restored position and the top under scroll-behavior: smooth", () => {
+  let server: Awaited<ReturnType<typeof previewChanged>>
+  beforeAll(async () => {
+    server = await previewChanged("html", "scroll-smooth", async (root) => {
+      await Bun.write(join(root, "app/pages/smooth-a.ts"), smoothPage("a", "b"))
+      await Bun.write(join(root, "app/pages/smooth-b.ts"), smoothPage("b", "a"))
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "scroll-smooth", origin: () => server.origin, output: () => server?.output() ?? "" }
+
+  /** Runs `action` in the page and answers `scrollY` one frame after the next `onAfterNavigate`. */
+  const frameAfter = (page: Page, action: string) =>
+    page.evaluate<number>(
+      `new Promise((resolve) => {
+        document.addEventListener("hamur:afternavigate", () => requestAnimationFrame(() => resolve(scrollY)), { once: true })
+        ${action}
+      })`,
+    )
+  const jump = async (page: Page, y: number) => {
+    await page.evaluate(`scrollTo({ top: ${y}, behavior: "instant" })`)
+    await page.waitFor(
+      () => page.scrollY(),
+      (at) => at === y,
+      `scrollY ${y}`,
+    )
+  }
+
+  browserTest(
+    "a push is at the top and Back at the saved value one frame after onAfterNavigate",
+    target,
+    async (page) => {
+      await page.viewport(1000, 400)
+      await page.goto("/smooth-a")
+      await jump(page, 600)
+      expect(await frameAfter(page, `document.querySelector('a[href="/smooth-b"]').click()`)).toBe(0)
+      await jump(page, 500)
+      expect(await frameAfter(page, "history.back()")).toBe(600)
+      expect(page.documents).toHaveLength(1)
+    },
+  )
+
+  browserTest("a #hash link is still between the two positions after a frame", target, async (page) => {
+    await page.viewport(1000, 400)
+    await page.goto("/smooth-a")
+    const between = await page.evaluate<{ y: number; end: number }>(
+      `new Promise((resolve) => {
+        document.querySelector('a[href="#end"]').click()
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve({ y: scrollY, end: document.documentElement.scrollHeight - innerHeight })))
+      })`,
+    )
+    expect(between.y).toBeGreaterThan(0)
+    expect(between.y).toBeLessThan(between.end)
+  })
+})

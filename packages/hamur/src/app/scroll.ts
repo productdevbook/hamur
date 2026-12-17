@@ -81,18 +81,17 @@ export function readContainers(root: ContainerRoot): ScrollPosition["containers"
   return count ? read : undefined
 }
 
-/** Sets the offsets of the containers in `root` that `containers` names; a saved id with no element in `root` is skipped, and with `untouched` so is one that is not at 0, 0. */
+/** Scrolls the containers in `root` that `containers` names, instantly unless `behavior` says otherwise; a saved id with no element in `root` is skipped, and with `untouched` so is one that is not at 0, 0. */
 export function restoreContainers(
   root: ContainerRoot,
   containers: ScrollPosition["containers"],
-  untouched = false,
+  { untouched = false, behavior = "instant" }: { untouched?: boolean; behavior?: ScrollBehavior } = {},
 ): void {
   if (!containers) return
   for (const [id, element] of containerElements(root)) {
     const at = containers[id]
     if (!at || (untouched && (element.scrollLeft !== 0 || element.scrollTop !== 0))) continue
-    element.scrollLeft = at.x
-    element.scrollTop = at.y
+    element.scrollTo({ left: at.x, top: at.y, behavior })
   }
 }
 

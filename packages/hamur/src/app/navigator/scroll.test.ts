@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import type { Navigator, NavigatorOptions } from "./index.ts"
 import type { LazyRoute } from "../routes.ts"
+import type { ScrollAction } from "../scroll.ts"
 import { hashHistory } from "../history.ts"
 import {
   assigned,
   bindNavigator,
+  container,
   entry,
   goes,
   install,
@@ -13,6 +15,7 @@ import {
   pop,
   root,
   routes,
+  scrollBehaviors,
   scrolled,
   testApp,
   uninstall,
@@ -133,7 +136,7 @@ describe("meta.scrollToTop, scrollKey and scroll containers", () => {
   }
 
   test("containers are saved with the entry and restored on back, and written to sessionStorage on pagehide", async () => {
-    const nav = { getAttribute: () => "nav", scrollTop: 0, scrollLeft: 0 }
+    const nav = container("nav")
     ;(document as unknown as { querySelectorAll: unknown }).querySelectorAll = () => [nav]
     const navigator = open(routes)
     await navigator.navigate("/plain")
@@ -152,7 +155,7 @@ describe("meta.scrollToTop, scrollKey and scroll containers", () => {
   })
 
   test("a reload restores the containers once the app is mounted, and a container that is gone is skipped", async () => {
-    const nav = { getAttribute: () => "nav", scrollTop: 0, scrollLeft: 0 }
+    const nav = container("nav")
     ;(document as unknown as { querySelectorAll: unknown }).querySelectorAll = () => [nav]
     open(routes)
     nav.scrollTop = 250
@@ -178,6 +181,88 @@ describe("meta.scrollToTop, scrollKey and scroll containers", () => {
     } finally {
       performance.getEntriesByType = original
     }
+  })
+})
+
+describe("a position and the top scroll instantly, under scroll-behavior: smooth too", () => {
+  const open = (options: Partial<NavigatorOptions> = {}) =>
+    (navigator = makeNavigator({
+      root,
+      routes,
+      baseURL: "/",
+      payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+      adapter: { update() {} },
+      ...options,
+    }))
+  const scrollOf = (action: ScrollAction): Partial<NavigatorOptions> => ({ scrollBehavior: () => action })
+
+  test("the default rule goes to the top and back to the saved position with behavior instant", async () => {
+    const navigator = open()
+    await navigator.navigate("/plain")
+    const plainEntry = entry()
+    await userScroll(300)
+    await navigator.navigate("/login")
+    expect(scrolled).toEqual([
+      [0, 0],
+      [0, 0],
+    ])
+    expect(scrollBehaviors).toEqual(["instant", "instant"])
+    pop("/plain", plainEntry)
+    await until(() => scrolled.length === 3 && navigator.get().state === "idle")
+    expect(scrolled[2]).toEqual([0, 300])
+    expect(scrollBehaviors[2]).toBe("instant")
+  })
+
+  test("a scrollBehavior answer without a behavior is instant, with one it is used as it is", async () => {
+    const navigator = open({
+      scrollBehavior: (to) =>
+        to.path === "/plain"
+          ? { type: "position", x: 0, y: 40 }
+          : to.path === "/login"
+            ? { type: "top", behavior: "smooth" }
+            : { type: "top" },
+    })
+    await navigator.navigate("/plain")
+    await navigator.navigate("/login")
+    await navigator.navigate("/")
+    expect(scrolled).toEqual([
+      [0, 40],
+      [0, 0],
+      [0, 0],
+    ])
+    expect(scrollBehaviors).toEqual(["instant", "smooth", "instant"])
+  })
+
+  test("the containers of a position and a top action's container scroll instantly, or as scrollBehavior says", async () => {
+    const pane = container("pane", 10)
+    ;(document as unknown as { querySelectorAll: unknown }).querySelectorAll = () => [pane]
+    const navigator = open({
+      scrollBehavior: (to) =>
+        to.path === "/plain"
+          ? { type: "position", x: 0, y: 0, containers: { pane: { x: 0, y: 40 } } }
+          : to.path === "/login"
+            ? { type: "top", container: "pane" }
+            : { type: "top", container: "pane", behavior: "smooth" },
+    })
+    await navigator.navigate("/plain")
+    await navigator.navigate("/login")
+    await navigator.navigate("/")
+    expect(pane.behaviors).toEqual(["instant", "instant", "smooth"])
+  })
+
+  test("a #hash target is scrollIntoView() without a behavior, unless scrollBehavior gave one", async () => {
+    const calls: unknown[][] = []
+    ;(document as unknown as { getElementById: unknown }).getElementById = (id: string) =>
+      id === "part" ? { scrollIntoView: (...args: unknown[]) => void calls.push(args) } : null
+    const navigator = open()
+    await navigator.navigate("/login#part")
+    expect(calls).toEqual([[]])
+    expect(scrolled).toEqual([])
+    navigator.destroy()
+    calls.length = 0
+    const smooth = open(scrollOf({ type: "hash", id: "part", behavior: "smooth" }))
+    await smooth.navigate("/plain")
+    expect(calls).toEqual([[{ behavior: "smooth" }]])
   })
 })
 

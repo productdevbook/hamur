@@ -6,6 +6,7 @@ import { createActionRunner } from "../action-runner.ts"
 import type { Handler } from "../server-function.ts"
 import {
   bindNavigator,
+  container,
   entry,
   goes,
   guardSetup,
@@ -236,7 +237,7 @@ test("pagehide writes the scroll store to sessionStorage, and a reload scrolls b
 
 test("a reload that the early restore reached, or that the visitor scrolled on, is not scrolled again when the app is mounted", async () => {
   const page = globalThis as unknown as { scrollY: number; document: { getElementById(id: string): unknown } }
-  const nav = { getAttribute: () => "nav", scrollTop: 0, scrollLeft: 0 }
+  const nav = container("nav")
   ;(document as unknown as { querySelectorAll: unknown }).querySelectorAll = () => [nav]
   history.replaceState({ hamurKey: "first", hamurIndex: 0 }, "")
   sessionStorage.setItem(

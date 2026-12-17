@@ -417,12 +417,12 @@ export default function startSwaps(host: SwapHost): void {
   function scroll(request: SwapRequest): void {
     if (request.kind === "pop") {
       const at = scrolls.get(key) ?? { x: 0, y: 0 }
-      return scrollTo(at.x, at.y)
+      return scrollTo({ left: at.x, top: at.y, behavior: "instant" })
     }
     const id = hashId(request.url.hash)
     const target = id ? (document.getElementById(id) ?? document.getElementsByName(id)[0]) : undefined
     if (target) target.scrollIntoView()
-    else scrollTo(0, 0)
+    else scrollTo({ left: 0, top: 0, behavior: "instant" })
   }
 
   const remember = () => {
