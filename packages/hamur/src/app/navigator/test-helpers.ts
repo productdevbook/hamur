@@ -306,9 +306,9 @@ export function setup(
 export const routesAnswer = (routes: object) => jsonResponse({ routes })
 
 /** What the browser does on back/forward: the URL and `history.state` move, then `popstate` fires. */
-export function pop(to: string, state: unknown): void {
+export function pop(to: string, state: unknown, uaTransition = false): void {
   browserReplaceState.call(history, state, "", to)
-  for (const fn of windowListeners.get("popstate") ?? []) fn({ state } as never)
+  for (const fn of windowListeners.get("popstate") ?? []) fn({ state, hasUAVisualTransition: uaTransition } as never)
 }
 
 export const entry = () => history.state as { hamurKey: string; hamurIndex: number }

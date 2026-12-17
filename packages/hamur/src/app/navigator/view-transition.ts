@@ -43,7 +43,14 @@ export function createViewTransitions(context: ViewTransitionState) {
     options: GoOptions,
   ): { types: string[] } | undefined {
     const feature = features.viewTransitions
-    if (!dom || !from || state.errorPageRendered || options.shallow || !feature?.viewTransitionSupported(document))
+    if (
+      !dom ||
+      !from ||
+      state.errorPageRendered ||
+      options.shallow ||
+      options.uaTransition ||
+      !feature?.viewTransitionSupported(document)
+    )
       return undefined
     if ((import.meta as { dev?: boolean }).dev && !isViewTransitionOption(to.meta.viewTransition))
       devWarn(

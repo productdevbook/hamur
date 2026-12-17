@@ -936,6 +936,60 @@ browserDescribe('an angular app under appId "acme" hosting react and vue islands
   })
 })
 
+browserDescribe("a swap pop the browser animated · react", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-react", "islands-react-swap-ua", async (root) => {
+      await Bun.write(
+        join(root, "hamur.config.ts"),
+        `import hover from "./modules/hover/module.ts"
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "react", islands: true, use: [hover()], app: { viewTransition: true } }))
+`,
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "islands-react-swap-ua", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest(
+    "Back starts a view transition, and none when the browser says it animated the pop",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/swap-a")
+      await page.evaluate(
+        `void (window.__views = 0, document.startViewTransition = ((start) => function (...args) { window.__views++; return start.apply(this, args) })(document.startViewTransition))`,
+      )
+      const back = async (animated: boolean) => {
+        await page.evaluate(`document.querySelector('a[href="/swap-b"]').click()`)
+        await page.waitFor(
+          () => heading(page),
+          (text) => text === "Swap B",
+          "Swap B",
+        )
+        await page.evaluate(
+          `window.__animated = ${animated}; window.__views = 0; window.addEventListener("popstate", (event) => { if (window.__animated) Object.defineProperty(event, "hasUAVisualTransition", { value: true }) }, { capture: true, once: true })`,
+        )
+        await page.evaluate("history.back()")
+        await page.waitFor(
+          () => heading(page),
+          (text) => text === "Swap A",
+          "Swap A",
+        )
+        await page.waitFor(
+          () => page.evaluate<boolean>("document.getAnimations().length === 0"),
+          Boolean,
+          "no animation",
+        )
+        return page.evaluate<number>("window.__views")
+      }
+      expect(await back(true)).toBe(0)
+      expect(await back(false)).toBe(1)
+    },
+  )
+})
+
 /** Records the URL of each `fetch` the page makes from here on. */
 const countFetches = (page: Page) =>
   page.evaluate(

@@ -1287,7 +1287,7 @@ export function createNavigate(context: NavigateState) {
     void app.hooks?.callHook("page:data", { route, data: merged }).catch((error) => logClient("error", error))
     const renderStart = now()
     const view = viewTransitionFor(route, from, options)
-    const plan = view ? undefined : transitionFor(route, from)
+    const plan = view || options.uaTransition ? undefined : transitionFor(route, from)
     abortSwap()
     let before: Leaving[] | undefined
     const paint: Parameters<typeof adapter.update>[0] = {

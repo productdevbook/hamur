@@ -7,7 +7,7 @@ import { ISLAND_ELEMENT } from "../app/island.ts"
 import { PARTIAL_ELEMENT, SWAP_ATTRIBUTE } from "../app/partial.ts"
 import { pageScriptHost } from "../app/page-script-host.ts"
 import { pageScriptElements, pageScriptsOf, pageScriptTag } from "../app/page-scripts.ts"
-import { newKey } from "../app/history.ts"
+import { animatedByBrowser, newKey } from "../app/history.ts"
 import { createScrollStore, hashId, indicatedPart, loadScroll, persistScroll } from "../app/scroll.ts"
 import { trustedAttribute, trustedHTML } from "../app/trusted.ts"
 import { startViewTransition, viewTransitionSupported } from "../app/view-transition.ts"
@@ -195,6 +195,8 @@ interface SwapRequest {
   keepFocus?: boolean
   /** The history index of the entry a `pop` lands on. */
   index?: number
+  /** A pop the browser already animated: no view transition runs over it. */
+  uaTransition?: boolean
 }
 
 /** The swap module `#hamur/swap`: takes clicks on links inside a server-written `data-hamur-swap` element and back and forward between the entries it made. */
@@ -301,7 +303,7 @@ export default function startSwaps(host: SwapHost): void {
     const plan = resolveViewTransition(host.viewTransition, undefined, request.viewTransition)
     const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
     let done = false
-    if (plan && (plan.always || !reduced) && viewTransitionSupported(document)) {
+    if (plan && !request.uaTransition && (plan.always || !reduced) && viewTransitionSupported(document)) {
       const direction = request.kind === "pop" && (request.index ?? 0) < index ? "back" : "forward"
       const called: { update?: Promise<boolean> } = {}
       const transition = startViewTransition(
@@ -474,13 +476,16 @@ export default function startSwaps(host: SwapHost): void {
     if (withoutHash(location.href) === shown) sameDocument()
   })
 
-  addEventListener("popstate", () => {
+  addEventListener("popstate", (event) => {
     controller?.abort()
     if (withoutHash(location.href) === shown) return sameDocument()
     scrolls.save(key, { x: scrollX, y: scrollY })
-    void swap({ url: new URL(location.href), kind: "pop", index: stateOf(history.state)?.index ?? 0 }).catch(
-      (error: unknown) => logClient("error", error),
-    )
+    void swap({
+      url: new URL(location.href),
+      kind: "pop",
+      index: stateOf(history.state)?.index ?? 0,
+      uaTransition: animatedByBrowser(event),
+    }).catch((error: unknown) => logClient("error", error))
   })
 }
 

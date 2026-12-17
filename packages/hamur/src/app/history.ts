@@ -15,9 +15,13 @@ export interface History {
   replace(href: string, state: unknown): void
   /** Moves `delta` entries and then runs the listeners; `go(0)` loads the entry on screen again. */
   go(delta: number): void
-  /** Runs `listener` with the state of each entry a `go` or the browser's back and forward lands on; returns its remover. */
-  listen(listener: (state: unknown) => void): () => void
+  /** Runs `listener` with the state of each entry a `go` or the browser's back and forward lands on, and whether the browser animated the move itself (`PopStateEvent.hasUAVisualTransition`); returns its remover. */
+  listen(listener: (state: unknown, uaTransition: boolean) => void): () => void
 }
+
+/** Whether the browser animated the move a `popstate` reports (a swipe back in Safari or Chrome on Android). */
+export const animatedByBrowser = (event: PopStateEvent) =>
+  (event as PopStateEvent & { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true
 
 const hashHistories = new WeakSet<History>()
 
@@ -44,7 +48,7 @@ export function hashHistory(baseURL: string): History {
     replace: (href, state) => history.replaceState(state, "", hashOf(href)),
     go: (delta) => history.go(delta),
     listen(listener) {
-      const onPop = (event: PopStateEvent) => listener(event.state)
+      const onPop = (event: PopStateEvent) => listener(event.state, animatedByBrowser(event))
       addEventListener("popstate", onPop)
       return () => removeEventListener("popstate", onPop)
     },
@@ -71,7 +75,7 @@ export function memoryHistory(initial: string): History {
     { href: new URL(initial, globalThis.location?.href ?? "http://localhost/").href, state: null as unknown },
   ]
   let at = 0
-  const listeners = new Set<(state: unknown) => void>()
+  const listeners = new Set<(state: unknown, uaTransition: boolean) => void>()
   return {
     get location() {
       return entries[at]!.href
@@ -94,7 +98,7 @@ export function memoryHistory(initial: string): History {
       if (delta === 0 || next < 0 || next >= entries.length) return
       at = next
       queueMicrotask(() => {
-        for (const listener of [...listeners]) listener(entries[at]!.state)
+        for (const listener of [...listeners]) listener(entries[at]!.state, false)
       })
     },
     listen(listener) {
@@ -135,17 +139,17 @@ export function appHistory(history: History, appId = bundleAppId()): History {
     return out
   }
   const key = historyField("Key", appId)
-  const listeners = new Set<(state: unknown) => void>()
+  const listeners = new Set<(state: unknown, uaTransition: boolean) => void>()
   let stepping: { left: number; step: number } | undefined
   let unlisten: (() => void) | undefined
-  const landed = (state: unknown) => {
+  const landed = (state: unknown, uaTransition: boolean) => {
     const ownEntry = plainState(state) && state[key] !== undefined
     if (stepping) {
       if (ownEntry) stepping.left--
       if (stepping.left > 0) return history.go(stepping.step)
       stepping = undefined
     }
-    if (ownEntry) for (const listener of [...listeners]) listener(read(state))
+    if (ownEntry) for (const listener of [...listeners]) listener(read(state), uaTransition)
   }
   return {
     get location() {

@@ -192,6 +192,7 @@ In html the elements to animate come from the comments `<!--hamur-page-->` and `
 
 - The browser holds the page's paint until the update is done, so a `scrollBehavior` promise must not wait for a frame or for `page:transition:finish`.
 - The app hook `page:view-transition:start(transition)` gets `ready`, `finished`, `updateCallbackDone` and `skipTransition()`.
+- A back or forward the browser already animated (`PopStateEvent.hasUAVisualTransition`, a swipe in Safari or Chrome on Android) runs no view, page or layout transition, also under `"always"`.
 - A newer navigation skips the running transition.
 - React's own `<ViewTransition>` does nothing during a Hamur navigation.
 

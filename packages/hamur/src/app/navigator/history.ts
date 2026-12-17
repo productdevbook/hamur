@@ -237,7 +237,8 @@ export function createHistory(context: HistoryContext) {
     return stamped
   }
 
-  const onPop = (data: unknown) => {
+  const onPop = (data: unknown, uaTransition = false) => {
+    const goOptions: GoOptions = uaTransition ? { uaTransition } : {}
     scrollRestoration("manual")
     let popped = entryState(data)
     const expected = state.restoring
@@ -271,12 +272,12 @@ export function createHistory(context: HistoryContext) {
     }
     const mask = popped.hamurMask && new URL(popped.hamurMask.to, appLocation())
     if (mask && (pageOf(mask.href) !== state.rendered || state.errorPageRendered))
-      return void go(mask.href, {}, true, popped)
+      return void go(mask.href, goOptions, true, popped)
     if (
       popped.hamurBackground !== undefined &&
       pageOf(new URL(popped.hamurBackground, appLocation()).href) !== state.rendered
     )
-      return void go(popped.hamurBackground, { intercept: appLocation() }, true, popped)
+      return void go(popped.hamurBackground, { ...goOptions, intercept: appLocation() }, true, popped)
     const target = new URL(appLocation())
     const shown = mask ? undefined : onScreen(target)
     const same =
@@ -284,7 +285,7 @@ export function createHistory(context: HistoryContext) {
         ? shown
         : undefined
     if (!same && !mask && (shown || pageOf(appLocation()) !== state.rendered))
-      return void go(appLocation(), {}, true, popped)
+      return void go(appLocation(), goOptions, true, popped)
     cancelPending()
     if (!fresh) context.saveScroll()
     const direction = popped.hamurIndex !== undefined && popped.hamurIndex < state.index ? "back" : "forward"
@@ -308,9 +309,16 @@ export function createHistory(context: HistoryContext) {
       if (!sameState(stay.state, state.currentRoute.state))
         void showEntryState().catch((error) => logClient("error", error))
     } else if (same)
-      void shallow(state.counter, target, same, undefined, undefined, undefined, undefined, direction).catch((error) =>
-        logClient("error", error),
-      )
+      void shallow(
+        state.counter,
+        target,
+        same,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        uaTransition ? undefined : direction,
+      ).catch((error) => logClient("error", error))
     else if (mask) void showEntryState().catch((error) => logClient("error", error))
     if (fresh) return
     const id = state.counter
