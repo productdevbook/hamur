@@ -1071,6 +1071,24 @@ browserDescribe("swaps between island pages · react", () => {
     },
   )
 
+  browserTest("a swap and Back are announced in the route announcer's region", target, async (page) => {
+    await page.gotoScriptFree("/swap-a")
+    const announced = (text: string) =>
+      page.waitFor(
+        () =>
+          page.evaluate<string[]>(
+            `[...document.querySelectorAll("#__hamur_announcer")].map((node) => node.textContent)`,
+          ),
+        (texts) => texts.length === 1 && texts[0] === text,
+        `one region that says ${text}`,
+      )
+    await page.click("To B")
+    await announced("Swap B")
+    await page.back()
+    await announced("Swap A")
+    expect(page.problems()).toEqual([])
+  })
+
   browserTest("Back after a reload lands where the swapped-from entry was left", target, async (page) => {
     await page.viewport(1000, 60)
     await page.gotoScriptFree("/swap-a")

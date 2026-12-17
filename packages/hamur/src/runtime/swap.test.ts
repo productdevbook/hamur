@@ -1,10 +1,12 @@
-import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:test"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { createRouteAnnouncer } from "../app/announcer.ts"
+import { setIslandPageConfig, type IslandPageConfig } from "../app/island-page.ts"
 import { stringify } from "../shared/serialize.ts"
 import { islandContext } from "./island-app.ts"
-import { adoptIslandChunks, hydrateElement } from "./islands.ts"
+import { adoptIslandChunks, hydrateElement, type SharedIslandContext } from "./islands.ts"
 import startSwaps, {
   executesScript,
   fetchDocument,
@@ -15,6 +17,7 @@ import startSwaps, {
   regionsOf,
   sameBuild,
   stylesheetKey,
+  swapHost,
   swapTarget,
   SWAP_STATE,
 } from "./swap.ts"
@@ -405,5 +408,91 @@ describe("restoring the position a back or reload returns to", () => {
     Object.assign(touched.view, { scrollY: 2 })
     touched.load()
     expect(touched.view.moves).toHaveLength(1)
+  })
+})
+
+describe("the announcement of a swap", () => {
+  class Region {
+    id = ""
+    style = { cssText: "" }
+    textContent = ""
+    attributes = new Map<string, string>()
+    setAttribute(name: string, value: string) {
+      this.attributes.set(name, value)
+    }
+    removeAttribute(name: string) {
+      this.attributes.delete(name)
+    }
+    remove() {
+      regions.splice(regions.indexOf(this), 1)
+    }
+  }
+  const regions: Region[] = []
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
+  beforeEach(() => {
+    regions.length = 0
+    Object.defineProperty(globalThis, "document", {
+      value: {
+        body: { append: (region: Region) => void regions.push(region) },
+        createElement: () => new Region(),
+      },
+      configurable: true,
+      writable: true,
+    })
+    jest.useFakeTimers()
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+    setIslandPageConfig({})
+    if (saved) Object.defineProperty(globalThis, "document", saved)
+    else delete (globalThis as { document?: unknown }).document
+  })
+
+  const hostOf = (config: IslandPageConfig, app: () => SharedIslandContext | undefined = () => undefined) => {
+    setIslandPageConfig(config)
+    return swapHost({
+      marked: new WeakSet(),
+      baseURL: "/",
+      builtBaseURL: "/",
+      pluginWait: 0,
+      adopt: () => ({}),
+      app,
+      settle: (next) => next,
+      plugins: [],
+      loadIslandApp: () => Promise.reject(new Error("not asked for")),
+      hold() {},
+      entryOf: () => undefined,
+      fail() {},
+    })
+  }
+  const settled = async () => {
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+    jest.advanceTimersByTime(50)
+  }
+
+  test("without an islands' app the route announcer's region says the text, and no app is made for it", async () => {
+    hostOf({}).announce!()!(() => "Page B")
+    await settled()
+    expect(regions.map(({ id, textContent }) => [id, textContent])).toEqual([["__hamur_announcer", "Page B"]])
+    expect(regions[0]!.attributes.get("aria-live")).toBe("polite")
+  })
+
+  test("the islands' app made later takes the region over, and a set of an island during the swap replaces the text", async () => {
+    let context: SharedIslandContext | undefined
+    const host = hostOf({ routeAnnouncer: { politeness: "assertive" } }, () => context)
+    host.announce!()!(() => "Page B")
+    await settled()
+    context = islandContext(null, {})
+    const announce = host.announce!()!
+    await settled()
+    createRouteAnnouncer(context.app).set("3 results")
+    announce(() => "Page C")
+    await settled()
+    expect(regions.map(({ textContent }) => textContent)).toEqual(["3 results"])
+    expect(regions[0]!.attributes.get("aria-live")).toBe("assertive")
+  })
+
+  test("app.routeAnnouncer: false announces nothing", () => {
+    expect(hostOf({ routeAnnouncer: false }).announce!()).toBeUndefined()
   })
 })

@@ -9,6 +9,7 @@ import { pageScriptHost } from "../app/page-script-host.ts"
 import { dependsOnOf, pluginNameOf, pluginsRan, runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
 import { createPathHref } from "../app/location.ts"
 import { setRouteBase } from "../app/route-paths.ts"
+import { islandPageConfig } from "../app/island-page.ts"
 import { isRedirect, startTarget } from "../app/redirect.ts"
 import { createState } from "../app/state.ts"
 import { logClient } from "../app/client-log.ts"
@@ -43,12 +44,14 @@ export function islandContext(
   const { authz, ...modulePayload } = payload.modules ?? {}
   if (authz) mergeDecisions(authz, sent)
   const head = createHead({ ...(document ? { document } : {}), baseURL })
+  const { routeAnnouncer } = islandPageConfig
   if (document) startPageScriptsOf(head)
   const app = createAppContext({
     state: createState(payload.state),
     config: {
       ...(payload.config ?? { public: {} }),
       runtimeApp: normalizeRuntimeApp({ baseURL, ...(buildAssetsDir ? { buildAssetsDir } : {}) }),
+      ...(routeAnnouncer !== undefined ? { routeAnnouncer } : {}),
     },
     head,
     modulePayload,

@@ -318,6 +318,19 @@ test("#hamur/islands starts the runtime with the app's own library by name, impo
   expect(islandsRuntimeModule(hamur(true))).not.toContain("chunk-graph")
 })
 
+test("#hamur/islands sets the route announcer's config only when it is not the default, so any other entry does not grow", () => {
+  const entry = (app?: object) =>
+    islandsRuntimeModule({
+      routes: [post],
+      islands: [{ name: "Counter", key: "islands/Counter", file: "/app/app/islands/Counter.tsx" }],
+      adapter: adapter("react", import.meta.path),
+      options: { dev: false, rootDir: "/app", islands: true, app },
+    } as unknown as HamurContext)
+  expect(entry({ routeAnnouncer: { politeness: "polite" } })).toBe(entry())
+  expect(entry({ routeAnnouncer: false })).toContain("setIslandPageConfig({ routeAnnouncer: app.routeAnnouncer });")
+  expect(entry({ routeAnnouncer: { politeness: "assertive" } })).toContain("setIslandPageConfig(")
+})
+
 test("#hamur/islands runs the app's plugins when one runs in the browser", () => {
   const withPlugins = (plugins: HamurContext["plugins"]) =>
     islandsRuntimeModule({

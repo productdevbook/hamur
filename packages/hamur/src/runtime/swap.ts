@@ -1,3 +1,4 @@
+import { pageAnnouncement } from "../app/announcer.ts"
 import { carrierOf, linkFlag, linkHref, linkOf, linkOption } from "../app/anchor.ts"
 import { noteCall } from "../app/authz.ts"
 import { reserveChunkReload } from "../app/chunk.ts"
@@ -290,6 +291,7 @@ export default function startSwaps(host: SwapHost): void {
     if (signal.aborted) return drop()
 
     let entering: Element[] = []
+    let announce: ReturnType<NonNullable<SwapHost["announce"]>>
     const update = (): boolean => {
       if (signal.aborted) return false
       // The URL comes first, so what the new markup loads resolves against its own URL.
@@ -305,6 +307,7 @@ export default function startSwaps(host: SwapHost): void {
       for (const element of added) owners.delete(element)
       void pageScripts.show(listed)
       scroll(request)
+      announce = host.announce?.()
       return true
     }
     const plan = resolveViewTransition(host.viewTransition, undefined, request.viewTransition)
@@ -327,10 +330,10 @@ export default function startSwaps(host: SwapHost): void {
       } else done = update()
     } else done = update()
     if (!done) return drop()
-    if (signal.aborted || request.keepFocus) return
     const active = deepActive()
-    if (active?.isConnected && isTextEntry(active)) return
-    focusAfterNavigation({ mode: "heading", hash: request.url.hash, entering, root: document.body })
+    if (!signal.aborted && !request.keepFocus && !(active?.isConnected && isTextEntry(active)))
+      focusAfterNavigation({ mode: "heading", hash: request.url.hash, entering, root: document.body })
+    announce?.(() => pageAnnouncement(entering, document.body, request.url.pathname))
   }
 
   /** The DOM writes of one swap, all in one task, so a newer swap never sees half of them; returns the elements it put on screen. */
