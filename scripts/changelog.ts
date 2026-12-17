@@ -43,6 +43,7 @@ export interface RenderOptions {
   packages?: Record<string, string>
   logins?: ReadonlyMap<string, string>
   compare?: { from: string; to: string }
+  line?: Line
 }
 
 const REPO = "productdevbook/hamur"
@@ -52,6 +53,8 @@ const TRAILER = /^(?:Refs|Closes|Fixes|Resolves) (#\d+(?:, #\d+)*)\s*$/
 const FOOTER = /^[A-Za-z][A-Za-z-]*: /
 const SQUASH = /\s+\(#(\d+)\)$/
 const TEST_FILE = /(?:\.test\.[cm]?[jt]sx?$|(?:^|\/)(?:test|tests|__tests__)\/)/
+const RELEASE = /^release (?:v|hamur ui )\d+\.\d+\.\d+\S*$/
+const UI_RELEASE = /^release hamur ui (\S+)$/
 const GROUPS: [string, string][] = [
   ["feat", "🚀 Features"],
   ["fix", "🐞 Bug Fixes"],
@@ -235,8 +238,9 @@ function section(title: string, entries: { commit: Commit; text: string; extra: 
   return `### ${title}\n\n${lines.join("\n")}`
 }
 
-export function renderNotes(commits: Commit[], options: RenderOptions = {}): string {
+export function renderNotes(all: Commit[], options: RenderOptions = {}): string {
   const repo = options.repo ?? REPO
+  const commits = all.filter((commit) => !RELEASE.test(commit.description))
   const sections: string[] = []
   const breaking = commits.flatMap((commit) => commit.breaking.map((text) => ({ commit, text, extra: false })))
   if (breaking.length) sections.push(section("🚨 Breaking Changes", breaking, options))
@@ -247,6 +251,11 @@ export function renderNotes(commits: Commit[], options: RenderOptions = {}): str
     if (entries.length) sections.push(section(title, entries, options))
   }
   if (!sections.length) sections.push("No notable changes.")
+  const ui = options.line === "ui" ? [] : all.flatMap((commit) => UI_RELEASE.exec(commit.description)?.[1] ?? [])
+  if (ui.length) {
+    const links = ui.map((version) => `[UI v${version}](https://github.com/${repo}/releases/tag/ui-v${version})`)
+    sections.push(`The UI libraries have their own release notes: ${links.join(", ")}.`)
+  }
   if (options.compare) {
     const { from, to } = options.compare
     sections.push(`##### [View changes on GitHub](https://github.com/${repo}/compare/${from}...${to})`)
@@ -268,6 +277,7 @@ export async function changelog(options: ChangelogOptions): Promise<{ section: s
     repo,
     packages: publishedPackages(options.root, line),
     logins,
+    line,
     compare: options.from && target !== "HEAD" ? { from: options.from, to: target } : undefined,
   })
   return { section: `## ${options.version} (${options.date})\n\n${notes}`, notes }
@@ -291,6 +301,31 @@ export async function previousTag(root: string, excluding: string, ref = "HEAD")
   return tags.find((tag) => tag !== excluding)
 }
 
+/** What CHANGELOG.md says under the heading of `version`. */
+export function sectionOf(markdown: string, version: string): string | undefined {
+  const lines = markdown.split("\n")
+  const start = lines.findIndex((text) => text === `## ${version}` || text.startsWith(`## ${version} `))
+  if (start === -1) return undefined
+  const end = lines.findIndex((text, index) => index > start && text.startsWith("## "))
+  return (
+    lines
+      .slice(start + 1, end === -1 ? undefined : end)
+      .join("\n")
+      .trim() || undefined
+  )
+}
+
+/** The notes of a tag's GitHub release: the server's section of CHANGELOG.md, edits included; for the UI, its packages' summary above the commits. */
+async function releaseNotes(root: string, from: string | undefined, tag: string): Promise<string> {
+  const ui = lineOf(tag) === "ui"
+  const version = tag.replace(/^(?:ui-)?v/, "")
+  const file = ui ? "packages/ui-core/CHANGELOG.md" : "CHANGELOG.md"
+  const written = sectionOf(await git(["show", `${tag}:${file}`], root).catch(() => ""), version)
+  if (written && !ui) return `${written}\n`
+  const { notes } = await changelog({ root, from, to: tag, version, date: new Date().toISOString().slice(0, 10) })
+  return written ? `${written}\n\n${notes}` : notes
+}
+
 if (import.meta.main) {
   const args = process.argv.slice(2).filter((arg) => !arg.startsWith("--"))
   const to = args.at(-1)
@@ -301,14 +336,7 @@ if (import.meta.main) {
   try {
     const root = resolve(import.meta.dir, "..")
     const from = args.length === 2 ? args[0] : await previousTag(root, to, to)
-    const { notes } = await changelog({
-      root,
-      from,
-      to,
-      version: to,
-      date: new Date().toISOString().slice(0, 10),
-    })
-    process.stdout.write(notes)
+    process.stdout.write(await releaseNotes(root, from, to))
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     process.exit(1)
