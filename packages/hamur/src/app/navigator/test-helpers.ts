@@ -307,8 +307,8 @@ export function setup(
 export const routesAnswer = (routes: object) => jsonResponse({ routes })
 
 /** Runs the inline scroll script of a document whose root is `rootId`, with the test's globals. */
-export function restoreScrollEarly({ rootId }: { rootId: string }): void {
-  new Function("window", scrollRestoreText(rootId))(globalThis)
+export function restoreScrollEarly({ rootId, appId }: { rootId: string; appId?: string }): void {
+  new Function("window", scrollRestoreText(rootId, appId))(globalThis)
 }
 
 /** What the browser does on back/forward: the URL and `history.state` move, then `popstate` fires. */

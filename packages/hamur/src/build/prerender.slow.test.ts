@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { buildFixture, createApp, publicDotfiles, type FakeApp } from "../../../../tests/utils/app.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { addBuildLogSink } from "../log/index.ts"
+import { scrollRestoreScript, scrollRestoreText } from "../runtime/scroll-restore.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import {
@@ -69,6 +70,14 @@ test("shellDocument empties the root and keeps only the config in the payload", 
   expect(shell).toContain('"buildId":"b1"')
   expect(shell).not.toContain("Home")
   expect(shellDocument("<html></html>", "root")).toBeUndefined()
+})
+
+test("shellDocument cuts the scroll script of an app with an appId", () => {
+  const payload = `<script type="application/json" id="__docs_payload">${stringify({ route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: true }, "payload")}</script>`
+  const html = `<body><div id="__docs"><h1>Home</h1></div>${scrollRestoreScript(scrollRestoreText("__docs", "docs"))}${payload}</body>`
+  expect(shellDocument(html, "__docs", undefined, undefined, "docs")).toStartWith(
+    '<body><div id="__docs"></div><script type="application/json" id="__docs_payload">',
+  )
 })
 
 test("shellDocument finds a root with its own tag and attributes and keeps them", () => {

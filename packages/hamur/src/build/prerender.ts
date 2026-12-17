@@ -464,7 +464,7 @@ export function shellDocument(
   const close = `</${root.tag}>`
   const start = html.indexOf(open)
   if (start === -1) return undefined
-  const restore = scrollRestoreScript(scrollRestoreText(rootId))
+  const restore = scrollRestoreScript(scrollRestoreText(rootId, appId))
   const joins = [
     `${close}${restore}${payloadTag}`,
     `${close}${payloadTag}`,

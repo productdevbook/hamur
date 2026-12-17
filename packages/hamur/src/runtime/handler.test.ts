@@ -127,7 +127,7 @@ test("a page whose meta says scripts: false has no entry, import map, preload or
   expect(home).toContain("__hamur_payload")
 })
 
-test("a server-rendered page with a client has the scroll script once, right after the root; a script-free page, an SPA shell and a scoped app have none", async () => {
+test("a server-rendered page with a client has the scroll script once, right after the root; a script-free page and an SPA shell have none", async () => {
   const text = scrollRestoreText("r")
   const page = (name: string, path: string, meta?: PageModule["meta"]): LazyRoute => ({
     name,
@@ -150,7 +150,9 @@ test("a server-rendered page with a client has the scroll script once, right aft
   expect(home).toContain(`</div><script>${text}</script><script type="application/json" id="__hamur_payload">`)
   expect(await ask("/bare")).not.toContain("sessionStorage")
   expect(await ask("/spa")).not.toContain("sessionStorage")
-  expect(await ask("/", { appId: "docs" })).not.toContain("sessionStorage")
+  expect(await ask("/", { appId: "docs" })).toContain(
+    `</div><script>${scrollRestoreText("r", "docs")}</script><script type="application/json" id="__docs_payload">`,
+  )
 })
 
 test("the payload's path is the path and query asked for, the path alone in a stored or prerendered answer, and absent from a fallback and an SPA shell", async () => {
