@@ -68,11 +68,9 @@ export interface FocusInput {
 
 /** An app in an `<iframe>` the visitor is not using: its own navigation must not pull the keyboard out of the page around it. */
 function inUnfocusedFrame(): boolean {
+  const { parent } = globalThis as { parent?: unknown }
   return (
-    globalThis.parent !== undefined &&
-    globalThis.parent !== globalThis &&
-    typeof document.hasFocus === "function" &&
-    !document.hasFocus()
+    parent !== undefined && parent !== globalThis && typeof document.hasFocus === "function" && !document.hasFocus()
   )
 }
 

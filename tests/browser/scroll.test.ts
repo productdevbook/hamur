@@ -224,8 +224,11 @@ browserDescribe("a reload while the app starts", () => {
       "scrollY 300",
     )
     await reload(page)
-    await afterReload(page, "scrollY === 300 && !window.__finished")
-    await page.evaluate("scrollTo(0, 900)")
+    // Chrome puts the saved position back until the load ended, unless a real input scrolled the page.
+    await afterReload(page, 'document.readyState === "complete" && scrollY === 300 && !window.__finished')
+    await page.evaluate(
+      "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(scrollTo(0, 900)))))",
+    )
     await afterReload(page, "window.__finished === true")
     expect(await page.scrollY()).toBe(900)
   })

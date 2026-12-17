@@ -173,7 +173,7 @@ describe("pending components", () => {
 
   test("a document load that fired no beforeunload leaves the page unloading until its pageshow with persisted", async () => {
     const { updates, navigator } = await pendingSetup()
-    await navigator.navigate("https://other.example/")
+    await navigator.navigate("https://other.example/", { external: true })
     expect(assigned).toEqual(["https://other.example/"])
     for (const fn of windowListeners.get("pageshow") ?? []) fn({ persisted: true } as never)
     navigator.beforeEach((to) => to.path !== "/dash/blocked")

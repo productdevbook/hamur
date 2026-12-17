@@ -969,7 +969,7 @@ export default defineConfig(() => ({ framework: "react", islands: true, use: [ho
           "Swap B",
         )
         await page.evaluate(
-          `window.__animated = ${animated}; window.__views = 0; window.addEventListener("popstate", (event) => { if (window.__animated) Object.defineProperty(event, "hasUAVisualTransition", { value: true }) }, { capture: true, once: true })`,
+          `window.__animated = ${animated}; window.__views = 0; Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", { configurable: true, get: () => window.__animated })`,
         )
         await page.evaluate("history.back()")
         await page.waitFor(

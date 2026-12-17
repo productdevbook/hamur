@@ -115,7 +115,7 @@ describe("navigation focus", () => {
   })
 
   test("an app in an iframe the visitor is not using moves no focus, and one the visitor is using focuses the h1", async () => {
-    const field = new FakeEl("input")
+    const field = new FakeEl("button")
     for (const framed of [true, false]) {
       stubGlobal("parent", {})
       ;(document as unknown as { hasFocus: () => boolean }).hasFocus = () => !framed

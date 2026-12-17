@@ -5,7 +5,7 @@ import { HAMUR_E3042 } from "../../shared/diagnostics/client/HAMUR_E3042.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { stripBase } from "../../shared/url.ts"
 import { logClient } from "../client-log.ts"
-import { newKey, type History as SessionHistory } from "../history.ts"
+import { animatedByBrowser, newKey, type History as SessionHistory } from "../history.ts"
 import type { createLinkMarks } from "../link-pending.ts"
 import type { GoOptions, NavigatorOptions } from "./index.ts"
 import type { createScrollFocus } from "./scroll-focus.ts"
@@ -76,7 +76,7 @@ export function browserHistory(scoped: boolean): SessionHistory {
     replace: (href, state) => replace.call(history, state, "", href),
     go: (delta) => history.go(delta),
     listen(listener) {
-      const onPop = (event: PopStateEvent) => listener(event.state)
+      const onPop = (event: PopStateEvent) => listener(event.state, animatedByBrowser(event))
       addEventListener("popstate", onPop)
       return () => removeEventListener("popstate", onPop)
     },

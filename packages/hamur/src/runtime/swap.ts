@@ -484,7 +484,7 @@ export default function startSwaps(host: SwapHost): void {
       url: new URL(location.href),
       kind: "pop",
       index: stateOf(history.state)?.index ?? 0,
-      uaTransition: animatedByBrowser(event),
+      uaTransition: animatedByBrowser(event as PopStateEvent),
     }).catch((error: unknown) => logClient("error", error))
   })
 }
