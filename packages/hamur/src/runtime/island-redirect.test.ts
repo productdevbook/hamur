@@ -1,9 +1,10 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { HamurError } from "../app/error.ts"
-import { inMiddleware, isRedirect, setNavigateTarget, type HamurRedirect } from "../app/redirect.ts"
+import { inMiddleware, isRedirect, navigateTo, setNavigateTarget, type HamurRedirect } from "../app/redirect.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
 import { HEADER } from "../app/server-function.ts"
 import { appGlobal } from "../shared/app-id.ts"
+import { islandContext, runIslandPlugins } from "./island-app.ts"
 
 const restores: Array<() => void> = []
 afterEach(() => {
@@ -116,4 +117,26 @@ test("without an island page or a navigator the redirect is the call's only effe
   const moved = await go().catch((error) => error)
   expect([isRedirect(moved), moved instanceof HamurError]).toEqual([true, false])
   expect(logged).not.toHaveBeenCalled()
+})
+
+test("navigateTo in an island plugin replaces the document; to the page on screen it is app:error", async () => {
+  const loaded = islandPage()
+  const logged = spyOn(console, "error").mockImplementation(() => {})
+  restores.push(() => logged.mockRestore())
+  const errors: string[] = []
+  const run = (to: "/login" | "/") => {
+    const { app } = islandContext('{"route":"index","state":{}}', { baseURL: "/docs/" })
+    app.hooks.hook("app:error", (error) => void errors.push(error.message))
+    return runIslandPlugins(
+      [{ name: "session", file: "session.ts", load: async () => ({ default: () => navigateTo(to) }) }],
+      app,
+      ["session.ts"],
+    )
+  }
+  await run("/login")
+  expect(loaded).toEqual([["replace", "/docs/login"]])
+  expect(errors).toEqual([])
+  await run("/")
+  expect(loaded).toHaveLength(1)
+  expect(errors).toEqual(['Redirect loop: "/docs/" was reached twice in one navigation'])
 })

@@ -1,9 +1,11 @@
-import { expect, spyOn, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 import type { RenderContext } from "../adapter/types.ts"
 import type { AppContext } from "../app/app.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
+import { navigateTo } from "../app/redirect.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { createAppHandler } from "./handler.ts"
+import { rootPlugins } from "../../../../tests/utils/route.ts"
 
 const route = (name: string, path: string, component: unknown = name): LazyRoute => ({
   name,
@@ -85,4 +87,96 @@ test("a render error reuses the request's app context for the error page with a 
   } finally {
     error.mockRestore()
   }
+})
+
+describe("navigateTo in an app plugin", () => {
+  async function answered(plugins: AppPluginRecord[], path = "/", headers: Record<string, string> = {}) {
+    const hooked: unknown[] = []
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const renders: RenderContext[] = []
+      const handler = createAppHandler({
+        routes: [route("index", "/"), route("post", "/posts/:id")],
+        plugins,
+        serverRoot: rootPlugins([
+          {
+            load: async () => ({
+              default: (server) => void server.hooks.hook("error", (error) => void hooked.push(error)),
+            }),
+          },
+        ]),
+        adapter: { render: async (ctx) => (renders.push(ctx), { body: "" }) },
+        rootId: "r",
+        errorPage: "E",
+      })
+      const response = await handler.fetch(new Request(`http://localhost${path}`, { headers }))
+      return { response, hooked, renders, logs: logged.mock.calls.length }
+    } finally {
+      logged.mockRestore()
+    }
+  }
+
+  test("answers the document with the redirect, its cookies and status; the error hook and the log do not see it", async () => {
+    const { response, hooked, renders, logs } = await answered([
+      record("session", async (app) => {
+        app.cookies!.set("from", "plugin")
+        await navigateTo("/login")
+      }),
+      record("after", () => {
+        throw new Error("runs after the redirect")
+      }),
+    ])
+    expect([response.status, response.headers.get("location")]).toEqual([302, "/login"])
+    expect(response.headers.get("set-cookie")).toStartWith("from=")
+    expect([hooked, renders, logs]).toEqual([[], [], 0])
+    const named = await answered([
+      record("moved", () => navigateTo({ name: "post", params: { id: "7" } }, { redirectCode: 301 })),
+    ])
+    expect([named.response.status, named.response.headers.get("location")]).toEqual([301, "/posts/7"])
+  })
+
+  test("to the URL being answered is a 500 that names the loop", async () => {
+    const { response, hooked } = await answered([record("self", () => navigateTo("/"))])
+    expect(response.status).toBe(500)
+    expect(response.headers.get("location")).toBeNull()
+    expect(hooked).toEqual([
+      expect.objectContaining({ message: 'Redirect loop: "/" was reached twice in one navigation' }),
+    ])
+  })
+
+  test("to another origin needs external: true", async () => {
+    const away = (external: boolean) =>
+      answered([record("away", () => navigateTo("https://other.example/x" as string, { external }))])
+    const allowed = await away(true)
+    expect([allowed.response.status, allowed.response.headers.get("location")]).toEqual([
+      302,
+      "https://other.example/x",
+    ])
+    const refused = await away(false)
+    expect([refused.response.status, refused.response.headers.get("location")]).toEqual([500, null])
+  })
+
+  test("beside a plugin that fails at the same time is not followed: the errors stand", async () => {
+    const parallel = (name: string, setup: () => unknown): AppPluginRecord => ({
+      name,
+      load: async () => ({ default: { parallel: true, setup } }),
+    })
+    const { response, hooked } = await answered([
+      parallel("broken", async () => {
+        throw new Error("no session store")
+      }),
+      parallel("moved", async () => navigateTo("/login")),
+    ])
+    expect([response.status, response.headers.get("location")]).toEqual([500, null])
+    expect(hooked).toHaveLength(1)
+  })
+
+  test("while an error page starts the app shows the built-in error page", async () => {
+    const { response, renders } = await answered([record("session", () => navigateTo("/login"))], "/missing", {
+      accept: "text/html",
+    })
+    expect([response.status, response.headers.get("location")]).toEqual([404, null])
+    expect(await response.text()).toContain("<h1>404</h1>")
+    expect(renders).toEqual([])
+  })
 })

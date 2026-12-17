@@ -184,6 +184,16 @@ export function assertSameOrigin<T extends HamurRedirect>(redirect: T, origin: s
   throw createError({ status: 500, message: "Redirect to another origin needs redirect(to, { external: true })" })
 }
 
+/** The URL a redirect of an app plugin or of the first route middleware loads instead of `url`, or the error that refuses it. */
+export function startTarget(
+  redirect: HamurRedirect,
+  routes: Parameters<typeof locationHref>[0],
+  baseURL: string,
+  url: URL,
+): string {
+  return assertNotSelf(assertSameOrigin(resolveRedirect(redirect, routes, baseURL), url.href), url).to
+}
+
 export interface NavigateToOptions {
   /** Replace the history entry instead of pushing one. Client only. */
   replace?: boolean

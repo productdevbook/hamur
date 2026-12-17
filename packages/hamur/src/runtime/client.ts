@@ -88,12 +88,14 @@ import type { PageScripts } from "../app/page-scripts.ts"
 import { runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
 import {
   assertNotSelf,
-  assertSameOrigin,
+  inMiddleware,
+  isRedirect,
   isRewrite,
   navigateToHref,
   resolveRedirect,
   rewriteAppPath,
   setNavigateTarget,
+  startTarget,
 } from "../app/redirect.ts"
 import { isHashHistory, setHistoryBase, type History } from "../app/history.ts"
 import { setRouteBase } from "../app/route-paths.ts"
@@ -756,10 +758,18 @@ async function startApp(
   webmcp?.(app)
   serverIslands?.(app, painted)
   try {
-    await runAppPlugins(plugins, app)
+    // `navigateTo` throws here as in a route middleware: on a resumed page it would wait for the start these plugins are part of.
+    await inMiddleware(() => runAppPlugins(plugins, app))
   } catch (raw) {
-    callAppError(app, toPageError(raw), "plugin")
-    throw raw
+    let error = raw
+    if (isRedirect(raw))
+      try {
+        return replaceDocument(startTarget(raw, named, baseURL, url))
+      } catch (refused) {
+        error = refused
+      }
+    callAppError(app, toPageError(error), "plugin")
+    throw error
   }
   if (typeof payload.buildId === "string" && update)
     createAppUpdate(app).start({ buildId: payload.buildId, baseURL, ...update })
@@ -1199,10 +1209,7 @@ async function startApp(
         : undefined
       if (target === false) throw abortedError(url.pathname)
       if (isRewrite(target)) return refuseRewrite(rewriteAppPath(target, named))
-      if (target)
-        return replaceDocument(
-          assertNotSelf(assertSameOrigin(resolveRedirect(target, named, baseURL), url.href), url).to,
-        )
+      if (target) return replaceDocument(startTarget(target, named, baseURL, url))
       layoutRecords = layoutChain()
       if (caught.failure) shownTo = caught.failure.index
       const slotsLoading = loadSlotData({}, routeContext, isPrerenderedData() ? [] : undefined)

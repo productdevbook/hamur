@@ -10,13 +10,14 @@ import { ReducedValue, setAmbientPayloadTypes, setTransport, stringify } from ".
 import { definePayloadReviver } from "../app/payload.ts"
 import { useHydration } from "../app/hydration.ts"
 import type { Navigator } from "../app/navigator/index.ts"
-import { redirect } from "../app/redirect.ts"
+import { navigateTo, redirect } from "../app/redirect.ts"
 import { setFunctionPage } from "../app/function-page.ts"
 import { holdClicks, loadAppModules, start } from "./client.ts"
 import { RELOAD_KEY, type ChunkErrorInfo } from "../app/chunk.ts"
 import { createError } from "../app/error.ts"
 import { settledOf } from "../shared/deferred.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
+import { appGlobal } from "../shared/app-id.ts"
 
 const jsonResponse = (value: unknown, init: ResponseInit = {}) =>
   new Response(stringify(value), { ...init, headers: { "content-type": "application/json" } })
@@ -531,6 +532,77 @@ test("on an SPA first load a middleware redirect to a named route replaces the U
   const unknown = await run({ name: "nope" })
   expect(unknown.replaced).toEqual([])
   expect(unknown.mounted).toHaveLength(1)
+})
+
+test("navigateTo in an app plugin replaces the document and ends the start, with no app:error; to the URL on screen or another origin it is an app error", async () => {
+  const run = async (plugin: () => unknown) => {
+    const replaced: string[] = []
+    ;(location as unknown as { replace: (to: string) => void }).replace = (to) => void replaced.push(to)
+    const errors: unknown[] = []
+    const rendered: string[] = []
+    const started = start({
+      routes,
+      rootId: "__hamur",
+      plugins: [
+        record(
+          "errors",
+          (app) =>
+            void app.hooks.hook("app:error", (error, info) => {
+              errors.push([info.source, error.message])
+            }),
+        ),
+        record("moved", plugin),
+      ],
+      adapter: { hydrate: () => void rendered.push("hydrate"), mount() {}, update() {} },
+    })
+    const failure = await quietly(() =>
+      started.then(
+        () => undefined,
+        (error: Error) => error.message,
+      ),
+    )
+    return { replaced, errors, rendered, failure }
+  }
+  expect(await run(() => navigateTo("/login"))).toEqual({
+    replaced: ["/login"],
+    errors: [],
+    rendered: [],
+    failure: undefined,
+  })
+  const loop = 'Redirect loop: "/" was reached twice in one navigation'
+  expect(await run(() => navigateTo("/"))).toEqual({
+    replaced: [],
+    errors: [["plugin", loop]],
+    rendered: [],
+    failure: loop,
+  })
+  const away = "Redirect to another origin needs redirect(to, { external: true })"
+  expect(await run(() => navigateTo("https://other.example/" as string))).toEqual({
+    replaced: [],
+    errors: [["plugin", away]],
+    rendered: [],
+    failure: away,
+  })
+})
+
+test("navigateTo in an app plugin of a page the start trigger started does not wait for that start", async () => {
+  const replaced: string[] = []
+  ;(location as unknown as { replace: (to: string) => void }).replace = (to) => void replaced.push(to)
+  const globals = globalThis as Record<string, unknown>
+  let started: Promise<void> | undefined
+  globals[appGlobal("_start")] = () => started
+  try {
+    started = start({
+      routes,
+      rootId: "__hamur",
+      plugins: [record("moved", async () => navigateTo("/login"))],
+      adapter: { hydrate() {}, mount() {}, update() {} },
+    })
+    expect(await Promise.race([started.then(() => "ended"), Bun.sleep(500).then(() => "waiting")])).toBe("ended")
+    expect(replaced).toEqual(["/login"])
+  } finally {
+    delete globals[appGlobal("_start")]
+  }
 })
 
 test("on an SPA first load a middleware redirect to another origin mounts a 500 unless it is external", async () => {

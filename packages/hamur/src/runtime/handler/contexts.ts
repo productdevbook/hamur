@@ -4,7 +4,7 @@ import { createServerCookieJar } from "../cookie.ts"
 import { createError, type HamurError } from "../../app/error.ts"
 import { createHead, type Head } from "../../app/head.ts"
 import type { BaseLoaderContext, LoaderContext } from "../../app/loader.ts"
-import { assertNotSelf, assertSameOrigin, resolveRedirect, type HamurRedirect } from "../../app/redirect.ts"
+import { assertNotSelf, assertSameOrigin, isRedirect, resolveRedirect, type HamurRedirect } from "../../app/redirect.ts"
 import type { RouteContext } from "../../app/route-context.ts"
 import { runAppPlugins } from "../../app/plugin.ts"
 import { createAsyncData } from "../../app/async-data.ts"
@@ -474,7 +474,10 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
         ...(prerendered ? { onRender: (name: string) => addServerIslands(event.request, [name]) } : {}),
       })
     }
-    await runAppPlugins(appPlugins, app)
+    await runAppPlugins(appPlugins, app).catch(async (error: unknown) => {
+      if (isRedirect(error)) await cookies.flush?.()
+      throw error
+    })
     return app
   }
   const serverIslandNames: ReadonlySet<string> = new Set(serverIslands.keys())
