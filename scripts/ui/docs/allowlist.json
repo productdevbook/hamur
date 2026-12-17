@@ -316,7 +316,8 @@
   "editable": {
     "vue:Root:defaultInputValue:extra": "The Vue Root declares a `default` prop for each controlled option of the primitive; `inputValue` is one. React and the Vue Root before the primitive leave `defaultInputValue` out; it is the primitive's option, not part of the component's API.",
     "svelte:Root:defaultInputValue:extra": "The Svelte Root is generated from the primitive, whose controlled `inputValue` has a `defaultInputValue` beside it; the draft always starts from the value when an edit starts, so the React mirror takes none.",
-    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
   },
   "emoji-picker": {
     "web:Group:group:missing": "The web Group takes its `group` as a JavaScript property set before the element attaches: the model object is not an attribute, and the generated manifest declares no option for it.",
@@ -1305,21 +1306,15 @@
     "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
   },
   "rating": {
-    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option."
+    "web:Root:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
+    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
   },
   "scroll-area": {
     "web:Root:renderer:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot."
   },
   "segment-group": {
     "web:Item:inputRef:missing": "The generated manifest declares no attribute, property or event for it on this part: a prop of the React adapters that the web element does not take as an option.",
-    "vue:Root:valueChangeAction:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-    "vue:Root:onActionError:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-    "svelte:Root:valueChangeAction:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-    "svelte:Root:onActionError:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-    "angular:Root:valueChangeAction:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-    "angular:Root:onActionError:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-    "web:Root:valueChangeAction:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-    "web:Root:onActionError:extra": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out."
+    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
   },
   "select": {
     "web:Positioner:nodeId:extra": "A name the primitive declares on this slot that the React docs leave out for the part (an option shared by a family of components, an internal option, an event): the element declares every option of the slot.",
@@ -1335,7 +1330,8 @@
   },
   "sortable-list": {
     "web:Instructions:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
-    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
   },
   "spotlight": {
     "web:Collection": "`Collection` is the part whose function child renders a collection; web parts take no children function and render none, the entries are your markup (README, Collection inputs).",
@@ -1356,7 +1352,8 @@
   },
   "tags-input": {
     "web:Count:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
-    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
   },
   "timer": {
     "web:ValueSpoken:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",

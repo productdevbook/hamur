@@ -15,3 +15,7 @@ export const empty = 'data-empty'
  * Present while an item is grabbed or dragged past the drag threshold.
  */
 export const sorting = 'data-sorting'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

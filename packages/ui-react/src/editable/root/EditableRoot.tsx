@@ -9,6 +9,8 @@ import type {
   EditableSubmitMode,
   EditableValueChangeReason,
 } from '@hamur/ui-core'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { EditableFieldLink, editablePrimitive, editableTags } from '@hamur/ui-dom/editable'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -27,6 +29,9 @@ import { useFormContext } from '../../internals/form-context/FormContext'
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext'
 import { NOOP } from '../../internals/noop'
 import type { FieldRootState } from '../../field/root/FieldRoot'
+
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
 
 const linkOf = memo((instance: AnyInstance) => new EditableFieldLink(instance))
 const selectValue = (state: { value: string }) => state.value
@@ -112,6 +117,14 @@ export interface EditableRootState extends FieldRootState {
    * Whether the Input is sized to its content.
    */
   autoResize: boolean
+  /**
+   * Whether a `valueChangeAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueChangeAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface EditableRootActions {
@@ -158,6 +171,25 @@ export interface EditableRootProps extends Omit<
    */
   onValueChange?:
     | ((value: string, eventDetails: EditableRoot.ChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the Preview shows the new text and the parts have
+   * `data-pending`; when it rejects, the Preview shows the last confirmed text again.
+   * It runs inside `startTransition`.
+   */
+  valueChangeAction?:
+    | ((
+        value: string,
+        eventDetails: ActionDetails<EditableRoot.ChangeEventDetails>,
+      ) => unknown | Promise<unknown>)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: EditableRoot.ChangeEventDetails) => void)
     | undefined
   /**
    * The text in the Input while editing. Use when controlled.

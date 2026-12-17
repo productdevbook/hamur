@@ -103,6 +103,7 @@ export type SegmentGroupIndicatorState = import('../segmentGroupParts').SegmentG
     '[attr.data-orientation]': "part.attr('data-orientation')",
     '[attr.data-activation-direction]': "part.attr('data-activation-direction')",
     '[attr.data-resizing]': "part.attr('data-resizing')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class SegmentGroupIndicator {

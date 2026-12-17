@@ -199,3 +199,96 @@ describe('a click action', () => {
     expect(instance.state.pending).toBe(false)
   })
 })
+
+describe('a change that holds its rollback', () => {
+  let s: Awaited<ReturnType<typeof load>>
+  beforeAll(async () => {
+    s = await load()
+  })
+
+  const create = (hold: (rollBack: () => void) => boolean, options: Record<string, unknown>) => {
+    const { kernel } = s
+    const order = kernel.definePrimitive({
+      name: 'order',
+      options: kernel.defineOptions({
+        value: kernel.opt.action(kernel.opt.value<number>({ controlled: true, default: 0 })),
+        valueChangeAction: kernel.opt.value<(value: number, details: any) => unknown>({
+          action: true,
+        }),
+        onActionError: kernel.opt.value<(error: unknown, details: any) => void>(),
+      }),
+      api: (context) => ({
+        move: (value: number) => context.change('value', value, { reason: 'none', hold }),
+      }),
+      slots: (slot) => ({ root: slot({}) }),
+    })
+    return kernel.createInstance(order, { host: s.testHost.host(), options } as never) as any
+  }
+
+  it('keeps the value and pending after a rejection until rollBack is called, once', async () => {
+    const run = deferred()
+    const error = new Error('offline')
+    const onActionError = vi.fn()
+    const held: (() => void)[] = []
+    const instance = create((rollBack) => held.push(rollBack) > 0, {
+      valueChangeAction: () => run.promise,
+      onActionError,
+    })
+    instance.api.move(1)
+    run.reject(error)
+    await flush()
+    expect(held).toHaveLength(1)
+    expect(instance.state.value).toBe(1)
+    expect(instance.state.pending).toBe(true)
+    expect(onActionError).not.toHaveBeenCalled()
+
+    held[0]()
+    held[0]()
+    expect(instance.state.value).toBe(0)
+    expect(instance.state.pending).toBe(false)
+    expect(instance.state.actionError).toBe(error)
+    expect(onActionError).toHaveBeenCalledTimes(1)
+  })
+
+  it('rolls back at once when the hold is refused, and does not ask about a success', async () => {
+    const runs = [deferred(), deferred()]
+    let calls = 0
+    const hold = vi.fn(() => false)
+    const instance = create(hold, {
+      valueChangeAction: () => runs[calls++].promise,
+      onActionError: () => {},
+    })
+    instance.api.move(1)
+    runs[0].resolve()
+    await flush()
+    expect(hold).not.toHaveBeenCalled()
+    expect(instance.state.value).toBe(1)
+
+    instance.api.move(2)
+    runs[1].reject(new Error('offline'))
+    await flush()
+    expect(hold).toHaveBeenCalledTimes(1)
+    expect(instance.state.value).toBe(1)
+    expect(instance.state.pending).toBe(false)
+  })
+
+  it('does nothing for a held rollback released after destroy', async () => {
+    const run = deferred()
+    const onActionError = vi.fn()
+    let release = () => {}
+    const instance = create(
+      (rollBack) => {
+        release = rollBack
+        return true
+      },
+      { valueChangeAction: () => run.promise, onActionError },
+    )
+    instance.api.move(1)
+    run.reject(new Error('offline'))
+    await flush()
+    instance.destroy()
+    await flush()
+    release()
+    expect(onActionError).not.toHaveBeenCalled()
+  })
+})

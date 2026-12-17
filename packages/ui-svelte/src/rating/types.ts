@@ -1,7 +1,9 @@
 import type { Snippet } from 'svelte'
 import type {
+  ActionDetails,
   ChangeEventDetails,
   FieldRootState,
+  RatingActionState,
   RatingChangeReason,
   RatingFill,
   RatingLabels,
@@ -17,7 +19,7 @@ export type RatingRootPreviewChangeEventDetails =
   ChangeEventDetails<RatingRootPreviewChangeEventReason>
 export type RatingRootLabels = RatingLabels
 
-export interface RatingRootState extends FieldRootState {
+export interface RatingRootState extends FieldRootState, RatingActionState {
   /** Whether the user should be unable to change the rating. */
   readOnly: boolean
   /** Whether the user must choose a rating before submitting a form. */
@@ -41,6 +43,16 @@ export interface RatingRootProps extends PartProps<RatingRootState> {
   onValueChange?:
     | ((value: number | null, eventDetails: RatingRootChangeEventDetails) => void)
     | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the rating shows the new value and has `data-pending`;
+   * when it rejects, the rating shows the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((value: number | null, details: ActionDetails<RatingRootChangeEventDetails>) => unknown)
+    | undefined
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?: ((error: unknown, details: RatingRootChangeEventDetails) => void) | undefined
   /**
    * Event handler called when the hover preview changes: the value under a mouse or pen pointer,
    * or `null` when the preview ends.
@@ -147,7 +159,7 @@ export interface RatingItemProps extends PartProps<RatingItemState> {
   nativeButton?: boolean | undefined
 }
 
-export interface RatingClearState {
+export interface RatingClearState extends RatingActionState {
   /** Whether there is no rating to clear, or the rating is disabled or read-only. */
   disabled: boolean
 }
@@ -166,7 +178,7 @@ export interface RatingClearProps extends PartProps<RatingClearState> {
   nativeButton?: boolean | undefined
 }
 
-export interface RatingValueState {
+export interface RatingValueState extends RatingActionState {
   /** Whether a hover preview is shown. */
   previewing: boolean
 }

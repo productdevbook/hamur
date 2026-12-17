@@ -58,7 +58,15 @@ export interface SortableListLabels {
   moveToEnd: string
 }
 
-export interface SortableListRootState extends FieldRootState {
+/** The state `valueChangeAction` adds (decision 210). */
+export interface SortableListActionState {
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
+}
+
+export interface SortableListRootState extends FieldRootState, SortableListActionState {
   orientation: SortableListOrientation
   disabled: boolean
   readOnly: boolean
@@ -66,27 +74,27 @@ export interface SortableListRootState extends FieldRootState {
   sorting: boolean
 }
 
-export interface SortableListListState {
+export interface SortableListListState extends SortableListActionState {
   orientation: SortableListOrientation
   disabled: boolean
   empty: boolean
   sorting: boolean
 }
 
-export interface SortableListItemState {
+export interface SortableListItemState extends SortableListActionState {
   index: number
   disabled: boolean
   dragging: boolean
   grabbed: boolean
 }
 
-export interface SortableListHandleState {
+export interface SortableListHandleState extends SortableListActionState {
   disabled: boolean
   dragging: boolean
   grabbed: boolean
 }
 
-export interface SortableListMoveButtonState {
+export interface SortableListMoveButtonState extends SortableListActionState {
   to: SortableListMoveTarget
   disabled: boolean
 }

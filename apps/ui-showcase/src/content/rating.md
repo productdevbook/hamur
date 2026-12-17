@@ -8,6 +8,27 @@ Each `Item` gets `data-fill` (`full`, `partial` or `empty`) and the CSS variable
 
 `Clear` is a button that sets `null`, disabled while there is no value; `allowClear` also clears on a press, or Space, on the checked star. `Value` shows "3 out of 5", hidden from assistive technology since the checked star already says it. `readOnly` keeps the stars focusable and the value submitted; `disabled` takes them out of the Tab order and out of the form. `min` sets the lowest value, and an `Item` with `disabled` is skipped. In a [Field](field) the Root takes its label, its description, its errors and `required`; with `name` a hidden input submits the value, or an empty string for no rating. For a rating that is only read, such as an average of reviews, use [Rating Display](rating-display).
 
+A rating that saves to a server takes `valueChangeAction`: an async function called after `onValueChange` with the new value and the same details, plus a `signal`. While its promise is pending, the parts get `data-pending` and the stars show the new value. When it resolves, the value is kept; when it rejects or throws, the rating shows the last confirmed value again and `onActionError` is called with the reason (without it, the browser's reportError gets it). A hover preview is not a change and runs nothing; a clear runs the action with `null`. A change made while one is pending waits for it, and a later change replaces the waiting one. `details.cancel()` in `onValueChange` stops the action. A controlled rating shows its `value` prop again once nothing is pending, so update your state inside the action. In React the action runs inside a Transition (startTransition).
+
+```tsx
+<Rating.Root
+  defaultValue={stars}
+  valueChangeAction={async (next, { signal }) => {
+    const response = await fetch('/api/rating', {
+      method: 'PUT',
+      body: JSON.stringify({ stars: next }),
+      signal,
+    })
+    if (!response.ok) throw new Error('Could not save.')
+  }}
+  onActionError={() => setError('Could not save. The rating is back to its last saved value.')}
+>
+  {[1, 2, 3, 4, 5].map((star) => (
+    <Rating.Item key={star} value={star} />
+  ))}
+</Rating.Root>
+```
+
 ## Pattern
 
 Radio group (the APG rating radio group example)
@@ -44,6 +65,8 @@ Radio group (the APG rating radio group example)
 - Not colour alone (WCAG 1.4.1): an empty star is an outline and a filled one is solid, a part of a star is a part of the shape, the checked face has a thick frame and bold text, and a disabled group is in a dashed frame with "(disabled …)" in its label.
 - Hover preview: only a mouse or pen previews; a touch press sets the value at once. The preview never moves `aria-checked`, so a screen reader hears the value, not the hover.
 - Server rendering: the stars, their names and fill and the hidden input are rendered on the server, and the client hydrates the same markup.
+- Pending sets no `aria-busy` and announces nothing, and a pending rating stays focusable and operable.
+- A rejected action rolls the rating back, which a screen reader reads as a plain state change. Describe the failure in text (WCAG 3.3.1) that assistive technology reads without moving focus (WCAG 4.1.3): render it in the Field's error, or call `announce(text, 'assertive')` from [Live Announcer](live-announcer) in `onActionError`. A visible "Saving…" or "Saved" is yours to announce politely.
 
 ## Focus order
 

@@ -10,7 +10,12 @@ A group that saves to a server takes `valueChangeAction`: an async function call
 <CheckboxGroup
   defaultValue={settings.channels}
   valueChangeAction={async (value, { signal }) => {
-    await fetch('/api/channels', { method: 'PUT', body: JSON.stringify(value), signal })
+    const response = await fetch('/api/channels', {
+      method: 'PUT',
+      body: JSON.stringify(value),
+      signal,
+    })
+    if (!response.ok) throw new Error('Could not save.')
   }}
   onActionError={() => setError('Could not save. The boxes are back to their last saved values.')}
 >

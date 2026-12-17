@@ -11,6 +11,7 @@ import { editablePrimitive as PRIMITIVE } from '@hamur/ui-dom/editable'
 import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import { injectPart, providePrimitive } from '../../internals/primitive'
 import { injectFormControl } from '../../internals/primitiveForm'
+import { actionTransform } from '../../internals/actionTransform'
 import {
   injectEditableRoot,
   appendEditableInputs,
@@ -44,6 +45,7 @@ export type EditableRootState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.data-autoresize]': "part.attr('data-autoresize')",
     '[attr.data-filled]': "part.attr('data-filled')",
     '[attr.data-focused]': "part.attr('data-focused')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -51,6 +53,15 @@ export class EditableRoot implements AfterContentInit {
   /** The committed text. */
   readonly value = input<NonNullable<Options['value']> | undefined>(undefined)
   readonly defaultValue = input<NonNullable<Options['value']> | undefined>(undefined)
+  /** An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the Preview shows the new text and has `data-pending`; when it rejects, the Preview shows the last confirmed text again. */
+  readonly valueChangeAction = input<
+    NonNullable<Options['valueChangeAction']> | undefined,
+    NonNullable<Options['valueChangeAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['valueChangeAction']> | undefined>(),
+  })
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   /** The text in the Input while editing; the value until an edit starts. */
   readonly inputValue = input<NonNullable<Options['inputValue']> | undefined>(undefined)
   /** Whether the Input is shown. */
@@ -137,6 +148,7 @@ export type EditablePreviewState = SlotStateOf<typeof PRIMITIVE, 'preview'>
     '[attr.data-autoresize]': "part.attr('data-autoresize')",
     '[attr.data-filled]': "part.attr('data-filled')",
     '[attr.data-focused]': "part.attr('data-focused')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -176,6 +188,7 @@ export type EditableInputState = SlotStateOf<typeof PRIMITIVE, 'input'>
     '[attr.data-autoresize]': "part.attr('data-autoresize')",
     '[attr.data-filled]': "part.attr('data-filled')",
     '[attr.data-focused]': "part.attr('data-focused')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -202,6 +215,7 @@ export type EditableEditTriggerState = SlotStateOf<typeof PRIMITIVE, 'editTrigge
     '[attr.aria-label]': "part.attr('aria-label')",
     '[attr.aria-labelledby]': "part.attr('aria-labelledby')",
     '[attr.data-disabled]': "part.attr('data-disabled')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -230,6 +244,7 @@ export type EditableSubmitTriggerState = SlotStateOf<typeof PRIMITIVE, 'submitTr
     '[attr.aria-label]': "part.attr('aria-label')",
     '[attr.aria-labelledby]': "part.attr('aria-labelledby')",
     '[attr.data-disabled]': "part.attr('data-disabled')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -263,6 +278,7 @@ export type EditableCancelTriggerState = SlotStateOf<typeof PRIMITIVE, 'cancelTr
     '[attr.aria-label]': "part.attr('aria-label')",
     '[attr.aria-labelledby]': "part.attr('aria-labelledby')",
     '[attr.data-disabled]': "part.attr('data-disabled')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })

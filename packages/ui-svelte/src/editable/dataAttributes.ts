@@ -11,6 +11,7 @@ export const EditableRootDataAttributes = {
   touched: 'data-touched',
   filled: 'data-filled',
   focused: 'data-focused',
+  pending: 'data-pending',
 } as const
 
 export const EditablePreviewDataAttributes = EditableRootDataAttributes
@@ -22,6 +23,7 @@ export const EditableInputDataAttributes = {
 
 export const EditableEditTriggerDataAttributes = {
   disabled: 'data-disabled',
+  pending: 'data-pending',
 } as const
 
 export const EditableSubmitTriggerDataAttributes = EditableEditTriggerDataAttributes

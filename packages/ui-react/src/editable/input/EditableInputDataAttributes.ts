@@ -50,3 +50,7 @@ export const focused = 'data-focused'
  * Present from a refused commit until the text changes.
  */
 export const rejected = 'data-rejected'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

@@ -8,6 +8,39 @@ Enter, or one of the `delimiters` (a comma by default), adds the typed text; a p
 
 With a `name`, one hidden input per tag submits the value, and `required` refuses an empty submit and focuses the Input. With `allowMove`, Ctrl+X and Ctrl+V reorder the tags. The Root and its parts carry `data-empty`, `data-filled`, `data-full`, `data-focused` and the Field states; a tag carries `data-highlighted`, `data-disabled`, `data-removable` and `data-editing`.
 
+A field that saves to a server takes `valueChangeAction`: an async function called after `onValueChange` with the new tags and the same details, plus a `signal`. It runs once per change, so a paste of several tags is one run, and never for the Input's text or a refused tag. While its promise is pending, the parts get `data-pending` and the form submits the new tags. When it resolves, the tags are kept; when it rejects or throws, the value is the last confirmed tags again and `onActionError` is called with the reason (without it, the browser's reportError gets it). Your app renders the `Tag`s, so keep the list it renders in `onValueChange` and put the saved one back in `onActionError`. The text that made a failed tag returns to the Input if the Input is empty and its text is not controlled, and focus on a tag that disappears moves as after a removal: to the next tag, the one before it, or the Input. A change made while one is pending waits for it, and a later change replaces the waiting one with every tag shown. `details.cancel()` in `onValueChange` stops the action. A controlled field has its `value` prop again once nothing is pending. In React the action runs inside a Transition (startTransition).
+
+```tsx
+const saved = React.useRef(initialTags)
+const [tags, setTags] = React.useState(initialTags)
+
+<TagsInput.Root
+  defaultValue={initialTags}
+  onValueChange={setTags}
+  valueChangeAction={async (next, { signal }) => {
+    const response = await fetch('/api/tags', { method: 'PUT', body: JSON.stringify({ tags: next }), signal })
+    if (!response.ok) throw new Error('Could not save.')
+    saved.current = next
+  }}
+  onActionError={() => {
+    setTags(saved.current)
+    setError('Could not save. The tags are back to the last saved ones.')
+  }}
+>
+  <TagsInput.List>
+    {tags.map((tag) => (
+      <TagsInput.Tag key={tag} value={tag}>
+        <TagsInput.TagContent>
+          <TagsInput.TagText />
+          <TagsInput.TagRemove>×</TagsInput.TagRemove>
+        </TagsInput.TagContent>
+      </TagsInput.Tag>
+    ))}
+  </TagsInput.List>
+  <TagsInput.Input />
+</TagsInput.Root>
+```
+
 ## Pattern
 
 A grid of tags with a text field
@@ -51,6 +84,8 @@ A grid of tags with a text field
 - Target size: the examples draw each remove button 24 by 24 CSS px, the minimum of WCAG 2.5.8, and a disabled tag dashed and unfilled, so it differs by more than its color.
 - Screen readers: the roles are those of the WAI-ARIA grid pattern; how VoiceOver, NVDA, JAWS and TalkBack read the rows, the count and the announcements has not been tested by hand.
 - Server rendering: the tags, the first tag's tab stop and the empty status region are rendered on the server.
+- Pending sets no `aria-busy` and announces nothing, and a pending field stays focusable and operable.
+- A rejected action rolls the tags back, which a screen reader is not told about: the status region says nothing of it. Describe the failure in text (WCAG 3.3.1) that assistive technology reads without moving focus (WCAG 4.1.3): render it in the Field's error, or call `announce(text, 'assertive')` from [Live Announcer](live-announcer) in `onActionError`. A visible "Saving…" or "Saved" is yours to announce politely.
 
 ## Focus order
 

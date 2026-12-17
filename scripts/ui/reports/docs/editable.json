@@ -221,6 +221,10 @@
           "description": "Present when the trigger is disabled."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -416,6 +420,10 @@
         {
           "name": "data-disabled",
           "description": "Present when the trigger is disabled."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
         },
         {
           "name": "data-slot",
@@ -627,6 +635,10 @@
         {
           "name": "data-rejected",
           "description": "Present from a refused commit until the text changes."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
         },
         {
           "name": "data-slot",
@@ -870,6 +882,10 @@
           "description": "Present while focus is inside the component."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -980,6 +996,71 @@
             "web": {
               "name": "valuechange",
               "via": "event"
+            }
+          }
+        },
+        {
+          "name": "valueChangeAction",
+          "type": "((value: string, eventDetails: ActionDetails<EditableRootChangeEventDetails>) => unknown)",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onValueChange` with the new value and its details, which carry a\n`signal`. While its promise is pending, the Preview shows the new text and the parts have\n`data-pending`; when it rejects, the Preview shows the last confirmed text again.\nIt runs inside `startTransition`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChangeAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valueChangeAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "((error: unknown, eventDetails: EditableRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `valueChangeAction` fails.\nWithout it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
             }
           }
         },
@@ -1727,6 +1808,12 @@
             "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
           }
         ],
+        "angular": [
+          {
+            "name": "onActionError",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
         "solid": [
           {
             "name": "class",
@@ -1791,6 +1878,10 @@
         {
           "name": "data-focused",
           "description": "Present while focus is inside the component."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
         },
         {
           "name": "data-slot",
@@ -1990,6 +2081,10 @@
           "description": "Present when the trigger is disabled."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -2009,6 +2104,12 @@
       "id": "svelte:Root:defaultInputValue:extra",
       "message": "svelte Root declares `defaultInputValue`, which React does not",
       "allowed": "The Svelte Root is generated from the primitive, whose controlled `inputValue` has a `defaultInputValue` beside it; the draft always starts from the value when an edit starts, so the React mirror takes none.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Root:onActionError:missing",
+      "message": "angular Root lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
       "tracked": null
     },
     {

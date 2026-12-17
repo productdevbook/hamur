@@ -7,6 +7,7 @@ import type { ControlledInit, ControlledKey } from './primitive/controlled'
 import type { Field } from './primitive/store'
 import type { ChangeDetails } from './primitive/options'
 import type { Tracker } from './primitive/reactive'
+import type { ChangeInit } from './primitive/types'
 
 /** How a change made while a run is pending is ordered (decision 210, row 5). */
 export type ActionOrder = 'queue' | 'replace' | 'block'
@@ -51,7 +52,7 @@ export interface ActionRunnerOptions<T> {
 
 export interface ActionRunner<T> {
   /** After `on<Key>Change`, not canceled: false when the key has no action, so the caller writes. */
-  request(value: T, details: ChangeEventDetails): boolean
+  request(value: T, details: ChangeEventDetails, hold?: ChangeHold): boolean
   /** Aborts every run and shows the confirmed value again. */
   dispose(): void
 }
@@ -61,7 +62,10 @@ interface Run<T> {
   readonly details: ChangeEventDetails
   readonly action: ChangeAction<T, any>
   readonly controller: AbortController
+  readonly hold: ChangeHold
 }
+
+type ChangeHold = ChangeInit<string, unknown>['hold']
 
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   (typeof value === 'object' || typeof value === 'function') &&
@@ -120,11 +124,15 @@ export function createActionRunner<T>(options: ActionRunnerOptions<T>): ActionRu
     })
 
   const fail = (run: Run<T>, reason: unknown) => {
-    end(reason)
-    options.rollback?.()
-    const onError = options.onError()
-    if (onError) onError(reason, run.details)
-    else report(reason)
+    const rollBack = () => {
+      if (running !== run || run.controller.signal.aborted) return
+      end(reason)
+      options.rollback?.()
+      const onError = options.onError()
+      if (onError) onError(reason, run.details)
+      else report(reason)
+    }
+    if (!run.hold?.(rollBack)) rollBack()
   }
 
   function start(run: Run<T>) {
@@ -144,9 +152,9 @@ export function createActionRunner<T>(options: ActionRunnerOptions<T>): ActionRu
     }
     if (scope && !options.unscoped) scope(call)
     else call()
+    running = run
     if (threw) return fail(run, result)
     if (!isThenable(result)) return succeed(run)
-    running = run
     write({ pending: true, value: run.value })
     Promise.resolve(result).then(
       () => {
@@ -159,10 +167,10 @@ export function createActionRunner<T>(options: ActionRunnerOptions<T>): ActionRu
   }
 
   return {
-    request(value, details) {
+    request(value, details, hold) {
       const action = options.action()
       if (!action) return false
-      const run: Run<T> = { value, details, action, controller: new AbortController() }
+      const run: Run<T> = { value, details, action, controller: new AbortController(), hold }
       if (state.get().error !== undefined) write({ error: undefined })
       if (!running) {
         start(run)
@@ -248,7 +256,7 @@ class ActionKey implements ControlledKey {
     callback?.(value, details)
     if (!details.isCanceled) change.beforeWrite?.(details)
     if (details.isCanceled) return undefined
-    if (change.automatic || !this.request(value, details)) this.base.set(value)
+    if (change.automatic || !this.request(value, details, change.hold)) this.base.set(value)
     return details
   }
 
@@ -262,7 +270,7 @@ class ActionKey implements ControlledKey {
     this.confirmed = value
   }
 
-  request(value: unknown, details: ChangeEventDetails) {
+  request(value: unknown, details: ChangeEventDetails, hold?: ChangeHold) {
     const { init, field } = this
     const option = () => init.core.optionFields[`${init.key}${this.suffix}`]?.value
     if (!this.runner && !option()) return false
@@ -290,7 +298,7 @@ class ActionKey implements ControlledKey {
         init.own(() => queueMicrotask(() => (init.destroyed() ? runner.dispose() : own())))
       own()
     }
-    return this.runner.request(value, details)
+    return this.runner.request(value, details, hold)
   }
 }
 

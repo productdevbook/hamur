@@ -549,7 +549,7 @@
       "id": "editable",
       "component": "Editable",
       "parts": 6,
-      "props": 43,
+      "props": 45,
       "ported": [
         "vue",
         "svelte",
@@ -1382,7 +1382,7 @@
       "id": "rating",
       "component": "Rating",
       "parts": 4,
-      "props": 37,
+      "props": 39,
       "ported": [
         "vue",
         "svelte",
@@ -1467,7 +1467,7 @@
       "id": "segment-group",
       "component": "SegmentGroup",
       "parts": 3,
-      "props": 26,
+      "props": 28,
       "ported": [
         "vue",
         "svelte",
@@ -1586,7 +1586,7 @@
       "id": "sortable-list",
       "component": "SortableList",
       "parts": 5,
-      "props": 39,
+      "props": 41,
       "ported": [
         "vue",
         "svelte",
@@ -1705,7 +1705,7 @@
       "id": "tags-input",
       "component": "TagsInput",
       "parts": 9,
-      "props": 58,
+      "props": 60,
       "ported": [
         "vue",
         "svelte",

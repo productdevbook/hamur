@@ -10,7 +10,12 @@ Tabs that save to a server take `valueChangeAction`: an async function called af
 <Tabs.Root
   defaultValue="overview"
   valueChangeAction={async (tab, { signal }) => {
-    await fetch('/api/last-tab', { method: 'PUT', body: JSON.stringify({ tab }), signal })
+    const response = await fetch('/api/last-tab', {
+      method: 'PUT',
+      body: JSON.stringify({ tab }),
+      signal,
+    })
+    if (!response.ok) throw new Error('Could not save.')
   }}
   onActionError={() => setError('Could not save. The tabs are back to the last saved tab.')}
 >

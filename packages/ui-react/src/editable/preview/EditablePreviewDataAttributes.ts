@@ -46,3 +46,7 @@ export const filled = 'data-filled'
  * Present while focus is inside the component.
  */
 export const focused = 'data-focused'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

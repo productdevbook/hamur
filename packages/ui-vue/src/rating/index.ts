@@ -4,6 +4,7 @@ import { getRatingValueText } from '@hamur/ui-core'
 import type {
   ChangeEventDetails,
   FieldRootState,
+  RatingActionState,
   RatingChangeReason,
   RatingFill,
   RatingLabels,
@@ -24,7 +25,7 @@ import { formControl, groupControl, useHiddenInput } from '../primitive-form'
 import { useFormatLocale } from '../server'
 import { getHiddenInputType } from '../valuePopup'
 
-export interface RatingRootState extends FieldRootState {
+export interface RatingRootState extends FieldRootState, RatingActionState {
   /** Whether the user should be unable to change the rating. */
   readOnly: boolean
   /** Whether the user must choose a rating before submitting a form. */
@@ -40,11 +41,11 @@ export interface RatingItemState extends RatingRootState {
   /** How much of the star the shown value (the preview, else the value) fills. */
   fill: RatingFill
 }
-export interface RatingClearState {
+export interface RatingClearState extends RatingActionState {
   /** Whether there is no rating to clear, or the rating is disabled or read-only. */
   disabled: boolean
 }
-export interface RatingValueState {
+export interface RatingValueState extends RatingActionState {
   /** Whether a hover preview is shown. */
   previewing: boolean
 }
@@ -61,6 +62,7 @@ export const RatingRootDataAttributes = {
   readonly: 'data-readonly',
   required: 'data-required',
   previewing: 'data-previewing',
+  pending: 'data-pending',
   valid: 'data-valid',
   invalid: 'data-invalid',
   touched: 'data-touched',
@@ -76,6 +78,7 @@ export const RatingItemDataAttributes = {
   readonly: 'data-readonly',
   required: 'data-required',
   previewing: 'data-previewing',
+  pending: 'data-pending',
   valid: 'data-valid',
   invalid: 'data-invalid',
   touched: 'data-touched',
@@ -84,8 +87,14 @@ export const RatingItemDataAttributes = {
   focused: 'data-focused',
 } as const
 export const RatingItemCssVariables = { ratingItemFill: '--rating-item-fill' } as const
-export const RatingClearDataAttributes = { disabled: 'data-disabled' } as const
-export const RatingValueDataAttributes = { previewing: 'data-previewing' } as const
+export const RatingClearDataAttributes = {
+  disabled: 'data-disabled',
+  pending: 'data-pending',
+} as const
+export const RatingValueDataAttributes = {
+  previewing: 'data-previewing',
+  pending: 'data-pending',
+} as const
 
 /** A part's default slot, given the state's fields as the arguments of its scope as well as `state`. */
 const withState = (slot: ((slot: any) => VNode[]) | undefined) =>

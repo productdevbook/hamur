@@ -755,6 +755,10 @@ export const noStateCallback = [
   '<CheckboxGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
   '<RadioGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
   '<Tabs.Root /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
+  '<SegmentGroup.Root /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
+  '<Rating.Root /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
+  '<Editable.Root /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
+  '<TagsInput.Root /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
 ]
 
 /**
@@ -784,6 +788,10 @@ export const noControlledMode = [
   '<CheckboxGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<RadioGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Tabs.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<SegmentGroup.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<Rating.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<Editable.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<TagsInput.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Collapsible.Root /> > open state > does not change controlled open state without an external update',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses the panel when the open state never arrives',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses a keyframe panel when the open state never arrives',
@@ -803,6 +811,7 @@ export const noControlledMode = [
   // The arrow key checks `c`, and the group's `value="b"` is not written again: once `c` leaves,
   // no radio is checked and the stop falls back to the first.
   '<RadioGroup /> > item removal > moves the tab stop to the checked radio when the highlighted radio is removed',
+  '<TagsInput.Root /> prop: valueChangeAction, the typed text after a rollback > leaves a controlled text to the app',
 ]
 
 /**

@@ -217,6 +217,10 @@
           "description": "Present from a re-measure that is not a change of value (a resize) until the next animation\nframe, so a transition can be turned off while it is present."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -882,6 +886,71 @@
           }
         },
         {
+          "name": "valueChangeAction",
+          "type": "((value: TValue, eventDetails: ActionDetails<{ reason: \"none\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }>) => unknown)",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onValueChange` with the new value and its details, which carry a\n`signal`. While its promise is pending, the group shows the new value and has `data-pending`;\nwhen it rejects, the group shows the last confirmed value again.\nIt runs inside `startTransition`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChangeAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valueChangeAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "((error: unknown, eventDetails: { reason: \"none\"; event: Event; cancel: () => void; allowPropagation: () => void; isCanceled: boolean; isPropagationAllowed: boolean; trigger: Element | undefined; }) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `valueChangeAction` fails.\nWithout it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
+            }
+          }
+        },
+        {
           "name": "orientation",
           "type": "SegmentGroupOrientation",
           "default": "'horizontal'",
@@ -1143,6 +1212,10 @@
         ],
         "angular": [
           {
+            "name": "onActionError",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
             "name": "id",
             "reason": "inherited from @types/react, undocumented upstream"
           }
@@ -1201,6 +1274,10 @@
           "description": "Present when a segment is focused (when wrapped in Field.Root)."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -1217,51 +1294,9 @@
       "tracked": null
     },
     {
-      "id": "vue:Root:valueChangeAction:extra",
-      "message": "vue Root declares `valueChangeAction`, which React does not",
-      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-      "tracked": null
-    },
-    {
-      "id": "vue:Root:onActionError:extra",
-      "message": "vue Root declares `onActionError`, which React does not",
-      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-      "tracked": null
-    },
-    {
-      "id": "svelte:Root:valueChangeAction:extra",
-      "message": "svelte Root declares `valueChangeAction`, which React does not",
-      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-      "tracked": null
-    },
-    {
-      "id": "svelte:Root:onActionError:extra",
-      "message": "svelte Root declares `onActionError`, which React does not",
-      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:valueChangeAction:extra",
-      "message": "angular Root declares `valueChangeAction`, which React does not",
-      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-      "tracked": null
-    },
-    {
-      "id": "angular:Root:onActionError:extra",
-      "message": "angular Root declares `onActionError`, which React does not",
-      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-      "tracked": null
-    },
-    {
-      "id": "web:Root:valueChangeAction:extra",
-      "message": "web Root declares `valueChangeAction`, which React does not",
-      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
-      "tracked": null
-    },
-    {
-      "id": "web:Root:onActionError:extra",
-      "message": "web Root declares `onActionError`, which React does not",
-      "allowed": "SegmentGroup is the radio group primitive with an indicator, so it takes the primitive's `valueChangeAction` and `onActionError` (decision 210); React's Root types leave them out.",
+      "id": "angular:Root:onActionError:missing",
+      "message": "angular Root lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
       "tracked": null
     }
   ],

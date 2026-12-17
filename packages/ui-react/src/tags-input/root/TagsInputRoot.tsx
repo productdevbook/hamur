@@ -9,6 +9,8 @@ import type {
   TagsInputRejection,
   TagsInputValidate,
 } from '@hamur/ui-core'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { TagsInputFieldLink, tagsInputPrimitive, tagsInputTags } from '@hamur/ui-dom/tags-input'
 import type { BaseUIComponentProps } from '../../internals/types'
@@ -28,6 +30,9 @@ import { useFormContext } from '../../internals/form-context/FormContext'
 import { useLabelableContext } from '../../internals/labelable-provider/LabelableContext'
 import { NOOP } from '../../internals/noop'
 import type { FieldRootState } from '../../field/root/FieldRoot'
+
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
 
 const linkOf = memo((instance: AnyInstance) => new TagsInputFieldLink(instance))
 const selectValue = (state: { value: readonly string[] }) => state.value
@@ -121,6 +126,14 @@ export interface TagsInputRootState extends FieldRootState {
    * Whether the value holds `max` tags.
    */
   full: boolean
+  /**
+   * Whether a `valueChangeAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueChangeAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface TagsInputRootActions {
@@ -161,6 +174,25 @@ export interface TagsInputRootProps extends Omit<
    */
   onValueChange?:
     | ((value: string[], eventDetails: TagsInputRoot.ChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new tags and their details, which carry a
+   * `signal`. While its promise is pending, the value is the new tags and the parts have
+   * `data-pending`; when it rejects, the value is the last confirmed tags again.
+   * It runs inside `startTransition`.
+   */
+  valueChangeAction?:
+    | ((
+        value: string[],
+        eventDetails: ActionDetails<TagsInputRoot.ChangeEventDetails>,
+      ) => unknown | Promise<unknown>)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails: put back the tags you render here.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: TagsInputRoot.ChangeEventDetails) => void)
     | undefined
   /**
    * The text of the Input. Use when controlled.

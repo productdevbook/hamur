@@ -12,6 +12,7 @@ export const RatingRootDataAttributes = {
   readonly: 'data-readonly',
   required: 'data-required',
   previewing: 'data-previewing',
+  pending: 'data-pending',
   ...fieldAttributes,
 } as const
 export const RatingItemDataAttributes = {
@@ -23,7 +24,14 @@ export const RatingItemDataAttributes = {
   required: 'data-required',
   ...fieldAttributes,
   previewing: 'data-previewing',
+  pending: 'data-pending',
 } as const
 export const RatingItemCssVariables = { ratingItemFill: '--rating-item-fill' } as const
-export const RatingClearDataAttributes = { disabled: 'data-disabled' } as const
-export const RatingValueDataAttributes = { previewing: 'data-previewing' } as const
+export const RatingClearDataAttributes = {
+  disabled: 'data-disabled',
+  pending: 'data-pending',
+} as const
+export const RatingValueDataAttributes = {
+  previewing: 'data-previewing',
+  pending: 'data-pending',
+} as const

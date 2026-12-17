@@ -55,7 +55,9 @@ export interface ActionContract {
   /** A controlled instance whose action awaits `save`, then writes the value when `update`. */
   renderControlled(props: { save(value: any): Promise<void>; update: boolean }): any
   /** What the user presses, by index. */
-  targets(): HTMLElement[]
+  targets?(): HTMLElement[]
+  /** How the user makes change `index`, for a control a press on a target does not change. */
+  press?(user: any, index: number): Promise<void>
   /** The element that carries `data-pending` and the root's attributes. */
   root(): HTMLElement
   /** The shown value as a string. */
@@ -73,6 +75,8 @@ export interface ActionContract {
 export function describeActionContract(contract: ActionContract) {
   const { actionProp, changeProp, presses, values, shownAfter, initial } = contract
   const props = (extra: Record<string, unknown>) => contract.render(extra)
+  const press =
+    contract.press ?? ((user: any, index: number) => user.click(contract.targets!()[index]))
 
   describe(contract.title, () => {
     const { render } = createRenderer()
@@ -83,7 +87,7 @@ export function describeActionContract(contract: ActionContract) {
       expect(contract.shown()).toBe(initial)
       expect(contract.root()).not.toHaveAttribute('data-pending')
 
-      await user.click(contract.targets()[presses[0]])
+      await press(user, presses[0])
 
       expect(contract.shown()).toBe(shownAfter[0])
       expect(contract.root()).toHaveAttribute('data-pending')
@@ -101,7 +105,7 @@ export function describeActionContract(contract: ActionContract) {
       const onChange = vi.fn()
       const { user } = await render(props({ [actionProp]: action, [changeProp]: onChange }))
 
-      await user.click(contract.targets()[presses[0]])
+      await press(user, presses[0])
 
       expect(action).toHaveBeenCalledTimes(1)
       expect(action.mock.calls[0][0]).toEqual(values[0])
@@ -116,7 +120,7 @@ export function describeActionContract(contract: ActionContract) {
       const onActionError = vi.fn()
       const { user } = await render(props({ onActionError, [actionProp]: () => run.promise }))
 
-      await user.click(contract.targets()[presses[0]])
+      await press(user, presses[0])
       expect(contract.shown()).toBe(shownAfter[0])
 
       run.reject(error)
@@ -135,7 +139,7 @@ export function describeActionContract(contract: ActionContract) {
       const error = new Error('offline')
       const { user } = await render(props({ [actionProp]: () => run.promise }))
 
-      await user.click(contract.targets()[presses[0]])
+      await press(user, presses[0])
       run.reject(error)
       await settle()
 
@@ -157,7 +161,7 @@ export function describeActionContract(contract: ActionContract) {
         }),
       )
 
-      await user.click(contract.targets()[presses[0]])
+      await press(user, presses[0])
       await settle()
 
       expect(onActionError.mock.calls[0][0]).toBe(error)
@@ -176,14 +180,14 @@ export function describeActionContract(contract: ActionContract) {
         }),
       )
 
-      await user.click(contract.targets()[presses[0]])
+      await press(user, presses[0])
       expect(contract.root()).not.toHaveClass('failed')
 
       run.reject(new Error('offline'))
       await settle()
       expect(contract.root()).toHaveClass('failed')
 
-      await user.click(contract.targets()[presses[1]])
+      await press(user, presses[1])
       await settle()
       expect(contract.root()).not.toHaveClass('failed')
     })
@@ -194,7 +198,7 @@ export function describeActionContract(contract: ActionContract) {
         contract.renderControlled({ save: () => run.promise, update: true }),
       )
 
-      await user.click(contract.targets()[presses[0]])
+      await press(user, presses[0])
       expect(contract.shown()).toBe(shownAfter[0])
       expect(contract.root()).toHaveAttribute('data-pending')
 
@@ -211,7 +215,7 @@ export function describeActionContract(contract: ActionContract) {
         contract.renderControlled({ save: () => run.promise, update: false }),
       )
 
-      await user.click(contract.targets()[presses[0]])
+      await press(user, presses[0])
       expect(contract.shown()).toBe(shownAfter[0])
 
       run.resolve()
@@ -230,10 +234,10 @@ export function describeActionContract(contract: ActionContract) {
       }
       const { user } = await render(props({ [actionProp]: action }))
 
-      await user.click(contract.targets()[presses[0]])
-      await user.click(contract.targets()[presses[1]])
+      await press(user, presses[0])
+      await press(user, presses[1])
       expect(contract.shown()).toBe(shownAfter[1])
-      await user.click(contract.targets()[presses[2]])
+      await press(user, presses[2])
       expect(contract.shown()).toBe(shownAfter[2])
       expect(calls).toEqual([values[0]])
 
@@ -263,8 +267,8 @@ export function describeActionContract(contract: ActionContract) {
         }),
       )
 
-      await user.click(contract.targets()[presses[0]])
-      await user.click(contract.targets()[presses[1]])
+      await press(user, presses[0])
+      await press(user, presses[1])
       expect(contract.root()).toHaveAttribute('data-pending')
       expect(contract.shown()).toBe(shownAfter[1])
 
@@ -285,7 +289,7 @@ export function describeActionContract(contract: ActionContract) {
         }),
       )
 
-      await user.click(contract.targets()[presses[0]])
+      await press(user, presses[0])
 
       expect(action).not.toHaveBeenCalled()
       expect(contract.shown()).toBe(initial)
@@ -305,7 +309,7 @@ export function describeActionContract(contract: ActionContract) {
       })
       onTestFinished(() => observer.disconnect())
 
-      await user.click(contract.targets()[presses[0]])
+      await press(user, presses[0])
       await settle()
 
       expect(action).toHaveBeenCalledTimes(1)
@@ -328,7 +332,7 @@ export function describeActionContract(contract: ActionContract) {
         }),
       )
 
-      await user.click(contract.targets()[presses[0]])
+      await press(user, presses[0])
       expect(signal!.aborted).toBe(false)
 
       unmount()
@@ -346,7 +350,7 @@ export function describeActionContract(contract: ActionContract) {
         const action = vi.fn(() => deferred().promise)
         const { user } = await render(props({ ...contract.blocked, [actionProp]: action }))
 
-        await user.click(contract.targets()[presses[0]])
+        await press(user, presses[0])
 
         expect(action).not.toHaveBeenCalled()
         expect(contract.shown()).toBe(initial)

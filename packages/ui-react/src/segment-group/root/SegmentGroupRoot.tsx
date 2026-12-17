@@ -5,6 +5,7 @@ import type {
   SegmentGroupOrientation,
   SegmentIndicatorActivationDirection,
 } from '@hamur/ui-core'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import { radioGroupPrimitive } from '@hamur/ui-dom/radio-group'
 import { segmentGroupIndicatorPrehydrationScript as script } from '@hamur/ui-dom/segment-group-prehydration'
 import {
@@ -132,6 +133,25 @@ export interface SegmentGroupRootProps<Value = any> extends Omit<
     | ((value: Value, eventDetails: SegmentGroupRoot.ChangeEventDetails) => void)
     | undefined
   /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the group shows the new value and has `data-pending`;
+   * when it rejects, the group shows the last confirmed value again.
+   * It runs inside `startTransition`.
+   */
+  valueChangeAction?:
+    | ((
+        value: Value,
+        eventDetails: ActionDetails<SegmentGroupRoot.ChangeEventDetails>,
+      ) => unknown | Promise<unknown>)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: SegmentGroupRoot.ChangeEventDetails) => void)
+    | undefined
+  /**
    * The layout direction of the segments.
    * @default 'horizontal'
    */
@@ -234,6 +254,14 @@ export interface SegmentGroupIndicatorState {
    * Whether the current geometry comes from a resize, until the next animation frame.
    */
   resizing: boolean
+  /**
+   * Whether a `valueChangeAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueChangeAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface SegmentGroupIndicatorProps extends BaseUIComponentProps<

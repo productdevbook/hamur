@@ -74,6 +74,8 @@ export const SortableListRootDataAttributes = {
   sorting: 'data-sorting',
   /** The layout the keys and the drag follow. */
   orientation: 'data-orientation',
+  /** Present while a `valueChangeAction` run is pending or waiting. */
+  pending: 'data-pending',
 } as const
 
 export const SortableListItemDataAttributes = {
@@ -83,6 +85,8 @@ export const SortableListItemDataAttributes = {
   dragging: 'data-dragging',
   /** Present while the item is picked up by a key or a click. */
   grabbed: 'data-grabbed',
+  /** Present while a `valueChangeAction` run is pending or waiting. */
+  pending: 'data-pending',
 } as const
 
 interface SortableListItemContext {

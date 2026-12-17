@@ -277,6 +277,10 @@
           "description": "Present when the item or the sortable list is disabled."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -508,6 +512,10 @@
           "description": "Present when the item is held by a key press or a click on its handle."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -695,6 +703,10 @@
         {
           "name": "data-sorting",
           "description": "Present while an item is grabbed or dragged past the drag threshold."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
         },
         {
           "name": "data-slot",
@@ -972,6 +984,10 @@
           "description": "Present when the move does not apply: the item is at that end, the item or the sortable list is disabled, or `canMove` refuses every target in that direction."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -1184,6 +1200,71 @@
             "web": {
               "name": "valuechange",
               "via": "event"
+            }
+          }
+        },
+        {
+          "name": "valueChangeAction",
+          "type": "((value: Item[], eventDetails: ActionDetails<SortableListRoot.ChangeEventDetails<Item>>) => unknown)",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onValueChange` with the new value and its details, which carry a\n`signal`. While its promise is pending, the list shows the new order and has `data-pending`;\nwhen it rejects, the list shows the last confirmed order again, once the drag in progress, if\nany, has ended.\nIt runs inside `startTransition`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChangeAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valueChangeAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "((error: unknown, eventDetails: SortableListRoot.ChangeEventDetails<Item>) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `valueChangeAction` fails.\nWithout it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
             }
           }
         },
@@ -1657,6 +1738,10 @@
         ],
         "angular": [
           {
+            "name": "onActionError",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
             "name": "id",
             "reason": "inherited from @types/react, undocumented upstream"
           }
@@ -1727,6 +1812,10 @@
           "description": "Present when an element inside the sortable list is focused (when wrapped in Field.Root)."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -1736,6 +1825,12 @@
   ],
   "otherExports": [],
   "parity": [
+    {
+      "id": "angular:Root:onActionError:missing",
+      "message": "angular Root lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
     {
       "id": "web:Instructions:extra",
       "message": "web has a Instructions part, React does not",

@@ -8,6 +8,32 @@ The value is the app's: `onValueChange` is called once per move with the new ord
 
 Every move is announced in a polite status region: what was picked up, each step, the drop, a cancel, and a move made with a `MoveButton`. Focus stays on the `Handle` of the moved item, or on the pressed `MoveButton`. Inside a Field the `List` is named by the Field label, and the `Root` submits one `name` entry per item in the shown order; a form reset brings back `defaultValue`. `actionsRef.move` and `actionsRef.cancel` do from outside what a key does.
 
+A list that saves to a server takes `valueChangeAction`: an async function called after `onValueChange` with the new order and the same details, plus a `signal`. While its promise is pending, the parts get `data-pending` and the list shows the new order. When it resolves, the order is kept; when it rejects or throws, the list shows the last confirmed order again, with focus kept on the same control, and `onActionError` is called with the reason (without it, the browser's reportError gets it). The action runs once per finished move, never during a drag or for a canceled one. A failure that arrives while the user is moving another item waits for that move to end: the order rolls back first, then the drop is applied to it and runs the action again. A change made while one is pending waits for it, and a later change replaces the waiting one. `details.cancel()` in `onValueChange` stops the action. A controlled list shows its `value` prop again once nothing is pending, so update your state inside the action. In React the action runs inside a Transition (startTransition).
+
+```tsx
+<SortableList.Root
+  defaultValue={tasks}
+  valueChangeAction={async (next, { signal }) => {
+    const response = await fetch('/api/order', {
+      method: 'PUT',
+      body: JSON.stringify({ order: next }),
+      signal,
+    })
+    if (!response.ok) throw new Error('Could not save.')
+  }}
+  onActionError={() => setError('Could not save. The list is back to its last saved order.')}
+>
+  <SortableList.List>
+    {(task) => (
+      <SortableList.Item key={task} value={task}>
+        <SortableList.Handle />
+        {task}
+      </SortableList.Item>
+    )}
+  </SortableList.List>
+</SortableList.Root>
+```
+
 ## Pattern
 
 A list with a drag handle on each item and a button path for every move; the Authoring Practices have no sortable list pattern
@@ -38,6 +64,8 @@ A list with a drag handle on each item and a button path for every move; the Aut
 - `labels` overrides the names, the instructions and every announcement.
 - Server rendering: the list, the Handles and the hidden inputs come from the value, so nothing flashes before hydration.
 - Screen readers: how VoiceOver, NVDA and JAWS say the status region and `aria-keyshortcuts` has not been tested by hand.
+- Pending sets no `aria-busy` and announces nothing, and a pending list stays focusable and operable.
+- A rejected action rolls the order back, which a screen reader is not told about: the status region says nothing of it. A failure that waits for a drag is reported when the drag ends. Describe the failure in text (WCAG 3.3.1) that assistive technology reads without moving focus (WCAG 4.1.3): render it in the Field's error, or call `announce(text, 'assertive')` from [Live Announcer](live-announcer) in `onActionError`. A visible "Saving…" or "Saved" is yours to announce politely.
 
 ## Focus order
 

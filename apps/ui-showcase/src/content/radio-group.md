@@ -10,7 +10,12 @@ A group that saves to a server takes `valueChangeAction`: an async function call
 <RadioGroup
   defaultValue={plan}
   valueChangeAction={async (next, { signal }) => {
-    await fetch('/api/plan', { method: 'PUT', body: JSON.stringify({ plan: next }), signal })
+    const response = await fetch('/api/plan', {
+      method: 'PUT',
+      body: JSON.stringify({ plan: next }),
+      signal,
+    })
+    if (!response.ok) throw new Error('Could not save.')
   }}
   onActionError={() => setError('Could not save. The group is back to its last saved plan.')}
 >

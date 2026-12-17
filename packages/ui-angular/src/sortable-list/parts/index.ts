@@ -20,6 +20,7 @@ import { sortableListPrimitive as PRIMITIVE } from '@hamur/ui-dom/sortable-list'
 import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import { injectPart, providePrimitive } from '../../internals/primitive'
 import { injectFormControl } from '../../internals/primitiveForm'
+import { actionTransform } from '../../internals/actionTransform'
 import {
   injectSortableListRoot,
   appendSortableListChildren,
@@ -56,6 +57,7 @@ export type SortableListRootState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-empty]': "part.attr('data-empty')",
     '[attr.data-sorting]': "part.attr('data-sorting')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -63,6 +65,15 @@ export class SortableListRoot<Item = any> implements AfterContentInit {
   /** Every item, in order. */
   readonly value = input<readonly Item[] | undefined>(undefined)
   readonly defaultValue = input<readonly Item[] | undefined>(undefined)
+  /** An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the list shows the new order and has `data-pending`; when it rejects, the list shows the last confirmed order again. */
+  readonly valueChangeAction = input<
+    NonNullable<Options['valueChangeAction']> | undefined,
+    NonNullable<Options['valueChangeAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['valueChangeAction']> | undefined>(),
+  })
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   /** The layout the keys and the drag follow. */
   readonly orientation = input<'vertical' | 'horizontal' | 'grid'>('vertical')
   /** What a pointer drag starts from. */
@@ -135,6 +146,7 @@ export type SortableListHandleState = SlotStateOf<typeof PRIMITIVE, 'handle'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-dragging]': "part.attr('data-dragging')",
     '[attr.data-grabbed]': "part.attr('data-grabbed')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class SortableListHandle {
@@ -167,6 +179,7 @@ export type SortableListMoveButtonState = SlotStateOf<typeof PRIMITIVE, 'moveBut
     '[attr.aria-disabled]': "part.attr('aria-disabled')",
     '[attr.data-to]': "part.attr('data-to')",
     '[attr.data-disabled]': "part.attr('data-disabled')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class SortableListMoveButton {
@@ -203,6 +216,7 @@ export type SortableListListState = SlotStateOf<typeof PRIMITIVE, 'list'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-empty]': "part.attr('data-empty')",
     '[attr.data-sorting]': "part.attr('data-sorting')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class SortableListList {
@@ -226,6 +240,7 @@ export type SortableListItemState = SlotStateOf<typeof PRIMITIVE, 'item'>
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-dragging]': "part.attr('data-dragging')",
     '[attr.data-grabbed]': "part.attr('data-grabbed')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class SortableListItem {

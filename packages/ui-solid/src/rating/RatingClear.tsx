@@ -58,6 +58,14 @@ export interface RatingClearState {
    * Whether there is no rating to clear, or the rating is disabled or read-only.
    */
   disabled: boolean
+  /**
+   * Whether a `valueChangeAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueChangeAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface RatingClearProps

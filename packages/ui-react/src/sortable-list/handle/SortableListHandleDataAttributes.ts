@@ -10,3 +10,7 @@ export const dragging = 'data-dragging'
  * Present when the item or the sortable list is disabled.
  */
 export const disabled = 'data-disabled'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

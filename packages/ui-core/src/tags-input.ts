@@ -411,6 +411,14 @@ export function getTagsInputCountText(
 // State
 // ---------------------------------------------------------------------------------------------
 
+/** The state `valueChangeAction` adds (decision 210). */
+export interface TagsInputActionState {
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
+}
+
 /** The state of the Root, the List and the Input, without the Field's. */
 export interface TagsInputOwnState {
   disabled: boolean

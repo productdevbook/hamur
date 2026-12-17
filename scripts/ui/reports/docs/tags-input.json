@@ -390,6 +390,10 @@
           "description": "The first error of the last refused entry, until the text changes."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -749,6 +753,71 @@
             "web": {
               "name": "valuechange",
               "via": "event"
+            }
+          }
+        },
+        {
+          "name": "valueChangeAction",
+          "type": "((value: string[], eventDetails: ActionDetails<TagsInputRootChangeEventDetails>) => unknown)",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onValueChange` with the new tags and their details, which carry a\n`signal`. While its promise is pending, the value is the new tags and the parts have\n`data-pending`; when it rejects, the value is the last confirmed tags again.\nIt runs inside `startTransition`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChangeAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valueChangeAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "((error: unknown, eventDetails: TagsInputRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `valueChangeAction` fails: put back the tags you render here.\nWithout it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
             }
           }
         },
@@ -1458,6 +1527,12 @@
             "reason": "bindable element ref"
           }
         ],
+        "angular": [
+          {
+            "name": "onActionError",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ],
         "solid": [
           {
             "name": "class",
@@ -1518,6 +1593,10 @@
         {
           "name": "data-focused",
           "description": "Present while focus is inside the component."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
         },
         {
           "name": "data-slot",
@@ -2518,6 +2597,12 @@
   ],
   "otherExports": [],
   "parity": [
+    {
+      "id": "angular:Root:onActionError:missing",
+      "message": "angular Root lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
     {
       "id": "web:Count:extra",
       "message": "web has a Count part, React does not",

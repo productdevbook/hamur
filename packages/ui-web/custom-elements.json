@@ -19366,6 +19366,22 @@
             },
             {
               "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the Preview shows the new text and has `data-pending`; when it rejects, the Preview shows the last confirmed text again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
               "name": "inputValue",
               "type": {
                 "text": "unknown"
@@ -19864,6 +19880,22 @@
                 "text": "unknown"
               },
               "description": "The current value; a write changes it with no `valuechange` event. The rating, a multiple of `step` from `min` to `max`, or `null` for no rating."
+            },
+            {
+              "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the rating shows the new value and has `data-pending`; when it rejects, the rating shows the last confirmed value again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`."
             },
             {
               "kind": "field",
@@ -27810,6 +27842,22 @@
                 "text": "unknown"
               },
               "description": "The current value; a write changes it with no `valuechange` event."
+            },
+            {
+              "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new tags and their details, which carry a `signal`. While its promise is pending, the value is the new tags and the parts have `data-pending`; when it rejects, the value is the last confirmed tags again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails: put back the tags you render here. Without it, the error is reported with `reportError`."
             },
             {
               "kind": "field",
@@ -48761,6 +48809,22 @@
                 "text": "unknown"
               },
               "description": "The current value; a write changes it with no `valuechange` event. Every item, in order."
+            },
+            {
+              "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the list shows the new order and has `data-pending`; when it rejects, the list shows the last confirmed order again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`."
             },
             {
               "kind": "field",

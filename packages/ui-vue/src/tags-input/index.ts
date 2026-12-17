@@ -3,6 +3,7 @@ import type { PropType } from 'vue'
 import type {
   ChangeEventDetails,
   FieldRootState,
+  TagsInputActionState,
   TagsInputChangeReason,
   TagsInputError,
   TagsInputInputValueChangeReason,
@@ -27,7 +28,7 @@ import { groupControl, heldValue, useHiddenInput, useSelect, withoutAttrs } from
 import { tagLife, tagPartLife } from '../tag-list'
 import type { TagListTagState } from '../tag-list'
 
-export interface TagsInputRootState extends FieldRootState {
+export interface TagsInputRootState extends FieldRootState, TagsInputActionState {
   /** Whether the user should be unable to change the tags. */
   readOnly: boolean
   /** Whether the user must add a tag before submitting a form. */
@@ -56,7 +57,7 @@ export interface TagsInputTagRemoveState {
    */
   disabled: boolean
 }
-export interface TagsInputClearState {
+export interface TagsInputClearState extends TagsInputActionState {
   /** Whether the component should ignore user interaction. */
   disabled: boolean
   /** Whether there is something to clear. */
@@ -94,6 +95,7 @@ export const TagsInputRootDataAttributes = {
   touched: 'data-touched',
   filled: 'data-filled',
   focused: 'data-focused',
+  pending: 'data-pending',
 } as const
 
 export const TagsInputTagDataAttributes = {
@@ -108,6 +110,7 @@ export const TagsInputTagDataAttributes = {
 
 export const TagsInputInputDataAttributes = {
   rejected: 'data-rejected',
+  pending: 'data-pending',
 } as const
 
 const selectValue = (view: { state: { value: readonly string[] } }) => view.state.value

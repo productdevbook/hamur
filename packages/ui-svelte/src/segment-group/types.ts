@@ -125,6 +125,10 @@ export interface SegmentGroupIndicatorState {
   activationDirection: SegmentIndicatorActivationDirection
   /** Whether the current geometry comes from a resize, until the next animation frame. */
   resizing: boolean
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 export interface SegmentGroupIndicatorProps extends PartProps<SegmentGroupIndicatorState> {

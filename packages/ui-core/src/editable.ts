@@ -259,6 +259,14 @@ export function getEditableTriggerAriaProps(options: {
 // ---------------------------------------------------------------------------------------------
 
 /** The state of the Root, the Preview and the Input, without the Field's. */
+/** The state `valueChangeAction` adds (decision 210). */
+export interface EditableActionState {
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
+}
+
 export interface EditableOwnState {
   editing: boolean
   empty: boolean
