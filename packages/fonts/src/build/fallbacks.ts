@@ -290,7 +290,7 @@ function need(tables: Map<string, Table>, tag: string): DataView {
 
 /**
  * The metrics a fallback face needs, from a TTF, OTF, WOFF or WOFF2 file. Throws when the file, its cmap, `head`,
- * `hhea` or `hmtx` cannot be read; `undefined` when the cmap maps none of `a`–`z` and the space.
+ * `hhea` or `hmtx` cannot be read; `undefined` when the cmap maps none of `a`–`z` (an icon font), whatever it maps else. The space counts in the mean once a letter is mapped.
  */
 export function readFontMetrics(bytes: Uint8Array): FontMetrics | undefined {
   const tables = readTables(bytes)
@@ -307,13 +307,15 @@ export function readFontMetrics(bytes: Uint8Array): FontMetrics | undefined {
   }
   let weighted = 0
   let total = 0
+  let letters = 0
   for (const [char, weight] of Object.entries(LETTER_FREQUENCY)) {
     const glyph = glyphOf(char.charCodeAt(0))
     if (glyph === 0) continue
     weighted += advance(glyph) * weight
     total += weight
+    if (char !== " ") letters++
   }
-  if (total === 0) return undefined
+  if (letters === 0) return undefined
   return {
     unitsPerEm: head.getUint16(18),
     ascender: hhea.getInt16(4),

@@ -203,6 +203,10 @@ describe("nothing to measure, nothing said", () => {
       "@font-face { font-family: Brand; src: url(./fonts/icons.ttf) }",
       { "app/pages/fonts/icons.ttf": bytes({ ...FONT, cmap: "empty" }) },
     ],
+    "a font that maps the space and none of a–z": [
+      "@font-face { font-family: Brand; src: url(./fonts/icons.ttf) }",
+      { "app/pages/fonts/icons.ttf": bytes({ ...FONT, cmap: "space" }) },
+    ],
     "faces whose unicode-range holds no a": [
       "@font-face { font-family: Brand; src: url(./fonts/brand.ttf); unicode-range: U+0460-052F, U+20B4 }",
       BRAND,
@@ -386,6 +390,32 @@ describe("declaredFile", () => {
     expect(declaredFile("/fonts/layer.ttf", id, scope)).toBe(join(app.root, "layer/public/fonts/layer.ttf"))
     expect(declaredFile("/fonts/extra.ttf", id, scope)).toBe(join(app.root, "extra/fonts/extra.ttf"))
     expect(declaredFile("/fonts/none.ttf", id, scope)).toBeUndefined()
+  })
+
+  test("a / path is read as the static server reads it: each segment decoded, an encoded .. or separator refused", async () => {
+    const app = await stage({
+      "public/fonts/a#b.woff2": "x",
+      "public/fonts/ok.woff2": "x",
+      "extra/c#d.woff2": "x",
+      "app/pages/gone.woff2": "x",
+    })
+    const scope: DeclaredScope = {
+      rootDir: app.root,
+      publicDirs: [join(app.root, "public")],
+      publicAssets: [{ dir: "extra", baseURL: "/static/" }],
+    }
+    const id = join(app.root, STYLESHEET)
+    expect(declaredFile("/fonts/a%23b.woff2", id, scope)).toBe(join(app.root, "public/fonts/a#b.woff2"))
+    expect(declaredFile("/static/c%23d.woff2", id, scope)).toBe(join(app.root, "extra/c#d.woff2"))
+    expect(declaredFile("/fonts/ok.woff2", id, scope)).toBe(join(app.root, "public/fonts/ok.woff2"))
+    for (const url of [
+      "/fonts/%2e%2e/fonts/ok.woff2",
+      "/fonts/%2E%2E%2Ffonts%2Fok.woff2",
+      "/fonts/..%5Cfonts%5Cok.woff2",
+      "/fonts/%zz/ok.woff2",
+      "/static/%2e%2e/extra/c%23d.woff2",
+    ])
+      expect(declaredFile(url, id, scope)).toBeUndefined()
   })
 
   test("only woff2, woff, ttf and otf on disk count; a remote or data: URL does not", async () => {

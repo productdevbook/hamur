@@ -34,25 +34,38 @@ function withoutSuffix(url: string): string {
   return ends.length ? url.slice(0, Math.min(...ends)) : url
 }
 
-function decoded(path: string): string {
-  try {
-    return decodeURI(path)
-  } catch {
-    return path
+/** The segments of a URL path below a public folder, as the static server reads them: each decoded, none empty, `.` or `..` (encoded too), holding a separator or NUL, or a drive letter, and no dotfile outside `.well-known/`. */
+function publicSegments(path: string): string[] | undefined {
+  const segments: string[] = []
+  for (const raw of path.slice(1).split("/")) {
+    let segment: string
+    try {
+      segment = decodeURIComponent(raw)
+    } catch {
+      return undefined
+    }
+    if (segment === "" || segment === "." || segment === "..") return undefined
+    if (/[\\/\0]/.test(segment) || /^[a-zA-Z]:/.test(segment)) return undefined
+    segments.push(segment)
   }
+  const visible =
+    segments[0] === ".well-known" ? segments.length > 1 : segments.every((segment) => !segment.startsWith("."))
+  return visible ? segments : undefined
 }
 
 function publicFile(path: string, scope: DeclaredScope): string | undefined {
-  const segments = path.slice(1).split("/")
-  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) return undefined
-  for (const dir of scope.publicDirs) {
-    const file = join(dir, ...segments)
-    if (isFile(file)) return file
+  const segments = publicSegments(path)
+  if (segments) {
+    for (const dir of scope.publicDirs) {
+      const file = join(dir, ...segments)
+      if (isFile(file)) return file
+    }
   }
   for (const { dir, baseURL = "/" } of scope.publicAssets) {
     if (!path.startsWith(baseURL) || path.length === baseURL.length) continue
-    const file = join(resolve(scope.rootDir, dir), ...path.slice(baseURL.length).split("/"))
-    if (isFile(file)) return file
+    const inside = publicSegments(`/${path.slice(baseURL.length)}`)
+    const file = inside && join(resolve(scope.rootDir, dir), ...inside)
+    if (file && isFile(file)) return file
   }
   return isFile(path) ? path : undefined
 }
@@ -79,11 +92,7 @@ function stylesheetFile(path: string, id: string, scope: DeclaredScope): string 
 export function declaredFile(url: string, id: string, scope: DeclaredScope): string | undefined {
   const path = withoutSuffix(url.trim())
   if (path === "" || REMOTE.test(path) || !FONT_FILE.test(path)) return undefined
-  for (const name of new Set([path, decoded(path)])) {
-    const found = name.startsWith("/") ? publicFile(name, scope) : stylesheetFile(name, id, scope)
-    if (found) return found
-  }
-  return undefined
+  return path.startsWith("/") ? publicFile(path, scope) : stylesheetFile(path, id, scope)
 }
 
 /** The face to measure and its file: of the faces that hold `a`, the best ranked one with a file on disk. */

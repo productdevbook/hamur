@@ -78,8 +78,9 @@ describe("the table reader", () => {
     ).toThrow()
   })
 
-  test("a cmap that maps none of a–z and the space gives no metrics and throws nothing", () => {
+  test("a cmap that maps none of a–z gives no metrics and throws nothing, the space alone included", () => {
     expect(readFontMetrics(sfnt(fontTables({ ...FONT, cmap: "empty" })))).toBeUndefined()
+    expect(readFontMetrics(sfnt(fontTables({ ...FONT, cmap: "space" })))).toBeUndefined()
   })
 
   test("the system table: unitsPerEm 2048, Courier New's advance everywhere, Helvetica's widths are Arial's", () => {
