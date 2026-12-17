@@ -138,6 +138,7 @@ export type {
   HamurPluginNames,
   HamurPublicRuntimeConfig,
   HamurSearch,
+  HamurSearchInput,
   HamurSearchKeys,
   HamurRuntimeConfig,
   HamurTransported,

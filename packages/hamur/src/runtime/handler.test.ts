@@ -46,7 +46,14 @@ import { readBodyBytes } from "../server/body.ts"
 import { resolveCsp, resolveSecurityHeaders } from "../config/defaults.ts"
 import { isHeld, settledOf } from "../shared/deferred.ts"
 import { handleCacheHeaders } from "../server/validators.ts"
-import { getRequestHeader, getRequestIP, setHeader, setResponseStatus, useGlobalCss } from "../server/utils.ts"
+import {
+  getRequestHeader,
+  getRequestIP,
+  sendRedirect,
+  setHeader,
+  setResponseStatus,
+  useGlobalCss,
+} from "../server/utils.ts"
 import { eventHandler, isBufferedBody, isReadyBody } from "../server/handler.ts"
 import { keepImports } from "../shared/memo-import.ts"
 import { getCookie, setCookie } from "../server/cookie.ts"
@@ -1648,6 +1655,39 @@ test("a redirect from a loader answers a Location response", async () => {
   expect(login.headers.get("location")).toBe("/login")
 })
 
+test("a redirect to a path outside ASCII sends it percent-encoded from a loader, a middleware, a route rule and sendRedirect", async () => {
+  const handler = createAppHandler({
+    routes: [
+      loaderRoute("loader", "/loader", () => redirect("/日本")),
+      {
+        ...loaderRoute("middleware", "/middleware"),
+        component: async () => ({ default: "page", meta: { middleware: [() => redirect("/日本")] } }),
+      },
+    ],
+    serverRoutes: rawRoutes([
+      {
+        name: "sent",
+        path: "/sent",
+        method: "GET",
+        handler: async () => ({ default: (event: HamurEvent) => sendRedirect(event, "/日本") }),
+      },
+    ]),
+    routeRules: { "/rule": { redirect: "/日本" } },
+    adapter: stringAdapter,
+    rootId: "r",
+    server: { logLevel: "silent" },
+  })
+  for (const [path, status] of [
+    ["/loader", 302],
+    ["/middleware", 302],
+    ["/rule", 307],
+    ["/sent", 302],
+  ] as const) {
+    const answer = await handler.fetch(new Request(`http://localhost${path}`))
+    expect([path, answer.status, answer.headers.get("location")]).toEqual([path, status, "/%E6%97%A5%E6%9C%AC"])
+  }
+})
+
 test("an absolute redirect to the answered URL on the public origin is a redirect loop", async () => {
   const handler = createAppHandler({
     routes: [
@@ -1720,6 +1760,32 @@ test("a redirect to a named route answers its URL from middleware, a loader and 
     const moved = await get("/old")
     expect([moved.status, moved.headers.get("location")]).toEqual([301, `${prefix}/blog/from%20loader?a=1`])
     expect((await get("/thrown")).headers.get("location")).toBe(`${prefix}/blog/t`)
+  }
+})
+
+test("a redirect to a { query } location stays on the URL asked for, under baseURL and after a rewrite", async () => {
+  const guarded: LazyRoute = {
+    ...route("guarded", "/guarded"),
+    component: async () => ({ default: "guarded", meta: { middleware: [() => redirect({ query: { a: 1 } })] } }),
+  }
+  for (const [baseURL, prefix] of [
+    ["/", ""],
+    ["/docs/", "/docs"],
+  ] as const) {
+    const handler = createAppHandler({
+      routes: [guarded, loaderRoute("list", "/list", () => redirect({ query: { a: 1 }, hash: "top" }))],
+      routeRules: { "/shown": { rewrite: "/list" } },
+      adapter: stringAdapter,
+      rootId: "r",
+      baseURL,
+    })
+    const get = async (path: string) => {
+      const response = await handler.fetch(new Request(`http://localhost${prefix}${path}`))
+      return [response.status, response.headers.get("location")]
+    }
+    expect(await get("/list?b=2")).toEqual([302, `${prefix}/list?a=1#top`])
+    expect(await get("/guarded")).toEqual([302, `${prefix}/guarded?a=1`])
+    expect(await get("/shown?b=2")).toEqual([302, `${prefix}/shown?a=1#top`])
   }
 })
 

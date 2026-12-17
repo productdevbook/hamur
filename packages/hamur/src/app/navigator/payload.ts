@@ -217,6 +217,7 @@ export function createPayload(context: PayloadState) {
     held: (name: string) => unknown,
     signal: AbortSignal,
     context: RouteContextValues,
+    shown?: URL,
   ): Promise<DataResult> {
     return chainData({
       chain: loaders,
@@ -238,6 +239,7 @@ export function createPayload(context: PayloadState) {
       routes: named,
       baseURL,
       origin: base,
+      ...(shown ? { shown } : {}),
       fetchDependency,
     })
   }

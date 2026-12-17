@@ -445,7 +445,7 @@ export function prefetchSetup(connection?: object, navigatorOptions: Partial<Nav
   const observed: unknown[] = []
   let observerCallback!: (entries: Array<{ isIntersecting: boolean; target: unknown }>) => void
   const idle: Array<() => void> = []
-  const mutationCallbacks: Array<(records: Array<{ target: unknown }>) => void> = []
+  const mutationCallbacks: Array<(records: Array<{ type?: string; target: unknown }>) => void> = []
   const anchors = Array.from({ length: 100 }, (_, i) => new AnchorStub(`/blog/p${i}`, mode))
   const extra: Record<string, unknown> = {
     IntersectionObserver: class {
@@ -459,7 +459,7 @@ export function prefetchSetup(connection?: object, navigatorOptions: Partial<Nav
       disconnect() {}
     },
     MutationObserver: class {
-      constructor(callback: (records: Array<{ target: unknown }>) => void) {
+      constructor(callback: (records: Array<{ type?: string; target: unknown }>) => void) {
         mutationCallbacks.push(callback)
       }
       observe() {}
@@ -525,21 +525,27 @@ export function prefetchSetup(connection?: object, navigatorOptions: Partial<Nav
   const showAll = () => observerCallback(anchors.map((target) => ({ isIntersecting: true, target })))
   const hover = () => {
     const anchor = new hoverAnchor("/blog/h")
-    for (const fn of documentListeners.get("mouseover") ?? []) fn({ target: { closest: () => anchor } } as never)
+    for (const fn of documentListeners.get("mouseover") ?? [])
+      fn({ target: { closest: () => anchor }, composedPath: () => [anchor] } as never)
   }
   const focus = () => {
     const anchor = new hoverAnchor("/blog/h")
-    for (const fn of documentListeners.get("focusin") ?? []) fn({ target: { closest: () => anchor } } as never)
+    for (const fn of documentListeners.get("focusin") ?? [])
+      fn({ target: { closest: () => anchor }, composedPath: () => [anchor] } as never)
   }
   const hoverOn = (anchor: unknown) => {
-    for (const fn of documentListeners.get("mouseover") ?? []) fn({ target: { closest: () => anchor } } as never)
+    for (const fn of documentListeners.get("mouseover") ?? [])
+      fn({ target: { closest: () => anchor }, composedPath: () => [anchor] } as never)
   }
   const mutate = (target: unknown) => {
     for (const callback of mutationCallbacks) callback([{ target }])
   }
+  const change = (target: unknown) => {
+    for (const callback of mutationCallbacks) callback([{ type: "attributes", target }])
+  }
   const fire = (type: string, anchor: unknown, relatedTarget: unknown = null) => {
     for (const fn of documentListeners.get(type) ?? [])
-      fn({ target: { closest: () => anchor }, relatedTarget } as never)
+      fn({ target: { closest: () => anchor }, composedPath: () => [anchor], relatedTarget } as never)
   }
   return {
     observed,
@@ -551,6 +557,7 @@ export function prefetchSetup(connection?: object, navigatorOptions: Partial<Nav
     hover,
     hoverOn,
     mutate,
+    change,
     focus,
     fire,
     idle,

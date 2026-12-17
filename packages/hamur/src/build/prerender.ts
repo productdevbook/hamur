@@ -18,7 +18,7 @@ import { sameShape } from "../server/routes.ts"
 import { redirectEntries } from "../config/redirects.ts"
 import { KEEP_PAYLOAD_TYPES, parse, stringify } from "../shared/serialize.ts"
 import { deferredIds } from "../shared/deferred.ts"
-import { stripBase } from "../shared/url.ts"
+import { locationValue, stripBase } from "../shared/url.ts"
 import { DEFAULT_APP_ID, payloadId } from "../shared/app-id.ts"
 import { wasSet } from "../config/explicit.ts"
 import {
@@ -275,7 +275,7 @@ const escapeHtml = (text: string) =>
 
 /** The HTML file written for a 3xx answer; a host that reads `_redirects` answers with a real redirect before it. */
 export function redirectPage(target: string): string {
-  const to = escapeHtml(target)
+  const to = escapeHtml(locationValue(target))
   return `<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0; url=${to}"><link rel="canonical" href="${to}"><title>Redirecting</title></head><body>Redirecting to <a href="${to}">${to}</a></body></html>`
 }
 

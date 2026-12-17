@@ -84,6 +84,18 @@ export function redirectTarget(to: string): string {
   return cleaned
 }
 
+/** `to` as a `Location` header carries it: the characters outside ASCII percent-encoded, everything else as written. */
+export function locationValue(to: string): string {
+  return to.toWellFormed().replace(/[^\x00-\x7f]+/g, (run) => encodeURI(run))
+}
+
+/** A copy of `headers` with `to` as its `Location`. */
+export function locationHeaders(to: string, headers?: HeadersInit): Headers {
+  const sent = new Headers(headers)
+  sent.set("location", locationValue(to))
+  return sent
+}
+
 function cleanTarget(to: string): string {
   return to.replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, "")
 }

@@ -104,6 +104,7 @@ import type { StageName } from "../../pipeline/stages.ts"
 import { payloadDecisions } from "../../server/authz/expose.ts"
 import type { AuthzDecisions } from "../../shared/authz.ts"
 import { withOrigin } from "../../shared/public-url.ts"
+import { locationHeaders } from "../../shared/url.ts"
 import { memoryStorage, syncedSocket, syncedStore, type SyncedStore } from "../../server/synced-state.ts"
 import type { WebSocketHooks, WebSocketOptions } from "../../server/websocket.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
@@ -558,18 +559,27 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     signal: event.request.signal,
   })
 
-  /** The loop guard compares the answered URL on the origin `assertSameOrigin` uses, so an absolute target on the public origin is caught too. */
-  const answerable = (redirect: HamurRedirect, event: HamurEvent, url: URL) => {
+  /** `url`, or the one the request asked for when a rewrite answers it with the page of `url`. */
+  const shownURL = (event: HamurEvent, url: URL): URL => {
+    const from = rewriteOf(event)?.from
+    return from === undefined ? url : new URL(`${url.origin}${baseURL.replace(/\/+$/, "")}${from}`)
+  }
+
+  /**
+   * The loop guard compares the answered URL on the origin `assertSameOrigin` uses, so an absolute target on the public origin is
+   * caught too. With `called`, a function call's answer, a `{ query }` target stays relative: the page that called resolves it.
+   */
+  const answerable = (redirect: HamurRedirect, event: HamurEvent, url: URL, called = false) => {
     const { origin } = getRequestURL(event)
+    const shown = called ? undefined : shownURL(event, url)
     return assertNotSelf(
-      assertSameOrigin(resolveRedirect(redirect, routes, baseURL), origin),
+      assertSameOrigin(resolveRedirect(redirect, routes, baseURL, shown), origin),
       withOrigin(new URL(url), origin),
     )
   }
 
   function redirectResponse({ to, status }: { to: string; status: number }, headers: Headers): Response {
-    headers.set("location", to)
-    return new Response(null, { status, headers })
+    return new Response(null, { status, headers: locationHeaders(to, headers) })
   }
 
   /** A redirect of a request step answers before any render, on the document. */
@@ -1008,6 +1018,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     matchRoute: (url) => matchRoute(matchContext, url),
     at,
     redirectResponse,
+    shownURL,
     rendered: (event, page) => rendered(errorsContext, event, page),
     render,
   }

@@ -11,7 +11,7 @@ import type {
   RouterApi,
 } from "hamur/adapter"
 import { DiagnosticError, createRouterApi, type RouterSource, requireApp } from "hamur/adapter"
-import { routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
+import { pathTarget, routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import { createSource, track } from "./store.ts"
 import type { Source } from "./store.ts"
 import Slotted from "./Slotted.svelte"
@@ -77,8 +77,8 @@ export function nextId(ids: Ids): string {
 }
 
 export function detachedHref(to: string | RouteLocation): string {
-  if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4202, { name: `Link to the route "${to.name}"` })
-  return withBase(to, "/")
+  const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4202, { name: `Link to the route "${name}"` }))
+  return withBase(path, "/")
 }
 
 export function routerOf(
@@ -211,8 +211,8 @@ export function islandSource(
   kept: { slot?: ReturnType<typeof slotSnippet> } = {},
 ): Source<AppState> {
   const href = (to: string | RouteLocation) => {
-    if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4203, { name: to.name })
-    return ctx.href ? ctx.href(to) : withBase(to, ctx.baseURL)
+    const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4203, { name }))
+    return ctx.href ? ctx.href(path) : withBase(path, ctx.baseURL)
   }
   const slot = ctx.slots?.default
   // The entry's own `children` are the tree's, so the island gets its slot from `Slotted`.

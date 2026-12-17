@@ -5,6 +5,7 @@
   import { createSubscriber } from "svelte/reactivity"
   import {
     createLinkSlot,
+    isQueryLocation,
     linkAttributes,
     linkDefaultsOf,
     linkPending,
@@ -47,6 +48,7 @@
     noRel?: boolean
     prefetchedClass?: string
     scroll?: boolean
+    keepFocus?: boolean
     prefetchDelay?: number
     onBeforeNavigate?: (nav: Navigation) => void
     /** Renders only the `children` snippet, given the `LinkSlot`, instead of an `<a>`. */
@@ -77,6 +79,7 @@
     noRel,
     prefetchedClass,
     scroll,
+    keepFocus,
     prefetchDelay,
     onBeforeNavigate,
     custom = false,
@@ -131,7 +134,7 @@
       replace,
       viewTransition,
       pendingClass: classes.pending,
-      trim: !!query,
+      trim: !!query || isQueryLocation(given),
       mask: mask === undefined ? undefined : read ? read().href(mask) : detachedHref(mask),
       unmaskOnReload,
       ariaCurrent: current.exact && attrs["aria-current"] === undefined ? ariaCurrentValue : undefined,
@@ -140,6 +143,7 @@
       noRel,
       prefetchedClass: classes.prefetched,
       scroll,
+      keepFocus,
       prefetchDelay: prefetchDelay ?? resolved.prefetchDelay,
       externalRelAttribute: resolved.externalRelAttribute,
     }),
@@ -158,7 +162,7 @@
         replace,
         viewTransition,
         pendingClass: classes.pending,
-        trim: !!query,
+        trim: !!query || isQueryLocation(given),
         mask: mask === undefined ? undefined : app ? app.href(mask) : detachedHref(mask),
         unmaskOnReload,
         ariaCurrent: current.exact ? ariaCurrentValue : undefined,
@@ -167,6 +171,7 @@
         noRel,
         prefetchedClass: classes.prefetched,
         scroll,
+        keepFocus,
         prefetchDelay: prefetchDelay ?? resolved.prefetchDelay,
         externalRelAttribute: resolved.externalRelAttribute,
       }),
@@ -181,6 +186,7 @@
         unmaskOnReload,
         viewTransition,
         scroll: scroll === false ? false : undefined,
+        keepFocus,
       },
       router: app?.router ?? null,
     })

@@ -4,6 +4,9 @@ import { stringify } from "../../shared/serialize.ts"
 import { enhance } from "../forms.ts"
 import { setNavigateTarget } from "../redirect.ts"
 import { serverFunctionStub } from "../server-function-call.ts"
+import { createForms } from "./forms.ts"
+import { runFunctionForm } from "../action-runner.ts"
+import { getFunctionPage, setFunctionPage } from "../function-page.ts"
 import {
   type FakeForm,
   type FakeSubmitter,
@@ -86,6 +89,119 @@ test("data-hamur-reload, a target, dialog, text/plain, a GET multipart form, ano
   for (const [form, submitter] of cases) expect(submitForm(form, submitter).defaultPrevented).toBe(false)
   await settle()
   expect(sent).toEqual([])
+})
+
+const REDIRECT = () =>
+  new Response(stringify({ redirect: "/done" }), {
+    headers: { "content-type": "application/json", "x-hamur-fn": "redirect" },
+  })
+
+/** `form` inside an element with `outer`. */
+function inside(form: FakeForm, outer: Record<string, string>): FakeForm {
+  return Object.assign(form, {
+    closest: (selector: string) => {
+      const name = selector.slice(1, -1)
+      return name in form.attributes
+        ? form
+        : name in outer
+          ? { getAttribute: (key: string) => outer[key] ?? null }
+          : null
+    },
+  })
+}
+
+const ON = {
+  "data-hamur-replace": "",
+  "data-hamur-scroll": "false",
+  "data-hamur-keepfocus": "",
+  "data-hamur-view-transition": "slide",
+}
+const OFF = {
+  "data-hamur-replace": "false",
+  "data-hamur-scroll": "true",
+  "data-hamur-keepfocus": "false",
+  "data-hamur-view-transition": "false",
+}
+const ASKED = { replace: true, scroll: false, keepFocus: true, viewTransition: { types: ["slide"] } }
+const PLAIN = { replace: false, viewTransition: false }
+
+test('a GET form\'s navigation takes each option from the submit button, the form or an element around it, and "false" turns one off', () => {
+  const asked: unknown[] = []
+  const { onSubmit } = createForms({
+    root: root as never,
+    roots: undefined,
+    baseURL: "/",
+    paths: undefined,
+    matchPage: undefined,
+    pageURL: () => new URL("http://localhost/todos"),
+    startNavigation: async (_to, options) => void asked.push(options),
+  })
+  const submit = (form: FakeForm, submitter: FakeSubmitter | null = null) => {
+    let prevented = false
+    onSubmit({
+      target: form,
+      submitter,
+      defaultPrevented: false,
+      preventDefault: () => void (prevented = true),
+    } as never)
+    return prevented
+  }
+  submit(fakeForm({ action: "/search" }))
+  submit(fakeForm({ action: "/search", ...ON }))
+  submit(inside(fakeForm({ action: "/search" }), ON))
+  submit(inside(fakeForm({ action: "/search", ...OFF }), ON))
+  submit(fakeForm({ action: "/search", ...OFF }), button(ON))
+  submit(fakeForm({ action: "/search", ...ON }), button(OFF))
+  expect(asked).toEqual([{ replace: false }, ASKED, ASKED, PLAIN, ASKED, PLAIN])
+  expect(submit(inside(fakeForm({ action: "/search" }), { "data-hamur-reload": "" }))).toBe(false)
+  expect(
+    submit(inside(fakeForm({ action: "/search", "data-hamur-reload": "false" }), { "data-hamur-reload": "" })),
+  ).toBe(true)
+  expect(
+    submit(fakeForm({ action: "/search", "data-hamur-reload": "" }), button({ "data-hamur-reload": "false" })),
+  ).toBe(true)
+})
+
+test("the redirect of a form's post navigates with the form's options; with data-hamur-reload the post is the browser's", async () => {
+  const { onTodos, app, navigator } = actionSetup(() => routesAnswer({}))
+  await onTodos()
+  const calls = stubFetch(REDIRECT)
+  const asked: unknown[] = []
+  const functionPage = getFunctionPage()
+  setNavigateTarget({ navigator, href: (to) => String(to), origin: "http://localhost" })
+  setFunctionPage({ ...functionPage, openRedirect: async (to, options) => void asked.push([to, options]) })
+  const send = async (attributes: Record<string, string>, submitter: FakeSubmitter | null = null) => {
+    const listeners: Array<(event: unknown) => void> = []
+    const form = Object.assign(fakeForm({ method: "post", ...attributes }, [["title", "t"]]), {
+      addEventListener: (_type: string, fn: (event: unknown) => void) => void listeners.push(fn),
+      removeEventListener() {},
+    })
+    const stop = enhance(form as never, {
+      call: (input, formData) => runFunctionForm(app, addTodo, input as never, formData, async () => {}),
+    })
+    let prevented = false
+    for (const fn of listeners)
+      fn({ target: form, submitter, defaultPrevented: false, preventDefault: () => void (prevented = true) })
+    await settle()
+    stop()
+    return prevented
+  }
+  try {
+    expect(await send({})).toBe(true)
+    expect(await send(ON)).toBe(true)
+    expect(await send(ON, button(OFF))).toBe(true)
+    expect(await send({ "data-hamur-reload": "" })).toBe(false)
+  } finally {
+    setNavigateTarget(undefined)
+    setFunctionPage(functionPage)
+  }
+  const how = { keepFocus: true, scroll: false, viewTransition: { types: ["slide"] } }
+  expect(asked).toEqual([
+    ["/done", { external: false, replace: false }],
+    ["/done", { external: false, replace: true, ...how }],
+    ["/done", { external: false, replace: false, viewTransition: false }],
+  ])
+  expect(calls).toHaveLength(3)
 })
 
 test("enhance: onSubmit sees the form data and the submitter, and cancel() stops the handler call", async () => {
@@ -245,7 +361,7 @@ test("enhance with call leaves a submit whose submitter has formaction or formme
   expect(fire({ hasAttribute: (name: string) => name === "formaction" })).toBe(false)
   expect(fire({ hasAttribute: (name: string) => name === "formmethod" })).toBe(false)
   expect(calls).toHaveLength(0)
-  expect(fire({ hasAttribute: () => false })).toBe(true)
+  expect(fire({ hasAttribute: () => false, getAttribute: () => null })).toBe(true)
   await settle()
   expect(calls).toHaveLength(1)
   expect(calls[0]![1]).toBeInstanceOf(FormData)
@@ -526,4 +642,12 @@ describe("the redirect of a server function", () => {
     expect(location.href).toBe("http://localhost/c")
     expect(runs).toEqual({ shop: 1, c: 1 })
   })
+})
+
+test("a GET form on a page whose path starts with // navigates on its own origin", async () => {
+  history.replaceState(null, "", "http://localhost//evil.test/x")
+  actionSetup(() => routesAnswer({}), { routes: [page("all", "/**:slug")] })
+  expect(submitForm(fakeForm({}, [["q", "a"]])).defaultPrevented).toBe(true)
+  await settle()
+  expect(location.href).toBe("http://localhost//evil.test/x?q=a")
 })

@@ -77,6 +77,8 @@ Server route "/v1/x" (server/p.ts#b) conflicts with "/v1/x" (server/p.ts#a): dup
 | `redirect()`, returned or thrown | a redirect with `Location`                                                                                                                                                                                                                                                                   |
 | a thrown error                   | JSON, or the HTML error page when the request prefers HTML                                                                                                                                                                                                                                   |
 
+A redirect's `Location` is sent in ASCII: `redirect("/ürün")` sends `/%C3%BCr%C3%BCn`, and an escape already in the target stays as it is.
+
 A failed `input` answers 400 with every issue, see [The 400 answer](#the-400-answer). A form post from another site is refused before the router with 403, as for every path.
 
 - In `hamur dev` only, a JSON answer to a request with `?pretty` in its query or an `Accept` that names `text/html` is indented with 2 spaces, so a browser shows an API route readably; a build answers compact JSON.

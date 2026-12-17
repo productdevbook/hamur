@@ -7,7 +7,7 @@ export default component$(() => {
     <main>
       <h1>Form page</h1>
       <p id="query">Query: {String(route.query.q ?? "none")}</p>
-      <Form id="search-form" replace>
+      <Form id="search-form" replace scroll={false} keepFocus viewTransition={{ types: ["slide"] }}>
         <input name="q" value="hamur" />
         <button type="submit">Search</button>
       </Form>

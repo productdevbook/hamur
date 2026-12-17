@@ -3,7 +3,7 @@ import { HAMUR_E2448, HAMUR_E2449 } from "../shared/diagnostics/texts/server.ts"
 import { createError } from "../app/error.ts"
 import { toRecord } from "../shared/entries.ts"
 import { checkedStatus } from "../shared/status.ts"
-import { appTarget, isExternal } from "../shared/url.ts"
+import { appTarget, isExternal, locationHeaders } from "../shared/url.ts"
 import { withOrigin } from "../shared/public-url.ts"
 import { validated, type Validate, type ValueCheck } from "./body.ts"
 import { eventInternals, type RequestIPOptions, type HamurEvent } from "./event.ts"
@@ -82,7 +82,7 @@ export function sendRedirect(
       message: "Redirect to another origin needs sendRedirect(event, to, { external: true })",
     })
   }
-  return new Response(null, { status, headers: { location: target } })
+  return new Response(null, { status, headers: locationHeaders(target) })
 }
 
 const firstEntry = (value: string | null) => value?.split(",")[0]!.trim() || undefined

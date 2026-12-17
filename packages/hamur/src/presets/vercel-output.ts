@@ -21,7 +21,7 @@ import {
   type RouteRule,
   type RuleEntry,
 } from "../shared/route-rules.ts"
-import { assertWildcardHost, redirectTarget, rewriteTarget } from "../shared/url.ts"
+import { assertWildcardHost, locationValue, redirectTarget, rewriteTarget } from "../shared/url.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
 import { vercelIsrRoutes, writeVercelIsr } from "./vercel-isr.ts"
 import { buildTarget, cdnRules, type TargetKind } from "./cdn-rules.ts"
@@ -122,7 +122,7 @@ export function vercelTargetRoutes(hamur: HamurContext, kinds: readonly TargetKi
             src,
             ...when,
             status,
-            headers: { location: fillTarget(ruleRedirectTarget(to), rest, params, "file") },
+            headers: { location: locationValue(fillTarget(ruleRedirectTarget(to), rest, params, "file")) },
           }
         if (kind === "rewrite")
           return { src, ...when, dest: `${base}${fillTarget(rewriteTarget(to), rest, params, "file")}`, check: true }
@@ -393,7 +393,7 @@ function vercelFileRoutes(hamur: HamurContext): unknown[] {
     routes.push({
       src: vercelSource(pattern, baseURL),
       status: redirect.status,
-      headers: { location: fillTarget(redirect.to, "$1", {}, "file") },
+      headers: { location: locationValue(fillTarget(redirect.to, "$1", {}, "file")) },
     })
   }
   if (redirectEntries(hamur.options).length) log.warn(diagnostic("HAMUR_W2065", diagnostic("HAMUR_W2065", {})))

@@ -22,7 +22,7 @@ import type {
   RouterApi,
 } from "hamur/adapter"
 import { DiagnosticError, createRouterApi, layoutOf, routeBoundary, type RouterSource } from "hamur/adapter"
-import { routeStateOf, setServerHTML, emptyServerHTML, SLOT_ELEMENT } from "hamur/adapter"
+import { pathTarget, routeStateOf, setServerHTML, emptyServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import { markdownPageOf, withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
 import type { RenderEntry } from "hamur/adapter"
@@ -88,8 +88,8 @@ function SearchCommit({ commit }: { commit(): void }): null {
 }
 export const BaseURLContext = createContext("/")
 export const HrefContext = createContext<RenderContext["href"]>((to) => {
-  if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4001, { name: `Link to the route "${to.name}"` })
-  return withBase(to, "/")
+  const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4001, { name: `Link to the route "${name}"` }))
+  return withBase(path, "/")
 })
 export const DataContext = createContext<Record<string, unknown>>({})
 export const EntryContext = createContext<string | null>(null)
@@ -372,8 +372,8 @@ export function islandElement(
   },
 ): ReactElement {
   const href = (to: string | RouteLocation) => {
-    if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4002, { name: to.name })
-    return ctx.href ? ctx.href(to) : withBase(to, ctx.baseURL)
+    const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4002, { name }))
+    return ctx.href ? ctx.href(path) : withBase(path, ctx.baseURL)
   }
   const slot = ctx.slots?.default
   const entryProps = slot === undefined ? props : { ...props, children: slotElement(`s${ctx.idPrefix}`, slot) }

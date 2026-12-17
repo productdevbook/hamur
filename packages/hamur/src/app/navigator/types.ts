@@ -103,7 +103,7 @@ export interface Navigator {
   /** `history.go(delta)`. */
   go(delta: number): void
   /**
-   * Loads the chunks of `to` and, unless `data: false`, runs its `load` files and holds the result for 30 s, used once by a navigation.
+   * Loads the chunks of `to` and, unless `data: false`, runs its `load` files and holds the result for 30 s, or the `staleTime` of the page when that is longer, used once by a navigation.
    * Never rejects: `loaded` (the data of the `load` files that ran for this prefetch; a layout or parent the screen keeps is not run again and is not in it), `redirect` or `error` when a `load` ran, `chunks` when no `load` ran, `skipped` for a target that is no page, a bad route location or a prefetch cancelled by a navigation to the same page. A prefetch of a URL a navigation is loading joins that load.
    */
   prefetch(to: string | RouteLocation, options?: PrefetchOptions): Promise<PrefetchResult>
@@ -365,6 +365,8 @@ export interface GoOptions extends NavigateOptions {
   redirected?: true
   /** The `onBeforeNavigate` of the `Link` this click came from. */
   linkBefore?: LinkBeforeNavigate
+  /** A click on a link to a hash of the page on screen: only the hash changes, also when it is the one in the address bar. */
+  hashOnly?: boolean
   /** A pop to an intercepted entry renders its background first, then shows this href's intercepting route over it. */
   intercept?: string
   /** A rewrite renders this navigation under `mask` with no `hamurMask`; the app paths it was asked for so far, the first being the URL. */

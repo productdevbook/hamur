@@ -209,6 +209,17 @@ export function inAppProgram(hamur: HamurContext): (file: string) => boolean {
   }
 }
 
+/** Each route a location may name, with the files of its page and the pages above it. */
+function searchChains(routes: RouteRecord[], above: string[] = []): Array<[name: string, files: string[]]> {
+  return routes.flatMap((route) => {
+    const files = [...above, route.file]
+    return [
+      ...(route.pathless ? [] : [[route.name, files] as [string, string[]]]),
+      ...searchChains(route.children, files),
+    ]
+  })
+}
+
 function searchDts(hamur: HamurContext): string {
   const dir = join(hamur.options.buildDir, "types")
   const included = inAppProgram(hamur)
@@ -217,6 +228,12 @@ function searchDts(hamur: HamurContext): string {
       return `    ${q(route.name)}: Record<string, string | string[]>;`
     const mod = `typeof import(${q(typeImportPath(dir, route.file))})`
     return `    ${q(route.name)}: ${mod} extends { search: infer S extends StandardSchemaV1 } ? StandardSchemaV1.InferOutput<S> : Record<string, string | string[]>;`
+  })
+  const inputs = searchChains(hamur.routes).map(([name, files]) => {
+    const schemas = files
+      .filter((file) => included(file) && !isMarkdownPage(file) && !isMdxPage(file))
+      .map((file) => `SchemaInput<typeof import(${q(typeImportPath(dir, file))})>`)
+    return `    ${q(name)}: ${schemas.length ? `SearchInput<${schemas.join(" & ")}>` : "Record<string, unknown>"};`
   })
   const keys = withSlots(hamur.routes).flatMap((route) =>
     route.hasLoader && route.searchKeys
@@ -227,9 +244,15 @@ function searchDts(hamur: HamurContext): string {
   )
   return [
     `import type { StandardSchemaV1 } from "hamur/server";`,
+    // A page with no types (a Svelte page without lang="ts") is `any`, which would make every location `any`.
+    "type SchemaInput<Page> = [0] extends [1 & Page] ? unknown : Page extends { search: infer S extends StandardSchemaV1 } ? StandardSchemaV1.InferInput<S> : unknown;",
+    "type SearchInput<Input> = unknown extends Input ? Record<string, unknown> : Input;",
     `declare module "hamur/app" {`,
     "  interface HamurSearch {",
     ...lines,
+    "  }",
+    "  interface HamurSearchInput {",
+    ...inputs,
     "  }",
     ...(keys.length ? ["  interface HamurSearchKeys {", ...keys, "  }"] : []),
     "}",

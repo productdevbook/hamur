@@ -132,3 +132,52 @@ test('canGoBack is false on the server and pushState throws; in the browser push
   expect(() => router.replaceState("data:text/html,x", {})).toThrow("blocked by app.linkProtocols")
   expect(calls).toHaveLength(2)
 })
+
+test("an updater on a page whose path starts with // asks the navigator for a URL of the origin, under the base", async () => {
+  for (const [baseURL, current] of [
+    ["/", "http://localhost//evil.test/x"],
+    ["/app/", "http://localhost/app//evil.test/x"],
+  ] as const) {
+    const asked: string[] = []
+    const navigator = {
+      navigate: async (to: unknown) => void asked.push(new URL(String(to), current).href),
+      currentRoute: { ...route, path: "//evil.test/x", fullPath: "//evil.test/x?a=1", search: { a: "1" } },
+    }
+    await createRouterApi({ navigator, baseURL }).navigate({ query: (query) => query })
+    expect(asked).toEqual([`${current}?a=1`])
+  }
+})
+
+test("a { query } location is the whole query of the page on screen, with the keys of searchRetain", async () => {
+  const calls: unknown[][] = []
+  const navigator = {
+    navigate: async (to: unknown) => void calls.push(["navigate", to]),
+    replace: async (to: unknown) => void calls.push(["replace", to]),
+    currentRoute: {
+      ...route,
+      path: "/list",
+      fullPath: "/list?view=grid&page=1#top",
+      query: { view: "grid", page: "1" },
+      search: { view: "grid", page: "1" },
+      hash: "#top",
+      matched: [{ name: "list", path: "/list", meta: {}, searchRetain: ["view"] }],
+    },
+  }
+  const router = createRouterApi({ navigator, baseURL: "/app/" })
+  await router.navigate({ query: { sort: "name" } })
+  await router.replace({ query: { sort: ["a", null], view: null }, hash: "end" })
+  await router.push({ query: (prev) => ({ ...prev, page: "2" }) })
+  expect(calls).toEqual([
+    ["navigate", "/app/list?view=grid&sort=name#top"],
+    ["replace", "/app/list?sort=a#end"],
+    ["navigate", "/app/list?view=grid&page=2#top"],
+  ])
+  expect(() => createRouterApi({ href: createHref(routes, "/"), route }).resolve({ path: "/a?b=1" })).toThrow(
+    "HAMUR_E3079",
+  )
+  expect(
+    createRouterApi({ href: createHref(routes, "/"), route, url: new URL("http://localhost/users/4?tab=a") }).resolve({
+      query: { tab: "b" },
+    }),
+  ).toMatchObject({ href: "/users/4?tab=b", name: "users-id", params: { id: "4" } })
+})

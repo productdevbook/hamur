@@ -68,6 +68,7 @@ import {
   sanitizeHead,
   seoMetaToHead,
   createLinkSlot,
+  formAttributes,
   linkAttributes,
   linkDefaultsOf,
   linkPending,
@@ -198,7 +199,7 @@ export {
 }
 import { layoutOf, layoutSegments, matchesOf, routeDataOf } from "hamur/adapter"
 import type { RenderEntry } from "hamur/adapter"
-import { isOnline, pollInterval, searchTarget, startPoll } from "hamur/adapter"
+import { isOnline, isQueryLocation, pollInterval, searchTarget, startPoll } from "hamur/adapter"
 import type { SetSearch } from "hamur/adapter"
 import { createAppUpdate } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
@@ -239,6 +240,8 @@ interface LinkBaseProps extends Record<string, unknown>, HamurLinkProps {
   prefetchedClass?: string
   /** `false` keeps the scroll position for the navigation the click starts. */
   scroll?: boolean
+  /** `true` leaves the focus where it is. */
+  keepFocus?: boolean
   /** ms a hover or focus waits before it prefetches; one that ends sooner prefetches nothing. */
   prefetchDelay?: number
   /** Runs for a navigation this anchor started, after the `onBeforeNavigate` hooks; `nav.cancel()` stops it. Kept like `state`, through `data-hamur-link`. */
@@ -314,6 +317,7 @@ function slotOf(
     noRel,
     prefetchedClass = d.prefetchedClass,
     scroll,
+    keepFocus,
     prefetchDelay = d.prefetchDelay,
     rel,
     target,
@@ -328,7 +332,7 @@ function slotOf(
       replace,
       viewTransition,
       pendingClass,
-      trim: !!query,
+      trim: !!query || isQueryLocation(props.to),
       mask: maskHref,
       unmaskOnReload,
       ariaCurrent: state?.exact ? ariaCurrentValue : undefined,
@@ -337,6 +341,7 @@ function slotOf(
       noRel,
       prefetchedClass,
       scroll,
+      keepFocus,
       prefetchDelay,
       externalRelAttribute: d.externalRelAttribute,
     }),
@@ -353,6 +358,7 @@ function slotOf(
       unmaskOnReload,
       viewTransition,
       scroll: scroll === false ? false : undefined,
+      keepFocus,
     },
     router: current ? routerOf(current.navigator, current.baseURL, current) : null,
   })
@@ -385,6 +391,7 @@ function linkOf(
     noRel,
     prefetchedClass,
     scroll,
+    keepFocus,
     prefetchDelay,
     onBeforeNavigate,
     children,
@@ -410,7 +417,7 @@ function linkOf(
     replace,
     viewTransition,
     pendingClass: pendingClass ?? d.pendingClass,
-    trim: !!query,
+    trim: !!query || isQueryLocation(props.to),
     mask: maskHref,
     unmaskOnReload,
     ariaCurrent: state?.exact && others["aria-current"] === undefined ? ariaCurrentValue : undefined,
@@ -419,6 +426,7 @@ function linkOf(
     noRel,
     prefetchedClass: prefetchedClass ?? d.prefetchedClass,
     scroll,
+    keepFocus,
     prefetchDelay: prefetchDelay ?? d.prefetchDelay,
     externalRelAttribute: d.externalRelAttribute,
   })
@@ -487,6 +495,12 @@ interface FormBaseProps extends Record<string, unknown> {
   /** With a server function: the store of `useAction(fn, { instance })` this form belongs to. */
   instance?: string | number
   restore?: boolean
+  /** `false` keeps the scroll position for the navigation the form starts. */
+  scroll?: boolean
+  /** `true` leaves the focus where it is. */
+  keepFocus?: boolean
+  /** `true` or `{ types }` runs this navigation in a view transition, `false` turns it off. */
+  viewTransition?: boolean | { types: readonly string[] }
 }
 
 export type FormProps<N extends string = string> = FormBaseProps &
@@ -497,7 +511,21 @@ export type FormProps<N extends string = string> = FormBaseProps &
   )
 
 export function Form<N extends string = string>(
-  { action, method, encType, replace, reset, reloadDocument, refresh, instance, restore, ...rest }: FormProps<N>,
+  {
+    action,
+    method,
+    encType,
+    replace,
+    reset,
+    reloadDocument,
+    refresh,
+    instance,
+    restore,
+    scroll,
+    keepFocus,
+    viewTransition,
+    ...rest
+  }: FormProps<N>,
   body = "",
 ): string {
   assertFormMethod(action, method)
@@ -524,6 +552,7 @@ export function Form<N extends string = string>(
     ["data-hamur-reload", reloadDocument || typeof action === "function" ? "" : undefined],
     ["data-hamur-refresh", refresh === false ? "false" : undefined],
     ["data-hamur-restore", restore === false ? "false" : undefined],
+    ...Object.entries(formAttributes({ scroll, keepFocus, viewTransition })),
   ]
   return `<form${attributeString(attributes)}>${body}</form>`
 }

@@ -1,6 +1,6 @@
 import { InjectionToken, PLATFORM_ID, inject, signal } from "@angular/core"
 import type { EnvironmentInjector, EnvironmentProviders, Provider, Signal, WritableSignal } from "@angular/core"
-import { DiagnosticError, createRouterApi, routeStateOf, requireApp } from "hamur/adapter"
+import { DiagnosticError, createRouterApi, pathTarget, routeStateOf, requireApp } from "hamur/adapter"
 import type {
   ClientContext,
   NavigationState,
@@ -119,14 +119,14 @@ function navigationOf(navigator: unknown): WritableSignal<NavigationState> {
 /** A `Link` in an island takes a path, as no route table ships there. */
 export function islandHref(ctx: { baseURL: string; href?(path: string): string }): RenderContext["href"] {
   return (to: string | RouteLocation) => {
-    if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4611, { name: to.name })
-    return ctx.href ? ctx.href(to) : withBase(to, ctx.baseURL)
+    const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4611, { name }))
+    return ctx.href ? ctx.href(path) : withBase(path, ctx.baseURL)
   }
 }
 
 export function detachedHref(to: string | RouteLocation): string {
-  if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4610, { name: `Link to the route "${to.name}"` })
-  return withBase(to, "/")
+  const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4610, { name: `Link to the route "${name}"` }))
+  return withBase(path, "/")
 }
 
 export interface HamurState {

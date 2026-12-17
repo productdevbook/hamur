@@ -165,10 +165,32 @@ export default function AheadLayout({ children }) {
         await Bun.write(join(root, `app/pages/ahead-${name}.tsx`), aheadPage(name))
         await Bun.write(join(root, `app/pages/ahead-${name}.load.ts`), `export const load = () => ({ n: ${n} });\n`)
       }
+      await Bun.write(
+        join(root, "app/pages/paged.tsx"),
+        `import { useState } from "react";
+import { Link } from "@hamur/adapter-react";
+export default function Paged() {
+  const [next, setNext] = useState(false);
+  return <main><h1>Paged</h1><button onClick={() => setNext(true)}>Turn</button><Link to={next ? "/ahead-two" : "/ahead-one"}>Next page</Link></main>;
+}
+`,
+      )
     })
   }, SERVER_TIMEOUT)
   afterAll(() => server?.stop())
   const target = { label: "ahead-react", origin: () => server.origin, output: () => server?.output() ?? "" }
+
+  browserTest("a visible link whose href changes prefetches the new page", target, async (page) => {
+    const files = async () =>
+      page.requests.map((url) => new URL(url).pathname).filter((path) => /ahead-.*json$/.test(path))
+    await page.goto("/paged")
+    await page.waitFor(files, (paths) => paths.includes("/ahead-one/_payload.json"), "the payload file of /ahead-one")
+    expect(await files()).not.toContain("/ahead-two/_payload.json")
+    await page.click("Turn")
+    await page.waitFor(files, (paths) => paths.includes("/ahead-two/_payload.json"), "the payload file of /ahead-two")
+    expect(page.documents).toHaveLength(1)
+    expect(page.problems()).toEqual([])
+  })
 
   browserTest("a click on a link that was visible while the page was idle sends no request", target, async (page) => {
     await page.goto("/ahead-one")

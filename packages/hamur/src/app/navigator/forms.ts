@@ -1,4 +1,5 @@
 import { logClient } from "../client-log.ts"
+import { navigationOptions, submitFlag, submitOption } from "../anchor.ts"
 import { enhancedOptions } from "../forms.ts"
 import { decideSubmit, type InterceptContext } from "../intercept.ts"
 import type { NavigationType } from "../navigation.ts"
@@ -12,7 +13,6 @@ export interface FormsState {
   readonly baseURL: string
   readonly paths: InterceptContext["paths"]
   readonly matchPage: InterceptContext["matchPage"]
-  appLocation(): string
   pageURL(): URL
   startNavigation(to: string, options: NavigateOptions, type: NavigationType): Promise<unknown>
 }
@@ -24,7 +24,7 @@ function urlEncoded(formData: FormData): URLSearchParams {
 }
 
 export function createForms(state: FormsState) {
-  const { root, roots, baseURL, paths, matchPage, appLocation, pageURL, startNavigation } = state
+  const { root, roots, baseURL, paths, matchPage, pageURL, startNavigation } = state
   let submitting = 0
   let nativeSubmit: Event | undefined
   const submitted = <T>(run: Promise<T>): Promise<T> => {
@@ -50,15 +50,14 @@ export function createForms(state: FormsState) {
         action: form.getAttribute("action"),
         enctype: form.getAttribute("enctype"),
         target: form.getAttribute("target"),
-        reload: form.hasAttribute("data-hamur-reload"),
-        replace: form.hasAttribute("data-hamur-replace"),
+        reload: submitFlag(form, submitter, "data-hamur-reload"),
+        replace: submitFlag(form, submitter, "data-hamur-replace"),
       },
       submitter && {
         formMethod: submitter.getAttribute("formmethod"),
         formAction: submitter.getAttribute("formaction"),
         formEnctype: submitter.getAttribute("formenctype"),
         formTarget: submitter.getAttribute("formtarget"),
-        reload: submitter.hasAttribute("data-hamur-reload"),
       },
       { current: pageURL().href, baseURL, paths, matchPage },
     )
@@ -79,12 +78,15 @@ export function createForms(state: FormsState) {
       }
       if (cancelled) return
     }
-    const action = new URL(decision.action, appLocation())
-    const query = urlEncoded(formData).toString()
-    const to = `${action.pathname}${query ? `?${query}` : ""}${action.hash}`
-    void submitted(startNavigation(to, { replace: decision.replace }, "form")).catch((error) =>
-      logClient("error", error),
-    )
+    const action = new URL(decision.action)
+    action.search = urlEncoded(formData).toString()
+    void submitted(
+      startNavigation(
+        action.href,
+        { replace: decision.replace, ...navigationOptions((name) => submitOption(form, submitter, name)) },
+        "form",
+      ),
+    ).catch((error) => logClient("error", error))
   }
 
   return { onSubmit, submitUnload }

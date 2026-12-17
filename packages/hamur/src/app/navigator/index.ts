@@ -29,8 +29,16 @@ import {
   ruleRewrite,
   type PageProbe,
 } from "../client-paths.ts"
-import { createHref, locationHref, withBase, type RouteLocation } from "../location.ts"
+import {
+  createHref,
+  isQueryLocation,
+  locationHref,
+  withBase,
+  type QueryLocation,
+  type RouteLocation,
+} from "../location.ts"
 import { getReroute, rerouteInput, rerouteOrigin, rerouteOutput } from "../../shared/reroute.ts"
+import { linkOf, type LinkElement } from "../anchor.ts"
 import { resolveRelative, setLinkCheck } from "../link.ts"
 import { createLinkCheck } from "../link-check.ts"
 import { matchRoute } from "../route-paths.ts"
@@ -111,7 +119,7 @@ import {
   type ShouldRefreshArgs,
 } from "../routes.ts"
 import { searchCodecFor } from "../search-codec.ts"
-import { trimSearch, trimSearchSync } from "../search-query.ts"
+import { queryTarget, trimSearch, trimSearchSync } from "../search-query.ts"
 import type { StandardSchemaV1 } from "../../server/standard-schema.ts"
 import { createRouteAnnouncer, disposeAnnouncers, pageAnnouncement } from "../announcer.ts"
 import { appHistory, isHashHistory } from "../history.ts"
@@ -213,8 +221,11 @@ export function takeClicks(navigator: Navigator, held?: MouseEvent): boolean {
   return clickTakers.get(navigator)?.(held) ?? false
 }
 
-const isLocation = (value: unknown): value is RouteLocation =>
-  typeof value === "object" && value !== null && typeof (value as { name?: unknown }).name === "string"
+const isLocation = (value: unknown): value is RouteLocation => {
+  if (typeof value !== "object" || value === null) return false
+  const { name, path } = value as { name?: unknown; path?: unknown }
+  return typeof name === "string" || typeof path === "string" || isQueryLocation(value)
+}
 
 const now = () => globalThis.performance?.now() ?? Date.now()
 const noop = () => {}
@@ -1019,7 +1030,8 @@ export function createNavigator({
     } catch {
       return to
     }
-    return `${url.pathname}${query ? `?${query}` : ""}${url.hash}`
+    url.search = query
+    return url.href
   }
   /** `searchSchemas` after loading the modules of the page on screen: a page that hydrated was loaded by the entry, not by this navigator. */
   async function currentSchemas(): Promise<StandardSchemaV1[]> {
@@ -1429,16 +1441,9 @@ export function createNavigator({
     cleanups.push(() => document.removeEventListener(type, handler))
   }
 
-  function anchorOf(event: Event): HTMLAnchorElement | undefined {
-    if (roots) {
-      const path = event.composedPath()
-      if (nearestRoot(path, roots) !== root) return undefined
-      return path.find(
-        (target): target is HTMLAnchorElement => target instanceof HTMLAnchorElement && target.hasAttribute("href"),
-      )
-    }
-    const element = (event.target as Element | null)?.closest?.("a[href]")
-    return element instanceof HTMLAnchorElement ? element : undefined
+  function anchorOf(event: Event): LinkElement | undefined {
+    if (roots && nearestRoot(event.composedPath(), roots) !== root) return undefined
+    return linkOf(event)
   }
 
   let refreshPart: Refresh | undefined
@@ -1516,7 +1521,6 @@ export function createNavigator({
     baseURL,
     paths,
     matchPage,
-    appLocation,
     pageURL,
     startNavigation,
   })
@@ -1563,6 +1567,14 @@ export function createNavigator({
         value: JSON.stringify(value),
       })
   }
+  let queryRuns = 0
+  /** The based href of a `{ query }` location; `undefined` when another one or a navigation overtook it while its trim ran. */
+  async function queryHref(to: QueryLocation): Promise<string | undefined> {
+    const run = ++queryRuns
+    const started = state.counter
+    const path = await queryTarget(navigator.currentRoute, to.query, to.hash, navigator.searchQueryAsync)
+    return run === queryRuns && started === state.counter ? withBase(path, baseURL) : undefined
+  }
   async function startNavigation(
     to: string | RouteLocation,
     options: NavigateOptions,
@@ -1570,24 +1582,20 @@ export function createNavigator({
   ): Promise<NavigationFailure | undefined> {
     checkedState(options.state)
     checkedViewTransition(options.viewTransition)
-    return go(
-      checkedTarget(outputHref(href(to, options.relative)), options.external),
-      { ...masked(options), type },
-      false,
-    )
+    const target = isQueryLocation(to) ? await queryHref(to) : href(to, options.relative)
+    if (target === undefined) return { type: "superseded" }
+    return go(checkedTarget(outputHref(target), options.external), { ...masked(options), type }, false)
   }
   const navigator: Navigator = {
     navigate: (to, options = {}) => startNavigation(to, options, "goto"),
     push: (to, options) => navigator.navigate(to, options),
-    replace: async (to, options = {}) => (
-      checkedState(options.state),
-      checkedViewTransition(options.viewTransition),
-      go(
-        checkedTarget(outputHref(href(to, options.relative)), options.external),
-        { ...masked(options), replace: true },
-        false,
-      )
-    ),
+    replace: async (to, options = {}) => {
+      checkedState(options.state)
+      checkedViewTransition(options.viewTransition)
+      const target = isQueryLocation(to) ? await queryHref(to) : href(to, options.relative)
+      if (target === undefined) return { type: "superseded" }
+      return go(checkedTarget(outputHref(target), options.external), { ...masked(options), replace: true }, false)
+    },
     back: () => (browser && !scoped ? history.back() : entries.go(-1)),
     forward: () => (browser && !scoped ? history.forward() : entries.go(1)),
     go: (delta) => entries.go(delta),

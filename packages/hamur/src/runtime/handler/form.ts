@@ -50,6 +50,7 @@ export interface FormContext {
   matchRoute: (url: URL) => TableMatch
   at: (event: HamurEvent, phase: ErrorPhase) => void
   redirectResponse: (redirect: { to: string; status: number }, headers: Headers) => Response
+  shownURL: (event: HamurEvent, url: URL) => URL
   rendered: (event: HamurEvent, page: () => Promise<Response>) => Promise<Response>
   render: (event: HamurEvent, rule?: RouteRule, cached?: boolean, formPost?: FormPost) => Promise<Response>
 }
@@ -85,6 +86,7 @@ async function formCall(
     matchRoute,
     at,
     redirectResponse,
+    shownURL,
     rendered,
     render,
   } = context
@@ -123,7 +125,10 @@ async function formCall(
     if (isRedirect(value))
       return redirectResponse(
         {
-          to: assertSameOrigin(resolveRedirect(value, routes, baseURL), getRequestURL(event).origin).to,
+          to: assertSameOrigin(
+            resolveRedirect(value, routes, baseURL, shownURL(event, url)),
+            getRequestURL(event).origin,
+          ).to,
           status: 303,
         },
         new Headers(event.response.headers),

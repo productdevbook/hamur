@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, provide, ref, type PropType } from "vue"
 import { enhance, type FormSubmitArgs, type RouteLocation } from "hamur/app"
-import { assertFormMethod, createFormStatus, functionFormAction, runFunctionForm } from "hamur/adapter"
+import { assertFormMethod, createFormStatus, formAttributes, functionFormAction, runFunctionForm } from "hamur/adapter"
 import { AppKey, FormStatusKey, HrefKey, RouteKey, RouterKey, detachedHref } from "../context.ts"
 
 defineOptions({ inheritAttrs: false })
@@ -24,6 +24,9 @@ const props = defineProps({
   refresh: { type: Boolean, default: undefined },
   instance: { type: [String, Number] as PropType<string | number>, default: undefined },
   restore: { type: Boolean, default: true },
+  scroll: { type: Boolean, default: undefined },
+  keepFocus: Boolean,
+  viewTransition: { type: [Boolean, Object] as PropType<boolean | { types: readonly string[] }>, default: undefined },
   onSubmit: { type: Function as PropType<(args: FormSubmitArgs) => void>, default: undefined },
 })
 const resolve = inject(HrefKey, detachedHref)
@@ -69,7 +72,7 @@ onBeforeUnmount(() => stop?.())
 <template>
   <form
     ref="element"
-    v-bind="$attrs"
+    v-bind="{ ...$attrs, ...formAttributes(props) }"
     :method="typeof action === 'function' ? 'post' : 'get'"
     :action="target"
     :enctype="encType"

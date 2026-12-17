@@ -92,7 +92,7 @@ A `component$` that renders the next level of the page's tree: a layout's page, 
 
 ### `Link`, `LinkProps`
 
-A `component$` that renders `<a href>` with `<Slot />` as its content and no handler of its own: Hamur's document listener navigates on a click and prefetches on hover, so a click loads none of `Link`'s code, and a click before the client started starts it. `to` is an app path or a named route (`{ name, params, query, hash }`), and the props are those of the other adapters: `replace`, `prefetch`, `prefetchOn`, `prefetchDelay`, `relative`, `mask`, `unmaskOnReload`, `viewTransition`, `activeClass`, `exactActiveClass`, `pendingClass`, `ariaCurrentValue`, `external`, `noRel`, `prefetchedClass` and `scroll`, with `app.link` as their defaults; any other prop is an attribute of the anchor. `state`, `onBeforeNavigate`, `query` and a function as the content are not taken: each is a function or a value the browser would need before the first event.
+A `component$` that renders `<a href>` with `<Slot />` as its content and no handler of its own: Hamur's document listener navigates on a click and prefetches on hover, so a click loads none of `Link`'s code, and a click before the client started starts it. `to` is an app path or a named route (`{ name, params, query, hash }`), and the props are those of the other adapters: `replace`, `prefetch`, `prefetchOn`, `prefetchDelay`, `relative`, `mask`, `unmaskOnReload`, `viewTransition`, `activeClass`, `exactActiveClass`, `pendingClass`, `ariaCurrentValue`, `external`, `noRel`, `prefetchedClass`, `scroll` and `keepFocus`, with `app.link` as their defaults; any other prop is an attribute of the anchor. `state`, `onBeforeNavigate`, `query` and a function as the content are not taken: each is a function or a value the browser would need before the first event.
 
 ### `useLinkStatus`
 
@@ -104,7 +104,7 @@ A `component$` that navigates to `to` (`replace` to replace the entry) once it i
 
 ### `Form`, `FormProps`
 
-Renders `<form data-hamur-form>` around its content with no handler of its own, through a `component$` that gets the server function's id instead of the function, which Qwik cannot serialize. Without `action`, or with an app path or a named route, it is a `get` form that Hamur's submit listener sends through the navigator; `replace`, `reset`, `reloadDocument`, `refresh`, `restore` and `encType` write the attributes of the other adapters. `action={fn}`, a handler imported from `#server`, posts the form to the page with `?_fn=<id>`, which the server answers as a post without JavaScript.
+Renders `<form data-hamur-form>` around its content with no handler of its own, through a `component$` that gets the server function's id instead of the function, which Qwik cannot serialize. Without `action`, or with an app path or a named route, it is a `get` form that Hamur's submit listener sends through the navigator; `replace`, `reset`, `reloadDocument`, `refresh`, `restore`, `scroll`, `keepFocus`, `viewTransition` and `encType` write the attributes of the other adapters. `action={fn}`, a handler imported from `#server`, posts the form to the page with `?_fn=<id>`, which the server answers as a post without JavaScript.
 
 ### `useRoute`
 

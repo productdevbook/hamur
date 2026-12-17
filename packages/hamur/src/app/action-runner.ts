@@ -4,6 +4,8 @@ import { toHamurError, type HamurError } from "./error.ts"
 import { getFunctionPage } from "./function-page.ts"
 import { reportRun, startRun, storeKey, type PendingRun } from "./optimistic.ts"
 import { isRedirect } from "./redirect.ts"
+import { formNavigation } from "./forms.ts"
+import type { FollowInit } from "./server-function-call.ts"
 import type { Handler } from "./server-function.ts"
 
 /** The options of `useAction(fn, options)`. */
@@ -130,7 +132,7 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
     }
   }
 
-  async function execute(mine: number, signal: AbortSignal, input: I): Promise<O> {
+  async function execute(mine: number, signal: AbortSignal, input: I, formData: FormData | undefined): Promise<O> {
     try {
       signal.throwIfAborted()
       if (snapshot.error || snapshot.failure) set({ error: undefined, failure: undefined })
@@ -138,7 +140,11 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
       if (config.options().refresh ?? fn.method !== "GET") getFunctionPage()?.loadRefresh?.()
       let value: O
       try {
-        value = await (fn as unknown as (input: I, init: { signal: AbortSignal }) => Promise<O>)(input, { signal })
+        const follow = formNavigation(formData)
+        value = await (fn as unknown as (input: I, init: FollowInit) => Promise<O>)(input, {
+          signal,
+          ...(follow ? { follow } : {}),
+        })
       } catch (raw) {
         if (mine !== epoch || isRedirect(raw)) throw raw
         const error = toHamurError(raw)
@@ -171,7 +177,7 @@ export function createActionRunner<I, O>(fn: Handler<I, O>, config: ActionRunner
     if (!snapshot.pending) set({ pending: true })
     const end = app ? startRun(app, run) : undefined
     if (end) running.add(end)
-    const task = chain.then(() => execute(mine, signal, input))
+    const task = chain.then(() => execute(mine, signal, input, run.formData))
     chain = task.then(undefined, () => {})
     if (end)
       void chain.then(() => {

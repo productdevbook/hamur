@@ -44,6 +44,9 @@ class FormStatusProbe {
       reloadDocument
       restore="false"
       refresh="false"
+      scroll="false"
+      keepFocus
+      [viewTransition]="{ types: ['slide'] }"
       encType="multipart/form-data"
     ></form>
     <form hamurForm="/search" id="search"></form>

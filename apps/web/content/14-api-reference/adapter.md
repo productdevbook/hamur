@@ -1527,7 +1527,7 @@ type LinkBeforeNavigate = (nav: Navigation) => void
 
 The rules behind the `Link` props, which every adapter calls so that six `Link`s write one markup.
 
-`linkRel({ href, target, rel, noRel, external, externalRelAttribute })` is the `rel` a `Link` renders, or `undefined` to leave what the props carry. A `target="_blank"` or an `href` that starts with `http://`, `https://` or `//` gets `"noopener noreferrer"` unless `rel` or `noRel` is given; `external` puts the `external` token first (`"external"`, `"external noopener noreferrer"`, `"external nofollow"`). `linkTarget(to, href)` is removed: `Link` has one prop for its target, `to`; see [`warnRemovedLinkProps`](#warnremovedlinkprops). `linkExtraAttributes({ href, external, noRel, rel, target, prefetchedClass, scroll, prefetchDelay })` returns the attributes the `Link` props add to the anchor and nothing for a prop that is not set: `rel`, `data-hamur-prefetched-class`, for `scroll: false`, `data-hamur-scroll="false"` and, for a `prefetchDelay` above 0 on a link that is not `external`, `data-hamur-prefetch-delay`. `linkAttributes(input)` returns every attribute a `Link` writes (`href`, `data-hamur-prefetch` (none for `external`), `data-hamur-replace`, `data-hamur-view-transition`, `data-hamur-pending-class`, `data-hamur-trim`, `data-hamur-mask`, `data-hamur-unmask`, `aria-current`, `target` and the extras) for a custom render to spread on its own `<a>`. `createLinkSlot(input)` builds the [`LinkSlot`](#linkslot) a custom render is given from the resolved pieces and the router.
+`linkRel({ href, target, rel, noRel, external, externalRelAttribute })` is the `rel` a `Link` renders, or `undefined` to leave what the props carry. A `target="_blank"` or an `href` that starts with `http://`, `https://` or `//` gets `"noopener noreferrer"` unless `rel` or `noRel` is given; `external` puts the `external` token first (`"external"`, `"external noopener noreferrer"`, `"external nofollow"`). `linkTarget(to, href)` is removed: `Link` has one prop for its target, `to`; see [`warnRemovedLinkProps`](#warnremovedlinkprops). `linkExtraAttributes({ href, external, noRel, rel, target, prefetchedClass, scroll, keepFocus, prefetchDelay })` returns the attributes the `Link` props add to the anchor and nothing for a prop that is not set: `rel`, `data-hamur-prefetched-class`, for `scroll: false`, `data-hamur-scroll="false"`, for `keepFocus`, `data-hamur-keepfocus=""` and, for a `prefetchDelay` above 0 on a link that is not `external`, `data-hamur-prefetch-delay`. `linkAttributes(input)` returns every attribute a `Link` writes (`href`, `data-hamur-prefetch` (none for `external`), `data-hamur-replace`, `data-hamur-view-transition`, `data-hamur-pending-class`, `data-hamur-trim`, `data-hamur-mask`, `data-hamur-unmask`, `aria-current`, `target` and the extras) for a custom render to spread on its own `<a>`. `createLinkSlot(input)` builds the [`LinkSlot`](#linkslot) a custom render is given from the resolved pieces and the router.
 
 ```ts
 function linkRel(input: {
@@ -1538,7 +1538,7 @@ function linkRel(input: {
   external?: boolean
 }): string | undefined
 function linkExtraAttributes(
-  input: LinkRelInput & { prefetchedClass?: string; scroll?: boolean; prefetchDelay?: number },
+  input: LinkRelInput & { prefetchedClass?: string; scroll?: boolean; keepFocus?: boolean; prefetchDelay?: number },
 ): Record<string, string>
 function linkAttributes(input: LinkAttributeInput): Record<string, string>
 function createLinkSlot(input: LinkSlotInput): LinkSlot
@@ -1546,9 +1546,21 @@ function createLinkSlot(input: LinkSlotInput): LinkSlot
 
 `LinkRelInput`, `LinkExtraInput`, `LinkAttributeInput` and `LinkSlotInput` are the argument types of these functions.
 
+### `formAttributes`
+
+`formAttributes({ scroll, keepFocus, viewTransition })` returns the three attributes a `Form` writes for these props as `Link` writes them, `undefined` for an unset one.
+
+```ts
+function formAttributes(input: {
+  scroll?: boolean
+  keepFocus?: boolean
+  viewTransition?: boolean | { types: readonly string[] }
+}): Record<"data-hamur-scroll" | "data-hamur-keepfocus" | "data-hamur-view-transition", string | undefined>
+```
+
 ### `LinkSlot`
 
-What a custom-rendered `Link` is given (a children function in React, Preact and Solid and html, a scoped default slot with `custom` in Vue, the `children` snippet with `custom` in Svelte): `href` is the based href with `app.trailingSlash`'s form; `attrs` the attributes to spread on an `<a>`; `active`, `exact` and `pending` are the `linkState` and `linkPending` answers; `navigate(event?)` calls `preventDefault` on the event and then the navigator with the link's `replace`, `state`, `mask`, `viewTransition` and `scroll`, and resolves to what the navigator's `navigate` resolves to; `prefetch()` prefetches the target.
+What a custom-rendered `Link` is given (a children function in React, Preact and Solid and html, a scoped default slot with `custom` in Vue, the `children` snippet with `custom` in Svelte): `href` is the based href with `app.trailingSlash`'s form; `attrs` the attributes to spread on an `<a>`; `active`, `exact` and `pending` are the `linkState` and `linkPending` answers; `navigate(event?)` calls `preventDefault` on the event and then the navigator with the link's `replace`, `state`, `mask`, `viewTransition`, `scroll` and `keepFocus`, and resolves to what the navigator's `navigate` resolves to; `prefetch()` prefetches the target.
 
 ```ts
 interface LinkSlot {
@@ -1572,7 +1584,7 @@ function warnRemovedLinkProps(props: object): void
 
 ### `LinkDefaults`, `ResolvedLinkDefaults`, `LINK_DEFAULTS`, `linkDefaultsOf`, `linkPrefetchProps`, `UseLinkOptions`
 
-What `app.link` and `defineLink` set for every `Link`, and what `useLink` takes. `LinkDefaults` is `{ activeClass?, exactActiveClass?, pendingClass?, prefetchedClass?, externalRelAttribute?, prefetch?, prefetchOn?, prefetchDelay? }`. `LINK_DEFAULTS` holds the three class names a `Link` uses when nothing says otherwise: `router-link-active`, `router-link-exact-active` and `router-link-pending`. `linkDefaultsOf(app, defaults?)` returns `LINK_DEFAULTS`, then `app.config.link` of the app (`null` or an app without it adds nothing), then `defaults` (what `defineLink` was given), a key of a later layer winning, as a `ResolvedLinkDefaults`; an adapter reads its props over that. `linkPrefetchProps({ prefetch, prefetchOn }, defaults)` returns those two props when the element carries either of them (a `prefetch` that is not a boolean counts as absent) and `{ prefetch, prefetchOn }` of the defaults otherwise, ready for `prefetchAttribute` or `linkAttributes`. `linkRel` and `linkExtraAttributes` take `externalRelAttribute` (default `"noopener noreferrer"`, `false` adds no `rel`). `UseLinkOptions` is `{ replace?, external?, relative?, query?, state?, scroll?, viewTransition? }` and the props of `HamurLinkProps`, the `Link` props `useLink(to, options)` takes; an adapter passes `external` to `resolveLinkTarget`, `linkAttributes` and `createLinkSlot`.
+What `app.link` and `defineLink` set for every `Link`, and what `useLink` takes. `LinkDefaults` is `{ activeClass?, exactActiveClass?, pendingClass?, prefetchedClass?, externalRelAttribute?, prefetch?, prefetchOn?, prefetchDelay? }`. `LINK_DEFAULTS` holds the three class names a `Link` uses when nothing says otherwise: `router-link-active`, `router-link-exact-active` and `router-link-pending`. `linkDefaultsOf(app, defaults?)` returns `LINK_DEFAULTS`, then `app.config.link` of the app (`null` or an app without it adds nothing), then `defaults` (what `defineLink` was given), a key of a later layer winning, as a `ResolvedLinkDefaults`; an adapter reads its props over that. `linkPrefetchProps({ prefetch, prefetchOn }, defaults)` returns those two props when the element carries either of them (a `prefetch` that is not a boolean counts as absent) and `{ prefetch, prefetchOn }` of the defaults otherwise, ready for `prefetchAttribute` or `linkAttributes`. `linkRel` and `linkExtraAttributes` take `externalRelAttribute` (default `"noopener noreferrer"`, `false` adds no `rel`). `UseLinkOptions` is `{ replace?, external?, relative?, query?, state?, scroll?, keepFocus?, viewTransition? }` and the props of `HamurLinkProps`, the `Link` props `useLink(to, options)` takes; an adapter passes `external` to `resolveLinkTarget`, `linkAttributes` and `createLinkSlot`.
 
 ```ts
 interface LinkDefaults {
@@ -1598,6 +1610,7 @@ interface UseLinkOptions {
   query?: (prev: RouteValue["search"]) => RouteValue["search"]
   state?: Record<string, unknown>
   scroll?: boolean
+  keepFocus?: boolean
   viewTransition?: boolean | { types: readonly string[] }
 }
 ```
@@ -1742,7 +1755,7 @@ const IDLE_FORM_STATUS: FormStatus
 
 ### `locationHref`
 
-Builds the URL of a named route. Params are encoded, `**:name` takes an array, `query` and `hash` are appended, and the result starts with `baseURL`. A missing required param or an unknown name throws.
+Builds the URL of a location. Params are encoded, `**:name` takes an array, `query` and `hash` are appended, and the result starts with `baseURL`; a `null` or `undefined` query value is left out. A missing required param or an unknown name throws, and an object that is none of the [three forms](/api-reference/navigation-details#the-router) throws [HAMUR_E3079](/errors/HAMUR_E3079). A `{ query }` location has no path, so its URL is the relative `?…`.
 
 ```ts
 function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL?: string): string
@@ -1751,6 +1764,15 @@ function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL?: string)
 `NamedRoute` is `{ name: string; path: string; children: NamedRoute[] }`.
 
 @include samples/api/app-location.ts
+
+### `isQueryLocation`, `pathTarget`
+
+`isQueryLocation(to)` tells a `{ query }` location: `searchTarget` puts it on the page on screen, and a link to one is marked `data-hamur-trim`. `pathTarget(to, named)` is the app path of a target where no route table ships, as in an island: a string as given, a `{ path }` or `{ query }` location as its URL, and for a named route it throws the error `named(name)` makes.
+
+```ts
+function isQueryLocation(to: unknown): boolean
+function pathTarget(to: string | RouteLocation, named: (name: string) => Error): string
+```
 
 ### `CheckedTarget`
 
@@ -1788,13 +1810,13 @@ function subscribeOnline(listener: (online: boolean) => void): () => void
 
 ### `searchTarget`, `uncoveredQuery`, `equalSearch`, `SearchUpdate`, `SetSearch`
 
-What an adapter's `Link query` and `useSearch` are built from. `searchTarget(to, route, update)` returns `to` with the query `update(route.search)` makes plus `uncoveredQuery(route)` (the raw query keys of `route` that no search schema outputs, such as a layout's `searchKeys`), flat-encoded and untrimmed (arrays as repeated keys, `undefined` and `null` left out): for a string target the path and hash are kept and its old query is replaced, for a `{ name, … }` location `query` is set. The adapter's `Link` calls it with the route's `search` and marks the anchor `data-hamur-trim`; the navigator leaves out the keys at their default when that anchor is clicked. `equalSearch(a, b)` is the deep equality `useSearch(select)` uses to keep the previous selection. `SearchUpdate` is `{ query: (prev) => next, hash? }`, the extra target `RouterApi.navigate`, `push` and `replace` take; `SetSearch` is the type of the `set` that `useSearch` returns.
+What an adapter's `Link query` and `useSearch` are built from. `searchTarget(to, route, update)` returns `to` with the query `update(route.search)` makes plus `uncoveredQuery(route)` (the raw query keys of `route` that no search schema outputs, such as a layout's `searchKeys`), flat-encoded and untrimmed (arrays as repeated keys, `undefined` and `null` left out): for a string target the path and hash are kept and its old query is replaced, for a `{ name, … }` or `{ path, … }` location `query` is set. A `{ query }` location gives the path of `route` with that query, with or without `update`. The adapter's `Link` calls it with the route's `search` and marks the anchor `data-hamur-trim`; the navigator leaves out the keys at their default when that anchor is clicked. `equalSearch(a, b)` is the deep equality `useSearch(select)` uses to keep the previous selection. `SearchUpdate` is `{ query: (prev) => next, hash? }`, the extra target `RouterApi.navigate`, `push` and `replace` take; `SetSearch` is the type of the `set` that `useSearch` returns.
 
 ```ts
 function searchTarget(
   to: string | RouteLocation,
-  route: { search: Record<string, unknown>; query?: Record<string, string | string[]> },
-  update: (prev: never) => Record<string, unknown>,
+  route: { path?: string; search: Record<string, unknown>; query?: Record<string, string | string[]> },
+  update?: (prev: never) => Record<string, unknown>,
 ): string | RouteLocation
 function equalSearch(a: unknown, b: unknown): boolean
 ```

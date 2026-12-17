@@ -115,7 +115,7 @@ export interface NavigateState extends BaseFunctions {
   appLocation(): string
   readPayloadList(): Promise<PayloadList> | undefined
   settle(nav: Attempt, outcome: Outcome): void
-  beforeNavigate(record: Attempt): boolean
+  beforeNavigate(record: Attempt, hashOnly?: boolean): boolean
   discover(pathname: string): Promise<void> | undefined
   canonicalSlash(url: URL): void
   onScreen(url: URL): TableMatch | undefined

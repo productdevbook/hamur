@@ -27,7 +27,7 @@ import {
   type LoadingIndicatorSource,
   type RouterSource,
 } from "hamur/adapter"
-import { DiagnosticError, routeStateOf } from "hamur/adapter"
+import { DiagnosticError, pathTarget, routeStateOf } from "hamur/adapter"
 import { HAMUR_E4501 } from "./diagnostics/HAMUR_E4501.ts"
 import { HAMUR_E4502 } from "./diagnostics/HAMUR_E4502.ts"
 
@@ -205,8 +205,8 @@ function currentOf(ctx: TreeContext): Current {
 }
 
 export function detachedHref(to: string | RouteLocation): string {
-  if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4501, { name: `Link to the route "${to.name}"` })
-  return withBase(to, "/")
+  const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4501, { name: `Link to the route "${name}"` }))
+  return withBase(path, "/")
 }
 
 let indicatorRendered = false

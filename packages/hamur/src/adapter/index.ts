@@ -185,6 +185,7 @@ export type { PrefetchOn, PrefetchOptions, PrefetchProps, PrefetchResult } from 
 export {
   LINK_DEFAULTS,
   createLinkSlot,
+  formAttributes,
   linkAttributes,
   linkDefaultsOf,
   linkExtraAttributes,
@@ -227,7 +228,7 @@ export type {
   ResolvedLinkTarget,
   UseLinkOptions,
 } from "../app/link.ts"
-export { locationHref } from "../app/location.ts"
+export { isQueryLocation, locationHref, pathTarget } from "../app/location.ts"
 export type { CheckedTarget } from "../app/location.ts"
 export { createRouterApi } from "../app/router-api.ts"
 export { navigationBlocker, navigationHook, routeGuard } from "../app/navigation.ts"

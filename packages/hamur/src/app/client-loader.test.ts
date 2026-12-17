@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test"
 import { holdChunks } from "./chunk.ts"
 import { chainData, chainHeads, type ChainDataOptions } from "./client-loader.ts"
 import type { LoaderModule } from "./loader.ts"
+import { redirect } from "./redirect.ts"
 import type { LazyRoute } from "./routes.ts"
 
 beforeEach(() => holdChunks(true))
@@ -57,4 +58,28 @@ test("chainData imports a load file once across two navigations, and chainHeads 
   }
   await chainHeads([record], { docs: { title: "Docs" } }, context())
   expect(imports()).toBe(1)
+})
+
+test("a { query } redirect of a load stays on the URL being loaded, or on the one a rewrite keeps in the address bar", async () => {
+  const options = {
+    chain: [
+      {
+        name: "docs",
+        path: "/docs",
+        children: [],
+        component: async () => ({}),
+        hasLoader: true,
+        sharedLoader: async () => ({ load: () => redirect({ query: { page: 2 } }) }),
+      },
+    ] satisfies LazyRoute[],
+    kept: new Set<string>(),
+    held: () => undefined,
+    context: { ...context(), url: new URL("http://localhost/docs?page=1") },
+    routes: [],
+    baseURL: "/",
+    origin: "http://localhost",
+  }
+  expect(await chainData(options)).toEqual({ type: "redirect", to: "/docs?page=2" })
+  const shown = new URL("http://localhost/guide?page=1")
+  expect(await chainData({ ...options, shown })).toEqual({ type: "redirect", to: "/guide?page=2" })
 })

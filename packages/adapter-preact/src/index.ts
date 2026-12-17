@@ -89,6 +89,7 @@ import {
   sanitizeHead,
   seoMetaToHead,
   createLinkSlot,
+  formAttributes,
   linkAttributes,
   linkState,
   warnRemovedLinkProps,
@@ -243,7 +244,15 @@ export type { ServerIslandProps } from "./server-island.ts"
 export { MarkdownRenderer } from "./markdown.ts"
 export type { MarkdownRendererProps } from "./markdown.ts"
 import { matchesOf, routeDataOf } from "hamur/adapter"
-import { equalSearch, isOnline, pollInterval, searchTarget, startPoll, subscribeOnline } from "hamur/adapter"
+import {
+  equalSearch,
+  isOnline,
+  isQueryLocation,
+  pollInterval,
+  searchTarget,
+  startPoll,
+  subscribeOnline,
+} from "hamur/adapter"
 import type { SetSearch } from "hamur/adapter"
 import { APP_UPDATE_OFF, createAppUpdate } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
@@ -303,6 +312,8 @@ interface LinkOwnProps extends HamurLinkProps {
   prefetchedClass?: string
   /** `false` keeps the scroll position for the navigation the click starts. */
   scroll?: boolean
+  /** `true` leaves the focus where it is. */
+  keepFocus?: boolean
   /** ms a hover or focus waits before it prefetches; one that ends sooner prefetches nothing. */
   prefetchDelay?: number
   /** Runs for a navigation this anchor started, after the `onBeforeNavigate` hooks; `nav.cancel()` stops it. */
@@ -399,6 +410,7 @@ function AnchorLink({ link: props, defaults }: { link: LinkProps; defaults: Link
     noRel,
     prefetchedClass = d.prefetchedClass,
     scroll,
+    keepFocus,
     prefetchDelay = d.prefetchDelay,
     onBeforeNavigate,
     children,
@@ -442,7 +454,7 @@ function AnchorLink({ link: props, defaults }: { link: LinkProps; defaults: Link
         replace,
         viewTransition,
         pendingClass,
-        trim: !!query,
+        trim: !!query || isQueryLocation(props.to),
         mask: mask === undefined ? undefined : hrefOf(mask),
         unmaskOnReload,
         ariaCurrent: state?.exact && rest["aria-current"] === undefined ? ariaCurrentValue : undefined,
@@ -451,6 +463,7 @@ function AnchorLink({ link: props, defaults }: { link: LinkProps; defaults: Link
         noRel,
         prefetchedClass,
         scroll,
+        keepFocus,
         prefetchDelay,
         externalRelAttribute: d.externalRelAttribute,
       }),
@@ -483,6 +496,7 @@ function useLinkSlot(props: LinkProps, d: ResolvedLinkDefaults): LinkSlot {
     noRel,
     prefetchedClass = d.prefetchedClass,
     scroll,
+    keepFocus,
     prefetchDelay = d.prefetchDelay,
     query,
     rel,
@@ -503,7 +517,7 @@ function useLinkSlot(props: LinkProps, d: ResolvedLinkDefaults): LinkSlot {
       replace,
       viewTransition,
       pendingClass,
-      trim: !!query,
+      trim: !!query || isQueryLocation(props.to),
       mask: mask === undefined ? undefined : hrefOf(mask),
       unmaskOnReload,
       ariaCurrent: state?.exact ? ariaCurrentValue : undefined,
@@ -512,6 +526,7 @@ function useLinkSlot(props: LinkProps, d: ResolvedLinkDefaults): LinkSlot {
       noRel,
       prefetchedClass,
       scroll,
+      keepFocus,
       prefetchDelay,
       externalRelAttribute: d.externalRelAttribute,
     }),
@@ -526,6 +541,7 @@ function useLinkSlot(props: LinkProps, d: ResolvedLinkDefaults): LinkSlot {
       unmaskOnReload,
       viewTransition,
       scroll: scroll === false ? false : undefined,
+      keepFocus,
     },
     router,
   })
@@ -540,6 +556,12 @@ interface FormBaseProps extends Record<string, unknown> {
   /** With a server function: the store of `useAction(fn, { instance })` this form belongs to. */
   instance?: string | number
   restore?: boolean
+  /** `false` keeps the scroll position for the navigation the form starts. */
+  scroll?: boolean
+  /** `true` leaves the focus where it is. */
+  keepFocus?: boolean
+  /** `true` or `{ types }` runs this navigation in a view transition, `false` turns it off. */
+  viewTransition?: boolean | { types: readonly string[] }
   onSubmit?: (args: FormSubmitArgs) => void
   children?: ComponentChildren
 }
@@ -561,6 +583,9 @@ export function Form<N extends string = string>({
   refresh,
   instance,
   restore,
+  scroll,
+  keepFocus,
+  viewTransition,
   onSubmit,
   children,
   ...rest
@@ -625,6 +650,7 @@ export function Form<N extends string = string>({
         "data-hamur-reload": reloadDocument ? "" : undefined,
         "data-hamur-refresh": refresh === false ? "false" : undefined,
         "data-hamur-restore": restore === false ? "false" : undefined,
+        ...formAttributes({ scroll, keepFocus, viewTransition }),
       },
       children,
     ),

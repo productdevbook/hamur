@@ -5,13 +5,13 @@ import { peekChunk } from "../chunk.ts"
 import { hasRedirectRule, ruleRewrite, type ClientPaths, type PageProbe } from "../client-paths.ts"
 import { logClient } from "../client-log.ts"
 import { anchorLike, decideIntercept } from "../intercept.ts"
-import { linkBeforeNavigateOf, linkFlag, linkOption, linkStateOf } from "../link.ts"
+import { linkHref, linkOption, navigationOptions, type LinkElement } from "../anchor.ts"
+import { linkBeforeNavigateOf, linkStateOf } from "../link.ts"
 import { withoutHash } from "../reload.ts"
 import type { createPayload } from "./payload.ts"
 import type { createPrefetch } from "./prefetch.ts"
 import type { GoOptions, Intercepted, NavigatorOptions } from "./index.ts"
 import { appRootOf, layoutName, toResolvedRoute, type LayoutMap, type LazyRoute, type TableMatch } from "../routes.ts"
-import { viewTransitionFromAttribute, VIEW_TRANSITION_ATTRIBUTE } from "../view-transition-option.ts"
 import type { NavigatorState } from "./state.ts"
 
 /** Runs `fn` in the next task, with no frame wait; a discrete event's priority does not follow it there. */
@@ -43,7 +43,7 @@ export interface ClicksState {
 
   readonly state: NavigatorState
 
-  anchorOf(event: Event): HTMLAnchorElement | undefined
+  anchorOf(event: Event): LinkElement | undefined
   appLocation(): string
   pageURL(): URL
   pageOf(href: string): string
@@ -145,8 +145,8 @@ export function createClicks(parent: ClicksState) {
   }
 
   /** The URL of a `data-hamur-reload` link to a `#hash` of the page on screen, where the browser would only scroll; a container's attribute leaves the hash links inside it alone. */
-  const reloadsPage = (anchor: HTMLAnchorElement): string | undefined => {
-    const to = anchor.getAttribute("href")
+  const reloadsPage = (anchor: LinkElement): string | undefined => {
+    const to = linkHref(anchor)
     if (!browser || !to?.includes("#") || !anchor.hasAttribute("data-hamur-reload")) return undefined
     const { href } = new URL(to, location.href)
     return withoutHash(href) === withoutHash(location.href) ? href : undefined
@@ -157,22 +157,24 @@ export function createClicks(parent: ClicksState) {
     if (!anchor) return false
     clearTimeout(hoverTimers.get(anchor))
     hoverTimers.delete(anchor)
-    const decision = decideIntercept(event, anchorLike(anchor), {
-      current: appLocation(),
-      baseURL,
-      paths,
-      matchPage,
-      hash: hashed,
-    })
+    let linkState = linkStateOf(anchor)
+    const linkBefore = linkBeforeNavigateOf(anchor)
+    const like = anchorLike(anchor)
+    const takesHash =
+      like.replace || linkOption(anchor, "data-hamur-scroll") === "false" || !!linkState || linkBefore !== undefined
+    const decision = decideIntercept(
+      event,
+      { ...like, takesHash },
+      { current: appLocation(), baseURL, paths, matchPage, hash: hashed },
+    )
     if (!decision.intercept) {
       const href = decision.reason === "reload" && reloadsPage(anchor)
       if (!href) return false
       event.preventDefault()
-      loadDocument(href, linkFlag(anchor, "data-hamur-replace") ? "replace" : "assign")
+      loadDocument(href, like.replace ? "replace" : "assign")
       return true
     }
     event.preventDefault()
-    let linkState = linkStateOf(anchor)
     try {
       checkedState(linkState)
     } catch (error) {
@@ -186,17 +188,16 @@ export function createClicks(parent: ClicksState) {
     } catch (error) {
       logClient("error", error)
     }
-    const linkViewTransition = viewTransitionFromAttribute(linkOption(anchor, VIEW_TRANSITION_ATTRIBUTE))
-    const scrollValue = linkOption(anchor, "data-hamur-scroll")
-    const linkBefore = linkBeforeNavigateOf(anchor)
-    const options = {
+    const target = new URL(decision.to, pageURL().href)
+    const samePage = mask === undefined && pageOf(target.href) === pageOf(pageURL().href)
+    const hashOnly = samePage && takesHash && !hashed && target.hash !== ""
+    const options: GoOptions = {
       replace: decision.replace,
       type: "link" as const,
-      ...(scrollValue === "false" ? { scroll: false } : {}),
+      ...navigationOptions((name) => linkOption(anchor, name)),
       ...(linkBefore ? { linkBefore } : {}),
-      ...(linkFlag(anchor, "data-hamur-keepfocus") ? { keepFocus: true } : {}),
       ...(linkState ? { state: linkState } : {}),
-      ...(linkViewTransition === undefined ? {} : { viewTransition: linkViewTransition }),
+      ...(hashOnly ? { hashOnly } : {}),
       ...(mask === undefined ? {} : { mask, unmaskOnReload: anchor.getAttribute("data-hamur-unmask") !== "false" }),
     }
     const begin = () => {
@@ -208,9 +209,7 @@ export function createClicks(parent: ClicksState) {
           if (state.counter === started) void go(to, options, false)
         })
     }
-    const target = new URL(decision.to, pageURL().href)
-    const hashJump =
-      options.mask === undefined && pageOf(target.href) === pageOf(pageURL().href) && target.hash !== pageURL().hash
+    const hashJump = hashOnly || (samePage && target.hash !== pageURL().hash)
     if (navigation?.repaint === false || typeof requestAnimationFrame !== "function" || hashJump) {
       begin()
       return true

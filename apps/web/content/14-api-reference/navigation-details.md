@@ -33,6 +33,16 @@ A key under `app` in `hamur.config.ts` is known at build time. A key in a page's
 
 @include samples/react/router-api.tsx
 
+Every `to` of this page, `redirect`, `navigateTo`, a guard's answer and `resolve` also take a location in place of a string:
+
+| Location                           | Goes to                                                                                                                                                         |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ name, params?, query?, hash? }` | the page of that name, its path filled with `params`                                                                                                            |
+| `{ path, query?, hash? }`          | the app path, which holds no query and no hash itself                                                                                                           |
+| `{ query, hash? }`                 | the page on screen with this whole query: the keys of `searchRetain` stay and the defaults of its `search` schema are left out, as with `query: (prev) => next` |
+
+A `query` value that is `null` or `undefined` is left out. In a middleware or a `load`, `redirect({ query })` stays on the URL being answered, as the address bar shows it, and writes exactly the query you give. `rewrite` takes the first two forms.
+
 - `to` is an app path: Hamur adds `app.baseURL` to a path that starts with `/`. [`withBase`](/api-reference/app#withbase-withoutbase) builds such an `href` yourself.
 - A target on another origin rejects with a `TypeError` unless you pass `external: true`. `clearError({ redirect })` takes no `external`.
 - `navigate`, `push`, `replace`, [`navigateTo`](/api-reference/app#navigateto-navigatetooptions) and the `navigate` of a [`LinkSlot`](/api-reference/adapter#linkslot) resolve to `undefined` once the page is on screen, the error page included. They resolve to `{ type: "cancelled" }` when a hook, a guard, a route middleware or a blocker stopped the navigation, and to `{ type: "superseded" }` when another navigation took over. A redirect gives the result of its target.
@@ -53,11 +63,13 @@ A key under `app` in `hamur.config.ts` is known at build time. A key in a page's
 | `prefetchedClass`                         | a class the link gets once its prefetch is done                                                                  |
 | `pendingClass`                            | the class while a navigation to it is under way                                                                  |
 | `scroll`                                  | `false` keeps the scroll position                                                                                |
+| `keepFocus`                               | leaves the focus where it is                                                                                     |
 | `viewTransition`                          | `true`, `false` or `{ types }` ([View transitions](#view-transitions))                                           |
 | `onBeforeNavigate(nav)`                   | runs for a navigation this link started, after the component hooks; `nav.cancel()` stops it                      |
 
 - The same options work on a hand-written link or on an element around it: `data-hamur-reload`, `-replace`, `-prefetch`, `-prefetch-delay`, `-scroll`, `-keepfocus` and `-view-transition`. The closest element counts, and `"false"` turns one off. `<body data-hamur-prefetch="hover">` covers the links of a Markdown page.
-- `Link` has no `keepFocus` prop: put `data-hamur-keepfocus` on the link or around it.
+- An `<area>`, an SVG `<a>` and a link inside an open shadow root are links too, and an option is also read from the elements around the shadow host. A link in a closed shadow root is the browser's. A link in a shadow root is not prefetched when it scrolls into view.
+- A link to a `#hash` of the page on screen goes to the browser, unless it carries `replace`, `scroll={false}`, `state` or `onBeforeNavigate`: then Hamur changes only the hash, as `navigate("#hash", options)` does, and runs no hook but the link's own `onBeforeNavigate`.
 - [`defineLink` and `useLink`](/api-reference/adapters#definelink-uselink-linkdefaults-uselinkoptions) make your own link. A children function (a scoped slot in Vue, a snippet in Svelte, a callback in html) gets the same `LinkSlot`, and `Link` renders only what it returns.
 - [`Navigate`](/api-reference/adapters#navigate-navigateprops) redirects when it renders.
 - In `hamur dev` a link whose path matches no page, no `GET` server route, no `public/` file and no `proxy`, `redirect` or `rewrite` rule logs [HAMUR_W3014](/errors/HAMUR_W3014) once per path. A path the reroute file's `input` maps is checked as the path it maps to. The server checks the links it renders, the browser those after a navigation. `external` links and other origins are not checked.
@@ -106,7 +118,7 @@ An object, such as `{ visibility: true, interaction: true }`, turns on several. 
 
 @include samples/navigation/prefetch.tsx
 
-- A prefetched `load` answer lives 30 seconds and is used once; a prerendered page's data file is kept until the tab closes. An error or redirect answer is not kept: the navigation asks again, so a refused prefetch is never shown. The focus that a mouse press gives a link prefetches nothing, since the hover already did.
+- A prefetched `load` answer lives 30 seconds, or the page's [`staleTime`](/api-reference/data-details) when that is longer, and is used once; a link in view whose `href` changes is prefetched again; a prerendered page's data file is kept until the tab closes. An error or redirect answer is not kept: the navigation asks again, so a refused prefetch is never shown. The focus that a mouse press gives a link prefetches nothing, since the hover already did.
 - A hover, focus, tap or `router.prefetch(to)` that reads a prerendered page's data file also preloads the chunks and stylesheets of the islands of other libraries that file names, those that start at once; `"visibility"` and `"render"` do not, and the click does. Every trigger also reads the params list of a page with `dynamicParams = false`.
 - `router.prefetch(to)` always runs; `{ data: false }` loads the chunks only. [`useRouter`](/api-reference/adapters#userouter) lists its results.
 - A link to a page the browser loads as a document adds one `<link rel="prefetch" as="document">` instead.

@@ -562,6 +562,20 @@ describe("Form", () => {
     })
   })
 
+  test("scroll, keepFocus and viewTransition become the attributes Link writes", async () => {
+    expect(
+      attributes(await form({ scroll: false, keepFocus: true, viewTransition: { types: ["slide"] } })),
+    ).toMatchObject({
+      "data-hamur-scroll": "false",
+      "data-hamur-keepfocus": "",
+      "data-hamur-view-transition": "slide",
+    })
+    expect(Object.keys(attributes(await form({ scroll: true, keepFocus: false })))).toEqual(
+      expect.not.arrayContaining(["data-hamur-scroll", "data-hamur-keepfocus", "data-hamur-view-transition"]),
+    )
+    expect(attributes(await form({ viewTransition: false }))).toMatchObject({ "data-hamur-view-transition": "false" })
+  })
+
   test("encType, replace, reset, reloadDocument, refresh and restore become the attributes the navigator reads", async () => {
     expect(
       attributes(

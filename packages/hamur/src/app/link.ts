@@ -1,5 +1,5 @@
 import type { RouteValue } from "../adapter/api.ts"
-import type { ResolvedRoute } from "../adapter/types.ts"
+import type { ResolvedRoute, RouteMatch } from "../adapter/types.ts"
 import { locationHref, routesOfHref, type RouteLocation } from "./location.ts"
 import type { Navigation } from "./navigation.ts"
 import type { AppContext } from "./app.ts"
@@ -39,23 +39,25 @@ function routeQuery(query: LinkRoute["query"]): string {
   return sortedQuery(params)
 }
 
-/** Whether a `Link` to the app path `to` is an active or an exact-active link on `route`; exact-active compares the query too, in any key order. */
+/** The pattern of `match` filled with the params of the page on screen; `undefined` when one it needs is missing. */
+function filledPath({ name, path }: RouteMatch, params: LinkRoute["params"]): string | undefined {
+  try {
+    return normalise(locationHref([{ name, path, children: [] }], { name, params } as never))
+  } catch {
+    return undefined
+  }
+}
+
+/** Whether a `Link` to the app path `to` is an active or an exact-active link on `route`, whose page a link finds by its own path on each alias too; exact-active compares the query too, in any key order. */
 export function linkState(to: string, route: LinkRoute): LinkState {
   if (!/^\/(?!\/)/.test(to)) return { active: false, exact: false }
   const [, pathname, search = ""] = /^([^?#]*)(?:\?([^#]*))?/.exec(to)!
   const target = normalise(pathname!)
-  if (target === normalise(route.path))
+  const leaf = route.matched.at(-1)
+  if (target === normalise(route.path) || (leaf && target === filledPath(leaf, route.params)))
     return { active: true, exact: sortedQuery(new URLSearchParams(search)) === routeQuery(route.query) }
-  for (const { name, path: pattern } of route.matched.slice(0, -1)) {
-    let path: string
-    try {
-      path = locationHref([{ name, path: pattern, children: [] }], { name, params: route.params } as never)
-    } catch {
-      continue
-    }
-    if (normalise(path) === target) return { active: true, exact: false }
-  }
-  return { active: false, exact: false }
+  const active = route.matched.slice(0, -1).some((match) => filledPath(match, route.params) === target)
+  return { active, exact: false }
 }
 
 export type LinkBeforeNavigate = (nav: Navigation) => void
@@ -108,6 +110,7 @@ export interface UseLinkOptions extends HamurLinkProps {
   query?: (prev: RouteValue["search"]) => RouteValue["search"]
   state?: Record<string, unknown>
   scroll?: boolean
+  keepFocus?: boolean
   viewTransition?: ViewTransitionCall
 }
 
@@ -181,6 +184,7 @@ export function linkRel({
 export interface LinkExtraInput extends LinkRelInput {
   prefetchedClass?: string
   scroll?: boolean
+  keepFocus?: boolean
   /** ms an `interaction` prefetch waits; 0 or less writes nothing. */
   prefetchDelay?: number
 }
@@ -200,27 +204,11 @@ export function linkExtraAttributes(input: LinkExtraInput): Record<string, strin
     ...(rel === undefined ? {} : { rel }),
     ...(input.prefetchedClass ? { "data-hamur-prefetched-class": input.prefetchedClass } : {}),
     ...(input.scroll === false ? { "data-hamur-scroll": "false" } : {}),
+    ...(input.keepFocus ? { "data-hamur-keepfocus": "" } : {}),
     ...(!input.external && input.prefetchDelay !== undefined && input.prefetchDelay > 0
       ? { "data-hamur-prefetch-delay": String(input.prefetchDelay) }
       : {}),
   }
-}
-
-export interface LinkOptionCarrier {
-  getAttribute(name: string): string | null
-  closest?(selectors: string): { getAttribute(name: string): string | null } | null
-}
-
-/** A `data-hamur-*` link option of the closest element carrying it, the anchor first; `null` when none does. */
-export function linkOption(element: LinkOptionCarrier, name: string): string | null {
-  if (typeof element.closest !== "function") return element.getAttribute(name)
-  return element.closest(`[${name}]`)?.getAttribute(name) ?? null
-}
-
-/** A flag option (`data-hamur-reload`, `data-hamur-replace`, `data-hamur-keepfocus`): on when the closest carrier's value is not `"false"`. */
-export function linkFlag(element: LinkOptionCarrier, name: string): boolean {
-  const value = linkOption(element, name)
-  return value !== null && value !== "false"
 }
 
 /** In dev, one warning per prop name and process for `href`, `noPrefetch` and a string `prefetch` of a `Link`; the adapters read none of the three. */
@@ -263,6 +251,19 @@ export function linkAttributes(input: LinkAttributeInput): Record<string, string
     ...(input.mask !== undefined && input.unmaskOnReload === false ? { "data-hamur-unmask": "false" } : {}),
     ...(typeof input.target === "string" ? { target: input.target } : {}),
     ...linkExtraAttributes(input),
+  }
+}
+
+/** The navigation attributes a `Form` writes on its `<form>`, as `Link` writes them; `undefined` for an unset prop. */
+export function formAttributes(input: { scroll?: boolean; keepFocus?: boolean; viewTransition?: ViewTransitionCall }): {
+  "data-hamur-scroll": string | undefined
+  "data-hamur-keepfocus": string | undefined
+  "data-hamur-view-transition": string | undefined
+} {
+  return {
+    "data-hamur-scroll": input.scroll === false ? "false" : undefined,
+    "data-hamur-keepfocus": input.keepFocus ? "" : undefined,
+    "data-hamur-view-transition": viewTransitionAttribute(input.viewTransition),
   }
 }
 
@@ -411,7 +412,7 @@ function runLinkResolvers(
   if (!list.length) return { to, props }
   let target = to
   if (!external) {
-    const routes = typeof target === "string" ? undefined : routesOfHref(href)
+    const routes = typeof target === "string" ? undefined : target.name === undefined ? [] : routesOfHref(href)
     if (routes) target = locationHref(routes, target as RouteLocation)
     for (const resolver of list)
       if (typeof target === "string" && APP_PATH.test(target))

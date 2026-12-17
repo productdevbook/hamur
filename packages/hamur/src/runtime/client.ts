@@ -72,6 +72,7 @@ import {
   type DataCacheOptions,
   type Navigator,
 } from "../app/navigator/index.ts"
+import { linkHref, linkOf } from "../app/anchor.ts"
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { chainData, chainHeads, setFilesHead, setRouteHeads } from "../app/client-loader.ts"
 import type { LoaderModule } from "../app/loader.ts"
@@ -284,13 +285,15 @@ export interface HeldClicks {
 export function holdClicks(baseURL = "/", hash = false, rootId?: string): HeldClicks {
   let held: { click: MouseEvent; href: string } | undefined
   const hold = (event: MouseEvent) => {
-    const anchor = (event.target as Element | null)?.closest?.("a[href]")
-    if (typeof HTMLAnchorElement === "undefined" || !(anchor instanceof HTMLAnchorElement)) return
-    if (rootId !== undefined && !document.getElementById(rootId)?.contains(anchor)) return
+    const anchor = linkOf(event)
+    if (!anchor) return
+    const path = event.composedPath()
+    if (rootId !== undefined && !path.includes(document.getElementById(rootId)!)) return
     if (!decideIntercept(event, anchorLike(anchor), { current: location.href, baseURL, hash }).intercept) return
     event.preventDefault()
     const click = {
       target: event.target,
+      composedPath: () => path,
       button: event.button,
       metaKey: event.metaKey,
       ctrlKey: event.ctrlKey,
@@ -299,7 +302,7 @@ export function holdClicks(baseURL = "/", hash = false, rootId?: string): HeldCl
       defaultPrevented: false,
       preventDefault() {},
     }
-    held = { click: click as unknown as MouseEvent, href: new URL(anchor.getAttribute("href")!, location.href).href }
+    held = { click: click as unknown as MouseEvent, href: new URL(linkHref(anchor)!, location.href).href }
   }
   document.addEventListener("click", hold, true)
   return {
@@ -707,7 +710,7 @@ async function startApp(
   const app: AppContext = createAppContext({
     state: createState(payload.state as Record<string, unknown> | undefined),
     asyncData: createAsyncData({
-      redirect: (target) => resolveRedirect(target, named, baseURL),
+      redirect: (target) => resolveRedirect(target, named, baseURL, new URL(history?.location ?? location.href)),
       initial: hydrating
         ? (((payload.data as Record<string, unknown> | undefined)?.$async ?? {}) as CreateAsyncDataOptions["initial"])
         : undefined,
@@ -781,7 +784,7 @@ async function startApp(
     let error = raw
     if (isRedirect(raw))
       try {
-        return replaceDocument(startTarget(raw, named, baseURL, url))
+        return replaceDocument(startTarget(raw, named, baseURL, url, shownURL))
       } catch (refused) {
         error = refused
       }
@@ -1129,6 +1132,7 @@ async function startApp(
         routes: named,
         baseURL,
         origin: url.href,
+        shown: shownURL,
         fetchDependency,
       })
     const loadChain = (kept: Set<string>, held: Record<string, unknown>, context: RouteContextValues) =>
@@ -1228,7 +1232,7 @@ async function startApp(
         : undefined
       if (target === false) throw abortedError(url.pathname)
       if (isRewrite(target)) return refuseRewrite(rewriteAppPath(target, named))
-      if (target) return replaceDocument(startTarget(target, named, baseURL, url))
+      if (target) return replaceDocument(startTarget(target, named, baseURL, url, shownURL))
       layoutRecords = layoutChain()
       if (caught.failure) shownTo = caught.failure.index
       const slotsLoading = loadSlotData({}, routeContext, isPrerenderedData() ? [] : undefined)

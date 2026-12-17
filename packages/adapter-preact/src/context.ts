@@ -25,7 +25,7 @@ import type { RenderEntry } from "hamur/adapter"
 import type { KeptOutlet } from "./keepalive.ts"
 import { activation, detach, setHidden, type Activation } from "hamur/adapter"
 import { Guard, RouteBoundary, rethrown } from "./route-boundary.ts"
-import { routeStateOf, setServerHTML, emptyServerHTML, SLOT_ELEMENT } from "hamur/adapter"
+import { pathTarget, routeStateOf, setServerHTML, emptyServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import { markdownPageOf, withBase } from "hamur/app"
 import type { RouteLocation } from "hamur/app"
 import { HAMUR_E4401 } from "./diagnostics/HAMUR_E4401.ts"
@@ -75,8 +75,8 @@ function searchStoreOf(app: object, search: RouteValue["search"], router: Router
 }
 export const BaseURLContext = createContext("/")
 export const HrefContext = createContext<RenderContext["href"]>((to) => {
-  if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4401, { name: `Link to the route "${to.name}"` })
-  return withBase(to, "/")
+  const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4401, { name: `Link to the route "${name}"` }))
+  return withBase(path, "/")
 })
 export const DataContext = createContext<Record<string, unknown>>({})
 export const EntryContext = createContext<string | null>(null)
@@ -392,8 +392,8 @@ export function islandElement(
   },
 ): VNode {
   const href = (to: string | RouteLocation) => {
-    if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4402, { name: to.name })
-    return ctx.href ? ctx.href(to) : withBase(to, ctx.baseURL)
+    const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4402, { name }))
+    return ctx.href ? ctx.href(path) : withBase(path, ctx.baseURL)
   }
   const slot = ctx.slots?.default
   const entryProps = slot === undefined ? props : { ...props, children: slotElement(`s${ctx.idPrefix}`, slot) }

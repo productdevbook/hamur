@@ -300,8 +300,8 @@ describe("Link", () => {
   })
 
   test("prefetchedClass and scroll={false} render their attributes and nothing otherwise", () => {
-    expect(Link({ to: "/a", prefetchedClass: "ready", scroll: false, children: "A" })).toBe(
-      '<a href="/a" data-hamur-prefetch="hover visible tap" data-hamur-prefetched-class="ready" data-hamur-scroll="false">A</a>',
+    expect(Link({ to: "/a", prefetchedClass: "ready", scroll: false, keepFocus: true, children: "A" })).toBe(
+      '<a href="/a" data-hamur-prefetch="hover visible tap" data-hamur-prefetched-class="ready" data-hamur-scroll="false" data-hamur-keepfocus="">A</a>',
     )
     expect(Link({ to: "/a", scroll: true, children: "A" })).toBe(
       '<a href="/a" data-hamur-prefetch="hover visible tap">A</a>',
@@ -533,6 +533,13 @@ describe("Form", () => {
     expect(await form({}, { baseURL: "/base/" })).toContain('method="get" action="/base/todos?q=1"')
     expect(await form({ action: "/other" }, { baseURL: "/base/" })).toContain('action="/base/other"')
     expect(await form({ action: { name: "blog-slug", params: { slug: "x" } } })).toContain('action="/blog/x"')
+  })
+
+  test("scroll, keepFocus and viewTransition become the attributes Link writes", async () => {
+    expect(await form({ scroll: false, keepFocus: true, viewTransition: { types: ["slide"] } })).toContain(
+      'data-hamur-form="" data-hamur-scroll="false" data-hamur-keepfocus="" data-hamur-view-transition="slide"',
+    )
+    expect(await form({ scroll: true, keepFocus: false })).not.toMatch(/data-hamur-(scroll|keepfocus|view)/)
   })
 
   test("encType, replace, reset, reloadDocument, refresh and restore become the attributes the navigator reads", async () => {

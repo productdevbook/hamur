@@ -1,7 +1,18 @@
 import { expect, test } from "bun:test"
 import { setReroute } from "../shared/reroute.ts"
 import { setLinkProtocols } from "../shared/url.ts"
-import { createHref, createPathHref, locationHref, withBase, withoutBase } from "./location.ts"
+import {
+  createHref,
+  createPathHref,
+  isQueryLocation,
+  locationHref,
+  pathTarget,
+  withBase,
+  withoutBase,
+  type RouteLocation,
+} from "./location.ts"
+import { resolveSearch, toResolvedRoute } from "./routes.ts"
+import { setSearchCodec } from "./search-codec.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const routes = [
@@ -200,5 +211,101 @@ test("createPathHref writes a path as createHref does", () => {
     expect(createPathHref("/app/", "always")("/tenants/acme/a")).toBe("/app/a/")
   } finally {
     setReroute(undefined)
+  }
+})
+
+test("a { path } location is the app path with its query and hash, under baseURL", () => {
+  const search = { path: "/search", query: { q: "a b", tags: ["x", "y"], page: 2 }, hash: "top" }
+  expect(locationHref([], search)).toBe("/search?q=a+b&tags=x&tags=y&page=2#top")
+  expect(locationHref([], search, "/base/")).toBe("/base/search?q=a+b&tags=x&tags=y&page=2#top")
+  expect(createHref([], "/base/")({ path: "/" })).toBe("/base/")
+})
+
+test("a { query } location is a relative URL; an empty query clears the one the page has", () => {
+  const at = (to: RouteLocation) =>
+    new URL(locationHref(routes, to, "/base/"), "http://localhost/base//x?old=1#old").href
+  expect(at({ query: { page: 2 }, hash: "#top" })).toBe("http://localhost/base//x?page=2#top")
+  expect(new URL(at({ query: {} })).search).toBe("")
+  expect([isQueryLocation({ query: {} }), isQueryLocation({ path: "/a", query: {} }), isQueryLocation("?a=1")]).toEqual(
+    [true, false, false],
+  )
+})
+
+test("a null or undefined query value is left out, in a list too, and a null param is missing", () => {
+  const query = { a: null, b: undefined, c: ["1", null, undefined, "2"] }
+  expect(locationHref(routes, { name: "blog", query })).toBe("/blog?c=1&c=2")
+  expect(locationHref(routes, { path: "/blog", query })).toBe("/blog?c=1&c=2")
+  expect(locationHref(routes, { query })).toBe("?c=1&c=2")
+  for (const [name, param] of [
+    ["blog-slug", "slug"],
+    ["file", "name"],
+  ] as const)
+    expect(() => locationHref(routes, { name, params: { [param]: null as never, ext: "pdf" } })).toThrow(
+      `Route "${name}" needs the param "${param}"`,
+    )
+  expect(locationHref(routes, { name: "shop-id", params: { id: null as never } })).toBe("/shop")
+  expect(locationHref(routes, { name: "docs-path", params: { path: null as never } })).toBe("/docs")
+})
+
+test("an object that is none of the three locations throws with the reason", () => {
+  for (const [to, reason] of [
+    [{ path: "/a?b=1" }, 'its path holds a query or a hash; write them as "query" and "hash"'],
+    [{ path: "/a#b" }, 'its path holds a query or a hash; write them as "query" and "hash"'],
+    [{ path: "a" }, 'its path does not start with "/"'],
+    [{ name: "blog", path: "/blog" }, "it has both a name and a path"],
+    [{ hash: "top" }, "it has no name, path or query"],
+  ] as const)
+    expect(() => locationHref(routes, to as never)).toThrow(
+      diagnostic("HAMUR_E3079", `Cannot resolve the location ${JSON.stringify(to)}: ${reason}`),
+    )
+})
+
+test("pathTarget gives the path of a target that needs no route table and throws for a named route", () => {
+  const named = (name: string) => new Error(`no table for ${name}`)
+  expect(pathTarget("/a", named)).toBe("/a")
+  expect(pathTarget({ path: "/a", query: { b: 1 } }, named)).toBe("/a?b=1")
+  expect(() => pathTarget({ name: "blog" }, named)).toThrow("no table for blog")
+})
+
+test("the query of a location is written as Link query writes it, so resolveSearch reads back what was given", async () => {
+  const list = { name: "list", path: "/list", children: [], component: async () => ({}) }
+  const search = {
+    "~standard": {
+      version: 1,
+      vendor: "test",
+      validate: (value: unknown) => ({ value }),
+      jsonSchema: {
+        input: () => ({
+          type: "object",
+          properties: { range: { type: "object" }, page: { type: "number" }, tags: { type: "array" } },
+        }),
+        output: () => ({}),
+      },
+    },
+  }
+  const query = { range: { min: 1 }, page: 2, tags: ["a", "b"] }
+  const href = locationHref([list], { name: "list", query })
+  expect(decodeURIComponent(href)).toBe('/list?range={"min":1}&page=2&tags=a&tags=b')
+  const url = new URL(href, "http://localhost")
+  const match = { params: {}, path: "/list", chain: [list] } as never
+  const modules = [{ default: {}, search }] as never
+  expect((await resolveSearch(toResolvedRoute(url, match, modules), modules)).search).toEqual(query)
+  expect(locationHref([list], { name: "list", query: { tag: ["b", "a b"], q: "x&y" } })).toBe(
+    "/list?tag=b&tag=a+b&q=x%26y",
+  )
+})
+
+test("the query of every location goes through the codec of app/search.ts", () => {
+  setSearchCodec({ parse: () => ({}), stringify: (value) => `q=${btoa(JSON.stringify(value))}` })
+  try {
+    const query = { page: 2 }
+    for (const [to, path] of [
+      [{ name: "blog", query }, "/blog"],
+      [{ path: "/blog", query }, "/blog"],
+      [{ query }, ""],
+    ] as const)
+      expect(locationHref(routes, to)).toBe(`${path}?q=${btoa('{"page":2}')}`)
+  } finally {
+    setSearchCodec(undefined)
   }
 })

@@ -1,5 +1,5 @@
 import { appGlobal, nearestRoot, nodePath } from "../../shared/app-id.ts"
-import { linkOption } from "../link.ts"
+import { linkHref, linkOption, type LinkElement } from "../anchor.ts"
 import { withBase } from "../location.ts"
 import type { NavigatorState } from "./state.ts"
 import {
@@ -24,7 +24,7 @@ export interface PrefetchState {
   readonly state: NavigatorState
   prefetch(to: string, options?: PrefetchOptions, asDocument?: boolean, visible?: boolean): Promise<PrefetchResult>
   listen<K extends keyof DocumentEventMap>(type: K, handler: (event: DocumentEventMap[K]) => void): void
-  anchorOf(event: Event): HTMLAnchorElement | undefined
+  anchorOf(event: Event): LinkElement | undefined
   speculated(anchor: Element): boolean
 }
 
@@ -118,7 +118,7 @@ export function createPrefetch(context: PrefetchState) {
     let hoverPrefetched: Element | undefined
     const onHover = (event: Event) => {
       const anchor = anchorOf(event)
-      const href = anchor?.getAttribute("href")
+      const href = anchor && linkHref(anchor)
       const mode = anchor && linkOption(anchor, "data-hamur-prefetch")
       if (
         !href ||
@@ -138,7 +138,7 @@ export function createPrefetch(context: PrefetchState) {
         anchor!,
         setTimeout(() => {
           hoverTimers.delete(anchor!)
-          if (!anchor!.isConnected || anchor!.getAttribute("href") !== href) return
+          if (!anchor!.isConnected || linkHref(anchor!) !== href) return
           hoverPrefetched = anchor!
           void prefetchAnchor(anchor!, href, { data: dataPrefetch })
         }, delay),
@@ -164,7 +164,7 @@ export function createPrefetch(context: PrefetchState) {
     // tap predicts the click about 100 ms later and fetches what it would, so canAutoPrefetch does not hold it back; a link the hover prefetched is not asked again.
     const onTap = (event: Event) => {
       const anchor = anchorOf(event)
-      const href = anchor?.getAttribute("href")
+      const href = anchor && linkHref(anchor)
       const mode = anchor && linkOption(anchor, "data-hamur-prefetch")
       if (href && mode != null && prefetchMode(mode).tap && anchor !== hoverPrefetched && !speculated(anchor!))
         void prefetchAnchor(anchor!, href, { data: dataPrefetch })
@@ -209,7 +209,12 @@ export function createPrefetch(context: PrefetchState) {
       }
       let scanning = false
       let closed = false
-      const mutations = new MutationObserver(() => {
+      const mutations = new MutationObserver((records) => {
+        for (const { type, target } of records) {
+          if (type !== "attributes" || !seen.delete(target as Element)) continue
+          observer.unobserve(target as Element)
+          visibleQueue.remove(target as Element)
+        }
         if (scanning) return
         scanning = true
         requestAnimationFrame(() => {
@@ -217,7 +222,12 @@ export function createPrefetch(context: PrefetchState) {
           if (!closed) scan(scope)
         })
       })
-      mutations.observe(roots ? root : document.body, { childList: true, subtree: true })
+      mutations.observe(roots ? root : document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["href"],
+      })
       cleanups.push(() => {
         closed = true
         observer.disconnect()

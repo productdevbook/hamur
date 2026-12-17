@@ -20,12 +20,21 @@ An `input` is any [Standard Schema](https://standardschema.dev) object: Valibot,
 | `action`         | the page on screen | a handler, which must not be `method: "GET"`, or an app path or route location for a `GET` form                                     |
 | `encType`        | urlencoded         | `"multipart/form-data"` for files                                                                                                   |
 | `instance`       |                    | a key for the store of this form's runs: `useAction(fn, { instance })` is the same store, so one handler can sit in a list of forms |
-| `replace`        | `false`            | replace the history entry (a `GET` form)                                                                                            |
+| `replace`        | `false`            | replace the history entry                                                                                                           |
+| `scroll`         | `true`             | `false` keeps the scroll position                                                                                                   |
+| `keepFocus`      | `false`            | leave the focus where it is                                                                                                         |
+| `viewTransition` |                    | `true`, `false` or `{ types }`, as on a [`Link`](/api-reference/navigation-details#links)                                           |
 | `reset`          | `false`            | reset the form after a success                                                                                                      |
 | `reloadDocument` | `false`            | leave the form to the browser                                                                                                       |
 | `refresh`        | `true`             | `false` leaves the page's data alone after a success                                                                                |
 | `restore`        | `true`             | `false` keeps typed values out of a no-JavaScript failure page                                                                      |
 | `onSubmit`       |                    | called before the request, with the `FormData`; `cancel()` stops it                                                                 |
+
+`replace`, `scroll`, `keepFocus` and `viewTransition` are for the navigation the form starts: a `GET` form's own, or the one to the target of the handler's `redirect`. A search form that keeps the visitor in place:
+
+@include samples/forms/search-form.tsx
+
+The form writes them, and `reloadDocument`, as `data-hamur-replace`, `-scroll`, `-keepfocus`, `-view-transition` and `-reload`. A submit button's own attribute comes first, then the closest element from the form up, and `"false"` turns one off.
 
 The [`Form` reference](/api-reference/adapters#form-formprops) has the per-library shapes. A plain `<form>` in a page script or an html page gets the same behaviour from `enhance(form, options)` of `hamur/app`.
 

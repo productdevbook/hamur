@@ -1209,6 +1209,129 @@ browserDescribe("a pending navigation that nothing shows commits when its load e
   )
 })
 
+browserDescribe("a page whose path starts with //", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("basic-react", "double-slash", async (root) => {
+      await Bun.write(
+        join(root, "app/pages/[...slug].jsx"),
+        `export default function Slug() {
+  return <a href="?a=1">Add a query</a>
+}
+`,
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "double-slash", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest("a click on a relative link stays on the origin", target, async (page) => {
+    await page.goto(`${page.origin}//evil.test/x`)
+    await page.click("Add a query")
+    await page.waitFor(
+      () => page.evaluate<string>("location.href"),
+      (href) => href.endsWith("?a=1"),
+      "the query in the address bar",
+    )
+    expect(await page.evaluate<string>("location.href")).toBe(`${page.origin}//evil.test/x?a=1`)
+    expect(page.documents).toEqual([`${page.origin}//evil.test/x`])
+    expect(page.problems()).toEqual([])
+  })
+})
+
+browserDescribe("links and forms the navigator takes", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("basic-react", "taken-links", async (root) => {
+      await Bun.write(
+        join(root, "app/pages/links.jsx"),
+        `import { useEffect, useRef } from "react"
+import { Form, Link } from "@hamur/adapter-react"
+
+export default function Links() {
+  const host = useRef(null)
+  useEffect(() => {
+    if (host.current.shadowRoot) return
+    host.current.attachShadow({ mode: "open" }).innerHTML = '<a href="/about"><b>Shadow</b></a>'
+  }, [])
+  return (
+    <main>
+      <h1>Links</h1>
+      <div id="host" ref={host} />
+      <svg width="80" height="20">
+        <a href="/about">
+          <text y="15">Vector</text>
+        </a>
+      </svg>
+      <map name="places">
+        <area href="/about" alt="Place" shape="rect" coords="0,0,9,9" />
+      </map>
+      <Link to="#part" replace>
+        To the part
+      </Link>
+      <div style={{ height: 3000 }} />
+      <p id="part">Part</p>
+      <Form action="/links" scroll={false}>
+        <input name="q" defaultValue="lamp" />
+        <button>Search here</button>
+      </Form>
+      <div style={{ height: 3000 }} />
+    </main>
+  )
+}
+`,
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "taken-links", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  for (const [name, element] of [
+    ["in an open shadow root", `document.getElementById("host").shadowRoot.querySelector("b")`],
+    ["on an SVG link", `document.querySelector("svg text")`],
+    ["on an <area>", `document.querySelector("area")`],
+  ] as const)
+    browserTest(`a click ${name} makes no document request`, target, async (page) => {
+      await page.goto("/links")
+      await page.evaluate(
+        `void ${element}.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true }))`,
+      )
+      await page.waitForPage("About", "/about")
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    })
+
+  browserTest("a #hash link with replace adds no history entry", target, async (page) => {
+    await page.goto("/links")
+    const length = await page.evaluate<number>("history.length")
+    await page.click("To the part")
+    await page.waitFor(
+      () => page.evaluate<string>("location.hash"),
+      (hash) => hash === "#part",
+      "the hash in the address bar",
+    )
+    expect(await page.evaluate<number>("history.length")).toBe(length)
+    expect(await page.scrollY()).toBeGreaterThan(1000)
+    expect(page.documents).toHaveLength(1)
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest("a search form with scroll={false} keeps the scroll position", target, async (page) => {
+    await page.goto("/links")
+    await page.evaluate("scrollTo(0, 2800)")
+    await page.click("Search here")
+    await page.waitFor(
+      () => page.evaluate<string>("location.search"),
+      (search) => search === "?q=lamp",
+      "the query in the address bar",
+    )
+    await page.settle()
+    expect(await page.scrollY()).toBeGreaterThan(1000)
+    expect(page.documents).toHaveLength(1)
+    expect(page.problems()).toEqual([])
+  })
+})
+
 const urlReadsFiles: Record<string, string> = {
   "server/pages/url-reads.ts": `import { defineHandler } from "hamur/server"
 

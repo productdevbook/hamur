@@ -2,6 +2,7 @@ import type { AdapterIslandEntry } from "../adapter/types.ts"
 import type { AppContext } from "../app/app.ts"
 import { reportIslandError } from "../app/client-error.ts"
 import { logClient } from "../app/client-log.ts"
+import { linkOf } from "../app/anchor.ts"
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { islandHost, islandRouteOf } from "../app/island-host.ts"
 import { ISLAND_ELEMENT, LIBRARY_CHUNKS, SLOT_UID } from "../app/island.ts"
@@ -170,8 +171,11 @@ export function defineIslands(
   customElements.define(ISLAND_ELEMENT, HamurIsland)
   // The bubble phase at `window` runs after every handler of the island and of the document, so a click one of them took stays theirs.
   window.addEventListener("click", (event) => {
-    const anchor = (event.target as Element | null)?.closest?.("a[href]")
-    if (!anchor?.closest(ISLAND_ELEMENT)?.hasAttribute("library")) return
+    const anchor = linkOf(event)
+    if (!anchor) return
+    const path = event.composedPath()
+    const island = path.slice(path.indexOf(anchor)).find((node) => (node as Element).localName === ISLAND_ELEMENT)
+    if (!(island as Element | undefined)?.hasAttribute("library")) return
     const decision = decideIntercept(event, anchorLike(anchor), { current: location.href, baseURL: base })
     if (!decision.intercept) return
     event.preventDefault()

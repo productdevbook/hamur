@@ -74,7 +74,7 @@ import {
   type RouteRules,
 } from "../../shared/route-rules.ts"
 import type { SiteBase, SiteConfig } from "../../shared/site.ts"
-import { stripBase, rewriteTarget, type TrailingSlash } from "../../shared/url.ts"
+import { locationHeaders, stripBase, rewriteTarget, type TrailingSlash } from "../../shared/url.ts"
 import { isWarmup } from "../../shared/warmup.ts"
 import { envValue } from "../env.ts"
 import { setFunctionFailure } from "../function.ts"
@@ -746,15 +746,12 @@ async function handle(
               ? redirects.get(redirectKey(below, caseSensitive))
               : undefined
           if (listed) {
-            const headers = new Headers(corsHeaders(event.response.headers))
-            headers.set("location", listed.to)
+            const headers = locationHeaders(listed.to, corsHeaders(event.response.headers))
             return new Response(null, { status: listed.status, headers })
           }
           if (rule.redirect && !isData && !pass) {
             const { to, status } = ruleRedirect(matched, url.search, envTarget(matched, "redirect"))!
-            const headers = new Headers(corsHeaders(event.response.headers))
-            headers.set("location", to)
-            return new Response(null, { status, headers })
+            return new Response(null, { status, headers: locationHeaders(to, corsHeaders(event.response.headers)) })
           }
           if (!pass && !isData) {
             const mapped = await rerouteInput(url, baseURL)
@@ -922,9 +919,7 @@ async function handle(
         at(event, "render")
         const cased = caseSensitive || pass ? undefined : lowerCased(matchContext, url)
         if (cased) {
-          const headers = new Headers(event.response.headers)
-          headers.set("location", cased)
-          return new Response(null, { status: 301, headers })
+          return new Response(null, { status: 301, headers: locationHeaders(cased, event.response.headers) })
         }
         const canonical = pass
           ? undefined
@@ -934,9 +929,7 @@ async function handle(
               ? withTrailingSlash(matchContext, url)
               : undefined
         if (canonical) {
-          const headers = new Headers(event.response.headers)
-          headers.set("location", canonical)
-          return new Response(null, { status: 308, headers })
+          return new Response(null, { status: 308, headers: locationHeaders(canonical, event.response.headers) })
         }
         if (
           !concretePageExists(matchContext, url) &&
