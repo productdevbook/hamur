@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { createRouter } from "../../../hamur/src/router/index.ts"
-import { createMatcher, parsePattern } from "./match.ts"
+import { createMatcher, expandOptional, parsePagePath, parsePattern } from "./match.ts"
 
 const PATTERNS = [
   "/",
@@ -90,6 +90,48 @@ test("buildPath fills a pattern and encodes params", () => {
 test("parsePattern rejects what the core router rejects", () => {
   for (const pattern of ["about", "/a//b", "/:a/:a", "/**:x/b", "/:x?/y", "/a:b:c"])
     expect(() => parsePattern(pattern)).toThrow()
+})
+
+const INNER = ["/:lang?/about", "/tr/:lang?/about", "/:lang?/docs/**:rest?", "/team", "/shop/:kind?/:id"]
+const inner = createMatcher({
+  copies: ["tr"],
+  routes: {
+    about: { en: INNER[0]!, tr: INNER[1]! },
+    docs: { en: INNER[2]! },
+    team: { en: INNER[3]! },
+    item: { en: INNER[4]! },
+  },
+})
+
+test.each([
+  ["/about", "about", "en", {}],
+  ["/de/about", "about", "en", { lang: "de" }],
+  ["/tr/about", "about", "tr", {}],
+  ["/tr/de/about", "about", "tr", { lang: "de" }],
+  ["/docs", "docs", "en", { rest: [] }],
+  ["/de/docs/a/b", "docs", "en", { lang: "de", rest: ["a", "b"] }],
+  ["/shop/7", "item", "en", { id: "7" }],
+  ["/shop/shoes/7", "item", "en", { kind: "shoes", id: "7" }],
+] as const)(
+  "%s matches a page with an optional param before other segments, and is built again",
+  (path, ...expected) => {
+    const [name, code, params] = expected
+    expect(inner.matchPath(path)).toEqual({ name, code, params: params as Record<string, string | string[]> })
+    expect(inner.buildPath(name, code, params as Record<string, string | string[]>)).toBe(path)
+    const core = createRouter<string>()
+    for (const pattern of INNER) for (const form of expandOptional(pattern)) core.insert(form, pattern)
+    expect(core.match(path)?.params).toEqual(params as Record<string, string | string[]>)
+  },
+)
+
+test("a page path has at most one optional param before other segments", () => {
+  expect(parsePagePath("/:lang?/about")).toEqual([
+    { kind: "optional", name: "lang" },
+    { kind: "static", text: "about" },
+  ])
+  expect(parsePagePath("/:a?/:b?").map((segment) => segment.kind)).toEqual(["optional", "optional"])
+  for (const path of ["/:a?/:b?/x", "/:a?/:a", "/**:rest/x", "about", ":a?/x"])
+    expect(() => parsePagePath(path)).toThrow()
 })
 
 const ESCAPED = ["/smileys/\\:-)", "/t/\\::tag", "/:lang?-docs", "/docs-:n?", "/v:n?", "/:lang?-docs/:page", "/a\\\\b"]

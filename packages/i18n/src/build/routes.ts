@@ -14,7 +14,7 @@ import {
   type RouteRecord,
   type HamurContext,
 } from "hamur/kit"
-import { parsePattern, type RouteTable, type Segment } from "../runtime/match.ts"
+import { expandOptional, parsePagePath, parsePattern, type RouteTable, type Segment } from "../runtime/match.ts"
 import type { ResolvedI18nOptions } from "../types.ts"
 import { localeAccessRules } from "./access.ts"
 import { HAMUR_E5816 } from "../diagnostics/HAMUR_E5816.ts"
@@ -96,14 +96,14 @@ export function localizeRoutes(routes: RouteRecord[], options: ResolvedI18nOptio
   for (const [name, paths] of Object.entries(options.pages)) {
     const record = byName.get(name)
     if (!record) throw new DiagnosticError(HAMUR_E5817, { name })
-    const own = parsePattern(record.path)
+    const own = parsePagePath(record.path)
     for (const [code, path] of Object.entries(paths ?? {})) {
       if (!codes.has(code)) throw new DiagnosticError(HAMUR_E5818, { name, code })
       if (path === false) continue
       let segments: Segment[]
       try {
         if (typeof path !== "string") throw new Error("not a string")
-        segments = parsePattern(path)
+        segments = parsePagePath(path)
       } catch {
         throw new DiagnosticError(HAMUR_E5819, { name, code, path: JSON.stringify(path) })
       }
@@ -194,20 +194,21 @@ export function localizeRoutes(routes: RouteRecord[], options: ResolvedI18nOptio
     ...all.filter((item) => !item.record.name.includes(SEPARATOR)),
     ...all.filter((item) => item.record.name.includes(SEPARATOR)),
   ]) {
-    const shape = shapeOf(entry.record.path)
-    const other = seen.get(shape)
-    const related =
-      other && (other.ancestors.includes(entry.record.name) || entry.ancestors.includes(other.record.name))
-    if (other && !related && entry.record.name.includes(SEPARATOR)) {
-      throw new DiagnosticError(HAMUR_E5821, {
-        path: entry.record.path,
-        name: entry.record.name,
-        otherPath: other.record.path,
-        otherName: other.record.name,
-        shown: shown(other.record.file),
-      })
+    for (const shape of expandOptional(entry.record.path).map(shapeOf)) {
+      const other = seen.get(shape)
+      const related =
+        other && (other.ancestors.includes(entry.record.name) || entry.ancestors.includes(other.record.name))
+      if (other && !related && entry.record.name.includes(SEPARATOR)) {
+        throw new DiagnosticError(HAMUR_E5821, {
+          path: entry.record.path,
+          name: entry.record.name,
+          otherPath: other.record.path,
+          otherName: other.record.name,
+          shown: shown(other.record.file),
+        })
+      }
+      if (!other) seen.set(shape, entry)
     }
-    if (!other) seen.set(shape, entry)
   }
   return { routes: result, table }
 }

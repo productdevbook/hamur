@@ -182,6 +182,26 @@ test("a page with an escaped or optional-group path is copied per locale and ent
   expect(table.routes["lang-docs"]).toEqual({ en: "/:lang?-docs", fr: "/fr/:lang?-docs", ar: "/ar/:lang?-docs" })
 })
 
+test("a page with an optional param before other segments is copied, and i18n.pages may move the param", () => {
+  const input = (extra: RouteRecord[] = []): RouteRecord[] => [
+    { name: "region-about", path: "/:region?/about", file: "/app/app/pages/[[region]]/about.tsx", children: [] },
+    ...extra,
+  ]
+  const pages = { "region-about": { fr: "/a-propos/:region?" } }
+  expect(localizeRoutes(input(), options({ pages }), "/app").table.routes["region-about"]).toEqual({
+    en: "/:region?/about",
+    fr: "/fr/a-propos/:region?",
+    ar: "/ar/:region?/about",
+  })
+  expect(() =>
+    localizeRoutes(input(), options({ pages: { "region-about": { fr: "/:region/a-propos" } } }), "/app"),
+  ).toThrow('must keep the params of "/:region?/about" (region)')
+  const own: RouteRecord = { name: "ar-about", path: "/ar/about", file: "/app/app/pages/ar/about.tsx", children: [] }
+  expect(() => localizeRoutes(input([own]), options({ pages: {} }), "/app")).toThrow(
+    'route copy "/ar/:region?/about" (region-about___ar) clashes with "/ar/about"',
+  )
+})
+
 test("prefix_and_default keeps the originals first, then copies every locale including the default", () => {
   const { routes, table } = localizeRoutes(records(), options({ strategy: "prefix_and_default" }))
   expect(routes.slice(0, 4).map((route) => route.name)).toEqual(["index", "about", "blog-slug", "parent"])

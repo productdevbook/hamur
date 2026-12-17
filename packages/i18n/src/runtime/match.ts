@@ -125,6 +125,33 @@ export function parsePattern(pattern: string): Segment[] {
   return segments
 }
 
+const OPTIONAL_SEGMENT = /^:[A-Za-z_][A-Za-z0-9_]*\?$/
+
+/** The two patterns of a path with an optional param that fills a segment, with that param and without it; `undefined` for any other path. */
+export function optionalForms(path: string): [present: string, absent: string] | undefined {
+  const segments = splitPath(path)
+  const at = segments.findIndex((text) => OPTIONAL_SEGMENT.test(text))
+  if (at === -1) return undefined
+  const present = segments.with(at, segments[at]!.slice(0, -1))
+  return [`/${present.join("/")}`, `/${segments.toSpliced(at, 1).join("/")}`]
+}
+
+/** The router patterns of a page path, as the core expands it: two when an optional param stands before other segments. */
+export function expandOptional(path: string): string[] {
+  const inner = splitPath(path)
+    .slice(0, -1)
+    .some((text) => OPTIONAL_SEGMENT.test(text))
+  return inner && path.startsWith("/") ? optionalForms(path)! : [path]
+}
+
+/** The segments of a page path, in which one optional param may stand before others; throws when it is not one. */
+export function parsePagePath(path: string): Segment[] {
+  const at = splitPath(path).findIndex((text) => OPTIONAL_SEGMENT.test(text))
+  return parsePattern(expandOptional(path)[0]!).map((segment, index) =>
+    index === at && segment.kind === "param" ? { kind: "optional", name: segment.name } : segment,
+  )
+}
+
 function paramsOf(segment: Segment): string[] {
   if (segment.kind === "static") return []
   if (segment.kind === "mixed") return segment.parts.flatMap((part) => (typeof part === "string" ? [] : [part.param]))
@@ -274,13 +301,13 @@ export function createMatcher(table: RouteTable): Matcher {
   const parsed = new Map<string, Segment[]>()
   for (const [name, patterns] of Object.entries(table.routes)) {
     for (const [code, pattern] of Object.entries(patterns)) {
-      const segments = parsePattern(pattern)
-      parsed.set(`${name}\0${code}`, segments)
-      insert(root, segments, { name, code })
+      parsed.set(`${name}\0${code}`, parsePagePath(pattern))
+      for (const path of expandOptional(pattern)) insert(root, parsePattern(path), { name, code })
     }
   }
   for (const [name, patterns] of Object.entries(table.aliases ?? {})) {
-    for (const [code, pattern] of Object.entries(patterns)) insert(root, parsePattern(pattern), { name, code })
+    for (const [code, pattern] of Object.entries(patterns))
+      for (const path of expandOptional(pattern)) insert(root, parsePattern(path), { name, code })
   }
   return {
     matchPath(path) {
