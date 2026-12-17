@@ -7286,6 +7286,7 @@ describe("a resumable adapter's document", () => {
     expect(text).toContain('<link rel="stylesheet" href="/_hamur/app.css">')
     expect(text).toContain(`<script>${call}</script>`)
     expect(text.indexOf(`<script>${call}`)).toBeGreaterThan(text.indexOf('id="__hamur_payload"'))
+    expect(text).not.toContain("__hamur_scroll")
     expect(payloadOf(text).route).toEqual({ meta: { title: "Home" }, params: {}, search: { q: "1" } })
   })
 
