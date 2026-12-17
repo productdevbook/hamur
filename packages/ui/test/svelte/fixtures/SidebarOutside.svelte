@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SidebarTrigger } from '../../../svelte/sidebar'
+  import SidebarState from './SidebarState.svelte'
 </script>
 
-<SidebarTrigger />
+<SidebarState />

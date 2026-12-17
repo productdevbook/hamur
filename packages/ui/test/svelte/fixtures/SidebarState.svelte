@@ -4,4 +4,6 @@
   const sidebar = useSidebar()
 </script>
 
-<output data-testid="state">{`${sidebar.state} ${sidebar.open} ${sidebar.isMobile}`}</output>
+<output data-testid="state">
+  {`${sidebar.state} ${sidebar.open} ${sidebar.openMobile} ${sidebar.isMobile}`}
+</output>

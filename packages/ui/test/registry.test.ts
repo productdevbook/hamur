@@ -163,6 +163,8 @@ describe('build-registry', () => {
       'range-calendar',
       'date-picker',
       'date-range-picker',
+      'time-picker',
+      'time-range-picker',
       // docs/design/log/date-field.md and listbox.md: Date Field, Time Field, Date Time Field, Listbox.
       'date-field',
       'time-field',
@@ -226,6 +228,21 @@ describe('build-registry', () => {
       'month-range-picker',
       'year-picker',
       'year-range-picker',
+      'agent-avatar',
+      'autocomplete',
+      'calendar-heatmap',
+      'emoji-picker',
+      'image-compare',
+      'infinite-scroll',
+      'json-tree-view',
+      'lightbox',
+      'overflow-list',
+      'phone-input',
+      'popconfirm',
+      'prompt-input',
+      'skip-nav-link',
+      'spotlight',
+      'treegrid',
     ]
     expect(registry.map((entry) => entry.name).toSorted()).toEqual(items.toSorted())
     expect([...build.output.keys()].filter((p) => !p.includes('@')).toSorted()).toEqual(
@@ -289,31 +306,34 @@ describe('build-registry', () => {
     // Sidebar's context file is Svelte's alone (`only`): the other folders have no such part.
     expect(targetsOf('svelte', 'sidebar')).toContain('@ui/sidebar/sidebar-context.svelte')
     expect(targetsOf('vue', 'sidebar')).not.toContain('@ui/sidebar/SidebarContext.vue')
-    expect(targetsOf('vue', 'sidebar')).toHaveLength(24)
+    expect(targetsOf('vue', 'sidebar')).toHaveLength(28)
     // Chart's root is shadcn-vue's ChartContainer.vue and chart-container.svelte, not chart.*.
     expect(targetsOf('vue', 'chart')[0]).toBe('@ui/chart/ChartContainer.vue')
     expect(targetsOf('svelte', 'chart')).toContain('@ui/chart/chart-container.svelte')
     expect(targetsOf('svelte', 'chart')).not.toContain('@ui/chart/chart.svelte')
   })
 
-  // Angular's `sheet.ts` holds `styles/sheet.ts` without exporting a class string, so Sidebar,
-  // which imports two of them, gets their declarations in its own file rather than an import of
-  // names the Sheet item never exports.
+  // Angular's `table.ts` holds `styles/table.ts` without exporting a class string, so Data Table,
+  // which imports some of them, gets their declarations in its own file rather than an import of
+  // names the Table item never exports.
   it("writes another item's style names into the importing file when that item keeps them", () => {
-    const sidebar = item('angular', 'sidebar').files![0].content
-    expect(sidebar).toMatch(/^const sheetContentClassName =/m)
-    expect(sidebar).toMatch(/^const sheetOverlayClassName =/m)
-    expect(sidebar).not.toMatch(/import \{[^}]*sheetContentClassName/)
-    expect(sidebar).toContain("from '@/components/ui/sheet/sheet'")
-    expect(item('angular', 'sheet').files![0].content).not.toMatch(/export const sheet/)
+    const dataTable = item('angular', 'data-table').files![0].content
+    expect(dataTable).toMatch(/^const tableRowClassName =/m)
+    expect(dataTable).toMatch(/^const tableCellClassName =/m)
+    expect(dataTable).not.toMatch(/import \{[^}]*tableRowClassName/)
+    expect(item('angular', 'table').files![0].content).not.toMatch(/export const table/)
     // A host that exports the name keeps it: Button's file exports `buttonVariants`.
-    expect(sidebar).toContain("import type { buttonVariants } from '@/components/ui/button/button'")
-    expect(sidebar).not.toMatch(/^const buttonVariants =/m)
+    expect(dataTable).toContain("buttonVariants } from '@/components/ui/button/button'")
+    expect(dataTable).not.toMatch(/^const buttonVariants =/m)
   })
 
-  it('gives the same bytes on a second run', () => {
-    expect([...buildRegistry({ baseUrl: BASE }).output]).toEqual([...build.output])
-  }, SLOW)
+  it(
+    'gives the same bytes on a second run',
+    () => {
+      expect([...buildRegistry({ baseUrl: BASE }).output]).toEqual([...build.output])
+    },
+    SLOW,
+  )
 })
 
 describe("shadcn's schemas", () => {
@@ -493,13 +513,17 @@ describe('versions and hashes', () => {
     )
   })
 
-  it('a new version changes the comment but no hash', () => {
-    const bumped = buildRegistry({ baseUrl: BASE, entries: withVersion('button', '7.0.0') })
-    const before = item('react', 'button')
-    const after = bumped.items.react!.button
-    expect(readHeader(after.files![0].content)?.version).toBe('7.0.0')
-    expect(after.meta.hamur.hash).toBe(before.meta.hamur.hash)
-  }, SLOW)
+  it(
+    'a new version changes the comment but no hash',
+    () => {
+      const bumped = buildRegistry({ baseUrl: BASE, entries: withVersion('button', '7.0.0') })
+      const before = item('react', 'button')
+      const after = bumped.items.react!.button
+      expect(readHeader(after.files![0].content)?.version).toBe('7.0.0')
+      expect(after.meta.hamur.hash).toBe(before.meta.hamur.hash)
+    },
+    SLOW,
+  )
 
   it('writes <name>@<version>.json equal to <name>.json', () => {
     expect(build.output.get(`react/button@${buttonVersion}.json`)).toBe(
@@ -531,35 +555,43 @@ describe('registry-lock.json', () => {
     expect(reconcileLock(build, lock)).toEqual({ lock, errors: [], changes: [] })
   })
 
-  it('fails naming button when a class changes and its version does not', () => {
-    const { errors } = reconcileLock(buildWith('styles/button.ts', changeClass), lock)
-    expect(errors).toEqual(
-      frameworks.map((fw) =>
-        expect.stringMatching(
-          new RegExp(
-            `^${fw}/button: the content changed but the version is still ${buttonVersion.replaceAll('.', '\\.')}`,
+  it(
+    'fails naming button when a class changes and its version does not',
+    () => {
+      const { errors } = reconcileLock(buildWith('styles/button.ts', changeClass), lock)
+      expect(errors).toEqual(
+        frameworks.map((fw) =>
+          expect.stringMatching(
+            new RegExp(
+              `^${fw}/button: the content changed but the version is still ${buttonVersion.replaceAll('.', '\\.')}`,
+            ),
           ),
         ),
-      ),
-    )
-  }, SLOW)
+      )
+    },
+    SLOW,
+  )
 
-  it('records the new version when a class changes and the version rises', () => {
-    const changed = buildWith(
-      'styles/button.ts',
-      changeClass,
-      withVersion('button', nextButtonVersion),
-    )
-    const result = reconcileLock(changed, lock)
-    expect(result.errors).toEqual([])
-    expect(result.changes).toEqual(
-      frameworks.map((fw) => `${fw}/button: ${buttonVersion} -> ${nextButtonVersion}`),
-    )
-    expect(Object.keys(result.lock.react!.button.versions)).toEqual([
-      ...Object.keys(lock.react!.button.versions),
-      nextButtonVersion,
-    ])
-  }, SLOW)
+  it(
+    'records the new version when a class changes and the version rises',
+    () => {
+      const changed = buildWith(
+        'styles/button.ts',
+        changeClass,
+        withVersion('button', nextButtonVersion),
+      )
+      const result = reconcileLock(changed, lock)
+      expect(result.errors).toEqual([])
+      expect(result.changes).toEqual(
+        frameworks.map((fw) => `${fw}/button: ${buttonVersion} -> ${nextButtonVersion}`),
+      )
+      expect(Object.keys(result.lock.react!.button.versions)).toEqual([
+        ...Object.keys(lock.react!.button.versions),
+        nextButtonVersion,
+      ])
+    },
+    SLOW,
+  )
 
   it('fails when the version falls below one already built', () => {
     const later: Lock = structuredClone(lock)

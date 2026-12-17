@@ -1,25 +1,23 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
 import { h, useAttrs } from 'vue'
-import { Collapsible as CollapsiblePrimitive } from '@hamur/ui-vue/collapsible'
-import { Dialog as SheetPrimitive } from '@hamur/ui-vue/dialog'
+import { Sidebar as SidebarPrimitive } from '@hamur/ui-vue/sidebar'
 import { sidebarRailClassName } from '../../styles/sidebar.ts'
 import { cn } from '../../styles/utils.ts'
-import { sidebarSheet, useSidebar } from './SidebarProvider.vue'
 
+// A second Trigger on the sidebar's edge. In an `offcanvas` sidebar the closed Panel is inert, so
+// the rail can only collapse it; put a `SidebarTrigger` outside to open it again.
 defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{ class?: HTMLAttributes['class'] }>()
 
 const attrs = useAttrs()
-const sidebar = useSidebar()
 
 // Made while the template renders, so the attributes it carries are the current ones.
 const rail = () =>
   h('button', {
     'data-sidebar': 'rail',
     'data-slot': 'sidebar-rail',
-    'aria-label': 'Toggle Sidebar',
     tabindex: -1,
     title: 'Toggle Sidebar',
     class: cn(sidebarRailClassName, props.class),
@@ -28,6 +26,5 @@ const rail = () =>
 </script>
 
 <template>
-  <SheetPrimitive.Trigger v-if="sidebar.isMobile" :handle="sidebarSheet" :render="rail()" />
-  <CollapsiblePrimitive.Trigger v-else :render="rail()" />
+  <SidebarPrimitive.Trigger data-slot="sidebar-rail" :render="rail()" />
 </template>

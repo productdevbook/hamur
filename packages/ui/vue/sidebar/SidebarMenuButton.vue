@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { VariantProps } from 'class-variance-authority'
-import type { Component, HTMLAttributes } from 'vue'
-import { h, useAttrs, useSlots } from 'vue'
-import { useRender } from '@hamur/ui-vue/use-render'
+import type { Component, HTMLAttributes, VNode } from 'vue'
+import { h } from 'vue'
+import { Sidebar as SidebarPrimitive } from '@hamur/ui-vue/sidebar'
 import { sidebarMenuButtonVariants } from '../../styles/sidebar.ts'
 import { cn } from '../../styles/utils.ts'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip'
@@ -10,11 +10,10 @@ import { useSidebar } from './SidebarProvider.vue'
 
 type Variants = VariantProps<typeof sidebarMenuButtonVariants>
 
-defineOptions({ inheritAttrs: false })
-
-// With `tooltip` (a text, or a component rendered as the content, as in shadcn-vue), the button is
-// a Tooltip's trigger whose popup is hidden unless the sidebar is collapsed on desktop, as in
-// base-vega.
+// The part keeps the headless `data-slot` (`sidebar-menu-item-button`): the Nav's arrow keys and
+// the focus moves find the items by it. `data-sidebar="menu-button"` is base-vega's name. With
+// `tooltip` (a text, or a component rendered as the content), the button is a Tooltip's trigger
+// whose popup is hidden unless the sidebar is collapsed to its rail.
 const props = withDefaults(
   defineProps<{
     class?: HTMLAttributes['class']
@@ -22,47 +21,38 @@ const props = withDefaults(
     size?: Variants['size']
     isActive?: boolean
     tooltip?: string | Component
-    render?: useRender.RenderProp<{
-      slot: string
-      sidebar: string
-      size: Variants['size']
-      active: boolean
-    }>
+    render?: VNode
   }>(),
   { variant: 'default', size: 'default', isActive: false, tooltip: undefined, render: undefined },
 )
 
-const attrs = useAttrs()
-const slots = useSlots()
 const sidebar = useSidebar()
 
-// Called while the template renders, as `useRender` must be; the state gives `data-slot`,
-// `data-sidebar`, `data-size` and `data-active`.
-const element = () =>
-  useRender({
-    defaultTagName: 'button',
-    props: {
-      ...attrs,
-      class: cn(
-        sidebarMenuButtonVariants({ variant: props.variant, size: props.size }),
-        props.class,
-      ),
-    },
-    render: !props.tooltip ? props.render : h(TooltipTrigger, { render: props.render }),
-    state: {
-      slot: 'sidebar-menu-button',
-      sidebar: 'menu-button',
-      size: props.size,
-      active: props.isActive,
-    },
-    children: slots.default,
-  })
+const element = () => props.render ?? h('button', { type: 'button' })
+const trigger = () => h(TooltipTrigger, { render: props.render })
 </script>
 
 <template>
-  <component :is="element()" v-if="!tooltip" />
+  <SidebarPrimitive.MenuButton
+    v-if="!tooltip"
+    data-sidebar="menu-button"
+    :data-size="size"
+    :active="isActive"
+    :render="element()"
+    :class="cn(sidebarMenuButtonVariants({ variant, size }), props.class)"
+  >
+    <slot />
+  </SidebarPrimitive.MenuButton>
   <Tooltip v-else>
-    <component :is="element()" />
+    <SidebarPrimitive.MenuButton
+      data-sidebar="menu-button"
+      :data-size="size"
+      :active="isActive"
+      :render="trigger()"
+      :class="cn(sidebarMenuButtonVariants({ variant, size }), props.class)"
+    >
+      <slot />
+    </SidebarPrimitive.MenuButton>
     <TooltipContent
       side="right"
       align="center"

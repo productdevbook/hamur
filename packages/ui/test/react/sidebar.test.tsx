@@ -8,6 +8,7 @@ import {
   SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
+  SidebarGroupTrigger,
   SidebarHeader,
   SidebarInput,
   SidebarInset,
@@ -20,9 +21,12 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarNav,
   SidebarProvider,
   SidebarRail,
   SidebarSeparator,
+  SidebarSubmenu,
+  SidebarSubmenuTrigger,
   SidebarTrigger,
   useSidebar,
 } from '../../react/sidebar.tsx'
@@ -30,7 +34,6 @@ import { TooltipProvider } from '../../react/tooltip.tsx'
 import { buttonVariants } from '../../styles/button.ts'
 import { inputClassName } from '../../styles/input.ts'
 import { separatorClassName } from '../../styles/separator.ts'
-import { sheetContentClassName } from '../../styles/sheet.ts'
 import * as styles from '../../styles/sidebar.ts'
 import { cn } from '../../styles/utils.ts'
 import { itRendersParts, slot } from './parts.tsx'
@@ -43,6 +46,16 @@ afterEach(async () => {
 })
 
 const inProvider = (child: React.ReactElement) => <SidebarProvider>{child}</SidebarProvider>
+const inGroup = (child: React.ReactElement) => (
+  <SidebarProvider>
+    <SidebarGroup>{child}</SidebarGroup>
+  </SidebarProvider>
+)
+const inItem = (child: React.ReactElement) => (
+  <SidebarProvider>
+    <SidebarMenuItem>{child}</SidebarMenuItem>
+  </SidebarProvider>
+)
 
 /** Below the `md` breakpoint: `(max-width: 767px)` matches. */
 function mobile() {
@@ -61,26 +74,30 @@ function mobile() {
 }
 
 function State() {
-  const { state, open, isMobile } = useSidebar()
-  return <output data-testid="state">{`${state} ${open} ${isMobile}`}</output>
+  const { state, open, openMobile, isMobile } = useSidebar()
+  return <output data-testid="state">{`${state} ${open} ${openMobile} ${isMobile}`}</output>
 }
 
 function Example(
   props: Omit<React.ComponentProps<typeof SidebarProvider>, 'children'> & {
-    collapsible?: 'offcanvas' | 'icon' | 'none'
+    variant?: 'sidebar' | 'floating' | 'inset'
   },
 ) {
-  const { collapsible, ...provider } = props
+  const { variant, ...provider } = props
   return (
     <TooltipProvider>
       <SidebarProvider {...provider}>
-        <Sidebar collapsible={collapsible}>
+        <Sidebar variant={variant}>
           <SidebarContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton tooltip="Home">Home</SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
+            <SidebarNav aria-label="Main">
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton tooltip="Home" isActive>
+                    Home
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarNav>
           </SidebarContent>
           <SidebarRail />
         </Sidebar>
@@ -104,6 +121,12 @@ function hover(target: Element) {
   target.dispatchEvent(new MouseEvent('mouseover', init))
   target.dispatchEvent(new MouseEvent('mouseenter', init))
   target.dispatchEvent(new MouseEvent('mousemove', init))
+}
+
+function press(key: string, init: KeyboardEventInit = {}) {
+  document.activeElement?.dispatchEvent(
+    new KeyboardEvent('keydown', { key, bubbles: true, ...init }),
+  )
 }
 
 describe('Sidebar', () => {
@@ -174,6 +197,7 @@ describe('Sidebar', () => {
     {
       name: 'SidebarHeader',
       Component: SidebarHeader,
+      wrap: inProvider,
       slot: 'sidebar-header',
       tag: 'div',
       className: styles.sidebarHeaderClassName,
@@ -181,6 +205,7 @@ describe('Sidebar', () => {
     {
       name: 'SidebarFooter',
       Component: SidebarFooter,
+      wrap: inProvider,
       slot: 'sidebar-footer',
       tag: 'div',
       className: styles.sidebarFooterClassName,
@@ -195,13 +220,23 @@ describe('Sidebar', () => {
     {
       name: 'SidebarContent',
       Component: SidebarContent,
+      wrap: inProvider,
       slot: 'sidebar-content',
       tag: 'div',
       className: styles.sidebarContentClassName,
     },
     {
+      name: 'SidebarNav',
+      Component: SidebarNav,
+      wrap: inProvider,
+      slot: 'sidebar-nav',
+      tag: 'nav',
+      className: styles.sidebarNavClassName,
+    },
+    {
       name: 'SidebarGroup',
       Component: SidebarGroup,
+      wrap: inProvider,
       slot: 'sidebar-group',
       tag: 'div',
       className: styles.sidebarGroupClassName,
@@ -209,6 +244,7 @@ describe('Sidebar', () => {
     {
       name: 'SidebarGroupLabel',
       Component: SidebarGroupLabel,
+      wrap: inGroup,
       slot: 'sidebar-group-label',
       tag: 'div',
       className: styles.sidebarGroupLabelClassName,
@@ -216,13 +252,23 @@ describe('Sidebar', () => {
     {
       name: 'SidebarGroupAction',
       Component: SidebarGroupAction,
+      wrap: inGroup,
       slot: 'sidebar-group-action',
       tag: 'button',
       className: styles.sidebarGroupActionClassName,
     },
     {
+      name: 'SidebarGroupTrigger',
+      Component: SidebarGroupTrigger,
+      wrap: inGroup,
+      slot: 'sidebar-group-trigger',
+      tag: 'button',
+      className: styles.sidebarGroupTriggerClassName,
+    },
+    {
       name: 'SidebarGroupContent',
       Component: SidebarGroupContent,
+      wrap: inGroup,
       slot: 'sidebar-group-content',
       tag: 'div',
       className: styles.sidebarGroupContentClassName,
@@ -230,6 +276,7 @@ describe('Sidebar', () => {
     {
       name: 'SidebarMenu',
       Component: SidebarMenu,
+      wrap: inProvider,
       slot: 'sidebar-menu',
       tag: 'ul',
       className: styles.sidebarMenuClassName,
@@ -237,6 +284,7 @@ describe('Sidebar', () => {
     {
       name: 'SidebarMenuItem',
       Component: SidebarMenuItem,
+      wrap: inProvider,
       slot: 'sidebar-menu-item',
       tag: 'li',
       className: styles.sidebarMenuItemClassName,
@@ -244,8 +292,8 @@ describe('Sidebar', () => {
     {
       name: 'SidebarMenuButton',
       Component: SidebarMenuButton,
-      wrap: inProvider,
-      slot: 'sidebar-menu-button',
+      wrap: inItem,
+      slot: 'sidebar-menu-item-button',
       tag: 'button',
       className: styles.sidebarMenuButtonVariants(),
     },
@@ -253,15 +301,16 @@ describe('Sidebar', () => {
       name: 'SidebarMenuButton (variant="outline", size="lg")',
       Component: SidebarMenuButton,
       props: { variant: 'outline', size: 'lg' },
-      wrap: inProvider,
-      slot: 'sidebar-menu-button',
+      wrap: inItem,
+      slot: 'sidebar-menu-item-button',
       tag: 'button',
       className: styles.sidebarMenuButtonVariants({ variant: 'outline', size: 'lg' }),
     },
     {
       name: 'SidebarMenuAction',
       Component: SidebarMenuAction,
-      slot: 'sidebar-menu-action',
+      wrap: inItem,
+      slot: 'sidebar-menu-item-action',
       tag: 'button',
       className: styles.sidebarMenuActionClassName,
     },
@@ -269,15 +318,17 @@ describe('Sidebar', () => {
       name: 'SidebarMenuAction (showOnHover)',
       Component: SidebarMenuAction,
       props: { showOnHover: true },
-      slot: 'sidebar-menu-action',
+      wrap: inItem,
+      slot: 'sidebar-menu-item-action',
       tag: 'button',
       className: cn(styles.sidebarMenuActionClassName, styles.sidebarMenuActionHoverClassName),
     },
     {
       name: 'SidebarMenuBadge',
       Component: SidebarMenuBadge,
+      wrap: inItem,
       slot: 'sidebar-menu-badge',
-      tag: 'div',
+      tag: 'span',
       className: styles.sidebarMenuBadgeClassName,
     },
     {
@@ -290,6 +341,7 @@ describe('Sidebar', () => {
     {
       name: 'SidebarMenuSub',
       Component: SidebarMenuSub,
+      wrap: inProvider,
       slot: 'sidebar-menu-sub',
       tag: 'ul',
       className: styles.sidebarMenuSubClassName,
@@ -297,66 +349,119 @@ describe('Sidebar', () => {
     {
       name: 'SidebarMenuSubItem',
       Component: SidebarMenuSubItem,
-      slot: 'sidebar-menu-sub-item',
+      wrap: inProvider,
+      slot: 'sidebar-menu-item',
       tag: 'li',
       className: styles.sidebarMenuSubItemClassName,
     },
     {
       name: 'SidebarMenuSubButton',
       Component: SidebarMenuSubButton,
-      slot: 'sidebar-menu-sub-button',
+      wrap: inItem,
+      slot: 'sidebar-menu-item-button',
       tag: 'a',
       className: styles.sidebarMenuSubButtonClassName,
     },
+    {
+      name: 'SidebarSubmenu',
+      Component: SidebarSubmenu,
+      wrap: inItem,
+      slot: 'sidebar-menu-item-submenu',
+      tag: 'div',
+      className: styles.sidebarSubmenuClassName,
+    },
+    {
+      name: 'SidebarSubmenuTrigger',
+      Component: SidebarSubmenuTrigger,
+      wrap: inItem,
+      slot: 'sidebar-menu-item-submenu-trigger',
+      tag: 'button',
+      className: styles.sidebarMenuButtonVariants(),
+    },
   ])
 
-  it('gives the wrapper its width variables and the sidebar its gap and inner column', async () => {
+  it('gives the wrapper its width variables and the panel its gap, container and inner column', async () => {
     await render(<Example />)
     const wrapper = slot('sidebar-wrapper')!
-    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('16rem')
+    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('256px')
     expect(wrapper.style.getPropertyValue('--sidebar-width-icon')).toBe('3rem')
-    const sidebar = slot('sidebar')!
-    expect(sidebar.getAttribute('class')).toBe(styles.sidebarDesktopClassName)
-    expect(sidebar.getAttribute('data-variant')).toBe('sidebar')
-    expect(sidebar.getAttribute('data-side')).toBe('left')
+    expect(wrapper.getAttribute('data-side')).toBe('start')
+    const panel = slot('sidebar-panel')!
+    expect(panel.getAttribute('class')).toBe(styles.sidebarPanelClassName)
+    expect(panel.getAttribute('data-variant')).toBe('sidebar')
+    expect(panel.getAttribute('data-side')).toBe('start')
+    expect(panel.hasAttribute('data-collapsed')).toBe(false)
     expect(slot('sidebar-gap')!.getAttribute('class')).toBe(
       cn(styles.sidebarGapClassName, styles.sidebarGapSidebarClassName),
     )
+    expect(slot('sidebar-container')!.parentElement).toBe(panel)
     expect(slot('sidebar-inner')!.getAttribute('data-sidebar')).toBe('sidebar')
-    expect(stateText()).toBe('expanded true false')
+    expect(stateText()).toBe('expanded true false false')
   })
 
-  it('collapses and expands from SidebarTrigger and SidebarRail', async () => {
+  it('uses the floating gap and container for the floating and inset variants', async () => {
+    await render(<Example variant="inset" />)
+    expect(slot('sidebar-panel')!.getAttribute('data-variant')).toBe('inset')
+    expect(slot('sidebar-gap')!.getAttribute('class')).toBe(
+      cn(styles.sidebarGapClassName, styles.sidebarGapFloatingClassName),
+    )
+  })
+
+  it('collapses to the rail and expands from SidebarTrigger and SidebarRail with collapsible="icon"', async () => {
     await render(<Example collapsible="icon" />)
-    const sidebar = slot('sidebar')!
+    const panel = slot('sidebar-panel')!
     const trigger = slot('sidebar-trigger')!
-    expect(sidebar.getAttribute('data-state')).toBe('expanded')
-    expect(sidebar.getAttribute('data-collapsible')).toBe('')
+    expect(panel.hasAttribute('data-collapsed')).toBe(false)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(trigger.getAttribute('aria-label')).toBe('Toggle Sidebar')
 
     await interact(() => trigger.click())
-    expect(sidebar.getAttribute('data-state')).toBe('collapsed')
-    expect(sidebar.getAttribute('data-collapsible')).toBe('icon')
+    expect(panel.getAttribute('data-collapsed')).toBe('rail')
+    expect(panel.hasAttribute('inert')).toBe(false)
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
-    expect(stateText()).toBe('collapsed false false')
+    expect(stateText()).toBe('collapsed false false false')
 
     await interact(() => slot('sidebar-rail')!.click())
-    expect(sidebar.getAttribute('data-state')).toBe('expanded')
-    expect(stateText()).toBe('expanded true false')
+    expect(panel.hasAttribute('data-collapsed')).toBe(false)
+    expect(stateText()).toBe('expanded true false false')
   })
 
-  it('starts collapsed with defaultOpen={false} and follows a controlled open', async () => {
-    const onOpenChange = vi.fn()
+  it('hides an offcanvas sidebar completely and takes it out of reach', async () => {
     await render(<Example defaultOpen={false} />)
-    expect(slot('sidebar')!.getAttribute('data-collapsible')).toBe('offcanvas')
-    await cleanup()
+    const panel = slot('sidebar-panel')!
+    expect(panel.getAttribute('data-collapsed')).toBe('hidden')
+    expect(panel.hasAttribute('inert')).toBe(true)
 
+    await interact(() => slot('sidebar-trigger')!.click())
+    expect(panel.hasAttribute('data-collapsed')).toBe(false)
+    expect(panel.hasAttribute('inert')).toBe(false)
+  })
+
+  it('follows a controlled open and reports the change', async () => {
+    const onOpenChange = vi.fn()
     await render(<Example open onOpenChange={onOpenChange} />)
     await interact(() => slot('sidebar-trigger')!.click())
     expect(onOpenChange).toHaveBeenCalledTimes(1)
     expect(onOpenChange.mock.calls[0][0]).toBe(false)
-    // Controlled: the sidebar stays as `open` says.
-    expect(slot('sidebar')!.getAttribute('data-state')).toBe('expanded')
+    expect(slot('sidebar-panel')!.hasAttribute('data-collapsed')).toBe(false)
+  })
+
+  it('puts the sidebar on the end edge with side="right"', async () => {
+    await render(<Example side="right" />)
+    expect(slot('sidebar-wrapper')!.getAttribute('data-side')).toBe('end')
+    expect(slot('sidebar-panel')!.getAttribute('data-side')).toBe('end')
+  })
+
+  it('toggles on the keyboard shortcut and not once shortcut is null', async () => {
+    await render(<Example collapsible="icon" />)
+    const panel = slot('sidebar-panel')!
+    await interact(() => press('b', { ctrlKey: true }))
+    expect(panel.getAttribute('data-collapsed')).toBe('rail')
+    await cleanup()
+
+    await render(<Example collapsible="icon" shortcut={null} />)
+    await interact(() => press('b', { ctrlKey: true }))
+    expect(slot('sidebar-panel')!.hasAttribute('data-collapsed')).toBe(false)
   })
 
   it('keeps the rail out of the tab order with its label', async () => {
@@ -366,37 +471,31 @@ describe('Sidebar', () => {
     expect(rail.getAttribute('aria-label')).toBe('Toggle Sidebar')
   })
 
-  it('opens the mobile sheet from SidebarTrigger below the breakpoint and closes it with Escape', async () => {
+  it('is a modal drawer below the breakpoint that SidebarTrigger opens and Escape closes', async () => {
     mobile()
     await render(<Example />)
-    expect(stateText()).toBe('expanded true true')
-    expect(slot('sidebar-container')).toBe(null)
-    expect(slot('sidebar')).toBe(null)
+    expect(stateText()).toBe('expanded false false true')
+    const panel = slot('sidebar-panel')!
+    expect(panel.hasAttribute('data-drawer')).toBe(true)
+    expect(panel.hidden).toBe(true)
 
     await interact(() => slot('sidebar-trigger')!.click())
-    const sheet = slot('sidebar')!
-    expect(sheet.getAttribute('data-mobile')).toBe('true')
-    expect(sheet.getAttribute('role')).toBe('dialog')
-    expect(sheet.getAttribute('data-side')).toBe('left')
-    expect(sheet.getAttribute('class')).toBe(
-      cn(sheetContentClassName, styles.sidebarMobileClassName),
-    )
-    expect(sheet.style.getPropertyValue('--sidebar-width')).toBe('18rem')
-    expect(sheet.querySelector('[data-slot="sidebar-menu-button"]')!.textContent).toBe('Home')
-    expect(slot('sheet-title')!.textContent).toBe('Sidebar')
+    expect(panel.hidden).toBe(false)
+    expect(panel.getAttribute('role')).toBe('dialog')
+    expect(panel.getAttribute('aria-modal')).toBe('true')
+    expect(panel.getAttribute('data-side')).toBe('start')
+    expect(panel.querySelector('[data-slot="sidebar-menu-item-button"]')!.textContent).toBe('Home')
     expect(slot('sidebar-trigger')!.getAttribute('aria-expanded')).toBe('true')
+    expect(stateText()).toBe('expanded false true true')
 
-    await interact(() =>
-      sheet.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
-    )
-    expect(slot('sidebar')).toBe(null)
-    // The desktop state is untouched by the sheet.
-    expect(stateText()).toBe('expanded true true')
+    await interact(() => press('Escape'))
+    expect(panel.hidden).toBe(true)
+    expect(stateText()).toBe('expanded false false true')
   })
 
-  it('shows the menu button tooltip only while the sidebar is collapsed', async () => {
+  it('shows the menu button tooltip only while the sidebar is the rail', async () => {
     await render(<Example collapsible="icon" />)
-    const button = slot('sidebar-menu-button')!
+    const button = slot('sidebar-menu-item-button')!
     await interact(() => hover(button))
     const expanded = slot('tooltip-content')!
     expect(expanded.textContent).toBe('Home')
@@ -410,9 +509,18 @@ describe('Sidebar', () => {
     expect(collapsed.getAttribute('data-side')).toBe('right')
   })
 
+  it("marks the current page on a menu button and names it base-vega's", async () => {
+    await render(<Example />)
+    const button = slot('sidebar-menu-item-button')!
+    expect(button.getAttribute('data-sidebar')).toBe('menu-button')
+    expect(button.getAttribute('data-size')).toBe('default')
+    expect(button.getAttribute('aria-current')).toBe('page')
+    expect(button.hasAttribute('data-active')).toBe(true)
+  })
+
   it('throws from useSidebar outside a SidebarProvider', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await expect(render(<SidebarTrigger />)).rejects.toThrow(/within a SidebarProvider/)
+    await expect(render(<State />)).rejects.toThrow(/within a SidebarProvider/)
     error.mockRestore()
   })
 })

@@ -135,55 +135,21 @@ Label item, `FormControl` `Field.Control`, `FormDescription` and `FormMessage` `
 and `Field.Error`; all four import `styles/form.ts`, which `build-registry` writes into the
 emitted `index.ts`. `registry.ts` lists the files, one per part, and the `label` dependency.
 
-`sidebar/` keeps base-vega's 24 names. `SidebarProvider` is a Base UI `Collapsible.Root`
-(`defaultOpen` true) rendering the wrapper `<div>` through its `render` snippet. React returns
-`SidebarContext.Provider` from that `render` function; a Svelte snippet cannot call `setContext`,
-so the snippet renders `sidebar-context.svelte`, the item's one internal file (sidebar's
-`context` part in `registry.ts`, listed for Svelte alone through `only`). Its component takes
-the Collapsible's `open` and the media query's `isMobile` as props and provides shadcn's context as
-getters over them, with no state of its own. It is not exported from `index.ts`; its
-`<script module>` holds `useSidebar` (which `index.ts` re-exports, so the file is named there),
-the widths, the `(max-width: 767px)` query and the mobile sheet's module-level
-`Dialog.createHandle()`. `useSidebar()` returns an object of getters (`state`, `open`,
-`isMobile`); read them in markup or a `$derived`. `isMobile` is `useMediaQuery` from
-`@hamur/ui-svelte/unstable-use-media-query`, read as `.value`. Below the breakpoint `Sidebar`
-renders the Sheet item with that handle; `SidebarTrigger` and `SidebarRail` are `Collapsible.Trigger`s
-on desktop and `SheetTrigger`s with the handle on mobile, the trigger rendering the Button item
-through a `render` snippet. `SidebarProvider`'s `style` is a string, appended to the width
-variables. `SidebarMenuButton` with a `tooltip` renders the Tooltip item's trigger as the element
-(same classes and `data-*`), so a `render` snippet receives the trigger's state there; the popup
-is `hidden` unless the sidebar is collapsed on desktop. `SidebarRail` and `SidebarMenuButton` type
-their rest props as attributes (`[attribute: string]: unknown`), since Svelte's
-`HTMLButtonAttributes` allow `null` where the Base UI triggers do not. No ⌘B shortcut and no cookie,
-as in React.
+`sidebar/` is on `@hamur/ui-svelte/sidebar`, with base-vega's names and `SidebarGroupTrigger`,
+`SidebarNav`, `SidebarSubmenu` and `SidebarSubmenuTrigger`. `SidebarProvider` is the Root and takes
+`side`, `collapsible` (`offcanvas` or `icon`) and `open`. A Svelte snippet cannot call `setContext`,
+so the Root's content is wrapped in `sidebar-context.svelte`, the item's one internal file (sidebar's
+`context` part in `registry.ts`, listed for Svelte alone through `only`), whose `<script module>`
+holds `useSidebar`. `useSidebar()` returns an object of getters (`state`, `open`, `openMobile`,
+`isMobile`); read them in markup or a `$derived`. `Sidebar` is the Panel, which is the modal drawer
+itself under the Root's drawer query. `SidebarMenuButton` with a `tooltip` renders the Tooltip item's
+trigger as the element; the popup is `hidden` unless the sidebar is collapsed on desktop.
 
 Group 3, on pinned libraries (BN-325 to BN-327).
 
-`data-table/` is on `@tanstack/svelte-table@9.3.1`, which is Svelte 5 native: `createTable` keeps
-its state in rune-aware TanStack Store atoms and syncs options in `$effect.pre`, so a read in markup
-(`table.getRowModel()`, `table.atoms.pagination.get()`) tracks the store and the item needs no state
-of its own. `index.ts` holds React's module scope: the five features and row models
-(`dataTableFeatures`) and one `createTableHook` call, whose `createAppTable` is exported as
-`useDataTable` (call it in a component's `<script>`, where its `$effect.pre` can run) and
-`createAppColumnHelper` as `createDataTableColumnHelper`. The parts are `data-table.svelte`,
-`data-table-column-header.svelte`, `data-table-pagination.svelte` and
-`data-table-view-options.svelte`, with React's markup and names (the page buttons are
-`Pagination` from `@hamur/ui-svelte/pagination`, rendering the Button item through `render`
-snippets); cells and headers render through
-TanStack's `FlexRender`. A column's `header` or `cell` returns
-`renderComponent(Component, props)` or `renderSnippet(snippet, params)` from `@tanstack/svelte-table`
-(React returns JSX); the item does not re-export them, so its names stay React's.
-`DataTableColumnHeader` is generic over the row type (`TData`), which TanStack's `Column` holds
-invariantly, and `renderComponent` cannot infer a generic component's type parameter, so name it:
-`renderComponent(DataTableColumnHeader<Payment>, { column, title: 'Email' })`. Its value type is
-`any`, as the header reads nothing of the value. The selected count is one text expression, so
-it reads "n of m row(s) selected." on one line. The filter Input takes `onValueChange`.
-`data-table.svelte` (0.1.2) renders `@hamur/ui-svelte/data-table` in table mode, `sort` and
-`value` derived from TanStack's atoms and written back from `onSortChange` and `onValueChange`;
-`rowHeader` names the column of the row headers and the other props (`aria-label`) reach the
-table. `data-table-row-checkbox.svelte` and `data-table-select-all-checkbox.svelte` are rendered
-with `renderComponent(DataTableRowCheckbox, {})` from a column's `cell` and `header`; they keep
-`checkbox`'s classes in their `<script module>`.
+`data-table/` (0.2.0) is on `@hamur/ui-svelte/data-table`, one file per part, with
+`DataTablePagination` on `@hamur/ui-svelte/pagination` and `DataTableViewOptions` on the Dropdown Menu
+item. The app sorts, filters and pages its rows.
 
 `carousel/` is the headless Carousel of `@hamur/ui-svelte/carousel` (decision 15 of
 `docs/design/log/carousel.md`), with no Embla. `Carousel` is the Root with `mouseDrag` on and

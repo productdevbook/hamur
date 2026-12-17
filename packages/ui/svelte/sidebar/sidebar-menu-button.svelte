@@ -2,7 +2,8 @@
   import type { ComponentProps, Snippet } from 'svelte'
   import type { ClassValue } from 'svelte/elements'
   import type { VariantProps } from 'class-variance-authority'
-  import { useRender } from '@hamur/ui-svelte/use-render'
+  import { Sidebar as SidebarPrimitive } from '@hamur/ui-svelte/sidebar'
+  import type { SidebarMenuButtonProps } from '@hamur/ui-svelte/sidebar'
   import { sidebarMenuButtonVariants } from '../../styles/sidebar.ts'
   import { cn } from '../../styles/utils.ts'
   import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip'
@@ -10,9 +11,10 @@
 
   type Variants = VariantProps<typeof sidebarMenuButtonVariants>
 
-  // With `tooltip`, the button is a Tooltip's trigger whose popup is hidden unless the sidebar is
-  // collapsed on desktop, as in base-vega. The trigger is the element then, with the same
-  // attributes, and takes `render`.
+  // The part keeps the headless `data-slot` (`sidebar-menu-item-button`): the Nav's arrow keys and
+  // the focus moves find the items by it. `data-sidebar="menu-button"` is base-vega's name. With
+  // `tooltip`, the button is a Tooltip's trigger whose popup is hidden unless the sidebar is
+  // collapsed to its rail.
   let {
     ref = $bindable(null),
     render,
@@ -23,55 +25,50 @@
     class: className,
     children,
     ...restProps
-  }: {
-    ref?: HTMLButtonElement | null
+  }: SidebarMenuButtonProps & {
     class?: ClassValue
     children?: Snippet
-    // The button's attributes and handlers, given to the element or the Tooltip trigger.
-    [attribute: string]: unknown
-    // The element's state, or the Tooltip trigger's when there is a `tooltip`.
-    render?: useRender.RenderProp<Record<string, any>>
     isActive?: boolean
     tooltip?: string | ComponentProps<typeof TooltipContent>
   } & Variants = $props()
 
   const sidebar = useSidebar()
-
-  const element = useRender({
-    defaultTagName: 'button',
-    get props() {
-      return { ...restProps, class: cn(sidebarMenuButtonVariants({ variant, size }), className) }
-    },
-    get render() {
-      return render
-    },
-    get state() {
-      return { slot: 'sidebar-menu-button', sidebar: 'menu-button', size, active: isActive }
-    },
-    ref: (node: HTMLButtonElement | null) => {
-      ref = node
-    },
-  })
-
   const hidden = $derived(sidebar.state !== 'collapsed' || sidebar.isMobile)
 </script>
 
+{#snippet button(props: Record<string, any>)}
+  <button type="button" {...props}>{@render props.children?.()}</button>
+{/snippet}
+
+{#snippet asTrigger(props: Record<string, any>)}
+  <TooltipTrigger {...props} render={render as never} />
+{/snippet}
+
 {#if !tooltip}
-  <element.component {...element.props} {children} />
+  <SidebarPrimitive.MenuButton
+    bind:ref
+    data-sidebar="menu-button"
+    data-size={size}
+    active={isActive}
+    render={render ?? button}
+    class={cn(sidebarMenuButtonVariants({ variant, size }), className)}
+    {...restProps}
+  >
+    {@render children?.()}
+  </SidebarPrimitive.MenuButton>
 {:else}
   <Tooltip>
-    <TooltipTrigger
+    <SidebarPrimitive.MenuButton
       bind:ref
-      data-slot="sidebar-menu-button"
       data-sidebar="menu-button"
       data-size={size}
-      data-active={isActive ? '' : undefined}
+      active={isActive}
+      render={asTrigger}
       class={cn(sidebarMenuButtonVariants({ variant, size }), className)}
-      {render}
       {...restProps}
     >
       {@render children?.()}
-    </TooltipTrigger>
+    </SidebarPrimitive.MenuButton>
     {#if typeof tooltip === 'string'}
       <TooltipContent side="right" align="center" {hidden}>{tooltip}</TooltipContent>
     {:else}

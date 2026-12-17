@@ -60,7 +60,7 @@ Thin Vue markup over `@hamur/ui-vue` in shadcn-vue's layout (`<name>/<Part>.vue`
 | `command/`              | `Command`, `CommandDialog`, `CommandInput`, `CommandList`, `CommandEmpty`, `CommandGroup`, `CommandItem`, `CommandShortcut`, `CommandSeparator`                                                                                                                                                                                                                                                 |
 | `form/`                 | `Form`, `FormControl`, `FormDescription`, `FormField`, `FormItem`, `FormLabel`, `FormMessage`                                                                                                                                                                                                                                                                                                   |
 | `sidebar/`              | `Sidebar`, `SidebarContent`, `SidebarFooter`, `SidebarGroup`, `SidebarGroupAction`, `SidebarGroupContent`, `SidebarGroupLabel`, `SidebarHeader`, `SidebarInput`, `SidebarInset`, `SidebarMenu`, `SidebarMenuAction`, `SidebarMenuBadge`, `SidebarMenuButton`, …, `SidebarTrigger`, `useSidebar`                                                                                                 |
-| `data-table/`           | `DataTable`, `DataTableColumnHeader`, `DataTablePagination`, `DataTableRowCheckbox`, `DataTableSelectAllCheckbox`, `DataTableViewOptions`, `createDataTableColumnHelper`, `dataTableFeatures`, `useDataTable`, `DataTableFeatures`                                                                                                                                                              |
+| `data-table/`           | `DataTable`, `DataTableBody`, `DataTableCaption`, `DataTableCell`, `DataTableColumnHeader`, `DataTableEmpty`, `DataTableFooter`, `DataTableHeader`, `DataTablePagination`, `DataTableRow`, `DataTableRowCheckbox`, `DataTableRowHeader`, `DataTableSelectAllCheckbox`, `DataTableSortTrigger`, `DataTableViewOptions`                                                                           |
 | `carousel/`             | `Carousel`, `CarouselAutoplayControl`, `CarouselContent`, `CarouselItem`, `CarouselNext`, `CarouselPrevious`, `useCarousel`, `CarouselApi`                                                                                                                                                                                                                                                      |
 | `chart/`                | `ChartContainer`, `ChartLegend`, `ChartLegendContent`, `ChartStyle`, `ChartTooltip`, `ChartTooltipContent`, `ChartConfig`                                                                                                                                                                                                                                                                       |
 | `rating/`               | `Rating`, `RatingClear`, `RatingItem`, `RatingValue`                                                                                                                                                                                                                                                                                                                                            |
@@ -122,6 +122,23 @@ Thin Vue markup over `@hamur/ui-vue` in shadcn-vue's layout (`<name>/<Part>.vue`
 | `month-range-picker/`   | `MonthRangePicker` and `MonthRangePicker<Part>` for each of its 12 other parts (no shadcn item; the month picker's styles)                                                                                                                                                                                                                                                                      |
 | `year-picker/`          | `YearPicker` and `YearPicker<Part>` for each of its 11 other parts (no shadcn item; `popover/`'s popup, `year-calendar/`'s content)                                                                                                                                                                                                                                                             |
 | `year-range-picker/`    | `YearRangePicker` and `YearRangePicker<Part>` for each of its 12 other parts (no shadcn item; the year picker's styles)                                                                                                                                                                                                                                                                         |
+| `agent-avatar/`         | `AgentAvatar`, `AgentAvatarFace` (no shadcn item)                                                                                                                                                                                                                                                                                                                                               |
+| `autocomplete/`         | `Autocomplete` and its 20 other parts (no shadcn item)                                                                                                                                                                                                                                                                                                                                          |
+| `calendar-heatmap/`     | `CalendarHeatmap` and its 13 other parts (no shadcn item)                                                                                                                                                                                                                                                                                                                                       |
+| `emoji-picker/`         | `EmojiPicker` and its 16 other parts (no shadcn item)                                                                                                                                                                                                                                                                                                                                           |
+| `image-compare/`        | `ImageCompare`, `ImageCompareAfter`, `ImageCompareBefore`, `ImageCompareDivider`, `ImageCompareHandle` (no shadcn item)                                                                                                                                                                                                                                                                         |
+| `infinite-scroll/`      | `InfiniteScroll`, `InfiniteScrollArticle`, `InfiniteScrollEnd`, `InfiniteScrollError`, `InfiniteScrollFeed`, `InfiniteScrollLoading`, `InfiniteScrollSentinel`, `InfiniteScrollTrigger` (no shadcn item)                                                                                                                                                                                        |
+| `json-tree-view/`       | `JsonTreeView`, `JsonTreeViewCount`, `JsonTreeViewGroup`, `JsonTreeViewItem`, `JsonTreeViewItemContent`, `JsonTreeViewItemToggle`, `JsonTreeViewKey`, `JsonTreeViewValue` (no shadcn item)                                                                                                                                                                                                      |
+| `lightbox/`             | `Lightbox` and its 21 other parts (no shadcn item)                                                                                                                                                                                                                                                                                                                                              |
+| `overflow-list/`        | `OverflowList`, `OverflowListHiddenItems`, `OverflowListIndicator`, `OverflowListItem` (no shadcn item)                                                                                                                                                                                                                                                                                         |
+| `phone-input/`          | `PhoneInput` and its 18 other parts (no shadcn item)                                                                                                                                                                                                                                                                                                                                            |
+| `popconfirm/`           | `Popconfirm` and its 11 other parts (no shadcn item)                                                                                                                                                                                                                                                                                                                                            |
+| `prompt-input/`         | `PromptInput`, `PromptInputInput`, `PromptInputSubmit` (no shadcn item)                                                                                                                                                                                                                                                                                                                         |
+| `skip-nav-link/`        | `SkipNavLink` (no shadcn item)                                                                                                                                                                                                                                                                                                                                                                  |
+| `spotlight/`            | `Spotlight` and its 17 other parts (no shadcn item)                                                                                                                                                                                                                                                                                                                                             |
+| `time-picker/`          | `TimePicker` and its 15 other parts (no shadcn item)                                                                                                                                                                                                                                                                                                                                            |
+| `time-range-picker/`    | `TimeRangePicker` and its 16 other parts (no shadcn item)                                                                                                                                                                                                                                                                                                                                       |
+| `treegrid/`             | `Treegrid` and its 15 other parts (no shadcn item)                                                                                                                                                                                                                                                                                                                                              |
 
 An SFC imports its part from `@hamur/ui-vue/<id>`, its classes from `../../styles/<name>.ts`
 (a re-exported `cva` from `'.'`), `cn` from `../../styles/utils.ts` and sibling items
@@ -260,62 +277,27 @@ Group 2e (BN-324), Form and Sidebar:
   item's `<div>` as fallthrough, so its `data-slot` is `form-field`, as in React. `FormLabel`
   renders the Label item (`h(Label)`, as `FieldLabel`); `FormMessage` passes a slot only when
   given one, as `FieldError`, and has no `role` (React's has none).
-- `SidebarProvider` is `Collapsible.Root` with `defaultOpen` true; `open`, `v-model:open`,
-  `@open-change` and `style` (after the width variables) fall through. Its `render` function
-  renders a wrapper component, declared in the SFC's plain `<script>`, that gets the root's
-  `open` from the render state and `isMobile` from `useMediaQuery` of
-  `@hamur/ui-vue/unstable-use-media-query`, and provides them: the context is an object of
-  getters over its props, so it holds no state, and a part reads it while rendering. The same
-  plain `<script>` exports `useSidebar` (re-exported by `index.ts`) and `sidebarSheet`, the
-  module-level `Dialog.createHandle()`, which `index.ts` does not export (React's file does not
-  either); `Sidebar`, `SidebarTrigger`, `SidebarRail` and `SidebarMenuButton` import them
-  from `./SidebarProvider.vue`, so no file is added to the folder. `useSidebar()` returns that
-  object: read `sidebar.open` while rendering, not a destructured copy taken in `setup`.
-- `Sidebar` gives its attributes (`inheritAttrs: false`) to the container on desktop and the
-  column with `collapsible="none"`; the mobile sheet takes `side` and `dir` only, as React's.
-  `SidebarTrigger` (the Button item, `variant`/`size` ghost `icon-sm`) and `SidebarRail`
-  build their element with `h` while rendering and pass it as the `render` of
-  `Collapsible.Trigger` or, while mobile, of `Dialog.Trigger` with the handle.
-- `SidebarGroupLabel`, `SidebarGroupAction`, `SidebarMenuAction`, `SidebarMenuButton` and
-  `SidebarMenuSubButton` render through `useRender` as `Badge`, with React's state
-  (`data-slot`, `data-sidebar`, `data-size`, `data-active`). `SidebarMenuButton`'s
-  `tooltip` is a string or a component rendered as the content (shadcn-vue's type), not React's
-  object of `TooltipContent` props; with it the element is `h(TooltipTrigger, { render })` of
-  the Tooltip item, and the content is `hidden` unless collapsed on desktop.
+- `SidebarProvider` is the Root of `@hamur/ui-vue/sidebar`: `side`, `collapsible` (`offcanvas` or
+  `icon`), `open` and `v-model:open`. The context is an object of getters over the Root's state, so it
+  holds no state; `useSidebar()` (re-exported by `index.ts`) returns it: read `sidebar.open` while
+  rendering, not a destructured copy taken in `setup`.
+- `Sidebar` is the headless Panel around the gap and the container, which takes the class. Under the
+  Root's drawer query the Panel is the modal drawer itself, so there is no second copy of the
+  content; `collapsible="none"` is the plain column.
+- `SidebarMenuButton`'s `tooltip` is a string or a component rendered as the content (shadcn-vue's
+  type), not React's object of `TooltipContent` props; the content is `hidden` unless the sidebar is
+  collapsed on desktop.
 - Tests: `test/vue/form.test.ts` and `sidebar.test.ts` mirror React's; 15 mutations of the
   sources, each seen failing. `registry.ts` lists the files under `styleItem`'s names (none
   differs), so the blank-app test installs and type-checks them.
 
 Group 3 (BN-325 to BN-327), on pinned libraries as in React:
 
-- Data Table is on `@tanstack/vue-table@9.3.1`. `data-table/index.ts` calls TanStack's
-  `createTableHook` once at module scope with React's five features and row models, and exports
-  its `useAppTable` as `useDataTable` (call it in `setup`) and its column helper as
-  `createDataTableColumnHelper`, with `dataTableFeatures` and the `DataTableFeatures` type. The
-  table's state is in TanStack's store, whose Vue atoms the templates read, so no item holds a
-  `ref` or `watch`. `DataTable`, `DataTablePagination` and `DataTableViewOptions` are generic SFCs
-  (`generic="TData extends RowData"`) that take `table`; use them in a template, where vue-tsc
-  infers the row type (`h()` infers no SFC generic, and TanStack's types are invariant in the
-  row). `DataTableColumnHeader` is rendered with `h()` from a column's `header`
-  (`header: ({ column }) => h(DataTableColumnHeader, { column, title: 'Email' })`), so its
-  `column` is not generic: it takes the five methods it calls (`Pick` of `Column`), which every
-  column of the table satisfies. The menu triggers are the Button item as the Base UI trigger's
-  `render` (`h(Button, { variant, size, class })`). The page-size Select is controlled by
-  `table.atoms.pagination` with `@value-change`; the view options' items use `@checked-change`.
-  The page number and buttons are `Pagination.Root` (the controls `nav`, its `value` the page
-  index + 1) with `Value`, `First`, `Previous`, `Next` and `Last` rendering the Button item, so a
-  button at its bound is `aria-disabled` and keeps focus.
-  `DataTable` (0.1.2) renders `@hamur/ui-vue/data-table` in table mode: `sort` from
-  `table.atoms.sorting`, `value` from `table.atoms.rowSelection`, `@sort-change` and
-  `@value-change` writing them back; `row-header` names the column of the row headers (the first
-  data column by default) and every other attribute (`aria-label`) falls through to the table.
-  `DataTableRowCheckbox` and `DataTableSelectAllCheckbox` render with `h()` from a column's `cell`
-  and `header`.
-  `registry.ts` lists it with `parts: ['column-header', 'pagination', 'row-checkbox',
-  'select-all-checkbox', 'view-options']` and
-  `dependencies.vue: ['@hamur/ui-vue', '@tanstack/vue-table@9.3.1']`; `test/vue/data-table-app.test.ts`
-  type-checks the emitted item with the payments example in its own app
-  (`dist/app/vue-data-table`).
+- Data Table (0.2.0) is `@hamur/ui-vue/data-table`, one SFC per part, with `DataTablePagination` on
+  `@hamur/ui-vue/pagination` and `DataTableViewOptions` on the Dropdown Menu item. The app sorts,
+  filters and pages its rows.
+  `test/vue/data-table-app.test.ts` type-checks the emitted item with the payments example in its own
+  app (`dist/app/vue-data-table`).
 - Carousel is the headless Carousel of `@hamur/ui-vue/carousel` (decision 15 of
   `docs/design/log/carousel.md`), with no Embla. `Carousel` is the Root with `mouseDrag` on, shadcn's
   `opts` mapped onto its props (`align`, `loop`, `startIndex` as `defaultValue`, `slidesToScroll` as

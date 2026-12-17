@@ -1,25 +1,22 @@
 <script setup lang="ts">
-import { h } from 'vue'
-import { Button } from '@hamur/ui/vue/button'
+import { computed, ref } from 'vue'
+import type { DataTableSort } from '@hamur/ui-vue/data-table'
 import {
   DataTable,
+  DataTableBody,
+  DataTableCaption,
+  DataTableCell,
   DataTableColumnHeader,
+  DataTableEmpty,
+  DataTableHeader,
   DataTablePagination,
+  DataTableRow,
   DataTableRowCheckbox,
+  DataTableRowHeader,
   DataTableSelectAllCheckbox,
+  DataTableSortTrigger,
   DataTableViewOptions,
-  createDataTableColumnHelper,
-  useDataTable,
 } from '@hamur/ui/vue/data-table'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@hamur/ui/vue/dropdown-menu'
 import { Input } from '@hamur/ui/vue/input'
 
 interface Payment {
@@ -29,7 +26,7 @@ interface Payment {
   email: string
 }
 
-const data: Payment[] = [
+const payments: Payment[] = [
   { id: 'm5gr84i9', amount: 316, status: 'success', email: 'ken99@example.com' },
   { id: '3u1reuv4', amount: 242, status: 'success', email: 'Abe45@example.com' },
   { id: 'derv1ws0', amount: 837, status: 'processing', email: 'Monserrat44@example.com' },
@@ -44,82 +41,48 @@ const data: Payment[] = [
   { id: 'r5t1y9ui', amount: 701, status: 'success', email: 'sam.r@example.com' },
 ]
 
+const columns = [
+  { value: 'status', label: 'Status' },
+  { value: 'email', label: 'Email' },
+  { value: 'amount', label: 'Amount' },
+]
+
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
-const ghost = h(Button, { variant: 'ghost', class: 'h-8 w-8 p-0' })
+const query = ref('')
+const sort = ref<DataTableSort>(null)
+const visible = ref(['status', 'email', 'amount'])
+const selected = ref<string[]>([])
+const page = ref(1)
+const pageSize = ref(5)
 
-const dots = () =>
-  h(
-    'svg',
-    {
-      xmlns: 'http://www.w3.org/2000/svg',
-      viewBox: '0 0 24 24',
-      fill: 'none',
-      stroke: 'currentColor',
-      'stroke-width': 2,
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round',
-      'aria-hidden': 'true',
-    },
-    [5, 12, 19].map((cx) => h('circle', { cx, cy: 12, r: 1 })),
+const filtered = computed(() => {
+  const matching = payments.filter((payment) =>
+    payment.email.toLowerCase().includes(query.value.toLowerCase()),
   )
+  const current = sort.value
+  if (!current) {
+    return matching
+  }
+  const key = current.column as 'status' | 'email' | 'amount'
+  const order = current.direction === 'ascending' ? 1 : -1
+  return matching.toSorted((a, b) =>
+    key === 'amount' ? (a.amount - b.amount) * order : a[key].localeCompare(b[key]) * order,
+  )
+})
 
-// The row's menu, as React's `actions` cell.
-const actions = (payment: Payment) =>
-  h(DropdownMenu, null, () => [
-    h(DropdownMenuTrigger, { render: ghost }, () => [
-      h('span', { class: 'sr-only' }, 'Open menu'),
-      dots(),
-    ]),
-    h(DropdownMenuContent, { align: 'end' }, () => [
-      h(DropdownMenuGroup, null, () => [
-        h(DropdownMenuLabel, null, () => 'Actions'),
-        h(
-          DropdownMenuItem,
-          { onClick: () => navigator.clipboard.writeText(payment.id) },
-          () => 'Copy payment ID',
-        ),
-      ]),
-      h(DropdownMenuSeparator),
-      h(DropdownMenuItem, null, () => 'View customer'),
-      h(DropdownMenuItem, null, () => 'View payment details'),
-    ]),
-  ])
-
-const helper = createDataTableColumnHelper<Payment>()
-
-const columns = helper.columns([
-  helper.display({
-    id: 'select',
-    header: () => h(DataTableSelectAllCheckbox),
-    cell: () => h(DataTableRowCheckbox),
-    enableSorting: false,
-    enableHiding: false,
-  }),
-  helper.accessor('status', {
-    header: 'Status',
-    cell: ({ getValue }) => h('div', { class: 'capitalize' }, getValue()),
-  }),
-  helper.accessor('email', {
-    header: ({ column }) => h(DataTableColumnHeader, { column, title: 'Email' }),
-    cell: ({ getValue }) => h('div', { class: 'lowercase' }, getValue()),
-  }),
-  helper.accessor('amount', {
-    header: () => h('div', { class: 'text-right' }, 'Amount'),
-    cell: ({ getValue }) =>
-      h('div', { class: 'text-right font-medium' }, currency.format(getValue())),
-  }),
-  helper.display({
-    id: 'actions',
-    enableHiding: false,
-    cell: ({ row }) => actions(row.original),
-  }),
-])
-
-const table = useDataTable({ columns, data, getRowId: (row) => row.id })
+const rows = computed(() =>
+  filtered.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value),
+)
 
 function filter(event: Event) {
-  table.getColumn('email')?.setFilterValue((event.target as HTMLInputElement).value)
+  query.value = (event.target as HTMLInputElement).value
+  page.value = 1
+}
+
+function changePageSize(size: number) {
+  pageSize.value = size
+  page.value = 1
 }
 </script>
 
@@ -128,13 +91,69 @@ function filter(event: Event) {
     <div class="flex items-center gap-2">
       <Input
         placeholder="Filter emails..."
-        :value="(table.getColumn('email')?.getFilterValue() as string | undefined) ?? ''"
+        aria-label="Filter emails"
+        :value="query"
         class="max-w-sm"
         @input="filter"
       />
-      <DataTableViewOptions :table="table" />
+      <DataTableViewOptions
+        :columns="columns"
+        :visible="visible"
+        @visible-change="(next: string[]) => (visible = next)"
+      />
     </div>
-    <DataTable :table="table" row-header="email" aria-label="Payments" />
-    <DataTablePagination :table="table" />
+    <DataTable
+      selectable
+      multiple
+      :value="selected"
+      :sort="sort"
+      @value-change="(next: string[]) => (selected = next)"
+      @sort-change="(next: DataTableSort) => (sort = next)"
+    >
+      <DataTableCaption class="sr-only">Payments</DataTableCaption>
+      <DataTableHeader>
+        <DataTableRow>
+          <DataTableColumnHeader class="w-8"><DataTableSelectAllCheckbox /></DataTableColumnHeader>
+          <DataTableColumnHeader v-if="visible.includes('status')">Status</DataTableColumnHeader>
+          <DataTableColumnHeader v-if="visible.includes('email')" column="email">
+            <DataTableSortTrigger>Email</DataTableSortTrigger>
+          </DataTableColumnHeader>
+          <DataTableColumnHeader
+            v-if="visible.includes('amount')"
+            column="amount"
+            class="text-right"
+          >
+            <DataTableSortTrigger class="-me-3 ms-auto">Amount</DataTableSortTrigger>
+          </DataTableColumnHeader>
+        </DataTableRow>
+      </DataTableHeader>
+      <DataTableBody>
+        <DataTableRow v-for="payment in rows" :key="payment.id" :value="payment.id">
+          <DataTableCell><DataTableRowCheckbox /></DataTableCell>
+          <DataTableCell v-if="visible.includes('status')" class="capitalize">{{
+            payment.status
+          }}</DataTableCell>
+          <DataTableRowHeader v-if="visible.includes('email')">{{
+            payment.email
+          }}</DataTableRowHeader>
+          <DataTableCell v-if="visible.includes('amount')" class="text-right font-medium">{{
+            currency.format(payment.amount)
+          }}</DataTableCell>
+        </DataTableRow>
+        <DataTableEmpty :colspan="visible.length + 1">No results.</DataTableEmpty>
+      </DataTableBody>
+    </DataTable>
+    <DataTablePagination
+      :item-count="filtered.length"
+      :page-size="pageSize"
+      :page-size-options="[5, 10]"
+      :value="page"
+      @value-change="(next: number) => (page = next)"
+      @page-size-change="changePageSize"
+    >
+      <template #selection
+        >{{ selected.length }} of {{ filtered.length }} row(s) selected.</template
+      >
+    </DataTablePagination>
   </div>
 </template>

@@ -37,6 +37,8 @@ const baseUiOnly = [
   'range-calendar',
   'date-picker',
   'date-range-picker',
+  'time-picker',
+  'time-range-picker',
   'month-calendar',
   'month-range-calendar',
   'year-calendar',
@@ -47,6 +49,9 @@ const baseUiOnly = [
   'year-range-picker',
   'week-calendar',
   'week-picker',
+  'treegrid',
+  'json-tree-view',
+  'calendar-heatmap',
   'sortable-list',
   'date-field',
   'time-field',
@@ -79,7 +84,19 @@ const baseUiOnly = [
   'marquee',
   'media-player',
   'scheduler',
+  'lightbox',
+  'image-compare',
+  'agent-avatar',
+  'emoji-picker',
+  'phone-input',
   'mention-input',
+  'popconfirm',
+  'skip-nav-link',
+  'overflow-list',
+  'infinite-scroll',
+  'autocomplete',
+  'spotlight',
+  'prompt-input',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324), as in
@@ -90,6 +107,8 @@ const dropped: Record<string, string[]> = { form: ['useFormField'] }
 // Names an item adds to base-vega's: the autoplay control WCAG 2.2.2 asks for (carousel decision 15).
 const added: Record<string, string[]> = {
   carousel: ['CarouselAutoplayControl'],
+  // The headless Sidebar's navigation landmark, group disclosure and submenu.
+  sidebar: ['SidebarGroupTrigger', 'SidebarNav', 'SidebarSubmenu', 'SidebarSubmenuTrigger'],
   // The header and grids every calendar item draws, which the pickers' calendars reuse.
   calendar: [
     'CalendarContent',
@@ -111,6 +130,8 @@ const composed: Record<string, string[]> = {
 
 const ownAdded: Record<string, string[]> = {
   'transfer-list': ['TransferListActions'],
+  popconfirm: ['PopconfirmFooter', 'PopconfirmHeader'],
+  lightbox: ['LightboxBar', 'LightboxStage'],
   'month-calendar': ['MonthCalendarContent'],
   'year-calendar': ['YearCalendarContent'],
   'week-calendar': ['WeekCalendarContent'],
@@ -207,14 +228,18 @@ describe('Solid names', () => {
       const module: Record<string, unknown> = await import(`@hamur/ui-solid/${name}`)
       const primitive = module[component] as Record<string, unknown>
       // `createHandle`, Masked Input's `format` and `conform`, Week Calendar's `ISO_WEEK_RULE`, and
-      // `Handle` are the primitive's own, not parts to style; Image Cropper's and Sortable List's
+      // `Handle` and the `*DataAttributes` namespaces are the primitive's own, not parts to style; Image Cropper's and Sortable List's
       // Handle are parts.
       const parts =
         'Root' in primitive
           ? Object.keys(primitive).filter(
               (part) =>
                 /^[A-Z][a-z]/.test(part) &&
-                (part !== 'Handle' || component === 'ImageCropper' || component === 'SortableList'),
+                !part.endsWith('DataAttributes') &&
+                (part !== 'Handle' ||
+                  component === 'ImageCropper' ||
+                  component === 'ImageCompare' ||
+                  component === 'SortableList'),
             )
           : ['Root']
       const theirs = parts.map((part) => (part === 'Root' ? component : `${component}${part}`))

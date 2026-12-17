@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { HTMLAttributes } from 'svelte/elements'
+  import { Sidebar as SidebarPrimitive } from '@hamur/ui-svelte/sidebar'
+  import type { SidebarGroupProps } from '@hamur/ui-svelte/sidebar'
   import { sidebarGroupClassName } from '../../styles/sidebar.ts'
   import { cn } from '../../styles/utils.ts'
 
@@ -8,14 +9,15 @@
     class: className,
     children,
     ...restProps
-  }: HTMLAttributes<HTMLDivElement> & { ref?: HTMLElement | null } = $props()
+  }: SidebarGroupProps = $props()
 </script>
 
-<div
-  bind:this={ref}
-  data-slot="sidebar-group" data-sidebar="group"
+<SidebarPrimitive.Group
+  bind:ref
+  data-slot="sidebar-group"
+  data-sidebar="group"
   class={cn(sidebarGroupClassName, className)}
   {...restProps}
 >
   {@render children?.()}
-</div>
+</SidebarPrimitive.Group>

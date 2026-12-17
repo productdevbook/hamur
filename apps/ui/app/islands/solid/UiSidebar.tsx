@@ -8,11 +8,17 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  SidebarNav,
   SidebarProvider,
+  SidebarRail,
   SidebarTrigger,
 } from '@hamur/ui/solid/sidebar'
+import { TooltipProvider } from '@hamur/ui/solid/tooltip'
 import type { JSX } from '@solidjs/web'
-import { For } from 'solid-js'
+import { For, Show } from 'solid-js'
 
 function Icon(props: { children: JSX.Element }) {
   return (
@@ -90,33 +96,59 @@ const items = [
 // docs show it in a block: `absolute h-full` keeps it inside the provider's box.
 export default function SidebarDemo() {
   return (
-    <SidebarProvider class="relative h-96 min-h-0 w-full overflow-hidden rounded-lg border">
-      <Sidebar class="absolute h-full">
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>Application</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                <For each={items}>
-                  {(item) => (
-                    <SidebarMenuItem>
-                      <SidebarMenuButton render={(props) => <a href={item.url} {...props} />}>
-                        {item.icon()}
-                        <span>{item.title}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  )}
-                </For>
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </SidebarContent>
-      </Sidebar>
-      <SidebarInset>
-        <header class="flex h-12 items-center px-2">
-          <SidebarTrigger />
-        </header>
-      </SidebarInset>
-    </SidebarProvider>
+    <TooltipProvider>
+      <SidebarProvider
+        collapsible="icon"
+        class="relative h-96 min-h-0 w-[40rem] max-w-full overflow-hidden rounded-lg border"
+      >
+        <Sidebar class="absolute h-full">
+          <SidebarContent>
+            <SidebarNav aria-label="Main">
+              <SidebarGroup>
+                <SidebarGroupLabel>Application</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    <For each={items}>
+                      {(item) => (
+                        <SidebarMenuItem>
+                          <SidebarMenuButton
+                            render={(props) => <a href={item.url} {...props} />}
+                            isActive={item.title === 'Home'}
+                            tooltip={item.title}
+                          >
+                            {item.icon()}
+                            <span>{item.title}</span>
+                          </SidebarMenuButton>
+                          <Show when={item.title === 'Settings'}>
+                            <SidebarMenuSub>
+                              <SidebarMenuSubItem>
+                                <SidebarMenuSubButton href="#">
+                                  <span>Profile</span>
+                                </SidebarMenuSubButton>
+                              </SidebarMenuSubItem>
+                              <SidebarMenuSubItem>
+                                <SidebarMenuSubButton href="#">
+                                  <span>Billing</span>
+                                </SidebarMenuSubButton>
+                              </SidebarMenuSubItem>
+                            </SidebarMenuSub>
+                          </Show>
+                        </SidebarMenuItem>
+                      )}
+                    </For>
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            </SidebarNav>
+          </SidebarContent>
+          <SidebarRail />
+        </Sidebar>
+        <SidebarInset>
+          <header class="flex h-12 items-center px-2">
+            <SidebarTrigger />
+          </header>
+        </SidebarInset>
+      </SidebarProvider>
+    </TooltipProvider>
   )
 }

@@ -1,0 +1,2 @@
+export const skipNavLinkClassName =
+  'rounded-md border border-transparent bg-primary px-4 py-2 text-sm font-medium whitespace-nowrap text-primary-foreground no-underline outline-none data-revealed:fixed data-revealed:start-4 data-revealed:top-4 data-revealed:z-[100] data-revealed:border-ring data-revealed:shadow-md data-revealed:ring-3 data-revealed:ring-ring/50 forced-colors:data-revealed:outline-2 forced-colors:data-revealed:outline-solid'

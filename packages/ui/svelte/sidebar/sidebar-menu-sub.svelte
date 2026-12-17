@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { HTMLAttributes } from 'svelte/elements'
+  import { Sidebar as SidebarPrimitive } from '@hamur/ui-svelte/sidebar'
+  import type { SidebarMenuProps } from '@hamur/ui-svelte/sidebar'
   import { sidebarMenuSubClassName } from '../../styles/sidebar.ts'
   import { cn } from '../../styles/utils.ts'
 
@@ -8,14 +9,15 @@
     class: className,
     children,
     ...restProps
-  }: HTMLAttributes<HTMLUListElement> & { ref?: HTMLElement | null } = $props()
+  }: SidebarMenuProps = $props()
 </script>
 
-<ul
-  bind:this={ref}
-  data-slot="sidebar-menu-sub" data-sidebar="menu-sub"
+<SidebarPrimitive.Menu
+  bind:ref
+  data-slot="sidebar-menu-sub"
+  data-sidebar="menu-sub"
   class={cn(sidebarMenuSubClassName, className)}
   {...restProps}
 >
   {@render children?.()}
-</ul>
+</SidebarPrimitive.Menu>

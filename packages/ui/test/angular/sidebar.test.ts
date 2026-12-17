@@ -9,6 +9,7 @@ import {
   SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
+  SidebarGroupTrigger,
   SidebarHeader,
   SidebarInput,
   SidebarInset,
@@ -21,9 +22,12 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarNav,
   SidebarProvider,
   SidebarRail,
   SidebarSeparator,
+  SidebarSubmenu,
+  SidebarSubmenuTrigger,
   SidebarTrigger,
   useSidebar,
 } from '../../angular/sidebar/sidebar.ts'
@@ -31,10 +35,8 @@ import { TooltipProvider } from '../../angular/tooltip/tooltip.ts'
 import { buttonVariants } from '../../styles/button.ts'
 import { inputClassName } from '../../styles/input.ts'
 import { separatorClassName } from '../../styles/separator.ts'
-import { sheetContentClassName } from '../../styles/sheet.ts'
 import * as styles from '../../styles/sidebar.ts'
 import { cn } from '../../styles/utils.ts'
-import { classes, classesOf } from './classes.ts'
 import { host, itRendersParts, renderTemplate, slot } from './parts.ts'
 import { flush, render, unmountAll } from './render.ts'
 
@@ -65,7 +67,7 @@ function mobile() {
 /** React's `State`: what `useSidebar()` returns, as text. */
 const State = Component({
   selector: 'ui-sidebar-state',
-  template: `<output data-testid="state">{{ sidebar.state() }} {{ sidebar.open() }} {{ sidebar.isMobile() }}</output>`,
+  template: `<output data-testid="state">{{ sidebar.state() }} {{ sidebar.open() }} {{ sidebar.openMobile() }} {{ sidebar.isMobile() }}</output>`,
 })(
   class {
     readonly sidebar = useSidebar()
@@ -75,8 +77,9 @@ const State = Component({
 const parts: Type<unknown>[] = [
   TooltipProvider,
   SidebarProvider,
-  Sidebar,
+  ...Sidebar,
   SidebarContent,
+  SidebarNav,
   SidebarMenu,
   SidebarMenuItem,
   ...SidebarMenuButton,
@@ -86,23 +89,25 @@ const parts: Type<unknown>[] = [
   State,
 ]
 
-/** React's `Example`: `provider` is written on the provider, `collapsible` on the sidebar. */
-function example(options: { provider?: string; collapsible?: string } = {}) {
+/** React's `Example`: `provider` is written on the provider, `panel` on the sidebar. */
+function example(options: { provider?: string; panel?: string } = {}) {
   return `
     <ng-container uiTooltipProvider>
       <div uiSidebarProvider ${options.provider ?? ''}>
-        <div uiSidebar ${options.collapsible ? `collapsible="${options.collapsible}"` : ''}>
+        <div uiSidebar ${options.panel ?? ''}>
           <div uiSidebarContent>
-            <ul uiSidebarMenu>
-              <li uiSidebarMenuItem>
-                <button uiSidebarMenuButton tooltip="Home">Home</button>
-              </li>
-            </ul>
+            <nav uiSidebarNav aria-label="Main">
+              <ul uiSidebarMenu>
+                <li uiSidebarMenuItem>
+                  <button uiSidebarMenuButton tooltip="Home" isActive>Home</button>
+                </li>
+              </ul>
+            </nav>
           </div>
-          <div uiSidebarRail></div>
+          <button uiSidebarRail></button>
         </div>
         <main uiSidebarInset>
-          <div uiSidebarTrigger></div>
+          <button uiSidebarTrigger></button>
           <ui-sidebar-state />
         </main>
       </div>
@@ -111,7 +116,7 @@ function example(options: { provider?: string; collapsible?: string } = {}) {
 }
 
 function stateText() {
-  return document.querySelector('[data-testid="state"]')!.textContent
+  return document.querySelector('[data-testid="state"]')!.textContent!.replace(/\s+/g, ' ').trim()
 }
 
 function hover(target: Element) {
@@ -125,6 +130,17 @@ function hover(target: Element) {
 
 async function click(element: HTMLElement) {
   element.click()
+  await flush()
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  await flush()
+}
+
+async function press(key: string, init: KeyboardEventInit = {}) {
+  ;(document.activeElement ?? document.body).dispatchEvent(
+    new KeyboardEvent('keydown', { key, bubbles: true, ...init }),
+  )
+  await flush()
+  await new Promise((resolve) => setTimeout(resolve, 20))
   await flush()
 }
 
@@ -149,25 +165,25 @@ describe('Sidebar', () => {
       className: styles.sidebarWrapperClassName,
     },
     {
-      name: 'Sidebar (collapsible="none")',
-      imports: [SidebarProvider, Sidebar],
-      template: inProvider(`<div uiSidebar collapsible="none" class="mt-7"></div>`),
+      name: "Sidebar (collapsible='none')",
+      imports: [SidebarProvider, ...Sidebar],
+      template: `<div uiSidebarProvider><div uiSidebar collapsible="none" class="mt-7"></div></div>`,
       slot: 'sidebar',
       tag: 'div',
       className: styles.sidebarClassName,
     },
     {
       name: 'Sidebar (container)',
-      imports: [SidebarProvider, Sidebar],
-      template: inProvider(`<div uiSidebar class="mt-7"></div>`),
+      imports: [SidebarProvider, ...Sidebar],
+      template: `<div uiSidebarProvider><div uiSidebar class="mt-7"></div></div>`,
       slot: 'sidebar-container',
       tag: 'div',
       className: cn(styles.sidebarContainerClassName, styles.sidebarContainerSidebarClassName),
     },
     {
-      name: 'Sidebar (variant="floating", container)',
-      imports: [SidebarProvider, Sidebar],
-      template: inProvider(`<div uiSidebar variant="floating" class="mt-7"></div>`),
+      name: "Sidebar (variant='floating', container)",
+      imports: [SidebarProvider, ...Sidebar],
+      template: `<div uiSidebarProvider><div uiSidebar variant="floating" class="mt-7"></div></div>`,
       slot: 'sidebar-container',
       tag: 'div',
       className: cn(styles.sidebarContainerClassName, styles.sidebarContainerFloatingClassName),
@@ -175,7 +191,7 @@ describe('Sidebar', () => {
     {
       name: 'SidebarTrigger',
       imports: [SidebarProvider, SidebarTrigger],
-      template: inProvider(`<div uiSidebarTrigger class="mt-7"></div>`),
+      template: `<div uiSidebarProvider><button uiSidebarTrigger class="mt-7"></button></div>`,
       slot: 'sidebar-trigger',
       tag: 'button',
       className: buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
@@ -183,7 +199,7 @@ describe('Sidebar', () => {
     {
       name: 'SidebarRail',
       imports: [SidebarProvider, SidebarRail],
-      template: inProvider(`<div uiSidebarRail class="mt-7"></div>`),
+      template: `<div uiSidebarProvider><button uiSidebarRail class="mt-7"></button></div>`,
       slot: 'sidebar-rail',
       tag: 'button',
       className: styles.sidebarRailClassName,
@@ -206,16 +222,16 @@ describe('Sidebar', () => {
     },
     {
       name: 'SidebarHeader',
-      imports: [SidebarHeader],
-      template: `<div uiSidebarHeader class="mt-7"></div>`,
+      imports: [SidebarProvider, SidebarHeader],
+      template: `<div uiSidebarProvider><div uiSidebarHeader class="mt-7"></div></div>`,
       slot: 'sidebar-header',
       tag: 'div',
       className: styles.sidebarHeaderClassName,
     },
     {
       name: 'SidebarFooter',
-      imports: [SidebarFooter],
-      template: `<div uiSidebarFooter class="mt-7"></div>`,
+      imports: [SidebarProvider, SidebarFooter],
+      template: `<div uiSidebarProvider><div uiSidebarFooter class="mt-7"></div></div>`,
       slot: 'sidebar-footer',
       tag: 'div',
       className: styles.sidebarFooterClassName,
@@ -230,108 +246,122 @@ describe('Sidebar', () => {
     },
     {
       name: 'SidebarContent',
-      imports: [SidebarContent],
-      template: `<div uiSidebarContent class="mt-7"></div>`,
+      imports: [SidebarProvider, SidebarContent],
+      template: `<div uiSidebarProvider><div uiSidebarContent class="mt-7"></div></div>`,
       slot: 'sidebar-content',
       tag: 'div',
       className: styles.sidebarContentClassName,
     },
     {
+      name: 'SidebarNav',
+      imports: [SidebarProvider, SidebarNav],
+      template: `<div uiSidebarProvider><nav uiSidebarNav class="mt-7"></nav></div>`,
+      slot: 'sidebar-nav',
+      tag: 'nav',
+      className: styles.sidebarNavClassName,
+    },
+    {
       name: 'SidebarGroup',
-      imports: [SidebarGroup],
-      template: `<div uiSidebarGroup class="mt-7"></div>`,
+      imports: [SidebarProvider, SidebarGroup],
+      template: `<div uiSidebarProvider><div uiSidebarGroup class="mt-7"></div></div>`,
       slot: 'sidebar-group',
       tag: 'div',
       className: styles.sidebarGroupClassName,
     },
     {
       name: 'SidebarGroupLabel',
-      imports: [SidebarGroupLabel],
-      template: `<div uiSidebarGroupLabel class="mt-7"></div>`,
+      imports: [SidebarProvider, SidebarGroup, SidebarGroupLabel],
+      template: `<div uiSidebarProvider><div uiSidebarGroup><div uiSidebarGroupLabel class="mt-7"></div></div></div>`,
       slot: 'sidebar-group-label',
       tag: 'div',
       className: styles.sidebarGroupLabelClassName,
     },
     {
       name: 'SidebarGroupAction',
-      imports: [SidebarGroupAction],
-      template: `<button uiSidebarGroupAction class="mt-7"></button>`,
+      imports: [SidebarProvider, SidebarGroup, SidebarGroupAction],
+      template: `<div uiSidebarProvider><div uiSidebarGroup><button uiSidebarGroupAction class="mt-7"></button></div></div>`,
       slot: 'sidebar-group-action',
       tag: 'button',
       className: styles.sidebarGroupActionClassName,
     },
     {
+      name: 'SidebarGroupTrigger',
+      imports: [SidebarProvider, SidebarGroup, SidebarGroupTrigger],
+      template: `<div uiSidebarProvider><div uiSidebarGroup><button uiSidebarGroupTrigger class="mt-7"></button></div></div>`,
+      slot: 'sidebar-group-trigger',
+      tag: 'button',
+      className: styles.sidebarGroupTriggerClassName,
+    },
+    {
       name: 'SidebarGroupContent',
-      imports: [SidebarGroupContent],
-      template: `<div uiSidebarGroupContent class="mt-7"></div>`,
+      imports: [SidebarProvider, SidebarGroup, SidebarGroupContent],
+      template: `<div uiSidebarProvider><div uiSidebarGroup><div uiSidebarGroupContent class="mt-7"></div></div></div>`,
       slot: 'sidebar-group-content',
       tag: 'div',
       className: styles.sidebarGroupContentClassName,
     },
     {
       name: 'SidebarMenu',
-      imports: [SidebarMenu],
-      template: `<ul uiSidebarMenu class="mt-7"></ul>`,
+      imports: [SidebarProvider, SidebarMenu],
+      template: `<div uiSidebarProvider><ul uiSidebarMenu class="mt-7"></ul></div>`,
       slot: 'sidebar-menu',
       tag: 'ul',
       className: styles.sidebarMenuClassName,
     },
     {
       name: 'SidebarMenuItem',
-      imports: [SidebarMenuItem],
-      template: `<li uiSidebarMenuItem class="mt-7"></li>`,
+      imports: [SidebarProvider, SidebarMenuItem],
+      template: `<div uiSidebarProvider><li uiSidebarMenuItem class="mt-7"></li></div>`,
       slot: 'sidebar-menu-item',
       tag: 'li',
       className: styles.sidebarMenuItemClassName,
     },
     {
       name: 'SidebarMenuButton',
-      imports: [SidebarProvider, ...SidebarMenuButton],
-      template: inProvider(`<button uiSidebarMenuButton class="mt-7"></button>`),
-      slot: 'sidebar-menu-button',
+      imports: [SidebarProvider, SidebarMenuItem, ...SidebarMenuButton],
+      template: `<div uiSidebarProvider><li uiSidebarMenuItem><button uiSidebarMenuButton class="mt-7"></button></li></div>`,
+      slot: 'sidebar-menu-item-button',
       tag: 'button',
       className: styles.sidebarMenuButtonVariants(),
     },
     {
-      name: 'SidebarMenuButton (variant="outline", size="lg")',
-      imports: [SidebarProvider, ...SidebarMenuButton],
-      template: inProvider(
-        `<button uiSidebarMenuButton variant="outline" size="lg" class="mt-7"></button>`,
-      ),
-      slot: 'sidebar-menu-button',
+      name: "SidebarMenuButton (variant='outline', size='lg')",
+      imports: [SidebarProvider, SidebarMenuItem, ...SidebarMenuButton],
+      template: `<div uiSidebarProvider><li uiSidebarMenuItem><button uiSidebarMenuButton variant="outline" size="lg" class="mt-7"></button></li></div>`,
+      slot: 'sidebar-menu-item-button',
       tag: 'button',
       className: styles.sidebarMenuButtonVariants({ variant: 'outline', size: 'lg' }),
     },
     {
       name: 'SidebarMenuButton (tooltip)',
-      imports: [SidebarProvider, ...SidebarMenuButton],
-      template: inProvider(`<button uiSidebarMenuButton tooltip="Home" class="mt-7"></button>`),
-      slot: 'sidebar-menu-button',
+      imports: [SidebarProvider, SidebarMenuItem, ...SidebarMenuButton],
+      template: `<div uiSidebarProvider><li uiSidebarMenuItem><button uiSidebarMenuButton tooltip="Home" class="mt-7"></button></li></div>`,
+      slot: 'sidebar-menu-item-button',
       tag: 'button',
       className: styles.sidebarMenuButtonVariants(),
     },
     {
       name: 'SidebarMenuAction',
-      imports: [SidebarMenuAction],
-      template: `<button uiSidebarMenuAction class="mt-7"></button>`,
-      slot: 'sidebar-menu-action',
+      imports: [SidebarProvider, SidebarMenuItem, SidebarMenuAction],
+      template: `<div uiSidebarProvider><li uiSidebarMenuItem><button uiSidebarMenuAction class="mt-7"></button></li></div>`,
+      slot: 'sidebar-menu-item-action',
       tag: 'button',
       className: styles.sidebarMenuActionClassName,
     },
     {
       name: 'SidebarMenuAction (showOnHover)',
-      imports: [SidebarMenuAction],
-      template: `<button uiSidebarMenuAction showOnHover class="mt-7"></button>`,
-      slot: 'sidebar-menu-action',
+      imports: [SidebarProvider, SidebarMenuItem, SidebarMenuAction],
+      template: `<div uiSidebarProvider><li uiSidebarMenuItem><button uiSidebarMenuAction showOnHover class="mt-7"></button></li></div>`,
+      slot: 'sidebar-menu-item-action',
       tag: 'button',
       className: cn(styles.sidebarMenuActionClassName, styles.sidebarMenuActionHoverClassName),
     },
     {
       name: 'SidebarMenuBadge',
-      imports: [SidebarMenuBadge],
-      template: `<div uiSidebarMenuBadge class="mt-7"></div>`,
+      imports: [SidebarProvider, SidebarMenuItem, SidebarMenuBadge],
+      template: `<div uiSidebarProvider><li uiSidebarMenuItem><span uiSidebarMenuBadge class="mt-7"></span></li></div>`,
       slot: 'sidebar-menu-badge',
-      tag: 'div',
+      tag: 'span',
       className: styles.sidebarMenuBadgeClassName,
     },
     {
@@ -344,96 +374,110 @@ describe('Sidebar', () => {
     },
     {
       name: 'SidebarMenuSub',
-      imports: [SidebarMenuSub],
-      template: `<ul uiSidebarMenuSub class="mt-7"></ul>`,
+      imports: [SidebarProvider, SidebarMenuSub],
+      template: `<div uiSidebarProvider><ul uiSidebarMenuSub class="mt-7"></ul></div>`,
       slot: 'sidebar-menu-sub',
       tag: 'ul',
       className: styles.sidebarMenuSubClassName,
     },
     {
       name: 'SidebarMenuSubItem',
-      imports: [SidebarMenuSubItem],
-      template: `<li uiSidebarMenuSubItem class="mt-7"></li>`,
-      slot: 'sidebar-menu-sub-item',
+      imports: [SidebarProvider, SidebarMenuSubItem],
+      template: `<div uiSidebarProvider><li uiSidebarMenuSubItem class="mt-7"></li></div>`,
+      slot: 'sidebar-menu-item',
       tag: 'li',
       className: styles.sidebarMenuSubItemClassName,
     },
     {
       name: 'SidebarMenuSubButton',
-      imports: [SidebarMenuSubButton],
-      template: `<a uiSidebarMenuSubButton class="mt-7"></a>`,
-      slot: 'sidebar-menu-sub-button',
+      imports: [SidebarProvider, SidebarMenuItem, SidebarMenuSubButton],
+      template: `<div uiSidebarProvider><li uiSidebarMenuItem><a uiSidebarMenuSubButton class="mt-7"></a></li></div>`,
+      slot: 'sidebar-menu-item-button',
       tag: 'a',
       className: styles.sidebarMenuSubButtonClassName,
     },
+    {
+      name: 'SidebarSubmenu',
+      imports: [SidebarProvider, SidebarMenuItem, SidebarSubmenu],
+      template: `<div uiSidebarProvider><li uiSidebarMenuItem><div uiSidebarSubmenu class="mt-7"></div></li></div>`,
+      slot: 'sidebar-menu-item-submenu',
+      tag: 'div',
+      className: styles.sidebarSubmenuClassName,
+    },
+    {
+      name: 'SidebarSubmenuTrigger',
+      imports: [SidebarProvider, SidebarMenuItem, SidebarSubmenuTrigger],
+      template: `<div uiSidebarProvider><li uiSidebarMenuItem><button uiSidebarSubmenuTrigger class="mt-7"></button></li></div>`,
+      slot: 'sidebar-menu-item-submenu-trigger',
+      tag: 'button',
+      className: styles.sidebarMenuButtonVariants(),
+    },
   ])
 
-  it('gives the wrapper its width variables and the sidebar its gap and inner column', async () => {
+  it('gives the wrapper its width variables and the panel its gap, container and inner column', async () => {
     await renderTemplate(parts, example())
     const wrapper = slot('sidebar-wrapper')!
-    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('16rem')
+    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('256px')
     expect(wrapper.style.getPropertyValue('--sidebar-width-icon')).toBe('3rem')
-    const sidebar = slot('sidebar')!
-    expect(classes(sidebar)).toEqual(classesOf(styles.sidebarDesktopClassName))
-    expect(sidebar.getAttribute('data-variant')).toBe('sidebar')
-    expect(sidebar.getAttribute('data-side')).toBe('left')
-    expect(classes(slot('sidebar-gap')!)).toEqual(
-      classesOf(cn(styles.sidebarGapClassName, styles.sidebarGapSidebarClassName)),
-    )
+    expect(wrapper.getAttribute('data-side')).toBe('start')
+    const panel = slot('sidebar-panel')!
+    expect(panel.getAttribute('data-variant')).toBe('sidebar')
+    expect(panel.getAttribute('data-side')).toBe('start')
+    expect(panel.hasAttribute('data-collapsed')).toBe(false)
+    expect(slot('sidebar-container')!.parentElement).toBe(panel)
     expect(slot('sidebar-inner')!.getAttribute('data-sidebar')).toBe('sidebar')
-    expect(slot('sidebar-inner')!.querySelector('[data-slot="sidebar-menu-button"]')).not.toBe(null)
-    expect(stateText()).toBe('expanded true false')
+    expect(stateText()).toBe('expanded true false false')
   })
 
-  it('puts class on the container only, not on the desktop host, collapsed or expanded', async () => {
+  it('puts class on the container only, not on the panel', async () => {
     await renderTemplate(
-      [SidebarProvider, Sidebar, SidebarTrigger],
-      inProvider(`<div uiSidebar class="absolute h-full"></div><div uiSidebarTrigger></div>`),
+      [SidebarProvider, ...Sidebar],
+      inProvider('<div uiSidebar class="absolute h-full"></div>'),
     )
-    const sidebar = slot('sidebar')!
-    const container = slot('sidebar-container')!
-    expect(classes(sidebar)).toEqual(classesOf(styles.sidebarDesktopClassName))
-    expect(container.classList).toContain('absolute')
-    expect(container.classList).toContain('h-full')
-    await click(slot('sidebar-trigger')!)
-    expect(sidebar.getAttribute('data-state')).toBe('collapsed')
-    expect(classes(sidebar)).toEqual(classesOf(styles.sidebarDesktopClassName))
+    const panel = slot('sidebar-panel')!
+    expect(panel.classList).not.toContain('absolute')
+    expect(slot('sidebar-container')!.classList).toContain('absolute')
+    expect(slot('sidebar-container')!.classList).toContain('h-full')
   })
 
-  it('lets a width written in style replace the default', async () => {
-    await renderTemplate(
-      [SidebarProvider],
-      `<div uiSidebarProvider style="--sidebar-width: 20rem"></div>`,
+  it('uses the floating gap for the inset variant', async () => {
+    await renderTemplate(parts, example({ panel: 'variant="inset"' }))
+    expect(slot('sidebar-panel')!.getAttribute('data-variant')).toBe('inset')
+    expect(slot('sidebar-gap')!.classList).toContain(
+      styles.sidebarGapFloatingClassName.split(' ')[0],
     )
-    const wrapper = slot('sidebar-wrapper')!
-    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('20rem')
-    expect(wrapper.style.getPropertyValue('--sidebar-width-icon')).toBe('3rem')
   })
 
-  it('collapses and expands from SidebarTrigger and SidebarRail', async () => {
-    await renderTemplate(parts, example({ collapsible: 'icon' }))
-    const sidebar = slot('sidebar')!
+  it('collapses to the rail and expands from SidebarTrigger and SidebarRail', async () => {
+    await renderTemplate(parts, example())
+    const panel = slot('sidebar-panel')!
     const trigger = slot('sidebar-trigger')!
-    expect(sidebar.getAttribute('data-state')).toBe('expanded')
-    expect(sidebar.getAttribute('data-collapsible')).toBe('')
+    expect(panel.hasAttribute('data-collapsed')).toBe(false)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
 
     await click(trigger)
-    expect(sidebar.getAttribute('data-state')).toBe('collapsed')
-    expect(sidebar.getAttribute('data-collapsible')).toBe('icon')
+    expect(panel.getAttribute('data-collapsed')).toBe('rail')
+    expect(panel.hasAttribute('inert')).toBe(false)
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
-    expect(stateText()).toBe('collapsed false false')
+    expect(stateText()).toBe('collapsed false false false')
 
     await click(slot('sidebar-rail')!)
-    expect(sidebar.getAttribute('data-state')).toBe('expanded')
-    expect(stateText()).toBe('expanded true false')
+    expect(panel.hasAttribute('data-collapsed')).toBe(false)
+    expect(stateText()).toBe('expanded true false false')
   })
 
-  it('starts collapsed with defaultOpen false and follows a controlled open', async () => {
-    await renderTemplate(parts, example({ provider: '[defaultOpen]="false"' }))
-    expect(slot('sidebar')!.getAttribute('data-collapsible')).toBe('offcanvas')
-    unmountAll()
+  it('hides an offcanvas sidebar completely and takes it out of reach', async () => {
+    await renderTemplate(parts, example({ provider: 'collapsedTo="hidden" [defaultOpen]="false"' }))
+    const panel = slot('sidebar-panel')!
+    expect(panel.getAttribute('data-collapsed')).toBe('hidden')
+    expect(panel.hasAttribute('inert')).toBe(true)
 
+    await click(slot('sidebar-trigger')!)
+    expect(panel.hasAttribute('data-collapsed')).toBe(false)
+    expect(panel.hasAttribute('inert')).toBe(false)
+  })
+
+  it('follows a controlled open and reports the change', async () => {
     const onOpenChange = vi.fn()
     const Host = host(
       parts,
@@ -444,54 +488,63 @@ describe('Sidebar', () => {
     await click(slot('sidebar-trigger')!)
     expect(onOpenChange).toHaveBeenCalledTimes(1)
     expect(onOpenChange.mock.calls[0][0].open).toBe(false)
-    // Controlled: the sidebar stays as `open` says.
-    expect(slot('sidebar')!.getAttribute('data-state')).toBe('expanded')
+    expect(slot('sidebar-panel')!.hasAttribute('data-collapsed')).toBe(false)
+  })
+
+  it('puts the sidebar on the end edge with side="end"', async () => {
+    await renderTemplate(parts, example({ provider: 'side="end"' }))
+    expect(slot('sidebar-wrapper')!.getAttribute('data-side')).toBe('end')
+    expect(slot('sidebar-panel')!.getAttribute('data-side')).toBe('end')
+  })
+
+  it('toggles on the keyboard shortcut and not once shortcut is null', async () => {
+    await renderTemplate(parts, example())
+    await press('b', { ctrlKey: true })
+    expect(slot('sidebar-panel')!.getAttribute('data-collapsed')).toBe('rail')
+    unmountAll()
+
+    await renderTemplate(parts, example({ provider: '[shortcut]="null"' }))
+    await press('b', { ctrlKey: true })
+    expect(slot('sidebar-panel')!.hasAttribute('data-collapsed')).toBe(false)
   })
 
   it('keeps the rail out of the tab order with its label', async () => {
-    await renderTemplate([SidebarProvider, SidebarRail], inProvider(`<div uiSidebarRail></div>`))
+    await renderTemplate(
+      [SidebarProvider, SidebarRail],
+      inProvider('<button uiSidebarRail></button>'),
+    )
     const rail = slot('sidebar-rail')!
     expect(rail.tabIndex).toBe(-1)
     expect(rail.getAttribute('aria-label')).toBe('Toggle Sidebar')
   })
 
-  it('opens the mobile sheet from SidebarTrigger below the breakpoint and closes it with Escape', async () => {
+  it('is a modal drawer below the breakpoint that SidebarTrigger opens and Escape closes', async () => {
     mobile()
     await renderTemplate(parts, example())
-    expect(stateText()).toBe('expanded true true')
-    expect(slot('sidebar-container')).toBe(null)
-    expect(slot('sidebar')).toBe(null)
+    expect(stateText()).toBe('expanded false false true')
+    const panel = slot('sidebar-panel')!
+    expect(panel.hasAttribute('data-drawer')).toBe(true)
+    expect(panel.hidden).toBe(true)
 
     await click(slot('sidebar-trigger')!)
-    const sheet = await vi.waitFor(async () => {
-      await flush()
-      const element = slot('sidebar')
-      expect(element).not.toBe(null)
-      return element!
-    })
-    expect(sheet.getAttribute('data-mobile')).toBe('true')
-    expect(sheet.getAttribute('role')).toBe('dialog')
-    expect(sheet.getAttribute('data-side')).toBe('left')
-    expect(classes(sheet)).toEqual(
-      classesOf(cn(sheetContentClassName, styles.sidebarMobileClassName)),
+    expect(panel.hidden).toBe(false)
+    expect(panel.getAttribute('role')).toBe('dialog')
+    expect(panel.getAttribute('aria-modal')).toBe('true')
+    expect(panel.getAttribute('data-side')).toBe('start')
+    expect(panel.querySelector('[data-slot="sidebar-menu-item-button"]')!.textContent!.trim()).toBe(
+      'Home',
     )
-    expect(sheet.style.getPropertyValue('--sidebar-width')).toBe('18rem')
-    expect(sheet.querySelector('[data-slot="sidebar-menu-button"]')!.textContent).toBe('Home')
-    expect(slot('sheet-title')!.textContent).toBe('Sidebar')
     expect(slot('sidebar-trigger')!.getAttribute('aria-expanded')).toBe('true')
+    expect(stateText()).toBe('expanded false true true')
 
-    sheet.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    await vi.waitFor(async () => {
-      await flush()
-      expect(slot('sidebar')).toBe(null)
-    })
-    // The desktop state is untouched by the sheet.
-    expect(stateText()).toBe('expanded true true')
+    await press('Escape')
+    expect(panel.hidden).toBe(true)
+    expect(stateText()).toBe('expanded false false true')
   })
 
-  it('shows the menu button tooltip only while the sidebar is collapsed', async () => {
-    await renderTemplate(parts, example({ collapsible: 'icon' }))
-    const button = slot('sidebar-menu-button')!
+  it('shows the menu button tooltip only while the sidebar is the rail', async () => {
+    await renderTemplate(parts, example())
+    const button = slot('sidebar-menu-item-button')!
     hover(button)
     const expanded = await tooltipContent()
     expect(expanded.textContent!.trim()).toBe('Home')
@@ -506,18 +559,29 @@ describe('Sidebar', () => {
   })
 
   it('renders no tooltip for a menu button without one', async () => {
-    await renderTemplate(parts, inProvider(`<button uiSidebarMenuButton>Home</button>`))
-    const button = slot('sidebar-menu-button')!
+    await renderTemplate(
+      parts,
+      inProvider('<li uiSidebarMenuItem><button uiSidebarMenuButton>Home</button></li>'),
+    )
+    const button = slot('sidebar-menu-item-button')!
     hover(button)
     await new Promise((resolve) => setTimeout(resolve, 50))
     await flush()
     expect(slot('tooltip-content')).toBe(null)
-    expect(button.hasAttribute('id')).toBe(false)
+  })
+
+  it("marks the current page on a menu button and names it base-vega's", async () => {
+    await renderTemplate(parts, example())
+    const button = slot('sidebar-menu-item-button')!
+    expect(button.getAttribute('data-sidebar')).toBe('menu-button')
+    expect(button.getAttribute('data-size')).toBe('default')
+    expect(button.getAttribute('aria-current')).toBe('page')
+    expect(button.hasAttribute('data-active')).toBe(true)
   })
 
   it('throws from useSidebar outside a SidebarProvider', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await expect(renderTemplate([SidebarTrigger], `<div uiSidebarTrigger></div>`)).rejects.toThrow(
+    await expect(renderTemplate([State], '<ui-sidebar-state />')).rejects.toThrow(
       /within a SidebarProvider/,
     )
     error.mockRestore()

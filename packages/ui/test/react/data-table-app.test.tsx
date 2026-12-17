@@ -12,49 +12,100 @@ import { buildRegistry, ROOT } from '../../scripts/build-registry.ts'
 // race that test over `dist/app/react`.
 const DIR = join(ROOT, 'dist/app/react-data-table')
 
-const example = `import {
+const example = `import * as React from 'react'
+import {
   DataTable,
+  DataTableBody,
+  DataTableCaption,
+  DataTableCell,
   DataTableColumnHeader,
+  DataTableEmpty,
+  DataTableHeader,
   DataTablePagination,
+  DataTableRow,
   DataTableRowCheckbox,
+  DataTableRowHeader,
   DataTableSelectAllCheckbox,
+  DataTableSortTrigger,
   DataTableViewOptions,
-  createDataTableColumnHelper,
-  useDataTable,
 } from '@/components/ui/data-table'
-import { Input } from '@/components/ui/input'
+import type { DataTableSort } from '@hamur/ui-react/data-table'
 
 type Payment = { id: string; amount: number; email: string }
 
-const data: Payment[] = [{ id: 'm5gr84i9', amount: 316, email: 'ken99@example.com' }]
+const data: Payment[] = [
+  { id: 'm5gr84i9', amount: 316, email: 'ken99@example.com' },
+  { id: '3u1reuv4', amount: 242, email: 'Abe45@example.com' },
+]
 
-const helper = createDataTableColumnHelper<Payment>()
-
-const columns = helper.columns([
-  helper.display({
-    id: 'select',
-    header: () => <DataTableSelectAllCheckbox />,
-    cell: () => <DataTableRowCheckbox />,
-    enableSorting: false,
-    enableHiding: false,
-  }),
-  helper.accessor('email', {
-    header: ({ column }) => <DataTableColumnHeader column={column} title="Email" />,
-  }),
-  helper.accessor('amount', { header: 'Amount' }),
-])
+const columns = [
+  { value: 'email', label: 'Email' },
+  { value: 'amount', label: 'Amount' },
+]
 
 export function Payments() {
-  const table = useDataTable({ columns, data })
+  const [query, setQuery] = React.useState('')
+  const [sort, setSort] = React.useState<DataTableSort>(null)
+  const [visible, setVisible] = React.useState(['email', 'amount'])
+  const [selected, setSelected] = React.useState<string[]>([])
+  const [page, setPage] = React.useState(1)
+  const [pageSize, setPageSize] = React.useState(10)
+  const filtered = data
+    .filter((payment) => payment.email.includes(query))
+    .sort((a, b) =>
+      sort?.column === 'amount'
+        ? (a.amount - b.amount) * (sort.direction === 'ascending' ? 1 : -1)
+        : 0,
+    )
+  const rows = filtered.slice((page - 1) * pageSize, page * pageSize)
   return (
     <div>
-      <Input
-        value={(table.getColumn('email')?.getFilterValue() as string | undefined) ?? ''}
-        onChange={(event) => table.getColumn('email')?.setFilterValue(event.target.value)}
+      <input value={query} onChange={(event) => setQuery(event.target.value)} />
+      <DataTableViewOptions columns={columns} visible={visible} onVisibleChange={setVisible} />
+      <DataTable
+        selectable
+        multiple
+        value={selected}
+        onValueChange={setSelected}
+        sort={sort}
+        onSortChange={setSort}
+      >
+        <DataTableCaption>Payments</DataTableCaption>
+        <DataTableHeader>
+          <DataTableRow>
+            <DataTableColumnHeader>
+              <DataTableSelectAllCheckbox />
+            </DataTableColumnHeader>
+            <DataTableColumnHeader column="email">
+              <DataTableSortTrigger>Email</DataTableSortTrigger>
+            </DataTableColumnHeader>
+            <DataTableColumnHeader column="amount">
+              <DataTableSortTrigger>Amount</DataTableSortTrigger>
+            </DataTableColumnHeader>
+          </DataTableRow>
+        </DataTableHeader>
+        <DataTableBody>
+          {rows.map((payment) => (
+            <DataTableRow key={payment.id} value={payment.id}>
+              <DataTableCell>
+                <DataTableRowCheckbox />
+              </DataTableCell>
+              <DataTableRowHeader>{payment.email}</DataTableRowHeader>
+              <DataTableCell>{payment.amount}</DataTableCell>
+            </DataTableRow>
+          ))}
+          <DataTableEmpty colSpan={3}>No results.</DataTableEmpty>
+        </DataTableBody>
+      </DataTable>
+      <DataTablePagination
+        itemCount={filtered.length}
+        pageSize={pageSize}
+        onPageSizeChange={setPageSize}
+        pageSizeOptions={[10, 20]}
+        value={page}
+        onValueChange={setPage}
+        selection={\`\${selected.length} selected\`}
       />
-      <DataTableViewOptions table={table} />
-      <DataTable table={table} rowHeader="email" aria-label="Payments" />
-      <DataTablePagination table={table} />
     </div>
   )
 }
@@ -149,24 +200,20 @@ describe('the emitted data-table item in a blank app', () => {
         'src/components/ui/checkbox.tsx',
         'src/components/ui/data-table.tsx',
         'src/components/ui/dropdown-menu.tsx',
-        'src/components/ui/input.tsx',
-        'src/components/ui/select.tsx',
         'src/components/ui/table.tsx',
         'src/lib/utils.ts',
       ].toSorted(),
     )
   })
 
-  it('pins TanStack Table and imports no other package than it, Pagination and React', () => {
+  it("pins no package but the headless one and imports only it, React and the item's files", () => {
     const item = buildRegistry({ entries: registry }).items.react!['data-table']
-    expect(item.dependencies).toEqual(['@hamur/ui-react', '@tanstack/react-table@9.3.1'])
+    expect(item.dependencies).toEqual(['@hamur/ui-react'])
     const content = item.files![0].content
     const packages = [...content.matchAll(/from '([^.@][^']*|@[^/']+\/[^/']+)[^']*'/g)].map(
       (match) => match[1],
     )
-    expect(new Set(packages)).toEqual(
-      new Set(['react', '@hamur/ui-react', '@tanstack/react-table']),
-    )
+    expect(new Set(packages)).toEqual(new Set(['react', '@hamur/ui-react']))
   })
 
   it("type-checks with shadcn's example under the strict tsconfig of Vite's react-ts template", () => {

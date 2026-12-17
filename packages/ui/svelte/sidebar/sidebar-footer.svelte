@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { HTMLAttributes } from 'svelte/elements'
+  import { Sidebar as SidebarPrimitive } from '@hamur/ui-svelte/sidebar'
+  import type { SidebarFooterProps } from '@hamur/ui-svelte/sidebar'
   import { sidebarFooterClassName } from '../../styles/sidebar.ts'
   import { cn } from '../../styles/utils.ts'
 
@@ -8,14 +9,15 @@
     class: className,
     children,
     ...restProps
-  }: HTMLAttributes<HTMLDivElement> & { ref?: HTMLElement | null } = $props()
+  }: SidebarFooterProps = $props()
 </script>
 
-<div
-  bind:this={ref}
-  data-slot="sidebar-footer" data-sidebar="footer"
+<SidebarPrimitive.Footer
+  bind:ref
+  data-slot="sidebar-footer"
+  data-sidebar="footer"
   class={cn(sidebarFooterClassName, className)}
   {...restProps}
 >
   {@render children?.()}
-</div>
+</SidebarPrimitive.Footer>

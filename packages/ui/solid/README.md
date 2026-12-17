@@ -108,25 +108,15 @@ part; none was missing. Notes:
   and `showCloseButton` defaults where they are read.
 
 Group 2e (BN-324), the same files and names as `react/`: `form` (Base UI's Form and Field, no form
-library) and `sidebar` (a Collapsible on desktop, the Sheet item below 768px). Each wraps its
+library) and `sidebar` (hamur's own Sidebar). Each wraps its
 `@hamur/ui-solid` parts; none was missing. Notes:
 
 - `FormField` is the Base UI field root, rendered as the item with
   `render={(props) => <FormItem {...props} />}` (React's `render={<FormItem />}`). `FormMessage`
   is Field Error without the `role="alert"` the field item's `FieldError` adds, as React's.
-- `SidebarProvider` puts the sidebar context in the Collapsible root's function child, not in its
-  `render` as React does: a Solid part creates its children before it calls `render`, so a context
-  given there would not reach them. The context is getters over the root's state and
-  `useMediaQuery`'s accessor; `useSidebar()` returns it, read as `sidebar.open` (not destructured).
-  `SidebarProvider` takes `JSX.Element` children.
-- The mobile sheet is opened through a module-level `Dialog.createHandle()`, as React's.
-  `Sidebar` picks the `none`, mobile and desktop markup with `<Switch>`/`<Match>`, and the triggers
-  with `<Show when={sidebar.isMobile}>`.
-- `SidebarTrigger` passes its attributes to the Collapsible (or Sheet) trigger part, so their
-  handlers chain with the trigger's, and renders the `Button` item with `variant`, `size` and an
-  app's `render`; its icon and label are its children, so its own `children` are not used. The
-  attributes are cast to the trigger part's props (a `Button`'s props are typed for the Button
-  part). `SidebarRail` is the trigger part itself with the rail's attributes.
+- `sidebar` is on `@hamur/ui-solid/sidebar`: `SidebarProvider` is the Root, `Sidebar` its Panel, which
+  is the modal drawer itself under the Root's drawer query. `useSidebar()` returns getters over the
+  Root's state, read as `sidebar.open` (not destructured).
 - `SidebarMenuButton`'s `render` gets the menu button's state, or the Tooltip trigger's with
   `tooltip`, so its state is typed `object`. With `tooltip`, `useRender` renders a
   `TooltipTrigger` that renders the app's `render`.
@@ -134,27 +124,9 @@ library) and `sidebar` (a Collapsible on desktop, the Sheet item below 768px). E
 Group 3 (BN-325 to BN-327), the items on other libraries, the same files and names as `react/`,
 listed in `registry.ts` with their Solid dependencies. Notes:
 
-- `data-table`'s page buttons are `Pagination` from `@hamur/ui-solid/pagination`, rendering
-  the Button item through `render`.
-- `data-table` (0.1.2) renders `@hamur/ui-solid/data-table` in table mode with React's props
-  (`rowHeader`, the Root's `aria-label`), its `sort` and `value` read from the table's atoms;
-  `DataTableRowCheckbox` and `DataTableSelectAllCheckbox` are JSX in a column's `cell` and
-  `header`.
-- `data-table` is TanStack Table 9.3.1 through `@tanstack/table-core`, not
-  `@tanstack/solid-table`: solid-table 9.3.1 is written for Solid 1 (it imports `solid-js/web`,
-  `createComputed`, `mergeProps`, `batch` and `observable`, which Solid 2 does not have) and does
-  not load. The Solid glue is `@hamur/ui-solid/unstable-tanstack-table` (`createTable`,
-  `FlexRender`; packages/ui-solid/README.md, Beyond upstream): table-core's state slices as Solid
-  signals and memos. `useDataTable(options)` is `createTable(constructTable, …)` with the item's
-  features, and `createDataTableColumnHelper` table-core's `createColumnHelper`; the names are
-  React's. `data`, `columns` or a controlled `state` passed as getters (`get data() { return
-  rows() }`) are followed. Column templates are Solid components of their context (`cell: ({ row
-  }) => <Checkbox checked={row.getIsSelected()} … />`), read in JSX so they follow the table. The
-  header and the body rows are `<For>` over the header groups and the row model, "No results." is
-  the rows' `fallback`. The menu triggers are `render={(props) => <Button variant=… {...props} />}`
-  with the trigger's class on the trigger part. The filter is an Input with `onInput`, not
-  `onChange`. The item lists `@hamur/ui-solid` and `@tanstack/table-core@9.3.1`, which is a
-  devDependency of packages/ui, resolved as any other package.
+- `data-table` (0.2.0) is `@hamur/ui-solid/data-table`, one name per part, with `DataTablePagination` on
+  `@hamur/ui-solid/pagination` and `DataTableViewOptions` on the Dropdown Menu item. The app sorts,
+  filters and pages its rows.
 - `carousel` is the headless Carousel of `@hamur/ui-solid/carousel` (decision 15 of
   `docs/design/log/carousel.md`), with no Embla. `Carousel` is the Root with `mouseDrag` on and
   shadcn's `opts` mapped onto its props, as React's; `plugins` is gone and every other Root prop

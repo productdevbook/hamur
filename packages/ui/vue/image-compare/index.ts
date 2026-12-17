@@ -1,0 +1,5 @@
+export { default as ImageCompare } from './ImageCompare.vue'
+export { default as ImageCompareAfter } from './ImageCompareAfter.vue'
+export { default as ImageCompareBefore } from './ImageCompareBefore.vue'
+export { default as ImageCompareDivider } from './ImageCompareDivider.vue'
+export { default as ImageCompareHandle } from './ImageCompareHandle.vue'

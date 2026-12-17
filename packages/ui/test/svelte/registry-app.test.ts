@@ -427,8 +427,8 @@ const sidebarDemo = `<script lang="ts">
 </script>
 
 <TooltipProvider>
-  <SidebarProvider>
-    <Sidebar collapsible="icon">
+  <SidebarProvider collapsible="icon">
+    <Sidebar>
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Application</SidebarGroupLabel>
@@ -734,15 +734,14 @@ describe('emitted Svelte items in a blank app', () => {
   it('the emitted sidebar collapses from its trigger', async () => {
     const { default: SidebarDemo } = await src('SidebarDemo.svelte')
     await mount(SidebarDemo)
-    const sidebar = document.querySelector('[data-slot="sidebar"]')!
-    expect(sidebar.getAttribute('data-state')).toBe('expanded')
+    const sidebar = document.querySelector('[data-slot="sidebar-panel"]')!
+    expect(sidebar.hasAttribute('data-collapsed')).toBe(false)
     expect(
-      document.querySelector('[data-slot="sidebar-menu-button"]')!.hasAttribute('data-active'),
+      document.querySelector('[data-sidebar="menu-button"]')!.hasAttribute('data-active'),
     ).toBe(true)
     await interact(() =>
       document.querySelector<HTMLElement>('[data-slot="sidebar-trigger"]')!.click(),
     )
-    expect(sidebar.getAttribute('data-state')).toBe('collapsed')
-    expect(sidebar.getAttribute('data-collapsible')).toBe('icon')
+    expect(sidebar.getAttribute('data-collapsed')).toBe('rail')
   })
 })

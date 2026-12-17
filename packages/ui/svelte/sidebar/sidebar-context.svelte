@@ -1,26 +1,15 @@
 <script lang="ts" module>
   import { getContext, setContext, type Snippet } from 'svelte'
-  import { Dialog as SheetPrimitive } from '@hamur/ui-svelte/dialog'
 
   // Internal to the sidebar item, not exported from index.ts: the Svelte form of React's
-  // `SidebarContext.Provider`. React's `SidebarProvider` returns the provider from the Collapsible
-  // root's `render` function; a Svelte `render` snippet cannot call `setContext`, so the snippet
-  // renders this component, which provides shadcn's context as getters over its props. It holds
-  // no state of its own (10 · As built, BN-324).
-
-  export const SIDEBAR_WIDTH = '16rem'
-  export const SIDEBAR_WIDTH_MOBILE = '18rem'
-  export const SIDEBAR_WIDTH_ICON = '3rem'
-  // shadcn's `use-mobile` breakpoint: below 768px.
-  export const SIDEBAR_MOBILE_QUERY = '(max-width: 767px)'
-
-  // The mobile sheet's Base UI handle, module-level as toast's manager: `SidebarTrigger` and
-  // `SidebarRail` open the sheet that `Sidebar` renders below the breakpoint, wherever they are.
-  export const sidebarSheet = SheetPrimitive.createHandle()
+  // `SidebarContext.Provider`. The provider's Root hands its state to the `render` snippet; a snippet
+  // cannot call `setContext`, so it renders this component, which provides shadcn's context as
+  // getters over its props. It holds no state of its own.
 
   export type SidebarContextProps = {
     readonly state: 'expanded' | 'collapsed'
     readonly open: boolean
+    readonly openMobile: boolean
     readonly isMobile: boolean
   }
 
@@ -32,7 +21,7 @@
     if (!context) {
       throw new Error(
         'Base UI: useSidebar must be used within a SidebarProvider. ' +
-          'The sidebar parts read their open state from it. ' +
+          'The sidebar parts read their state from it. ' +
           'Wrap the sidebar and its trigger in <SidebarProvider>.',
       )
     }
@@ -44,19 +33,22 @@
 <script lang="ts">
   let {
     open,
-    isMobile,
+    drawer,
     children,
-  }: { open: boolean; isMobile: boolean; children?: Snippet } = $props()
+  }: { open: boolean; drawer: boolean; children?: Snippet } = $props()
 
   setContext<SidebarContextProps>(key, {
     get state() {
-      return open ? 'expanded' : 'collapsed'
+      return !drawer && !open ? 'collapsed' : 'expanded'
     },
     get open() {
-      return open
+      return !drawer && open
+    },
+    get openMobile() {
+      return drawer && open
     },
     get isMobile() {
-      return isMobile
+      return drawer
     },
   })
 </script>

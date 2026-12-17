@@ -42,6 +42,8 @@ const baseUiOnly = [
   'range-calendar',
   'date-picker',
   'date-range-picker',
+  'time-picker',
+  'time-range-picker',
   'month-calendar',
   'month-range-calendar',
   'year-calendar',
@@ -52,6 +54,9 @@ const baseUiOnly = [
   'year-range-picker',
   'week-calendar',
   'week-picker',
+  'treegrid',
+  'json-tree-view',
+  'calendar-heatmap',
   'sortable-list',
   'date-field',
   'time-field',
@@ -84,7 +89,19 @@ const baseUiOnly = [
   'marquee',
   'media-player',
   'scheduler',
+  'lightbox',
+  'image-compare',
+  'agent-avatar',
+  'emoji-picker',
+  'phone-input',
   'mention-input',
+  'popconfirm',
+  'skip-nav-link',
+  'overflow-list',
+  'infinite-scroll',
+  'autocomplete',
+  'spotlight',
+  'prompt-input',
 ]
 // Items shadcn has no registry item for, only a guide (10 · As built, BN-325): no fixture to match,
 // so their names are checked against the React file alone, as in test/react/names.test.ts.
@@ -98,6 +115,8 @@ const dropped: Record<string, string[]> = { form: ['useFormField'] }
 // Names an item adds to base-vega's: the autoplay control WCAG 2.2.2 asks for (carousel decision 15).
 const added: Record<string, string[]> = {
   carousel: ['CarouselAutoplayControl'],
+  // The headless Sidebar's navigation landmark, group disclosure and submenu.
+  sidebar: ['SidebarGroupTrigger', 'SidebarNav', 'SidebarSubmenu', 'SidebarSubmenuTrigger'],
   // The header and grids the Root, RangeCalendar and the pickers' calendars share.
   calendar: [
     'CalendarContent',
@@ -128,6 +147,7 @@ const elementless = [
   'menubar-sub',
   // Group 2d (BN-323): `Drawer.Root` renders no element. (React's ToastProvider passes no slot.)
   'drawer',
+  'lightbox',
 ]
 
 describe('Svelte names', () => {

@@ -1,52 +1,37 @@
-import { Component, computed, input } from '@angular/core'
+import { Component, Directive, computed, input, output } from '@angular/core'
 import {
   DataTableBody as DataTableBodyPrimitive,
+  DataTableCaption as DataTableCaptionPrimitive,
   DataTableCell as DataTableCellPrimitive,
   DataTableCheckboxIndicator as DataTableCheckboxIndicatorPrimitive,
   DataTableColumnHeader as DataTableColumnHeaderPrimitive,
   DataTableEmpty as DataTableEmptyPrimitive,
+  DataTableFooter as DataTableFooterPrimitive,
   DataTableHeader as DataTableHeaderPrimitive,
   DataTableRoot as DataTableRootPrimitive,
   DataTableRow as DataTableRowPrimitive,
   DataTableRowCheckbox as DataTableRowCheckboxPrimitive,
   DataTableRowHeader as DataTableRowHeaderPrimitive,
   DataTableSelectAllCheckbox as DataTableSelectAllCheckboxPrimitive,
-  type DataTableSort,
-  type DataTableSortChangeEvent,
-  type DataTableValueChangeEvent,
+  DataTableSortIndicator as DataTableSortIndicatorPrimitive,
+  DataTableSortTrigger as DataTableSortTriggerPrimitive,
 } from '@hamur/ui-angular/data-table'
-import { Pagination } from '@hamur/ui-angular/pagination'
-import { SelectPortal as SelectPortalPrimitive } from '@hamur/ui-angular/select'
 import {
-  FlexRender,
-  columnFilteringFeature,
-  columnVisibilityFeature,
-  createFilteredRowModel,
-  createPaginatedRowModel,
-  createSortedRowModel,
-  createTableHook,
-  filterFn_includesString,
-  rowPaginationFeature,
-  rowSelectionFeature,
-  rowSortingFeature,
-  sortFn_alphanumeric,
-  sortFn_basic,
-  sortFn_datetime,
-  sortFn_text,
-  tableFeatures,
-  type Column,
-  type RowData,
-  type SortingState,
-  type Table as TanStackTable,
-} from '@tanstack/angular-table'
+  PaginationFirst,
+  PaginationLast,
+  PaginationNext,
+  PaginationPageSize,
+  PaginationPrevious,
+  PaginationRoot as PaginationRootPrimitive,
+  PaginationValue,
+} from '@hamur/ui-angular/pagination'
 import { checkboxClassName, checkboxIndicatorClassName } from '../../styles/checkbox.ts'
 import {
+  dataTableCaptionClassName,
   dataTableCheckboxCheckClassName,
   dataTableCheckboxClassName,
   dataTableCheckboxMinusClassName,
   dataTableClassName,
-  dataTableColumnHeaderClassName,
-  dataTableColumnHeaderTriggerClassName,
   dataTableEmptyClassName,
   dataTablePaginationButtonClassName,
   dataTablePaginationButtonsClassName,
@@ -56,233 +41,326 @@ import {
   dataTablePaginationPageClassName,
   dataTablePaginationPageSizeClassName,
   dataTablePaginationPageSizeLabelClassName,
-  dataTablePaginationPageSizeTriggerClassName,
+  dataTablePaginationPageSizeSelectClassName,
   dataTablePaginationSelectionClassName,
+  dataTableRowClassName,
   dataTableRowHeaderClassName,
+  dataTableSortAscendingClassName,
+  dataTableSortDescendingClassName,
+  dataTableSortIndicatorClassName,
+  dataTableSortTriggerClassName,
+  dataTableSortUnsortedClassName,
   dataTableViewOptionsContentClassName,
-  dataTableViewOptionsItemClassName,
   dataTableViewOptionsTriggerClassName,
 } from '../../styles/data-table.ts'
 import {
   tableBodyClassName,
   tableCellClassName,
   tableClassName,
-  tableContainerClassName,
+  tableFooterClassName,
   tableHeadClassName,
   tableHeaderClassName,
   tableRowClassName,
 } from '../../styles/table.ts'
 import { cn } from '../../styles/utils.ts'
-import { Button } from '../button/button.ts'
+import { Button, buttonVariants } from '../button/button.ts'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuPortal,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../dropdown-menu/dropdown-menu.ts'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../select/select.ts'
 
 type ClassValue = Parameters<typeof cn>[number]
 
-/** What `DataTableColumnHeader` calls on its column; every column of a data table has it. */
-type DataTableColumn = Pick<
-  Column<DataTableFeatures, RowData, unknown>,
-  'getCanHide' | 'getCanSort' | 'getIsSorted' | 'toggleSorting' | 'toggleVisibility'
->
-
 /**
- * The TanStack Table v9 features of shadcn's data-table example: sorting, column filters,
- * pagination, row selection and column visibility, with their client-side row models. Add a
- * feature here (and its row model) to use it in every data table of the app.
+ * `<div uiDataTableContainer>`: the bordered, horizontally scrolling box around the table. A
+ * directive cannot wrap its host, and the table's parts need the Root as their ancestor, so the
+ * container and the `<table uiDataTable>` are two elements.
  */
-const dataTableFeatures = tableFeatures({
-  columnFilteringFeature,
-  columnVisibilityFeature,
-  rowPaginationFeature,
-  rowSelectionFeature,
-  rowSortingFeature,
-  filteredRowModel: createFilteredRowModel(),
-  sortedRowModel: createSortedRowModel(),
-  paginatedRowModel: createPaginatedRowModel(),
-  filterFns: { includesString: filterFn_includesString },
-  sortFns: {
-    alphanumeric: sortFn_alphanumeric,
-    basic: sortFn_basic,
-    datetime: sortFn_datetime,
-    text: sortFn_text,
-  },
+@Directive({
+  selector: '[uiDataTableContainer]',
+  host: { 'data-slot': 'data-table-container', '[class]': 'computedClass()' },
 })
-
-type DataTableFeatures = typeof dataTableFeatures
-
-/**
- * TanStack's own factory, called once at module scope: `useDataTable` is its `injectAppTable`
- * (call it in an injection context, a field initializer, with a function of the options; the
- * table's state lives in TanStack's store, signal-backed) and `createDataTableColumnHelper` its
- * column helper, both bound to the features above.
- */
-const { injectAppTable: useDataTable, createAppColumnHelper: createDataTableColumnHelper } =
-  createTableHook({ features: dataTableFeatures })
-
-/**
- * `<div uiDataTable [table]="table" aria-label="Payments">`: the table of a `useDataTable`
- * instance on hamur's Data Table parts in table mode, its header groups, the current page's
- * rows, or "No results.". TanStack's sorting is the table's `sort` (so the sorted header carries
- * `aria-sort`) and its row selection the table's value, which `uiDataTableRowCheckbox` and
- * `uiDataTableSelectAllCheckbox` change. `rowHeader` is the id of the column whose cells name
- * their rows, the first data column by default. `aria-label` and `aria-labelledby` name the
- * table, not the host. A header or cell is TanStack's `FlexRender`: a string, or a component from
- * `flexRenderComponent` (`DataTableColumnHeader`, `DataTableRowCheckbox`).
- */
-@Component({
-  selector: '[uiDataTable]',
-  imports: [
-    FlexRender,
-    DataTableRootPrimitive,
-    DataTableHeaderPrimitive,
-    DataTableBodyPrimitive,
-    DataTableRowPrimitive,
-    DataTableColumnHeaderPrimitive,
-    DataTableRowHeaderPrimitive,
-    DataTableCellPrimitive,
-    DataTableEmptyPrimitive,
-  ],
-  host: {
-    'data-slot': 'data-table',
-    '[class]': 'computedClass()',
-    '[attr.aria-label]': 'null',
-    '[attr.aria-labelledby]': 'null',
-  },
-  template: `
-    <div data-slot="table-container" [class]="containerClassName">
-      <table
-        hamurDataTableRoot
-        data-slot="table"
-        [class]="tableClassName"
-        [attr.aria-label]="ariaLabel()"
-        [attr.aria-labelledby]="ariaLabelledby()"
-        [sort]="sort()"
-        [selectable]="table().options.enableRowSelection !== false"
-        [multiple]="multiple()"
-        [value]="value()"
-        (sortChange)="onSortChange($event)"
-        (valueChange)="onValueChange($event)"
-      >
-        <thead hamurDataTableHeader data-slot="table-header" [class]="headerClassName">
-          @for (headerGroup of table().getHeaderGroups(); track headerGroup.id) {
-            <tr hamurDataTableRow data-slot="table-row" [class]="rowClassName">
-              @for (header of headerGroup.headers; track header.id) {
-                <th
-                  hamurDataTableColumnHeader
-                  [column]="header.column.id"
-                  [colSpan]="header.colSpan"
-                  data-slot="table-head"
-                  [class]="headClassName"
-                >
-                  @if (!header.isPlaceholder) {
-                    <ng-container *flexRenderHeader="header; let value">{{ value }}</ng-container>
-                  }
-                </th>
-              }
-            </tr>
-          }
-        </thead>
-        <tbody hamurDataTableBody data-slot="table-body" [class]="bodyClassName">
-          @for (row of table().getRowModel().rows; track row.id) {
-            <tr
-              hamurDataTableRow
-              [value]="row.id"
-              [selectable]="row.getCanSelect()"
-              data-slot="table-row"
-              [attr.data-state]="row.getIsSelected() ? 'selected' : null"
-              [class]="rowClassName"
-            >
-              @for (cell of row.getVisibleCells(); track cell.id) {
-                @if (cell.column.id === headerColumn()) {
-                  <th hamurDataTableRowHeader data-slot="table-cell" [class]="rowHeaderClassName">
-                    <ng-container *flexRenderCell="cell; let value">{{ value }}</ng-container>
-                  </th>
-                } @else {
-                  <td hamurDataTableCell data-slot="table-cell" [class]="cellClassName">
-                    <ng-container *flexRenderCell="cell; let value">{{ value }}</ng-container>
-                  </td>
-                }
-              }
-            </tr>
-          }
-          <tr hamurDataTableEmpty data-slot="table-row" [class]="rowClassName">
-            <td
-              hamurDataTableCell
-              [colSpan]="table().getVisibleLeafColumns().length"
-              data-slot="table-cell"
-              [class]="emptyClassName"
-            >
-              No results.
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  `,
-})
-class DataTable<TData extends RowData> {
-  readonly table = input.required<TanStackTable<DataTableFeatures, TData>>()
-  readonly rowHeader = input<string | undefined>(undefined)
-  readonly ariaLabel = input<string | undefined>(undefined, { alias: 'aria-label' })
-  readonly ariaLabelledby = input<string | undefined>(undefined, { alias: 'aria-labelledby' })
+class DataTableContainer {
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
-  protected readonly containerClassName = tableContainerClassName
-  protected readonly tableClassName = tableClassName
-  protected readonly headerClassName = tableHeaderClassName
-  protected readonly bodyClassName = tableBodyClassName
-  protected readonly rowClassName = tableRowClassName
-  protected readonly headClassName = tableHeadClassName
-  protected readonly cellClassName = tableCellClassName
-  protected readonly rowHeaderClassName = cn(tableCellClassName, dataTableRowHeaderClassName)
-  protected readonly emptyClassName = cn(tableCellClassName, dataTableEmptyClassName)
   protected readonly computedClass = computed(() => cn(dataTableClassName, this.userClass()))
-  protected readonly multiple = computed(
-    () => this.table().options.enableMultiRowSelection !== false,
-  )
-  protected readonly sort = computed<DataTableSort>(() => {
-    const first = this.table().atoms.sorting.get()[0]
-    return first ? { column: first.id, direction: first.desc ? 'descending' : 'ascending' } : null
-  })
-  protected readonly value = computed(() => {
-    const selection = this.table().atoms.rowSelection.get()
-    const selected = Object.keys(selection).filter((id) => selection[id])
-    return this.multiple() ? selected : (selected[0] ?? null)
-  })
-  protected readonly headerColumn = computed(
-    () =>
-      this.rowHeader() ??
-      this.table()
-        .getVisibleLeafColumns()
-        .find((column) => column.accessorFn !== undefined)?.id,
-  )
-
-  protected onSortChange({ value }: DataTableSortChangeEvent) {
-    const sorting: SortingState = value
-      ? [{ id: value.column, desc: value.direction === 'descending' }]
-      : []
-    this.table().setSorting(sorting)
-  }
-
-  protected onValueChange({ value }: DataTableValueChangeEvent) {
-    const ids: string[] = Array.isArray(value) ? value : value == null ? [] : [value]
-    this.table().setRowSelection(Object.fromEntries(ids.map((id) => [id, true as const])))
-  }
 }
 
 /**
- * `flexRenderComponent(DataTableRowCheckbox)` in a column's `cell`: a row's checkbox, named
- * "Select" and the row's header; Shift selects the range.
+ * `<table uiDataTable [sort]="sort" (sortChange)="…">`: a native table on the headless Root. The
+ * inputs and outputs are the Root's: the app holds `sort` and the selection, and orders, filters
+ * and pages its own rows.
+ */
+@Directive({
+  selector: '[uiDataTable]',
+  hostDirectives: [
+    {
+      directive: DataTableRootPrimitive,
+      inputs: [
+        'sort',
+        'defaultSort',
+        'allowUnsorted',
+        'value',
+        'defaultValue',
+        'selectable',
+        'multiple',
+        'disallowEmptySelection',
+        'selectOnPress',
+        'disabled',
+        'rows',
+        'labels',
+        'isRowEqualToValue',
+        'isRowDisabled',
+        'className',
+        'styleFn',
+      ],
+      outputs: ['sortChange', 'valueChange'],
+    },
+  ],
+  host: { 'data-slot': 'data-table', '[class]': 'computedClass()' },
+})
+class DataTable {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() => cn(tableClassName, this.userClass()))
+}
+
+/** `<caption uiDataTableCaption>`: the table's title, below the rows. */
+@Directive({
+  selector: '[uiDataTableCaption]',
+  hostDirectives: [
+    { directive: DataTableCaptionPrimitive, inputs: ['id', 'className', 'styleFn'] },
+  ],
+  host: { 'data-slot': 'data-table-caption', '[class]': 'computedClass()' },
+})
+class DataTableCaption {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() => cn(dataTableCaptionClassName, this.userClass()))
+}
+
+@Directive({
+  selector: '[uiDataTableHeader]',
+  hostDirectives: [{ directive: DataTableHeaderPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'data-table-header', '[class]': 'computedClass()' },
+})
+class DataTableHeader {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() => cn(tableHeaderClassName, this.userClass()))
+}
+
+@Directive({
+  selector: '[uiDataTableBody]',
+  hostDirectives: [{ directive: DataTableBodyPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'data-table-body', '[class]': 'computedClass()' },
+})
+class DataTableBody {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() => cn(tableBodyClassName, this.userClass()))
+}
+
+@Directive({
+  selector: '[uiDataTableFooter]',
+  hostDirectives: [{ directive: DataTableFooterPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'data-table-footer', '[class]': 'computedClass()' },
+})
+class DataTableFooter {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() => cn(tableFooterClassName, this.userClass()))
+}
+
+@Directive({
+  selector: '[uiDataTableRow]',
+  hostDirectives: [
+    {
+      directive: DataTableRowPrimitive,
+      inputs: [
+        'value',
+        'label',
+        'disabled',
+        'selectable',
+        'index',
+        'onAction',
+        'className',
+        'styleFn',
+      ],
+    },
+  ],
+  host: { 'data-slot': 'data-table-row', '[class]': 'computedClass()' },
+})
+class DataTableRow {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() =>
+    cn(tableRowClassName, dataTableRowClassName, this.userClass()),
+  )
+}
+
+/** `<th uiDataTableColumnHeader column="email">`: carries `aria-sort` while the root sorts by it. */
+@Directive({
+  selector: '[uiDataTableColumnHeader]',
+  hostDirectives: [
+    {
+      directive: DataTableColumnHeaderPrimitive,
+      inputs: ['columnIndex', 'column', 'label', 'className', 'styleFn'],
+    },
+  ],
+  host: { 'data-slot': 'data-table-column-header', '[class]': 'computedClass()' },
+})
+class DataTableColumnHeader {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() => cn(tableHeadClassName, this.userClass()))
+}
+
+/** `<button uiDataTableSortTrigger>Email</button>`: sorts its column; the arrow shows the direction. */
+@Component({
+  selector: '[uiDataTableSortTrigger]',
+  imports: [DataTableSortIndicatorPrimitive],
+  hostDirectives: [
+    {
+      directive: DataTableSortTriggerPrimitive,
+      inputs: ['firstDirection', 'disabled', 'nativeButton', 'className', 'styleFn'],
+    },
+  ],
+  host: { 'data-slot': 'data-table-sort-trigger', '[class]': 'computedClass()' },
+  template: `
+    <ng-content />
+    <span
+      hamurDataTableSortIndicator
+      data-slot="data-table-sort-indicator"
+      [class]="indicatorClassName"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        [attr.class]="unsortedClassName"
+      >
+        <path d="m7 15 5 5 5-5" />
+        <path d="m7 9 5-5 5 5" />
+      </svg>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        [attr.class]="ascendingClassName"
+      >
+        <path d="m5 12 7-7 7 7" />
+        <path d="M12 19V5" />
+      </svg>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        [attr.class]="descendingClassName"
+      >
+        <path d="M12 5v14" />
+        <path d="m19 12-7 7-7-7" />
+      </svg>
+    </span>
+  `,
+})
+class DataTableSortTrigger {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly indicatorClassName = dataTableSortIndicatorClassName
+  protected readonly unsortedClassName = dataTableSortUnsortedClassName
+  protected readonly ascendingClassName = dataTableSortAscendingClassName
+  protected readonly descendingClassName = dataTableSortDescendingClassName
+  protected readonly computedClass = computed(() =>
+    cn(
+      buttonVariants({ variant: 'ghost', size: 'sm' }),
+      dataTableSortTriggerClassName,
+      this.userClass(),
+    ),
+  )
+}
+
+/** `<th uiDataTableRowHeader>`: the cell that names its row. */
+@Directive({
+  selector: '[uiDataTableRowHeader]',
+  hostDirectives: [
+    {
+      directive: DataTableRowHeaderPrimitive,
+      inputs: ['columnIndex', 'id', 'className', 'styleFn'],
+    },
+  ],
+  host: { 'data-slot': 'data-table-row-header', '[class]': 'computedClass()' },
+})
+class DataTableRowHeader {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() =>
+    cn(tableCellClassName, dataTableRowHeaderClassName, this.userClass()),
+  )
+}
+
+@Directive({
+  selector: '[uiDataTableCell]',
+  hostDirectives: [
+    { directive: DataTableCellPrimitive, inputs: ['columnIndex', 'className', 'styleFn'] },
+  ],
+  host: { 'data-slot': 'data-table-cell', '[class]': 'computedClass()' },
+})
+class DataTableCell {
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly computedClass = computed(() => cn(tableCellClassName, this.userClass()))
+}
+
+/** `<tr uiDataTableEmpty [colSpan]="3">No results.</tr>`: shown while the body has no rows. */
+@Component({
+  selector: '[uiDataTableEmpty]',
+  imports: [DataTableCellPrimitive],
+  hostDirectives: [{ directive: DataTableEmptyPrimitive, inputs: ['className', 'styleFn'] }],
+  host: { 'data-slot': 'data-table-empty', '[class]': 'computedClass()' },
+  template: `
+    <td
+      hamurDataTableCell
+      [colSpan]="colSpan()"
+      data-slot="data-table-cell"
+      [class]="cellClassName"
+    >
+      <ng-content />
+    </td>
+  `,
+})
+class DataTableEmpty {
+  readonly colSpan = input<number | undefined>(undefined)
+  readonly userClass = input<ClassValue>('', { alias: 'class' })
+
+  protected readonly cellClassName = cn(tableCellClassName, dataTableEmptyClassName)
+  protected readonly computedClass = computed(() => cn(tableRowClassName, this.userClass()))
+}
+
+/**
+ * `<button uiDataTableRowCheckbox>` in a row's first cell: named "Select" and the row's header;
+ * Shift selects the range.
  */
 @Component({
   selector: '[uiDataTableRowCheckbox]',
@@ -327,8 +405,8 @@ class DataTableRowCheckbox {
 }
 
 /**
- * `flexRenderComponent(DataTableSelectAllCheckbox)` in a column's `header`: checked, mixed or not,
- * over the rows of the page.
+ * `<button uiDataTableSelectAllCheckbox>` in the header: checked, mixed or not, over the rows of
+ * the page.
  */
 @Component({
   selector: '[uiDataTableSelectAllCheckbox]',
@@ -387,220 +465,60 @@ class DataTableSelectAllCheckbox {
 }
 
 /**
- * A column's header: `flexRenderComponent(DataTableColumnHeader, { inputs: { column, title } })`.
- * Its title, or a menu that sorts the column or hides it when it can.
- */
-@Component({
-  selector: '[uiDataTableColumnHeader]',
-  imports: [
-    Button,
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuPortal,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-  ],
-  host: { 'data-slot': 'data-table-column-header', '[class]': 'computedClass()' },
-  template: `
-    @if (column().getCanSort()) {
-      <ng-container uiDropdownMenu>
-        <button
-          uiDropdownMenuTrigger
-          uiButton
-          [variant]="'ghost'"
-          [size]="'sm'"
-          [class]="triggerClassName"
-        >
-          <span>{{ title() }}</span>
-          @switch (column().getIsSorted()) {
-            @case ('desc') {
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 5v14" />
-                <path d="m19 12-7 7-7-7" />
-              </svg>
-            }
-            @case ('asc') {
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m5 12 7-7 7 7" />
-                <path d="M12 19V5" />
-              </svg>
-            }
-            @default {
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m7 15 5 5 5-5" />
-                <path d="m7 9 5-5 5 5" />
-              </svg>
-            }
-          }
-        </button>
-        <ng-template uiDropdownMenuPortal>
-          <div uiDropdownMenuContent [align]="'start'">
-            <div uiDropdownMenuItem (click)="column().toggleSorting(false)">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m5 12 7-7 7 7" />
-                <path d="M12 19V5" />
-              </svg>
-              Asc
-            </div>
-            <div uiDropdownMenuItem (click)="column().toggleSorting(true)">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 5v14" />
-                <path d="m19 12-7 7-7-7" />
-              </svg>
-              Desc
-            </div>
-            @if (column().getCanHide()) {
-              <div uiDropdownMenuSeparator></div>
-              <div uiDropdownMenuItem (click)="column().toggleVisibility(false)">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"
-                  />
-                  <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
-                  <path
-                    d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"
-                  />
-                  <path d="m2 2 20 20" />
-                </svg>
-                Hide
-              </div>
-            }
-          </div>
-        </ng-template>
-      </ng-container>
-    } @else {
-      {{ title() }}
-    }
-  `,
-})
-class DataTableColumnHeader {
-  /**
-   * A column of the table: the methods the header calls, so that any column fits
-   * (`flexRenderComponent` cannot infer a component's type parameters, and TanStack's `Column` is
-   * invariant in its row type).
-   */
-  readonly column = input.required<DataTableColumn>()
-  readonly title = input.required<string>()
-  readonly userClass = input<ClassValue>('', { alias: 'class' })
-
-  protected readonly triggerClassName = dataTableColumnHeaderTriggerClassName
-  protected readonly computedClass = computed(() =>
-    this.column().getCanSort()
-      ? cn(dataTableColumnHeaderClassName, this.userClass())
-      : cn(this.userClass()),
-  )
-}
-
-/**
- * `<div uiDataTablePagination [table]="table">`: the selected-row count, the page size, the page
- * number and the page buttons.
+ * `<nav uiDataTablePagination [itemCount]="n" [pageSize]="5" [value]="page" (valueChange)="…">`:
+ * the page buttons, the page number and, with `pageSizeOptions`, the page size, on the headless
+ * Pagination; its inputs and outputs are the Root's. An element with the `selection` attribute is
+ * the text before the controls, such as "2 of 12 row(s) selected."
  */
 @Component({
   selector: '[uiDataTablePagination]',
   imports: [
     Button,
-    Pagination,
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectPortalPrimitive,
-    SelectTrigger,
-    SelectValue,
+    PaginationFirst,
+    PaginationLast,
+    PaginationNext,
+    PaginationPageSize,
+    PaginationPrevious,
+    PaginationValue,
+  ],
+  hostDirectives: [
+    {
+      directive: PaginationRootPrimitive,
+      inputs: [
+        'value',
+        'defaultValue',
+        'pageSize',
+        'defaultPageSize',
+        'totalPages',
+        'itemCount',
+        'siblingCount',
+        'boundaryCount',
+        'fixedItems',
+        'hasNextPage',
+        'disabled',
+        'labels',
+        'getPageHref',
+        'className',
+        'styleFn',
+      ],
+      outputs: ['valueChange', 'pageSizeChange'],
+    },
   ],
   host: { 'data-slot': 'data-table-pagination', '[class]': 'computedClass()' },
   template: `
-    <div [class]="selectionClassName">
-      {{ table().getFilteredSelectedRowModel().rows.length }} of
-      {{ table().getFilteredRowModel().rows.length }} row(s) selected.
-    </div>
-    <nav
-      hamurPaginationRoot
-      [value]="table().atoms.pagination.get().pageIndex + 1"
-      [totalPages]="table().getPageCount()"
-      [labels]="labels"
-      [class]="controlsClassName"
-      (valueChange)="table().setPageIndex($event.value - 1)"
-    >
-      <div [class]="pageSizeClassName">
-        <p [class]="pageSizeLabelClassName">Rows per page</p>
-        <ng-container
-          uiSelect
-          [value]="table().atoms.pagination.get().pageSize"
-          (valueChange)="table().setPageSize(+$event.value)"
-        >
-          <button
-            uiSelectTrigger
-            [size]="'sm'"
-            aria-label="Rows per page"
-            [class]="pageSizeTriggerClassName"
-          >
-            <span uiSelectValue></span>
-          </button>
-          <ng-template hamurSelectPortal>
-            <div uiSelectContent [side]="'top'">
-              @for (size of pageSizes; track size) {
-                <div uiSelectItem [value]="size">{{ size }}</div>
-              }
-            </div>
-          </ng-template>
-        </ng-container>
-      </div>
-      <div hamurPaginationValue [class]="pageClassName"></div>
+    <div [class]="selectionClassName"><ng-content select="[selection]" /></div>
+    <div [class]="controlsClassName">
+      @if (pageSizeOptions(); as options) {
+        <label [class]="pageSizeClassName">
+          <span [class]="pageSizeLabelClassName">Rows per page</span>
+          <select
+            hamurPaginationPageSize
+            [options]="options"
+            [class]="pageSizeSelectClassName"
+          ></select>
+        </label>
+      }
+      <span hamurPaginationValue [class]="pageClassName"></span>
       <div [class]="buttonsClassName">
         <button
           hamurPaginationFirst
@@ -689,28 +607,20 @@ class DataTableColumnHeader {
           </svg>
         </button>
       </div>
-    </nav>
+    </div>
   `,
 })
-class DataTablePagination<TData extends RowData> {
-  readonly table = input.required<TanStackTable<DataTableFeatures, TData>>()
+class DataTablePagination {
+  readonly pageSizeOptions = input<readonly number[] | undefined>(undefined)
   readonly userClass = input<ClassValue>('', { alias: 'class' })
 
-  protected readonly pageSizes = [10, 20, 25, 30, 40, 50]
-  /** shadcn's names of the page buttons, on the headless controls' `aria-label`. */
-  protected readonly labels = {
-    first: 'Go to first page',
-    previous: 'Go to previous page',
-    next: 'Go to next page',
-    last: 'Go to last page',
-  }
   /** The page buttons' visually hidden labels, React's `className="sr-only"`. */
   protected readonly labelClassName = 'sr-only'
   protected readonly selectionClassName = dataTablePaginationSelectionClassName
   protected readonly controlsClassName = dataTablePaginationControlsClassName
   protected readonly pageSizeClassName = dataTablePaginationPageSizeClassName
   protected readonly pageSizeLabelClassName = dataTablePaginationPageSizeLabelClassName
-  protected readonly pageSizeTriggerClassName = dataTablePaginationPageSizeTriggerClassName
+  protected readonly pageSizeSelectClassName = dataTablePaginationPageSizeSelectClassName
   protected readonly pageClassName = dataTablePaginationPageClassName
   protected readonly buttonsClassName = dataTablePaginationButtonsClassName
   protected readonly buttonClassName = dataTablePaginationButtonClassName
@@ -720,9 +630,15 @@ class DataTablePagination<TData extends RowData> {
   )
 }
 
+interface DataTableViewOptionsColumn {
+  value: string
+  label: string
+}
+
 /**
- * `<div uiDataTableViewOptions [table]="table">`, an element without a box (React's renders no
- * element of its own): a menu that shows or hides each data column that can hide.
+ * `<div uiDataTableViewOptions [columns]="columns" [visible]="visible" (visibleChange)="…">`, an
+ * element without a box: a menu that shows or hides columns. It holds no state: `visible` lists the
+ * values of the shown columns and `visibleChange` emits the next list, in the order of `columns`.
  */
 @Component({
   selector: '[uiDataTableViewOptions]',
@@ -769,14 +685,13 @@ class DataTablePagination<TData extends RowData> {
           <div uiDropdownMenuGroup>
             <div uiDropdownMenuLabel>Toggle columns</div>
             <div uiDropdownMenuSeparator></div>
-            @for (column of columns(); track column.id) {
+            @for (column of columns(); track column.value) {
               <div
                 uiDropdownMenuCheckboxItem
-                [class]="itemClassName"
-                [checked]="column.getIsVisible()"
-                (checkedChange)="column.toggleVisibility($any($event.checked))"
+                [checked]="visible().includes(column.value)"
+                (checkedChange)="toggle(column.value, $any($event.checked))"
               >
-                {{ column.id }}
+                {{ column.label }}
               </div>
             }
           </div>
@@ -785,28 +700,59 @@ class DataTablePagination<TData extends RowData> {
     </ng-container>
   `,
 })
-class DataTableViewOptions<TData extends RowData> {
-  readonly table = input.required<TanStackTable<DataTableFeatures, TData>>()
+class DataTableViewOptions {
+  readonly columns = input.required<readonly DataTableViewOptionsColumn[]>()
+  readonly visible = input.required<readonly string[]>()
+  readonly visibleChange = output<string[]>()
 
   protected readonly triggerClassName = dataTableViewOptionsTriggerClassName
   protected readonly contentClassName = dataTableViewOptionsContentClassName
-  protected readonly itemClassName = dataTableViewOptionsItemClassName
-  protected readonly columns = computed(() =>
-    this.table()
-      .getAllColumns()
-      .filter((column) => column.accessorFn !== undefined && column.getCanHide()),
-  )
+
+  protected toggle(value: string, checked: boolean) {
+    this.visibleChange.emit(
+      this.columns()
+        .map((column) => column.value)
+        .filter((entry) => (entry === value ? checked : this.visible().includes(entry))),
+    )
+  }
 }
+
+/** Every part of the data table, for `imports: [DataTable]`. */
+const DataTableParts = [
+  DataTableContainer,
+  DataTable,
+  DataTableCaption,
+  DataTableHeader,
+  DataTableBody,
+  DataTableFooter,
+  DataTableRow,
+  DataTableColumnHeader,
+  DataTableSortTrigger,
+  DataTableRowHeader,
+  DataTableCell,
+  DataTableEmpty,
+  DataTableRowCheckbox,
+  DataTableSelectAllCheckbox,
+  DataTablePagination,
+  DataTableViewOptions,
+] as const
 
 export {
   DataTable,
+  DataTableBody,
+  DataTableCaption,
+  DataTableCell,
   DataTableColumnHeader,
+  DataTableContainer,
+  DataTableEmpty,
+  DataTableFooter,
+  DataTableHeader,
   DataTablePagination,
+  DataTableParts,
+  DataTableRow,
   DataTableRowCheckbox,
+  DataTableRowHeader,
   DataTableSelectAllCheckbox,
+  DataTableSortTrigger,
   DataTableViewOptions,
-  createDataTableColumnHelper,
-  dataTableFeatures,
-  useDataTable,
-  type DataTableFeatures,
 }

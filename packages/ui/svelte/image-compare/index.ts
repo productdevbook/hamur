@@ -1,0 +1,5 @@
+export { default as ImageCompare } from './image-compare.svelte'
+export { default as ImageCompareAfter } from './image-compare-after.svelte'
+export { default as ImageCompareBefore } from './image-compare-before.svelte'
+export { default as ImageCompareDivider } from './image-compare-divider.svelte'
+export { default as ImageCompareHandle } from './image-compare-handle.svelte'

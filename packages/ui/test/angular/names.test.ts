@@ -31,6 +31,8 @@ const hamurUiOnly = [
   'range-calendar',
   'date-picker',
   'date-range-picker',
+  'time-picker',
+  'time-range-picker',
   'month-calendar',
   'month-range-calendar',
   'year-calendar',
@@ -41,6 +43,9 @@ const hamurUiOnly = [
   'year-range-picker',
   'week-calendar',
   'week-picker',
+  'treegrid',
+  'json-tree-view',
+  'calendar-heatmap',
   'sortable-list',
   'date-field',
   'time-field',
@@ -73,7 +78,19 @@ const hamurUiOnly = [
   'marquee',
   'media-player',
   'scheduler',
+  'lightbox',
+  'image-compare',
+  'agent-avatar',
+  'emoji-picker',
+  'phone-input',
   'mention-input',
+  'popconfirm',
+  'skip-nav-link',
+  'overflow-list',
+  'infinite-scroll',
+  'autocomplete',
+  'spotlight',
+  'prompt-input',
 ]
 
 // Items shadcn has no registry item for, only a guide (10 · As built, BN-325): no fixture to match,
@@ -85,9 +102,23 @@ const noFixture = ['data-table']
 // whose `useFormField` reads react-hook-form's state.
 const dropped: Record<string, string[]> = { form: ['useFormField'] }
 
+// Angular reads the hidden Items from the Root's `hiddenItems()`, so it has no hidden-items directive.
+const hamurUiDropped: Record<string, string[]> = { 'overflow-list': ['OverflowListHiddenItems'] }
+
+// Angular alone needs these: the row's `ng-template`, the scroll box a directive cannot wrap around its
+// own host, and the list of parts for `imports`.
+const angularOnly: Record<string, string[]> = {
+  'data-table': ['DataTableContainer', 'DataTableParts'],
+  'json-tree-view': ['JsonTreeViewItemTemplate'],
+}
+const shared = (name: string, parts: string[]) =>
+  parts.filter((part) => !angularOnly[name]?.includes(part))
+
 // Names an item adds to base-vega's: the autoplay control WCAG 2.2.2 asks for (carousel decision 15).
 const added: Record<string, string[]> = {
   carousel: ['CarouselAutoplayControl'],
+  // The headless Sidebar's navigation landmark, group disclosure and submenu.
+  sidebar: ['SidebarGroupTrigger', 'SidebarNav', 'SidebarSubmenu', 'SidebarSubmenuTrigger'],
   calendar: [
     'CalendarContent',
     'CalendarMonth',
@@ -170,7 +201,9 @@ describe('Angular names', () => {
     'angular/$name exports the names of the React item, one per Base UI part',
     ({ name, angular, react }) => {
       expect(angularUiItems()).toContain(name)
-      expect(partNames(read(angular))).toEqual(exportedNames(read(react)))
+      expect(shared(name, partNames(read(angular)))).toEqual(
+        exportedNames(read(react)).filter((part) => !hamurUiDropped[name]?.includes(part)),
+      )
     },
   )
 
@@ -178,12 +211,13 @@ describe('Angular names', () => {
     'angular/$name exports the names of the React item, which has no base-vega fixture',
     ({ name, angular, react }) => {
       expect(angularUiItems()).toContain(name)
-      expect(partNames(read(angular))).toEqual(exportedNames(read(react)))
+      expect(shared(name, exportedNames(read(angular)))).toEqual(exportedNames(read(react)))
     },
   )
 
   it('reads the tuple part of angular/sidebar, SidebarMenuButton with and without tooltip', () => {
     expect([...tupleParts(read('angular/sidebar/sidebar.ts'))]).toEqual([
+      ['Sidebar', ['SidebarPanel', 'SidebarPlain']],
       ['SidebarMenuButton', ['SidebarMenuButtonElement', 'SidebarMenuButtonWithTooltip']],
     ])
   })
@@ -786,6 +820,49 @@ describe('Angular names', () => {
       ],
     },
     {
+      file: 'angular/time-picker/time-picker.ts',
+      selectors: [
+        '[uiTimePicker]',
+        '[uiTimePickerControl]',
+        '[uiTimePickerSegment]',
+        '[uiTimePickerInput]',
+        '[uiTimePickerClear]',
+        '[uiTimePickerTrigger]',
+        'ng-template[uiTimePickerPortal]',
+        '[uiTimePickerPositioner]',
+        '[uiTimePickerPopup]',
+        '[uiTimePickerOption]',
+        '[uiTimePickerList]',
+        '[uiTimePickerColumns]',
+        '[uiTimePickerColumn]',
+        '[uiTimePickerColumnLabel]',
+        '[uiTimePickerPreset]',
+        '[uiTimePickerClose]',
+      ],
+    },
+    {
+      file: 'angular/time-range-picker/time-range-picker.ts',
+      selectors: [
+        '[uiTimeRangePicker]',
+        '[uiTimeRangePickerControl]',
+        '[uiTimeRangePickerSegment]',
+        '[uiTimeRangePickerInput]',
+        '[uiTimeRangePickerSeparator]',
+        '[uiTimeRangePickerClear]',
+        '[uiTimeRangePickerTrigger]',
+        'ng-template[uiTimeRangePickerPortal]',
+        '[uiTimeRangePickerPositioner]',
+        '[uiTimeRangePickerPopup]',
+        '[uiTimeRangePickerOption]',
+        '[uiTimeRangePickerList]',
+        '[uiTimeRangePickerColumns]',
+        '[uiTimeRangePickerColumn]',
+        '[uiTimeRangePickerColumnLabel]',
+        '[uiTimeRangePickerPreset]',
+        '[uiTimeRangePickerClose]',
+      ],
+    },
+    {
       file: 'angular/date-field/date-field.ts',
       selectors: [
         '[uiDateField]',
@@ -1235,6 +1312,52 @@ describe('Angular names', () => {
       ],
     },
     {
+      file: 'angular/emoji-picker/emoji-picker.ts',
+      selectors: [
+        '[uiEmojiPicker]',
+        '[uiEmojiPickerSearch]',
+        '[uiEmojiPickerSearchClear]',
+        '[uiEmojiPickerCategories]',
+        '[uiEmojiPickerCategory]',
+        '[uiEmojiPickerViewport]',
+        '[uiEmojiPickerLoading]',
+        '[uiEmojiPickerError]',
+        '[uiEmojiPickerEmpty]',
+        '[uiEmojiPickerList]',
+        '[uiEmojiPickerGroup]',
+        '[uiEmojiPickerGroupLabel]',
+        '[uiEmojiPickerRow]',
+        '[uiEmojiPickerItem]',
+        '[uiEmojiPickerActiveEmoji]',
+        '[uiEmojiPickerSkinTone]',
+        '[uiEmojiPickerSkinToneItem]',
+      ],
+    },
+    {
+      file: 'angular/phone-input/phone-input.ts',
+      selectors: [
+        '[uiPhoneInput]',
+        '[uiPhoneInputTrigger]',
+        '[uiPhoneInputValue]',
+        '[uiPhoneInputFlag]',
+        '[uiPhoneInputCallingCode]',
+        '[uiPhoneInputIcon]',
+        '[uiPhoneInputInput]',
+        'ng-template[uiPhoneInputPortal]',
+        '[uiPhoneInputPositioner]',
+        '[uiPhoneInputPopup]',
+        '[uiPhoneInputSearch]',
+        '[uiPhoneInputList]',
+        '[uiPhoneInputGroup]',
+        '[uiPhoneInputGroupLabel]',
+        '[uiPhoneInputSeparator]',
+        '[uiPhoneInputItem]',
+        '[uiPhoneInputItemIndicator]',
+        '[uiPhoneInputEmpty]',
+        '[uiPhoneInputStatus]',
+      ],
+    },
+    {
       file: 'angular/mention-input/mention-input.ts',
       selectors: [
         '[uiMentionInput]',
@@ -1252,6 +1375,59 @@ describe('Angular names', () => {
         '[uiMentionInputRow]',
         '[uiMentionInputSeparator]',
       ],
+    },
+    {
+      file: 'angular/autocomplete/autocomplete.ts',
+      selectors: [
+        '[uiAutocomplete]',
+        '[uiAutocompleteValue]',
+        '[uiAutocompleteTrigger]',
+        '[uiAutocompleteInputGroup]',
+        '[uiAutocompleteInput]',
+        '[uiAutocompleteIcon]',
+        '[uiAutocompleteClear]',
+        '[uiAutocompleteList]',
+        '[uiAutocompleteStatus]',
+        'ng-template[uiAutocompletePortal]',
+        '[uiAutocompleteBackdrop]',
+        '[uiAutocompletePositioner]',
+        '[uiAutocompletePopup]',
+        '[uiAutocompleteArrow]',
+        '[uiAutocompleteGroup]',
+        '[uiAutocompleteGroupLabel]',
+        '[uiAutocompleteItem]',
+        '[uiAutocompleteRow]',
+        'ng-template[uiAutocompleteCollection]',
+        '[uiAutocompleteEmpty]',
+        '[uiAutocompleteSeparator]',
+      ],
+    },
+    {
+      file: 'angular/spotlight/spotlight.ts',
+      selectors: [
+        '[uiSpotlight]',
+        '[uiSpotlightTrigger]',
+        'ng-template[uiSpotlightPortal]',
+        '[uiSpotlightBackdrop]',
+        '[uiSpotlightViewport]',
+        '[uiSpotlightPopup]',
+        '[uiSpotlightTitle]',
+        '[uiSpotlightDescription]',
+        '[uiSpotlightClose]',
+        '[uiSpotlightInput]',
+        '[uiSpotlightList]',
+        '[uiSpotlightGroup]',
+        '[uiSpotlightGroupLabel]',
+        'ng-template[uiSpotlightCollection]',
+        '[uiSpotlightItem]',
+        '[uiSpotlightSeparator]',
+        '[uiSpotlightEmpty]',
+        '[uiSpotlightStatus]',
+      ],
+    },
+    {
+      file: 'angular/prompt-input/prompt-input.ts',
+      selectors: ['[uiPromptInput]', 'textarea[uiPromptInputInput]', '[uiPromptInputSubmit]'],
     },
     {
       file: 'angular/segment-group/segment-group.ts',
@@ -1299,6 +1475,85 @@ describe('Angular names', () => {
         '[uiTransferListEmpty]',
         '[uiTransferListActions]',
         '[uiTransferListAction]',
+      ],
+    },
+    {
+      file: 'angular/lightbox/lightbox.ts',
+      selectors: [
+        '[uiLightbox]',
+        '[uiLightboxTrigger]',
+        'ng-template[uiLightboxPortal]',
+        '[uiLightboxBackdrop]',
+        '[uiLightboxPopup]',
+        '[uiLightboxTitle]',
+        '[uiLightboxClose]',
+        '[uiLightboxPrevious]',
+        '[uiLightboxNext]',
+        '[uiLightboxValue]',
+        '[uiLightboxZoomIn]',
+        '[uiLightboxZoomOut]',
+        '[uiLightboxAutoplayControl]',
+        '[uiLightboxFullscreenButton]',
+        '[uiLightboxViewport]',
+        '[uiLightboxSlide]',
+        '[uiLightboxImage]',
+        '[uiLightboxCaption]',
+        '[uiLightboxThumbnails]',
+        '[uiLightboxThumbnail]',
+        '[uiLightboxBar]',
+        '[uiLightboxStage]',
+      ],
+    },
+    {
+      file: 'angular/image-compare/image-compare.ts',
+      selectors: [
+        '[uiImageCompare]',
+        '[uiImageCompareBefore]',
+        '[uiImageCompareAfter]',
+        '[uiImageCompareDivider]',
+        '[uiImageCompareHandle]',
+      ],
+    },
+    {
+      file: 'angular/agent-avatar/agent-avatar.ts',
+      selectors: ['[uiAgentAvatar]', '[uiAgentAvatarFace]'],
+    },
+    {
+      file: 'angular/popconfirm/popconfirm.ts',
+      selectors: [
+        '[uiPopconfirm]',
+        '[uiPopconfirmTrigger]',
+        'ng-template[uiPopconfirmPortal]',
+        '[uiPopconfirmPositioner]',
+        '[uiPopconfirmPopup]',
+        '[uiPopconfirmArrow]',
+        '[uiPopconfirmHeader]',
+        '[uiPopconfirmTitle]',
+        '[uiPopconfirmDescription]',
+        '[uiPopconfirmFooter]',
+        '[uiPopconfirmCancel]',
+        '[uiPopconfirmConfirm]',
+      ],
+    },
+    {
+      file: 'angular/skip-nav-link/skip-nav-link.ts',
+      selectors: ['[uiSkipNavLink]'],
+    },
+    {
+      file: 'angular/overflow-list/overflow-list.ts',
+      selectors: ['[uiOverflowList]', '[uiOverflowListItem]', '[uiOverflowListIndicator]'],
+    },
+    {
+      file: 'angular/infinite-scroll/infinite-scroll.ts',
+      selectors: [
+        '[uiInfiniteScroll]',
+        '[uiInfiniteScrollFeed]',
+        '[uiInfiniteScrollArticle]',
+        '[uiInfiniteScrollSentinel]',
+        '[uiInfiniteScrollTrigger]',
+        '[uiInfiniteScrollLoading]',
+        '[uiInfiniteScrollError]',
+        '[uiInfiniteScrollEnd]',
       ],
     },
   ])('$file selects each part with the ui prefix and its exported name', ({ file, selectors }) => {
