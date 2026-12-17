@@ -5,6 +5,7 @@ import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, type FakeApp } from "../../../tests/utils/app.ts"
 import { fakeS3 } from "../../../tests/utils/fake-s3.ts"
 import { useMultipartUpload } from "./client/index.ts"
+import { presetDefault } from "./build/setup.ts"
 import module from "./index.ts"
 import { diagnostic } from "hamur/kit"
 
@@ -364,6 +365,17 @@ describe("build errors", () => {
       )
     },
     TIMEOUT,
+  )
+
+  test(
+    "every static preset keeps fs as its default and takes it",
+    async () => {
+      for (const preset of ["cloudflare-pages-static", "vercel-static", "github-pages"]) {
+        expect([preset, presetDefault(preset)?.driver]).toEqual([preset, "fs"])
+        expect([preset, await buildError(await appOf(`{ driver: "fs" }`, preset))]).toEqual([preset, ""])
+      }
+    },
+    TIMEOUT * 3,
   )
 
   test(

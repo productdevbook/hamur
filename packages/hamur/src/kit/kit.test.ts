@@ -442,6 +442,29 @@ test("presetFeatures gives a preset's traits and throws for a preset the build d
   expect(() => kit.presetFeatures("unlisted")).toThrow('Unknown preset "unlisted"')
 })
 
+test("runtimeName and runsOn read a preset's runtime, so every static preset counts as static", () => {
+  const staticPresets = [
+    "static",
+    "cloudflare-pages-static",
+    "cloudflare-static",
+    "vercel-static",
+    "netlify-static",
+    "zeabur-static",
+    "github-pages",
+    "gitlab-pages",
+  ]
+  expect(staticPresets.map((name) => kit.runtimeName(name))).toEqual(staticPresets.map(() => "static"))
+  expect(["bun", "cloudflare-pages", "vercel", "unlisted"].map((name) => kit.runtimeName(name))).toEqual([
+    "bun",
+    "cloudflare",
+    "vercel",
+    "unlisted",
+  ])
+  expect(kit.runsOn(["bun", "static"], "vercel-static")).toBe(true)
+  expect(kit.runsOn(["bun", "static"], "bun-compile")).toBe(true)
+  expect(kit.runsOn(["bun", "static"], "vercel")).toBe(false)
+})
+
 test("createResolver takes a file URL, a file or a directory", () => {
   const file = join(import.meta.dir, "kit.ts")
   expect(kit.createResolver(pathToFileURL(file).href).resolve("./x", "y.ts")).toBe(join(import.meta.dir, "x/y.ts"))

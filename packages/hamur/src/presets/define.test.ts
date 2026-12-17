@@ -7,7 +7,7 @@ import { loadConfig } from "../config/load.ts"
 import type { HamurContext } from "../build/context.ts"
 import { builtPreset } from "../cli/commands/preview.ts"
 import { definePreset, type PresetInput } from "./define.ts"
-import { checkPreset, getPreset, presetSource, type PresetFeatures } from "./index.ts"
+import { checkPreset, getPreset, presetSource, runsOn, runtimeName, type PresetFeatures } from "./index.ts"
 import type { StorageMount } from "../config/types.ts"
 import {
   azureBlob,
@@ -104,6 +104,15 @@ describe("a preset from a path", () => {
     expect(info.preset).toBe("echo")
     expect(info.presetSource).toBe("./presets/echo.ts")
   }, 60_000)
+
+  test("a preset of your own with runtime static is static to runtimeName and runsOn", async () => {
+    const source = echoPreset({ name: "echo-static" }).replace('runtime: "bun"', 'runtime: "static"')
+    const created = await app({ "presets/echo.ts": source })
+    const hamur = await createContext({ rootDir: created.root })
+    expect(hamur.options.preset).toBe("echo-static")
+    expect(runtimeName("echo-static")).toBe("static")
+    expect(runsOn(["static"], "echo-static")).toBe(true)
+  })
 
   test("hamur preview loads the preset again from presetSource of hamur.json, in a process that never loaded it", async () => {
     const created = await app(

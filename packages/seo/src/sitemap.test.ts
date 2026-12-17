@@ -704,6 +704,20 @@ describe("the static preset", () => {
   })
 })
 
+describe("a static preset other than static", () => {
+  test("cloudflare-pages-static writes .output/public/sitemap.xml and robots.txt", async () => {
+    const { fixture } = await build({ preset: "cloudflare-pages-static" })
+    try {
+      const text = await readFile(join(fixture.root, ".output/public/sitemap.xml"), "utf8")
+      expect(locs(text).sort()).toEqual(["https://example.com/", "https://example.com/about", "https://example.com/og"])
+      const robots = await readFile(join(fixture.root, ".output/public/robots.txt"), "utf8")
+      expect(robots).toContain("Disallow: /drafts/")
+    } finally {
+      await fixture.close()
+    }
+  })
+})
+
 const blocks = (xml: string): string[] => [...xml.matchAll(/<url>(.*?)<\/url>/gs)].map((match) => match[1]!)
 const blockOf = (xml: string, loc: string): string =>
   blocks(xml).find((block) => block.startsWith(`<loc>${loc}</loc>`)) ?? ""

@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import { DiagnosticError, addTemplate, createResolver, type HamurContext } from "hamur/kit"
+import { DiagnosticError, addTemplate, createResolver, runsOn, type HamurContext } from "hamur/kit"
 import { DEFAULT_FS, DEFAULT_R2, DRIVERS, type ResolvedBlobOptions } from "../options.ts"
 import type { ResolvedBlobDriver } from "../types.ts"
 import { HAMUR_E5202 } from "../diagnostics/HAMUR_E5202.ts"
@@ -17,7 +17,7 @@ const CLOUDFLARE_BODY_LIMIT = 100_000_000
 /** The preset's own store when `blob` names no driver; none on vercel and netlify, whose file systems keep nothing. */
 export function presetDefault(preset: string): ResolvedBlobDriver | undefined {
   if (preset === "cloudflare") return { ...DEFAULT_R2 }
-  if (DRIVERS.fs.presets.includes(preset)) return { ...DEFAULT_FS }
+  if (runsOn([...DRIVERS.fs.presets], preset)) return { ...DEFAULT_FS }
   return undefined
 }
 
@@ -106,7 +106,7 @@ export function setupBlob(options: ResolvedBlobOptions, hamur: HamurContext): vo
       return
     }
     const { presets } = DRIVERS[main.driver]
-    if (!presets.includes(preset))
+    if (!runsOn([...presets], preset))
       throw new DiagnosticError(HAMUR_E5205, { driver: main.driver, preset, presets: presets.join(", ") })
     if (
       main.driver === "cloudflare-r2" &&

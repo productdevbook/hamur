@@ -5,6 +5,8 @@ import {
   addTemplate,
   createResolver,
   diagnostic,
+  runsOn,
+  runtimeName,
   useLogger,
   type HamurContext,
 } from "hamur/kit"
@@ -121,7 +123,7 @@ const withoutDev = ({ dev: _, ...connection }: ResolvedConnection): ResolvedConn
 export const setupConnections: DbSetup = (options, hamur) => {
   const { preset, dev } = hamur.options
   const { connections } = options
-  const presetDatabase = dev ? BUN_DATABASE : PRESET_DATABASES[preset]
+  const presetDatabase = dev ? BUN_DATABASE : PRESET_DATABASES[runtimeName(preset) === "static" ? "static" : preset]
   if (!connections.default && presetDatabase) connections.default = { ...presetDatabase }
   if (dev) {
     for (const [name, connection] of Object.entries(connections))
@@ -213,7 +215,7 @@ export const setupConnections: DbSetup = (options, hamur) => {
     }
     for (const [name, connection] of Object.entries(dev ? {} : connections)) {
       const { presets } = CONNECTORS[connection.connector]
-      if (!presets.includes(preset)) {
+      if (!runsOn(presets, preset)) {
         problems.push(
           new DiagnosticError(HAMUR_E5517, {
             name,

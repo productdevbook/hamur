@@ -292,6 +292,28 @@ test(
 )
 
 test(
+  "every static preset gets bun-sqlite as its default and runs the connectors of static",
+  async () => {
+    for (const preset of ["cloudflare-pages-static", "vercel-static", "github-pages"]) {
+      const app = await appOf({}, "{}", preset)
+      const { connections, connectors } = await connectionTemplate(app, false)
+      expect([preset, connections, connectors]).toEqual([
+        preset,
+        { default: { connector: "bun-sqlite", dialect: "sqlite", path: ".data/db.sqlite" } },
+        ["bun-sqlite"],
+      ])
+    }
+    const app = await appOf(
+      {},
+      `{ connections: { default: { connector: "bun-sqlite", path: "x.sqlite" } } }`,
+      "cloudflare-pages-static",
+    )
+    expect(await buildError(app)).toBe("")
+  },
+  TIMEOUT * 3,
+)
+
+test(
   "a d1 connection needs its binding in the app's wrangler config, and wrangler applies its migrations",
   async () => {
     expect(await buildError(await appOf({}, "{}", "cloudflare"))).toBe(

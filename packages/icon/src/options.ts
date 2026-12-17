@@ -1,7 +1,7 @@
 import { isAbsolute, resolve } from "node:path"
 import { NAME_PATTERN } from "./name.ts"
 import type { IconDefaults, IconOptions } from "./types.ts"
-import { DiagnosticError, isEnvRef } from "hamur/kit"
+import { DiagnosticError, isEnvRef, runtimeName } from "hamur/kit"
 import { HAMUR_E5901 } from "./diagnostics/HAMUR_E5901.ts"
 import { HAMUR_E5910 } from "./diagnostics/HAMUR_E5910.ts"
 import { HAMUR_E5911 } from "./diagnostics/HAMUR_E5911.ts"
@@ -32,8 +32,6 @@ const CLIENT_BUNDLE_KEYS = ["icons", "scan", "sizeLimitKb"]
 const CUSTOM_KEYS = ["prefix", "dir", "recursive"]
 const PROVIDERS = ["server", "iconify", "none"] as const
 const SELECTOR_PREFIX = /^[a-z_][a-z0-9_-]*$/i
-/** Presets that serve files only, with no endpoint to ask. */
-export const FILE_PRESETS = new Set(["static", "cloudflare-static"])
 
 export interface ResolvedIconOptions {
   provider: "server" | "iconify" | "none"
@@ -302,7 +300,7 @@ export function resolveOptions(input: IconOptions | undefined, ctx: OptionsConte
   if (!isObject(raw))
     throw new DiagnosticError(HAMUR_E5901, { subject: "icon", expected: "an object", shown: shown(raw) })
   checkKeys(raw, OPTION_KEYS, "icon")
-  let provider: ResolvedIconOptions["provider"] = FILE_PRESETS.has(ctx.preset) ? "none" : "server"
+  let provider: ResolvedIconOptions["provider"] = runtimeName(ctx.preset) === "static" ? "none" : "server"
   if (raw.provider !== undefined) {
     if (!PROVIDERS.includes(raw.provider as never))
       throw new DiagnosticError(HAMUR_E5910, {

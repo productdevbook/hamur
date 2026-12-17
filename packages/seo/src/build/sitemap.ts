@@ -1,4 +1,12 @@
-import { DiagnosticError, addTemplate, diagnostic, useLogger, type RouteRecord, type HamurContext } from "hamur/kit"
+import {
+  DiagnosticError,
+  addTemplate,
+  diagnostic,
+  runtimeName,
+  useLogger,
+  type RouteRecord,
+  type HamurContext,
+} from "hamur/kit"
 import { pageAlternates, readLocales } from "../sitemap/alternates.ts"
 import { clean, sitemapPaths } from "../sitemap/paths.ts"
 import { resolveSitemap, type ResolvedSitemap } from "../sitemap/options.ts"
@@ -93,7 +101,7 @@ export function setupSitemap(served: ResolvedSitemap | undefined, hamur: HamurCo
     },
   })
 
-  if (served && hamur.options.preset === "static") {
+  if (served && runtimeName(hamur.options.preset) === "static") {
     hamur.hooks.hook("prerender:routes", (routes) => {
       if (own.served()) routes.add(PATH)
     })

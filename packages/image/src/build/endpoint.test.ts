@@ -66,6 +66,21 @@ test(
 )
 
 test(
+  "a preset with a server gets the image 404 route where transforms run at build, and no static preset does",
+  async () => {
+    const routes = async (preset: string) => {
+      const { app } = await endpointOf(preset, false)
+      const hamur = await createContext({ rootDir: app.root, dev: false })
+      return hamur.serverRoutes.filter((route) => route.path.includes("/_hamur/image")).length
+    }
+    expect(await routes("node")).toBe(1)
+    for (const preset of ["static", "cloudflare-pages-static", "vercel-static"])
+      expect([preset, await routes(preset)]).toEqual([preset, 0])
+  },
+  TIMEOUT,
+)
+
+test(
   "image.dir outside the public dirs is read from the assets:image mount by a built server and from the dir under hamur dev",
   async () => {
     expect((await endpointOf("bun", false, `{ dir: "images" }`)).endpoint).toMatchObject({

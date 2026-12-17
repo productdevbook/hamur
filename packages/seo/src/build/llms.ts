@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
-import { addTemplate, createRouteRules, type HamurContext } from "hamur/kit"
+import { addTemplate, createRouteRules, runtimeName, type HamurContext } from "hamur/kit"
 import { absoluteUrl, accessRuleOf } from "hamur/server/internal"
 import { htmlToMarkdown } from "../runtime/markdown.ts"
 import { checkOwner, resolveLlms, type ResolvedLlms } from "../llms/options.ts"
@@ -50,7 +50,7 @@ export function setupLlms(llms: ResolvedLlms | undefined, hamur: HamurContext): 
     ? createRouteRules(Object.fromEntries(llms.exclude.map((pattern) => [pattern, {}])))
     : undefined
   hamur.hooks.hook("prerender:routes", (routes) => {
-    if (hamur.options.preset !== "static" || !own.served()) return
+    if (runtimeName(hamur.options.preset) !== "static" || !own.served()) return
     routes.add(PATH)
     routes.add(FULL)
   })

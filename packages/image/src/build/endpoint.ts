@@ -6,6 +6,7 @@ import {
   createResolver,
   diagnostic,
   presetFeatures,
+  runtimeName,
   useLogger,
   type HamurContext,
 } from "hamur/kit"
@@ -83,14 +84,14 @@ function addDoor(options: ImageBuildOptions, hamur: HamurContext, name: "imageEn
   addServer(join(hamur.options.buildDir, DOOR, "door.ts"))
 }
 
-/** The door with `/_hamur/image/**`, or the route of `image.endpoint.path`, where transforms run at run time; the 404 route on a build-variants preset with a server, none on `static`. */
+/** The door with `/_hamur/image/**`, or the route of `image.endpoint.path`, where transforms run at run time; the 404 route on a build-variants preset with a server, none on a static preset. */
 export function setupEndpoint(options: ImageBuildOptions, hamur: HamurContext): void {
   if (blobsUntransformed(options, hamur)) {
     useLogger("image").warn(diagnostic(HAMUR_W6005, { preset: hamur.options.preset }))
   }
   if (!providersUsed(options).has("hamur")) return
   if (!transformsAtRunTime(hamur)) {
-    if (hamur.options.preset !== "static") addDoor(options, hamur, "imageMiss")
+    if (runtimeName(hamur.options.preset) !== "static") addDoor(options, hamur, "imageMiss")
     return
   }
   const { dev } = hamur.options

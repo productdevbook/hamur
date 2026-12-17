@@ -9,6 +9,7 @@ import { resolveOptions } from "../options.ts"
 import { resolveScript } from "../runtime/script.ts"
 import { anonymizeIP, createCollectionProxy, reduceUserAgent, type ProxyVendor } from "./proxy.ts"
 import { diagnostic } from "hamur/kit"
+import { loadStaticPreset } from "../../../../tests/utils/static-preset.ts"
 
 const CHROME =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.6613.84 Safari/537.36"
@@ -319,28 +320,31 @@ test("the tiers: the entry's default, then scripts.privacy, then the entry's own
   ).toThrow('scripts: googleAnalytics and custom both proxy "ga"; a vendor is one entry')
 })
 
-test("on a static preset the proxy is not built, nothing is rewritten, and the build logs [scripts] the collection proxy needs a server preset", async () => {
-  const done: Array<() => unknown> = []
-  const hamur = {
-    options: { dev: false, preset: "github-pages", app: { baseURL: "/" } },
-    hooks: { hook: (name: string, run: () => unknown) => void (name === "modules:done" && done.push(run)) },
-  } as unknown as HamurContext
-  const rewrites = setupProxy(
-    resolveOptions({ registry: { googleAnalytics: { id: "G-A" } }, bundle: ["googleAnalytics"] }),
-    hamur,
-    entries,
-  )
-  const logs: string[] = []
-  const remove = addBuildLogSink({ write: (record) => void logs.push(`[${record.bindings.name}] ${record.msg}`) })
-  try {
-    for (const run of done) await run()
-  } finally {
-    remove()
+test("on every static preset, one of your own included, the proxy is not built, nothing is rewritten, and the build logs [scripts] the collection proxy needs a server preset", async () => {
+  const own = await loadStaticPreset("own-static-host")
+  for (const preset of ["github-pages", "cloudflare-pages-static", own]) {
+    const done: Array<() => unknown> = []
+    const hamur = {
+      options: { dev: false, preset, app: { baseURL: "/" } },
+      hooks: { hook: (name: string, run: () => unknown) => void (name === "modules:done" && done.push(run)) },
+    } as unknown as HamurContext
+    const rewrites = setupProxy(
+      resolveOptions({ registry: { googleAnalytics: { id: "G-A" } }, bundle: ["googleAnalytics"] }),
+      hamur,
+      entries,
+    )
+    const logs: string[] = []
+    const remove = addBuildLogSink({ write: (record) => void logs.push(`[${record.bindings.name}] ${record.msg}`) })
+    try {
+      for (const run of done) await run()
+    } finally {
+      remove()
+    }
+    expect(logs).toEqual([
+      "[scripts] " + diagnostic({ code: "HAMUR_W6312", message: "the collection proxy needs a server preset" }, {}),
+    ])
+    expect(rewrites()).toEqual({})
   }
-  expect(logs).toEqual([
-    "[scripts] " + diagnostic({ code: "HAMUR_W6312", message: "the collection proxy needs a server preset" }, {}),
-  ])
-  expect(rewrites()).toEqual({})
 })
 
 test("an answer a collector does not need (an HTML page) is a 502; JSON, text, a gif and a 204 pass, and HEAD reads no body", async () => {

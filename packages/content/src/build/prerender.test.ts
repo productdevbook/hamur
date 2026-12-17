@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import type { ContentConfig, ContentEntry } from "../types.ts"
+import { loadStaticPreset } from "../../../../tests/utils/static-preset.ts"
 import { pagePaths, resolvePrerender } from "./prerender.ts"
 
 test("content.prerender is true by default on the static preset and false elsewhere", () => {
@@ -7,6 +8,13 @@ test("content.prerender is true by default on the static preset and false elsewh
   expect(resolvePrerender(undefined, "bun")).toBe(false)
   expect(resolvePrerender(false, "static")).toBe(false)
   expect(resolvePrerender(true, "node")).toBe(true)
+})
+
+test("content.prerender is true by default on every static preset, one of your own included", async () => {
+  const own = await loadStaticPreset("own-static-host")
+  for (const preset of ["cloudflare-pages-static", "vercel-static", "github-pages", own])
+    expect([preset, resolvePrerender(undefined, preset)]).toEqual([preset, true])
+  expect(resolvePrerender(undefined, "cloudflare-pages")).toBe(false)
 })
 
 test("a content.prerender that is not a boolean fails the build", () => {

@@ -1,4 +1,12 @@
-import { DiagnosticError, addAppPlugin, addServer, addTemplate, createResolver, type HamurContext } from "hamur/kit"
+import {
+  DiagnosticError,
+  addAppPlugin,
+  addServer,
+  addTemplate,
+  createResolver,
+  runtimeName,
+  type HamurContext,
+} from "hamur/kit"
 import type { ContentConfig, ContentEntry, ContentOptions } from "../types.ts"
 import { chunkFile, publicIn, signedIn } from "./access.ts"
 import { resolveApi, setupRest } from "./api.ts"
@@ -10,11 +18,11 @@ import { HAMUR_E5333 } from "../diagnostics/HAMUR_E5333.ts"
 
 const SERVER = "@hamur/content/server"
 
-/** `content.clientQuery`, `"local"` by default on the `static` preset, which serves no endpoint. */
+/** `content.clientQuery`, `"local"` by default on a static preset, which serves no endpoint. */
 export function resolveClientQuery(value: unknown, preset: string): "api" | "local" {
-  if (value === undefined) return preset === "static" ? "local" : "api"
+  if (value === undefined) return runtimeName(preset) === "static" ? "local" : "api"
   if (value !== "api" && value !== "local") throw new DiagnosticError(HAMUR_E5332, { value: JSON.stringify(value) })
-  if (value === "api" && preset === "static") throw new DiagnosticError(HAMUR_E5333, {})
+  if (value === "api" && runtimeName(preset) === "static") throw new DiagnosticError(HAMUR_E5333, {})
   return value
 }
 
@@ -58,13 +66,14 @@ export function clientModule(
   ].join("\n")
 }
 
-/** The module's one door: `POST /_hamur/content/query` except on `static`, and in `hamur dev` the refresh route. */
+/** The module's one door: `POST /_hamur/content/query` except on a static preset, and in `hamur dev` the refresh route. */
 export function doorOf(preset: string, dev: boolean): string {
-  if (dev) return preset === "static" ? "../server/door-dev-static.ts" : "../server/door-dev.ts"
-  return preset === "static" ? "../server/door-static.ts" : "../server/door.ts"
+  const isStatic = runtimeName(preset) === "static"
+  if (dev) return isStatic ? "../server/door-dev-static.ts" : "../server/door-dev.ts"
+  return isStatic ? "../server/door-static.ts" : "../server/door.ts"
 }
 
-/** The door with `POST /_hamur/content/query` (none on `static`), the store handed to `queryCollection`, and `#hamur/content/client`; with `content.api.rest` the door is generated, and `content.api.graphql` adds the collections' schema. */
+/** The door with `POST /_hamur/content/query` (none on a static preset), the store handed to `queryCollection`, and `#hamur/content/client`; with `content.api.rest` the door is generated, and `content.api.graphql` adds the collections' schema. */
 export function setupQuery(
   options: ContentOptions,
   config: ContentConfig,
@@ -90,7 +99,7 @@ export function setupQuery(
     filename: "content/client",
     getContents: async () => {
       const raw = resolveRaw(options.raw) ? hamur.options.app.baseURL : undefined
-      if (preset === "static") return clientModule(config, mode, devLoad, raw)
+      if (runtimeName(preset) === "static") return clientModule(config, mode, devLoad, raw)
       const all = Object.entries(await entries())
       const names = (test: (entry: ContentEntry) => boolean) =>
         new Set(all.filter(([, list]) => list.some(test)).map(([name]) => name))
