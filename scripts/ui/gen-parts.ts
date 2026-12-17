@@ -9936,7 +9936,7 @@ const SHARED_MODULES: Record<
   combobox: { module: 'combobox-primitive' },
   calendar: { module: 'calendar-primitive' },
   scheduler: { module: 'scheduler-primitive' },
-  treegrid: { module: 'treegrid-primitive', frameworks: ['svelte'] },
+  treegrid: { module: 'treegrid-primitive', frameworks: ['svelte', 'angular'] },
   'transfer-list': { module: 'transfer-list-primitive' },
   'transfer-list-list': {
     module: 'transfer-list-primitive',
@@ -9968,7 +9968,6 @@ const SHARED_MODULES: Record<
     webModule: 'src/json-tree-view/index.ts',
   },
   'data-table': { module: 'data-table-primitive' },
-  treegrid: { module: 'treegrid-primitive', frameworks: ['angular'] },
   tour: { module: 'tour-primitive' },
   'media-player': { module: 'media-player-primitive' },
   'spotlight-command': {
