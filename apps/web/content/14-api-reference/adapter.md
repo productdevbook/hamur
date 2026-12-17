@@ -402,7 +402,7 @@ function takeClientFallbacks(app: AppContext): { ids: string[]; errors: unknown[
 `whenAppReady(app, fn)` is the core of `onAppReady` of the adapters: in the browser it runs `fn` once, when idle, after the app's first `app:mounted` (at the next idle if that already happened), and logs a throw or a rejection with `logClient("error")`. It does nothing where `window` is missing. `createAppContext` tracks `app:mounted` for every app.
 
 ```ts
-function whenAppReady(app: AppContext, fn: () => void | Promise<void>): void
+function whenAppReady(app: AppContext, fn: () => void | Promise<unknown>): void
 ```
 
 ### `prehydrate`

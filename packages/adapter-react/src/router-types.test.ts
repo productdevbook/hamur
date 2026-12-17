@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { clearError, useRouter, useFetch, useData } from "./index.ts"
+import { navigateTo, type AppHooks, type FetchHook } from "hamur/app"
+import { clearError, onAppReady, useRouter, useFetch, useData } from "./index.ts"
 import type {
   UseAsyncDataResult,
   ErrorBoundaryFallbackProps,
@@ -52,6 +53,17 @@ test("navigate, push, replace and LinkSlot.navigate resolve to a NavigationFailu
   ] = [true, true, true, true]
   const typed = (router: Router) => router.navigate("/x", { block: false })
   expect([same, typeof typed]).toEqual([[true, true, true, true], "function"])
+})
+
+test("an app hook, a fetch hook and onAppReady may return a navigation", () => {
+  const typed = (router: ReturnType<typeof useRouter>) => {
+    const go = () => router.navigate("/x")
+    const hooks: Partial<AppHooks> = { "app:update": go, "app:mounted": () => navigateTo("/x") }
+    const onResponseError: FetchHook = () => navigateTo("/x")
+    onAppReady(go)
+    return [hooks, onResponseError]
+  }
+  expect(typeof typed).toBe("function")
 })
 
 test("ErrorValue and NavigationValue are no longer exported", () => {

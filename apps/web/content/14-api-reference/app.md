@@ -1155,7 +1155,7 @@ interface FetchContext {
   response?: Response
   error?: unknown
 }
-type FetchHook = (ctx: FetchContext) => void | Promise<void>
+type FetchHook = (ctx: FetchContext) => void | Promise<unknown>
 type ResponseType = "json" | "text" | "blob" | "arrayBuffer" | "stream"
 interface FetchResult<T> {
   response: Response

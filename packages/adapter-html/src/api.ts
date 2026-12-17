@@ -1020,7 +1020,7 @@ interface ReadyVisit {
 const readyOfApp = new WeakMap<AppContext, ReadyVisit>()
 
 /** The page function runs again on each repaint: the calls of one render are counted, and only those beyond the count already scheduled in this visit run. A navigation starts a new visit. */
-export function onAppReady(fn: () => void | Promise<void>): void {
+export function onAppReady(fn: () => void | Promise<unknown>): void {
   if (typeof window === "undefined") return
   const app = useApp()
   let visit = readyOfApp.get(app)

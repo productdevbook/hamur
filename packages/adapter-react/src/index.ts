@@ -1021,7 +1021,7 @@ export function useReportWebVitals(fn: (metric: WebVitalMetric) => void | Promis
   useEffect(() => reportWebVitals(app, (metric) => latest.current(metric)), [app])
 }
 
-export function onAppReady(fn: () => void | Promise<void>): void {
+export function onAppReady(fn: () => void | Promise<unknown>): void {
   const app = useApp()
   const latest = useRef(fn)
   latest.current = fn
