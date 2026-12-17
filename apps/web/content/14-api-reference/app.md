@@ -414,7 +414,7 @@ Elements with their own `view-transition-name` (`transitionName()`) are not touc
 
 ### `memoryHistory`, `History`
 
-`History` is the session history the client navigator reads and writes: the browser's by default, `location.hash` under `app.history: "hash"`. `memoryHistory(initial)` keeps the entries in memory, starting at `initial` (an app path or a URL), so a navigator runs without `window`: nothing in the document is read or written, a listener runs in a microtask after `go`, and `go(0)` or a move past either end does nothing.
+`History` is the session history the client navigator reads and writes: the browser's by default, `location.hash` under `app.history: "hash"`. `memoryHistory(initial)` keeps the entries in memory, starting at `initial` (an app path or a URL), so a navigator runs without `window`: nothing in the document is read or written, a listener runs in a microtask after `go`, and `go(0)` or a move past either end does nothing. `listen` runs the listener with the state of each entry a `go` or the browser's back or forward lands on, and `uaTransition`: whether the browser animated the move itself (`PopStateEvent.hasUAVisualTransition`), which runs no transition of the app; it is `false` for `memoryHistory`.
 
 ```ts
 function memoryHistory(initial: string): History
@@ -424,7 +424,7 @@ interface History {
   push(href: string, state: unknown): void
   replace(href: string, state: unknown): void
   go(delta: number): void
-  listen(listener: (state: unknown) => void): () => void
+  listen(listener: (state: unknown, uaTransition: boolean) => void): () => void
 }
 ```
 

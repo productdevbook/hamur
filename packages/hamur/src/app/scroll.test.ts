@@ -265,6 +265,53 @@ describe("the scroll item of sessionStorage", () => {
     expect({ ...again.get("c")!.containers }).toEqual({ nav: { x: 2, y: 3 } })
   })
 
+  test("a document that was kept alive writes only what it saved, after what other documents stored meanwhile", () => {
+    const kept = createScrollStore()
+    kept.save("a", { x: 0, y: 10 })
+    persistScroll(kept)
+    const later = createScrollStore()
+    loadScroll(later)
+    later.save("b", { x: 0, y: 20 })
+    later.save("a", { x: 0, y: 99 })
+    persistScroll(later)
+    kept.save("c", { x: 0, y: 30 })
+    persistScroll(kept)
+    const next = createScrollStore()
+    loadScroll(next)
+    expect(next.entries().map(([slot, at]) => [slot, at.y])).toEqual([
+      ["b", 20],
+      ["a", 99],
+      ["c", 30],
+    ])
+  })
+
+  test("a slot loaded from the item and not saved again is never written back over a newer one", () => {
+    const old = createScrollStore()
+    sessionStorage.setItem("hamur:scroll", JSON.stringify([["a", { x: 0, y: 1 }]]))
+    loadScroll(old)
+    sessionStorage.setItem("hamur:scroll", JSON.stringify([["a", { x: 0, y: 7 }]]))
+    old.save("b", { x: 0, y: 2 })
+    persistScroll(old)
+    expect(readStoredScroll().map(([slot, at]) => [slot, at.y])).toEqual([
+      ["a", 7],
+      ["b", 2],
+    ])
+  })
+
+  test("the merged item keeps the newest 100 slots", () => {
+    sessionStorage.setItem(
+      "hamur:scroll",
+      JSON.stringify(Array.from({ length: 100 }, (_, n) => [`s${n}`, { x: 0, y: n }])),
+    )
+    const store = createScrollStore()
+    store.save("new", { x: 0, y: 1 })
+    persistScroll(store)
+    const stored = readStoredScroll()
+    expect(stored).toHaveLength(100)
+    expect(stored[0]![0]).toBe("s1")
+    expect(stored.at(-1)![0]).toBe("new")
+  })
+
   test("at most 100 slots come back, the newest, and 16 containers each", () => {
     const many = Array.from({ length: 130 }, (_, n) => [
       `s${n}`,

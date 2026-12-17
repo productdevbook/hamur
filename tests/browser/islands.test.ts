@@ -969,7 +969,7 @@ export default defineConfig(() => ({ framework: "react", islands: true, use: [ho
           "Swap B",
         )
         await page.evaluate(
-          `window.__animated = ${animated}; window.__views = 0; Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", { configurable: true, get: () => window.__animated })`,
+          `window.__animated = ${animated}; window.__views = 0; Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", { configurable: true, get: () => window.__animated }); undefined`,
         )
         await page.evaluate("history.back()")
         await page.waitFor(
@@ -1103,6 +1103,77 @@ browserDescribe("swaps between island pages · react", () => {
       (y) => y === 30,
       "scrollY 30",
     )
+  })
+
+  browserTest(
+    "a Back before the swap module started reloads the page of the entry and restores its position",
+    target,
+    async (page) => {
+      await page.viewport(1000, 60)
+      await page.gotoScriptFree("/swap-a")
+      await page.waitFor(
+        async () => (await page.evaluate(`scrollTo(0, 30)`), page.scrollY()),
+        (y) => y === 30,
+        "scrollY 30",
+      )
+      await page.evaluate(`document.querySelector('a[href="/swap-b"]').click()`)
+      await page.waitFor(
+        () => heading(page),
+        (text) => text === "Swap B",
+        "the swap to show Swap B",
+      )
+      await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
+        source: `document.addEventListener("readystatechange", () => {
+        if (document.readyState !== "interactive" || sessionStorage.getItem("went-back")) return
+        sessionStorage.setItem("went-back", "1")
+        history.back()
+      })`,
+      })
+      await page.session.send("Page.reload", { ignoreCache: true })
+      await page.waitFor(
+        () => heading(page),
+        (text) => text === "Swap A",
+        "Swap A",
+      )
+      await page.waitFor(
+        () => page.scrollY(),
+        (y) => y === 30,
+        "scrollY 30",
+      )
+    },
+  )
+
+  browserTest("Back to a native #hash entry that was left by a hash lands where it arrived", target, async (page) => {
+    await page.viewport(1000, 60)
+    await page.gotoScriptFree("/swap-a")
+    const stamped = () => page.evaluate<boolean>(`Boolean(history.state?.__hamurSwap)`)
+    await page.waitFor(
+      async () => (await page.evaluate(`scrollTo(0, 30)`), page.scrollY()),
+      (y) => y === 30,
+      "scrollY 30",
+    )
+    await page.evaluate(`location.hash = "#first"`)
+    await page.waitFor(stamped, Boolean, "the first hash entry stamped")
+    await page.evaluate(`scrollTo(0, 0)`)
+    await page.evaluate(`location.hash = "#second"`)
+    await page.evaluate(`document.querySelector('a[href="/swap-b"]').click()`)
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap B",
+      "the swap to show Swap B",
+    )
+    await page.evaluate("history.go(-2)")
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap A",
+      "Swap A",
+    )
+    await page.waitFor(
+      () => page.scrollY(),
+      (y) => y === 30,
+      "scrollY 30",
+    )
+    expect(await page.evaluate<string>("location.hash")).toBe("#first")
   })
 
   browserTest(

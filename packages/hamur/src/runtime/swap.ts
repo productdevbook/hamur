@@ -8,7 +8,14 @@ import { PARTIAL_ELEMENT, SWAP_ATTRIBUTE } from "../app/partial.ts"
 import { pageScriptHost } from "../app/page-script-host.ts"
 import { pageScriptElements, pageScriptsOf, pageScriptTag } from "../app/page-scripts.ts"
 import { animatedByBrowser, newKey } from "../app/history.ts"
-import { createScrollStore, hashId, indicatedPart, loadScroll, persistScroll } from "../app/scroll.ts"
+import {
+  createScrollStore,
+  hashId,
+  indicatedPart,
+  loadScroll,
+  persistScroll,
+  type ScrollPosition,
+} from "../app/scroll.ts"
 import { trustedAttribute, trustedHTML } from "../app/trusted.ts"
 import { startViewTransition, viewTransitionSupported } from "../app/view-transition.ts"
 import {
@@ -218,8 +225,8 @@ export default function startSwaps(host: SwapHost): void {
   const loadType = (
     globalThis.performance?.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined
   )?.type
-  const returned = loadType === "back_forward" ? scrolls.get(key) : undefined
-  if (returned) scrollTo({ left: returned.x, top: returned.y, behavior: "instant" })
+  const returned = loadType === "back_forward" || loadType === "reload" ? scrolls.get(key) : undefined
+  if (returned) restoreReturned(returned)
 
   const fullLoad = (request: SwapRequest) => {
     if (request.kind === "pop") location.reload()
@@ -428,6 +435,7 @@ export default function startSwaps(host: SwapHost): void {
 
   const remember = () => {
     scrolls.save(key, { x: scrollX, y: scrollY })
+    persistScroll(scrolls)
     history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: { index, key } }, "")
   }
 
@@ -453,7 +461,9 @@ export default function startSwaps(host: SwapHost): void {
     const entry = hashEntry(history.state, index)
     index = entry.index
     key = stateOf(history.state)?.key ?? newKey()
-    if (entry.write) history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: { index, key } }, "")
+    if (!entry.write) return
+    history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: { index, key } }, "")
+    scrolls.save(key, { x: scrollX, y: scrollY })
   }
   // The browser scrolls a reloaded page itself, before any script of it runs.
   const leaveScroll = () => {
@@ -480,6 +490,7 @@ export default function startSwaps(host: SwapHost): void {
     controller?.abort()
     if (withoutHash(location.href) === shown) return sameDocument()
     scrolls.save(key, { x: scrollX, y: scrollY })
+    persistScroll(scrolls)
     void swap({
       url: new URL(location.href),
       kind: "pop",
@@ -494,6 +505,24 @@ function headKey(element: Element): string {
   const copy = element.cloneNode(true) as Element
   copy.removeAttribute("nonce")
   return copy.outerHTML
+}
+
+type ScrollView = Pick<Window, "scrollX" | "scrollY" | "scrollTo" | "addEventListener">
+
+/** Scrolls a window nobody has scrolled yet to `at`; one the visitor or the browser moved stays, and a page too short to reach `at` is tried again at load if the window is still where it landed. */
+export function restoreReturned(at: ScrollPosition, view: ScrollView = window): void {
+  if (view.scrollX !== 0 || view.scrollY !== 0) return
+  const options: ScrollToOptions = { left: at.x, top: at.y, behavior: "instant" }
+  view.scrollTo(options)
+  if (view.scrollX === at.x && view.scrollY === at.y) return
+  const { scrollX, scrollY } = view
+  view.addEventListener(
+    "load",
+    () => {
+      if (view.scrollX === scrollX && view.scrollY === scrollY) view.scrollTo(options)
+    },
+    { once: true },
+  )
 }
 
 /** The index of a hash entry of the page on screen: the one its state holds, else the entry after `index`, which is then written into it. */

@@ -11,6 +11,7 @@ import startSwaps, {
   hashEntry,
   persistedOf,
   regionPlan,
+  restoreReturned,
   regionsOf,
   sameBuild,
   stylesheetKey,
@@ -358,4 +359,51 @@ test("each swap replaces the island chunk table with the incoming page's, so its
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+describe("restoring the position a back or reload returns to", () => {
+  const fakeView = (limit: number, start = { x: 0, y: 0 }) => {
+    const loads: Array<() => void> = []
+    const view = {
+      scrollX: start.x,
+      scrollY: start.y,
+      moves: [] as Array<[number, number, unknown]>,
+      scrollTo(options: ScrollToOptions) {
+        view.moves.push([options.left!, options.top!, options.behavior])
+        view.scrollX = options.left!
+        view.scrollY = Math.min(options.top!, limit)
+      },
+      addEventListener(_type: string, listener: () => void) {
+        loads.push(listener)
+      },
+    }
+    return { view: view as unknown as Window & typeof view, load: () => loads.forEach((listener) => listener()) }
+  }
+
+  test("a window nobody scrolled goes to the position, instantly", () => {
+    const { view } = fakeView(1000)
+    restoreReturned({ x: 0, y: 30 }, view)
+    expect(view.moves).toEqual([[0, 30, "instant"]])
+  })
+
+  test("a window the visitor or the browser already moved stays where it is", () => {
+    const { view } = fakeView(1000, { x: 0, y: 12 })
+    restoreReturned({ x: 0, y: 30 }, view)
+    expect(view.moves).toEqual([])
+  })
+
+  test("a page too short for the position is scrolled again at load, unless the window moved meanwhile", () => {
+    const short = fakeView(5)
+    restoreReturned({ x: 0, y: 30 }, short.view)
+    expect(short.view.scrollY).toBe(5)
+    Object.assign(short.view, { scrollY: 5 })
+    short.load()
+    expect(short.view.moves).toHaveLength(2)
+
+    const touched = fakeView(5)
+    restoreReturned({ x: 0, y: 30 }, touched.view)
+    Object.assign(touched.view, { scrollY: 2 })
+    touched.load()
+    expect(touched.view.moves).toHaveLength(1)
+  })
 })

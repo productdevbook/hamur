@@ -12,11 +12,17 @@ export interface ScrollPosition {
 export const SCROLL_RESTORE_ATTRIBUTE = "data-hamur-scroll-restore"
 /** Containers kept per entry; the stored item stays small. */
 export const MAX_SCROLL_CONTAINERS = 16
+export const MAX_SCROLL_SLOTS = 100
 
 export interface ScrollStore {
+  /** Keeps the position of an entry this document scrolled. */
   save(key: string, position: ScrollPosition): void
+  /** Keeps a position an earlier document saved; `saved()` does not list it. */
+  load(key: string, position: ScrollPosition): void
   get(key: string): ScrollPosition | undefined
   entries(): Array<[string, ScrollPosition]>
+  /** The positions `save` kept since the last `drain`, oldest first, and forgets that they are new. */
+  drain(): Array<[string, ScrollPosition]>
   readonly size: number
 }
 
@@ -24,16 +30,34 @@ export interface ScrollStore {
 export const SCROLL_STORAGE_KEY = sessionKey("scroll")
 
 /** Positions per history entry; the least recently saved entries drop once `limit` is reached. */
-export function createScrollStore(limit = 100): ScrollStore {
+export function createScrollStore(limit = MAX_SCROLL_SLOTS): ScrollStore {
   const positions = new Map<string, ScrollPosition>()
+  const own = new Set<string>()
+  const put = (key: string, position: ScrollPosition) => {
+    positions.delete(key)
+    positions.set(key, copyPosition(position))
+    if (positions.size > limit) {
+      const oldest = positions.keys().next().value!
+      positions.delete(oldest)
+      own.delete(oldest)
+    }
+  }
   return {
     save(key, position) {
-      positions.delete(key)
-      positions.set(key, copyPosition(position))
-      if (positions.size > limit) positions.delete(positions.keys().next().value!)
+      put(key, position)
+      own.add(key)
+    },
+    load(key, position) {
+      put(key, position)
+      own.delete(key)
     },
     get: (key) => positions.get(key),
     entries: () => [...positions],
+    drain() {
+      const saved = [...positions].filter(([key]) => own.has(key))
+      own.clear()
+      return saved
+    },
     get size() {
       return positions.size
     },
@@ -118,13 +142,16 @@ export function readStoredScroll(): Array<[string, ScrollPosition]> {
 
 /** Puts what the previous document wrote into `store`. */
 export function loadScroll(store: ScrollStore): void {
-  for (const [slot, position] of readStoredScroll()) store.save(slot, position)
+  for (const [slot, position] of readStoredScroll()) store.load(slot, position)
 }
 
-/** Writes `store` for the next document of the tab, which may be a reload or a return from another site. */
-export function persistScroll(store: ScrollStore): void {
+/** Writes what this document saved since it last wrote, after what is stored now: a page the back/forward cache gives back holds an older copy than the documents that ran meanwhile. */
+export function persistScroll(store: ScrollStore, limit = MAX_SCROLL_SLOTS): void {
+  const saved = store.drain()
+  const own = new Set(saved.map(([slot]) => slot))
+  const merged = [...readStoredScroll().filter(([slot]) => !own.has(slot)), ...saved].slice(-limit)
   try {
-    sessionStorage.setItem(SCROLL_STORAGE_KEY, JSON.stringify(store.entries()))
+    sessionStorage.setItem(SCROLL_STORAGE_KEY, JSON.stringify(merged))
   } catch {}
 }
 
