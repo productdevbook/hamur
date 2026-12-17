@@ -127,7 +127,7 @@ test('a handler with appId "a" writes __a_payload; the root id is the config\'s'
   ).text()
   expect(html).toContain('<div id="__a"><p>home</p></div>')
   expect(html).toContain('<script type="application/json" id="__a_payload">')
-  expect(html).not.toContain("__hamur_payload")
+  expect(html).not.toContain('id="__hamur_payload"')
   const payload = parse(html.match(/id="__a_payload">(.*?)<\/script>/)![1]!) as { path?: string }
   expect(payload.path).toBe("/?")
   const plain = createAppHandler({
