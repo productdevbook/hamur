@@ -748,7 +748,7 @@ Default: `"full"`.
 
 Default: `false`.
 
-- `false`, or `{ prefetch?, prerender? }`, each `"conservative"`, `"moderate"`, `"eager"`, `"immediate"` or `false`: writes one `<script type="speculationrules">` in every page document for the links the browser loads as documents (every same-origin link of a document with no client, which a script-free page and an island page are; `a[data-hamur-reload]` and `a[rel~="external"]` of one with a client).
+- `false`, or `{ prefetch?, prerender? }`, each `"conservative"`, `"moderate"`, `"eager"`, `"immediate"` or `false`: writes one `<script type="speculationrules">` in every page document for the links the browser loads as documents (every same-origin link of a document with no client, which a script-free page and an island page are, but not the links an island page swaps; `a[data-hamur-reload]` and `a[rel~="external"]` of one with a client).
 - A route rule `speculation: false`, or `meta.rules: { speculation: false }` on a page, leaves paths out.
 - See [Navigation](/navigation).
 

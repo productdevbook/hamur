@@ -64,6 +64,7 @@ test("a resumable adapter's build entry passes resumes, exports started and take
   expect(entry).toContain("\nexport const started = modules && start({\n")
   expect(entry).toContain("}).catch((error) => (console.error(error), Promise.reject(error)));")
   expect(entry).toContain("\nconst clicks = self.__hamur_start?.clicks;\n")
+  expect(entry).not.toContain("restoreScrollEarly")
   expect(entry).toContain(`const modules = await loadAppModules(() => import("#hamur/app-modules"), clicks);`)
   expect(entry).toContain("  clicks,\n  resumes: true,\n")
   expect(entry).not.toContain("holdClicks")
@@ -334,6 +335,7 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
   const entry = await hamur.vfs.source("#hamur/client-entry", "client")
   expect(entry).toContain(`import routerOptions from "#hamur/router-options";`)
   expect(entry).toContain("import { hashHistory } from ")
+  expect(entry).not.toContain("restoreScrollEarly")
   expect(entry).toContain(
     "  caseSensitive: app.caseSensitive,\n  scrollBehavior: routerOptions.scrollBehavior,\n  history: hashHistory(app.baseURL),\n",
   )
@@ -344,7 +346,9 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
   app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
   const bare = await createContext({ rootDir: app.root })
   expect(await bare.vfs.source("#hamur/router-options", "client")).toBe("export default Object.assign({});\n")
-  expect(await bare.vfs.source("#hamur/client-entry", "client")).not.toContain("hashHistory")
+  const bareEntry = await bare.vfs.source("#hamur/client-entry", "client")
+  expect(bareEntry).not.toContain("hashHistory")
+  expect(bareEntry).not.toContain("restoreScrollEarly")
 })
 
 test('under app.routeDiscovery "lazy" the client #hamur/routes holds the root and the dynamic first segments, the server every record, and only the lazy entry imports the route discovery with the segments that have a file', async () => {

@@ -1,22 +1,29 @@
-import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:test"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { createRouteAnnouncer } from "../app/announcer.ts"
+import { setIslandPageConfig, type IslandPageConfig } from "../app/island-page.ts"
 import { stringify } from "../shared/serialize.ts"
 import { islandContext } from "./island-app.ts"
-import { adoptIslandChunks, hydrateElement } from "./islands.ts"
+import { adoptIslandChunks, hydrateElement, type SharedIslandContext } from "./islands.ts"
 import startSwaps, {
   executesScript,
   fetchDocument,
   hashEntry,
+  keepAnnouncer,
   persistedOf,
   regionPlan,
+  restoreReturned,
   regionsOf,
   sameBuild,
   stylesheetKey,
+  swapHost,
+  swapSubmit,
   swapTarget,
   SWAP_STATE,
 } from "./swap.ts"
+import { createHeldDocuments, watchSwapLinks } from "./swap-prefetch.ts"
 
 interface Fake {
   attributes: Record<string, string>
@@ -114,6 +121,49 @@ test("the clicks the browser keeps: modifiers, another button, target, download,
   expect(at({ href: "" })).toBeUndefined()
   const off = fake("div", { "data-hamur-swap": "false" }, nav)
   expect(swapTarget(click, fake("a", { href: "/docs/b" }, off), current, "/", new Set([nav, off]))).toBeUndefined()
+})
+
+describe("a submission", () => {
+  const section = fake("section", { "data-hamur-swap": "" })
+  const off = fake("div", { "data-hamur-swap": "false" }, section)
+  const marked = new Set([section, off])
+  const submit = (
+    attributes: Record<string, string>,
+    {
+      button,
+      parent = section,
+      prevented = false,
+    }: { button?: Record<string, string>; parent?: Fake; prevented?: boolean } = {},
+  ) => {
+    const form = fake("form", attributes, parent)
+    const submitter = button ? fake("button", button, form) : null
+    return swapSubmit({ defaultPrevented: prevented }, form, submitter, current, "/docs/", marked)
+  }
+
+  test("of a GET form inside data-hamur-swap swaps to its action, or the button's, or the page on screen", () => {
+    expect(submit({ action: "/docs/search" })).toEqual({ action: "https://example.test/docs/search", replace: false })
+    expect(submit({})?.action).toBe("https://example.test/docs/a?x=1")
+    expect(submit({ action: "/docs/search" }, { button: { formaction: "/docs/find" } })?.action).toBe(
+      "https://example.test/docs/find",
+    )
+    expect(submit({ action: "/docs/search", "data-hamur-swap": "", "data-hamur-replace": "" })).toBeUndefined()
+    expect(submit({ action: "/docs/search", "data-hamur-replace": "" })?.replace).toBe(true)
+  })
+
+  test("the browser keeps a POST form, another target or origin, a reload, a prevented one and one with swap off", () => {
+    const action = "/docs/search"
+    expect(submit({ action, method: "post" })).toBeUndefined()
+    expect(submit({ action }, { button: { formmethod: "post" } })).toBeUndefined()
+    expect(submit({ action, target: "_blank" })).toBeUndefined()
+    expect(submit({ action }, { button: { formtarget: "_blank" } })).toBeUndefined()
+    expect(submit({ action, "data-hamur-reload": "" })).toBeUndefined()
+    expect(submit({ action }, { button: { "data-hamur-reload": "" } })).toBeUndefined()
+    expect(submit({ action: "https://other.test/docs/search" })).toBeUndefined()
+    expect(submit({ action: "/blog" })).toBeUndefined()
+    expect(submit({ action }, { prevented: true })).toBeUndefined()
+    expect(submit({ action }, { parent: off })).toBeUndefined()
+    expect(submit({ action }, { parent: fake("main") })).toBeUndefined()
+  })
 })
 
 test("regions are the outermost partials outside islands that the server wrote, and a name two claim is none", () => {
@@ -301,7 +351,7 @@ test("a script runs without a type, with a JavaScript MIME type or as a module, 
 test("a hash entry of the page on screen keeps the index stamped in it, else takes the next one and is stamped", () => {
   expect(hashEntry(null, 2)).toEqual({ index: 3, write: true })
   expect(hashEntry({ other: 1 }, 0)).toEqual({ index: 1, write: true })
-  expect(hashEntry({ [SWAP_STATE]: { index: 1, x: 0, y: 40 } }, 4)).toEqual({ index: 1, write: false })
+  expect(hashEntry({ [SWAP_STATE]: { index: 1, key: "k" } }, 4)).toEqual({ index: 1, write: false })
 })
 
 test("a redirect, an error status, an answer that is not HTML or one from another origin is not swapped", async () => {
@@ -358,4 +408,305 @@ test("each swap replaces the island chunk table with the incoming page's, so its
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+describe("restoring the position a back or reload returns to", () => {
+  const fakeView = (limit: number, start = { x: 0, y: 0 }) => {
+    const loads: Array<() => void> = []
+    const view = {
+      scrollX: start.x,
+      scrollY: start.y,
+      moves: [] as Array<[number, number, unknown]>,
+      scrollTo(options: ScrollToOptions) {
+        view.moves.push([options.left!, options.top!, options.behavior])
+        view.scrollX = options.left!
+        view.scrollY = Math.min(options.top!, limit)
+      },
+      addEventListener(_type: string, listener: () => void) {
+        loads.push(listener)
+      },
+    }
+    return { view: view as unknown as Window & typeof view, load: () => loads.forEach((listener) => listener()) }
+  }
+
+  test("a window nobody scrolled goes to the position, instantly", () => {
+    const { view } = fakeView(1000)
+    restoreReturned({ x: 0, y: 30 }, view)
+    expect(view.moves).toEqual([[0, 30, "instant"]])
+  })
+
+  test("a window the visitor or the browser already moved stays where it is", () => {
+    const { view } = fakeView(1000, { x: 0, y: 12 })
+    restoreReturned({ x: 0, y: 30 }, view)
+    expect(view.moves).toEqual([])
+  })
+
+  test("a page too short for the position is scrolled again at load, unless the window moved meanwhile", () => {
+    const short = fakeView(5)
+    restoreReturned({ x: 0, y: 30 }, short.view)
+    expect(short.view.scrollY).toBe(5)
+    Object.assign(short.view, { scrollY: 5 })
+    short.load()
+    expect(short.view.moves).toHaveLength(2)
+
+    const touched = fakeView(5)
+    restoreReturned({ x: 0, y: 30 }, touched.view)
+    Object.assign(touched.view, { scrollY: 2 })
+    touched.load()
+    expect(touched.view.moves).toHaveLength(1)
+  })
+})
+
+describe("the held answer of a prefetched link", () => {
+  const at = (path: string) => new URL(path, "http://localhost/")
+  const held = (load: (url: URL) => Promise<string | undefined>, fits: (document: string) => boolean = () => true) => {
+    const loads: string[] = []
+    let time = 0
+    const documents = createHeldDocuments(
+      (url) => {
+        loads.push(url.pathname + url.search)
+        return load(url)
+      },
+      fits,
+      { now: () => time },
+    )
+    return { documents, loads, pass: (ms: number) => void (time += ms) }
+  }
+
+  test("is one per URL, the hash aside, and serves one swap", async () => {
+    const { documents, loads } = held(async (url) => url.pathname)
+    documents.hold(at("/b"))
+    documents.hold(at("/b#part"))
+    documents.hold(at("/b?x=1"))
+    expect(loads).toEqual(["/b", "/b?x=1"])
+    expect(await documents.take(at("/b#other"))!.document).toBe("/b")
+    expect(documents.take(at("/b"))).toBeUndefined()
+    documents.hold(at("/b"))
+    expect(loads).toEqual(["/b", "/b?x=1", "/b"])
+  })
+
+  test("lives for 30 seconds", () => {
+    const { documents, loads, pass } = held(async () => "b")
+    documents.hold(at("/b"))
+    pass(29_999)
+    documents.hold(at("/b"))
+    expect(loads).toHaveLength(1)
+    pass(1)
+    expect(documents.take(at("/b"))).toBeUndefined()
+  })
+
+  test("is not kept when the request failed, no document came or no swap can show it", async () => {
+    const answers: Record<string, () => Promise<string | undefined>> = {
+      "/failed": () => Promise.reject(new Error("offline")),
+      "/redirect": async () => undefined,
+      "/other-build": async () => "other",
+      "/fits": async () => "this",
+    }
+    const { documents } = held(
+      (url) => answers[url.pathname]!(),
+      (document) => document === "this",
+    )
+    for (const path of Object.keys(answers)) documents.hold(at(path))
+    await Bun.sleep(0)
+    expect(Object.keys(answers).filter((path) => documents.take(at(path)))).toEqual(["/fits"])
+  })
+})
+
+describe("the triggers of a prefetch", () => {
+  const saved = ["document", "HTMLAnchorElement", "navigator"].map(
+    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+  )
+  class Anchor {
+    isConnected = true
+    constructor(readonly attributes: Record<string, string>) {}
+    getAttribute(name: string) {
+      return this.attributes[name] ?? null
+    }
+    closest(selector: string) {
+      return selector.slice(1, -1) in this.attributes ? this : null
+    }
+    contains() {
+      return false
+    }
+  }
+  const listeners = new Map<string, (event: unknown) => void>()
+  const held: string[] = []
+  const fire = (type: string, anchor: Anchor) => listeners.get(type)!({ composedPath: () => [anchor] })
+  const define = (name: string, value: unknown) =>
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+  const tap = typeof PointerEvent === "function" ? "pointerdown" : "touchstart"
+
+  beforeEach(() => {
+    listeners.clear()
+    held.length = 0
+    define("HTMLAnchorElement", Anchor)
+    define("document", {
+      addEventListener: (type: string, listener: (event: unknown) => void) => void listeners.set(type, listener),
+    })
+    define("navigator", {})
+    jest.useFakeTimers()
+    watchSwapLinks(
+      (anchor) => new URL(anchor.getAttribute("href")!, "http://localhost/"),
+      (url) => void held.push(url.pathname),
+    )
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+    for (const [name, descriptor] of saved)
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else delete (globalThis as Record<string, unknown>)[name]
+  })
+
+  test("a hover prefetches after its delay unless the pointer left, and the press that follows asks for nothing more", () => {
+    const link = new Anchor({ href: "/b", "data-hamur-prefetch": "hover tap", "data-hamur-prefetch-delay": "100" })
+    fire("mouseover", link)
+    jest.advanceTimersByTime(99)
+    fire("mouseout", link)
+    jest.advanceTimersByTime(100)
+    expect(held).toEqual([])
+    fire("mouseover", link)
+    jest.advanceTimersByTime(100)
+    expect(held).toEqual(["/b"])
+    fire(tap, link)
+    fire("mousedown", link)
+    fire("focusin", link)
+    jest.advanceTimersByTime(100)
+    expect(held).toEqual(["/b"])
+  })
+
+  test("visible, render, none and a link without the attribute fetch nothing", () => {
+    for (const mode of ["visible", "render", "none", undefined]) {
+      const link = new Anchor({ href: "/b", ...(mode === undefined ? {} : { "data-hamur-prefetch": mode }) })
+      fire("mouseover", link)
+      fire(tap, link)
+    }
+    jest.advanceTimersByTime(1000)
+    expect(held).toEqual([])
+  })
+
+  test("the data saver holds a hover back, not a tap", () => {
+    define("navigator", { connection: { saveData: true } })
+    const link = new Anchor({ href: "/b", "data-hamur-prefetch": "" })
+    fire("mouseover", link)
+    expect(held).toEqual([])
+    fire(tap, link)
+    expect(held).toEqual(["/b"])
+  })
+})
+
+describe("the announcement of a swap", () => {
+  class Region {
+    id = ""
+    style = { cssText: "" }
+    textContent = ""
+    attributes = new Map<string, string>()
+    get isConnected() {
+      return regions.includes(this)
+    }
+    setAttribute(name: string, value: string) {
+      this.attributes.set(name, value)
+    }
+    removeAttribute(name: string) {
+      this.attributes.delete(name)
+    }
+    remove() {
+      regions.splice(regions.indexOf(this), 1)
+    }
+  }
+  const regions: Region[] = []
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "document")
+  beforeEach(() => {
+    regions.length = 0
+    Object.defineProperty(globalThis, "document", {
+      value: {
+        body: { append: (region: Region) => void regions.push(region) },
+        createElement: () => new Region(),
+        getElementById: (id: string) => regions.find((region) => region.id === id) ?? null,
+      },
+      configurable: true,
+      writable: true,
+    })
+    jest.useFakeTimers()
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+    setIslandPageConfig({})
+    if (saved) Object.defineProperty(globalThis, "document", saved)
+    else delete (globalThis as { document?: unknown }).document
+  })
+
+  const hostOf = (config: IslandPageConfig, app: () => SharedIslandContext | undefined = () => undefined) => {
+    setIslandPageConfig(config)
+    return swapHost({
+      marked: new WeakSet(),
+      baseURL: "/",
+      builtBaseURL: "/",
+      pluginWait: 0,
+      adopt: () => ({}),
+      app,
+      settle: (next) => next,
+      plugins: [],
+      loadIslandApp: () => Promise.reject(new Error("not asked for")),
+      hold() {},
+      entryOf: () => undefined,
+      fail() {},
+    })
+  }
+  const settled = async () => {
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+    jest.advanceTimersByTime(50)
+  }
+
+  test("without an islands' app the route announcer's region says the text, and no app is made for it", async () => {
+    hostOf({}).announce!()!(() => "Page B")
+    await settled()
+    expect(regions.map(({ id, textContent }) => [id, textContent])).toEqual([["__hamur_announcer", "Page B"]])
+    expect(regions[0]!.attributes.get("aria-live")).toBe("polite")
+  })
+
+  test("the islands' app made later takes the region over, and a set of an island during the swap replaces the text", async () => {
+    let context: SharedIslandContext | undefined
+    const host = hostOf({ routeAnnouncer: { politeness: "assertive" } }, () => context)
+    host.announce!()!(() => "Page B")
+    await settled()
+    context = islandContext(null, {})
+    const announce = host.announce!()!
+    await settled()
+    createRouteAnnouncer(context.app).set("3 results")
+    announce(() => "Page C")
+    await settled()
+    expect(regions.map(({ textContent }) => textContent)).toEqual(["3 results"])
+    expect(regions[0]!.attributes.get("aria-live")).toBe("assertive")
+  })
+
+  test("a region whose body a swap replaced goes into the new body, empty, before its next text", () => {
+    const store = createRouteAnnouncer(islandContext(null, {}).app)
+    store.set("Old")
+    jest.advanceTimersByTime(50)
+    const region = regions[0]!
+    regions.length = 0
+    keepAnnouncer(region as unknown as Element)
+    expect([regions, region.textContent]).toEqual([[region], ""])
+    store.set("New")
+    expect(region.textContent).toBe("")
+    jest.advanceTimersByTime(50)
+    expect([regions.length, region.textContent]).toEqual([1, "New"])
+  })
+
+  test("a region in a kept body, or one the new body brings, stays the only one", () => {
+    createRouteAnnouncer(islandContext(null, {}).app).set("Old")
+    const region = regions[0]!
+    region.textContent = "Old"
+    keepAnnouncer(region as unknown as Element)
+    expect([regions.length, region.textContent]).toEqual([1, "Old"])
+    const brought = new Region()
+    brought.id = region.id
+    regions.splice(0, 1, brought)
+    keepAnnouncer(region as unknown as Element)
+    expect(regions).toEqual([brought])
+  })
+
+  test("app.routeAnnouncer: false announces nothing", () => {
+    expect(hostOf({ routeAnnouncer: false }).announce!()).toBeUndefined()
+  })
 })

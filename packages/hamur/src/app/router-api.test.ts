@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test"
 import type { ResolvedRoute } from "../adapter/types.ts"
 import { createHref } from "./location.ts"
+import { nameNavigateTo } from "./island-navigate.ts"
+import { setIslandNavigateError } from "./redirect.ts"
 import { createRouterApi } from "./router-api.ts"
 
 const routes = [
@@ -67,6 +69,20 @@ test("on the server the guard registrations do nothing and return a remover, go 
   expect(ran).toBe(false)
   expect(() => router.push("/x")).toThrow("navigate() is only available in the browser")
   expect(() => createRouterApi({ unavailable: () => new Error("custom") }).back()).toThrow("custom")
+})
+
+test("in an island navigate, push and replace throw with the call that works there", () => {
+  nameNavigateTo()
+  try {
+    const router = createRouterApi({ baseURL: "/", route, unavailable: () => new Error("custom") })
+    const message = "navigate() is not available in an island; call navigateTo(to) of hamur/app"
+    expect(() => router.navigate("/x")).toThrow(message)
+    expect(() => router.push("/x")).toThrow(message)
+    expect(() => router.replace("/x")).toThrow(message)
+    expect(() => router.back()).toThrow("custom")
+  } finally {
+    setIslandNavigateError(undefined)
+  }
 })
 
 test("without a route table a named location resolves through href", () => {

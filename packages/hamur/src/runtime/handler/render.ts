@@ -87,6 +87,7 @@ import {
   replaceDeferred,
   resolveScript,
   type RootElement,
+  type SpeculationKind,
   speculationRulesTag,
   startTriggerScript,
   stylePreloads,
@@ -111,6 +112,7 @@ import {
   shellBuildOf,
 } from "../../shared/prerender.ts"
 import { scopedApp } from "../../shared/app-id.ts"
+import { scrollRestoreHash, scrollRestoreScript, scrollRestoreText } from "../scroll-restore.ts"
 import { FILE_ONLY } from "../../shared/file-only.ts"
 import { inSettleOrder, type ShellContext, shellStep, storedShell } from "./shell.ts"
 import { requestNonce } from "../../server/csp.ts"
@@ -264,8 +266,8 @@ export interface PageRenderContext {
   warnedSsr: Set<string>
   triggerText: string | undefined
   triggerHash?: Promise<string>
-  speculation: { client: string; bare: string } | undefined
-  speculationHashes: { client?: Promise<string>; bare?: Promise<string> }
+  speculation: Record<SpeculationKind, string> | undefined
+  speculationHashes: Partial<Record<SpeculationKind, Promise<string>>>
   prefetchURLs: string[]
   deploymentField: { deploymentId?: string }
   baseField: { baseURL?: string }
@@ -1142,10 +1144,16 @@ export async function pageResponse(
             foreignRendered?.keys.length ? tableIslandKeys(foreignRendered.keys, true) : [],
             appId,
           )
-    const kind = bare || islandPage ? "bare" : "client"
+    const kind = unscripted ? "bare" : islandPage ? "islands" : "client"
     const rulesText = speculation && rule.speculation !== false ? speculation[kind] : ""
     if (rulesText && scriptHashes) scriptHashes.push(await (speculationHashes[kind] ??= cspHash(rulesText)))
     if (triggered && scriptHashes) scriptHashes.push(await (pageContext.triggerHash ??= cspHash(triggered)))
+    // A page that starts on an event has no navigator to keep the position while it is read, so the browser restores it.
+    const restoreText =
+      serverRendered && !unscripted && islandPage === undefined && !triggered && !scopedApp(appId)
+        ? scrollRestoreText(rootId)
+        : ""
+    if (restoreText && scriptHashes) scriptHashes.push(await scrollRestoreHash(restoreText))
     const policy =
       mode &&
       (await documentPolicy(
@@ -1239,6 +1247,7 @@ export async function pageResponse(
               ...documentHead.bodyClose,
             ]
           : [
+              ...(restoreText ? [scrollRestoreScript(restoreText, nonce)] : []),
               payloadTag(
                 event,
                 url,

@@ -33,6 +33,7 @@ import {
   buildsIslandPages,
   devIslandModulesFile,
   islandAppLibraries,
+  islandConfigLines,
   ownIslandLibrary,
   serverIslandsImport,
   serverIslandsOption,
@@ -336,6 +337,7 @@ export function createDevVirtual(
       `import { trackedEntry } from ${q(ISLAND_HOT)};`,
       `import { parse as parsePayload } from ${q(SERIALIZE)};`,
       `import islandModules from ${q(devIslandModulesFile(hamur))};`,
+      ...islandConfigLines(hamur).imports,
     ]
   }
 
@@ -370,6 +372,7 @@ export function createDevVirtual(
       `      if (!Object.hasOwn(islandModules, key)) return Promise.reject(new Error(\`[hamur] \${specifier} is not an island chunk of this app\`));`,
       `      return key.startsWith(${q(LIBRARY_CHUNKS)}) ? islandModules[key]().then(trackedEntry) : islandModules[key]();`,
       `    };`,
+      ...islandConfigLines(hamur).calls.map((line) => `    ${line}`),
       `    startIslands({ ${options.join(", ")} }, loadIsland);`,
       `  }`,
     ]

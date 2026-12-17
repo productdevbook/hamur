@@ -1,4 +1,7 @@
+import { createRouteAnnouncer, disposeAnnouncers } from "../app/announcer.ts"
+import type { AppContext } from "../app/app.ts"
 import { logClient } from "../app/client-log.ts"
+import { islandPageConfig } from "../app/island-page.ts"
 import { islandFailed, noteIslandCall } from "../app/island-run.ts"
 import { cdnURLOf, publicPathOf } from "../shared/public-url.ts"
 import { bounded, type SwapHost, type SwapRuntime } from "./islands.ts"
@@ -12,6 +15,9 @@ import { bounded, type SwapHost, type SwapRuntime } from "./islands.ts"
 export function swapHost(runtime: SwapRuntime): SwapHost {
   const { marked, baseURL, builtBaseURL, buildAssetsDir = "/_hamur/", cdnURL } = runtime
   const { viewTransition, pluginWait, loadIslandApp } = runtime
+  const { routeAnnouncer } = islandPageConfig
+  /** Holds the route announcer while nothing made the islands' app, which a swap does not load to speak. */
+  const alone = { config: { routeAnnouncer } } as unknown as AppContext
   return {
     assets: /[^/]/.test(buildAssetsDir) ? publicPathOf(cdnURLOf(cdnURL) ?? builtBaseURL, buildAssetsDir) : undefined,
     marked,
@@ -47,6 +53,17 @@ export function swapHost(runtime: SwapRuntime): SwapHost {
             (error: unknown) => logClient("error", error),
           ),
       )
+    },
+    announce() {
+      if (routeAnnouncer === false) return undefined
+      const begun = Promise.resolve(runtime.app())
+        .catch(() => undefined)
+        .then((context) => {
+          if (context) disposeAnnouncers(alone)
+          const store = createRouteAnnouncer(context?.app ?? alone)
+          return { store, token: store.begin() }
+        })
+      return (message) => void begun.then(({ store, token }) => store.finish(token, message))
     },
     updateIsland(el, props) {
       const entry = runtime.entryOf(el)

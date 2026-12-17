@@ -1140,7 +1140,7 @@ test("under server.csp a prerendered page carries a meta policy listing the hash
         .filter((text) => text !== "alert(1)")
         .map(cspHash),
     )
-    expect(written.length).toBe(2)
+    expect(written.length).toBe(3)
     expect(listed.toSorted()).toEqual(written.toSorted())
     expect(listed).not.toContain(await cspHash("alert(1)"))
     const scriptTags = html.match(/<script type="module" src=[^>]*>|<link rel="modulepreload"[^>]*>/g)!
@@ -1992,7 +1992,7 @@ test("the loading template is in 200.html and in a shell page, and not in a page
   expect(await outFile(root, "public/about/index.html").text()).toContain(
     `</div>${loader}<script type="application/json" id="__hamur_payload">`,
   )
-  expect(await outFile(root, "public/team/index.html").text()).not.toContain("__hamur_loader")
+  expect(await outFile(root, "public/team/index.html").text()).not.toContain('id="__hamur_loader"')
 })
 
 test("with ssr: false a listed path whose rule says ssr: false stays a shell", async () => {

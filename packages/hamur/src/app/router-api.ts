@@ -13,6 +13,7 @@ import {
   type RouteLocation,
 } from "./location.ts"
 import { queryTarget, retainTarget } from "./search-query.ts"
+import { islandNavigateError } from "./redirect.ts"
 import { createRouteTable, queryOf, type LazyRoute, type TableMatch } from "./routes.ts"
 import { MalformedPathError } from "../router/index.ts"
 import { assertLinkProtocol, rejectBlockedTarget, stripBase } from "../shared/url.ts"
@@ -159,7 +160,11 @@ export function createRouterApi({ navigator, baseURL = "/", href, route, url, un
   const source = (navigator ?? {}) as NavigatorLike
   const at = (to: string | RouteLocation) => (typeof to === "string" ? withBase(to, baseURL) : to)
   const browserOnly = (name: string) => () => {
-    throw unavailable ? unavailable(name) : new Error(`${name}() is only available in the browser`)
+    throw name === "navigate" && islandNavigateError
+      ? new Error(islandNavigateError)
+      : unavailable
+        ? unavailable(name)
+        : new Error(`${name}() is only available in the browser`)
   }
   const call = <K extends keyof NavigatorLike>(name: K) =>
     typeof source[name] === "function" ? (source[name] as (...args: never[]) => unknown).bind(source) : undefined

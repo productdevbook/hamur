@@ -936,6 +936,60 @@ browserDescribe('an angular app under appId "acme" hosting react and vue islands
   })
 })
 
+browserDescribe("a swap pop the browser animated · react", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-react", "islands-react-swap-ua", async (root) => {
+      await Bun.write(
+        join(root, "hamur.config.ts"),
+        `import hover from "./modules/hover/module.ts"
+import { defineConfig } from "hamur"
+
+export default defineConfig(() => ({ framework: "react", islands: true, use: [hover()], app: { viewTransition: true } }))
+`,
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "islands-react-swap-ua", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest(
+    "Back starts a view transition, and none when the browser says it animated the pop",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/swap-a")
+      await page.evaluate(
+        `void (window.__views = 0, document.startViewTransition = ((start) => function (...args) { window.__views++; return start.apply(this, args) })(document.startViewTransition))`,
+      )
+      const back = async (animated: boolean) => {
+        await page.evaluate(`document.querySelector('a[href="/swap-b"]').click()`)
+        await page.waitFor(
+          () => heading(page),
+          (text) => text === "Swap B",
+          "Swap B",
+        )
+        await page.evaluate(
+          `window.__animated = ${animated}; window.__views = 0; Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", { configurable: true, get: () => window.__animated }); undefined`,
+        )
+        await page.evaluate("history.back()")
+        await page.waitFor(
+          () => heading(page),
+          (text) => text === "Swap A",
+          "Swap A",
+        )
+        await page.waitFor(
+          () => page.evaluate<boolean>("document.getAnimations().length === 0"),
+          Boolean,
+          "no animation",
+        )
+        return page.evaluate<number>("window.__views")
+      }
+      expect(await back(true)).toBe(0)
+      expect(await back(false)).toBe(1)
+    },
+  )
+})
+
 /** Records the URL of each `fetch` the page makes from here on. */
 const countFetches = (page: Page) =>
   page.evaluate(
@@ -1016,6 +1070,266 @@ browserDescribe("swaps between island pages · react", () => {
       expect(page.problems()).toEqual([])
     },
   )
+
+  browserTest("a swap and Back are announced in the route announcer's region", target, async (page) => {
+    await page.gotoScriptFree("/swap-a")
+    const announced = (text: string) =>
+      page.waitFor(
+        () =>
+          page.evaluate<string[]>(
+            `[...document.querySelectorAll("#__hamur_announcer")].map((node) => node.textContent)`,
+          ),
+        (texts) => texts.length === 1 && texts[0] === text,
+        `one region that says ${text}`,
+      )
+    await page.click("To B")
+    await announced("Swap B")
+    await page.back()
+    await announced("Swap A")
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest("a hover fetches the document that the click swaps in, once", target, async (page) => {
+    await page.gotoScriptFree("/swap-find")
+    const wanted = new URL("/swap-b", server!.origin).href
+    const asked = () => page.requests.filter((url) => url === wanted).length
+    const documents = page.documents.length
+    await page.waitFor(
+      async () => {
+        if (asked()) return true
+        await page.evaluate(
+          `document.querySelector('a[href="/swap-b"]').dispatchEvent(new MouseEvent("mouseover", { bubbles: true, composed: true }))`,
+        )
+        return asked() > 0
+      },
+      Boolean,
+      "the hover to fetch /swap-b",
+    )
+    expect(await heading(page)).toBe("Swap find")
+    await page.click("To B early")
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap B",
+      "the swap to show Swap B",
+    )
+    expect(asked()).toBe(1)
+    expect(page.documents.length).toBe(documents)
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest(
+    "a search form swaps with no document load, its fields and button as the query, and the kept island plays on",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/swap-find")
+      const playing = () =>
+        page.evaluate<boolean>(
+          `(() => { const audio = document.getElementById("audio"); return !!audio && !audio.paused && audio.currentTime > 0; })()`,
+        )
+      await page.waitFor(
+        async () => {
+          if (await playing()) return true
+          const label = await page.evaluate<string | null>(`document.getElementById("play")?.textContent ?? null`)
+          if (label) await page.click(label)
+          return false
+        },
+        Boolean,
+        "the persisted player to hydrate and play",
+      )
+      await page.evaluate(`void (window.__audio = document.getElementById("audio"))`)
+      const documents = page.documents.length
+      await page.click("Find")
+      await page.waitFor(
+        () => heading(page),
+        (text) => text === "Found blue hats from find",
+        "the answer of the search",
+      )
+      expect(await page.evaluate<string>("location.pathname + location.search")).toBe(
+        "/swap-found?q=blue+hats&from=find",
+      )
+      expect(page.documents.length).toBe(documents)
+      expect(
+        await page.evaluate<boolean>(`window.__audio === document.getElementById("audio") && !window.__audio.paused`),
+      ).toBe(true)
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  for (const { path, swaps } of [
+    { path: "/swap-find", swaps: true },
+    { path: "/go", swaps: false },
+  ])
+    browserTest(
+      `navigateTo in an island ${swaps ? "swaps on a page with data-hamur-swap" : "loads the document on a page without data-hamur-swap"}`,
+      target,
+      async (page) => {
+        await page.gotoScriptFree(path)
+        const documents = page.documents.length
+        await page.click("Go to B")
+        await page.waitFor(
+          () => heading(page),
+          (text) => text === "Swap B",
+          "navigateTo to show Swap B",
+        )
+        expect(page.documents.length).toBe(documents + (swaps ? 0 : 1))
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+  browserTest("Back after a reload lands where the swapped-from entry was left", target, async (page) => {
+    await page.viewport(1000, 60)
+    await page.gotoScriptFree("/swap-a")
+    await page.waitFor(
+      async () => (await page.evaluate(`scrollTo(0, 30)`), page.scrollY()),
+      (y) => y === 30,
+      "scrollY 30",
+    )
+    await page.evaluate(`document.querySelector('a[href="/swap-b"]').click()`)
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap B",
+      "the swap to show Swap B",
+    )
+    await page.evaluate("window.beforeReload = true")
+    await page.session.send("Page.reload", { ignoreCache: true })
+    await page.waitFor(
+      () => page.evaluate<boolean>(`!window.beforeReload && document.readyState === "complete"`),
+      Boolean,
+      "the reloaded document",
+    )
+    await page.back()
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap A",
+      "Swap A",
+    )
+    await page.waitFor(
+      () => page.scrollY(),
+      (y) => y === 30,
+      "scrollY 30",
+    )
+  })
+
+  browserTest(
+    "a Back before the swap module started reloads the page of the entry and restores its position",
+    target,
+    async (page) => {
+      await page.viewport(1000, 60)
+      await page.gotoScriptFree("/swap-a")
+      await page.waitFor(
+        async () => (await page.evaluate(`scrollTo(0, 30)`), page.scrollY()),
+        (y) => y === 30,
+        "scrollY 30",
+      )
+      await page.evaluate(`document.querySelector('a[href="/swap-b"]').click()`)
+      await page.waitFor(
+        () => heading(page),
+        (text) => text === "Swap B",
+        "the swap to show Swap B",
+      )
+      await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
+        source: `document.addEventListener("readystatechange", () => {
+        if (document.readyState !== "interactive" || sessionStorage.getItem("went-back")) return
+        sessionStorage.setItem("went-back", "1")
+        history.back()
+      })`,
+      })
+      await page.session.send("Page.reload", { ignoreCache: true })
+      await page.waitFor(
+        () => heading(page),
+        (text) => text === "Swap A",
+        "Swap A",
+      )
+      await page.waitFor(
+        () => page.scrollY(),
+        (y) => y === 30,
+        "scrollY 30",
+      )
+    },
+  )
+
+  browserTest("Back to a native #hash entry that was left by a hash lands where it arrived", target, async (page) => {
+    await page.viewport(1000, 60)
+    await page.gotoScriptFree("/swap-a")
+    const stamped = () => page.evaluate<boolean>(`Boolean(history.state?.__hamurSwap)`)
+    await page.waitFor(
+      async () => (await page.evaluate(`scrollTo(0, 30)`), page.scrollY()),
+      (y) => y === 30,
+      "scrollY 30",
+    )
+    await page.evaluate(`location.hash = "#first"`)
+    await page.waitFor(stamped, Boolean, "the first hash entry stamped")
+    await page.evaluate(`scrollTo(0, 0)`)
+    await page.evaluate(`location.hash = "#second"`)
+    await page.evaluate(`document.querySelector('a[href="/swap-b"]').click()`)
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap B",
+      "the swap to show Swap B",
+    )
+    await page.evaluate("history.go(-2)")
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap A",
+      "Swap A",
+    )
+    await page.waitFor(
+      () => page.scrollY(),
+      (y) => y === 30,
+      "scrollY 30",
+    )
+    expect(await page.evaluate<string>("location.hash")).toBe("#first")
+  })
+
+  browserTest(
+    "a swap is at the top, and Back at the saved value, under scroll-behavior: smooth",
+    target,
+    async (page) => {
+      await page.viewport(1000, 60)
+      await page.gotoScriptFree("/swap-a")
+      await page.evaluate(
+        `document.head.insertAdjacentHTML("beforeend", "<style>html { scroll-behavior: smooth }</style>")`,
+      )
+      await page.waitFor(
+        async () => (await page.evaluate(`scrollTo({ top: 30, behavior: "instant" })`), page.scrollY()),
+        (y) => y === 30,
+        "scrollY 30",
+      )
+      const frameAfterHeading = (text: string, action: string) =>
+        page.evaluate<number>(
+          `new Promise((resolve) => {
+          const poll = () =>
+            document.querySelector("h1")?.textContent === ${JSON.stringify(text)}
+              ? requestAnimationFrame(() => resolve(scrollY))
+              : requestAnimationFrame(poll)
+          ${action}
+          poll()
+        })`,
+        )
+      expect(await frameAfterHeading("Swap B", `document.querySelector('a[href="/swap-b"]').click()`)).toBe(0)
+      expect(await frameAfterHeading("Swap A", "history.back()")).toBe(30)
+    },
+  )
+
+  browserTest("a swap to a page with a #hash that names no element is at the top", target, async (page) => {
+    await page.viewport(1000, 60)
+    await page.gotoScriptFree("/swap-a")
+    await page.evaluate(
+      `document.querySelector("nav").insertAdjacentHTML("beforeend", '<a id="nope" href="/swap-b#nope">Nope</a>')`,
+    )
+    await page.waitFor(
+      async () => (await page.evaluate(`scrollTo({ top: 30, behavior: "instant" })`), page.scrollY()),
+      (y) => y === 30,
+      "scrollY 30",
+    )
+    await page.evaluate(`document.getElementById("nope").click()`)
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap B",
+      "Swap B",
+    )
+    expect(await page.scrollY()).toBe(0)
+  })
 
   const playButton = (page: Page) =>
     page.evaluate<string | null>(`document.getElementById("play")?.textContent ?? null`)

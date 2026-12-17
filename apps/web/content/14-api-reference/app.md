@@ -283,7 +283,7 @@ function isRewrite(value: unknown): value is HamurRewrite
 
 ### `navigateTo`, `NavigateToOptions`
 
-`navigateTo(to, options?)` goes to `to`, an app path, a URL or a route location. In the browser it calls `navigate`, or `replace` with `replace: true`, and resolves when the navigation ends, with what `navigate` resolves to: `undefined`, or a `NavigationFailure` when it was cancelled or superseded; `block: false` asks no navigation blocker; a target on another origin throws a `TypeError` unless `external: true`; `document: true` loads the target with `location.assign` (`location.replace` with `replace`) instead. During server rendering, and in route middleware on the server and in the browser, it throws the redirect that `redirect(to, { status: redirectCode, external })` returns, so `return navigateTo("/login")` and `await navigateTo("/login")` both end the middleware; `redirectCode` defaults to 302. With `open: { target, windowFeatures? }`, in the browser it calls `window.open(href, target, features)` instead and navigates nowhere: `href` is the target under `app.baseURL`, and the features are `key=value` joined with `,`, `true` written `yes` and `false` written `no` (`{ noopener: true, width: 400 }` is `"noopener=yes,width=400"`), led by `noopener=yes,noreferrer=yes` unless `windowFeatures` names `noopener` or `noreferrer`, so the new window gets no `window.opener`; the `external` rule still applies. On the server `open` is ignored (dev logs `[hamur] navigateTo() open is ignored on the server`). A string `to` is checked as `redirect` checks it. On a page of a resumable adapter whose client has not started yet, it starts the client first and then navigates; it rejects when the client cannot start.
+`navigateTo(to, options?)` goes to `to`, an app path, a URL or a route location. In the browser it calls `navigate`, or `replace` with `replace: true` (on an [island page](/islands-and-streaming#swaps-and-partials) it swaps when the page has `data-hamur-swap` and loads the document otherwise), and resolves when the navigation ends, with what `navigate` resolves to: `undefined`, or a `NavigationFailure` when it was cancelled or superseded; `block: false` asks no navigation blocker; a target on another origin throws a `TypeError` unless `external: true`; `document: true` loads the target with `location.assign` (`location.replace` with `replace`) instead. During server rendering, and in route middleware on the server and in the browser, it throws the redirect that `redirect(to, { status: redirectCode, external })` returns, so `return navigateTo("/login")` and `await navigateTo("/login")` both end the middleware; `redirectCode` defaults to 302. With `open: { target, windowFeatures? }`, in the browser it calls `window.open(href, target, features)` instead and navigates nowhere: `href` is the target under `app.baseURL`, and the features are `key=value` joined with `,`, `true` written `yes` and `false` written `no` (`{ noopener: true, width: 400 }` is `"noopener=yes,width=400"`), led by `noopener=yes,noreferrer=yes` unless `windowFeatures` names `noopener` or `noreferrer`, so the new window gets no `window.opener`; the `external` rule still applies. On the server `open` is ignored (dev logs `[hamur] navigateTo() open is ignored on the server`). A string `to` is checked as `redirect` checks it. On a page of a resumable adapter whose client has not started yet, it starts the client first and then navigates; it rejects when the client cannot start.
 
 ```ts
 function navigateTo<T extends string, E extends boolean = false>(
@@ -414,7 +414,7 @@ Elements with their own `view-transition-name` (`transitionName()`) are not touc
 
 ### `memoryHistory`, `History`
 
-`History` is the session history the client navigator reads and writes: the browser's by default, `location.hash` under `app.history: "hash"`. `memoryHistory(initial)` keeps the entries in memory, starting at `initial` (an app path or a URL), so a navigator runs without `window`: nothing in the document is read or written, a listener runs in a microtask after `go`, and `go(0)` or a move past either end does nothing.
+`History` is the session history the client navigator reads and writes: the browser's by default, `location.hash` under `app.history: "hash"`. `memoryHistory(initial)` keeps the entries in memory, starting at `initial` (an app path or a URL), so a navigator runs without `window`: nothing in the document is read or written, a listener runs in a microtask after `go`, and `go(0)` or a move past either end does nothing. `listen` runs the listener with the state of each entry a `go` or the browser's back or forward lands on, and `uaTransition`: whether the browser animated the move itself (`PopStateEvent.hasUAVisualTransition`), which runs no transition of the app; it is `false` for `memoryHistory`.
 
 ```ts
 function memoryHistory(initial: string): History
@@ -424,7 +424,7 @@ interface History {
   push(href: string, state: unknown): void
   replace(href: string, state: unknown): void
   go(delta: number): void
-  listen(listener: (state: unknown) => void): () => void
+  listen(listener: (state: unknown, uaTransition: boolean) => void): () => void
 }
 ```
 
