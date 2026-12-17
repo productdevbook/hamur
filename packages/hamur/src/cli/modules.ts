@@ -9,17 +9,39 @@ export interface FirstPartyModule {
   kind: "module" | "package"
   dev?: boolean
   usage?: string
+  /** The code of the options an app starts with, for a module that does not load without them. */
+  options?: string
+  /** The files a new app starts with, by path, for a module that does not load without them. */
+  files?: Record<string, string>
 }
 
 const ALL = ["html", "preact", "react", "solid", "svelte", "vue"]
 
-const entry = (name: string, description: string, libraries: string[] = ALL): FirstPartyModule => ({
+const entry = (
+  name: string,
+  description: string,
+  libraries: string[] = ALL,
+  start: Pick<FirstPartyModule, "options" | "files"> = {},
+): FirstPartyModule => ({
   name,
   package: "@hamur/" + name,
   description,
   libraries,
   kind: "module",
+  ...start,
 })
+
+const CONTENT_FILES = {
+  "content.config.ts": `import { defineCollection, defineContentConfig } from "@hamur/content"
+
+export default defineContentConfig({
+  collections: {
+    notes: defineCollection({ type: "page", source: "notes/*.md" }),
+  },
+})
+`,
+  "content/notes/hello.md": "# Hello\n\nThe first note.\n",
+}
 
 const plain = (name: string, description: string, usage: string, dev = false): FirstPartyModule => ({
   ...entry(name, description),
@@ -33,21 +55,36 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
   entry("alpine", "Alpine.js for html apps", ["html"]),
   entry("auth", "Sessions, providers and guards"),
   entry("blob", "File storage with drivers"),
-  entry("content", "Markdown and data collections", ["html", "preact", "qwik", "react", "solid", "svelte", "vue"]),
+  entry("content", "Markdown and data collections", ["html", "preact", "qwik", "react", "solid", "svelte", "vue"], {
+    files: CONTENT_FILES,
+  }),
   entry("css", "CSS compilers and preprocessors"),
   entry("db", "SQL database and migrations"),
   entry("devtools", "Dev panel with tabs from modules"),
   entry("fonts", "Font providers and preloading"),
-  entry("i18n", "Routing and messages for every library"),
+  entry("i18n", "Routing and messages for every library", ALL, {
+    options: '{ locales: ["en"], defaultLocale: "en" }',
+  }),
   entry("icon", "Icon collections as components"),
   entry("image", "Image optimisation and responsive images"),
-  entry("mail", "Mail with MIME, transports and an outbox"),
+  entry("mail", "Mail with MIME, transports and an outbox", ALL, {
+    options: '{ from: "My app <hello@example.com>" }',
+  }),
   entry("notifications", "Notifications by mail and webhook"),
   entry("og-image", "Open Graph images from a page"),
   entry("pwa", "Web app manifest and service worker"),
   entry("scripts", "Third-party scripts with a loading policy"),
   entry("seo", "Meta tags, sitemap and robots"),
-  entry("tailwind", "Tailwind CSS 4 through Oxide, without PostCSS"),
+  entry("tailwind", "Tailwind CSS 4 through Oxide, without PostCSS", [
+    "angular",
+    "html",
+    "preact",
+    "qwik",
+    "react",
+    "solid",
+    "svelte",
+    "vue",
+  ]),
   plain(
     "test-utils",
     "Helpers to test a Hamur app",

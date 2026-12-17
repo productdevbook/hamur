@@ -296,6 +296,10 @@ placeholders (`$UTILS$.js`, `$UI$/button/index.js`), which its CLI replaces with
 (`#lib/…` in SvelteKit 3); dependencies carry `@*`, so the CLI keeps the version an app has, and
 the theme depends on `shadcn-svelte`, whose `tailwind.css` the CLI imports.
 
+The Vue items are written once more for a Hamur app, to `hamur-vue/<name>.json`
+(`scripts/hamur-vue.ts`): the shadcn CLI copies a `.vue` file's `@/` imports unchanged too, and a Hamur
+app has no `@/` alias, so there they are its `#app/*`.
+
 ## Docs
 
 `apps/ui` serves the registry and a page per item under `/ui` in `vite dev` (and in
@@ -306,7 +310,8 @@ index entry with no change to the site once its files exist. shadcn's `sonner` h
 page, `/ui/components/sonner`, points to Toast (the site's `POINTERS` in `app/lib/ui-plan.ts`).
 
 `/ui/create` builds a theme on live previews. Its code is the whole theme: the site serves it as an
-item at `/r/<fw>/create/<code>.json` (`?only=colors` or `?only=fonts` for a part), and the registry
+item at `/r/<fw>/create/<code>.json` (`?only=colors` or `?only=fonts` for a part), as the files
+and packages `hamur init --theme <code>` writes at `/r/<fw>/app/<code>.json`, and the registry
 drawn with another icon library at `/r/icons/<library>/<fw>/<name>.json`. `icons/swap.ts` finds an
 icon by its Lucide drawing; one it does not know stays as it is.
 

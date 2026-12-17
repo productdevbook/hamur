@@ -11,6 +11,7 @@ import {
   type Build,
   type Item,
 } from '../scripts/build-registry.ts'
+import { HAMUR_VUE, hamurVueItem } from '../scripts/hamur-vue.ts'
 import { iconSets, type IconLibrary } from './sets.ts'
 import { swapIcons } from './swap.ts'
 
@@ -55,6 +56,7 @@ export function iconFiles(build: Build, baseUrl: string): Map<string, string> {
         const next = withIcons(item, library, fw === 'react')
         write(fw, next)
         if (fw === 'svelte') write(SHADCN_SVELTE, shadcnSvelteItem(next, baseUrl))
+        if (fw === 'vue') write(HAMUR_VUE, hamurVueItem(next))
       }
     }
   }

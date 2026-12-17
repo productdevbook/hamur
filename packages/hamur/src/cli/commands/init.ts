@@ -17,6 +17,7 @@ import {
 import { writeAgents } from "../agents.ts"
 import { FIRST_PARTY_MODULES, findFirstPartyModule } from "../modules.ts"
 import { confirm, multiselect, PromptCancel, select } from "../prompt.ts"
+import { fetchTheme, parseTheme, THEME_LIBRARIES, type ThemeApp } from "../theme.ts"
 import { CliError, defineCommand, type CommandContext } from "../types.ts"
 import type { Output } from "../output.ts"
 import { registryURL } from "../upgrade.ts"
@@ -415,12 +416,24 @@ function moduleTargets(list: string): Target[] {
   return targets
 }
 
-/** Adds `targets` to the manifest and the config in `files`, with the edit of `hamur module add`; returns what it did. */
+const encode = (text: string) => new TextEncoder().encode(text)
+
+/** Adds the files and packages of `theme` to `files`. */
+function addTheme(files: Map<string, Uint8Array>, theme: ThemeApp): void {
+  for (const [path, text] of Object.entries(theme.files)) files.set(path, encode(text))
+  const listed = (section: Record<string, string>, dev: boolean) =>
+    Object.entries(section).map(([name, range]) => ({ package: name, range, dev }))
+  const additions = [...listed(theme.dependencies, false), ...listed(theme.devDependencies, true)]
+  const manifest = new TextDecoder().decode(files.get("package.json"))
+  files.set("package.json", encode(addDependencies(manifest, additions)))
+}
+
+/** Adds `targets` to the manifest and the config in `files`, with the edit of `hamur module add`, and the files they start with; returns what it did. */
 function addModules(files: Map<string, Uint8Array>, targets: Target[]): string[] {
   const lines: string[] = []
   const manifest = files.get("package.json")
   if (manifest) {
-    files.set("package.json", new TextEncoder().encode(addDependencies(new TextDecoder().decode(manifest), targets)))
+    files.set("package.json", encode(addDependencies(new TextDecoder().decode(manifest), targets)))
   } else
     lines.push(
       "No package.json; add " +
@@ -433,7 +446,10 @@ function addModules(files: Map<string, Uint8Array>, targets: Target[]): string[]
     targets,
     configName ? jsxOf(configName) : false,
   )
-  if (configName) files.set(configName, new TextEncoder().encode(edit.next))
+  if (configName) files.set(configName, encode(edit.next))
+  for (const { files: own = {} } of targets)
+    if (!Object.keys(own).some((path) => files.has(path)))
+      for (const [path, text] of Object.entries(own)) files.set(path, encode(text))
   return [...lines, ...edit.lines]
 }
 
@@ -509,6 +525,7 @@ const initOptions = {
   install: { type: "boolean" },
   "git-init": { type: "boolean" },
   modules: { type: "string" },
+  theme: { type: "string" },
   force: { type: "boolean" },
   debug: { type: "boolean" },
 } as const
@@ -517,7 +534,7 @@ export const init = defineCommand({
   name: "init",
   summary: "Write a starter app",
   usage:
-    "hamur init [dir] --framework <id> [--template <name|list|spec>] [--package-manager <bun|npm|pnpm|yarn>] [--install] [--git-init] [--modules <a,b>] [--force] [--debug]",
+    "hamur init [dir] --framework <id> [--template <name|list|spec>] [--package-manager <bun|npm|pnpm|yarn>] [--install] [--git-init] [--modules <a,b>] [--theme <code>] [--force] [--debug]",
   positional: "dir",
   options: initOptions,
   run: initWith,
@@ -536,6 +553,7 @@ export async function initWith({ root, values, out }: CommandContext<typeof init
     throw new CliError("HAMUR_E0167", diagnostic("HAMUR_E0167", { chosen: JSON.stringify(chosen) }))
   }
   let moduleList = typeof values.modules === "string" ? moduleTargets(values.modules) : undefined
+  const theme = typeof values.theme === "string" ? parseTheme(values.theme) : undefined
 
   const remote = isArchiveSpec(template)
   const display = archiveDisplay(template)
@@ -590,6 +608,17 @@ export async function initWith({ root, values, out }: CommandContext<typeof init
         }),
       )
   }
+  if (theme) {
+    if (remote || chosenTemplate !== "basic" || !THEME_LIBRARIES.includes(framework as string))
+      throw new CliError(
+        "HAMUR_E0268",
+        diagnostic("HAMUR_E0268", {
+          libraries: THEME_LIBRARIES.join(", "),
+          got: remote ? display : [chosenTemplate, framework].join(", "),
+        }),
+      )
+    moduleList = moduleTargets(["tailwind", ...(moduleList ?? []).map((target) => target.package)].join(","))
+  }
   if (moduleList && typeof framework === "string") assertSupports(moduleList, framework)
 
   const dir = resolve(root)
@@ -597,6 +626,7 @@ export async function initWith({ root, values, out }: CommandContext<typeof init
   if (existing?.length && values.force !== true) throw new CliError("HAMUR_E0171", diagnostic("HAMUR_E0171", { root }))
   const name = packageName(dir)
 
+  const themeApp = theme && (await fetchTheme(theme, framework as string))
   let files: Map<string, Uint8Array>
   if (source) {
     out.line("Downloading " + archiveDisplay(source.url))
@@ -606,6 +636,7 @@ export async function initWith({ root, values, out }: CommandContext<typeof init
     files.set("package.json", basicManifest(name, framework as string, library!))
   } else files = await starterFiles(starter!, framework as string)
   const moduleLines = moduleList?.length ? addModules(files, moduleList) : []
+  if (themeApp) addTheme(files, themeApp)
 
   const existed = new Set<string>()
   for (const path of AGENT_FILES) if (await Bun.file(join(dir, path)).exists()) existed.add(path)

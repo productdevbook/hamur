@@ -4,6 +4,8 @@ import { frameworkOf } from '../../lib/code-blocks'
 import { registryOf } from '../../lib/examples'
 import { loadPage, redirectOf, type PageData } from '../../lib/model'
 import { codeURL, extraEntries, pageOf, pages } from '../../lib/pages'
+import { uiItems } from '../../lib/ui-data'
+import { styledOf } from '../../lib/ui-plan'
 import { hasWebExample, webFramework } from '../../lib/web'
 
 /** A showcase entry that is not a component of its own (`filterable-menu`) moves to its page. */
@@ -61,5 +63,9 @@ export const load = (async ({ params, query, fetch }): Promise<DocsPageData | Re
   wanted.forEach((framework, i) => {
     if (html[i]) highlighted[framework] = html[i]
   })
-  return { ...page, styles: registry?.styles ?? null, highlighted }
+  const ui = styledOf(
+    id,
+    uiItems().map((item) => item.name),
+  )
+  return { ...page, ui, styles: registry?.styles ?? null, highlighted }
 }) satisfies Load

@@ -107,6 +107,12 @@ describe("addModule", () => {
     )
   })
 
+  test("calls the module with the options given", () => {
+    expect(addModule(wrap("{ use: [] }"), "@hamur/i18n", false, undefined, '{ locales: ["en"] }')).toContain(
+      'use: [i18n({ locales: ["en"] })]',
+    )
+  })
+
   test("a config without imports gets the import first", () => {
     expect(addModule("export default defineConfig(() => ({ framework: 'html' }));\n", "@hamur/i18n", false)).toBe(
       "import i18n from \"@hamur/i18n\";\n\nexport default defineConfig(() => ({ use: [i18n()], framework: 'html' }));\n",

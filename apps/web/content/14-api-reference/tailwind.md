@@ -27,7 +27,7 @@ export default function App() {
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "tailwind" } })`. Its setup checks the installed `tailwindcss` and adds the Bun plugin `hamur-tailwind` to the client and server builds and to both dev builds.
+The module, named `tailwind`, for every UI library Hamur has an adapter for. Its setup checks the installed `tailwindcss` and adds the Bun plugin `hamur-tailwind` to the client and server builds and to both dev builds.
 
 - **The version.** `tailwindcss` is read from the app's root at setup. A major other than 4 fails the build with `@hamur/tailwind needs tailwindcss 4; found 3.4.17`; none installed fails it with `@hamur/tailwind needs "tailwindcss" installed in the app`. `@tailwindcss/node` and `@tailwindcss/oxide` are imported from the app's root when the first stylesheet loads; without one, the build fails with `@hamur/tailwind needs "@tailwindcss/oxide" installed in the app`.
 - **Which files.** A `.css` file that imports `tailwindcss` or uses `@apply`, `@theme`, `@source`, `@utility`, `@variant`, `@custom-variant`, `@plugin` or `@config`. Every other `.css` file is loaded by Bun as it is, byte for byte.

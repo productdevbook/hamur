@@ -22,6 +22,8 @@ export interface Target {
   kind: "module" | "package"
   dev: boolean
   usage?: string
+  options?: string
+  files?: Record<string, string>
   firstParty: boolean
 }
 
@@ -33,6 +35,8 @@ const firstPartyTarget = (name: string, item: FirstPartyModule): Target => ({
   kind: item.kind,
   dev: item.dev === true,
   usage: item.usage,
+  options: item.options,
+  files: item.files,
   firstParty: true,
 })
 
@@ -59,6 +63,8 @@ export function assertSupports(targets: Target[], framework: string): void {
   }
 }
 
+const callOf = (target: Target): string => `${importName(target.package)}(${target.options ?? ""})`
+
 const importLine = (specifier: string): string =>
   "import " + importName(specifier) + " from " + JSON.stringify(specifier)
 
@@ -76,17 +82,15 @@ export function addToModules(
       continue
     }
     if (source === undefined) {
-      lines.push("No hamur.config.ts; add " + importName(target.package) + "() to use yourself")
+      lines.push("No hamur.config.ts; add " + callOf(target) + " to use yourself")
       continue
     }
     let edited: string
     try {
-      edited = addModule(next, target.package, jsx)
+      edited = addModule(next, target.package, jsx, undefined, target.options)
     } catch (error) {
       if (!(error instanceof CliError)) throw error
-      lines.push(
-        "Add " + importName(target.package) + "() to use in hamur.config.ts, with " + importLine(target.package),
-      )
+      lines.push("Add " + callOf(target) + " to use in hamur.config.ts, with " + importLine(target.package))
       continue
     }
     lines.push(

@@ -16,6 +16,7 @@ import {
   type Build,
   type CssObject,
 } from '../../../../packages/ui/scripts/build-registry.ts'
+import { hamurVueFiles } from '../../../../packages/ui/scripts/hamur-vue.ts'
 import {
   frameworks,
   registry,
@@ -93,6 +94,7 @@ function built(baseUrl: string) {
     ...build.output,
     ...versionFiles(readLock(), baseUrl),
     ...iconFiles(build, baseUrl),
+    ...hamurVueFiles(build.items.vue),
   ])
   const next = { key, build, files }
   cache.set(baseUrl, next)

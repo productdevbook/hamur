@@ -2415,7 +2415,7 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     expect(result.stdout).toContain("--- hamur.config.ts\n+++ hamur.config.ts\n")
     expect(result.stdout).toContain('+import i18n from "@hamur/i18n"\n')
     expect(result.stdout).toContain(
-      '+export default defineConfig(() => ({ framework: "react", use: [devtools(), i18n()] }))\n',
+      '+export default defineConfig(() => ({ framework: "react", use: [devtools(), i18n({ locales: ["en"], defaultLocale: "en" })] }))\n',
     )
     expect(result.stdout).toContain("--- package.json\n+++ package.json\n")
     expect(result.stdout).toContain('+    "@hamur/i18n": "' + core + '",\n')
@@ -2432,7 +2432,7 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     expect((await Bun.file(log).text()).split("\n").filter(Boolean)).toHaveLength(1)
     expect(await Bun.file(log).text()).toEndWith(" add @hamur/i18n @hamur/seo\n")
     const listed =
-      'import devtools from "@hamur/devtools"\nimport i18n from "@hamur/i18n"\nimport seo from "@hamur/seo"\n\nexport default defineConfig(() => ({ framework: "react", use: [devtools(), i18n(), seo()] }))\n'
+      'import devtools from "@hamur/devtools"\nimport i18n from "@hamur/i18n"\nimport seo from "@hamur/seo"\n\nexport default defineConfig(() => ({ framework: "react", use: [devtools(), i18n({ locales: ["en"], defaultLocale: "en" }), seo()] }))\n'
     expect(await read(dir, "hamur.config.ts")).toContain(listed)
     expect(await read(dir, "package.json")).toContain('"@hamur/i18n": "' + core + '"')
     const again = await hamur(["module", "add", "i18n", "@hamur/seo", "--no-install"], { cwd: dir, env: env() })
@@ -2464,7 +2464,9 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     )
     const result = await hamur(["module", "add", "i18n"], { cwd: dir, env: env() })
     expect(result.code, result.stderr).toBe(0)
-    expect(result.stdout).toBe('Add i18n() to use in hamur.config.ts, with import i18n from "@hamur/i18n"\n')
+    expect(result.stdout).toBe(
+      'Add i18n({ locales: ["en"], defaultLocale: "en" }) to use in hamur.config.ts, with import i18n from "@hamur/i18n"\n',
+    )
     expect(await read(dir, "hamur.config.ts")).toBe(
       head + 'const c = defineConfig(() => ({ framework: "react" }));\nexport default c;\n',
     )
@@ -2478,7 +2480,7 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
       0,
     )
     expect(await read(single.dir, "hamur.config.ts")).toBe(
-      "import { defineConfig } from 'hamur';\nimport seo from '@hamur/seo';\nimport i18n from '@hamur/i18n';\n\nexport default defineConfig(() => ({ framework: 'react', use: [seo(), i18n()] }));\n",
+      "import { defineConfig } from 'hamur';\nimport seo from '@hamur/seo';\nimport i18n from '@hamur/i18n';\n\nexport default defineConfig(() => ({ framework: 'react', use: [seo(), i18n({ locales: ['en'], defaultLocale: 'en' })] }));\n",
     )
 
     const multi = await app(
@@ -2486,13 +2488,13 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
     )
     expect((await hamur(["module", "add", "i18n", "--no-install"], { cwd: multi.dir, env: multi.env() })).code).toBe(0)
     expect(await read(multi.dir, "hamur.config.ts")).toBe(
-      'import { defineConfig } from "hamur";\nimport seo from "@hamur/seo";\nimport db from "@hamur/db";\nimport i18n from "@hamur/i18n";\n\nexport default defineConfig(() => ({\n  framework: "react",\n  use: [\n    seo(),\n    db(),\n    i18n(),\n  ],\n}));\n',
+      'import { defineConfig } from "hamur";\nimport seo from "@hamur/seo";\nimport db from "@hamur/db";\nimport i18n from "@hamur/i18n";\n\nexport default defineConfig(() => ({\n  framework: "react",\n  use: [\n    seo(),\n    db(),\n    i18n({ locales: ["en"], defaultLocale: "en" }),\n  ],\n}));\n',
     )
 
     const none = await app(head + 'export default defineConfig(() => ({\n  framework: "react",\n}));\n')
     expect((await hamur(["module", "add", "i18n", "--no-install"], { cwd: none.dir, env: none.env() })).code).toBe(0)
     expect(await read(none.dir, "hamur.config.ts")).toBe(
-      'import { defineConfig } from "hamur";\nimport i18n from "@hamur/i18n";\n\nexport default defineConfig(() => ({\n  use: [i18n()],\n  framework: "react",\n}));\n',
+      'import { defineConfig } from "hamur";\nimport i18n from "@hamur/i18n";\n\nexport default defineConfig(() => ({\n  use: [i18n({ locales: ["en"], defaultLocale: "en" })],\n  framework: "react",\n}));\n',
     )
   })
 

@@ -9,6 +9,7 @@
  * command's `proof` arguments are the ones the proof adds so that no tool stops at a prompt; the
  * page leaves them out. An app the proof does not create yet has no steps and says why.
  */
+import reactPackage from '../../ui-react/package.json' with { type: 'json' }
 import solidPackage from '../../ui-solid/package.json' with { type: 'json' }
 import type { Framework } from '../registry.ts'
 
@@ -23,6 +24,8 @@ export const CREATE_NUXT = 'create-nuxt@4.1.1'
 export const ANGULAR_CLI = '@angular/cli@22.2.6'
 export const SHADCN_SVELTE_PKG = 'shadcn-svelte@1.8.0'
 export const TAILWIND = '4.3.4'
+/** `@hamur/tailwind` takes 4.3.5 and up. */
+const HAMUR_TAILWIND = '4.3.5'
 
 /**
  * The versions `packages/ui-solid` builds and tests with: the Solid 2 release candidate. Imported,
@@ -87,8 +90,10 @@ export interface ProvenApp extends Base {
   aliases: Aliases
   /** The app folders `aliases.ui` and `aliases.lib` point at, and the source folder holding them. */
   dirs: { ui: string; lib: string; src: string }
-  /** The CLI that adds the items: shadcn's, or shadcn-svelte's for a SvelteKit app. */
+  /** The CLI that adds the items: shadcn's, or shadcn-svelte's for a Svelte app. */
   cli: 'shadcn' | 'shadcn-svelte'
+  /** The folder of the registry its items come from. */
+  items: string
 }
 
 export interface UnprovenApp extends Base {
@@ -122,7 +127,7 @@ const VITE_DIRS = { ui: 'src/components/ui', lib: 'src/lib', src: 'src' }
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
 /** `components.json` as `shadcn init` writes it for the base-vega style, minus the preset. */
-function components(css: string) {
+function components(css: string, aliases = VITE_ALIASES) {
   return json({
     $schema: 'https://ui.shadcn.com/schema.json',
     style: 'base-vega',
@@ -130,17 +135,17 @@ function components(css: string) {
     tsx: true,
     tailwind: { config: '', css, baseColor: 'neutral', cssVariables: true, prefix: '' },
     iconLibrary: 'lucide',
-    aliases: VITE_ALIASES,
+    aliases,
     registries: {},
   })
 }
 
 /** As `shadcn-svelte init` writes it, minus the preset and the style it would install. */
-function svelteComponents(css: string) {
+function svelteComponents(css: string, aliases = SVELTEKIT_ALIASES) {
   return json({
     $schema: 'https://shadcn-svelte.com/schema.json',
     tailwind: { css, baseColor: 'neutral' },
-    aliases: SVELTEKIT_ALIASES,
+    aliases,
     typescript: true,
     registry: 'https://shadcn-svelte.com/registry',
   })
@@ -425,6 +430,91 @@ export default defineNuxtConfig({
   },
 ]
 
+const HAMUR_CSS = 'app/styles/app.css'
+
+/** `#app/*` is the `imports` entry `hamur init` writes into package.json. */
+const HAMUR_ALIASES: Aliases = {
+  components: '#app/components',
+  utils: '#app/lib/utils',
+  ui: '#app/components/ui',
+  lib: '#app/lib',
+  hooks: '#app/hooks',
+}
+
+const jsxRoot = (fw: Framework) => ({
+  path: 'app/app.tsx',
+  lang: 'tsx',
+  content: `import { Outlet } from '@hamur/adapter-${fw}'
+import './styles/app.css'
+
+export default function App() {
+  return <Outlet />
+}
+`,
+})
+
+/** The app root, which every page renders in, with the stylesheet. */
+const HAMUR_ROOTS: Record<Framework, { path: string; lang: string; content: string }> = {
+  react: jsxRoot('react'),
+  solid: jsxRoot('solid'),
+  vue: {
+    path: 'app/app.vue',
+    lang: 'vue',
+    content: `<script setup lang="ts">
+import { Outlet } from '@hamur/adapter-vue'
+import './styles/app.css'
+</script>
+
+<template>
+  <Outlet />
+</template>
+`,
+  },
+  svelte: {
+    path: 'app/app.svelte',
+    lang: 'svelte',
+    content: `<script lang="ts">
+  import { Outlet } from '@hamur/adapter-svelte'
+  import './styles/app.css'
+</script>
+
+<Outlet />
+`,
+  },
+  angular: {
+    path: 'app/app.ts',
+    lang: 'typescript',
+    content: `import { Component } from '@angular/core'
+import { Outlet } from '@hamur/adapter-angular'
+import './styles/app.css'
+
+@Component({
+  imports: [Outlet],
+  template: '<hamur-outlet />',
+})
+export default class App {}
+`,
+  },
+}
+
+const HAMUR_TOOLS = ['tailwindcss', '@tailwindcss/node', '@tailwindcss/oxide']
+
+const hamurComponents = (fw: Framework) =>
+  fw === 'svelte'
+    ? svelteComponents(HAMUR_CSS, HAMUR_ALIASES)
+    : components(HAMUR_CSS, HAMUR_ALIASES)
+
+/** What `hamur init --theme` adds to its starter beside the stylesheet: the app root, `components.json` and their packages. */
+export const hamurApp = (fw: Framework) => ({
+  css: HAMUR_CSS,
+  files: {
+    [HAMUR_ROOTS[fw].path]: HAMUR_ROOTS[fw].content,
+    'components.json': hamurComponents(fw),
+  } as Record<string, string>,
+  dependencies: { [`@hamur/ui-${fw}`]: `^${reactPackage.version}` } as Record<string, string>,
+  devDependencies: Object.fromEntries(HAMUR_TOOLS.map((name) => [name, `^${HAMUR_TAILWIND}`])),
+})
+
 /** Every app of the Installation page, in its tab order. */
 export function apps(): App[] {
   return [
@@ -442,6 +532,7 @@ export function apps(): App[] {
       aliases: VITE_ALIASES,
       dirs: VITE_DIRS,
       cli: 'shadcn',
+      items: 'react',
     },
     {
       id: 'vite-vue',
@@ -457,6 +548,7 @@ export function apps(): App[] {
       aliases: VITE_ALIASES,
       dirs: VITE_DIRS,
       cli: 'shadcn',
+      items: 'vue',
     },
     {
       id: 'vite-solid',
@@ -468,6 +560,7 @@ export function apps(): App[] {
       aliases: VITE_ALIASES,
       dirs: VITE_DIRS,
       cli: 'shadcn',
+      items: 'solid',
     },
     {
       id: 'nuxt',
@@ -479,6 +572,7 @@ export function apps(): App[] {
       aliases: VITE_ALIASES,
       dirs: { ui: 'app/components/ui', lib: 'app/lib', src: 'app' },
       cli: 'shadcn',
+      items: 'vue',
     },
     {
       id: 'sveltekit',
@@ -492,6 +586,7 @@ export function apps(): App[] {
       aliases: SVELTEKIT_ALIASES,
       dirs: { ui: 'src/lib/components/ui', lib: 'src/lib', src: 'src' },
       cli: 'shadcn-svelte',
+      items: 'shadcn-svelte',
     },
     {
       id: 'angular',
@@ -503,6 +598,7 @@ export function apps(): App[] {
       aliases: VITE_ALIASES,
       dirs: VITE_DIRS,
       cli: 'shadcn',
+      items: 'angular',
     },
     {
       id: 'solidstart',

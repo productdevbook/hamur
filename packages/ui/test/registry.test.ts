@@ -16,6 +16,7 @@ import {
   type Item,
   type Lock,
 } from '../scripts/build-registry.ts'
+import { hamurVueFiles } from '../scripts/hamur-vue.ts'
 import { loadSchema, schemaErrors } from '../scripts/registry-schema.ts'
 import { exportedNames } from './names.ts'
 
@@ -664,3 +665,23 @@ describe.each(['stone', 'zinc', 'gray', 'slate'].map((color) => ({ color })))(
     )
   },
 )
+
+describe('the Vue items for a Hamur app', () => {
+  const files = hamurVueFiles(build.items.vue)
+
+  it('are every Vue item, under their own folder', () => {
+    expect([...files.keys()]).toEqual(
+      Object.keys(build.items.vue!).map((name) => `hamur-vue/${name}.json`),
+    )
+  })
+
+  it('import through #app and depend on each other', () => {
+    for (const text of files.values()) {
+      const { files: written = [], registryDependencies = [] } = JSON.parse(text) as Item
+      for (const { content } of written) expect(content).not.toMatch(/['"]@\//)
+      for (const url of registryDependencies) expect(url).toContain('/r/hamur-vue/')
+    }
+    const dialog = JSON.parse(files.get('hamur-vue/dialog.json')!) as Item
+    expect(file(dialog, '@ui/dialog/DialogContent.vue').content).toContain("from '#app/lib/utils'")
+  })
+})

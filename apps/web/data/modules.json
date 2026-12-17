@@ -157,7 +157,7 @@
     "npm": "@hamur/tailwind",
     "description": "Tailwind CSS 4 through Oxide, without PostCSS",
     "category": "Styling",
-    "frameworks": "all",
+    "frameworks": ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"],
     "repo": "https://github.com/productdevbook/hamur",
     "firstParty": true
   },

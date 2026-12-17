@@ -844,7 +844,7 @@ export const registry: RegistryEntry[] = [
   }),
   styleItem({
     name: 'chart',
-    version: '0.1.3',
+    version: '0.1.4',
     title: 'Chart',
     parts: ['legend', 'legend-content', 'style', 'tooltip', 'tooltip-content'],
     // The root is shadcn-vue's ChartContainer.vue, the part React's `ChartContainer` is.
