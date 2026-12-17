@@ -1,4 +1,6 @@
 import type { ResolvedRoute } from "../adapter/types.ts"
+import { historyField, scopedApp } from "../shared/app-id.ts"
+import { spaLoaderId } from "../shared/spa-loader.ts"
 
 export interface ScrollPosition {
   x: number
@@ -74,12 +76,16 @@ export function readContainers(root: ContainerRoot): ScrollPosition["containers"
   return count ? read : undefined
 }
 
-/** Sets the offsets of the containers in `root` that `containers` names; a saved id with no element in `root` is skipped. */
-export function restoreContainers(root: ContainerRoot, containers: ScrollPosition["containers"]): void {
+/** Sets the offsets of the containers in `root` that `containers` names; a saved id with no element in `root` is skipped, and with `untouched` so is one that is not at 0, 0. */
+export function restoreContainers(
+  root: ContainerRoot,
+  containers: ScrollPosition["containers"],
+  untouched = false,
+): void {
   if (!containers) return
   for (const [id, element] of containerElements(root)) {
     const at = containers[id]
-    if (!at) continue
+    if (!at || (untouched && (element.scrollLeft !== 0 || element.scrollTop !== 0))) continue
     element.scrollLeft = at.x
     element.scrollTop = at.y
   }
@@ -88,6 +94,39 @@ export function restoreContainers(root: ContainerRoot, containers: ScrollPositio
 /** The first element of `root` with `data-hamur-scroll-restore="<id>"`. */
 export function containerElement(root: ContainerRoot, id: string): Element | undefined {
   return containerElements(root).get(id)
+}
+
+/** What `restoreScrollEarly` did: the position it scrolled to and the one the window was at afterwards. */
+export interface EarlyScroll {
+  x: number
+  y: number
+  reached: boolean
+  at: { x: number; y: number }
+}
+
+let early: EarlyScroll | undefined
+
+/** The first act of a client entry: scrolls the window to the saved position of a reload or back/forward load of a server-rendered page; WebKit restores only after `load`, when the navigator has taken scroll restoration over. */
+export function restoreScrollEarly({ rootId }: { rootId: string }): void {
+  early = undefined
+  if (scopedApp() || typeof document === "undefined") return
+  const type = (globalThis.performance?.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined)
+    ?.type
+  if (type !== "reload" && type !== "back_forward") return
+  const root = document.getElementById(rootId)
+  if (!root?.hasChildNodes() || document.getElementById(spaLoaderId())) return
+  const saved = (history.state as Record<string, unknown> | null)?.[historyField("Scroll")]
+  const { x, y } = (saved ?? {}) as { x?: unknown; y?: unknown }
+  if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return
+  scrollTo({ left: x, top: y, behavior: "instant" })
+  early = { x, y, reached: Math.abs(scrollX - x) < 1 && Math.abs(scrollY - y) < 1, at: { x: scrollX, y: scrollY } }
+}
+
+/** What `restoreScrollEarly` did for this document, once. */
+export function takeEarlyScroll(): EarlyScroll | undefined {
+  const taken = early
+  early = undefined
+  return taken
 }
 
 export type ScrollAction =

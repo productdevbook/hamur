@@ -11,7 +11,7 @@ import type { GoOptions, NavigatorOptions } from "./index.ts"
 import type { createScrollFocus } from "./scroll-focus.ts"
 import type { Shallow } from "./shallow.ts"
 import { errorRoute, type TableMatch } from "../routes.ts"
-import { hashId, restoreContainers, type ScrollPosition } from "../scroll.ts"
+import { hashId, restoreContainers, takeEarlyScroll, type ScrollPosition } from "../scroll.ts"
 import type { NavigatorState } from "./state.ts"
 
 export interface EntryState {
@@ -394,9 +394,10 @@ export function createHistory(context: HistoryContext) {
       const slot = context.scrollSlot(state.rendered.split("?")[0]!)
       context.scrolls.save(slot, { x, y, containers: first.hamurScroll.containers })
       const { containers } = context.scrolls.get(slot)!
+      const early = takeEarlyScroll()
       const restore = () => {
-        scrollTo(x, y)
-        restoreContainers(globalThis.document, containers)
+        if (!early || (!early.reached && scrollX === early.at.x && scrollY === early.at.y)) scrollTo(x, y)
+        restoreContainers(globalThis.document, containers, true)
       }
       if (app.hooks) app.hooks.hookOnce("app:mounted", restore)
       else restore()

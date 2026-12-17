@@ -284,6 +284,7 @@ A navigation scrolls by the first rule that fits:
 - `data-hamur-scroll-restore="<id>"` saves the position of an element that scrolls, such as a sidebar, and restores it on back, forward and reload. At most 16 per history entry.
 - `data-hamur-scroll="false"` on a link or around it is `scroll={false}`.
 - `app.navigation.scrollKey: "path"` saves positions per path, so a link to a page you left scrolled restores it, unless the link has a `#hash` or `scroll: false`.
+- On a page the server rendered, a reload or a return to a history entry scrolls the window to its saved position as the first act of the client entry, before the plugins, the chunks and the hydration. The start of the app then moves nothing the visitor has moved since: the window only if it is still where that scroll left it, a container only if it is still at its start.
 - With a page or layout transition the scroll runs when the leave ended, with a view transition inside its update.
 - [`disableScrollHandling()`](/api-reference/app#disablescrollhandling) keeps the position of the navigation that runs.
 

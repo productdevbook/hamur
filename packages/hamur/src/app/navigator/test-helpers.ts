@@ -86,6 +86,9 @@ export let goes: number[]
 
 export let scrolled: Array<[number, number]>
 
+/** The `behavior` of each `scrolled` entry, `undefined` for a call that gave none. */
+export let scrollBehaviors: Array<ScrollBehavior | undefined>
+
 let session: Map<string, string>
 
 type Listeners = Map<string, Array<(event: never) => void>>
@@ -193,6 +196,7 @@ export function install(): void {
   assigned = []
   goes = []
   scrolled = []
+  scrollBehaviors = []
   session = new Map()
   windowListeners = new Map()
   documentListeners = new Map()
@@ -238,7 +242,11 @@ export function install(): void {
       createElement: element,
     },
     requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0),
-    scrollTo: (x: number, y: number) => void scrolled.push([x, y]),
+    scrollTo: (x: number | ScrollToOptions, y?: number) => {
+      const at = typeof x === "object" ? ([x.left ?? 0, x.top ?? 0] as [number, number]) : ([x, y!] as [number, number])
+      scrolled.push(at)
+      scrollBehaviors.push(typeof x === "object" ? x.behavior : undefined)
+    },
     scrollX: 0,
     scrollY: 0,
     addEventListener: listen(windowListeners),

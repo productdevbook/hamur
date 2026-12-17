@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -9,9 +9,12 @@ import {
   MAX_SCROLL_CONTAINERS,
   readContainers,
   restoreContainers,
+  restoreScrollEarly,
   scrollAction,
+  takeEarlyScroll,
   type ScrollInput,
 } from "./scroll.ts"
+import { install, scrollBehaviors, scrolled, uninstall } from "./navigator/test-helpers.ts"
 
 test("the store keeps a position per key and copies it", () => {
   const store = createScrollStore()
@@ -226,5 +229,75 @@ describe("scroll containers", () => {
       y: 10,
       containers: { nav: { x: 0, y: 400 } },
     })
+  })
+})
+describe("restoreScrollEarly", () => {
+  const g = globalThis as unknown as {
+    scrollX: number
+    scrollY: number
+    document: { getElementById(id: string): unknown }
+  }
+  const original = performance.getEntriesByType
+  let rendered: boolean
+  let loaded: string
+  let loader: boolean
+
+  beforeEach(() => {
+    install()
+    rendered = true
+    loaded = "reload"
+    loader = false
+    performance.getEntriesByType = ((name: string) =>
+      name === "navigation" ? [{ type: loaded }] : []) as unknown as typeof performance.getEntriesByType
+    g.document.getElementById = (id: string) =>
+      id === "app-root" ? { hasChildNodes: () => rendered } : id.endsWith("_loader") && loader ? {} : null
+    history.replaceState({ hamurKey: "k", hamurScroll: { x: 0, y: 300 } }, "")
+    takeEarlyScroll()
+  })
+  afterEach(() => {
+    performance.getEntriesByType = original
+    uninstall()
+  })
+
+  test("scrolls the window to the saved position of a reload, instantly, and tells where the window stayed", () => {
+    g.scrollY = 300
+    restoreScrollEarly({ rootId: "app-root" })
+    expect(scrolled).toEqual([[0, 300]])
+    expect(scrollBehaviors).toEqual(["instant"])
+    expect(takeEarlyScroll()).toEqual({ x: 0, y: 300, reached: true, at: { x: 0, y: 300 } })
+    expect(takeEarlyScroll()).toBeUndefined()
+  })
+
+  test("a page too short to reach the position is reported as not reached", () => {
+    g.scrollY = 120
+    loaded = "back_forward"
+    restoreScrollEarly({ rootId: "app-root" })
+    expect(scrolled).toEqual([[0, 300]])
+    expect(takeEarlyScroll()).toEqual({ x: 0, y: 300, reached: false, at: { x: 0, y: 120 } })
+  })
+
+  test("a navigation, an empty root, a loader, no position and a broken position move nothing", () => {
+    const quiet = () => {
+      restoreScrollEarly({ rootId: "app-root" })
+      expect(scrolled).toEqual([])
+      expect(takeEarlyScroll()).toBeUndefined()
+    }
+    loaded = "navigate"
+    quiet()
+    loaded = "reload"
+    rendered = false
+    quiet()
+    rendered = true
+    loader = true
+    quiet()
+    loader = false
+    history.replaceState({ hamurKey: "k" }, "")
+    quiet()
+    history.replaceState({ hamurScroll: { x: 0, y: "300" } }, "")
+    quiet()
+    history.replaceState({ hamurScroll: { x: Number.NaN, y: 1 } }, "")
+    quiet()
+    history.replaceState(null, "")
+    quiet()
   })
 })

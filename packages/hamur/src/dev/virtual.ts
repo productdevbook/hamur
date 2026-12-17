@@ -62,6 +62,7 @@ const RUNTIME_CLIENT_BUNDLE = join(import.meta.dir, "../runtime/client-bundle.ts
 const RUNTIME_DEV_CONSOLE = join(import.meta.dir, "../runtime/dev-console.ts")
 const RUNTIME_CLIENT_APP = join(import.meta.dir, "../app/client-app.ts")
 const RUNTIME_CHUNK = join(import.meta.dir, "../app/chunk.ts")
+const RUNTIME_SCROLL = join(import.meta.dir, "../app/scroll.ts")
 const ADAPTER_DEV = join(import.meta.dir, "../adapter/dev.ts")
 const RUNTIME_ISLANDS = join(import.meta.dir, "../runtime/islands.ts")
 const ISLAND_HOT = join(import.meta.dir, "../runtime/island-hot.ts")
@@ -379,6 +380,7 @@ export function createDevVirtual(
     if (!hamur.options.app.scripts) return reloadOnly()
     const adapterEntry = Bun.resolveSync(hamur.adapter.clientEntry, hamur.options.rootDir)
     const holds = await holdsClicks(adapterEntry)
+    const restoresScroll = hamur.options.app.history !== "hash"
     return [
       `import routes, { notFound } from "#hamur/routes";`,
       `import layouts, { loaders as layoutLoaders, searchKeys as layoutSearchKeys, sharedLoaders as layoutSharedLoaders } from "#hamur/layouts";`,
@@ -406,6 +408,7 @@ export function createDevVirtual(
       ...consoleImports(),
       `import { getClientApp } from ${q(RUNTIME_CLIENT_APP)};`,
       `import { setChunkErrors } from ${q(RUNTIME_CHUNK)};`,
+      ...(restoresScroll ? [`import { restoreScrollEarly } from ${q(RUNTIME_SCROLL)};`] : []),
       `import { ${hamur.options.devServer.hydrationMismatch === false ? "" : "installHydrationReport, "}${indicator() ? "installIndicator, " : ""}installDevtoolsHook, installDevWarnings, installTiming } from ${q(ADAPTER_DEV)};`,
       ...(indicator() ? [`import modes from "./${MODES_FILE}";`] : []),
       `import "./${REFRESH_FILE}";`,
@@ -426,6 +429,7 @@ export function createDevVirtual(
             `  const clicks = !bare ? holdClicks(app.baseURL, ${q(hamur.options.app.history === "hash")}${scopedApp(appId) ? ", app.rootId" : ""}) : undefined;`,
           ]
         : []),
+      ...(restoresScroll ? [`  if (!bare) restoreScrollEarly(app);`] : []),
       ...(hamur.options.devServer.timing ? [`  installTiming();`] : []),
       `  const devtoolsAdapter = installDevWarnings(installDevtoolsHook(adapter), ${q(hamur.options.devServer.slowWarning)});`,
       `  if (!bare) start(${objectLines(

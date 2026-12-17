@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.ts"
+import type { Navigator, NavigatorOptions } from "./index.ts"
+import { restoreScrollEarly } from "../scroll.ts"
 import { createActionRunner } from "../action-runner.ts"
 import type { Handler } from "../server-function.ts"
 import {
@@ -225,6 +227,46 @@ test("beforeunload writes the scroll position into the entry, and a reload scrol
     const fresh = testApp()
     navigator = makeNavigator({ root, routes, baseURL: "/", payload: {}, app: fresh, adapter: { update() {} } })
     await fresh.hooks!.callHook("app:mounted", fresh as never)
+    expect(scrolled).toEqual([])
+  } finally {
+    performance.getEntriesByType = original
+  }
+})
+
+test("a reload that the early restore reached, or that the visitor scrolled on, is not scrolled again when the app is mounted", async () => {
+  const page = globalThis as unknown as { scrollY: number; document: { getElementById(id: string): unknown } }
+  const nav = { getAttribute: () => "nav", scrollTop: 0, scrollLeft: 0 }
+  ;(document as unknown as { querySelectorAll: unknown }).querySelectorAll = () => [nav]
+  history.replaceState(
+    { hamurKey: "first", hamurIndex: 0, hamurScroll: { x: 0, y: 300, containers: { nav: { x: 0, y: 50 } } } },
+    "",
+  )
+  page.document.getElementById = (id) => (id === "root" ? { hasChildNodes: () => true } : null)
+  const original = performance.getEntriesByType
+  performance.getEntriesByType = ((name: string) =>
+    name === "navigation" ? [{ type: "reload" }] : []) as unknown as typeof performance.getEntriesByType
+  const mounted = async (window: number, moved?: { window?: number; container?: number }) => {
+    page.scrollY = window
+    restoreScrollEarly({ rootId: "root" })
+    scrolled.length = 0
+    nav.scrollTop = 0
+    const app = testApp()
+    navigator?.destroy()
+    navigator = makeNavigator({ root, routes, baseURL: "/", payload: {}, app, adapter: { update() {} } })
+    if (moved?.window !== undefined) page.scrollY = moved.window
+    if (moved?.container !== undefined) nav.scrollTop = moved.container
+    await app.hooks!.callHook("app:mounted", app as never)
+  }
+  try {
+    await mounted(300)
+    expect(scrolled).toEqual([])
+    expect(nav.scrollTop).toBe(50)
+    await mounted(120)
+    expect(scrolled).toEqual([[0, 300]])
+    await mounted(300, { window: 900, container: 7 })
+    expect(scrolled).toEqual([])
+    expect(nav.scrollTop).toBe(7)
+    await mounted(120, { window: 900 })
     expect(scrolled).toEqual([])
   } finally {
     performance.getEntriesByType = original
