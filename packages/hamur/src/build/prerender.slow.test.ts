@@ -1057,8 +1057,7 @@ test("a page whose payload script a render:html hook removed fails with the payl
   )
 })
 
-const OWN_SCRIPTS =
-  '<script type="module">document.title = "own"</script><script type="module" src="/own.js"></script>'
+const OWN_SCRIPTS = '<script type="module">document.title = "own"</script><script type="module" src="/own.js"></script>'
 
 test.each([
   ["app.scripts: false", "{ app: { scripts: false } }", ""],
