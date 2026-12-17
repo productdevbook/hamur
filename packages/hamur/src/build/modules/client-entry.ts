@@ -155,7 +155,6 @@ export default {
       const clientEntry = resolveFromRoot(adapter.clientEntry)
       const onEvent = startsOnEvent(hamur)
       const holds = !onEvent && (await holdsClicks(clientEntry))
-      const restoresScroll = !onEvent && options.app.history !== "hash"
       const prerenderedData = runtimeName(options.preset) === "static" && !options.dev && options.app.history !== "hash"
       return [
         ...(options.dev || options.build.clientBundle === "single" || options.build.clientBundle === "inline"
@@ -184,9 +183,6 @@ export default {
           ? [`import { createRouteDiscovery } from ${q(join(import.meta.dir, "../../app/route-manifest.ts"))};`]
           : []),
         `import { setChunkErrors } from ${q(join(import.meta.dir, "../../app/chunk.ts"))};`,
-        ...(restoresScroll
-          ? [`import { restoreScrollEarly } from ${q(join(import.meta.dir, "../../app/scroll.ts"))};`]
-          : []),
         ...(prerenderedData
           ? [`import { setPrerenderedData } from ${q(join(import.meta.dir, "../../app/data.ts"))};`]
           : []),
@@ -196,7 +192,6 @@ export default {
             ]
           : []),
         ...(onEvent ? [`const clicks = ${globalAccess(appGlobal("_start", options.appId))}?.clicks;`] : []),
-        ...(restoresScroll ? [`restoreScrollEarly(app);`] : []),
         ...(prerenderedData ? [`setPrerenderedData(true);`] : []),
         `setChunkErrors(app.chunkErrors);`,
         ...(options.dev

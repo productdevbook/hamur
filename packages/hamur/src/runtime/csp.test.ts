@@ -10,6 +10,7 @@ import { cspHash } from "../shared/csp.ts"
 import { rootPlugins } from "../../../../tests/utils/route.ts"
 import { cspPolicy, headerOnlyPolicy, inlineScripts, reportingEndpoints, withCspMeta, withTrustedTypes } from "./csp.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
+import { scrollRestoreText } from "./scroll-restore.ts"
 import { prehydrate } from "../adapter/prehydrate.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
@@ -195,9 +196,28 @@ test("nonce: the header's nonce is the one on every script, the document is no-s
   expect(reported.headers.get("content-security-policy-report-only")).toContain("'nonce-")
 })
 
+test("the scroll script follows the root once, carries the nonce, and is listed by its hash; a script-free page has none", async () => {
+  const text = scrollRestoreText("r")
+  const nonced = await make({ mode: "nonce" }).fetch(html("/"))
+  const nonce = nonced.headers.get("content-security-policy")!.match(/'nonce-([^']+)'/)![1]
+  const body = await nonced.text()
+  expect(body.split(`<script nonce="${nonce}">${text}</script>`)).toHaveLength(2)
+  expect(body.indexOf(text)).toBeGreaterThan(body.indexOf('<div id="r">'))
+  expect(body.indexOf(text)).toBeLessThan(body.indexOf('id="__hamur_payload"'))
+
+  const hashed = await make({ mode: "hash" }).fetch(html("/"))
+  expect(hashed.headers.get("content-security-policy")).toContain(await cspHash(text))
+  expect(await hashed.text()).toContain(`<script>${text}</script>`)
+
+  for (const mode of ["nonce", "hash"] as const)
+    expect(await (await prehydrateHandler(mode).fetch(html("/bare"))).text()).not.toContain("sessionStorage")
+})
+
 test("hash: the header lists exactly the import map, the useHead script and the adapter's; an injected script gets no hash", async () => {
   const handler = make({ mode: "hash" })
-  const expected = await Promise.all([IMPORT_MAP, "window.head=1", "window.adapter=1"].map(cspHash))
+  const expected = await Promise.all(
+    [IMPORT_MAP, "window.head=1", "window.adapter=1", scrollRestoreText("r")].map(cspHash),
+  )
   for (const path of ["/", "/inject"]) {
     const response = await handler.fetch(html(path))
     expect(response.headers.get("cache-control")).toBeNull()
@@ -305,7 +325,7 @@ test("auto: a page is a nonce page, a page under swr a hash page whose cached an
   const plain = await handler.fetch(html("/"))
   expect(plain.headers.get("content-security-policy")).toContain("'nonce-")
   const expected = cspPolicy(base, {
-    hashes: await Promise.all([IMPORT_MAP, "window.head=1", "window.adapter=1"].map(cspHash)),
+    hashes: await Promise.all([IMPORT_MAP, "window.head=1", "window.adapter=1", scrollRestoreText("r")].map(cspHash)),
   })
   const first = await handler.fetch(html("/cached"))
   const second = await handler.fetch(html("/cached"))

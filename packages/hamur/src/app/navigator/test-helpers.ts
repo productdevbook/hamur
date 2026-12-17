@@ -1,3 +1,4 @@
+import { scrollRestoreText } from "../../runtime/scroll-restore.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
 import { redirect } from "../redirect.ts"
 import { createHooks } from "../../hooks/index.ts"
@@ -304,6 +305,11 @@ export function setup(
 }
 
 export const routesAnswer = (routes: object) => jsonResponse({ routes })
+
+/** Runs the inline scroll script of a document whose root is `rootId`, with the test's globals. */
+export function restoreScrollEarly({ rootId }: { rootId: string }): void {
+  new Function("window", scrollRestoreText(rootId))(globalThis)
+}
 
 /** What the browser does on back/forward: the URL and `history.state` move, then `popstate` fires. */
 export function pop(to: string, state: unknown, uaTransition = false): void {

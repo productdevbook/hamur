@@ -12,12 +12,18 @@ import {
   MAX_SCROLL_CONTAINERS,
   readContainers,
   restoreContainers,
-  restoreScrollEarly,
   scrollAction,
   takeEarlyScroll,
   type ScrollInput,
 } from "./scroll.ts"
-import { container, install, scrollBehaviors, scrolled, uninstall } from "./navigator/test-helpers.ts"
+import {
+  container,
+  install,
+  restoreScrollEarly,
+  scrollBehaviors,
+  scrolled,
+  uninstall,
+} from "./navigator/test-helpers.ts"
 
 test("the store keeps a position per key and copies it", () => {
   const store = createScrollStore()
@@ -365,7 +371,7 @@ describe("the scroll item of sessionStorage", () => {
   })
 })
 
-describe("restoreScrollEarly", () => {
+describe("the inline scroll script", () => {
   const g = globalThis as unknown as {
     scrollX: number
     scrollY: number
@@ -400,6 +406,7 @@ describe("restoreScrollEarly", () => {
     restoreScrollEarly({ rootId: "app-root" })
     expect(scrolled).toEqual([[0, 300]])
     expect(scrollBehaviors).toEqual(["instant"])
+    expect(history.scrollRestoration).toBe("manual")
     expect(takeEarlyScroll()).toEqual({ x: 0, y: 300, reached: true, at: { x: 0, y: 300 } })
     expect(takeEarlyScroll()).toBeUndefined()
   })
@@ -407,10 +414,10 @@ describe("restoreScrollEarly", () => {
   test("the slot of scrollKey path is the pathname", () => {
     store([["/tall", { x: 4, y: 250 }]])
     g.scrollY = 250
-    restoreScrollEarly({ rootId: "app-root", navigation: { scrollKey: "path" } })
+    restoreScrollEarly({ rootId: "app-root" })
     expect(scrolled).toEqual([])
     ;(globalThis as unknown as { location: { pathname: string } }).location.pathname = "/tall"
-    restoreScrollEarly({ rootId: "app-root", navigation: { scrollKey: "path" } })
+    restoreScrollEarly({ rootId: "app-root" })
     expect(scrolled).toEqual([[4, 250]])
   })
 

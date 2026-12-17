@@ -72,6 +72,7 @@ import { renderServerIsland } from "../app/server-island.ts"
 import { markIsland, renderIsland } from "../app/island.ts"
 import { useRequestEvent } from "../app/request.ts"
 import { defineHandler } from "./function.ts"
+import { scrollRestoreText } from "./scroll-restore.ts"
 import { createAppHandler, fetchDependency, type LazyRoute } from "./handler.ts"
 import type { RequestStore } from "../server/context.ts"
 import { rawRoutes, rootPlugins, socket } from "../../../../tests/utils/route.ts"
@@ -124,6 +125,32 @@ test("a page whose meta says scripts: false has no entry, import map, preload or
   const home = await (await fetch("/")).text()
   expect(home).toContain('<script type="module"')
   expect(home).toContain("__hamur_payload")
+})
+
+test("a server-rendered page with a client has the scroll script once, right after the root; a script-free page, an SPA shell and a scoped app have none", async () => {
+  const text = scrollRestoreText("r")
+  const page = (name: string, path: string, meta?: PageModule["meta"]): LazyRoute => ({
+    name,
+    path,
+    children: [],
+    component: async () => ({ default: name, ...(meta ? { meta } : {}) }),
+  })
+  const routes = [page("index", "/"), page("bare", "/bare", { scripts: false }), page("spa", "/spa", { ssr: false })]
+  const ask = async (path: string, options: { appId?: string } = {}) =>
+    (
+      await createAppHandler({
+        routes,
+        rootId: "r",
+        adapter: { render: async () => ({ body: "<p>x</p>" }) },
+        ...options,
+      }).fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))
+    ).text()
+  const home = await ask("/")
+  expect(home.split(text)).toHaveLength(2)
+  expect(home).toContain(`</div><script>${text}</script><script type="application/json" id="__hamur_payload">`)
+  expect(await ask("/bare")).not.toContain("sessionStorage")
+  expect(await ask("/spa")).not.toContain("sessionStorage")
+  expect(await ask("/", { appId: "docs" })).not.toContain("sessionStorage")
 })
 
 test("the payload's path is the path and query asked for, the path alone in a stored or prerendered answer, and absent from a fallback and an SPA shell", async () => {
@@ -740,7 +767,7 @@ test("the #teleports entry goes right after the app root and the body entry afte
     handler.hooks.hook("render:html", (parts) => void parts.bodyAppend.push("<s></s>"))
     const html = await (await handler.fetch(new Request("http://localhost/"))).text()
     expect(html).toMatch(
-      /<div id="r"><p>app<\/p><\/div><div id="teleports"><p id="m">x<\/p><\/div><script [^>]*id="__hamur_payload">.*<\/script><s><\/s><b>late<\/b><\/body><\/html>$/,
+      /<div id="r"><p>app<\/p><\/div><div id="teleports"><p id="m">x<\/p><\/div><script>[^<]*<[^]*?<\/script><script [^>]*id="__hamur_payload">.*<\/script><s><\/s><b>late<\/b><\/body><\/html>$/,
     )
     expect(html).not.toContain("left alone")
   }

@@ -348,7 +348,7 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
   expect(await bare.vfs.source("#hamur/router-options", "client")).toBe("export default Object.assign({});\n")
   const bareEntry = await bare.vfs.source("#hamur/client-entry", "client")
   expect(bareEntry).not.toContain("hashHistory")
-  expect(bareEntry).toContain("\nrestoreScrollEarly(app);\nsetChunkErrors(app.chunkErrors);\n")
+  expect(bareEntry).not.toContain("restoreScrollEarly")
 })
 
 test('under app.routeDiscovery "lazy" the client #hamur/routes holds the root and the dynamic first segments, the server every record, and only the lazy entry imports the route discovery with the segments that have a file', async () => {

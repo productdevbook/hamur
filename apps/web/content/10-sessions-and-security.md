@@ -267,11 +267,11 @@ The base policy, which `directives` merges over:
 
 The `mode` says how a page's own inline scripts are allowed:
 
-| Mode             | How                                                                                                                                             | Pages                                                                                              |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `nonce`          | a random nonce per request goes on every script and in the policy                                                                               | the page answers `cache-control: no-store` and **cannot be prerendered**                           |
-| `hash`           | the policy lists the SHA-256 of each inline script that Hamur or the adapter wrote: the import map, the `useHead` scripts and the library's own | the page is buffered whole, so the header can go before the body; it can be cached and prerendered |
-| `auto` (default) | `hash` for a prerendered page and for a page under a `swr` or `cache` rule, `nonce` for every other page                                        | each page gets the mode that keeps it cacheable                                                    |
+| Mode             | How                                                                                                                                                                | Pages                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `nonce`          | a random nonce per request goes on every script and in the policy                                                                                                  | the page answers `cache-control: no-store` and **cannot be prerendered**                           |
+| `hash`           | the policy lists the SHA-256 of each inline script that Hamur or the adapter wrote: the import map, the scroll script, the `useHead` scripts and the library's own | the page is buffered whole, so the header can go before the body; it can be cached and prerendered |
+| `auto` (default) | `hash` for a prerendered page and for a page under a `swr` or `cache` rule, `nonce` for every other page                                                           | each page gets the mode that keeps it cacheable                                                    |
 
 The hashes are recorded where the scripts are written and never found by scanning the output, so a script injected through `v-html`, `dangerouslySetInnerHTML`, `{@html}` or stored content gets no hash and the browser refuses it. A script whose text you build from request data is allowed by its hash as it would be by a nonce: keep data in a JSON script, not in code.
 

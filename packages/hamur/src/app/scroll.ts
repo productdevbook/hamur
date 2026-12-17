@@ -1,6 +1,5 @@
 import type { ResolvedRoute } from "../adapter/types.ts"
-import { historyField, scopedApp, sessionKey } from "../shared/app-id.ts"
-import { spaLoaderId } from "../shared/spa-loader.ts"
+import { EARLY_SCROLL, sessionKey } from "../shared/app-id.ts"
 
 export interface ScrollPosition {
   x: number
@@ -155,7 +154,7 @@ export function persistScroll(store: ScrollStore, limit = MAX_SCROLL_SLOTS): voi
   } catch {}
 }
 
-/** What `restoreScrollEarly` did: the position it scrolled to and the one the window was at afterwards. */
+/** What the inline scroll script of the document did: the position it scrolled to and the one the window was at afterwards. */
 export interface EarlyScroll {
   x: number
   y: number
@@ -163,37 +162,11 @@ export interface EarlyScroll {
   at: { x: number; y: number }
 }
 
-let early: EarlyScroll | undefined
-
-/** The first act of a client entry: scrolls the window to the saved position of a reload or back/forward load of a server-rendered page; WebKit restores only after `load`, when the navigator has taken scroll restoration over. */
-export function restoreScrollEarly({
-  rootId,
-  navigation,
-}: {
-  rootId: string
-  navigation?: { scrollKey?: "entry" | "path" }
-}): void {
-  early = undefined
-  if (scopedApp() || typeof document === "undefined") return
-  const type = (globalThis.performance?.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined)
-    ?.type
-  if (type !== "reload" && type !== "back_forward") return
-  const root = document.getElementById(rootId)
-  if (!root?.hasChildNodes() || document.getElementById(spaLoaderId())) return
-  const key = (history.state as Record<string, unknown> | null)?.[historyField("Key")]
-  if (key === undefined && location.hash) return
-  const slot = navigation?.scrollKey === "path" ? location.pathname : key
-  const saved = readStoredScroll().findLast(([stored]) => stored === slot)
-  if (!saved) return
-  const { x, y } = saved[1]
-  scrollTo({ left: x, top: y, behavior: "instant" })
-  early = { x, y, reached: Math.abs(scrollX - x) < 1 && Math.abs(scrollY - y) < 1, at: { x: scrollX, y: scrollY } }
-}
-
-/** What `restoreScrollEarly` did for this document, once. */
+/** What the inline scroll script did for this document, once. */
 export function takeEarlyScroll(): EarlyScroll | undefined {
-  const taken = early
-  early = undefined
+  const holder = globalThis as unknown as Record<string, EarlyScroll | undefined>
+  const taken = holder[EARLY_SCROLL]
+  delete holder[EARLY_SCROLL]
   return taken
 }
 
