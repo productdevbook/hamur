@@ -856,7 +856,7 @@ test('an external Link\'s data-hamur-prefetch="false" keeps an ancestor\'s data-
 })
 
 test("the answer of a hover lives as long as the page's staleTime, else app.data.staleTime, and 30 seconds at least", async () => {
-  const requestsAfter = async (meta: object, options: Partial<NavigatorOptions> = {}) => {
+  const requestsAfter = async (meta: Record<string, unknown>, options: Partial<NavigatorOptions> = {}) => {
     let clock = 0
     const time = spyOn(performance, "now").mockImplementation(() => clock)
     const post = { ...page("post", "/blog/:slug", true), component: async () => ({ default: "post", meta }) }

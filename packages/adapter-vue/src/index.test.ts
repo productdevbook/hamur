@@ -404,7 +404,7 @@ describe("Link", () => {
     )
     expect(markup).toContain('data-hamur-prefetched-class="ready"')
     expect(markup).toContain('data-hamur-scroll="false"')
-    expect(markup).toContain('data-hamur-keepfocus=""')
+    expect(markup).toContain(" data-hamur-keepfocus>")
     expect(await html(() => h(Link, { to: "/a", scroll: true }, () => "A"))).toBe(
       '<a href="/a" data-hamur-prefetch="hover visible tap"><!--[-->A<!--]--></a>',
     )
