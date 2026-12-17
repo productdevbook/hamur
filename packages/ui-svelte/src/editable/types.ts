@@ -1,5 +1,7 @@
 import type {
+  ActionDetails,
   ChangeEventDetails,
+  EditableActionState,
   EditableActivationMode,
   EditableEditingChangeReason,
   EditableInputValueChangeReason,
@@ -10,7 +12,7 @@ import type {
 } from '@hamur/ui-core'
 import type { PartProps } from '../internals/primitive.svelte'
 
-export interface EditableRootState extends FieldRootState {
+export interface EditableRootState extends FieldRootState, EditableActionState {
   /** Whether the Input is shown. */
   editing: boolean
   /** Whether the value is empty. */
@@ -57,6 +59,16 @@ export interface EditableRootProps extends PartProps<EditableRootState> {
   onValueChange?:
     | ((value: string, eventDetails: EditableRootChangeEventDetails) => void)
     | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the Preview shows the new text and the parts have
+   * `data-pending`; when it rejects, the Preview shows the last confirmed text again.
+   */
+  valueChangeAction?:
+    | ((value: string, details: ActionDetails<EditableRootChangeEventDetails>) => unknown)
+    | undefined
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?: ((error: unknown, details: EditableRootChangeEventDetails) => void) | undefined
   /** The text in the Input while editing. Use when controlled. */
   inputValue?: string | undefined
   /** The primitive's uncontrolled draft; an edit starts from the value either way. */
@@ -167,7 +179,7 @@ export interface EditableInputProps extends Omit<PartProps<EditableInputState>, 
   ref?: HTMLInputElement | HTMLTextAreaElement | null | undefined
 }
 
-export interface EditableTriggerState {
+export interface EditableTriggerState extends EditableActionState {
   /** Whether the trigger is disabled. */
   disabled: boolean
 }

@@ -2,6 +2,7 @@ import { createTextVNode, getCurrentInstance, isVNode, onMounted, onUpdated } fr
 import type { Ref, VNode } from 'vue'
 import type {
   ChangeEventDetails,
+  EditableActionState,
   EditableEditingChangeReason,
   EditableInputValueChangeReason,
   EditableLabels,
@@ -20,7 +21,7 @@ import type { PartLife, RootCapability } from '../primitive'
 import { groupControl, heldValue, useHiddenInput, withoutAttrs } from '../primitive-form'
 import { resolveElementTarget } from '../useRender'
 
-export interface EditableRootState extends FieldRootState {
+export interface EditableRootState extends FieldRootState, EditableActionState {
   /** Whether the Input is shown. */
   editing: boolean
   /** Whether the value is empty. */
@@ -37,7 +38,7 @@ export interface EditableInputState extends EditableRootState {
   /** Whether the last commit was refused, until the text changes. */
   rejected: boolean
 }
-export interface EditableTriggerState {
+export interface EditableTriggerState extends EditableActionState {
   /** Whether the trigger is disabled. */
   disabled: boolean
 }
@@ -83,6 +84,7 @@ const stateDataAttributes = {
   touched: 'data-touched',
   filled: 'data-filled',
   focused: 'data-focused',
+  pending: 'data-pending',
 } as const
 
 export const EditableRootDataAttributes = stateDataAttributes
@@ -91,9 +93,13 @@ export const EditableInputDataAttributes = {
   ...stateDataAttributes,
   rejected: 'data-rejected',
 } as const
-export const EditableEditTriggerDataAttributes = { disabled: 'data-disabled' } as const
-export const EditableSubmitTriggerDataAttributes = { disabled: 'data-disabled' } as const
-export const EditableCancelTriggerDataAttributes = { disabled: 'data-disabled' } as const
+const triggerDataAttributes = {
+  disabled: 'data-disabled',
+  pending: 'data-pending',
+} as const
+export const EditableEditTriggerDataAttributes = triggerDataAttributes
+export const EditableSubmitTriggerDataAttributes = triggerDataAttributes
+export const EditableCancelTriggerDataAttributes = triggerDataAttributes
 
 const group = groupControl(EditableFieldLink, { scoped: false, labelableId: true })
 

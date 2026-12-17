@@ -13,6 +13,7 @@ import {
   toNativeEvent,
 } from '@hamur/ui-core'
 import type {
+  ChangeAction,
   EditableActivationMode,
   EditableEditingChangeDetails,
   EditableEditingChangeReason,
@@ -853,17 +854,28 @@ export type EditableFinalFocus =
   | (() => HTMLElement | null | undefined)
 
 const editableOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.value<string, EditableValueChangeReason>({
-    controlled: true,
-    default: '',
-    reasons: [
-      REASONS.keyboard,
-      REASONS.inputBlur,
-      REASONS.submitPress,
-      REASONS.imperativeAction,
-      REASONS.formReset,
-    ],
-    doc: 'The committed text.',
+  value: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.value<string, EditableValueChangeReason>({
+      controlled: true,
+      default: '',
+      reasons: [
+        REASONS.keyboard,
+        REASONS.inputBlur,
+        REASONS.submitPress,
+        REASONS.imperativeAction,
+        REASONS.formReset,
+      ],
+      doc: 'The committed text.',
+    }),
+  ),
+  valueChangeAction: /* @__PURE__ */ opt.value<ChangeAction<string, EditableValueChangeDetails>>({
+    action: true,
+    doc: 'An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the Preview shows the new text and has `data-pending`; when it rejects, the Preview shows the last confirmed text again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (error: unknown, details: EditableValueChangeDetails) => void
+  >({
+    doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   inputValue: /* @__PURE__ */ opt.value<string | undefined, EditableInputValueChangeReason>({
     controlled: true,
@@ -942,6 +954,8 @@ type EditableFlags = ResolvedOptions<typeof editableOptions> & {
 
 export interface EditableView {
   readonly value: string
+  readonly pending?: boolean
+  readonly actionError?: unknown
   readonly inputValue: string | undefined
   readonly editing: boolean
   /** Whether focus is inside the Root. */
@@ -1116,7 +1130,13 @@ const stateAttrs = {
   'data-autoresize': (_: EditableView, options: EditableFlags) => flag(options.autoResize),
   'data-filled': (state: EditableView) => flag(state.value !== ''),
   'data-focused': (state: EditableView) => flag(state.field.focused || state.focused),
+  'data-pending': (state: EditableView) => flag(state.pending === true),
 }
+
+const actionState = (state: EditableView) => ({
+  pending: state.pending === true,
+  actionError: state.actionError,
+})
 
 const partState = (state: EditableView, options: EditableFlags) => ({
   disabled: isDisabled(state, options),
@@ -1130,6 +1150,7 @@ const partState = (state: EditableView, options: EditableFlags) => ({
   readOnly: options.readOnly,
   required: options.required,
   autoResize: options.autoResize,
+  ...actionState(state),
 })
 
 type TriggerKind = 'edit' | 'submit' | 'cancel'
@@ -1189,6 +1210,7 @@ function triggerSlot(kind: TriggerKind) {
       ),
       'data-disabled': (state: EditableView, options: EditableFlags) =>
         flag(isDisabled(state, options)),
+      'data-pending': stateAttrs['data-pending'],
     },
     on:
       kind === 'edit'
@@ -1220,6 +1242,7 @@ function triggerSlot(kind: TriggerKind) {
     },
     state: (state: EditableView, options: EditableFlags) => ({
       disabled: isDisabled(state, options),
+      ...actionState(state),
     }),
   }
 }

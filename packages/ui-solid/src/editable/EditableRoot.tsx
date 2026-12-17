@@ -9,7 +9,9 @@ import {
 } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type {
+  ActionDetails,
   ChangeEventDetails as CoreChangeEventDetails,
+  EditableActionState,
   EditableActivationMode,
   EditableEditingChangeReason,
   EditableInputValueChangeReason,
@@ -137,7 +139,7 @@ export function EditableRoot(props: EditableRootProps): JSX.Element {
   return createComponent(parts.Root, props as never)
 }
 
-export interface EditableRootState extends FieldRootState {
+export interface EditableRootState extends FieldRootState, EditableActionState {
   /**
    * Whether the Input is shown.
    */
@@ -206,6 +208,21 @@ export interface EditableRootProps
    */
   onValueChange?:
     | ((value: string, eventDetails: EditableRootChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the Preview shows the new text and the parts have
+   * `data-pending`; when it rejects, the Preview shows the last confirmed text again.
+   */
+  valueChangeAction?:
+    | ((value: string, eventDetails: ActionDetails<EditableRootChangeEventDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: EditableRootChangeEventDetails) => void)
     | undefined
   /**
    * The text in the Input while editing. Use when controlled.

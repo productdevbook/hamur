@@ -549,7 +549,7 @@
       "id": "editable",
       "component": "Editable",
       "parts": 6,
-      "props": 43,
+      "props": 45,
       "ported": [
         "vue",
         "svelte",

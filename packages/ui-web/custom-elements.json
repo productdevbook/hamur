@@ -19366,6 +19366,22 @@
             },
             {
               "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the Preview shows the new text and has `data-pending`; when it rejects, the Preview shows the last confirmed text again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
               "name": "inputValue",
               "type": {
                 "text": "unknown"

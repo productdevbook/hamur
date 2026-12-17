@@ -316,7 +316,8 @@
   "editable": {
     "vue:Root:defaultInputValue:extra": "The Vue Root declares a `default` prop for each controlled option of the primitive; `inputValue` is one. React and the Vue Root before the primitive leave `defaultInputValue` out; it is the primitive's option, not part of the component's API.",
     "svelte:Root:defaultInputValue:extra": "The Svelte Root is generated from the primitive, whose controlled `inputValue` has a `defaultInputValue` beside it; the draft always starts from the value when an edit starts, so the React mirror takes none.",
-    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
+    "web:Status:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export.",
+    "angular:Root:onActionError:missing": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210)."
   },
   "emoji-picker": {
     "web:Group:group:missing": "The web Group takes its `group` as a JavaScript property set before the element attaches: the model object is not an attribute, and the generated manifest declares no option for it.",

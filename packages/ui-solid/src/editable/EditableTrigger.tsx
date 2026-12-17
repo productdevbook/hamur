@@ -10,6 +10,14 @@ export interface EditableTriggerState {
    * Whether the trigger is disabled.
    */
   disabled: boolean
+  /**
+   * Whether a `valueChangeAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueChangeAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface EditableTriggerProps

@@ -10,7 +10,7 @@ import { authorLabels, authorNamed } from '../internals/labels'
 import { listForm } from '../internals/list-form'
 import { ELEMENT_PREFIX } from '../internals/prefix'
 import type { PartHooks } from '../internals/primitive'
-import { fallbackText } from '../internals/text'
+import { fallbackText, textControl } from '../internals/text'
 
 const group = groupRoot(EditableFieldLink, { scoped: false, labelableId: true, groupField: true })
 const STATUS = `${ELEMENT_PREFIX}-editable-status`
@@ -34,7 +34,9 @@ const placeholderOf = (control: Element) => {
 
 const checked = new WeakSet<Element>()
 
+/** The control stays in the document between edits, so it shows the draft by property (`textControl`). */
 const input: PartHooks = {
+  ...textControl,
   options(host) {
     const control = host.firstElementChild
     if (!control) return {}
