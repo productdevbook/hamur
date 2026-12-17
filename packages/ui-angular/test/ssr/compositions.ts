@@ -62,6 +62,7 @@ import { Tree } from '../../src/tree'
 import { TreeSelect } from '../../src/tree-select'
 import { GridList } from '../../src/grid-list'
 import { DataTable } from '../../src/data-table'
+import { Treegrid } from '../../src/treegrid'
 import { Stepper } from '../../src/stepper'
 import { TagGroup } from '../../src/tag-group'
 import { TagsInput } from '../../src/tags-input'
@@ -1786,6 +1787,58 @@ export const compositions: Record<string, Type<unknown>> = {
       <tbody hamurDataTableBody>
         <tr hamurDataTableEmpty>
           <td hamurDataTableCell><button type="button">Add a member</button></td>
+        </tr>
+      </tbody>
+    </table>
+    <p>after</p>`,
+  ),
+  treegrid: root(
+    [Treegrid],
+    `
+    <table hamurTreegridRoot #grid="hamurTreegridRoot" selectable multiple [items]="items" [getItemChildren]="getChildren" [defaultExpanded]="['src']" [defaultValue]="['readme']" [defaultSort]="{ column: 'name', direction: 'ascending' }" [columnCount]="2">
+      <caption hamurTreegridCaption>Files</caption>
+      <thead hamurTreegridHeader>
+        <tr hamurTreegridRow>
+          <th hamurTreegridColumnHeader column="name" [columnIndex]="0">
+            <span hamurTreegridSelectAllCheckbox><span hamurTreegridCheckboxIndicator></span></span>
+            <button hamurTreegridSortTrigger>Name<span hamurTreegridSortIndicator></span></button>
+          </th>
+          <th hamurTreegridColumnHeader [columnIndex]="1">Size</th>
+        </tr>
+      </thead>
+      <tbody hamurTreegridBody>
+        @for (row of grid.rows(); track row.value) {
+          <tr hamurTreegridRow [row]="row">
+            <th hamurTreegridRowHeader [columnIndex]="0">
+              <span hamurTreegridRowToggle></span>
+              <span hamurTreegridRowCheckbox><span hamurTreegridCheckboxIndicator></span></span>
+              {{ row.value }}
+            </th>
+            <td hamurTreegridCell [columnIndex]="1">1 KB</td>
+          </tr>
+        }
+        <tr hamurTreegridEmpty><td hamurTreegridCell [columnIndex]="0" colspan="2">No files</td></tr>
+      </tbody>
+      <tfoot hamurTreegridFooter>
+        <tr hamurTreegridRow><td hamurTreegridCell [columnIndex]="0">Total</td><td hamurTreegridCell [columnIndex]="1">3 files</td></tr>
+      </tfoot>
+    </table>
+    <p>after</p>`,
+    {
+      items: ['src', 'readme'],
+      getChildren: (item: string) => (item === 'src' ? ['app', 'lib'] : undefined),
+    },
+  ),
+  'treegrid (empty)': root(
+    [Treegrid],
+    `
+    <table hamurTreegridRoot aria-label="Files" [items]="[]">
+      <thead hamurTreegridHeader>
+        <tr hamurTreegridRow><th hamurTreegridColumnHeader column="name">Name</th></tr>
+      </thead>
+      <tbody hamurTreegridBody>
+        <tr hamurTreegridEmpty>
+          <td hamurTreegridCell><button type="button">Add a file</button></td>
         </tr>
       </tbody>
     </table>

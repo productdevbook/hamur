@@ -958,6 +958,18 @@ indicator a `DataTableCheckboxPart`, and the indicator stays mounted through its
 gives its cells a placeholder row, so they take no row state. The status region renders after the
 Root's element (`DataTableStatus.svelte`).
 
+`treegrid` is not in upstream; the spec is `docs/design/log/treegrid-research.md` and the neutral
+suite `tests/ui/src/treegrid/`. Its parts are generated over dom's `treegridPrimitive`
+(`bun scripts/ui/gen-parts.ts treegrid --framework svelte`) in `src/treegrid/parts/`, with the hooks in
+`treegridParts.svelte.ts`, built as Data Table's: the Root shares the api's Virtualizer registry with a
+`Virtualizer` among its children (the visible rows are its collection), resets the contexts, and calls
+`sync()` after the props, the registered parts, the expanded items, the sort or the value change; a
+Row takes the `row` its Body gives and hands its parts a `TreegridRowPart`. `Body`'s `children` is a
+snippet called once with the visible rows (`TreegridBodyContent.svelte`): render each one's `Row` in an
+`{#each rows as row (row.value)}` and put `Empty` or a Virtualizer beside it. The neutral adapter
+turns upstream's per-row function child into that snippet. The status region renders after the Root's
+element (`TreegridStatus.svelte`).
+
 `stepper` is not in upstream; the spec is `docs/design/log/stepper.md` and the neutral suite
 `tests/ui/src/stepper/`. The parts are generated over dom's `stepperPrimitive`
 (`stepper/parts`; types in `stepper/types.ts`) and `StepperController` stays dom's. The Root's hook

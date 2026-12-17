@@ -783,6 +783,23 @@ row, Ctrl+Home and Ctrl+End on the grid, ten-row pages clamped), `getDataTableSe
 of the rows and cells (the ARIA is dom's `dataTablePrimitive`). Selection is Listbox's functions. `DATA_TABLE_DEFAULTS` is in
 `spec/data-table.ts`.
 
+## Treegrid
+
+`treegrid.ts` holds the decisions of Treegrid, a component upstream does not have, on Tree's
+model and Data Table's cell moves: the keys (`getTreegridKeyMove`: Data Table's moves and `*`;
+`getTreegridKeyTarget` from a focus on a row or a cell over the grid's rows, the header and footer
+rows `null`: on a row Right expands a closed parent or enters the first cell, Left collapses or
+goes to the parent (`getTreeKeyTarget`), Up, Down, Home, End and the Page keys move over the body
+rows; on a cell Data Table's `getDataTableTargetCell`, Left from the first cell back to the row,
+Ctrl+Home and Ctrl+End keeping the column; a disabled row moves and does not expand; nothing
+wraps), the ARIA (`getTreegridAriaProps`; `getTreegridRowAriaProps`: level, position and size on
+every body row, `aria-expanded` on parents, a not-loaded one included, `aria-selected` when
+selectable, `aria-busy` while loading, `aria-rowindex` when virtualized), the state
+(`getTreegridRowState`, `isTreegridRowSelected`: under `cascade` only a fully checked row),
+`getTreegridRowHeaderStyle` (`--treegrid-row-level`) and the texts (`DEFAULT_TREEGRID_LABELS`,
+Tree's load texts with Data Table's, `getTreegridLabels`, `formatTreegridLabel`,
+`getTreegridAnnouncement`).
+
 ## Stepper
 
 `stepper.ts` holds the decisions of Stepper, a component upstream does not have: reachability

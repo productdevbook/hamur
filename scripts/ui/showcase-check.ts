@@ -383,6 +383,7 @@ const components = [
   'DataTableGrid',
   'DataTablePagination',
   'DataTableVirtualized',
+  'Treegrid',
   'Stepper',
   'StepperTabs',
   'StepperForm',
@@ -13846,6 +13847,79 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.press('Tab')
     await focusedCellIs(page, 'grace@example.com', 'Tab past the headers')
     return 'named by its caption, no cell in the tab sequence; Name sorts ascending then descending, Role takes the sort with aria-sort on one header, a third press clears it; Tab goes on to the first link'
+  },
+  async Treegrid(page) {
+    const grid = page.locator('.host [role=treegrid]')
+    await grid.waitFor({ timeout: 3000 })
+    if ((await page.getByRole('treegrid', { name: 'Project files' }).count()) !== 1)
+      throw new Error('the treegrid is not named by its caption')
+    const row = (name: string) => grid.locator('tbody tr', { hasText: name })
+    const names = () =>
+      grid
+        .locator('tbody tr')
+        .evaluateAll((rows) =>
+          rows.map((el) => (el.querySelector('[role=rowheader]')?.textContent ?? '').trim()),
+        )
+    await until(
+      page,
+      names,
+      [
+        'src',
+        'components',
+        'Button.tsx',
+        'Dialog.tsx',
+        'index.ts',
+        'public',
+        'docs',
+        'package.json',
+        'README.md',
+      ],
+      (got) => `the visible rows are ${got.join()}`,
+    )
+    await treeAttributeIs(row('Button.tsx'), 'aria-level', '3', 'on mount')
+    await treeAttributeIs(row('Button.tsx'), 'aria-posinset', '1', 'on mount')
+    await treeAttributeIs(row('Button.tsx'), 'aria-setsize', '2', 'on mount')
+    await treeAttributeIs(row('components'), 'aria-expanded', 'true', 'on mount')
+    await treeAttributeIs(row('index.ts'), 'aria-expanded', null, 'on mount')
+    await readoutShows(page, 'Selected: button', 'on mount')
+    const indent = async (name: string) =>
+      parseFloat(await computed(row(name).locator('[role=rowheader]'), 'paddingLeft'))
+    if (!((await indent('Button.tsx')) > (await indent('components'))))
+      throw new Error('the level 3 row is not indented past its parent')
+    await row('src').focus()
+    await page.keyboard.press('ArrowLeft')
+    await treeAttributeIs(row('src'), 'aria-expanded', 'false', 'ArrowLeft on src')
+    await until(
+      page,
+      names,
+      ['src', 'public', 'docs', 'package.json', 'README.md'],
+      (got) => `after ArrowLeft on src the rows are ${got.join()}`,
+    )
+    await page.keyboard.press('ArrowRight')
+    await treeAttributeIs(row('src'), 'aria-expanded', 'true', 'ArrowRight on src')
+    await until(
+      page,
+      async () => (await names()).length,
+      9,
+      (got) => `after ArrowRight on src ${got} rows are shown`,
+    )
+    await row('docs').focus()
+    await page.keyboard.press('ArrowRight')
+    await treeAttributeIs(row('docs'), 'aria-expanded', 'true', 'ArrowRight on docs')
+    await until(
+      page,
+      async () => (await names()).slice(6, 9),
+      ['docs', 'guide.md', 'api.md'],
+      (got) => `docs loaded its children, the rows are ${got.join()}`,
+    )
+    await row('public').getByRole('checkbox').click()
+    await treeAttributeIs(
+      row('public').getByRole('checkbox'),
+      'aria-checked',
+      'true',
+      'a press on the public checkbox',
+    )
+    return 'nine rows with level, position and size, Button.tsx indented past components; Left closes src and Right opens it; docs loads guide.md and api.md when it first opens; the public checkbox checks'
   },
   async DataTableSelection(page) {
     const table = page.getByRole('table', { name: 'Recipients' })

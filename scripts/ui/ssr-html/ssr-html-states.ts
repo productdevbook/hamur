@@ -1805,6 +1805,30 @@ expectedLogs['data-table'] = [
       'a CheckboxIndicator starts its transition when it binds (decision 91), which the five do in their effects after hydrating',
   },
 ]
+knownDivergences.treegrid = [
+  ...(knownDivergences.treegrid ?? []),
+  { framework: 'web', attribute: 'id', reason: WEB_ROW_IDS },
+]
+expectedLogs.treegrid = [
+  {
+    match: /^hamur-treegrid-row-toggle: the upgrade wrote data-starting-style again$/,
+    states: () => true,
+    reason:
+      'a RowToggle starts its transition when it binds (decision 91), which the five do in their effects after hydrating',
+  },
+  {
+    match: /^[\w-]+: the upgrade wrote aria-label again$/,
+    states: () => true,
+    reason:
+      "a web part reads the `aria-label` its server template carries as the author's and writes it back, with the same value (the table's, a RowCheckbox's and the SelectAllCheckbox's)",
+  },
+  {
+    match: /^button: the upgrade wrote disabled again$/,
+    states: (state) => state.props.disabled === true,
+    reason:
+      "a SortTrigger's `disabled` is an option attribute its part reads as the author's and writes back, with the same value",
+  },
+]
 expectedLogs['infinite-scroll'] = [
   {
     match: /^hamur-infinite-scroll-article: the upgrade wrote aria-setsize again$/,
@@ -2486,6 +2510,13 @@ export const residues: Record<string, Residue> = {
     options: [{ prop: 'selection', values: [undefined, 'a'] }],
     skip: { ...unsampled(['value']), virtualized: VIRT_ROWS },
     single: ['allowUnsorted', 'disallowEmptySelection', 'selectOnPress'],
+  },
+  // A Header row (a SelectAllCheckbox with `checkboxes` and `multiple`, two columns), the `src`
+  // and `README.md` body rows (`expanded` opens `src` to `index.ts`; a RowCheckbox with
+  // `checkboxes`) or no rows with `empty`; `columns` sets `columnCount` and each `columnIndex`.
+  treegrid: {
+    skip: { ...unsampled(['value', 'expanded', 'sort']), virtualized: VIRT_ROWS },
+    single: ['selectOnPress', 'disallowEmptySelection', 'expandOnPress', 'cascade', 'cascadeValue'],
   },
   // A Trigger (its `step` the second with `triggerStep`) and the Portal with the Backdrop, the
   // Spotlight and the Positioner holding the Popup and every part of a step. No framework renders a

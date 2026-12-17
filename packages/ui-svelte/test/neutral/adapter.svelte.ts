@@ -18,7 +18,9 @@ import { Spotlight } from '../../src/spotlight'
 import { MentionInput } from '../../src/mention-input'
 import { PromptInput } from '../../src/prompt-input'
 import { SortableList } from '../../src/sortable-list'
+import { Treegrid } from '../../src/treegrid'
 import { Virtualizer } from '../../src/virtualizer'
+import { getVirtualizerValueKey } from '@hamur/ui-dom'
 import {
   commitEffects,
   createConverter,
@@ -351,6 +353,34 @@ const adapter: NodeAdapter = {
         },
         [],
       )
+    }
+    // Upstream's `Treegrid.Body` calls a function child for each visible row, beside its other
+    // children. The Svelte Body renders its `children` snippet once with the rows, which the
+    // function maps over, keyed by the row's value as React keys them.
+    if (type === Treegrid.Body) {
+      const template = [props.children, ...children].find(
+        (child) => typeof child === 'function' && !isSnippet(child),
+      ) as ((row: unknown, index: number) => unknown) | undefined
+      if (template) {
+        const others = children.filter((child) => typeof child !== 'function')
+        return helpers.h(
+          type as any,
+          {
+            ...props,
+            children: (rows: readonly { value: unknown }[]) => [
+              rows.map((row, index) =>
+                helpers.h(
+                  helpers.Fragment as any,
+                  { key: getVirtualizerValueKey(row.value, index) },
+                  [converter.node(template(row, index))] as any,
+                ),
+              ),
+              ...others,
+            ],
+          },
+          [],
+        )
+      }
     }
     // Upstream's function child of `Lightbox.Viewport` is the Svelte Viewport's `item` snippet.
     if (

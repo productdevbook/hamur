@@ -26,6 +26,7 @@ import { CurrencyInput } from '../../src/currency-input'
 import { ContextMenu } from '../../src/context-menu'
 import { CSPProvider } from '../../src/csp-provider'
 import { DataTable } from '../../src/data-table'
+import { Treegrid } from '../../src/treegrid'
 import { DateField } from '../../src/date-field'
 import { DatePicker } from '../../src/date-picker'
 import { DateRangePicker } from '../../src/date-range-picker'
@@ -2635,6 +2636,61 @@ export const compositions: Record<string, Composition> = {
           </DataTable.Row>
         </DataTable.Footer>
       </DataTable.Root>
+    ),
+  },
+  Treegrid: {
+    covers: ['treegrid'],
+    render: () => (
+      <Treegrid.Root
+        selectable
+        multiple
+        cascade
+        columnCount={2}
+        items={[{ name: 'src', children: [{ name: 'index.ts' }] }, { name: 'README.md' }]}
+        getItemChildren={(item: { children?: unknown[] }) => item.children as never}
+        itemToStringValue={(item: { name: string }) => item.name}
+        defaultExpanded={[]}
+        defaultSort={{ column: 'name', direction: 'ascending' }}
+      >
+        <Treegrid.Caption>Files</Treegrid.Caption>
+        <Treegrid.Header>
+          <Treegrid.Row>
+            <Treegrid.ColumnHeader column="name" columnIndex={0}>
+              <Treegrid.SelectAllCheckbox>
+                <Treegrid.CheckboxIndicator />
+              </Treegrid.SelectAllCheckbox>
+              <Treegrid.SortTrigger>Name</Treegrid.SortTrigger>
+              <Treegrid.SortIndicator />
+            </Treegrid.ColumnHeader>
+            <Treegrid.ColumnHeader columnIndex={1}>Size</Treegrid.ColumnHeader>
+          </Treegrid.Row>
+        </Treegrid.Header>
+        <Treegrid.Body>
+          {(row: { value: { name: string } }) => (
+            <Treegrid.Row row={row as never}>
+              <Treegrid.RowHeader columnIndex={0}>
+                <Treegrid.RowToggle />
+                <Treegrid.RowCheckbox>
+                  <Treegrid.CheckboxIndicator />
+                </Treegrid.RowCheckbox>
+                {row.value.name}
+              </Treegrid.RowHeader>
+              <Treegrid.Cell columnIndex={1}>1 KB</Treegrid.Cell>
+            </Treegrid.Row>
+          )}
+          <Treegrid.Empty>
+            <Treegrid.Cell colspan={2} columnIndex={0}>
+              No files
+            </Treegrid.Cell>
+          </Treegrid.Empty>
+        </Treegrid.Body>
+        <Treegrid.Footer>
+          <Treegrid.Row>
+            <Treegrid.Cell columnIndex={0}>2</Treegrid.Cell>
+            <Treegrid.Cell columnIndex={1}>files</Treegrid.Cell>
+          </Treegrid.Row>
+        </Treegrid.Footer>
+      </Treegrid.Root>
     ),
   },
   Stepper: {

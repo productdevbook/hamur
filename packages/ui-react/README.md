@@ -87,6 +87,13 @@ through contexts. Its tests are the neutral suite in `tests/ui/src/grid-list/`.
 `DataTableController`; rows, cells and the select-all checkbox read the controller through
 `useSyncExternalStore`, so a focus or selection change renders only the rows and cells it
 touches. Its tests are the neutral suite in `tests/ui/src/data-table/`.
+`treegrid` is not upstream either (`docs/design/log/treegrid-research.md`): `Treegrid` (`Root`,
+`Caption`, `Header`, `Body`, `Footer`, `Row`, `ColumnHeader`, `RowHeader`, `Cell`, `RowToggle`,
+`SortTrigger`, `SortIndicator`, `RowCheckbox`, `SelectAllCheckbox`, `CheckboxIndicator`, `Empty`)
+is `createParts` over dom's `treegridPrimitive`; the Root shares the visible rows with a
+Virtualizer as its collection and renders the status region after itself, and the Body calls a
+function child for each visible row (keyed by `itemToStringValue`). Its tests are the neutral
+suite in `tests/ui/src/treegrid/`.
 `stepper` is not upstream either (`docs/design/log/stepper.md`): `Stepper` (`Root`, `List`,
 `Item`, `Trigger`, `Indicator`, `Title`, `Description`, `Separator`, `Panel`, `Previous`, `Next`,
 `Value`) is the generic renderer's parts of dom's `stepperPrimitive` (BN-532), in a `'list'`

@@ -287,8 +287,12 @@ const adapter: NodeAdapter = {
     if (typeof type === 'string' || type === Fragment) {
       return h(type as any, rest, children.length ? (children as any) : undefined)
     }
-    // A component takes its children as the default slot.
-    return h(type as any, rest, children.length ? () => children.map(unmounted) : undefined)
+    // A component takes its children as the default slot; a function among them (`Treegrid.Body`'s
+    // row function next to its Empty) returns neutral elements, which convert when it is called.
+    const slotted = children.map((child) =>
+      typeof child === 'function' ? (...args: unknown[]) => converter.node(child(...args)) : child,
+    )
+    return h(type as any, rest, children.length ? () => slotted.map(unmounted) : undefined)
   },
   isComponent: (type) => typeof type !== 'function',
   host(fn) {

@@ -463,6 +463,7 @@ const COMPONENTS = [
   'transfer-list',
   'transfer-list-list',
   'data-table',
+  'treegrid',
   'tour',
   'media-player',
   'spotlight',
@@ -625,6 +626,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'transfer-list',
   'transfer-list-list',
   'data-table',
+  'treegrid',
   // BN-707, the lists and trees: the trees lane.
   'tree',
   'tree-group',
@@ -698,6 +700,17 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
 const WEB_NATIVE: Record<string, readonly string[]> = {
   virtualizer: ['padding'],
   'data-table': [
+    'caption',
+    'header',
+    'body',
+    'footer',
+    'row',
+    'columnHeader',
+    'rowHeader',
+    'cell',
+    'empty',
+  ],
+  treegrid: [
     'caption',
     'header',
     'body',
@@ -2726,6 +2739,52 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       "export type { DataTableRowHeaderProps, DataTableRowHeaderState, DataTableCellProps, DataTableCellState, DataTableSortTriggerProps, DataTableSortTriggerState } from '../types'",
       "export type { DataTableSortIndicatorProps, DataTableSortIndicatorState, DataTableCheckboxState, DataTableRowCheckboxProps, DataTableRowCheckboxState } from '../types'",
       "export type { DataTableSelectAllCheckboxProps, DataTableSelectAllCheckboxState, DataTableCheckboxIndicatorProps, DataTableCheckboxIndicatorState, DataTableEmptyProps, DataTableEmptyState } from '../types'",
+    ],
+  },
+  treegrid: {
+    generics: 'Item',
+    anyOptions: true,
+    typedRef: true,
+    typedRoot: true,
+    skip: ['status'],
+    slotFromRest: ['aria-label', 'aria-labelledby'],
+    before: { from: '../treegridParts.svelte', name: 'useTreegridRootOptions' },
+    after: { from: '../TreegridStatus.svelte', name: 'TreegridStatus' },
+    hooks: {
+      root: { from: '../treegridParts.svelte', name: 'useTreegridRoot' },
+      caption: { from: '../treegridParts.svelte', name: 'useTreegridKeyed' },
+      header: { from: '../treegridParts.svelte', name: 'useTreegridHeader' },
+      body: { from: '../treegridParts.svelte', name: 'useTreegridBody' },
+      footer: { from: '../treegridParts.svelte', name: 'useTreegridFooter' },
+      row: { from: '../treegridParts.svelte', name: 'useTreegridRow' },
+      columnHeader: { from: '../treegridParts.svelte', name: 'useTreegridColumnHeader' },
+      rowHeader: { from: '../treegridParts.svelte', name: 'useTreegridRowHeader' },
+      cell: { from: '../treegridParts.svelte', name: 'useTreegridCell' },
+      rowToggle: { from: '../treegridParts.svelte', name: 'useTreegridRowToggle' },
+      sortTrigger: { from: '../treegridParts.svelte', name: 'useTreegridSortTrigger' },
+      sortIndicator: { from: '../treegridParts.svelte', name: 'useTreegridSortIndicator' },
+      rowCheckbox: { from: '../treegridParts.svelte', name: 'useTreegridRowCheckbox' },
+      selectAllCheckbox: {
+        from: '../treegridParts.svelte',
+        name: 'useTreegridSelectAllCheckbox',
+      },
+      checkboxIndicator: {
+        from: '../treegridParts.svelte',
+        name: 'useTreegridCheckboxIndicator',
+      },
+      empty: { from: '../treegridParts.svelte', name: 'useTreegridEmpty' },
+    },
+    content: {
+      body: { from: '../TreegridBodyContent.svelte', name: 'TreegridBodyContent' },
+    },
+    exports: [
+      "export type { TreegridRootProps, TreegridRootState, TreegridRootChangeEventReason, TreegridRootChangeEventDetails, TreegridRootExpandedChangeEventReason, TreegridRootExpandedChangeEventDetails } from '../types'",
+      "export type { TreegridRootSortChangeEventReason, TreegridRootSortChangeEventDetails, TreegridRootHighlightEventDetails, TreegridCaptionProps, TreegridCaptionState, TreegridHeaderProps, TreegridHeaderState } from '../types'",
+      "export type { TreegridBodyProps, TreegridBodyState, TreegridFooterProps, TreegridFooterState, TreegridRowProps, TreegridRowState, TreegridRowActionDetails } from '../types'",
+      "export type { TreegridColumnHeaderProps, TreegridColumnHeaderState, TreegridRowHeaderProps, TreegridRowHeaderState, TreegridCellProps, TreegridCellState } from '../types'",
+      "export type { TreegridRowToggleProps, TreegridRowToggleState, TreegridSortTriggerProps, TreegridSortTriggerState, TreegridSortIndicatorProps, TreegridSortIndicatorState } from '../types'",
+      "export type { TreegridCheckboxState, TreegridRowCheckboxProps, TreegridRowCheckboxState, TreegridSelectAllCheckboxProps, TreegridSelectAllCheckboxState } from '../types'",
+      "export type { TreegridCheckboxIndicatorProps, TreegridCheckboxIndicatorState, TreegridEmptyProps, TreegridEmptyState } from '../types'",
     ],
   },
   'transfer-list': {
@@ -8642,6 +8701,129 @@ const ANGULAR_NAMES: Record<
     },
     status: { skip: true },
   },
+  treegrid: {
+    root: {
+      hooks: { from: '../treegridParts', name: 'injectTreegridRoot' },
+      providers: [{ from: '../treegridParts', name: 'provideTreegridVirtualizerHost' }],
+      injected: {
+        rows: {
+          from: '../treegridParts',
+          name: 'injectTreegridRows',
+          doc: 'The visible rows, in order: what a Body renders.',
+        },
+      },
+      transforms: { selectOnPress: trueBoolean },
+      skipOptions: ['onLoadChildrenError'],
+      payloads: { expanded: 'value', sort: 'value' },
+      outputs: { loadChildrenError: "import('../types').TreegridLoadChildrenErrorEvent" },
+      types: {
+        value: 'any',
+        defaultValue: 'any',
+        items: 'readonly any[]',
+        expanded: 'readonly any[]',
+        defaultExpanded: 'readonly any[]',
+        sort: "import('../types').DataTableSort",
+        defaultSort: "import('../types').DataTableSort",
+      },
+      inputs: {
+        getItemChildren: {
+          type: '((item: any) => readonly any[] | null | undefined) | undefined',
+          initial: 'undefined',
+          doc: 'The children of an item: an array, `null` when they are not loaded yet, or `undefined` for a leaf.',
+        },
+        itemToStringLabel: {
+          type: '((item: any) => string) | undefined',
+          initial: 'undefined',
+          doc: 'The name of an item, for typeahead and the announcements when its row header has no text.',
+        },
+        itemToStringValue: {
+          type: '((item: any) => string) | undefined',
+          initial: 'undefined',
+          doc: 'The string form of an item, which keys the rows a Body renders.',
+        },
+        isItemEqualToValue: {
+          type: '((item: any, value: any) => boolean) | undefined',
+          initial: 'undefined',
+          doc: 'Custom comparison logic used to determine if an item matches a selected or expanded value.',
+        },
+        isItemDisabled: {
+          type: '((item: any) => boolean) | undefined',
+          initial: 'undefined',
+          doc: 'Whether an item is disabled; its descendants are too.',
+        },
+        isItemSelectable: {
+          type: '((item: any) => boolean) | undefined',
+          initial: 'undefined',
+          doc: 'Whether an item can be selected, in a treegrid that is `selectable`.',
+        },
+        loadChildren: {
+          type: "((item: any, options: import('../types').TreegridLoadChildrenOptions) => Promise<readonly any[] | void>) | undefined",
+          initial: 'undefined',
+          doc: 'Loads the children of an item whose `getItemChildren` is `null`, when it is first expanded.',
+        },
+      },
+    },
+    caption: { hooks: { from: '../treegridParts', name: 'injectTreegridKeyed' } },
+    header: {
+      hooks: { from: '../treegridParts', name: 'injectTreegridKeyed' },
+      providers: [{ from: '../treegridParts', name: 'provideTreegridHeader' }],
+    },
+    body: {
+      hooks: { from: '../treegridParts', name: 'injectTreegridKeyed' },
+      providers: [{ from: '../treegridParts', name: 'provideTreegridBody' }],
+      injected: {
+        rows: {
+          from: '../treegridParts',
+          name: 'injectTreegridRows',
+          doc: 'The visible rows, in order: what to render here.',
+        },
+      },
+    },
+    footer: {
+      hooks: { from: '../treegridParts', name: 'injectTreegridKeyed' },
+      providers: [{ from: '../treegridParts', name: 'provideTreegridFooter' }],
+    },
+    row: {
+      hooks: { from: '../treegridParts', name: 'injectTreegridRow' },
+      providers: [{ from: '../treegridParts', name: 'provideTreegridRow' }],
+      types: { row: "import('../types').TreeRow<any>" },
+      inputs: {
+        onAction: {
+          type: "((eventDetails: import('../types').TreegridActionDetails) => void) | undefined",
+          initial: 'undefined',
+          doc: 'Called when the row is activated (Enter on the row or on a cell without controls, or a press that does not select). An input, not an output: whether the row has one decides what a press does.',
+        },
+      },
+    },
+    columnHeader: {
+      hooks: { from: '../treegridParts', name: 'injectTreegridColumnHeader' },
+      providers: [{ from: '../treegridParts', name: 'provideTreegridColumnHeader' }],
+    },
+    rowHeader: { hooks: { from: '../treegridParts', name: 'injectTreegridRowHeader' } },
+    cell: { hooks: { from: '../treegridParts', name: 'injectTreegridCell' } },
+    rowToggle: { hooks: { from: '../treegridParts', name: 'injectTreegridRowToggle' } },
+    sortTrigger: {
+      hooks: { from: '../treegridParts', name: 'injectTreegridSortTrigger' },
+      transforms: { nativeButton: trueBoolean },
+    },
+    sortIndicator: { hooks: { from: '../treegridParts', name: 'injectTreegridSortIndicator' } },
+    rowCheckbox: {
+      hooks: { from: '../treegridParts', name: 'injectTreegridRowCheckbox' },
+      providers: [{ from: '../treegridParts', name: 'provideTreegridCheckbox' }],
+    },
+    selectAllCheckbox: {
+      hooks: { from: '../treegridParts', name: 'injectTreegridSelectAllCheckbox' },
+      providers: [{ from: '../treegridParts', name: 'provideTreegridCheckbox' }],
+    },
+    checkboxIndicator: {
+      hooks: { from: '../treegridParts', name: 'injectTreegridCheckboxIndicator' },
+    },
+    empty: {
+      hooks: { from: '../treegridParts', name: 'injectTreegridEmpty' },
+      providers: [{ from: '../treegridParts', name: 'provideTreegridRow' }],
+    },
+    status: { skip: true },
+  },
   tour: {
     root: {
       hooks: { from: TOUR_PARTS, name: 'injectTourRoot' },
@@ -9766,6 +9948,7 @@ const SHARED_MODULES: Record<
   combobox: { module: 'combobox-primitive' },
   calendar: { module: 'calendar-primitive' },
   scheduler: { module: 'scheduler-primitive' },
+  treegrid: { module: 'treegrid-primitive', frameworks: ['svelte', 'angular', 'web'] },
   'transfer-list': { module: 'transfer-list-primitive' },
   'transfer-list-list': {
     module: 'transfer-list-primitive',

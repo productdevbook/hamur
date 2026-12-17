@@ -1957,6 +1957,23 @@
       "issues": []
     },
     {
+      "id": "treegrid",
+      "component": "Treegrid",
+      "parts": 16,
+      "props": 98,
+      "ported": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "notPorted": [],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "virtualizer",
       "component": "Virtualizer",
       "parts": 1,

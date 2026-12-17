@@ -126,6 +126,7 @@ const anatomy = {
   'transfer-list': [K.transferListCover, K.transferListDrawing],
   tree: [K.treeCover, K.treeDrawing],
   'tree-select': [K.treeSelectCover, K.treeSelectDrawing],
+  treegrid: [K.treegridCover, K.treegridDrawing],
   virtualizer: [K.virtualizerCover, K.virtualizerDrawing],
   'visually-hidden': [K.visuallyHiddenCover, K.visuallyHiddenDrawing],
   'year-calendar': [K.yearCalendarCover, K.yearCalendarDrawing],

@@ -27,6 +27,7 @@ import { comboboxTree } from '../../../../packages/ui-dom/src/combobox-primitive
 import { compositeTree } from '../../../../packages/ui-dom/src/composite'
 import { currencyInputTree } from '../../../../packages/ui-dom/src/currency-input'
 import { dataTableTree } from '../../../../packages/ui-dom/src/data-table-primitive'
+import { treegridTree } from '../../../../packages/ui-dom/src/treegrid-primitive'
 import { alertDialogTree, dialogTree } from '../../../../packages/ui-dom/src/dialog'
 import { drawerTree } from '../../../../packages/ui-dom/src/drawer'
 import { editableTree } from '../../../../packages/ui-dom/src/editable'
@@ -142,6 +143,7 @@ export const trees: Record<string, PartTree> = {
   'csp-provider': cspProviderTree,
   'currency-input': currencyInputTree,
   'data-table': dataTableTree,
+  treegrid: treegridTree,
   dialog: dialogTree,
   drawer: drawerTree,
   editable: editableTree,
