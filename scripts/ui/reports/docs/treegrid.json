@@ -18,7 +18,8 @@
       "status": "notPorted"
     },
     "solid": {
-      "status": "notPorted"
+      "status": "ported",
+      "source": "packages/ui-solid/src/treegrid/index.ts"
     },
     "web": {
       "status": "notPorted"
@@ -41,6 +42,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -53,6 +58,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -69,6 +78,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -83,11 +96,26 @@
             "react": {
               "name": "children",
               "via": "prop"
+            },
+            "solid": {
+              "name": "children",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -113,6 +141,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -125,6 +157,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -141,11 +177,34 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -171,6 +230,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -183,6 +246,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -199,6 +266,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -213,11 +284,30 @@
             "react": {
               "name": "columnIndex",
               "via": "prop"
+            },
+            "solid": {
+              "name": "columnIndex",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -255,6 +345,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -267,6 +361,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -283,6 +381,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -297,11 +399,30 @@
             "react": {
               "name": "keepMounted",
               "via": "prop"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -327,6 +448,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -339,6 +464,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -355,6 +484,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -367,6 +500,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "column",
+              "via": "prop"
+            },
+            "solid": {
               "name": "column",
               "via": "prop"
             }
@@ -383,6 +520,10 @@
             "react": {
               "name": "label",
               "via": "prop"
+            },
+            "solid": {
+              "name": "label",
+              "via": "prop"
             }
           }
         },
@@ -397,11 +538,30 @@
             "react": {
               "name": "columnIndex",
               "via": "prop"
+            },
+            "solid": {
+              "name": "columnIndex",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -439,6 +599,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -451,6 +615,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -467,11 +635,30 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -497,6 +684,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -509,6 +700,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -525,11 +720,30 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -555,6 +769,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -567,6 +785,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -583,11 +805,30 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -613,6 +854,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -625,6 +870,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -641,6 +890,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -653,6 +906,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "items",
+              "via": "prop"
+            },
+            "solid": {
               "name": "items",
               "via": "prop"
             }
@@ -669,6 +926,10 @@
             "react": {
               "name": "getItemChildren",
               "via": "prop"
+            },
+            "solid": {
+              "name": "getItemChildren",
+              "via": "prop"
             }
           }
         },
@@ -681,6 +942,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "itemToStringLabel",
+              "via": "prop"
+            },
+            "solid": {
               "name": "itemToStringLabel",
               "via": "prop"
             }
@@ -697,6 +962,10 @@
             "react": {
               "name": "itemToStringValue",
               "via": "prop"
+            },
+            "solid": {
+              "name": "itemToStringValue",
+              "via": "prop"
             }
           }
         },
@@ -709,6 +978,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "isItemEqualToValue",
+              "via": "prop"
+            },
+            "solid": {
               "name": "isItemEqualToValue",
               "via": "prop"
             }
@@ -725,6 +998,10 @@
             "react": {
               "name": "isItemDisabled",
               "via": "prop"
+            },
+            "solid": {
+              "name": "isItemDisabled",
+              "via": "prop"
             }
           }
         },
@@ -737,6 +1014,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "isItemSelectable",
+              "via": "prop"
+            },
+            "solid": {
               "name": "isItemSelectable",
               "via": "prop"
             }
@@ -753,6 +1034,10 @@
             "react": {
               "name": "expanded",
               "via": "prop"
+            },
+            "solid": {
+              "name": "expanded",
+              "via": "prop"
             }
           }
         },
@@ -765,6 +1050,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "defaultExpanded",
+              "via": "prop"
+            },
+            "solid": {
               "name": "defaultExpanded",
               "via": "prop"
             }
@@ -781,6 +1070,10 @@
             "react": {
               "name": "onExpandedChange",
               "via": "prop"
+            },
+            "solid": {
+              "name": "onExpandedChange",
+              "via": "prop"
             }
           }
         },
@@ -793,6 +1086,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "expandOnPress",
+              "via": "prop"
+            },
+            "solid": {
               "name": "expandOnPress",
               "via": "prop"
             }
@@ -809,6 +1106,10 @@
             "react": {
               "name": "loadChildren",
               "via": "prop"
+            },
+            "solid": {
+              "name": "loadChildren",
+              "via": "prop"
             }
           }
         },
@@ -821,6 +1122,10 @@
           "kind": "event",
           "frameworks": {
             "react": {
+              "name": "onLoadChildrenError",
+              "via": "prop"
+            },
+            "solid": {
               "name": "onLoadChildrenError",
               "via": "prop"
             }
@@ -837,6 +1142,10 @@
             "react": {
               "name": "value",
               "via": "prop"
+            },
+            "solid": {
+              "name": "value",
+              "via": "prop"
             }
           }
         },
@@ -849,6 +1158,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "solid": {
               "name": "defaultValue",
               "via": "prop"
             }
@@ -865,6 +1178,10 @@
             "react": {
               "name": "onValueChange",
               "via": "prop"
+            },
+            "solid": {
+              "name": "onValueChange",
+              "via": "prop"
             }
           }
         },
@@ -877,6 +1194,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "solid": {
               "name": "selectable",
               "via": "prop"
             }
@@ -893,6 +1214,10 @@
             "react": {
               "name": "multiple",
               "via": "prop"
+            },
+            "solid": {
+              "name": "multiple",
+              "via": "prop"
             }
           }
         },
@@ -905,6 +1230,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "selectOnPress",
+              "via": "prop"
+            },
+            "solid": {
               "name": "selectOnPress",
               "via": "prop"
             }
@@ -921,6 +1250,10 @@
             "react": {
               "name": "disallowEmptySelection",
               "via": "prop"
+            },
+            "solid": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
             }
           }
         },
@@ -933,6 +1266,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "cascade",
+              "via": "prop"
+            },
+            "solid": {
               "name": "cascade",
               "via": "prop"
             }
@@ -949,6 +1286,10 @@
             "react": {
               "name": "cascadeValue",
               "via": "prop"
+            },
+            "solid": {
+              "name": "cascadeValue",
+              "via": "prop"
             }
           }
         },
@@ -961,6 +1302,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "sort",
+              "via": "prop"
+            },
+            "solid": {
               "name": "sort",
               "via": "prop"
             }
@@ -977,6 +1322,10 @@
             "react": {
               "name": "defaultSort",
               "via": "prop"
+            },
+            "solid": {
+              "name": "defaultSort",
+              "via": "prop"
             }
           }
         },
@@ -989,6 +1338,10 @@
           "kind": "event",
           "frameworks": {
             "react": {
+              "name": "onSortChange",
+              "via": "prop"
+            },
+            "solid": {
               "name": "onSortChange",
               "via": "prop"
             }
@@ -1005,6 +1358,10 @@
             "react": {
               "name": "virtualized",
               "via": "prop"
+            },
+            "solid": {
+              "name": "virtualized",
+              "via": "prop"
             }
           }
         },
@@ -1017,6 +1374,10 @@
           "kind": "event",
           "frameworks": {
             "react": {
+              "name": "onRowHighlighted",
+              "via": "prop"
+            },
+            "solid": {
               "name": "onRowHighlighted",
               "via": "prop"
             }
@@ -1033,6 +1394,10 @@
             "react": {
               "name": "columnCount",
               "via": "prop"
+            },
+            "solid": {
+              "name": "columnCount",
+              "via": "prop"
             }
           }
         },
@@ -1045,6 +1410,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "solid": {
               "name": "disabled",
               "via": "prop"
             }
@@ -1061,11 +1430,30 @@
             "react": {
               "name": "labels",
               "via": "prop"
+            },
+            "solid": {
+              "name": "labels",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1111,6 +1499,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -1123,6 +1515,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -1139,6 +1535,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -1151,6 +1551,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "solid": {
               "name": "children",
               "via": "prop"
             }
@@ -1167,6 +1571,10 @@
             "react": {
               "name": "row",
               "via": "prop"
+            },
+            "solid": {
+              "name": "row",
+              "via": "prop"
             }
           }
         },
@@ -1179,6 +1587,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "label",
+              "via": "prop"
+            },
+            "solid": {
               "name": "label",
               "via": "prop"
             }
@@ -1195,6 +1607,10 @@
             "react": {
               "name": "onAction",
               "via": "prop"
+            },
+            "solid": {
+              "name": "onAction",
+              "via": "prop"
             }
           }
         },
@@ -1209,11 +1625,26 @@
             "react": {
               "name": "index",
               "via": "prop"
+            },
+            "solid": {
+              "name": "index",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1271,6 +1702,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -1283,6 +1718,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -1299,6 +1738,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -1311,6 +1754,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "solid": {
               "name": "disabled",
               "via": "prop"
             }
@@ -1327,11 +1774,34 @@
             "react": {
               "name": "nativeButton",
               "via": "prop"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1357,6 +1827,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -1369,6 +1843,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -1385,6 +1863,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -1399,11 +1881,34 @@
             "react": {
               "name": "columnIndex",
               "via": "prop"
+            },
+            "solid": {
+              "name": "columnIndex",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1429,6 +1934,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -1441,6 +1950,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -1457,6 +1970,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -1471,11 +1988,30 @@
             "react": {
               "name": "keepMounted",
               "via": "prop"
+            },
+            "solid": {
+              "name": "keepMounted",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1501,6 +2037,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -1513,6 +2053,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -1529,6 +2073,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -1541,6 +2089,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "solid": {
               "name": "disabled",
               "via": "prop"
             }
@@ -1557,11 +2109,30 @@
             "react": {
               "name": "nativeButton",
               "via": "prop"
+            },
+            "solid": {
+              "name": "nativeButton",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1587,6 +2158,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -1599,6 +2174,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -1615,11 +2194,30 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1645,6 +2243,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
             }
           }
         },
@@ -1657,6 +2259,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "solid": {
               "name": "render",
               "via": "prop"
             }
@@ -1673,6 +2279,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -1685,6 +2295,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "solid": {
               "name": "nativeButton",
               "via": "prop"
             }
@@ -1701,6 +2315,10 @@
             "react": {
               "name": "firstDirection",
               "via": "prop"
+            },
+            "solid": {
+              "name": "firstDirection",
+              "via": "prop"
             }
           }
         },
@@ -1715,11 +2333,30 @@
             "react": {
               "name": "disabled",
               "via": "prop"
+            },
+            "solid": {
+              "name": "disabled",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {

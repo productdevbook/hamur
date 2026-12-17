@@ -1961,12 +1961,13 @@
       "component": "Treegrid",
       "parts": 16,
       "props": 98,
-      "ported": [],
+      "ported": [
+        "solid"
+      ],
       "notPorted": [
         "vue",
         "svelte",
-        "angular",
-        "solid"
+        "angular"
       ],
       "web": false,
       "openParity": 0,

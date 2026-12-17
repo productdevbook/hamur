@@ -5617,7 +5617,7 @@
   },
   "treegrid": {
     "core": 328,
-    "dom": 1979,
+    "dom": 1982,
     "packages": {
       "react-next": {
         "lines": 1274,
@@ -5648,7 +5648,7 @@
         "eventKey": 0
       },
       "solid": {
-        "lines": 0,
+        "lines": 1377,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,
@@ -6272,7 +6272,7 @@
         "eventKey": 1
       },
       "solid": {
-        "lines": 4607,
+        "lines": 4608,
         "addEventListener": 8,
         "setTimeout": 0,
         "requestAnimationFrame": 1,

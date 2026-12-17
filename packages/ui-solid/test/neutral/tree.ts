@@ -548,6 +548,24 @@ function convertNodes(value: unknown): unknown {
   return result
 }
 
+/**
+ * A function child among other children (a Body's row function next to its Empty): the convert
+ * layer converts a lone function child only, so its result is converted here.
+ */
+function siblingFunction(child: unknown) {
+  if (typeof child !== 'function') {
+    return child
+  }
+  const render = (...args: unknown[]) => {
+    const result = createMemo(() =>
+      converter.node((child as (...args: unknown[]) => unknown)(...args)),
+    )
+    return renderList(result)
+  }
+  Object.defineProperty(render, 'length', { value: Math.max(child.length, 1) })
+  return render
+}
+
 const adapter: NodeAdapter = {
   Fragment,
   functionChildren: true,
@@ -568,7 +586,12 @@ const adapter: NodeAdapter = {
       const { children: given, ...others } = rest
       return new Node(type, others, key, [given])
     }
-    return new Node(type, rest, key, children)
+    return new Node(
+      type,
+      rest,
+      key,
+      typeof type === 'string' ? children : children.map(siblingFunction),
+    )
   },
   isComponent: (type) => typeof type !== 'function' || components.has(own(type) as object),
   host(fn) {

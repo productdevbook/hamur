@@ -12,6 +12,7 @@ import { Lightbox } from '@base-ui/react/lightbox'
 import { CalendarHeatmap } from '@base-ui/react/calendar-heatmap'
 import { MediaPlayer } from '@base-ui/react/media-player'
 import { ScrollArea } from '@base-ui/react/scroll-area'
+import { Treegrid } from '@base-ui/react/treegrid'
 import { act, fireEvent } from '@mui/internal-test-utils'
 import { Cascader } from '@base-ui/react/cascader'
 import { MentionInput } from '@base-ui/react/mention-input'
@@ -982,6 +983,31 @@ export const scenes: Record<string, Scene[]> = {
     {
       parts: ['CheckboxIndicator', 'RowCheckbox', 'SelectAllCheckbox'],
       props: { checkboxes: true, selectable: true, multiple: true, selection: 'a' },
+    },
+  ],
+  treegrid: [
+    { parts: ['Caption'], props: { caption: true } },
+    {
+      parts: ['Empty', 'Footer'],
+      tree: () => (
+        <Treegrid.Root aria-label="Files" items={[]}>
+          <Treegrid.Body>
+            {() => null}
+            <Treegrid.Empty>
+              <Treegrid.Cell colSpan={1}>No files</Treegrid.Cell>
+            </Treegrid.Empty>
+          </Treegrid.Body>
+          <Treegrid.Footer>
+            <Treegrid.Row>
+              <Treegrid.Cell>0</Treegrid.Cell>
+            </Treegrid.Row>
+          </Treegrid.Footer>
+        </Treegrid.Root>
+      ),
+    },
+    {
+      parts: ['CheckboxIndicator', 'RowCheckbox', 'SelectAllCheckbox'],
+      props: { checkboxes: true, selectable: true, multiple: true, selection: 'src' },
     },
   ],
 
