@@ -9,19 +9,21 @@ registry in shadcn's schema.
 registry JSON that `scripts/build-registry.ts` writes (BN-311). Nothing in core, dom, the mirror or
 the adapters depends on it (`test/boundaries.test.ts`). Design: `docs/design/10-ui.md`.
 
-| Path                           | Holds                                                                                                           |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `tokens/base.css`              | `@custom-variant dark`, the `@theme inline` mapping of shadcn's token names to Tailwind CSS v4, base styles     |
-| `tokens/themes/<color>.css`    | shadcn's base colors (neutral, stone, zinc, gray, slate) in oklch: light on `:root`, dark on `.dark`            |
-| `styles/utils.ts`              | `cn` (`clsx` and `tailwind-merge`)                                                                              |
-| `styles/<name>.ts`             | A component's `cva`s (`<name>[<Part>]Variants`) and class strings (`<name>[<Part>]ClassName`), for all five     |
-| `react/`, `vue/`, `svelte/`, … | Thin markup per framework (a Base UI part, `data-slot`, the classes from `styles/`)                             |
-| `registry.ts`                  | The component list: shadcn slug, version, dependencies, files per framework, ready frameworks                   |
-| `scripts/markup-check.ts`      | Fails when a framework folder holds state, effects, timers or listeners                                         |
-| `scripts/build-registry.ts`    | Writes the shadcn registry to `dist/r/<fw>/`; `--check` validates it and the lock without writing               |
-| `registry-lock.json`           | Version and hash of each item per framework; a changed hash needs a new version in `registry.ts`                |
-| `test/`                        | Package-wide tests, per-framework tests, and shadcn's `base-vega` items in `./test/fixtures/shadcn/` with dates |
-| `docs/`                        | The hand-written prose of each component's `/ui` page                                                           |
+| Path                           | Holds                                                                                                            |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `tokens/base.css`              | `@custom-variant dark`, the `@theme inline` mapping of shadcn's token names to Tailwind CSS v4, base styles      |
+| `tokens/themes/<color>.css`    | shadcn's base colors (neutral, stone, zinc, gray, slate) in oklch: light on `:root`, dark on `.dark`             |
+| `tokens/create/<color>.css`    | The other base colors of `/ui/create` (hamur, mauve, olive, mist, taupe), not registry items of their own        |
+| `icons/`                       | The registry's icons in five libraries (`sets.ts`), and the copy of the registry drawn with each (`registry.ts`) |
+| `styles/utils.ts`              | `cn` (`clsx` and `tailwind-merge`)                                                                               |
+| `styles/<name>.ts`             | A component's `cva`s (`<name>[<Part>]Variants`) and class strings (`<name>[<Part>]ClassName`), for all five      |
+| `react/`, `vue/`, `svelte/`, … | Thin markup per framework (a Base UI part, `data-slot`, the classes from `styles/`)                              |
+| `registry.ts`                  | The component list: shadcn slug, version, dependencies, files per framework, ready frameworks                    |
+| `scripts/markup-check.ts`      | Fails when a framework folder holds state, effects, timers or listeners                                          |
+| `scripts/build-registry.ts`    | Writes the shadcn registry to `dist/r/<fw>/`; `--check` validates it and the lock without writing                |
+| `registry-lock.json`           | Version and hash of each item per framework; a changed hash needs a new version in `registry.ts`                 |
+| `test/`                        | Package-wide tests, per-framework tests, and shadcn's `base-vega` items in `./test/fixtures/shadcn/` with dates  |
+| `docs/`                        | The hand-written prose of each component's `/ui` page                                                            |
 
 ## Use the tokens
 
@@ -302,6 +304,11 @@ every build unless `UI_PREVIEW=0`), built in memory for the site's origin; nothi
 previews are the site's `app/ui-previews/` (React) and `app/islands/<fw>/Ui*` files. A new item in `registry.ts` gets its page and its
 index entry with no change to the site once its files exist. shadcn's `sonner` has no item: its
 page, `/ui/components/sonner`, points to Toast (the site's `POINTERS` in `app/lib/ui-plan.ts`).
+
+`/ui/create` builds a theme on live previews. Its code is the whole theme: the site serves it as an
+item at `/r/<fw>/create/<code>.json` (`?only=colors` or `?only=fonts` for a part), and the registry
+drawn with another icon library at `/r/icons/<library>/<fw>/<name>.json`. `icons/swap.ts` finds an
+icon by its Lucide drawing; one it does not know stays as it is.
 
 ## Checks
 

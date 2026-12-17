@@ -24,6 +24,7 @@ export const UI_GUIDES = [
   { href: '/ui/dark-mode', label: 'Dark mode' },
   { href: '/ui/cli', label: 'CLI' },
   { href: '/ui/themes', label: 'Themes' },
+  { href: '/ui/create', label: 'Create' },
   { href: '/ui/components', label: 'Components' },
 ]
 

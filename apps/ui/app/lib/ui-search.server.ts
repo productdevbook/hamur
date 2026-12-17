@@ -14,6 +14,7 @@ const GUIDES: UiSearchEntry[] = [
   ['Dark mode', '/ui/dark-mode'],
   ['CLI', '/ui/cli'],
   ['Themes', '/ui/themes'],
+  ['Create', '/ui/create'],
   ['Components', '/ui/components'],
 ].map(([label, href]) => ({ label, href, group: 'Getting started' }))
 

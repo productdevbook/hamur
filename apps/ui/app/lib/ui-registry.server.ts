@@ -7,11 +7,14 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { iconFiles } from '../../../../packages/ui/icons/registry.ts'
 import {
   buildRegistry,
+  parseCss,
   readLock,
   versionFiles,
   type Build,
+  type CssObject,
 } from '../../../../packages/ui/scripts/build-registry.ts'
 import {
   frameworks,
@@ -25,11 +28,12 @@ import {
   SHADCN_SVELTE_PKG,
   type App,
 } from '../../../../packages/ui/docs/installation.ts'
+import { BASES, type CreateData } from './ui-create.ts'
 import type { ProofTools, ShownItem, ThemePreset, UiItem, UiProse } from './ui-code.ts'
 
 const UI = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../packages/ui')
 /** What an item's emitted content is made of: a change here rebuilds the registry. */
-const SOURCES = ['styles', 'tokens', ...frameworks]
+const SOURCES = ['styles', 'tokens', 'icons', ...frameworks]
 
 function newest(dir: string): number {
   let latest = 0
@@ -85,7 +89,11 @@ function built(baseUrl: string) {
   const hit = cache.get(baseUrl)
   if (hit?.key === key) return hit
   const build = buildRegistry({ baseUrl, entries: buildableEntries() })
-  const files = new Map([...build.output, ...versionFiles(readLock(), baseUrl)])
+  const files = new Map([
+    ...build.output,
+    ...versionFiles(readLock(), baseUrl),
+    ...iconFiles(build, baseUrl),
+  ])
   const next = { key, build, files }
   cache.set(baseUrl, next)
   return next
@@ -227,6 +235,31 @@ export function themePresets(baseUrl: string): ThemePreset[] {
         dark: vars.dark ?? {},
       }
     })
+}
+
+/** What `/ui/create` builds a theme from: every base color's tokens and the theme item's CSS. */
+export function createData(baseUrl: string): CreateData {
+  const item = built(baseUrl).build.items.react!['theme-neutral']
+  const tokens = (css: CssObject, selector: string) =>
+    Object.fromEntries(
+      Object.entries(css[selector] as Record<string, string>).map(([key, v]) => [key.slice(2), v]),
+    )
+  return {
+    origin: baseUrl,
+    tools: proofTools(),
+    bases: BASES.map((name) => {
+      const preset = join(UI, 'tokens/themes', `${name}.css`)
+      const file = existsSync(preset) ? preset : join(UI, 'tokens/create', `${name}.css`)
+      const css = parseCss(readFileSync(file, 'utf8'))
+      const title = name[0].toUpperCase() + name.slice(1)
+      return { name, title, light: tokens(css, ':root'), dark: tokens(css, '.dark') }
+    }),
+    item: {
+      theme: item.cssVars?.theme ?? {},
+      css: item.css ?? {},
+      dependencies: item.dependencies ?? [],
+    },
+  }
 }
 
 /** `packages/ui/NOTICE`, shown on the Introduction. */

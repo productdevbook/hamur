@@ -323,6 +323,7 @@ const GUIDES: [string, string, string][] = [
   ['/ui/installation', 'Installation', 'Set up an app the way the registry’s proof does.'],
   ['/ui/theming', 'Theming', 'The tokens every component reads, light and dark.'],
   ['/ui/themes', 'Themes', 'Pick a preset, edit its tokens and export the CSS.'],
+  ['/ui/create', 'Create', 'Shape a theme of your own on live components and add it with one command.'],
 ]
 
 function Guides() {

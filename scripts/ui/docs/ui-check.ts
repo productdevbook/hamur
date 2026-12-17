@@ -23,6 +23,9 @@
  * - `/ui/themes` (BN-318): a preset chosen with its Select restyles the previews, an edited token
  *   reaches a preview's computed style (a portalled Dialog, the chart and dark mode too), and the
  *   exported CSS and command are the preset's with the edits.
+ * - `/ui/create`: the theme in the address colors the previews and a portalled menu and draws their
+ *   icons from its library, Shuffle writes a new code to the address and Undo brings the first back,
+ *   the command names the theme's item, and that item has the preview's colors.
  *
  *   bun scripts/ui/docs/ui-check.ts --url http://localhost:5231 [--origin <registry origin>]
  *     [--items button,dialog,card,badge]
@@ -61,6 +64,9 @@ const named = (text: string) => text.replaceAll('@hamur/', '@hamur/').replaceAll
  * (README), and the dev server takes both.
  */
 const at = (path: string) => `${BASE}${path}/`
+
+/** A theme with a Cyan accent, Phosphor icons and an inverted menu (`codeOf` in `lib/ui-create.ts`). */
+const CREATED = 'a17995221100'
 
 const failures: string[] = []
 let passed = 0
@@ -327,6 +333,7 @@ try {
   check(reloaded, 'the chosen framework stays after a reload')
 
   await checkThemes(page)
+  await checkCreate(page)
 
   // The headless page links its styled page.
   await page.goto(at(`/docs/button`))
@@ -446,7 +453,14 @@ try {
 
   // The sidebar's Getting started group lists every guide page.
   const side = await attrs(page.locator('.ds-side a[href^="/ui"]'), 'href')
-  const guides = ['/ui/introduction', '/ui/installation', '/ui/theming', '/ui/dark-mode', '/ui/cli']
+  const guides = [
+    '/ui/introduction',
+    '/ui/installation',
+    '/ui/theming',
+    '/ui/dark-mode',
+    '/ui/cli',
+    '/ui/create',
+  ]
   const absent = guides.filter((href) => !side.includes(href))
   check(absent.length === 0, 'the sidebar lists every /ui guide page', absent.join(', '))
 
@@ -666,6 +680,102 @@ async function checkThemes(page: Page) {
     command,
   )
   await page.evaluate(() => localStorage.setItem('docs-theme', 'light'))
+}
+
+async function checkCreate(page: Page) {
+  await page.evaluate(() => {
+    localStorage.setItem('ui-framework', 'react')
+    localStorage.setItem('docs-theme', 'light')
+  })
+  await page.goto(`${at('/ui/create')}?c=${CREATED}`)
+  const root = page.locator('[data-ui-create]')
+  await page.locator('[data-ui-create-preview] [data-slot=card]').first().waitFor({ timeout: 15_000 })
+  check(
+    (await root.getAttribute('data-ui-create')) === CREATED,
+    '/ui/create opens the theme in the address',
+  )
+
+  const item = (
+    await json<{ cssVars: { light: Record<string, string> } }>(`/r/react/create/${CREATED}.json`)
+  ).body
+  /** The computed background of the first `selector`, and of `value` in the same page. */
+  const colours = (selector: string, value = '') =>
+    page.evaluate(
+      async ([sel, want]) => {
+        const w = globalThis as unknown as PageGlobals
+        await new Promise((done) => setTimeout(done, 300))
+        const probe = w.document.createElement('div')
+        probe.style.backgroundColor = want
+        w.document.body.append(probe)
+        const wanted: string = w.getComputedStyle(probe).backgroundColor
+        probe.remove()
+        const el = w.document.querySelector(sel)
+        return [el ? (w.getComputedStyle(el).backgroundColor as string) : '', wanted]
+      },
+      [selector, value],
+    )
+  const [button, primary] = await colours(
+    '[data-ui-create-preview] [data-slot=button]',
+    item?.cssVars.light.primary,
+  )
+  check(
+    item !== null && button === primary,
+    "/ui/create: the preview's button has the --primary of the theme's item",
+    `${button} vs ${primary}`,
+  )
+  check(
+    (await page.locator('[data-ui-create-preview] [data-uc-icon]').count()) > 0,
+    "/ui/create: the previews' icons come from the chosen library",
+  )
+
+  await page.getByRole('button', { name: 'Open the menu' }).click()
+  await page.locator('[data-slot=dropdown-menu-content][data-open]').waitFor({ timeout: 5_000 })
+  const [menu, popover] = await colours(
+    '[data-slot=dropdown-menu-content][data-open]',
+    item?.cssVars.light.popover,
+  )
+  check(menu !== popover, '/ui/create: the inverted menu surface reaches a portalled menu', menu)
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: 'Shuffle', exact: true }).click()
+  await page.waitForFunction(
+    (code) => !(globalThis as unknown as PageGlobals).location.search.includes(code),
+    CREATED,
+    { timeout: 5_000 },
+  )
+  const shuffled = (await root.getAttribute('data-ui-create')) ?? ''
+  check(
+    shuffled !== CREATED && page.url().endsWith(`?c=${shuffled}`),
+    '/ui/create: Shuffle writes the new theme to the address',
+    page.url(),
+  )
+  await page.locator('.uc-side').getByRole('button', { name: 'Undo', exact: true }).click()
+  check(
+    (await root.getAttribute('data-ui-create')) === CREATED,
+    '/ui/create: Undo brings the theme back',
+  )
+
+  await page.getByRole('button', { name: 'Get the code' }).click()
+  const command = await page.getByRole('dialog').locator('code').nth(1).textContent()
+  check(
+    command?.endsWith(`/r/react/create/${CREATED}.json`) === true,
+    "/ui/create: the command adds the theme's item",
+    command ?? '',
+  )
+  await page.keyboard.press('Escape')
+
+  for (const name of ['App', 'Parts', 'Screens']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    const cards = await page.locator('[data-ui-create-preview] [data-slot=card]').count()
+    check(cards >= 6, `/ui/create: ${name} shows its previews`, `${cards} cards`)
+  }
+  const served = await json(`/r/shadcn-svelte/create/${CREATED}.json`)
+  const unknown = await json('/r/react/create/nothing.json')
+  check(
+    served.status === 200 && unknown.status === 404,
+    '/r/<dir>/create/<code>.json serves a theme, and 404s a code that is none',
+    `${served.status}, ${unknown.status}`,
+  )
 }
 
 /**
