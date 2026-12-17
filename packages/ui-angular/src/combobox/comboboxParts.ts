@@ -272,6 +272,7 @@ export function injectKindRenderer(root: Root, settleAfterRead = false): Props {
   // The first render counts as rendering until the read phase, after the parts bound: a kind that
   // checks its parts in `setup` sees them (nothing on a server, which never renders again).
   let rendering = settleAfterRead
+  const scope = inject(DestroyRef)
   if (settleAfterRead) {
     afterNextRender(
       {
@@ -302,7 +303,8 @@ export function injectKindRenderer(root: Root, settleAfterRead = false): Props {
       }
       if (!was) api().commit()
     },
-    defer: (fn: () => void) => queueMicrotask(() => afterNextRender({ read: fn }, { injector })),
+    defer: (fn: () => void) =>
+      queueMicrotask(() => scope.destroyed || afterNextRender({ read: fn }, { injector })),
   }
   const begin = (event?: Event) => {
     if (
