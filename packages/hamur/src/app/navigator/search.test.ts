@@ -71,6 +71,28 @@ test("navigate({ query }) and replace({ query }) write the trimmed result of the
   expect(location.href).toBe("http://localhost/posts")
 })
 
+test("a { query } location is the page on screen with that query, trimmed, from the navigator, a guard and a load", async () => {
+  searchSetup(postsSearch)
+  await navigator!.navigate("/posts?page=3&tab=a")
+  await navigator!.navigate({ query: { page: 1, tab: "b" } })
+  expect(location.href).toBe("http://localhost/posts?tab=b")
+  await navigator!.replace({ query: { page: 2 }, hash: "top" })
+  expect(location.href).toBe("http://localhost/posts?page=2#top")
+  const remove = navigator!.beforeEach((to) => (to.query.page === "4" ? { query: { page: "5" } } : undefined))
+  await navigator!.navigate("/posts?page=4&tab=a")
+  remove()
+  expect(location.href).toBe("http://localhost/posts?page=5")
+})
+
+test("a { query } location a later navigation overtakes while its trim runs goes nowhere", async () => {
+  searchSetup(schemaOf(async (input) => (await Bun.sleep(5), postsSearch["~standard"].validate(input)) as never))
+  await navigator!.navigate("/posts?page=3")
+  const query = navigator!.navigate({ query: { page: 2 } })
+  const index = navigator!.navigate("/")
+  await Promise.all([query, index])
+  expect(location.href).toBe("http://localhost/")
+})
+
 test("the navigator reads and writes the search through the codec of app/search.ts", async () => {
   const encode = (value: Record<string, unknown>) =>
     Object.keys(value).length ? `q=${encodeURIComponent(JSON.stringify(value))}` : ""

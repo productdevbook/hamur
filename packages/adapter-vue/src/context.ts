@@ -35,7 +35,7 @@ import {
 import type { RenderEntry } from "hamur/adapter"
 import type { KeptOutlet } from "./keepalive.ts"
 import { Guard, RouteBoundary } from "./route-boundary.ts"
-import { routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
+import { pathTarget, routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import type {
   ClientContext,
   FormStatusStore,
@@ -94,8 +94,8 @@ export const LayoutKey: InjectionKey<ComputedRef<ReturnType<typeof layoutOf>>> =
 export const MarkdownPageKey: InjectionKey<ComputedRef<RenderEntry["markdownPage"]>> = Symbol("hamur-markdown-page")
 
 export function detachedHref(to: string | RouteLocation): string {
-  if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4104, { name: `Link to the route "${to.name}"` })
-  return withBase(to, "/")
+  const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4104, { name: `Link to the route "${name}"` }))
+  return withBase(path, "/")
 }
 
 export function routerOf(
@@ -406,8 +406,8 @@ export function createIslandRoot(
   },
 ): HamurRoot & { setProps(props: Record<string, unknown>): Promise<void> } {
   const href = (to: string | RouteLocation) => {
-    if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4105, { name: to.name })
-    return ctx.href ? ctx.href(to) : withBase(to, ctx.baseURL)
+    const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4105, { name }))
+    return ctx.href ? ctx.href(path) : withBase(path, ctx.baseURL)
   }
   const slot = ctx.slots?.default
   const entry = slot === undefined ? component : slotted(component, `s${ctx.idPrefix}`, slot)

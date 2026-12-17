@@ -19,6 +19,7 @@ export default function Menu() {
       <Link to="/docs" prefetchOn="render" prefetchedClass="ready">
         Docs
       </Link>
+      <Link to={{ path: "/search", query: { q: "lamp" }, hash: "results" }}>Lamps</Link>
       <Link
         to="/help"
         pendingClass="busy"

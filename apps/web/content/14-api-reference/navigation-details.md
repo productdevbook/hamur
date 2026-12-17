@@ -33,6 +33,16 @@ A key under `app` in `hamur.config.ts` is known at build time. A key in a page's
 
 @include samples/react/router-api.tsx
 
+Every `to` of this page, `redirect`, `navigateTo`, a guard's answer and `resolve` also take a location in place of a string:
+
+| Location                           | Goes to                                                                                                                                                         |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ name, params?, query?, hash? }` | the page of that name, its path filled with `params`                                                                                                            |
+| `{ path, query?, hash? }`          | the app path, which holds no query and no hash itself                                                                                                           |
+| `{ query, hash? }`                 | the page on screen with this whole query: the keys of `searchRetain` stay and the defaults of its `search` schema are left out, as with `query: (prev) => next` |
+
+A `query` value that is `null` or `undefined` is left out. In a middleware or a `load`, `redirect({ query })` stays on the URL being answered, as the address bar shows it, and writes exactly the query you give. `rewrite` takes the first two forms.
+
 - `to` is an app path: Hamur adds `app.baseURL` to a path that starts with `/`. [`withBase`](/api-reference/app#withbase-withoutbase) builds such an `href` yourself.
 - A target on another origin rejects with a `TypeError` unless you pass `external: true`. `clearError({ redirect })` takes no `external`.
 - `navigate`, `push`, `replace`, [`navigateTo`](/api-reference/app#navigateto-navigatetooptions) and the `navigate` of a [`LinkSlot`](/api-reference/adapter#linkslot) resolve to `undefined` once the page is on screen, the error page included. They resolve to `{ type: "cancelled" }` when a hook, a guard, a route middleware or a blocker stopped the navigation, and to `{ type: "superseded" }` when another navigation took over. A redirect gives the result of its target.

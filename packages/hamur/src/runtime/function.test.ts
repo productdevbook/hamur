@@ -252,6 +252,13 @@ test("a returned or thrown redirect() answers 200 x-hamur-fn: redirect with the 
   expect((await post("away", null)).status).toBe(500)
 })
 
+test("a redirect to a { query } location is answered relative, for the page that called to resolve", async () => {
+  const { post } = app({
+    paged: defineHandler({ handler: () => redirect({ query: { page: 2 }, hash: "top" }) }),
+  })
+  expect(await body(await post("paged", null))).toEqual({ redirect: "?page=2#top" })
+})
+
 test("a redirect() with document or replace carries both in the answer, and the stub's redirect keeps them", async () => {
   const { post } = app({
     flagged: defineHandler({ handler: () => redirect("/done", { document: true, replace: true }) }),

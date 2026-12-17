@@ -198,7 +198,7 @@ export {
 }
 import { layoutOf, layoutSegments, matchesOf, routeDataOf } from "hamur/adapter"
 import type { RenderEntry } from "hamur/adapter"
-import { isOnline, pollInterval, searchTarget, startPoll } from "hamur/adapter"
+import { isOnline, isQueryLocation, pollInterval, searchTarget, startPoll } from "hamur/adapter"
 import type { SetSearch } from "hamur/adapter"
 import { createAppUpdate } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
@@ -328,7 +328,7 @@ function slotOf(
       replace,
       viewTransition,
       pendingClass,
-      trim: !!query,
+      trim: !!query || isQueryLocation(props.to),
       mask: maskHref,
       unmaskOnReload,
       ariaCurrent: state?.exact ? ariaCurrentValue : undefined,
@@ -410,7 +410,7 @@ function linkOf(
     replace,
     viewTransition,
     pendingClass: pendingClass ?? d.pendingClass,
-    trim: !!query,
+    trim: !!query || isQueryLocation(props.to),
     mask: maskHref,
     unmaskOnReload,
     ariaCurrent: state?.exact && others["aria-current"] === undefined ? ariaCurrentValue : undefined,

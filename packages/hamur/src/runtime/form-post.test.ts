@@ -382,6 +382,7 @@ test("a redirect answers 303, to the page itself too; an external one and a thro
         throw redirect("/todos")
       },
     }),
+    paged: defineHandler({ handler: () => redirect({ query: { page: 2 } }) }),
     away: defineHandler({ handler: () => redirect("https://evil.example/") }),
     boom: defineHandler({
       handler: () => {
@@ -399,6 +400,8 @@ test("a redirect answers 303, to the page itself too; an external one and a thro
   expect([done.status, done.headers.get("location")]).toEqual([303, "/done"])
   const self = await post("?_fn=thrown", "a=1", URLENCODED)
   expect([self.status, self.headers.get("location")]).toEqual([303, "/todos"])
+  const paged = await post("?_fn=paged", "a=1", URLENCODED)
+  expect([paged.status, paged.headers.get("location")]).toEqual([303, "/todos?page=2"])
   const away = await post("?_fn=away", "a=1", URLENCODED)
   expect([away.status, payloadOf(await away.text()).handlerState.error.status]).toEqual([500, 500])
   const boom = await post("?_fn=boom", "a=1", URLENCODED)

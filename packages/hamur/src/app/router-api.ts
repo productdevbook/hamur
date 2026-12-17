@@ -3,8 +3,16 @@ import type { RouterApi, SearchUpdate } from "../adapter/api.ts"
 import type { HamurError } from "./error.ts"
 import type { NavigateOptions, Navigator } from "./navigator/index.ts"
 import type { PrefetchOptions } from "./prefetch.ts"
-import { locationHref, routesOfHref, withBase, type NamedRoute, type RouteLocation } from "./location.ts"
-import { encodeSearch, retainTarget, uncoveredQuery, withRetained } from "./search-query.ts"
+import {
+  isQueryLocation,
+  locationHref,
+  routesOfHref,
+  withBase,
+  type NamedRoute,
+  type QueryLocation,
+  type RouteLocation,
+} from "./location.ts"
+import { queryTarget, retainTarget } from "./search-query.ts"
 import { createRouteTable, queryOf, type LazyRoute, type TableMatch } from "./routes.ts"
 import { MalformedPathError } from "../router/index.ts"
 import { assertLinkProtocol, rejectBlockedTarget, stripBase } from "../shared/url.ts"
@@ -42,7 +50,7 @@ export interface RouteListEntry {
   path: string
 }
 
-/** `resolve`, `getRoutes` and `hasRoute` over one route table; `to` of `resolve` is an href (base included) or a named location. */
+/** `resolve`, `getRoutes` and `hasRoute` over one route table; `to` of `resolve` is an href (base included) or a location. */
 export interface RouteLookup {
   resolve(to: string | RouteLocation, current: string): ResolvedLocation
   getRoutes(): RouteListEntry[]
@@ -122,8 +130,9 @@ export interface RouterSource {
   unavailable?: (name: string) => Error
 }
 
-const isUpdate = (to: unknown): to is SearchUpdate =>
-  typeof to === "object" && to !== null && !("name" in to) && typeof (to as { query?: unknown }).query === "function"
+const isUpdate = (to: unknown): to is SearchUpdate | QueryLocation =>
+  isQueryLocation(to) ||
+  (typeof to === "object" && to !== null && !("name" in to) && typeof (to as { query?: unknown }).query === "function")
 
 type NavigatorLike = Partial<Omit<RouterApi, "revalidation" | "currentRoute">> & {
   searchQueryAsync?(next: Record<string, unknown>): Promise<string>
@@ -175,34 +184,33 @@ export function createRouterApi({ navigator, baseURL = "/", href, route, url, un
       current,
     )
     const resolved = locationOf(target, new URL(current).origin, baseURL, undefined)
-    return typeof to === "string" ? resolved : { ...resolved, name: to.name, params: paramStrings(to.params) }
+    return typeof to === "string" || to.name === undefined
+      ? resolved
+      : { ...resolved, name: to.name, params: paramStrings(to.params) }
   }
   let pending: Record<string, unknown> | undefined
   let writes = 0
-  /** The path and query an updater leads to; updaters chain on the search last requested, and a write another one or another navigation overtook while its trim ran resolves to `undefined`. */
+  /** The path and query an updater or a `{ query }` location leads to; updaters chain on the search last requested, and a write another one or another navigation overtook while its trim ran resolves to `undefined`. */
   const target = async (to: string | RouteLocation | SearchUpdate): Promise<string | RouteLocation | undefined> => {
     if (!isUpdate(to)) return to
     const current = source.currentRoute ?? route
     if (!current) throw new DiagnosticError(HAMUR_E3059, {})
     const mine = ++writes
     const started = source.navigationId?.()
-    const requested = to.query((pending ?? current.search) as never) as Record<string, unknown>
+    const requested: Record<string, unknown> =
+      typeof to.query === "function" ? to.query((pending ?? current.search) as never) : to.query
     pending = requested
-    const next = withRetained(current, { ...uncoveredQuery(current), ...requested })
-    let query: string
-    try {
-      query = source.searchQueryAsync ? await source.searchQueryAsync(next) : encodeSearch(next)
-    } catch {
-      query = encodeSearch(next)
-    }
+    const resolved = await queryTarget(
+      current,
+      requested,
+      to.hash,
+      source.searchQueryAsync && ((next) => source.searchQueryAsync!(next)),
+    )
     if (mine !== writes || (started !== undefined && source.navigationId?.() !== started)) {
       if (mine === writes) pending = undefined
       return undefined
     }
-    const hash = to.hash ?? current.hash
-    // "/.//host" is the path "//host" to the URL parser; without the dot it names another host
-    const path = current.path.startsWith("//") ? `/.${current.path}` : current.path
-    return `${path}${query ? `?${query}` : ""}${hash ? (hash.startsWith("#") ? hash : `#${hash}`) : ""}`
+    return resolved
   }
   const settled = () => {
     const mine = writes

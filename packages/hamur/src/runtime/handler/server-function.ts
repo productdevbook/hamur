@@ -98,7 +98,7 @@ export interface ServerFunctionContext {
   timed: <T>(event: HamurEvent, name: string, work: () => Promise<T>) => Promise<T>
   sampledTrace: (event: HamurEvent) => TraceState | undefined
   at: (event: HamurEvent, phase: ErrorPhase) => void
-  answerable: (redirect: HamurRedirect, event: HamurEvent, url: URL) => HamurRedirect
+  answerable: (redirect: HamurRedirect, event: HamurEvent, url: URL, called?: boolean) => HamurRedirect
   redirectResponse: (redirect: { to: string; status: number }, headers: Headers) => Response
   skewOf: (event: HamurEvent, extra?: Record<string, string>) => Response
 }
@@ -389,7 +389,7 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
             if ("value" in outcome) return { value: outcome.value }
             if (isRedirect(outcome.error)) {
               try {
-                const answered = answerable(outcome.error, event, new URL(request.url))
+                const answered = answerable(outcome.error, event, new URL(request.url), true)
                 return { redirect: answered.to, ...redirectFlags(answered) }
               } catch (error) {
                 return { error: await failedOnce(error) }
@@ -402,7 +402,7 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
       }
       const answerOf = (value: unknown, status: number, init: Headers): Response => {
         if (isRedirect(value)) {
-          const answered = answerable(value, event, new URL(request.url))
+          const answered = answerable(value, event, new URL(request.url), true)
           return reply("redirect", { redirect: answered.to, ...redirectFlags(answered) }, 200, init)
         }
         if (isActionFailure(value)) return reply("failure", { failure: value.data }, value.status, init)

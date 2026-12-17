@@ -119,6 +119,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
   ): Promise<boolean> {
     primedKeys.clear()
     const url = pageURL()
+    const shown = new URL(entries.location)
     const match = matchPath(url.pathname)
     const route = state.currentRoute
     if (!match || !route) return false
@@ -175,7 +176,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
           loadDocument(entries.location)
           return false
         }
-        if (target) next = assertSameOrigin(resolveRedirect(target, named, baseURL), base)
+        if (target) next = assertSameOrigin(resolveRedirect(target, named, baseURL, shown), base)
       } catch (error) {
         if (!stale()) pageFailed(error)
         return false
@@ -200,7 +201,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
       const held = (state.shownPayload.data ?? {}) as Record<string, unknown>
       data = fromFile
         ? await fetchData(payloadURL(baseURL, match.path), signal, fetcher, "no-store", readPart)
-        : await localData(chain, url, route, kept, (name) => held[name], signal, context)
+        : await localData(chain, url, route, kept, (name) => held[name], signal, context, shown)
     } catch (error) {
       if (stale()) return false
       if (automatic) {

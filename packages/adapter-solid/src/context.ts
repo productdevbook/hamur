@@ -36,7 +36,7 @@ import {
   type RouterSource,
   requireApp,
 } from "hamur/adapter"
-import { routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
+import { pathTarget, routeStateOf, setServerHTML, SLOT_ELEMENT } from "hamur/adapter"
 import type { RouteLocation } from "hamur/app"
 import { activation, detach, setHidden, type Activation } from "hamur/adapter"
 import type { TeleportSink } from "./runtime/portal.ts"
@@ -127,8 +127,8 @@ export const LinkHrefContext = createContext<Accessor<string> | null>(null)
 export const FormStatusContext = createContext<FormStatusStore | null>(null)
 
 export function detachedHref(to: string | RouteLocation): string {
-  if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4302, { name: `Link to the route "${to.name}"` })
-  return withBase(to, "/")
+  const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4302, { name: `Link to the route "${name}"` }))
+  return withBase(path, "/")
 }
 export const LevelContext = createContext<Level | null>(null)
 export const OutletValueContext = createContext<Accessor<unknown> | null>(null)
@@ -377,8 +377,8 @@ export function islandState(
   update = false,
 ): AppState {
   const href = (to: string | RouteLocation) => {
-    if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4303, { name: to.name })
-    return ctx.href ? ctx.href(to) : withBase(to, ctx.baseURL)
+    const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4303, { name }))
+    return ctx.href ? ctx.href(path) : withBase(path, ctx.baseURL)
   }
   const slot = ctx.slots?.default
   const entryProps =

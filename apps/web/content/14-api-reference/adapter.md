@@ -1740,12 +1740,14 @@ interface FormStatusStore {
 const IDLE_FORM_STATUS: FormStatus
 ```
 
-### `locationHref`
+### `locationHref`, `isQueryLocation`, `pathTarget`
 
-Builds the URL of a named route. Params are encoded, `**:name` takes an array, `query` and `hash` are appended, and the result starts with `baseURL`. A missing required param or an unknown name throws.
+Builds the URL of a location. Params are encoded, `**:name` takes an array, `query` and `hash` are appended, and the result starts with `baseURL`; a `null` or `undefined` query value is left out. A missing required param or an unknown name throws, and an object that is none of the [three forms](/api-reference/navigation-details#the-router) throws [HAMUR_E3079](/errors/HAMUR_E3079). A `{ query }` location has no path, so its URL is the relative `?…`; `searchTarget` puts it on the page on screen, and a link to one is marked `data-hamur-trim`, which `isQueryLocation(to)` tells. `pathTarget(to, named)` is the app path of a target where no route table ships, as in an island: a string as given, a `{ path }` or `{ query }` location as its URL, and for a named route it throws the error `named(name)` makes.
 
 ```ts
 function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL?: string): string
+function isQueryLocation(to: unknown): boolean
+function pathTarget(to: string | RouteLocation, named: (name: string) => Error): string
 ```
 
 `NamedRoute` is `{ name: string; path: string; children: NamedRoute[] }`.
@@ -1788,13 +1790,13 @@ function subscribeOnline(listener: (online: boolean) => void): () => void
 
 ### `searchTarget`, `uncoveredQuery`, `equalSearch`, `SearchUpdate`, `SetSearch`
 
-What an adapter's `Link query` and `useSearch` are built from. `searchTarget(to, route, update)` returns `to` with the query `update(route.search)` makes plus `uncoveredQuery(route)` (the raw query keys of `route` that no search schema outputs, such as a layout's `searchKeys`), flat-encoded and untrimmed (arrays as repeated keys, `undefined` and `null` left out): for a string target the path and hash are kept and its old query is replaced, for a `{ name, … }` location `query` is set. The adapter's `Link` calls it with the route's `search` and marks the anchor `data-hamur-trim`; the navigator leaves out the keys at their default when that anchor is clicked. `equalSearch(a, b)` is the deep equality `useSearch(select)` uses to keep the previous selection. `SearchUpdate` is `{ query: (prev) => next, hash? }`, the extra target `RouterApi.navigate`, `push` and `replace` take; `SetSearch` is the type of the `set` that `useSearch` returns.
+What an adapter's `Link query` and `useSearch` are built from. `searchTarget(to, route, update)` returns `to` with the query `update(route.search)` makes plus `uncoveredQuery(route)` (the raw query keys of `route` that no search schema outputs, such as a layout's `searchKeys`), flat-encoded and untrimmed (arrays as repeated keys, `undefined` and `null` left out): for a string target the path and hash are kept and its old query is replaced, for a `{ name, … }` or `{ path, … }` location `query` is set. A `{ query }` location gives the path of `route` with that query, with or without `update`. The adapter's `Link` calls it with the route's `search` and marks the anchor `data-hamur-trim`; the navigator leaves out the keys at their default when that anchor is clicked. `equalSearch(a, b)` is the deep equality `useSearch(select)` uses to keep the previous selection. `SearchUpdate` is `{ query: (prev) => next, hash? }`, the extra target `RouterApi.navigate`, `push` and `replace` take; `SetSearch` is the type of the `set` that `useSearch` returns.
 
 ```ts
 function searchTarget(
   to: string | RouteLocation,
-  route: { search: Record<string, unknown>; query?: Record<string, string | string[]> },
-  update: (prev: never) => Record<string, unknown>,
+  route: { path?: string; search: Record<string, unknown>; query?: Record<string, string | string[]> },
+  update?: (prev: never) => Record<string, unknown>,
 ): string | RouteLocation
 function equalSearch(a: unknown, b: unknown): boolean
 ```

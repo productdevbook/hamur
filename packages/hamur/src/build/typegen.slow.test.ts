@@ -767,6 +767,49 @@ test("entries.ts types each entries export against its route's params, a nested 
   expect(wrong.errors[0]).toStartWith(".hamur/types/entries.ts:")
 }, 60_000)
 
+test("a location is a page by name, a path the app answers or a query: tsc refuses name with path, an unknown path and rewrite of a query", async () => {
+  const uses = (lines: string[]) =>
+    [
+      `import { redirect, rewrite, type RouteLocation } from "hamur/app";`,
+      "export const uses = () => [",
+      ...lines,
+      "];",
+      "",
+    ].join("\n")
+  const app = await typegenApp(
+    {
+      "app/pages/blog/[slug].ts": PAGE,
+      "app/pages/search.ts": PAGE,
+      "app/links.ts": uses([
+        `redirect({ name: "blog-slug", params: { slug: "a" }, query: { a: null, b: ["1", undefined] } }),`,
+        `redirect({ path: "/search", query: { page: 2, tags: ["a"] }, hash: "top" }),`,
+        `redirect({ path: "/blog/hello" }),`,
+        `redirect({ query: { page: 2 } }),`,
+        `rewrite({ path: "/search", query: { page: 2 } }),`,
+        `({ query: { page: 2 } }) satisfies RouteLocation,`,
+      ]),
+    },
+    "",
+  )
+  await mkdir(join(app.root, "node_modules/@types"), { recursive: true })
+  await symlink(join(REPO, "node_modules/@types/bun"), join(app.root, "node_modules/@types/bun"))
+  expect(await tsc(app, "tsconfig.json")).toEqual({ code: 0, errors: [] })
+  await app.write(
+    "app/links.ts",
+    uses([
+      `redirect({ name: "search", path: "/search" }),`,
+      `redirect({ path: "/serach", query: { page: 2 } }),`,
+      `redirect({ hash: "top" }),`,
+      `rewrite({ query: { page: 2 } }),`,
+      `redirect({ path: "/search" }),`,
+    ]),
+  )
+  const wrong = await tsc(app, "tsconfig.json")
+  expect(new Set(wrong.errors.map((error) => error.split(" ")[0]))).toEqual(
+    new Set(["app/links.ts:3", "app/links.ts:4", "app/links.ts:5", "app/links.ts:6"]),
+  )
+}, 60_000)
+
 test("Entries of a route with searchKeys types those keys beside the params, and a misspelt key fails tsc", async () => {
   const load = (entry: string) =>
     [

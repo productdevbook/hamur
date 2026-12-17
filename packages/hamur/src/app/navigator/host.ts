@@ -283,6 +283,7 @@ export interface NavigatorHost extends BaseFunctions {
     held: (name: string) => unknown,
     signal: AbortSignal,
     context: RouteContextValues,
+    shown?: URL,
   ): Promise<DataResult>
   appError(error: unknown, source: AppErrorSource): void
   commitRoutes(

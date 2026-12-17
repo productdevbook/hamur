@@ -241,7 +241,15 @@ export type { ServerIslandProps } from "./server-island.ts"
 export { MarkdownRenderer } from "./markdown.ts"
 export type { MarkdownRendererProps } from "./markdown.ts"
 import { matchesOf, routeDataOf } from "hamur/adapter"
-import { equalSearch, isOnline, pollInterval, searchTarget, startPoll, subscribeOnline } from "hamur/adapter"
+import {
+  equalSearch,
+  isOnline,
+  isQueryLocation,
+  pollInterval,
+  searchTarget,
+  startPoll,
+  subscribeOnline,
+} from "hamur/adapter"
 import type { SetSearch } from "hamur/adapter"
 import { APP_UPDATE_OFF, createAppUpdate } from "hamur/adapter"
 import type { AppUpdateActions, AppUpdateState } from "hamur/adapter"
@@ -442,7 +450,7 @@ function AnchorLink({ link: props, defaults }: { link: LinkProps; defaults: Link
       replace,
       viewTransition,
       pendingClass,
-      trim: !!query,
+      trim: !!query || isQueryLocation(props.to),
       mask: mask === undefined ? undefined : hrefOf(mask),
       unmaskOnReload,
       ariaCurrent: state?.exact && rest["aria-current"] === undefined ? ariaCurrentValue : undefined,
@@ -502,7 +510,7 @@ function useLinkSlot(props: LinkProps, d: ResolvedLinkDefaults): LinkSlot {
       replace,
       viewTransition,
       pendingClass,
-      trim: !!query,
+      trim: !!query || isQueryLocation(props.to),
       mask: mask === undefined ? undefined : hrefOf(mask),
       unmaskOnReload,
       ariaCurrent: state?.exact ? ariaCurrentValue : undefined,

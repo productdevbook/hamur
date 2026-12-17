@@ -1,5 +1,5 @@
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
-import type { RouteLocation } from "./location.ts"
+import { isQueryLocation, pageTarget, type RouteLocation } from "./location.ts"
 import { queryOf } from "./routes.ts"
 import { searchCodecFor, searchOf } from "./search-codec.ts"
 
@@ -103,6 +103,8 @@ export async function trimSearch(schemas: StandardSchemaV1[], next: Record<strin
 }
 
 interface SearchRoute {
+  path?: string
+  hash?: string
   search: Record<string, unknown>
   query?: Record<string, string | string[]>
   fullPath?: string
@@ -142,6 +144,26 @@ export function withRetained(route: SearchRoute | undefined, next: Record<string
 }
 
 /**
+ * The app path of the page `route` with the query `next`, as `stringify` writes it: the keys of `searchRetain` that `next` does not
+ * set and those no schema outputs are kept, and so is the page's hash without `hash`.
+ */
+export async function queryTarget(
+  route: SearchRoute & { path: string },
+  next: Record<string, unknown>,
+  hash: string | undefined,
+  stringify?: (next: Record<string, unknown>) => Promise<string>,
+): Promise<string> {
+  const whole = withRetained(route, { ...uncoveredQuery(route), ...next })
+  let query: string
+  try {
+    query = stringify ? await stringify(whole) : encodeSearch(whole)
+  } catch {
+    query = encodeSearch(whole)
+  }
+  return pageTarget(route.path, query, hash ?? route.hash)
+}
+
+/**
  * `to` with the keys that `searchRetain` of the pages on screen names, taken from the search of the page, added
  * when `to` does not set them. `to` itself when nothing is added, so a target is never rewritten otherwise; the flat
  * params of a string target that a custom codec does not read are kept.
@@ -173,15 +195,18 @@ export function retainTarget(to: string | RouteLocation, route: SearchRoute | un
 /**
  * `Link query={fn}`: the target `to` with the query `update` makes from `prev`, encoded by the codec of the app and
  * not trimmed (the trim happens when the link is clicked, `data-hamur-trim`). The keys of `searchRetain` the updater does not set are
- * kept; without `update` the target is `retainTarget`'s.
+ * kept; without `update` the target is `retainTarget`'s. A `{ query }` location is the page on screen with its own query.
  */
 export function searchTarget(
   to: string | RouteLocation,
   route: SearchRoute,
   update?: (prev: never) => Record<string, unknown>,
 ): string | RouteLocation {
-  if (!update) return retainTarget(to, route)
-  const search = encodeSearch(withRetained(route, { ...uncoveredQuery(route), ...update(route.search as never) }))
+  const page = isQueryLocation(to) ? to : undefined
+  if (!update && !page) return retainTarget(to, route)
+  const next = update ? update(route.search as never) : page!.query
+  const search = encodeSearch(withRetained(route, { ...uncoveredQuery(route), ...next }))
+  if (page) return pageTarget(route.path ?? "/", search, page.hash)
   if (typeof to !== "string") return { ...to, query: queryOf(new URLSearchParams(search)) } as RouteLocation
   const [, path, hash] = /^([^?#]*)(?:\?[^#]*)?(#.*)?$/s.exec(to)!
   return `${path}${search ? `?${search}` : ""}${hash ?? ""}`

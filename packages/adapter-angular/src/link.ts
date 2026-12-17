@@ -20,6 +20,7 @@ import { withoutBase } from "hamur/app"
 import type { RouteLocation, ViewTransitionCall } from "hamur/app"
 import {
   createLinkSlot,
+  isQueryLocation,
   linkAttributes,
   linkDefaultsOf,
   linkPending,
@@ -164,7 +165,7 @@ export class Link<T extends string = string> {
       replace: this.replace(),
       viewTransition: this.viewTransition(),
       pendingClass: this.classNames().pending,
-      trim: !!this.query(),
+      trim: !!this.query() || isQueryLocation(this.to()),
       mask: this.mask() === undefined ? undefined : this.resolve(this.mask()!),
       unmaskOnReload: this.unmaskOnReload(),
       rel: this.rel ?? undefined,
@@ -223,7 +224,7 @@ export function injectLink<T extends string = string>(
         replace: given.replace,
         viewTransition: given.viewTransition,
         pendingClass: defaults.pendingClass,
-        trim: !!given.query,
+        trim: !!given.query || isQueryLocation(base),
         ariaCurrent: state.exact ? "page" : undefined,
         prefetchedClass: defaults.prefetchedClass,
         scroll: given.scroll,

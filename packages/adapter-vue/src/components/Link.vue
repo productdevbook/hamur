@@ -13,6 +13,7 @@ import {
 import { withoutBase, type RouteLocation } from "hamur/app"
 import {
   createLinkSlot,
+  isQueryLocation,
   linkAttributes,
   linkDefaultsOf,
   linkPending,
@@ -124,7 +125,7 @@ function marked() {
     replace: props.replace,
     viewTransition: props.viewTransition,
     pendingClass: linkClasses.value.pending,
-    trim: !!props.query,
+    trim: !!props.query || isQueryLocation(given.value),
     mask: props.mask === undefined ? undefined : resolve(props.mask),
     unmaskOnReload: props.unmaskOnReload,
     ariaCurrent: exact && bound["aria-current"] === undefined ? props.ariaCurrentValue : undefined,
@@ -152,7 +153,7 @@ const linkSlot = computed(() =>
       replace: props.replace,
       viewTransition: props.viewTransition,
       pendingClass: linkClasses.value.pending,
-      trim: !!props.query,
+      trim: !!props.query || isQueryLocation(given.value),
       mask: props.mask === undefined ? undefined : resolve(props.mask),
       unmaskOnReload: props.unmaskOnReload,
       ariaCurrent: matched.value.exact ? props.ariaCurrentValue : undefined,

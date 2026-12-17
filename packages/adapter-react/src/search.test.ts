@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
+import { locationHref } from "hamur/adapter"
 import { createElement } from "react"
 import { renderToString } from "react-dom/server"
 import { buildElement } from "./context.ts"
@@ -75,6 +76,8 @@ describe("useSearch and Link query", () => {
         null,
         createElement(Link, { to: "/list/a" }, "a"),
         createElement(Link, { to: "/list/b?view=table" }, "b"),
+        createElement(Link, { to: { path: "/list/c", query: { tab: "a" } } }, "c"),
+        createElement(Link, { to: { query: { page: 2 } } }, "d"),
       )
     const context = {
       route: {
@@ -91,11 +94,15 @@ describe("useSearch and Link query", () => {
       tree: { components: [{ id: "p", component: Page }] },
       app: {},
       head: {},
-      href: (to: string) => to,
+      href: (to: Parameters<typeof locationHref>[1]) => (typeof to === "string" ? to : locationHref([], to)),
       baseURL: "/",
     }
     const html = renderToString(buildElement(context as never))
     expect(html).toContain('href="/list/a?view=grid"')
     expect(html).toContain('href="/list/b?view=table"')
+    expect(html).toContain('href="/list/c?view=grid&amp;tab=a"')
+    const own = /<a[^>]*>d</.exec(html)![0]
+    expect(own).toContain('href="/list?view=grid&amp;page=2"')
+    expect(own).toContain('data-hamur-trim=""')
   })
 })

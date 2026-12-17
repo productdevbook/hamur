@@ -559,11 +559,21 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     signal: event.request.signal,
   })
 
-  /** The loop guard compares the answered URL on the origin `assertSameOrigin` uses, so an absolute target on the public origin is caught too. */
-  const answerable = (redirect: HamurRedirect, event: HamurEvent, url: URL) => {
+  /** `url`, or the one the request asked for when a rewrite answers it with the page of `url`. */
+  const shownURL = (event: HamurEvent, url: URL): URL => {
+    const from = rewriteOf(event)?.from
+    return from === undefined ? url : new URL(`${url.origin}${baseURL.replace(/\/+$/, "")}${from}`)
+  }
+
+  /**
+   * The loop guard compares the answered URL on the origin `assertSameOrigin` uses, so an absolute target on the public origin is
+   * caught too. With `called`, a function call's answer, a `{ query }` target stays relative: the page that called resolves it.
+   */
+  const answerable = (redirect: HamurRedirect, event: HamurEvent, url: URL, called = false) => {
     const { origin } = getRequestURL(event)
+    const shown = called ? undefined : shownURL(event, url)
     return assertNotSelf(
-      assertSameOrigin(resolveRedirect(redirect, routes, baseURL), origin),
+      assertSameOrigin(resolveRedirect(redirect, routes, baseURL, shown), origin),
       withOrigin(new URL(url), origin),
     )
   }
@@ -1008,6 +1018,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     matchRoute: (url) => matchRoute(matchContext, url),
     at,
     redirectResponse,
+    shownURL,
     rendered: (event, page) => rendered(errorsContext, event, page),
     render,
   }

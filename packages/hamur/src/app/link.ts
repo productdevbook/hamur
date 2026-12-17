@@ -411,7 +411,7 @@ function runLinkResolvers(
   if (!list.length) return { to, props }
   let target = to
   if (!external) {
-    const routes = typeof target === "string" ? undefined : routesOfHref(href)
+    const routes = typeof target === "string" ? undefined : target.name === undefined ? [] : routesOfHref(href)
     if (routes) target = locationHref(routes, target as RouteLocation)
     for (const resolver of list)
       if (typeof target === "string" && APP_PATH.test(target))

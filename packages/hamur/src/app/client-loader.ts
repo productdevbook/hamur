@@ -13,7 +13,7 @@ import {
   type LoaderRoute,
   type RunLoadersOptions,
 } from "./loader.ts"
-import { assertSameOrigin, redirectFlags, resolveRedirect, rewriteAppPath } from "./redirect.ts"
+import { assertSameOrigin, onPage, redirectFlags, resolveRedirect, rewriteAppPath } from "./redirect.ts"
 import type { LazyRoute } from "./routes.ts"
 import type { UrlReads } from "./url-reads.ts"
 
@@ -105,6 +105,8 @@ export interface ChainDataOptions {
   baseURL: string
   /** The page origin or URL: a load's redirect elsewhere needs `{ external: true }`. */
   origin: string
+  /** The URL the browser shows when the page at `context.url` is a rewrite of it. */
+  shown?: URL
   fetchDependency?: RunLoadersOptions["fetchDependency"]
 }
 
@@ -155,13 +157,14 @@ export async function chainData(options: ChainDataOptions): Promise<DataResult> 
     runs.delete(run)
   }
   const mine = outcomes.filter((outcome) => local.has(outcome.name))
-  if (run.redirect !== undefined) return { type: "redirect", to: run.redirect }
+  const shown = options.shown ?? context.url
+  if (run.redirect !== undefined) return { type: "redirect", to: onPage(run.redirect, shown) }
   const before: Record<string, unknown> = {}
   for (const outcome of mine) {
     if (outcome.type === "redirect") {
       try {
         const target = assertSameOrigin(
-          resolveRedirect(outcome.redirect, options.routes, options.baseURL),
+          resolveRedirect(outcome.redirect, options.routes, options.baseURL, shown),
           options.origin,
         )
         return { type: "redirect", to: target.to, ...redirectFlags(target) }

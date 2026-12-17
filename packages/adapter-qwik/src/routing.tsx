@@ -33,10 +33,13 @@ import {
   linkPrefetchProps,
   matchesOf,
   navigationBlocker,
+  isQueryLocation,
+  pathTarget,
   relativeTarget,
   resolveLinkTarget,
   resolveRelative,
   routeDataOf,
+  searchTarget,
   warnRemovedLinkProps,
   requireApp,
 } from "hamur/adapter"
@@ -172,8 +175,8 @@ const classText = (value: ClassList): string =>
 
 /** The based href of `to` in a context that has no route table (an island's): an app path under `baseURL`; a named route cannot be built there. */
 function detachedHref(to: string | RouteLocation, baseURL: string, ctx: ComponentRenderContext): string {
-  if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4708, { name: to.name })
-  return ctx.href ? ctx.href(to) : withBase(to, baseURL)
+  const path = pathTarget(to, (name) => new DiagnosticError(HAMUR_E4708, { name }))
+  return ctx.href ? ctx.href(path) : withBase(path, baseURL)
 }
 
 /** The props a generic component takes in JSX: its own, a `key` and its content. */
@@ -207,10 +210,12 @@ const LinkComponent = component$((props: LinkProps) => {
   const defaults = linkDefaultsOf(null, app?.link ?? ctx.app.config.link)
   const followsRoute =
     !!app &&
-    ((props.relative === "route" && typeof props.to === "string") ||
+    (isQueryLocation(props.to) ||
+      (props.relative === "route" && typeof props.to === "string") ||
       untrack(() => levelRoute(app, level) !== app.route))
   const route = app ? (followsRoute ? levelRoute(app, level) : untrack(() => levelRoute(app, level))) : undefined
-  const given = route ? relativeTarget(props.to, route, props.relative) : props.to
+  const relative = route ? relativeTarget(props.to, route, props.relative) : props.to
+  const given = route && isQueryLocation(relative) ? searchTarget(relative, route) : relative
   const href = (to: string | RouteLocation) => ("idPrefix" in ctx ? detachedHref(to, baseURL, ctx) : ctx.href(to))
   const resolved = resolveLinkTarget(ctx.app, given, rest, "idPrefix" in ctx ? undefined : ctx.href, props.external)
   const target = href(resolved.to)
@@ -226,6 +231,7 @@ const LinkComponent = component$((props: LinkProps) => {
     replace: props.replace,
     viewTransition: props.viewTransition,
     pendingClass: props.pendingClass ?? defaults.pendingClass,
+    trim: isQueryLocation(props.to),
     mask: props.mask === undefined ? undefined : href(props.mask),
     unmaskOnReload: props.unmaskOnReload,
     ariaCurrent:

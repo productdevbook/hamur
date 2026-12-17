@@ -5,6 +5,7 @@
   import { createSubscriber } from "svelte/reactivity"
   import {
     createLinkSlot,
+    isQueryLocation,
     linkAttributes,
     linkDefaultsOf,
     linkPending,
@@ -131,7 +132,7 @@
       replace,
       viewTransition,
       pendingClass: classes.pending,
-      trim: !!query,
+      trim: !!query || isQueryLocation(given),
       mask: mask === undefined ? undefined : read ? read().href(mask) : detachedHref(mask),
       unmaskOnReload,
       ariaCurrent: current.exact && attrs["aria-current"] === undefined ? ariaCurrentValue : undefined,
@@ -158,7 +159,7 @@
         replace,
         viewTransition,
         pendingClass: classes.pending,
-        trim: !!query,
+        trim: !!query || isQueryLocation(given),
         mask: mask === undefined ? undefined : app ? app.href(mask) : detachedHref(mask),
         unmaskOnReload,
         ariaCurrent: current.exact ? ariaCurrentValue : undefined,

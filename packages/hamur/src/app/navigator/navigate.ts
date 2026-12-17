@@ -370,6 +370,10 @@ export function createNavigate(context: NavigateState) {
       state.unloading = true
       return true
     }
+    /** The URL the address bar shows for this navigation; a rewrite keeps the one asked for. */
+    const addressURL = options.rewrite
+      ? new URL(`${url.origin}${baseURL.replace(/\/+$/, "")}${options.rewrite[0]!}`)
+      : url
     let discoveryFailure: { error: unknown } | undefined
     const asked = `${url.pathname}${url.search}`
     if (!popstate && url.origin === origin) {
@@ -408,7 +412,7 @@ export function createNavigate(context: NavigateState) {
             if (stale()) return true
             if (answer === undefined) return false
             if (answer === false) return (cancelled(), true)
-            const next = assertSameOrigin(resolveRedirect(answer, named, baseURL), base).to
+            const next = assertSameOrigin(resolveRedirect(answer, named, baseURL, addressURL), base).to
             const loop = redirectLoop(next, url, hops)
             if (loop) throw loop
             record.done = true
@@ -810,7 +814,7 @@ export function createNavigate(context: NavigateState) {
     if (redirect) {
       let target
       try {
-        target = assertSameOrigin(resolveRedirect(redirect, named, baseURL), base)
+        target = assertSameOrigin(resolveRedirect(redirect, named, baseURL, addressURL), base)
       } catch (error) {
         return failToErrorPage(error)
       }
@@ -972,6 +976,7 @@ export function createNavigate(context: NavigateState) {
           () => undefined,
           slotLoading.signal,
           navigationContext,
+          addressURL,
         )
       const run = {
         slot,
@@ -1007,7 +1012,7 @@ export function createNavigate(context: NavigateState) {
           const source = await loadSource(loaders, match.path, url.search)
           const heldData = (state.shownPayload.data ?? {}) as Record<string, unknown>
           const held = (name: string) => (fromCache.has(name) ? fromCache.get(name)!.data : heldData[name])
-          const load = () => localData(loaders, url, route, kept, held, current.signal, navigationContext)
+          const load = () => localData(loaders, url, route, kept, held, current.signal, navigationContext, addressURL)
           const shared = sharedPrefetches.get(source)
           sharedPrefetches.delete(source)
           if (

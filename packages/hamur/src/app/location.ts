@@ -4,9 +4,11 @@ import { rerouteOrigin, rerouteOutput } from "../shared/reroute.ts"
 import { logClient } from "./client-log.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E3079 } from "../shared/diagnostics/client/HAMUR_E3079.ts"
 import { HAMUR_E3040 } from "../shared/diagnostics/client/HAMUR_E3040.ts"
 import { HAMUR_W3003 } from "../shared/diagnostics/client/HAMUR_W3003.ts"
 import type { HamurSearchKeys } from "./registry.ts"
+import { searchCodecFor } from "./search-codec.ts"
 
 /**
  * Route names and their params; `.hamur/types/routes.d.ts` (typegen) fills it in with
@@ -38,12 +40,33 @@ export type Entries<Name extends string = string, Parent extends string = never>
   parent?: [Parent] extends [never] ? undefined : Params<Parent>
 }) => Entry<Name, Parent>[] | Promise<Entry<Name, Parent>[]>
 
-/** `{ name, params }` for `navigate`; checked against `HamurRoutes` once typegen ran. */
-export type RouteLocation = {
-  [N in Names]: { name: N; query?: Record<string, string | string[]>; hash?: string } & ({} extends Params<N>
+type NamedLocation = {
+  [N in Names]: { name: N; path?: never; query?: Record<string, LocationValue>; hash?: string } & ({} extends Params<N>
     ? { params?: Params<N> }
     : { params: Params<N> })
 }[Names]
+
+type LocationValue = string | null | undefined | ReadonlyArray<string | null | undefined>
+
+interface PathLocation {
+  path: Typed extends true ? PathPattern : string
+  query?: Record<string, unknown>
+  hash?: string
+  name?: never
+  params?: never
+}
+
+/** The page on screen, or the URL being answered, with this whole query. */
+export interface QueryLocation {
+  query: Record<string, unknown>
+  hash?: string
+  name?: never
+  path?: never
+  params?: never
+}
+
+/** A page by `name` and `params`, an app path without its query and hash, or the page on screen with another `query`; `name`, `params` and `path` are checked once typegen ran. */
+export type RouteLocation = NamedLocation | PathLocation | QueryLocation
 
 /**
  * The paths a same-origin target may take, as template literal types: each page by route name, and each `GET` server
@@ -210,11 +233,50 @@ function find(routes: NamedRoute[], name: string): NamedRoute | undefined {
   return undefined
 }
 
-/** Builds the URL of a named route under `baseURL`; a missing required param throws. */
+/** Whether `to` is a `{ query }` location, which needs the page it is for. */
+export function isQueryLocation(to: unknown): to is QueryLocation {
+  if (typeof to !== "object" || to === null) return false
+  const { name, path, query } = to as Record<string, unknown>
+  return name === undefined && path === undefined && typeof query === "object" && query !== null
+}
+
+function refusedLocation(to: RouteLocation): string | undefined {
+  const { name, path } = to
+  if (name !== undefined) return path === undefined ? undefined : "it has both a name and a path"
+  if (path === undefined) return isQueryLocation(to) ? undefined : "it has no name, path or query"
+  if (/[?#]/.test(path)) return 'its path holds a query or a hash; write them as "query" and "hash"'
+  return path.startsWith("/") ? undefined : 'its path does not start with "/"'
+}
+
+const hashOf = (hash: string | undefined) => (hash ? (hash.startsWith("#") ? hash : `#${hash}`) : "")
+
+/** The app path `path` with `query` and `hash`. The path `//host` is written `/.//host`, which the URL parser keeps on the origin. */
+export function pageTarget(path: string, query: string, hash?: string): string {
+  return `${path.startsWith("//") ? `/.${path}` : path}${query ? `?${query}` : ""}${hashOf(hash)}`
+}
+
+/** The app path of a target that needs no route table; a named route throws what `named` makes. */
+export function pathTarget(to: string | RouteLocation, named: (name: string) => Error): string {
+  if (typeof to === "string") return to
+  if (to.name !== undefined) throw named(to.name)
+  return locationHref([], to)
+}
+
+/**
+ * Builds the URL of a location under `baseURL`; an unknown name or a missing required param throws. A `{ query }` location
+ * has no path: it is the relative URL `?…`.
+ */
 export function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL = "/"): string {
+  const reason = refusedLocation(to)
+  if (reason) throw new DiagnosticError(HAMUR_E3079, { to: JSON.stringify(to), reason })
+  if (to.name === undefined) {
+    const query = searchCodecFor().stringify(to.query ?? {})
+    if (to.path === undefined) return `?${query}${hashOf(to.hash)}`
+    return `${withBase(to.path, baseURL)}${query ? `?${query}` : ""}${hashOf(to.hash)}`
+  }
   const route = find(routes, to.name)
   if (!route) throw new DiagnosticError(HAMUR_E3040, { name: to.name })
-  const params = (to.params ?? {}) as Record<string, string | string[] | undefined>
+  const params = (to.params ?? {}) as Record<string, string | string[] | null | undefined>
   const literal = (text: string) => text.replace(/[%?#]/g, encodeURIComponent)
   const text = (value: string | string[]) => encodeURIComponent(Array.isArray(value) ? value.join("/") : value)
   const missing = (name: string) => new Error(`Route "${to.name}" needs the param "${name}"`)
@@ -225,7 +287,7 @@ export function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL = 
       case "catchAll":
       case "optionalCatchAll": {
         const value = params[segment.name]
-        if (value === undefined || (Array.isArray(value) && !value.length)) {
+        if (value === undefined || value === null || (Array.isArray(value) && !value.length)) {
           if (segment.kind === "optionalCatchAll") return []
           throw missing(segment.name)
         }
@@ -234,7 +296,7 @@ export function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL = 
       case "param":
       case "optional": {
         const value = params[segment.name]
-        if (value === undefined || value === "") {
+        if (value === undefined || value === null || value === "") {
           if (segment.kind === "optional") return []
           throw missing(segment.name)
         }
@@ -246,7 +308,7 @@ export function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL = 
             segment.parts,
             (name) => {
               const value = params[name]
-              if (value !== undefined && value !== "") return text(value)
+              if (value !== undefined && value !== null && value !== "") return text(value)
               if (segment.parts.some((part) => typeof part !== "string" && part.optional && part.param === name))
                 return undefined
               throw missing(name)
@@ -259,10 +321,9 @@ export function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL = 
   const path = segments.join("/") || "/"
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(to.query ?? {}))
-    for (const item of Array.isArray(value) ? value : [value]) search.append(key, item)
+    for (const item of [value].flat()) if (item !== undefined && item !== null) search.append(key, item)
   const query = search.size ? `?${search}` : ""
-  const hash = to.hash ? (to.hash.startsWith("#") ? to.hash : `#${to.hash}`) : ""
-  return `${baseURL.replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}${query}${hash}`
+  return `${baseURL.replace(/\/+$/, "")}${path.startsWith("/") ? path : `/${path}`}${query}${hashOf(to.hash)}`
 }
 
 const UNBASED = /^(?:\/\/|[^/])/
@@ -281,7 +342,7 @@ export function withBase(path: string, baseURL: string): string {
   return UNBASED.test(path) ? path : `${baseURL.replace(/\/+$/, "")}/${path.replace(/^\//, "")}`
 }
 
-/** `RenderContext.href` / `ClientContext.href`: a string gets `withBase`, a named route `locationHref`; both under `baseURL`. With `hash` an app path is written `#/<path>`. `origin` is the one `output` of `app/reroute.ts` sees, the page's without it. */
+/** `RenderContext.href` / `ClientContext.href`: a string gets `withBase`, a location `locationHref`; both under `baseURL`. With `hash` an app path is written `#/<path>`. `origin` is the one `output` of `app/reroute.ts` sees, the page's without it. */
 export function createHref(
   routes: NamedRoute[],
   baseURL: string,

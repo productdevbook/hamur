@@ -52,6 +52,21 @@ test("resolveRedirect turns a location into a based href", () => {
   expect(resolveRedirect(named, routes, "/").status).toBe(302)
 })
 
+test("resolveRedirect puts a { query } location on the URL the browser shows, and leaves it relative without one", () => {
+  const paged = redirect({ query: { page: 2 }, hash: "top" })
+  const shown = new URL("http://localhost/docs/blog?page=1&tab=a#old")
+  expect(resolveRedirect(paged, routes, "/docs/", shown).to).toBe("/docs/blog?page=2#top")
+  expect(resolveRedirect(redirect({ query: {} }), routes, "/docs/", shown).to).toBe("/docs/blog")
+  expect(resolveRedirect(paged, routes, "/", new URL("http://localhost//evil.test/x")).to).toBe(
+    "/.//evil.test/x?page=2#top",
+  )
+  expect(resolveRedirect(paged, routes, "/docs/").to).toBe("?page=2#top")
+  expect(resolveRedirect(hrefRedirect("?page=2#top"), routes, "/docs/", shown).to).toBe("/docs/blog?page=2#top")
+  expect(resolveRedirect(redirect({ path: "/blog", query: { page: 2 } }), routes, "/docs/", shown).to).toBe(
+    "/docs/blog?page=2",
+  )
+})
+
 test("resolveRedirect puts a string app path under the base once; a URL, an external, a relative target and an href redirect stay", () => {
   const login = resolveRedirect(redirect("/login?next=1#x", 301), routes, "/docs/")
   expect(login.to).toBe("/docs/login?next=1#x")
@@ -141,6 +156,12 @@ describe("navigateTo", () => {
       ["navigate", "/base/b", { external: false }],
       ["replace", "/base/b", { external: false }],
     ])
+  })
+
+  test("hands the navigator a { query } location, which keeps the retained keys and drops the defaults", async () => {
+    setNavigateTarget(target)
+    await navigateTo({ query: { page: 2 } }, { replace: true })
+    expect(calls).toEqual([["replace", { query: { page: 2 } }, { external: false }]])
   })
 
   test("before a resumed page started, navigateTo and navigateToHref call the start trigger's start and navigate once it made the navigator", async () => {

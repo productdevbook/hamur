@@ -134,6 +134,7 @@ import type { HandlerForm } from "hamur/app"
 import {
   linkPending,
   createLinkSlot,
+  isQueryLocation,
   linkAttributes,
   linkDefaultsOf,
   linkPrefetchProps,
@@ -723,7 +724,7 @@ export function useLink<T extends string = string>(
         replace: given.replace,
         viewTransition: given.viewTransition,
         pendingClass: defaults.pendingClass,
-        trim: !!given.query,
+        trim: !!given.query || isQueryLocation(base),
         ariaCurrent: state.exact ? "page" : undefined,
         prefetchedClass: defaults.prefetchedClass,
         scroll: given.scroll,

@@ -513,4 +513,11 @@ export const DIAGNOSTICS = {
       "A file imported with `?script` has a default export, which Hamur calls for every page shown, and it is a value that cannot be called. The module's top-level code ran.",
     fix: "Export a function with no parameters, which may return its cleanup, or remove the default export and keep the code at the top level, which runs once per document.",
   },
+  HAMUR_E3079: {
+    title: "A location is none of the three forms",
+    message: "Cannot resolve the location {to}: {reason}",
+    cause:
+      "An object given to `Link to`, `navigate`, `redirect` or another call that takes a location has both a `name` and a `path` or none of `name`, `path` and `query`, or its `path` holds a query or a hash or does not start with `/`.",
+    fix: "Write `{ name, params?, query?, hash? }`, `{ path, query?, hash? }` with a path that starts with `/`, or `{ query, hash? }` for the page on screen.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

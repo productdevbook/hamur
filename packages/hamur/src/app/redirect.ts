@@ -1,7 +1,15 @@
 import { logClient } from "./client-log.ts"
 import { appTarget, assertLinkProtocol, externalTargetError, isExternal, rewriteTarget } from "../shared/url.ts"
 import { createError, type HamurError } from "./error.ts"
-import { locationHref, withBase, type CheckedTarget, type RouteLocation } from "./location.ts"
+import {
+  isQueryLocation,
+  locationHref,
+  pageTarget,
+  withBase,
+  type CheckedTarget,
+  type QueryLocation,
+  type RouteLocation,
+} from "./location.ts"
 import type { Navigator } from "./navigator/index.ts"
 import type { NavigationFailure } from "./router-api.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
@@ -15,7 +23,7 @@ const APP_PATH = Symbol.for("hamur.redirect.appPath")
 export interface HamurRedirect {
   /** The target; `""` while `location` is set, until `resolveRedirect` fills it in. */
   readonly to: string
-  /** A named route that `resolveRedirect` turns into `to`, where the routes and the base are known. */
+  /** A location that `resolveRedirect` turns into `to`, where the routes, the base and the URL being answered are known. */
   readonly location?: RouteLocation
   readonly status: number
   readonly external: boolean
@@ -83,18 +91,26 @@ export function hrefRedirect(to: string, flags: RedirectFlags = {}): HamurRedire
   return { to, status: 302, external: false, ...redirectFlags(flags), [BRAND]: true }
 }
 
+/** `to` on the page at `shown`, the URL being answered as the browser shows it, when it is a query alone; any other target as it is. */
+export function onPage(to: string, shown: URL | undefined): string {
+  return shown && to.startsWith("?") ? `${pageTarget(shown.pathname, "")}${to.replace(/^\?(?=#|$)/, "")}` : to
+}
+
 /**
- * Gives a redirect its `to` under `baseURL`: a named route's URL, or `withBase` of an app path,
- * which leaves a target that does not start with a single `/` alone. The result carries no app path, so a second call returns it
+ * Gives a redirect its `to` under `baseURL`: a location's URL, or `withBase` of an app path,
+ * which leaves a target that does not start with a single `/` alone. A `{ query }` location is put on `shown`; without it the target
+ * stays the query alone, for the browser to resolve. The result carries no app path, so a second call returns it
  * as it is. An unknown name or a missing param throws.
  */
 export function resolveRedirect<T extends HamurRedirect>(
   redirect: T,
   routes: Parameters<typeof locationHref>[0],
   baseURL: string,
+  shown?: URL,
 ): T {
-  if (redirect.location) return { ...redirect, to: appTarget(locationHref(routes, redirect.location, baseURL), false) }
-  if (!redirect[APP_PATH]) return redirect
+  if (redirect.location)
+    return { ...redirect, to: onPage(appTarget(locationHref(routes, redirect.location, baseURL), false), shown) }
+  if (!redirect[APP_PATH]) return { ...redirect, to: onPage(redirect.to, shown) }
   const { [APP_PATH]: _, ...rest } = redirect
   return { ...rest, to: withBase(redirect.to, baseURL) } as T
 }
@@ -117,7 +133,7 @@ export interface HamurRewrite {
 
 /** Return or throw it from a route middleware, a `load` or a request step; a string that is not an app path throws here. */
 export function rewrite<T extends string = string>(
-  to: CheckedTarget<T, false> | RouteLocation,
+  to: CheckedTarget<T, false> | Exclude<RouteLocation, QueryLocation>,
   options?: { status?: number },
 ): HamurRewrite
 export function rewrite(to: string | RouteLocation, { status }: { status?: number } = {}): HamurRewrite {
@@ -130,7 +146,7 @@ export function isRewrite(value: unknown): value is HamurRewrite {
   return typeof value === "object" && value !== null && (value as { [REWRITE]?: boolean })[REWRITE] === true
 }
 
-/** The app path with its query a rewrite renders, without a hash; a named location is resolved against `routes`, and an unknown name or a missing param throws. */
+/** The app path with its query a rewrite renders, without a hash; a location is resolved against `routes`, and an unknown name or a missing param throws. */
 export function rewriteAppPath(rewrite: HamurRewrite, routes: Parameters<typeof locationHref>[0]): string {
   const to = rewrite.location ? rewriteTarget(locationHref(routes, rewrite.location, "/")) : rewrite.to
   const hash = to.indexOf("#")
@@ -191,8 +207,9 @@ export function startTarget(
   routes: Parameters<typeof locationHref>[0],
   baseURL: string,
   url: URL,
+  shown = url,
 ): string {
-  return assertNotSelf(assertSameOrigin(resolveRedirect(redirect, routes, baseURL), url.href), url).to
+  return assertNotSelf(assertSameOrigin(resolveRedirect(redirect, routes, baseURL, shown), url.href), url).to
 }
 
 export interface NavigateToOptions {
@@ -303,8 +320,9 @@ export function navigateTo(
   if (middlewareRuns > 0 || !navigateTarget) throw redirect(to, { status: redirectCode, external })
   const { navigator, href, origin } = navigateTarget
   if (typeof to === "string") assertLinkProtocol(to)
-  const target = href(to)
-  if (!external && isExternal(appTarget(target, false), origin)) throw externalTargetError(target)
+  const target = isQueryLocation(to) ? to : href(to)
+  if (typeof target === "string" && !external && isExternal(appTarget(target, false), origin))
+    throw externalTargetError(target)
   const flags = { external, ...(document ? { document } : {}), ...(block === undefined ? {} : { block }) }
   return replace ? navigator.replace(target, flags) : navigator.navigate(target, flags)
 }
