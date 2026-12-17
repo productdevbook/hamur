@@ -13,3 +13,7 @@ export const activationDirection = 'data-activation-direction'
  * frame, so a transition can be turned off while it is present.
  */
 export const resizing = 'data-resizing'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

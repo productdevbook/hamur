@@ -17,3 +17,7 @@ export const dirty = 'data-dirty'
 export const filled = 'data-filled'
 /** Present when a segment is focused (when wrapped in Field.Root). */
 export const focused = 'data-focused'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

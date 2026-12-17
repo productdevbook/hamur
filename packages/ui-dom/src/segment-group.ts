@@ -515,7 +515,7 @@ function controllerOf(instance: AnyInstance) {
         form: options.form,
         readOnly: options.readOnly,
         controlled: options.value !== undefined,
-        hasValueChangeHandler: Boolean(options.hasValueChangeHandler),
+        hasValueChangeHandler: Boolean(options.hasValueChangeHandler || options.valueChangeAction),
         setValue: (value, details) =>
           (instance.api as unknown as RadioGroupApi).setValue(value, details),
       }
@@ -538,6 +538,10 @@ export interface SegmentGroupIndicatorState {
   activationDirection: SegmentIndicatorActivationDirection
   /** Whether the current geometry comes from a resize, until the next animation frame. */
   resizing: boolean
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
 }
 
 /** The slot the behavior adds: the Indicator, with its props and state. */
@@ -560,6 +564,8 @@ const indicatorState = (
   orientation: options.orientation,
   activationDirection: state.indicator.activationDirection,
   resizing: state.indicator.resizing,
+  pending: state.pending === true,
+  actionError: state.actionError,
 })
 
 // Not a literal in the behavior: `root` extends RadioGroup's slot, which the type leaves as it is.
@@ -594,6 +600,7 @@ const segmentGroupSlots = {
       'data-orientation': orientationOf,
       'data-activation-direction': (state: SegmentGroupView) => state.indicator.activationDirection,
       'data-resizing': (state: SegmentGroupView) => flag(state.indicator.resizing),
+      'data-pending': (state: SegmentGroupView) => flag(state.pending === true),
     },
     present: (state: SegmentGroupView) => state.value != null,
     bind: (el: Element, part: PartContext) =>

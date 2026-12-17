@@ -1,6 +1,7 @@
 import { computed, provide, ref } from 'vue'
 import type { ChangeEventDetails } from '@hamur/ui-core'
 import type {
+  RadioGroupActionState,
   SegmentGroupChangeEventReason,
   SegmentGroupOrientation,
   SegmentIndicatorActivationDirection,
@@ -26,7 +27,7 @@ import type { RadioGroupRootState } from '../radio-group'
 export type SegmentGroupRootChangeEventReason = SegmentGroupChangeEventReason
 export type SegmentGroupRootChangeEventDetails = ChangeEventDetails<SegmentGroupChangeEventReason>
 
-export interface SegmentGroupRootState extends RadioGroupRootState {
+export interface SegmentGroupRootState extends RadioGroupRootState, RadioGroupActionState {
   /** The checked value, or `null` when nothing is checked. */
   value: unknown
   /** The layout direction of the segments. */
@@ -38,7 +39,7 @@ export interface SegmentGroupItemState extends RadioRootState {
   orientation: SegmentGroupOrientation
 }
 
-export interface SegmentGroupIndicatorState {
+export interface SegmentGroupIndicatorState extends RadioGroupActionState {
   /** The checked value. */
   value: unknown
   /** The layout direction of the segments. */
@@ -69,6 +70,8 @@ export const SegmentGroupRootDataAttributes = {
   orientation: 'data-orientation',
   /** Present when the segment group is disabled. */
   disabled: 'data-disabled',
+  /** Present while a `valueChangeAction` run is pending or waiting. */
+  pending: 'data-pending',
   ...FIELD_DATA_ATTRIBUTES,
 } as const
 export const SegmentGroupItemDataAttributes = {
@@ -93,6 +96,8 @@ export const SegmentGroupIndicatorDataAttributes = {
   activationDirection: 'data-activation-direction',
   /** Present from a re-measure that is not a change of value until the next animation frame. */
   resizing: 'data-resizing',
+  /** Present while a `valueChangeAction` run is pending or waiting. */
+  pending: 'data-pending',
 } as const
 export const SegmentGroupIndicatorCssVars = {
   /** The distance from the left edge of the Root's padding box to the checked segment. */

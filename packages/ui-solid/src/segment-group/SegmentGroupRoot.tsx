@@ -1,6 +1,7 @@
 import { Show, createComponent, merge } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type {
+  ActionDetails,
   SegmentGroupChangeEventDetails,
   SegmentGroupChangeEventReason,
   SegmentGroupOrientation,
@@ -112,6 +113,21 @@ export interface SegmentGroupRootProps<Value = any>
    */
   onValueChange?:
     | ((value: Value, eventDetails: SegmentGroupRootChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the group shows the new value and has `data-pending`;
+   * when it rejects, the group shows the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((value: Value, eventDetails: ActionDetails<SegmentGroupRootChangeEventDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: SegmentGroupRootChangeEventDetails) => void)
     | undefined
   /**
    * The layout direction of the segments.
@@ -276,6 +292,14 @@ export interface SegmentGroupIndicatorState {
    * Whether the current geometry comes from a resize, until the next animation frame.
    */
   resizing: boolean
+  /**
+   * Whether a `valueChangeAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueChangeAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface SegmentGroupIndicatorProps

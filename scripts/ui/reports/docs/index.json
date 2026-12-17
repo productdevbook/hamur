@@ -1467,7 +1467,7 @@
       "id": "segment-group",
       "component": "SegmentGroup",
       "parts": 3,
-      "props": 26,
+      "props": 28,
       "ported": [
         "vue",
         "svelte",
