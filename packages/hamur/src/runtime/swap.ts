@@ -448,12 +448,17 @@ export default function startSwaps(host: SwapHost): void {
       history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: { index, x: scrollX, y: scrollY } }, "")
   }
   // The browser scrolls a reloaded page itself, before any script of it runs.
+  let scrollLeft = false
   const leaveScroll = () => {
     if ("scrollRestoration" in history) history.scrollRestoration = "auto"
+    scrollLeft = true
   }
   addEventListener("beforeunload", leaveScroll)
-  // Safari on iOS fires no beforeunload.
-  addEventListener("pagehide", leaveScroll)
+  // Safari on iOS fires no beforeunload. After one, a history write here would keep the page out of Chrome's back/forward cache.
+  addEventListener("pagehide", () => {
+    if (!scrollLeft) leaveScroll()
+    scrollLeft = false
+  })
   addEventListener("pageshow", (event) => {
     if ((event as PageTransitionEvent).persisted && stateOf(history.state) && "scrollRestoration" in history)
       history.scrollRestoration = "manual"

@@ -20,14 +20,19 @@ export function createUnload(context: UnloadState) {
   const { entries, scrollSnapshot, scrollRestoration, submitUnload, openAttempt, beforeNavigate, state } = context
   /** The unload that runs is one the navigator let go, or a form submission's. */
   let unloadLetGo = false
+  let scrollLeft = false
 
   function leaveScroll(): void {
     entries.replace(entries.location, { ...(entries.state as object), hamurScroll: scrollSnapshot() })
     scrollRestoration("auto")
+    scrollLeft = true
   }
 
-  // Both events: Chrome drops a replaceState made in pagehide on reload, and Safari on iOS fires no beforeunload.
-  const onPageHide = leaveScroll
+  // Safari on iOS fires no beforeunload. After one, a history write here would keep the page out of Chrome's back/forward cache.
+  const onPageHide = () => {
+    if (!scrollLeft) leaveScroll()
+    scrollLeft = false
+  }
   const onPageShow = (event: PageTransitionEvent) => {
     if (event.persisted) scrollRestoration("manual")
   }

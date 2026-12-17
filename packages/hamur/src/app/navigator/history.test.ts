@@ -162,10 +162,19 @@ test("the browser restores the scroll of the next document, and the navigator ta
   pop("/", { hamurKey: "first", hamurIndex: 0 })
   expect(history.scrollRestoration).toBe("manual")
 
-  ;(globalThis as { scrollY: number }).scrollY = 700
-  for (const fn of windowListeners.get("pagehide") ?? []) fn({} as never)
+  const hide = () => {
+    for (const fn of windowListeners.get("pagehide") ?? []) fn({} as never)
+  }
+  const saved = () => (history.state as { hamurScroll: unknown }).hamurScroll
+  const page = globalThis as { scrollY: number }
+  page.scrollY = 500
+  unload()
+  page.scrollY = 700
+  hide()
+  expect(saved()).toEqual({ x: 0, y: 500 })
+  hide()
+  expect(saved()).toEqual({ x: 0, y: 700 })
   expect(history.scrollRestoration).toBe("auto")
-  expect((history.state as { hamurScroll: unknown }).hamurScroll).toEqual({ x: 0, y: 700 })
   const show = (persisted: boolean) => {
     for (const fn of windowListeners.get("pageshow") ?? []) fn({ persisted } as never)
   }
