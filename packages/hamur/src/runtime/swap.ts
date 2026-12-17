@@ -18,7 +18,8 @@ import {
 } from "../app/view-transition-option.ts"
 import { cspNonce } from "../shared/csp.ts"
 import { parse } from "../shared/serialize.ts"
-import { appGlobal, movedAway, payloadId } from "../shared/app-id.ts"
+import { appGlobal, payloadId } from "../shared/app-id.ts"
+import { movedAway } from "../shared/moved-away.ts"
 import { serverMarked, type SwapHost } from "./islands.ts"
 
 export { swapHost } from "./swap-host.ts"

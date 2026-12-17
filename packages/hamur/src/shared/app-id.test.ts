@@ -23,7 +23,6 @@ import {
   graphSpecifier,
   historyField,
   islandElement,
-  movedAway,
   nearestRoot,
   payloadId,
   scopedApp,
@@ -141,21 +140,6 @@ test('a handler with appId "a" writes __a_payload; the root id is the config\'s'
     await plain.fetch(new Request("http://localhost/?q=1", { headers: { accept: "text/html" } }))
   ).text()
   expect(parse(plainHtml.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!)).toHaveProperty("path", "/?q=1")
-})
-
-test("a location is moved away from the page the document was rendered for only after a reload or a back or forward", () => {
-  const at = (path: string) => new URL(path, "http://localhost")
-  expect(movedAway(at("/a"), "/", "/b?", "navigate")).toBe(false)
-  expect(movedAway(at("/a"), "/", "/b?", "reload")).toBe(true)
-  expect(movedAway(at("/a#x"), "/", "/a?", "reload")).toBe(false)
-  expect(movedAway(at("/a?x=1"), "/", "/a?", "back_forward")).toBe(true)
-  expect(movedAway(at("/a?x=1"), "/", "/a?x=1", "back_forward")).toBe(false)
-  expect(movedAway(at("/a?x=1"), "/", "/a", "reload")).toBe(false)
-  expect(movedAway(at("/a/"), "/", "/a", "reload")).toBe(false)
-  expect(movedAway(at("/"), "/", "/a", "reload")).toBe(true)
-  expect(movedAway(at("/docs/a"), "/docs/", "/a?", "reload")).toBe(false)
-  expect(movedAway(at("/other"), "/docs/", "/a?", "reload")).toBe(false)
-  expect(movedAway(at("/a"), "/", undefined, "reload")).toBe(false)
 })
 
 test("an app starts at the location inside its base, and at the payload's path under its base outside it", () => {

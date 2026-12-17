@@ -81,7 +81,7 @@ describe("route boundaries", () => {
     })
     return { updates, app, errors, navigator }
   }
-  const quiet = async (run: () => Promise<void>) => {
+  const quiet = async (run: () => Promise<unknown>) => {
     const original = console.error
     console.error = () => {}
     try {
@@ -122,7 +122,7 @@ describe("route boundaries", () => {
     calls.push(name)
     throw new TypeError(`Failed to fetch dynamically imported module: /${name}.js`)
   }
-  const logged = async (run: () => Promise<void>) => {
+  const logged = async (run: () => Promise<unknown>) => {
     const lines: string[] = []
     const original = console.error
     console.error = (value: unknown) => void lines.push(String(value))

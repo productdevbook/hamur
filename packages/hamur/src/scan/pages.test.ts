@@ -165,14 +165,14 @@ describe("errors", () => {
     await expect(pages(["users/[[id]]/index.tsx"])).resolves.toBeDefined()
     await expect(pages(["[[a]]/[[b]].tsx"])).resolves.toBeDefined()
     await expect(pages(["[[a]]/[[b]]/x.tsx"])).rejects.toThrow(
-      /^Only one optional param may stand before other segments: .*\[\[a\]\]\/\[\[b\]\]\/x\.tsx$/,
+      /Only one optional param may stand before other segments: .*\[\[a\]\]\/\[\[b\]\]\/x\.tsx; see /,
     )
   })
 
   test("the path without the optional param is a duplicate of a page written for it", async () => {
     const error = await pages(["[[lang]]/about.tsx", "about.tsx"]).catch((e: Error) => e)
     expect((error as Error).message).toMatch(
-      /^Duplicate route \/about: \S+\/\[\[lang\]\]\/about\.tsx and \S+\/(?!\[)about\.tsx$/,
+      /Duplicate route \/about: \S+\/\[\[lang\]\]\/about\.tsx and \S+\/(?!\[)about\.tsx; see /,
     )
     await expect(pages(["[[lang]]/about.tsx", "[lang]/about.tsx"])).rejects.toThrow("Duplicate route /:lang/about")
   })

@@ -297,7 +297,8 @@ export function createNavigate(context: NavigateState) {
         } catch (error) {
           return pageFailed(error)
         }
-        return go(next, { replace: true, fresh: true, ...(result.document ? { document: true } : {}) }, false)
+        await go(next, { replace: true, fresh: true, ...(result.document ? { document: true } : {}) }, false)
+        return
       }
       if (result.type === "reload" && browser) return void reloadApp({ path: pageURL().href })
       if (result.type === "reload" || result.type === "rewrite") return loadDocument(entries.location)
