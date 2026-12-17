@@ -200,6 +200,7 @@
         "@hamur/adapter-svelte": "workspace:*",
         "@hamur/adapter-vue": "workspace:*",
         "@hamur/css": "workspace:*",
+        "@hamur/fonts": "workspace:*",
         "@hamur/ui": "workspace:*",
         "@hamur/ui-angular": "workspace:*",
         "@hamur/ui-core": "workspace:*",
@@ -322,6 +323,7 @@
       "dependencies": {
         "@hamur/adapter-html": "workspace:*",
         "@hamur/content": "workspace:*",
+        "@hamur/fonts": "workspace:*",
         "@hamur/seo": "workspace:*",
         "hamur": "workspace:*",
       },

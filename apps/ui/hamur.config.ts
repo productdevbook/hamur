@@ -1,4 +1,5 @@
 import css from '@hamur/css'
+import fonts from '@hamur/fonts'
 import { fromVite } from '@hamur/vite-compat'
 import { defineConfig } from 'hamur'
 import { docsCodePaths, docsExamples, docsHistory, docsHosts } from './app/lib/docs-vite.ts'
@@ -20,6 +21,18 @@ export default defineConfig(() => ({
   use: [
     uiExamples(),
     css({ postcss: { plugins: uiPostcss() } }),
+    fonts({
+      providers: { 'inter-opsz': './app/lib/inter-opsz.ts' },
+      families: [
+        {
+          name: 'Inter',
+          provider: 'inter-opsz',
+          weights: ['100 900'],
+          subsets: ['cyrillic-ext', 'cyrillic', 'greek-ext', 'greek', 'vietnamese', 'latin-ext', 'latin'],
+        },
+        { name: 'Paper Mono', src: 'app/assets/paper-mono.woff2', weights: ['400 600'] },
+      ],
+    }),
     fromVite(uiSection(uiPreview())),
     fromVite(docsHistory()),
     fromVite(docsHosts()),

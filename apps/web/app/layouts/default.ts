@@ -1,4 +1,4 @@
-import { Link, island, useHead, useRuntimeConfig } from "@hamur/adapter-html"
+import { Link, island, useRuntimeConfig } from "@hamur/adapter-html"
 import type { HtmlProps } from "@hamur/adapter-html"
 import { escapeHtml } from "../../lib/html.ts"
 import { ICONS, SHOWCASE_URL, controls, logo, productSwitch, searchButton, searchDialog } from "../../lib/shell.ts"
@@ -6,7 +6,7 @@ import { versionBanner } from "../../lib/majors.ts"
 import type { OlderMajor } from "../../lib/majors.ts"
 import { SECTIONS, pagesOf, sectionOf } from "../../lib/nav-groups.ts"
 import type { Group } from "../../lib/nav-groups.ts"
-import { styles } from "../../lib/styles.ts"
+import "../../lib/styles.css"
 import Search from "../islands/Search.ts"
 import Shell from "../islands/Shell.ts"
 
@@ -38,7 +38,6 @@ function nav(path: string, missing: string[]): string {
 }
 
 export default function DefaultLayout({ route, children }: HtmlProps): string {
-  useHead({ style: [{ innerHTML: styles, key: "docs" }] })
   const { docsMissingPages, docsOlderMajor: older } = useRuntimeConfig().public as {
     docsMissingPages: string[]
     docsOlderMajor?: OlderMajor

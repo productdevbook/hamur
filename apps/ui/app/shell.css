@@ -1,11 +1,5 @@
 /* The docs shell (prefix `ds-`) and its tokens, light and dark through `light-dark()`: root.tsx
    sets `data-theme` before the first paint, else the system's scheme applies. */
-@font-face {
-  font-family: 'Paper Mono';
-  src: url('./assets/paper-mono.woff2') format('woff2');
-  font-weight: 400 600;
-  font-display: swap;
-}
 :root {
   color-scheme: light dark;
   --bg: light-dark(#f8f8f6, #161616);
@@ -24,7 +18,7 @@
   --danger: light-dark(#b42318, #ff8c7e);
   --shadow-pop: 0 10px 30px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.4));
   --scrim-bg: light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.5));
-  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-sans: Inter, system-ui, sans-serif;
   --font-mono: 'Paper Mono', ui-monospace, monospace;
   /* The examples' tokens (showcase examples.css), on <html>: their popups portal out. */
   --demo-text: var(--fg);

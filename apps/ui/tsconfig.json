@@ -5,6 +5,7 @@
     "app/app.tsx",
     "app/error.tsx",
     "app/lib/ui-gate.ts",
+    "app/lib/inter-opsz.ts",
     "app/pages",
     "server",
     ".hamur/types"
