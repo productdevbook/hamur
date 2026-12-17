@@ -54,6 +54,7 @@ import {
   HAMUR_ROUTER,
   dataOf,
   entryOf,
+  levelEntryOf,
   required,
 } from "./context.ts"
 
@@ -94,11 +95,11 @@ export function injectOutletContext<T = unknown>(): Signal<T> {
 }
 
 /** The path segments of the route below the calling level, outermost first. */
-export function injectLayoutSegments(_slot?: string): Signal<string[]> {
+export function injectLayoutSegments(slot?: string): Signal<string[]> {
   assertInInjectionContext(injectLayoutSegments)
   const route = required(HAMUR_ROUTE, "injectLayoutSegments")
-  const entry = entryOf("injectLayoutSegments")
-  return computed(() => layoutSegments(route(), entry()))
+  const entry = levelEntryOf("injectLayoutSegments")
+  return computed(() => layoutSegments(route(), entry()?.id, slot, entry()?.outlets))
 }
 
 export function injectLayoutSegment(slot?: string): Signal<string | null> {

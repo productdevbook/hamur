@@ -1448,18 +1448,101 @@ describe("meta.parents", () => {
     expect(routes.map((route) => route.name).sort()).toEqual(["a", "a-b"])
   })
 
-  test("anything but the literal true or false fails the build", async () => {
-    for (const value of ["off", "0", "!off", '"false"', "off ? true : false", "parents()"]) {
+  test("anything but the literal true, false or a string fails the build", async () => {
+    for (const value of ["off", "0", "null", "!off", '["admin"]', "off ? true : false", "parents()"]) {
       await expect(
         scan({
           "app/pages/admin.tsx": "",
           "app/pages/admin/print.tsx": `import { off } from "./flags.ts"; export const meta = { parents: ${value} };`,
         }),
-      ).rejects.toThrow("meta.parents in app/pages/admin/print.tsx must be the literal true or false")
+      ).rejects.toThrow(
+        "meta.parents in app/pages/admin/print.tsx must be true, false or the name of a parent, as a literal",
+      )
     }
     await expect(
       scan({ "app/pages/admin/print.tsx": 'import { parents } from "./flags.ts"; export const meta = { parents };' }),
-    ).rejects.toThrow("meta.parents in app/pages/admin/print.tsx must be the literal true or false")
+    ).rejects.toThrow(
+      "meta.parents in app/pages/admin/print.tsx must be true, false or the name of a parent, as a literal",
+    )
+  })
+
+  const at = (name: string) => `export const meta = { parents: "${name}" };`
+  const under = (routes: RouteRecord[], name: string, above: string[] = []): string[] | undefined => {
+    for (const route of routes) {
+      if (route.name === name) return above
+      const found = under(route.children, name, [...above, route.name])
+      if (found) return found
+    }
+    return undefined
+  }
+
+  test("the name of a parent keeps the parents down to that one and drops those below it", async () => {
+    const routes = await scan({
+      "app/pages/dash.tsx": "",
+      "app/pages/dash/(shell).tsx": "",
+      "app/pages/dash/(shell)/a.tsx": "",
+      "app/pages/dash/(shell)/a/print.tsx": at("dash"),
+      "app/pages/dash/(shell)/a/print/pages.tsx": "",
+      "app/pages/dash/(shell)/a/inside.tsx": at("dash-(shell)"),
+      "app/pages/dash/(shell)/a/last.tsx": at("dash-a"),
+      "app/pages/dash/(shell)/a/stay.tsx": "",
+      "app/pages/dash/(shell)/a/_error.tsx": "",
+      "app/pages/dash/(shell)/a/_meta.ts": 'export const meta = { middleware: "auth" };',
+      "app/pages/_meta.ts": 'export const meta = { layout: "x" };',
+    })
+    expect(under(routes, "dash-a-print")).toEqual(["dash"])
+    expect(under(routes, "dash-a-print-pages")).toEqual(["dash", "dash-a-print"])
+    expect(under(routes, "dash-a-inside")).toEqual(["dash", "dash-(shell)"])
+    expect(under(routes, "dash-a-last")).toEqual(["dash", "dash-(shell)", "dash-a"])
+    expect(under(routes, "dash-a-stay")).toEqual(["dash", "dash-(shell)", "dash-a"])
+    const print = routes.find((route) => route.name === "dash")!.children.find(({ name }) => name === "dash-a-print")!
+    expect(print).toMatchObject({ path: "/dash/a/print", parents: "dash" })
+    expect(posix(print.error)).toMatch(/a\/_error\.tsx$/)
+    expect(print.folderConfig?.map((file) => posix(file.slice(file.indexOf(join("app/pages")))))).toEqual([
+      "app/pages/dash/(shell)/a/_meta.ts",
+    ])
+  })
+
+  test("a name that is none of the page's parents fails the build and lists them, outermost first", async () => {
+    const files = {
+      "app/pages/dash.tsx": "",
+      "app/pages/dash/a.tsx": "",
+      "app/pages/other.tsx": "",
+      "app/pages/dash/a/print.tsx": at("dsh"),
+    }
+    await expect(scan(files)).rejects.toThrow(
+      'meta.parents: "dsh" in app/pages/dash/a/print.tsx names none of its parents: "dash", "dash-a"',
+    )
+    await expect(scan({ ...files, "app/pages/dash/a/print.tsx": at("other") })).rejects.toThrow(
+      'names none of its parents: "dash", "dash-a"',
+    )
+    await expect(scan({ ...files, "app/pages/dash/a/print.tsx": at("dash-a-print") })).rejects.toThrow(
+      'names none of its parents: "dash", "dash-a"',
+    )
+    await expect(scan({ "app/pages/print.tsx": at("dash") })).rejects.toThrow(
+      'meta.parents: "dash" in app/pages/print.tsx names none of its parents: it has no parents',
+    )
+  })
+
+  test("a parent that left its own parents is the outermost one of the pages below it", async () => {
+    const files = { "app/pages/dash.tsx": "", "app/pages/dash/a.tsx": OFF, "app/pages/dash/a/b.tsx": "" }
+    expect(under(await scan({ ...files, "app/pages/dash/a/b/print.tsx": at("dash-a") }), "dash-a-b-print")).toEqual([
+      "dash-a",
+    ])
+    await expect(scan({ ...files, "app/pages/dash/a/b/print.tsx": at("dash") })).rejects.toThrow(
+      'names none of its parents: "dash-a", "dash-a-b"',
+    )
+  })
+
+  test("an index page may keep the page it is the index of and may not drop it by a name above it", async () => {
+    const files = { "app/pages/dash.tsx": "", "app/pages/dash/a.tsx": "" }
+    expect(under(await scan({ ...files, "app/pages/dash/a/index.tsx": at("dash-a") }), "dash-a-index")).toEqual([
+      "dash",
+      "dash-a",
+    ])
+    await expect(scan({ ...files, "app/pages/dash/a/index.tsx": at("dash") })).rejects.toThrow(
+      'app/pages/dash/a/index.tsx sets meta.parents: "dash", but it is the index of app/pages/dash/a.tsx',
+    )
   })
 
   test("an index page cannot break out of the page it is the index of, directly or through a group", async () => {

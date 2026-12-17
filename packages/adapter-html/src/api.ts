@@ -767,14 +767,14 @@ export function useOutletContext<T = unknown>(): T {
   return state.outletValue as T
 }
 
-export function useLayoutSegments(): string[] {
+export function useLayoutSegments(slot?: string): string[] {
   const state = currentState()
   if (!state) requireApp("useLayoutSegments", HAMUR_E4501)
-  return layoutSegments(state.route, state.id)
+  return layoutSegments(state.route, state.id, slot, state.slotTrees)
 }
 
-export function useLayoutSegment(): string | null {
-  return useLayoutSegments()[0] ?? null
+export function useLayoutSegment(slot?: string): string | null {
+  return useLayoutSegments(slot)[0] ?? null
 }
 
 export function useLayout(): { name: string | false; props: Record<string, unknown> } {

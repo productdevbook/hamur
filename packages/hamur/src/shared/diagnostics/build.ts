@@ -289,11 +289,12 @@ export const DIAGNOSTICS = {
     fix: "Rename one of them.",
   },
   HAMUR_E1047: {
-    title: "An index page sets meta.parents: false",
+    title: "An index page leaves its parent page with meta.parents",
     message:
-      "{file} sets meta.parents: false, but it is the index of {ancestor}, which would then answer {path} as well ({ancestor} and {file}); an index page cannot break out of the page it is the index of",
-    cause: "An `index` page sets `meta.parents: false`, which would make its parent page answer the same URL.",
-    fix: "Remove `meta.parents: false` from the index page.",
+      "{file} sets meta.parents: {value}, but it is the index of {ancestor}, which would then answer {path} as well ({ancestor} and {file}); an index page cannot break out of the page it is the index of",
+    cause:
+      "`meta.parents` of an `index` page drops the page it is the index of, which would make that page answer the same URL.",
+    fix: "Remove `meta.parents` from the index page.",
   },
   HAMUR_E1048: {
     title: "A load file exports entries for a path without params",
@@ -303,9 +304,10 @@ export const DIAGNOSTICS = {
     fix: "Remove `entries`, add a param to the page's path, or export `searchKeys` and list query values in `entries`.",
   },
   HAMUR_E1049: {
-    title: "meta.parents is not a literal boolean",
-    message: "meta.parents in {shown} must be the literal true or false",
-    cause: "`meta.parents` is not the literal `true` or `false`.",
+    title: "meta.parents is not a literal",
+    message: "meta.parents in {shown} must be true, false or the name of a parent, as a literal",
+    cause:
+      "`meta.parents` is not the literal `true`, `false` or a string. The build reads it without running the file.",
     fix: "Write the literal.",
   },
   HAMUR_E1050: {
@@ -3163,5 +3165,12 @@ export const DIAGNOSTICS = {
     cause:
       "Two optional params (`[[name]]`) of one path stand before other segments, so one URL could fill either of them.",
     fix: "Make one of them a required param, or write a page for each form of the URL.",
+  },
+  HAMUR_E1487: {
+    title: "meta.parents names no parent of the page",
+    message: "meta.parents: {value} in {shown} names none of its parents: {parents}",
+    cause:
+      "`meta.parents` is the name of the last parent page or pathless layout the page keeps, and no parent of the page has that name.",
+    fix: "Write one of the names the message lists, or `false` to keep no parent.",
   },
 } as const satisfies Record<string, DiagnosticRow>

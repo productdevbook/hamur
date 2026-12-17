@@ -119,6 +119,7 @@ test("a named outlet renders its slot's chain beside the page, with the outlet's
   const shown = text((await page("/dash/a")).html)
   expect(shown).toContain("Main A")
   expect(shown).toContain("Team A from dash")
+  expect(shown).toContain("Team path: a, first a")
   expect(shown.indexOf("Main A")).toBeLessThan(shown.indexOf("Team A"))
   expect(shown).not.toContain("Team index")
 })
@@ -126,6 +127,7 @@ test("a named outlet renders its slot's chain beside the page, with the outlet's
 test("a slot with no page for the URL renders its default, the slot's index renders on the owner, and an unknown name renders nothing", async () => {
   const dash = text((await page("/dash")).html)
   expect(dash).toContain("Team index")
+  expect(dash).toContain("Team path: none, first null")
   expect(dash).not.toContain("Main")
   const settings = await page("/dash/settings")
   expect(settings.response.status).toBe(200)

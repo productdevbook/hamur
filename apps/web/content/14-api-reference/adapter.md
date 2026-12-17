@@ -372,7 +372,7 @@ One level of `RenderTree.components`: `id`, `component`, `props`, `key`, `bounda
 
 `pending` is set on the last entry of the tree a client navigation sends through `update` while it is still loading after 1000 ms: `{ id: "<route>:pending", component, pending: true }`, the pending component (`<page>.pending.<ext>` or `_pending.<ext>`) of the first page that is not on screen, in that page's place, below the entries on screen above it. `ctx.route` and `ctx.payload` are still those of the page on screen. Render it in that place, with no `Outlet` content and `useData()` as `null`, keep the levels above it mounted, and replace it with the page on the next `update`. The server and the first render never send one.
 
-`outlets` is set on the entry of a page with slots (`app/pages/dash/@team/`): the tree of each slot by name, matched against the same URL as the page. `Outlet name="team"` renders `entry.outlets.team.components` in the entry it sits in, as the unnamed `Outlet` renders the next level; each slot entry's id is its route name (`dash@team`, `dash@team-settings`), so `useData()` in it reads that route's data. A slot with no page for the URL holds its `default.<ext>` as `{ id: "<owner>@<slot>:default" }`, or no entry; after a client navigation it keeps the tree it showed. After a client navigation that an intercepting route of the slot took (`app/pages/feed/@modal/(..)photo/[id].<ext>`), the slot holds that route's chain and its tree has `route`, the route of the URL as that chain resolves it: `useRoute()` inside the outlet is that route, and elsewhere the page on screen's. A tree without `route` renders under `ctx.route`.
+`outlets` is set on the entry of a page with slots (`app/pages/dash/@team/`): the tree of each slot by name, matched against the same URL as the page. `Outlet name="team"` renders `entry.outlets.team.components` in the entry it sits in, as the unnamed `Outlet` renders the next level; each slot entry's id is its route name (`dash@team`, `dash@team-settings`), so `useData()` in it reads that route's data. A slot with no page for the URL holds its `default.<ext>` as `{ id: "<owner>@<slot>:default" }`, or no entry; after a client navigation it keeps the tree it showed. After a client navigation that an intercepting route of the slot took (`app/pages/feed/@modal/(..)photo/[id].<ext>`), the slot holds that route's chain and its tree has `route`, the route of the URL as that chain resolves it: `useRoute()` inside the outlet is that route, and elsewhere the page on screen's. A tree without `route` renders under `ctx.route`. The tree of a slot with a page for the URL has `match`, the `{ path, params, matched }` of that page, which `layoutSegments` reads; a tree that stays after a navigation keeps the `match` it had.
 
 Wrap each entry that has `boundary` in the library's error boundary. When it catches, call `routeBoundary(ctx, entry, error)`: it returns the component to render in that place (the not-found component for a 404, else the route boundary), the masked error, which `useError()` below it returns, and the `id` and `caught` of the entry in that place; or `undefined` when nothing covers the entry for that error or the error is a redirect or `fatal`, and then rethrow. In the browser the component may be a promise: render nothing in that place until it settles, then call `routeBoundary` again, which returns the component, another one, or `undefined` when the chunk failed. On the server it also sets the answer's status and `payload.boundary` (`{ id, error, render: true }`), until the response has started streaming.
 
@@ -1290,11 +1290,22 @@ interface MatchedRoute extends RouteMatch {
 
 What `useLayoutSegment()` and `useLayoutSegments()` of every adapter are built on. `layoutSegments(route, entryId)` is the segments of `route.path` below the level of the render entry `entryId`: the app root, a layout and an unmatched entry see every segment, a `template:<folder>` entry those below its folder, and a page (or its `<route>:error` entry) those below its own pattern in `route.matched`. A pathless group among the matches below the level is listed as `(group)` where it sits. `null` or `undefined` for `entryId` gives `[]`. An optional param before other segments counts as a segment of a pattern only when `route.params` has it.
 
+With `slot`, the argument of `useLayoutSegments(slot)`, and `outlets`, the `outlets` of the entry `entryId`, it is the same for what that slot shows: the `match` of its tree below the entry, or the whole path of its `route` when an intercepting route took it. A slot without either, and a name with no slot, gives `[]`; `dev` (on in `hamur dev`) warns about the second once for each entry and name.
+
 ```ts
 function layoutSegments(
-  route: Pick<ResolvedRoute, "path" | "matched"> & Partial<Pick<ResolvedRoute, "params">>,
+  route: MatchedPath,
   entryId: string | null | undefined,
+  slot?: string,
+  outlets?: Readonly<Record<string, { route?: MatchedPath; match?: MatchedPath }>> | null,
+  dev?: boolean,
 ): string[]
+
+interface MatchedPath {
+  path: string
+  params?: Record<string, string | string[]>
+  matched: ReadonlyArray<{ name: string; path: string }>
+}
 ```
 
 ### `layoutOf`

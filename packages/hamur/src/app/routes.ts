@@ -74,8 +74,8 @@ export interface LazyRoute {
   pathless?: true
   /** The group folders of the page file, without parentheses. */
   groups?: readonly string[]
-  /** The page's `meta.parents: false` as the scanner read it; `loadModules` fails when the module's `meta` says otherwise. */
-  parents?: false
+  /** The page's `meta.parents`, `false` or the name of the last parent kept, as the scanner read it; `loadModules` fails when the module's `meta` says otherwise. */
+  parents?: false | string
   /** Param name → matcher name, as `#hamur/params` registers them. */
   matchers?: Readonly<Record<string, string>>
   /** The page's `meta.alias`, more patterns that match this route. */
@@ -373,7 +373,8 @@ export function loadModules(chain: LazyRoute[], retry = true): Promise<PageModul
       const module = await loadChunk(route.component, retry, (loaded) => {
         if (loaded.default === FILE_ONLY) return
         if (loaded.default === undefined) throw new DiagnosticError(HAMUR_E3060, { module: `page ${pageName(route)}` })
-        if ((loaded.meta?.parents === false) !== (route.parents === false)) {
+        const parents = loaded.meta?.parents
+        if ((parents === true ? undefined : parents) !== route.parents) {
           throw createError({
             status: 500,
             message: `The page ${pageName(route)} sets meta.parents in a form the build cannot read; write parents as a literal key of export const meta = { … }`,
@@ -1040,7 +1041,17 @@ export function withOutlets(
     if (!entry) continue
     const key = slotKey(match, slot)
     const outlet = slot.match
-      ? slotTree(slot.match, loaded, route, errors?.[key], clearError, waits?.get(key))
+      ? {
+          ...slotTree(slot.match, loaded, route, errors?.[key], clearError, waits?.get(key)),
+          match: {
+            path: slot.match.path,
+            params: slot.match.params,
+            matched: [...match.chain.slice(0, slot.owner + 1), ...slot.match.chain].map(({ name, path }) => ({
+              name,
+              path,
+            })),
+          },
+        }
       : (kept?.(owner.name, slot.name) ?? {
           components: fallback === undefined ? [] : [{ id: slotDefaultId(owner, slot.name), component: fallback }],
         })

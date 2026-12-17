@@ -1,5 +1,14 @@
+import { logClient } from "../app/client-log.ts"
 import { APP_ROOT_ID } from "./types.ts"
-import type { RenderTree, ResolvedRoute } from "./types.ts"
+import type { RenderTree, ResolvedRoute, RouteMatch } from "./types.ts"
+
+interface MatchedPath {
+  path: string
+  params?: ResolvedRoute["params"]
+  matched: ReadonlyArray<Pick<RouteMatch, "name" | "path">>
+}
+
+const warned = new Set<string>()
 
 const segmentsOf = (path: string) => path.split("/").filter(Boolean)
 const OPTIONAL = /^(?::(\w+)\?|\[\[(\w+)(?:=\w+)?\]\])$/
@@ -9,11 +18,26 @@ const GROUP_NAME = /(\([^()]*\))$/
  * The path segments of `route` below the level of entry `entryId`, outermost first. The app root, the layout and
  * a level without a match see every segment; a template sees those below its folder; a page sees those below its pattern.
  * A pathless group (`name` ending in `(group)`, path of its parent) below the level is reported as `(group)` where it sits.
+ * With `slot`, the same of the path that slot of the entry matched, and of an intercepted page the whole path; `outlets` are the
+ * entry's slots. A slot that shows its default or nothing has none, as has a name with no slot, which `hamur dev` warns about.
  */
 export function layoutSegments(
-  route: Pick<ResolvedRoute, "path" | "matched"> & Partial<Pick<ResolvedRoute, "params">>,
+  route: MatchedPath,
   entryId: string | null | undefined,
+  slot?: string,
+  outlets?: Readonly<Record<string, { route?: MatchedPath; match?: MatchedPath }>> | null,
+  dev = (import.meta as { dev?: boolean }).dev === true,
 ): string[] {
+  if (slot !== undefined) {
+    const shown = outlets && Object.hasOwn(outlets, slot) ? outlets[slot]! : undefined
+    const key = `${entryId}:${slot}`
+    if (dev && !shown && !warned.has(key)) {
+      warned.add(key)
+      logClient("warn", `Outlet name "${slot}" has no slot in ${entryId}`)
+    }
+    if (shown?.route) return layoutSegments(shown.route, APP_ROOT_ID)
+    return shown?.match ? layoutSegments(shown.match, entryId) : []
+  }
   if (entryId === null || entryId === undefined) return []
   const url = segmentsOf(route.path)
   const { matched, params } = route

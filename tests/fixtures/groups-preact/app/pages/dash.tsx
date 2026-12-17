@@ -1,6 +1,7 @@
-import { Link, Outlet } from "@hamur/adapter-preact"
+import { Link, Outlet, useLayoutSegments } from "@hamur/adapter-preact"
 
 export default function Dash() {
+  const team = useLayoutSegments("team")
   return (
     <section>
       <h1>Dash</h1>
@@ -16,6 +17,7 @@ export default function Dash() {
       <aside id="team">
         <Outlet name="team" />
       </aside>
+      <p>{`Team path: ${team.join("/") || "none"}`}</p>
       <Outlet name="nope" />
     </section>
   )

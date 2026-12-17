@@ -29,7 +29,7 @@ export interface ManifestRoute {
   pending?: string
   pathless?: true
   groups?: readonly string[]
-  parents?: false
+  parents?: false | string
   matchers?: Readonly<Record<string, string>>
   aliases?: readonly string[]
   intercept?: "." | ".." | "..."

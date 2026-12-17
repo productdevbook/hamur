@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { Link, Outlet } from "@hamur/adapter-vue"
+import { Link, Outlet, useLayoutSegments } from "@hamur/adapter-vue"
+
+const team = useLayoutSegments("team")
 </script>
 
 <template>
@@ -13,6 +15,7 @@ import { Link, Outlet } from "@hamur/adapter-vue"
     </nav>
     <div id="main"><Outlet /></div>
     <aside id="team"><Outlet name="team" /></aside>
+    <p>Team path: {{ team.join("/") || "none" }}</p>
     <Outlet name="nope" />
   </section>
 </template>

@@ -47,6 +47,7 @@ import {
   matchIntercept,
   type LazyRoute,
   type LazySlot,
+  type PageModule,
 } from "./routes.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
@@ -230,7 +231,19 @@ describe("slots", () => {
     expect(emptySlots(match)).toEqual([])
     const { components } = await tree([dash(team)], "/dash")
     expect(components.map((entry) => entry.id)).toEqual(["dash"])
-    expect(components[0]!.outlets).toEqual({ team: { components: [{ id: "dash@team", component: "dash@team" }] } })
+    expect(components[0]!.outlets).toEqual({
+      team: {
+        components: [{ id: "dash@team", component: "dash@team" }],
+        match: {
+          path: "/dash",
+          params: {},
+          matched: [
+            { name: "dash", path: "/dash" },
+            { name: "dash@team", path: "/dash" },
+          ],
+        },
+      },
+    })
   })
 
   test("a slot is matched only beside its owner, never alone, and a chain without slots has none", () => {
@@ -431,6 +444,43 @@ describe("meta.parents and meta.appRoot", () => {
     const resolved = toResolvedRoute(url, match, await loadModules(match.chain))
     expect(loaded).toEqual(["admin-print"])
     expect(resolved.matched.map((entry) => entry.name)).toEqual(["admin-print"])
+  })
+
+  test("a record placed under the parent its meta.parents names has the chain, loads and middleware of that parent only", async () => {
+    const loaded: string[] = []
+    const tracked = (name: string, path: string, children: LazyRoute[] = [], parents?: string): LazyRoute => ({
+      ...route(name, path, children),
+      ...(parents === undefined ? {} : { parents }),
+      component: async () => (
+        loaded.push(name),
+        { default: name, meta: { middleware: () => {}, ...(parents === undefined ? {} : { parents }) } }
+      ),
+      loader: async () => ({ load: () => name }),
+    })
+    const table = createRouteTable([
+      tracked("dash", "/dash", [
+        tracked("dash-a", "/dash/a", [tracked("dash-a-b", "/dash/a/b")]),
+        tracked("dash-a-print", "/dash/a/print", [], "dash"),
+      ]),
+    ])
+    const { chain } = table.match("/dash/a/print")!
+    expect(chain.map((entry) => entry.name)).toEqual(["dash", "dash-a-print"])
+    expect((await loadModules(chain)).map((module) => typeof module.meta?.middleware)).toEqual(["function", "function"])
+    expect(loaded.sort()).toEqual(["dash", "dash-a-print"])
+    expect(table.match("/dash/a/b")!.chain.map((entry) => entry.name)).toEqual(["dash", "dash-a", "dash-a-b"])
+  })
+
+  test("a module whose meta.parents names another parent than the scan read fails", async () => {
+    const named = (parents: LazyRoute["parents"], meta: PageModule["meta"]): LazyRoute => ({
+      ...route("print", "/dash/a/print"),
+      ...(parents === undefined ? {} : { parents }),
+      component: async () => ({ default: "P", meta: meta! }),
+    })
+    const refusal = "sets meta.parents in a form the build cannot read"
+    await expect(loadModules([named(undefined, { parents: "dash" })])).rejects.toThrow(refusal)
+    await expect(loadModules([named("dash", { parents: "dash-a" })])).rejects.toThrow(refusal)
+    await expect(loadModules([named("dash", { parents: "dash" })])).resolves.toHaveLength(1)
+    await expect(loadModules([named(undefined, { parents: true })])).resolves.toHaveLength(1)
   })
 
   test("a module whose meta.parents disagrees with the scan fails, either way, naming the page", async () => {

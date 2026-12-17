@@ -135,14 +135,14 @@ export function metaEntries(code: string): Array<{ key: string; rest: string }> 
   return entries
 }
 
-/** `meta.parents` of a page file, which must be the literal `true` or `false`; `undefined` when the page sets none. */
-export function parentsOf(file: string, source: string, shown: string): boolean | undefined {
+/** `meta.parents` of a page file, which must be the literal `true`, `false` or the name of a parent; `undefined` when the page sets none. */
+export function parentsOf(file: string, source: string, shown: string): boolean | string | undefined {
   for (const code of transpiledScripts(file, source, shown)) {
     const entry = metaEntries(code).find((candidate) => candidate.key === "parents")
     if (!entry) continue
-    const value = /^:\s*(true|false)\s*[,}]/.exec(entry.rest)?.[1]
-    if (value === undefined) throw new ScanError("HAMUR_E1049", diagnostic("HAMUR_E1049", { shown }))
-    return value === "true"
+    const value = literalOf(entry.rest)
+    if (typeof value === "boolean" || typeof value === "string") return value
+    throw new ScanError("HAMUR_E1049", diagnostic("HAMUR_E1049", { shown }))
   }
   return undefined
 }
@@ -437,17 +437,17 @@ export function serverPageOf(file: string, source: string, shown: string): Recor
   return meta ?? {}
 }
 
-const read = new WeakMap<RouteRecord, MetaLiterals & { parents?: false }>()
+const read = new WeakMap<RouteRecord, MetaLiterals & { parents?: false | string }>()
 
 /** What `readUnscanned` read for a record of a hook, `addPage` or `app/routes.ts`; such a record may come back on the next scan, which reads its file again. */
-const readLater = new WeakMap<RouteRecord, MetaLiterals & { parents?: false }>()
+const readLater = new WeakMap<RouteRecord, MetaLiterals & { parents?: false | string }>()
 
 /** What the build read from the page file of `record`. */
-export function readLiterals(record: RouteRecord): MetaLiterals & { parents?: false } {
+export function readLiterals(record: RouteRecord): MetaLiterals & { parents?: false | string } {
   return read.get(record) ?? readLater.get(record) ?? {}
 }
 
-export function setReadLiterals(record: RouteRecord, literals: MetaLiterals & { parents?: false }): void {
+export function setReadLiterals(record: RouteRecord, literals: MetaLiterals & { parents?: false | string }): void {
   read.set(record, literals)
 }
 
@@ -462,8 +462,10 @@ export const hydrateOf = (record: RouteRecord): "full" | "islands" | undefined =
   record.hydrate ?? readLiterals(record).hydrate
 
 /** What the scan read of each page file, taken before `pages:extend` and `app/routes.ts` change the records. */
-export function scannedLiterals(scanned: RouteRecord[]): ReadonlyMap<string, MetaLiterals & { parents?: false }> {
-  const literals = new Map<string, MetaLiterals & { parents?: false }>()
+export function scannedLiterals(
+  scanned: RouteRecord[],
+): ReadonlyMap<string, MetaLiterals & { parents?: false | string }> {
+  const literals = new Map<string, MetaLiterals & { parents?: false | string }>()
   for (const record of withSlots(scanned)) if (read.has(record)) literals.set(record.file, read.get(record)!)
   return literals
 }
@@ -538,9 +540,10 @@ export async function metaLiteralsChanged(routes: RouteRecord[], files: string[]
             .find(({ key }) => key === "ssr")
           return !Bun.deepEquals(entry && ssrLiteral(entry.rest), folderSsr(file))
         }
+        const parents = parentsOf(file, source, file)
         const now = {
           ...metaLiteralsOf(file, source, file, record.pathless),
-          ...(parentsOf(file, source, file) === false ? { parents: false as const } : {}),
+          ...(parents === undefined || parents === true ? {} : { parents }),
         }
         return !Bun.deepEquals(now, readLiterals(record))
       } catch {

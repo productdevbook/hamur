@@ -56,6 +56,26 @@ browserDescribe("parallel slots render beside the main page", () => {
       )
 
       browserTest(
+        "the layout segments of a slot follow a navigation and stay those of the page it keeps",
+        target,
+        async (page) => {
+          await page.goto("/dash/settings")
+          await page.waitForLines(["Main Settings", "Team default", "Team path: none"])
+          await Bun.sleep(300)
+          await page.click("Open A")
+          await page.waitForLines(["Main A", "Team path: a"], ["Team path: none"])
+          await page.click("Open Broken")
+          await page.waitForLines(["Main Broken", "Team path: broken"], ["Team path: a"])
+          await page.click("Open A")
+          await page.waitForLines(["Main A", "Team path: a"])
+          await page.click("Open Settings")
+          await page.waitForLines(["Main Settings", "Team A slot a data", "Team path: a"], ["Main A"])
+          expect(page.console.filter((entry) => MISMATCH.test(entry.text))).toEqual([])
+          expect(page.documents).toHaveLength(1)
+        },
+      )
+
+      browserTest(
         "a click shows the page with the pending component of a slow slot, then the slot",
         target,
         async (page) => {

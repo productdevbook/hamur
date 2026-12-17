@@ -89,8 +89,14 @@ export const NO_PATH: { index: number; path: [] } = { index: -1, path: [] }
 const levelRoute = (app: HamurQwikStore, level: { path: readonly { index: number; name: string }[] }): RouteValue =>
   routeAt(app, level.path)
 
-const entryId = (app: HamurQwikStore, level: { index: number; path: readonly { index: number; name: string }[] }) =>
-  treeAt(app, level.path)?.components[level.index]?.id ?? null
+const segmentsAt = (
+  app: HamurQwikStore,
+  level: { index: number; path: readonly { index: number; name: string }[] },
+  slot: string | undefined,
+): string[] => {
+  const entry = treeAt(app, level.path)?.components[level.index]
+  return layoutSegments(levelRoute(app, level), entry?.id, slot, entry?.outlets)
+}
 
 const LINK_OWN = [
   "to",
@@ -431,17 +437,17 @@ export function useLayout(): Readonly<Signal<{ name: string | false; props: Reco
 }
 
 /** The path segments below the level the component renders in, outermost first. */
-export function useLayoutSegments(): Readonly<Signal<string[]>> {
+export function useLayoutSegments(slot?: string): Readonly<Signal<string[]>> {
   const app = appOf("useLayoutSegments")
   const level = useContext(HAMUR_LEVEL, NO_PATH)
-  return useComputed$(() => layoutSegments(levelRoute(app, level), entryId(app, level)))
+  return useComputed$(() => segmentsAt(app, level, slot))
 }
 
 /** The first segment below the level the component renders in, or `null`. */
-export function useLayoutSegment(): Readonly<Signal<string | null>> {
+export function useLayoutSegment(slot?: string): Readonly<Signal<string | null>> {
   const app = appOf("useLayoutSegment")
   const level = useContext(HAMUR_LEVEL, NO_PATH)
-  return useComputed$(() => layoutSegments(levelRoute(app, level), entryId(app, level))[0] ?? null)
+  return useComputed$(() => segmentsAt(app, level, slot)[0] ?? null)
 }
 
 /** `route.matched`, outermost first, each with its params and the data of its loader. */

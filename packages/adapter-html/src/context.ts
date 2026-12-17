@@ -78,6 +78,8 @@ interface Current {
   outlet?: () => string
   /** The slots of the entry being rendered, each rendered once when its `Outlet({ name })` asks. */
   slots?: Record<string, () => string>
+  /** The trees of those slots, which `useLayoutSegments(slot)` reads. */
+  slotTrees?: RenderEntry["outlets"]
   /** The `context` of the nearest `Outlet({ context })` being rendered, read by `useOutletContext()`. */
   outletValue?: unknown
   /** The `state` of each `Link` this render wrote, by `linkStateKey`. */
@@ -393,12 +395,14 @@ export function renderTree(
           id: state.id,
           outlet: state.outlet,
           slots: state.slots,
+          slotTrees: state.slotTrees,
           pending: state.pending,
           boundaryError: state.boundaryError,
         }
         state.id = id
         state.outlet = inner
         state.slots = slots
+        state.slotTrees = outlets
         state.pending = perComponent[index] = []
         if (caught) state.boundaryError = props?.error as ErrorPageProps
         try {
@@ -415,6 +419,7 @@ export function renderTree(
           state.id = outer.id
           state.outlet = outer.outlet
           state.slots = outer.slots
+          state.slotTrees = outer.slotTrees
           state.pending = outer.pending
           state.boundaryError = outer.boundaryError
         }

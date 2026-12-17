@@ -1,5 +1,5 @@
 import { Component } from "@angular/core"
-import { Link, Outlet } from "@hamur/adapter-angular"
+import { Link, Outlet, injectLayoutSegments } from "@hamur/adapter-angular"
 
 @Component({
   imports: [Link, Outlet],
@@ -13,7 +13,10 @@ import { Link, Outlet } from "@hamur/adapter-angular"
     </nav>
     <div id="main"><hamur-outlet /></div>
     <aside id="team"><hamur-outlet name="team" /></aside>
+    <p>Team path: {{ team().join("/") || "none" }}</p>
     <hamur-outlet name="nope" />
   </section>`,
 })
-export default class Dash {}
+export default class Dash {
+  readonly team = injectLayoutSegments("team")
+}

@@ -19,6 +19,11 @@ export function Shell() {
   )
 }
 
+export function TeamTrail() {
+  const team = useLayoutSegments("team")
+  return <p>{team.join(" / ") || "All teams"}</p>
+}
+
 export function Crumb() {
   const { section } = useOutletContext<{ section: string | null }>()
   return <a href={useResolvedPath("..", { relative: "route" })}>{`Back to ${section ?? "home"}`}</a>

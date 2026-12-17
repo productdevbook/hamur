@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { Link, Outlet } from "@hamur/adapter-svelte"
+  import { Link, Outlet, useLayoutSegments } from "@hamur/adapter-svelte"
+
+  const team = useLayoutSegments("team")
 </script>
 
 <section>
@@ -12,5 +14,6 @@
   </nav>
   <div id="main"><Outlet /></div>
   <aside id="team"><Outlet name="team" /></aside>
+  <p>Team path: {team.value.join("/") || "none"}</p>
   <Outlet name="nope" />
 </section>

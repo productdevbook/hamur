@@ -1497,6 +1497,7 @@ const segments = {
   top: (await import("./test/SegmentsTop.svelte")).default,
   mid: (await import("./test/SegmentsMid.svelte")).default,
   bottom: (await import("./test/SegmentsBottom.svelte")).default,
+  slots: (await import("./test/SegmentsSlots.svelte")).default,
 }
 
 describe("useLayoutSegment, useLayoutSegments and outlet context", () => {
@@ -1530,6 +1531,32 @@ describe("useLayoutSegment, useLayoutSegments and outlet context", () => {
     )
     expect(body).toContain("<i>layout=blog:blog/other</i>")
     expect(body).toContain("<i>blog=other:other</i>")
+  })
+
+  test("with a slot name they are those of the path that slot matched, and none for its default or an unknown name", async () => {
+    const slots = {
+      team: {
+        components: [],
+        match: {
+          path: "/blog/hello",
+          params: { slug: "hello" },
+          matched: [
+            { name: "blog", path: "/blog" },
+            { name: "blog@team-slug", path: "/blog/:slug" },
+          ],
+        },
+      },
+      modal: {
+        components: [],
+        route: route({ path: "/photo/7", matched: [{ name: "blog@modal-photo-id", path: "/photo/:id", meta: {} }] }),
+      },
+      fallback: { components: [] },
+    }
+    const body = await html([{ id: "blog", component: segments.slots as never, outlets: slots }], at("/blog/other"))
+    expect(body).toContain("<i>team=hello:hello</i>")
+    expect(body).toContain("<i>modal=photo:photo/7</i>")
+    expect(body).toContain("<i>fallback=null:</i>")
+    expect(body).toContain("<i>nope=null:</i>")
   })
 
   test("the context of the nearest Outlet reaches the entries below it", async () => {

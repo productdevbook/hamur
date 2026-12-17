@@ -34,6 +34,8 @@ export interface StoreEntry {
 export interface StoreTree {
   components: StoreEntry[]
   route?: RouteValue
+  /** What the slot matched, for `useLayoutSegments(slot)`. */
+  match?: RenderTree["match"]
 }
 
 /** One step from a tree into a named slot of its entry `index`. */
@@ -141,7 +143,7 @@ export function routeOf(
 
 function treeValue(tree: RenderTree, ctx: StoreSource): StoreTree {
   const components = tree.components.map((entry) => entryValue(entry, ctx))
-  if (!tree.route) return { components }
+  if (!tree.route) return { components, ...(tree.match ? { match: tree.match } : {}) }
   const { state, key, navigationType } = ctx.route
   return { components, route: routeOf({ ...ctx, route: { ...tree.route, state, key, navigationType }, tree }) }
 }

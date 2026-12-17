@@ -176,6 +176,7 @@ import {
   AppKey,
   DataKey,
   EntryKey,
+  SlotTreesKey,
   ErrorKey,
   FormStatusKey,
   HeadKey,
@@ -283,15 +284,16 @@ export function useOutletContext<T = unknown>(): ComputedRef<T> {
   return computed(() => value?.() as T)
 }
 
-export function useLayoutSegments(): ComputedRef<string[]> {
+export function useLayoutSegments(slot?: string): ComputedRef<string[]> {
   const route = inject(RouteKey, null)
   const entry = inject(EntryKey, null)
+  const trees = inject(SlotTreesKey, null)
   if (!route || !entry) requireApp("useLayoutSegments", HAMUR_E4104)
-  return computed(() => layoutSegments(route, entry()))
+  return computed(() => layoutSegments(route, entry(), slot, trees?.()))
 }
 
-export function useLayoutSegment(): ComputedRef<string | null> {
-  const segments = useLayoutSegments()
+export function useLayoutSegment(slot?: string): ComputedRef<string | null> {
+  const segments = useLayoutSegments(slot)
   return computed(() => segments.value[0] ?? null)
 }
 

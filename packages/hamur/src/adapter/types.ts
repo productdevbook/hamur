@@ -55,8 +55,8 @@ interface KnownPageMeta {
   params?: Record<string, StandardSchemaV1>
   /** `false` answers 404 and a returned error is thrown, before any middleware. */
   validate?: (route: RouteValue) => boolean | HamurError | Promise<boolean | HamurError>
-  /** `false` renders the page without its parent pages and pathless group layouts; a literal the scanner reads at build, so `parents: someConst` fails the build. */
-  parents?: boolean
+  /** `false` renders the page without its parent pages and pathless group layouts, the name of one keeps the parents down to that one; a literal the scanner reads at build, so `parents: someConst` fails the build. */
+  parents?: boolean | string
   /** `true` passes the route's params (after `meta.params`) as props to the page component. */
   props?: boolean
   /** Replaces the path the file gives; a literal the build reads, so `path: someConst` fails the build. */
@@ -369,6 +369,8 @@ export interface RenderTree {
   error?: HamurError
   /** On an outlet's tree only, when it renders another route than the page: `useRoute()` inside it is this route. */
   route?: ResolvedRoute
+  /** On an outlet's tree only, when its slot has a page for the URL: the path it matched, its params, and the records of the chain down to the slot's owner and of the slot's chain. `layoutSegments` reads it. */
+  match?: { path: string; params: ResolvedRoute["params"]; matched: Pick<RouteMatch, "name" | "path">[] }
   /** The kept units of the top level, beside the first entry, when it is a page (no layout and no app root). */
   kept?: KeptUnit[]
 }

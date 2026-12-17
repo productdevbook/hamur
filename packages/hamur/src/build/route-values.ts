@@ -72,7 +72,7 @@ function routeValue(
   if (route.pending) value.pending = target === "client" ? new Load(route.pending) : load(route.pending)
   if (route.pathless) value.pathless = true
   if (route.groups) value.groups = route.groups
-  if (route.parents === false) value.parents = false
+  if (route.parents !== undefined) value.parents = route.parents
   if (route.matchers) value.matchers = route.matchers
   if (route.aliases) value.aliases = route.aliases
   if (route.intercept) value.intercept = route.intercept

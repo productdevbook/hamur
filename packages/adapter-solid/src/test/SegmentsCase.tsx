@@ -29,6 +29,21 @@ export function Post() {
   return <div>{seen("post")}</div>
 }
 
+export function Slotted() {
+  const slots = ["team", "modal", "fallback", "nope"].map((name) => ({
+    name,
+    segment: useLayoutSegment(name),
+    segments: useLayoutSegments(name),
+  }))
+  return (
+    <div>
+      {slots.map(({ name, segment, segments }) => (
+        <i>{`${name}=${segment()}:${segments().join("/")}`}</i>
+      ))}
+    </div>
+  )
+}
+
 export function Top() {
   return (
     <div>

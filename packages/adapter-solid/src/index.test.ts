@@ -1567,6 +1567,35 @@ describe("useLayoutSegment, useLayoutSegments and outlet context", () => {
     expect(body).toBe("<div><div><b>ada</b><u>inner</u></div></div>")
   })
 
+  test("with a slot name they are those of the path that slot matched, and none for its default or an unknown name", async () => {
+    const slots = {
+      team: {
+        components: [],
+        match: {
+          path: "/blog/hello",
+          params: { slug: "hello" },
+          matched: [
+            { name: "blog", path: "/blog" },
+            { name: "blog@team-slug", path: "/blog/:slug" },
+          ],
+        },
+      },
+      modal: {
+        components: [],
+        route: route({ path: "/photo/7", matched: [{ name: "blog@modal-photo-id", path: "/photo/:id", meta: {} }] }),
+      },
+      fallback: { components: [] },
+    }
+    const body = await html(
+      [{ id: "blog", component: segmentsCase.Slotted as never, outlets: slots }],
+      at("/blog/other"),
+    )
+    expect(body).toContain("<i>team=hello:hello</i>")
+    expect(body).toContain("<i>modal=photo:photo/7</i>")
+    expect(body).toContain("<i>fallback=null:</i>")
+    expect(body).toContain("<i>nope=null:</i>")
+  })
+
   test("the segments follow a navigation", async () => {
     const run = Bun.spawn(["bun", "--conditions=browser", join(import.meta.dir, "test/segments-client.ts")], {
       stdout: "pipe",

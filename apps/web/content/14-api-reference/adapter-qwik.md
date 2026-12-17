@@ -124,7 +124,7 @@ Renders `<form data-hamur-form>` around its content with no handler of its own, 
 
 ### `useLayout`, `useLayoutSegments`, `useLayoutSegment`
 
-`useLayout()` is a signal of the layout the page renders in and its props, `{ name: false, props: {} }` without one. `useLayoutSegments()` is a signal of the path segments below the level the component renders in, outermost first; `useLayoutSegment()` of the first of them, or `null`.
+`useLayout()` is a signal of the layout the page renders in and its props, `{ name: false, props: {} }` without one. `useLayoutSegments()` is a signal of the path segments below the level the component renders in, outermost first; `useLayoutSegment()` of the first of them, or `null`. With the name of a slot of that level, `useLayoutSegments("team")`, they are the segments of the path that slot shows.
 
 ### `useMarkdownPage`, `MarkdownPage`
 

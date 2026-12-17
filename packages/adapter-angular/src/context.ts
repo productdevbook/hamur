@@ -1,7 +1,15 @@
 import { InjectionToken, PLATFORM_ID, inject, signal } from "@angular/core"
 import type { EnvironmentInjector, EnvironmentProviders, Provider, Signal, WritableSignal } from "@angular/core"
 import { DiagnosticError, createRouterApi, routeStateOf, requireApp } from "hamur/adapter"
-import type { ClientContext, NavigationState, RenderContext, RenderTree, RouteValue, RouterApi } from "hamur/adapter"
+import type {
+  ClientContext,
+  NavigationState,
+  RenderContext,
+  RenderEntry,
+  RenderTree,
+  RouteValue,
+  RouterApi,
+} from "hamur/adapter"
 import { withBase } from "hamur/app"
 import type { AppContext, ErrorPageProps, RouteLocation } from "hamur/app"
 import { HAMUR_E4610 } from "./diagnostics/HAMUR_E4610.ts"
@@ -63,10 +71,16 @@ export function required<T>(token: InjectionToken<T>, name: string): T {
 
 /** The id of the tree entry whose component calls the inject function, read when asked: the entry's data and its guards are its own. */
 export function entryOf(name: string): () => string | undefined {
+  const entry = levelEntryOf(name)
+  return () => entry()?.id
+}
+
+/** The tree entry itself of `entryOf`. */
+export function levelEntryOf(name: string): () => RenderEntry | undefined {
   const tree = required(HAMUR_TREE, name)
   const level = inject(HAMUR_LEVEL, { optional: true })
   if (level === null) requireApp(name, HAMUR_E4610)
-  return () => tree().components[level]?.id
+  return () => tree().components[level]
 }
 
 export const dataOf = (payload: Signal<{ data?: unknown }>) =>

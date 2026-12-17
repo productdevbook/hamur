@@ -238,8 +238,9 @@ app/pages/blog/
 - A parent that renders no `Outlet` hides its children: `/parent/child` shows the parent's own page. The build warns ([HAMUR_W1238](/errors/HAMUR_W1238)) when the parent and the files it imports never mention an `Outlet`. A page that is the folder's own page, not its layout, is `parent/index.tsx`.
 - The `load` files of all matched routes start together. One that awaits `parent()` waits for it first, which can [cost a round trip](/data#a-chain-of-loads-costs-round-trips).
 - `meta = { parents: false }` on `admin/print.tsx` still serves `/admin/print`, but without `admin.tsx` and group layouts. A layout it names with `meta.layout` still wraps it, and the error, not-found and pending files cover it.
+- `meta = { parents: "dash" }` on `dash/a/print.tsx` keeps `dash.tsx` and leaves out `dash/a.tsx`: the parents from the outermost down to the route of that name stay, with their `load` files and middleware, and those below it are dropped as `false` drops all. A group layout is named as its route is, such as `"dash-(shell)"`. A name that is none of the page's parents fails the build ([HAMUR_E1487](/errors/HAMUR_E1487)).
 
-> **Warning.** The parents' `load` files and middleware do not run for a page with `parents: false`. Put a guard on the page itself or in the folder's `_meta.ts`, which keeps covering it.
+> **Warning.** The `load` files and middleware of a dropped parent do not run, so with `parents: false` none does. Put a guard on the page itself or in the folder's `_meta.ts`, which keeps covering it.
 
 ## Root component
 
@@ -286,7 +287,7 @@ Route middleware can choose the layout:
 
 @include samples/routing/guest-layout.ts
 
-A layout can read where it is. [`useLayoutSegment` and `useLayoutSegments`](/api-reference/adapters#uselayoutsegment-uselayoutsegments) give the path segments below it, a group as `(group)`. [`useOutletContext`](/api-reference/adapters#useoutletcontext) reads the `context` of the `Outlet` above, [`useResolvedPath`](/api-reference/adapters#useresolvedpath) resolves `..`, and [`useLayout`](/api-reference/adapters#uselayout-setpagelayout) returns the layout's name and props.
+A layout can read where it is. [`useLayoutSegment` and `useLayoutSegments`](/api-reference/adapters#uselayoutsegment-uselayoutsegments) give the path segments below it, a group as `(group)`; with the name of a [slot](#slots) they give those of the path that slot shows. [`useOutletContext`](/api-reference/adapters#useoutletcontext) reads the `context` of the `Outlet` above, [`useResolvedPath`](/api-reference/adapters#useresolvedpath) resolves `..`, and [`useLayout`](/api-reference/adapters#uselayout-setpagelayout) returns the layout's name and props.
 
 @include samples/routing/layout-segments.tsx
 
@@ -318,7 +319,7 @@ A page exports `meta` to configure itself. `satisfies PageMeta` (from `hamur/app
 | `path`                               | `string`                                         | the file's pattern            | build    | replaces the path the file gives                                                                                                                    |
 | `alias`                              | `string \| string[]`                             | none                          | build    | more paths that serve this page, with its name and params                                                                                           |
 | `redirect`                           | `string \| { to; status? }`                      | none                          | build    | answers the page's path with a redirect, 307 unless `status` is 301, 302, 303 or 308                                                                |
-| `parents`                            | `boolean`                                        | `true`                        | build    | `false` leaves out the parent pages and group layouts ([Nested routes](#nested-routes))                                                             |
+| `parents`                            | `boolean \| string`                              | `true`                        | build    | `false` leaves out the parent pages and group layouts, the name of a parent those below it ([Nested routes](#nested-routes))                        |
 | `rules`                              | `RouteRule`                                      | none                          | build    | a route rule for the page's path ([Configuration](/configuration))                                                                                  |
 | `serverOnly`                         | `true`                                           | none                          | build    | the page's code stays out of the client build                                                                                                       |
 | `hydrate`                            | `"full" \| "islands"`                            | the page above, `app.hydrate` | build    | `"islands"` makes an [island page](/islands-and-streaming#islands); not in a slot or an intercepting folder                                         |
@@ -336,7 +337,7 @@ The scanner reads `path`, `alias`, `redirect`, `parents` and `rules` from the so
 | `path`, `alias`         | patterns with the page's own params ([HAMUR_E1024](/errors/HAMUR_E1024)). A page with child routes keeps its file path ([HAMUR_E1022](/errors/HAMUR_E1022)). The route has one name whichever path matched |
 | `redirect`              | a route rule under the path and each alias; a config or module rule on the same pattern wins. The static presets write it to `_redirects`. Other statuses are [HAMUR_E1054](/errors/HAMUR_E1054)           |
 | `redirect` with `rules` | a segment that mixes text and a param cannot be a rule ([HAMUR_E1066](/errors/HAMUR_E1066)), and only one of `meta.redirect` and `meta.rules.redirect` may be set ([HAMUR_E1061](/errors/HAMUR_E1061))     |
-| `parents`               | the literal `true` or `false` ([HAMUR_E1049](/errors/HAMUR_E1049))                                                                                                                                         |
+| `parents`               | the literal `true`, `false` or the name of a parent ([HAMUR_E1049](/errors/HAMUR_E1049), [HAMUR_E1487](/errors/HAMUR_E1487))                                                                               |
 
 `export const meta = base`, `export { meta }` and a key set through a spread give the build nothing. `hamur dev` fails the page when the two values differ: `meta.path of app/pages/x.tsx is "/p/:id" at run time but the build read none; write it as a literal in export const meta = { … }`.
 

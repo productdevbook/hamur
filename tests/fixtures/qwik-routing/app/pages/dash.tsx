@@ -1,8 +1,10 @@
 import { component$ } from "@qwik.dev/core"
-import { Link, Outlet, useRoute } from "@hamur/adapter-qwik"
+import { Link, Outlet, useLayoutSegment, useLayoutSegments, useRoute } from "@hamur/adapter-qwik"
 
 export default component$(() => {
   const route = useRoute()
+  const team = useLayoutSegments("team")
+  const first = useLayoutSegment("team")
   return (
     <section>
       <h1>Dash</h1>
@@ -17,6 +19,7 @@ export default component$(() => {
       <aside id="team">
         <Outlet name="team" context={{ label: "from dash", path: route.path }} />
       </aside>
+      <p>{`Team path: ${team.value.join("/") || "none"}, first ${first.value}`}</p>
       <Outlet name="nope" />
     </section>
   )

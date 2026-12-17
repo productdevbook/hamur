@@ -44,7 +44,7 @@ describe("metaLiteralsChanged", () => {
     await writeFile(file, source)
     return file
   }
-  const record = (file: string, read: MetaLiterals & { parents?: false } = {}): RouteRecord => {
+  const record = (file: string, read: MetaLiterals & { parents?: false | string } = {}): RouteRecord => {
     const route: RouteRecord = { name: "p", path: "/p", file, children: [] }
     setReadLiterals(route, read)
     return route
@@ -54,6 +54,9 @@ describe("metaLiteralsChanged", () => {
     const off = await page("export const meta = { parents: false };")
     expect(await metaLiteralsChanged([record(off)], [off])).toBe(true)
     expect(await metaLiteralsChanged([record(off, { parents: false })], [off])).toBe(false)
+    await writeFile(off, "export const meta = { parents: 'dash' };")
+    expect(await metaLiteralsChanged([record(off, { parents: false })], [off])).toBe(true)
+    expect(await metaLiteralsChanged([record(off, { parents: "dash" })], [off])).toBe(false)
     await writeFile(off, "export const meta = { title: 'x' };")
     expect(await metaLiteralsChanged([record(off, { parents: false })], [off])).toBe(true)
     await writeFile(off, "const p = false; export const meta = { parents: p };")
@@ -102,10 +105,11 @@ describe("metaLiteralsChanged", () => {
     expect(await metaLiteralsChanged([below], [config])).toBe(false)
   })
 
-  test("parentsOf reads true and false and refuses another value", async () => {
+  test("parentsOf reads true, false and a name and refuses another value", async () => {
     expect(parentsOf("a.tsx", "export const meta = { parents: true };", "a.tsx")).toBe(true)
+    expect(parentsOf("a.tsx", "export const meta = { parents: 'dash' };", "a.tsx")).toBe("dash")
     expect(() => parentsOf("a.tsx", "export const meta = { parents: 1 };", "a.tsx")).toThrow(
-      "meta.parents in a.tsx must be the literal true or false",
+      "meta.parents in a.tsx must be true, false or the name of a parent, as a literal",
     )
   })
 })

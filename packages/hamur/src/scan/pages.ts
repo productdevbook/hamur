@@ -1219,7 +1219,8 @@ export async function scanPages({
   const records = new Map<Page, RouteRecord>()
   const parentOf = new Map<Page, Page>()
   const named = new Map<string, Page>()
-  const breakouts = new Set<Page>()
+  const names = new Map<Page, string>()
+  const leaves = new Map<Page, false | string>()
   for (const page of pages) {
     let parent: Page | undefined
     for (const candidate of pages) {
@@ -1229,6 +1230,7 @@ export async function scanPages({
     }
     if (parent) parentOf.set(page, parent)
   }
+  const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
   for (const page of pages) {
     let name = page.name
     if (!page.pathless && page.key.endsWith("/index")) {
@@ -1240,25 +1242,51 @@ export async function scanPages({
     if (clash)
       throw new ScanError("HAMUR_E1046", diagnostic("HAMUR_E1046", { name, first: clash.file, second: page.file }))
     named.set(name, page)
+    names.set(page, name)
+    const parents = parentsOf(page.file, await Bun.file(page.file).text(), shown(page.file))
+    if (parents === false || typeof parents === "string") leaves.set(page, parents)
+  }
+  /** The parent page the record of `page` sits under, once `meta.parents` of it and of its parents is followed. */
+  const keptParent = (page: Page): Page | undefined => {
+    const value = leaves.get(page)
+    const parent = value === false ? undefined : parentOf.get(page)
+    if (value === undefined || value === false) return parent
+    const above: Page[] = []
+    for (let at = parent; at; at = keptParent(at)) above.unshift(at)
+    const found = above.find((candidate) => names.get(candidate) === value)
+    if (found) return found
+    throw new ScanError(
+      "HAMUR_E1487",
+      diagnostic("HAMUR_E1487", {
+        value: JSON.stringify(value),
+        shown: shown(page.file),
+        parents: above.map((candidate) => JSON.stringify(names.get(candidate))).join(", ") || "it has no parents",
+      }),
+    )
+  }
+  for (const page of pages) {
+    const name = names.get(page)!
     const error = coveringBoundary(page.key, boundaries.error)
     const notFound = coveringBoundary(page.key, boundaries["not-found"])
     const pending = coveringBoundary(page.key, boundaries.pending)
     const template = boundaries.template.get(dirOf(page.key))
-    const shownFile = slashPath(rootDir ? relative(rootDir, page.file) : page.file)
-    const breaksOut = parentsOf(page.file, await Bun.file(page.file).text(), shownFile) === false
-    if (breaksOut) {
-      for (let ancestor = parentOf.get(page); ancestor; ancestor = parentOf.get(ancestor)) {
-        if (!ancestor.pathless && indexOf(ancestor, page)) {
-          const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
+    const parents = leaves.get(page)
+    const kept = keptParent(page)
+    if (parents !== undefined) {
+      for (let ancestor = parentOf.get(page); ancestor && ancestor !== kept; ancestor = parentOf.get(ancestor)) {
+        if (!ancestor.pathless && indexOf(ancestor, page))
           throw new ScanError(
             "HAMUR_E1047",
-            diagnostic("HAMUR_E1047", { file: shownFile, ancestor: shown(ancestor.file), path: page.path }),
+            diagnostic("HAMUR_E1047", {
+              file: shown(page.file),
+              value: JSON.stringify(parents),
+              ancestor: shown(ancestor.file),
+              path: page.path,
+            }),
           )
-        }
       }
-      breakouts.add(page)
     }
-    const folderConfig = foldersBelow(page.key, breaksOut ? undefined : parentOf.get(page)?.key)
+    const folderConfig = foldersBelow(page.key, kept?.key)
       .flatMap((dir) => boundaries.meta.get(dir) ?? [])
       .map((rel) => join(pagesDir, rel))
     const fields: Awaited<ReturnType<typeof loadFields>> = page.loader ? await loadFields(page.loader, rootDir) : {}
@@ -1295,7 +1323,7 @@ export async function scanPages({
       ...(folderConfig.length ? { folderConfig } : {}),
       ...(page.pathless ? { pathless: true as const } : {}),
       ...(page.groups.length ? { groups: page.groups } : {}),
-      ...(breaksOut ? { parents: false as const } : {}),
+      ...(parents === undefined ? {} : { parents }),
       ...(page.matchers ? { matchers: page.matchers } : {}),
       ...(page.intercept ? { intercept: page.intercept.kind } : {}),
       ...(page.literals?.alias?.length ? { aliases: page.literals.alias } : {}),
@@ -1306,7 +1334,7 @@ export async function scanPages({
       ...(page.literals?.title !== undefined ? { title: page.literals.title } : {}),
       children: [],
     }
-    setReadLiterals(record, { ...page.literals, ...(breaksOut ? { parents: false as const } : {}) })
+    setReadLiterals(record, { ...page.literals, ...(parents === undefined ? {} : { parents }) })
     records.set(page, record)
   }
   for (const parent of new Set(parentOf.values())) {
@@ -1320,7 +1348,7 @@ export async function scanPages({
   }
   const roots: RouteRecord[] = []
   for (const page of pages) {
-    const parent = breakouts.has(page) ? undefined : parentOf.get(page)
+    const parent = keptParent(page)
     const slot = page.slot && slotOf(page.slot.owner, page.slot.name)
     ;(parent ? records.get(parent)!.children : slot ? (page.intercept ? slot.intercepts : slot.routes) : roots).push(
       records.get(page)!,
