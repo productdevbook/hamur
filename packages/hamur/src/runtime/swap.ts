@@ -447,6 +447,11 @@ export default function startSwaps(host: SwapHost): void {
     if (entry.write)
       history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: { index, x: scrollX, y: scrollY } }, "")
   }
+  // The browser scrolls a reloaded page itself, before any script of it runs.
+  addEventListener("beforeunload", () => {
+    if ("scrollRestoration" in history) history.scrollRestoration = "auto"
+  })
+
   addEventListener("hashchange", () => {
     if (withoutHash(location.href) === shown) sameDocument()
   })

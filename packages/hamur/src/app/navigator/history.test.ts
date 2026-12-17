@@ -148,6 +148,21 @@ test("back and forward between entries of one page scroll to the saved position,
   expect(updates.every((u) => u.route === "plain" && u.path === "/plain")).toBe(true)
 })
 
+test("the browser restores the scroll of the next document, and the navigator takes it back when the page stays", async () => {
+  setup(async () => routesAnswer({}))
+  const unload = () => {
+    for (const fn of windowListeners.get("beforeunload") ?? []) fn({} as never)
+  }
+  expect(history.scrollRestoration).toBe("manual")
+  unload()
+  expect(history.scrollRestoration).toBe("auto")
+  await navigator!.navigate("/plain")
+  expect(history.scrollRestoration).toBe("manual")
+  unload()
+  pop("/", { hamurKey: "first", hamurIndex: 0 })
+  expect(history.scrollRestoration).toBe("manual")
+})
+
 test("beforeunload writes the scroll position into the entry, and a reload scrolls back to it once the app is mounted", async () => {
   ;(globalThis as { scrollY: number }).scrollY = 1500
   setup(async () => routesAnswer({}))

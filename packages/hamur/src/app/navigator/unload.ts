@@ -10,19 +10,21 @@ export interface UnloadState {
   readonly entries: SessionHistory
   readonly state: NavigatorState
   scrollSnapshot(): ScrollPosition
+  scrollRestoration(mode: ScrollRestoration): void
   submitUnload(): boolean
   openAttempt(type: NavigationType, pop: EntryState | undefined, parent: Attempt | undefined): Attempt
   beforeNavigate(record: Attempt): boolean
 }
 
 export function createUnload(context: UnloadState) {
-  const { entries, scrollSnapshot, submitUnload, openAttempt, beforeNavigate, state } = context
+  const { entries, scrollSnapshot, scrollRestoration, submitUnload, openAttempt, beforeNavigate, state } = context
   /** The unload that runs is one the navigator let go, or a form submission's. */
   let unloadLetGo = false
 
   // Not pagehide: Chrome drops a replaceState made there on reload.
   const onBeforeUnload = (event: Event) => {
     entries.replace(entries.location, { ...(entries.state as object), hamurScroll: scrollSnapshot() })
+    scrollRestoration("auto")
     const submits = submitUnload()
     unloadLetGo = state.unloading || submits
     if (state.unloading) return void (state.unloading = false)
