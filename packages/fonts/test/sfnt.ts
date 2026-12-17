@@ -9,7 +9,7 @@ export interface TestFont {
   advances: number[]
   /** Glyph 1 is the space, glyphs 2 – 27 are `a`–`z`. */
   numGlyphs: number
-  cmap: "format4" | "format12" | "none"
+  cmap: "format4" | "format12" | "none" | "empty" | "space"
 }
 
 class Writer {
@@ -37,12 +37,14 @@ class Writer {
   }
 }
 
-function cmapFormat4(): Uint8Array {
-  const segments = [
-    { start: 32, end: 32, delta: 0, range: 6 },
-    { start: 97, end: 122, delta: 2 - 97, range: 0 },
-    { start: 0xffff, end: 0xffff, delta: 1, range: 0 },
-  ]
+function cmapFormat4(maps: "all" | "space" | "none" = "all"): Uint8Array {
+  const sentinel = { start: 0xffff, end: 0xffff, delta: 1, range: 0 }
+  const segments =
+    maps === "none"
+      ? [sentinel]
+      : maps === "space"
+        ? [{ start: 32, end: 32, delta: 0, range: 4 }, sentinel]
+        : [{ start: 32, end: 32, delta: 0, range: 6 }, { start: 97, end: 122, delta: 2 - 97, range: 0 }, sentinel]
   const body = new Writer()
     .u16(4)
     .u16(16 + 8 * segments.length + 2)
@@ -142,6 +144,8 @@ export function fontTables(font: TestFont): Map<string, Uint8Array> {
   ])
   if (font.cmap === "format4") tables.set("cmap", cmapFormat4())
   if (font.cmap === "format12") tables.set("cmap", cmapFormat12())
+  if (font.cmap === "empty") tables.set("cmap", cmapFormat4("none"))
+  if (font.cmap === "space") tables.set("cmap", cmapFormat4("space"))
   return tables
 }
 

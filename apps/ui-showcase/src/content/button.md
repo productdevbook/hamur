@@ -4,6 +4,8 @@
 
 A button that can render as another tag or stay focusable while disabled. It keeps button semantics and keyboard activation whatever element it renders.
 
+A button that runs a request takes `clickAction`: an async function called after your click handler with the click event and its details, which carry a `signal`. While its promise is pending, the button gets `data-pending` and `aria-disabled`, stays focusable and ignores further clicks, so a double click runs it once. When it rejects or throws, the button works again and `onActionError` is called with the reason (without it, the browser's reportError gets it). `event.preventDefault()` in the click handler stops the action. In React the action runs inside a Transition (startTransition).
+
 ## Pattern
 
 Button
@@ -22,6 +24,9 @@ Button
 | Button | `role="button"` and `tabindex="0"` when `nativeButton` is off                                         | another element is still read and reached as a button         |
 | Button | `disabled`, or `aria-disabled="true"` when it is not a native button or `focusableWhenDisabled` is on | a screen reader says it is unavailable                        |
 | Button | keeps focus when disabled with `focusableWhenDisabled`                                                | focus does not jump away while a button shows a loading state |
+
+- A pending button sets `aria-disabled`, not `disabled` or `aria-busy`, so it keeps focus; pending announces nothing.
+- A rejected action changes nothing a screen reader reads except that the button is enabled again. Describe the failure in text (WCAG 3.3.1) that assistive technology reads without moving focus (WCAG 4.1.3): call `announce(text, 'assertive')` from [Live Announcer](live-announcer) in `onActionError`. A visible "Saving…" or "Saved" is yours to announce politely.
 
 ## Focus order
 

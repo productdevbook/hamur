@@ -1,0 +1,22 @@
+/* written */
+@font-face {
+  font-family: Brand;
+  src: url(./fonts/brand.woff2) format("woff2");
+  font-display: swap;
+}
+h1 {
+  font-family: Brand, sans-serif;
+}
+
+/* built: the rule above as it was, and */
+@font-face {
+  font-family: "Brand Fallback: Arial";
+  src: local("Arial");
+  size-adjust: 104.1%;
+  ascent-override: 91.3%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+h1 {
+  font-family: Brand, "Brand Fallback: Arial", sans-serif;
+}
