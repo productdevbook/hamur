@@ -102,6 +102,7 @@ import { Virtualizer } from '@base-ui/react/virtualizer'
 import { SortableList } from '@base-ui/react/sortable-list'
 import { TransferList } from '@base-ui/react/transfer-list'
 import { DataTable } from '@base-ui/react/data-table'
+import { Treegrid } from '@base-ui/react/treegrid'
 import { EmojiPicker } from '@base-ui/react/emoji-picker'
 import { GridList } from '@base-ui/react/grid-list'
 import { Tree } from '@base-ui/react/tree'
@@ -422,6 +423,7 @@ const components: Record<string, unknown> = {
   SortableList,
   TransferList,
   DataTable,
+  Treegrid,
   EmojiPicker,
   GridList,
   Tree,

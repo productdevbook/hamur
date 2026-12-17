@@ -360,6 +360,7 @@ const UNSHOWN: Record<string, string[]> = {
   scheduler: ['Agenda', 'AgendaDay', 'AgendaHeading', 'Empty', 'MoreButton', 'Placeholder'],
   'transfer-list': ['Filter', 'ItemIndicator'],
   'data-table': ['Caption', 'CheckboxIndicator', 'Empty', 'RowCheckbox', 'SelectAllCheckbox'],
+  treegrid: ['Caption', 'CheckboxIndicator', 'Empty', 'Footer', 'RowCheckbox', 'SelectAllCheckbox'],
   tour: ['Arrow', 'Spotlight'],
   'media-player': [
     'Error',
