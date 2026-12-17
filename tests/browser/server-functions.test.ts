@@ -32,6 +32,28 @@ browserDescribe("server functions", () => {
           expect(page.problems()).toEqual([])
         },
       )
+
+      browserTest(
+        "a form on a page that prevents navigation posts, and the handler's redirect opens the list with the new row",
+        target,
+        async (page) => {
+          await page.goto("/posts")
+          await page.click("New post")
+          await page.waitForPage("New post", "/posts/new")
+          await page.evaluate(
+            `(() => {
+              const input = document.querySelector("input[name=title]")
+              Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Second post")
+              input.dispatchEvent(new Event("input", { bubbles: true }))
+            })()`,
+          )
+          await page.click("Publish")
+          await page.waitForPage("Posts", "/posts")
+          await page.waitForLines(["First post", "Second post"])
+          expect(page.documents).toHaveLength(1)
+          expect(page.problems()).toEqual([])
+        },
+      )
     })
   }
 })

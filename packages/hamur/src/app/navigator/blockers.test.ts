@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import type { Navigator } from "./index.ts"
 import { createBlocker } from "../blocker.ts"
+import { navigateTo, setNavigateTarget } from "../redirect.ts"
 import {
   assigned,
   bindNavigator,
@@ -301,6 +302,43 @@ describe("useBlocker's store", () => {
     stop()
     quiet()
     expect(windowListeners.get("beforeunload")!.length).toBe(own)
+  })
+
+  test("block: false asks no blocker and still runs the guards; navigateTo passes it on", async () => {
+    const { navigator, updates } = setup(async () => routesAnswer({}))
+    let asked = 0
+    navigator.block(() => (asked++, true))
+    const guards: string[] = []
+    navigator.beforeEach((to) => void guards.push(to.path))
+    expect(await navigator.navigate("/plain", { block: true })).toEqual({ type: "cancelled" })
+    expect(asked).toBe(1)
+    expect(await navigator.navigate("/plain", { block: false })).toBeUndefined()
+    expect(await navigator.replace("/login", { block: false })).toBeUndefined()
+    setNavigateTarget({ navigator, href: String, origin: location.origin })
+    try {
+      expect(await navigateTo("/plain")).toEqual({ type: "cancelled" })
+      expect(await navigateTo("/plain", { block: false })).toBeUndefined()
+    } finally {
+      setNavigateTarget(undefined)
+    }
+    expect(asked).toBe(2)
+    expect(guards).toEqual(["/plain", "/login", "/plain"])
+    expect(updates.map((update) => update.path)).toEqual(["/plain", "/login", "/plain"])
+  })
+
+  test("block: false with a target that loads as a document asks nothing at the unload either", async () => {
+    removableWindowListeners()
+    const { navigator } = setup(async () => routesAnswer({}))
+    const store = createBlocker({ shouldBlock: () => true })
+    const stop = store.start()
+    void navigator.navigate("/plain", { document: true })
+    await Bun.sleep(1)
+    expect([store.get().state, assigned]).toEqual(["blocked", []])
+    await navigator.navigate("/plain", { document: true, block: false })
+    expect(assigned).toEqual(["http://localhost/plain"])
+    expect(unloadEvent()).toBe(0)
+    expect(unloadEvent()).toBe(1)
+    stop()
   })
 
   test("a native form submission's unload asks nothing; the next unload asks again", () => {

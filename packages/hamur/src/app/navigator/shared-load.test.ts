@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
-import { stringify } from "../../shared/serialize.ts"
 import { redirect, setNavigateTarget } from "../redirect.ts"
 import { createError } from "../error.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
@@ -16,6 +15,7 @@ import type { Handler } from "../server-function.ts"
 import {
   assigned,
   bindNavigator,
+  fnRedirect,
   install,
   jsonResponse,
   makeNavigator,
@@ -43,11 +43,6 @@ const goLogin = serverFunctionStub<string, string>("feedfacefeedface", {
   method: "POST",
   url: "/_hamur/fn/feedfacefeedface",
 })
-
-const fnRedirect = (to: string, flags: { document?: true; replace?: true } = {}) =>
-  new Response(stringify({ redirect: to, ...flags }), {
-    headers: { "content-type": "application/json", "x-hamur-fn": "redirect" },
-  })
 
 /** `/dash` has a server loader, `/dash/a` a shared one; `/s` and `/s/a` are shared. */
 function sharedSetup(
@@ -230,13 +225,13 @@ test("a stub's redirect inside a shared load lands on /login with one history en
   expect(updates.map((update) => update.route)).toEqual(["login"])
 })
 
-test("a function that always redirects is stopped by the loop guard after two calls", async () => {
+test("a function that always redirects is stopped after the 20 redirects one navigation follows", async () => {
   let call = 0
   const calls = stubFetch(() => fnRedirect(++call % 2 ? "/loop?n=2" : "/loop"))
   const { updates, navigator } = sharedSetup({ load: { loop: async () => goLogin("x") } })
   await navigator.navigate("/loop").catch(() => {})
   await settle()
-  expect(calls).toHaveLength(2)
+  expect(calls).toHaveLength(21)
   expect(updates.map((update) => update.route)).toEqual(["error"])
   expect(updates[0]!.error).toEqual(expect.objectContaining({ status: 500 }))
 })

@@ -14,7 +14,7 @@ export interface FormsState {
   readonly matchPage: InterceptContext["matchPage"]
   appLocation(): string
   pageURL(): URL
-  startNavigation(to: string, options: NavigateOptions, type: NavigationType): Promise<void>
+  startNavigation(to: string, options: NavigateOptions, type: NavigationType): Promise<unknown>
 }
 
 function urlEncoded(formData: FormData): URLSearchParams {

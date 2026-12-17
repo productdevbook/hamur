@@ -53,7 +53,7 @@ export interface FetchContext {
   error?: unknown
 }
 
-export type FetchHook = (ctx: FetchContext) => void | Promise<void>
+export type FetchHook = (ctx: FetchContext) => void | Promise<unknown>
 
 const DEFAULT_RETRY_STATUS = [408, 409, 425, 429, 500, 502, 503, 504]
 const MAX_RETRY_AFTER = 60_000

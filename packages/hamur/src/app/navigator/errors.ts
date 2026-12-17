@@ -37,7 +37,7 @@ export interface ErrorsState {
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
   pageURL(): URL
   checkedTarget(to: string, external?: boolean): string
-  go(to: string, options: GoOptions, popstate: boolean): Promise<void>
+  go(to: string, options: GoOptions, popstate: boolean): Promise<unknown>
   pageShown(page?: string): void
 }
 

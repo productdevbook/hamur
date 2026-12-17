@@ -48,6 +48,7 @@ import type {
   Handler,
   MatchedRoute,
   NavigationBlocker,
+  NavigationFailure,
   PrefetchOn,
   RenderContext,
   ResolvedRoute,
@@ -461,7 +462,7 @@ type Search = RouteValue["search"]
 
 /** A navigation to the page on screen with another search, `replace` by default; `next` may be a function of the search. */
 export type QwikSetSearch = QRL<
-  (next: Search | ((prev: Search) => Search), options?: { replace?: boolean }) => Promise<void>
+  (next: Search | ((prev: Search) => Search), options?: { replace?: boolean }) => Promise<NavigationFailure | undefined>
 >
 
 /** The validated search of the page, or what `select` (a QRL) makes of it, and `set`, a QRL that navigates to another search. */

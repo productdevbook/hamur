@@ -192,10 +192,9 @@ export function createNavigate(context: NavigateState) {
     withBase,
     runMiddleware,
     setNavigationTiming,
-    redirectKey,
     assertSameOrigin,
     resolveRedirect,
-    redirectLoopError,
+    redirectLoop,
     MAX_REWRITES,
     rewriteLoopError,
     rewriteAppPath,
@@ -233,9 +232,9 @@ export function createNavigate(context: NavigateState) {
     options: GoOptions,
     popstate: boolean,
     pop: EntryState | undefined,
-    steps: Set<string>,
+    hops: number,
     run: Run,
-  ): Promise<void> {
+  ): Promise<unknown> {
     const url = new URL(to, appLocation())
     const record = run.attempt
     let { from } = record
@@ -292,12 +291,12 @@ export function createNavigate(context: NavigateState) {
       }
       canonicalSlash(url)
     }
-    steps.add(redirectKey(url.href, url))
     if (!popstate && !options.shallow && url.href === appLocation() && !state.errorPageRendered)
       options = { ...options, replace: true, scroll: options.scroll === true }
     const same = options.shallow && !popstate && options.mask === undefined ? onScreen(url) : undefined
     if (same) {
       state.controller?.abort()
+      let redirecting: Promise<unknown> | undefined
       await shallow(
         id,
         url,
@@ -317,10 +316,17 @@ export function createNavigate(context: NavigateState) {
             if (answer === undefined) return false
             if (answer === false) return (cancelled(), true)
             const next = assertSameOrigin(resolveRedirect(answer, named, baseURL), base).to
-            if (steps.has(redirectKey(next, url))) throw redirectLoopError(next)
+            const loop = redirectLoop(next, url, hops)
+            if (loop) throw loop
             record.done = true
             if (state.attempt === record) state.attempt = undefined
-            void go(next, { ...options, shallow: false, type: "goto", parent: record }, false, undefined, steps)
+            redirecting = go(
+              next,
+              { ...options, shallow: false, type: "goto", parent: record },
+              false,
+              undefined,
+              hops + 1,
+            )
           } catch (error) {
             if (stale()) return true
             record.error = toPageError(error)
@@ -342,7 +348,7 @@ export function createNavigate(context: NavigateState) {
         undefined,
         record,
       ).catch((error) => void (record.error = toPageError(error)))
-      return
+      return redirecting
     }
     state.controller?.abort()
     const current = (state.controller = new AbortController())
@@ -487,7 +493,7 @@ export function createNavigate(context: NavigateState) {
       } catch (error) {
         return failToErrorPage(error)
       }
-      if (chain.includes(path) || chain.length > MAX_REWRITES || steps.has(redirectKey(next, url)))
+      if (chain.includes(path) || chain.length > MAX_REWRITES)
         return failToErrorPage(rewriteLoopError([...chain, path], 500))
       record.done = true
       if (state.attempt === record) state.attempt = undefined
@@ -502,7 +508,7 @@ export function createNavigate(context: NavigateState) {
         },
         false,
         undefined,
-        steps,
+        hops,
       )
     }
     const resolvedRewrite = (value: HamurRewrite) => {
@@ -685,7 +691,9 @@ export function createNavigate(context: NavigateState) {
     }
     if (isRewrite(redirect)) return resolvedRewrite(redirect)
     const follow = (next: string, flags: RedirectFlags = {}) => {
-      if (steps.has(redirectKey(next, url))) return failToErrorPage(redirectLoopError(next))
+      const requested = options.rewrite ? new URL(withBase(options.rewrite[0]!, baseURL), url) : url
+      const loop = redirectLoop(next, url, hops) ?? redirectLoop(next, requested, hops)
+      if (loop) return failToErrorPage(loop)
       record.done = true
       if (state.attempt === record) state.attempt = undefined
       return go(
@@ -699,7 +707,7 @@ export function createNavigate(context: NavigateState) {
         },
         false,
         undefined,
-        steps,
+        hops + 1,
       )
     }
     if (redirect) {

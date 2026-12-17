@@ -1297,7 +1297,7 @@ export function useReportWebVitals(fn: (metric: WebVitalMetric) => void | Promis
   onCleanup(reportWebVitals(useApp(), fn))
 }
 
-export function onAppReady(fn: () => void | Promise<void>): void {
+export function onAppReady(fn: () => void | Promise<unknown>): void {
   const app = useApp()
   onSettled(() => void whenAppReady(app, fn))
 }

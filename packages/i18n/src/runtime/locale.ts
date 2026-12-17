@@ -249,7 +249,7 @@ export interface AppLocaleOptions {
   /** On the client, the document's `?locale` value: under `no_prefix` the cookie keeps the locale it chose. */
   queryLocale?: string
   /** `navigateTo` of `hamur/app`. */
-  navigate?: (to: string) => Promise<void>
+  navigate?: (to: string) => Promise<unknown>
   /** The navigator's `refresh()`: `refreshData()` of `hamur/app`. */
   refresh?: () => Promise<void>
   /** Loads the run-time catalog of a locale beside its chunks, when `i18n.catalog` is set. */
@@ -367,9 +367,10 @@ export function forApp(
       if (!locale) throw new DiagnosticError(HAMUR_E5842, { code })
       if (!single) {
         if (!options.navigate) throw new DiagnosticError(HAMUR_E5847, {})
-        return options.navigate(
+        await options.navigate(
           runtime.switchLocalePath(route ?? { path: startPath, params: {}, query: {}, hash: "" }, code),
         )
+        return
       }
       await runtime.load(code)
       chosen = locale

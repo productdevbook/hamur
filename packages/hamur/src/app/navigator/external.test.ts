@@ -296,3 +296,29 @@ test("a data answer that is HTML (a static host without the file) is a location.
   expect(assigned).toEqual(["http://localhost/fast"])
   expect(updates).toEqual([])
 })
+
+test.each([
+  ["/a", "/a#x", false, ["reload"], "/a#x", 1],
+  ["/a", "/a#x", true, ["reload"], "/a#x", 0],
+  ["/a#x", "/a#x", false, ["reload"], "/a#x", 0],
+  ["/b", "/a#x", false, ["http://localhost/a#x"], "/b", 0],
+  ["/b", "/a#x", true, ["replace http://localhost/a#x"], "/b", 0],
+  ["/a#x", "/a", false, ["http://localhost/a"], "/a#x", 0],
+])(
+  "from %s, navigate(%j, { document: true, replace: %p }) loads the document",
+  async (from, to, replace, calls, shown, pushed) => {
+    history.replaceState(null, "", from)
+    navigator = makeNavigator({
+      root,
+      routes: [page("a", "/a"), page("b", "/b")],
+      baseURL: "/",
+      payload: {},
+      adapter: { update() {} },
+    })
+    const length = history.length
+    await navigator.navigate(to, { document: true, replace })
+    expect(assigned).toEqual(calls)
+    expect(location.href).toBe(`http://localhost${shown}`)
+    expect(history.length).toBe(length + pushed)
+  },
+)

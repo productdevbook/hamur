@@ -1,18 +1,23 @@
-import { afterEach, beforeEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import type { Navigator } from "./index.ts"
+import { stringify } from "../../shared/serialize.ts"
 import { enhance } from "../forms.ts"
+import { setNavigateTarget } from "../redirect.ts"
+import { serverFunctionStub } from "../server-function-call.ts"
 import {
   type FakeForm,
   type FakeSubmitter,
   actionSetup,
   addTodo,
   answer,
+  assigned,
   bindNavigator,
   button,
   dataOr,
   documentListeners,
   failure,
   fakeForm,
+  fnRedirect,
   fnValue,
   hold,
   install,
@@ -25,6 +30,7 @@ import {
   submitForm,
   uninstall,
   until,
+  windowListeners,
 } from "./test-helpers.ts"
 
 let navigator: Navigator | undefined
@@ -338,4 +344,186 @@ test("data-pending is left off a form the navigator does not mark as Hamur's", a
   submitForm(form)
   await settle()
   expect("data-pending" in form.attributes).toBe(false)
+})
+
+describe("the redirect of a server function", () => {
+  afterEach(() => setNavigateTarget(undefined))
+
+  const stub = (method: "GET" | "POST", batch = false) =>
+    serverFunctionStub<string, string>("feedfacefeedface", {
+      method,
+      url: "/_hamur/fn/feedfacefeedface",
+      ...(batch ? { batch } : {}),
+    })
+
+  /** `/shop` is a kept layout with a load around `/shop/new` and `/shop/posts`; `/c` has its own. */
+  async function shopSetup(load: Record<string, () => unknown> = {}) {
+    const runs: Record<string, number> = {}
+    const updates: string[] = []
+    const loaded = (name: string, path: string) => ({
+      ...page(name, path, true),
+      sharedLoader: async () => ({
+        load: () => {
+          runs[name] = (runs[name] ?? 0) + 1
+          return load[name]?.() ?? { n: runs[name] }
+        },
+      }),
+    })
+    const made = (navigator = makeNavigator({
+      root,
+      routes: [
+        page("index", "/"),
+        {
+          ...loaded("shop", "/shop"),
+          children: [page("shop-new", "/shop/new"), loaded("shop-posts", "/shop/posts")],
+        },
+        loaded("c", "/c"),
+      ],
+      baseURL: "/",
+      payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+      data: { staleTime: 60_000 },
+      adapter: { update: (ctx) => void updates.push(ctx.route.path) },
+    }))
+    setNavigateTarget({ navigator: made, href: (to) => String(to), origin: "http://localhost" })
+    await made.navigate("/shop/new")
+    const types: string[] = []
+    made.onAfterNavigate((navigation) => void types.push(navigation.type))
+    return { navigator: made, runs, updates, types }
+  }
+
+  /** Answers the stub's request once `release` is called. */
+  function heldAnswer(respond: () => Response) {
+    let release: () => void = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    stubFetch(() => held.then(respond))
+    return () => release()
+  }
+
+  test("opens its target with a fresh load of every route, the kept layout and a prefetched page included, and asks no blocker", async () => {
+    stubFetch(() => fnRedirect("/shop/posts"))
+    const { navigator, runs, types } = await shopSetup()
+    await navigator.prefetch("/shop/posts")
+    expect(runs).toEqual({ shop: 1, "shop-posts": 1 })
+    const asked: string[] = []
+    navigator.block(({ type }) => (asked.push(type), true))
+    const moved = await stub("POST")("x").catch((error) => error)
+    expect(moved.to).toBe("/shop/posts")
+    await until(() => types.length > 0)
+    expect(location.href).toBe("http://localhost/shop/posts")
+    expect(runs).toEqual({ shop: 2, "shop-posts": 2 })
+    expect(asked).toEqual([])
+    expect(types).toEqual(["form"])
+  })
+
+  test("drops the data other pages left in the client cache", async () => {
+    stubFetch(() => fnRedirect("/shop/posts"))
+    const { navigator, runs, types } = await shopSetup()
+    await navigator.navigate("/c")
+    await navigator.navigate("/shop/new")
+    expect(runs.c).toBe(1)
+    types.length = 0
+    await stub("POST")("x").catch(() => {})
+    await until(() => types.length > 0)
+    await navigator.navigate("/c")
+    expect(runs.c).toBe(2)
+  })
+
+  test("with document loads the target without asking a blocker", async () => {
+    stubFetch(() => fnRedirect("/shop/posts", { document: true }))
+    const { navigator } = await shopSetup()
+    navigator.block(() => true)
+    await stub("POST")("x").catch(() => {})
+    await until(() => assigned.length > 0)
+    expect(assigned).toEqual(["http://localhost/shop/posts"])
+    for (const fn of windowListeners.get("beforeunload") ?? []) fn(new Event("beforeunload") as never)
+    expect(navigator.unloadLetGo()).toBe(true)
+  })
+
+  test("is not followed when the user went elsewhere while the call ran; that page refreshes once", async () => {
+    const release = heldAnswer(() => fnRedirect("/shop/posts"))
+    const { navigator, runs, updates } = await shopSetup()
+    const call = stub("POST")("x").catch((error) => error)
+    await navigator.navigate("/c")
+    expect(runs.c).toBe(1)
+    release()
+    expect((await call).to).toBe("/shop/posts")
+    await until(() => runs.c === 2)
+    await settle()
+    expect(location.href).toBe("http://localhost/c")
+    expect(runs).toEqual({ shop: 1, c: 2 })
+    expect(updates.at(-1)).toBe("/c")
+  })
+
+  test("that came while the other navigation still loads waits for it, then refreshes the page it opened", async () => {
+    const release = heldAnswer(() => fnRedirect("/shop/posts"))
+    const loads: Array<() => void> = []
+    const { navigator, runs } = await shopSetup({
+      c: () => new Promise((resolve) => loads.push(() => resolve({ n: loads.length }))),
+    })
+    const call = stub("POST")("x").catch((error) => error)
+    const going = navigator.navigate("/c")
+    await until(() => loads.length === 1)
+    release()
+    await call
+    await settle()
+    expect(runs.c).toBe(1)
+    loads[0]!()
+    await going
+    await until(() => loads.length === 2)
+    loads[1]!()
+    await settle()
+    expect(location.href).toBe("http://localhost/c")
+    expect(runs).toEqual({ shop: 1, c: 2 })
+  })
+
+  test("leaves a navigation that waits for a blocker's answer alone", async () => {
+    const release = heldAnswer(() => fnRedirect("/shop/posts"))
+    const { navigator, runs } = await shopSetup()
+    let answer: (block: boolean) => void = () => {}
+    navigator.block(() => new Promise<boolean>((resolve) => (answer = resolve)))
+    const call = stub("POST")("x").catch((error) => error)
+    const going = navigator.navigate("/c")
+    await settle()
+    release()
+    await call
+    await settle()
+    answer(false)
+    await going
+    await until(() => runs.c === 2)
+    expect(location.href).toBe("http://localhost/c")
+  })
+
+  test("of a batch is the first one's, by the same rule", async () => {
+    const batch = () =>
+      new Response(stringify({ results: [{ value: 1 }, { redirect: "/shop/posts" }, { redirect: "/c" }] }), {
+        headers: { "content-type": "application/json", "x-hamur-fn": "batch" },
+      })
+    stubFetch(batch)
+    const { navigator, runs, types } = await shopSetup()
+    navigator.block(() => true)
+    const call = stub("POST", true)
+    const results = await Promise.allSettled([call("a"), call("b"), call("c")])
+    expect(results.map((result) => result.status)).toEqual(["fulfilled", "rejected", "rejected"])
+    await until(() => types.length > 0)
+    expect(location.href).toBe("http://localhost/shop/posts")
+    expect(runs).toEqual({ shop: 2, "shop-posts": 1 })
+  })
+
+  test("of a GET call is a plain navigation: a blocker is asked, and one started since drops it with no refresh", async () => {
+    stubFetch(() => fnRedirect("/shop/posts"))
+    const { navigator, runs } = await shopSetup()
+    const asked: string[] = []
+    const remove = navigator.block(({ type }) => (asked.push(type), true))
+    await stub("GET")("x").catch(() => {})
+    await settle()
+    expect(asked).toEqual(["goto"])
+    expect(location.href).toBe("http://localhost/shop/new")
+    remove()
+    const call = stub("GET")("x").catch((error) => error)
+    await navigator.navigate("/c")
+    expect((await call).to).toBe("/shop/posts")
+    await settle()
+    expect(location.href).toBe("http://localhost/c")
+    expect(runs).toEqual({ shop: 1, c: 1 })
+  })
 })

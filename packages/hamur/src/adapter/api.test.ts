@@ -7,6 +7,7 @@ import type {
   GetCachedData,
   GetCachedDataCause,
   NavigateOptions,
+  NavigationFailure,
   NavigationState,
   RouteLoaderData,
   RouteValue,
@@ -16,9 +17,9 @@ import type {
 
 test("RouterApi methods return what the navigator returns", () => {
   const check = (router: RouterApi) => {
-    const p: Promise<void> = router.navigate("/")
+    const p: Promise<NavigationFailure | undefined> = router.navigate("/")
     const q: Promise<PrefetchResult> = router.prefetch("/")
-    const r: Promise<void> = router.replace("/")
+    const r: Promise<NavigationFailure | undefined> = router.replace("/")
     const s: void = router.back()
     const t: void = router.forward()
     return [p, q, r, s, t]

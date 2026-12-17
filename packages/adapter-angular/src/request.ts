@@ -72,7 +72,7 @@ export function injectReportWebVitals(fn: (metric: WebVitalMetric) => void | Pro
   inject(DestroyRef).onDestroy(reportWebVitals(appOf("injectReportWebVitals"), fn))
 }
 
-export function onAppReady(fn: () => void | Promise<void>): void {
+export function onAppReady(fn: () => void | Promise<unknown>): void {
   assertInInjectionContext(onAppReady)
   whenAppReady(appOf("onAppReady"), fn)
 }

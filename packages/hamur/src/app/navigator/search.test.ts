@@ -177,6 +177,6 @@ test("updaters in the same tick chain on the search last requested, and a write 
   expect(location.href).toBe("http://localhost/posts?page=5&tab=b")
   const write = router.replace({ query: (prev) => ({ ...prev, tab: "late" }) })
   await navigator!.navigate("/")
-  await write
+  expect(await write).toEqual({ type: "superseded" })
   expect(location.href).toBe("http://localhost/")
 })

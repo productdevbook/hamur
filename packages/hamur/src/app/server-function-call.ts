@@ -4,7 +4,7 @@ import { parse, stringify, type FileParts } from "../shared/serialize.ts"
 import { asyncDataKey } from "./async-data.ts"
 import { buildHeaders, noteBuildHeader } from "./app-update.ts"
 import { mergeDecisions, noteCall, notePrincipal } from "./authz.ts"
-import { getBuildId, isPrerenderedData } from "./data.ts"
+import { dropCachedData, getBuildId, isPrerenderedData } from "./data.ts"
 import { fail } from "./action.ts"
 import { answeredError, createError, toHamurError } from "./error.ts"
 import { loadChunk } from "./chunk.ts"
@@ -87,10 +87,33 @@ const reportNavigation = (error: unknown): void => {
   if (!isRedirect(error)) logClient("error", error)
 }
 
-/** Follows a redirect of an answer. Where nothing navigates `followHref` throws the redirect, which the caller gets from the call; any other failure is logged. */
-function follow(to: string, options: { replace: boolean; document?: true }): void {
+/** What a call notes as it is made, for a redirect of its answer. */
+interface Follow {
+  replace: boolean
+  /** The call may write: its method is not `GET`. */
+  written: boolean
+  navigations: number
+}
+
+const startedNavigations = (): number => getFunctionPage()?.navigations?.() ?? 0
+
+/**
+ * Follows a redirect of an answer, unless the user went elsewhere since the call was made: then a call that may have written
+ * only refreshes the page. Where nothing navigates `followHref` throws the redirect, which the caller gets from the call; any
+ * other failure is logged.
+ */
+function follow(to: string, { document, replace }: RedirectFlags, call: Follow): void {
+  if (call.written) dropCachedData()
+  if (startedNavigations() !== call.navigations) {
+    if (call.written) void getFunctionPage()?.refreshAfterNavigation?.().catch(reportNavigation)
+    return
+  }
   try {
-    void followHref(to, options).catch(reportNavigation)
+    void followHref(to, {
+      replace: call.replace || replace === true,
+      written: call.written,
+      ...(document ? { document } : {}),
+    }).catch(reportNavigation)
   } catch (error) {
     reportNavigation(error)
   }
@@ -102,9 +125,9 @@ type StatusNote = ((status: number) => void) | undefined
 
 async function answer(
   response: Response,
-  signal?: AbortSignal,
-  hold?: RedirectHold,
-  replace = false,
+  signal: AbortSignal | undefined,
+  hold: RedirectHold,
+  call: Follow,
   epoch?: number,
   note?: StatusNote,
   sent = noteCall(),
@@ -145,8 +168,7 @@ async function answer(
   if (kind === "redirect") {
     const { redirect: to, ...flags } = parse(await response.text()) as { redirect: string } & RedirectFlags
     const target = hrefRedirect(to, flags)
-    if (!hold?.(to))
-      follow(to, { replace: replace || target.replace === true, ...(target.document ? { document: true } : {}) })
+    if (!hold?.(to)) follow(to, target, call)
     throw target
   }
   throw createError({ status: 500, message: `Unsupported server function answer "${kind}"` })
@@ -214,6 +236,7 @@ export function clientChain(
   const parts = (options.middleware ?? []).flatMap((middleware) =>
     middleware.client ? [middleware.client.bind(middleware)] : [],
   )
+  const call: Follow = { replace, written: options.method !== "GET", navigations: startedNavigations() }
   const headers = new Headers(init.headers)
   let sendContext: Record<string, unknown> | undefined
   const step = async (index: number): Promise<unknown> => {
@@ -250,10 +273,10 @@ export function clientChain(
     if (options.method !== "GET") dropPrimedReads()
     const epoch = primedEpoch()
     const sent = noteCall()
-    if (options.batch) return enqueue(input, headers, init.signal, options, hold, replace, note)
+    if (options.batch) return enqueue(input, headers, init.signal, options, hold, call, note)
     const response = await fetch(...request(input, { ...init, headers }, options))
     if (options.method !== "GET") notePrincipal(response, sent)
-    return answer(response, init.signal, hold, replace, epoch, note, sent)
+    return answer(response, init.signal, hold, call, epoch, note, sent)
   }
   return step(0)
 }
@@ -263,7 +286,7 @@ interface Queued {
   signal?: AbortSignal
   hold?: (to: string) => boolean
   note?: (status: number) => void
-  replace: boolean
+  follow: Follow
   resolve(value: unknown): void
   reject(error: unknown): void
 }
@@ -277,7 +300,7 @@ function enqueue(
   signal: AbortSignal | undefined,
   options: StubOptions,
   hold: RedirectHold,
-  replace: boolean,
+  follow: Follow,
   note: StatusNote,
 ): Promise<unknown> {
   signal?.throwIfAborted()
@@ -299,7 +322,7 @@ function enqueue(
       ...(signal ? { signal } : {}),
       ...(hold ? { hold } : {}),
       ...(note ? { note } : {}),
-      replace,
+      follow,
       resolve,
       reject,
     }),
@@ -340,7 +363,7 @@ async function sendBatch(queued: Queued[], init: Headers, options: StubOptions):
     noteBuildHeader(response)
     notePrincipal(response, sent)
     if (response.headers.get(HEADER) !== "batch") {
-      await answer(response, controller.signal, undefined, false, undefined, undefined, sent)
+      await answer(response, controller.signal, undefined, calls[0]!.follow, undefined, undefined, sent)
       throw createError({ status: 500, message: "Unsupported server function answer" })
     }
     const { results, decisions } = parse(await response.text()) as {
@@ -360,10 +383,7 @@ async function sendBatch(queued: Queued[], init: Headers, options: StubOptions):
       if (typeof result.redirect === "string") {
         if (!call.hold?.(result.redirect) && !navigated) {
           navigated = true
-          follow(result.redirect, {
-            replace: call.replace || result.replace === true,
-            ...(result.document ? { document: true } : {}),
-          })
+          follow(result.redirect, result, call.follow)
         }
         return call.reject(hrefRedirect(result.redirect, result))
       }

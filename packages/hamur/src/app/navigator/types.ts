@@ -70,6 +70,8 @@ export interface NavigateOptions {
   unmaskOnReload?: boolean
   /** `false` turns the view transition of this navigation off, `true` turns it on, `{ types }` turns it on with more types. */
   viewTransition?: ViewTransitionCall
+  /** `false` asks no blocker, nor the `beforeunload` one when the target loads as a document; guards still run. */
+  block?: boolean
 }
 
 export interface NavigationState {
@@ -88,10 +90,14 @@ export interface NavigationState {
 }
 
 export interface Navigator {
-  navigate(to: string | RouteLocation, options?: NavigateOptions): Promise<void>
+  /** Resolves to `undefined` after the commit, the error page included, and to the failure `afterEach` gets when a hook, a guard, a middleware or a blocker stopped it or another navigation took over. */
+  navigate(to: string | RouteLocation, options?: NavigateOptions): Promise<NavigationFailure | undefined>
   /** The same function as `navigate`. */
-  push(to: string | RouteLocation, options?: NavigateOptions): Promise<void>
-  replace(to: string | RouteLocation, options?: Omit<NavigateOptions, "replace">): Promise<void>
+  push(to: string | RouteLocation, options?: NavigateOptions): Promise<NavigationFailure | undefined>
+  replace(
+    to: string | RouteLocation,
+    options?: Omit<NavigateOptions, "replace">,
+  ): Promise<NavigationFailure | undefined>
   back(): void
   forward(): void
   /** `history.go(delta)`. */
@@ -305,6 +311,10 @@ export interface Attempt {
   /** The navigation that redirected to this one: it settles as this one does. */
   parent?: Attempt
   error?: unknown
+  /** What `navigate()` resolves to: the failure this navigation, or the one it redirected to, ended with. */
+  failure?: NavigationFailure
+  /** `block: false`: no blocker is asked. */
+  unblocked?: true
   /** The pathname on screen when it started, for the `navigation` report. */
   fromPath: string
   started: number
@@ -349,6 +359,8 @@ export interface GoOptions extends NavigateOptions {
   /** `goto` unless set; a pop is always `popstate`. */
   type?: NavigationType
   parent?: Attempt
+  /** The redirect of a handler's answer: it loads everything as `refreshAll` does and opens a page, so it moves the focus and is announced. */
+  redirected?: true
   /** The `onBeforeNavigate` of the `Link` this click came from. */
   linkBefore?: LinkBeforeNavigate
   /** A pop to an intercepted entry renders its background first, then shows this href's intercepting route over it. */

@@ -9,6 +9,7 @@ import { pageScriptHost } from "../app/page-script-host.ts"
 import { dependsOnOf, pluginNameOf, pluginsRan, runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
 import { createPathHref } from "../app/location.ts"
 import { setRouteBase } from "../app/route-paths.ts"
+import { isRedirect, startTarget } from "../app/redirect.ts"
 import { createState } from "../app/state.ts"
 import { logClient } from "../app/client-log.ts"
 import { isAppLink, linkPlugins, noteLinksWith } from "../app/island-link.ts"
@@ -121,7 +122,8 @@ export function swappedIslandContext(
 /**
  * Runs the island plugins `files` names on the islands' app, each once per app, with each plugin a loaded one names in
  * `dependsOn`; every other record is passed without `load`, as a plugin of the other side is. `app:created` is called with the
- * first plugins that run on the app only. A plugin that throws is `app:error` with source `plugin`, and the islands still hydrate.
+ * first plugins that run on the app only. A plugin that throws is `app:error` with source `plugin`, and the islands still hydrate;
+ * one that redirects replaces the document.
  */
 export async function runIslandPlugins(
   plugins: AppPluginRecord[],
@@ -167,7 +169,15 @@ export async function runIslandPlugins(
     )
     await runAppPlugins(kept, app, before.length === 0)
   } catch (raw) {
-    callAppError(app, toPageError(raw), "plugin")
+    let error = raw
+    if (isRedirect(raw))
+      try {
+        const { href } = location
+        return location.replace(startTarget(raw, [], app.config.runtimeApp?.baseURL ?? "/", new URL(href)))
+      } catch (refused) {
+        error = refused
+      }
+    callAppError(app, toPageError(error), "plugin")
   }
 }
 

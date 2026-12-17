@@ -597,7 +597,17 @@ export async function pageResponse(
   for (const input of metaHeads(route)) requestHead.push(input, { layer: "route" })
   at(event, "middleware")
   const trace = sampledTrace(event)
-  const app = serverRendered || full ? await setupApp(event, requestHead) : undefined
+  const answerRedirect = (target: HamurRedirect) =>
+    markMiddlewareRedirect(redirectResponse(answerable(target, event, url), new Headers(event.response.headers)))
+  const started =
+    serverRendered || full
+      ? await setupApp(event, requestHead).catch((error: unknown) => {
+          if (isRedirect(error)) return error
+          throw error
+        })
+      : undefined
+  if (isRedirect(started)) return answerRedirect(started)
+  const app = started
   const context = createRouteContextValues()
   const metaLayout = meta.layout
   if (app && leaf) {
@@ -612,10 +622,7 @@ export async function pageResponse(
     await app.cookies?.flush?.()
     if (target === false) throw abortedError(url.pathname)
     if (isRewrite(target)) throw target
-    if (target)
-      return markMiddlewareRedirect(
-        redirectResponse(answerable(target, event, url), new Headers(event.response.headers)),
-      )
+    if (target) return answerRedirect(target)
   }
   const layout = layoutName(meta, layouts)
   const template = documentTemplateOf(pageContext, meta.document)

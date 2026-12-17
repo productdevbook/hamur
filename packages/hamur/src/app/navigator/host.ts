@@ -63,8 +63,7 @@ import type {
   isRewrite,
   MAX_REWRITES,
   redirect,
-  redirectKey,
-  redirectLoopError,
+  redirectLoop,
   resolveRedirect,
   rewriteAppPath,
   rewriteLoopError,
@@ -176,8 +175,7 @@ export interface BaseFunctions {
   deepActive: typeof deepActive
   withBase: typeof withBase
   setNavigationTiming: typeof setNavigationTiming
-  redirectKey: typeof redirectKey
-  redirectLoopError: typeof redirectLoopError
+  redirectLoop: typeof redirectLoop
   MAX_REWRITES: typeof MAX_REWRITES
   rewriteLoopError: typeof rewriteLoopError
   rewriteAppPath: typeof rewriteAppPath
@@ -266,7 +264,7 @@ export interface NavigatorHost extends BaseFunctions {
   pageShown(page?: string): void
   repaint(stale: () => boolean, next: Payload, committed?: () => void): Promise<boolean>
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
-  go(to: string, options: GoOptions, popstate: boolean): Promise<void>
+  go(to: string, options: GoOptions, popstate: boolean): Promise<unknown>
   localData(
     loaders: LazyRoute[],
     url: URL,

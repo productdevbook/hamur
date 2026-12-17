@@ -6,6 +6,12 @@ export interface FunctionPage {
   statusNote?(signal?: AbortSignal): ((status: number) => void) | undefined
   /** Called as a call whose `refresh` is true is sent: starts loading the refresh feature, so the refresh after its answer does not wait for the chunk. */
   loadRefresh?(): void
+  /** How many navigations and back or forward steps have started, noted as a call is made and compared when its answer is a redirect. */
+  navigations?(): number
+  /** Opens the redirect of a call that may have written: every loader runs and no blocker is asked. */
+  openRedirect?(to: string, options: { replace?: boolean; external?: boolean; document?: true }): Promise<unknown>
+  /** `refresh()` of the page on screen once the navigation that runs ended, for a redirect that is not followed. */
+  refreshAfterNavigation?(): Promise<void>
 }
 
 const primed = new Map<string, unknown>()

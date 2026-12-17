@@ -23,7 +23,9 @@ declare module "hamur/app" {
   )
   await Bun.write(
     join(root, "right.ts"),
-    `import { injectLink, injectRoute } from "@hamur/adapter-angular"
+    `import { injectLink, injectRoute, injectRouter } from "@hamur/adapter-angular"
+import type { NavigationFailure } from "hamur/adapter"
+export const left = (): Promise<NavigationFailure | undefined> => injectRouter().navigate("/", { block: false })
 export const link = () => injectLink({ name: "blog-slug", params: { slug: "x" } })
 export const home = () => injectLink({ name: "index" })
 export const slug = () => injectRoute("blog-slug")().params.slug

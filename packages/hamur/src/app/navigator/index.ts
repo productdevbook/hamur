@@ -12,7 +12,7 @@ import {
 import { dropPrimedReads, getFunctionPage, setFunctionPage, type FunctionPage } from "../function-page.ts"
 import { createError, toPageError } from "../error.ts"
 import { logClient } from "../client-log.ts"
-import { reloadApp, saveReloadState } from "../reload.ts"
+import { loadHref, reloadApp, saveReloadState } from "../reload.ts"
 import { callAppError, logRenderFailure, logShownError, setRenderFailureHandler } from "../client-error.ts"
 import type { AppErrorSource } from "../../shared/client-reports.ts"
 import { chainHeads, localRoutes, redirectHold, setRouteHeads, statusNote } from "../client-loader.ts"
@@ -61,13 +61,18 @@ import {
   isRewrite,
   MAX_REWRITES,
   redirect as redirectTo,
-  redirectKey,
-  redirectLoopError,
+  redirectLoop,
   resolveRedirect,
   rewriteAppPath,
   rewriteLoopError,
 } from "../redirect.ts"
-import { createRouteLookup, type AfterEachHook, type NavigationGuard, type RouterErrorHandler } from "../router-api.ts"
+import {
+  createRouteLookup,
+  type AfterEachHook,
+  type NavigationFailure,
+  type NavigationGuard,
+  type RouterErrorHandler,
+} from "../router-api.ts"
 import { MalformedPathError } from "../../router/index.ts"
 import { appTarget, externalTargetError, isExternal, rewriteTarget, slashForm, stripBase } from "../../shared/url.ts"
 import {
@@ -718,7 +723,7 @@ export function createNavigator({
 
   /** The navigations that announce nothing: a shallow or refreshing one, and one that keeps the page on screen with another query or hash only. */
   function announceSkipped(options: GoOptions, to: ResolvedRoute, from: ResolvedRoute): boolean {
-    if (options.shallow || options.refreshAll || options.refresh?.length) return true
+    if (options.shallow || (options.refreshAll && !options.redirected) || options.refresh?.length) return true
     return !state.errorPageRendered && swapLevel(to, from) === undefined
   }
 
@@ -782,7 +787,8 @@ export function createNavigator({
 
   /** A document load of `href`; under a history other than the browser's an app URL's entry is written and loaded again with `go(0)`. */
   function loadDocument(href: string, how: "assign" | "replace" | "reload" = "assign"): void {
-    if (browser || (hashed && isExternal(href, base))) return how === "reload" ? location.reload() : location[how](href)
+    if (browser || (hashed && isExternal(href, base)))
+      return how === "reload" ? location.reload() : loadHref(href, how, entries)
     if (how !== "reload") (how === "replace" ? entries.replace : entries.push)(href, null)
     entries.go(0)
   }
@@ -910,8 +916,8 @@ export function createNavigator({
     options: GoOptions,
     popstate: boolean,
     pop?: EntryState,
-    steps = new Set<string>(),
-  ): Promise<void> {
+    hops = 0,
+  ): Promise<NavigationFailure | undefined> {
     state.navigations++
     const id = nextId()
     skipView()
@@ -921,6 +927,7 @@ export function createNavigator({
       ended: new AbortController(),
     }
     if (options.linkBefore) run.attempt.linkBefore = options.linkBefore
+    if (options.block === false) run.attempt.unblocked = true
     state.attempt = run.attempt
     try {
       let parts = engineOf()
@@ -928,14 +935,14 @@ export function createNavigator({
         try {
           parts = await parts
         } catch (error) {
-          if (id !== state.counter) return
+          if (id !== state.counter) return run.attempt.failure
           logClient("error", error)
           state.unloading = true
-          if (popstate) return loadDocument(entries.location, "reload")
+          if (popstate) return void loadDocument(entries.location, "reload")
           const url = new URL(to, appLocation())
-          return loadDocument(options.rewrite ? options.mask! : url.href, options.replace ? "replace" : "assign")
+          return void loadDocument(options.rewrite ? options.mask! : url.href, options.replace ? "replace" : "assign")
         }
-      await parts.navigate(id, to, options, popstate, pop, steps, run)
+      await parts.navigate(id, to, options, popstate, pop, hops, run)
     } finally {
       run.ended.abort()
       settle(run.attempt, run.attempt.error !== undefined ? { error: run.attempt.error } : { quiet: true })
@@ -946,6 +953,7 @@ export function createNavigator({
       engine?.stopWatching(id)
       if (id === state.counter) observeAgain(dropped.splice(0))
     }
+    return run.attempt.failure
   }
 
   function endHydration(id: number | object): void {
@@ -1217,8 +1225,7 @@ export function createNavigator({
     deepActive,
     withBase,
     setNavigationTiming,
-    redirectKey,
-    redirectLoopError,
+    redirectLoop,
     MAX_REWRITES,
     rewriteLoopError,
     rewriteAppPath,
@@ -1356,6 +1363,30 @@ export function createNavigator({
     redirectHold,
     statusNote,
     loadRefresh: () => void withRefresh(async () => {}).catch(noop),
+    navigations: () => state.navigations,
+    openRedirect: async (to, { external, ...options }) =>
+      go(
+        checkedTarget(outputHref(to), external),
+        { ...options, refreshAll: true, type: "form", redirected: true },
+        false,
+      ),
+    async refreshAfterNavigation() {
+      await navigationEnded()
+      if (!state.destroyed) await refresh()
+    },
+  }
+
+  /** Resolves once no navigation runs, one that waits for a blocker's answer included; one that loads a document never ends. */
+  async function navigationEnded(): Promise<void> {
+    while (!state.destroyed && (state.attempt || !settled()))
+      await (state.attempt?.nav.complete.catch(noop) ??
+        new Promise<void>((resolve) => {
+          const changed = () => {
+            waiters.delete(changed)
+            resolve()
+          }
+          waiters.add(changed)
+        }))
   }
 
   function refresh(target?: string | readonly string[] | HandlerReference, input?: unknown): Promise<void> {
@@ -1430,6 +1461,7 @@ export function createNavigator({
     app,
     origin,
     baseURL,
+    browser,
     hashed,
     hasReroute,
     discovery,
@@ -1446,6 +1478,7 @@ export function createNavigator({
     pageOf,
     checkedState,
     checkedTarget,
+    loadDocument,
     go,
     trimmedTarget,
     dropSharedPrefetches,
@@ -1519,7 +1552,7 @@ export function createNavigator({
     to: string | RouteLocation,
     options: NavigateOptions,
     type: NavigationType,
-  ): Promise<void> {
+  ): Promise<NavigationFailure | undefined> {
     checkedState(options.state)
     checkedViewTransition(options.viewTransition)
     return go(

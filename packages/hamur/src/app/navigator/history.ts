@@ -11,7 +11,7 @@ import type { GoOptions, NavigatorOptions } from "./index.ts"
 import type { createScrollFocus } from "./scroll-focus.ts"
 import type { Shallow } from "./shallow.ts"
 import { errorRoute, type TableMatch } from "../routes.ts"
-import { restoreContainers, type ScrollPosition } from "../scroll.ts"
+import { hashId, restoreContainers, type ScrollPosition } from "../scroll.ts"
 import type { NavigatorState } from "./state.ts"
 
 export interface EntryState {
@@ -117,7 +117,7 @@ export interface HistoryContext {
   checkedTarget(to: string, external?: boolean): string
   matchPath(pathname: string): TableMatch | undefined
   onScreen(url: URL): TableMatch | undefined
-  go(to: string, options: GoOptions, popstate: boolean, pop?: EntryState, steps?: Set<string>): Promise<void>
+  go(to: string, options: GoOptions, popstate: boolean, pop?: EntryState, hops?: number): Promise<unknown>
   shallow(...args: Parameters<Shallow>): Promise<void>
   cancelPending(): void
   repaint(stale: () => boolean, next: Payload, committed?: () => void): Promise<boolean>
@@ -390,6 +390,13 @@ export function createHistory(context: HistoryContext) {
       }
       if (app.hooks) app.hooks.hookOnce("app:mounted", restore)
       else restore()
+    } else if (browser && loadType === "reload" && first.hamurKey === undefined && location.hash) {
+      // The entry `loadHref` wrote: a browser does not scroll a reloaded document to its `#hash`.
+      const toHash = () => {
+        if (!scrollY) document.getElementById(hashId(location.hash))?.scrollIntoView()
+      }
+      if (app.hooks) app.hooks.hookOnce("app:mounted", toHash)
+      else toHash()
     }
 
     if (dom && linkMarks) {

@@ -843,6 +843,11 @@ export function stubFetch(respond: (request: FnSent) => Promise<Response> | Resp
 export const fnValue = (value: unknown) =>
   new Response(stringify({ value }), { headers: { "content-type": "application/json", "x-hamur-fn": "value" } })
 
+export const fnRedirect = (to: string, flags: { document?: true; replace?: true } = {}) =>
+  new Response(stringify({ redirect: to, ...flags }), {
+    headers: { "content-type": "application/json", "x-hamur-fn": "redirect" },
+  })
+
 export const addTodo = serverFunctionStub<string, string>("0123456789abcdef", {
   method: "POST",
   url: "/_hamur/fn/0123456789abcdef",

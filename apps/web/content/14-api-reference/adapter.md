@@ -402,7 +402,7 @@ function takeClientFallbacks(app: AppContext): { ids: string[]; errors: unknown[
 `whenAppReady(app, fn)` is the core of `onAppReady` of the adapters: in the browser it runs `fn` once, when idle, after the app's first `app:mounted` (at the next idle if that already happened), and logs a throw or a rejection with `logClient("error")`. It does nothing where `window` is missing. `createAppContext` tracks `app:mounted` for every app.
 
 ```ts
-function whenAppReady(app: AppContext, fn: () => void | Promise<void>): void
+function whenAppReady(app: AppContext, fn: () => void | Promise<unknown>): void
 ```
 
 ### `prehydrate`
@@ -1525,7 +1525,7 @@ function createLinkSlot(input: LinkSlotInput): LinkSlot
 
 ### `LinkSlot`
 
-What a custom-rendered `Link` is given (a children function in React, Preact and Solid and html, a scoped default slot with `custom` in Vue, the `children` snippet with `custom` in Svelte): `href` is the based href with `app.trailingSlash`'s form; `attrs` the attributes to spread on an `<a>`; `active`, `exact` and `pending` are the `linkState` and `linkPending` answers; `navigate(event?)` calls `preventDefault` on the event and then the navigator with the link's `replace`, `state`, `mask`, `viewTransition` and `scroll`; `prefetch()` prefetches the target.
+What a custom-rendered `Link` is given (a children function in React, Preact and Solid and html, a scoped default slot with `custom` in Vue, the `children` snippet with `custom` in Svelte): `href` is the based href with `app.trailingSlash`'s form; `attrs` the attributes to spread on an `<a>`; `active`, `exact` and `pending` are the `linkState` and `linkPending` answers; `navigate(event?)` calls `preventDefault` on the event and then the navigator with the link's `replace`, `state`, `mask`, `viewTransition` and `scroll`, and resolves to what the navigator's `navigate` resolves to; `prefetch()` prefetches the target.
 
 ```ts
 interface LinkSlot {
@@ -1534,7 +1534,7 @@ interface LinkSlot {
   active: boolean
   exact: boolean
   pending: boolean
-  navigate(event?: Event): Promise<void>
+  navigate(event?: Event): Promise<NavigationFailure | undefined>
   prefetch(): Promise<PrefetchResult>
 }
 ```
@@ -1920,6 +1920,7 @@ interface NavigateOptions {
   mask?: string
   unmaskOnReload?: boolean
   viewTransition?: boolean | { types: readonly string[] }
+  block?: boolean
 }
 
 type RouterApi = Pick<
@@ -1977,7 +1978,7 @@ interface ErrorBoundaryFallbackProps {
 }
 ```
 
-`RouterApi` has the signatures of the navigator: `navigate(to, options?)`, its alias `push`, `replace(to, options?)`, `refresh()` and `isReady()` return `Promise<void>`, `prefetch(to, options?)` returns `Promise<PrefetchResult>`, and `back()`, `forward()` and `go(delta)` return `void`; `resolve(to)` returns a `ResolvedLocation` (below); `beforeEach`, `afterEach` and `onError` return their remover; `getRoutes()` returns `RouteListEntry[]` and `hasRoute(name)` a boolean; `revalidation` and `currentRoute` are read when you access them. `RouteValue` is the fields of `ResolvedRoute`; once `hamur typegen` wrote `HamurRoutes` and `HamurSearch`, `name` is the union of the route names and `params` and `search` are the route's types for a narrowed `name` (`if (route.name === "blog-slug") route.params.slug`), `string` and the record of `ResolvedRoute` before. `RouteLoaderData<T>` is the loader data when `T` is a key of `HamurLoaders`, else `T`; `UseDataArgs<T>` is `[]`, except that after typegen a string that is no loader name makes `useData<"nope">()` a type error. The wrappers a library needs, such as `Accessor<…>` or `Ref<…>`, stay in the adapter.
+`RouterApi` has the signatures of the navigator: `navigate(to, options?)`, its alias `push`, and `replace(to, options?)` return `Promise<NavigationFailure | undefined>`, `refresh()` and `isReady()` return `Promise<void>`, `prefetch(to, options?)` returns `Promise<PrefetchResult>`, and `back()`, `forward()` and `go(delta)` return `void`; `resolve(to)` returns a `ResolvedLocation` (below); `beforeEach`, `afterEach` and `onError` return their remover; `getRoutes()` returns `RouteListEntry[]` and `hasRoute(name)` a boolean; `revalidation` and `currentRoute` are read when you access them. `RouteValue` is the fields of `ResolvedRoute`; once `hamur typegen` wrote `HamurRoutes` and `HamurSearch`, `name` is the union of the route names and `params` and `search` are the route's types for a narrowed `name` (`if (route.name === "blog-slug") route.params.slug`), `string` and the record of `ResolvedRoute` before. `RouteLoaderData<T>` is the loader data when `T` is a key of `HamurLoaders`, else `T`; `UseDataArgs<T>` is `[]`, except that after typegen a string that is no loader name makes `useData<"nope">()` a type error. The wrappers a library needs, such as `Accessor<…>` or `Ref<…>`, stay in the adapter.
 
 ### `Navigation`, `NavigationType`, `BeforeNavigateHook`, `NavigateHook`, `AfterNavigateHook`
 
@@ -2001,7 +2002,7 @@ type AfterNavigateHook = (navigation: Navigation) => void
 
 ### `ResolvedLocation`, `NavigationGuard`, `NavigationGuardResult`, `NavigationFailure`, `AfterEachHook`, `RouterErrorHandler`, `RouteListEntry`
 
-The types of the router calls. `resolve(to)` gives a `ResolvedLocation`: `href` with `app.baseURL`, `path` without it, `name` and `params` of the page it matches (none and `{}` when it matches no page), `query` and `hash`; an unknown route name or a missing param throws as `locationHref` does. A guard returns `false` to cancel, an app path or a `RouteLocation` to redirect (through the checks of a middleware redirect, so a loop ends on the error page with `Redirect loop: "<to>" was reached twice in one navigation`), anything else to go on; a throw shows the error page. `afterEach` runs once per navigation that reached its route: after the commit with no `failure`, or with `{ type: "cancelled" }` when a middleware or guard cancelled it, or `{ type: "superseded" }` when a newer navigation, submission or a back/forward started first. `onError` gets each error a navigation shows or reloads for, with the target route once it is known.
+The types of the router calls. `resolve(to)` gives a `ResolvedLocation`: `href` with `app.baseURL`, `path` without it, `name` and `params` of the page it matches (none and `{}` when it matches no page), `query` and `hash`; an unknown route name or a missing param throws as `locationHref` does. A guard returns `false` to cancel, an app path or a `RouteLocation` to redirect (through the checks of a middleware redirect, so a loop ends on the error page: at once with `Redirect loop: "<to>" was reached twice in one navigation` when the target is the page being loaded, else after 20 redirects with `Redirect loop: 20 redirects in one navigation, the last one to "<to>"`), anything else to go on; a throw shows the error page. `afterEach` runs once per navigation that reached its route: after the commit with no `failure`, or with `{ type: "cancelled" }` when a middleware or guard cancelled it, or `{ type: "superseded" }` when a newer navigation, submission or a back/forward started first. `onError` gets each error a navigation shows or reloads for, with the target route once it is known.
 
 ```ts
 interface ResolvedLocation {

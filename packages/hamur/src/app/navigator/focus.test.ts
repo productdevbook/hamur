@@ -4,14 +4,18 @@ import type { AppContext } from "../app.ts"
 import { FakeEl } from "../../../../../tests/utils/fake-element.ts"
 import { createRouteAnnouncer } from "../announcer.ts"
 import { setLinkState } from "../link.ts"
+import { setNavigateTarget } from "../redirect.ts"
 import {
+  addTodo,
   bindNavigator,
   documentListeners,
+  fnRedirect,
   g,
   install,
   makeNavigator,
   page,
   root,
+  stubFetch,
   testApp,
   uninstall,
   until,
@@ -394,6 +398,20 @@ describe("navigation focus", () => {
     expect(headingOf(last()).focusOptions).toEqual([])
   })
 
+  test("the page a server function's redirect opens gets the focus", async () => {
+    stubFetch(() => fnRedirect("/plain"))
+    const { navigator, last } = focusSetup()
+    setNavigateTarget({ navigator, href: (to) => String(to), origin: "http://localhost" })
+    try {
+      await addTodo("x").catch(() => {})
+      await until(() => doc().activeElement !== undefined)
+      expect(doc().activeElement).toBe(headingOf(last()))
+      expect(navigator.currentRoute.path).toBe("/plain")
+    } finally {
+      setNavigateTarget(undefined)
+    }
+  })
+
   test("refresh() moves no focus", async () => {
     const { navigator } = focusSetup()
     await navigator.navigate("/plain")
@@ -679,6 +697,19 @@ describe("route announcer", () => {
     await announcing(app, () => createRouteAnnouncer(app).polite("Results")).navigate("/plain")
     await announcedAs("Results")
     expect(regions[0]!.textContent).toBe("Results")
+  })
+
+  test("the page a server function's redirect opens is announced", async () => {
+    title = "Plain page"
+    stubFetch(() => fnRedirect("/plain"))
+    const made = announcing()
+    setNavigateTarget({ navigator: made, href: (to) => String(to), origin: "http://localhost" })
+    try {
+      await addTodo("x").catch(() => {})
+      await announcedAs("Plain page")
+    } finally {
+      setNavigateTarget(undefined)
+    }
   })
 
   test("the same page with another query, a shallow navigation and refresh announce nothing", async () => {

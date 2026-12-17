@@ -5,10 +5,12 @@ import { clearError, createError, setErrorStore, showError } from "../error.ts"
 import { createHead, type HeadDocument } from "../head.ts"
 import type { Navigator } from "./index.ts"
 import {
+  addTodo,
   assigned,
   bindNavigator,
   entry,
   errorSetup,
+  fnRedirect,
   g,
   install,
   jsonResponse,
@@ -21,6 +23,7 @@ import {
   routes,
   routesAnswer,
   scrolled,
+  stubFetch,
   testApp,
   uninstall,
   until,
@@ -407,7 +410,7 @@ test("a rejected update promise shows the error page", async () => {
   }
 })
 
-test("a redirect that comes back to a URL of the same navigation shows a loop error instead of navigating again", async () => {
+test("two middleware that redirect to each other stop after 20 redirects, and a redirect to the page being loaded at once, both on the error page", async () => {
   const original = console.error
   console.error = () => {}
   try {
@@ -434,10 +437,12 @@ test("a redirect that comes back to a URL of the same navigation shows a loop er
       },
     })
     await navigator.navigate("/a")
-    expect(runs).toBe(2)
-    expect(updates).toEqual([{ route: "error", message: 'Redirect loop: "/a" was reached twice in one navigation' }])
+    expect(runs).toBe(21)
+    expect(updates).toEqual([
+      { route: "error", message: 'Redirect loop: 20 redirects in one navigation, the last one to "/b"' },
+    ])
     await navigator.navigate("/self")
-    expect(runs).toBe(3)
+    expect(runs).toBe(22)
     expect(updates[1]).toEqual({
       route: "error",
       message: 'Redirect loop: "/self" was reached twice in one navigation',
@@ -446,6 +451,79 @@ test("a redirect that comes back to a URL of the same navigation shows a loop er
     console.error = original
   }
 })
+
+test("a page that redirects away and is reached again in the same navigation renders when it lets the navigation pass", async () => {
+  let cookie = false
+  const updates: string[] = []
+  navigator = makeNavigator({
+    root,
+    routes: [
+      page("index", "/"),
+      {
+        ...page("cart", "/cart"),
+        component: async () => ({
+          default: "cart",
+          meta: { middleware: [() => (cookie ? undefined : redirect("/session"))] },
+        }),
+      },
+      {
+        ...page("session", "/session"),
+        component: async () => ({
+          default: "session",
+          meta: { middleware: [() => ((cookie = true), redirect("/cart"))] },
+        }),
+      },
+    ],
+    errorPage: "E",
+    baseURL: "/",
+    payload: {},
+    adapter: { update: (ctx) => void updates.push(ctx.route.name) },
+  })
+  await navigator.navigate("/cart")
+  expect(updates).toEqual(["cart"])
+  expect(location.href).toBe("http://localhost/cart")
+})
+
+test("middleware, loaders, a handler's redirect held by a load and guards count on one counter", () =>
+  quiet(async () => {
+    const hops: string[] = []
+    const updates: unknown[] = []
+    stubFetch(() => (hops.push("handler"), fnRedirect("/guard")))
+    const loaded = (name: string, load: () => unknown) => ({
+      ...page(name, `/${name}`, true),
+      sharedLoader: async () => ({ load }),
+    })
+    navigator = makeNavigator({
+      root,
+      routes: [
+        page("index", "/"),
+        {
+          ...page("middleware", "/middleware"),
+          component: async () => ({
+            default: "middleware",
+            meta: { middleware: [() => (hops.push("middleware"), redirect("/loader"))] },
+          }),
+        },
+        loaded("loader", () => {
+          hops.push("loader")
+          throw redirect("/handler")
+        }),
+        loaded("handler", () => addTodo("x")),
+        page("guard", "/guard"),
+      ],
+      errorPage: "E",
+      baseURL: "/",
+      payload: {},
+      adapter: {
+        update: (ctx) => void updates.push((ctx.payload.error as { message?: string } | undefined)?.message),
+      },
+    })
+    navigator.beforeEach((to) => (to.path === "/guard" ? (hops.push("guard"), "/middleware") : undefined))
+    await navigator.navigate("/middleware")
+    expect(hops).toHaveLength(21)
+    expect(hops.slice(0, 5)).toEqual(["middleware", "loader", "handler", "guard", "middleware"])
+    expect(updates).toEqual(['Redirect loop: 20 redirects in one navigation, the last one to "/loader"'])
+  }))
 
 test("a throw from adapter.update shows the error page at the target URL with history committed, and calls app:error", () =>
   quiet(async () => {

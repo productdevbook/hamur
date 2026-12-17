@@ -348,7 +348,7 @@ export function useReportWebVitals(fn: (metric: WebVitalMetric) => void | Promis
   onScopeDispose(reportWebVitals(useApp(), fn))
 }
 
-export function onAppReady(fn: () => void | Promise<void>): void {
+export function onAppReady(fn: () => void | Promise<unknown>): void {
   whenAppReady(useApp(), fn)
 }
 

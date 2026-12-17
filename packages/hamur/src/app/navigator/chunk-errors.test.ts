@@ -248,7 +248,7 @@ test("a newer navigation during app:chunkError leaves the older one without a fu
     let nav: Navigator | undefined
     const { updates, chunkErrors, appErrors, navigator } = chunkSetup({
       component: flaky({ default: "about" }, 2),
-      onChunkError: () => nav!.navigate("/plain"),
+      onChunkError: async () => void (await nav!.navigate("/plain")),
     })
     nav = navigator
     await navigator.navigate("/about")

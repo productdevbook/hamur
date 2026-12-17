@@ -205,7 +205,7 @@ export function createAttempts(context: AttemptsContext) {
     if (state.attempt === nav) state.attempt = undefined
     for (let at: Attempt | undefined = nav; at; at = at.parent) {
       if ("commit" in outcome) at.resolve()
-      else if ("failure" in outcome) at.reject(outcome.failure)
+      else if ("failure" in outcome) at.reject((at.failure = outcome.failure))
       else if ("error" in outcome) at.reject(outcome.error)
     }
     if (!("commit" in outcome || "failure" in outcome) || !nav.to) return

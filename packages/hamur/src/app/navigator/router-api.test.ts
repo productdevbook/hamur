@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { createError } from "../error.ts"
 import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.ts"
 import type { AppContext } from "../app.ts"
@@ -22,6 +22,7 @@ import {
   routes,
   routesAnswer,
   settle,
+  setup,
   staticCleanup,
   testApp,
   uninstall,
@@ -174,6 +175,7 @@ describe("the router API", () => {
       await navigator.navigate("/plain")
       expect(location.href).toBe("http://localhost/users/3")
       expect(updates).toEqual(["/login", "/users/3"])
+      navigator.destroy()
       const loop = makeNavigator({
         root,
         routes: users,
@@ -187,7 +189,7 @@ describe("the router API", () => {
       })
       loop.beforeEach((to) => (to.path === "/plain" ? "/login" : to.path === "/login" ? "/plain" : undefined))
       await loop.navigate("/plain")
-      expect(updates.at(-1)).toBe('error Redirect loop: "/plain" was reached twice in one navigation')
+      expect(updates.at(-1)).toBe('error Redirect loop: 20 redirects in one navigation, the last one to "/login"')
       expect(loop.get()).toEqual({ state: "idle", pending: false })
       loop.destroy()
     }))
@@ -228,6 +230,73 @@ describe("the router API", () => {
       ["/users/5", "/", undefined],
     ])
     expect(navigator.get()).toEqual({ state: "idle", pending: false })
+  })
+
+  test("navigate, push and replace resolve to undefined after a commit and after the error page", async () => {
+    const { navigator } = routerSetup({ errorPage: "E", respond: () => new Response("", { status: 500 }) })
+    expect(await navigator.navigate("/plain")).toBeUndefined()
+    expect(await navigator.push("/plain#x")).toBeUndefined()
+    expect(await navigator.replace("/users/5")).toBeUndefined()
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      expect(await navigator.navigate("/fast")).toBeUndefined()
+      expect(navigator.currentRoute.path).toBe("/fast")
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  test("a navigation a hook, a guard, a middleware or a blocker stopped resolves to the cancelled failure", async () => {
+    const { navigator, updates } = routerSetup()
+    const cancelled = { type: "cancelled" as const }
+    for (const stop of [
+      () => navigator.onBeforeNavigate((navigation) => navigation.cancel()),
+      () => navigator.beforeEach(() => false),
+      () => navigator.block(() => true),
+    ]) {
+      const remove = stop()
+      expect(await navigator.navigate("/plain")).toEqual(cancelled)
+      expect(await navigator.push("/plain")).toEqual(cancelled)
+      expect(await navigator.replace("/plain")).toEqual(cancelled)
+      remove()
+    }
+    expect(updates).toEqual([])
+    expect(await navigator.navigate("/plain")).toBeUndefined()
+    navigator.destroy()
+    const guarded = setup(async () => routesAnswer({}), {
+      middleware: [{ name: "stay", load: async () => ({ default: () => false }) }],
+    })
+    expect(await guarded.navigator.navigate("/login")).toEqual(cancelled)
+  })
+
+  test("a navigation another one takes over resolves to the superseded failure", async () => {
+    const { navigator, updates } = routerSetup()
+    const first = navigator.navigate("/plain")
+    const second = navigator.navigate("/users/5")
+    expect(await first).toEqual({ type: "superseded" })
+    expect(await second).toBeUndefined()
+    expect(updates).toEqual(["/users/5"])
+  })
+
+  test("a navigation that is redirected resolves to the result of the redirect's target", async () => {
+    const { navigator } = routerSetup()
+    let release!: (value: boolean) => void
+    navigator.beforeEach((to) => {
+      if (to.path === "/login") return to.query.to as string
+      if (to.path === "/fast") return false
+      return to.path === "/users/6" ? new Promise<boolean>((resolve) => (release = resolve)) : true
+    })
+    expect(await navigator.navigate("/login?to=/plain")).toBeUndefined()
+    expect(navigator.currentRoute.path).toBe("/plain")
+    expect(await navigator.navigate("/login?to=/fast")).toEqual({ type: "cancelled" })
+    const overtaken = navigator.navigate("/login?to=/users/6")
+    await until(() => release !== undefined)
+    await navigator.navigate("/users/5")
+    release(true)
+    expect(await overtaken).toEqual({ type: "superseded" })
+    const remove = navigator.routeGuard("update", "users-id", () => "/fast")
+    expect(await navigator.navigate("/users/5?x=1", { shallow: true })).toEqual({ type: "cancelled" })
+    remove()
   })
 
   test("a guard that cancels a pop restores the URL with history.go", async () => {

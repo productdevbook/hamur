@@ -18,7 +18,7 @@ function idle(run: () => void): void {
 }
 
 /** Runs `fn` once in the browser after `app:mounted`, when idle; at the next idle if the app is already mounted; nothing on the server. A throw or a rejection is logged. */
-export function whenAppReady(app: AppContext, fn: () => void | Promise<void>): void {
+export function whenAppReady(app: AppContext, fn: () => void | Promise<unknown>): void {
   if (typeof window === "undefined") return
   const run = () =>
     idle(() => {
