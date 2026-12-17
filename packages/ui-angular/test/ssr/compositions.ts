@@ -1799,28 +1799,28 @@ export const compositions: Record<string, Type<unknown>> = {
       <caption hamurTreegridCaption>Files</caption>
       <thead hamurTreegridHeader>
         <tr hamurTreegridRow>
-          <th hamurTreegridColumnHeader column="name">
+          <th hamurTreegridColumnHeader column="name" [columnIndex]="0">
             <span hamurTreegridSelectAllCheckbox><span hamurTreegridCheckboxIndicator></span></span>
             <button hamurTreegridSortTrigger>Name<span hamurTreegridSortIndicator></span></button>
           </th>
-          <th hamurTreegridColumnHeader>Size</th>
+          <th hamurTreegridColumnHeader [columnIndex]="1">Size</th>
         </tr>
       </thead>
       <tbody hamurTreegridBody>
         @for (row of grid.rows(); track row.value) {
           <tr hamurTreegridRow [row]="row">
-            <th hamurTreegridRowHeader>
+            <th hamurTreegridRowHeader [columnIndex]="0">
               <span hamurTreegridRowToggle></span>
               <span hamurTreegridRowCheckbox><span hamurTreegridCheckboxIndicator></span></span>
               {{ row.value }}
             </th>
-            <td hamurTreegridCell>1 KB</td>
+            <td hamurTreegridCell [columnIndex]="1">1 KB</td>
           </tr>
         }
-        <tr hamurTreegridEmpty><td hamurTreegridCell colspan="2">No files</td></tr>
+        <tr hamurTreegridEmpty><td hamurTreegridCell [columnIndex]="0" colspan="2">No files</td></tr>
       </tbody>
       <tfoot hamurTreegridFooter>
-        <tr hamurTreegridRow><td hamurTreegridCell>Total</td><td hamurTreegridCell>3 files</td></tr>
+        <tr hamurTreegridRow><td hamurTreegridCell [columnIndex]="0">Total</td><td hamurTreegridCell [columnIndex]="1">3 files</td></tr>
       </tfoot>
     </table>
     <p>after</p>`,
