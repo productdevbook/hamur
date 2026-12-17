@@ -1,5 +1,5 @@
 import { createRouteRules, type HamurContext, type RouteRecord, type RouteRule } from "hamur/kit"
-import { createMatcher, type RouteTable } from "../runtime/match.ts"
+import { createMatcher, expandOptional, optionalForms, type RouteTable } from "../runtime/match.ts"
 
 const KEYS = ["basicAuth", "ipRestriction"] as const
 
@@ -53,13 +53,22 @@ export function localeAccessRules(
     localized === path || localized === prefixed(code, path)
   const lists = [table.routes, table.aliases ?? {}]
   const compiled = createRouteRules(Object.fromEntries(picked))
-  for (const record of records) {
-    const access = accessOf(compiled.match(record.path).rule)
-    if (!Object.keys(access).length) continue
-    for (const list of lists)
-      for (const [code, localized] of Object.entries(list[record.name] ?? {}))
-        if (!table.missing?.[record.name]?.includes(code) && !own(record.path, code, localized)) add(localized, access)
+  /** A rule pattern keeps an optional param last, so a page or a copy with one before other segments gets a rule per form. */
+  const pairs = (path: string, localized: string): [path: string, localized: string][] => {
+    const forms = optionalForms(path)
+    const copies = optionalForms(localized)
+    const split = expandOptional(path).length > 1 || expandOptional(localized).length > 1
+    return split && forms && copies ? forms.map((form, index) => [form, copies[index]!]) : [[path, localized]]
   }
+  for (const record of records)
+    for (const list of lists)
+      for (const [code, address] of Object.entries(list[record.name] ?? {})) {
+        if (table.missing?.[record.name]?.includes(code)) continue
+        for (const [path, localized] of pairs(record.path, address)) {
+          const access = accessOf(compiled.match(path).rule)
+          if (Object.keys(access).length && !own(path, code, localized)) add(localized, access)
+        }
+      }
 
   const source = createMatcher({
     copies: [],

@@ -24,6 +24,8 @@ async function guarded(i18n: object, routeRules: object): Promise<(path: string)
     filter: (source) => !/(^|\/)(node_modules|generated|types)$|\.test\.ts$/.test(source),
   })
   await mkdir(join(root, "app/pages/blog"), { recursive: true })
+  await mkdir(join(root, "app/pages/[[region]]"), { recursive: true })
+  await writeFile(join(root, "app/pages/[[region]]/office.ts"), page)
   await writeFile(join(root, "app/pages/admin.ts"), page)
   await writeFile(join(root, "app/pages/blog/[slug].ts"), page)
   await writeFile(
@@ -69,6 +71,19 @@ test("under prefix, and for the default locale's own path under prefix_except_de
   )
   for (const path of ["/administration", "/administration/index.html", "/fr/gestion", "/ar/admin"])
     expect([path, moved(path)]).toEqual([path, true])
+})
+
+test("at every address of a page with an optional param before other segments", async () => {
+  const pages = { "region-office": { fr: "/:region?/bureau", ar: "/maktab/:region?" } }
+  const one = await guarded({ locales, defaultLocale: "en", pages }, { "/office": { basicAuth } })
+  for (const path of ["/office", "/fr/bureau", "/ar/maktab"]) expect([path, one(path)]).toEqual([path, true])
+  for (const path of ["/eu/office", "/fr/eu/bureau", "/ar/maktab/eu"]) expect([path, one(path)]).toEqual([path, false])
+  const both = await guarded(
+    { locales, defaultLocale: "en", pages },
+    { "/office": { basicAuth }, "/:region/office": { basicAuth } },
+  )
+  for (const path of ["/office", "/eu/office", "/fr/bureau", "/fr/eu/bureau", "/ar/maktab", "/ar/maktab/eu"])
+    for (const file of files(path)) expect([file, both(file)]).toEqual([file, true])
 })
 
 test("with domains, a path from i18n.pages", async () => {
