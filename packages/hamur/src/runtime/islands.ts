@@ -87,6 +87,8 @@ export interface SwapHost {
   /** The elements the server wrote (`serverMarked`): those of the first document, read before any island renders, and those of each document swapped in. */
   marked: WeakSet<Element>
   baseURL: string
+  /** `payload.path` of the document. */
+  path?: string | undefined
   viewTransition?: ViewTransitionOption | undefined
   /** Islands that connect after this call read the route of the payload's text and the state keys the store does not hold yet; `sent` is the number its request was sent with (`noteCall`). */
   adopt(payload: string | null | undefined, sent: number): void
@@ -100,6 +102,7 @@ export interface SwapHost {
  * directives, the islands' app and `swap`, and the URL of its file.
  */
 export interface IslandPayload {
+  path?: string
   route?: Partial<ResolvedRoute>
   state?: Record<string, unknown>
   config?: AppConfigs
@@ -313,6 +316,8 @@ type IslandAppModule = typeof import("./island-app.ts")
 export interface SwapRuntime {
   marked: WeakSet<Element>
   baseURL: string
+  /** `payload.path` of the document. */
+  path?: string | undefined
   /** The base the URL of a page script was written with; `HAMUR_APP_BASE_URL` changes `baseURL` only. */
   builtBaseURL: string
   buildAssetsDir?: string | undefined
@@ -466,6 +471,7 @@ export function startIslands(
   const runtime: SwapRuntime = {
     marked,
     baseURL,
+    path: payload.path,
     builtBaseURL,
     buildAssetsDir,
     cdnURL,

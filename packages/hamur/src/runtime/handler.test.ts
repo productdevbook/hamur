@@ -119,6 +119,35 @@ test("a page whose meta says scripts: false has no entry, import map, preload or
   expect(home).toContain("__hamur_payload")
 })
 
+test("the payload's path is the path and query asked for, the path alone in a stored or prerendered answer, and absent from a fallback and an SPA shell", async () => {
+  const page = (name: string, path: string, meta?: PageModule["meta"]): LazyRoute => ({
+    name,
+    path,
+    children: [],
+    component: async () => ({ default: name, ...(meta ? { meta } : {}) }),
+  })
+  const handler = createAppHandler({
+    routes: [page("list", "/list"), page("kept", "/kept"), page("spa", "/spa", { ssr: false })],
+    notFound: async () => ({ default: "lost" }),
+    routeRules: { "/kept": { swr: 60 } },
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "__hamur",
+    manifest: { entry: "/_hamur/e.js", css: [], routes: {} },
+  })
+  const ask = (path: string) => new Request(`http://localhost${path}`, { headers: { accept: "text/html" } })
+  const pathOf = async (request: Request) => {
+    const html = await (await handler.fetch(request)).text()
+    return (parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!) as { path?: string }).path
+  }
+  expect(await pathOf(ask("/list?page=2"))).toBe("/list?page=2")
+  expect(await pathOf(ask("/list"))).toBe("/list?")
+  expect(await pathOf(ask("/nothing"))).toBe("/nothing?")
+  expect(await pathOf(ask("/kept?page=2"))).toBe("/kept")
+  expect(await pathOf(markPrerender(ask("/list")))).toBe("/list")
+  expect(await pathOf(markNotFound(ask("/404.html")))).toBeUndefined()
+  expect(await pathOf(ask("/spa"))).toBeUndefined()
+})
+
 describe("RenderContext carries the script-free signal as route.meta.scripts", () => {
   const seen: Array<boolean | undefined> = []
   const adapter = {
@@ -196,6 +225,7 @@ test("/ answers 200 with the document", async () => {
     state: {},
     config: { public: {} },
     serverRendered: true,
+    path: "/?",
     buildId: expect.stringMatching(/^[0-9a-f]{16}$/),
     chunks: expect.any(Object),
   })

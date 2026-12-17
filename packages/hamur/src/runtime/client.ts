@@ -79,7 +79,7 @@ import { $fetch } from "../app/fetch.ts"
 import { runtimeConfigOf, siteConfigOf } from "../app/app.ts"
 import { syncSiteHead } from "../app/head-defaults.ts"
 import { siteFromPayload } from "../shared/site.ts"
-import { appGlobal, modulesId, payloadId, scopedApp, startLocation } from "../shared/app-id.ts"
+import { appGlobal, modulesId, movedAway, payloadId, scopedApp, startLocation } from "../shared/app-id.ts"
 import { fetchDependency } from "../app/fetch-dependency.ts"
 import { setFunctionPage } from "../app/function-page.ts"
 import { startRewrite, type ClientPaths } from "../app/client-paths.ts"
@@ -603,6 +603,17 @@ async function startApp(
   const loadErrorPage = resumes ? (errorPage as (() => Promise<PageModule>) | undefined) : undefined
   if (resumes) errorPage = undefined
   if (typeof payload.baseURL === "string") baseURL = payload.baseURL
+  if (
+    !history &&
+    payload.serverRendered === true &&
+    movedAway(new URL(location.href), baseURL, payload.path) &&
+    reloadApp()
+  )
+    return void clicks?.stop()
+  /** A back or forward from here until the navigator listens, which then handles it. */
+  let popped = false
+  const onPop = () => void (popped = true)
+  if (!history) addEventListener("popstate", onPop)
   setPublicOrigin(typeof payload.origin === "string" ? payload.origin : undefined)
   setRouteBase(baseURL)
   if (history) setHistoryBase(history, baseURL)
@@ -892,7 +903,9 @@ async function startApp(
       error,
       boundary,
       hydrated: hydrating,
+      popped,
     })
+    if (!history) removeEventListener("popstate", onPop)
     onNavigator?.(navigator)
     setNavigateTarget({ navigator, href: createHref(named, baseURL, trailingSlash), origin: url.href })
     setIslandHost({ route: () => navigator.currentRoute })

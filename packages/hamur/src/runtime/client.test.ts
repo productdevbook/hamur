@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test"
 import type { Payload } from "../adapter/types.ts"
 import { setBuildId, setPrerenderedData } from "../app/data.ts"
 import { emptyClientPaths } from "../app/client-paths.ts"
@@ -865,6 +865,42 @@ test("a first-route chunk that fails twice calls app:chunkError with stage start
   expect(reloads).toBe(1)
   expect(rendered).toEqual([])
   expect(JSON.parse(session.get(RELOAD_KEY)!)).toMatchObject({ url: "http://localhost/" })
+})
+
+function startMoved(type: string, path: string) {
+  install({
+    route: "index",
+    data: {},
+    state: {},
+    config: { public: {} },
+    serverRendered: true,
+    path,
+  })
+  const entries = spyOn(performance, "getEntriesByType").mockImplementation(
+    () => [{ type }] as unknown as PerformanceEntryList,
+  )
+  let hydrations = 0
+  const run = () =>
+    start({
+      routes,
+      rootId: "__hamur",
+      adapter: { hydrate: () => void hydrations++, mount() {}, update() {} },
+    })
+  return { run, hydrations: () => hydrations, [Symbol.dispose]: () => entries.mockRestore() }
+}
+
+test("a document reloaded for /b and gone back to / before the app started reloads once, then the app starts", async () => {
+  using moved = startMoved("reload", "/b?")
+  await moved.run()
+  expect([reloads, moved.hydrations()]).toEqual([1, 0])
+  await moved.run()
+  expect([reloads, moved.hydrations()]).toEqual([1, 1])
+})
+
+test("a location that differs from the payload's path reloads nothing after a navigation of the document", async () => {
+  using moved = startMoved("navigate", "/b?")
+  await moved.run()
+  expect([reloads, moved.hydrations()]).toEqual([0, 1])
 })
 
 test("a first-route chunk that fails once hydrates", async () => {

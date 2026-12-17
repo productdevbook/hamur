@@ -105,6 +105,7 @@ import {
   markMiddlewareRedirect,
   shellBuildOf,
 } from "../../shared/prerender.ts"
+import { scopedApp } from "../../shared/app-id.ts"
 import { FILE_ONLY } from "../../shared/file-only.ts"
 import { inSettleOrder, type ShellContext, shellStep, storedShell } from "./shell.ts"
 import { requestNonce } from "../../server/csp.ts"
@@ -265,7 +266,8 @@ export interface PageRenderContext {
   baseField: { baseURL?: string }
   buildIdField: () => Promise<{ buildId?: string }>
   routesField: (url: URL) => { routes?: unknown[] }
-  appPathField: (url: URL) => { path?: string }
+  /** `payload.path`; `stored`: one answer serves several queries. */
+  pathField: (event: HamurEvent, stored?: boolean) => { path?: string }
   originField: () => { origin?: string }
   checkPayloadSecrets: ReturnType<typeof createPayloadSecretCheck> | undefined
   minifyBody: (html: string) => string
@@ -486,7 +488,7 @@ export async function pageResponse(
     buildIdField,
     deploymentField,
     routesField,
-    appPathField,
+    pathField,
     baseField,
     originField,
     stream,
@@ -787,6 +789,7 @@ export async function pageResponse(
       }
     }
 
+    const path = pathField(event, cached || cachesAnswers(rule) || undefined)
     const payload: Payload = {
       route: resumes && serverRendered ? resumedRoute(route, app && payloadTypesOf(app)) : route.name,
       data,
@@ -801,7 +804,7 @@ export async function pageResponse(
       ...(await buildIdField()),
       ...deploymentField,
       ...routesField(url),
-      ...appPathField(url),
+      ...(serverRendered || scopedApp(appId) ? path : {}),
       ...baseField,
       ...originField(),
       ...(formPost ? { handlerState: formPost.state } : {}),
@@ -1184,6 +1187,7 @@ export async function pageResponse(
                   state: payload.state,
                   config: payload.config,
                   islands: true,
+                  ...path,
                   ...(islandChunks ? { chunks: islandChunks } : {}),
                   ...(islandPlugins?.length ? { plugins: islandPlugins } : {}),
                   ...islandModules(

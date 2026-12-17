@@ -46,7 +46,15 @@ import { skewAnswer } from "../skew.ts"
 import { beginServerIslands } from "../../app/server-island.ts"
 import "../../app/head-noindex.ts"
 import { createAccessRules } from "../../shared/route-rules.ts"
-import { addServerIslands, isPrerender, markMiddlewareRedirect, sharedPrerenderRun } from "../../shared/prerender.ts"
+import { stripBase } from "../../shared/url.ts"
+import {
+  addServerIslands,
+  isMarkedNotFound,
+  isPrerender,
+  markedErrorPage,
+  markMiddlewareRedirect,
+  sharedPrerenderRun,
+} from "../../shared/prerender.ts"
 import type { DeferredWrite } from "../../shared/serialize.ts"
 import type { StaticContext } from "./static.ts"
 import type { AccessContext } from "./access.ts"
@@ -243,7 +251,6 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     buildId,
     buildIdField,
     deploymentField,
-    appPathField,
     routesField,
   } = values
   const graphql = graphqlOption?.({ onError: (error, event) => report(errorsContext, error, event, "graphql") })
@@ -684,6 +691,19 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     return rewrittenPaths.get(event) ?? (caller ? rewrittenPaths.get(caller) : undefined)
   }
 
+  /**
+   * The app path and query the browser asked for, with a `?` at its end when it had no query; the path alone of an answer that serves
+   * several queries (`stored`), and none for a fallback's HTML, which answers any URL.
+   */
+  const pathField = (event: HamurEvent, stored = isCacheFork(event)): { path?: string } => {
+    const { request } = event
+    if (isMarkedNotFound(request) || markedErrorPage(request) !== undefined) return {}
+    const url = new URL(request.url)
+    const asked = rewriteOf(event)?.from ?? `${stripBase(url.pathname, baseURL) ?? url.pathname}${url.search}`
+    if (stored || isPrerender(request)) return { path: asked.replace(/\?.*$/s, "") }
+    return { path: asked.includes("?") ? asked : `${asked}?` }
+  }
+
   const at = (event: HamurEvent, phase: ErrorPhase) => void (eventStage(event).phase = phase)
 
   const documentContext: DocumentContext = {
@@ -792,7 +812,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     configsOf,
     buildIdField,
     routesField,
-    appPathField,
+    pathField,
     originField,
     siteOf,
     createRequestHead,
@@ -888,7 +908,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     baseField,
     buildIdField,
     routesField,
-    appPathField,
+    pathField,
     originField,
     checkPayloadSecrets,
     minifyBody,

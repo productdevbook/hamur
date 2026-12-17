@@ -322,6 +322,7 @@ export function createNavigator({
   scrollBehavior,
   appId = bundleAppId(),
   start,
+  popped = false,
 }: NavigatorOptions): Navigator {
   const scoped = scopedApp(appId)
   const browser = given === undefined
@@ -507,13 +508,14 @@ export function createNavigator({
   const loadType = (
     globalThis.performance?.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined
   )?.type
-  const first = entryState(entries.state)
+  const moved = popped && start !== undefined && pageOf(start.href) !== pageOf(appLocation())
+  const first = moved ? {} : entryState(entries.state)
   /** A document load of a masked entry shows the mask's page; `start` renders `to` again only for `unmaskOnReload: false` or a back or forward. */
   const unmask = first.hamurMask?.unmaskOnReload === false || loadType === "back_forward" ? first.hamurMask : undefined
   if (first.hamurMask || first.hamurBackground !== undefined)
     entries.replace(entries.location, { ...first, hamurMask: undefined, hamurBackground: undefined })
   state.key = first.hamurKey ?? newKey()
-  state.index = first.hamurIndex ?? 0
+  state.index = entryState(entries.state).hamurIndex ?? 0
   state.at = state.index
   state.screenKey = state.key
   /** The entries whose page is a rewrite of their URL, so `useRoute().mask` is the address bar's path. */
@@ -522,7 +524,9 @@ export function createNavigator({
   const startURL =
     typeof payload.rewrite === "string"
       ? new URL(withBase(payload.rewrite, baseURL), appLocation())
-      : new URL(appLocation())
+      : moved
+        ? start
+        : new URL(appLocation())
   if (typeof payload.rewrite === "string") rewrittenEntries.add(state.key)
   state.rendered = pageOf(startURL.href)
   state.loadedPage = state.rendered
@@ -539,6 +543,7 @@ export function createNavigator({
       discovery,
       cleanups,
       first,
+      moved,
       loadType,
       rewrittenEntries,
       shallowEntries,
@@ -1507,7 +1512,7 @@ export function createNavigator({
   })
   listen("submit", onSubmit)
 
-  watchHistory()
+  watchHistory(ready)
 
   const { onBeforeUnload, onPageHide, onPageShow, unloadLetGo } = createUnload({
     entries,

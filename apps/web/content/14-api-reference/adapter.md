@@ -345,6 +345,14 @@ Given to `plugins` and `transforms`. `target` is `"client"` or `"server"`, `dev`
 
 @include samples/api/adapter-server.ts
 
+Of `payload`, what the document carries of the render and the browser hands back as `ClientContext.payload`, an adapter passes every key on as it is. These say which page it belongs to:
+
+| Key              | Holds                                                                                                                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `serverRendered` | `true` when the server rendered the page, `false` for an SPA shell                                                                                                                                                                                                                                                 |
+| `prerendered`    | `true` when the build rendered it                                                                                                                                                                                                                                                                                  |
+| `path`           | the app path and query the browser asked for, with a `?` at the end when it had no query (`/list?page=2`, `/list?`); the path alone in a prerendered answer or one a route rule caches; absent from `404.html`, `200.html` and an SPA shell. After a reload the app compares it with the location before it starts |
+
 ### `APP_ROOT_ID`
 
 `"app:root"`, the `id` of the `app/app.<ext>` entry of `RenderTree.components`. The entry is first and only present when the app has that file; render it like a layout, with the rest of the tree as its child.

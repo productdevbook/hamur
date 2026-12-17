@@ -16,6 +16,7 @@ export function swapHost(runtime: SwapRuntime): SwapHost {
     assets: /[^/]/.test(buildAssetsDir) ? publicPathOf(cdnURLOf(cdnURL) ?? builtBaseURL, buildAssetsDir) : undefined,
     marked,
     baseURL,
+    path: runtime.path,
     viewTransition,
     adopt(text, sent) {
       const payload = runtime.adopt(text, sent)
