@@ -1583,7 +1583,7 @@ export function createNavigator({
     checkedState(options.state)
     checkedViewTransition(options.viewTransition)
     const target = isQueryLocation(to) ? await queryHref(to) : href(to, options.relative)
-    if (target === undefined) return
+    if (target === undefined) return { type: "superseded" }
     return go(checkedTarget(outputHref(target), options.external), { ...masked(options), type }, false)
   }
   const navigator: Navigator = {
@@ -1593,7 +1593,7 @@ export function createNavigator({
       checkedState(options.state)
       checkedViewTransition(options.viewTransition)
       const target = isQueryLocation(to) ? await queryHref(to) : href(to, options.relative)
-      if (target === undefined) return
+      if (target === undefined) return { type: "superseded" }
       return go(checkedTarget(outputHref(target), options.external), { ...masked(options), replace: true }, false)
     },
     back: () => (browser && !scoped ? history.back() : entries.go(-1)),
