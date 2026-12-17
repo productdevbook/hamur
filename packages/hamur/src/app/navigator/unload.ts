@@ -21,10 +21,19 @@ export function createUnload(context: UnloadState) {
   /** The unload that runs is one the navigator let go, or a form submission's. */
   let unloadLetGo = false
 
-  // Not pagehide: Chrome drops a replaceState made there on reload.
-  const onBeforeUnload = (event: Event) => {
+  function leaveScroll(): void {
     entries.replace(entries.location, { ...(entries.state as object), hamurScroll: scrollSnapshot() })
     scrollRestoration("auto")
+  }
+
+  // Both events: Chrome drops a replaceState made in pagehide on reload, and Safari on iOS fires no beforeunload.
+  const onPageHide = leaveScroll
+  const onPageShow = (event: PageTransitionEvent) => {
+    if (event.persisted) scrollRestoration("manual")
+  }
+
+  const onBeforeUnload = (event: Event) => {
+    leaveScroll()
     const submits = submitUnload()
     unloadLetGo = state.unloading || submits
     if (state.unloading) return void (state.unloading = false)
@@ -39,5 +48,5 @@ export function createUnload(context: UnloadState) {
     beforeNavigate(record)
   }
 
-  return { onBeforeUnload, unloadLetGo: () => unloadLetGo }
+  return { onBeforeUnload, onPageHide, onPageShow, unloadLetGo: () => unloadLetGo }
 }

@@ -1476,7 +1476,7 @@ export function createNavigator({
 
   watchHistory()
 
-  const { onBeforeUnload, unloadLetGo } = createUnload({
+  const { onBeforeUnload, onPageHide, onPageShow, unloadLetGo } = createUnload({
     entries,
     scrollSnapshot,
     scrollRestoration,
@@ -1488,6 +1488,10 @@ export function createNavigator({
   if (dom) {
     addEventListener("beforeunload", onBeforeUnload)
     cleanups.push(() => removeEventListener("beforeunload", onBeforeUnload))
+    addEventListener("pagehide", onPageHide)
+    cleanups.push(() => removeEventListener("pagehide", onPageHide))
+    addEventListener("pageshow", onPageShow)
+    cleanups.push(() => removeEventListener("pageshow", onPageShow))
   }
 
   if (dom) {

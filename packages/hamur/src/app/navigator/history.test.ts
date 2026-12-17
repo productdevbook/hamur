@@ -161,6 +161,18 @@ test("the browser restores the scroll of the next document, and the navigator ta
   unload()
   pop("/", { hamurKey: "first", hamurIndex: 0 })
   expect(history.scrollRestoration).toBe("manual")
+
+  ;(globalThis as { scrollY: number }).scrollY = 700
+  for (const fn of windowListeners.get("pagehide") ?? []) fn({} as never)
+  expect(history.scrollRestoration).toBe("auto")
+  expect((history.state as { hamurScroll: unknown }).hamurScroll).toEqual({ x: 0, y: 700 })
+  const show = (persisted: boolean) => {
+    for (const fn of windowListeners.get("pageshow") ?? []) fn({ persisted } as never)
+  }
+  show(false)
+  expect(history.scrollRestoration).toBe("auto")
+  show(true)
+  expect(history.scrollRestoration).toBe("manual")
 })
 
 test("beforeunload writes the scroll position into the entry, and a reload scrolls back to it once the app is mounted", async () => {
