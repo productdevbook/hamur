@@ -9,7 +9,11 @@ import fonts from "@hamur/fonts"
 import seo from "@hamur/seo"
 
 const older = await readOlderMajor()
-const published = new Set(["/roadmap", ...(await docsEntries(import.meta.dir)).map((entry) => entry.path)])
+const published = new Set([
+  "/roadmap",
+  "/changelog",
+  ...(await docsEntries(import.meta.dir)).map((entry) => entry.path),
+])
 // An older major can lack a page of the menu.
 const docsMissingPages = SECTIONS.flatMap(pagesOf).filter((path) => !published.has(path))
 

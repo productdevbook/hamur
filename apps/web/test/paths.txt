@@ -54,6 +54,7 @@
 /bun-plugins
 /caching-and-isr
 /cedar-support
+/changelog
 /cli
 /cli-output
 /configuration

@@ -2,7 +2,7 @@
 
 Issue numbers in this file are mui/base-ui's.
 
-## 0.5.0
+## 0.5.0 (2026-12-15)
 
 _Oct 9, 2026_
 
@@ -13,7 +13,7 @@ _Oct 9, 2026_
 - Fix the direction in `ReactStore`'s controlled-mode switch warning (#5888) by @michaldudak
 - Improve `useId` state initialization and React 17 fallback behavior (#5526) by @sai6855
 
-## 0.4.0
+## 0.4.0 (2026-12-13)
 
 _Sep 4, 2026_
 
@@ -38,7 +38,7 @@ _Jun 18, 2026_
 
 Same code as 0.3.0.
 
-## 0.3.0
+## 0.3.0 (2026-12-12)
 
 _Jun 11, 2026_
 
@@ -115,14 +115,14 @@ _Nov 27, 2025_
 - Improve `ReactStore.useSyncedValues` performance for stable objects (#3277) by @michaldudak
 - Avoid recreating `ReactStore.useStateSetter` callbacks (#3316) by @romgrk
 
-## 0.2.0
+## 0.2.0 (2026-12-11)
 
 _Nov 17, 2025_
 
 - Add infrastructure to support nested stores (#3037) by @michaldudak
 - Export `useScrollLock` (#3233) by @atomiks
 
-## 0.1.0
+## 0.1.0 (2026-12-10)
 
 _Jul 30, 2025_
 

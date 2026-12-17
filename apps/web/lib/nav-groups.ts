@@ -499,6 +499,7 @@ export const SECTIONS: Section[] = [
       {
         title: "Project",
         pages: {
+          "/changelog": "Changelog",
           "/releases": "Releases",
           "/deprecations": "Deprecations",
           "/contributing": "Contributing",

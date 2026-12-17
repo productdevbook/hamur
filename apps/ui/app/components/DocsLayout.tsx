@@ -29,6 +29,7 @@ import sponsorsData from '../../../../scripts/ui/reports/sponsors.json'
 import { DISCORD_URL, GITHUB_URL } from '../../../ui-showcase/src/layout'
 import { frameworks, newComponents } from '../../../ui-showcase/src/site'
 import { MARK, brandSvg, copyPng, copyText, pageGround } from '../lib/brand'
+import { HANDBOOK, handbookHref, type HandbookPage } from '../lib/handbook'
 import { pages, type DocPage } from '../lib/pages'
 import { hrefOf } from '../lib/sections'
 import { useTheme } from '../lib/theme'
@@ -90,17 +91,20 @@ interface NavEntry {
   /** A component in `newComponents`: a "new" mark, as the search shows it. */
   isNew?: boolean
 }
+const guides = (fw: string, group: HandbookPage['group']): NavEntry[] =>
+  HANDBOOK.filter((page) => page.group === group).map((page) => ({
+    label: page.label,
+    href: handbookHref(fw, page.slug),
+  }))
 const overview = (fw: string): NavEntry[] => [
   { label: 'Home', href: '/' },
   { label: 'Components', href: `/components?framework=${fw}` },
-  { label: 'Quick start' },
-  { label: 'Accessibility' },
-  { label: 'Frameworks' },
+  ...guides(fw, 'overview'),
   { label: 'Nuxt', href: '/nuxt' },
   { label: 'Compare', href: '/compare' },
   { label: 'Blog', href: `/blog?framework=${fw}` },
   { label: 'MCP', href: '/mcp' },
-  { label: 'Releases' },
+  { label: 'Changelog', href: `/changelog?framework=${fw}` },
 ]
 /**
  * The /ui section's own pages: its sidebar's first group. Empty in a build without the section,
@@ -117,13 +121,6 @@ const UI_NAV: NavEntry[] = !(typeof __UI_PREVIEW__ !== 'undefined' && __UI_PREVI
       { label: 'Themes', href: '/ui/themes' },
       { label: 'Components', href: '/ui/components' },
     ]
-const HANDBOOK: NavEntry[] = [
-  { label: 'Styling' },
-  { label: 'Animation' },
-  { label: 'Composition' },
-  { label: 'Forms' },
-  { label: 'TypeScript' },
-]
 
 interface Sponsor {
   login: string
@@ -413,7 +410,7 @@ function SideNav({ fw, section, uiNav }: { fw: string; section: Section; uiNav: 
       ) : (
         <>
           <NavGroup title="Overview" entries={overview(fw)} />
-          <NavGroup title="Handbook" entries={HANDBOOK} />
+          <NavGroup title="Handbook" entries={guides(fw, 'handbook')} />
           <NavGroup
             title="Components"
             entries={pages.map((p) => ({

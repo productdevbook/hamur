@@ -104,7 +104,7 @@ describe("the menu", () => {
 
   test("every page is in one group of lib/nav-groups.ts", async () => {
     const entries = (await docsEntries(docsSite)).filter((entry) => !entry.path.startsWith("/errors/"))
-    const known = new Set(["/roadmap", ...entries.map((entry) => entry.path)])
+    const known = new Set(["/roadmap", "/changelog", ...entries.map((entry) => entry.path)])
     const menu = "apps/web/lib/nav-groups.ts"
     const problems = [
       ...entries
