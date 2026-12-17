@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0
+
+New component: Treegrid, a table whose rows open into nested rows, with arrow-key navigation over rows and cells, children loaded on demand, cascading selection, sorting and virtualized rows. SegmentGroup, Rating, Editable, SortableList and TagsInput take an async `valueChangeAction`: the new value shows while it saves, and a failure brings back the last saved one. A DataTable named by its Caption takes an `aria-label` bound after the first render.
+
 ## 0.5.0
 
 New components: PromptInput, a chat composer with a growing textarea, attachments, submit and stop, and a submit action whose updates stream as they arrive; ImageCompare, a before-and-after slider over two images driven by a native range input; and PhoneInput, a telephone field with a country picker, as-you-type formatting and an E.164 value, its metadata from the new @hamur/phone-data. Popup triggers run one effect pass instead of several.
