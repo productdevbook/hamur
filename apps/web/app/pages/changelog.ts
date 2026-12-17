@@ -1,6 +1,5 @@
-import { useHead } from "@hamur/adapter-html"
-import { CHANGELOG } from "../../lib/changelog.ts"
-import type { Change, Release } from "../../lib/changelog.ts"
+import { useData, useHead } from "@hamur/adapter-html"
+import type { Change, Changelog, Release } from "../../lib/changelog.ts"
 import { escapeHtml } from "../../lib/html.ts"
 import { footer, GITHUB_URL, rail, UI_URL } from "../../lib/shell.ts"
 import { useSocial } from "../../lib/social.ts"
@@ -39,11 +38,11 @@ function release(found: Release, latest: boolean): string {
 
 export const meta = { hydrate: "islands", rules: { prerender: true } }
 
-export default function Changelog(): string {
+export default function ChangelogPage(): string {
   const description = "What changed in each version of Hamur: breaking changes, features and fixes."
   useHead({ title: "Changelog", meta: [{ name: "description", content: description }] })
   useSocial("Changelog", description)
-  const { releases, earlier } = CHANGELOG
+  const { releases, earlier } = useData<Changelog>()
   const toc = [
     ...releases.map(({ version }) => ({ id: `v${version}`, label: version, depth: 0 as const })),
     { id: "earlier", label: "Earlier releases", depth: 0 as const },

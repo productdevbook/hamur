@@ -4,11 +4,13 @@ import { THEME_SCRIPT } from "./lib/theme.ts"
 import { docsEntries } from "./build/docs-loader.ts"
 import { SECTIONS, llmsSections, pagesOf } from "./lib/nav-groups.ts"
 import { readOlderMajor } from "./build/older-major.ts"
+import { changelogSource } from "./build/changelog-source.ts"
 import content from "@hamur/content"
 import fonts from "@hamur/fonts"
 import seo from "@hamur/seo"
 
 const older = await readOlderMajor()
+const changelog = await changelogSource()
 const published = new Set([
   "/roadmap",
   "/changelog",
@@ -52,7 +54,7 @@ export default defineConfig(() => ({
     }),
   ],
   site: { url: "https://server.hamur.dev", name: "Hamur" },
-  runtimeConfig: { public: { docsMissingPages, ...(older && { docsOlderMajor: older }) } },
+  runtimeConfig: { changelog, public: { docsMissingPages, ...(older && { docsOlderMajor: older }) } },
   hooks: {
     // @hamur/seo adds these two only on the preset named static.
     "prerender:routes": (routes) => {

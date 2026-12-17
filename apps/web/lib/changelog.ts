@@ -1,4 +1,3 @@
-import source from "../../../CHANGELOG.md?raw"
 import { escapeHtml } from "./html.ts"
 
 export interface Change {
@@ -66,8 +65,15 @@ function release(version: string, date: string, lines: string[]): Release {
   return found
 }
 
+export interface Changelog {
+  /** Newest first. */
+  releases: Release[]
+  /** HTML. */
+  earlier: string
+}
+
 /** The versions of a `CHANGELOG.md`, newest first, and the text of its "Earlier releases" section as HTML. */
-export function readChangelog(markdown: string): { releases: Release[]; earlier: string } {
+export function readChangelog(markdown: string): Changelog {
   const releases: Release[] = []
   let earlier = ""
   for (const part of markdown.split(/^## /m).slice(1)) {
@@ -78,5 +84,3 @@ export function readChangelog(markdown: string): { releases: Release[]; earlier:
   }
   return { releases, earlier }
 }
-
-export const CHANGELOG = readChangelog(source)
