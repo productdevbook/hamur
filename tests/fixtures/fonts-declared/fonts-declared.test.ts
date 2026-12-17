@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync } from "node:fs"
-import { mkdir, writeFile } from "node:fs/promises"
+import { mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { fallbackOverrides, readFontMetrics, SYSTEM_METRICS } from "../../../packages/fonts/src/build/fallbacks.ts"
 import fonts from "../../../packages/fonts/src/index.ts"
@@ -30,7 +30,17 @@ const asking = (extra: FontsOptions = {}) =>
   fonts({ priority: ["asked"], providers: { asked: "./providers/asked.ts" }, ...extra })
 
 const build = (options: FixtureOptions = {}): Promise<Fixture> =>
-  buildFixture("fonts-declared", { ...options, prepare: writeFonts })
+  buildFixture("fonts-declared", { prepare: writeFonts, ...options })
+
+// The route of the fixture imports @hamur/fonts/server, whose data module exists only while the module is on.
+const withoutModule = (): Promise<Fixture> =>
+  build({
+    config: { use: [fonts({ enabled: false })] },
+    async prepare(root) {
+      await writeFonts(root)
+      await rm(join(root, "server"), { recursive: true })
+    },
+  })
 
 const flat = (css: string): string => css.replace(/\s+/g, "")
 // Bun's minifier writes "Brand Fallback: Arial" as an escaped identifier, so quotes and escapes are dropped before matching.
@@ -42,7 +52,7 @@ const faces = (css: string, family: string): string[] =>
 
 const FALLBACK_FACE = (family: string, system: string) =>
   new RegExp(
-    `@font-face\\{font-family:${family}Fallback:${system};src:local\\(${system}\\);size-adjust:([\\d.]+)%;ascent-override:([\\d.]+)%;descent-override:([\\d.]+)%;line-gap-override:([\\d.]+)%\\}`,
+    `@font-face\\{font-family:${family}Fallback:${system};src:local\\(${system}\\);size-adjust:([\\d.]+)%;ascent-override:([\\d.]+)%;descent-override:([\\d.]+)%;line-gap-override:([\\d.]+)%;?\\}`,
   )
 
 function expectNumbers(css: string, family: string, system: string, font: TestFont): void {
@@ -59,7 +69,7 @@ function expectNumbers(css: string, family: string, system: string, font: TestFo
 describe("fonts-declared build", () => {
   test("the app's rules are what they are without the module, and each family has a face per system font of its lists", async () => {
     const app = await build()
-    const bare = await build({ config: { use: [fonts({ enabled: false })] } })
+    const bare = await withoutModule()
     try {
       const css = await builtCss(app)
       const without = await builtCss(bare)

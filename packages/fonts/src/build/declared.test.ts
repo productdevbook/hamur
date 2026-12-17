@@ -254,10 +254,10 @@ describe("nothing to measure, nothing said", () => {
   test("a family declared with local() sources and no metric descriptor does not stop the fallback of the others", async () => {
     const { run } = await open({}, BRAND)
     const out = await run(
-      `@font-face { font-family: Emoji; src: local("Apple Color Emoji") }\n${RULE}\nh1 { font-family: Brand, Emoji, sans-serif }\n`,
+      `@font-face { font-family: Pictures; src: local("Apple Color Emoji") }\n${RULE}\nh1 { font-family: Brand, Pictures, sans-serif }\n`,
     )
-    expect(out).toContain('h1 { font-family: Brand, "Brand Fallback: Arial", Emoji, sans-serif }')
-    expect(out).not.toContain("Emoji Fallback")
+    expect(out).toContain('h1 { font-family: Brand, "Brand Fallback: Arial", Pictures, sans-serif }')
+    expect(out).not.toContain("Pictures Fallback")
   })
 })
 

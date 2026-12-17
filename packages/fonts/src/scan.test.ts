@@ -132,8 +132,8 @@ describe("DeclaredFace", () => {
     expect(declared("@font-face { font-family: B; src: url(a.woff2); src: url(b.woff2), local(B) }")[0]!.urls).toEqual([
       "b.woff2",
     ])
-    expect(declared('@font-face { font-family: Emoji; src: local("Apple Color Emoji") }')).toEqual([
-      { family: "Emoji", urls: [], latin: true, adjusted: false },
+    expect(declared('@font-face { font-family: Pictures; src: local("Apple Color Emoji") }')).toEqual([
+      { family: "Pictures", urls: [], latin: true, adjusted: false },
     ])
   })
 
