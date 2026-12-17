@@ -37,7 +37,7 @@ const sourceOf = (component: unknown, props: Record<string, unknown>, ctx: Islan
   payload: {},
   tree: { components: [{ id: ISLAND_ENTRY, component, props }] },
   baseURL: ctx.baseURL,
-  href: islandHref(ctx.baseURL),
+  href: islandHref(ctx),
 })
 
 /** `Island`: the island as an application of its own, its `APP_ID` the island's `idPrefix`, as `renderComponent` rendered it. */

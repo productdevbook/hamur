@@ -284,6 +284,11 @@ test("a component rendered alone has no app: a hook is HAMUR_E4707, a Link to a 
   )
 })
 
+test("a Link in a component rendered alone takes the href its context gives for a path", async () => {
+  const { html } = await nonced.json<{ html?: string }>("/api/component?alone=path")
+  expect(html).toContain('href="/shown/about"')
+})
+
 test("the client entry's static imports hold no input of @qwik.dev/core", () => {
   const entries = Object.entries(clientMeta.outputs).filter(([, output]) =>
     output.entryPoint?.endsWith("#hamur/client-entry"),

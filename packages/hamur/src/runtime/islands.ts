@@ -29,6 +29,8 @@ export interface IslandsOptions {
   appLibraries?: readonly string[]
   baseURL?: string
   buildAssetsDir?: string
+  /** Config `app.trailingSlash`, for the `href` of the islands' context. */
+  trailingSlash?: string
   /** Config `app.cdnURL`; absent under `hamur dev`. */
   cdnURL?: string
   /** Imports the chunk graph module (`#hamur/chunk-graph` under the chunk key `chunk-graph`, which the chunk table names), the first time a chunk the chunk table does not name loads; absent under `hamur dev`. */
@@ -341,6 +343,7 @@ export function startIslands(
     appLibraries = libraries,
     baseURL: builtBaseURL = "/",
     buildAssetsDir,
+    trailingSlash,
     cdnURL,
     chunkGraph: graph,
     serverIslands,
@@ -383,6 +386,7 @@ export function startIslands(
         islandContext(text, {
           baseURL,
           buildAssetsDir,
+          trailingSlash,
           document: document as unknown as HeadDocument,
           sent: sentCalls,
         }),

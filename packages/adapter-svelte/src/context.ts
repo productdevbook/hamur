@@ -200,12 +200,19 @@ function slotSnippet(uid: string, html: string) {
 export function islandSource(
   component: unknown,
   props: Record<string, unknown>,
-  ctx: { app: HamurApp; route: ResolvedRoute; baseURL: string; idPrefix: string; slots?: { default?: string } },
+  ctx: {
+    app: HamurApp
+    route: ResolvedRoute
+    baseURL: string
+    href?(path: string): string
+    idPrefix: string
+    slots?: { default?: string }
+  },
   kept: { slot?: ReturnType<typeof slotSnippet> } = {},
 ): Source<AppState> {
   const href = (to: string | RouteLocation) => {
     if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4203, { name: to.name })
-    return withBase(to, ctx.baseURL)
+    return ctx.href ? ctx.href(to) : withBase(to, ctx.baseURL)
   }
   const slot = ctx.slots?.default
   // The entry's own `children` are the tree's, so the island gets its slot from `Slotted`.

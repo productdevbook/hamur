@@ -368,7 +368,7 @@ export function islandsRuntimeFile(hamur: HamurContext): string {
       `import { app } from "#hamur/config";`,
       `import { defineIslands as define } from ${q(DEFINE_ISLANDS)};`,
       `export function defineIslands(options) {`,
-      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, appLibraries: ${q(islandAppLibraries(hamur))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir });`,
+      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, appLibraries: ${q(islandAppLibraries(hamur))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, trailingSlash: app.trailingSlash });`,
       `}`,
       "",
     ].join("\n"),
@@ -514,6 +514,7 @@ export function islandsRuntimeModule(hamur: HamurContext): string {
     `appLibraries: ${q(islandAppLibraries(hamur))}`,
     "baseURL: app.baseURL",
     "buildAssetsDir: app.buildAssetsDir",
+    "trailingSlash: app.trailingSlash",
     ...(hamur.options.dev ? [] : ["cdnURL: app.cdnURL", `chunkGraph: () => import(${q(ISLAND_CHUNK_GRAPH)})`]),
     ...serverIslandsOption(hamur),
     "viewTransition: app.viewTransition",
@@ -521,6 +522,7 @@ export function islandsRuntimeModule(hamur: HamurContext): string {
   ]
   return [
     `import "#hamur/transport";`,
+    `import "#hamur/reroute";`,
     `import { app } from "#hamur/config";`,
     `import { startIslands } from ${q(RUNTIME)};`,
     ...(links.length ? [`import { setLinkPlugins } from ${q(ISLAND_LINK)};`] : []),

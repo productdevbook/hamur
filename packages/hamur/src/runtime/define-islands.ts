@@ -6,6 +6,7 @@ import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { islandHost, islandRouteOf } from "../app/island-host.ts"
 import { ISLAND_ELEMENT, LIBRARY_CHUNKS, SLOT_UID } from "../app/island.ts"
 import { islandFailed, noteIslandCall } from "../app/island-run.ts"
+import { createPathHref } from "../app/location.ts"
 import { navigateToHref } from "../app/redirect.ts"
 import { chunkPrefix } from "../shared/app-id.ts"
 import { parse } from "../shared/serialize.ts"
@@ -23,6 +24,8 @@ export interface DefineIslandsOptions {
   appLibraries?: readonly string[]
   baseURL?: string
   buildAssetsDir?: string
+  /** Config `app.trailingSlash`, for the `href` of the islands' context. */
+  trailingSlash?: string
 }
 
 /** The stylesheets of chunk `key` from the chunk graph, linked and loaded before an island mounts without server HTML. */
@@ -56,15 +59,16 @@ const SERVER_ATTRIBUTES = ["uid", "ssr", SLOT_UID] as const
  * island and props that left the document before any adapter took its nodes, and hydrates them.
  */
 export function defineIslands(
-  { app, appLibraries, baseURL = "/", server = [] }: DefineIslandsOptions,
+  { app, appLibraries, baseURL = "/", trailingSlash, server = [] }: DefineIslandsOptions,
   load: LoadIsland = (specifier) => importChunk(specifier) as Promise<{ default?: unknown }>,
 ): void {
   if (customElements.get(ISLAND_ELEMENT)) return
   const base = `${baseURL.replace(/\/+$/, "")}/`
+  const href = createPathHref(base, trailingSlash)
   const routeOf = () => islandRouteOf(islandHost()?.route())
   const contextOf = (library: string) => (): SharedIslandContext =>
     !appLibraries || appLibraries.includes(library)
-      ? { app, route: frozen(routeOf()), baseURL: base }
+      ? { app, route: frozen(routeOf()), baseURL: base, href }
       : contextWithoutApp(library, frozen(routeOf()), base)
   const served = routeOf().fullPath
   const spare = [...server]

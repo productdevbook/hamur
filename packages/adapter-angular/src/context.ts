@@ -101,10 +101,10 @@ function navigationOf(navigator: unknown): WritableSignal<NavigationState> {
 }
 
 /** A `Link` in an island takes a path, as no route table ships there. */
-export function islandHref(baseURL: string): RenderContext["href"] {
+export function islandHref(ctx: { baseURL: string; href?(path: string): string }): RenderContext["href"] {
   return (to: string | RouteLocation) => {
     if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4611, { name: to.name })
-    return withBase(to, baseURL)
+    return ctx.href ? ctx.href(to) : withBase(to, ctx.baseURL)
   }
 }
 

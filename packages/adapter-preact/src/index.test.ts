@@ -2437,6 +2437,12 @@ describe("renderComponent", () => {
     )
   })
 
+  test("a Link inside an island takes the href its context gives for a path", async () => {
+    const Island = () => h(Link, { to: "/a" }, "A")
+    const ctx = { ...islandContext(), href: (path: string) => `/shown${path}` }
+    expect((await renderComponent(Island, {}, ctx)).html).toContain('href="/shown/a"')
+  })
+
   test("useId inside an island counts under the island's uid, so two islands on a page never share an id", async () => {
     const Field = () => {
       const id = useId()

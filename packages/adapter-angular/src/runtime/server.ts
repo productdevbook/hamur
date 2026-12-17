@@ -199,7 +199,7 @@ export async function renderComponent(
       payload: {},
       tree: { components: [{ id: ISLAND_ENTRY, component, props }] },
       baseURL: ctx.baseURL,
-      href: islandHref(ctx.baseURL),
+      href: islandHref(ctx),
     },
     ctx.idPrefix,
     ctx.nonce,

@@ -164,9 +164,9 @@ const classText = (value: ClassList): string =>
       : value || ""
 
 /** The based href of `to` in a context that has no route table (an island's): an app path under `baseURL`; a named route cannot be built there. */
-function detachedHref(to: string | RouteLocation, baseURL: string): string {
+function detachedHref(to: string | RouteLocation, baseURL: string, ctx: ComponentRenderContext): string {
   if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4708, { name: to.name })
-  return withBase(to, baseURL)
+  return ctx.href ? ctx.href(to) : withBase(to, baseURL)
 }
 
 /** The props a generic component takes in JSX: its own, a `key` and its content. */
@@ -204,8 +204,8 @@ const LinkComponent = component$((props: LinkProps) => {
       untrack(() => levelRoute(app, level) !== app.route))
   const route = app ? (followsRoute ? levelRoute(app, level) : untrack(() => levelRoute(app, level))) : undefined
   const given = route ? relativeTarget(props.to, route, props.relative) : props.to
-  const href = (to: string | RouteLocation) => ("href" in ctx ? ctx.href(to) : detachedHref(to, baseURL))
-  const resolved = resolveLinkTarget(ctx.app, given, rest, "href" in ctx ? ctx.href : undefined, props.external)
+  const href = (to: string | RouteLocation) => ("idPrefix" in ctx ? detachedHref(to, baseURL, ctx) : ctx.href(to))
+  const resolved = resolveLinkTarget(ctx.app, given, rest, "idPrefix" in ctx ? undefined : ctx.href, props.external)
   const target = href(resolved.to)
   link.href = target
   const path = typeof resolved.to === "string" ? resolved.to : withoutBase(target, baseURL)
@@ -331,7 +331,7 @@ const FormElement = component$((props: FormElementProps) => {
     Object.entries(props).filter(([name]) => !(FORM_OWN as readonly string[]).includes(name)),
   ) as PropsOf<"form">
   const baseURL = app?.baseURL ?? ctx.baseURL ?? "/"
-  const href = (to: string | RouteLocation) => ("href" in ctx ? ctx.href(to) : detachedHref(to, baseURL))
+  const href = (to: string | RouteLocation) => ("idPrefix" in ctx ? detachedHref(to, baseURL, ctx) : ctx.href(to))
   const page = app ? levelRoute(app, level).fullPath.replace(/#.*$/, "") : undefined
   const target = handler
     ? functionFormAction(handler, page ? href(page) : "/", props.instance)

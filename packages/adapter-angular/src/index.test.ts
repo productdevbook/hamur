@@ -1705,8 +1705,9 @@ A.ɵcmp = /*@__PURE__*/ i0.ɵɵdefineComponent({ type: A, selectors: [["a-b"], [
 
 test("a Link to a named route inside an island is HAMUR_E4611: an island ships no route table", async () => {
   const { islandHref } = await import("./context.ts")
-  expect(islandHref("/")("/a")).toBe("/a")
-  expect(() => islandHref("/")({ name: "post" } as never)).toThrow(
+  expect(islandHref({ baseURL: "/app/" })("/a")).toBe("/app/a")
+  expect(islandHref({ baseURL: "/", href: (path) => `/shown${path}` })("/a")).toBe("/shown/a")
+  expect(() => islandHref({ baseURL: "/" })({ name: "post" } as never)).toThrow(
     'HAMUR_E4611 Link to the route "post" cannot render in an island; give it a path',
   )
 })

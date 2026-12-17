@@ -262,6 +262,7 @@ export async function standaloneResponse(
         url,
         route: islandRoute(route),
         baseURL: renderBase,
+        href: hrefOf(event),
         ...(nonce ? { nonce } : {}),
         ...(scriptHashes ? { scriptHashes } : {}),
       },

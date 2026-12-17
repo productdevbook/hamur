@@ -2151,6 +2151,22 @@ test("a Link to a named route inside an island is HAMUR_E4203: an island ships n
   )
 })
 
+test("a Link inside an island takes the href its context gives for a path", async () => {
+  const { islandSource } = await import("./context.ts")
+  const source = islandSource(
+    () => "",
+    {},
+    {
+      app: makeApp({ state: makeState(), config: { public: {} }, head: createHead() }),
+      route: route({ name: "post", path: "/post", fullPath: "/post" }),
+      baseURL: "/",
+      href: (path) => `/shown${path}`,
+      idPrefix: "i0",
+    },
+  )
+  expect(source.get().href("/a")).toBe("/shown/a")
+})
+
 test("an island root's boundary fails the island: app:error hears source island with its name, not a render failure of the page", async () => {
   const run = Bun.spawn(["bun", "--conditions=browser", join(import.meta.dir, "test/island-error-client.ts")], {
     stdout: "pipe",

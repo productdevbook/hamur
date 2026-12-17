@@ -291,11 +291,20 @@ export function createHref(
 ): (to: string | RouteLocation) => string {
   const plain = (to: string | RouteLocation) =>
     typeof to === "string" ? withBase(to, baseURL) : locationHref(routes, to, baseURL)
-  const base = (to: string | RouteLocation) => rerouteOutput(plain(to), baseURL, origin ?? rerouteOrigin())
-  const formed = trailingSlash === "always" ? (to: string | RouteLocation) => slashed(base(to), baseURL) : base
+  const formed = (to: string | RouteLocation) => shownHref(plain(to), baseURL, trailingSlash, origin)
   const href = hash ? (to: string | RouteLocation) => hashed(formed(to), baseURL) : formed
   hrefTables.set(href, routes)
   return href
+}
+
+/** `createHref` for a root without a route table, such as an island's: it takes a path only. */
+export function createPathHref(baseURL: string, trailingSlash?: string): (path: string) => string {
+  return (path) => shownHref(withBase(path, baseURL), baseURL, trailingSlash)
+}
+
+function shownHref(based: string, baseURL: string, trailingSlash?: string, origin?: string): string {
+  const href = rerouteOutput(based, baseURL, origin ?? rerouteOrigin())
+  return trailingSlash === "always" ? slashed(href, baseURL) : href
 }
 
 function hashed(href: string, baseURL: string): string {

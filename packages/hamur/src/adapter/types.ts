@@ -438,6 +438,8 @@ export interface ComponentRenderContext {
   url: URL
   route: ResolvedRoute
   baseURL: string
+  /** `RenderContext.href` for a path, so an island's links and forms get the page's `output` of `app/reroute.ts`; absent for a root no page holds. */
+  href?(path: string): string
   /** The island's `uid`: React `identifierPrefix`, Vue `config.idPrefix`, Solid `renderId`, Svelte `idPrefix`. */
   idPrefix: string
   nonce?: string
@@ -452,6 +454,8 @@ export interface IslandContext {
   app: AppContext
   route: ResolvedRoute
   baseURL: string
+  /** As in `ComponentRenderContext`; absent when the adapter sets `islandApp: false`. */
+  href?(path: string): string
   idPrefix: string
   slots: { default?: string }
 }
