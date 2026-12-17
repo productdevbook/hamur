@@ -1,0 +1,58 @@
+import {
+  TreegridBody,
+  TreegridCaption,
+  TreegridCell,
+  TreegridCheckboxIndicator,
+  TreegridColumnHeader,
+  TreegridEmpty,
+  TreegridFooter,
+  TreegridHeader,
+  TreegridRoot,
+  TreegridRow,
+  TreegridRowCheckbox,
+  TreegridRowHeader,
+  TreegridRowToggle,
+  TreegridSelectAllCheckbox,
+  TreegridSortIndicator,
+  TreegridSortTrigger,
+} from './parts'
+
+export {
+  TreegridBody,
+  TreegridCaption,
+  TreegridCell,
+  TreegridCheckboxIndicator,
+  TreegridColumnHeader,
+  TreegridEmpty,
+  TreegridFooter,
+  TreegridHeader,
+  TreegridRoot,
+  TreegridRow,
+  TreegridRowCheckbox,
+  TreegridRowHeader,
+  TreegridRowToggle,
+  TreegridSelectAllCheckbox,
+  TreegridSortIndicator,
+  TreegridSortTrigger,
+}
+export * from './types'
+
+/** Every part of the treegrid, for `imports: [Treegrid]`. */
+export const Treegrid = [
+  TreegridRoot,
+  TreegridCaption,
+  TreegridHeader,
+  TreegridBody,
+  TreegridFooter,
+  TreegridRow,
+  TreegridColumnHeader,
+  TreegridRowHeader,
+  TreegridCell,
+  TreegridRowToggle,
+  TreegridSortTrigger,
+  TreegridSortIndicator,
+  TreegridRowCheckbox,
+  TreegridSelectAllCheckbox,
+  TreegridCheckboxIndicator,
+  TreegridEmpty,
+] as const

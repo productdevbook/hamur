@@ -855,6 +855,9 @@
     "web:Trigger": "The generated manifest (`custom-elements.json`) declares no element for this part: the package defines it without option descriptors of its own, so this data has no web names for it.",
     "web:TreeStatus:extra": "A slot of the primitive the React docs list no part for: `defineParts` makes an element for every slot, the React docs list the parts the adapters export."
   },
+  "treegrid": {
+    "angular:Row:onAction:missing": "Row's `onAction` is a function input in Angular, not an `action` output: whether a row has an action decides what Enter and a press do, and an output cannot tell whether anything listens."
+  },
   "virtualizer": {
     "angular:Virtualizer:actionsRef:missing": "The Angular directive is exported as `hamurVirtualizer` and has the actions as its own methods, so a template reference (`#list=\"hamurVirtualizer\"`) calls `scrollToIndex` without an `actionsRef` input (log/virtualizer.md, Per framework and As built: Angular).",
     "angular:Virtualizer:renderGroupHeader:missing": "An Angular group header is `<ng-template hamurVirtualizerGroupHeader let-group let-groupIndex=\"groupIndex\" let-props=\"props\">`, not a render function input (log/virtualizer.md, Per framework and As built: Angular).",
