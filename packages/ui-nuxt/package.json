@@ -1,6 +1,6 @@
 {
   "name": "@hamur/ui-nuxt",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Nuxt module for @hamur/ui-vue: every component and composable auto-imported, only the used ones bundled.",
   "keywords": [
     "accessibility",
