@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.ts"
-import type { Navigator, NavigatorOptions } from "./index.ts"
 import { restoreScrollEarly } from "../scroll.ts"
 import { createActionRunner } from "../action-runner.ts"
 import type { Handler } from "../server-function.ts"
