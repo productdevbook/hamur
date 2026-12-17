@@ -13,6 +13,7 @@ import type { Logger, StandardSchemaV1 } from "hamur/server"
 import { ContentError } from "../error.ts"
 import { DEFAULT_CSV, resolveCsv, type CsvOptions } from "../loaders/data.ts"
 import { sourceLoader } from "../loaders/glob.ts"
+import { dataModule } from "./data-module.ts"
 import { entryImages, setupImages, withImages, type ImageOutput } from "./image.ts"
 import type {
   CollectionDefinition,
@@ -464,7 +465,7 @@ export function splitChunks(entries: ContentEntry[], size: number): ContentEntry
 export const chunkRangesOf = (chunks: ContentEntry[][]): ChunkRange[] =>
   chunks.map((chunk) => ({ first: chunk[0]!.id, last: chunk.at(-1)!.id }))
 
-/** `#hamur/content/chunks/<name>.json` is the whole collection (the client's chunk); the server imports `<name>.<n>.json`, chunks of `content.chunkSize` entries, on the collection's first read. */
+/** `#hamur/content/chunks/<name>.json` is the whole collection (the client's chunk); the server imports `<name>.<n>`, chunks of `content.chunkSize` entries, on the collection's first read. */
 export function setupIndex(hamur: HamurContext, config: ContentConfig, options: ContentOptions = {}): ContentIndex {
   const { rootDir, buildDir, cacheDir, markdown, site, dev } = hamur.options
   const chunkSize = resolveChunkSize(options.chunkSize)
@@ -538,7 +539,7 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
         const chunks = splitChunks(entries, chunkSize)
         ranges[name] = chunkRangesOf(chunks)
         chunks.forEach((chunk, at) =>
-          addTemplate({ filename: `content/chunks/${name}.${at}.json`, getContents: () => JSON.stringify(chunk) }),
+          addTemplate({ filename: `content/chunks/${name}.${at}`, getContents: () => dataModule(chunk) }),
         )
       }
     })
@@ -576,7 +577,7 @@ export function storeModule(
     if (ranges) {
       const list = ranges.map(
         ({ first, last }, at) =>
-          `{ first: ${JSON.stringify(first)}, last: ${JSON.stringify(last)}, load: () => import(${JSON.stringify(`#hamur/content/chunks/${name}.${at}.json`)}) }`,
+          `{ first: ${JSON.stringify(first)}, last: ${JSON.stringify(last)}, load: () => import(${JSON.stringify(`#hamur/content/chunks/${name}.${at}`)}) }`,
       )
       return `  ${JSON.stringify(name)}: ${meta}, chunks: [${list.join(", ")}] },`
     }
