@@ -249,26 +249,31 @@ describe("page transitions", () => {
     expect(first.log).toEqual([])
   })
 
-  test("a pop the browser animated runs no page transition, the same pop without the flag does", async () => {
-    for (const animated of [true, false]) {
-      const { fakeRoot, news, finished } = transitionSetup()
-      await navigator!.navigate("/plain")
-      const plainEntry = entry()
-      await navigator!.navigate("/")
-      const before = news.length
-      pop("/plain", plainEntry, animated)
-      if (animated) {
-        await until(() => news.length === before + 1 && navigator!.get().state === "idle")
-        expect(fakeRoot.children.length).toBe(1)
-        expect(news.at(-1)!.log).toEqual([])
-      } else {
-        await until(() => fakeRoot.children.length === 2)
-        expect((fakeRoot.children[0] as FakeEl).classes.has("page-leave-active")).toBe(true)
-        await until(() => navigator!.get().state === "idle")
-      }
-      await until(() => finished.length === (animated ? 2 : 3))
-      navigator!.destroy()
-    }
+  async function popBack(animated: boolean) {
+    const setup = transitionSetup()
+    await navigator!.navigate("/plain")
+    await until(() => setup.finished.length === 1)
+    const plainEntry = entry()
+    await navigator!.navigate("/")
+    await until(() => setup.finished.length === 2)
+    const before = setup.news.length
+    pop("/plain", plainEntry, animated)
+    return { ...setup, before }
+  }
+
+  test("a pop the browser animated runs no page transition", async () => {
+    const { fakeRoot, news, finished, before } = await popBack(true)
+    await until(() => news.length === before + 1 && navigator!.get().state === "idle")
+    expect(fakeRoot.children.length).toBe(1)
+    expect(news.at(-1)!.log).toEqual([])
+    expect(finished).toHaveLength(2)
+  })
+
+  test("the same pop without the flag runs the page transition", async () => {
+    const { fakeRoot, finished } = await popBack(false)
+    await until(() => fakeRoot.children.length === 2)
+    expect((fakeRoot.children[0] as FakeEl).classes.has("page-leave-active")).toBe(true)
+    await until(() => finished.length === 3)
   })
 
   test("the same page with a new query runs no transition", async () => {

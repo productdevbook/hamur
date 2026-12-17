@@ -116,12 +116,15 @@ describe("navigation focus", () => {
 
   test("an app in an iframe the visitor is not using moves no focus, and one the visitor is using focuses the h1", async () => {
     const field = new FakeEl("button")
-    for (const framed of [true, false]) {
+    for (const [framed, path] of [
+      [true, "/plain"],
+      [false, "/other"],
+    ] as const) {
       stubGlobal("parent", {})
       ;(document as unknown as { hasFocus: () => boolean }).hasFocus = () => !framed
       doc().activeElement = field
       const { navigator, last } = focusSetup()
-      await navigator.navigate("/plain")
+      await navigator.navigate(path)
       expect(doc().activeElement).toBe(framed ? field : headingOf(last()))
       navigator.destroy()
     }
