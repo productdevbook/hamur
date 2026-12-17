@@ -33,7 +33,7 @@
  * Exits 1 on a failure. Starts no server and leaves no browser open.
  */
 import { chromium, type Locator, type Page } from '@playwright/test'
-import { apps, SHADCN, SHADCN_SVELTE_PKG } from '../../../packages/ui/docs/installation.ts'
+import { apps, CREATE_VITE, SHADCN, SHADCN_SVELTE_PKG } from '../../../packages/ui/docs/installation.ts'
 import { registry, frameworks } from '../../../packages/ui/registry.ts'
 import { soonOf } from '../../../apps/ui/app/lib/ui-plan.ts'
 import {
@@ -756,12 +756,33 @@ async function checkCreate(page: Page) {
   )
 
   await page.getByRole('button', { name: 'Get the code' }).click()
-  const command = await page.getByRole('dialog').locator('code').nth(1).textContent()
+  const dialog = page.getByRole('dialog')
+  const lines = () => texts(dialog.locator('.uc-line code'))
+  await dialog.getByRole('button', { name: 'Database' }).click()
+  await dialog.getByLabel('Project name').fill('My Shop')
+  const [create] = await lines()
   check(
-    command?.endsWith(`/r/react/create/${CREATED}.json`) === true,
-    "/ui/create: the command adds the theme's item",
-    command ?? '',
+    create ===
+      `bun create hamur my-shop --framework react --modules db --theme ${CREATED} --install`,
+    '/ui/create: one command creates a Hamur app with the modules and the theme',
+    create,
   )
+  await dialog.getByRole('button', { name: /^Vite/ }).click()
+  const [start, command] = await lines()
+  check(
+    start === `bunx ${CREATE_VITE} my-shop --template react-ts` &&
+      command?.endsWith(`/r/react/create/${CREATED}.json`),
+    "/ui/create: with another tool, its command and the theme's item",
+    `${start} | ${command}`,
+  )
+  await dialog.getByRole('button', { name: 'Vue', exact: true }).click()
+  await dialog.getByRole('button', { name: /^Hamur/ }).click()
+  check(
+    (await lines())[2]?.includes('/hamur-vue/button.json') === true,
+    '/ui/create: a Hamur app takes its own Vue items',
+    (await lines()).join(' | '),
+  )
+  await dialog.getByRole('button', { name: 'React', exact: true }).click()
   await page.keyboard.press('Escape')
 
   for (const name of ['App', 'Parts', 'Screens']) {

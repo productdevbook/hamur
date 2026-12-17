@@ -801,6 +801,75 @@ svg[data-uc-icons] > :not([data-uc-icon]) {
   flex-wrap: wrap;
   gap: 8px;
 }
+.uc-starts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+.uc-layer .uc-starts button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: start;
+}
+.uc-starts b {
+  font: 600 14px/20px var(--font-sans);
+}
+.uc-starts small {
+  font: 12px/16px var(--font-mono);
+  color: var(--muted);
+}
+.uc-starts span {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.uc-layer :is(.uc-starts, .uc-extras) button[aria-pressed='true'] {
+  border-color: var(--fg);
+  background: var(--subtle);
+}
+.uc-layer .uc-starts button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--fg);
+}
+.uc-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font: 600 14px/20px var(--font-sans);
+}
+.uc-field .uc-input {
+  flex: 1;
+  min-width: 160px;
+}
+.uc-extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.uc-layer .uc-extras button {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 500 13px/18px var(--font-sans);
+}
+.uc-extras button::before {
+  content: '+';
+  display: inline-block;
+  width: 10px;
+  margin-inline-end: 6px;
+  font-family: var(--font-mono);
+}
+.uc-extras button[aria-pressed='true']::before {
+  content: '✓';
+}
 .uc-line {
   display: flex;
   align-items: center;
