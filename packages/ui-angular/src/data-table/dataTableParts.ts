@@ -157,7 +157,7 @@ export function injectDataTableRoot(owner: Owner): PartHooks {
   const direction = injectDirection()
   const optimisticValue = injectOptimistic(root, owner, 'value')
   const optimisticSort = injectOptimistic(root, owner, 'sort', 'value')
-  const naming = injectNaming(host)
+  const naming = injectNaming(host, false)
   const model = injectModel(root, (state, options) => {
     const view = state as DataTableView
     void [view.revision, view.sort, view.value, view.mounted]

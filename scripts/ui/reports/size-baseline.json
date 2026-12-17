@@ -97,8 +97,8 @@
       "gzip": 34957
     },
     "data-table": {
-      "min": 116047,
-      "gzip": 33254
+      "min": 116408,
+      "gzip": 33339
     },
     "date-field": {
       "min": 98126,
@@ -185,8 +185,8 @@
       "gzip": 17058
     },
     "json-tree-view": {
-      "min": 225897,
-      "gzip": 64216
+      "min": 226762,
+      "gzip": 64403
     },
     "lightbox": {
       "min": 184985,
@@ -457,12 +457,16 @@
       "gzip": 47451
     },
     "tree": {
-      "min": 149169,
-      "gzip": 43166
+      "min": 150026,
+      "gzip": 43270
     },
     "tree-select": {
-      "min": 331286,
-      "gzip": 94265
+      "min": 332143,
+      "gzip": 94391
+    },
+    "treegrid": {
+      "min": 143454,
+      "gzip": 40203
     },
     "unstable-carousel-controls": {
       "min": 2098,
@@ -559,8 +563,8 @@
       "gzip": 27643
     },
     "cascader": {
-      "min": 379812,
-      "gzip": 107428
+      "min": 380713,
+      "gzip": 107538
     },
     "checkbox": {
       "min": 76491,
@@ -611,8 +615,8 @@
       "gzip": 35277
     },
     "data-table": {
-      "min": 110452,
-      "gzip": 32103
+      "min": 110764,
+      "gzip": 32188
     },
     "date-field": {
       "min": 100547,
@@ -699,8 +703,8 @@
       "gzip": 17485
     },
     "json-tree-view": {
-      "min": 236419,
-      "gzip": 67429
+      "min": 237284,
+      "gzip": 67602
     },
     "lightbox": {
       "min": 192907,
@@ -967,12 +971,16 @@
       "gzip": 48498
     },
     "tree": {
-      "min": 151885,
-      "gzip": 44265
+      "min": 152750,
+      "gzip": 44424
     },
     "tree-select": {
-      "min": 345015,
-      "gzip": 98745
+      "min": 345873,
+      "gzip": 98847
+    },
+    "treegrid": {
+      "min": 137921,
+      "gzip": 39073
     },
     "unstable-carousel-controls": {
       "min": 2098,
@@ -1121,8 +1129,8 @@
       "gzip": 36086
     },
     "data-table": {
-      "min": 122149,
-      "gzip": 33392
+      "min": 122461,
+      "gzip": 33481
     },
     "date-field": {
       "min": 104997,
@@ -1209,8 +1217,8 @@
       "gzip": 17720
     },
     "json-tree-view": {
-      "min": 232692,
-      "gzip": 63833
+      "min": 233557,
+      "gzip": 63995
     },
     "lightbox": {
       "min": 203060,
@@ -1477,12 +1485,16 @@
       "gzip": 48696
     },
     "tree": {
-      "min": 155435,
-      "gzip": 44233
+      "min": 156300,
+      "gzip": 44395
     },
     "tree-select": {
-      "min": 344581,
-      "gzip": 96155
+      "min": 345448,
+      "gzip": 96338
+    },
+    "treegrid": {
+      "min": 150501,
+      "gzip": 40680
     },
     "unstable-carousel-controls": {
       "min": 2098,
@@ -1631,8 +1643,8 @@
       "gzip": 38598
     },
     "data-table": {
-      "min": 134880,
-      "gzip": 35694
+      "min": 135196,
+      "gzip": 35776
     },
     "date-field": {
       "min": 147290,
@@ -1719,8 +1731,8 @@
       "gzip": 20570
     },
     "json-tree-view": {
-      "min": 275811,
-      "gzip": 75697
+      "min": 276694,
+      "gzip": 75784
     },
     "lightbox": {
       "min": 223887,
@@ -1987,12 +1999,16 @@
       "gzip": 56916
     },
     "tree": {
-      "min": 217889,
-      "gzip": 60387
+      "min": 218731,
+      "gzip": 60446
     },
     "tree-select": {
-      "min": 437471,
-      "gzip": 118345
+      "min": 438312,
+      "gzip": 118429
+    },
+    "treegrid": {
+      "min": 163697,
+      "gzip": 42771
     },
     "unstable-carousel-controls": {
       "min": 2098,
@@ -2145,8 +2161,8 @@
       "gzip": 33866
     },
     "data-table": {
-      "min": 114632,
-      "gzip": 32912
+      "min": 114943,
+      "gzip": 33000
     },
     "date-field": {
       "min": 99539,
@@ -2233,8 +2249,8 @@
       "gzip": 16712
     },
     "json-tree-view": {
-      "min": 232194,
-      "gzip": 65991
+      "min": 233059,
+      "gzip": 66169
     },
     "lightbox": {
       "min": 192509,
@@ -2501,12 +2517,16 @@
       "gzip": 47632
     },
     "tree": {
-      "min": 149885,
-      "gzip": 43324
+      "min": 150750,
+      "gzip": 43510
     },
     "tree-select": {
-      "min": 346211,
-      "gzip": 98442
+      "min": 347068,
+      "gzip": 98521
+    },
+    "treegrid": {
+      "min": 142221,
+      "gzip": 40118
     },
     "unstable-carousel-controls": {
       "min": 2098,
@@ -2659,8 +2679,8 @@
       "gzip": 36896
     },
     "data-table": {
-      "min": 117104,
-      "gzip": 33599
+      "min": 117462,
+      "gzip": 33695
     },
     "date-field": {
       "min": 125256,
@@ -2747,8 +2767,8 @@
       "gzip": 19646
     },
     "json-tree-view": {
-      "min": 230676,
-      "gzip": 65662
+      "min": 231540,
+      "gzip": 65842
     },
     "lightbox": {
       "min": 195256,
@@ -3015,12 +3035,16 @@
       "gzip": 52667
     },
     "tree": {
-      "min": 168919,
-      "gzip": 48366
+      "min": 169784,
+      "gzip": 48552
     },
     "tree-select": {
-      "min": 354943,
-      "gzip": 100389
+      "min": 355800,
+      "gzip": 100500
+    },
+    "treegrid": {
+      "min": 145249,
+      "gzip": 40828
     },
     "virtualizer": {
       "min": 96603,
