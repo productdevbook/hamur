@@ -272,6 +272,9 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0264](/errors/HAMUR_E0264) | --set names use or a module's options |  |
 | [HAMUR_E0265](/errors/HAMUR_E0265) | defineConfig is given an object |  |
 | [HAMUR_E0266](/errors/HAMUR_E0266) | A layer is not the default export of a hamur.config file |  |
+| [HAMUR_E0267](/errors/HAMUR_E0267) | --theme is not a theme code |  |
+| [HAMUR_E0268](/errors/HAMUR_E0268) | --theme is used with a library or a starter it has no files for |  |
+| [HAMUR_E0269](/errors/HAMUR_E0269) | The theme cannot be downloaded |  |
 
 ## Scan, build and dev (1001 – 1999)
 

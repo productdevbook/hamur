@@ -76,7 +76,7 @@ function ProvenSteps({
   tools: { shadcn: string; shadcnSvelte: string }
 }) {
   const fw = app.framework
-  const dir = fw === 'svelte' ? 'shadcn-svelte' : fw
+  const dir = app.items
   return (
     <ol className="ui-steps" data-ui-steps={app.id}>
       {app.steps.map((step, i) => (

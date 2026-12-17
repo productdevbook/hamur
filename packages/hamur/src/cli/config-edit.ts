@@ -145,10 +145,10 @@ export function declares(masked: string, name: string): boolean {
 
 /**
  * `source` with `import <name> from "<specifier>"` after its last import, with a `;` when that import (or, without one, any line) has one, and
- * `<name>()` appended to `use`; `name` is the import name of the specifier unless given. A module the config already imports keeps its name,
+ * `<name>(<options>)` appended to `use`; `name` is the import name of the specifier unless given. A module the config already imports keeps its name,
  * and one already called in `use` leaves the source as it is.
  */
-export function addModule(source: string, specifier: string, jsx: boolean, wanted?: string): string {
+export function addModule(source: string, specifier: string, jsx: boolean, wanted?: string, options = ""): string {
   const imported = importedAs(source, specifier)
   const masked = mask(source, { jsx })
   let name = imported ?? wanted ?? importName(specifier)
@@ -158,9 +158,9 @@ export function addModule(source: string, specifier: string, jsx: boolean, wante
     source,
     jsx,
     "use",
-    `${name}()`,
+    `${name}(${options.replaceAll('"', quoteOf(source))})`,
     (text) => new RegExp(`^${escaped}\\s*\\(`).test(text),
-    `${name}() (import ${name} from ${JSON.stringify(specifier)})`,
+    `${name}(${options}) (import ${name} from ${JSON.stringify(specifier)})`,
   )
   if (imported) return listed
   return insertImport(listed, jsx, (quote, semi) => `import ${name} from ${quote}${specifier}${quote}${semi}`)

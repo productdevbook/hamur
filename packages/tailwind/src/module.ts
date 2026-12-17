@@ -134,7 +134,10 @@ export function tailwindPlugin({ rootDir, ignored }: TailwindSetup): BunPlugin {
 }
 
 export default defineModule<Record<string, never>>({
-  meta: { name: "tailwind" },
+  meta: {
+    name: "tailwind",
+    compatibility: { frameworks: ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"] },
+  },
   setup(_, hamur) {
     const { rootDir, buildDir, outputDir } = hamur.options
     checkTailwindVersion(rootDir)

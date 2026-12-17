@@ -1786,4 +1786,25 @@ export const DIAGNOSTICS = {
       "A config in use was not loaded as the default export of a hamur.config.ts, .mts, .js or .mjs file, so the folder that is the layer's root is unknown.",
     fix: "Put the layer in a hamur.config.ts of its own folder that ends in export default defineConfig(() => ({ … })), or export default makeLayer(…) for a helper, then import that file and call it in use. A script, or a bun test run without hamur/test/preload, cannot pass a layer in overrides.use; list it in the app's config. Under Vitest nothing is needed.",
   },
+  HAMUR_E0267: {
+    title: "--theme is not a theme code",
+    message: "{theme} is not a theme; copy the code from https://hamur.dev/ui/create",
+    usage: true,
+    cause: "The value of `--theme` is neither a theme code nor the address of a theme.",
+    fix: "Copy the code, or the whole command, from the theme builder.",
+  },
+  HAMUR_E0268: {
+    title: "--theme is used with a library or a starter it has no files for",
+    message: "--theme needs the basic starter and one of {libraries} (got {got})",
+    usage: true,
+    cause:
+      "A theme is for the styled components, which five libraries have, and its files go into the `basic` starter.",
+    fix: "Leave `--template` out and pass one of the listed libraries to `--framework`, or leave `--theme` out.",
+  },
+  HAMUR_E0269: {
+    title: "The theme cannot be downloaded",
+    message: "Cannot download the theme from {url}: {detail}",
+    cause: "The request for the theme's files failed, or its answer is not a theme. Nothing was written.",
+    fix: "Check the network and the code, and run the command again.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

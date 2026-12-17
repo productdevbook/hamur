@@ -7,8 +7,8 @@
 export const chartContainerClassName =
   'flex aspect-video flex-col justify-center text-xs [--vis-axis-domain-color:var(--border)] [--vis-axis-font-family:inherit] [--vis-axis-grid-color:var(--border)] [--vis-axis-tick-color:var(--border)] [--vis-axis-tick-label-color:var(--muted-foreground)] [--vis-color0:var(--chart-1)] [--vis-color1:var(--chart-2)] [--vis-color2:var(--chart-3)] [--vis-color3:var(--chart-4)] [--vis-color4:var(--chart-5)] [--vis-font-family:inherit]'
 
-/** The Unovis XY container: the plot fills what the legend leaves. */
-export const chartPlotClassName = 'relative min-h-0 w-full flex-1'
+/** The Unovis XY container: the plot fills what the legend leaves. Unovis leaves the axis labels 4px short of room. */
+export const chartPlotClassName = 'relative min-h-0 w-full flex-1 [&_svg]:overflow-visible'
 
 /** The table view: every value of the chart, for screen readers. */
 export const chartTableClassName = 'sr-only'

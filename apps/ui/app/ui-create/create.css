@@ -706,10 +706,6 @@ button.uc-card-name {
   border: 1px solid;
   border-radius: 6px;
 }
-/* Unovis leaves the axis labels 4px short of room. */
-.uc-preview [data-slot='chart'] svg {
-  overflow: visible;
-}
 svg[data-uc-icons] > :not([data-uc-icon]) {
   display: none;
 }

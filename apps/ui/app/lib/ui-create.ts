@@ -551,6 +551,31 @@ export function cssOf(c: Config, data: CreateData) {
   ].join('\n\n')
 }
 
+const RANGES: Record<string, string> = { 'tw-animate-css': '^1.5.0' }
+const FONT_RANGE = '^5.3.0'
+
+/** What `hamur init --theme` adds to its starter: `app` with the theme as its stylesheet and the theme's packages. */
+export function createApp(
+  c: Config,
+  data: CreateData,
+  app: {
+    css: string
+    files: Record<string, string>
+    dependencies: Record<string, string>
+    devDependencies: Record<string, string>
+  },
+) {
+  const { dependencies = [] } = createItem(c, data, 'react')
+  return {
+    files: { ...app.files, [app.css]: `${cssOf(c, data)}\n` },
+    dependencies: {
+      ...app.dependencies,
+      ...Object.fromEntries(dependencies.map((name) => [name, RANGES[name] ?? FONT_RANGE])),
+    },
+    devDependencies: app.devDependencies,
+  }
+}
+
 /**
  * The theme for the page's previews: the site names the tokens `--ui-*`, its dark mode is
  * `:root[data-theme='dark']` (`ui-vite.ts`), and the radii and shadows Tailwind CSS writes into the

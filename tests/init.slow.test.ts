@@ -119,6 +119,18 @@ describe("hamur init", () => {
     }, 60_000)
   }
 
+  test("the modules that need options or a file get them, so the new app builds and answers", async () => {
+    const dir = join(parent, "modules-app")
+    const init = await hamur(parent, "init", dir, "--framework", "react", "--modules", "content,i18n,mail")
+    expect([init.code, init.stderr]).toEqual([0, ""])
+    expect(await Bun.file(join(dir, "content/notes/hello.md")).exists()).toBe(true)
+    await linkPackages(dir)
+    await build(await createContext({ rootDir: dir }))
+    const mod = await import(join(dir, ".output/server/index.mjs"))
+    const home = (await mod.default.fetch(new Request("http://localhost/"))) as Response
+    expect(home.status).toBe(200)
+  }, 60_000)
+
   test("refuses a non-empty directory without --force and overwrites with it", async () => {
     const dir = join(parent, "occupied")
     await mkdir(dir)

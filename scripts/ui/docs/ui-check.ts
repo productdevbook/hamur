@@ -390,7 +390,7 @@ try {
             : [],
     )
     const cli = app.cli === 'shadcn-svelte' ? SHADCN_SVELTE_PKG : SHADCN
-    const dir = app.cli === 'shadcn-svelte' ? 'shadcn-svelte' : app.framework
+    const dir = app.items
     check(
       commands.slice(0, wantCommands.length).join('\n') === wantCommands.join('\n') &&
         commands[wantCommands.length] === `npx ${cli} add ${ORIGIN}/r/${dir}/theme-neutral.json`,
@@ -769,6 +769,25 @@ async function checkCreate(page: Page) {
     const cards = await page.locator('[data-ui-create-preview] [data-slot=card]').count()
     check(cards >= 6, `/ui/create: ${name} shows its previews`, `${cards} cards`)
   }
+  for (const fw of frameworks) {
+    const { status, body } = await json<{ files: Record<string, string> }>(
+      `/r/${fw}/app/${CREATED}.json`,
+    )
+    check(
+      status === 200 &&
+        body?.files['app/styles/app.css']?.includes(`--primary: ${item?.cssVars.light.primary};`) &&
+        'components.json' in body.files,
+      `/r/${fw}/app/<code>.json is the theme as an app's files`,
+      `status ${status}`,
+    )
+  }
+  const hamurVue = await json<{ files: { content: string }[] }>('/r/hamur-vue/dialog.json')
+  check(
+    hamurVue.body?.files.some(({ content }) => content.includes("'#app/lib/utils'")) === true &&
+      hamurVue.body.files.every(({ content }) => !/['"]@\//.test(content)),
+    "/r/hamur-vue/dialog.json imports through a Hamur app's #app",
+    `status ${hamurVue.status}`,
+  )
   const served = await json(`/r/shadcn-svelte/create/${CREATED}.json`)
   const unknown = await json('/r/react/create/nothing.json')
   check(

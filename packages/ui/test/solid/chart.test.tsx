@@ -346,7 +346,7 @@ describe('the emitted chart item', () => {
     const content = item.files![0].content
     expect(content).toContain("from '@hamur/ui-solid/tooltip'")
     expect(content).toContain("from '@hamur/ui-solid/toolbar'")
-    expect(content).toContain("const chartPlotClassName = 'relative min-h-0 w-full flex-1'")
+    expect(content).toContain(`const chartPlotClassName = '${styles.chartPlotClassName}'`)
     expect(content).not.toContain('../styles/')
   })
 })
