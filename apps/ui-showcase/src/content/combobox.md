@@ -4,6 +4,8 @@
 
 An input combined with a list of predefined items to select. Typing filters the list; the value is always one of the items, or several with `multiple`.
 
+A combobox that saves to a server takes `valueChangeAction`: an async function called after `onValueChange` with the new value and the same details, plus a `signal`. While its promise is pending, the combobox shows the new value and the Input and Trigger get `data-pending`. When it resolves, the value is kept; when it rejects or throws, the combobox shows the last confirmed value again and `onActionError` is called with the reason (without it, the browser's reportError gets it). A change made while one is pending waits for it, and a later change replaces the waiting one. `details.cancel()` in `onValueChange` stops the action. A controlled combobox shows its `value` prop again once nothing is pending, so update your state inside the action. In React the action runs inside a Transition (startTransition).
+
 ## Pattern
 
 Combobox with a listbox popup
@@ -39,6 +41,9 @@ Combobox with a listbox popup
 | Status  | `role="status"`, `aria-live="polite"`                                                            | loading and result counts are announced without moving focus             |
 | Empty   | `role="status"`, `aria-live="polite"`                                                            | "no results" is announced as it appears                                  |
 | Icon    | `aria-hidden="true"`                                                                             | the decorative icon is not read                                          |
+
+- Pending sets no `aria-busy` and announces nothing, and a pending combobox stays focusable and operable.
+- A rejected action rolls the combobox back, which a screen reader reads as a plain value change or not at all. Describe the failure in text (WCAG 3.3.1) that assistive technology reads without moving focus (WCAG 4.1.3): render it in the Field's error, or call `announce(text, 'assertive')` from [Live Announcer](live-announcer) in `onActionError`. A visible "Saving…" or "Saved" is yours to announce politely.
 
 ## Focus order
 

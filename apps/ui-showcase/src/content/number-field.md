@@ -4,6 +4,8 @@
 
 A numeric input with increment and decrement buttons and a scrub area. It parses and formats numbers for the locale and steps by `step`, `smallStep` or `largeStep`.
 
+A number field that saves to a server takes `valueCommittedAction`: an async function called after `onValueCommitted` with the committed value and the same details, plus a `signal`, so typing stays local and only the finished number is sent. While its promise is pending, its parts get `data-pending` and it can still be changed. When it resolves, the value is kept; when it rejects or throws, an uncontrolled number field shows the last confirmed value again and `onActionError` is called with the reason (without it, the browser's reportError gets it). A controlled number field keeps showing its `value` prop, so put the earlier value back in `onActionError`. A commit made while one is pending waits for it, and a later commit replaces the waiting one. In React the action runs inside a Transition (startTransition).
+
 ## Pattern
 
 Spin button behavior on a text input
@@ -30,6 +32,9 @@ Spin button behavior on a text input
 | Decrement | `aria-label="Decrease"`, `aria-controls` to the input, `tabindex="-1"`     | the same for the other button                                          |
 | Group     | `role="group"`                                                             | the input and its buttons are read as one control                      |
 | ScrubArea | `role="presentation"`                                                      | the drag area is not read                                              |
+
+- Pending sets no `aria-busy` and announces nothing, and a pending number field stays focusable and operable.
+- A rejected action rolls the number field back, which a screen reader reads as a plain value change or not at all. Describe the failure in text (WCAG 3.3.1) that assistive technology reads without moving focus (WCAG 4.1.3): render it in the Field's error, or call `announce(text, 'assertive')` from [Live Announcer](live-announcer) in `onActionError`. A visible "Saving…" or "Saved" is yours to announce politely.
 
 ## Focus order
 
