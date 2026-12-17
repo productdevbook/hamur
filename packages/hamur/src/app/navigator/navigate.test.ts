@@ -830,9 +830,11 @@ describe("more navigate() options", () => {
 
   test("disableScrollHandling() in onAfterNavigate leaves the scroll, in onNavigate the navigation never scrolls, and outside a navigation it does nothing", async () => {
     const { navigator } = setup(async () => routesAnswer({}))
-    ;(globalThis as { scrollTo: (x: number, y: number) => void }).scrollTo = (x, y) => {
-      scrolled.push([x, y])
-      Object.assign(globalThis, { scrollX: x, scrollY: y })
+    const behaviors: Array<ScrollBehavior | undefined> = []
+    ;(globalThis as { scrollTo: (options: ScrollToOptions) => void }).scrollTo = ({ left = 0, top = 0, behavior }) => {
+      scrolled.push([left, top])
+      behaviors.push(behavior)
+      Object.assign(globalThis, { scrollX: left, scrollY: top })
     }
     Object.assign(globalThis, { scrollY: 300 })
     disableScrollHandling()
@@ -843,6 +845,7 @@ describe("more navigate() options", () => {
       [0, 0],
       [0, 300],
     ])
+    expect(behaviors).toEqual(["instant", "instant"])
     remove()
     scrolled.length = 0
     navigator.onNavigate(() => disableScrollHandling())

@@ -3,7 +3,8 @@ import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.t
 import type { LazyRoute } from "../routes.ts"
 import { FakeEl } from "../../../../../tests/utils/fake-element.ts"
 import type { ResolvedRoute } from "../../adapter/types.ts"
-import { bindNavigator, g, install, makeNavigator, page, testApp, uninstall } from "./test-helpers.ts"
+import * as viewTransitions from "../view-transition.ts"
+import { bindNavigator, entry, g, install, makeNavigator, page, pop, testApp, uninstall } from "./test-helpers.ts"
 
 let navigator: Navigator | undefined
 beforeEach(install)
@@ -248,6 +249,33 @@ describe("page transitions", () => {
     expect(first.log).toEqual([])
   })
 
+  async function popBack(animated: boolean) {
+    const setup = transitionSetup()
+    await navigator!.navigate("/plain")
+    await until(() => setup.finished.length === 1)
+    const plainEntry = entry()
+    await navigator!.navigate("/")
+    await until(() => setup.finished.length === 2)
+    const before = setup.news.length
+    pop("/plain", plainEntry, animated)
+    return { ...setup, before }
+  }
+
+  test("a pop the browser animated runs no page transition", async () => {
+    const { fakeRoot, news, finished, before } = await popBack(true)
+    await until(() => news.length === before + 1 && navigator!.get().state === "idle")
+    expect(fakeRoot.children.length).toBe(1)
+    expect(news.at(-1)!.log).toEqual([])
+    expect(finished).toHaveLength(2)
+  })
+
+  test("the same pop without the flag runs the page transition", async () => {
+    const { fakeRoot, finished } = await popBack(false)
+    await until(() => fakeRoot.children.length === 2)
+    expect((fakeRoot.children[0] as FakeEl).classes.has("page-leave-active")).toBe(true)
+    await until(() => finished.length === 3)
+  })
+
   test("the same page with a new query runs no transition", async () => {
     const { fakeRoot, news } = transitionSetup()
     await navigator!.navigate("/plain")
@@ -257,5 +285,49 @@ describe("page transitions", () => {
     expect(fakeRoot.children.length).toBe(1)
     expect(fakeRoot.children[0]).toBe(news[1]!)
     expect(news[1]!.attrs.has("hidden")).toBe(false)
+  })
+})
+describe("view transitions", () => {
+  const started: string[] = []
+  const open = () => {
+    started.length = 0
+    const updates: string[] = []
+    Object.assign(g.document as object, {
+      documentElement: { dataset: {} },
+      startViewTransition: (update: () => unknown) => {
+        started.push("view")
+        const done = Promise.resolve().then(update)
+        return { ready: done, finished: done, updateCallbackDone: done, skipTransition() {} }
+      },
+    })
+    navigator = makeNavigator({
+      root: new FakeEl("root") as unknown as Element,
+      routes: [page("index", "/"), page("plain", "/plain")],
+      baseURL: "/",
+      payload: {},
+      viewTransition: true,
+      features: { viewTransitions },
+      adapter: { update: ({ route }) => void updates.push(route.name) },
+    })
+    return updates
+  }
+  const until = async (test: () => boolean) => {
+    for (let tries = 0; tries < 500 && !test(); tries++) await Bun.sleep(1)
+    expect(test()).toBe(true)
+  }
+
+  test("a pop the browser animated starts no view transition, the same pop without the flag starts one", async () => {
+    for (const animated of [true, false]) {
+      const updates = open()
+      await navigator!.navigate("/plain")
+      const plainEntry = entry()
+      await navigator!.navigate("/")
+      expect(started).toEqual(["view", "view"])
+      const before = updates.length
+      pop("/plain", plainEntry, animated)
+      await until(() => updates.length === before + 1 && navigator!.get().state === "idle")
+      expect(started).toHaveLength(animated ? 2 : 3)
+      navigator!.destroy()
+    }
   })
 })

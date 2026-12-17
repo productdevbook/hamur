@@ -129,7 +129,7 @@ test("a value the serializer escapes in the payload is escaped the same way for 
   const text = "</script><script>alert(1)</script> "
   const { html, payload } = await page(make({ load: () => ({ text }), serialization: "auto" }))
   expect(payload.data).toEqual({ index: { text } })
-  expect(html.match(/<\/script>/g)!.length).toBe(2)
+  expect(html.match(/<\/script>/g)!.length).toBe(3)
 })
 
 test("data that cannot be serialized fails the page for always and auto naming payload.data.<route>, not for never", async () => {

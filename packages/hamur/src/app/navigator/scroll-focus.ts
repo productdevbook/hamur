@@ -5,6 +5,9 @@ import type { GoOptions, NavigatorOptions } from "./index.ts"
 import {
   containerElement,
   createScrollStore,
+  hashScroll,
+  loadScroll,
+  persistScroll as writeScroll,
   readContainers,
   restoredPosition,
   restoreContainers,
@@ -31,6 +34,7 @@ export interface ScrollFocusState {
 export function createScrollFocus(context: ScrollFocusState) {
   const { dom, root, navigation, focusMode, scrollBehavior, swapLevel, devWarn, state } = context
   const scrolls = createScrollStore()
+  if (dom) loadScroll(scrolls)
   const pathKeyed = navigation?.scrollKey === "path"
 
   /** Where a position is kept: the history entry, or the page's pathname under `scrollKey: "path"`. */
@@ -44,6 +48,13 @@ export function createScrollFocus(context: ScrollFocusState) {
 
   function saveScroll(): void {
     if (dom) scrolls.save(scrollSlot(state.rendered.split("?")[0]!), scrollSnapshot())
+  }
+
+  /** Keeps the position on screen and writes the store for the next document of the tab. */
+  function persistScroll(): void {
+    if (!dom) return
+    if (!state.unpainted) saveScroll()
+    writeScroll(scrolls)
   }
 
   /** The navigations that move no focus: the options that say so, a shallow or refreshing one, and one that keeps the page on screen. */
@@ -67,16 +78,18 @@ export function createScrollFocus(context: ScrollFocusState) {
     focusAfterNavigation({ mode: focusMode === "root" ? "root" : "heading", hash, entering, root })
   }
 
-  function applyScroll(action: ScrollAction): void {
+  function applyScroll(action: ScrollAction, staying: boolean): void {
     if (!dom || action.type === "none") return
-    const behavior = action.behavior
+    const behavior = action.behavior ?? "instant"
     if (action.type === "position") {
-      behavior ? scrollTo({ left: action.x, top: action.y, behavior }) : scrollTo(action.x, action.y)
-      return restoreContainers(globalThis.document, action.containers)
+      scrollTo({ left: action.x, top: action.y, behavior })
+      return restoreContainers(globalThis.document, action.containers, { behavior })
     }
     if (action.type === "hash") {
-      const element = document.getElementById(action.id) ?? document.getElementsByName(action.id)[0]
-      if (element) return behavior ? element.scrollIntoView({ behavior }) : element.scrollIntoView()
+      const target = hashScroll(document, action.id, staying)
+      if (target === "none") return
+      if (target !== "top")
+        return action.behavior ? target.scrollIntoView({ behavior: action.behavior }) : target.scrollIntoView()
     }
     if (action.type === "top" && action.container !== undefined) {
       const element = containerElement(globalThis.document, action.container)
@@ -86,7 +99,7 @@ export function createScrollFocus(context: ScrollFocusState) {
         `scrollBehavior: no element has data-hamur-scroll-restore="${action.container}"`,
       )
     }
-    behavior ? scrollTo({ top: 0, left: 0, behavior }) : scrollTo(0, 0)
+    scrollTo({ top: 0, left: 0, behavior })
   }
 
   /** The scroll of a navigation from `from` to `to`, by `scrollBehavior` when `app/router.options.ts` sets one; a promise only when it returned one, whose answer is dropped once `live()` is false. */
@@ -97,7 +110,8 @@ export function createScrollFocus(context: ScrollFocusState) {
     live: () => boolean,
   ): Promise<void> | undefined {
     const full: ScrollInput = { ...input, to, from, pathKey: pathKeyed, report: devWarn }
-    if (!scrollBehavior) return void applyScroll(scrollAction(full))
+    const staying = to.fullPath.split("#", 1)[0] === from.fullPath.split("#", 1)[0]
+    if (!scrollBehavior) return void applyScroll(scrollAction(full), staying)
     if (!input.popstate && input.scroll === false) return
     if (dom) restoreContainers(globalThis.document, restoredPosition(full)?.containers)
     let action: ScrollAction | Promise<ScrollAction>
@@ -106,9 +120,10 @@ export function createScrollFocus(context: ScrollFocusState) {
     } catch (error) {
       return void logClient("error", error)
     }
-    if (typeof (action as Promise<ScrollAction>).then !== "function") return void applyScroll(action as ScrollAction)
+    if (typeof (action as Promise<ScrollAction>).then !== "function")
+      return void applyScroll(action as ScrollAction, staying)
     return Promise.resolve(action).then(
-      (answer) => void (live() && applyScroll(answer)),
+      (answer) => void (live() && applyScroll(answer, staying)),
       (error) => logClient("error", error),
     )
   }
@@ -122,5 +137,5 @@ export function createScrollFocus(context: ScrollFocusState) {
     })
   }
 
-  return { scrolls, pathKeyed, scrollSlot, scrollSnapshot, saveScroll, focusSkipped, moveFocus, scrollFor, onScroll }
+  return { scrolls, pathKeyed, scrollSlot, saveScroll, persistScroll, focusSkipped, moveFocus, scrollFor, onScroll }
 }

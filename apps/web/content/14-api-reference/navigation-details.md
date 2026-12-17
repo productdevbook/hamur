@@ -192,6 +192,7 @@ In html the elements to animate come from the comments `<!--hamur-page-->` and `
 
 - The browser holds the page's paint until the update is done, so a `scrollBehavior` promise must not wait for a frame or for `page:transition:finish`.
 - The app hook `page:view-transition:start(transition)` gets `ready`, `finished`, `updateCallbackDone` and `skipTransition()`.
+- A back or forward the browser already animated (`PopStateEvent.hasUAVisualTransition`, a swipe in Safari or Chrome on Android) runs no view, page or layout transition, also under `"always"`.
 - A newer navigation skips the running transition.
 - React's own `<ViewTransition>` does nothing during a Hamur navigation.
 
@@ -250,7 +251,8 @@ The focus stays where it is:
 - for another query or hash of the same page, `shallow`, `refreshAll` and `refresh`, `keepFocus: true` and `scroll: false`;
 - for a link inside `data-hamur-keepfocus`; `"false"` on a closer element turns it back on;
 - while the visitor is in a text field, a `select`, a `contenteditable` element or a `textbox`, `searchbox` or `combobox` role;
-- when your own code focused an element of the new page.
+- when your own code focused an element of the new page;
+- when the app runs in an `<iframe>` that does not have the focus, so a preview or an embedded form never pulls the keyboard out of the page around it. The announcement is unchanged.
 
 ## Announcing a page
 
@@ -276,14 +278,17 @@ A navigation scrolls by the first rule that fits:
 
 1. Back and forward go to the saved position.
 2. `scroll: false` keeps the position.
-3. A `#hash` goes to its element.
+3. A `#hash` goes to its element, found by `id` and then by `name`. A fragment that names none stays put on the page on screen and goes to the top on another page. An empty fragment and `#top` go to the top when no element has that id.
 4. `meta.scrollToTop: false`, or a function that returns `false`, keeps the position.
 5. Otherwise the page goes to the top.
 
 - `scrollToTop: (to, from) => boolean` also works in a [folder config](/api-reference/routing-details#folder-config), for a whole section.
 - `data-hamur-scroll-restore="<id>"` saves the position of an element that scrolls, such as a sidebar, and restores it on back, forward and reload. At most 16 per history entry.
+- The positions of the last 100 history entries live as long as the tab does. They are written to the `sessionStorage` item `hamur:scroll` (`<appId>:scroll` under an `appId`) every time the page is hidden, beside `hamur:snapshot` and `hamur:reload`, and read when the app starts, so Back lands in place after a reload, a return from another site or a link that loads the document. A storage that is not there leaves them in memory.
 - `data-hamur-scroll="false"` on a link or around it is `scroll={false}`.
 - `app.navigation.scrollKey: "path"` saves positions per path, so a link to a page you left scrolled restores it, unless the link has a `#hash` or `scroll: false`.
+- On a page the server rendered and that has a client, a reload or a return to a history entry scrolls the window to its saved position from a small inline script right after the app root (the same size and text on every page, with the request's nonce or its hash in the policy), before the first frame, the client entry, the plugins and the hydration. An island page, a page without scripts, an SPA shell, an app with an `appId` and a page that starts on the first event (Qwik) have none, and their window is restored by the browser or when the app is mounted. The start of the app then moves nothing the visitor has moved since: the window only if it is still where that scroll left it, a container only if it is still at its start.
+- A saved position and the top are reached at once, also under `html { scroll-behavior: smooth }`; a `#hash` target follows the page's CSS as a plain link does. A `behavior` that `scrollBehavior` returns is used as it is.
 - With a page or layout transition the scroll runs when the leave ended, with a view transition inside its update.
 - [`disableScrollHandling()`](/api-reference/app#disablescrollhandling) keeps the position of the navigation that runs.
 

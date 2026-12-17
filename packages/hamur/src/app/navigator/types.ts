@@ -369,6 +369,8 @@ export interface GoOptions extends NavigateOptions {
   hashOnly?: boolean
   /** A pop to an intercepted entry renders its background first, then shows this href's intercepting route over it. */
   intercept?: string
+  /** A pop the browser already animated (`PopStateEvent.hasUAVisualTransition`): no view, page or layout transition runs over it. */
+  uaTransition?: boolean
   /** A rewrite renders this navigation under `mask` with no `hamurMask`; the app paths it was asked for so far, the first being the URL. */
   rewrite?: string[]
 }

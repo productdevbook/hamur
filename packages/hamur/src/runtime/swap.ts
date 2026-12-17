@@ -7,7 +7,15 @@ import { ISLAND_ELEMENT } from "../app/island.ts"
 import { PARTIAL_ELEMENT, SWAP_ATTRIBUTE } from "../app/partial.ts"
 import { pageScriptHost } from "../app/page-script-host.ts"
 import { pageScriptElements, pageScriptsOf, pageScriptTag } from "../app/page-scripts.ts"
-import { hashId } from "../app/scroll.ts"
+import { animatedByBrowser, newKey } from "../app/history.ts"
+import {
+  createScrollStore,
+  hashId,
+  indicatedPart,
+  loadScroll,
+  persistScroll,
+  type ScrollPosition,
+} from "../app/scroll.ts"
 import { trustedAttribute, trustedHTML } from "../app/trusted.ts"
 import { startViewTransition, viewTransitionSupported } from "../app/view-transition.ts"
 import {
@@ -25,13 +33,12 @@ import { serverMarked, type SwapHost } from "./islands.ts"
 
 export { swapHost } from "./swap-host.ts"
 
-/** The key of a swap's history entries: `{ index, x, y }`, the entry's place in the session and its scroll position. */
+/** The key of a swap's history entries: `{ index, key }`, the entry's place in the session and the slot of its scroll position. */
 export const SWAP_STATE = appGlobal("Swap")
 
 interface SwapEntry {
   index: number
-  x: number
-  y: number
+  key: string
 }
 
 interface ClickLike {
@@ -195,6 +202,8 @@ interface SwapRequest {
   keepFocus?: boolean
   /** The history index of the entry a `pop` lands on. */
   index?: number
+  /** A pop the browser already animated: no view transition runs over it. */
+  uaTransition?: boolean
 }
 
 /** The swap module `#hamur/swap`: takes clicks on links inside a server-written `data-hamur-swap` element and back and forward between the entries it made. */
@@ -208,9 +217,16 @@ export default function startSwaps(host: SwapHost): void {
   let shown = withoutHash(location.href)
   let controller: AbortController | undefined
   let running: ViewTransitionHandle | undefined
-  const positions = new Map<number, { x: number; y: number }>()
+  const scrolls = createScrollStore()
+  loadScroll(scrolls)
+  let key = stateOf(history.state)?.key ?? newKey()
   const owners = new Map<Element, AbortSignal>()
   const pageScripts = pageScriptsOf(document, pageScriptHost)
+  const loadType = (
+    globalThis.performance?.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined
+  )?.type
+  const returned = loadType === "back_forward" || loadType === "reload" ? scrolls.get(key) : undefined
+  if (returned) restoreReturned(returned)
 
   const fullLoad = (request: SwapRequest) => {
     if (request.kind === "pop") location.reload()
@@ -294,7 +310,7 @@ export default function startSwaps(host: SwapHost): void {
     const plan = resolveViewTransition(host.viewTransition, undefined, request.viewTransition)
     const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
     let done = false
-    if (plan && (plan.always || !reduced) && viewTransitionSupported(document)) {
+    if (plan && !request.uaTransition && (plan.always || !reduced) && viewTransitionSupported(document)) {
       const direction = request.kind === "pop" && (request.index ?? 0) < index ? "back" : "forward"
       const called: { update?: Promise<boolean> } = {}
       const transition = startViewTransition(
@@ -394,10 +410,13 @@ export default function startSwaps(host: SwapHost): void {
   }
 
   function commit(request: SwapRequest): void {
-    if (request.kind === "pop") index = request.index ?? 0
-    else {
+    if (request.kind === "pop") {
+      index = request.index ?? 0
+      key = stateOf(history.state)?.key ?? newKey()
+    } else {
       if (request.kind === "push") index += 1
-      const entry: SwapEntry = { index, x: 0, y: 0 }
+      key = newKey()
+      const entry: SwapEntry = { index, key }
       if (request.kind === "push") history.pushState({ [SWAP_STATE]: entry }, "", request.url.href)
       else history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: entry }, "", request.url.href)
     }
@@ -406,18 +425,18 @@ export default function startSwaps(host: SwapHost): void {
 
   function scroll(request: SwapRequest): void {
     if (request.kind === "pop") {
-      const at = positions.get(index) ?? stateOf(history.state) ?? { x: 0, y: 0 }
-      return scrollTo(at.x, at.y)
+      const at = scrolls.get(key) ?? { x: 0, y: 0 }
+      return scrollTo({ left: at.x, top: at.y, behavior: "instant" })
     }
-    const id = hashId(request.url.hash)
-    const target = id ? (document.getElementById(id) ?? document.getElementsByName(id)[0]) : undefined
-    if (target) target.scrollIntoView()
-    else scrollTo(0, 0)
+    const target = indicatedPart(document, hashId(request.url.hash))
+    if (target && target !== "top") target.scrollIntoView()
+    else scrollTo({ left: 0, top: 0, behavior: "instant" })
   }
 
   const remember = () => {
-    positions.set(index, { x: scrollX, y: scrollY })
-    history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: { index, x: scrollX, y: scrollY } }, "")
+    scrolls.save(key, { x: scrollX, y: scrollY })
+    persistScroll(scrolls)
+    history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: { index, key } }, "")
   }
 
   document.addEventListener("click", (event) => {
@@ -441,20 +460,22 @@ export default function startSwaps(host: SwapHost): void {
   const sameDocument = () => {
     const entry = hashEntry(history.state, index)
     index = entry.index
-    if (entry.write)
-      history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: { index, x: scrollX, y: scrollY } }, "")
+    key = stateOf(history.state)?.key ?? newKey()
+    if (!entry.write) return
+    history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: { index, key } }, "")
+    scrolls.save(key, { x: scrollX, y: scrollY })
   }
   // The browser scrolls a reloaded page itself, before any script of it runs.
-  let scrollLeft = false
   const leaveScroll = () => {
     if ("scrollRestoration" in history) history.scrollRestoration = "auto"
-    scrollLeft = true
   }
   addEventListener("beforeunload", leaveScroll)
-  // Safari on iOS fires no beforeunload. After one, a history write here would keep the page out of Chrome's back/forward cache.
+  // Safari on iOS fires no beforeunload.
   addEventListener("pagehide", () => {
-    if (!scrollLeft) leaveScroll()
-    scrollLeft = false
+    leaveScroll()
+    if (!stateOf(history.state)) return
+    scrolls.save(key, { x: scrollX, y: scrollY })
+    persistScroll(scrolls)
   })
   addEventListener("pageshow", (event) => {
     if ((event as PageTransitionEvent).persisted && stateOf(history.state) && "scrollRestoration" in history)
@@ -465,13 +486,17 @@ export default function startSwaps(host: SwapHost): void {
     if (withoutHash(location.href) === shown) sameDocument()
   })
 
-  addEventListener("popstate", () => {
+  addEventListener("popstate", (event) => {
     controller?.abort()
     if (withoutHash(location.href) === shown) return sameDocument()
-    positions.set(index, { x: scrollX, y: scrollY })
-    void swap({ url: new URL(location.href), kind: "pop", index: stateOf(history.state)?.index ?? 0 }).catch(
-      (error: unknown) => logClient("error", error),
-    )
+    scrolls.save(key, { x: scrollX, y: scrollY })
+    persistScroll(scrolls)
+    void swap({
+      url: new URL(location.href),
+      kind: "pop",
+      index: stateOf(history.state)?.index ?? 0,
+      uaTransition: animatedByBrowser(event as PopStateEvent),
+    }).catch((error: unknown) => logClient("error", error))
   })
 }
 
@@ -480,6 +505,24 @@ function headKey(element: Element): string {
   const copy = element.cloneNode(true) as Element
   copy.removeAttribute("nonce")
   return copy.outerHTML
+}
+
+type ScrollView = Pick<Window, "scrollX" | "scrollY" | "scrollTo" | "addEventListener">
+
+/** Scrolls a window nobody has scrolled yet to `at`; one the visitor or the browser moved stays, and a page too short to reach `at` is tried again at load if the window is still where it landed. */
+export function restoreReturned(at: ScrollPosition, view: ScrollView = window): void {
+  if (view.scrollX !== 0 || view.scrollY !== 0) return
+  const options: ScrollToOptions = { left: at.x, top: at.y, behavior: "instant" }
+  view.scrollTo(options)
+  if (view.scrollX === at.x && view.scrollY === at.y) return
+  const { scrollX, scrollY } = view
+  view.addEventListener(
+    "load",
+    () => {
+      if (view.scrollX === scrollX && view.scrollY === scrollY) view.scrollTo(options)
+    },
+    { once: true },
+  )
 }
 
 /** The index of a hash entry of the page on screen: the one its state holds, else the entry after `index`, which is then written into it. */

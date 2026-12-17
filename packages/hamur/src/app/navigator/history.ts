@@ -5,19 +5,18 @@ import { HAMUR_E3042 } from "../../shared/diagnostics/client/HAMUR_E3042.ts"
 import { stringify } from "../../shared/serialize.ts"
 import { stripBase } from "../../shared/url.ts"
 import { logClient } from "../client-log.ts"
-import type { History as SessionHistory } from "../history.ts"
+import { animatedByBrowser, newKey, type History as SessionHistory } from "../history.ts"
 import type { createLinkMarks } from "../link-pending.ts"
 import type { GoOptions, NavigatorOptions } from "./index.ts"
 import type { createScrollFocus } from "./scroll-focus.ts"
 import type { Shallow } from "./shallow.ts"
 import { errorRoute, type TableMatch } from "../routes.ts"
-import { hashId, restoreContainers, type ScrollPosition } from "../scroll.ts"
+import { hashId, restoreContainers, takeEarlyScroll } from "../scroll.ts"
 import type { NavigatorState } from "./state.ts"
 
 export interface EntryState {
   hamurKey?: string
   hamurIndex?: number
-  hamurScroll?: { x: number; y: number; containers?: ScrollPosition["containers"] }
   hamurState?: Record<string, unknown>
   /** Written by `pushState`/`replaceState`: the key of the entry whose page was on screen. */
   hamurShallow?: string
@@ -58,7 +57,6 @@ export type EntryType = NonNullable<ResolvedRoute["navigationType"]>
 
 export const entryState = (state: unknown): EntryState =>
   state && typeof state === "object" ? (state as EntryState) : {}
-export const newKey = () => Math.random().toString(36).slice(2)
 
 /**
  * The browser's history; its writes call the `pushState` and `replaceState` of the moment it is made, so the app's wrapped ones never see them.
@@ -78,7 +76,7 @@ export function browserHistory(scoped: boolean): SessionHistory {
     replace: (href, state) => replace.call(history, state, "", href),
     go: (delta) => history.go(delta),
     listen(listener) {
-      const onPop = (event: PopStateEvent) => listener(event.state)
+      const onPop = (event: PopStateEvent) => listener(event.state, animatedByBrowser(event))
       addEventListener("popstate", onPop)
       return () => removeEventListener("popstate", onPop)
     },
@@ -239,7 +237,8 @@ export function createHistory(context: HistoryContext) {
     return stamped
   }
 
-  const onPop = (data: unknown) => {
+  const onPop = (data: unknown, uaTransition = false) => {
+    const goOptions: GoOptions = uaTransition ? { uaTransition } : {}
     scrollRestoration("manual")
     let popped = entryState(data)
     const expected = state.restoring
@@ -273,12 +272,12 @@ export function createHistory(context: HistoryContext) {
     }
     const mask = popped.hamurMask && new URL(popped.hamurMask.to, appLocation())
     if (mask && (pageOf(mask.href) !== state.rendered || state.errorPageRendered))
-      return void go(mask.href, {}, true, popped)
+      return void go(mask.href, goOptions, true, popped)
     if (
       popped.hamurBackground !== undefined &&
       pageOf(new URL(popped.hamurBackground, appLocation()).href) !== state.rendered
     )
-      return void go(popped.hamurBackground, { intercept: appLocation() }, true, popped)
+      return void go(popped.hamurBackground, { ...goOptions, intercept: appLocation() }, true, popped)
     const target = new URL(appLocation())
     const shown = mask ? undefined : onScreen(target)
     const same =
@@ -286,7 +285,7 @@ export function createHistory(context: HistoryContext) {
         ? shown
         : undefined
     if (!same && !mask && (shown || pageOf(appLocation()) !== state.rendered))
-      return void go(appLocation(), {}, true, popped)
+      return void go(appLocation(), goOptions, true, popped)
     cancelPending()
     if (!fresh) context.saveScroll()
     const direction = popped.hamurIndex !== undefined && popped.hamurIndex < state.index ? "back" : "forward"
@@ -310,9 +309,16 @@ export function createHistory(context: HistoryContext) {
       if (!sameState(stay.state, state.currentRoute.state))
         void showEntryState().catch((error) => logClient("error", error))
     } else if (same)
-      void shallow(state.counter, target, same, undefined, undefined, undefined, undefined, direction).catch((error) =>
-        logClient("error", error),
-      )
+      void shallow(
+        state.counter,
+        target,
+        same,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        uaTransition ? undefined : direction,
+      ).catch((error) => logClient("error", error))
     else if (mask) void showEntryState().catch((error) => logClient("error", error))
     if (fresh) return
     const id = state.counter
@@ -389,19 +395,22 @@ export function createHistory(context: HistoryContext) {
       cleanups.push(() => removeEventListener("hashchange", onHashChange))
     }
 
-    if (first.hamurScroll && (loadType === "reload" || loadType === "back_forward")) {
-      const { x, y } = first.hamurScroll
-      const slot = context.scrollSlot(state.rendered.split("?")[0]!)
-      context.scrolls.save(slot, { x, y, containers: first.hamurScroll.containers })
-      const { containers } = context.scrolls.get(slot)!
+    const early = takeEarlyScroll()
+    // The entry `loadHref` wrote: a browser does not scroll a reloaded document to its `#hash`.
+    const hashLoad = browser && loadType === "reload" && first.hamurKey === undefined && location.hash !== ""
+    const saved =
+      !hashLoad && (loadType === "reload" || loadType === "back_forward")
+        ? context.scrolls.get(context.scrollSlot(state.rendered.split("?")[0]!))
+        : undefined
+    if (saved) {
       const restore = () => {
-        scrollTo(x, y)
-        restoreContainers(globalThis.document, containers)
+        if (!early || (!early.reached && scrollX === early.at.x && scrollY === early.at.y))
+          scrollTo({ left: saved.x, top: saved.y, behavior: "instant" })
+        restoreContainers(globalThis.document, saved.containers, { untouched: true })
       }
       if (app.hooks) app.hooks.hookOnce("app:mounted", restore)
       else restore()
-    } else if (browser && loadType === "reload" && first.hamurKey === undefined && location.hash) {
-      // The entry `loadHref` wrote: a browser does not scroll a reloaded document to its `#hash`.
+    } else if (hashLoad) {
       const toHash = () => {
         if (!scrollY) document.getElementById(hashId(location.hash))?.scrollIntoView()
       }

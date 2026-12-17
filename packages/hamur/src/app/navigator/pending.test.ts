@@ -2,7 +2,17 @@ import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test"
 import type { NavigationState, Navigator, NavigatorOptions } from "./index.ts"
 import { setDevWarnings, type NavigationWait } from "../dev-warn.ts"
 import type { LazyRoute } from "../routes.ts"
-import { bindNavigator, install, makeNavigator, page, pop, root, uninstall } from "./test-helpers.ts"
+import {
+  assigned,
+  bindNavigator,
+  install,
+  makeNavigator,
+  page,
+  pop,
+  root,
+  uninstall,
+  windowListeners,
+} from "./test-helpers.ts"
 
 let navigator: Navigator | undefined
 beforeEach(install)
@@ -159,6 +169,20 @@ describe("pending components", () => {
       ["dash-a", ["dash", "dash-a"]],
     ])
     expect(location.href).toBe("http://localhost/dash/a")
+  })
+
+  test("a document load that fired no beforeunload leaves the page unloading until its pageshow with persisted", async () => {
+    const { updates, navigator } = await pendingSetup()
+    await navigator.navigate("https://other.example/", { external: true })
+    expect(assigned).toEqual(["https://other.example/"])
+    for (const fn of windowListeners.get("pageshow") ?? []) fn({ persisted: true } as never)
+    navigator.beforeEach((to) => to.path !== "/dash/blocked")
+    const first = navigator.navigate("/dash/slow").catch(() => {})
+    await advance(PENDING_MS)
+    const second = navigator.navigate("/dash/blocked").catch(() => {})
+    await advance(3000)
+    await Promise.all([first, second])
+    expect(updates.at(-1)).toMatchObject({ route: "dash-a", ids: ["dash", "dash-a"] })
   })
 
   test("a shallow navigation while another page's pending tree shows paints the page on screen again, so it is no longer left", async () => {

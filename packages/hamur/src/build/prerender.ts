@@ -44,6 +44,7 @@ import { VERSION_FILE } from "./version-file.ts"
 import { redirectPageFile } from "./module-parts.ts"
 import { MANIFEST_FILE } from "../shared/manifest.ts"
 import { startOrigin } from "../runtime/public-path.ts"
+import { scrollRestoreScript, scrollRestoreText } from "../runtime/scroll-restore.ts"
 import { shellKey, type ShellTable } from "../shared/shells.ts"
 import { ISR_STORED_PRESETS, isrSeedDir } from "../presets/isr-seeds.ts"
 import { hasHook } from "../hooks/index.ts"
@@ -463,7 +464,12 @@ export function shellDocument(
   const close = `</${root.tag}>`
   const start = html.indexOf(open)
   if (start === -1) return undefined
-  const joins = [`${close}${payloadTag}`, ...(loader ? [`${close}${loader.html}${payloadTag}`] : [])]
+  const restore = scrollRestoreScript(scrollRestoreText(rootId))
+  const joins = [
+    `${close}${restore}${payloadTag}`,
+    `${close}${payloadTag}`,
+    ...(loader ? [`${close}${loader.html}${restore}${payloadTag}`, `${close}${loader.html}${payloadTag}`] : []),
+  ]
   const found = joins.map((text) => ({ text, at: html.indexOf(text, start) })).find(({ at }) => at !== -1)
   if (!found) return undefined
   const payloadStart = found.at + found.text.length

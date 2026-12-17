@@ -1,3 +1,4 @@
+import { scrollRestoreText } from "../../runtime/scroll-restore.ts"
 import { parse, stringify } from "../../shared/serialize.ts"
 import { redirect } from "../redirect.ts"
 import { createHooks } from "../../hooks/index.ts"
@@ -85,6 +86,9 @@ export let assigned: string[]
 export let goes: number[]
 
 export let scrolled: Array<[number, number]>
+
+/** The `behavior` of each `scrolled` entry, `undefined` for a call that gave none. */
+export let scrollBehaviors: Array<ScrollBehavior | undefined>
 
 let session: Map<string, string>
 
@@ -193,6 +197,7 @@ export function install(): void {
   assigned = []
   goes = []
   scrolled = []
+  scrollBehaviors = []
   session = new Map()
   windowListeners = new Map()
   documentListeners = new Map()
@@ -238,7 +243,11 @@ export function install(): void {
       createElement: element,
     },
     requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0),
-    scrollTo: (x: number, y: number) => void scrolled.push([x, y]),
+    scrollTo: (x: number | ScrollToOptions, y?: number) => {
+      const at = typeof x === "object" ? ([x.left ?? 0, x.top ?? 0] as [number, number]) : ([x, y!] as [number, number])
+      scrolled.push(at)
+      scrollBehaviors.push(typeof x === "object" ? x.behavior : undefined)
+    },
     scrollX: 0,
     scrollY: 0,
     addEventListener: listen(windowListeners),
@@ -297,13 +306,34 @@ export function setup(
 
 export const routesAnswer = (routes: object) => jsonResponse({ routes })
 
+/** Runs the inline scroll script of a document whose root is `rootId`, with the test's globals. */
+export function restoreScrollEarly({ rootId }: { rootId: string }): void {
+  new Function("window", scrollRestoreText(rootId))(globalThis)
+}
+
 /** What the browser does on back/forward: the URL and `history.state` move, then `popstate` fires. */
-export function pop(to: string, state: unknown): void {
+export function pop(to: string, state: unknown, uaTransition = false): void {
   browserReplaceState.call(history, state, "", to)
-  for (const fn of windowListeners.get("popstate") ?? []) fn({ state } as never)
+  for (const fn of windowListeners.get("popstate") ?? []) fn({ state, hasUAVisualTransition: uaTransition } as never)
 }
 
 export const entry = () => history.state as { hamurKey: string; hamurIndex: number }
+
+/** A scroll container: `scrollTo` sets its offsets and records the `behavior` it got. */
+export function container(id: string, scrollTop = 0, scrollLeft = 0) {
+  const element = {
+    getAttribute: (name: string) => (name === "data-hamur-scroll-restore" ? id : null),
+    scrollTop,
+    scrollLeft,
+    behaviors: [] as Array<ScrollBehavior | undefined>,
+    scrollTo(options: ScrollToOptions) {
+      element.scrollLeft = options.left ?? element.scrollLeft
+      element.scrollTop = options.top ?? element.scrollTop
+      element.behaviors.push(options.behavior)
+    },
+  }
+  return element
+}
 
 export async function userScroll(y: number): Promise<void> {
   ;(globalThis as { scrollY: number }).scrollY = y

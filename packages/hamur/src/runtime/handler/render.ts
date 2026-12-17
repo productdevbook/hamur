@@ -111,6 +111,7 @@ import {
   shellBuildOf,
 } from "../../shared/prerender.ts"
 import { scopedApp } from "../../shared/app-id.ts"
+import { scrollRestoreHash, scrollRestoreScript, scrollRestoreText } from "../scroll-restore.ts"
 import { FILE_ONLY } from "../../shared/file-only.ts"
 import { inSettleOrder, type ShellContext, shellStep, storedShell } from "./shell.ts"
 import { requestNonce } from "../../server/csp.ts"
@@ -1146,6 +1147,12 @@ export async function pageResponse(
     const rulesText = speculation && rule.speculation !== false ? speculation[kind] : ""
     if (rulesText && scriptHashes) scriptHashes.push(await (speculationHashes[kind] ??= cspHash(rulesText)))
     if (triggered && scriptHashes) scriptHashes.push(await (pageContext.triggerHash ??= cspHash(triggered)))
+    // A page that starts on an event has no navigator to keep the position while it is read, so the browser restores it.
+    const restoreText =
+      serverRendered && !unscripted && islandPage === undefined && !triggered && !scopedApp(appId)
+        ? scrollRestoreText(rootId)
+        : ""
+    if (restoreText && scriptHashes) scriptHashes.push(await scrollRestoreHash(restoreText))
     const policy =
       mode &&
       (await documentPolicy(
@@ -1239,6 +1246,7 @@ export async function pageResponse(
               ...documentHead.bodyClose,
             ]
           : [
+              ...(restoreText ? [scrollRestoreScript(restoreText, nonce)] : []),
               payloadTag(
                 event,
                 url,

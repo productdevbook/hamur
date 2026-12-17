@@ -1,17 +1,29 @@
-import { describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { ResolvedRoute } from "../adapter/types.ts"
 import {
   containersOf,
+  loadScroll,
+  persistScroll,
+  readStoredScroll,
   createScrollStore,
   MAX_SCROLL_CONTAINERS,
   readContainers,
   restoreContainers,
   scrollAction,
+  takeEarlyScroll,
   type ScrollInput,
 } from "./scroll.ts"
+import {
+  container,
+  install,
+  restoreScrollEarly,
+  scrollBehaviors,
+  scrolled,
+  uninstall,
+} from "./navigator/test-helpers.ts"
 
 test("the store keeps a position per key and copies it", () => {
   const store = createScrollStore()
@@ -163,11 +175,7 @@ describe("the order of the default rule", () => {
 })
 
 describe("scroll containers", () => {
-  const element = (id: string | null, scrollTop = 0, scrollLeft = 0) => ({
-    getAttribute: (name: string) => (name === "data-hamur-scroll-restore" ? id : null),
-    scrollTop,
-    scrollLeft,
-  })
+  const element = (id: string | null, scrollTop = 0, scrollLeft = 0) => container(id as string, scrollTop, scrollLeft)
   const root = (...elements: ReturnType<typeof element>[]) =>
     ({ querySelectorAll: () => elements }) as unknown as ParentNode
 
@@ -186,8 +194,22 @@ describe("scroll containers", () => {
     restoreContainers(root(nav, twin), { nav: { x: 2, y: 400 }, gone: { x: 1, y: 1 } })
     expect([nav.scrollLeft, nav.scrollTop]).toEqual([2, 400])
     expect([twin.scrollLeft, twin.scrollTop]).toEqual([0, 0])
+    expect(nav.behaviors).toEqual(["instant"])
     expect(() => restoreContainers(root(), { nav: { x: 0, y: 1 } })).not.toThrow()
     expect(() => restoreContainers(root(nav), undefined)).not.toThrow()
+  })
+
+  test("restoreContainers passes the behavior it is given, and skips a container that moved when it is told to", () => {
+    const nav = element("nav")
+    const moved = element("list", 8)
+    restoreContainers(
+      root(nav, moved),
+      { nav: { x: 0, y: 40 }, list: { x: 0, y: 90 } },
+      { behavior: "smooth", untouched: true },
+    )
+    expect(nav.behaviors).toEqual(["smooth"])
+    expect(moved.scrollTop).toBe(8)
+    expect(moved.behaviors).toEqual([])
   })
 
   test("the store keeps the containers of a position, copies them and caps them per entry", () => {
@@ -226,5 +248,211 @@ describe("scroll containers", () => {
       y: 10,
       containers: { nav: { x: 0, y: 400 } },
     })
+  })
+})
+describe("the scroll item of sessionStorage", () => {
+  beforeEach(install)
+  afterEach(() => uninstall())
+
+  test("a store written by one document is the store of the next, newest last", () => {
+    const first = createScrollStore()
+    first.save("a", { x: 1, y: 2, containers: { nav: { x: 0, y: 9 } } })
+    first.save("b", { x: 3, y: 4 })
+    first.save("a", { x: 5, y: 6 })
+    persistScroll(first)
+    const next = createScrollStore()
+    loadScroll(next)
+    expect(next.entries().map(([slot]) => slot)).toEqual(["b", "a"])
+    expect(next.get("a")).toEqual({ x: 5, y: 6, containers: undefined })
+    first.save("c", { x: 0, y: 1, containers: { nav: { x: 2, y: 3 } } })
+    persistScroll(first)
+    const again = createScrollStore()
+    loadScroll(again)
+    expect({ ...again.get("c")!.containers }).toEqual({ nav: { x: 2, y: 3 } })
+  })
+
+  test("a document that was kept alive writes only what it saved, after what other documents stored meanwhile", () => {
+    const kept = createScrollStore()
+    kept.save("a", { x: 0, y: 10 })
+    persistScroll(kept)
+    const later = createScrollStore()
+    loadScroll(later)
+    later.save("b", { x: 0, y: 20 })
+    later.save("a", { x: 0, y: 99 })
+    persistScroll(later)
+    kept.save("c", { x: 0, y: 30 })
+    persistScroll(kept)
+    const next = createScrollStore()
+    loadScroll(next)
+    expect(next.entries().map(([slot, at]) => [slot, at.y])).toEqual([
+      ["b", 20],
+      ["a", 99],
+      ["c", 30],
+    ])
+  })
+
+  test("a slot loaded from the item and not saved again is never written back over a newer one", () => {
+    const old = createScrollStore()
+    sessionStorage.setItem("hamur:scroll", JSON.stringify([["a", { x: 0, y: 1 }]]))
+    loadScroll(old)
+    sessionStorage.setItem("hamur:scroll", JSON.stringify([["a", { x: 0, y: 7 }]]))
+    old.save("b", { x: 0, y: 2 })
+    persistScroll(old)
+    expect(readStoredScroll().map(([slot, at]) => [slot, at.y])).toEqual([
+      ["a", 7],
+      ["b", 2],
+    ])
+  })
+
+  test("the merged item keeps the newest 100 slots", () => {
+    sessionStorage.setItem(
+      "hamur:scroll",
+      JSON.stringify(Array.from({ length: 100 }, (_, n) => [`s${n}`, { x: 0, y: n }])),
+    )
+    const store = createScrollStore()
+    store.save("new", { x: 0, y: 1 })
+    persistScroll(store)
+    const stored = readStoredScroll()
+    expect(stored).toHaveLength(100)
+    expect(stored[0]![0]).toBe("s1")
+    expect(stored.at(-1)![0]).toBe("new")
+  })
+
+  test("at most 100 slots come back, the newest, and 16 containers each", () => {
+    const many = Array.from({ length: 130 }, (_, n) => [
+      `s${n}`,
+      {
+        x: 0,
+        y: n,
+        containers: Object.fromEntries(Array.from({ length: 20 }, (_, id) => [`c${id}`, { x: 0, y: id }])),
+      },
+    ])
+    sessionStorage.setItem("hamur:scroll", JSON.stringify(many))
+    const store = createScrollStore()
+    loadScroll(store)
+    expect(store.size).toBe(100)
+    expect(store.entries()[0]![0]).toBe("s30")
+    expect(Object.keys(store.get("s129")!.containers!)).toHaveLength(MAX_SCROLL_CONTAINERS)
+  })
+
+  test("an item that is broken, or has a slot or position that is not what it writes, gives what is sound", () => {
+    for (const text of ["{", "null", '{"a":1}', '[1, null, ["a"], [2, {}]]']) {
+      sessionStorage.setItem("hamur:scroll", text)
+      expect(readStoredScroll()).toEqual([])
+    }
+    sessionStorage.setItem(
+      "hamur:scroll",
+      JSON.stringify([
+        ["a", { x: "1", y: 2 }],
+        ["b", { x: 0, y: null }],
+        ["c", { x: 0, y: 5, containers: { nav: { x: 0, y: 1 }, bad: { x: "1", y: 2 } } }],
+      ]),
+    )
+    const read = readStoredScroll()
+    expect(read.map(([slot]) => slot)).toEqual(["c"])
+    expect({ ...read[0]![1].containers }).toEqual({ nav: { x: 0, y: 1 } })
+  })
+
+  test("a storage that throws on read or write leaves the store as it is, silently", () => {
+    const store = createScrollStore()
+    store.save("a", { x: 0, y: 7 })
+    const throwing = {
+      getItem: () => {
+        throw new DOMException("denied", "SecurityError")
+      },
+      setItem: () => {
+        throw new DOMException("full", "QuotaExceededError")
+      },
+    }
+    Object.defineProperty(globalThis, "sessionStorage", { value: throwing, configurable: true, writable: true })
+    expect(() => persistScroll(store)).not.toThrow()
+    expect(() => loadScroll(store)).not.toThrow()
+    expect(store.get("a")).toEqual({ x: 0, y: 7, containers: undefined })
+  })
+})
+
+describe("the inline scroll script", () => {
+  const g = globalThis as unknown as {
+    scrollX: number
+    scrollY: number
+    document: { getElementById(id: string): unknown }
+  }
+  const original = performance.getEntriesByType
+  let rendered: boolean
+  let loaded: string
+  let loader: boolean
+  const store = (entries: unknown) => sessionStorage.setItem("hamur:scroll", JSON.stringify(entries))
+
+  beforeEach(() => {
+    install()
+    rendered = true
+    loaded = "reload"
+    loader = false
+    performance.getEntriesByType = ((name: string) =>
+      name === "navigation" ? [{ type: loaded }] : []) as unknown as typeof performance.getEntriesByType
+    g.document.getElementById = (id: string) =>
+      id === "app-root" ? { hasChildNodes: () => rendered } : id.endsWith("_loader") && loader ? {} : null
+    history.replaceState({ hamurKey: "k" }, "")
+    store([["k", { x: 0, y: 300 }]])
+    takeEarlyScroll()
+  })
+  afterEach(() => {
+    performance.getEntriesByType = original
+    uninstall()
+  })
+
+  test("scrolls the window to the saved position of a reload, instantly, and tells where the window stayed", () => {
+    g.scrollY = 300
+    restoreScrollEarly({ rootId: "app-root" })
+    expect(scrolled).toEqual([[0, 300]])
+    expect(scrollBehaviors).toEqual(["instant"])
+    expect(history.scrollRestoration).toBe("manual")
+    expect(takeEarlyScroll()).toEqual({ x: 0, y: 300, reached: true, at: { x: 0, y: 300 } })
+    expect(takeEarlyScroll()).toBeUndefined()
+  })
+
+  test("the slot of scrollKey path is the pathname", () => {
+    store([["/tall", { x: 4, y: 250 }]])
+    g.scrollY = 250
+    restoreScrollEarly({ rootId: "app-root" })
+    expect(scrolled).toEqual([])
+    ;(globalThis as unknown as { location: { pathname: string } }).location.pathname = "/tall"
+    restoreScrollEarly({ rootId: "app-root" })
+    expect(scrolled).toEqual([[4, 250]])
+  })
+
+  test("a page too short to reach the position is reported as not reached", () => {
+    g.scrollY = 120
+    loaded = "back_forward"
+    restoreScrollEarly({ rootId: "app-root" })
+    expect(scrolled).toEqual([[0, 300]])
+    expect(takeEarlyScroll()).toEqual({ x: 0, y: 300, reached: false, at: { x: 0, y: 120 } })
+  })
+
+  test("a navigation, an empty root, a loader, no position and a broken position move nothing", () => {
+    const quiet = () => {
+      restoreScrollEarly({ rootId: "app-root" })
+      expect(scrolled).toEqual([])
+      expect(takeEarlyScroll()).toBeUndefined()
+    }
+    loaded = "navigate"
+    quiet()
+    loaded = "reload"
+    rendered = false
+    quiet()
+    rendered = true
+    loader = true
+    quiet()
+    loader = false
+    history.replaceState({ hamurKey: "other" }, "")
+    quiet()
+    store([["k", { x: 0, y: "300" }]])
+    quiet()
+    store([["k", { x: Number.NaN, y: 1 }]])
+    quiet()
+    sessionStorage.setItem("hamur:scroll", "{")
+    quiet()
+    history.replaceState(null, "")
+    quiet()
   })
 })
