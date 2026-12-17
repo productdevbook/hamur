@@ -6,6 +6,7 @@ import { hasRedirectRule, ruleRewrite, type ClientPaths, type PageProbe } from "
 import { logClient } from "../client-log.ts"
 import { anchorLike, decideIntercept } from "../intercept.ts"
 import { linkBeforeNavigateOf, linkFlag, linkOption, linkStateOf } from "../link.ts"
+import { withoutHash } from "../reload.ts"
 import type { createPayload } from "./payload.ts"
 import type { createPrefetch } from "./prefetch.ts"
 import type { GoOptions, Intercepted, NavigatorOptions } from "./index.ts"
@@ -29,6 +30,7 @@ export interface ClicksState {
   readonly app: NavigatorOptions["app"]
   readonly origin: string
   readonly baseURL: string
+  readonly browser: boolean
   readonly hashed: boolean
   readonly hasReroute: boolean
   readonly discovery: NavigatorOptions["discovery"]
@@ -47,6 +49,7 @@ export interface ClicksState {
   pageOf(href: string): string
   checkedState<T extends Record<string, unknown> | undefined>(state: T): T
   checkedTarget(to: string, external?: boolean): string
+  loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
   go(to: string, options: GoOptions, popstate: boolean): Promise<void>
   trimmedTarget(to: string): Promise<string>
   dropSharedPrefetches(page: string): void
@@ -65,6 +68,7 @@ export function createClicks(parent: ClicksState) {
     app,
     origin,
     baseURL,
+    browser,
     hashed,
     hasReroute,
     discovery,
@@ -80,6 +84,7 @@ export function createClicks(parent: ClicksState) {
     pageOf,
     checkedState,
     checkedTarget,
+    loadDocument,
     go,
     trimmedTarget,
     dropSharedPrefetches,
@@ -139,6 +144,14 @@ export function createClicks(parent: ClicksState) {
     }
   }
 
+  /** The URL of a `data-hamur-reload` link to a `#hash` of the page on screen, where the browser would only scroll; a container's attribute leaves the hash links inside it alone. */
+  const reloadsPage = (anchor: HTMLAnchorElement): string | undefined => {
+    const to = anchor.getAttribute("href")
+    if (!browser || !to?.includes("#") || !anchor.hasAttribute("data-hamur-reload")) return undefined
+    const { href } = new URL(to, location.href)
+    return withoutHash(href) === withoutHash(location.href) ? href : undefined
+  }
+
   const takeClick = (event: MouseEvent): boolean => {
     const anchor = anchorOf(event)
     if (!anchor) return false
@@ -151,7 +164,13 @@ export function createClicks(parent: ClicksState) {
       matchPage,
       hash: hashed,
     })
-    if (!decision.intercept) return false
+    if (!decision.intercept) {
+      const href = decision.reason === "reload" && reloadsPage(anchor)
+      if (!href) return false
+      event.preventDefault()
+      loadDocument(href, linkFlag(anchor, "data-hamur-replace") ? "replace" : "assign")
+      return true
+    }
     event.preventDefault()
     let linkState = linkStateOf(anchor)
     try {

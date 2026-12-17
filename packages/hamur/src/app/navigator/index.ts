@@ -12,7 +12,7 @@ import {
 import { dropPrimedReads, getFunctionPage, setFunctionPage, type FunctionPage } from "../function-page.ts"
 import { createError, toPageError } from "../error.ts"
 import { logClient } from "../client-log.ts"
-import { reloadApp, saveReloadState } from "../reload.ts"
+import { loadHref, reloadApp, saveReloadState } from "../reload.ts"
 import { callAppError, logRenderFailure, logShownError, setRenderFailureHandler } from "../client-error.ts"
 import type { AppErrorSource } from "../../shared/client-reports.ts"
 import { chainHeads, localRoutes, redirectHold, setRouteHeads, statusNote } from "../client-loader.ts"
@@ -781,7 +781,8 @@ export function createNavigator({
 
   /** A document load of `href`; under a history other than the browser's an app URL's entry is written and loaded again with `go(0)`. */
   function loadDocument(href: string, how: "assign" | "replace" | "reload" = "assign"): void {
-    if (browser || (hashed && isExternal(href, base))) return how === "reload" ? location.reload() : location[how](href)
+    if (browser || (hashed && isExternal(href, base)))
+      return how === "reload" ? location.reload() : loadHref(href, how, entries)
     if (how !== "reload") (how === "replace" ? entries.replace : entries.push)(href, null)
     entries.go(0)
   }
@@ -1446,6 +1447,7 @@ export function createNavigator({
     app,
     origin,
     baseURL,
+    browser,
     hashed,
     hasReroute,
     discovery,
@@ -1462,6 +1464,7 @@ export function createNavigator({
     pageOf,
     checkedState,
     checkedTarget,
+    loadDocument,
     go,
     trimmedTarget,
     dropSharedPrefetches,

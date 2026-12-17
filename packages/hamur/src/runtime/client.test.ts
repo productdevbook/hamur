@@ -1491,6 +1491,8 @@ test("without hydrationCanBeAborted a click while hydrate is pending is left to 
 
 test("loadAppModules releases the held click as a document load when the app modules do not load; under the hash history it reloads", async () => {
   const page = clickable()
+  const pushed: unknown[] = []
+  history.pushState = (_state, _title, to) => void pushed.push(to)
   const capturing = () => page.listeners.filter((listener) => listener.type === "click" && listener.capture)
   try {
     seedStamp()
@@ -1509,7 +1511,8 @@ test("loadAppModules releases the held click as a document load when the app mod
         throw new Error("broken")
       }, thrown),
     ).rejects.toThrow("broken")
-    expect(page.assigned).toEqual(["http://localhost/about", "http://localhost/#/contact"])
+    expect(page.assigned).toEqual(["http://localhost/about"])
+    expect(pushed).toEqual(["http://localhost/#/contact"])
     expect(reloads).toBe(1)
     expect(capturing()).toEqual([])
   } finally {

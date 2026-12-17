@@ -23,6 +23,8 @@ export function createUnload(context: UnloadState) {
   let scrollLeft = false
 
   function leaveScroll(): void {
+    // An entry without a key is the one `loadHref` wrote for the document that loads now, which starts at its `#hash`.
+    if ((entries.state as EntryState | null)?.hamurKey === undefined) return
     entries.replace(entries.location, { ...(entries.state as object), hamurScroll: scrollSnapshot() })
     scrollRestoration("auto")
     scrollLeft = true

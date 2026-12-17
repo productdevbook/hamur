@@ -4,6 +4,7 @@ import { BUILD_HEADER } from "./app-update.ts"
 import { RELOAD_TTL, reserveChunkReload } from "./chunk.ts"
 import { logClient } from "./client-log.ts"
 import { createError } from "./error.ts"
+import type { History } from "./history.ts"
 import { withBase } from "./location.ts"
 import { payloadTypesOf } from "./payload.ts"
 import { parse, stringify } from "../shared/serialize.ts"
@@ -37,7 +38,7 @@ function resolve(path: string | undefined): string {
   return new URL(withBase(path, getClientApp()?.config.runtimeApp?.baseURL ?? "/"), location.href).href
 }
 
-const withoutHash = (href: string): string => href.split("#")[0]!
+export const withoutHash = (href: string): string => href.split("#")[0]!
 
 /** Writes `hamur:state` for the load of `href` when `app.restoreState` is on; a value the serializer refuses is logged and the item is left out. */
 export function saveReloadState(
@@ -79,6 +80,21 @@ export function loadReserved(path?: string, ttl = RELOAD_TTL, persistState = res
   saveReloadState(href, ttl, persistState)
   if (withoutHash(href) === withoutHash(location.href)) location.reload()
   else location.assign(href)
+}
+
+const documentEntries: Pick<History, "push" | "replace"> = {
+  push: (href, state) => history.pushState(state, "", href),
+  replace: (href, state) => history.replaceState(state, "", href),
+}
+
+/**
+ * Loads the document of `href`. For the URL on screen with a `#` the browser's `assign` and `replace` only move the fragment,
+ * so `href` is written to the history and the document reloaded.
+ */
+export function loadHref(href: string, how: "assign" | "replace" = "assign", entries = documentEntries): void {
+  if (!href.includes("#") || withoutHash(href) !== withoutHash(location.href)) return location[how](href)
+  if (href !== location.href) entries[how === "replace" ? "replace" : "push"](href, null)
+  location.reload()
 }
 
 /**

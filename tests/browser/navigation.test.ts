@@ -359,6 +359,30 @@ browserDescribe("navigation races, history keys and prefetch", () => {
         expect(page.documents).toHaveLength(1)
       })
 
+      browserTest(
+        "a data-hamur-reload link to a #hash of the page loads the document and ends at the hash",
+        target,
+        async (page) => {
+          await page.viewport(1000, 400)
+          await page.goto("/long")
+          await page.evaluate(
+            `[...document.querySelectorAll("a")].find((node) => node.textContent.trim() === "To s2").setAttribute("data-hamur-reload", "")`,
+          )
+          await page.click("To s2")
+          await page.waitFor(
+            async () => page.documents.length,
+            (count) => count === 2,
+            "the second document",
+          )
+          await page.waitFor(
+            () => page.scrollY(),
+            (y) => y > 1500,
+            "the scroll to #s2",
+          )
+          expect(await page.evaluate<string>("location.pathname + location.hash")).toBe("/long#s2")
+        },
+      )
+
       browserTest("a reload keeps the scroll position; a fresh load starts at the top", target, async (page) => {
         await page.viewport(1000, 400)
         await page.goto("/long")

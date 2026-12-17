@@ -42,7 +42,7 @@ import {
   loadChunk,
   reserveChunkReload,
 } from "../app/chunk.ts"
-import { loadReserved, reloadApp, restoreReloadState, setRestoreState } from "../app/reload.ts"
+import { loadHref, loadReserved, reloadApp, restoreReloadState, setRestoreState } from "../app/reload.ts"
 import {
   createError,
   setErrorStore,
@@ -304,19 +304,10 @@ export function holdClicks(baseURL = "/", hash = false, rootId?: string): HeldCl
   }
 }
 
-/** A held click the navigator does not take loads its document; under the hash history, where `assign` only moves the hash, it reloads too. */
-function loadDocument(href: string): void {
-  const shown = new URL(location.href)
-  const next = new URL(href)
-  location.assign(href)
-  if (next.origin === shown.origin && next.pathname === shown.pathname && next.search === shown.search)
-    location.reload()
-}
-
 /** Removes the listener of `holdClicks` and loads the document of the click it still held. */
 function releaseClicks(clicks: HeldClicks | undefined): void {
   const held = clicks?.stop()
-  if (held) loadDocument(held.href)
+  if (held) loadHref(held.href)
 }
 
 /** The adapter the navigator updates through while the first page hydrates; `replaced` settles when its first `update` did, and `start` ends hydration then. */
@@ -358,7 +349,7 @@ function hydratedOrReplaced(
 function handOverClicks(navigator: Navigator, clicks: HeldClicks | undefined, open: boolean): void {
   const held = clicks?.stop()
   if (open && takeClicks(navigator, held?.click)) return
-  if (held) loadDocument(held.href)
+  if (held) loadHref(held.href)
 }
 
 const isPlain = (value: unknown): value is Record<string, unknown> =>
