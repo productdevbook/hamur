@@ -234,6 +234,21 @@ export function scrollAction(input: ScrollInput): ScrollAction {
   return scrollsToTop(input) ? { type: "top" } : { type: "none" }
 }
 
+type FragmentRoot = Pick<Document, "getElementById" | "getElementsByName">
+
+/** What a fragment names in `root`, as HTML defines it: the element with that id, else with that name, else the top for an empty fragment and for `top` in any ASCII case. */
+export function indicatedPart(root: FragmentRoot, id: string): Element | "top" | undefined {
+  if (id === "") return "top"
+  const element = root.getElementById(id) ?? root.getElementsByName(id)[0]
+  if (element) return element
+  return id.toLowerCase() === "top" ? "top" : undefined
+}
+
+/** Where a navigation to the fragment `id` scrolls: its part, else, on the page on screen (`staying`), nowhere, as in a browser, and on another page the top. */
+export function hashScroll(root: FragmentRoot, id: string, staying: boolean): Element | "top" | "none" {
+  return indicatedPart(root, id) ?? (staying ? "none" : "top")
+}
+
 export function hashId(hash: string): string {
   const raw = hash.startsWith("#") ? hash.slice(1) : hash
   try {

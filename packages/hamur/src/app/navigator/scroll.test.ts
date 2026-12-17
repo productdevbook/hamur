@@ -266,6 +266,77 @@ describe("a position and the top scroll instantly, under scroll-behavior: smooth
   })
 })
 
+describe("a #hash that names no element", () => {
+  const open = () =>
+    (navigator = makeNavigator({
+      root,
+      routes,
+      baseURL: "/",
+      payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+      adapter: { update() {} },
+    }))
+  const settle = async (y: number, url: string) => {
+    const navigator = open()
+    await navigator.navigate("/plain")
+    await userScroll(y)
+    scrolled.length = 0
+    await navigator.navigate(url)
+    return navigator
+  }
+
+  test("on the page on screen it does not scroll", async () => {
+    await settle(500, "/plain#nope")
+    expect(scrolled).toEqual([])
+    expect(scrollY).toBe(500)
+  })
+
+  test("an empty fragment and top in any ASCII case go to the top when no element has that id", async () => {
+    for (const hash of ["#", "#top", "#TOP", "#Top"]) {
+      navigator?.destroy()
+      await settle(500, `/plain${hash}`)
+      expect(scrolled.at(-1)).toEqual([0, 0])
+    }
+  })
+
+  test("an element with the id top wins over the top", async () => {
+    const calls: unknown[][] = []
+    ;(document as unknown as { getElementById: unknown }).getElementById = (id: string) =>
+      id === "top" ? { scrollIntoView: (...args: unknown[]) => void calls.push(args) } : null
+    await settle(500, "/plain#top")
+    expect(calls).toEqual([[]])
+    expect(scrolled).toEqual([])
+  })
+
+  test("an element found by name is the target", async () => {
+    const calls: unknown[][] = []
+    ;(document as unknown as { getElementsByName: unknown }).getElementsByName = (name: string) =>
+      name === "part" ? [{ scrollIntoView: (...args: unknown[]) => void calls.push(args) }] : []
+    await settle(500, "/plain#part")
+    expect(calls).toEqual([[]])
+  })
+
+  test("on another page it goes to the top", async () => {
+    await settle(500, "/login#nope")
+    expect(scrolled.at(-1)).toEqual([0, 0])
+  })
+
+  test("a scrollBehavior hash action with no element on the page on screen does not scroll either", async () => {
+    navigator = makeNavigator({
+      root,
+      routes,
+      baseURL: "/",
+      payload: { route: "index", data: {}, state: {}, config: {}, serverRendered: true },
+      adapter: { update() {} },
+      scrollBehavior: (to) => ({ type: "hash", id: to.hash.slice(1) }),
+    })
+    await navigator.navigate("/plain")
+    await userScroll(500)
+    scrolled.length = 0
+    await navigator.navigate("/plain#nope")
+    expect(scrolled).toEqual([])
+  })
+})
+
 test("under the hash history of a file:// page, navigate stays in the hash and an external target leaves the document", async () => {
   let href = "file:///site/index.html#/"
   let entryState: unknown = null

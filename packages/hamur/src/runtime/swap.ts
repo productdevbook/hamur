@@ -8,7 +8,7 @@ import { PARTIAL_ELEMENT, SWAP_ATTRIBUTE } from "../app/partial.ts"
 import { pageScriptHost } from "../app/page-script-host.ts"
 import { pageScriptElements, pageScriptsOf, pageScriptTag } from "../app/page-scripts.ts"
 import { newKey } from "../app/history.ts"
-import { createScrollStore, hashId, loadScroll, persistScroll } from "../app/scroll.ts"
+import { createScrollStore, hashId, indicatedPart, loadScroll, persistScroll } from "../app/scroll.ts"
 import { trustedAttribute, trustedHTML } from "../app/trusted.ts"
 import { startViewTransition, viewTransitionSupported } from "../app/view-transition.ts"
 import {
@@ -419,9 +419,8 @@ export default function startSwaps(host: SwapHost): void {
       const at = scrolls.get(key) ?? { x: 0, y: 0 }
       return scrollTo({ left: at.x, top: at.y, behavior: "instant" })
     }
-    const id = hashId(request.url.hash)
-    const target = id ? (document.getElementById(id) ?? document.getElementsByName(id)[0]) : undefined
-    if (target) target.scrollIntoView()
+    const target = indicatedPart(document, hashId(request.url.hash))
+    if (target && target !== "top") target.scrollIntoView()
     else scrollTo({ left: 0, top: 0, behavior: "instant" })
   }
 

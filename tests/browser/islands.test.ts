@@ -1081,6 +1081,26 @@ browserDescribe("swaps between island pages · react", () => {
     },
   )
 
+  browserTest("a swap to a page with a #hash that names no element is at the top", target, async (page) => {
+    await page.viewport(1000, 60)
+    await page.gotoScriptFree("/swap-a")
+    await page.evaluate(
+      `document.querySelector("nav").insertAdjacentHTML("beforeend", '<a id="nope" href="/swap-b#nope">Nope</a>')`,
+    )
+    await page.waitFor(
+      async () => (await page.evaluate(`scrollTo({ top: 30, behavior: "instant" })`), page.scrollY()),
+      (y) => y === 30,
+      "scrollY 30",
+    )
+    await page.evaluate(`document.getElementById("nope").click()`)
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap B",
+      "Swap B",
+    )
+    expect(await page.scrollY()).toBe(0)
+  })
+
   const playButton = (page: Page) =>
     page.evaluate<string | null>(`document.getElementById("play")?.textContent ?? null`)
   const startedPlayer = async (page: Page) => {

@@ -276,7 +276,7 @@ A navigation scrolls by the first rule that fits:
 
 1. Back and forward go to the saved position.
 2. `scroll: false` keeps the position.
-3. A `#hash` goes to its element.
+3. A `#hash` goes to its element, found by `id` and then by `name`. A fragment that names none stays put on the page on screen and goes to the top on another page. An empty fragment and `#top` go to the top when no element has that id.
 4. `meta.scrollToTop: false`, or a function that returns `false`, keeps the position.
 5. Otherwise the page goes to the top.
 
