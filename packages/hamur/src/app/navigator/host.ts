@@ -39,7 +39,7 @@ import type {
   PartReader,
   payloadURL,
 } from "../data.ts"
-import type { createError, toPageError } from "../error.ts"
+import type { createError, ErrorStore, toPageError } from "../error.ts"
 import type { ClientFeatures } from "../features.ts"
 import type { HeadInput } from "../head.ts"
 import type { PageHookInfo } from "../hooks.ts"
@@ -95,8 +95,11 @@ import type {
   renderTree,
   resolveSearch,
   ShouldRefreshArgs,
+  slotFailure,
   slotInput,
+  slotKey,
   slotLoads,
+  slotTree,
   TableMatch,
   toResolvedRoute,
 } from "../routes.ts"
@@ -187,6 +190,9 @@ export interface BaseFunctions {
   refuseUnlisted: typeof refuseUnlisted
   slotLoads: typeof slotLoads
   slotInput: typeof slotInput
+  slotKey: typeof slotKey
+  slotFailure: typeof slotFailure
+  slotTree: typeof slotTree
   ownsDocument: typeof ownsDocument
   fetchServerPage: typeof fetchServerPage
   setServerPageHTML: typeof setServerPageHTML
@@ -250,6 +256,8 @@ export interface NavigatorHost extends BaseFunctions {
   withoutFormState(payload: Payload): Payload
 
   settled(): boolean
+  /** Resolves once no navigation or refresh runs. */
+  untilSettled(): Promise<void>
   pageURL(): URL
   pageOf(href: string): string
   matchPath(pathname: string): TableMatch | undefined
@@ -299,6 +307,8 @@ export interface NavigatorHost extends BaseFunctions {
   endHydration(id: number | object): void
   refreshHooks(keys: readonly string[]): Promise<void>
   nextId(): number
+  appPathname(url: URL): string
+  readonly errorStore: ErrorStore
   setState(next: Omit<NavigationState, "pending"> & { pending?: boolean }): void
   listen<K extends keyof DocumentEventMap>(type: K, handler: (event: DocumentEventMap[K]) => void): void
   featuresFor(to: ResolvedRoute, call: unknown): Promise<unknown> | undefined

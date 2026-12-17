@@ -96,6 +96,7 @@ export function createBoundary(context: BoundaryContext) {
       status: error.status,
       prerendered: undefined,
       boundary,
+      slotErrors: undefined,
     })
     const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], true, match.chain.at(-1)?.files)
     state.shownDuringUpdate = undefined

@@ -83,8 +83,11 @@ import {
   failureId,
   ownsDocument,
   refuseUnlisted,
+  slotFailure,
   slotInput,
+  slotKey,
   slotLoads,
+  slotTree,
   layoutName,
   appRootOf,
   loadAppRoot,
@@ -494,6 +497,7 @@ export function createNavigator({
   })
   const {
     settled,
+    untilSettled,
     setState,
     nextId,
     openAttempt,
@@ -983,7 +987,7 @@ export function createNavigator({
     if (matchPath(canonical)) url.pathname = canonical
   }
 
-  const { slotNames, outlets } = createSlots({ state })
+  const { slotNames, outlets } = createSlots({ clearError: errorStore.clear, state })
   /** The slots of the page the entry painted, so the first navigation keeps a slot as later ones do. */
   state.seedingSlots =
     initialMatch?.slots && state.currentRoute
@@ -1242,11 +1246,15 @@ export function createNavigator({
     refuseUnlisted,
     slotLoads,
     slotInput,
+    slotKey,
+    slotFailure,
+    slotTree,
     ownsDocument,
     fetchServerPage,
     setServerPageHTML,
     leavingFrom,
     settled,
+    untilSettled,
     pageFailed,
     clearDirty,
     markDirty,

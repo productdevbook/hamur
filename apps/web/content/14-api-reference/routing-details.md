@@ -155,8 +155,15 @@ When the URL has no page in the slot, `default.tsx` renders:
 
 @include samples/routing/dash/@team/default.tsx
 
+When the `load` of a slot page fails, its [route boundary or not-found component](#route-boundaries-and-not-found-components) shows in the outlet and the rest of the page works:
+
+@include samples/routing/dash/@team/_error.tsx
+
+- The page keeps its status. The `error` and `page:error` hooks get the error. No cache keeps such an answer, and a prerender of the page fails.
+- A slot page without a boundary shows the error page. A redirect from its `load` redirects.
 - Each slot is matched against the same URL as the main page: `dash/@team/settings.tsx` renders at `/dash/settings`. The route names are `dash@team` and `dash@team-settings`.
 - A slot page's `load` runs beside the main one. `useData()` in the slot reads its own data; `useRoute()` is the main route.
+- A click does not wait for a slot page with a [pending component](#pending-components): the page shows with that component in the outlet, at once and not after `pendingMs`, and the slot's page takes its place when its `load` is done. A slot page without one is waited for.
 - A slot with no page and no `default` renders nothing and logs [HAMUR_W2014](/errors/HAMUR_W2014) in `hamur dev`. After a client navigation it keeps its last page while the page that owns it stays on screen.
 - The name matches `/^@[a-z][a-z0-9-]*$/`. Any other `@` folder, such as `@[user]`, is a path segment.
 

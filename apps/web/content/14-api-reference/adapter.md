@@ -352,6 +352,7 @@ Of `payload`, what the document carries of the render and the browser hands back
 | `serverRendered` | `true` when the server rendered the page, `false` for an SPA shell                                                                                                                                                                                                                                                 |
 | `prerendered`    | `true` when the build rendered it                                                                                                                                                                                                                                                                                  |
 | `path`           | the app path and query the browser asked for, with a `?` at the end when it had no query (`/list?page=2`, `/list?`); the path alone in a prerendered answer or one a route rule caches; absent from `404.html`, `200.html` and an SPA shell. After a reload the app compares it with the location before it starts |
+| `slotErrors`     | by `<owner>@<slot>`, the `{ id, error }` of each slot whose `load` failed: the id of the entry its outlet shows in the failing route's place and the error that entry gets                                                                                                                                         |
 
 ### `APP_ROOT_ID`
 

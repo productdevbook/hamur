@@ -8,6 +8,8 @@ export default component$(() => {
       <h1>Dash</h1>
       <nav>
         <Link to="/dash/a">Dash A</Link>
+        <Link to="/dash/broken">Open Broken</Link>
+        <Link to="/dash/slow">Open Slow</Link>
       </nav>
       <div id="main">
         <Outlet />

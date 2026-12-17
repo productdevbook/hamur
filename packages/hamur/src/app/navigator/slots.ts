@@ -1,25 +1,31 @@
 import type { RenderTree, ResolvedRoute } from "../../adapter/types.ts"
-import { slotEntryNames, withOutlets, type LoadedSlot, type TableMatch } from "../routes.ts"
+import {
+  slotEntryNames,
+  slotKey,
+  withOutlets,
+  type LoadedSlot,
+  type SlotErrors,
+  type SlotStates,
+  type TableMatch,
+} from "../routes.ts"
 import type { NavigatorState } from "./state.ts"
 
-/** What the slots read of `createNavigator`'s closure: `interception` on the navigator state. */
+/** What the slots read of `createNavigator`'s closure: `interception`, `shownPayload.slotErrors` and `slotWaits` on the navigator state. */
 export interface SlotsContext {
+  readonly clearError: NonNullable<SlotStates["clearError"]>
   readonly state: NavigatorState
 }
 
 export function createSlots(parent: SlotsContext) {
-  const { state } = parent
+  const { clearError, state } = parent
   /** The tree each slot on screen shows, by `<owner>@<slot>`, with its routes' data; a slot with no page for the next URL keeps it. */
   let shownSlots = new Map<string, { tree: RenderTree; data: Record<string, unknown> }>()
-  const slotKey = (match: TableMatch, owner: number, name: string) => `${match.chain[owner]!.name}@${name}`
   /** What the slots of `match` render, for their CSS, a slot without a page keeping the one on screen. */
   function slotNames(match: TableMatch): string[] {
     return [
       ...slotEntryNames(match),
       ...(match.slots ?? []).flatMap((slot) =>
-        slot.match
-          ? []
-          : (shownSlots.get(slotKey(match, slot.owner, slot.name))?.tree.components.map((entry) => entry.id) ?? []),
+        slot.match ? [] : (shownSlots.get(slotKey(match, slot))?.tree.components.map((entry) => entry.id) ?? []),
       ),
     ]
   }
@@ -32,13 +38,22 @@ export function createSlots(parent: SlotsContext) {
     data: Record<string, unknown>,
   ): RenderTree {
     if (!slots.length && !shownSlots.size) return tree
-    withOutlets(tree, match, slots, route, (owner, name) => shownSlots.get(`${owner}@${name}`)?.tree)
+    const kept = (owner: string, name: string) => {
+      const shown = shownSlots.get(`${owner}@${name}`)?.tree
+      // The data a pending slot waits for is dropped by the navigation that keeps its place.
+      return shown?.components.at(-1)?.pending ? undefined : shown
+    }
+    withOutlets(tree, match, slots, route, kept, {
+      errors: state.shownPayload.slotErrors as SlotErrors | undefined,
+      clearError,
+      waits: state.slotWaits,
+    })
     const next = new Map<string, { tree: RenderTree; data: Record<string, unknown> }>()
     for (const { slot } of slots) {
       const owner = match.chain[slot.owner]!.name
       const outlet = tree.components.find((entry) => entry.id === owner)?.outlets?.[slot.name]
       if (!outlet) continue
-      const key = `${owner}@${slot.name}`
+      const key = slotKey(match, slot)
       const before = shownSlots.get(key)?.data ?? {}
       const own: Record<string, unknown> = {}
       for (const { id } of outlet.components) {

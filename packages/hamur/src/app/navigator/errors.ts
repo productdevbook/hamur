@@ -106,6 +106,7 @@ export function createErrors(context: ErrorsState) {
           status: undefined,
           prerendered: undefined,
           boundary: undefined,
+          slotErrors: undefined,
         },
         head: app.head,
         app,

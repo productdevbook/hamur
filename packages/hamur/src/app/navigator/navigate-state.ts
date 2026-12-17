@@ -155,6 +155,11 @@ export interface NavigateState extends BaseFunctions {
   loadSource(loaders: LazyRoute[], path: string, search: string): Promise<string>
   readFile(path: string, priority?: RequestPriority): Promise<DataResult>
   readonly localData: NavigatorHost["localData"]
+  readonly repaint: NavigatorHost["repaint"]
+  pageFailed(raw: unknown): void
+  settled(): boolean
+  untilSettled(): Promise<void>
+  appPathname(url: URL): string
   cacheTimes(meta: ResolvedRoute["meta"] | undefined): { staleTime: number; gcTime: number; background: boolean }
   cacheKey(
     record: LazyRoute,

@@ -7,7 +7,18 @@ import type { NavigateState } from "./navigate-state.ts"
 import type { EntryState } from "./history.ts"
 import type { HookChain, Attempt, GoOptions, PopControl } from "./index.ts"
 import type { HamurRedirect, HamurRewrite, RedirectFlags } from "../redirect.ts"
-import type { PageModule, LazyRoute, ResolvedLayout, Covering, LoadedSlot } from "../routes.ts"
+import type {
+  PageModule,
+  LazyRoute,
+  ResolvedLayout,
+  Covering,
+  LoadedSlot,
+  ShownFailure,
+  SlotErrors,
+  SlotLoad,
+  SlotWait,
+  TableMatch,
+} from "../routes.ts"
 import type { Leaving } from "../swap-targets.ts"
 import type { Swap } from "../transition.ts"
 import type { ViewTransitionHandle } from "../view-transition-option.ts"
@@ -218,6 +229,14 @@ export function createNavigate(context: NavigateState) {
     loadSlots,
     slotLoads,
     slotInput,
+    slotKey,
+    slotFailure,
+    loadPending,
+    repaint,
+    pageFailed,
+    settled,
+    untilSettled,
+    appPathname,
     metaHeads,
     ownsDocument,
     renderTree,
@@ -226,6 +245,78 @@ export function createNavigate(context: NavigateState) {
     leavingFrom,
     state,
   } = context
+
+  /** What the outlet of `slot` shows for its failed load, `undefined` when the app error page does. */
+  function shownSlotError(
+    slots: LoadedSlot[],
+    slot: SlotLoad,
+    failed: Extract<DataResult, { type: "error" }>,
+    url: URL,
+  ): Promise<ShownFailure | undefined> {
+    return slotFailure(
+      slots.find((loaded) => loaded.slot === slot)!,
+      slot.match.chain.findIndex((record) => record.name === failed.route),
+      failed.error,
+      appPathname(url),
+    )
+  }
+
+  function slotFailed(error: unknown, to: ResolvedRoute | undefined): void {
+    navigationError(error, "navigation", to)
+    logShownError(error)
+    void app.hooks?.callHook("page:error", toPageError(error)).catch((hookError) => logClient("error", hookError))
+  }
+
+  /** Paints `slot` once its data came after the page of navigation `id`, when no other page work runs; a newer page drops it. */
+  async function landSlot(
+    id: number,
+    match: TableMatch,
+    slots: LoadedSlot[],
+    slot: SlotLoad,
+    result: DataResult,
+    to: ResolvedRoute | undefined,
+  ): Promise<void> {
+    const key = slotKey(match, slot)
+    const gone = () =>
+      state.committedId !== id ||
+      state.destroyed ||
+      state.unloading ||
+      state.errorPageRendered ||
+      !state.slotWaits.has(key)
+    const shown = result.type === "error" ? await shownSlotError(slots, slot, result, pageURL()) : undefined
+    while (!gone()) {
+      await untilSettled()
+      await state.swapping?.entered
+      if (gone()) return
+      if (!settled()) continue
+      if (result.type === "error" && !shown) return pageFailed(result.error)
+      if (result.type === "redirect") {
+        let next: string
+        try {
+          next = appTarget(result.to, true)
+        } catch (error) {
+          return pageFailed(error)
+        }
+        return go(next, { replace: true, fresh: true, ...(result.document ? { document: true } : {}) }, false)
+      }
+      if (result.type === "reload" && browser) return void reloadApp({ path: pageURL().href })
+      if (result.type === "reload" || result.type === "rewrite") return loadDocument(entries.location)
+      const { counter, shownPayload } = state
+      const painted = await repaint(
+        () => counter !== state.counter || gone(),
+        {
+          ...shownPayload,
+          data: { ...(shownPayload.data as Record<string, unknown>), ...result.data },
+          ...(shown ? { slotErrors: { ...(shownPayload.slotErrors as SlotErrors | undefined), [key]: shown } } : {}),
+        },
+        () => {
+          state.slotWaits.delete(key)
+          if (result.type === "error") slotFailed(result.error, to)
+        },
+      )
+      if (!painted && counter === state.counter) return
+    }
+  }
 
   return async function navigate(
     id: number,
@@ -449,6 +540,9 @@ export function createNavigate(context: NavigateState) {
       if (!state.unpainted && state.key === state.screenKey) saveScroll()
       state.visibleFiles = 0
       state.committedId = id
+      state.slotLoading?.abort()
+      state.slotLoading = undefined
+      state.slotWaits = new Map()
       committing = true
       state.navigated = true
       state.unpainted = true
@@ -808,7 +902,11 @@ export function createNavigate(context: NavigateState) {
     let css: string[] = []
     let cssTargets: Promise<string[]>
     try {
-      cssTargets = targetCss(match.chain, layoutName(route.meta, layouts), slotNames(match))
+      const waiting = slotLoads(match).flatMap((slot) => {
+        const first = slot.match.chain.find((record) => record.hasLoader)
+        return first?.pending ? [`pending/${first.name}`] : []
+      })
+      cssTargets = targetCss(match.chain, layoutName(route.meta, layouts), [...slotNames(match), ...waiting])
     } catch {
       cssTargets = Promise.resolve([])
     }
@@ -856,21 +954,37 @@ export function createNavigate(context: NavigateState) {
     let boundaries: (Covering | undefined)[] = []
     let templates: unknown[] = []
     let slots: LoadedSlot[] = []
-    const slotRun = Promise.all(
-      slotLoads(match, fromFile ? -1 : caught.failure?.index).map(async (slot) => ({
-        owner: slot.owner,
-        result: await localData(
-          slot.match.chain,
+    // The page commits without a slot that waits, so only the next commit ends that slot's load.
+    const slotLoading = new AbortController()
+    current.signal.addEventListener("abort", () => {
+      if (state.committedId !== id) slotLoading.abort()
+    })
+    const slotRuns = slotLoads(match, fromFile ? -1 : caught.failure?.index).map((slot) => {
+      const { chain } = slot.match
+      const at = chain.findIndex((record) => record.hasLoader)
+      const load = async () =>
+        localData(
+          chain,
           url,
           { ...route, ...(await slotInput(url, slot.match)) },
           new Set(),
           () => undefined,
-          current.signal,
+          slotLoading.signal,
           navigationContext,
-        ),
-      })),
-    )
-    slotRun.catch(() => {})
+        )
+      const run = {
+        slot,
+        at,
+        ended: false,
+        pending: chain[at]?.pending && loadPending(chain[at]).catch(() => undefined),
+        result: load(),
+      }
+      const end = () => {
+        run.ended = true
+      }
+      run.result.then(end, end)
+      return run
+    })
     for (;;) {
       kept = keptNow()
       sent = undefined
@@ -990,16 +1104,25 @@ export function createNavigate(context: NavigateState) {
       else if (Object.hasOwn(held, name)) merged[name] = held[name]
       else delete merged[name]
     }
-    let slotData: Awaited<typeof slotRun>
+    const shownRuns = slotRuns.filter(({ slot }) => !caught.failure || slot.owner < caught.failure.index)
+    const covered = caught.failure ? [] : shownRuns.filter(({ pending }) => pending)
+    const waits = new Map<(typeof slotRuns)[number], SlotWait>()
+    const slotErrors: SlotErrors = {}
+    const slotFailures: unknown[] = []
+    const slotData: Array<{ slot: SlotLoad; result: DataResult }> = []
     try {
-      slotData = await slotRun
+      await Promise.all(shownRuns.filter((run) => !covered.includes(run)).map(({ result }) => result))
+      for (const run of covered) {
+        const component = run.ended ? undefined : await run.pending
+        if (component !== undefined && !run.ended) waits.set(run, { at: run.at, component })
+      }
+      for (const run of shownRuns) if (!waits.has(run)) slotData.push({ slot: run.slot, result: await run.result })
     } catch (error) {
       dropStyles(id, await cssLoad)
       return fail(error)
     }
     if (stale()) return
-    for (const { owner, result } of slotData) {
-      if (caught.failure && owner >= caught.failure.index) continue
+    for (const { slot, result } of slotData) {
       if (result.type === "redirect") {
         dropStyles(id, await cssLoad)
         let next
@@ -1016,8 +1139,14 @@ export function createNavigate(context: NavigateState) {
       }
       if (result.type === "reload") return staleLoad()
       if (result.type === "error") {
-        dropStyles(id, await cssLoad)
-        return failToErrorPage(result.error)
+        const shown = await shownSlotError(slots, slot, result, url)
+        if (stale()) return dropStyles(id, await cssLoad)
+        if (!shown) {
+          dropStyles(id, await cssLoad)
+          return failToErrorPage(result.error)
+        }
+        slotErrors[slotKey(match, slot)] = shown
+        slotFailures.push(result.error)
       }
       Object.assign(merged, result.data)
     }
@@ -1068,6 +1197,7 @@ export function createNavigate(context: NavigateState) {
       navigationError(error, "navigation", target)
       logShownError(error)
       commitHistory()
+      for (const failed of slotFailures) slotFailed(failed, target)
       state.currentRoute = route = withEntry(route)
       state.layoutRendered = true
       const above = new Set(shownLoaders.map((loader) => loader.name))
@@ -1097,6 +1227,9 @@ export function createNavigate(context: NavigateState) {
       })
     }
     commitHistory()
+    if (waits.size) state.slotLoading = slotLoading
+    for (const [{ slot }, wait] of waits) state.slotWaits.set(slotKey(match, slot), wait)
+    for (const error of slotFailures) slotFailed(error, target)
     state.currentRoute = route = withEntry(route)
     state.layoutRendered = true
     commitRoutes(loaders, match.params, url.search, (name) => !kept.has(name), data.deps ?? {}, marked, {
@@ -1137,6 +1270,7 @@ export function createNavigate(context: NavigateState) {
       status: data.status,
       prerendered: fromFile ? true : undefined,
       boundary: undefined,
+      slotErrors: slotFailures.length ? slotErrors : undefined,
     })
     const headChanged = syncHead(url, [...metaHeads(route), ...loadHeads], false, match.chain.at(-1)?.files)
     void app.hooks?.callHook("page:data", { route, data: merged }).catch((error) => logClient("error", error))
@@ -1164,6 +1298,12 @@ export function createNavigate(context: NavigateState) {
       root,
       setRootHTML,
     }
+    let landing = Promise.resolve()
+    for (const { slot, result } of waits.keys())
+      void result
+        .catch((error: unknown): DataResult => ({ type: "error", error }))
+        .then((data) => (landing = landing.then(() => landSlot(id, match, slots, slot, data, target))))
+        .catch((error) => logClient("error", error))
     const entered: HookChain = { records: match.chain, modules, route, search: url.search }
     const newer = () => (view ? state.committedId !== id : id !== state.counter)
     const done: { swap?: Swap; left?: HookChain; scrollBefore?: { x: number; y: number }; entering?: Element[] } = {}

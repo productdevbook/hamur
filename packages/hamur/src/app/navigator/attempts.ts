@@ -118,6 +118,18 @@ export function createAttempts(context: AttemptsContext) {
 
   const settled = () => state.navigationState.state === "idle" && state.navigationState.revalidation === undefined
 
+  function untilSettled(): Promise<void> {
+    return new Promise((resolve) => {
+      const check = () => {
+        if (!settled() && !state.destroyed) return
+        waiters.delete(check)
+        resolve()
+      }
+      waiters.add(check)
+      check()
+    })
+  }
+
   function setState(next: Omit<NavigationState, "pending"> & { pending?: boolean }): void {
     const was = state.navigationState.state
     state.navigationState = { ...next, pending: next.state === "loading" && next.pending === true }
@@ -313,6 +325,7 @@ export function createAttempts(context: AttemptsContext) {
 
   return {
     settled,
+    untilSettled,
     setState,
     nextId,
     openAttempt,

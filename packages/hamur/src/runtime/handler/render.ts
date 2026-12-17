@@ -58,8 +58,13 @@ import {
   refuseUnlisted,
   renderTree,
   resolveSearch,
+  type RouteFailure,
+  type ShownFailure,
   slotEntryNames,
+  type SlotErrors,
   slotInput,
+  slotKey,
+  type SlotLoad,
   slotLoads,
   type TableMatch,
   toResolvedRoute,
@@ -139,7 +144,7 @@ import { withCspMeta } from "../csp.ts"
 import { renderKeys } from "../../shared/render-keys.ts"
 import { missingOutlets } from "../../adapter/outlet.ts"
 import { HAMUR_W1238 } from "../../shared/diagnostics/build/HAMUR_W1238.ts"
-import { calledNoStore } from "../../server/cache.ts"
+import { calledNoStore, markNoStore } from "../../server/cache.ts"
 import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
 import { cachesAnswers, ruleNoindex } from "../../shared/route-rules.ts"
@@ -663,7 +668,7 @@ export async function pageResponse(
   const loading = serverRendered || full
   const slotRuns = Promise.all(
     slotLoads(match, loading ? caught?.failure?.index : -1).map(async (slot) => ({
-      owner: slot.owner,
+      slot,
       outcomes: await loadersOf(
         event,
         tracedLoaders(trace, loaderChain(slot.match.chain, undefined)),
@@ -707,13 +712,22 @@ export async function pageResponse(
     keep(outcome)
     if (outcome.type === "data" && outcome.urlReads) urlReads[outcome.name] = outcome.urlReads
   }
-  for (const run of await slotRuns) {
-    if (caught?.failure && run.owner >= caught.failure.index) continue
-    for (const outcome of run.outcomes) {
+  const failedSlots: Array<{ slot: SlotLoad; failure: RouteFailure }> = []
+  for (const { slot, outcomes: slotOutcomes } of await slotRuns) {
+    if (caught?.failure && slot.owner >= caught.failure.index) continue
+    const slotCaught = boundaryCatch(slot.match.chain, normalizeError)
+    for (const outcome of slotOutcomes) {
       if (outcome.type === "redirect")
         return redirectResponse(answerable(outcome.redirect, event, url), ctx.event.response.headers)
       if (outcome.type === "rewrite") throw outcome.rewrite
-      if (outcome.type === "error") throw outcome.error
+      if (outcome.type === "error") {
+        const index = slot.match.chain.findIndex((entry) => entry.name === outcome.name)
+        // A file or a cached answer would keep the failure until the next build or fill.
+        if (!serverRendered || isPrerender(event.request) || !slotCaught.take(index, outcome.error)) throw outcome.error
+        markNoStore(event)
+        failedSlots.push({ slot, failure: { index, error: outcome.error } })
+        break
+      }
       keep(outcome)
     }
   }
@@ -748,28 +762,40 @@ export async function pageResponse(
     const failure = caught?.failure
     if (failure || (lost && !caught)) showsError(requestHead)
     const outlet = lost !== undefined && failure?.index === chain.length
-    let boundary: { id: string; error: ErrorPageProps } | undefined
-    if (failure) {
-      const error = normalizeError(failure.error)
-      await callErrorHook(failure.error, event)
-      const stack = dev ? (failure.error instanceof Error ? failure.error.stack : error.stack) : undefined
-      boundary = {
-        id: failureId(chain, failure.index, error.status),
-        error: {
-          ...error.toJSON(),
-          url: stripBase(url.pathname, baseURL) ?? url.pathname,
-          ...(lost ? {} : { route: leaf!.name }),
-          ...(stack ? { stack } : {}),
-        },
+    const caughtBy = async (
+      routes: LazyRoute[],
+      { index, error: raw }: RouteFailure,
+      route: string | undefined,
+      answers: boolean,
+    ): Promise<ShownFailure> => {
+      const error = normalizeError(raw)
+      await callErrorHook(raw, event)
+      const stack = dev ? (raw instanceof Error ? raw.stack : error.stack) : undefined
+      if (answers) {
+        event.response.status = error.status
+        event.response.statusText = wireStatusText(error)
       }
-      event.response.status = error.status
-      event.response.statusText = wireStatusText(error)
       await hooks
         .callHook("page:error", error)
         .catch((hookError) => report(hookError, event, "hook", { handled: false }))
       await app!.hooks
         .callHook("page:error", error)
         .catch((hookError) => report(hookError, event, "hook", { handled: false }))
+      return {
+        id: failureId(routes, index, error.status),
+        error: {
+          ...error.toJSON(),
+          url: stripBase(url.pathname, baseURL) ?? url.pathname,
+          ...(route === undefined ? {} : { route }),
+          ...(stack ? { stack } : {}),
+        },
+      }
+    }
+    const boundary = failure && (await caughtBy(chain, failure, lost ? undefined : leaf!.name, true))
+    const slotErrors: SlotErrors = {}
+    for (const { slot, failure: failed } of failedSlots) {
+      const routes = slot.match.chain
+      slotErrors[slotKey(match, slot)] = await caughtBy(routes, failed, routes.at(-1)!.name, false)
     }
     if (formPost && !failure) event.response.status = formPost.status
     await applyRouteHeaders(
@@ -817,6 +843,7 @@ export async function pageResponse(
       if (failure && !nothingThrown) asked.error = { value: failure.error }
     }
     if (boundary) payload.boundary = boundary
+    if (failedSlots.length) payload.slotErrors = slotErrors
     if (meta.layout !== metaLayout) payload.layout = meta.layout
     let result: RenderResult = { body: "" }
     let renderedTree: RenderTree | undefined
@@ -894,6 +921,8 @@ export async function pageResponse(
         match,
         slots,
         route,
+        undefined,
+        { errors: slotErrors },
       )
       if (dev) renderedTree = tree
       await app.hooks.callHook("page:data", { route, data })

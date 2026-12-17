@@ -38,6 +38,37 @@ browserDescribe("parallel slots render beside the main page", () => {
           expect(page.documents).toHaveLength(1)
         },
       )
+
+      browserTest(
+        "a slot whose load fails shows its boundary beside the working page, after a load and after a click",
+        target,
+        async (page) => {
+          await page.goto("/dash/broken")
+          await page.waitForLines(["Main Broken", "Team failed 503"], ["Team Broken"])
+          await Bun.sleep(300)
+          expect(page.console.filter((entry) => MISMATCH.test(entry.text))).toEqual([])
+          await page.click("Open A")
+          await page.waitForLines(["Main A", "Team A slot a data"], ["Main Broken", "Team failed 503"])
+          await page.click("Open Broken")
+          await page.waitForLines(["Main Broken", "Team failed 503"], ["Main A", "Team A slot a data"])
+          expect(page.documents).toHaveLength(1)
+        },
+      )
+
+      browserTest(
+        "a click shows the page with the pending component of a slow slot, then the slot",
+        target,
+        async (page) => {
+          await page.goto("/dash/a")
+          await page.waitForLines(["Main A", "Team A slot a data"])
+          await Bun.sleep(300)
+          await page.click("Open Slow")
+          await page.waitForLines(["Main Slow", "Team loading"], ["Main A", "Team Slow slot slow data"])
+          await page.waitForLines(["Main Slow", "Team Slow slot slow data"], ["Team loading"])
+          expect(await page.path()).toBe("/dash/slow")
+          expect(page.documents).toHaveLength(1)
+        },
+      )
     })
   }
 })

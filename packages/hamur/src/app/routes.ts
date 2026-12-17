@@ -785,6 +785,42 @@ export function boundaryId(route: Pick<LazyRoute, "name">, kind: BoundaryKind): 
   return `${route.name}:${kind}`
 }
 
+/** The index of the route of `chain` whose boundary or not-found entry has `id`, -1 for none. */
+export function boundaryIndex(chain: LazyRoute[], id: string): number {
+  return chain.findIndex((route) => boundaryId(route, "error") === id || boundaryId(route, "not-found") === id)
+}
+
+/** The component that shows a failure in its route's place, by its entry id, and the error it gets. */
+export interface ShownFailure {
+  id: string
+  error: ErrorPageProps
+}
+
+/** `payload.slotErrors`: what the outlet of each slot whose `load` failed shows, by `<owner>@<slot>`. */
+export type SlotErrors = Record<string, ShownFailure>
+
+/** The key of a slot of `match` in `payload.slotErrors`. */
+export function slotKey(match: TableMatch, { owner, name }: Pick<SlotMatch, "owner" | "name">): string {
+  return `${match.chain[owner]!.name}@${name}`
+}
+
+/** What shows the failure `raw` of the route at `index` of a slot's chain in the browser, once its chunk loaded; `undefined` when nothing does. */
+export async function slotFailure(
+  { slot, boundaries }: LoadedSlot,
+  index: number,
+  raw: unknown,
+  url: string,
+): Promise<ShownFailure | undefined> {
+  const { chain } = slot.match!
+  const at = await settleBoundary(boundaries, index, raw)
+  if (at === undefined) return undefined
+  const error = toPageError(raw)
+  return {
+    id: failureId(chain, at, error.status, boundaries[at]),
+    error: { ...error.toJSON(), url, route: chain.at(-1)!.name },
+  }
+}
+
 /** The route templates of the chain, `undefined` where a level has none. */
 export function loadTemplates(chain: LazyRoute[], retry = true): Promise<unknown[]> {
   return Promise.all(
@@ -949,6 +985,39 @@ export function emptySlots(match: TableMatch): string[] {
   })
 }
 
+/** The pending component of a slot whose data is on its way, in the place of its route at `at`. */
+export interface SlotWait {
+  at: number
+  component: unknown
+}
+
+/** What stands in an outlet in the place of a slot's page, by `<owner>@<slot>`. */
+export interface SlotStates {
+  errors?: SlotErrors | undefined
+  clearError?: (options?: ClearErrorOptions) => Promise<void>
+  waits?: ReadonlyMap<string, SlotWait>
+}
+
+/** The tree of a slot's page: its chain, or the chain above a failed or waiting route with the component that stands in its place. */
+export function slotTree(
+  match: TableMatch,
+  { modules, boundaries, templates }: Pick<LoadedSlot, "modules" | "boundaries" | "templates">,
+  route: ResolvedRoute | undefined,
+  failure?: ShownFailure,
+  clearError: SlotStates["clearError"] = async () => {},
+  wait?: SlotWait,
+): RenderTree {
+  const failing = failure ? boundaryIndex(match.chain, failure.id) : -1
+  if (failing !== -1) {
+    const { id, error } = failure!
+    const kind = id === boundaryId(match.chain[failing]!, "not-found") ? "not-found" : "error"
+    return boundaryTree(match, modules, undefined, undefined, boundaries, failing, error, clearError, kind)
+  }
+  if (wait && route)
+    return pendingTree(match, modules, undefined, undefined, boundaries, templates, route, wait.at, wait.component)
+  return renderTree(match, modules, undefined, undefined, boundaries, templates, route)
+}
+
 /**
  * Puts each slot's tree in `outlets[<slot>]` of its owner's entry: the slot's chain, else its `default.<ext>` as
  * `<owner>@<slot>:default`, else nothing; `kept` gives what a slot with no page shows instead (a client navigation keeps its last chain).
@@ -960,13 +1029,16 @@ export function withOutlets(
   slots: LoadedSlot[],
   route?: ResolvedRoute,
   kept?: (owner: string, name: string) => RenderTree | undefined,
+  { errors, clearError, waits }: SlotStates = {},
 ): RenderTree {
-  for (const { slot, modules, boundaries, templates, fallback } of slots) {
+  for (const loaded of slots) {
+    const { slot, fallback } = loaded
     const owner = match.chain[slot.owner]!
     const entry = tree.components.find((item) => item.id === owner.name)
     if (!entry) continue
+    const key = slotKey(match, slot)
     const outlet = slot.match
-      ? renderTree(slot.match, modules, undefined, undefined, boundaries, templates, route)
+      ? slotTree(slot.match, loaded, route, errors?.[key], clearError, waits?.get(key))
       : (kept?.(owner.name, slot.name) ?? {
           components: fallback === undefined ? [] : [{ id: slotDefaultId(owner, slot.name), component: fallback }],
         })
@@ -1044,10 +1116,10 @@ export function boundaryTree(
   failing: number,
   error: ErrorPageProps,
   clearError: (options?: ClearErrorOptions) => Promise<void>,
+  kind: BoundaryKind = shownKind(boundaries[failing], error.status),
 ): RenderTree {
   const tree = renderTree({ ...match, chain: match.chain.slice(0, failing) }, modules, layout, root, boundaries)
   const covering = boundaries[failing]
-  const kind = shownKind(covering, error.status)
   tree.components.push({
     id: boundaryId(match.chain[failing]!, kind),
     caught: kind,

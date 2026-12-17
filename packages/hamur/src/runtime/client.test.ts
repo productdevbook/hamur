@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test"
-import type { Payload } from "../adapter/types.ts"
+import type { AdapterClientEntry, Payload } from "../adapter/types.ts"
 import { setBuildId, setPrerenderedData } from "../app/data.ts"
 import { emptyClientPaths } from "../app/client-paths.ts"
 import { runtimeConfigOf, type AppContext, type ClientRuntimeConfig } from "../app/app.ts"
@@ -1367,6 +1367,75 @@ test("a prerendered page whose only load is a slot's reads the slot's data from 
   expect(seen).toEqual([
     { data: { "index@side": "file" }, outlet: ["index@side"] },
     { data: { "index@side": "file" }, outlet: ["index@side"] },
+  ])
+})
+
+test("the failed load of a slot shows its boundary in the outlet, on an SPA first load and from payload.slotErrors on hydration; uncovered it mounts the error page", async () => {
+  const slotted = (extra: Partial<LazyRoute>): LazyRoute[] => [
+    {
+      ...routes[0]!,
+      slots: {
+        side: {
+          routes: [
+            {
+              name: "index@side",
+              path: "/",
+              hasLoader: true,
+              sharedLoader: async () => ({
+                load: () => {
+                  throw createError({ status: 503, message: "side down" })
+                },
+              }),
+              children: [],
+              component: async () => ({ default: "side" }),
+              ...extra,
+            },
+          ],
+        },
+      },
+    },
+  ]
+  const covered = slotted({ error: async () => ({ default: "SideError" }) })
+  const seen: unknown[] = []
+  const look = (how: string) => (ctx: Parameters<AdapterClientEntry["hydrate"]>[0]) => {
+    const [first] = ctx.tree.components
+    const shown = first!.outlets?.side?.components.at(-1)
+    seen.push([
+      how,
+      first!.id,
+      shown && [shown.id, shown.component, (shown.props as { error: { message: string } }).error.message],
+      ctx.payload.slotErrors,
+      ctx.payload.status,
+    ])
+  }
+  const adapter = { hydrate: look("hydrate"), mount: look("mount"), update() {} }
+  const errors: unknown[] = []
+  const plugins = [record("hooks", (app) => void app.hooks!.hook("page:error", (error) => void errors.push(error)))]
+  const slotErrors = {
+    "index@side": {
+      id: "index@side:error",
+      error: { status: 503, message: "side down", route: "index@side", url: "/" },
+    },
+  }
+  const spa = { route: "index", data: {}, state: {}, config: { public: {} }, serverRendered: false }
+  const original = console.error
+  console.error = () => {}
+  try {
+    install(spa, false)
+    await start({ routes: covered, rootId: "__hamur", adapter, errorPage: "E", plugins })
+    expect(errors).toHaveLength(1)
+    install({ ...spa, serverRendered: true, slotErrors })
+    await start({ routes: covered, rootId: "__hamur", adapter, errorPage: "E", plugins })
+    expect(errors).toHaveLength(1)
+    install(spa, false)
+    await start({ routes: slotted({}), rootId: "__hamur", adapter, errorPage: "E" })
+  } finally {
+    console.error = original
+  }
+  expect(seen).toEqual([
+    ["mount", "index", ["index@side:error", "SideError", "side down"], slotErrors, undefined],
+    ["hydrate", "index", ["index@side:error", "SideError", "side down"], slotErrors, undefined],
+    ["mount", "error", undefined, undefined, undefined],
   ])
 })
 

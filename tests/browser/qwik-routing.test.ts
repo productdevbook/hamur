@@ -105,6 +105,23 @@ browserDescribe("qwik · routing", () => {
     expect(page.problems()).toEqual([])
   })
 
+  browserTest(
+    "a failed slot shows its boundary and a slow one its pending component beside the page",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/dash/broken")
+      await page.waitForLines(["Main Broken", "Team failed 503"], ["Team Broken"])
+      await page.click("Dash A")
+      await page.waitForLines(["Main A", "Team A from dash"], ["Main Broken", "Team failed 503"])
+      await page.click("Open Broken")
+      await page.waitForLines(["Main Broken", "Team failed 503"], ["Main A"])
+      await page.click("Open Slow")
+      await page.waitForLines(["Main Slow", "Team loading"], ["Team Slow slot slow data"])
+      await page.waitForLines(["Main Slow", "Team Slow slot slow data"], ["Team loading"])
+      expect(page.documents.length).toBe(1)
+    },
+  )
+
   browserTest("Form sends its get form through the started client's navigator", target, async (page) => {
     await page.gotoScriptFree("/form")
     await page.waitForLines(["Form page", "Query: none"])
