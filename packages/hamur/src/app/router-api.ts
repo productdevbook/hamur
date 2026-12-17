@@ -200,7 +200,9 @@ export function createRouterApi({ navigator, baseURL = "/", href, route, url, un
       return undefined
     }
     const hash = to.hash ?? current.hash
-    return `${current.path}${query ? `?${query}` : ""}${hash ? (hash.startsWith("#") ? hash : `#${hash}`) : ""}`
+    // "/.//host" is the path "//host" to the URL parser; without the dot it names another host
+    const path = current.path.startsWith("//") ? `/.${current.path}` : current.path
+    return `${path}${query ? `?${query}` : ""}${hash ? (hash.startsWith("#") ? hash : `#${hash}`) : ""}`
   }
   const settled = () => {
     const mine = writes

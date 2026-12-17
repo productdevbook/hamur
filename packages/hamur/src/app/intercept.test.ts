@@ -32,15 +32,28 @@ const ctx = { current: "https://site.test/home?a=1", baseURL: "/" }
 test("a same-origin link is intercepted with its path, query and hash", () => {
   expect(decideIntercept(click, anchor("/about?x=1#top"), ctx)).toEqual({
     intercept: true,
-    to: "/about?x=1#top",
+    to: "https://site.test/about?x=1#top",
     replace: false,
   })
   expect(decideIntercept(click, anchor("https://site.test/about"), ctx)).toEqual({
     intercept: true,
-    to: "/about",
+    to: "https://site.test/about",
     replace: false,
   })
-  expect(decideIntercept(click, anchor("team"), ctx)).toEqual({ intercept: true, to: "/team", replace: false })
+  expect(decideIntercept(click, anchor("team"), ctx)).toEqual({
+    intercept: true,
+    to: "https://site.test/team",
+    replace: false,
+  })
+})
+
+test("on a page whose path starts with // a relative link and a form without an action ask for a URL of the origin", () => {
+  const current = "http://localhost//evil.test/x"
+  const asked = (to: string) => new URL(to, current).href
+  const link = decideIntercept(click, anchor("?a=1"), { current, baseURL: "/" })
+  expect(link.intercept && asked(link.to)).toBe("http://localhost//evil.test/x?a=1")
+  const sent = decideSubmit(submit, form(), null, { current, baseURL: "/" })
+  expect(sent.intercept && asked(sent.action)).toBe(current)
 })
 
 test("data-hamur-replace and a click on the current URL replace the entry", () => {
@@ -81,7 +94,10 @@ test("target _self counts as no target", () => {
 
 test("only paths under baseURL are intercepted", () => {
   const based = { current: "https://site.test/app/home", baseURL: "/app/" }
-  expect(decideIntercept(click, anchor("/app/about"), based)).toMatchObject({ intercept: true, to: "/app/about" })
+  expect(decideIntercept(click, anchor("/app/about"), based)).toMatchObject({
+    intercept: true,
+    to: "https://site.test/app/about",
+  })
   expect(decideIntercept(click, anchor("/app"), based)).toMatchObject({ intercept: true })
   expect(decideIntercept(click, anchor("/other"), based)).toEqual({ intercept: false, reason: "outside-base" })
   expect(decideIntercept(click, anchor("/application"), based)).toEqual({ intercept: false, reason: "outside-base" })
@@ -146,26 +162,35 @@ test("with fallbackProxy a link that only the catch-all or no page claims is a p
   expect(decideIntercept(click, anchor("/anything"), withPaths([page("index", "/")], { fallbackProxy: true }))).toEqual(
     { intercept: false, reason: "fallback-proxy" },
   )
-  expect(decideIntercept(click, anchor("/about"), context)).toMatchObject({ intercept: true, to: "/about" })
+  expect(decideIntercept(click, anchor("/about"), context)).toMatchObject({
+    intercept: true,
+    to: "https://site.test/about",
+  })
   expect(decideIntercept(click, anchor("/api/users/7"), context)).toEqual({ intercept: false, reason: "server-route" })
 })
 
 test("a page of the same shape as a server route is intercepted", () => {
-  expect(decideIntercept(click, anchor("/login"), withPaths(root))).toMatchObject({ intercept: true, to: "/login" })
+  expect(decideIntercept(click, anchor("/login"), withPaths(root))).toMatchObject({
+    intercept: true,
+    to: "https://site.test/login",
+  })
 })
 
 test("a page file that ends in the extension, sitemap.xml.tsx, claims its link", () => {
   expect(decideIntercept(click, anchor("/sitemap.xml"), withPaths(root))).toMatchObject({
     intercept: true,
-    to: "/sitemap.xml",
+    to: "https://site.test/sitemap.xml",
   })
 })
 
 test("pages and URLs only the catch-all claims, without an extension, are intercepted", () => {
-  expect(decideIntercept(click, anchor("/about"), withPaths(root))).toMatchObject({ intercept: true, to: "/about" })
+  expect(decideIntercept(click, anchor("/about"), withPaths(root))).toMatchObject({
+    intercept: true,
+    to: "https://site.test/about",
+  })
   expect(decideIntercept(click, anchor("/no/such/page"), withPaths(root))).toMatchObject({
     intercept: true,
-    to: "/no/such/page",
+    to: "https://site.test/no/such/page",
   })
 })
 
@@ -201,7 +226,7 @@ test('an <a> inside <div data-hamur-reload> is not intercepted, inside <div data
   expect(decideIntercept(click, link({ "data-hamur-reload": "" }), ctx)).toEqual({ intercept: false, reason: "reload" })
   expect(decideIntercept(click, link({ "data-hamur-reload": "false" }), ctx)).toEqual({
     intercept: true,
-    to: "/about",
+    to: "https://site.test/about",
     replace: false,
   })
 })
@@ -244,7 +269,11 @@ const submitter = (extra: Partial<SubmitterLike> = {}): SubmitterLike => ({
 })
 
 test("decideSubmit takes the action from the submitter, then the form, then the page, and leaves a POST to the browser", () => {
-  expect(decideSubmit(submit, form(), null, ctx)).toEqual({ intercept: true, action: "/home?a=1", replace: false })
+  expect(decideSubmit(submit, form(), null, ctx)).toEqual({
+    intercept: true,
+    action: "https://site.test/home?a=1",
+    replace: false,
+  })
   expect(
     decideSubmit(submit, form({ method: "POST", action: "/login#f", enctype: "multipart/form-data" }), null, ctx),
   ).toEqual({ intercept: false, reason: "post" })
@@ -283,7 +312,7 @@ test.each([
 test("a GET form to a page is intercepted; a form outside baseURL is not", () => {
   expect(decideSubmit(submit, form({ action: "/about" }), null, withPaths(root))).toMatchObject({
     intercept: true,
-    action: "/about",
+    action: "https://site.test/about",
   })
   expect(
     decideSubmit(submit, form({ action: "/other" }), null, { current: "https://site.test/app/home", baseURL: "/app/" }),

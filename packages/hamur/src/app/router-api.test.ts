@@ -132,3 +132,18 @@ test('canGoBack is false on the server and pushState throws; in the browser push
   expect(() => router.replaceState("data:text/html,x", {})).toThrow("blocked by app.linkProtocols")
   expect(calls).toHaveLength(2)
 })
+
+test("an updater on a page whose path starts with // asks the navigator for a URL of the origin, under the base", async () => {
+  for (const [baseURL, current] of [
+    ["/", "http://localhost//evil.test/x"],
+    ["/app/", "http://localhost/app//evil.test/x"],
+  ] as const) {
+    const asked: string[] = []
+    const navigator = {
+      navigate: async (to: unknown) => void asked.push(new URL(String(to), current).href),
+      currentRoute: { ...route, path: "//evil.test/x", fullPath: "//evil.test/x?a=1", search: { a: "1" } },
+    }
+    await createRouterApi({ navigator, baseURL }).navigate({ query: (query) => query })
+    expect(asked).toEqual([`${current}?a=1`])
+  }
+})

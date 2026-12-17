@@ -12,7 +12,6 @@ export interface FormsState {
   readonly baseURL: string
   readonly paths: InterceptContext["paths"]
   readonly matchPage: InterceptContext["matchPage"]
-  appLocation(): string
   pageURL(): URL
   startNavigation(to: string, options: NavigateOptions, type: NavigationType): Promise<unknown>
 }
@@ -24,7 +23,7 @@ function urlEncoded(formData: FormData): URLSearchParams {
 }
 
 export function createForms(state: FormsState) {
-  const { root, roots, baseURL, paths, matchPage, appLocation, pageURL, startNavigation } = state
+  const { root, roots, baseURL, paths, matchPage, pageURL, startNavigation } = state
   let submitting = 0
   let nativeSubmit: Event | undefined
   const submitted = <T>(run: Promise<T>): Promise<T> => {
@@ -79,10 +78,9 @@ export function createForms(state: FormsState) {
       }
       if (cancelled) return
     }
-    const action = new URL(decision.action, appLocation())
-    const query = urlEncoded(formData).toString()
-    const to = `${action.pathname}${query ? `?${query}` : ""}${action.hash}`
-    void submitted(startNavigation(to, { replace: decision.replace }, "form")).catch((error) =>
+    const action = new URL(decision.action)
+    action.search = urlEncoded(formData).toString()
+    void submitted(startNavigation(action.href, { replace: decision.replace }, "form")).catch((error) =>
       logClient("error", error),
     )
   }

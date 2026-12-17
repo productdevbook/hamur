@@ -1019,7 +1019,8 @@ export function createNavigator({
     } catch {
       return to
     }
-    return `${url.pathname}${query ? `?${query}` : ""}${url.hash}`
+    url.search = query
+    return url.href
   }
   /** `searchSchemas` after loading the modules of the page on screen: a page that hydrated was loaded by the entry, not by this navigator. */
   async function currentSchemas(): Promise<StandardSchemaV1[]> {
@@ -1516,7 +1517,6 @@ export function createNavigator({
     baseURL,
     paths,
     matchPage,
-    appLocation,
     pageURL,
     startNavigation,
   })

@@ -1209,6 +1209,36 @@ browserDescribe("a pending navigation that nothing shows commits when its load e
   )
 })
 
+browserDescribe("a page whose path starts with //", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("basic-react", "double-slash", async (root) => {
+      await Bun.write(
+        join(root, "app/pages/[...slug].jsx"),
+        `export default function Slug() {
+  return <a href="?a=1">Add a query</a>
+}
+`,
+      )
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "double-slash", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest("a click on a relative link stays on the origin", target, async (page) => {
+    await page.goto(`${page.origin}//evil.test/x`)
+    await page.click("Add a query")
+    await page.waitFor(
+      () => page.evaluate<string>("location.href"),
+      (href) => href.endsWith("?a=1"),
+      "the query in the address bar",
+    )
+    expect(await page.evaluate<string>("location.href")).toBe(`${page.origin}//evil.test/x?a=1`)
+    expect(page.documents).toEqual([`${page.origin}//evil.test/x`])
+    expect(page.problems()).toEqual([])
+  })
+})
+
 const urlReadsFiles: Record<string, string> = {
   "server/pages/url-reads.ts": `import { defineHandler } from "hamur/server"
 

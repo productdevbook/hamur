@@ -106,7 +106,7 @@ export function decideIntercept(
 
   return {
     intercept: true,
-    to: `${url.pathname}${url.search}${url.hash}`,
+    to: url.href,
     replace: anchor.replace === true || url.href === from.href,
   }
 }
@@ -173,5 +173,5 @@ export function decideSubmit(
   const native = pathReason(url, ctx)
   if (native) return pass(native)
 
-  return { intercept: true, action: `${url.pathname}${url.search}${url.hash}`, replace: form.replace }
+  return { intercept: true, action: url.href, replace: form.replace }
 }
