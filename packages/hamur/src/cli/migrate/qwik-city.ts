@@ -1067,9 +1067,8 @@ export const qwikCity: MigrationSource = {
     ...imports(ROUTER, [
       {
         name: "QwikRouterMockProvider",
-        hamur: code("@hamur/test-utils"),
-        status: "manual",
-        note: "the mock provider of the router is replaced by the test utilities of Hamur",
+        status: "none",
+        note: "the router has no mock provider: test the page with `setup()` and `createPage()` of `hamur/test`",
       },
     ]),
     ...exported([

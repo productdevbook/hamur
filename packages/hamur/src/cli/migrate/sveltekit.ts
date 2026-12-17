@@ -327,8 +327,8 @@ export const sveltekit: MigrationSource = {
     }),
     convention(
       "src/routes/**/+page@*.svelte",
-      "meta.layout",
-      "a page names its layout with `meta.layout`; move the page by hand",
+      "meta.parents",
+      "`meta.parents: false` leaves out every parent page and layout, or the name of the last parent to keep; the page still names its layout with `meta.layout`; move the page by hand",
     ),
     convention(
       "src/routes/+layout.svelte",
@@ -519,11 +519,17 @@ export const sveltekit: MigrationSource = {
         status: "manual",
         note: "`useRouter().prefetch(path, { data: false })` loads the chunks only",
       },
-      { name: "pushState", status: "none", note: "shallow routing has no counterpart; keep the state in a component" },
+      {
+        name: "pushState",
+        hamur: importedFrom("useRouter", SVELTE),
+        status: "manual",
+        note: "`useRouter().pushState(url, state)` adds a history entry and runs no `load`",
+      },
       {
         name: "replaceState",
-        status: "none",
-        note: "shallow routing has no counterpart; keep the state in a component",
+        hamur: importedFrom("useRouter", SVELTE),
+        status: "manual",
+        note: "`useRouter().replaceState(url, state)` replaces the entry on screen and runs no `load`",
       },
       {
         name: "disableScrollHandling",
@@ -546,7 +552,12 @@ export const sveltekit: MigrationSource = {
           status: "manual",
           note: "`useNavigation().state` is `idle` or `loading`",
         },
-        { name: "updated", status: "none", note: "Hamur's update detection is a config key, not a store" },
+        {
+          name: "updated",
+          hamur: importedFrom("useAppUpdate", SVELTE),
+          status: "manual",
+          note: "`useAppUpdate().available` turns `true` when a new build is deployed",
+        },
       ]),
     ),
     ...imports("$app/environment", [

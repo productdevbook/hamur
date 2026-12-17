@@ -256,8 +256,18 @@ const appApis: Api[] = [
   { name: "clearNuxtState", to: "clearState", from: VUE, status: "manual", note: RENAMED },
   { name: "useCookie", from: VUE, status: "same" },
   { name: "useRoute", from: VUE, status: "same" },
-  { name: "useRouter", from: VUE, status: "same" },
-  { name: "navigateTo", from: VUE, status: "same" },
+  {
+    name: "useRouter",
+    from: VUE,
+    status: "same",
+    note: "`navigate`, `replace` and `resolve` take a path, `{ name, params?, query?, hash? }`, `{ path, query?, hash? }` or `{ query, hash? }`",
+  },
+  {
+    name: "navigateTo",
+    from: VUE,
+    status: "same",
+    note: "`to` is a path or a location: `{ name, params?, query?, hash? }`, `{ path, query?, hash? }` or `{ query, hash? }`",
+  },
   { name: "abortNavigation", from: APP, status: "same" },
   {
     name: "defineNuxtRouteMiddleware",

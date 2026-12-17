@@ -124,6 +124,23 @@ test("a row has the fields its status needs", () => {
   }
 })
 
+test("shallow routing and the update store are rows of the router and of the update hook", () => {
+  const row = (name: string) => sveltekit.rows.find((candidate) => nameOfRow(candidate) === name)
+  expect(["pushState", "replaceState"].map((name) => [row(name)?.status, row(name)?.hamur])).toEqual([
+    ["manual", "`useRouter` (`@hamur/adapter-svelte`)"],
+    ["manual", "`useRouter` (`@hamur/adapter-svelte`)"],
+  ])
+  expect([row("updated")?.status, row("updated")?.hamur]).toEqual([
+    "manual",
+    "`useAppUpdate` (`@hamur/adapter-svelte`)",
+  ])
+})
+
+test("a page that leaves its layouts names meta.parents", () => {
+  const row = sveltekit.rows.find((candidate) => nameOfRow(candidate) === "src/routes/**/+page@*.svelte")
+  expect(row?.hamur).toBe("`meta.parents`")
+})
+
 const route = (...files: string[]) => Object.fromEntries(files.map((path) => [path, ""]))
 
 test("a page moves under app/pages with its folders, a group's own page becomes its index, and the root page is index", async () => {
