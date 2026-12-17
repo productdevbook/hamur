@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { redirect } from "../redirect.ts"
-import { navigatorReady, speculated, type Navigator } from "./index.ts"
+import { navigatorReady, speculated, type Navigator, type NavigatorOptions } from "./index.ts"
 import type { LazyRoute } from "../routes.ts"
 import {
   AnchorStub,
@@ -851,6 +851,56 @@ test('an external Link\'s data-hamur-prefetch="false" keeps an ancestor\'s data-
     await Bun.sleep(30)
     expect(stats().chunkLoads).toBe(0)
   } finally {
+    cleanup()
+  }
+})
+
+test("the answer of a hover lives as long as the page's staleTime, else app.data.staleTime, and 30 seconds at least", async () => {
+  const requestsAfter = async (meta: object, options: Partial<NavigatorOptions> = {}) => {
+    let clock = 0
+    const time = spyOn(performance, "now").mockImplementation(() => clock)
+    const post = { ...page("post", "/blog/:slug", true), component: async () => ({ default: "post", meta }) }
+    const { requests, cleanup } = prefetchSetup(undefined, {
+      routes: [page("index", "/"), post],
+      ...options,
+    })
+    try {
+      await navigator!.prefetch("/blog/a")
+      clock = 31_000
+      await navigator!.navigate("/blog/a")
+      return requests.length
+    } finally {
+      time.mockRestore()
+      cleanup()
+      history.replaceState(null, "", "/")
+    }
+  }
+  expect(await requestsAfter({})).toBe(2)
+  expect(await requestsAfter({ staleTime: 300_000 })).toBe(1)
+  expect(await requestsAfter({}, { data: { staleTime: 300_000 } })).toBe(1)
+  expect(await requestsAfter({ staleTime: 0 }, { data: { staleTime: 300_000 } })).toBe(2)
+})
+
+test("a visible link whose href changes is observed again, one scan a frame", async () => {
+  const { observed, anchors, change, cleanup } = prefetchSetup()
+  const frames: Array<() => void> = []
+  const frame = Object.getOwnPropertyDescriptor(globalThis, "requestAnimationFrame")
+  Object.defineProperty(globalThis, "requestAnimationFrame", {
+    value: (fn: () => void) => frames.push(fn),
+    configurable: true,
+    writable: true,
+  })
+  try {
+    const before = observed.length
+    change(anchors[0])
+    change(anchors[1])
+    change({})
+    expect(frames).toHaveLength(1)
+    frames[0]!()
+    expect(observed.slice(before)).toEqual([anchors[0], anchors[1]])
+  } finally {
+    if (frame) Object.defineProperty(globalThis, "requestAnimationFrame", frame)
+    else delete (globalThis as Record<string, unknown>).requestAnimationFrame
     cleanup()
   }
 })

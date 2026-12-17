@@ -84,6 +84,18 @@ test("another path is neither, and / is not a parent of everything", () => {
   expect(linkState("/abo", route("/about"))).toEqual({ active: false, exact: false })
 })
 
+test("a link to the page's own path is active and exact on an alias of it, with its params filled in", () => {
+  const about = [record("about", "/about")]
+  expect(linkState("/about", route("/team", about))).toEqual({ active: true, exact: true })
+  expect(linkState("/about?tab=a", route("/team", about))).toEqual({ active: true, exact: false })
+  expect(linkState("/team", route("/team", about))).toEqual({ active: true, exact: true })
+  const post = [record("blog", "/blog"), record("blog-slug", "/blog/:slug")]
+  const alias = route("/p/hello", post, { slug: "hello" })
+  expect(linkState("/blog/hello", alias)).toEqual({ active: true, exact: true })
+  expect(linkState("/blog/other", alias)).toEqual({ active: false, exact: false })
+  expect(linkState("/blog", alias)).toEqual({ active: true, exact: false })
+})
+
 test("a nested parent is active only", () => {
   const matched = [record("nested", "/nested"), record("nested-child", "/nested/child")]
   expect(linkState("/nested", route("/nested/child", matched))).toEqual({ active: true, exact: false })

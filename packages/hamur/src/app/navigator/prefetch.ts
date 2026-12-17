@@ -209,7 +209,12 @@ export function createPrefetch(context: PrefetchState) {
       }
       let scanning = false
       let closed = false
-      const mutations = new MutationObserver(() => {
+      const mutations = new MutationObserver((records) => {
+        for (const { type, target } of records) {
+          if (type !== "attributes" || !seen.delete(target as Element)) continue
+          observer.unobserve(target as Element)
+          visibleQueue.remove(target as Element)
+        }
         if (scanning) return
         scanning = true
         requestAnimationFrame(() => {
@@ -217,7 +222,12 @@ export function createPrefetch(context: PrefetchState) {
           if (!closed) scan(scope)
         })
       })
-      mutations.observe(roots ? root : document.body, { childList: true, subtree: true })
+      mutations.observe(roots ? root : document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["href"],
+      })
       cleanups.push(() => {
         closed = true
         observer.disconnect()

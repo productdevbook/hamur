@@ -118,7 +118,7 @@ An object, such as `{ visibility: true, interaction: true }`, turns on several. 
 
 @include samples/navigation/prefetch.tsx
 
-- A prefetched `load` answer lives 30 seconds and is used once; a prerendered page's data file is kept until the tab closes. An error or redirect answer is not kept: the navigation asks again, so a refused prefetch is never shown. The focus that a mouse press gives a link prefetches nothing, since the hover already did.
+- A prefetched `load` answer lives 30 seconds, or the page's [`staleTime`](/api-reference/data-details) when that is longer, and is used once; a link in view whose `href` changes is prefetched again; a prerendered page's data file is kept until the tab closes. An error or redirect answer is not kept: the navigation asks again, so a refused prefetch is never shown. The focus that a mouse press gives a link prefetches nothing, since the hover already did.
 - A hover, focus, tap or `router.prefetch(to)` that reads a prerendered page's data file also preloads the chunks and stylesheets of the islands of other libraries that file names, those that start at once; `"visibility"` and `"render"` do not, and the click does. Every trigger also reads the params list of a page with `dynamicParams = false`.
 - `router.prefetch(to)` always runs; `{ data: false }` loads the chunks only. [`useRouter`](/api-reference/adapters#userouter) lists its results.
 - A link to a page the browser loads as a document adds one `<link rel="prefetch" as="document">` instead.

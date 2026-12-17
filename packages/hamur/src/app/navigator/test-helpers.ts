@@ -445,7 +445,7 @@ export function prefetchSetup(connection?: object, navigatorOptions: Partial<Nav
   const observed: unknown[] = []
   let observerCallback!: (entries: Array<{ isIntersecting: boolean; target: unknown }>) => void
   const idle: Array<() => void> = []
-  const mutationCallbacks: Array<(records: Array<{ target: unknown }>) => void> = []
+  const mutationCallbacks: Array<(records: Array<{ type?: string; target: unknown }>) => void> = []
   const anchors = Array.from({ length: 100 }, (_, i) => new AnchorStub(`/blog/p${i}`, mode))
   const extra: Record<string, unknown> = {
     IntersectionObserver: class {
@@ -459,7 +459,7 @@ export function prefetchSetup(connection?: object, navigatorOptions: Partial<Nav
       disconnect() {}
     },
     MutationObserver: class {
-      constructor(callback: (records: Array<{ target: unknown }>) => void) {
+      constructor(callback: (records: Array<{ type?: string; target: unknown }>) => void) {
         mutationCallbacks.push(callback)
       }
       observe() {}
@@ -540,6 +540,9 @@ export function prefetchSetup(connection?: object, navigatorOptions: Partial<Nav
   const mutate = (target: unknown) => {
     for (const callback of mutationCallbacks) callback([{ target }])
   }
+  const change = (target: unknown) => {
+    for (const callback of mutationCallbacks) callback([{ type: "attributes", target }])
+  }
   const fire = (type: string, anchor: unknown, relatedTarget: unknown = null) => {
     for (const fn of documentListeners.get(type) ?? [])
       fn({ target: { closest: () => anchor }, composedPath: () => [anchor], relatedTarget } as never)
@@ -554,6 +557,7 @@ export function prefetchSetup(connection?: object, navigatorOptions: Partial<Nav
     hover,
     hoverOn,
     mutate,
+    change,
     focus,
     fire,
     idle,

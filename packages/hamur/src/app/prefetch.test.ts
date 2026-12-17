@@ -77,6 +77,26 @@ test("an entry expires after 30 seconds", async () => {
   expect(loads).toBe(2)
 })
 
+test("an entry lives for the page's staleTime when that is longer than 30 seconds, and is still used once", async () => {
+  let clock = 0
+  const cache = createDataCache({ now: () => clock })
+  cache.prefetch("/long", async (keepFor) => (keepFor(300_000), data(1)))
+  cache.prefetch("/short", async (keepFor) => (keepFor(1_000), data(2)))
+  cache.prefetch("/none", async () => data(3))
+  await Promise.resolve()
+  clock = 29_999
+  expect(cache.sentAt("/short")).toBe(0)
+  clock = 31_000
+  expect(cache.take("/short")).toBeUndefined()
+  expect(cache.take("/none")).toBeUndefined()
+  expect(cache.ready("/long")).toBe(true)
+  expect(await cache.take("/long")).toEqual(data(1))
+  expect(cache.take("/long")).toBeUndefined()
+  cache.prefetch("/long", async (keepFor) => (keepFor(300_000), data(4)))
+  clock = 331_000
+  expect(cache.take("/long")).toBeUndefined()
+})
+
 test("entries are keyed by the full URL, query included", async () => {
   const cache = createDataCache()
   cache.prefetch("/a?x=1", async () => data(1))

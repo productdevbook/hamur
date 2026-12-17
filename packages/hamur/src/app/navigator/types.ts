@@ -103,7 +103,7 @@ export interface Navigator {
   /** `history.go(delta)`. */
   go(delta: number): void
   /**
-   * Loads the chunks of `to` and, unless `data: false`, runs its `load` files and holds the result for 30 s, used once by a navigation.
+   * Loads the chunks of `to` and, unless `data: false`, runs its `load` files and holds the result for 30 s, or the `staleTime` of the page when that is longer, used once by a navigation.
    * Never rejects: `loaded` (the data of the `load` files that ran for this prefetch; a layout or parent the screen keeps is not run again and is not in it), `redirect` or `error` when a `load` ran, `chunks` when no `load` ran, `skipped` for a target that is no page, a bad route location or a prefetch cancelled by a navigation to the same page. A prefetch of a URL a navigation is loading joins that load.
    */
   prefetch(to: string | RouteLocation, options?: PrefetchOptions): Promise<PrefetchResult>

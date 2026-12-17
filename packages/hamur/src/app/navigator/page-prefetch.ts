@@ -61,6 +61,7 @@ export interface PagePrefetchContext extends Pick<
   readonly keptRoutes: NavigateState["keptRoutes"]
   readonly loadSource: NavigateState["loadSource"]
   readonly localData: NavigatorHost["localData"]
+  readonly cacheTimes: NavigatorHost["cacheTimes"]
   readonly targetCss: NavigateState["targetCss"]
   readonly preloadRender: NavigateState["preloadRender"]
   readonly preloadIslands: NavigateState["preloadIslands"]
@@ -100,6 +101,7 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     keptRoutes,
     loadSource,
     localData,
+    cacheTimes,
     targetCss,
     preloadRender,
     preloadIslands,
@@ -197,11 +199,12 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
       else if (localRoutes(loaders, kept).size) {
         const shown = (state.shownPayload.data ?? {}) as Record<string, unknown>
         const heldRoutes = Object.fromEntries([...kept].map((name) => [name, shown[name]]))
-        held = dataCache.prefetch(source, async () => {
+        held = dataCache.prefetch(source, async (keepFor) => {
           run = new AbortController()
           sharedPrefetches.set(source, { page: pageOf(url.href), held: heldRoutes, run })
           const modules = await loadModules(match.chain, false)
           const route = await resolveSearch(toResolvedRoute(url, match, modules), modules)
+          keepFor(cacheTimes(route.meta).staleTime)
           const context = createRouteContextValues("prefetching")
           const result = await localData(loaders, url, route, kept, (name) => heldRoutes[name], run.signal, context)
           return context.missed ? { type: "error", error: context.missed } : result

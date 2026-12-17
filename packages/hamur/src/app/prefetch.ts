@@ -69,8 +69,8 @@ export interface PrefetchOptions {
 export const DATA_PREFETCH_TTL = 30_000
 
 export interface DataCache {
-  /** Starts `load` for `url` unless a fresh entry exists; resolves to that entry's result. */
-  prefetch(url: string, load: () => Promise<DataResult>): Promise<DataResult>
+  /** Starts `load` for `url` unless a fresh entry exists; resolves to that entry's result. `load` gives `keepFor` the page's `staleTime`, which the entry lives for when it is longer than `ttl`. */
+  prefetch(url: string, load: (keepFor: (staleTime: number) => void) => Promise<DataResult>): Promise<DataResult>
   /** Hands out and removes a fresh entry; a navigation uses prefetched data once. */
   take(url: string): Promise<DataResult> | undefined
   /** When the fresh entry of `url` was sent, by `now`. */
@@ -84,12 +84,12 @@ export function createDataCache({
   ttl = DATA_PREFETCH_TTL,
   now = Date.now,
 }: { ttl?: number; now?: () => number } = {}): DataCache {
-  const entries = new Map<string, { at: number; result: Promise<DataResult> }>()
+  const entries = new Map<string, { at: number; keep: { life: number }; result: Promise<DataResult> }>()
   const resolved = new WeakSet<Promise<DataResult>>()
 
   function fresh(url: string) {
     const entry = entries.get(url)
-    if (entry && now() - entry.at < ttl) return entry
+    if (entry && now() - entry.at < entry.keep.life) return entry
     entries.delete(url)
     return undefined
   }
@@ -98,7 +98,8 @@ export function createDataCache({
     prefetch(url, load) {
       const held = fresh(url)
       if (held) return held.result
-      const entry = { at: now(), result: load() }
+      const keep = { life: ttl }
+      const entry = { at: now(), keep, result: load((staleTime) => void (keep.life = Math.max(ttl, staleTime))) }
       entries.set(url, entry)
       const drop = () => {
         if (entries.get(url) === entry) entries.delete(url)
@@ -113,8 +114,8 @@ export function createDataCache({
     },
     sentAt: (url) => fresh(url)?.at,
     ready(url) {
-      const entry = entries.get(url)
-      return entry !== undefined && now() - entry.at < ttl && resolved.has(entry.result)
+      const entry = fresh(url)
+      return entry !== undefined && resolved.has(entry.result)
     },
     clear() {
       entries.clear()

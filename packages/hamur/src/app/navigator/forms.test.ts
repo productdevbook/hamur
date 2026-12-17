@@ -642,6 +642,8 @@ describe("the redirect of a server function", () => {
     expect(location.href).toBe("http://localhost/c")
     expect(runs).toEqual({ shop: 1, c: 1 })
   })
+})
+
 test("a GET form on a page whose path starts with // navigates on its own origin", async () => {
   history.replaceState(null, "", "http://localhost//evil.test/x")
   actionSetup(() => routesAnswer({}), { routes: [page("all", "/**:slug")] })
