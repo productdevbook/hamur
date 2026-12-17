@@ -13,6 +13,7 @@ import ComboboxChipsAnchor from './sfc/ComboboxChipsAnchor.vue'
 import PopoverInstanceAnchor from './sfc/PopoverInstanceAnchor.vue'
 import PortalInstanceContainer from './sfc/PortalInstanceContainer.vue'
 import PopoverInstanceFocus from './sfc/PopoverInstanceFocus.vue'
+import TreegridNested from './sfc/TreegridNested.vue'
 
 const cleanups: Array<() => void> = []
 afterEach(() => {
@@ -106,5 +107,37 @@ describe('a component instance where an element is accepted', () => {
     trigger.click()
     const target = await screen.findByTestId('focus-target')
     await waitFor(() => expect(document.activeElement).toBe(target))
+  })
+})
+
+const rowIds = (host: HTMLElement) =>
+  [...host.querySelectorAll('tbody > tr[data-testid^="row-"]')].map((row) =>
+    row.getAttribute('data-testid'),
+  )
+const treegridRow = (value: string) => screen.getByTestId(`row-${value}`)
+
+describe('Treegrid body slot', () => {
+  it('renders the visible rows with their level and expansion from the template', async () => {
+    const host = mount(TreegridNested)
+    await waitFor(() => expect(rowIds(host)).toEqual(['row-src', 'row-app', 'row-lib', 'row-docs']))
+    expect(treegridRow('src')).toHaveAttribute('aria-level', '1')
+    expect(treegridRow('app')).toHaveAttribute('aria-level', '2')
+    expect(treegridRow('lib')).toHaveAttribute('aria-level', '2')
+    expect(treegridRow('src')).toHaveAttribute('aria-expanded', 'true')
+    expect(treegridRow('lib')).toHaveAttribute('aria-expanded', 'false')
+    expect(treegridRow('app')).not.toHaveAttribute('aria-expanded')
+    expect(treegridRow('docs')).not.toHaveAttribute('aria-expanded')
+    expect(treegridRow('lib')).toHaveAttribute('data-index', '2')
+  })
+
+  it('shows the children of a row after its toggle is pressed', async () => {
+    const host = mount(TreegridNested)
+    await waitFor(() => expect(rowIds(host)).toHaveLength(4))
+    screen.getByTestId('toggle-lib').click()
+    await waitFor(() =>
+      expect(rowIds(host)).toEqual(['row-src', 'row-app', 'row-lib', 'row-util', 'row-docs']),
+    )
+    expect(treegridRow('util')).toHaveAttribute('aria-level', '3')
+    expect(screen.getByTestId('row-lib')).toHaveAttribute('aria-expanded', 'true')
   })
 })
