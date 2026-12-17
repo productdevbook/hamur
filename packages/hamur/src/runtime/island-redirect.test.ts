@@ -1,6 +1,14 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { HamurError } from "../app/error.ts"
-import { inMiddleware, isRedirect, navigateTo, setNavigateTarget, type HamurRedirect } from "../app/redirect.ts"
+import { setIslandSwap } from "../app/island-page.ts"
+import {
+  inMiddleware,
+  isRedirect,
+  navigateTo,
+  setIslandTarget,
+  setNavigateTarget,
+  type HamurRedirect,
+} from "../app/redirect.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
 import { HEADER } from "../app/server-function.ts"
 import { appGlobal } from "../shared/app-id.ts"
@@ -10,6 +18,8 @@ const restores: Array<() => void> = []
 afterEach(() => {
   restores.splice(0).forEach((restore) => restore())
   setNavigateTarget(undefined)
+  setIslandSwap(undefined)
+  setIslandTarget(undefined)
 })
 
 function islandPage() {
@@ -29,7 +39,7 @@ function islandPage() {
     else delete (globalThis as { location?: unknown }).location
   })
   const globals = globalThis as Record<string, unknown>
-  globals[appGlobal("_islands")] = true
+  globals[appGlobal("_islands")] = () => Promise.resolve(islandContext(null, { baseURL: "/docs/" }))
   restores.push(() => delete globals[appGlobal("_islands")])
   return loaded
 }
@@ -139,4 +149,65 @@ test("navigateTo in an island plugin replaces the document; to the page on scree
   await run("/")
   expect(loaded).toHaveLength(1)
   expect(errors).toEqual(['Redirect loop: "/docs/" was reached twice in one navigation'])
+})
+
+test("navigateTo on an island page makes the islands' app when no island did, and loads the document under the base while no swap module runs", async () => {
+  const loaded = islandPage()
+  expect(await navigateTo("/b")).toBeUndefined()
+  await navigateTo({ path: "/b", query: { page: 2 }, hash: "x" }, { replace: true })
+  await navigateTo({ query: { page: 3 } })
+  islandContext(null, { baseURL: "/docs/", trailingSlash: "always" })
+  await navigateTo("/b?x=1")
+  expect(loaded).toEqual([
+    ["assign", "http://localhost/docs/b"],
+    ["replace", "http://localhost/docs/b?page=2#x"],
+    ["assign", "http://localhost/docs/?page=3"],
+    ["assign", "http://localhost/docs/b/?x=1"],
+  ])
+})
+
+test("navigateTo swaps once the swap module runs, and loads what it does not take and document: true", async () => {
+  const loaded = islandPage()
+  const swapped: unknown[][] = []
+  setIslandSwap((url, replace) => {
+    if (!url.pathname.startsWith("/docs/b")) return undefined
+    swapped.push([url.href, replace])
+    return Promise.resolve({ type: "superseded" })
+  })
+  expect(await navigateTo("/b")).toEqual({ type: "superseded" })
+  await navigateTo("/b", { replace: true })
+  await navigateTo("/b", { document: true })
+  await navigateTo("/a")
+  await navigateTo("https://other.example/", { external: true })
+  expect(swapped).toEqual([
+    ["http://localhost/docs/b", false],
+    ["http://localhost/docs/b", true],
+  ])
+  expect(loaded).toEqual([
+    ["assign", "http://localhost/docs/b"],
+    ["assign", "http://localhost/docs/a"],
+    ["assign", "https://other.example/"],
+  ])
+})
+
+test("navigateTo on an island page keeps the rules for another origin, a scheme, a named route and a new window", async () => {
+  const loaded = islandPage()
+  await expect(navigateTo("https://other.example/")).rejects.toThrow("external: true")
+  expect(() => navigateTo("https://other.example/")).toThrow("external: true")
+  expect(() => navigateTo("javascript:alert(1)" as string)).toThrow("app.linkProtocols")
+  expect(() => navigateTo({ name: "post" } as never)).toThrow('No route named "post"')
+  const opened: unknown[][] = []
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "open")
+  Object.defineProperty(globalThis, "open", {
+    value: (...args: unknown[]) => void opened.push(args),
+    configurable: true,
+    writable: true,
+  })
+  restores.push(() => {
+    if (saved) Object.defineProperty(globalThis, "open", saved)
+    else delete (globalThis as { open?: unknown }).open
+  })
+  await navigateTo("/b", { open: { target: "_blank" } })
+  expect(opened).toEqual([["/docs/b", "_blank", "noopener=yes,noreferrer=yes"]])
+  expect(loaded).toEqual([])
 })

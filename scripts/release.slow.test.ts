@@ -248,6 +248,7 @@ test("the published hamur has no runtime export but still ships the runtime file
       "ssr-mode",
       "start-trigger",
       "swap-host",
+      "swap-prefetch",
       "swap",
     ].map((name) => `${name}.js`),
   )

@@ -15,6 +15,7 @@ import type { HamurContext } from "./context.ts"
 import { importPath, metafilePath, realPath } from "./paths.ts"
 import { shownFile } from "./module-parts.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { DEFAULT_LINK_PROTOCOLS } from "../shared/url.ts"
 import { sourceDirs } from "./layers.ts"
 import { styleImports, writeGenerated } from "./server-only-pages.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -26,6 +27,8 @@ const DEFINE_ISLANDS = join(import.meta.dir, "../runtime/define-islands.ts")
 const ISLAND_APP = join(import.meta.dir, "../runtime/island-app.ts")
 const ISLAND_CHUNK_GRAPH = join(import.meta.dir, "../runtime/island-chunk-graph.ts")
 const ISLAND_LINK = join(import.meta.dir, "../app/island-link.ts")
+const ISLAND_PAGE = join(import.meta.dir, "../app/island-page.ts")
+const URLS = join(import.meta.dir, "../shared/url.ts")
 const SERVER_ISLAND = join(import.meta.dir, "../app/server-island.ts")
 const SWAP = join(import.meta.dir, "../runtime/swap.ts")
 
@@ -500,6 +503,33 @@ export function islandPluginTable(
   })
 }
 
+/** The entry lines that give an island page the config its runtime does not take: none while each key has its default. */
+export function islandConfigLines(hamur: HamurContext): { imports: string[]; calls: string[] } {
+  const { dev, devServer } = hamur.options
+  const app = hamur.options.app as Partial<ResolvedConfig["app"]> | undefined
+  const { routeAnnouncer, linkProtocols = DEFAULT_LINK_PROTOCOLS } = app ?? {}
+  const protocols = new Set(linkProtocols.map((protocol) => protocol.toLowerCase()))
+  const ownProtocols =
+    protocols.size !== DEFAULT_LINK_PROTOCOLS.length ||
+    DEFAULT_LINK_PROTOCOLS.some((protocol) => !protocols.has(protocol))
+  const config = [
+    ...(routeAnnouncer === false || (routeAnnouncer && routeAnnouncer.politeness !== "polite")
+      ? ["routeAnnouncer: app.routeAnnouncer"]
+      : []),
+    ...(dev && devServer?.prefetch !== true ? ["prefetch: false"] : []),
+  ]
+  return {
+    imports: [
+      ...(config.length ? [`import { setIslandPageConfig } from ${q(ISLAND_PAGE)};`] : []),
+      ...(ownProtocols ? [`import { setLinkProtocols } from ${q(URLS)};`] : []),
+    ],
+    calls: [
+      ...(config.length ? [`setIslandPageConfig({ ${config.join(", ")} });`] : []),
+      ...(ownProtocols ? ["setLinkProtocols(app.linkProtocols);"] : []),
+    ],
+  }
+}
+
 /**
  * `#hamur/islands`, the islands runtime: one custom element, the transport and the app's client plugins as records, no app entry and no
  * library: the island entry of each library, the app's own included, is a chunk loaded when the first island of that library starts.
@@ -509,6 +539,7 @@ export function islandsRuntimeModule(hamur: HamurContext): string {
   const libraries = [...ownIslandLibrary(hamur), ...usedIslandLibraries(hamur)]
   const plugins = pluginsFor(hamur.plugins ?? [], "client").length > 0
   const links = linkPluginFiles(hamur)
+  const config = islandConfigLines(hamur)
   const options = [
     `libraries: ${q(libraries.map(({ name }) => name))}`,
     `appLibraries: ${q(islandAppLibraries(hamur))}`,
@@ -528,6 +559,8 @@ export function islandsRuntimeModule(hamur: HamurContext): string {
     ...(links.length ? [`import { setLinkPlugins } from ${q(ISLAND_LINK)};`] : []),
     ...(plugins ? [`import plugins from "#hamur/plugins";`] : []),
     ...serverIslandsImport(hamur),
+    ...config.imports,
+    ...config.calls,
     ...(links.length ? [`setLinkPlugins(${q(links)});`] : []),
     `startIslands({ ${options.join(", ")} });`,
     "",

@@ -8002,6 +8002,20 @@ describe("the chunk table of an island page's payload", () => {
     "#hamur-chunk/swap": `${base}swap.js${query}`,
   })
 
+  test("the speculation rules leave out the links a swap takes on a page that rendered an island only", async () => {
+    const options = {
+      speculationRules: { prefetch: "moderate" },
+      paths: { server: [], public: [], proxy: [], redirect: [] },
+    } as const
+    const rules = async (path: string) =>
+      /<script type="speculationrules"[^>]*>([^<]*)<\/script>/.exec(
+        await page(path, options as unknown as Partial<Parameters<typeof createAppHandler>[0]>),
+      )![1]!
+    expect(await rules("/post")).toContain("data-hamur-swap")
+    for (const path of ["/empty", "/bare", "/full"]) expect(await rules(path)).not.toContain("data-hamur-swap")
+    expect(await rules("/post")).not.toContain("data-hamur-reload")
+  })
+
   test("holds the rendered islands, their library entries, their directives, the islands' app and swap only, and the document preloads no chunk graph", async () => {
     const text = await page("/post")
     const payload = payloadOf(text)!

@@ -1,7 +1,7 @@
 import { logClient } from "../client-log.ts"
-import { navigationOptions, submitFlag, submitOption } from "../anchor.ts"
+import { navigationOptions, submitOption } from "../anchor.ts"
 import { enhancedOptions } from "../forms.ts"
-import { decideSubmit, type InterceptContext } from "../intercept.ts"
+import { decideSubmit, submissionOf, urlEncoded, type InterceptContext } from "../intercept.ts"
 import type { NavigationType } from "../navigation.ts"
 import type { NavigateOptions } from "./index.ts"
 import { nearestRoot } from "../../shared/app-id.ts"
@@ -15,12 +15,6 @@ export interface FormsState {
   readonly matchPage: InterceptContext["matchPage"]
   pageURL(): URL
   startNavigation(to: string, options: NavigateOptions, type: NavigationType): Promise<unknown>
-}
-
-function urlEncoded(formData: FormData): URLSearchParams {
-  const params = new URLSearchParams()
-  for (const [name, value] of formData) params.append(name, typeof value === "string" ? value : value.name)
-  return params
 }
 
 export function createForms(state: FormsState) {
@@ -43,24 +37,12 @@ export function createForms(state: FormsState) {
     const form = event.target as HTMLFormElement | null
     if (typeof form?.getAttribute !== "function" || (roots && nearestRoot(event.composedPath(), roots) !== root)) return
     const submitter = event.submitter ?? null
-    const decision = decideSubmit(
-      event,
-      {
-        method: form.getAttribute("method"),
-        action: form.getAttribute("action"),
-        enctype: form.getAttribute("enctype"),
-        target: form.getAttribute("target"),
-        reload: submitFlag(form, submitter, "data-hamur-reload"),
-        replace: submitFlag(form, submitter, "data-hamur-replace"),
-      },
-      submitter && {
-        formMethod: submitter.getAttribute("formmethod"),
-        formAction: submitter.getAttribute("formaction"),
-        formEnctype: submitter.getAttribute("formenctype"),
-        formTarget: submitter.getAttribute("formtarget"),
-      },
-      { current: pageURL().href, baseURL, paths, matchPage },
-    )
+    const decision = decideSubmit(event, ...submissionOf(form, submitter), {
+      current: pageURL().href,
+      baseURL,
+      paths,
+      matchPage,
+    })
     if (!decision.intercept) {
       const target = submitter?.getAttribute("formtarget") ?? form.getAttribute("target")
       if (!event.defaultPrevented && (!target || target === "_self")) nativeSubmit = event

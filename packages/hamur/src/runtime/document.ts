@@ -212,13 +212,18 @@ const filePattern = (path: string) => (path.endsWith("/**") ? `${patternText(pat
 /** Links of a client document that the navigator leaves to the browser; every other page link it renders in place. */
 const DOCUMENT_LINKS = 'a[data-hamur-reload], a[rel~="external"]'
 
-/**
- * The text of the `<script type="speculationrules">` of a page document, or `""` when `option` names no action. `scripted`
- * is a document with a client, whose rules select only the links the browser loads as documents.
- */
+const SWAPS = '[data-hamur-swap]:not([data-hamur-swap="false"])'
+const SWAPS_NOT = '[data-hamur-swap="false"]'
+/** The links of an island page that swap: `data-hamur-swap` on or above them, and no `"false"` in between. */
+const SWAP_LINKS = `:is(${SWAPS}, ${SWAPS} *):not(${SWAPS} ${SWAPS_NOT}, ${SWAPS} ${SWAPS_NOT} *)`
+
+/** A document with a client, whose rules select only the links the browser loads as documents; one whose islands run, whose rules leave out the links a swap takes; one that runs nothing. */
+export type SpeculationKind = "client" | "islands" | "bare"
+
+/** The text of the `<script type="speculationrules">` of a page document, or `""` when `option` names no action. */
 export function speculationRulesText(
   option: SpeculationRules,
-  scripted: boolean,
+  kind: SpeculationKind,
   { baseURL, paths, routeRules }: SpeculationSources,
 ): string {
   const prefix = patternText(baseURL.replace(/\/+$/, ""))
@@ -236,12 +241,13 @@ export function speculationRulesText(
   const where = {
     and: [
       { href_matches: `${prefix}/*` },
-      ...(scripted ? [{ selector_matches: DOCUMENT_LINKS }] : []),
+      ...(kind === "client" ? [{ selector_matches: DOCUMENT_LINKS }] : []),
       {
         not: {
           or: [
             ...[...excluded].map((href) => ({ href_matches: href })),
             { selector_matches: '[data-hamur-prefetch="none"]' },
+            ...(kind === "islands" ? [{ selector_matches: SWAP_LINKS }] : []),
           ],
         },
       },

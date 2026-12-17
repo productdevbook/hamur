@@ -17,7 +17,7 @@ A key under `app` in `hamur.config.ts` is known at build time. A key in a page's
 
 ## The router
 
-[`useRouter()`](/api-reference/adapters#userouter) documents each function and option. On the server `resolve`, `getRoutes`, `hasRoute` and `currentRoute` work, and `navigate` throws `only available in the browser`.
+[`useRouter()`](/api-reference/adapters#userouter) documents each function and option. On the server `resolve`, `getRoutes`, `hasRoute` and `currentRoute` work, and `navigate` throws `only available in the browser`. In an island of an island page it throws too: call [`navigateTo`](/api-reference/app#navigateto-navigatetooptions).
 
 | To                                   | Call                                                                                                        |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
@@ -136,6 +136,7 @@ An object, such as `{ visibility: true, interaction: true }`, turns on several. 
 | without a client (`scripts: false`, or an [island page](/rendering-modes#island-pages)) | every same-origin link below `app.baseURL`                                               |
 | with a client                                                                           | `a[data-hamur-reload]` and `a[rel~="external"]`; every other link is a client navigation |
 
+- On an island page with an island the rules leave out the links inside [`data-hamur-swap`](/islands-and-streaming#swaps-and-partials), which the swap prefetches itself; `data-hamur-swap="false"` keeps the links inside it.
 - Left out: `<baseURL>_hamur/*`, `GET` server routes, public files, `proxy`, `redirect` and `rewrite` rules, `[data-hamur-prefetch="none"]`, and routes with `speculation: false`.
 - The request carries `Sec-Purpose: prefetch` and the visitor's cookies, and runs middleware and `load` as a click would.
 - The navigator does not prefetch a link the rules cover.

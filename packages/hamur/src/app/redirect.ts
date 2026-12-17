@@ -255,6 +255,26 @@ function afterStart(next: () => Promise<NavigationFailure | undefined>): Promise
   return navigateTarget ? next() : Promise.resolve(undefined)
 }
 
+let islandTarget: NavigateTarget | undefined
+
+/** Set by the islands' app: what `navigateTo` navigates with on an island page. */
+export function setIslandTarget(target: NavigateTarget | undefined): void {
+  islandTarget = target
+}
+
+/** Makes the islands' app of an island page, outside a route middleware; `startIslands` sets it. */
+const islandApp = () =>
+  middlewareRuns > 0
+    ? undefined
+    : ((globalThis as Record<string, unknown>)[appGlobal("_islands")] as (() => unknown) | undefined)
+
+/** The error of `navigate` of `useRouter()` where islands run and nothing navigates. */
+export let islandNavigateError: string | undefined
+
+export function setIslandNavigateError(message: string | undefined): void {
+  islandNavigateError = message
+}
+
 /** Runs one route middleware step: `navigateTo` called while it runs throws a redirect, which the middleware runner returns. */
 export async function inMiddleware<T>(run: () => Promise<T>): Promise<T> {
   middlewareRuns++
@@ -300,9 +320,9 @@ function openWindow(
 }
 
 /**
- * Nuxt's `navigateTo`. On the client: `navigate` or, with `replace`, `replace`. During SSR or in a route
- * middleware: throws the redirect a middleware `redirect()` returns, status `redirectCode`. A target on another origin
- * throws without `external: true`.
+ * Nuxt's `navigateTo`. On the client: `navigate` or, with `replace`, `replace`; on an island page a swap where the page
+ * has `data-hamur-swap`, else a document load. During SSR or in a route middleware: throws the redirect a middleware
+ * `redirect()` returns, status `redirectCode`. A target on another origin throws without `external: true`.
  */
 export function navigateTo<T extends string = string, E extends boolean = false>(
   to: CheckedTarget<T, E> | RouteLocation,
@@ -313,12 +333,16 @@ export function navigateTo(
   options: NavigateToOptions = {},
 ): Promise<NavigationFailure | undefined> {
   const { replace = false, external = false, document, redirectCode = 302, open, block } = options
-  if (open && navigateTarget) return openWindow(to, open, external, navigateTarget)
+  const current = navigateTarget ?? islandTarget
+  // A page whose islands read no app has not loaded it.
+  const makeApp = current ? undefined : islandApp()
+  if (makeApp) return Promise.resolve(makeApp()).then(() => navigateTo(to, options))
+  if (open && current) return openWindow(to, open, external, current)
   if (open && (import.meta as { dev?: boolean }).dev) logClient("warn", `[hamur] ${diagnostic(HAMUR_W3013, {})}`)
   const starting = triggeredStart()
   if (starting) return starting.then(() => afterStart(() => navigateTo(to, options)))
-  if (middlewareRuns > 0 || !navigateTarget) throw redirect(to, { status: redirectCode, external })
-  const { navigator, href, origin } = navigateTarget
+  if (middlewareRuns > 0 || !current) throw redirect(to, { status: redirectCode, external })
+  const { navigator, href, origin } = current
   if (typeof to === "string") assertLinkProtocol(to)
   const target = isQueryLocation(to) ? to : href(to)
   if (typeof target === "string" && !external && isExternal(appTarget(target, false), origin))
@@ -359,15 +383,12 @@ export function navigateToHref(to: string, options: HrefOptions = {}): Promise<u
   return replace ? navigator.replace(to, flags) : navigator.navigate(to, flags)
 }
 
-/** `startIslands` sets it: an island page starts no navigator. */
-const onIslandPage = (): boolean => (globalThis as Record<string, unknown>)[appGlobal("_islands")] === true
-
 /**
  * `navigateToHref` for the redirect of a server function's answer. On an island page, outside a route middleware, it loads the
  * target as a document, under the origin rule of a navigation.
  */
 export function followHref(to: string, options: HrefOptions = {}): Promise<unknown> {
-  if (navigateTarget || middlewareRuns > 0 || !onIslandPage()) return navigateToHref(to, options)
+  if (navigateTarget || !islandApp()) return navigateToHref(to, options)
   const { replace = false, external = false } = options
   if (!external && isExternal(appTarget(to, false), location.href)) throw externalTargetError(to)
   if (replace) location.replace(to)

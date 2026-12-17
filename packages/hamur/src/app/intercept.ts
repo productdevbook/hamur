@@ -1,7 +1,7 @@
 import { clientPathReason, emptyClientPaths, type ClientPaths, type PageProbe } from "./client-paths.ts"
 import { stripBase } from "../shared/url.ts"
 import { withBase } from "./location.ts"
-import { linkFlag, linkHref, type LinkOptionCarrier } from "./anchor.ts"
+import { linkFlag, linkHref, submitFlag, type LinkOptionCarrier } from "./anchor.ts"
 
 export interface ClickLike {
   defaultPrevented: boolean
@@ -136,6 +136,36 @@ export interface SubmitterLike {
   formEnctype: string | null
   formTarget: string | null
   reload?: boolean
+}
+
+/** The `FormLike` and `SubmitterLike` of a submission, `reload` and `replace` read from the button, else the closest element carrying each. */
+export function submissionOf(
+  form: LinkOptionCarrier,
+  submitter: LinkOptionCarrier | null,
+): [form: FormLike, submitter: SubmitterLike | null] {
+  return [
+    {
+      method: form.getAttribute("method"),
+      action: form.getAttribute("action"),
+      enctype: form.getAttribute("enctype"),
+      target: form.getAttribute("target"),
+      reload: submitFlag(form, submitter, "data-hamur-reload"),
+      replace: submitFlag(form, submitter, "data-hamur-replace"),
+    },
+    submitter && {
+      formMethod: submitter.getAttribute("formmethod"),
+      formAction: submitter.getAttribute("formaction"),
+      formEnctype: submitter.getAttribute("formenctype"),
+      formTarget: submitter.getAttribute("formtarget"),
+    },
+  ]
+}
+
+/** The query of a GET submission; a file is its name. */
+export function urlEncoded(formData: FormData): URLSearchParams {
+  const params = new URLSearchParams()
+  for (const [name, value] of formData) params.append(name, typeof value === "string" ? value : value.name)
+  return params
 }
 
 export type SubmitDecision =

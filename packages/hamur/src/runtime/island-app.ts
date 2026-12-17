@@ -7,13 +7,17 @@ import { setFetchBaseURL } from "../app/fetch.ts"
 import { createHead, takePageScripts, type Head, type HeadDocument } from "../app/head.ts"
 import { pageScriptHost } from "../app/page-script-host.ts"
 import { dependsOnOf, pluginNameOf, pluginsRan, runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
-import { createPathHref } from "../app/location.ts"
+import { createPathHref, locationHref, type RouteLocation } from "../app/location.ts"
+import type { NavigateOptions } from "../app/navigator/index.ts"
 import { setRouteBase } from "../app/route-paths.ts"
-import { isRedirect, startTarget } from "../app/redirect.ts"
+import { nameNavigateTo } from "../app/island-navigate.ts"
+import { islandPageConfig, islandSwap } from "../app/island-page.ts"
+import { inMiddleware, isRedirect, onPage, setIslandTarget, startTarget } from "../app/redirect.ts"
 import { createState } from "../app/state.ts"
 import { logClient } from "../app/client-log.ts"
 import { isAppLink, linkPlugins, noteLinksWith } from "../app/island-link.ts"
 import { parse } from "../shared/serialize.ts"
+import { appTarget } from "../shared/url.ts"
 import { islandRoute, type IslandPayload, type SharedIslandContext } from "./islands.ts"
 
 /**
@@ -43,12 +47,14 @@ export function islandContext(
   const { authz, ...modulePayload } = payload.modules ?? {}
   if (authz) mergeDecisions(authz, sent)
   const head = createHead({ ...(document ? { document } : {}), baseURL })
+  const { routeAnnouncer } = islandPageConfig
   if (document) startPageScriptsOf(head)
   const app = createAppContext({
     state: createState(payload.state),
     config: {
       ...(payload.config ?? { public: {} }),
       runtimeApp: normalizeRuntimeApp({ baseURL, ...(buildAssetsDir ? { buildAssetsDir } : {}) }),
+      ...(routeAnnouncer !== undefined ? { routeAnnouncer } : {}),
     },
     head,
     modulePayload,
@@ -58,8 +64,30 @@ export function islandContext(
     noteLinksWith(noteUnresolvedLink)
   }
   const base = `${baseURL.replace(/\/+$/, "")}/`
-  return { app, route: islandRoute(payload), baseURL: base, href: createPathHref(base, trailingSlash) }
+  const href = createPathHref(base, trailingSlash)
+  nameNavigateTo()
+  setIslandTarget({
+    navigator: { navigate: navigateWith(false), replace: navigateWith(true) },
+    href: (to) => href(typeof to === "string" ? to : locationHref([], to)),
+    get origin() {
+      return location.href
+    },
+  })
+  return { app, route: islandRoute(payload), baseURL: base, href }
 }
+
+/** A navigation of an island page: a swap once the swap module runs and takes the URL, else a document load. */
+const navigateWith =
+  (replace: boolean) =>
+  (to: string | RouteLocation, { external = false, document }: NavigateOptions = {}) => {
+    const target = typeof to === "string" ? to : onPage(locationHref([], to), new URL(location.href))
+    const url = new URL(appTarget(target, external), location.href)
+    const swapped = document ? undefined : islandSwap?.(url, replace)
+    if (swapped) return swapped
+    if (replace) location.replace(url.href)
+    else location.assign(url.href)
+    return Promise.resolve(undefined)
+  }
 
 /** Starts the page scripts the islands name; a swap starts those of the islands it kept again. */
 function startPageScriptsOf(head: Head): void {
@@ -167,7 +195,8 @@ export async function runIslandPlugins(
         ? record
         : { name: before.find(({ file }) => file !== undefined && file === record.file)?.name ?? record.name },
     )
-    await runAppPlugins(kept, app, before.length === 0)
+    // A plugin's `navigateTo` throws its redirect, as in the client entry of a full page.
+    await inMiddleware(() => runAppPlugins(kept, app, before.length === 0))
   } catch (raw) {
     let error = raw
     if (isRedirect(raw))

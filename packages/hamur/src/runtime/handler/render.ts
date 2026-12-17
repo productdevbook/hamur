@@ -87,6 +87,7 @@ import {
   replaceDeferred,
   resolveScript,
   type RootElement,
+  type SpeculationKind,
   speculationRulesTag,
   startTriggerScript,
   stylePreloads,
@@ -265,8 +266,8 @@ export interface PageRenderContext {
   warnedSsr: Set<string>
   triggerText: string | undefined
   triggerHash?: Promise<string>
-  speculation: { client: string; bare: string } | undefined
-  speculationHashes: { client?: Promise<string>; bare?: Promise<string> }
+  speculation: Record<SpeculationKind, string> | undefined
+  speculationHashes: Partial<Record<SpeculationKind, Promise<string>>>
   prefetchURLs: string[]
   deploymentField: { deploymentId?: string }
   baseField: { baseURL?: string }
@@ -1143,7 +1144,7 @@ export async function pageResponse(
             foreignRendered?.keys.length ? tableIslandKeys(foreignRendered.keys, true) : [],
             appId,
           )
-    const kind = bare || islandPage ? "bare" : "client"
+    const kind = unscripted ? "bare" : islandPage ? "islands" : "client"
     const rulesText = speculation && rule.speculation !== false ? speculation[kind] : ""
     if (rulesText && scriptHashes) scriptHashes.push(await (speculationHashes[kind] ??= cspHash(rulesText)))
     if (triggered && scriptHashes) scriptHashes.push(await (pageContext.triggerHash ??= cspHash(triggered)))

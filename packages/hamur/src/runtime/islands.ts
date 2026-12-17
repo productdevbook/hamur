@@ -92,6 +92,8 @@ export interface SwapHost {
   viewTransition?: ViewTransitionOption | undefined
   /** Islands that connect after this call read the route of the payload's text and the state keys the store does not hold yet; `sent` is the number its request was sent with (`noteCall`). */
   adopt(payload: string | null | undefined, sent: number): void
+  /** Begins the announcement of a swap that is on screen; the function it returns announces the text. Without it, as under `app.routeAnnouncer: false`, the swap says nothing. */
+  announce?(): ((message: () => string) => void) | undefined
   /** Gives a kept island's live root new props, through the `updateIsland` of the adapter entry that hydrated it; a no-op for an entry without it. */
   updateIsland?(el: Element, props: Record<string, unknown>): void
 }
@@ -360,7 +362,6 @@ export function startIslands(
 ): void {
   chunkGraph = graph
   const globals = globalThis as Record<string, unknown>
-  globals[appGlobal("_islands")] = true
   if (graph) globals[appGlobal("_import")] ??= loadIslandChunk
   const loadIslandApp = () => load(ISLAND_APP_SPECIFIER) as Promise<unknown> as Promise<IslandAppModule>
   let text: string | null | undefined = document.getElementById(payloadId())?.textContent
@@ -397,6 +398,7 @@ export function startIslands(
         }),
       ),
     )
+  globals[appGlobal("_islands")] = contextOf
   const started = new WeakSet<Element>()
   // Unmounted as they left the document: one put back, as inside a failed island's nodes, holds no server HTML and mounts anew.
   const emptied = new WeakSet<Element>()

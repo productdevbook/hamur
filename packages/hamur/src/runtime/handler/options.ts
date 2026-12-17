@@ -735,8 +735,9 @@ export function derivedOptions(options: HandlerOptions) {
     )
   const speculation = speculationRules
     ? {
-        client: speculationRulesText(speculationRules, true, { baseURL, paths, routeRules }),
-        bare: speculationRulesText(speculationRules, false, { baseURL, paths, routeRules }),
+        client: speculationRulesText(speculationRules, "client", { baseURL, paths, routeRules }),
+        islands: speculationRulesText(speculationRules, "islands", { baseURL, paths, routeRules }),
+        bare: speculationRulesText(speculationRules, "bare", { baseURL, paths, routeRules }),
       }
     : undefined
   const originCheck = server.originCheck ?? { allow: [] }
