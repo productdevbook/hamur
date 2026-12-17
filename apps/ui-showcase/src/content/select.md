@@ -4,6 +4,8 @@
 
 A common form control for choosing a predefined value in a dropdown. By default the popup opens over the trigger so the selected item lines up with the value; typing jumps to an item.
 
+A select that saves to a server takes `valueChangeAction`: an async function called after `onValueChange` with the new value and the same details, plus a `signal`. While its promise is pending, the select shows the new value and the Trigger, Value and Icon get `data-pending`. When it resolves, the value is kept; when it rejects or throws, the select shows the last confirmed value again and `onActionError` is called with the reason (without it, the browser's reportError gets it). A change made while one is pending waits for it, and a later change replaces the waiting one. `details.cancel()` in `onValueChange` stops the action. A controlled select shows its `value` prop again once nothing is pending, so update your state inside the action. In React the action runs inside a Transition (startTransition).
+
 ## Pattern
 
 Select-only combobox with a listbox popup
@@ -34,6 +36,9 @@ Select-only combobox with a listbox popup
 | ScrollUpArrow   | `aria-hidden="true"`                                                           | the scroll arrows are pointer aids only                                  |
 | ScrollDownArrow | `aria-hidden="true"`                                                           | the scroll arrows are pointer aids only                                  |
 | Backdrop        | `role="presentation"`                                                          | the overlay is not read                                                  |
+
+- Pending sets no `aria-busy` and announces nothing, and a pending select stays focusable and operable.
+- A rejected action rolls the select back, which a screen reader reads as a plain value change or not at all. Describe the failure in text (WCAG 3.3.1) that assistive technology reads without moving focus (WCAG 4.1.3): render it in the Field's error, or call `announce(text, 'assertive')` from [Live Announcer](live-announcer) in `onActionError`. A visible "Saving…" or "Saved" is yours to announce politely.
 
 ## Focus order
 
