@@ -1586,7 +1586,7 @@
       "id": "sortable-list",
       "component": "SortableList",
       "parts": 5,
-      "props": 39,
+      "props": 41,
       "ported": [
         "vue",
         "svelte",

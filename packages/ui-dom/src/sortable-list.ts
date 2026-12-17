@@ -39,6 +39,7 @@ import {
 } from '@hamur/ui-core'
 import type {
   AnyInstance,
+  ChangeAction,
   ItemEqualityComparer,
   Props,
   SortableListAnnouncementKind,
@@ -154,6 +155,8 @@ interface PendingFocus {
   item: unknown
   index: number
   to: SortableListMoveTarget | null
+  /** A focused element that is neither a Handle nor a MoveButton. */
+  element?: HTMLElement | undefined
 }
 
 const PART_OWNERS = new WeakMap<Element, SortableListController>()
@@ -238,6 +241,7 @@ export class SortableListController {
   private session: Session | null = null
   private gesture: Gesture | null = null
   private pendingFocus: PendingFocus | null = null
+  private heldRollBack: (() => void) | null = null
   private suppressClick = false
   private handledClick: Event | null = null
   private renderedValue: readonly unknown[] | null = null
@@ -290,6 +294,7 @@ export class SortableListController {
 
   dispose() {
     this.mounted = false
+    this.heldRollBack = null
     this.detachForm()
     this.endGesture()
     if (this.session) {
@@ -863,13 +868,33 @@ export class SortableListController {
     })
   }
 
+  /**
+   * Whether the drop of an ended session moves its item. A failed `valueChangeAction` rolls the
+   * order back as the session ends, so the drop is checked against the order it is applied to.
+   */
+  private dropMoves(session: Session) {
+    if (session.to === session.from) {
+      return false
+    }
+    const { value, canMove, comparer } = this.getParams()
+    if (sameArray(session.value, value, comparer)) {
+      return true
+    }
+    const from = this.getIndex(session.item)
+    return (
+      from !== -1 &&
+      from !== session.to &&
+      (!canMove || canMove({ item: value[from], from, to: session.to, value }))
+    )
+  }
+
   private drop(reason: SortableListChangeEventReason, event: Event) {
     const session = this.session
     if (!session) {
       return
     }
     this.endSession()
-    if (session.to === session.from) {
+    if (!this.dropMoves(session)) {
       this.clearPreview()
       this.announceAt('dropped', session.item, this.getParams().value)
       return
@@ -951,6 +976,51 @@ export class SortableListController {
     this.stepTimeout.clear()
     this.session = null
     this.notify()
+    this.releaseRollBack()
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // The rollback of a failed `valueChangeAction`
+
+  /**
+   * Keeps the rollback of a failed run (`ChangeInit.hold`) while a grab or a drag is in progress:
+   * an order that changes under it would cancel it. It runs when the move ends, before its commit.
+   */
+  holdRollBack = (rollBack: () => void): boolean => {
+    if (this.session || this.gesture) {
+      this.heldRollBack = rollBack
+      return true
+    }
+    this.keepFocus()
+    return false
+  }
+
+  private releaseRollBack() {
+    const rollBack = this.heldRollBack
+    if (!rollBack || this.session || this.gesture) {
+      return
+    }
+    this.heldRollBack = null
+    this.keepFocus()
+    rollBack()
+  }
+
+  /** Focuses the focused part of the list again after the order it is about to show. */
+  private keepFocus() {
+    const root = this.root
+    const element = root && (activeElement(ownerDocument(root)) as HTMLElement | null)
+    if (!element || !contains(root, element)) {
+      return
+    }
+    const button = this.moveButtons.get(element)
+    const entry = button ?? this.handles.get(element)
+    this.pendingFocus = {
+      item: entry?.value,
+      index: entry ? this.getIndex(entry.value) : 0,
+      to: button?.to ?? null,
+      element: entry ? undefined : element,
+    }
+    this.focusFrame.request(() => this.flushFocus(true))
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1125,8 +1195,11 @@ export class SortableListController {
       return
     }
     this.endSession()
-    if (session.to === session.from) {
+    if (!this.dropMoves(session)) {
       this.clearPreview()
+      if (session.to !== session.from) {
+        this.announceAt('dropped', session.item, this.getParams().value)
+      }
       return
     }
     this.commit(session.item, session.to, REASONS.drag, event, { announce: 'dropped' })
@@ -1211,6 +1284,7 @@ export class SortableListController {
     if (activeGesture === gesture) {
       activeGesture = null
     }
+    this.releaseRollBack()
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1301,9 +1375,10 @@ export class SortableListController {
       return true
     }
     const element =
-      pending.to === null
+      pending.element ??
+      (pending.to === null
         ? this.findHandle(pending.item)
-        : this.findMoveButton(pending.item, pending.to)
+        : this.findMoveButton(pending.item, pending.to))
     if (element) {
       this.pendingFocus = null
       this.focusFrame.cancel()
@@ -1537,11 +1612,24 @@ type ActionsRef =
   | undefined
 
 const sortableListOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.value<readonly unknown[], SortableListChangeEventReason>({
-    controlled: true,
-    default: EMPTY,
-    reasons: REASON_LIST,
-    doc: 'Every item, in order.',
+  value: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.value<readonly unknown[], SortableListChangeEventReason>({
+      controlled: true,
+      default: EMPTY,
+      reasons: REASON_LIST,
+      doc: 'Every item, in order.',
+    }),
+  ),
+  valueChangeAction: /* @__PURE__ */ opt.value<
+    ChangeAction<readonly unknown[], SortableListChangeEventDetails>
+  >({
+    action: true,
+    doc: 'An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the list shows the new order and has `data-pending`; when it rejects, the list shows the last confirmed order again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (error: unknown, details: SortableListChangeEventDetails) => void
+  >({
+    doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   isItemEqualToValue: /* @__PURE__ */ opt.callback<ItemEqualityComparer>({
     doc: 'Custom comparison logic used to tell two items apart.',
@@ -1600,6 +1688,8 @@ export interface SortableListBox {
 /** The state as the attributes read it. */
 export interface SortableListView {
   readonly value: readonly unknown[]
+  readonly pending?: boolean
+  readonly actionError?: unknown
   /** The controller's snapshot once the Root is bound; `null` before (the server). */
   readonly snapshot: SortableListSnapshot | null
   readonly field: FieldState
@@ -1755,6 +1845,7 @@ function createApi(context: Context<any, any>): Omit<SortableListApi, 'fieldScop
       reason: details.reason,
       event: details.event,
       shared: details,
+      hold: controller.holdRollBack,
     })
   })
   const field = () =>
@@ -1840,6 +1931,11 @@ export class SortableListFieldLink extends GroupFieldLink {
 }
 
 const flag = (value: unknown) => (value ? '' : undefined)
+const pendingAttr = (state: SortableListView) => flag(state.pending === true)
+const actionState = (state: SortableListView) => ({
+  pending: state.pending === true,
+  actionError: state.actionError,
+})
 
 const STATUS_ATTRS = /* @__PURE__ */ (() => {
   const props = new LiveStatus().getStatusProps()
@@ -1975,6 +2071,7 @@ export const sortableListPrimitive = /* @__PURE__ */ definePrimitive({
         'data-readonly': (_, options) => flag(options.readOnly),
         'data-empty': (state) => flag(state.value.length === 0),
         'data-sorting': (state) => flag(snapshotOf(state)?.sorting),
+        'data-pending': pendingAttr,
       },
       on: {
         focusin: (event, part) => apiOf(part).focusChanged(true, eventAt(event, part.el)),
@@ -1992,6 +2089,7 @@ export const sortableListPrimitive = /* @__PURE__ */ definePrimitive({
         readOnly: options.readOnly,
         empty: state.value.length === 0,
         sorting: Boolean(snapshotOf(state)?.sorting),
+        ...actionState(state),
       }),
     }),
     list: slot({
@@ -2003,6 +2101,7 @@ export const sortableListPrimitive = /* @__PURE__ */ definePrimitive({
         'data-disabled': (state, options) => flag(isDisabled(state, options)),
         'data-empty': (state) => flag(state.value.length === 0),
         'data-sorting': (state) => flag(snapshotOf(state)?.sorting),
+        'data-pending': pendingAttr,
       },
       on: {
         mousedown: (event, part) =>
@@ -2016,6 +2115,7 @@ export const sortableListPrimitive = /* @__PURE__ */ definePrimitive({
         disabled: isDisabled(state, options),
         empty: state.value.length === 0,
         sorting: Boolean(snapshotOf(state)?.sorting),
+        ...actionState(state),
       }),
     }),
     item: slot({
@@ -2038,6 +2138,7 @@ export const sortableListPrimitive = /* @__PURE__ */ definePrimitive({
           flag(movingOf(state, options, props.value).moving),
         'data-grabbed': (state, options, props) =>
           flag(movingOf(state, options, props.value).grabbed),
+        'data-pending': pendingAttr,
       },
       on: {
         pointerdown: (event, part) => {
@@ -2066,6 +2167,7 @@ export const sortableListPrimitive = /* @__PURE__ */ definePrimitive({
           disabled: props.disabled || isDisabled(state, options),
           dragging: moving,
           grabbed,
+          ...actionState(state),
         }
       },
     }),
@@ -2096,6 +2198,7 @@ export const sortableListPrimitive = /* @__PURE__ */ definePrimitive({
           flag(props.inItem && movingOf(state, options, props.item).moving),
         'data-grabbed': (state, options, props) =>
           flag(props.inItem && movingOf(state, options, props.item).grabbed),
+        'data-pending': pendingAttr,
       },
       on: {
         keydown: (event, part) => handleProps(part)?.onKeyDown(eventAt(event, part.el)),
@@ -2127,7 +2230,12 @@ export const sortableListPrimitive = /* @__PURE__ */ definePrimitive({
         const { moving, grabbed } = props.inItem
           ? movingOf(state, options, props.item)
           : { moving: false, grabbed: false }
-        const part = { disabled: itemDisabledOf(state, options, props), dragging: moving, grabbed }
+        const part = {
+          disabled: itemDisabledOf(state, options, props),
+          dragging: moving,
+          grabbed,
+          ...actionState(state),
+        }
         return Object.assign(part, { [HELD]: isHandleInert(state, options, props) }) as typeof part
       },
     }),
@@ -2160,6 +2268,7 @@ export const sortableListPrimitive = /* @__PURE__ */ definePrimitive({
         'data-to': (_, __, props) => props.to,
         'data-disabled': (state, options, props) =>
           flag(!moveApplies(state, options, props) && !options.readOnly),
+        'data-pending': pendingAttr,
       },
       on: {
         click: (event, part) => {
@@ -2189,7 +2298,11 @@ export const sortableListPrimitive = /* @__PURE__ */ definePrimitive({
       },
       state: (state, options, props) => {
         const applies = moveApplies(state, options, props)
-        const part = { to: props.to, disabled: !applies && !options.readOnly }
+        const part = {
+          to: props.to,
+          disabled: !applies && !options.readOnly,
+          ...actionState(state),
+        }
         return Object.assign(part, { [HELD]: !applies || options.readOnly }) as typeof part
       },
     }),

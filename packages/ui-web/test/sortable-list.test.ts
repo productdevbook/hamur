@@ -98,6 +98,77 @@ describe('SortableList form association', () => {
   })
 })
 
+describe('SortableList valueChangeAction', () => {
+  it('shows and submits the new order while pending, and the confirmed one with focus kept after a rejection', async () => {
+    const container = mount(VALUES)
+    await tick()
+    const root = container.querySelector('hamur-sortable-list') as any
+    const form = container.querySelector('form')!
+    let reject!: (reason: unknown) => void
+    const calls: unknown[] = []
+    const errors: unknown[] = []
+    root.valueChangeAction = (value: unknown) => {
+      calls.push(value)
+      return new Promise((_, fail) => {
+        reject = fail
+      })
+    }
+    root.onActionError = (error: unknown) => errors.push(error)
+    await tick()
+
+    down(container, 'alpha').focus()
+    down(container, 'alpha').click()
+    await tick()
+    expect(calls).toEqual([['beta', 'alpha', 'gamma']])
+    expect(order(container)).toEqual(['beta', 'alpha', 'gamma'])
+    expect(submitted(form).map((entry) => entry[1])).toEqual(['beta', 'alpha', 'gamma'])
+    expect(root).toHaveAttribute('data-pending')
+
+    reject(new Error('offline'))
+    await tick()
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    expect(errors).toHaveLength(1)
+    expect(order(container)).toEqual(VALUES)
+    expect(root).not.toHaveAttribute('data-pending')
+    expect(document.activeElement).toBe(down(container, 'alpha'))
+  })
+
+  it('keeps a grab in progress when the run fails and applies its drop to the confirmed order', async () => {
+    const container = mount(VALUES)
+    await tick()
+    const root = container.querySelector('hamur-sortable-list') as any
+    let reject!: (reason: unknown) => void
+    const calls: unknown[] = []
+    root.valueChangeAction = (value: unknown) => {
+      calls.push(value)
+      return calls.length === 1
+        ? new Promise((_, fail) => {
+            reject = fail
+          })
+        : undefined
+    }
+    root.onActionError = () => {}
+    await tick()
+
+    down(container, 'alpha').click()
+    await tick()
+    handle(container, 'gamma').focus()
+    await userEvent.keyboard('{Enter}{ArrowUp}')
+    reject(new Error('offline'))
+    await tick()
+    expect(handle(container, 'gamma')).toHaveAttribute('aria-pressed', 'true')
+    expect(order(container)).toEqual(['beta', 'alpha', 'gamma'])
+
+    await userEvent.keyboard('{Enter}')
+    await tick()
+    expect(calls).toEqual([
+      ['beta', 'alpha', 'gamma'],
+      ['alpha', 'gamma', 'beta'],
+    ])
+    expect(order(container)).toEqual(['alpha', 'gamma', 'beta'])
+  })
+})
+
 describe('SortableList keyboard', () => {
   it('grabs an item with Enter on its Handle, moves it with the arrows and drops it with Enter', async () => {
     const container = mount(VALUES)

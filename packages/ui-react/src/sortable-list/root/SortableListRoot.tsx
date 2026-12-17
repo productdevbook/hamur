@@ -9,6 +9,8 @@ import type {
   SortableListOrientation,
   SortableListRootState as CoreSortableListRootState,
 } from '@hamur/ui-core'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { getListboxHiddenInputs } from '@hamur/ui-dom/listbox'
 import {
@@ -49,6 +51,9 @@ import type { RootCapability } from '../../internals/primitive'
 import type { BaseUIComponentProps } from '../../internals/types'
 import { FieldsetRootContext } from '../../fieldset/root/FieldsetRootContext'
 import type { FieldRootState } from '../../field/root/FieldRoot'
+
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
 
 const linkOf = memo((instance: AnyInstance) => new SortableListFieldLink(instance))
 const selectValue = (state: { value: readonly unknown[] }) => state.value
@@ -249,6 +254,26 @@ export interface SortableListRootProps<Item = any> extends Omit<
    */
   onValueChange?:
     | ((value: Item[], eventDetails: SortableListRoot.ChangeEventDetails<Item>) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the list shows the new order and has `data-pending`;
+   * when it rejects, the list shows the last confirmed order again, once the drag in progress, if
+   * any, has ended.
+   * It runs inside `startTransition`.
+   */
+  valueChangeAction?:
+    | ((
+        value: Item[],
+        eventDetails: ActionDetails<SortableListRoot.ChangeEventDetails<Item>>,
+      ) => unknown | Promise<unknown>)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: SortableListRoot.ChangeEventDetails<Item>) => void)
     | undefined
   /**
    * Custom comparison logic used to tell two items apart.

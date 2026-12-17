@@ -8,10 +8,10 @@
   import type { SortableListRootProps } from '../types'
   import { sortableListPrimitive as primitive } from '@hamur/ui-dom/sortable-list'
 
-  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, isItemEqualToValue, itemToStringLabel, itemToStringValue, canMove, orientation, dragActivator, longPressDelay, disabled, readOnly, name, form, labels, actionsRef, ref = $bindable(null), children, ...rest }: SortableListRootProps<Item> & { ref?: HTMLElementTagNameMap['div'] | null | undefined } = $props()
+  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, valueChangeAction, onActionError, isItemEqualToValue, itemToStringLabel, itemToStringValue, canMove, orientation, dragActivator, longPressDelay, disabled, readOnly, name, form, labels, actionsRef, ref = $bindable(null), children, ...rest }: SortableListRootProps<Item> & { ref?: HTMLElementTagNameMap['div'] | null | undefined } = $props()
   const uid = $props.id()
   const internal = useSortableListRootOptions(uid)
-  const options = (): any => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, isItemEqualToValue, itemToStringLabel, itemToStringValue, canMove, orientation, dragActivator, longPressDelay, disabled, readOnly, name, form, labels, actionsRef, ...internal() })
+  const options = (): any => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, valueChangeAction: valueChangeAction as any, onActionError, isItemEqualToValue, itemToStringLabel, itemToStringValue, canMove, orientation, dragActivator, longPressDelay, disabled, readOnly, name, form, labels, actionsRef, ...internal() })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const hooked = useSortableListRoot(instance, uid, options, () => rest)

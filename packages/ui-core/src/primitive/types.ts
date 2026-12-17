@@ -94,6 +94,11 @@ export interface ChangeInit<Reason extends string, Extra> {
   beforeWrite?: ((details: ChangeDetails) => void) | undefined
   /** A change the user did not make (Tabs' fallback tab): it runs no `<key>ChangeAction`. */
   automatic?: boolean | undefined
+  /**
+   * Asked when this change's action has failed, before the value is rolled back: `true` keeps the
+   * run pending until `rollBack` is called (Sortable List, until the drag in progress ends).
+   */
+  hold?: ((rollBack: () => void) => boolean) | undefined
 }
 
 /** What the `api` factory receives (rule 3). */

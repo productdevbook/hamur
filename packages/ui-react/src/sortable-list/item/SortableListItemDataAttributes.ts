@@ -15,3 +15,7 @@ export const dragging = 'data-dragging'
  * Present when the item is held by a key press or a click on its handle.
  */
 export const grabbed = 'data-grabbed'
+/**
+ * Present while a `valueChangeAction` run is pending or waiting.
+ */
+export const pending = 'data-pending'

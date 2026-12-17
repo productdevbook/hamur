@@ -1,5 +1,6 @@
 import type { Snippet } from 'svelte'
 import type {
+  ActionDetails,
   ChangeEventDetails,
   SortableListCanMoveDetails,
   SortableListChangeEventReason,
@@ -54,6 +55,19 @@ export interface SortableListRootProps<Item = any> extends PartProps<SortableLis
   /** Called once per committed move. */
   onValueChange?:
     | ((value: Item[], eventDetails: SortableListRootChangeEventDetails<Item>) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the list shows the new order and has `data-pending`;
+   * when it rejects, the list shows the last confirmed order again, once the drag in progress, if
+   * any, has ended.
+   */
+  valueChangeAction?:
+    | ((value: Item[], details: ActionDetails<SortableListRootChangeEventDetails<Item>>) => unknown)
+    | undefined
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  onActionError?:
+    | ((error: unknown, details: SortableListRootChangeEventDetails<Item>) => void)
     | undefined
   /** Custom comparison logic used to tell two items apart. Defaults to `Object.is`. */
   isItemEqualToValue?: ((item: Item, other: Item) => boolean) | undefined
