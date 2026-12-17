@@ -2487,6 +2487,13 @@ export const residues: Record<string, Residue> = {
     skip: { ...unsampled(['value']), virtualized: VIRT_ROWS },
     single: ['allowUnsorted', 'disallowEmptySelection', 'selectOnPress'],
   },
+  // A Header row (a SelectAllCheckbox with `checkboxes` and `multiple`, two columns), the `src`
+  // and `README.md` body rows (`expanded` opens `src` to `index.ts`; a RowCheckbox with
+  // `checkboxes`) or no rows with `empty`; `columns` sets `columnCount` and each `columnIndex`.
+  treegrid: {
+    skip: { ...unsampled(['value', 'expanded', 'sort']), virtualized: VIRT_ROWS },
+    single: ['selectOnPress', 'disallowEmptySelection', 'expandOnPress', 'cascade', 'cascadeValue'],
+  },
   // A Trigger (its `step` the second with `triggerStep`) and the Portal with the Backdrop, the
   // Spotlight and the Positioner holding the Popup and every part of a step. No framework renders a
   // portal on the server: an open tour's server markup is the Trigger, the client side its layers.
