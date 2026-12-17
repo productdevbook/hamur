@@ -10,6 +10,7 @@ import { useStorage } from "./storage/index.ts"
 import { defineTask } from "./task.ts"
 import { isTaskPath } from "./task-endpoint.ts"
 import { getRequestIP } from "./utils.ts"
+import { locationHeaders } from "../shared/url.ts"
 
 /** The key of the mount that holds the state. */
 export const MAINTENANCE_KEY = "hamur:maintenance"
@@ -172,8 +173,7 @@ export async function maintenanceAnswer(
       sameSite: "lax",
       maxAge: BYPASS_SECONDS,
     })
-    const headers = new Headers(event.response.headers)
-    headers.set("location", baseURL)
+    const headers = locationHeaders(baseURL, event.response.headers)
     headers.set("cache-control", "no-store")
     return new Response(null, { status: 302, headers })
   }

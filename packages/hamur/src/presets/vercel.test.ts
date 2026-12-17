@@ -1571,6 +1571,9 @@ test("a redirect that keeps the request query is a CDN route after the files; Ve
   expect(cdnRoutes({ "/old/:id": { redirect: "https://example.com/new/:id" } })).toEqual([
     { src: expect.any(String), status: 307, headers: { location: "https://example.com/new/$1" } },
   ])
+  expect(cdnRoutes({ "/old/**": { redirect: "/日本/**" } })).toEqual([
+    { src: expect.any(String), status: 307, headers: { location: "/%E6%97%A5%E6%9C%AC/$1" } },
+  ])
   expect(cdnRoutes({ "/install.sh": { redirect: { to: "https://example.com/install.sh", status: 302 } } })).toEqual([])
   expect(cdnRoutes({ "/old": { redirect: "/new" } })).toEqual([])
   expect(cdnRoutes({ "/old/**": { redirect: "/new/**?from=old" } })).toEqual([])

@@ -46,7 +46,14 @@ import { readBodyBytes } from "../server/body.ts"
 import { resolveCsp, resolveSecurityHeaders } from "../config/defaults.ts"
 import { isHeld, settledOf } from "../shared/deferred.ts"
 import { handleCacheHeaders } from "../server/validators.ts"
-import { getRequestHeader, getRequestIP, setHeader, setResponseStatus, useGlobalCss } from "../server/utils.ts"
+import {
+  getRequestHeader,
+  getRequestIP,
+  sendRedirect,
+  setHeader,
+  setResponseStatus,
+  useGlobalCss,
+} from "../server/utils.ts"
 import { eventHandler, isBufferedBody, isReadyBody } from "../server/handler.ts"
 import { keepImports } from "../shared/memo-import.ts"
 import { getCookie, setCookie } from "../server/cookie.ts"
@@ -1646,6 +1653,39 @@ test("a redirect from a loader answers a Location response", async () => {
   const login = await handler.fetch(new Request("http://localhost/thrown"))
   expect(login.status).toBe(302)
   expect(login.headers.get("location")).toBe("/login")
+})
+
+test("a redirect to a path outside ASCII sends it percent-encoded from a loader, a middleware, a route rule and sendRedirect", async () => {
+  const handler = createAppHandler({
+    routes: [
+      loaderRoute("loader", "/loader", () => redirect("/日本")),
+      {
+        ...loaderRoute("middleware", "/middleware"),
+        component: async () => ({ default: "page", meta: { middleware: [() => redirect("/日本")] } }),
+      },
+    ],
+    serverRoutes: rawRoutes([
+      {
+        name: "sent",
+        path: "/sent",
+        method: "GET",
+        handler: async () => ({ default: (event: HamurEvent) => sendRedirect(event, "/日本") }),
+      },
+    ]),
+    routeRules: { "/rule": { redirect: "/日本" } },
+    adapter: stringAdapter,
+    rootId: "r",
+    server: { logLevel: "silent" },
+  })
+  for (const [path, status] of [
+    ["/loader", 302],
+    ["/middleware", 302],
+    ["/rule", 307],
+    ["/sent", 302],
+  ] as const) {
+    const answer = await handler.fetch(new Request(`http://localhost${path}`))
+    expect([path, answer.status, answer.headers.get("location")]).toEqual([path, status, "/%E6%97%A5%E6%9C%AC"])
+  }
 })
 
 test("an absolute redirect to the answered URL on the public origin is a redirect loop", async () => {

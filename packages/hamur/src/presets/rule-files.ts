@@ -16,7 +16,7 @@ import {
   splitRuleKey,
   type RuleSegment,
 } from "../shared/route-rules.ts"
-import { rewriteTarget, slashForm } from "../shared/url.ts"
+import { locationValue, rewriteTarget, slashForm } from "../shared/url.ts"
 import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../runtime/csp.ts"
 import { cdnRules, type CdnEntry, type CdnPlatform } from "./cdn-rules.ts"
 import {
@@ -223,7 +223,7 @@ export function ruleFiles(hamur: HamurContext): {
     if (shadowed(staticSegments(from), -1)) return []
     for (const text of [from, to]) if (/\s/.test(text)) throw unsafe(`redirects: ${JSON.stringify(text)}`, "_redirects")
     listedPaths.add(`${base}${from}`)
-    return [`${base}${from} ${to} ${status}`]
+    return [`${base}${from} ${locationValue(to)} ${status}`]
   })
   for (const [pattern, rule] of rules.toReversed()) {
     if (hasConstraint(pattern)) continue
@@ -246,7 +246,8 @@ export function ruleFiles(hamur: HamurContext): {
       )
     for (const { path, rest, params } of platformPaths(pattern, baseURL, ":p").toReversed()) {
       if (redirects.has(path) || listedPaths.has(path)) continue
-      redirects.set(path, `${path} ${fillTarget(redirect.to, rest, params, "file")} ${redirect.status}`)
+      const target = fillTarget(redirect.to, rest, params, "file")
+      redirects.set(path, `${path} ${redirect.status === 200 ? target : locationValue(target)} ${redirect.status}`)
     }
   }
   if (hamur.options.app.trailingSlash === "always") {
@@ -254,7 +255,7 @@ export function ruleFiles(hamur: HamurContext): {
       if (/[:*\s]/.test(route.path)) continue
       const slashed = slashForm(`${base}${route.path === "/" ? "" : route.path}`, baseURL)
       if (slashed && !redirects.has(slashed.slice(0, -1)) && !listedPaths.has(slashed.slice(0, -1)))
-        redirects.set(slashed.slice(0, -1), `${slashed.slice(0, -1)} ${slashed} 308`)
+        redirects.set(slashed.slice(0, -1), `${slashed.slice(0, -1)} ${locationValue(slashed)} 308`)
     }
   }
   const platform = filePlatform(hamur.options.preset)

@@ -1,9 +1,12 @@
 import { expect, test } from "bun:test"
+import { join } from "node:path"
 import {
   appTarget,
   assertWildcardHost,
   isExternal,
   linkScheme,
+  locationHeaders,
+  locationValue,
   redirectTarget,
   rewriteTarget,
   setLinkProtocols,
@@ -137,4 +140,41 @@ test("a redirect target with another scheme and a rewrite target that is not a p
   expect(() => rewriteTarget("https://example.com/a")).toThrow(
     /^HAMUR_E2476 rewrite target must be an app path; use a proxy rule for https:\/\/example.com\/a/,
   )
+})
+
+test("locationValue percent-encodes the characters outside ASCII and nothing else", () => {
+  for (const [to, sent] of [
+    ["/ürün", "/%C3%BCr%C3%BCn"],
+    ["/日本?q=ü#ö", "/%E6%97%A5%E6%9C%AC?q=%C3%BC#%C3%B6"],
+    ["/a%20b", "/a%20b"],
+    ["/%C3%BC?a=1&b[]=%zz#c", "/%C3%BC?a=1&b[]=%zz#c"],
+    ["/\ud800x", "/%EF%BF%BDx"],
+    ["/😀", "/%F0%9F%98%80"],
+  ] as const)
+    expect(locationValue(to)).toBe(sent)
+})
+
+test("locationHeaders keeps the headers it is given and leaves them unchanged", () => {
+  const given = new Headers([
+    ["set-cookie", "a=1"],
+    ["set-cookie", "b=2"],
+  ])
+  const sent = locationHeaders("/日本", given)
+  expect(sent.get("location")).toBe("/%E6%97%A5%E6%9C%AC")
+  expect(sent.getSetCookie()).toEqual(["a=1", "b=2"])
+  expect(given.get("location")).toBeNull()
+})
+
+test("the handler and the server set location only through locationHeaders", async () => {
+  const writes: string[] = []
+  for (const dir of ["runtime/handler", "server"]) {
+    const root = join(import.meta.dir, "..", dir)
+    for await (const name of new Bun.Glob("**/*.ts").scan(root)) {
+      if (name.endsWith(".test.ts")) continue
+      const source = await Bun.file(join(root, name)).text()
+      if (/\b(?:set|append)\(\s*["'`]location["'`]|\bheaders\b[^;{]*\{[^}]*\blocation["']?\s*:/i.test(source))
+        writes.push(`${dir}/${name}`)
+    }
+  }
+  expect(writes).toEqual([])
 })

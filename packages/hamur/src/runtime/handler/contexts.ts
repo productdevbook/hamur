@@ -104,6 +104,7 @@ import type { StageName } from "../../pipeline/stages.ts"
 import { payloadDecisions } from "../../server/authz/expose.ts"
 import type { AuthzDecisions } from "../../shared/authz.ts"
 import { withOrigin } from "../../shared/public-url.ts"
+import { locationHeaders } from "../../shared/url.ts"
 import { memoryStorage, syncedSocket, syncedStore, type SyncedStore } from "../../server/synced-state.ts"
 import type { WebSocketHooks, WebSocketOptions } from "../../server/websocket.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
@@ -568,8 +569,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
   }
 
   function redirectResponse({ to, status }: { to: string; status: number }, headers: Headers): Response {
-    headers.set("location", to)
-    return new Response(null, { status, headers })
+    return new Response(null, { status, headers: locationHeaders(to, headers) })
   }
 
   /** A redirect of a request step answers before any render, on the document. */
