@@ -4,17 +4,18 @@ The rules, options and build errors behind the [Routing](/routing) guide. `.tsx`
 
 ## Files and routes
 
-| File in `app/pages/`       | Path                  | What it matches                                                                   |
-| -------------------------- | --------------------- | --------------------------------------------------------------------------------- |
-| `index.tsx`                | `/`                   |                                                                                   |
-| `blog/[slug].tsx`          | `/blog/:slug`         | a required param                                                                  |
-| `users/[[id]].tsx`         | `/users/:id?`         | an optional param                                                                 |
-| `docs/[...path].tsx`       | `/docs/**:path`       | a catch-all, one or more segments                                                 |
-| `files/[[...path]].tsx`    | `/files/**:path?`     | an optional catch-all, zero or more segments                                      |
-| `shop/[category]-[id].tsx` | `/shop/:category-:id` | several params in one segment                                                     |
-| `items/[id=integer].tsx`   | `/items/:id`          | a param that passes a [matcher](#param-matchers)                                  |
-| `(marketing)/pricing.tsx`  | `/pricing`            | a `(group)` folder adds nothing to the path                                       |
-| `[...slug].tsx`            | every unmatched path  | your own 404 page; it answers 200 unless it throws `createError({ status: 404 })` |
+| File in `app/pages/`        | Path                  | What it matches                                                                   |
+| --------------------------- | --------------------- | --------------------------------------------------------------------------------- |
+| `index.tsx`                 | `/`                   |                                                                                   |
+| `blog/[slug].tsx`           | `/blog/:slug`         | a required param                                                                  |
+| `users/[[id]].tsx`          | `/users/:id?`         | an optional param                                                                 |
+| `[[lang=locale]]/about.tsx` | `/:lang?/about`       | `/about` and `/tr/about`: one optional param before other segments                |
+| `docs/[...path].tsx`        | `/docs/**:path`       | a catch-all, one or more segments                                                 |
+| `files/[[...path]].tsx`     | `/files/**:path?`     | an optional catch-all, zero or more segments                                      |
+| `shop/[category]-[id].tsx`  | `/shop/:category-:id` | several params in one segment                                                     |
+| `items/[id=integer].tsx`    | `/items/:id`          | a param that passes a [matcher](#param-matchers)                                  |
+| `(marketing)/pricing.tsx`   | `/pricing`            | a `(group)` folder adds nothing to the path                                       |
+| `[...slug].tsx`             | every unmatched path  | your own 404 page; it answers 200 unless it throws `createError({ status: 404 })` |
 
 | Rule               | What happens                                                                                                                         |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -25,6 +26,24 @@ The rules, options and build errors behind the [Routing](/routing) guide. `.tsx`
 | not HTML           | a request whose `Accept` puts another type before HTML (`application/json`, `image/webp,*/*`) and matches no page gets a JSON 404    |
 
 @include samples/react/docs-page.tsx
+
+### An optional param before other segments
+
+`[[lang=locale]]/about.tsx` is one page, named `lang-about`, with two paths: `/:lang/about` and `/about`. On `/about` the param is absent from `params`. `{ name: "lang-about" }` links to `/about`, and with `params: { lang: "tr" }` to `/tr/about`. `meta.path`, `meta.alias` and `app/routes.ts` take the same form, `/:lang?/about`.
+
+Give the param a [matcher](#param-matchers). Without one, `[[lang]]/about.tsx` also answers `/shop/about`, as the language `shop`:
+
+```ts
+// app/params/locale.ts
+export function match(param: string): boolean {
+  return ["en", "tr"].includes(param)
+}
+```
+
+- A path takes one such param. A second one is a build error ([HAMUR_E1486](/errors/HAMUR_E1486)).
+- `about.tsx` beside `[[lang=locale]]/about.tsx` is the build error for two pages with one URL.
+- A catch-all is always the last segment ([HAMUR_E1011](/errors/HAMUR_E1011)).
+- A server route and a `routeRules` pattern take an optional param in their last segment only.
 
 ### Trailing slashes and case
 

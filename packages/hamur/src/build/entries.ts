@@ -1,4 +1,4 @@
-import { parsePattern } from "../router/pattern.ts"
+import { parsePagePath } from "../router/pattern.ts"
 import type { RouteRecord } from "../scan/types.ts"
 
 export type EntryParams = Record<string, string | string[] | undefined>
@@ -11,7 +11,7 @@ export interface ParamInfo {
 
 /** The params a page pattern names, in order. */
 export function paramsOf(path: string): ParamInfo[] {
-  return parsePattern(path).flatMap((segment): ParamInfo[] => {
+  return parsePagePath(path).flatMap((segment): ParamInfo[] => {
     switch (segment.kind) {
       case "static":
         return []

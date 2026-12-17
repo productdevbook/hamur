@@ -5,7 +5,7 @@ import {
   type ResolvedRoute,
   type RouteMatch,
 } from "../adapter/types.ts"
-import { createRouter } from "../router/index.ts"
+import { createRouter, expandOptional } from "../router/index.ts"
 import { inMatcherOrder, matchersOf } from "./params.ts"
 import {
   createError,
@@ -261,7 +261,9 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
   const chains: LazyRoute[][] = []
   collect(routes, [], (chain) => chains.push(chain))
   const entries = chains.flatMap((chain) =>
-    [chain[chain.length - 1]!.path, ...(chain[chain.length - 1]!.aliases ?? [])].map((path) => ({ path, chain })),
+    [chain[chain.length - 1]!.path, ...(chain[chain.length - 1]!.aliases ?? [])]
+      .flatMap(expandOptional)
+      .map((path) => ({ path, chain })),
   )
   for (const { path, chain } of inMatcherOrder(entries, (entry) => entry.chain[entry.chain.length - 1]!.matchers)) {
     router.insert(path, chain, { matchers: matchersOf(chain[chain.length - 1]!.matchers) })
@@ -1191,9 +1193,8 @@ export function createNotFoundTable(
       for (const route of list) {
         const chain = [...parents, route]
         if (!route.pathless && route.outletNotFound && route.children.length)
-          router.insert(`${trimSlash(route.path) === "/" ? "" : trimSlash(route.path)}/**:${REST}`, chain, {
-            matchers: matchersOf(route.matchers),
-          })
+          for (const path of expandOptional(`${trimSlash(route.path) === "/" ? "" : trimSlash(route.path)}/**:${REST}`))
+            router.insert(path, chain, { matchers: matchersOf(route.matchers) })
         visit(route.children, chain)
       }
     }

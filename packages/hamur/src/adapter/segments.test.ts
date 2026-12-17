@@ -18,6 +18,26 @@ describe("layoutSegments", () => {
     expect(layoutSegments(blog, "blog-slug")).toEqual([])
   })
 
+  test("an optional param before other segments counts only when the URL has it", () => {
+    const matched = [
+      match("lang", "/:lang?"),
+      match("lang-shop", "/:lang?/shop"),
+      match("lang-shop-id", "/:lang?/shop/:id"),
+    ]
+    const plain = { path: "/shop/7", params: { id: "7" }, matched }
+    expect(["lang", "lang-shop", "template:/[[lang]]/shop"].map((id) => layoutSegments(plain, id))).toEqual([
+      ["shop", "7"],
+      ["7"],
+      ["7"],
+    ])
+    const turkish = { path: "/tr/shop/7", params: { lang: "tr", id: "7" }, matched }
+    expect(["lang", "lang-shop", "template:/[[lang=locale]]/shop"].map((id) => layoutSegments(turkish, id))).toEqual([
+      ["shop", "7"],
+      ["7"],
+      ["7"],
+    ])
+  })
+
   test("an error entry belongs to the level of its route", () => {
     expect(layoutSegments(blog, "blog:error")).toEqual(["hello"])
     expect(layoutSegments(blog, "layout:default")).toEqual(["blog", "hello"])

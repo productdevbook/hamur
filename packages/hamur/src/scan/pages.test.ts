@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { buildPage, scanPages, scanRootNotFound } from "./pages.ts"
+import { buildPage, checkRouteTable, scanPages, scanRootNotFound } from "./pages.ts"
 import type { RouteRecord } from "./types.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -48,6 +48,9 @@ const table: Array<[file: string, path: string, name: string, groups?: string[]]
   ["[[lang]]-docs.tsx", "/:lang?-docs", "lang-docs"],
   ["v[[n]].tsx", "/v:n?", "vn"],
   ["docs-[[lang]]/index.tsx", "/docs-:lang?", "docs-lang"],
+  ["[[lang]]/about.tsx", "/:lang?/about", "lang-about"],
+  ["[[lang]]/blog/[[id]].tsx", "/:lang?/blog/:id?", "lang-blog-id"],
+  ["[[lang]]/docs/[...path].tsx", "/:lang?/docs/**:path", "lang-docs-path"],
 ]
 
 describe("file to route table", () => {
@@ -135,7 +138,8 @@ describe("errors", () => {
   })
 
   test("a catch-all must be last", async () => {
-    await expect(pages(["[...rest]/x.tsx"])).rejects.toThrow("last segment")
+    await expect(pages(["[...rest]/x.tsx"])).rejects.toThrow("A catch-all param must be the last segment of the path: ")
+    await expect(pages(["[[...rest]]/x.tsx"])).rejects.toThrow("A catch-all param must be the last segment")
   })
 
   test("a param used twice", async () => {
@@ -156,10 +160,42 @@ describe("errors", () => {
     await expect(pages(["a.tsx", "a/index.tsx", "a-index.tsx"])).rejects.toThrow('Duplicate route name "a-index"')
   })
 
-  test("an optional param must be the last segment", async () => {
-    await expect(pages(["users/[[id]]/edit.tsx"])).rejects.toThrow("last segment")
-    await expect(pages(["users/[[id]].tsx", "users/[[id]]/x.tsx"])).rejects.toThrow("last segment")
+  test("one optional param may stand before other segments, two may not", async () => {
+    await expect(pages(["users/[[id]].tsx", "users/[[id]]/x.tsx"])).resolves.toBeDefined()
     await expect(pages(["users/[[id]]/index.tsx"])).resolves.toBeDefined()
+    await expect(pages(["[[a]]/[[b]].tsx"])).resolves.toBeDefined()
+    await expect(pages(["[[a]]/[[b]]/x.tsx"])).rejects.toThrow(
+      /^Only one optional param may stand before other segments: .*\[\[a\]\]\/\[\[b\]\]\/x\.tsx$/,
+    )
+  })
+
+  test("the path without the optional param is a duplicate of a page written for it", async () => {
+    const error = await pages(["[[lang]]/about.tsx", "about.tsx"]).catch((e: Error) => e)
+    expect((error as Error).message).toMatch(
+      /^Duplicate route \/about: \S+\/\[\[lang\]\]\/about\.tsx and \S+\/(?!\[)about\.tsx$/,
+    )
+    await expect(pages(["[[lang]]/about.tsx", "[lang]/about.tsx"])).rejects.toThrow("Duplicate route /:lang/about")
+  })
+
+  test("meta.path, meta.alias and a table put together later take one such param, and refuse two", async () => {
+    const scan = async (source: string) => {
+      const dir = await mkdtemp(join(tmpdir(), "hamur-scan-"))
+      dirs.push(dir)
+      await writeFile(join(dir, "about.tsx"), source)
+      return scanPages({ pagesDir: dir, extensions: [".tsx"] })
+    }
+    const [page] = await scan(
+      `export const meta = { path: "/:lang?/about", alias: ["/x/:lang?/about"] }; export default () => "x"`,
+    )
+    expect(page).toMatchObject({ path: "/:lang?/about", aliases: ["/x/:lang?/about"] })
+    const two = "Only one optional param may stand before other segments: "
+    await expect(scan(`export const meta = { path: "/:a?/:b?/x" }; export default () => "x"`)).rejects.toThrow(two)
+    const record = (path: string, file: string): RouteRecord => ({ name: file, path, file, children: [] })
+    expect(() => checkRouteTable([record("/:lang?/about", "a.tsx")])).not.toThrow()
+    expect(() => checkRouteTable([record("/:a?/:b?/x", "a.tsx")])).toThrow(`${two}a.tsx`)
+    expect(() => checkRouteTable([record("/:lang?/about", "a.tsx"), record("/about", "b.tsx")])).toThrow(
+      "Duplicate route /about: a.tsx and b.tsx",
+    )
   })
 
   test("router syntax in a file name is a build error, not a param, read from the name with no file on disk", () => {

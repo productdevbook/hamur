@@ -1,4 +1,5 @@
 import { createRouter } from "../router/router.ts"
+import { expandOptional } from "../router/pattern.ts"
 import { splitRuleKey, hasConstraint, type RuleEntry } from "../shared/route-rules.ts"
 import type { HamurContext } from "./context.ts"
 import { doorTable, serverRootOrder } from "./functions.ts"
@@ -36,7 +37,7 @@ function pagesPrerendered(hamur: HamurContext, written: string[]): boolean {
     if (!isDynamicPage(route.path)) return written.includes(pageUrl(route.path))
     if (!route.fixedParams) return false
     const router = createRouter<true>({ caseSensitive: hamur.options.app.caseSensitive, escapes: true })
-    router.insert(route.path, true)
+    for (const path of expandOptional(route.path)) router.insert(path, true)
     return written.some((path) => router.match(path) !== undefined)
   })
 }

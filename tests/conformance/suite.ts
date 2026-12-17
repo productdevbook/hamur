@@ -1502,6 +1502,22 @@ function pages(library: string) {
       )
 
       kTest(
+        "K63 · /handbook and /tr/handbook are the one page [[lang]]/handbook, whose named links give both URLs; /tr/handbook/x is not",
+        async () => {
+          for (const [path, language] of [
+            ["/handbook", "none"],
+            ["/tr/handbook", "tr"],
+          ] as const) {
+            const html = await app.html(path)
+            expect(decodeText(visible(html))).toContain(`Language: ${language}`)
+            expect(anchor(html, "Handbook plain")).toContain('href="/handbook"')
+            expect(anchor(html, "Handbook tr")).toContain('href="/tr/handbook"')
+          }
+          expect((await app.fetch("/tr/handbook/x", { headers: { accept: "text/html" } })).status).toBe(404)
+        },
+      )
+
+      kTest(
         "K63 · meta.validate and meta.params: a refused param answers 404 with the error page and never reaches the page; a coerced one reaches useRoute().params as a number",
         async () => {
           expect(visible(await app.html("/k63-validate/12"))).toContain("K63 validated id: 12")

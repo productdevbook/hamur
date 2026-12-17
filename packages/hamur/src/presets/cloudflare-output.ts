@@ -17,6 +17,7 @@ import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { everyRouteRule, routeRuleKeys, ruleSegments } from "../shared/route-rules.ts"
 import { routeOfFile } from "../shared/static.ts"
 import { pagesRoutes } from "./pages-routes.ts"
+import { expandOptional } from "../router/pattern.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { builtInName } from "../storage/built-in.ts"
 import type { ResolvedConfig } from "../config/types.ts"
@@ -835,7 +836,7 @@ export function pathGlob(path: string): string {
 
 export function pageGlobs(routes: RouteRecord[]): string[] {
   return routes.flatMap((route) => [
-    ...(route.pathless ? [] : [route.path, ...(route.aliases ?? [])].map(pathGlob)),
+    ...(route.pathless ? [] : [route.path, ...(route.aliases ?? [])].flatMap(expandOptional).map(pathGlob)),
     ...pageGlobs(route.children),
   ])
 }

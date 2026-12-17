@@ -66,9 +66,9 @@ export const DIAGNOSTICS = {
     fix: "Give the optional param its own segment.",
   },
   HAMUR_E1011: {
-    title: "A catch-all or optional param is not the last segment",
-    message: "{closed} param must be the last segment of the path: {file}",
-    cause: "A catch-all or optional param is not in the last segment of the path.",
+    title: "A catch-all param is not the last segment",
+    message: "A catch-all param must be the last segment of the path: {file}",
+    cause: "A segment follows a catch-all param (`[...name]`), so one URL could fill the param in several ways.",
     fix: "Move it to the last segment.",
   },
   HAMUR_E1012: {
@@ -3156,5 +3156,12 @@ export const DIAGNOSTICS = {
     cause:
       "`installModule` takes what calling a module gives, the module and its options; it was given the module itself.",
     fix: "Call the module, with its options if it takes any: `installModule(sitemap({ hostname }))`.",
+  },
+  HAMUR_E1486: {
+    title: "Two optional params stand before other segments",
+    message: "Only one optional param may stand before other segments: {file}",
+    cause:
+      "Two optional params (`[[name]]`) of one path stand before other segments, so one URL could fill either of them.",
+    fix: "Make one of them a required param, or write a page for each form of the URL.",
   },
 } as const satisfies Record<string, DiagnosticRow>

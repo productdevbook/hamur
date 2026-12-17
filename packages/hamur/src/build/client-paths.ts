@@ -8,7 +8,7 @@ import {
 } from "../app/client-paths.ts"
 import { readSocketKeys, socketFraming } from "../presets/socket-routes.ts"
 import { overlaps } from "../presets/vercel-proxy.ts"
-import { parsePattern, type Segment } from "../router/index.ts"
+import { expandOptional, parsePattern, type Segment } from "../router/index.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import {
@@ -58,7 +58,8 @@ export function pagePatterns(routes: RouteRecord[]): string[] {
     for (const route of records) {
       const own = join(parent, route.path)
       if (!route.pathless)
-        for (const path of [own, ...(route.aliases ?? []).map((alias) => join(parent, alias))]) out.add(path)
+        for (const path of [own, ...(route.aliases ?? []).map((alias) => join(parent, alias))])
+          for (const pattern of expandOptional(path)) out.add(pattern)
       walk(route.children, own)
       for (const slot of Object.values(route.slots ?? {})) {
         walk(slot.routes, own)

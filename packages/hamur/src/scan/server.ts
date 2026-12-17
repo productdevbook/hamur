@@ -1,5 +1,5 @@
 import { relative } from "node:path"
-import { InvalidPatternError, parsePattern } from "../router/pattern.ts"
+import { expandOptional, InvalidPatternError, parsePattern } from "../router/pattern.ts"
 import { createRouter } from "../router/router.ts"
 import { ScanError } from "./pages.ts"
 import type { RouteRecord } from "./types.ts"
@@ -167,7 +167,7 @@ export function ambiguousRoutes(pages: RouteRecord[], serverRoutes: ServerRouteR
   const byShape = new Map<string, RouteRecord>()
   const visit = (records: RouteRecord[]) => {
     for (const record of records) {
-      if (!record.pathless) byShape.set(shapeOf(record.path), record)
+      if (!record.pathless) for (const path of expandOptional(record.path)) byShape.set(shapeOf(path), record)
       visit(record.children)
     }
   }
@@ -207,7 +207,8 @@ export function revalidatePathClash(
   for (const route of serverRoutes) if (exact(route.path, false)) return clash("server route", route.file)
   const visit = (records: RouteRecord[]): string | undefined => {
     for (const record of records) {
-      if (!record.pathless && exact(record.path, true)) return clash("page", record.file)
+      if (!record.pathless && expandOptional(record.path).some((path) => exact(path, true)))
+        return clash("page", record.file)
       const below = visit(record.children)
       if (below) return below
     }

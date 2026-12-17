@@ -6,6 +6,7 @@ import { locationHref, type RouteLocation } from "../app/location.ts"
 import { hasIndexChild } from "../app/routes.ts"
 import { getPreset, runtimeName } from "../presets/index.ts"
 import { createRouter } from "../router/router.ts"
+import { expandOptional } from "../router/pattern.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import {
   cachesAnswers,
@@ -169,7 +170,7 @@ export async function fileOnlyRecords(
   })
   const router = (pattern: string) => {
     const found = createRouter<true>({ caseSensitive: options.app.caseSensitive, escapes: true })
-    found.insert(pattern, true)
+    for (const path of expandOptional(pattern)) found.insert(path, true)
     return found
   }
 

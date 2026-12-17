@@ -6,7 +6,7 @@ import {
   type ResolvedRoute,
   type RouteMatch,
 } from "../adapter/types.ts"
-import { parsePattern } from "../router/index.ts"
+import { parsePagePath } from "../router/index.ts"
 
 /** Config `app.keepalive`; `true` is `{ max: 10 }`. */
 export type KeepAliveOption = boolean | { max?: number }
@@ -31,7 +31,7 @@ const paramNames = new WeakMap<RouteMatch, string[]>()
 function namesOf(match: RouteMatch): string[] {
   let names = paramNames.get(match)
   if (!names) {
-    names = parsePattern(match.path).flatMap((segment) =>
+    names = parsePagePath(match.path).flatMap((segment) =>
       segment.kind === "static"
         ? []
         : segment.kind === "mixed"

@@ -1,7 +1,7 @@
 import { relative } from "node:path"
 import type { RouteRecord } from "./types.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
-import { parsePattern } from "../router/pattern.ts"
+import { expandOptional, parsePattern } from "../router/pattern.ts"
 import { SCRIPT_BLOCK, SCRIPT_FILE, SCRIPT_LOADERS, ScanError } from "./pages.ts"
 import { isMarkdownPage, isMdxPage, markdownMetaSource, mdxMetaSource } from "./markdown-pages.ts"
 import { slashPath } from "../shared/slash-path.ts"
@@ -570,7 +570,9 @@ export function pageRules(routes: RouteRecord[], rootDir?: string): Record<strin
     if (!route.redirect && !route.rules) continue
     const shown = slashPath(rootDir ? relative(rootDir, route.file) : route.file)
     const key = route.redirect ? "meta.redirect" : "meta.rules"
-    for (const pattern of [route.path, ...(route.aliases ?? [])].map((path) => rulePattern(path, shown, key))) {
+    for (const pattern of [route.path, ...(route.aliases ?? [])]
+      .flatMap(expandOptional)
+      .map((path) => rulePattern(path, shown, key))) {
       rules[pattern] ??= {
         ...(route.rules ? (structuredClone(route.rules) as RouteRule) : {}),
         ...(route.redirect ? { redirect: { ...route.redirect } } : {}),

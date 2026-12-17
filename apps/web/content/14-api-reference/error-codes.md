@@ -287,7 +287,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1008](/errors/HAMUR_E1008) | A page file name has unbalanced brackets |  |
 | [HAMUR_E1009](/errors/HAMUR_E1009) | A catch-all param shares its segment |  |
 | [HAMUR_E1010](/errors/HAMUR_E1010) | An optional param shares its segment |  |
-| [HAMUR_E1011](/errors/HAMUR_E1011) | A catch-all or optional param is not the last segment |  |
+| [HAMUR_E1011](/errors/HAMUR_E1011) | A catch-all param is not the last segment |  |
 | [HAMUR_E1012](/errors/HAMUR_E1012) | A param is used twice in one path |  |
 | [HAMUR_E1013](/errors/HAMUR_E1013) | A slot holds a slot |  |
 | [HAMUR_E1014](/errors/HAMUR_E1014) | A slot at the root has no page |  |
@@ -762,6 +762,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1483](/errors/HAMUR_E1483) | A slot page sets meta.hydrate |  |
 | [HAMUR_W1484](/errors/HAMUR_W1484) | An island page exports tools |  |
 | [HAMUR_E1485](/errors/HAMUR_E1485) | installModule is given a module, not a use of one |  |
+| [HAMUR_E1486](/errors/HAMUR_E1486) | Two optional params stand before other segments |  |
 
 ## Server (2001 – 2999)
 

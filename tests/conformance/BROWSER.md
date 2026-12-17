@@ -157,13 +157,15 @@ Every library. `app/params/integer.ts` accepts digits only; `/items/12` is `item
 3. Type `/items/12` and then `/items/12abc` in the address bar: the first document shows the integer page, the second the slug
    page; console clean, no hydration warning.
 4. From `/items/abc` click back, then forward: each entry shows the page its path picks.
+5. Open `/handbook`, click `Handbook tr`, then `Handbook plain`. No document request; the page shows `Language: tr` at `/tr/handbook`,
+   then `Language: none` at `/handbook`.
 
 `k63-validate/[id]` has `meta.validate` (digits only) and `k63-params/[id]` has `meta.params.id` (coerces to a number).
 
-5. Open `/k63-nav`, click `K63 validate ok` then `K63 params ok`. No document request; the pages show `K63 validated id: 12` and
+6. Open `/k63-nav`, click `K63 validate ok` then `K63 params ok`. No document request; the pages show `K63 validated id: 12` and
    `K63 typed id: number 12`.
-6. Go back to `/k63-nav`, click `K63 validate refused`, then `K63 params refused`. No document request; each shows the app's error
+7. Go back to `/k63-nav`, click `K63 validate refused`, then `K63 params refused`. No document request; each shows the app's error
    page with 404 and the URL changes to the clicked one; back returns to `/k63-nav`.
-7. Type `/k63-validate/abc` in the address bar: the document answers 404 with the error page; console clean.
+8. Type `/k63-validate/abc` in the address bar: the document answers 404 with the error page; console clean.
 
-Pass: steps 1–7 in preview and in dev.
+Pass: steps 1–8 in preview and in dev.

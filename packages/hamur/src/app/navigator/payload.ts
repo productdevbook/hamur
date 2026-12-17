@@ -1,5 +1,5 @@
 import type { Payload, ResolvedRoute } from "../../adapter/types.ts"
-import { parsePattern } from "../../router/index.ts"
+import { parsePagePath } from "../../router/index.ts"
 import { narrowSearch } from "../../shared/payload-key.ts"
 import { runtimeConfigOf } from "../app.ts"
 import { peekChunk } from "../chunk.ts"
@@ -35,7 +35,7 @@ const ownParamNames = /* @__PURE__ */ new WeakMap<LazyRoute, string[]>()
 export function ownParams(record: LazyRoute): string[] {
   let names = ownParamNames.get(record)
   if (!names) {
-    names = parsePattern(record.path).flatMap((segment) =>
+    names = parsePagePath(record.path).flatMap((segment) =>
       segment.kind === "static"
         ? []
         : segment.kind === "mixed"

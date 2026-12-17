@@ -1142,6 +1142,21 @@ describe("not-found components", () => {
     expect(createNotFoundTable(routes, "/app/", rootNotFound).match("/elsewhere")).toBeUndefined()
   })
 
+  test("both tables match a path with an optional param before other segments with the segment and without it", () => {
+    const about = { ...route("lang-shop", "/:lang?/shop", [route("lang-shop-id", "/:lang?/shop/:id")]) }
+    const routes: LazyRoute[] = [{ ...about, outletNotFound: async () => ({ default: "ShopNotFound" }) }]
+    const table = createRouteTable(routes)
+    expect(table.match("/shop")).toMatchObject({ params: {}, chain: [{ name: "lang-shop" }] })
+    expect(table.match("/tr/shop/7")).toMatchObject({
+      params: { lang: "tr", id: "7" },
+      chain: [{}, { name: "lang-shop-id" }],
+    })
+    const fuzzy = createNotFoundTable(routes, "/", undefined, "fuzzy")
+    expect(fuzzy.match("/shop/7/x")!.match).toMatchObject({ params: {}, chain: [{ name: "lang-shop" }] })
+    expect(fuzzy.match("/tr/shop/7/x")!.match.params).toEqual({ lang: "tr" })
+    expect(fuzzy.match("/tr/x")).toBeUndefined()
+  })
+
   test("the not-found tree renders the parent chain with the component in its Outlet, or the root one below the layout", async () => {
     const { routes, rootNotFound } = shop()
     const clearError = async () => {}

@@ -340,6 +340,7 @@ describe("pageRules", () => {
     expect(Object.keys(pageRules([record("/u/:id/e")]))).toEqual(["/u/:id/e"])
     expect(Object.keys(pageRules([record("/docs/**:path")]))).toEqual(["/docs/**:path"])
     expect(Object.keys(pageRules([record("/users/:id?")]))).toEqual(["/users/:id?"])
+    expect(Object.keys(pageRules([record("/:lang?/about")]))).toEqual(["/:lang/about", "/about"])
     expect(Object.keys(pageRules([record("/")]))).toEqual(["/"])
   })
 

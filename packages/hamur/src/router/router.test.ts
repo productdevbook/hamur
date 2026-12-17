@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test"
-import { createRouter, DuplicateRouteError, InvalidPatternError, MalformedPathError, parsePattern } from "./index.ts"
+import {
+  createRouter,
+  DuplicateRouteError,
+  expandOptional,
+  InvalidPatternError,
+  MalformedPathError,
+  parsePagePath,
+  parsePattern,
+} from "./index.ts"
 
 function routerOf(...patterns: string[]) {
   const router = createRouter<string>()
@@ -517,4 +525,31 @@ test("list puts a static route before the wildcard that match would not pick for
   router.insert("/api/ping", "ping")
   expect(router.match("/api/ping")?.data).toBe("ping")
   expect(router.list().map((entry) => entry.data)).toEqual(["ping", "wild"])
+})
+
+describe("an optional param before other segments of a page path", () => {
+  test("expandOptional gives the pattern with the segment and the one without it, and any other path as it is", () => {
+    expect(expandOptional("/:lang?/about")).toEqual(["/:lang/about", "/about"])
+    expect(expandOptional("/shop/:lang?/:id?")).toEqual(["/shop/:lang/:id?", "/shop/:id?"])
+    expect(expandOptional("/:lang?/**:path?")).toEqual(["/:lang/**:path?", "/**:path?"])
+    for (const path of ["/", "/about", "/users/:id?", "/users/:id?/", "/:lang?-docs/intro", "/\\:lang?/x"])
+      expect(expandOptional(path)).toEqual([path])
+  })
+
+  test("the two patterns match the URLs with and without the segment, and the param is absent without it", () => {
+    const router = routerOf(...expandOptional("/:lang?/about"), "/shop/about")
+    expect(router.match("/about")).toEqual({ data: "/about", params: {} })
+    expect(router.match("/tr/about")).toEqual({ data: "/:lang/about", params: { lang: "tr" } })
+    expect(router.match("/shop/about")).toEqual({ data: "/shop/about", params: {} })
+    expect(router.match("/tr")).toBeUndefined()
+  })
+
+  test("parsePagePath keeps the param optional; parsePattern still refuses the path", () => {
+    expect(parsePagePath("/:lang?/about")).toEqual([
+      { kind: "optional", name: "lang" },
+      { kind: "static", text: "about" },
+    ])
+    expect(parsePagePath("/blog/:slug")).toEqual(parsePattern("/blog/:slug"))
+    expect(() => parsePattern("/:lang?/about")).toThrow(InvalidPatternError)
+  })
 })

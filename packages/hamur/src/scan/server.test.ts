@@ -16,6 +16,14 @@ test("ambiguous page and server route pairs are reported for GET routes only", (
   ])
 })
 
+test("a page whose optional param stands before other segments shares both its paths", () => {
+  const pages = [{ name: "lang-about", path: "/:lang?/about", file: "/app/app/pages/[[lang]]/about.tsx", children: [] }]
+  const route = { name: "about", path: "/about", file: "/app/server/about.ts" }
+  const routes = [route, { ...route, name: "lang", path: "/:code/about" }] as ServerRouteRecord[]
+  expect(ambiguousRoutes(pages, routes, "/app")).toHaveLength(2)
+  expect(revalidatePathClash("/about", pages, [], "/app", true)).toContain("app/pages/[[lang]]/about.tsx")
+})
+
 test("a route of the root is the path /", () => {
   expect(toServerRouteRecords({ route: "/" }, () => "route").map(({ path }) => path)).toEqual(["/"])
 })

@@ -1288,10 +1288,13 @@ interface MatchedRoute extends RouteMatch {
 
 ### `layoutSegments`
 
-What `useLayoutSegment()` and `useLayoutSegments()` of every adapter are built on. `layoutSegments(route, entryId)` is the segments of `route.path` below the level of the render entry `entryId`: the app root, a layout and an unmatched entry see every segment, a `template:<folder>` entry those below its folder, and a page (or its `<route>:error` entry) those below its own pattern in `route.matched`. A pathless group among the matches below the level is listed as `(group)` where it sits. `null` or `undefined` for `entryId` gives `[]`.
+What `useLayoutSegment()` and `useLayoutSegments()` of every adapter are built on. `layoutSegments(route, entryId)` is the segments of `route.path` below the level of the render entry `entryId`: the app root, a layout and an unmatched entry see every segment, a `template:<folder>` entry those below its folder, and a page (or its `<route>:error` entry) those below its own pattern in `route.matched`. A pathless group among the matches below the level is listed as `(group)` where it sits. `null` or `undefined` for `entryId` gives `[]`. An optional param before other segments counts as a segment of a pattern only when `route.params` has it.
 
 ```ts
-function layoutSegments(route: Pick<ResolvedRoute, "path" | "matched">, entryId: string | null | undefined): string[]
+function layoutSegments(
+  route: Pick<ResolvedRoute, "path" | "matched"> & Partial<Pick<ResolvedRoute, "params">>,
+  entryId: string | null | undefined,
+): string[]
 ```
 
 ### `layoutOf`

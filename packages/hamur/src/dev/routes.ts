@@ -2,7 +2,7 @@ import { relative, sep } from "node:path"
 import { createRouteTable, type RouteTable, setRouteMatching } from "../app/routes.ts"
 import type { HamurContext } from "../build/context.ts"
 import { lazyRoutes, probeOf, registerParamMatchers } from "../build/prerender.ts"
-import { createRouter } from "../router/index.ts"
+import { createRouter, expandOptional } from "../router/index.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { appRules, createRouteRules, matchAppRule, type RouteRule } from "../shared/route-rules.ts"
 
@@ -50,11 +50,11 @@ function inMatchOrder<T>(items: T[], pathOf: (item: T) => string, escapes: boole
     let group = groups.get(shape)
     if (!group) {
       groups.set(shape, (group = []))
-      router.insert(shape.startsWith("/") ? shape : `/${shape}`, group)
+      for (const pattern of expandOptional(shape.startsWith("/") ? shape : `/${shape}`)) router.insert(pattern, group)
     }
     group.push(item)
   }
-  return router.list().flatMap(({ data }) => data)
+  return [...new Set(router.list().map(({ data }) => data))].flat()
 }
 
 const shown = (rootDir: string, file: string): string => relative(rootDir, file).split(sep).join("/")
