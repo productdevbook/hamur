@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs"
+import { existsSync, statSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { isAbsolute, join } from "node:path"
 import { addTransform, useLogger, type HamurContext } from "hamur/kit"
@@ -7,17 +7,25 @@ import type { ResolvedFontsOptions } from "../options.ts"
 import { createLocalProvider } from "../providers/local.ts"
 import { createNpmProvider, remoteProviders } from "../providers/index.ts"
 import { createResolver } from "../resolve.ts"
-import { familyKey, isSystemFamily, scanCss } from "../scan.ts"
+import { familyKey, isSystemFamily, scanCss, type DeclaredFace, type FamilyUse } from "../scan.ts"
 import { createMetaCache, fontsDirOf } from "./cache.ts"
 import type { FontRegistry } from "./data.ts"
 import type { PreloadNames } from "./preload.ts"
-import { fallbackFamily, fallbackOverrides, familyMetrics, SYSTEM_METRICS, type FontMetrics } from "./fallbacks.ts"
+import {
+  fallbackFamily,
+  fallbackOverrides,
+  familyMetrics,
+  readFontMetrics,
+  SYSTEM_METRICS,
+  type FontMetrics,
+} from "./fallbacks.ts"
+import { declaredSource, type DeclaredScope } from "./declared.ts"
 import { createFontFiles } from "./files.ts"
 import { createSubsetter } from "./subset.ts"
 import { publicUrlsKept } from "./public-url.ts"
 import { setupProviders } from "./providers.ts"
 import type { FontFaceData, FontProvider } from "../types.ts"
-import type { FontProblem } from "./problems.ts"
+import { noCmap, type FontProblem } from "./problems.ts"
 
 /** The `fonts:css` transform, which writes the `@font-face` rules of the families a stylesheet names. */
 export function setupScan(
@@ -83,20 +91,63 @@ export function setupScan(
     return found
   }
 
+  const declaredScope: DeclaredScope = {
+    rootDir: hamur.options.rootDir,
+    publicDirs: roots.map((root) => root.publicDir),
+    publicAssets: hamur.options.publicAssets,
+  }
+  const declaredFonts = new Map<string, { mtimeMs: number; metrics: Promise<FontMetrics | undefined> }>()
+  const declaredFiles = new Map<string, string[]>()
+  const mtimeOf = (file: string): number => {
+    try {
+      return statSync(file).mtimeMs
+    } catch {
+      return 0
+    }
+  }
+  const declaredMetrics = (file: string, family: string): Promise<FontMetrics | undefined> => {
+    const mtimeMs = mtimeOf(file)
+    const kept = declaredFonts.get(file)
+    if (kept?.mtimeMs === mtimeMs) return kept.metrics
+    const metrics = (async () => {
+      try {
+        return readFontMetrics(new Uint8Array(await readFile(file)))
+      } catch {
+        report(noCmap(family))
+        return undefined
+      }
+    })()
+    declaredFonts.set(file, { mtimeMs, metrics })
+    return metrics
+  }
+
   addTransform({
     name: "fonts:css",
     filter: { id: /\.(?:css|s[ac]ss|less|styl)$/ },
     target: "client",
-    version: () => resolver.version(),
-    async transform(code, { loader }) {
+    version: (id) => {
+      const files = declaredFiles.get(id)
+      return files ? `${resolver.version()}:${files.map(mtimeOf).join(",")}` : resolver.version()
+    },
+    async transform(code, { loader, id }) {
       if (loader !== "css" || !/font/i.test(code)) return null
       const scan = scanCss(code, { customProperties: options.processCSSVariables })
-      const declared = new Set(scan.declared)
+      const declaredBy = new Map<string, DeclaredFace[]>()
+      for (const face of scan.declared) {
+        const key = familyKey(face.family)
+        declaredBy.set(key, [...(declaredBy.get(key) ?? []), face])
+      }
+      const handwritten = new Set(
+        [...declaredBy]
+          .filter(([, faces]) => faces.some((face) => face.urls.length === 0 && face.adjusted))
+          .map(([key]) => key),
+      )
+      const leftAlone = (use: FamilyUse): boolean => use.names.some((family) => handwritten.has(familyKey(family.name)))
       const wanted = new Map<string, string>()
       for (const use of scan.uses) {
         for (const { name } of use.names) {
           const key = familyKey(name)
-          if (declared.has(key) || wanted.has(key) || (isSystemFamily(name) && !resolver.listed(name))) continue
+          if (declaredBy.has(key) || wanted.has(key) || (isSystemFamily(name) && !resolver.listed(name))) continue
           wanted.set(key, name)
         }
       }
@@ -151,12 +202,37 @@ export function setupScan(
           rules.push(fallbackFaceRule(resolved.name, system, fallbackOverrides(font, SYSTEM_METRICS[system]!)))
         fallbackOf.set(key, resolved.name)
       }
+      const measured: string[] = []
+      for (const [key, faces] of declaredBy) {
+        const systems = [
+          ...new Set(
+            scan.uses
+              .filter((use) => !leftAlone(use) && use.names.some((family) => familyKey(family.name) === key))
+              .flatMap((use) => systemsFor(use.generic)),
+          ),
+        ]
+        if (systems.length === 0) continue
+        const source = declaredSource(faces, id, declaredScope)
+        if (!source) continue
+        measured.push(source.file)
+        if (source.face.adjusted) continue
+        const name = faces[0]!.family
+        const font = await declaredMetrics(source.file, name)
+        if (!font) continue
+        for (const system of systems)
+          rules.push(fallbackFaceRule(name, system, fallbackOverrides(font, SYSTEM_METRICS[system]!)))
+        fallbackOf.set(key, name)
+      }
+      if (measured.length > 0) declaredFiles.set(id, measured)
+      else declaredFiles.delete(id)
       if (rules.length === 0) return null
-      const edits = scan.uses.flatMap((use) =>
-        use.names.flatMap((family) => {
-          const resolvedName = fallbackOf.get(familyKey(family.name))
+      const edits = scan.uses.flatMap((use) => {
+        const alone = leftAlone(use)
+        return use.names.flatMap((family) => {
+          const key = familyKey(family.name)
+          const resolvedName = fallbackOf.get(key)
           const systems = systemsFor(use.generic)
-          return resolvedName && systems.length
+          return resolvedName && systems.length && !(alone && declaredBy.has(key))
             ? [
                 {
                   at: family.end,
@@ -164,8 +240,8 @@ export function setupScan(
                 },
               ]
             : []
-        }),
-      )
+        })
+      })
       return insertRules(insertEdits(code, edits), scan.insertAt, rules)
     },
   })

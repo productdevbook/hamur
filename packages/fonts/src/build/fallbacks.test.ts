@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test"
 import { fallbackFaceRule } from "../inject.ts"
 import { fontTables, sfnt, woff, woff2, type TestFont } from "../../test/sfnt.ts"
-import { fallbackOverrides, familyMetrics, metricSources, readFontMetrics, SYSTEM_METRICS } from "./fallbacks.ts"
+import {
+  fallbackOverrides,
+  familyMetrics,
+  metricSources,
+  rankFaces,
+  readFontMetrics,
+  SYSTEM_METRICS,
+} from "./fallbacks.ts"
 
 const FONT: TestFont = {
   unitsPerEm: 1000,
@@ -71,6 +78,10 @@ describe("the table reader", () => {
     ).toThrow()
   })
 
+  test("a cmap that maps none of a–z and the space gives no metrics and throws nothing", () => {
+    expect(readFontMetrics(sfnt(fontTables({ ...FONT, cmap: "empty" })))).toBeUndefined()
+  })
+
   test("the system table: unitsPerEm 2048, Courier New's advance everywhere, Helvetica's widths are Arial's", () => {
     expect(Object.keys(SYSTEM_METRICS)).toEqual([
       "Arial",
@@ -96,6 +107,30 @@ describe("the file a family's metrics come from", () => {
       { src: [{ url: "/latin.woff2" }], weight: "100 900", style: "normal", subset: "latin" },
     ])
     expect(sources).toEqual(["/latin.woff2", "/ext.woff2", "/bold.woff2", "/italic.woff2"])
+  })
+
+  test("rankFaces orders whole faces: upright before slanted, then nearest 400 with a range holding it at 0, then source order", () => {
+    const face = (name: string, weight: string | undefined, style?: string) => ({
+      src: [{ url: `/${name}.woff2` }],
+      ...(weight ? { weight } : {}),
+      ...(style ? { style } : {}),
+    })
+    const ranked = rankFaces([
+      face("italic", "400", "italic"),
+      face("light", "300"),
+      face("bold", "700"),
+      face("range", "100 900"),
+      face("none", undefined),
+      face("regular", "400"),
+    ])
+    expect(ranked.map((entry) => entry.src[0]!.url)).toEqual([
+      "/range.woff2",
+      "/none.woff2",
+      "/regular.woff2",
+      "/light.woff2",
+      "/bold.woff2",
+      "/italic.woff2",
+    ])
   })
 
   test("a file with no readable cmap is reported once; a file the build cannot read is skipped", async () => {

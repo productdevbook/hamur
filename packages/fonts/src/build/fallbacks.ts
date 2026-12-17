@@ -344,9 +344,9 @@ const weightDistance = (weight: string | undefined): number => {
   return low > 400 ? low - 400 : high < 400 ? 400 - high : 0
 }
 
-/** The files to read metrics from, best first: the upright face nearest weight 400, of the `latin` subset when there is one. */
-export function metricSources(faces: FontFaceData[]): string[] {
-  const ranked = faces
+/** The faces to read metrics from, best first: upright before slanted, then nearest weight 400, then the `latin` subset, then source order. */
+export function rankFaces<T extends FontFaceData>(faces: T[]): T[] {
+  return faces
     .map((face, index) => ({ face, index }))
     .sort(
       (a, b) =>
@@ -356,7 +356,12 @@ export function metricSources(faces: FontFaceData[]): string[] {
           Number(b.face.subset !== undefined && b.face.subset !== "latin") ||
         a.index - b.index,
     )
-  return ranked.flatMap(({ face }) => face.src.flatMap((entry) => ("url" in entry ? [entry.url] : [])))
+    .map(({ face }) => face)
+}
+
+/** The files to read metrics from, best first: the upright face nearest weight 400, of the `latin` subset when there is one. */
+export function metricSources(faces: FontFaceData[]): string[] {
+  return rankFaces(faces).flatMap((face) => face.src.flatMap((entry) => ("url" in entry ? [entry.url] : [])))
 }
 
 export interface MetricsScope {
