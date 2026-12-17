@@ -9,10 +9,10 @@
   import type { TagsInputRootProps } from '../types'
   import { tagsInputPrimitive as primitive } from '@hamur/ui-dom/tags-input'
 
-  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, inputValue = $bindable(), inputValue: inputValueProp, defaultInputValue, onInputValueChange, delimiters, addOnBlur, allowDuplicates, validateTag, max, onTagReject, editable, allowMove, canMove, loopFocus, disabled, readOnly, required, name, form, actionsRef, labels, ref = $bindable(null), children, ...rest }: TagsInputRootProps & { ref?: HTMLElementTagNameMap['div'] | null | undefined } = $props()
+  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, valueChangeAction, onActionError, inputValue = $bindable(), inputValue: inputValueProp, defaultInputValue, onInputValueChange, delimiters, addOnBlur, allowDuplicates, validateTag, max, onTagReject, editable, allowMove, canMove, loopFocus, disabled, readOnly, required, name, form, actionsRef, labels, ref = $bindable(null), children, ...rest }: TagsInputRootProps & { ref?: HTMLElementTagNameMap['div'] | null | undefined } = $props()
   const uid = $props.id()
   const internal = useTagsInputRootOptions(uid)
-  const options = () => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, inputValue: inputValueProp, defaultInputValue, onInputValueChange: (next: any, details: any) => { onInputValueChange?.(next, details); if (!details.isCanceled) inputValue = next }, delimiters, addOnBlur, allowDuplicates, validateTag, max, onTagReject, editable, allowMove, canMove, loopFocus, disabled, readOnly, required, name, form, actionsRef, labels, ...internal() })
+  const options = () => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next }, valueChangeAction: valueChangeAction as any, onActionError, inputValue: inputValueProp, defaultInputValue, onInputValueChange: (next: any, details: any) => { onInputValueChange?.(next, details); if (!details.isCanceled) inputValue = next }, delimiters, addOnBlur, allowDuplicates, validateTag, max, onTagReject, editable, allowMove, canMove, loopFocus, disabled, readOnly, required, name, form, actionsRef, labels, ...internal() })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const hooked = useTagsInputRoot(instance, uid, options, () => rest)

@@ -11,6 +11,7 @@ import { tagsInputPrimitive as PRIMITIVE } from '@hamur/ui-dom/tags-input'
 import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import { injectPart, providePrimitive } from '../../internals/primitive'
 import { injectFormControl } from '../../internals/primitiveForm'
+import { actionTransform } from '../../internals/actionTransform'
 import {
   injectTagsInputRoot,
   appendTagsInputInputs,
@@ -50,10 +51,20 @@ export type TagsInputRootState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.data-full]': "part.attr('data-full')",
     '[attr.data-filled]': "part.attr('data-filled')",
     '[attr.data-focused]': "part.attr('data-focused')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
 export class TagsInputRoot implements AfterContentInit {
+  /** An async function run after `onValueChange` with the new tags and their details, which carry a `signal`. While its promise is pending, the value is the new tags and the parts have `data-pending`; when it rejects, the value is the last confirmed tags again. */
+  readonly valueChangeAction = input<
+    NonNullable<Options['valueChangeAction']> | undefined,
+    NonNullable<Options['valueChangeAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['valueChangeAction']> | undefined>(),
+  })
+  /** Called with the reason when `valueChangeAction` fails: put back the tags you render here. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   readonly inputValue = input<NonNullable<Options['inputValue']> | undefined>(undefined)
   readonly defaultInputValue = input<NonNullable<Options['inputValue']> | undefined>(undefined)
   readonly delimiters = input<readonly string[], readonly string[] | undefined>([','], {
@@ -130,6 +141,7 @@ export type TagsInputListState = SlotStateOf<typeof PRIMITIVE, 'list'>
     '[attr.data-full]': "part.attr('data-full')",
     '[attr.data-filled]': "part.attr('data-filled')",
     '[attr.data-focused]': "part.attr('data-focused')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class TagsInputList {
@@ -167,6 +179,7 @@ export type TagsInputInputState = SlotStateOf<typeof PRIMITIVE, 'input'>
     '[attr.data-full]': "part.attr('data-full')",
     '[attr.data-filled]': "part.attr('data-filled')",
     '[attr.data-focused]': "part.attr('data-focused')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -219,6 +232,7 @@ export type TagsInputClearState = SlotStateOf<typeof PRIMITIVE, 'clear'>
     '[attr.aria-disabled]': "part.attr('aria-disabled')",
     '[attr.data-disabled]': "part.attr('data-disabled')",
     '[attr.data-visible]': "part.attr('data-visible')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class TagsInputClear {

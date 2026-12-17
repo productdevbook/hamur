@@ -1,6 +1,8 @@
 import type {
+  ActionDetails,
   ChangeEventDetails,
   FieldRootState,
+  TagsInputActionState,
   GridListMoveDetails,
   TagsInputChangeReason,
   TagsInputError,
@@ -13,7 +15,7 @@ import type { PartProps } from '../internals/primitive.svelte'
 import type { TransitionStatus } from '../internals/internals.svelte'
 import type { TagListTagState } from '../internals/tag-list/types'
 
-export interface TagsInputRootState extends FieldRootState {
+export interface TagsInputRootState extends FieldRootState, TagsInputActionState {
   /** Whether the user should be unable to change the tags. */
   readOnly: boolean
   /** Whether the user must add a tag before submitting a form. */
@@ -57,6 +59,21 @@ export interface TagsInputRootProps extends PartProps<TagsInputRootState> {
    */
   onValueChange?:
     | ((value: string[], eventDetails: TagsInputRootChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new tags and their details, which carry a
+   * `signal`. While its promise is pending, the value is the new tags and the parts have
+   * `data-pending`; when it rejects, the value is the last confirmed tags again.
+   */
+  valueChangeAction?:
+    | ((value: string[], eventDetails: ActionDetails<TagsInputRootChangeEventDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails: put back the tags you render here.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: TagsInputRootChangeEventDetails) => void)
     | undefined
   /** The text of the Input. Use when controlled. */
   inputValue?: string | undefined
@@ -206,7 +223,7 @@ export interface TagsInputInputState extends TagsInputRootState {
 
 export interface TagsInputInputProps extends PartProps<TagsInputInputState> {}
 
-export interface TagsInputClearState {
+export interface TagsInputClearState extends TagsInputActionState {
   /** Whether the component should ignore user interaction. */
   disabled: boolean
   /** Whether there is something to clear. */

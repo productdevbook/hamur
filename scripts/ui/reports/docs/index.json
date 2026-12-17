@@ -1705,7 +1705,7 @@
       "id": "tags-input",
       "component": "TagsInput",
       "parts": 9,
-      "props": 58,
+      "props": 60,
       "ported": [
         "vue",
         "svelte",

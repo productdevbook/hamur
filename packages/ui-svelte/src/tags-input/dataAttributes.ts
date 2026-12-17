@@ -10,6 +10,7 @@ export const TagsInputRootDataAttributes = {
   touched: 'data-touched',
   filled: 'data-filled',
   focused: 'data-focused',
+  pending: 'data-pending',
 } as const
 
 export const TagsInputTagDataAttributes = {
@@ -24,4 +25,5 @@ export const TagsInputTagDataAttributes = {
 
 export const TagsInputInputDataAttributes = {
   rejected: 'data-rejected',
+  pending: 'data-pending',
 } as const

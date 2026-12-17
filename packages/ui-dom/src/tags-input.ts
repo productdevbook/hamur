@@ -26,6 +26,7 @@ import {
   toNativeEvent,
 } from '@hamur/ui-core'
 import type {
+  ChangeAction,
   ChangeEventDetails,
   GridListLabels,
   GridListMoveDetails,
@@ -58,7 +59,7 @@ import { activeElement, closest, contains, getTarget } from '@hamur/ui-utils/sha
 import { visuallyHidden } from '@hamur/ui-utils/visuallyHidden'
 import { warn } from '@hamur/ui-utils/warn'
 import { INTERACTIVE_SELECTOR } from './interactive'
-import { Timeout } from './popups/timeout'
+import { Frame, Timeout } from './popups/timeout'
 import type { FieldLike } from './primitive/fieldControl'
 import { GroupFieldLink } from './primitive/groupField'
 import type { GroupFieldInput, GroupFieldKind } from './primitive/groupField'
@@ -94,6 +95,8 @@ export type TagsInputInputValueChangeDetails = ChangeEventDetails<TagsInputInput
 export interface TagsInputControllerParams {
   value: readonly string[]
   inputValue: string
+  /** Whether the app holds the Input's text. */
+  inputControlled: boolean
   defaultValue: readonly string[]
   defaultInputValue: string
   delimiters: readonly string[]
@@ -110,8 +113,15 @@ export interface TagsInputControllerParams {
   direction: 'ltr' | 'rtl'
   labels: TagsInputLabels
   locale?: Intl.LocalesArgument | undefined
-  /** Asks for a new value; returns whether it was applied (not canceled). */
-  commit(value: string[], details: TagsInputChangeDetails): boolean
+  /**
+   * Asks for a new value; returns whether it was applied (not canceled). `hold` is asked when the
+   * change's action failed (`ChangeInit.hold`).
+   */
+  commit(
+    value: string[],
+    details: TagsInputChangeDetails,
+    hold?: (rollBack: () => void) => boolean,
+  ): boolean
   /** Asks for new Input text. */
   setInputValue(text: string, details: TagsInputInputValueChangeDetails): void
   onTagReject?:
@@ -144,6 +154,9 @@ export class TagsInputController {
   private pasting = false
   private focused = false
   private stateRevision = 0
+  /** The tag that had focus when a failed action rolled the tags back. */
+  private lostFocus: { element: HTMLElement; values: unknown[] } | null = null
+  private readonly focusFrame = new Frame()
 
   constructor(private readonly getParams: () => TagsInputControllerParams) {
     this.list = new TagListController(() => {
@@ -178,6 +191,8 @@ export class TagsInputController {
   }
 
   dispose() {
+    this.focusFrame.cancel()
+    this.lostFocus = null
     this.list.dispose()
     this.setRootElement(null)
   }
@@ -262,7 +277,7 @@ export class TagsInputController {
     this.editing = null
     this.rejected = null
     if (!areTagsEqual(params.value, params.defaultValue)) {
-      params.commit(
+      this.change(
         params.defaultValue.slice(),
         createTagsInputChangeDetails('none', undefined, {
           added: params.defaultValue.filter((text) => !params.value.includes(text)),
@@ -369,7 +384,8 @@ export class TagsInputController {
       const details = createTagsInputChangeDetails(options.reason, options.event, {
         added: result.added,
       })
-      if (!params.commit(result.value, details)) {
+      const text = options.source === null ? '' : params.inputValue
+      if (!this.change(result.value, details, text)) {
         return null
       }
     }
@@ -413,6 +429,72 @@ export class TagsInputController {
       )
     }
     return result.added.length > 0 ? result.value : null
+  }
+
+  /**
+   * Commits a change; `false` when it was canceled or its action threw at once. `text` is the
+   * Input's text before the change: when its action fails, the Input gets it back if it is empty,
+   * so what was typed is not lost with the tag.
+   */
+  private change(value: string[], details: TagsInputChangeDetails, text = '') {
+    let committed = false
+    let failed = false
+    const applied = this.getParams().commit(value, details, (rollBack) => {
+      if (committed) {
+        this.rollBack(rollBack, text)
+      } else {
+        failed = true
+      }
+      return committed
+    })
+    committed = true
+    return applied && !failed
+  }
+
+  private rollBack(rollBack: () => void, text: string) {
+    const active = this.root && (activeElement(ownerDocument(this.root)) as HTMLElement | null)
+    const tag = this.list.findTag(active)
+    if (active && tag) {
+      const values = this.list.getOrdered().map((entry) => entry.getMeta().value)
+      const index = this.list.indexOf(tag.element)
+      this.lostFocus = {
+        element: active,
+        values: [...values.slice(index), ...values.slice(0, index).reverse()],
+      }
+    }
+    this.getParams().flush(() => {
+      rollBack()
+      const params = this.getParams()
+      if (text !== '' && params.inputValue === '' && !params.inputControlled) {
+        params.setInputValue(text, createChangeEventDetails('none'))
+      }
+    })
+    if (this.lostFocus) {
+      this.focusFrame.request(this.restoreFocus)
+    }
+  }
+
+  /**
+   * After a rollback: focus stays where it was, or goes to the next tag, the one before it or the
+   * Input. A framework may create the elements of the tags that stay again, so they are found by value
+   * and focus the list gave to another tag moves too.
+   */
+  private restoreFocus = () => {
+    const lost = this.lostFocus
+    this.lostFocus = null
+    if (!lost || !this.root) {
+      return
+    }
+    const doc = ownerDocument(this.root)
+    const active = activeElement(doc)
+    const tags = this.list.getOrdered()
+    const tag = lost.values
+      .map((value) => tags.find((entry) => entry.getMeta().value === value))
+      .find(Boolean)
+    const target = lost.element.isConnected ? lost.element : (tag?.element ?? this.input)
+    if (active !== target && (!active || active === doc.body || this.list.findTag(active))) {
+      target?.focus()
+    }
   }
 
   private canAdd() {
@@ -653,7 +735,8 @@ export class TagsInputController {
   private handleFocusOut = (event: FocusEvent) => {
     const root = this.root
     const related = event.relatedTarget as Element | null
-    if (!root || (related && contains(root, related))) {
+    // Focus that left with a tag a rollback took away comes back (`restoreFocus`).
+    if (!root || (related && contains(root, related)) || (!related && this.lostFocus)) {
       return
     }
     if (related == null) {
@@ -707,7 +790,7 @@ export class TagsInputController {
         return entry ? this.list.getTagName(entry.getMeta()) : params.value[index]
       })
     const next = removeTagsAt(params.value, indices)
-    const applied = params.commit(
+    const applied = this.change(
       next,
       createTagsInputChangeDetails(reason as TagsInputChangeReason, event, { removed }),
     )
@@ -755,7 +838,7 @@ export class TagsInputController {
     }
     const next = moveTags(params.value, indices, target, details.position)
     const reason = eventDetails.reason === 'drop' ? 'drop' : 'keyboard'
-    if (!params.commit(next, createTagsInputChangeDetails(reason, eventDetails.event))) {
+    if (!this.change(next, createTagsInputChangeDetails(reason, eventDetails.event))) {
       eventDetails.cancel()
     }
   }
@@ -777,9 +860,10 @@ export class TagsInputController {
     })
     const removed = indices.map((index) => params.value[index])
     if (indices.length > 0) {
-      const applied = params.commit(
+      const applied = this.change(
         removeTagsAt(params.value, indices),
         createTagsInputChangeDetails('clear-press', event, { removed }),
+        params.inputValue,
       )
       if (!applied) {
         return
@@ -861,7 +945,7 @@ export class TagsInputController {
   }
 
   onEditBlur = (rawEvent: any) => {
-    if (this.editing) {
+    if (this.editing && !this.lostFocus) {
       this.saveEdit('input-blur', toNativeEvent(rawEvent), false)
     }
   }
@@ -927,7 +1011,7 @@ export class TagsInputController {
       return
     }
     this.finishEdit(fromEnter)
-    const applied = params.commit(
+    const applied = this.change(
       result.value,
       createTagsInputChangeDetails(reason, event, {
         added: result.added,
@@ -1004,20 +1088,33 @@ export interface TagsInputActions {
 }
 
 const tagsInputOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.value<readonly string[], TagsInputChangeReason>({
-    controlled: true,
-    default: EMPTY,
-    reasons: [
-      REASONS.keyboard,
-      REASONS.inputChange,
-      REASONS.inputPaste,
-      REASONS.inputBlur,
-      REASONS.drop,
-      REASONS.chipRemovePress,
-      REASONS.clearPress,
-      REASONS.imperativeAction,
-      REASONS.none,
-    ],
+  value: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.value<readonly string[], TagsInputChangeReason>({
+      controlled: true,
+      default: EMPTY,
+      reasons: [
+        REASONS.keyboard,
+        REASONS.inputChange,
+        REASONS.inputPaste,
+        REASONS.inputBlur,
+        REASONS.drop,
+        REASONS.chipRemovePress,
+        REASONS.clearPress,
+        REASONS.imperativeAction,
+        REASONS.none,
+      ],
+    }),
+  ),
+  valueChangeAction: /* @__PURE__ */ opt.value<
+    ChangeAction<readonly string[], TagsInputChangeDetails>
+  >({
+    action: true,
+    doc: 'An async function run after `onValueChange` with the new tags and their details, which carry a `signal`. While its promise is pending, the value is the new tags and the parts have `data-pending`; when it rejects, the value is the last confirmed tags again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<
+    (error: unknown, details: TagsInputChangeDetails) => void
+  >({
+    doc: 'Called with the reason when `valueChangeAction` fails: put back the tags you render here. Without it, the error is reported with `reportError`.',
   }),
   inputValue: /* @__PURE__ */ opt.value<string, TagsInputInputValueChangeReason>({
     controlled: true,
@@ -1067,6 +1164,8 @@ export interface TagsInputRuntime {
 export interface TagsInputView {
   readonly value: readonly string[]
   readonly inputValue: string
+  readonly pending?: boolean
+  readonly actionError?: unknown
   readonly revision: number
   /** Whether focus is inside the Root. */
   readonly focused: boolean
@@ -1231,8 +1330,18 @@ function createApi(context: {
   const field = () =>
     (instance.api as unknown as TagsInputApi).fieldScope() as FieldLike | undefined
   const bump = () => context.set('revision', view().revision + 1)
-  const change = (key: string, value: unknown, details: ChangeEventDetails<string>) => {
-    context.change(key, value, { reason: details.reason, event: details.event, shared: details })
+  const change = (
+    key: string,
+    value: unknown,
+    details: ChangeEventDetails<string>,
+    hold?: (rollBack: () => void) => boolean,
+  ) => {
+    context.change(key, value, {
+      reason: details.reason,
+      event: details.event,
+      shared: details,
+      hold,
+    })
     return !details.isCanceled
   }
   let focus: [unknown, (focused: boolean) => void] | undefined
@@ -1258,6 +1367,7 @@ function createApi(context: {
     return {
       value: state.value,
       inputValue: state.inputValue,
+      inputControlled: current.inputValue !== undefined,
       defaultValue: current.defaultValue ?? EMPTY,
       defaultInputValue: current.defaultInputValue ?? '',
       delimiters: current.delimiters,
@@ -1274,7 +1384,7 @@ function createApi(context: {
       direction: current.direction,
       labels: labelsOf(current),
       locale: undefined,
-      commit: (next, details) => change('value', next, details),
+      commit: (next, details, hold) => change('value', next, details, hold),
       setInputValue: (next, details) => {
         change('inputValue', next, details)
       },
@@ -1430,7 +1540,13 @@ const stateAttrs = {
     flag(state.value.length >= options.max),
   'data-filled': (state: TagsInputView) => flag(state.value.length > 0),
   'data-focused': (state: TagsInputView) => flag(state.field.focused || state.focused),
+  'data-pending': (state: TagsInputView) => flag(state.pending),
 }
+
+const actionState = (state: TagsInputView) => ({
+  pending: state.pending === true,
+  actionError: state.actionError,
+})
 
 const partState = (state: TagsInputView, options: TagsInputOptions) => ({
   disabled: isDisabled(state, options),
@@ -1443,6 +1559,7 @@ const partState = (state: TagsInputView, options: TagsInputOptions) => ({
   required: options.required,
   empty: state.value.length === 0,
   full: state.value.length >= options.max,
+  ...actionState(state),
 })
 
 const isEmpty = (state: TagsInputView) => state.value.length === 0
@@ -1600,6 +1717,7 @@ export const tagsInputPrimitive = /* @__PURE__ */ definePrimitive({
             isClearDisabled(state, options) ? 'true' : undefined,
           'data-disabled': (state, options) => flag(isClearDisabled(state, options)),
           'data-visible': (state) => flag(canClear(state)),
+          'data-pending': stateAttrs['data-pending'],
         },
         on: { mousedown: (event) => event.preventDefault() },
         press: (part, event) => (part.api as TagsInputApi).runtime.controller.clear(event),
@@ -1610,6 +1728,7 @@ export const tagsInputPrimitive = /* @__PURE__ */ definePrimitive({
           disabled: isClearDisabled(state, options),
           visible: canClear(state),
           transitionStatus: undefined,
+          ...actionState(state),
         }),
       }),
       hiddenInput: slot({

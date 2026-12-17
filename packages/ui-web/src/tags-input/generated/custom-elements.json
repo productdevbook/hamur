@@ -101,6 +101,22 @@
             },
             {
               "kind": "field",
+              "name": "valueChangeAction",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "An async function run after `onValueChange` with the new tags and their details, which carry a `signal`. While its promise is pending, the value is the new tags and the parts have `data-pending`; when it rejects, the value is the last confirmed tags again."
+            },
+            {
+              "kind": "field",
+              "name": "onActionError",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "Called with the reason when `valueChangeAction` fails: put back the tags you render here. Without it, the error is reported with `reportError`."
+            },
+            {
+              "kind": "field",
               "name": "inputValue",
               "type": {
                 "text": "unknown"

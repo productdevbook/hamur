@@ -10,9 +10,11 @@ import {
 } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type {
+  ActionDetails,
   ChangeEventDetails as CoreChangeEventDetails,
   FieldRootState,
   GridListMoveDetails,
+  TagsInputActionState,
   TagsInputChangeReason,
   TagsInputInputValueChangeReason,
   TagsInputLabels,
@@ -144,7 +146,7 @@ export function TagsInputRoot(props: TagsInputRootProps): JSX.Element {
   return createComponent(tagsInputParts.Root, props as never)
 }
 
-export interface TagsInputRootState extends FieldRootState {
+export interface TagsInputRootState extends FieldRootState, TagsInputActionState {
   /**
    * Whether the user should be unable to change the tags.
    */
@@ -206,6 +208,21 @@ export interface TagsInputRootProps
    */
   onValueChange?:
     | ((value: string[], eventDetails: TagsInputRootChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new tags and their details, which carry a
+   * `signal`. While its promise is pending, the value is the new tags and the parts have
+   * `data-pending`; when it rejects, the value is the last confirmed tags again.
+   */
+  valueChangeAction?:
+    | ((value: string[], eventDetails: ActionDetails<TagsInputRootChangeEventDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails: put back the tags you render here.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: TagsInputRootChangeEventDetails) => void)
     | undefined
   /**
    * The text of the Input. Use when controlled.

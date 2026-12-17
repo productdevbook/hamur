@@ -49,12 +49,12 @@
       "gzip": 82107
     },
     "checkbox": {
-      "min": 76216,
-      "gzip": 23774
+      "min": 76349,
+      "gzip": 23812
     },
     "checkbox-group": {
-      "min": 50278,
-      "gzip": 16614
+      "min": 50411,
+      "gzip": 16655
     },
     "clipboard": {
       "min": 48262,
@@ -129,8 +129,8 @@
       "gzip": 58821
     },
     "editable": {
-      "min": 77580,
-      "gzip": 24054
+      "min": 82565,
+      "gzip": 25591
     },
     "emoji-picker": {
       "min": 104749,
@@ -309,32 +309,32 @@
       "gzip": 15616
     },
     "prompt-input": {
-      "min": 87740,
-      "gzip": 27701
+      "min": 87859,
+      "gzip": 27733
     },
     "qr-code": {
       "min": 74045,
       "gzip": 23826
     },
     "radio": {
-      "min": 99058,
-      "gzip": 30239
+      "min": 99191,
+      "gzip": 30276
     },
     "radio-group": {
-      "min": 76994,
-      "gzip": 24134
+      "min": 77127,
+      "gzip": 24161
     },
     "range-calendar": {
       "min": 132048,
       "gzip": 38590
     },
     "rating": {
-      "min": 74183,
-      "gzip": 23522
+      "min": 79253,
+      "gzip": 25076
     },
     "rating-display": {
-      "min": 36491,
-      "gzip": 12564
+      "min": 36484,
+      "gzip": 12565
     },
     "scheduler": {
       "min": 136159,
@@ -349,8 +349,8 @@
       "gzip": 21649
     },
     "segment-group": {
-      "min": 127813,
-      "gzip": 38593
+      "min": 128165,
+      "gzip": 38681
     },
     "select": {
       "min": 262992,
@@ -377,8 +377,8 @@
       "gzip": 30380
     },
     "sortable-list": {
-      "min": 98652,
-      "gzip": 29722
+      "min": 104880,
+      "gzip": 31542
     },
     "splitter": {
       "min": 72136,
@@ -393,20 +393,20 @@
       "gzip": 32030
     },
     "switch": {
-      "min": 64399,
-      "gzip": 20607
+      "min": 64532,
+      "gzip": 20639
     },
     "tabs": {
-      "min": 95552,
-      "gzip": 29815
+      "min": 95685,
+      "gzip": 29845
     },
     "tag-group": {
       "min": 109260,
       "gzip": 31506
     },
     "tags-input": {
-      "min": 143965,
-      "gzip": 41066
+      "min": 150168,
+      "gzip": 42965
     },
     "textarea-autosize": {
       "min": 61678,
@@ -433,12 +433,12 @@
       "gzip": 39271
     },
     "toggle": {
-      "min": 70519,
-      "gzip": 21977
+      "min": 70652,
+      "gzip": 22016
     },
     "toggle-group": {
-      "min": 74399,
-      "gzip": 23144
+      "min": 74532,
+      "gzip": 23167
     },
     "toolbar": {
       "min": 70811,
@@ -547,8 +547,8 @@
       "gzip": 13074
     },
     "button": {
-      "min": 39722,
-      "gzip": 13524
+      "min": 39855,
+      "gzip": 13557
     },
     "calendar": {
       "min": 135099,
@@ -567,12 +567,12 @@
       "gzip": 107538
     },
     "checkbox": {
-      "min": 76491,
-      "gzip": 24020
+      "min": 76624,
+      "gzip": 24059
     },
     "checkbox-group": {
-      "min": 53282,
-      "gzip": 17501
+      "min": 53415,
+      "gzip": 17536
     },
     "clipboard": {
       "min": 48810,
@@ -647,8 +647,8 @@
       "gzip": 61310
     },
     "editable": {
-      "min": 81613,
-      "gzip": 25395
+      "min": 86259,
+      "gzip": 26833
     },
     "emoji-picker": {
       "min": 107683,
@@ -675,8 +675,8 @@
       "gzip": 17848
     },
     "form": {
-      "min": 42269,
-      "gzip": 14375
+      "min": 42402,
+      "gzip": 14412
     },
     "grid-list": {
       "min": 105165,
@@ -823,32 +823,32 @@
       "gzip": 15612
     },
     "prompt-input": {
-      "min": 90379,
-      "gzip": 28588
+      "min": 90498,
+      "gzip": 28617
     },
     "qr-code": {
       "min": 76208,
       "gzip": 24643
     },
     "radio": {
-      "min": 99905,
-      "gzip": 30646
+      "min": 100038,
+      "gzip": 30687
     },
     "radio-group": {
-      "min": 80293,
-      "gzip": 25026
+      "min": 80426,
+      "gzip": 25057
     },
     "range-calendar": {
       "min": 133389,
       "gzip": 39740
     },
     "rating": {
-      "min": 88394,
-      "gzip": 27376
+      "min": 93245,
+      "gzip": 28889
     },
     "rating-display": {
-      "min": 36033,
-      "gzip": 12535
+      "min": 36026,
+      "gzip": 12536
     },
     "scheduler": {
       "min": 137269,
@@ -863,12 +863,12 @@
       "gzip": 22958
     },
     "segment-group": {
-      "min": 129502,
-      "gzip": 39161
+      "min": 129824,
+      "gzip": 39238
     },
     "select": {
-      "min": 288757,
-      "gzip": 84017
+      "min": 288890,
+      "gzip": 84052
     },
     "separator": {
       "min": 30222,
@@ -891,8 +891,8 @@
       "gzip": 30798
     },
     "sortable-list": {
-      "min": 104875,
-      "gzip": 31777
+      "min": 110788,
+      "gzip": 33489
     },
     "splitter": {
       "min": 74786,
@@ -907,20 +907,20 @@
       "gzip": 33121
     },
     "switch": {
-      "min": 64994,
-      "gzip": 20943
+      "min": 65127,
+      "gzip": 20979
     },
     "tabs": {
-      "min": 95624,
-      "gzip": 29991
+      "min": 95757,
+      "gzip": 30029
     },
     "tag-group": {
       "min": 110879,
       "gzip": 32073
     },
     "tags-input": {
-      "min": 150145,
-      "gzip": 42907
+      "min": 156223,
+      "gzip": 44819
     },
     "textarea-autosize": {
       "min": 63785,
@@ -947,12 +947,12 @@
       "gzip": 42922
     },
     "toggle": {
-      "min": 72762,
-      "gzip": 22704
+      "min": 72895,
+      "gzip": 22744
     },
     "toggle-group": {
-      "min": 75738,
-      "gzip": 23569
+      "min": 75871,
+      "gzip": 23605
     },
     "toolbar": {
       "min": 71160,
@@ -1081,12 +1081,12 @@
       "gzip": 86474
     },
     "checkbox": {
-      "min": 78418,
-      "gzip": 24163
+      "min": 78551,
+      "gzip": 24199
     },
     "checkbox-group": {
-      "min": 54012,
-      "gzip": 17454
+      "min": 54145,
+      "gzip": 17490
     },
     "clipboard": {
       "min": 54502,
@@ -1109,8 +1109,8 @@
       "gzip": 29930
     },
     "combobox": {
-      "min": 342215,
-      "gzip": 94554
+      "min": 342348,
+      "gzip": 94596
     },
     "composite": {
       "min": 75951,
@@ -1161,8 +1161,8 @@
       "gzip": 61284
     },
     "editable": {
-      "min": 84167,
-      "gzip": 25066
+      "min": 88965,
+      "gzip": 26561
     },
     "emoji-picker": {
       "min": 116526,
@@ -1337,8 +1337,8 @@
       "gzip": 16901
     },
     "prompt-input": {
-      "min": 94205,
-      "gzip": 29221
+      "min": 94324,
+      "gzip": 29253
     },
     "qr-code": {
       "min": 79066,
@@ -1349,20 +1349,20 @@
       "gzip": 22083
     },
     "radio-group": {
-      "min": 80907,
-      "gzip": 24993
+      "min": 81040,
+      "gzip": 25027
     },
     "range-calendar": {
       "min": 148068,
       "gzip": 41436
     },
     "rating": {
-      "min": 79697,
-      "gzip": 24496
+      "min": 84752,
+      "gzip": 26001
     },
     "rating-display": {
-      "min": 40265,
-      "gzip": 13319
+      "min": 40258,
+      "gzip": 13320
     },
     "scheduler": {
       "min": 152450,
@@ -1377,12 +1377,12 @@
       "gzip": 23043
     },
     "segment-group": {
-      "min": 132724,
-      "gzip": 39232
+      "min": 133076,
+      "gzip": 39327
     },
     "select": {
-      "min": 284577,
-      "gzip": 79961
+      "min": 284710,
+      "gzip": 80000
     },
     "separator": {
       "min": 34205,
@@ -1405,8 +1405,8 @@
       "gzip": 31492
     },
     "sortable-list": {
-      "min": 107756,
-      "gzip": 31700
+      "min": 113743,
+      "gzip": 33475
     },
     "splitter": {
       "min": 76684,
@@ -1421,20 +1421,20 @@
       "gzip": 33070
     },
     "switch": {
-      "min": 68233,
-      "gzip": 21477
+      "min": 68366,
+      "gzip": 21520
     },
     "tabs": {
-      "min": 99435,
-      "gzip": 30277
+      "min": 99568,
+      "gzip": 30311
     },
     "tag-group": {
       "min": 116254,
       "gzip": 32746
     },
     "tags-input": {
-      "min": 152831,
-      "gzip": 42397
+      "min": 159019,
+      "gzip": 44325
     },
     "textarea-autosize": {
       "min": 66021,
@@ -1461,12 +1461,12 @@
       "gzip": 42820
     },
     "toggle": {
-      "min": 48491,
-      "gzip": 15901
+      "min": 48624,
+      "gzip": 15948
     },
     "toggle-group": {
-      "min": 68865,
-      "gzip": 21297
+      "min": 68998,
+      "gzip": 21352
     },
     "toolbar": {
       "min": 76202,
@@ -1595,12 +1595,12 @@
       "gzip": 93625
     },
     "checkbox": {
-      "min": 122706,
-      "gzip": 34973
+      "min": 122839,
+      "gzip": 35013
     },
     "checkbox-group": {
-      "min": 77765,
-      "gzip": 24016
+      "min": 77898,
+      "gzip": 24059
     },
     "clipboard": {
       "min": 62901,
@@ -1675,8 +1675,8 @@
       "gzip": 63791
     },
     "editable": {
-      "min": 111530,
-      "gzip": 31814
+      "min": 116847,
+      "gzip": 33369
     },
     "emoji-picker": {
       "min": 132693,
@@ -1851,32 +1851,32 @@
       "gzip": 19051
     },
     "prompt-input": {
-      "min": 105900,
-      "gzip": 32195
+      "min": 106019,
+      "gzip": 32227
     },
     "qr-code": {
       "min": 85733,
       "gzip": 26522
     },
     "radio": {
-      "min": 144334,
-      "gzip": 40919
+      "min": 144467,
+      "gzip": 40960
     },
     "radio-group": {
-      "min": 107120,
-      "gzip": 31757
+      "min": 107253,
+      "gzip": 31787
     },
     "range-calendar": {
       "min": 193249,
       "gzip": 50377
     },
     "rating": {
-      "min": 107790,
-      "gzip": 31397
+      "min": 113119,
+      "gzip": 32999
     },
     "rating-display": {
-      "min": 44763,
-      "gzip": 14723
+      "min": 44756,
+      "gzip": 14726
     },
     "scheduler": {
       "min": 174965,
@@ -1891,12 +1891,12 @@
       "gzip": 25877
     },
     "segment-group": {
-      "min": 175287,
-      "gzip": 49056
+      "min": 175601,
+      "gzip": 49132
     },
     "select": {
-      "min": 305133,
-      "gzip": 84299
+      "min": 305266,
+      "gzip": 84344
     },
     "separator": {
       "min": 37957,
@@ -1919,8 +1919,8 @@
       "gzip": 35298
     },
     "sortable-list": {
-      "min": 139596,
-      "gzip": 39585
+      "min": 146090,
+      "gzip": 41420
     },
     "splitter": {
       "min": 82976,
@@ -1935,20 +1935,20 @@
       "gzip": 37137
     },
     "switch": {
-      "min": 78981,
-      "gzip": 24315
+      "min": 79114,
+      "gzip": 24354
     },
     "tabs": {
-      "min": 108217,
-      "gzip": 32398
+      "min": 108350,
+      "gzip": 32430
     },
     "tag-group": {
       "min": 128321,
       "gzip": 35533
     },
     "tags-input": {
-      "min": 183756,
-      "gzip": 49618
+      "min": 190375,
+      "gzip": 51561
     },
     "textarea-autosize": {
       "min": 76162,
@@ -1975,12 +1975,12 @@
       "gzip": 45242
     },
     "toggle": {
-      "min": 80938,
-      "gzip": 24762
+      "min": 81071,
+      "gzip": 24802
     },
     "toggle-group": {
-      "min": 83566,
-      "gzip": 25665
+      "min": 83699,
+      "gzip": 25696
     },
     "toolbar": {
       "min": 82753,
@@ -2093,8 +2093,8 @@
       "gzip": 13378
     },
     "button": {
-      "min": 41910,
-      "gzip": 13987
+      "min": 42043,
+      "gzip": 14026
     },
     "calendar": {
       "min": 137546,
@@ -2113,12 +2113,12 @@
       "gzip": 88803
     },
     "checkbox": {
-      "min": 74897,
-      "gzip": 23546
+      "min": 75030,
+      "gzip": 23582
     },
     "checkbox-group": {
-      "min": 52203,
-      "gzip": 17157
+      "min": 52336,
+      "gzip": 17192
     },
     "clipboard": {
       "min": 51358,
@@ -2193,8 +2193,8 @@
       "gzip": 60562
     },
     "editable": {
-      "min": 78908,
-      "gzip": 24143
+      "min": 83791,
+      "gzip": 25642
     },
     "emoji-picker": {
       "min": 103039,
@@ -2369,32 +2369,32 @@
       "gzip": 16180
     },
     "prompt-input": {
-      "min": 85170,
-      "gzip": 27107
+      "min": 85289,
+      "gzip": 27139
     },
     "qr-code": {
       "min": 76921,
       "gzip": 24582
     },
     "radio": {
-      "min": 98156,
-      "gzip": 30144
+      "min": 98289,
+      "gzip": 30181
     },
     "radio-group": {
-      "min": 79224,
-      "gzip": 24696
+      "min": 79357,
+      "gzip": 24724
     },
     "range-calendar": {
       "min": 136953,
       "gzip": 40348
     },
     "rating": {
-      "min": 74415,
-      "gzip": 23392
+      "min": 79324,
+      "gzip": 24903
     },
     "rating-display": {
-      "min": 37933,
-      "gzip": 12900
+      "min": 37926,
+      "gzip": 12902
     },
     "scheduler": {
       "min": 139915,
@@ -2409,12 +2409,12 @@
       "gzip": 21545
     },
     "segment-group": {
-      "min": 126747,
-      "gzip": 38539
+      "min": 127098,
+      "gzip": 38627
     },
     "select": {
-      "min": 272738,
-      "gzip": 79495
+      "min": 272871,
+      "gzip": 79538
     },
     "separator": {
       "min": 32429,
@@ -2437,8 +2437,8 @@
       "gzip": 29806
     },
     "sortable-list": {
-      "min": 100905,
-      "gzip": 30402
+      "min": 106757,
+      "gzip": 32127
     },
     "splitter": {
       "min": 74292,
@@ -2453,20 +2453,20 @@
       "gzip": 32524
     },
     "switch": {
-      "min": 62072,
-      "gzip": 20185
+      "min": 62205,
+      "gzip": 20219
     },
     "tabs": {
-      "min": 95354,
-      "gzip": 29880
+      "min": 95487,
+      "gzip": 29912
     },
     "tag-group": {
       "min": 111388,
       "gzip": 31964
     },
     "tags-input": {
-      "min": 145902,
-      "gzip": 41415
+      "min": 152011,
+      "gzip": 43339
     },
     "textarea-autosize": {
       "min": 59595,
@@ -2493,12 +2493,12 @@
       "gzip": 41626
     },
     "toggle": {
-      "min": 72191,
-      "gzip": 22398
+      "min": 72324,
+      "gzip": 22434
     },
     "toggle-group": {
-      "min": 76619,
-      "gzip": 23702
+      "min": 76752,
+      "gzip": 23734
     },
     "toolbar": {
       "min": 73543,
@@ -2611,8 +2611,8 @@
       "gzip": 13950
     },
     "button": {
-      "min": 47490,
-      "gzip": 15349
+      "min": 47623,
+      "gzip": 15387
     },
     "calendar": {
       "min": 152992,
@@ -2631,12 +2631,12 @@
       "gzip": 89360
     },
     "checkbox": {
-      "min": 83259,
-      "gzip": 25604
+      "min": 83392,
+      "gzip": 25648
     },
     "checkbox-group": {
-      "min": 75362,
-      "gzip": 23193
+      "min": 75495,
+      "gzip": 23229
     },
     "clipboard": {
       "min": 56798,
@@ -2659,8 +2659,8 @@
       "gzip": 34069
     },
     "combobox": {
-      "min": 323775,
-      "gzip": 91880
+      "min": 323908,
+      "gzip": 91920
     },
     "composite": {
       "min": 77946,
@@ -2711,8 +2711,8 @@
       "gzip": 60211
     },
     "editable": {
-      "min": 100283,
-      "gzip": 30020
+      "min": 105449,
+      "gzip": 31643
     },
     "emoji-picker": {
       "min": 117393,
@@ -2739,8 +2739,8 @@
       "gzip": 19594
     },
     "form": {
-      "min": 51232,
-      "gzip": 16562
+      "min": 51365,
+      "gzip": 16607
     },
     "grid-list": {
       "min": 108173,
@@ -2839,8 +2839,8 @@
       "gzip": 61776
     },
     "number-field": {
-      "min": 110931,
-      "gzip": 34577
+      "min": 111064,
+      "gzip": 34623
     },
     "otp-field": {
       "min": 84038,
@@ -2887,8 +2887,8 @@
       "gzip": 17547
     },
     "prompt-input": {
-      "min": 101589,
-      "gzip": 31256
+      "min": 101708,
+      "gzip": 31287
     },
     "qr-code": {
       "min": 80927,
@@ -2899,20 +2899,20 @@
       "gzip": 24005
     },
     "radio-group": {
-      "min": 101251,
-      "gzip": 30476
+      "min": 101384,
+      "gzip": 30510
     },
     "range-calendar": {
       "min": 152081,
       "gzip": 44378
     },
     "rating": {
-      "min": 96296,
-      "gzip": 29209
+      "min": 101038,
+      "gzip": 30688
     },
     "rating-display": {
-      "min": 43605,
-      "gzip": 14268
+      "min": 43598,
+      "gzip": 14269
     },
     "scheduler": {
       "min": 170214,
@@ -2927,12 +2927,12 @@
       "gzip": 24855
     },
     "segment-group": {
-      "min": 135163,
-      "gzip": 39986
+      "min": 135435,
+      "gzip": 40059
     },
     "select": {
-      "min": 275012,
-      "gzip": 78927
+      "min": 275145,
+      "gzip": 78965
     },
     "separator": {
       "min": 38097,
@@ -2951,12 +2951,12 @@
       "gzip": 14149
     },
     "slider": {
-      "min": 105669,
-      "gzip": 32466
+      "min": 105802,
+      "gzip": 32506
     },
     "sortable-list": {
-      "min": 126479,
-      "gzip": 37325
+      "min": 132338,
+      "gzip": 39013
     },
     "splitter": {
       "min": 79491,
@@ -2971,20 +2971,20 @@
       "gzip": 33607
     },
     "switch": {
-      "min": 74523,
-      "gzip": 23205
+      "min": 74656,
+      "gzip": 23240
     },
     "tabs": {
-      "min": 96098,
-      "gzip": 29436
+      "min": 96231,
+      "gzip": 29475
     },
     "tag-group": {
       "min": 118350,
       "gzip": 33770
     },
     "tags-input": {
-      "min": 170924,
-      "gzip": 47942
+      "min": 176954,
+      "gzip": 49815
     },
     "textarea-autosize": {
       "min": 73083,
@@ -3011,12 +3011,12 @@
       "gzip": 41964
     },
     "toggle": {
-      "min": 51174,
-      "gzip": 16540
+      "min": 51307,
+      "gzip": 16586
     },
     "toggle-group": {
-      "min": 73473,
-      "gzip": 22719
+      "min": 73606,
+      "gzip": 22762
     },
     "toolbar": {
       "min": 76162,
