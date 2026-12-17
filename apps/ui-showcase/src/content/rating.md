@@ -14,7 +14,12 @@ A rating that saves to a server takes `valueChangeAction`: an async function cal
 <Rating.Root
   defaultValue={stars}
   valueChangeAction={async (next, { signal }) => {
-    await fetch('/api/rating', { method: 'PUT', body: JSON.stringify({ stars: next }), signal })
+    const response = await fetch('/api/rating', {
+      method: 'PUT',
+      body: JSON.stringify({ stars: next }),
+      signal,
+    })
+    if (!response.ok) throw new Error('Could not save.')
   }}
   onActionError={() => setError('Could not save. The rating is back to its last saved value.')}
 >

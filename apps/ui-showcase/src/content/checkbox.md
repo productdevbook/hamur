@@ -10,7 +10,12 @@ A checkbox that saves to a server takes `checkedChangeAction`: an async function
 <Checkbox.Root
   defaultChecked={settings.newsletter}
   checkedChangeAction={async (checked, { signal }) => {
-    await fetch('/api/settings', { method: 'PATCH', body: JSON.stringify({ newsletter: checked }), signal })
+    const response = await fetch('/api/settings', {
+      method: 'PATCH',
+      body: JSON.stringify({ newsletter: checked }),
+      signal,
+    })
+    if (!response.ok) throw new Error('Could not save.')
   }}
   onActionError={() => setError('Could not save. The checkbox is back to its last saved value.')}
 >

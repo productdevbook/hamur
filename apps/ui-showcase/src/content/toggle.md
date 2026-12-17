@@ -10,7 +10,8 @@ A toggle that saves to a server takes `pressedChangeAction`: an async function c
 <Toggle
   defaultPressed={bookmarked}
   pressedChangeAction={async (pressed, { signal }) => {
-    await fetch('/api/bookmark', { method: pressed ? 'PUT' : 'DELETE', signal })
+    const response = await fetch('/api/bookmark', { method: pressed ? 'PUT' : 'DELETE', signal })
+    if (!response.ok) throw new Error('Could not save.')
   }}
   onActionError={() => setError('Could not save. The toggle is back to its last saved state.')}
 >

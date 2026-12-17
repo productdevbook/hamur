@@ -14,7 +14,12 @@ A list that saves to a server takes `valueChangeAction`: an async function calle
 <SortableList.Root
   defaultValue={tasks}
   valueChangeAction={async (next, { signal }) => {
-    await fetch('/api/order', { method: 'PUT', body: JSON.stringify({ order: next }), signal })
+    const response = await fetch('/api/order', {
+      method: 'PUT',
+      body: JSON.stringify({ order: next }),
+      signal,
+    })
+    if (!response.ok) throw new Error('Could not save.')
   }}
   onActionError={() => setError('Could not save. The list is back to its last saved order.')}
 >

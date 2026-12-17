@@ -14,7 +14,12 @@ A group that saves to a server takes `valueChangeAction`: an async function call
 <SegmentGroup.Root
   defaultValue={view}
   valueChangeAction={async (next, { signal }) => {
-    await fetch('/api/view', { method: 'PUT', body: JSON.stringify({ view: next }), signal })
+    const response = await fetch('/api/view', {
+      method: 'PUT',
+      body: JSON.stringify({ view: next }),
+      signal,
+    })
+    if (!response.ok) throw new Error('Could not save.')
   }}
   onActionError={() => setError('Could not save. The view is back to its last saved value.')}
 >

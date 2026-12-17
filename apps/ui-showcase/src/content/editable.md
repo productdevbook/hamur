@@ -12,7 +12,12 @@ A text that saves to a server takes `valueChangeAction`: an async function calle
 <Editable.Root
   defaultValue={name}
   valueChangeAction={async (next, { signal }) => {
-    await fetch('/api/name', { method: 'PUT', body: JSON.stringify({ name: next }), signal })
+    const response = await fetch('/api/name', {
+      method: 'PUT',
+      body: JSON.stringify({ name: next }),
+      signal,
+    })
+    if (!response.ok) throw new Error('Could not save.')
   }}
   onActionError={() => setError('Could not save. The name is back to its last saved text.')}
 >

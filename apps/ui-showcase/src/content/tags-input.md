@@ -18,7 +18,8 @@ const [tags, setTags] = React.useState(initialTags)
   defaultValue={initialTags}
   onValueChange={setTags}
   valueChangeAction={async (next, { signal }) => {
-    await fetch('/api/tags', { method: 'PUT', body: JSON.stringify({ tags: next }), signal })
+    const response = await fetch('/api/tags', { method: 'PUT', body: JSON.stringify({ tags: next }), signal })
+    if (!response.ok) throw new Error('Could not save.')
     saved.current = next
   }}
   onActionError={() => {
