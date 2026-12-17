@@ -6,6 +6,7 @@ import type { Navigator } from "./navigator/index.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { HAMUR_W3013 } from "../shared/diagnostics/client/HAMUR_W3013.ts"
 import { appGlobal } from "../shared/app-id.ts"
+import { getFunctionPage } from "./function-page.ts"
 
 const BRAND = Symbol.for("hamur.redirect")
 const APP_PATH = Symbol.for("hamur.redirect.appPath")
@@ -294,17 +295,21 @@ interface HrefOptions {
   replace?: boolean
   external?: boolean
   document?: true
+  /** The answer's call may have written, so the target loads fresh and no blocker is asked. */
+  written?: boolean
 }
 
 /** Follows the redirect of a server answer, whose `to` already carries the base: as `navigateTo`, without adding the base again. */
 export function navigateToHref(to: string, options: HrefOptions = {}): Promise<void> {
-  const { replace = false, external = false, document } = options
+  const { replace = false, external = false, document, written } = options
   const starting = triggeredStart()
   if (starting) return starting.then(() => afterStart(() => navigateToHref(to, options)))
   if (middlewareRuns > 0 || !navigateTarget) throw hrefRedirect(to, { document, ...(replace ? { replace: true } : {}) })
   const { navigator, origin } = navigateTarget
   if (!external && isExternal(appTarget(to, false), origin)) throw externalTargetError(to)
   const flags = document ? { external, document } : { external }
+  const open = written ? getFunctionPage()?.openRedirect : undefined
+  if (open) return open(to, { ...flags, replace })
   return replace ? navigator.replace(to, flags) : navigator.navigate(to, flags)
 }
 

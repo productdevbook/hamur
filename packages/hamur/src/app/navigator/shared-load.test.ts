@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
-import { stringify } from "../../shared/serialize.ts"
 import { redirect, setNavigateTarget } from "../redirect.ts"
 import { createError } from "../error.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
@@ -16,6 +15,7 @@ import type { Handler } from "../server-function.ts"
 import {
   assigned,
   bindNavigator,
+  fnRedirect,
   install,
   jsonResponse,
   makeNavigator,
@@ -43,11 +43,6 @@ const goLogin = serverFunctionStub<string, string>("feedfacefeedface", {
   method: "POST",
   url: "/_hamur/fn/feedfacefeedface",
 })
-
-const fnRedirect = (to: string, flags: { document?: true; replace?: true } = {}) =>
-  new Response(stringify({ redirect: to, ...flags }), {
-    headers: { "content-type": "application/json", "x-hamur-fn": "redirect" },
-  })
 
 /** `/dash` has a server loader, `/dash/a` a shared one; `/s` and `/s/a` are shared. */
 function sharedSetup(

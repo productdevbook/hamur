@@ -718,7 +718,7 @@ export function createNavigator({
 
   /** The navigations that announce nothing: a shallow or refreshing one, and one that keeps the page on screen with another query or hash only. */
   function announceSkipped(options: GoOptions, to: ResolvedRoute, from: ResolvedRoute): boolean {
-    if (options.shallow || options.refreshAll || options.refresh?.length) return true
+    if (options.shallow || (options.refreshAll && !options.redirected) || options.refresh?.length) return true
     return !state.errorPageRendered && swapLevel(to, from) === undefined
   }
 
@@ -1356,6 +1356,30 @@ export function createNavigator({
     redirectHold,
     statusNote,
     loadRefresh: () => void withRefresh(async () => {}).catch(noop),
+    navigations: () => state.navigations,
+    openRedirect: async (to, { external, ...options }) =>
+      go(
+        checkedTarget(outputHref(to), external),
+        { ...options, refreshAll: true, type: "form", redirected: true },
+        false,
+      ),
+    async refreshAfterNavigation() {
+      await navigationEnded()
+      if (!state.destroyed) await refresh()
+    },
+  }
+
+  /** Resolves once no navigation runs, one that waits for a blocker's answer included; one that loads a document never ends. */
+  async function navigationEnded(): Promise<void> {
+    while (!state.destroyed && (state.attempt || !settled()))
+      await (state.attempt?.nav.complete.catch(noop) ??
+        new Promise<void>((resolve) => {
+          const changed = () => {
+            waiters.delete(changed)
+            resolve()
+          }
+          waiters.add(changed)
+        }))
   }
 
   function refresh(target?: string | readonly string[] | HandlerReference, input?: unknown): Promise<void> {

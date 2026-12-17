@@ -42,6 +42,9 @@ A form is left to the browser when it has `data-hamur-reload`, a `target` other 
 | a thrown error                     | the error with the error's status, masked as every error ([Errors](/errors)); `useAction(fn).error` holds it                                         |
 
 - `redirect` is the usual answer to a change the visitor must not repeat (post, redirect, get), so `redirect("/todos")` from a post on `/todos` is the normal pattern.
+- The target shows what the call changed: the prefetched and cached answers are dropped, every `load` of the target runs, a layout that stays on screen included, and the live `useAsyncData` entries are fetched again. No blocker (`usePreventNavigate`, `useBlocker`) is asked, as the redirect ends the form's own submission; route middleware and guards run.
+- When a navigation or a back or forward started while the call ran, the redirect is not followed: the visitor stays on the page they chose, and it refreshes once it is there.
+- A `method: "GET"` handler changes nothing, so its redirect is a plain navigation, dropped when another started since.
 - A target on another origin needs `redirect(to, { external: true })`.
 
 ## Reading the result

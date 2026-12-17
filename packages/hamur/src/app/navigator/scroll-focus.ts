@@ -52,7 +52,7 @@ export function createScrollFocus(context: ScrollFocusState) {
       options.keepFocus ||
       options.scroll === false ||
       options.shallow ||
-      options.refreshAll ||
+      (options.refreshAll && !options.redirected) ||
       options.refresh?.length
     )
       return true

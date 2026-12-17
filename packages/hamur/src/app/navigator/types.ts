@@ -349,6 +349,8 @@ export interface GoOptions extends NavigateOptions {
   /** `goto` unless set; a pop is always `popstate`. */
   type?: NavigationType
   parent?: Attempt
+  /** The redirect of a handler's answer: it loads everything as `refreshAll` does and opens a page, so it moves the focus and is announced. */
+  redirected?: true
   /** The `onBeforeNavigate` of the `Link` this click came from. */
   linkBefore?: LinkBeforeNavigate
   /** A pop to an intercepted entry renders its background first, then shows this href's intercepting route over it. */
