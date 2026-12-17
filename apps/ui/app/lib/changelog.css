@@ -1,0 +1,129 @@
+/* `/changelog` (prefix `cl-`): a version and its date beside what it changed. */
+.cl-page {
+  max-width: 860px;
+}
+.cl-release {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 12px 28px;
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+.cl-head {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.cl-head h2 {
+  margin: 0;
+  font: 600 24px/30px var(--font-sans);
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  scroll-margin-top: 32px;
+}
+.ds .cl-head h2 a {
+  text-decoration: none;
+}
+.ds .cl-head h2 a:hover {
+  text-decoration: underline 2px;
+}
+.cl-head time {
+  font: 12px/18px var(--font-mono);
+  color: var(--muted);
+}
+.cl-mark {
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font: 11px/16px var(--font-mono);
+  color: var(--fg2);
+}
+.cl-body {
+  min-width: 0;
+}
+.cl-summary {
+  margin: 0;
+  max-width: 620px;
+  font: 18px/28px var(--font-sans);
+  color: var(--fg);
+}
+.cl-body code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.cl-group {
+  margin-top: 24px;
+}
+.cl-group h3 {
+  margin: 0 0 10px;
+  font: 600 14px/20px var(--font-sans);
+}
+.cl-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.cl-card {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.cl-card:has(a):hover {
+  border-color: var(--line-strong);
+}
+.cl-card h4 {
+  margin: 0;
+  font: 600 15px/24px var(--font-sans);
+}
+.ds .cl-card h4 a {
+  text-decoration: none;
+}
+.ds .cl-card:hover h4 a {
+  text-decoration: underline;
+}
+.cl-card h4 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.cl-card p {
+  margin: 4px 0 0;
+  font: 14px/22px var(--font-sans);
+  color: var(--muted);
+}
+.cl-lines li {
+  max-width: 640px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+  font: 15px/24px var(--font-sans);
+  color: var(--fg2);
+}
+.cl-body .u-more {
+  margin-top: 18px;
+}
+
+@media (max-width: 819.98px) {
+  .cl-release {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cl-head {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+  }
+  .cl-head h2 {
+    scroll-margin-top: 68px;
+  }
+}

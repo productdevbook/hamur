@@ -19,6 +19,7 @@
  *   | a | b |             a table; `---:` in the second row sets a column of numbers
  *   ![alt](src "caption") an image on a line of its own, as a figure
  *   ---                   a rule
+ *   :::react vue … :::    blocks for those frameworks only (a guide: `handbook-pages.ts`)
  *
  * Anything else stays a paragraph, and a mistake that would lose text (no frontmatter, an unknown
  * key, an open fence, a `#` or `####` heading) is an error naming the file.
@@ -53,14 +54,22 @@ export async function loadPost(slug: string): Promise<Post | null> {
   const at = all.findIndex((source) => source.meta.slug === slug)
   if (at < 0) return null
   const { meta, body } = all[at]
-  const out: Out = { file: `content/blog/${slug}.md`, toc: [], ids: new Set(['main']) }
-  const html = await blocks(body.split('\n'), out)
+  const { html, toc } = await renderMarkdown(body, `content/blog/${slug}.md`)
   const link = (source: Source | undefined): PostLink | null =>
     source ? { slug: source.meta.slug, title: source.meta.title } : null
-  return { ...meta, html, toc: out.toc, older: link(all[at + 1]), newer: link(all[at - 1]) }
+  return { ...meta, html, toc, older: link(all[at + 1]), newer: link(all[at - 1]) }
 }
 
 /* Markdown to HTML. */
+
+/** A Markdown body as HTML with its headings; `file` names it in an error. */
+export async function renderMarkdown(
+  body: string,
+  file: string,
+): Promise<{ html: string; toc: PostHeading[] }> {
+  const out: Out = { file, toc: [], ids: new Set(['main']) }
+  return { html: await blocks(body.split('\n'), out), toc: out.toc }
+}
 
 interface Out {
   file: string
@@ -76,10 +85,12 @@ const HEADING = /^(#{1,6})\s+(.*\S)\s*$/
 const IMAGE = /^!\[([^\]]*)\]\((\S+?)(?:\s+"([^"]*)")?\)$/
 const DIVIDER = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/
 const INDENTED = /^\s+\S/
+const ONLY = /^:::\s*([a-z]+(?: [a-z]+)*)\s*$/
 
 /** Whether a line ends the paragraph before it. */
 const startsBlock = (line: string) =>
   FENCE.test(line) ||
+  ONLY.test(line) ||
   HEADING.test(line) ||
   RULE.test(line) ||
   LIST.test(line) ||
@@ -96,7 +107,7 @@ const plain = (text: string) =>
     .replace(/\*([^*]+)\*/g, '$1')
 
 /** Inline Markdown to HTML: code spans, links, bold and emphasis. */
-function inline(text: string) {
+export function inline(text: string) {
   // Code spans are set aside first (a private-use character marks each), so nothing inside one
   // is read as Markdown.
   const codes: string[] = []
@@ -153,12 +164,13 @@ function table(block: string[]) {
     .split('|')
     .map((cell) => /^-+:$/.test(cell.trim()))
   const num = (i: number) => (numeric[i] ? ' data-num=""' : '')
+  const label = data.head.map((cell) => cell.replace(/[`*"<>&]/g, '')).join(', ')
   const head = data.head.map((cell, i) => `<th scope="col"${num(i)}>${inline(cell)}</th>`).join('')
   const rows = data.rows
     .map((row) => `<tr>${row.map((cell, i) => `<td${num(i)}>${inline(cell)}</td>`).join('')}</tr>`)
     .join('')
   return (
-    `<div class="bl-table u-box u-scroll" role="region" aria-label="Table" tabindex="0">` +
+    `<div class="bl-table u-box u-scroll" role="region" aria-label="Table: ${label}" tabindex="0">` +
     `<table class="u-tbl"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`
   )
 }
@@ -191,6 +203,15 @@ async function blocks(lines: string[], out: Out): Promise<string> {
       const end = lines.findIndex((l, n) => n > i && l.trim() === fence[1])
       if (end < 0) throw new Error(`${out.file}: the code block opened on "${line}" is not closed`)
       html.push(await codeBlock(lines.slice(i + 1, end).join('\n'), fence[2], fence[3].trim()))
+      i = end + 1
+      continue
+    }
+
+    const only = line.match(ONLY)
+    if (only) {
+      const end = lines.findIndex((l, n) => n > i && l.trim() === ':::')
+      if (end < 0) throw new Error(`${out.file}: the block opened on "${line}" is not closed`)
+      html.push(`<div data-fw="${only[1]}">${await blocks(lines.slice(i + 1, end), out)}</div>`)
       i = end + 1
       continue
     }

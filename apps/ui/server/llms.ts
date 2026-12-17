@@ -6,6 +6,7 @@
 import { defineHandler } from 'hamur/server'
 import { BLOG_LEAD } from '../app/lib/blog'
 import { loadPosts } from '../app/lib/blog-posts'
+import { HANDBOOK } from '../app/lib/handbook'
 import { NAME } from '../app/lib/live'
 import { groups } from '../app/lib/pages'
 
@@ -23,6 +24,10 @@ export const llms = defineHandler({
       '> Unstyled, accessible components for React, Vue, Svelte, Solid and Angular. The behavior is ' +
         'written once outside any framework, and each framework gets a thin adapter that renders the ' +
         'parts. Early preview, still research.',
+      '',
+      '## Guides',
+      '',
+      ...HANDBOOK.map((page) => `- [${page.label}](${ORIGIN}/handbook/${page.slug}): ${page.text}`),
       '',
       ...groups.flatMap((group) => [
         `## ${group.name}`,
@@ -43,6 +48,7 @@ export const llms = defineHandler({
       '',
       `- [Components](${ORIGIN}/components): every component by group`,
       '- [hamur server](https://server.hamur.dev): the full-stack web framework for Bun, with its own docs',
+      `- [Changelog](${ORIGIN}/changelog): what each version added and fixed`,
       `- [Apply for early access](${ORIGIN}/apply)`,
       `- [Privacy and terms](${ORIGIN}/privacy)`,
       `- [Brand](${ORIGIN}/brand): the logo, colors, type and images`,

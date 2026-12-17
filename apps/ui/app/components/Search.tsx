@@ -11,6 +11,7 @@ import { Combobox } from '@hamur/ui-react/combobox'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useRoute, useRouter } from '@hamur/adapter-react'
 import { newComponents } from '../../../ui-showcase/src/site'
+import { HANDBOOK } from '../lib/handbook'
 import { groups, pages, type DocPage } from '../lib/pages'
 import { hrefOf } from '../lib/sections'
 import type { UiSearchEntry } from '../lib/ui-code'
@@ -34,10 +35,14 @@ interface Group {
   items: Item[]
 }
 /**
- * Pages of the site that are no component's, by id: listed in a group of their own after the
+ * Pages of the site that are no component's, by id: listed in groups of their own after the
  * components and opened at their own address.
  */
-const SITE: Record<string, string> = { blog: '/blog' }
+const SITE: Record<string, string> = {
+  ...Object.fromEntries(HANDBOOK.map((page) => [page.slug, `/handbook/${page.slug}`])),
+  changelog: '/changelog',
+  blog: '/blog',
+}
 
 const docsItem = (page: DocPage): Item => ({
   id: `docs:${page.id}`,
@@ -46,15 +51,15 @@ const docsItem = (page: DocPage): Item => ({
   section: 'Docs',
   page,
 })
-const sitePage = (id: string, label: string): Item => ({
+const sitePage = (id: string, label: string, group = 'Site'): Item => ({
   id: `docs:${id}`,
   label,
-  group: 'Site',
+  group,
   section: 'Docs',
   page: {
     id,
     label,
-    group: 'Site',
+    group,
     blurb: '',
     more: '',
     parts: [],
@@ -64,7 +69,8 @@ const sitePage = (id: string, label: string): Item => ({
 })
 const DOCS: Group[] = [
   ...groups.map((g) => ({ value: g.name, items: g.pages.map(docsItem) })),
-  { value: 'Site', items: [sitePage('blog', 'Blog')] },
+  { value: 'Guides', items: HANDBOOK.map((page) => sitePage(page.slug, page.label, 'Guides')) },
+  { value: 'Site', items: [sitePage('changelog', 'Changelog'), sitePage('blog', 'Blog')] },
 ]
 
 /** The `/ui` groups, after the docs'. */

@@ -186,9 +186,10 @@ function Preview({ fw, setFramework }: { fw: FrameworkInfo; setFramework: (id: s
 
 function Registry({ fw, d }: { fw: FrameworkInfo; d: Data }) {
   const built = new Set(d.items.map((item) => item.name))
+  const soon = soonOf(built).length
   const stats: [number, string][] = [
     [d.items.length, 'components built'],
-    [soonOf(built).length, 'coming soon'],
+    ...(soon ? [[soon, 'coming soon'] as [number, string]] : []),
     [frameworks.length, 'frameworks'],
     [d.themes, 'theme presets'],
   ]
@@ -249,7 +250,7 @@ function Components({ fw, d }: { fw: FrameworkInfo; d: Data }) {
       </h2>
       <p className="u-p">
         {d.items.length} components, grouped as <a href="/ui/components">Components</a> lists them.
-        The rest are coming soon.
+        {soonOf(new Set(byName.keys())).length > 0 && ' The rest are coming soon.'}
       </p>
       <div className="hp-groups">
         {groups.map((g) => (

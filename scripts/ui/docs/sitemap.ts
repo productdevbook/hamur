@@ -1,6 +1,6 @@
 /**
- * The docs site's `public/sitemap.xml` (BN-256): Home, Components, Apply, Privacy, Brand, every component
- * page, every Compare page, the blog and every post, from the site's own lists
+ * The docs site's `public/sitemap.xml` (BN-256): Home, Components, Apply, Privacy, Brand, the changelog, every
+ * guide, every component page, every Compare page, the blog and every post, from the site's own lists
  * (`apps/ui/app/lib/pages.ts`, the components Compare shows, `content/blog`). A
  * redirect and a `noindex` page are not listed.
  *
@@ -16,6 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { byDate, readPost } from '../../../apps/ui/app/lib/blog-source.ts'
+import { HANDBOOK } from '../../../apps/ui/app/lib/handbook.ts'
 import { isComparable } from '../../../apps/ui/app/lib/comparable.ts'
 import { pages } from '../../../apps/ui/app/lib/pages.ts'
 import { components } from '../../../apps/ui-showcase/src/site.ts'
@@ -52,6 +53,8 @@ export function sitemapEntries(): { path: string; lastmod?: string }[] {
     { path: '/apply' },
     { path: '/privacy' },
     { path: '/brand' },
+    { path: '/changelog' },
+    ...HANDBOOK.map((page) => ({ path: `/handbook/${page.slug}` })),
     ...pages.map((p) => ({ path: `/docs/${p.id}` })),
     ...comparable().map((id) => ({ path: `/compare/${id}` })),
     { path: '/blog', lastmod: blog[0]?.date },

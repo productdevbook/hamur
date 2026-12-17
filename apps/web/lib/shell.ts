@@ -91,7 +91,7 @@ export const searchDialog = (): string => `<dialog class="ds-pick" data-search a
 </dialog>`
 
 export const footer = (): string =>
-  `<footer class="ds-footer"><span>MIT licensed.</span><span class="ds-footer-links"><a href="/roadmap">Roadmap</a><a href="${SHOWCASE_URL}" rel="noreferrer">Showcase</a><a href="/#sponsors">Sponsors</a><a href="${GITHUB_URL}" rel="noreferrer">GitHub</a><a href="${DISCORD_URL}" rel="noreferrer">Discord</a><a href="${SOCIAL.x.url}" rel="noreferrer">X</a><a href="${SOCIAL.bluesky.url}" rel="noreferrer">Bluesky</a><a href="/fonts/Inter-OFL.txt">Fonts</a></span></footer>`
+  `<footer class="ds-footer"><span>MIT licensed.</span><span class="ds-footer-links"><a href="/changelog">Changelog</a><a href="/roadmap">Roadmap</a><a href="${SHOWCASE_URL}" rel="noreferrer">Showcase</a><a href="/#sponsors">Sponsors</a><a href="${GITHUB_URL}" rel="noreferrer">GitHub</a><a href="${DISCORD_URL}" rel="noreferrer">Discord</a><a href="${SOCIAL.x.url}" rel="noreferrer">X</a><a href="${SOCIAL.bluesky.url}" rel="noreferrer">Bluesky</a><a href="/fonts/Inter-OFL.txt">Fonts</a></span></footer>`
 
 export interface TocItem {
   id: string

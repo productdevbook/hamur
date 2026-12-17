@@ -6,6 +6,7 @@ on:
     paths:
       - "apps/web/**"
       - "packages/**"
+      - "CHANGELOG.md"
       - "package.json"
       - "bun.lock"
       - ".github/workflows/docs.yml"

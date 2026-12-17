@@ -47,6 +47,7 @@ export default defineConfig(() => ({
       '/',
       '/apply',
       '/blog',
+      '/changelog',
       '/components',
       '/compare',
       '/llms.txt',

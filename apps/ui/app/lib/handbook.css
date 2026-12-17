@@ -1,0 +1,32 @@
+/* A guide (prefix `hb-`): an article of blog.css, set for reference, showing one framework's blocks. */
+.hb-fw {
+  gap: 7px;
+}
+.hb-prose {
+  margin-top: 36px;
+  font-size: 16px;
+  line-height: 27px;
+}
+.hb-prose > [data-fw] {
+  display: none;
+}
+.hb-prose[data-framework='react'] > [data-fw~='react'],
+.hb-prose[data-framework='vue'] > [data-fw~='vue'],
+.hb-prose[data-framework='svelte'] > [data-fw~='svelte'],
+.hb-prose[data-framework='angular'] > [data-fw~='angular'],
+.hb-prose[data-framework='solid'] > [data-fw~='solid'],
+.hb-prose[data-framework='web'] > [data-fw~='web'] {
+  display: block;
+}
+.hb-prose > [data-fw] > :is(p, ul, ol) {
+  max-width: 640px;
+}
+.hb-prose :is(.bl-code, .bl-table) {
+  margin: 20px 0 24px;
+}
+.hb-prose .bl-table code {
+  white-space: nowrap;
+}
+.hb-prose h2 {
+  margin-top: 48px;
+}

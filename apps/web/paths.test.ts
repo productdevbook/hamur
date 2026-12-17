@@ -84,7 +84,7 @@ test("llms.txt links every page of the build except /errors/<code>, each once", 
   expect(new Set(listed).size).toBe(listed.length)
   const entries = (await docsEntries(docsSite)).map((entry) => entry.path).filter((path) => !isErrorCode(path))
   expect([...listed].sort()).toEqual([...entries].sort())
-  expect(paths.filter((path) => !isErrorCode(path) && !entries.includes(path))).toEqual(["/", "/roadmap"])
+  expect(paths.filter((path) => !isErrorCode(path) && !entries.includes(path))).toEqual(["/", "/changelog", "/roadmap"])
   expect(text).toMatch(/^## Guide$/m)
   expect(text).toMatch(/^- \[Getting started\]\(https:\/\/server\.hamur\.dev\/getting-started\): .+\.$/m)
 }, 600_000)
@@ -133,7 +133,7 @@ test("every page is an island page, so no document loads the app entry", async (
 }, 600_000)
 
 test("the JS a docs page loads has no layout, menu, CSS or search code and stays under the ceiling", async () => {
-  for (const path of ["/", "/roadmap", "/getting-started", "/module-list"]) {
+  for (const path of ["/", "/roadmap", "/changelog", "/getting-started", "/module-list"]) {
     const graph = await staticGraph(docsSite, await output(pageFile(path)))
     expect(graph.length).toBeGreaterThan(0)
     for (const { url, code } of graph)

@@ -26,7 +26,7 @@ export default function UiComponents() {
     <UiLayout
       section="Components"
       title="Components"
-      lead={`${items.length} built, ${soon} coming soon. Each page has its preview, its files and how to add them.`}
+      lead={`${items.length} built${soon ? `, ${soon} coming soon` : ''}. Each page has its preview, its files and how to add them.`}
       toc={groups.map((g) => ({ id: groupId(g.name), label: g.name }))}
     >
       {(fw) => (
