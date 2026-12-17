@@ -50,13 +50,22 @@ test('under "local" only an exposed collection imports its chunk; an expose: fal
       "export default {",
       '  mode: "local",',
       "  collections: {",
-      '    "blog": {"type":"page","expose":true,"order":["date","DESC"], load: () => import("#hamur/content/chunks/blog.json") },',
+      '    "blog": {"type":"page","expose":true,"order":["date","DESC"], load: () => import.meta.server ? undefined : import("#hamur/content/chunks/blog.json") },',
       '    "authors": {"type":"data","expose":false},',
       "  },",
       "};",
       "",
     ].join("\n"),
   )
+})
+
+test("the client module imports no chunk in the server build", () => {
+  const importsWith = (server: boolean) =>
+    new Bun.Transpiler({ loader: "js", define: { "import.meta.server": String(server) } }).transformSync(
+      clientModule(CONFIG, "local"),
+    )
+  expect(importsWith(false)).toContain('import("#hamur/content/chunks/blog.json")')
+  expect(importsWith(true)).not.toContain("content/chunks")
 })
 
 test('under "api" no collection imports a chunk', () => {

@@ -41,7 +41,7 @@ test.each<[unknown, string]>([
 
 test("the search module imports one chunk per collection, and none without a collection", () => {
   expect(searchModule(["docs"])).toBe(
-    'export default {\n  "docs": () => import("#hamur/content/search-index/docs.json"),\n};\n',
+    'export default {\n  "docs": () => import("#hamur/content/search-index/docs"),\n};\n',
   )
   expect(searchModule([])).toBe("export default {\n};\n")
 })

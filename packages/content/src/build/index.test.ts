@@ -217,7 +217,7 @@ test("the store module lists a collection's chunks with their id ranges, one imp
       'import { createStore } from "/x/store.ts";',
       "",
       "export default createStore({",
-      '  "blog": {"type":"page","expose":true, chunks: [{ first: "a", last: "b", load: () => import("#hamur/content/chunks/blog.0.json") }, { first: "c", last: "c", load: () => import("#hamur/content/chunks/blog.1.json") }] },',
+      '  "blog": {"type":"page","expose":true, chunks: [{ first: "a", last: "b", load: () => import("#hamur/content/chunks/blog.0") }, { first: "c", last: "c", load: () => import("#hamur/content/chunks/blog.1") }] },',
       '  "empty": {"type":"data","expose":true, chunks: [] },',
       "});",
       "",

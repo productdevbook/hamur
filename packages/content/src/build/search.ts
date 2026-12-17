@@ -11,6 +11,7 @@ import { buildSearchIndex, type SearchIndex } from "../runtime/search.ts"
 import { resolveSectionOptions, sectionsOf, type SearchSection } from "../runtime/sections.ts"
 import type { ContentConfig, ContentEntry, ContentOptions, PageEntry } from "../types.ts"
 import { chunkFile, publicIn } from "./access.ts"
+import { dataModule } from "./data-module.ts"
 import { DEV_ROUTE } from "./dev-route.ts"
 import { HAMUR_E5323 } from "../diagnostics/HAMUR_E5323.ts"
 import { HAMUR_E5324 } from "../diagnostics/HAMUR_E5324.ts"
@@ -42,14 +43,15 @@ export function searchIndexOf(entries: readonly ContentEntry[]): SearchIndex {
 }
 
 /**
- * `#hamur/content/search`: each listed collection's index as a lazily imported chunk, which the client bundler hashes; in `hamur dev` fetched from `devLoad`'s module.
- * With `client` it is `#hamur/content/search-client`, whose imports Bun drops from the server build, so a page's server code holds no index.
+ * `#hamur/content/search`: each listed collection's index as a lazily imported module of the server bundle; in `hamur dev` fetched from `devLoad`'s module.
+ * With `client` it is `#hamur/content/search-client`: the index is a chunk the client bundler hashes, and Bun drops the import from the server build, so a page's server code holds no index.
  */
 export function searchModule(names: readonly string[], devLoad?: string, client = false): string {
   const guard = client ? "import.meta.server ? undefined : " : ""
+  const extension = client ? ".json" : ""
   const loaders = names.map(
     (name) =>
-      `  ${JSON.stringify(name)}: ${devLoad ? `devLoad(${JSON.stringify(`${DEV_ROUTE}/search/${name}.json`)})` : `() => ${guard}import(${JSON.stringify(`#hamur/content/search-index/${name}.json`)})`},`,
+      `  ${JSON.stringify(name)}: ${devLoad ? `devLoad(${JSON.stringify(`${DEV_ROUTE}/search/${name}.json`)})` : `() => ${guard}import(${JSON.stringify(`#hamur/content/search-index/${name}${extension}`)})`},`,
   )
   const imports = devLoad && names.length ? [`import { devLoad } from ${JSON.stringify(devLoad)};`, ""] : []
   return [...imports, "export default {", ...loaders, "};", ""].join("\n")
@@ -77,15 +79,17 @@ export function setupSearch(
   const names = resolveSearch(options.search, config)
   const resolver = createResolver(import.meta.url)
   const devLoad = hamur.options.dev ? resolver.resolve("../runtime/dev-client.ts") : undefined
-  for (const name of names)
+  for (const name of names) {
+    const index = async () => {
+      const isPublic = publicIn(hamur)
+      return searchIndexOf((await entries())[name]!.filter((entry) => isPublic(entry, chunkFile(hamur))))
+    }
     addTemplate({
       filename: `content/search-index/${name}.json`,
-      getContents: async () => {
-        const isPublic = publicIn(hamur)
-        const listed = (await entries())[name]!.filter((entry) => isPublic(entry, chunkFile(hamur)))
-        return JSON.stringify(searchIndexOf(listed))
-      },
+      getContents: async () => JSON.stringify(await index()),
     })
+    addTemplate({ filename: `content/search-index/${name}`, getContents: async () => dataModule(await index()) })
+  }
   addTemplate({ filename: "content/search", getContents: () => searchModule(names, devLoad) })
   addTemplate({ filename: "content/search-client", getContents: () => searchModule(names, devLoad, true) })
   if (names.length) addImportHook(searchLoadersHook())

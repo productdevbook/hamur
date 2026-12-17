@@ -28,8 +28,8 @@ export function resolveClientQuery(value: unknown, preset: string): "api" | "loc
 
 /**
  * `#hamur/content/client`: every collection's name, type, exposure and order; under `"local"` an exposed one imports its chunk, or in
- * `hamur dev` fetches it from `devLoad`'s module. A collection of `asked` has no chunk: the browser asks the endpoint. One of `signed`
- * is marked `basicAuth`: the browser does not query it.
+ * `hamur dev` fetches it from `devLoad`'s module. Bun drops the import from the server build, which reads the store. A collection of
+ * `asked` has no chunk: the browser asks the endpoint. One of `signed` is marked `basicAuth`: the browser does not query it.
  */
 export function clientModule(
   config: ContentConfig,
@@ -48,7 +48,7 @@ export function clientModule(
     })
     const loader = devLoad
       ? `devLoad(${JSON.stringify(`${DEV_ROUTE}/chunks/${name}.json`)})`
-      : `() => import(${JSON.stringify(`#hamur/content/chunks/${name}.json`)})`
+      : `() => import.meta.server ? undefined : import(${JSON.stringify(`#hamur/content/chunks/${name}.json`)})`
     const load = mode === "local" && expose && !asked?.has(name) ? `, load: ${loader} }` : ""
     return `    ${JSON.stringify(name)}: ${load ? `${meta.slice(0, -1)}${load}` : meta},`
   })
