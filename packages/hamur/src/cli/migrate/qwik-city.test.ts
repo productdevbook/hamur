@@ -726,6 +726,12 @@ test("a loader takes the type declarations it uses into its handler, and one tha
   )
 })
 
+test("QwikRouterMockProvider has no counterpart and the note names the test helpers", () => {
+  const row = qwikCity.rows.find((candidate) => nameOfRow(candidate) === "QwikRouterMockProvider")
+  expect([row?.status, row?.hamur]).toEqual(["none", "–"])
+  expect(row?.note).toContain("`setup()` and `createPage()` of `hamur/test`")
+})
+
 test("the menu reader that --write writes is the text of the type-checked sample", async () => {
   const sample = await Bun.file(join(ROOT, "apps/web/samples/qwik-city/menu.ts")).text()
   expect((await import("./qwik-menu.ts")).MENU_READER).toBe(sample)
