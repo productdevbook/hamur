@@ -21,6 +21,7 @@ import startSwaps, {
   swapTarget,
   SWAP_STATE,
 } from "./swap.ts"
+import { createHeldDocuments, watchSwapLinks } from "./swap-prefetch.ts"
 
 interface Fake {
   attributes: Record<string, string>
@@ -408,6 +409,143 @@ describe("restoring the position a back or reload returns to", () => {
     Object.assign(touched.view, { scrollY: 2 })
     touched.load()
     expect(touched.view.moves).toHaveLength(1)
+  })
+})
+
+describe("the held answer of a prefetched link", () => {
+  const at = (path: string) => new URL(path, "http://localhost/")
+  const held = (load: (url: URL) => Promise<string | undefined>, fits: (document: string) => boolean = () => true) => {
+    const loads: string[] = []
+    let time = 0
+    const documents = createHeldDocuments(
+      (url) => {
+        loads.push(url.pathname + url.search)
+        return load(url)
+      },
+      fits,
+      { now: () => time },
+    )
+    return { documents, loads, pass: (ms: number) => void (time += ms) }
+  }
+
+  test("is one per URL, the hash aside, and serves one swap", async () => {
+    const { documents, loads } = held(async (url) => url.pathname)
+    documents.hold(at("/b"))
+    documents.hold(at("/b#part"))
+    documents.hold(at("/b?x=1"))
+    expect(loads).toEqual(["/b", "/b?x=1"])
+    expect(await documents.take(at("/b#other"))!.document).toBe("/b")
+    expect(documents.take(at("/b"))).toBeUndefined()
+    documents.hold(at("/b"))
+    expect(loads).toEqual(["/b", "/b?x=1", "/b"])
+  })
+
+  test("lives for 30 seconds", () => {
+    const { documents, loads, pass } = held(async () => "b")
+    documents.hold(at("/b"))
+    pass(29_999)
+    documents.hold(at("/b"))
+    expect(loads).toHaveLength(1)
+    pass(1)
+    expect(documents.take(at("/b"))).toBeUndefined()
+  })
+
+  test("is not kept when the request failed, no document came or no swap can show it", async () => {
+    const answers: Record<string, () => Promise<string | undefined>> = {
+      "/failed": () => Promise.reject(new Error("offline")),
+      "/redirect": async () => undefined,
+      "/other-build": async () => "other",
+      "/fits": async () => "this",
+    }
+    const { documents } = held(
+      (url) => answers[url.pathname]!(),
+      (document) => document === "this",
+    )
+    for (const path of Object.keys(answers)) documents.hold(at(path))
+    await Bun.sleep(0)
+    expect(Object.keys(answers).filter((path) => documents.take(at(path)))).toEqual(["/fits"])
+  })
+})
+
+describe("the triggers of a prefetch", () => {
+  const saved = ["document", "HTMLAnchorElement", "navigator"].map(
+    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+  )
+  class Anchor {
+    isConnected = true
+    constructor(readonly attributes: Record<string, string>) {}
+    getAttribute(name: string) {
+      return this.attributes[name] ?? null
+    }
+    closest(selector: string) {
+      return selector.slice(1, -1) in this.attributes ? this : null
+    }
+    contains() {
+      return false
+    }
+  }
+  const listeners = new Map<string, (event: unknown) => void>()
+  const held: string[] = []
+  const fire = (type: string, anchor: Anchor) => listeners.get(type)!({ composedPath: () => [anchor] })
+  const define = (name: string, value: unknown) =>
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+  const tap = typeof PointerEvent === "function" ? "pointerdown" : "touchstart"
+
+  beforeEach(() => {
+    listeners.clear()
+    held.length = 0
+    define("HTMLAnchorElement", Anchor)
+    define("document", {
+      addEventListener: (type: string, listener: (event: unknown) => void) => void listeners.set(type, listener),
+    })
+    define("navigator", {})
+    jest.useFakeTimers()
+    watchSwapLinks(
+      (anchor) => new URL(anchor.getAttribute("href")!, "http://localhost/"),
+      (url) => void held.push(url.pathname),
+    )
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+    for (const [name, descriptor] of saved)
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else delete (globalThis as Record<string, unknown>)[name]
+  })
+
+  test("a hover prefetches after its delay unless the pointer left, and the press that follows asks for nothing more", () => {
+    const link = new Anchor({ href: "/b", "data-hamur-prefetch": "hover tap", "data-hamur-prefetch-delay": "100" })
+    fire("mouseover", link)
+    jest.advanceTimersByTime(99)
+    fire("mouseout", link)
+    jest.advanceTimersByTime(100)
+    expect(held).toEqual([])
+    fire("mouseover", link)
+    jest.advanceTimersByTime(100)
+    expect(held).toEqual(["/b"])
+    fire(tap, link)
+    fire("mousedown", link)
+    fire("focusin", link)
+    jest.advanceTimersByTime(100)
+    expect(held).toEqual(["/b"])
+  })
+
+  test("visible, render, none and a link without the attribute fetch nothing", () => {
+    for (const mode of ["visible", "render", "none", undefined]) {
+      const link = new Anchor({ href: "/b", ...(mode === undefined ? {} : { "data-hamur-prefetch": mode }) })
+      fire("mouseover", link)
+      fire(tap, link)
+    }
+    jest.advanceTimersByTime(1000)
+    expect(held).toEqual([])
+  })
+
+  test("the data saver holds a hover back, not a tap", () => {
+    define("navigator", { connection: { saveData: true } })
+    const link = new Anchor({ href: "/b", "data-hamur-prefetch": "" })
+    fire("mouseover", link)
+    expect(held).toEqual([])
+    fire(tap, link)
+    expect(held).toEqual(["/b"])
   })
 })
 

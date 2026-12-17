@@ -1089,6 +1089,34 @@ browserDescribe("swaps between island pages · react", () => {
     expect(page.problems()).toEqual([])
   })
 
+  browserTest("a hover fetches the document that the click swaps in, once", target, async (page) => {
+    await page.gotoScriptFree("/swap-find")
+    const target = new URL("/swap-b", server!.origin).href
+    const asked = () => page.requests.filter((url) => url === target).length
+    const documents = page.documents.length
+    await page.waitFor(
+      async () => {
+        if (asked()) return true
+        await page.evaluate(
+          `document.querySelector('a[href="/swap-b"]').dispatchEvent(new MouseEvent("mouseover", { bubbles: true, composed: true }))`,
+        )
+        return asked() > 0
+      },
+      Boolean,
+      "the hover to fetch /swap-b",
+    )
+    expect(await heading(page)).toBe("Swap find")
+    await page.click("To B early")
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap B",
+      "the swap to show Swap B",
+    )
+    expect(asked()).toBe(1)
+    expect(page.documents.length).toBe(documents)
+    expect(page.problems()).toEqual([])
+  })
+
   browserTest("Back after a reload lands where the swapped-from entry was left", target, async (page) => {
     await page.viewport(1000, 60)
     await page.gotoScriptFree("/swap-a")

@@ -503,12 +503,14 @@ export function islandPluginTable(
 
 /** The entry lines that give an island page the config its runtime does not take: none while each key has its default. */
 export function islandConfigLines(hamur: HamurContext): { imports: string[]; calls: string[] } {
+  const { dev, devServer } = hamur.options
   const app = hamur.options.app as Partial<ResolvedConfig["app"]> | undefined
   const { routeAnnouncer } = app ?? {}
   const config = [
     ...(routeAnnouncer === false || (routeAnnouncer && routeAnnouncer.politeness !== "polite")
       ? ["routeAnnouncer: app.routeAnnouncer"]
       : []),
+    ...(dev && devServer?.prefetch !== true ? ["prefetch: false"] : []),
   ]
   return config.length
     ? {

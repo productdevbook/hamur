@@ -262,7 +262,7 @@ const notLinks = (hrefs: string[]) => ({
 })
 
 test("a document with no client speculates every link below baseURL except Hamur's paths, server routes, public files, proxy, redirect and speculation: false patterns", () => {
-  const rules = JSON.parse(speculationRulesText({ prefetch: "moderate" }, false, { baseURL: "/", paths, routeRules }))
+  const rules = JSON.parse(speculationRulesText({ prefetch: "moderate" }, "bare", { baseURL: "/", paths, routeRules }))
   expect(Object.keys(rules)).toEqual(["prefetch"])
   expect(rules.prefetch).toHaveLength(1)
   expect(rules.prefetch[0]).toEqual({
@@ -274,7 +274,7 @@ test("a document with no client speculates every link below baseURL except Hamur
 
 test("a document with a client selects only data-hamur-reload and rel=external links; every pattern is below baseURL", () => {
   const rules = JSON.parse(
-    speculationRulesText({ prefetch: "conservative", prerender: "moderate" }, true, {
+    speculationRulesText({ prefetch: "conservative", prerender: "moderate" }, "client", {
       baseURL: "/app/",
       paths: { server: [], public: [], proxy: [], redirect: ["/old"] },
     }),
@@ -292,6 +292,29 @@ test("a document with a client selects only data-hamur-reload and rel=external l
   })
 })
 
+test("a document whose islands run leaves out the links inside data-hamur-swap, and keeps those inside data-hamur-swap=false", () => {
+  const rules = JSON.parse(
+    speculationRulesText({ prefetch: "moderate" }, "islands", {
+      baseURL: "/",
+      paths: { server: [], public: [], proxy: [], redirect: [] },
+    }),
+  )
+  const on = '[data-hamur-swap]:not([data-hamur-swap="false"])'
+  const off = '[data-hamur-swap="false"]'
+  expect(rules.prefetch[0].where.and).toEqual([
+    { href_matches: "/*" },
+    {
+      not: {
+        or: [
+          { href_matches: "/_hamur/*" },
+          { selector_matches: '[data-hamur-prefetch="none"]' },
+          { selector_matches: `:is(${on}, ${on} *):not(${on} ${off}, ${on} ${off} *)` },
+        ],
+      },
+    },
+  ])
+})
+
 test("a pattern is written as a URL pattern, its literal text escaped; no action writes no rules", () => {
   const offRules = {
     "/x/*": { speculation: false },
@@ -300,7 +323,7 @@ test("a pattern is written as a URL pattern, its literal text escaped; no action
     "/": { speculation: false },
   } as const
   const rules = JSON.parse(
-    speculationRulesText({ prerender: "eager" }, false, {
+    speculationRulesText({ prerender: "eager" }, "bare", {
       baseURL: "/",
       paths: { server: ["/report-:year.csv"], public: ["/a b(1)%.txt"], proxy: [], redirect: [] },
       routeRules: offRules,
@@ -312,7 +335,7 @@ test("a pattern is written as a URL pattern, its literal text escaped; no action
   expect(hrefs.slice(0, 3)).toEqual(["/_hamur/*", "/report-:year.csv{/}?", "/a b\\(1\\)%25.txt"])
   expect([...hrefs.slice(3)].sort()).toEqual(["/", "/p/:slug?{/}?", "/u/:id{/}?", "/x/:_1{/}?"])
   for (const option of [{}, { prefetch: false, prerender: false }] as const)
-    expect(speculationRulesText(option, false, { baseURL: "/", paths })).toBe("")
+    expect(speculationRulesText(option, "bare", { baseURL: "/", paths })).toBe("")
 })
 
 test("every rewrite source is left out, a conditional one too, since its target may be a handler route", () => {
@@ -321,7 +344,7 @@ test("every rewrite source is left out, a conditional one too, since its target 
     ["/promo/**", null],
   ]
   const rules = JSON.parse(
-    speculationRulesText({ prefetch: "moderate" }, false, {
+    speculationRulesText({ prefetch: "moderate" }, "bare", {
       baseURL: "/",
       paths: { server: [], public: [], proxy: [], redirect: [], rewrite },
     }),
@@ -331,7 +354,7 @@ test("every rewrite source is left out, a conditional one too, since its target 
 
 test("a server route cannot hold an optional param inside a segment, so no rule writes one", () => {
   const paths = { server: ["/report-:year?.csv"], public: [], proxy: [], redirect: [] }
-  expect(() => speculationRulesText({ prefetch: "moderate" }, false, { baseURL: "/", paths })).toThrow(
+  expect(() => speculationRulesText({ prefetch: "moderate" }, "bare", { baseURL: "/", paths })).toThrow(
     'unexpected "?" in "report-:year?.csv"',
   )
 })

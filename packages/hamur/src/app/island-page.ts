@@ -4,6 +4,8 @@ import type { AppConfigs } from "./app.ts"
 export interface IslandPageConfig {
   /** Config `app.routeAnnouncer`. */
   routeAnnouncer?: AppConfigs["routeAnnouncer"]
+  /** `false` (`hamur dev` without `devServer.prefetch`): no link fetches its document before the click. */
+  prefetch?: false
 }
 
 export let islandPageConfig: IslandPageConfig = {}

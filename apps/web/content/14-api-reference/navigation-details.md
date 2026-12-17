@@ -136,6 +136,7 @@ An object, such as `{ visibility: true, interaction: true }`, turns on several. 
 | without a client (`scripts: false`, or an [island page](/rendering-modes#island-pages)) | every same-origin link below `app.baseURL`                                               |
 | with a client                                                                           | `a[data-hamur-reload]` and `a[rel~="external"]`; every other link is a client navigation |
 
+- On an island page with an island the rules leave out the links inside [`data-hamur-swap`](/islands-and-streaming#swaps-and-partials), which the swap prefetches itself; `data-hamur-swap="false"` keeps the links inside it.
 - Left out: `<baseURL>_hamur/*`, `GET` server routes, public files, `proxy`, `redirect` and `rewrite` rules, `[data-hamur-prefetch="none"]`, and routes with `speculation: false`.
 - The request carries `Sec-Purpose: prefetch` and the visitor's cookies, and runs middleware and `load` as a click would.
 - The navigator does not prefetch a link the rules cover.

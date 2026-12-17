@@ -2,9 +2,11 @@ import { pageAnnouncement } from "../app/announcer.ts"
 import { carrierOf, linkFlag, linkHref, linkOf, linkOption } from "../app/anchor.ts"
 import { noteCall } from "../app/authz.ts"
 import { reserveChunkReload } from "../app/chunk.ts"
+import { setCacheDropper } from "../app/data.ts"
 import { logClient } from "../app/client-log.ts"
 import { deepActive, focusAfterNavigation, isTextEntry } from "../app/focus.ts"
 import { ISLAND_ELEMENT } from "../app/island.ts"
+import { islandPageConfig } from "../app/island-page.ts"
 import { PARTIAL_ELEMENT, SWAP_ATTRIBUTE } from "../app/partial.ts"
 import { pageScriptHost } from "../app/page-script-host.ts"
 import { pageScriptElements, pageScriptsOf, pageScriptTag } from "../app/page-scripts.ts"
@@ -31,6 +33,8 @@ import { parse } from "../shared/serialize.ts"
 import { appGlobal, payloadId } from "../shared/app-id.ts"
 import { movedAway } from "../shared/moved-away.ts"
 import { serverMarked, type SwapHost } from "./islands.ts"
+import { createHeldDocuments, watchSwapLinks } from "./swap-prefetch.ts"
+import { withoutHash } from "./without-hash.ts"
 
 export { swapHost } from "./swap-host.ts"
 
@@ -194,6 +198,15 @@ function loaded(link: Element, signal: AbortSignal): Promise<void> {
   })
 }
 
+const PLAIN_CLICK: ClickLike = {
+  defaultPrevented: false,
+  button: 0,
+  metaKey: false,
+  ctrlKey: false,
+  shiftKey: false,
+  altKey: false,
+}
+
 type SwapKind = "push" | "replace" | "pop"
 
 interface SwapRequest {
@@ -222,6 +235,10 @@ export default function startSwaps(host: SwapHost): void {
   loadScroll(scrolls)
   let key = stateOf(history.state)?.key ?? newKey()
   const owners = new Map<Element, AbortSignal>()
+  const held = createHeldDocuments(
+    (url) => fetchDocument(url, new AbortController().signal),
+    (next) => sameBuild(document, next, host.assets),
+  )
   const pageScripts = pageScriptsOf(document, pageScriptHost)
   const loadType = (
     globalThis.performance?.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined
@@ -251,9 +268,10 @@ export default function startSwaps(host: SwapHost): void {
       }
     }
     let next: Document | undefined
-    const sent = noteCall()
+    const prefetched = held.take(request.url)
+    const sent = prefetched?.sent ?? noteCall()
     try {
-      next = await fetchDocument(request.url, signal)
+      next = await (prefetched?.document ?? fetchDocument(request.url, signal))
     } catch {
       if (signal.aborted) return
     }
@@ -459,6 +477,10 @@ export default function startSwaps(host: SwapHost): void {
     }).catch((error: unknown) => logClient("error", error))
   })
 
+  setCacheDropper(held.clear)
+  if (islandPageConfig.prefetch !== false)
+    watchSwapLinks((anchor) => swapTarget(PLAIN_CLICK, anchor, new URL(location.href), baseURL, marked), held.hold)
+
   /** A hash entry of the page on screen: the swap's index of an entry it already stamped, else the next one, written into the entry. */
   const sameDocument = () => {
     const entry = hashEntry(history.state, index)
@@ -532,11 +554,6 @@ export function restoreReturned(at: ScrollPosition, view: ScrollView = window): 
 export function hashEntry(state: unknown, index: number): { index: number; write: boolean } {
   const own = (state as Record<string, { index?: unknown }> | null)?.[SWAP_STATE]?.index
   return typeof own === "number" ? { index: own, write: false } : { index: index + 1, write: true }
-}
-
-function withoutHash(href: string): string {
-  const at = href.indexOf("#")
-  return at < 0 ? href : href.slice(0, at)
 }
 
 /**
