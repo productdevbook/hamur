@@ -25,7 +25,7 @@ export const sessionKey = (name: string, appId = bundleAppId()): string => `${ap
 export const historyField = (name: string, appId = bundleAppId()): string => `${appId}${name}`
 
 /** The global the inline scroll script leaves what it did in. */
-export const EARLY_SCROLL = appGlobal("_scroll", DEFAULT_APP_ID)
+export const earlyScrollGlobal = (appId = bundleAppId()): string => appGlobal("_scroll", appId)
 
 export const chunkPrefix = (appId = bundleAppId()): string => `#${appId}-chunk/`
 

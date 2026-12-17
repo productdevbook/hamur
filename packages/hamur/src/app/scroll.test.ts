@@ -421,6 +421,61 @@ describe("the inline scroll script", () => {
     expect(scrolled).toEqual([[4, 250]])
   })
 
+  describe("of an app with an appId", () => {
+    const listen = globalThis.addEventListener
+    const own = globalThis as unknown as { __docs_scroll?: unknown }
+    let listeners: Record<string, () => void>
+    let defaultApp: boolean
+
+    beforeEach(() => {
+      listeners = {}
+      defaultApp = false
+      globalThis.addEventListener = ((type: string, run: () => void) => {
+        listeners[type] = run
+      }) as typeof globalThis.addEventListener
+      g.document.getElementById = (id: string) =>
+        id === "docs-root" ? { hasChildNodes: () => true } : id === "__hamur_payload" && defaultApp ? {} : null
+      history.scrollRestoration = "auto"
+      history.replaceState({ hamurKey: "k", docsKey: "d" }, "")
+      sessionStorage.setItem("docs:scroll", JSON.stringify([["d", { x: 0, y: 200 }]]))
+      g.scrollY = 200
+    })
+    afterEach(() => {
+      globalThis.addEventListener = listen
+      delete own.__docs_scroll
+    })
+    const run = () => restoreScrollEarly({ rootId: "docs-root", appId: "docs" })
+
+    test("scrolls to that app's own position and gives the mode back after load", async () => {
+      run()
+      expect(scrolled).toEqual([[0, 200]])
+      expect(own.__docs_scroll).toEqual({ x: 0, y: 200, reached: true, at: { x: 0, y: 200 } })
+      expect(takeEarlyScroll()).toBeUndefined()
+      expect(history.scrollRestoration).toBe("manual")
+      listeners.load!()
+      expect(history.scrollRestoration).toBe("manual")
+      await Bun.sleep(1)
+      expect(history.scrollRestoration).toBe("auto")
+    })
+
+    test("gives the mode back when the page is left before load", () => {
+      run()
+      listeners.pagehide!()
+      expect(history.scrollRestoration).toBe("auto")
+    })
+
+    test("leaves the mode to the default app of the document, and one that was already manual", async () => {
+      defaultApp = true
+      run()
+      listeners.load!()
+      await Bun.sleep(1)
+      expect(history.scrollRestoration).toBe("manual")
+      listeners = {}
+      run()
+      expect(listeners).toEqual({})
+    })
+  })
+
   test("a page too short to reach the position is reported as not reached", () => {
     g.scrollY = 120
     loaded = "back_forward"

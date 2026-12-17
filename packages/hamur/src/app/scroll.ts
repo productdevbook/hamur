@@ -1,5 +1,5 @@
 import type { ResolvedRoute } from "../adapter/types.ts"
-import { EARLY_SCROLL, sessionKey } from "../shared/app-id.ts"
+import { earlyScrollGlobal, sessionKey } from "../shared/app-id.ts"
 
 export interface ScrollPosition {
   x: number
@@ -165,8 +165,9 @@ export interface EarlyScroll {
 /** What the inline scroll script did for this document, once. */
 export function takeEarlyScroll(): EarlyScroll | undefined {
   const holder = globalThis as unknown as Record<string, EarlyScroll | undefined>
-  const taken = holder[EARLY_SCROLL]
-  delete holder[EARLY_SCROLL]
+  const name = earlyScrollGlobal()
+  const taken = holder[name]
+  delete holder[name]
   return taken
 }
 

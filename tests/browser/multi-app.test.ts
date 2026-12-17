@@ -27,7 +27,7 @@ function combined(pages: string[]): string {
   return (
     "<!DOCTYPE html><html><head>" +
     pages.map((html) => inner(html, "head")).join("") +
-    "</head><body>" +
+    '</head><body><div style="position:absolute;top:0;width:1px;height:3000px"></div>' +
     pages.map((html) => inner(html, "body")).join("") +
     "</body></html>"
   )
@@ -162,6 +162,47 @@ browserDescribe("appId", () => {
         await page.back()
         await waitForPages(page, "Home", "Home", "/a/")
         expect(page.documents).toHaveLength(1)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      "a reload is at the position each app saved, and the browser's own restoration is on again after it",
+      target,
+      async (page) => {
+        const started = (count: number) =>
+          page.waitFor(
+            () =>
+              page.evaluate<boolean>(
+                "document.readyState === 'complete' && Boolean(history.state?.aKey) && Boolean(history.state?.bKey)",
+              ),
+            (value) => value && page.documents.length === count,
+            "both apps to stamp the history entry of document " + count,
+            WAIT,
+          )
+        const loaded = await page.session.send("Page.navigate", { url: target.origin() + "/a/" })
+        if (loaded.errorText) throw new Error("Page.navigate /a/: " + loaded.errorText)
+        await started(1)
+        await waitForPages(page, "Home", "Home", "/a/")
+        await page.evaluate("scrollTo(0, 300)")
+        await page.waitFor(
+          () => page.evaluate<number>("scrollY"),
+          (y) => y === 300,
+          "the window to scroll",
+          WAIT,
+        )
+        await page.session.send("Page.reload", {})
+        await started(2)
+        await page.waitFor(
+          () => page.evaluate<string>("history.scrollRestoration"),
+          (mode) => mode === "auto",
+          "the mode to be given back",
+          WAIT,
+        )
+        expect(await page.evaluate<number>("scrollY")).toBe(300)
+        expect(
+          await page.evaluate<boolean[]>("['a:scroll', 'b:scroll'].map((key) => sessionStorage.getItem(key) !== null)"),
+        ).toEqual([true, true])
         expect(page.problems()).toEqual([])
       },
     )

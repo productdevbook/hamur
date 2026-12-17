@@ -1150,9 +1150,7 @@ export async function pageResponse(
     if (triggered && scriptHashes) scriptHashes.push(await (pageContext.triggerHash ??= cspHash(triggered)))
     // A page that starts on an event has no navigator to keep the position while it is read, so the browser restores it.
     const restoreText =
-      serverRendered && !unscripted && islandPage === undefined && !triggered && !scopedApp(appId)
-        ? scrollRestoreText(rootId)
-        : ""
+      serverRendered && !unscripted && islandPage === undefined && !triggered ? scrollRestoreText(rootId, appId) : ""
     if (restoreText && scriptHashes) scriptHashes.push(await scrollRestoreHash(restoreText))
     const policy =
       mode &&
