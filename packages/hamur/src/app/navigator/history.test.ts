@@ -108,6 +108,7 @@ test("a back or forward before the navigator listened is handled as that popstat
   expect(updates).toEqual([{ route: "fast", data: { fast: "F" }, path: "/fast" }])
   expect(location.href).toBe("http://localhost/fast")
   expect(entry()).toEqual({ hamurKey: "earlier", hamurIndex: 0 })
+  await until(() => navigator.get().state === "idle")
   expect(navigator.get()).toEqual({ state: "idle", pending: false })
 })
 
