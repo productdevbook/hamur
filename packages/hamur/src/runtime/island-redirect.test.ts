@@ -1,6 +1,6 @@
 import { afterEach, expect, spyOn, test } from "bun:test"
 import { HamurError } from "../app/error.ts"
-import { inMiddleware, isRedirect, setNavigateTarget } from "../app/redirect.ts"
+import { inMiddleware, isRedirect, setNavigateTarget, type HamurRedirect } from "../app/redirect.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
 import { HEADER } from "../app/server-function.ts"
 import { appGlobal } from "../shared/app-id.ts"
@@ -48,7 +48,7 @@ const go = () => serverFunctionStub("go", { method: "POST", url: "/docs/_hamur/f
 test("on an island page a redirect of a handler's answer loads its document, and the call rejects with the redirect", async () => {
   const loaded = islandPage()
   const { logged } = answers({ redirect: "/docs/?done=1" })
-  const moved = await go().catch((error) => error)
+  const moved = (await go().catch((error) => error)) as HamurRedirect
   expect([isRedirect(moved), moved.to]).toEqual([true, "/docs/?done=1"])
   expect(loaded).toEqual([["assign", "/docs/?done=1"]])
   expect(logged).not.toHaveBeenCalled()
