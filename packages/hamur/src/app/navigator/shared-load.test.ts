@@ -225,13 +225,13 @@ test("a stub's redirect inside a shared load lands on /login with one history en
   expect(updates.map((update) => update.route)).toEqual(["login"])
 })
 
-test("a function that always redirects is stopped by the loop guard after two calls", async () => {
+test("a function that always redirects is stopped after the 20 redirects one navigation follows", async () => {
   let call = 0
   const calls = stubFetch(() => fnRedirect(++call % 2 ? "/loop?n=2" : "/loop"))
   const { updates, navigator } = sharedSetup({ load: { loop: async () => goLogin("x") } })
   await navigator.navigate("/loop").catch(() => {})
   await settle()
-  expect(calls).toHaveLength(2)
+  expect(calls).toHaveLength(21)
   expect(updates.map((update) => update.route)).toEqual(["error"])
   expect(updates[0]!.error).toEqual(expect.objectContaining({ status: 500 }))
 })

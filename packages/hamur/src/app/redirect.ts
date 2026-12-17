@@ -148,10 +148,23 @@ export function rewriteLoopError(chain: readonly string[], status: number): Hamu
 /** At most this many rewrites answer one request or navigation. */
 export const MAX_REWRITES = 5
 
-/** The URL a redirect lands on, without the hash, to compare the steps of one navigation. */
+/** The URL a redirect lands on, without the hash, to compare it with the one being loaded. */
 export function redirectKey(to: string, base: string | URL): string {
   const url = new URL(to, base)
   return `${url.origin}${url.pathname}${url.search}`
+}
+
+/** At most this many redirects are followed by one navigation, the limit of browsers for a document. */
+export const MAX_REDIRECTS = 20
+
+/** The error of a redirect to `to` after `followed` others, when it leads back to `at`, the URL being loaded, or is one too many. */
+export function redirectLoop(to: string, at: URL, followed: number): HamurError | undefined {
+  if (redirectKey(to, at) === redirectKey(at.href, at)) return redirectLoopError(to)
+  if (followed < MAX_REDIRECTS) return undefined
+  return createError({
+    status: 500,
+    message: `Redirect loop: ${MAX_REDIRECTS} redirects in one navigation, the last one to "${to}"`,
+  })
 }
 
 export function redirectLoopError(to: string): HamurError {

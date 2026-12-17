@@ -174,6 +174,7 @@ describe("the router API", () => {
       await navigator.navigate("/plain")
       expect(location.href).toBe("http://localhost/users/3")
       expect(updates).toEqual(["/login", "/users/3"])
+      navigator.destroy()
       const loop = makeNavigator({
         root,
         routes: users,
@@ -187,7 +188,7 @@ describe("the router API", () => {
       })
       loop.beforeEach((to) => (to.path === "/plain" ? "/login" : to.path === "/login" ? "/plain" : undefined))
       await loop.navigate("/plain")
-      expect(updates.at(-1)).toBe('error Redirect loop: "/plain" was reached twice in one navigation')
+      expect(updates.at(-1)).toBe('error Redirect loop: 20 redirects in one navigation, the last one to "/login"')
       expect(loop.get()).toEqual({ state: "idle", pending: false })
       loop.destroy()
     }))

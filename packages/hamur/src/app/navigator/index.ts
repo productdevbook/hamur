@@ -61,8 +61,7 @@ import {
   isRewrite,
   MAX_REWRITES,
   redirect as redirectTo,
-  redirectKey,
-  redirectLoopError,
+  redirectLoop,
   resolveRedirect,
   rewriteAppPath,
   rewriteLoopError,
@@ -905,13 +904,7 @@ export function createNavigator({
     }
   }
 
-  async function go(
-    to: string,
-    options: GoOptions,
-    popstate: boolean,
-    pop?: EntryState,
-    steps = new Set<string>(),
-  ): Promise<void> {
+  async function go(to: string, options: GoOptions, popstate: boolean, pop?: EntryState, hops = 0): Promise<void> {
     state.navigations++
     const id = nextId()
     skipView()
@@ -935,7 +928,7 @@ export function createNavigator({
           const url = new URL(to, appLocation())
           return loadDocument(options.rewrite ? options.mask! : url.href, options.replace ? "replace" : "assign")
         }
-      await parts.navigate(id, to, options, popstate, pop, steps, run)
+      await parts.navigate(id, to, options, popstate, pop, hops, run)
     } finally {
       run.ended.abort()
       settle(run.attempt, run.attempt.error !== undefined ? { error: run.attempt.error } : { quiet: true })
@@ -1217,8 +1210,7 @@ export function createNavigator({
     deepActive,
     withBase,
     setNavigationTiming,
-    redirectKey,
-    redirectLoopError,
+    redirectLoop,
     MAX_REWRITES,
     rewriteLoopError,
     rewriteAppPath,

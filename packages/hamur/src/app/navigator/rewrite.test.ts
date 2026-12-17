@@ -127,6 +127,26 @@ describe("rewrites in the navigator", () => {
     }
   })
 
+  test("a redirect back to the URL asked for, from the page a rewrite shows there, is a loop at once", async () => {
+    const original = console.error
+    console.error = () => {}
+    try {
+      let runs = 0
+      const { shown, navigator } = open(
+        [page("index", "/"), guarded("a", "/a", rewriting("/b")), guarded("b", "/b", () => (runs++, redirect("/a")))],
+        { errorPage: "E" },
+      )
+      await navigator.navigate("/a")
+      expect(runs).toBe(1)
+      expect(shown.at(-1)).toMatchObject({
+        route: "error",
+        error: { status: 500, message: 'Redirect loop: "/a" was reached twice in one navigation' },
+      })
+    } finally {
+      console.error = original
+    }
+  })
+
   test("a rule rest with an empty segment never fills //host: the navigator loads the document asked for, which the server answers 400", async () => {
     const { navigator } = open([page("index", "/"), page("new-x", "/new/:x")], {
       paths: { server: [], public: [], proxy: [], redirect: [], rewrite: [["/en/**", "/**"]] },

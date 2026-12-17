@@ -356,6 +356,8 @@ Route middleware runs on the server for the first request and in the browser for
 
 It receives the target route, the route it came from (`undefined` on the server and on the first load) and [`{ state, app, event }`](/api-reference/app#middleware-middlewarecontext). `event` is `undefined` in the browser.
 
+In the browser one navigation follows at most 20 redirects, as a browser does for a document; the next one ends on the error page with a 500, `Redirect loop: 20 redirects in one navigation, the last one to "/b"`. So a page may send the visitor away and be reached again, such as `/cart` to `/login` and back to `/cart`.
+
 A redirect to another origin needs `{ external: true }`, or the visitor gets an error page. A target that starts with `//` or `\\` counts as another origin, and the scheme must be in [`app.linkProtocols`](/api-reference/navigation-details#link-protocols).
 
 @include samples/external-redirect.ts
