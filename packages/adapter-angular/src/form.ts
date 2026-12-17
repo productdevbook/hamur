@@ -18,6 +18,7 @@ import {
   assertFormMethod,
   createActionRunner,
   createFormStatus,
+  formAttributes,
   functionFormAction,
   linkActionRunner,
   optimisticSource,
@@ -34,7 +35,15 @@ import type {
   Handler,
 } from "hamur/adapter"
 import { createForm, enhance } from "hamur/app"
-import type { EnhanceOptions, FieldsOf, HamurError, HandlerFormInstance, PendingRun, RouteLocation } from "hamur/app"
+import type {
+  EnhanceOptions,
+  FieldsOf,
+  HamurError,
+  HandlerFormInstance,
+  PendingRun,
+  RouteLocation,
+  ViewTransitionCall,
+} from "hamur/app"
 import {
   HAMUR_APP,
   HAMUR_HREF,
@@ -72,6 +81,9 @@ const handlerStateOf = (payload: Signal<unknown> | null) =>
     "[attr.data-hamur-reload]": "flag(reloadDocument())",
     "[attr.data-hamur-refresh]": "refresh() === false ? 'false' : null",
     "[attr.data-hamur-restore]": "restore() ? null : 'false'",
+    "[attr.data-hamur-scroll]": "navigation()['data-hamur-scroll']",
+    "[attr.data-hamur-keepfocus]": "navigation()['data-hamur-keepfocus']",
+    "[attr.data-hamur-view-transition]": "navigation()['data-hamur-view-transition']",
   },
 })
 export class Form {
@@ -89,6 +101,11 @@ export class Form {
   })
   readonly restore = input(true, { transform: booleanAttribute })
   readonly instance = input<string | number>()
+  readonly scroll = input<boolean | undefined, unknown>(undefined, {
+    transform: (value: unknown) => (value === undefined ? undefined : booleanAttribute(value)),
+  })
+  readonly keepFocus = input(false, { transform: booleanAttribute })
+  readonly viewTransition = input<ViewTransitionCall>()
 
   private readonly app = inject(HAMUR_APP, { optional: true })
   private readonly route = inject(HAMUR_ROUTE, { optional: true })
@@ -105,6 +122,10 @@ export class Form {
     if (typeof action === "function") return functionFormAction(action, this.resolve(page ?? "/"), this.instance())
     return action !== undefined ? this.resolve(action) : page !== undefined ? this.resolve(page) : undefined
   })
+
+  protected readonly navigation = computed(() =>
+    formAttributes({ scroll: this.scroll(), keepFocus: this.keepFocus(), viewTransition: this.viewTransition() }),
+  )
 
   private readonly posts = computed(() => typeof this.action() === "function")
 

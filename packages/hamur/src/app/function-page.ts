@@ -1,3 +1,5 @@
+import type { FormNavigation } from "./forms.ts"
+
 /** The navigator's side of a server function call. */
 export interface FunctionPage {
   /** Asked as a call is made; for a call of a shared or client load, the hold that takes its redirect (`true`: the stub only rejects). */
@@ -9,7 +11,7 @@ export interface FunctionPage {
   /** How many navigations and back or forward steps have started, noted as a call is made and compared when its answer is a redirect. */
   navigations?(): number
   /** Opens the redirect of a call that may have written: every loader runs and no blocker is asked. */
-  openRedirect?(to: string, options: { replace?: boolean; external?: boolean; document?: true }): Promise<unknown>
+  openRedirect?(to: string, options: FormNavigation & { external?: boolean; document?: true }): Promise<unknown>
   /** `refresh()` of the page on screen once the navigation that runs ended, for a redirect that is not followed. */
   refreshAfterNavigation?(): Promise<void>
 }

@@ -78,7 +78,13 @@ describe("the repaint before a click navigation", () => {
       hasAttribute: (name: string) => Object.hasOwn(all, name),
     }
     for (const fn of documentListeners.get("click") ?? [])
-      fn({ target: { closest: () => target }, button: 0, defaultPrevented: false, preventDefault() {} } as never)
+      fn({
+        target: { closest: () => target },
+        composedPath: () => [target],
+        button: 0,
+        defaultPrevented: false,
+        preventDefault() {},
+      } as never)
   }
   /** Runs the microtasks queued by now and those they queue, and no task. */
   const microtasks = async () => {

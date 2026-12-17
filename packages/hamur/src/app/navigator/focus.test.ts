@@ -240,7 +240,13 @@ describe("navigation focus", () => {
           selector === "[data-hamur-keepfocus]" && keep !== null ? { getAttribute: () => keep } : null,
       }
       for (const fn of documentListeners.get("click") ?? [])
-        fn({ target: { closest: () => target }, button: 0, defaultPrevented: false, preventDefault() {} } as never)
+        fn({
+          target: { closest: () => target },
+          composedPath: () => [target],
+          button: 0,
+          defaultPrevented: false,
+          preventDefault() {},
+        } as never)
       await until(() => new URL(location.href).pathname === href && navigator.get().state === "idle")
     }
     await click("/plain", "")
@@ -264,7 +270,13 @@ describe("navigation focus", () => {
           selector === "[data-hamur-scroll]" && scroll !== null ? { getAttribute: () => scroll } : null,
       }
       for (const fn of documentListeners.get("click") ?? [])
-        fn({ target: { closest: () => target }, button: 0, defaultPrevented: false, preventDefault() {} } as never)
+        fn({
+          target: { closest: () => target },
+          composedPath: () => [target],
+          button: 0,
+          defaultPrevented: false,
+          preventDefault() {},
+        } as never)
       await until(() => new URL(location.href).pathname === href && navigator.get().state === "idle")
     }
     await click("/plain", "false")
@@ -291,6 +303,7 @@ describe("navigation focus", () => {
       for (const fn of documentListeners.get("click") ?? [])
         fn({
           target: { closest: () => target },
+          composedPath: () => [target],
           button: 0,
           defaultPrevented: false,
           preventDefault: () => void (prevented = true),
@@ -314,6 +327,52 @@ describe("navigation focus", () => {
     expect(history.length).toBe(length + 2)
   })
 
+  test("a #hash link of the page with replace, scroll false, a state or onBeforeNavigate changes only the hash, as asked", async () => {
+    const { navigator, trees } = focusSetup()
+    stubGlobal("HTMLAnchorElement", Object)
+    const link = (href: string, attributes: Record<string, string> = {}) => ({
+      getAttribute: (name: string) => (name === "href" ? href : (attributes[name] ?? null)),
+      hasAttribute: () => false,
+    })
+    const click = async (target: object) => {
+      let prevented = false
+      for (const fn of documentListeners.get("click") ?? [])
+        fn({
+          target: { closest: () => target },
+          composedPath: () => [target],
+          button: 0,
+          defaultPrevented: false,
+          preventDefault: () => void (prevented = true),
+        } as never)
+      await Bun.sleep(20)
+      return prevented
+    }
+    await navigator.navigate("/plain")
+    const { length } = history
+    expect(await click(link("#plain"))).toBe(false)
+    expect(await click(link("#a", { "data-hamur-replace": "" }))).toBe(true)
+    expect(new URL(location.href).hash).toBe("#a")
+    expect(history.length).toBe(length)
+    expect(await click(link("#b", { "data-hamur-scroll": "false" }))).toBe(true)
+    expect(new URL(location.href).hash).toBe("#b")
+    const stated = link("#c")
+    setLinkState(stated, { from: "list" })
+    expect(await click(stated)).toBe(true)
+    expect(new URL(location.href).hash).toBe("#c")
+    expect(navigator.currentRoute.state).toMatchObject({ from: "list" })
+    const stopped = link("#d")
+    const asked: unknown[] = []
+    navigator.onBeforeNavigate(() => asked.push("hook"))
+    setLinkState(stopped, undefined, (nav) => {
+      asked.push(nav.to?.hash)
+      nav.cancel()
+    })
+    expect(await click(stopped)).toBe(true)
+    expect(asked).toEqual(["#d"])
+    expect(new URL(location.href).hash).toBe("#c")
+    expect(trees).toHaveLength(1)
+  })
+
   test("a link's onBeforeNavigate runs after the hooks and nav.cancel() stops its click", async () => {
     const { navigator, trees } = focusSetup()
     stubGlobal("HTMLAnchorElement", Object)
@@ -329,7 +388,13 @@ describe("navigation focus", () => {
       nav.cancel()
     })
     for (const fn of documentListeners.get("click") ?? [])
-      fn({ target: { closest: () => target }, button: 0, defaultPrevented: false, preventDefault() {} } as never)
+      fn({
+        target: { closest: () => target },
+        composedPath: () => [target],
+        button: 0,
+        defaultPrevented: false,
+        preventDefault() {},
+      } as never)
     await until(() => order.length === 2)
     await Bun.sleep(20)
     expect(order).toEqual(["hook", "link"])

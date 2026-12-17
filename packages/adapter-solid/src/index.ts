@@ -95,6 +95,7 @@ import {
   seoMetaToHead,
   createLinkSlot,
   isQueryLocation,
+  formAttributes,
   linkAttributes,
   linkState,
   warnRemovedLinkProps,
@@ -305,6 +306,8 @@ interface LinkOwnProps extends HamurLinkProps {
   prefetchedClass?: string
   /** `false` keeps the scroll position for the navigation the click starts. */
   scroll?: boolean
+  /** `true` leaves the focus where it is. */
+  keepFocus?: boolean
   /** ms a hover or focus waits before it prefetches; one that ends sooner prefetches nothing. */
   prefetchDelay?: number
   /** Runs for a navigation this anchor started, after the `onBeforeNavigate` hooks; `nav.cancel()` stops it. */
@@ -428,6 +431,7 @@ function AnchorLink(own: { link: LinkProps; defaults: LinkDefaults }): JSX.Eleme
     "noRel",
     "prefetchedClass",
     "scroll",
+    "keepFocus",
     "prefetchDelay",
     "onBeforeNavigate",
     "children",
@@ -463,6 +467,7 @@ function AnchorLink(own: { link: LinkProps; defaults: LinkDefaults }): JSX.Eleme
       noRel: props.noRel,
       prefetchedClass: props.prefetchedClass ?? d.prefetchedClass,
       scroll: props.scroll,
+      keepFocus: props.keepFocus,
       prefetchDelay: props.prefetchDelay ?? d.prefetchDelay,
       externalRelAttribute: d.externalRelAttribute,
     })
@@ -533,6 +538,7 @@ function linkSlotOf(props: LinkProps, defaults: LinkDefaults): Accessor<LinkSlot
         noRel: props.noRel,
         prefetchedClass: props.prefetchedClass ?? d.prefetchedClass,
         scroll: props.scroll,
+        keepFocus: props.keepFocus,
         prefetchDelay: props.prefetchDelay ?? d.prefetchDelay,
         externalRelAttribute: d.externalRelAttribute,
       }),
@@ -547,6 +553,7 @@ function linkSlotOf(props: LinkProps, defaults: LinkDefaults): Accessor<LinkSlot
         unmaskOnReload: props.unmaskOnReload,
         viewTransition: props.viewTransition,
         scroll: props.scroll === false ? false : undefined,
+        keepFocus: props.keepFocus,
       },
       router,
     })
@@ -601,6 +608,12 @@ interface FormBaseProps extends Record<string, unknown> {
   /** With a server function: the store of `useAction(fn, { instance })` this form belongs to. */
   instance?: string | number
   restore?: boolean
+  /** `false` keeps the scroll position for the navigation the form starts. */
+  scroll?: boolean
+  /** `true` leaves the focus where it is. */
+  keepFocus?: boolean
+  /** `true` or `{ types }` runs this navigation in a view transition, `false` turns it off. */
+  viewTransition?: boolean | { types: readonly string[] }
   onSubmit?: (args: FormSubmitArgs) => void
   children?: JSX.Element
 }
@@ -624,6 +637,9 @@ export function Form<N extends string = string>(props: FormProps<N>): JSX.Elemen
     "refresh",
     "instance",
     "restore",
+    "scroll",
+    "keepFocus",
+    "viewTransition",
     "onSubmit",
     "children",
   )
@@ -698,6 +714,15 @@ export function Form<N extends string = string>(props: FormProps<N>): JSX.Elemen
           },
           get "data-hamur-restore"() {
             return props.restore === false ? "false" : undefined
+          },
+          get "data-hamur-scroll"() {
+            return formAttributes(props)["data-hamur-scroll"]
+          },
+          get "data-hamur-keepfocus"() {
+            return formAttributes(props)["data-hamur-keepfocus"]
+          },
+          get "data-hamur-view-transition"() {
+            return formAttributes(props)["data-hamur-view-transition"]
           },
           get children() {
             return props.children

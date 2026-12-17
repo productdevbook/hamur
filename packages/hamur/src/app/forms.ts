@@ -1,4 +1,6 @@
 import { logClient } from "./client-log.ts"
+import { navigationOptions, submitFlag, submitOption } from "./anchor.ts"
+import type { NavigateOptions } from "./navigator/index.ts"
 import { trustedAttribute } from "./trusted.ts"
 import { formToObject } from "./form.ts"
 import type { FormOutcome } from "./action-runner.ts"
@@ -44,6 +46,16 @@ export function holdPending(form: HTMLFormElement | undefined): () => void {
   }
 }
 
+/** How the redirect of a form's post navigates. */
+export type FormNavigation = Pick<NavigateOptions, "replace" | "scroll" | "keepFocus" | "viewTransition">
+
+const navigations = new WeakMap<FormData, FormNavigation>()
+
+/** The navigation options the form that sent `formData` through `EnhanceOptions.call` carried; `undefined` for none. */
+export function formNavigation(formData: FormData | undefined): FormNavigation | undefined {
+  return formData && navigations.get(formData)
+}
+
 const registered = new WeakMap<HTMLFormElement, EnhanceOptions>()
 
 function attributesOf(options: EnhanceOptions): Array<[string, string | null]> {
@@ -72,8 +84,14 @@ export function enhance(form: HTMLFormElement, options: EnhanceOptions = {}): ()
     if (event.defaultPrevented || !options.call) return
     const submitter = (event.submitter as HTMLElement | null) ?? null
     if (submitter?.hasAttribute("formaction") || submitter?.hasAttribute("formmethod")) return
+    if (submitFlag(form, submitter, "data-hamur-reload")) return
     event.preventDefault()
     const formData = new FormData(form, submitter)
+    const navigation: FormNavigation = {
+      ...(submitFlag(form, submitter, "data-hamur-replace") ? { replace: true } : {}),
+      ...navigationOptions((name) => submitOption(form, submitter, name)),
+    }
+    if (Object.keys(navigation).length) navigations.set(formData, navigation)
     let cancelled = false
     try {
       options.onSubmit?.({ formData, submitter, cancel: () => void (cancelled = true) })

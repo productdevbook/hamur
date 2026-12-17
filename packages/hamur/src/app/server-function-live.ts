@@ -12,7 +12,7 @@ async function liveValues(
   signal: AbortSignal,
   options: StubOptions,
 ): Promise<AsyncIterable<unknown>> {
-  const answered = await clientChain(id, input, { signal }, options, undefined, false, undefined)
+  const answered = await clientChain(id, input, { signal }, options, undefined, {}, undefined)
   if (typeof answered !== "object" || answered === null || !(Symbol.asyncIterator in answered))
     throw createError({ status: 500, message: `${options.label ?? options.url} is live but did not answer a stream` })
   return (async function* () {

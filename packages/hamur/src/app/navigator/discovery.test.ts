@@ -381,7 +381,13 @@ function fakeBrowser(): { assigned: string[]; click(href: string): void; restore
     click(to) {
       const anchor = { getAttribute: (name: string) => (name === "href" ? to : null), hasAttribute: () => false }
       for (const fn of documentListeners.get("click") ?? [])
-        fn({ target: { closest: () => anchor }, button: 0, defaultPrevented: false, preventDefault() {} })
+        fn({
+          target: { closest: () => anchor },
+          composedPath: () => [anchor],
+          button: 0,
+          defaultPrevented: false,
+          preventDefault() {},
+        })
     },
     restore() {
       for (const key of BROWSER_KEYS) {

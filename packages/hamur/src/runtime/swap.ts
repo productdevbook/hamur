@@ -1,3 +1,4 @@
+import { carrierOf, linkFlag, linkHref, linkOf, linkOption } from "../app/anchor.ts"
 import { noteCall } from "../app/authz.ts"
 import { reserveChunkReload } from "../app/chunk.ts"
 import { logClient } from "../app/client-log.ts"
@@ -48,11 +49,6 @@ interface AnchorLike {
   closest(selector: string): AnchorLike | null
 }
 
-const flag = (anchor: AnchorLike, name: string): boolean => {
-  const value = anchor.closest(`[${name}]`)?.getAttribute(name)
-  return value !== undefined && value !== null && value !== "false"
-}
-
 /**
  * The URL a click on `anchor` swaps to, or `undefined` for a click the browser keeps: the closest `data-hamur-swap` element
  * must be one the server wrote (`marked`) and not `"false"`; the navigator's click rules apply (button, modifier
@@ -67,13 +63,13 @@ export function swapTarget(
 ): URL | undefined {
   if (click.defaultPrevented || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey)
     return undefined
-  const carrier = anchor.closest(`[${SWAP_ATTRIBUTE}]`)
+  const carrier = carrierOf(anchor, SWAP_ATTRIBUTE)
   if (!carrier || carrier.getAttribute(SWAP_ATTRIBUTE) === "false" || !marked.has(carrier)) return undefined
   const target = anchor.getAttribute("target")
-  if ((target && target !== "_self") || anchor.hasAttribute("download") || flag(anchor, "data-hamur-reload"))
+  if ((target && target !== "_self") || anchor.hasAttribute("download") || linkFlag(anchor, "data-hamur-reload"))
     return undefined
   if ((anchor.getAttribute("rel") ?? "").toLowerCase().split(/\s+/).includes("external")) return undefined
-  const href = anchor.getAttribute("href")
+  const href = linkHref(anchor)
   if (!href) return undefined
   let url: URL
   try {
@@ -425,22 +421,19 @@ export default function startSwaps(host: SwapHost): void {
   }
 
   document.addEventListener("click", (event) => {
-    const anchor = (event.target as Element | null)?.closest?.("a[href]")
+    const anchor = linkOf(event)
     if (!anchor) return
     const url = swapTarget(event, anchor, new URL(location.href), baseURL, marked)
     if (!url) return
     event.preventDefault()
     if ("scrollRestoration" in history) history.scrollRestoration = "manual"
     remember()
-    const viewTransition = viewTransitionFromAttribute(
-      anchor.closest(`[${VIEW_TRANSITION_ATTRIBUTE}]`)?.getAttribute(VIEW_TRANSITION_ATTRIBUTE) ?? null,
-    )
-    const keep = anchor.closest("[data-hamur-keepfocus]")?.getAttribute("data-hamur-keepfocus")
+    const viewTransition = viewTransitionFromAttribute(linkOption(anchor, VIEW_TRANSITION_ATTRIBUTE))
     void swap({
       url,
-      kind: url.href === location.href || flag(anchor, "data-hamur-replace") ? "replace" : "push",
+      kind: url.href === location.href || linkFlag(anchor, "data-hamur-replace") ? "replace" : "push",
       ...(viewTransition === undefined ? {} : { viewTransition }),
-      ...(keep !== undefined && keep !== null && keep !== "false" ? { keepFocus: true } : {}),
+      ...(linkFlag(anchor, "data-hamur-keepfocus") ? { keepFocus: true } : {}),
     }).catch((error: unknown) => logClient("error", error))
   })
 

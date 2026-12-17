@@ -185,6 +185,7 @@ export type { PrefetchOn, PrefetchOptions, PrefetchProps, PrefetchResult } from 
 export {
   LINK_DEFAULTS,
   createLinkSlot,
+  formAttributes,
   linkAttributes,
   linkDefaultsOf,
   linkExtraAttributes,

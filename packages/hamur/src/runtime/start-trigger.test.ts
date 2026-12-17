@@ -150,6 +150,7 @@ function anchor(href: string, attrs: Record<string, string> = {}) {
   const element = {
     getAttribute: (name: string) => all[name] ?? null,
     hasAttribute: (name: string) => name in all,
+    matches: (selector: string) => selector.split(",").includes("a[href]"),
     closest: (selector: string) =>
       selector === "a[href]"
         ? element
@@ -171,6 +172,7 @@ function fire(
   const event = {
     type,
     target: { closest: (selector: string) => (selector === "a[href]" ? link : null) },
+    composedPath: () => [link],
     button: 0,
     metaKey: false,
     ctrlKey: false,

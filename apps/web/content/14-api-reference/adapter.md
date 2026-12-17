@@ -1523,11 +1523,11 @@ function setLinkState(
 type LinkBeforeNavigate = (nav: Navigation) => void
 ```
 
-### `linkRel`, `linkTarget`, `linkExtraAttributes`, `linkAttributes`, `createLinkSlot`, `LinkRelInput`, `LinkExtraInput`, `LinkAttributeInput`, `LinkSlotInput`
+### `linkRel`, `linkTarget`, `linkExtraAttributes`, `linkAttributes`, `formAttributes`, `createLinkSlot`, `LinkRelInput`, `LinkExtraInput`, `LinkAttributeInput`, `LinkSlotInput`
 
 The rules behind the `Link` props, which every adapter calls so that six `Link`s write one markup.
 
-`linkRel({ href, target, rel, noRel, external, externalRelAttribute })` is the `rel` a `Link` renders, or `undefined` to leave what the props carry. A `target="_blank"` or an `href` that starts with `http://`, `https://` or `//` gets `"noopener noreferrer"` unless `rel` or `noRel` is given; `external` puts the `external` token first (`"external"`, `"external noopener noreferrer"`, `"external nofollow"`). `linkTarget(to, href)` is removed: `Link` has one prop for its target, `to`; see [`warnRemovedLinkProps`](#warnremovedlinkprops). `linkExtraAttributes({ href, external, noRel, rel, target, prefetchedClass, scroll, prefetchDelay })` returns the attributes the `Link` props add to the anchor and nothing for a prop that is not set: `rel`, `data-hamur-prefetched-class`, for `scroll: false`, `data-hamur-scroll="false"` and, for a `prefetchDelay` above 0 on a link that is not `external`, `data-hamur-prefetch-delay`. `linkAttributes(input)` returns every attribute a `Link` writes (`href`, `data-hamur-prefetch` (none for `external`), `data-hamur-replace`, `data-hamur-view-transition`, `data-hamur-pending-class`, `data-hamur-trim`, `data-hamur-mask`, `data-hamur-unmask`, `aria-current`, `target` and the extras) for a custom render to spread on its own `<a>`. `createLinkSlot(input)` builds the [`LinkSlot`](#linkslot) a custom render is given from the resolved pieces and the router.
+`linkRel({ href, target, rel, noRel, external, externalRelAttribute })` is the `rel` a `Link` renders, or `undefined` to leave what the props carry. A `target="_blank"` or an `href` that starts with `http://`, `https://` or `//` gets `"noopener noreferrer"` unless `rel` or `noRel` is given; `external` puts the `external` token first (`"external"`, `"external noopener noreferrer"`, `"external nofollow"`). `linkTarget(to, href)` is removed: `Link` has one prop for its target, `to`; see [`warnRemovedLinkProps`](#warnremovedlinkprops). `linkExtraAttributes({ href, external, noRel, rel, target, prefetchedClass, scroll, keepFocus, prefetchDelay })` returns the attributes the `Link` props add to the anchor and nothing for a prop that is not set: `rel`, `data-hamur-prefetched-class`, for `scroll: false`, `data-hamur-scroll="false"`, for `keepFocus`, `data-hamur-keepfocus=""` and, for a `prefetchDelay` above 0 on a link that is not `external`, `data-hamur-prefetch-delay`. `linkAttributes(input)` returns every attribute a `Link` writes (`href`, `data-hamur-prefetch` (none for `external`), `data-hamur-replace`, `data-hamur-view-transition`, `data-hamur-pending-class`, `data-hamur-trim`, `data-hamur-mask`, `data-hamur-unmask`, `aria-current`, `target` and the extras) for a custom render to spread on its own `<a>`. `formAttributes({ scroll, keepFocus, viewTransition })` returns the three attributes a `Form` writes for these props as `Link` writes them, `undefined` for an unset one. `createLinkSlot(input)` builds the [`LinkSlot`](#linkslot) a custom render is given from the resolved pieces and the router.
 
 ```ts
 function linkRel(input: {
@@ -1538,9 +1538,14 @@ function linkRel(input: {
   external?: boolean
 }): string | undefined
 function linkExtraAttributes(
-  input: LinkRelInput & { prefetchedClass?: string; scroll?: boolean; prefetchDelay?: number },
+  input: LinkRelInput & { prefetchedClass?: string; scroll?: boolean; keepFocus?: boolean; prefetchDelay?: number },
 ): Record<string, string>
 function linkAttributes(input: LinkAttributeInput): Record<string, string>
+function formAttributes(input: {
+  scroll?: boolean
+  keepFocus?: boolean
+  viewTransition?: boolean | { types: readonly string[] }
+}): Record<"data-hamur-scroll" | "data-hamur-keepfocus" | "data-hamur-view-transition", string | undefined>
 function createLinkSlot(input: LinkSlotInput): LinkSlot
 ```
 
@@ -1548,7 +1553,7 @@ function createLinkSlot(input: LinkSlotInput): LinkSlot
 
 ### `LinkSlot`
 
-What a custom-rendered `Link` is given (a children function in React, Preact and Solid and html, a scoped default slot with `custom` in Vue, the `children` snippet with `custom` in Svelte): `href` is the based href with `app.trailingSlash`'s form; `attrs` the attributes to spread on an `<a>`; `active`, `exact` and `pending` are the `linkState` and `linkPending` answers; `navigate(event?)` calls `preventDefault` on the event and then the navigator with the link's `replace`, `state`, `mask`, `viewTransition` and `scroll`, and resolves to what the navigator's `navigate` resolves to; `prefetch()` prefetches the target.
+What a custom-rendered `Link` is given (a children function in React, Preact and Solid and html, a scoped default slot with `custom` in Vue, the `children` snippet with `custom` in Svelte): `href` is the based href with `app.trailingSlash`'s form; `attrs` the attributes to spread on an `<a>`; `active`, `exact` and `pending` are the `linkState` and `linkPending` answers; `navigate(event?)` calls `preventDefault` on the event and then the navigator with the link's `replace`, `state`, `mask`, `viewTransition`, `scroll` and `keepFocus`, and resolves to what the navigator's `navigate` resolves to; `prefetch()` prefetches the target.
 
 ```ts
 interface LinkSlot {

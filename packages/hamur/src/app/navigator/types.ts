@@ -365,6 +365,8 @@ export interface GoOptions extends NavigateOptions {
   redirected?: true
   /** The `onBeforeNavigate` of the `Link` this click came from. */
   linkBefore?: LinkBeforeNavigate
+  /** A click on a link to a hash of the page on screen: only the hash changes, also when it is the one in the address bar. */
+  hashOnly?: boolean
   /** A pop to an intercepted entry renders its background first, then shows this href's intercepting route over it. */
   intercept?: string
   /** A rewrite renders this navigation under `mask` with no `hamurMask`; the app paths it was asked for so far, the first being the URL. */

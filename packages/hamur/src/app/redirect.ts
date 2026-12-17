@@ -338,8 +338,7 @@ export function refreshData(key?: string | readonly string[]): Promise<void> {
   return key === undefined ? navigator.refresh() : navigator.refresh(key)
 }
 
-interface HrefOptions {
-  replace?: boolean
+interface HrefOptions extends Pick<NavigateOptions, "replace" | "scroll" | "keepFocus" | "viewTransition"> {
   external?: boolean
   document?: true
   /** The answer's call may have written, so the target loads fresh and no blocker is asked. */
@@ -348,13 +347,13 @@ interface HrefOptions {
 
 /** Follows the redirect of a server answer, whose `to` already carries the base: as `navigateTo`, without adding the base again. */
 export function navigateToHref(to: string, options: HrefOptions = {}): Promise<unknown> {
-  const { replace = false, external = false, document, written } = options
+  const { replace = false, external = false, document, written, ...how } = options
   const starting = triggeredStart()
   if (starting) return starting.then(() => (navigateTarget ? navigateToHref(to, options) : undefined))
   if (middlewareRuns > 0 || !navigateTarget) throw hrefRedirect(to, { document, ...(replace ? { replace: true } : {}) })
   const { navigator, origin } = navigateTarget
   if (!external && isExternal(appTarget(to, false), origin)) throw externalTargetError(to)
-  const flags = document ? { external, document } : { external }
+  const flags = { ...how, external, ...(document ? { document } : {}) }
   const open = written ? getFunctionPage()?.openRedirect : undefined
   if (open) return open(to, { ...flags, replace })
   return replace ? navigator.replace(to, flags) : navigator.navigate(to, flags)

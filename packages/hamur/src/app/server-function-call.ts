@@ -17,6 +17,7 @@ import {
   primeReads,
   takePrimedRead,
 } from "./function-page.ts"
+import type { FormNavigation } from "./forms.ts"
 import { isSkewAnswer, reloadForSkew } from "./reload.ts"
 import { followHref, hrefRedirect, isRedirect, madeByPage, type RedirectFlags } from "./redirect.ts"
 import {
@@ -88,8 +89,7 @@ const reportNavigation = (error: unknown): void => {
 }
 
 /** What a call notes as it is made, for a redirect of its answer. */
-interface Follow {
-  replace: boolean
+interface Follow extends FormNavigation {
   /** The call may write: its method is not `GET`. */
   written: boolean
   navigations: number
@@ -103,15 +103,17 @@ const startedNavigations = (): number => getFunctionPage()?.navigations?.() ?? 0
  * other failure is logged.
  */
 function follow(to: string, { document, replace }: RedirectFlags, call: Follow): void {
-  if (call.written) dropCachedData()
-  if (startedNavigations() !== call.navigations) {
-    if (call.written) void getFunctionPage()?.refreshAfterNavigation?.().catch(reportNavigation)
+  const { written, navigations, ...how } = call
+  if (written) dropCachedData()
+  if (startedNavigations() !== navigations) {
+    if (written) void getFunctionPage()?.refreshAfterNavigation?.().catch(reportNavigation)
     return
   }
   try {
     void followHref(to, {
-      replace: call.replace || replace === true,
-      written: call.written,
+      ...how,
+      replace: how.replace === true || replace === true,
+      written,
       ...(document ? { document } : {}),
     }).catch(reportNavigation)
   } catch (error) {
@@ -122,6 +124,11 @@ function follow(to: string, { document, replace }: RedirectFlags, call: Follow):
 /** Reads the answer by its `x-hamur-fn` header. */
 type RedirectHold = ((to: string) => boolean) | undefined
 type StatusNote = ((status: number) => void) | undefined
+
+/** What a call's runner adds to `HandlerInit`: how a redirect of the answer navigates. */
+export interface FollowInit extends HandlerInit {
+  follow?: FormNavigation
+}
 
 async function answer(
   response: Response,
@@ -230,13 +237,13 @@ export function clientChain(
   init: HandlerInit,
   options: StubOptions,
   hold: RedirectHold,
-  replace: boolean,
+  how: FormNavigation,
   note: StatusNote,
 ): Promise<unknown> {
   const parts = (options.middleware ?? []).flatMap((middleware) =>
     middleware.client ? [middleware.client.bind(middleware)] : [],
   )
-  const call: Follow = { replace, written: options.method !== "GET", navigations: startedNavigations() }
+  const call: Follow = { ...how, written: options.method !== "GET", navigations: startedNavigations() }
   const headers = new Headers(init.headers)
   let sendContext: Record<string, unknown> | undefined
   const step = async (index: number): Promise<unknown> => {
@@ -410,7 +417,7 @@ export function handlerOf<I, O>(call: (...args: any[]) => unknown, id: string, o
 export function serverFunctionStub<I = unknown, O = unknown>(id: string, options: StubOptions): Handler<I, O> {
   return handlerOf<I, O>(
     async (...args: unknown[]) => {
-      const [input, init] = [args[0], (args[1] as HandlerInit | undefined) ?? {}]
+      const [input, { follow: how, ...init }] = [args[0], (args[1] as FollowInit | undefined) ?? {}]
       const page = getFunctionPage()
       return clientChain(
         id,
@@ -418,7 +425,7 @@ export function serverFunctionStub<I = unknown, O = unknown>(id: string, options
         init,
         options,
         page?.redirectHold?.(init.signal),
-        madeByPage(),
+        { ...how, replace: madeByPage() || how?.replace === true },
         page?.statusNote?.(init.signal),
       ) as Promise<O>
     },

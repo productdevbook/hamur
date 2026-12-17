@@ -38,6 +38,7 @@ import {
   type RouteLocation,
 } from "../location.ts"
 import { getReroute, rerouteInput, rerouteOrigin, rerouteOutput } from "../../shared/reroute.ts"
+import { linkOf, type LinkElement } from "../anchor.ts"
 import { resolveRelative, setLinkCheck } from "../link.ts"
 import { createLinkCheck } from "../link-check.ts"
 import { matchRoute } from "../route-paths.ts"
@@ -1440,16 +1441,9 @@ export function createNavigator({
     cleanups.push(() => document.removeEventListener(type, handler))
   }
 
-  function anchorOf(event: Event): HTMLAnchorElement | undefined {
-    if (roots) {
-      const path = event.composedPath()
-      if (nearestRoot(path, roots) !== root) return undefined
-      return path.find(
-        (target): target is HTMLAnchorElement => target instanceof HTMLAnchorElement && target.hasAttribute("href"),
-      )
-    }
-    const element = (event.target as Element | null)?.closest?.("a[href]")
-    return element instanceof HTMLAnchorElement ? element : undefined
+  function anchorOf(event: Event): LinkElement | undefined {
+    if (roots && nearestRoot(event.composedPath(), roots) !== root) return undefined
+    return linkOf(event)
   }
 
   let refreshPart: Refresh | undefined

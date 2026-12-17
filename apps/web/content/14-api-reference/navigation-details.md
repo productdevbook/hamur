@@ -63,11 +63,13 @@ A `query` value that is `null` or `undefined` is left out. In a middleware or a 
 | `prefetchedClass`                         | a class the link gets once its prefetch is done                                                                  |
 | `pendingClass`                            | the class while a navigation to it is under way                                                                  |
 | `scroll`                                  | `false` keeps the scroll position                                                                                |
+| `keepFocus`                               | leaves the focus where it is                                                                                     |
 | `viewTransition`                          | `true`, `false` or `{ types }` ([View transitions](#view-transitions))                                           |
 | `onBeforeNavigate(nav)`                   | runs for a navigation this link started, after the component hooks; `nav.cancel()` stops it                      |
 
 - The same options work on a hand-written link or on an element around it: `data-hamur-reload`, `-replace`, `-prefetch`, `-prefetch-delay`, `-scroll`, `-keepfocus` and `-view-transition`. The closest element counts, and `"false"` turns one off. `<body data-hamur-prefetch="hover">` covers the links of a Markdown page.
-- `Link` has no `keepFocus` prop: put `data-hamur-keepfocus` on the link or around it.
+- An `<area>`, an SVG `<a>` and a link inside an open shadow root are links too, and an option is also read from the elements around the shadow host. A link in a closed shadow root is the browser's. A link in a shadow root is not prefetched when it scrolls into view.
+- A link to a `#hash` of the page on screen goes to the browser, unless it carries `replace`, `scroll={false}`, `state` or `onBeforeNavigate`: then Hamur changes only the hash, as `navigate("#hash", options)` does, and runs no hook but the link's own `onBeforeNavigate`.
 - [`defineLink` and `useLink`](/api-reference/adapters#definelink-uselink-linkdefaults-uselinkoptions) make your own link. A children function (a scoped slot in Vue, a snippet in Svelte, a callback in html) gets the same `LinkSlot`, and `Link` renders only what it returns.
 - [`Navigate`](/api-reference/adapters#navigate-navigateprops) redirects when it renders.
 - In `hamur dev` a link whose path matches no page, no `GET` server route, no `public/` file and no `proxy`, `redirect` or `rewrite` rule logs [HAMUR_W3014](/errors/HAMUR_W3014) once per path. A path the reroute file's `input` maps is checked as the path it maps to. The server checks the links it renders, the browser those after a navigation. `external` links and other origins are not checked.

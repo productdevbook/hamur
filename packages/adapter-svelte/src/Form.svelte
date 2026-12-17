@@ -2,7 +2,7 @@
   import { getContext, onMount, setContext, type Snippet } from "svelte"
   import type { HTMLFormAttributes } from "svelte/elements"
   import { enhance, type FormSubmitArgs, type RouteLocation } from "hamur/app"
-  import { assertFormMethod, createFormStatus, functionFormAction, runFunctionForm } from "hamur/adapter"
+  import { assertFormMethod, createFormStatus, formAttributes, functionFormAction, runFunctionForm } from "hamur/adapter"
   import { APP_KEY, FORM_STATUS_KEY, detachedHref, type AppState } from "./context.ts"
   import { track, type Source } from "./store.ts"
 
@@ -16,6 +16,9 @@
     refresh?: boolean
     instance?: string | number
     restore?: boolean
+    scroll?: boolean
+    keepFocus?: boolean
+    viewTransition?: boolean | { types: readonly string[] }
     onSubmit?: (args: FormSubmitArgs) => void
     children?: Snippet
   }
@@ -30,6 +33,9 @@
     refresh,
     instance,
     restore = true,
+    scroll,
+    keepFocus,
+    viewTransition,
     onSubmit,
     children,
     ...rest
@@ -91,6 +97,7 @@
   data-hamur-reload={reloadDocument ? "" : undefined}
   data-hamur-refresh={refresh === false ? "false" : undefined}
   data-hamur-restore={restore === false ? "false" : undefined}
+  {...formAttributes({ scroll, keepFocus, viewTransition })}
 >
   {@render children?.()}
 </form>

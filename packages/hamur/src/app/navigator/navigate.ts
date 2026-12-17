@@ -388,7 +388,7 @@ export function createNavigate(context: NavigateState) {
       }
       canonicalSlash(url)
     }
-    if (!popstate && !options.shallow && url.href === appLocation() && !state.errorPageRendered)
+    if (!popstate && !options.shallow && !options.hashOnly && url.href === appLocation() && !state.errorPageRendered)
       options = { ...options, replace: true, scroll: options.scroll === true }
     const same = options.shallow && !popstate && options.mask === undefined ? onScreen(url) : undefined
     if (same) {
@@ -479,10 +479,8 @@ export function createNavigate(context: NavigateState) {
       setState({ state: "idle" })
     }
 
-    const updated =
-      reloadsOnNavigate(app) &&
-      !(pageOf(url.href) === state.rendered && url.hash !== pageURL().hash) &&
-      !(browser && reloadedRecently(url.href))
+    const hashOnly = pageOf(url.href) === state.rendered && (options.hashOnly || url.hash !== pageURL().hash)
+    const updated = reloadsOnNavigate(app) && !hashOnly && !(browser && reloadedRecently(url.href))
     if (url.origin !== origin || options.document || updated) {
       if (!(await leaving())) return
       if (updated) state.unloading = true
@@ -507,15 +505,22 @@ export function createNavigate(context: NavigateState) {
       !options.refresh?.length &&
       options.mask === undefined &&
       !state.interception &&
-      pageOf(url.href) === state.rendered &&
-      url.hash !== pageURL().hash
+      hashOnly
     ) {
+      const shown = state.errorPageRendered ? undefined : state.currentRoute
+      const route = shown && { ...shown, hash: url.hash, fullPath: `${shown.path}${url.search}${url.hash}` }
+      if (record.linkBefore) {
+        record.nav.to = route ?? null
+        const stopped = beforeNavigate(record, true)
+        record.nav.to = null
+        if (id !== state.counter) return
+        if (stopped) return cancelled()
+      }
       state.navigated = true
       saveScroll()
       writeEntry(url.href, options.replace, options.state)
-      const shown = state.currentRoute
-      if (shown && !state.errorPageRendered) {
-        state.currentRoute = withEntry({ ...shown, hash: url.hash, fullPath: `${shown.path}${url.search}${url.hash}` })
+      if (shown && route) {
+        state.currentRoute = withEntry(route)
         if (!sameState(shown.state, state.currentRoute.state)) await showEntryState()
       }
       void scrollFor(

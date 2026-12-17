@@ -255,7 +255,13 @@ describe("intercepting routes and route masks", () => {
     const click = async (target: unknown, goesTo: string) => {
       Object.defineProperty(globalThis, "HTMLAnchorElement", { value: Object, configurable: true, writable: true })
       for (const fn of documentListeners.get("click") ?? [])
-        fn({ target: { closest: () => target }, button: 0, defaultPrevented: false, preventDefault() {} } as never)
+        fn({
+          target: { closest: () => target },
+          composedPath: () => [target],
+          button: 0,
+          defaultPrevented: false,
+          preventDefault() {},
+        } as never)
       await until(() => pathname() === goesTo && navigator.get().state === "idle")
     }
     try {

@@ -307,7 +307,13 @@ describe("one view transition per navigation", () => {
       }
       const before = updates.length
       for (const fn of documentListeners.get("click") ?? [])
-        fn({ target: { closest: () => target }, button: 0, defaultPrevented: false, preventDefault() {} } as never)
+        fn({
+          target: { closest: () => target },
+          composedPath: () => [target],
+          button: 0,
+          defaultPrevented: false,
+          preventDefault() {},
+        } as never)
       await until(() => updates.length === before + 1)
     }
     const { navigator, updates } = setup()

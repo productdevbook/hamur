@@ -1,4 +1,5 @@
 import { logClient } from "../client-log.ts"
+import { navigationOptions, submitFlag, submitOption } from "../anchor.ts"
 import { enhancedOptions } from "../forms.ts"
 import { decideSubmit, type InterceptContext } from "../intercept.ts"
 import type { NavigationType } from "../navigation.ts"
@@ -49,15 +50,14 @@ export function createForms(state: FormsState) {
         action: form.getAttribute("action"),
         enctype: form.getAttribute("enctype"),
         target: form.getAttribute("target"),
-        reload: form.hasAttribute("data-hamur-reload"),
-        replace: form.hasAttribute("data-hamur-replace"),
+        reload: submitFlag(form, submitter, "data-hamur-reload"),
+        replace: submitFlag(form, submitter, "data-hamur-replace"),
       },
       submitter && {
         formMethod: submitter.getAttribute("formmethod"),
         formAction: submitter.getAttribute("formaction"),
         formEnctype: submitter.getAttribute("formenctype"),
         formTarget: submitter.getAttribute("formtarget"),
-        reload: submitter.hasAttribute("data-hamur-reload"),
       },
       { current: pageURL().href, baseURL, paths, matchPage },
     )
@@ -80,9 +80,13 @@ export function createForms(state: FormsState) {
     }
     const action = new URL(decision.action)
     action.search = urlEncoded(formData).toString()
-    void submitted(startNavigation(action.href, { replace: decision.replace }, "form")).catch((error) =>
-      logClient("error", error),
-    )
+    void submitted(
+      startNavigation(
+        action.href,
+        { replace: decision.replace, ...navigationOptions((name) => submitOption(form, submitter, name)) },
+        "form",
+      ),
+    ).catch((error) => logClient("error", error))
   }
 
   return { onSubmit, submitUnload }

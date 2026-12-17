@@ -103,6 +103,23 @@ test("only paths under baseURL are intercepted", () => {
   expect(decideIntercept(click, anchor("/application"), based)).toEqual({ intercept: false, reason: "outside-base" })
 })
 
+test("a #hash link of the page that carries an option of the navigator is intercepted; an empty hash is not", () => {
+  expect(decideIntercept(click, anchor("#section", { takesHash: true }), ctx)).toEqual({
+    intercept: true,
+    to: "https://site.test/home?a=1#section",
+    replace: false,
+  })
+  expect(decideIntercept(click, anchor("#section", { takesHash: true, replace: true }), ctx)).toMatchObject({
+    intercept: true,
+    replace: true,
+  })
+  expect(decideIntercept(click, anchor("#", { takesHash: true }), ctx)).toEqual({ intercept: false, reason: "hash" })
+  expect(decideIntercept(click, anchor("#section", { takesHash: true, target: "_blank" }), ctx)).toEqual({
+    intercept: false,
+    reason: "target",
+  })
+})
+
 test("rel with the external token is a normal browser load, other rel values are not", () => {
   expect(decideIntercept(click, anchor("/a", { rel: "noopener external" }), ctx)).toEqual({
     intercept: false,

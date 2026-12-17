@@ -27,6 +27,7 @@ import {
   functionFormAction,
   layoutOf,
   layoutSegments,
+  formAttributes,
   linkAttributes,
   linkDefaultsOf,
   linkPending,
@@ -121,6 +122,7 @@ const LINK_OWN = [
   "noRel",
   "prefetchedClass",
   "scroll",
+  "keepFocus",
   "class",
   "children",
 ] as const
@@ -156,6 +158,8 @@ interface LinkBaseProps extends HamurLinkProps {
   prefetchedClass?: string
   /** `false` keeps the scroll position for the navigation the click starts. */
   scroll?: boolean
+  /** `true` leaves the focus where it is. */
+  keepFocus?: boolean
   class?: ClassList
 }
 
@@ -245,6 +249,7 @@ const LinkComponent = component$((props: LinkProps) => {
     noRel: props.noRel,
     prefetchedClass: props.prefetchedClass ?? defaults.prefetchedClass,
     scroll: props.scroll,
+    keepFocus: props.keepFocus,
     prefetchDelay: props.prefetchDelay ?? defaults.prefetchDelay,
     externalRelAttribute: defaults.externalRelAttribute,
   })
@@ -301,6 +306,12 @@ interface FormBaseProps {
   /** With a server function: the store of `useAction(fn, { instance })` this form belongs to. */
   instance?: string | number
   restore?: boolean
+  /** `false` keeps the scroll position for the navigation the form starts. */
+  scroll?: boolean
+  /** `true` leaves the focus where it is. */
+  keepFocus?: boolean
+  /** `true` or `{ types }` runs this navigation in a view transition, `false` turns it off. */
+  viewTransition?: boolean | { types: readonly string[] }
 }
 
 export type FormProps<N extends string = string> = FormBaseProps &
@@ -322,6 +333,9 @@ const FORM_OWN = [
   "refresh",
   "instance",
   "restore",
+  "scroll",
+  "keepFocus",
+  "viewTransition",
   "children",
 ] as const
 
@@ -363,6 +377,7 @@ const FormElement = component$((props: FormElementProps) => {
       data-hamur-reload={props.reloadDocument ? "" : undefined}
       data-hamur-refresh={props.refresh === false ? "false" : undefined}
       data-hamur-restore={props.restore === false ? "false" : undefined}
+      {...formAttributes(props)}
     >
       <Slot />
     </form>

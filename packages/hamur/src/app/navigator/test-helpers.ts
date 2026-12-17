@@ -525,21 +525,24 @@ export function prefetchSetup(connection?: object, navigatorOptions: Partial<Nav
   const showAll = () => observerCallback(anchors.map((target) => ({ isIntersecting: true, target })))
   const hover = () => {
     const anchor = new hoverAnchor("/blog/h")
-    for (const fn of documentListeners.get("mouseover") ?? []) fn({ target: { closest: () => anchor } } as never)
+    for (const fn of documentListeners.get("mouseover") ?? [])
+      fn({ target: { closest: () => anchor }, composedPath: () => [anchor] } as never)
   }
   const focus = () => {
     const anchor = new hoverAnchor("/blog/h")
-    for (const fn of documentListeners.get("focusin") ?? []) fn({ target: { closest: () => anchor } } as never)
+    for (const fn of documentListeners.get("focusin") ?? [])
+      fn({ target: { closest: () => anchor }, composedPath: () => [anchor] } as never)
   }
   const hoverOn = (anchor: unknown) => {
-    for (const fn of documentListeners.get("mouseover") ?? []) fn({ target: { closest: () => anchor } } as never)
+    for (const fn of documentListeners.get("mouseover") ?? [])
+      fn({ target: { closest: () => anchor }, composedPath: () => [anchor] } as never)
   }
   const mutate = (target: unknown) => {
     for (const callback of mutationCallbacks) callback([{ target }])
   }
   const fire = (type: string, anchor: unknown, relatedTarget: unknown = null) => {
     for (const fn of documentListeners.get(type) ?? [])
-      fn({ target: { closest: () => anchor }, relatedTarget } as never)
+      fn({ target: { closest: () => anchor }, composedPath: () => [anchor], relatedTarget } as never)
   }
   return {
     observed,

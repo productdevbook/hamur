@@ -108,6 +108,7 @@ export interface UseLinkOptions extends HamurLinkProps {
   query?: (prev: RouteValue["search"]) => RouteValue["search"]
   state?: Record<string, unknown>
   scroll?: boolean
+  keepFocus?: boolean
   viewTransition?: ViewTransitionCall
 }
 
@@ -181,6 +182,7 @@ export function linkRel({
 export interface LinkExtraInput extends LinkRelInput {
   prefetchedClass?: string
   scroll?: boolean
+  keepFocus?: boolean
   /** ms an `interaction` prefetch waits; 0 or less writes nothing. */
   prefetchDelay?: number
 }
@@ -200,27 +202,11 @@ export function linkExtraAttributes(input: LinkExtraInput): Record<string, strin
     ...(rel === undefined ? {} : { rel }),
     ...(input.prefetchedClass ? { "data-hamur-prefetched-class": input.prefetchedClass } : {}),
     ...(input.scroll === false ? { "data-hamur-scroll": "false" } : {}),
+    ...(input.keepFocus ? { "data-hamur-keepfocus": "" } : {}),
     ...(!input.external && input.prefetchDelay !== undefined && input.prefetchDelay > 0
       ? { "data-hamur-prefetch-delay": String(input.prefetchDelay) }
       : {}),
   }
-}
-
-export interface LinkOptionCarrier {
-  getAttribute(name: string): string | null
-  closest?(selectors: string): { getAttribute(name: string): string | null } | null
-}
-
-/** A `data-hamur-*` link option of the closest element carrying it, the anchor first; `null` when none does. */
-export function linkOption(element: LinkOptionCarrier, name: string): string | null {
-  if (typeof element.closest !== "function") return element.getAttribute(name)
-  return element.closest(`[${name}]`)?.getAttribute(name) ?? null
-}
-
-/** A flag option (`data-hamur-reload`, `data-hamur-replace`, `data-hamur-keepfocus`): on when the closest carrier's value is not `"false"`. */
-export function linkFlag(element: LinkOptionCarrier, name: string): boolean {
-  const value = linkOption(element, name)
-  return value !== null && value !== "false"
 }
 
 /** In dev, one warning per prop name and process for `href`, `noPrefetch` and a string `prefetch` of a `Link`; the adapters read none of the three. */
@@ -263,6 +249,19 @@ export function linkAttributes(input: LinkAttributeInput): Record<string, string
     ...(input.mask !== undefined && input.unmaskOnReload === false ? { "data-hamur-unmask": "false" } : {}),
     ...(typeof input.target === "string" ? { target: input.target } : {}),
     ...linkExtraAttributes(input),
+  }
+}
+
+/** The navigation attributes a `Form` writes on its `<form>`, as `Link` writes them; `undefined` for an unset prop. */
+export function formAttributes(input: { scroll?: boolean; keepFocus?: boolean; viewTransition?: ViewTransitionCall }): {
+  "data-hamur-scroll": string | undefined
+  "data-hamur-keepfocus": string | undefined
+  "data-hamur-view-transition": string | undefined
+} {
+  return {
+    "data-hamur-scroll": input.scroll === false ? "false" : undefined,
+    "data-hamur-keepfocus": input.keepFocus ? "" : undefined,
+    "data-hamur-view-transition": viewTransitionAttribute(input.viewTransition),
   }
 }
 

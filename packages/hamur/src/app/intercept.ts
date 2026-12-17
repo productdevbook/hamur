@@ -1,7 +1,7 @@
 import { clientPathReason, emptyClientPaths, type ClientPaths, type PageProbe } from "./client-paths.ts"
 import { stripBase } from "../shared/url.ts"
 import { withBase } from "./location.ts"
-import { linkFlag, type LinkOptionCarrier } from "./link.ts"
+import { linkFlag, linkHref, type LinkOptionCarrier } from "./anchor.ts"
 
 export interface ClickLike {
   defaultPrevented: boolean
@@ -21,6 +21,8 @@ export interface AnchorLike {
   rel?: string | null
   reload: boolean
   replace?: boolean
+  /** It carries an option only the navigator follows, so the navigator takes it to a `#hash` of the page on screen too. */
+  takesHash?: boolean
 }
 
 export interface AnchorElementLike extends LinkOptionCarrier {
@@ -30,7 +32,7 @@ export interface AnchorElementLike extends LinkOptionCarrier {
 /** The `AnchorLike` of an anchor, `reload` and `replace` read from the closest element carrying each. */
 export function anchorLike(anchor: AnchorElementLike): AnchorLike {
   return {
-    href: anchor.getAttribute("href"),
+    href: linkHref(anchor),
     target: anchor.getAttribute("target"),
     download: anchor.hasAttribute("download"),
     rel: anchor.getAttribute("rel"),
@@ -97,7 +99,9 @@ export function decideIntercept(
   const outside = urlReason(url, from, baseURL)
   if (outside) return pass(outside)
 
-  if (url.pathname === from.pathname && url.search === from.search && anchor.href.includes("#")) return pass("hash")
+  if (url.pathname === from.pathname && url.search === from.search && anchor.href.includes("#")) {
+    if (!anchor.takesHash || !url.hash) return pass("hash")
+  }
 
   if (anchor.rel?.toLowerCase().split(/\s+/).includes("external")) return pass("external")
 
@@ -131,7 +135,7 @@ export interface SubmitterLike {
   formAction: string | null
   formEnctype: string | null
   formTarget: string | null
-  reload: boolean
+  reload?: boolean
 }
 
 export type SubmitDecision =

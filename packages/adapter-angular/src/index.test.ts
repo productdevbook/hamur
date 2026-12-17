@@ -1206,12 +1206,15 @@ describe("forms and handler calls", () => {
       'data-hamur-reload=""',
       'data-hamur-restore="false"',
       'data-hamur-refresh="false"',
+      'data-hamur-scroll="false"',
+      'data-hamur-keepfocus=""',
+      'data-hamur-view-transition="slide"',
     ])
       expect(own).toContain(attribute)
     const search = formTag(body, "search")
     expect(search).toContain('method="get"')
     expect(search).toContain('action="/search"')
-    expect(search).not.toMatch(/data-hamur-(?:replace|reset|reload|restore|refresh)/)
+    expect(search).not.toMatch(/data-hamur-(?:replace|reset|reload|restore|refresh|scroll|keepfocus|view-transition)/)
   })
 
   test("with no run the signals are idle: injectAction, injectForm, injectFormStatus inside and outside the Form, injectOptimistic and injectSyncedState", async () => {

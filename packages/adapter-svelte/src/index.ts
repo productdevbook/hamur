@@ -716,6 +716,7 @@ export function useLink<T extends string = string>(
         ariaCurrent: current.exact ? "page" : undefined,
         prefetchedClass: defaults.prefetchedClass,
         scroll: given.scroll,
+        keepFocus: given.keepFocus,
         prefetchDelay: defaults.prefetchDelay,
         externalRelAttribute: defaults.externalRelAttribute,
       }),
@@ -728,6 +729,7 @@ export function useLink<T extends string = string>(
         state: given.state,
         viewTransition: given.viewTransition,
         scroll: given.scroll === false ? false : undefined,
+        keepFocus: given.keepFocus,
       },
       router: app?.router ?? null,
     })

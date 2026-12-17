@@ -232,14 +232,16 @@ export function createAttempts(context: AttemptsContext) {
     }
   }
 
-  /** `page:beforeNavigate`, then each `onBeforeNavigate`; true when one of them cancelled. */
-  function beforeNavigate(record: Attempt): boolean {
+  /** `page:beforeNavigate`, then each `onBeforeNavigate`; true when one of them cancelled. A `hashOnly` navigation runs only its link's own. */
+  function beforeNavigate(record: Attempt, hashOnly = false): boolean {
     const { nav } = record
-    void app.hooks
-      ?.callHook("page:beforeNavigate", { from: nav.from, to: nav.to, type: nav.type })
-      .catch((error) => logClient("error", error))
+    if (!hashOnly)
+      void app.hooks
+        ?.callHook("page:beforeNavigate", { from: nav.from, to: nav.to, type: nav.type })
+        .catch((error) => logClient("error", error))
     record.cancellable = true
-    for (const fn of [...beforeHooks.map((hook) => hook.fn), ...(record.linkBefore ? [record.linkBefore] : [])]) {
+    const hooks = hashOnly ? [] : beforeHooks.map((hook) => hook.fn)
+    for (const fn of [...hooks, ...(record.linkBefore ? [record.linkBefore] : [])]) {
       try {
         fn(nav)
       } catch (error) {
@@ -247,7 +249,7 @@ export function createAttempts(context: AttemptsContext) {
       }
     }
     record.cancellable = false
-    if (!record.cancelled && dispatchNavigation("hamur:beforenavigate", nav)) record.cancelled = true
+    if (!hashOnly && !record.cancelled && dispatchNavigation("hamur:beforenavigate", nav)) record.cancelled = true
     return record.cancelled
   }
 

@@ -335,7 +335,7 @@ export interface NavigatorHost extends BaseFunctions {
   showErrorPage(raw: unknown, url: URL): boolean
   routeHooks(next: HookChain | undefined): void
   navigationError(raw: unknown, source: AppErrorSource, to: ResolvedRoute | undefined): void
-  beforeNavigate(record: Attempt): boolean
+  beforeNavigate(record: Attempt, hashOnly?: boolean): boolean
   blocked(record: Attempt, stale: () => boolean, pop: undefined): Promise<boolean>
   settle(nav: Attempt, outcome: { commit: true } | { failure: NavigationFailure }): void
   addStyles(id: number, urls: string[]): Promise<Element[]>

@@ -312,7 +312,13 @@ describe("tap, render and prefetchDelay", () => {
       fire("mouseover", anchor)
       await Bun.sleep(10)
       for (const fn of documentListeners.get("click") ?? [])
-        fn({ target: { closest: () => anchor }, button: 0, defaultPrevented: false, preventDefault() {} } as never)
+        fn({
+          target: { closest: () => anchor },
+          composedPath: () => [anchor],
+          button: 0,
+          defaultPrevented: false,
+          preventDefault() {},
+        } as never)
       await until(() => location.href === "http://localhost/blog/h" && navigator!.get().state === "idle")
       const afterClick = requests.length
       await Bun.sleep(70)

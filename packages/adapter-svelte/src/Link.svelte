@@ -48,6 +48,7 @@
     noRel?: boolean
     prefetchedClass?: string
     scroll?: boolean
+    keepFocus?: boolean
     prefetchDelay?: number
     onBeforeNavigate?: (nav: Navigation) => void
     /** Renders only the `children` snippet, given the `LinkSlot`, instead of an `<a>`. */
@@ -78,6 +79,7 @@
     noRel,
     prefetchedClass,
     scroll,
+    keepFocus,
     prefetchDelay,
     onBeforeNavigate,
     custom = false,
@@ -141,6 +143,7 @@
       noRel,
       prefetchedClass: classes.prefetched,
       scroll,
+      keepFocus,
       prefetchDelay: prefetchDelay ?? resolved.prefetchDelay,
       externalRelAttribute: resolved.externalRelAttribute,
     }),
@@ -168,6 +171,7 @@
         noRel,
         prefetchedClass: classes.prefetched,
         scroll,
+        keepFocus,
         prefetchDelay: prefetchDelay ?? resolved.prefetchDelay,
         externalRelAttribute: resolved.externalRelAttribute,
       }),
@@ -182,6 +186,7 @@
         unmaskOnReload,
         viewTransition,
         scroll: scroll === false ? false : undefined,
+        keepFocus,
       },
       router: app?.router ?? null,
     })

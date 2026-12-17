@@ -148,7 +148,13 @@ test("a link marked data-hamur-trim goes to its href without the keys at their d
   const click = async (target: unknown, goesTo: string) => {
     Object.defineProperty(globalThis, "HTMLAnchorElement", { value: Object, configurable: true, writable: true })
     for (const fn of documentListeners.get("click") ?? [])
-      fn({ target: { closest: () => target }, button: 0, defaultPrevented: false, preventDefault() {} } as never)
+      fn({
+        target: { closest: () => target },
+        composedPath: () => [target],
+        button: 0,
+        defaultPrevented: false,
+        preventDefault() {},
+      } as never)
     await until(() => location.href === goesTo && navigator!.get().state === "idle")
   }
   await click(anchor("/posts?page=1&tab=a", true), "http://localhost/posts?tab=a")
@@ -182,7 +188,13 @@ test("a schema that throws while a marked link is clicked falls back to the untr
     hasAttribute: (name: string) => name === "data-hamur-trim",
   }
   for (const fn of documentListeners.get("click") ?? [])
-    fn({ target: { closest: () => target }, button: 0, defaultPrevented: false, preventDefault() {} } as never)
+    fn({
+      target: { closest: () => target },
+      composedPath: () => [target],
+      button: 0,
+      defaultPrevented: false,
+      preventDefault() {},
+    } as never)
   await until(() => location.href === "http://localhost/posts?page=1" && navigator!.get().state === "idle")
   expect(location.href).toBe("http://localhost/posts?page=1")
   delete (globalThis as Record<string, unknown>).HTMLAnchorElement

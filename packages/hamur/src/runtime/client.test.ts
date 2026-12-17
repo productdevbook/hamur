@@ -1488,6 +1488,7 @@ function clickable() {
     const event = {
       type: "click",
       target: { closest: () => anchor },
+      composedPath: () => [anchor],
       button: 0,
       metaKey: false,
       ctrlKey: false,

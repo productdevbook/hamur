@@ -52,7 +52,7 @@ export function startTrigger(
   let held: Held | undefined
   let started: Promise<void> | undefined
   const hrefOf = (event: Event): string | undefined => {
-    const anchor = (event.target as Element | null)?.closest?.("a[href]")
+    const anchor = (event.composedPath() as Element[]).find((node) => node.matches?.("a[href],area[href]"))
     if (!anchor) return undefined
     if (rootId != null && !document.getElementById(rootId)?.contains(anchor)) return undefined
     const target = anchor.getAttribute("target")
@@ -114,9 +114,11 @@ export function startTrigger(
     const href = hrefOf(event)
     if (href === undefined) return
     if (click) {
+      const path = click.composedPath()
       held = {
         click: {
           target: click.target,
+          composedPath: () => path,
           button: click.button,
           metaKey: click.metaKey,
           ctrlKey: click.ctrlKey,
