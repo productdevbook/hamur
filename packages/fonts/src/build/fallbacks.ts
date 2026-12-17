@@ -290,7 +290,7 @@ function need(tables: Map<string, Table>, tag: string): DataView {
 
 /**
  * The metrics a fallback face needs, from a TTF, OTF, WOFF or WOFF2 file. Throws when the file, its cmap, `head`,
- * `hhea` or `hmtx` cannot be read; `undefined` when the cmap maps none of `a`–`z` and the space.
+ * `hhea` or `hmtx` cannot be read; `undefined` when the cmap maps none of `a`–`z` (an icon font), whatever it maps else. The space counts in the mean once a letter is mapped.
  */
 export function readFontMetrics(bytes: Uint8Array): FontMetrics | undefined {
   const tables = readTables(bytes)
@@ -307,13 +307,15 @@ export function readFontMetrics(bytes: Uint8Array): FontMetrics | undefined {
   }
   let weighted = 0
   let total = 0
+  let letters = 0
   for (const [char, weight] of Object.entries(LETTER_FREQUENCY)) {
     const glyph = glyphOf(char.charCodeAt(0))
     if (glyph === 0) continue
     weighted += advance(glyph) * weight
     total += weight
+    if (char !== " ") letters++
   }
-  if (total === 0) return undefined
+  if (letters === 0) return undefined
   return {
     unitsPerEm: head.getUint16(18),
     ascender: hhea.getInt16(4),
@@ -344,9 +346,9 @@ const weightDistance = (weight: string | undefined): number => {
   return low > 400 ? low - 400 : high < 400 ? 400 - high : 0
 }
 
-/** The files to read metrics from, best first: the upright face nearest weight 400, of the `latin` subset when there is one. */
-export function metricSources(faces: FontFaceData[]): string[] {
-  const ranked = faces
+/** The faces to read metrics from, best first: upright before slanted, then nearest weight 400, then the `latin` subset, then source order. */
+export function rankFaces<T extends FontFaceData>(faces: T[]): T[] {
+  return faces
     .map((face, index) => ({ face, index }))
     .sort(
       (a, b) =>
@@ -356,7 +358,12 @@ export function metricSources(faces: FontFaceData[]): string[] {
           Number(b.face.subset !== undefined && b.face.subset !== "latin") ||
         a.index - b.index,
     )
-  return ranked.flatMap(({ face }) => face.src.flatMap((entry) => ("url" in entry ? [entry.url] : [])))
+    .map(({ face }) => face)
+}
+
+/** The files to read metrics from, best first: the upright face nearest weight 400, of the `latin` subset when there is one. */
+export function metricSources(faces: FontFaceData[]): string[] {
+  return rankFaces(faces).flatMap((face) => face.src.flatMap((entry) => ("url" in entry ? [entry.url] : [])))
 }
 
 export interface MetricsScope {

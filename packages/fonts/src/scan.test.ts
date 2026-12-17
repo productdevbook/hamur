@@ -54,7 +54,7 @@ describe("the tokenizer", () => {
 
   test("a declaration inside @font-face is a descriptor: the family is declared, not used", () => {
     const scan = scanCss("@font-face { font-family: Brand; src: url(b.woff2) } a { font-family: Brand, Inter }")
-    expect(scan.declared).toEqual(["brand"])
+    expect(scan.declared).toEqual([{ family: "Brand", urls: ["b.woff2"], latin: true, adjusted: false }])
     expect(scan.uses.map((use) => use.names.map((family) => family.name))).toEqual([["Brand", "Inter"]])
   })
 
@@ -100,6 +100,93 @@ describe("the tokenizer", () => {
     expect(() => scanCss("a {\n  font-family: 'Unterminated }")).toThrow(
       expect.objectContaining({ code: "HAMUR_E5705" }),
     )
+  })
+})
+
+describe("DeclaredFace", () => {
+  const declared = (css: string) => scanCss(css).declared
+
+  test("a rule is read as written: the family unquoted, the urls of its src in order, weight, style, range and the metric descriptors", () => {
+    expect(
+      declared(`@font-face {
+  font-family: "Brand Sans";
+  src: url(./a.eot?#iefix) format("embedded-opentype"), url("fonts/b c.woff2") format("woff2"), local("Brand");
+  font-weight: bold;
+  font-style: Italic;
+  unicode-range: U+0000-00FF, U+0131;
+  size-adjust: 100%;
+}`),
+    ).toEqual([
+      {
+        family: "Brand Sans",
+        urls: ["./a.eot?#iefix", "fonts/b c.woff2"],
+        weight: "700",
+        style: "italic",
+        latin: true,
+        adjusted: true,
+      },
+    ])
+  })
+
+  test("of two src descriptors the last counts; a rule with local() sources has no urls", () => {
+    expect(declared("@font-face { font-family: B; src: url(a.woff2); src: url(b.woff2), local(B) }")[0]!.urls).toEqual([
+      "b.woff2",
+    ])
+    expect(declared('@font-face { font-family: Pictures; src: local("Apple Color Emoji") }')).toEqual([
+      { family: "Pictures", urls: [], latin: true, adjusted: false },
+    ])
+  })
+
+  test("normal is 400, bold is 700, a range stays as written, none is left out", () => {
+    const weights = declared(
+      "@font-face { font-family: A; font-weight: normal } @font-face { font-family: B; font-weight: BOLD } @font-face { font-family: C; font-weight: 100  900 } @font-face { font-family: D }",
+    ).map((face) => face.weight)
+    expect(weights).toEqual(["400", "700", "100 900", undefined])
+  })
+
+  test("each of the four metric descriptors marks the rule adjusted; font-display does not", () => {
+    for (const descriptor of [
+      "size-adjust: 90%",
+      "ascent-override: 90%",
+      "descent-override: 20%",
+      "line-gap-override: 0%",
+    ])
+      expect(declared(`@font-face { font-family: A; src: url(a.woff2); ${descriptor} }`)[0]!.adjusted).toBe(true)
+    expect(declared("@font-face { font-family: A; src: url(a.woff2); font-display: swap }")[0]!.adjusted).toBe(false)
+  })
+
+  test("latin holds U+0061: no range, a range around it, a wildcard; cyrillic-ext and an unparsable range do not count against it", () => {
+    const latin = (range: string) =>
+      declared(`@font-face { font-family: A; src: url(a.woff2); unicode-range: ${range} }`)[0]!.latin
+    expect(latin("U+0000-00FF, U+0131, U+0152-0153")).toBe(true)
+    expect(latin("u+0061")).toBe(true)
+    expect(latin("U+61")).toBe(true)
+    expect(latin("U+0??")).toBe(true)
+    expect(latin("U+0460-052F, U+1C80-1C88, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F")).toBe(false)
+    expect(latin("U+0062-007A")).toBe(false)
+    expect(latin("U+1??")).toBe(false)
+    expect(latin("latin")).toBe(true)
+  })
+
+  test("a quoted url hides its delimiters; a rule inside @media, and one with no family, are handled", () => {
+    expect(declared('@font-face { font-family: A; src: url("a;b}.woff2") format("woff2") }')[0]!.urls).toEqual([
+      "a;b}.woff2",
+    ])
+    expect(
+      declared("@media print { @font-face { font-family: M; src: url(m.woff2) } }").map((face) => face.family),
+    ).toEqual(["M"])
+    expect(declared("@font-face { src: url(x.woff2) }")).toEqual([])
+  })
+
+  test("a descriptor in a comment is not read, and rules come in source order", () => {
+    expect(
+      declared(
+        "@font-face { font-family: A; /* font-weight: bold; */ src: url(a.woff2) } @font-face { font-family: B; src: url(b.woff2) }",
+      ),
+    ).toEqual([
+      { family: "A", urls: ["a.woff2"], latin: true, adjusted: false },
+      { family: "B", urls: ["b.woff2"], latin: true, adjusted: false },
+    ])
   })
 })
 

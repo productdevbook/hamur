@@ -15,11 +15,27 @@ export interface FamilyUse {
   generic?: string
 }
 
+/** What a fallback face needs of an `@font-face` rule the app wrote. */
+export interface DeclaredFace {
+  /** The family as the rule writes it, and as the fallback face is named. */
+  family: string
+  /** The `url()` sources of the last `src` descriptor, in order; empty with `local()` sources only. */
+  urls: string[]
+  /** `"400"` for `normal`, `"700"` for `bold`, else as written. */
+  weight?: string
+  /** `font-style` as written, lower-cased. */
+  style?: string
+  /** The rule has no `unicode-range`, or one that holds U+0061. */
+  latin: boolean
+  /** The rule sets `size-adjust`, `ascent-override`, `descent-override` or `line-gap-override`. */
+  adjusted: boolean
+}
+
 export interface CssScan {
   /** One per `font-family`, `font` or custom property declaration that names families, in source order. */
   uses: FamilyUse[]
-  /** The families, lower-cased, that an `@font-face` of the text declares. */
-  declared: string[]
+  /** One per `@font-face` rule of the text that names a family, in source order. */
+  declared: DeclaredFace[]
   /** Where a rule may be inserted: after the leading `@charset`, `@import` and `@layer <names>;` statements. */
   insertAt: number
 }
@@ -225,6 +241,36 @@ function shorthandFamilies(plain: string, shell: string, from: number, to: numbe
   return first ? familyList(plain, shell, first.start, to) : undefined
 }
 
+const URL_SOURCE = /(?<![\w-])url\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|((?:[^)\\\s]|\\.)*))\s*\)/gi
+const METRIC_DESCRIPTORS = new Set(["size-adjust", "ascent-override", "descent-override", "line-gap-override"])
+
+const sourceUrls = (value: string): string[] =>
+  [...value.matchAll(URL_SOURCE)]
+    .map((match) => (match[1] ?? match[2] ?? match[3]!).replace(/\\(.)/g, "$1"))
+    .filter((url) => url !== "")
+
+/** Whether a `unicode-range` holds U+0061; one the browser would drop as invalid counts as no range. */
+function holdsLatinA(range: string | undefined): boolean {
+  if (range === undefined || range.trim() === "") return true
+  for (const token of range.split(",").map((token) => token.trim())) {
+    const match = /^u\+([0-9a-f?]{1,6})(?:-([0-9a-f]{1,6}))?$/i.exec(token)
+    if (!match) return true
+    const low = Number.parseInt(match[1]!.replace(/\?/g, "0"), 16)
+    const high = Number.parseInt(match[2] ?? match[1]!.replace(/\?/g, "f"), 16)
+    if (low <= 0x61 && 0x61 <= high) return true
+  }
+  return false
+}
+
+interface FaceRule {
+  family?: string
+  urls: string[]
+  weight?: string
+  style?: string
+  range?: string
+  adjusted: boolean
+}
+
 const PROPERTY = /^\s*([\w\\-]+)\s*:/
 const IMPORTANT = /\s*!\s*important\s*$/i
 
@@ -233,8 +279,9 @@ export function scanCss(css: string, options: ScanOptions = {}): CssScan {
   const { plain, shell } = mask(css)
   const custom = options.customProperties ?? "font-prefixed-only"
   const uses: FamilyUse[] = []
-  const declared: string[] = []
+  const declared: DeclaredFace[] = []
   const blocks: boolean[] = []
+  let face: FaceRule | undefined
 
   const declaration = (from: number, to: number) => {
     if (blocks.length === 0) return
@@ -245,8 +292,14 @@ export function scanCss(css: string, options: ScanOptions = {}): CssScan {
     const valueFrom = from + match[0].length
     const valueTo = to - (IMPORTANT.exec(shell.slice(valueFrom, to))?.[0].length ?? 0)
     if (blocks.at(-1)) {
-      if (lower === "font-family")
-        for (const name of familyList(plain, shell, valueFrom, valueTo).names) declared.push(familyKey(name.name))
+      if (!face) return
+      const value = plain.slice(valueFrom, valueTo).trim().replace(/\s+/g, " ").toLowerCase()
+      if (lower === "font-family") face.family = familyList(plain, shell, valueFrom, valueTo).names[0]?.name
+      else if (lower === "src") face.urls = sourceUrls(plain.slice(valueFrom, valueTo))
+      else if (lower === "font-weight") face.weight = value === "normal" ? "400" : value === "bold" ? "700" : value
+      else if (lower === "font-style") face.style = value
+      else if (lower === "unicode-range") face.range = plain.slice(valueFrom, valueTo)
+      else if (METRIC_DESCRIPTORS.has(lower)) face.adjusted = true
       return
     }
     let use: FamilyUse | undefined
@@ -268,13 +321,27 @@ export function scanCss(css: string, options: ScanOptions = {}): CssScan {
     else if (char === ")" || char === "]") depth = Math.max(0, depth - 1)
     else if (depth > 0) continue
     else if (char === "{") {
-      blocks.push(/^\s*@font-face(?![\w-])/i.test(shell.slice(statement, i)))
+      const isFace = /^\s*@font-face(?![\w-])/i.test(shell.slice(statement, i))
+      blocks.push(isFace)
+      if (isFace) face = { urls: [], adjusted: false }
       statement = i + 1
     } else if (char === ";") {
       declaration(statement, i)
       statement = i + 1
     } else if (char === "}") {
       declaration(statement, i)
+      if (blocks.at(-1) && face) {
+        if (face.family !== undefined)
+          declared.push({
+            family: face.family,
+            urls: face.urls,
+            ...(face.weight !== undefined ? { weight: face.weight } : {}),
+            ...(face.style !== undefined ? { style: face.style } : {}),
+            latin: holdsLatinA(face.range),
+            adjusted: face.adjusted,
+          })
+        face = undefined
+      }
       blocks.pop()
       statement = i + 1
     }
