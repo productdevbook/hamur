@@ -203,8 +203,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5333: {
     title: "content.clientQuery api is set with a static preset",
-    message: 'content.clientQuery "api" needs a server; the static preset uses "local"',
-    cause: '`content.clientQuery` is `"api"` and the preset is `static`, which has no server.',
+    message: 'content.clientQuery "api" needs a server; a static preset uses "local"',
+    cause: '`content.clientQuery` is `"api"` and the preset is a static one, which has no server.',
     fix: 'Use `"local"`.',
   },
   HAMUR_E5334: {
@@ -222,8 +222,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5336: {
     title: "content.api.rest is on with a static preset",
-    message: "content.api.rest needs a server; the static preset serves no route",
-    cause: "`content.api.rest` is on and the preset is `static`, which has no server route.",
+    message: "content.api.rest needs a server; a static preset serves no route",
+    cause: "`content.api.rest` is on and the preset is a static one, which has no server route.",
     fix: "Turn it off, or use a server preset.",
   },
   HAMUR_E5337: {

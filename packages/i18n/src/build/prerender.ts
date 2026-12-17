@@ -1,11 +1,8 @@
-import { diagnostic, useLogger } from "hamur/kit"
+import { diagnostic, runtimeName, useLogger } from "hamur/kit"
 import { createMatcher } from "../runtime/match.ts"
 import type { I18nSetup } from "../types.ts"
 import { routeTableOf } from "./routes.ts"
 import { HAMUR_W5834 } from "../diagnostics/HAMUR_W5834.ts"
-
-export const isStaticPreset = (preset: string): boolean =>
-  preset === "static" || preset.endsWith("-static") || preset === "github-pages" || preset === "gitlab-pages"
 
 /**
  * Every seeded page is also seeded in every other locale. Under `no_prefix` a page has one URL: a server
@@ -14,7 +11,7 @@ export const isStaticPreset = (preset: string): boolean =>
  */
 export const setupPrerender: I18nSetup = (options, hamur) => {
   if (options.strategy === "no_prefix" || options.domains) {
-    if (options.domains || !isStaticPreset(hamur.options.preset)) {
+    if (options.domains || runtimeName(hamur.options.preset) !== "static") {
       hamur.options.prerender.ignore.push((path) => createMatcher(routeTableOf(hamur)).matchPath(path) !== undefined)
       return
     }

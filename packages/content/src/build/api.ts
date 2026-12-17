@@ -1,5 +1,13 @@
 import { join } from "node:path"
-import { DiagnosticError, addServer, addTemplate, createResolver, importPath, type HamurContext } from "hamur/kit"
+import {
+  DiagnosticError,
+  addServer,
+  addTemplate,
+  createResolver,
+  importPath,
+  runtimeName,
+  type HamurContext,
+} from "hamur/kit"
 import type { StandardJSONSchemaV1 } from "hamur/server"
 import type { CollectionDefinition, ContentConfig } from "../types.ts"
 import { HAMUR_E5335 } from "../diagnostics/HAMUR_E5335.ts"
@@ -32,7 +40,7 @@ export function resolveApi(
       throw new DiagnosticError(HAMUR_E5335, { field: `.${key}`, shape: "a boolean", shown: shown(value[key]) })
   const rest = value.rest === true
   const graphql = value.graphql === true
-  if (rest && preset === "static") throw new DiagnosticError(HAMUR_E5336, {})
+  if (rest && runtimeName(preset) === "static") throw new DiagnosticError(HAMUR_E5336, {})
   if (graphql && !serverGraphQL) throw new DiagnosticError(HAMUR_E5337, {})
   return { rest, graphql }
 }

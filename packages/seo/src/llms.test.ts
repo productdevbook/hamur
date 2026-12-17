@@ -370,6 +370,20 @@ describe("seo.llms options", () => {
   })
 })
 
+describe("a static preset other than static", () => {
+  test("cloudflare-pages-static writes llms.txt and llms-full.txt beside the pages", async () => {
+    const { fixture } = await build({ preset: "cloudflare-pages-static" })
+    try {
+      const file = (name: string) => readFile(join(fixture.root, ".output/public", name), "utf8")
+      expect(await file("llms.txt")).toContain("https://example.com/about")
+      expect(await file("llms-full.txt")).toContain("# About")
+      expect(await file("about.md")).toBe("# About\n\nWe make **things**. ![Logo](https://example.com/logo.png)\n")
+    } finally {
+      await fixture.close()
+    }
+  })
+})
+
 describe("the static preset", () => {
   test("writes llms.txt, llms-full.txt and <path>.md beside every page, and keeps a content source", async () => {
     const { fixture } = await build({ preset: "static" })

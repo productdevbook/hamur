@@ -1,5 +1,5 @@
 import type { OgImageOptions } from "./index.ts"
-import { diagnostic, DiagnosticError } from "hamur/kit"
+import { diagnostic, DiagnosticError, runtimeName } from "hamur/kit"
 import { HAMUR_E6101 } from "./diagnostics/HAMUR_E6101.ts"
 import { HAMUR_E6123 } from "./diagnostics/HAMUR_E6123.ts"
 import { HAMUR_E6124 } from "./diagnostics/HAMUR_E6124.ts"
@@ -126,8 +126,6 @@ export function resolveOptions(input: unknown): ResolvedOgImageOptions {
 
 const BUN_PRESETS = ["bun", "bun-compile"]
 const CLOUDFLARE_PRESETS = ["cloudflare", "cloudflare-pages"]
-const isStaticPreset = (preset: string): boolean =>
-  preset === "static" || preset.endsWith("-static") || preset === "github-pages" || preset === "gitlab-pages"
 
 /** The run-time rasteriser of the preset under `ogImage.runtime`; `undefined` where the route answers SVG, and the run-time URLs end `.svg`. */
 export function runtimeRasteriser(
@@ -143,7 +141,7 @@ export function runtimeRasteriser(
 /** What a build logs once about `ogImage.runtime` on its preset. */
 export function runtimeWarnings(runtime: ResolvedOgImageOptions["runtime"], preset: string): string[] {
   if (runtime === false) return []
-  if (isStaticPreset(preset)) return [diagnostic(HAMUR_W6110, {})]
+  if (runtimeName(preset) === "static") return [diagnostic(HAMUR_W6110, {})]
   const warnings: string[] = []
   if (runtime.cloudflare !== undefined && !CLOUDFLARE_PRESETS.includes(preset))
     warnings.push(diagnostic(HAMUR_W6126, { preset: JSON.stringify(preset) }))

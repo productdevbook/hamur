@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { resolve } from "node:path"
 import type { CollectionDefinition } from "../types.ts"
+import { loadStaticPreset } from "../../../../tests/utils/static-preset.ts"
 import { resolveApi, restDoor, restModule, restSchema } from "./api.ts"
 
 test("content.api is off by default; rest and graphql are booleans", () => {
@@ -18,11 +19,20 @@ test.each<[string, unknown, string, string]>([
     "rest on the static preset",
     { rest: true },
     "static",
-    "content.api.rest needs a server; the static preset serves no route",
+    "content.api.rest needs a server; a static preset serves no route",
   ],
   ["graphql with server.graphql off", { graphql: true }, "bun", "content.api.graphql needs server.graphql on"],
 ])("%s fails the build", (_, value, preset, message) => {
   expect(() => resolveApi(value, preset, false)).toThrow(message)
+})
+
+test("rest fails on every static preset, one of your own included, and not on a server one", async () => {
+  const own = await loadStaticPreset("own-static-host")
+  for (const preset of ["cloudflare-pages-static", "zeabur-static", "github-pages", own])
+    expect(() => resolveApi({ rest: true }, preset, false)).toThrow(
+      "content.api.rest needs a server; a static preset serves no route",
+    )
+  expect(resolveApi({ rest: true }, "cloudflare-pages", false)).toEqual({ rest: true, graphql: false })
 })
 
 const JSON_SCHEMA = {

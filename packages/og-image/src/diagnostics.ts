@@ -60,7 +60,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W6110: {
     title: "ogImage.runtime has no effect on the preset",
-    message: "og-image: ogImage.runtime has no effect on the static preset",
+    message: "og-image: ogImage.runtime has no effect on a static preset",
     cause: "`ogImage.runtime` has no effect on the preset. The message says why.",
     fix: "Remove the option, or use a preset it applies to.",
   },

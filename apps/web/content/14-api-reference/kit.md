@@ -525,6 +525,15 @@ interface PresetFeatures {
 type PresetFeatureLevel = "stable" | "experimental" | "unsupported"
 ```
 
+### `runtimeName`, `runsOn`
+
+`runtimeName(preset)` is the `runtime` of the preset `preset`, the `event.runtime.name` of the built app; a name no preset has is returned as it is. Every preset that writes files only has the runtime `"static"`: `static`, `vercel-static`, `netlify-static`, `cloudflare-static`, `cloudflare-pages-static`, `zeabur-static`, `github-pages`, `gitlab-pages`, and a preset of your own with `runtime: "static"`. A module that acts on a static build asks `runtimeName(hamur.options.preset) === "static"` and never compares the preset's name. `runsOn(presets, preset)` is true when `presets` lists `preset`, or lists `"static"` or `"bun"` and `runtimeName(preset)` is that one, so `bun-compile` runs where `bun` does and `vercel-static` where `static` does. Both work anywhere, in `setup` or a hook.
+
+```ts
+function runtimeName(preset: string): string
+function runsOn(presets: string[], preset: string): boolean
+```
+
 ### `definePreset`, `Preset`, `PresetContext`
 
 Writes a preset of your own: the default export of a file or package that `preset` in the config, or `--preset`, names (`"./presets/my-host.ts"`, resolved from the project root, or a package name). It returns the preset with `publicDir` defaulting to `"public"` and `serveStatic` to `false`, and throws when a field is missing or wrong: `Preset "my-host" has no entry`, `Preset "my-host" lifetime must be "process" or "request" (got "forever")`. Loaded through `preset`, the error names the path or package instead (`Preset "./presets/my-host.ts" has no entry`), a file that does not load fails with `Preset "./presets/my-host.ts" failed to load: <reason>`, and a preset named like a built-in one is refused. A name that is no preset, path or package keeps the build's `Unknown preset "x"` error. A preset of your own is never chosen from the environment, so `detect` is refused. The built-in presets go through `definePreset` too.

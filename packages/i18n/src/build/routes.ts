@@ -8,6 +8,7 @@ import {
   createResolver,
   diagnostic,
   extendPages,
+  runtimeName,
   slashPath,
   useLogger,
   type RouteRecord,
@@ -279,7 +280,7 @@ export function setupRoutes(options: ResolvedI18nOptions, hamur: HamurContext): 
   const { preset, routeRules, prerender } = hamur.options
   const root = routeRules["/"]
   const prerendered =
-    preset === "static" ||
+    runtimeName(preset) === "static" ||
     (!Array.isArray(root) && root?.prerender === true) ||
     typeof prerender.routes === "function" ||
     (prerender.routes ?? []).includes("/")

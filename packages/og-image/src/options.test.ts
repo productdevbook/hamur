@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { diagnostic } from "hamur/kit"
+import { loadStaticPreset } from "../../../tests/utils/static-preset.ts"
 import { resolveOptions, runtimeRasteriser, runtimeWarnings } from "./options.ts"
 
 test("ogImage defaults to Default, 1200 × 630, prerendered, no run time, no fonts and Noto emoji", () => {
@@ -41,11 +42,19 @@ test("the run-time rasteriser is Bun.WebView on the bun family with runtime.bun,
   expect(runtimeRasteriser(false, "bun")).toBeUndefined()
 })
 
+test("every static preset, one of your own included, logs that ogImage.runtime has no effect", async () => {
+  const own = await loadStaticPreset("own-static-host")
+  for (const preset of ["cloudflare-pages-static", "vercel-static", "zeabur-static", own])
+    expect(runtimeWarnings({ bun: true }, preset)).toEqual([
+      diagnostic({ code: "HAMUR_W6110", message: "og-image: ogImage.runtime has no effect on a static preset" }, {}),
+    ])
+})
+
 test("a build logs what ogImage.runtime does not do on its preset", () => {
   expect(runtimeWarnings(false, "node")).toEqual([])
   expect(runtimeWarnings({ bun: true }, "bun")).toEqual([])
   expect(runtimeWarnings({ bun: true }, "static")).toEqual([
-    diagnostic({ code: "HAMUR_W6110", message: "og-image: ogImage.runtime has no effect on the static preset" }, {}),
+    diagnostic({ code: "HAMUR_W6110", message: "og-image: ogImage.runtime has no effect on a static preset" }, {}),
   ])
   expect(runtimeWarnings({ cloudflare: "BROWSER" }, "node")).toEqual([
     diagnostic(

@@ -170,7 +170,7 @@ export interface LoadedContentConfig extends ContentConfig {
 
 /** What `content()` takes. */
 export interface ContentOptions {
-  /** How `queryCollection` runs in the browser: `"api"` posts to `/_hamur/content/query`, `"local"` fetches the collection once. Default `"api"`, `"local"` on the `static` preset. */
+  /** How `queryCollection` runs in the browser: `"api"` posts to `/_hamur/content/query`, `"local"` fetches the collection once. Default `"api"`, `"local"` on a static preset. */
   clientQuery?: "api" | "local"
   /** The page collections that get a search index at build; each must be exposed. Default `false`. */
   search?: { collections: string[] } | false
@@ -178,7 +178,7 @@ export interface ContentOptions {
   chunkSize?: number
   /** How `.csv` files are read: `delimiter` one character, default `","`; `header` whether the first row names the columns, default `true`. */
   csv?: { delimiter?: string; header?: boolean }
-  /** Adds the `path` of every page entry to the prerender routes. Default `true` on the `static` preset, else `false`. */
+  /** Adds the `path` of every page entry to the prerender routes. Default `true` on a static preset, else `false`. */
   prerender?: boolean
   /** Serves each page entry's source at `<path>.md`: `true` the file on disk, `"body"` the Markdown its loader gave. Default `false`. */
   raw?: boolean | "body"

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { signedIn } from "./access.ts"
+import { loadStaticPreset } from "../../../../tests/utils/static-preset.ts"
 import { clientModule, doorOf, resolveClientQuery } from "./query.ts"
 
 test("the dev door adds the refresh route; no production door has it", () => {
@@ -15,10 +16,24 @@ test('content.clientQuery is "api" by default and "local" on the static preset',
   expect(resolveClientQuery("local", "node")).toBe("local")
 })
 
+test("every static preset, one of your own included, queries locally and has the static doors", async () => {
+  const own = await loadStaticPreset("own-static-host")
+  for (const preset of ["cloudflare-pages-static", "netlify-static", "gitlab-pages", own]) {
+    expect([preset, resolveClientQuery(undefined, preset)]).toEqual([preset, "local"])
+    expect(() => resolveClientQuery("api", preset)).toThrow(
+      'content.clientQuery "api" needs a server; a static preset uses "local"',
+    )
+    expect([preset, doorOf(preset, false)]).toEqual([preset, "../server/door-static.ts"])
+    expect([preset, doorOf(preset, true)]).toEqual([preset, "../server/door-dev-static.ts"])
+  }
+  expect(resolveClientQuery(undefined, "cloudflare-pages")).toBe("api")
+  expect(doorOf("cloudflare-pages", false)).toBe("../server/door.ts")
+})
+
 test("a wrong content.clientQuery fails the build", () => {
   expect(() => resolveClientQuery("sql", "bun")).toThrow('content.clientQuery must be "api" or "local" (got "sql")')
   expect(() => resolveClientQuery("api", "static")).toThrow(
-    'content.clientQuery "api" needs a server; the static preset uses "local"',
+    'content.clientQuery "api" needs a server; a static preset uses "local"',
   )
 })
 

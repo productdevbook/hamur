@@ -4,6 +4,7 @@ import {
   addTemplate,
   createResolver,
   diagnostic,
+  runtimeName,
   useLogger,
   type HamurContext,
 } from "hamur/kit"
@@ -15,20 +16,6 @@ import { HAMUR_E6307 } from "../diagnostics/HAMUR_E6307.ts"
 import { HAMUR_E6308 } from "../diagnostics/HAMUR_E6308.ts"
 import { HAMUR_E6313 } from "../diagnostics/HAMUR_E6313.ts"
 import { HAMUR_W6312 } from "../diagnostics/HAMUR_W6312.ts"
-
-/** The presets whose output is files only; listed because the kit exposes `presetFeatures`, not a preset's `runtime`. */
-export const STATIC_PRESETS = new Set([
-  "static",
-  "vercel-static",
-  "netlify-static",
-  "cloudflare-pages-static",
-  "cloudflare-static",
-  "zeabur-static",
-  "github-pages",
-  "gitlab-pages",
-])
-
-export const isServerPreset = (hamur: HamurContext): boolean => !STATIC_PRESETS.has(hamur.options.preset)
 
 /** One `scripts.registry` entry with `proxy`. */
 export interface ProxiedEntry {
@@ -117,7 +104,7 @@ export function setupProxy(
   entries: Record<string, ScriptRegistryEntry>,
 ): () => Record<string, Array<[string, string]>> {
   const resolver = createResolver(import.meta.url)
-  const server = isServerPreset(hamur)
+  const server = runtimeName(hamur.options.preset) !== "static"
   const door = server && Object.keys(options.registry).length > 0
   let vendors: Record<string, ProxyVendor> = {}
   let rewrites: Record<string, Array<[string, string]>> = {}

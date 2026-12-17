@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { resolve } from "node:path"
 import { env } from "hamur"
+import { loadStaticPreset } from "../../../tests/utils/static-preset.ts"
 import { iconDefaults, iconDefaultsUnder, resolveOptions, type OptionsContext } from "./options.ts"
 
 const ctx = (overrides: Partial<OptionsContext> = {}): OptionsContext => ({
@@ -167,9 +168,11 @@ test("the defaults: provider server, the listed collections in the server bundle
   })
 })
 
-test("the static presets default the provider to none", () => {
-  expect(resolveOptions({}, ctx({ preset: "static" })).provider).toBe("none")
-  expect(resolveOptions({}, ctx({ preset: "cloudflare-static" })).provider).toBe("none")
+test("every static preset, one of your own included, defaults the provider to none", async () => {
+  const own = await loadStaticPreset("own-static-host")
+  for (const preset of ["static", "cloudflare-static", "cloudflare-pages-static", "vercel-static", "github-pages", own])
+    expect([preset, resolveOptions({}, ctx({ preset })).provider]).toEqual([preset, "none"])
+  expect(resolveOptions({}, ctx({ preset: "cloudflare-pages" })).provider).toBe("server")
   expect(resolveOptions({ provider: "iconify" }, ctx({ preset: "static" })).provider).toBe("iconify")
 })
 

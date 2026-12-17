@@ -108,7 +108,7 @@ export function llmsText(llms: LlmsOptions, sections: readonly LlmsSection[], or
 /** Every listed page's source joined by a rule. */
 export const llmsFullText = (sources: readonly string[]): string => `${sources.join("\n\n---\n\n")}\n`
 
-/** Writes `<path>.md`, `llms.txt` and `llms-full.txt` as public files, so every preset serves them and the static preset's output holds them. */
+/** Writes `<path>.md`, `llms.txt` and `llms-full.txt` as public files, so every preset serves them and a static preset's output holds them. */
 export function setupRaw(
   options: ContentOptions,
   config: ContentConfig,

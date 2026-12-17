@@ -1,4 +1,4 @@
-import { addRouteRules, addTemplate, diagnostic, useLogger, type HamurContext } from "hamur/kit"
+import { addRouteRules, addTemplate, diagnostic, runtimeName, useLogger, type HamurContext } from "hamur/kit"
 import { optionsOf } from "./modules.ts"
 import { yieldToApp } from "./own.ts"
 import { robotsBody } from "../robots/body.ts"
@@ -46,7 +46,7 @@ export function setupRobots(input: unknown, hamur: HamurContext, sitemap: boolea
   })
   addRouteRules({ [PATH]: { swr: 600 } })
 
-  if (hamur.options.preset === "static") {
+  if (runtimeName(hamur.options.preset) === "static") {
     hamur.hooks.hook("prerender:routes", (routes) => {
       if (own.served()) routes.add(PATH)
     })
