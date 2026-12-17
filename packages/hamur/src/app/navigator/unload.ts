@@ -31,7 +31,9 @@ export function createUnload(context: UnloadState) {
     browserRestores()
   }
   const onPageShow = (event: PageTransitionEvent) => {
-    if (event.persisted) scrollRestoration("manual")
+    if (!event.persisted) return
+    scrollRestoration("manual")
+    state.unloading = false
   }
 
   const onBeforeUnload = (event: Event) => {

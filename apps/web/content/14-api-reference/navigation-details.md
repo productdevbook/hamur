@@ -251,7 +251,8 @@ The focus stays where it is:
 - for another query or hash of the same page, `shallow`, `refreshAll` and `refresh`, `keepFocus: true` and `scroll: false`;
 - for a link inside `data-hamur-keepfocus`; `"false"` on a closer element turns it back on;
 - while the visitor is in a text field, a `select`, a `contenteditable` element or a `textbox`, `searchbox` or `combobox` role;
-- when your own code focused an element of the new page.
+- when your own code focused an element of the new page;
+- when the app runs in an `<iframe>` that does not have the focus, so a preview or an embedded form never pulls the keyboard out of the page around it. The announcement is unchanged.
 
 ## Announcing a page
 

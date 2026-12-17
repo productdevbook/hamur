@@ -66,11 +66,22 @@ export interface FocusInput {
   root: Element
 }
 
+/** An app in an `<iframe>` the visitor is not using: its own navigation must not pull the keyboard out of the page around it. */
+function inUnfocusedFrame(): boolean {
+  return (
+    globalThis.parent !== undefined &&
+    globalThis.parent !== globalThis &&
+    typeof document.hasFocus === "function" &&
+    !document.hasFocus()
+  )
+}
+
 /**
  * The `#hash` target, then `[autofocus]` and the first `h1` among the entering elements, then the first `h1` of the root
  * (an update that patched the page in place adds only part of it), then the root. The first that takes the focus wins; `"root"` goes to the root.
  */
 export function focusAfterNavigation({ mode, hash, entering, root }: FocusInput): void {
+  if (inUnfocusedFrame()) return
   if (mode === "heading") {
     const id = hashId(hash)
     const target = id ? (document.getElementById(id) ?? document.getElementsByName(id)[0]) : undefined

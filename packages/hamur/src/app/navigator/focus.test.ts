@@ -114,6 +114,19 @@ describe("navigation focus", () => {
     expect(h1.attrs.has("tabindex")).toBe(false)
   })
 
+  test("an app in an iframe the visitor is not using moves no focus, and one the visitor is using focuses the h1", async () => {
+    const field = new FakeEl("input")
+    for (const framed of [true, false]) {
+      stubGlobal("parent", {})
+      ;(document as unknown as { hasFocus: () => boolean }).hasFocus = () => !framed
+      doc().activeElement = field
+      const { navigator, last } = focusSetup()
+      await navigator.navigate("/plain")
+      expect(doc().activeElement).toBe(framed ? field : headingOf(last()))
+      navigator.destroy()
+    }
+  })
+
   test("a tabindex the app set on the h1 stays after the blur", async () => {
     const { navigator, last } = focusSetup({}, () => [el("main", {}, el("h1", { tabindex: "0" }))])
     await navigator.navigate("/plain")
