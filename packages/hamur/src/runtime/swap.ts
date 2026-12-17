@@ -1,12 +1,15 @@
 import { pageAnnouncement } from "../app/announcer.ts"
-import { carrierOf, linkFlag, linkHref, linkOf, linkOption } from "../app/anchor.ts"
+import { carrierOf, linkFlag, linkHref, linkOf, linkOption, navigationOptions, submitOption } from "../app/anchor.ts"
 import { noteCall } from "../app/authz.ts"
 import { reserveChunkReload } from "../app/chunk.ts"
 import { setCacheDropper } from "../app/data.ts"
 import { logClient } from "../app/client-log.ts"
 import { deepActive, focusAfterNavigation, isTextEntry } from "../app/focus.ts"
 import { ISLAND_ELEMENT } from "../app/island.ts"
-import { islandPageConfig } from "../app/island-page.ts"
+import { islandPageConfig, setIslandSwap } from "../app/island-page.ts"
+import { decideSubmit, submissionOf, urlEncoded } from "../app/intercept.ts"
+import type { NavigateOptions } from "../app/navigator/index.ts"
+import type { NavigationFailure } from "../app/router-api.ts"
 import { PARTIAL_ELEMENT, SWAP_ATTRIBUTE } from "../app/partial.ts"
 import { pageScriptHost } from "../app/page-script-host.ts"
 import { pageScriptElements, pageScriptsOf, pageScriptTag } from "../app/page-scripts.ts"
@@ -21,13 +24,7 @@ import {
 } from "../app/scroll.ts"
 import { trustedAttribute, trustedHTML } from "../app/trusted.ts"
 import { startViewTransition, viewTransitionSupported } from "../app/view-transition.ts"
-import {
-  resolveViewTransition,
-  viewTransitionFromAttribute,
-  VIEW_TRANSITION_ATTRIBUTE,
-  type ViewTransitionCall,
-  type ViewTransitionHandle,
-} from "../app/view-transition-option.ts"
+import { resolveViewTransition, type ViewTransitionHandle } from "../app/view-transition-option.ts"
 import { cspNonce } from "../shared/csp.ts"
 import { parse } from "../shared/serialize.ts"
 import { appGlobal, payloadId } from "../shared/app-id.ts"
@@ -61,6 +58,24 @@ interface AnchorLike {
   closest(selector: string): AnchorLike | null
 }
 
+interface Marked {
+  has(element: AnchorLike): boolean
+}
+
+/** Whether the closest `data-hamur-swap` element is one the server wrote and not `"false"`. */
+function swaps(element: AnchorLike, marked: Marked): boolean {
+  const carrier = carrierOf(element, SWAP_ATTRIBUTE)
+  return carrier !== null && carrier.getAttribute(SWAP_ATTRIBUTE) !== "false" && marked.has(carrier)
+}
+
+/** Whether a swap may show `url`: not another origin, outside `baseURL` or a hash of the page on screen. */
+function swappable(url: URL, current: URL, baseURL: string): boolean {
+  if ((url.protocol !== "http:" && url.protocol !== "https:") || url.origin !== current.origin) return false
+  const base = baseURL.replace(/\/+$/, "")
+  if (base !== "" && url.pathname !== base && !url.pathname.startsWith(`${base}/`)) return false
+  return !(url.pathname === current.pathname && url.search === current.search && url.href.includes("#"))
+}
+
 /**
  * The URL a click on `anchor` swaps to, or `undefined` for a click the browser keeps: the closest `data-hamur-swap` element
  * must be one the server wrote (`marked`) and not `"false"`; the navigator's click rules apply (button, modifier
@@ -71,12 +86,11 @@ export function swapTarget(
   anchor: AnchorLike,
   current: URL,
   baseURL: string,
-  marked: { has(element: AnchorLike): boolean },
+  marked: Marked,
 ): URL | undefined {
   if (click.defaultPrevented || click.button !== 0 || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey)
     return undefined
-  const carrier = carrierOf(anchor, SWAP_ATTRIBUTE)
-  if (!carrier || carrier.getAttribute(SWAP_ATTRIBUTE) === "false" || !marked.has(carrier)) return undefined
+  if (!swaps(anchor, marked)) return undefined
   const target = anchor.getAttribute("target")
   if ((target && target !== "_self") || anchor.hasAttribute("download") || linkFlag(anchor, "data-hamur-reload"))
     return undefined
@@ -89,11 +103,24 @@ export function swapTarget(
   } catch {
     return undefined
   }
-  if ((url.protocol !== "http:" && url.protocol !== "https:") || url.origin !== current.origin) return undefined
-  const base = baseURL.replace(/\/+$/, "")
-  if (base !== "" && url.pathname !== base && !url.pathname.startsWith(`${base}/`)) return undefined
-  if (url.pathname === current.pathname && url.search === current.search && href.includes("#")) return undefined
-  return url
+  return swappable(url, current, baseURL) ? url : undefined
+}
+
+/**
+ * The action a submission of `form` swaps to, without its fields, or `undefined` for one the browser keeps: the form follows the
+ * `data-hamur-swap` rule of a link and the navigator's rules of a GET form.
+ */
+export function swapSubmit(
+  event: { defaultPrevented: boolean },
+  form: AnchorLike,
+  submitter: AnchorLike | null,
+  current: URL,
+  baseURL: string,
+  marked: Marked,
+): { action: string; replace: boolean } | undefined {
+  if (!swaps(form, marked)) return undefined
+  const decision = decideSubmit(event, ...submissionOf(form, submitter), { current: current.href, baseURL })
+  return decision.intercept ? { action: decision.action, replace: decision.replace } : undefined
 }
 
 interface Named {
@@ -209,18 +236,20 @@ const PLAIN_CLICK: ClickLike = {
 
 type SwapKind = "push" | "replace" | "pop"
 
-interface SwapRequest {
+type SwapOptions = Pick<NavigateOptions, "scroll" | "keepFocus" | "viewTransition">
+
+interface SwapRequest extends SwapOptions {
   url: URL
   kind: SwapKind
-  viewTransition?: ViewTransitionCall
-  keepFocus?: boolean
   /** The history index of the entry a `pop` lands on. */
   index?: number
   /** A pop the browser already animated: no view transition runs over it. */
   uaTransition?: boolean
 }
 
-/** The swap module `#hamur/swap`: takes clicks on links inside a server-written `data-hamur-swap` element and back and forward between the entries it made. */
+const SUPERSEDED: NavigationFailure = { type: "superseded" }
+
+/** The swap module `#hamur/swap`: takes clicks on links and submissions of GET forms inside a server-written `data-hamur-swap` element, `navigateTo`, and back and forward between the entries it made. */
 export default function startSwaps(host: SwapHost): void {
   const { marked, baseURL } = host
   if (movedAway(new URL(location.href), baseURL, host.path) && reserveChunkReload(location.href))
@@ -252,7 +281,8 @@ export default function startSwaps(host: SwapHost): void {
     else location.assign(request.url.href)
   }
 
-  async function swap(request: SwapRequest): Promise<void> {
+  /** Resolves once the page shows `request`, its document loads instead, or a newer swap took over. */
+  async function swap(request: SwapRequest): Promise<NavigationFailure | undefined> {
     controller?.abort()
     try {
       running?.skipTransition()
@@ -272,11 +302,12 @@ export default function startSwaps(host: SwapHost): void {
     const sent = prefetched?.sent ?? noteCall()
     try {
       next = await (prefetched?.document ?? fetchDocument(request.url, signal))
-    } catch {
-      if (signal.aborted) return
+    } catch {}
+    if (signal.aborted) return SUPERSEDED
+    if (!next || !sameBuild(document, next, host.assets)) {
+      fullLoad(request)
+      return undefined
     }
-    if (signal.aborted) return
-    if (!next || !sameBuild(document, next, host.assets)) return fullLoad(request)
     const listed = pageScriptElements(next, pageScriptHost).map(pageScriptTag)
     const head = [...document.head.children]
     const present = new Map<string, Element>()
@@ -306,7 +337,10 @@ export default function startSwaps(host: SwapHost): void {
       present.set(key, copy)
     }
     await Promise.all(added.filter((element) => element.localName === "link").map((link) => loaded(link, signal)))
-    if (signal.aborted) return drop()
+    if (signal.aborted) {
+      drop()
+      return SUPERSEDED
+    }
 
     let entering: Element[] = []
     let announce: ReturnType<NonNullable<SwapHost["announce"]>>
@@ -324,7 +358,7 @@ export default function startSwaps(host: SwapHost): void {
       }
       for (const element of added) owners.delete(element)
       void pageScripts.show(listed)
-      scroll(request)
+      if (request.scroll !== false) scroll(request)
       announce = host.announce?.()
       return true
     }
@@ -347,11 +381,16 @@ export default function startSwaps(host: SwapHost): void {
         if (running === transition) running = undefined
       } else done = update()
     } else done = update()
-    if (!done) return drop()
+    if (!done) {
+      drop()
+      return signal.aborted ? SUPERSEDED : undefined
+    }
     const active = deepActive()
-    if (!signal.aborted && !request.keepFocus && !(active?.isConnected && isTextEntry(active)))
+    const focuses = !request.keepFocus && request.scroll !== false
+    if (!signal.aborted && focuses && !(active?.isConnected && isTextEntry(active)))
       focusAfterNavigation({ mode: "heading", hash: request.url.hash, entering, root: document.body })
     announce?.(() => pageAnnouncement(entering, document.body, request.url.pathname))
+    return undefined
   }
 
   /** The DOM writes of one swap, all in one task, so a newer swap never sees half of them; returns the elements it put on screen. */
@@ -460,22 +499,38 @@ export default function startSwaps(host: SwapHost): void {
     history.replaceState({ ...(history.state as object | null), [SWAP_STATE]: { index, key } }, "")
   }
 
+  /** Swaps to a new entry, or in place of the one on screen with `replace` and for the URL on screen. */
+  const go = (url: URL, replace: boolean, options: SwapOptions = {}) => {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual"
+    remember()
+    return swap({ url, kind: replace || url.href === location.href ? "replace" : "push", ...options })
+  }
+  const report = (error: unknown) => logClient("error", error)
+
   document.addEventListener("click", (event) => {
     const anchor = linkOf(event)
     if (!anchor) return
     const url = swapTarget(event, anchor, new URL(location.href), baseURL, marked)
     if (!url) return
     event.preventDefault()
-    if ("scrollRestoration" in history) history.scrollRestoration = "manual"
-    remember()
-    const viewTransition = viewTransitionFromAttribute(linkOption(anchor, VIEW_TRANSITION_ATTRIBUTE))
-    void swap({
-      url,
-      kind: url.href === location.href || linkFlag(anchor, "data-hamur-replace") ? "replace" : "push",
-      ...(viewTransition === undefined ? {} : { viewTransition }),
-      ...(linkFlag(anchor, "data-hamur-keepfocus") ? { keepFocus: true } : {}),
-    }).catch((error: unknown) => logClient("error", error))
+    const options = navigationOptions((name) => linkOption(anchor, name))
+    go(url, linkFlag(anchor, "data-hamur-replace"), options).catch(report)
   })
+
+  document.addEventListener("submit", (event) => {
+    const form = event.target as HTMLFormElement | null
+    if (typeof form?.getAttribute !== "function") return
+    const submitter = event.submitter ?? null
+    const submission = swapSubmit(event, form, submitter, new URL(location.href), baseURL, marked)
+    if (!submission) return
+    event.preventDefault()
+    const url = new URL(submission.action)
+    url.search = urlEncoded(new FormData(form, submitter)).toString()
+    const options = navigationOptions((name) => submitOption(form, submitter, name))
+    go(url, submission.replace, options).catch(report)
+  })
+
+  setIslandSwap((url, replace) => (swappable(url, new URL(location.href), baseURL) ? go(url, replace) : undefined))
 
   setCacheDropper(held.clear)
   if (islandPageConfig.prefetch !== false)
@@ -521,7 +576,7 @@ export default function startSwaps(host: SwapHost): void {
       kind: "pop",
       index: stateOf(history.state)?.index ?? 0,
       uaTransition: animatedByBrowser(event as PopStateEvent),
-    }).catch((error: unknown) => logClient("error", error))
+    }).catch(report)
   })
 }
 

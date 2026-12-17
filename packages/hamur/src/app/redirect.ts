@@ -1,7 +1,9 @@
 import { logClient } from "./client-log.ts"
 import { appTarget, assertLinkProtocol, externalTargetError, isExternal, rewriteTarget } from "../shared/url.ts"
 import { createError, type HamurError } from "./error.ts"
+import { islandPageConfig, islandSwap } from "./island-page.ts"
 import {
+  createPathHref,
   isQueryLocation,
   locationHref,
   pageTarget,
@@ -255,6 +257,35 @@ function afterStart(next: () => Promise<NavigationFailure | undefined>): Promise
   return navigateTarget ? next() : Promise.resolve(undefined)
 }
 
+/** The base of an island page, which starts no navigator; `startIslands` sets it. */
+function islandBase(): string | undefined {
+  const base = (globalThis as Record<string, unknown>)[appGlobal("_islands")]
+  return typeof base === "string" ? base : undefined
+}
+
+/** What `navigateTo` navigates with on an island page: the swap module once it runs, else a document load. */
+function islandTarget(): NavigateTarget | undefined {
+  const base = islandBase()
+  if (middlewareRuns > 0 || base === undefined) return undefined
+  const path = createPathHref(base, islandPageConfig.trailingSlash)
+  const go =
+    (replace: boolean) =>
+    (to: string | RouteLocation, { external = false, document }: NavigateOptions = {}) => {
+      const target = typeof to === "string" ? to : onPage(locationHref([], to), new URL(location.href))
+      const url = new URL(appTarget(target, external), location.href)
+      const swapped = document ? undefined : islandSwap?.(url, replace)
+      if (swapped) return swapped
+      if (replace) location.replace(url.href)
+      else location.assign(url.href)
+      return Promise.resolve(undefined)
+    }
+  return {
+    navigator: { navigate: go(false), replace: go(true) },
+    href: (to) => path(typeof to === "string" ? to : locationHref([], to)),
+    origin: location.href,
+  }
+}
+
 /** Runs one route middleware step: `navigateTo` called while it runs throws a redirect, which the middleware runner returns. */
 export async function inMiddleware<T>(run: () => Promise<T>): Promise<T> {
   middlewareRuns++
@@ -300,7 +331,8 @@ function openWindow(
 }
 
 /**
- * Nuxt's `navigateTo`. On the client: `navigate` or, with `replace`, `replace`. During SSR or in a route
+ * Nuxt's `navigateTo`. On the client: `navigate` or, with `replace`, `replace`; on an island page a swap where the page
+ * has `data-hamur-swap`, else a document load. During SSR or in a route
  * middleware: throws the redirect a middleware `redirect()` returns, status `redirectCode`. A target on another origin
  * throws without `external: true`.
  */
@@ -313,12 +345,13 @@ export function navigateTo(
   options: NavigateToOptions = {},
 ): Promise<NavigationFailure | undefined> {
   const { replace = false, external = false, document, redirectCode = 302, open, block } = options
-  if (open && navigateTarget) return openWindow(to, open, external, navigateTarget)
+  const current = navigateTarget ?? islandTarget()
+  if (open && current) return openWindow(to, open, external, current)
   if (open && (import.meta as { dev?: boolean }).dev) logClient("warn", `[hamur] ${diagnostic(HAMUR_W3013, {})}`)
   const starting = triggeredStart()
   if (starting) return starting.then(() => afterStart(() => navigateTo(to, options)))
-  if (middlewareRuns > 0 || !navigateTarget) throw redirect(to, { status: redirectCode, external })
-  const { navigator, href, origin } = navigateTarget
+  if (middlewareRuns > 0 || !current) throw redirect(to, { status: redirectCode, external })
+  const { navigator, href, origin } = current
   if (typeof to === "string") assertLinkProtocol(to)
   const target = isQueryLocation(to) ? to : href(to)
   if (typeof target === "string" && !external && isExternal(appTarget(target, false), origin))
@@ -359,15 +392,12 @@ export function navigateToHref(to: string, options: HrefOptions = {}): Promise<u
   return replace ? navigator.replace(to, flags) : navigator.navigate(to, flags)
 }
 
-/** `startIslands` sets it: an island page starts no navigator. */
-const onIslandPage = (): boolean => (globalThis as Record<string, unknown>)[appGlobal("_islands")] === true
-
 /**
  * `navigateToHref` for the redirect of a server function's answer. On an island page, outside a route middleware, it loads the
  * target as a document, under the origin rule of a navigation.
  */
 export function followHref(to: string, options: HrefOptions = {}): Promise<unknown> {
-  if (navigateTarget || middlewareRuns > 0 || !onIslandPage()) return navigateToHref(to, options)
+  if (navigateTarget || middlewareRuns > 0 || islandBase() === undefined) return navigateToHref(to, options)
   const { replace = false, external = false } = options
   if (!external && isExternal(appTarget(to, false), location.href)) throw externalTargetError(to)
   if (replace) location.replace(to)

@@ -69,6 +69,26 @@ test("on the server the guard registrations do nothing and return a remover, go 
   expect(() => createRouterApi({ unavailable: () => new Error("custom") }).back()).toThrow("custom")
 })
 
+test("in an island navigate, push and replace throw with the call that works there", () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "customElements")
+  Object.defineProperty(globalThis, "customElements", {
+    value: { get: (name: string) => (name === "hamur-island" ? class {} : undefined) },
+    configurable: true,
+    writable: true,
+  })
+  try {
+    const router = createRouterApi({ baseURL: "/", route, unavailable: () => new Error("custom") })
+    const message = "navigate() is not available in an island; call navigateTo(to) of hamur/app"
+    expect(() => router.navigate("/x")).toThrow(message)
+    expect(() => router.push("/x")).toThrow(message)
+    expect(() => router.replace("/x")).toThrow(message)
+    expect(() => router.back()).toThrow("custom")
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "customElements", saved)
+    else delete (globalThis as { customElements?: unknown }).customElements
+  }
+})
+
 test("without a route table a named location resolves through href", () => {
   const router = createRouterApi({
     baseURL: "/",

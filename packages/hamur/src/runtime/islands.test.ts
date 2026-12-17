@@ -588,6 +588,7 @@ async function onIslandPage(
       settle: () => Bun.sleep(5),
     })
   } finally {
+    delete g[appGlobal("_islands")]
     for (const [name, descriptor] of saved)
       if (descriptor) Object.defineProperty(g, name, descriptor)
       else delete g[name]
@@ -1193,7 +1194,7 @@ test("an island page marks itself, so the redirect of a handler's answer loads a
       { libraries: ["react"] },
       withEntry({ hydrateIsland: () => {}, mountIsland: () => {}, unmountIsland: () => {} }),
     )
-    expect((globalThis as Record<string, unknown>)[appGlobal("_islands")]).toBe(true)
+    expect((globalThis as Record<string, unknown>)[appGlobal("_islands")]).toBe("/")
   }))
 
 test("a plugin that waits on app:mounted holds the islands no longer than the wait, and app:mounted fires once", () =>

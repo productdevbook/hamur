@@ -318,7 +318,7 @@ test("#hamur/islands starts the runtime with the app's own library by name, impo
   expect(islandsRuntimeModule(hamur(true))).not.toContain("chunk-graph")
 })
 
-test("#hamur/islands sets the route announcer's config only when it is not the default, so any other entry does not grow", () => {
+test("#hamur/islands sets the config swaps and navigateTo read only when it is not the default, so any other entry does not grow", () => {
   const entry = (app?: object) =>
     islandsRuntimeModule({
       routes: [post],
@@ -326,9 +326,17 @@ test("#hamur/islands sets the route announcer's config only when it is not the d
       adapter: adapter("react", import.meta.path),
       options: { dev: false, rootDir: "/app", islands: true, app },
     } as unknown as HamurContext)
-  expect(entry({ routeAnnouncer: { politeness: "polite" } })).toBe(entry())
+  expect(
+    entry({
+      routeAnnouncer: { politeness: "polite" },
+      trailingSlash: "redirect",
+      linkProtocols: ["https", "HTTP", "mailto", "tel", "sms"],
+    }),
+  ).toBe(entry())
   expect(entry({ routeAnnouncer: false })).toContain("setIslandPageConfig({ routeAnnouncer: app.routeAnnouncer });")
   expect(entry({ routeAnnouncer: { politeness: "assertive" } })).toContain("setIslandPageConfig(")
+  expect(entry({ trailingSlash: "always" })).toContain("setIslandPageConfig({ trailingSlash: app.trailingSlash });")
+  expect(entry({ linkProtocols: ["https"] })).toContain("setLinkProtocols(app.linkProtocols);")
 })
 
 test("#hamur/islands runs the app's plugins when one runs in the browser", () => {

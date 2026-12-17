@@ -17,7 +17,7 @@ A key under `app` in `hamur.config.ts` is known at build time. A key in a page's
 
 ## The router
 
-[`useRouter()`](/api-reference/adapters#userouter) documents each function and option. On the server `resolve`, `getRoutes`, `hasRoute` and `currentRoute` work, and `navigate` throws `only available in the browser`.
+[`useRouter()`](/api-reference/adapters#userouter) documents each function and option. On the server `resolve`, `getRoutes`, `hasRoute` and `currentRoute` work, and `navigate` throws `only available in the browser`. In an island of an island page it throws too: call [`navigateTo`](/api-reference/app#navigateto-navigatetooptions).
 
 | To                                   | Call                                                                                                        |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |

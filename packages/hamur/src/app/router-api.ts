@@ -13,6 +13,7 @@ import {
   type RouteLocation,
 } from "./location.ts"
 import { queryTarget, retainTarget } from "./search-query.ts"
+import { ISLAND_ELEMENT } from "./island-keys.ts"
 import { createRouteTable, queryOf, type LazyRoute, type TableMatch } from "./routes.ts"
 import { MalformedPathError } from "../router/index.ts"
 import { assertLinkProtocol, rejectBlockedTarget, stripBase } from "../shared/url.ts"
@@ -159,7 +160,11 @@ export function createRouterApi({ navigator, baseURL = "/", href, route, url, un
   const source = (navigator ?? {}) as NavigatorLike
   const at = (to: string | RouteLocation) => (typeof to === "string" ? withBase(to, baseURL) : to)
   const browserOnly = (name: string) => () => {
-    throw unavailable ? unavailable(name) : new Error(`${name}() is only available in the browser`)
+    throw name === "navigate" && globalThis.customElements?.get(ISLAND_ELEMENT)
+      ? new Error("navigate() is not available in an island; call navigateTo(to) of hamur/app")
+      : unavailable
+        ? unavailable(name)
+        : new Error(`${name}() is only available in the browser`)
   }
   const call = <K extends keyof NavigatorLike>(name: K) =>
     typeof source[name] === "function" ? (source[name] as (...args: never[]) => unknown).bind(source) : undefined

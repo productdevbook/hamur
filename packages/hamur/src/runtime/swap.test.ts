@@ -18,6 +18,7 @@ import startSwaps, {
   sameBuild,
   stylesheetKey,
   swapHost,
+  swapSubmit,
   swapTarget,
   SWAP_STATE,
 } from "./swap.ts"
@@ -119,6 +120,49 @@ test("the clicks the browser keeps: modifiers, another button, target, download,
   expect(at({ href: "" })).toBeUndefined()
   const off = fake("div", { "data-hamur-swap": "false" }, nav)
   expect(swapTarget(click, fake("a", { href: "/docs/b" }, off), current, "/", new Set([nav, off]))).toBeUndefined()
+})
+
+describe("a submission", () => {
+  const section = fake("section", { "data-hamur-swap": "" })
+  const off = fake("div", { "data-hamur-swap": "false" }, section)
+  const marked = new Set([section, off])
+  const submit = (
+    attributes: Record<string, string>,
+    {
+      button,
+      parent = section,
+      prevented = false,
+    }: { button?: Record<string, string>; parent?: Fake; prevented?: boolean } = {},
+  ) => {
+    const form = fake("form", attributes, parent)
+    const submitter = button ? fake("button", button, form) : null
+    return swapSubmit({ defaultPrevented: prevented }, form, submitter, current, "/docs/", marked)
+  }
+
+  test("of a GET form inside data-hamur-swap swaps to its action, or the button's, or the page on screen", () => {
+    expect(submit({ action: "/docs/search" })).toEqual({ action: "https://example.test/docs/search", replace: false })
+    expect(submit({})?.action).toBe("https://example.test/docs/a?x=1")
+    expect(submit({ action: "/docs/search" }, { button: { formaction: "/docs/find" } })?.action).toBe(
+      "https://example.test/docs/find",
+    )
+    expect(submit({ action: "/docs/search", "data-hamur-swap": "", "data-hamur-replace": "" })).toBeUndefined()
+    expect(submit({ action: "/docs/search", "data-hamur-replace": "" })?.replace).toBe(true)
+  })
+
+  test("the browser keeps a POST form, another target or origin, a reload, a prevented one and one with swap off", () => {
+    const action = "/docs/search"
+    expect(submit({ action, method: "post" })).toBeUndefined()
+    expect(submit({ action }, { button: { formmethod: "post" } })).toBeUndefined()
+    expect(submit({ action, target: "_blank" })).toBeUndefined()
+    expect(submit({ action }, { button: { formtarget: "_blank" } })).toBeUndefined()
+    expect(submit({ action, "data-hamur-reload": "" })).toBeUndefined()
+    expect(submit({ action }, { button: { "data-hamur-reload": "" } })).toBeUndefined()
+    expect(submit({ action: "https://other.test/docs/search" })).toBeUndefined()
+    expect(submit({ action: "/blog" })).toBeUndefined()
+    expect(submit({ action }, { prevented: true })).toBeUndefined()
+    expect(submit({ action }, { parent: off })).toBeUndefined()
+    expect(submit({ action }, { parent: fake("main") })).toBeUndefined()
+  })
 })
 
 test("regions are the outermost partials outside islands that the server wrote, and a name two claim is none", () => {

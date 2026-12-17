@@ -362,7 +362,6 @@ export function startIslands(
 ): void {
   chunkGraph = graph
   const globals = globalThis as Record<string, unknown>
-  globals[appGlobal("_islands")] = true
   if (graph) globals[appGlobal("_import")] ??= loadIslandChunk
   const loadIslandApp = () => load(ISLAND_APP_SPECIFIER) as Promise<unknown> as Promise<IslandAppModule>
   let text: string | null | undefined = document.getElementById(payloadId())?.textContent
@@ -371,6 +370,7 @@ export function startIslands(
   const sentBase = (payload as { baseURL?: unknown }).baseURL
   const baseURL = typeof sentBase === "string" ? sentBase : builtBaseURL
   const base = `${baseURL.replace(/\/+$/, "")}/`
+  globals[appGlobal("_islands")] = base
   // Read before any island renders, so an element an island writes is never taken for the server's.
   const marked = new WeakSet<Element>(serverMarked(document))
   // `current` is the context once `shared` resolved, so a failure after the first island started is reported at once.

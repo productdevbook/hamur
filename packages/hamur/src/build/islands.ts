@@ -15,6 +15,7 @@ import type { HamurContext } from "./context.ts"
 import { importPath, metafilePath, realPath } from "./paths.ts"
 import { shownFile } from "./module-parts.ts"
 import { slashPath } from "../shared/slash-path.ts"
+import { DEFAULT_LINK_PROTOCOLS } from "../shared/url.ts"
 import { sourceDirs } from "./layers.ts"
 import { styleImports, writeGenerated } from "./server-only-pages.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -27,6 +28,7 @@ const ISLAND_APP = join(import.meta.dir, "../runtime/island-app.ts")
 const ISLAND_CHUNK_GRAPH = join(import.meta.dir, "../runtime/island-chunk-graph.ts")
 const ISLAND_LINK = join(import.meta.dir, "../app/island-link.ts")
 const ISLAND_PAGE = join(import.meta.dir, "../app/island-page.ts")
+const URLS = join(import.meta.dir, "../shared/url.ts")
 const SERVER_ISLAND = join(import.meta.dir, "../app/server-island.ts")
 const SWAP = join(import.meta.dir, "../runtime/swap.ts")
 
@@ -505,19 +507,28 @@ export function islandPluginTable(
 export function islandConfigLines(hamur: HamurContext): { imports: string[]; calls: string[] } {
   const { dev, devServer } = hamur.options
   const app = hamur.options.app as Partial<ResolvedConfig["app"]> | undefined
-  const { routeAnnouncer } = app ?? {}
+  const { routeAnnouncer, trailingSlash, linkProtocols = DEFAULT_LINK_PROTOCOLS } = app ?? {}
+  const protocols = new Set(linkProtocols.map((protocol) => protocol.toLowerCase()))
+  const ownProtocols =
+    protocols.size !== DEFAULT_LINK_PROTOCOLS.length ||
+    DEFAULT_LINK_PROTOCOLS.some((protocol) => !protocols.has(protocol))
   const config = [
     ...(routeAnnouncer === false || (routeAnnouncer && routeAnnouncer.politeness !== "polite")
       ? ["routeAnnouncer: app.routeAnnouncer"]
       : []),
+    ...(trailingSlash === "always" ? ["trailingSlash: app.trailingSlash"] : []),
     ...(dev && devServer?.prefetch !== true ? ["prefetch: false"] : []),
   ]
-  return config.length
-    ? {
-        imports: [`import { setIslandPageConfig } from ${q(ISLAND_PAGE)};`],
-        calls: [`setIslandPageConfig({ ${config.join(", ")} });`],
-      }
-    : { imports: [], calls: [] }
+  return {
+    imports: [
+      ...(config.length ? [`import { setIslandPageConfig } from ${q(ISLAND_PAGE)};`] : []),
+      ...(ownProtocols ? [`import { setLinkProtocols } from ${q(URLS)};`] : []),
+    ],
+    calls: [
+      ...(config.length ? [`setIslandPageConfig({ ${config.join(", ")} });`] : []),
+      ...(ownProtocols ? ["setLinkProtocols(app.linkProtocols);"] : []),
+    ],
+  }
 }
 
 /**

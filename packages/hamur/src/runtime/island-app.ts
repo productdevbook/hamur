@@ -10,7 +10,7 @@ import { dependsOnOf, pluginNameOf, pluginsRan, runAppPlugins, type AppPluginRec
 import { createPathHref } from "../app/location.ts"
 import { setRouteBase } from "../app/route-paths.ts"
 import { islandPageConfig } from "../app/island-page.ts"
-import { isRedirect, startTarget } from "../app/redirect.ts"
+import { inMiddleware, isRedirect, startTarget } from "../app/redirect.ts"
 import { createState } from "../app/state.ts"
 import { logClient } from "../app/client-log.ts"
 import { isAppLink, linkPlugins, noteLinksWith } from "../app/island-link.ts"
@@ -170,7 +170,8 @@ export async function runIslandPlugins(
         ? record
         : { name: before.find(({ file }) => file !== undefined && file === record.file)?.name ?? record.name },
     )
-    await runAppPlugins(kept, app, before.length === 0)
+    // A plugin's `navigateTo` throws its redirect, as in the client entry of a full page.
+    await inMiddleware(() => runAppPlugins(kept, app, before.length === 0))
   } catch (raw) {
     let error = raw
     if (isRedirect(raw))

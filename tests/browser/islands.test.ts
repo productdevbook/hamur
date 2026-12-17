@@ -1091,8 +1091,8 @@ browserDescribe("swaps between island pages · react", () => {
 
   browserTest("a hover fetches the document that the click swaps in, once", target, async (page) => {
     await page.gotoScriptFree("/swap-find")
-    const target = new URL("/swap-b", server!.origin).href
-    const asked = () => page.requests.filter((url) => url === target).length
+    const wanted = new URL("/swap-b", server!.origin).href
+    const asked = () => page.requests.filter((url) => url === wanted).length
     const documents = page.documents.length
     await page.waitFor(
       async () => {
@@ -1116,6 +1116,65 @@ browserDescribe("swaps between island pages · react", () => {
     expect(page.documents.length).toBe(documents)
     expect(page.problems()).toEqual([])
   })
+
+  browserTest(
+    "a search form swaps with no document load, its fields and button as the query, and the kept island plays on",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/swap-find")
+      const playing = () =>
+        page.evaluate<boolean>(
+          `(() => { const audio = document.getElementById("audio"); return !!audio && !audio.paused && audio.currentTime > 0; })()`,
+        )
+      await page.waitFor(
+        async () => {
+          if (await playing()) return true
+          const label = await page.evaluate<string | null>(`document.getElementById("play")?.textContent ?? null`)
+          if (label) await page.click(label)
+          return false
+        },
+        Boolean,
+        "the persisted player to hydrate and play",
+      )
+      await page.evaluate(`void (window.__audio = document.getElementById("audio"))`)
+      const documents = page.documents.length
+      await page.click("Find")
+      await page.waitFor(
+        () => heading(page),
+        (text) => text === "Found blue hats from find",
+        "the answer of the search",
+      )
+      expect(await page.evaluate<string>("location.pathname + location.search")).toBe(
+        "/swap-found?q=blue+hats&from=find",
+      )
+      expect(page.documents.length).toBe(documents)
+      expect(
+        await page.evaluate<boolean>(`window.__audio === document.getElementById("audio") && !window.__audio.paused`),
+      ).toBe(true)
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  for (const { path, swaps } of [
+    { path: "/swap-find", swaps: true },
+    { path: "/go", swaps: false },
+  ])
+    browserTest(
+      `navigateTo in an island ${swaps ? "swaps on a page with data-hamur-swap" : "loads the document on a page without data-hamur-swap"}`,
+      target,
+      async (page) => {
+        await page.gotoScriptFree(path)
+        const documents = page.documents.length
+        await page.click("Go to B")
+        await page.waitFor(
+          () => heading(page),
+          (text) => text === "Swap B",
+          "navigateTo to show Swap B",
+        )
+        expect(page.documents.length).toBe(documents + (swaps ? 0 : 1))
+        expect(page.problems()).toEqual([])
+      },
+    )
 
   browserTest("Back after a reload lands where the swapped-from entry was left", target, async (page) => {
     await page.viewport(1000, 60)
