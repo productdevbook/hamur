@@ -335,7 +335,7 @@ export interface RenderEntry {
   props?: Record<string, unknown>
   /** `meta.key`, or a route template's path; an adapter keys the element by it so it mounts again when it changes. */
   key?: string
-  /** Set on a page entry a route boundary or not-found component covers; render one in place of the level when the level's render throws (`routeBoundary`). */
+  /** Set on a page entry a route boundary or not-found component covers; render one in place of the level when the level's render throws (`routeBoundary`). Each is a component, or in the browser a promise of one while its chunk loads; a chunk that failed takes its key out. */
   boundary?: { error?: unknown; notFound?: unknown }
   /** Set on the entry that shows a caught error, a route boundary (`"error"`) or a not-found component (`"not-found"`); its props are `{ error, clearError }` and `useError()` below it returns `error`. */
   caught?: "error" | "not-found"

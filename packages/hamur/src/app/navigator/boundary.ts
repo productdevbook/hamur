@@ -87,7 +87,7 @@ export function createBoundary(context: BoundaryContext) {
     const error = toPageError(raw)
     void app.hooks?.callHook("page:error", error).catch((hookError) => logClient("error", hookError))
     const props: ErrorPageProps = { ...error.toJSON(), url: appPathname(url), route: route.name }
-    const boundary = { id: failureId(match.chain, failing, error.status), error: props }
+    const boundary = { id: failureId(match.chain, failing, error.status, boundaries[failing]), error: props }
     state.shownPayload = withoutFormState({
       ...payload,
       route: route.name,

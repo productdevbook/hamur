@@ -18,7 +18,7 @@ export const Guard = defineComponent({
   },
 })
 
-/** Shows its fallback for an error below it until `resetOn` is another object, which every navigation and update builds. */
+/** Shows its fallback, nothing while that is a promise, for an error below it until `resetOn` is another object, which every navigation and update builds. */
 export const RouteBoundary = defineComponent({
   name: "HamurRouteBoundary",
   props: {
@@ -28,6 +28,7 @@ export const RouteBoundary = defineComponent({
   setup(props, { slots }) {
     const failed = shallowRef(false)
     const error = shallowRef<unknown>()
+    const loaded = shallowRef(0)
     watch(
       () => props.resetOn,
       () => {
@@ -43,6 +44,13 @@ export const RouteBoundary = defineComponent({
       caught.set(instance, { error: thrown })
       return false
     })
-    return () => (failed.value ? (props.fallback(error.value) as never) : slots.default?.())
+    return () => {
+      if (!failed.value) return slots.default?.()
+      void loaded.value
+      const view = props.fallback(error.value)
+      if (!(view instanceof Promise)) return view as never
+      void view.then(() => loaded.value++)
+      return undefined
+    }
   },
 })

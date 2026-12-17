@@ -88,7 +88,8 @@ import {
   layoutName,
   appRootOf,
   loadAppRoot,
-  loadBoundaries,
+  startBoundaries,
+  settleBoundary,
   loadTemplates,
   loadLayout,
   loadModules as importModules,
@@ -986,7 +987,7 @@ export function createNavigator({
   /** The slots of the page the entry painted, so the first navigation keeps a slot as later ones do. */
   state.seedingSlots =
     initialMatch?.slots && state.currentRoute
-      ? loadSlots(initialMatch).then(
+      ? loadSlots(initialMatch, true, startBoundaries).then(
           (slots) =>
             void outlets(
               { components: initialMatch.chain.map((record) => ({ id: record.name, component: undefined })) },
@@ -1195,7 +1196,8 @@ export function createNavigator({
     loadLayout,
     loadAppRoot,
     appRootOf,
-    loadBoundaries,
+    startBoundaries,
+    settleBoundary,
     loadTemplates,
     loadSlots,
     resolveSearch,

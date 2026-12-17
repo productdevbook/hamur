@@ -81,7 +81,8 @@ import type {
   LazyRoute,
   LoadedSlot,
   loadAppRoot,
-  loadBoundaries,
+  startBoundaries,
+  settleBoundary,
   loadLayout,
   loadPending,
   loadSlots,
@@ -140,7 +141,8 @@ export interface BaseFunctions {
   loadLayout: typeof loadLayout
   loadAppRoot: typeof loadAppRoot
   appRootOf: typeof appRootOf
-  loadBoundaries: typeof loadBoundaries
+  startBoundaries: typeof startBoundaries
+  settleBoundary: typeof settleBoundary
   loadTemplates: typeof loadTemplates
   loadSlots: typeof loadSlots
   resolveSearch: typeof resolveSearch

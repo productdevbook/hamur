@@ -142,6 +142,19 @@ export function repaintPage(): void {
   repaint?.()
 }
 
+/** Paints again once `loading` settled, unless another paint came since; what that paint throws shows the app error page. */
+function repaintAfter(loading: Promise<unknown>, app: AppContext): void {
+  const count = paints
+  void loading.then(() => {
+    if (count !== paints) return
+    try {
+      repaint?.()
+    } catch (error) {
+      app.error?.show(error)
+    }
+  })
+}
+
 export function paintCount(): number {
   return paints
 }
@@ -415,6 +428,10 @@ export function renderTree(
           if (typeof error === "object" && error !== null && rethrown.has(error)) throw error
           const caught = routeBoundary(ctx as RenderContext | ClientContext, entry, error)
           if (!caught) throw error
+          if (caught.component instanceof Promise) {
+            repaintAfter(caught.component, state.app)
+            return ""
+          }
           const clearError = (options?: ClearErrorOptions) => state.app.error?.clear(options) ?? Promise.resolve()
           return renderEntry(
             index,

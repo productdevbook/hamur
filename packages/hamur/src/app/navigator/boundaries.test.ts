@@ -4,6 +4,7 @@ import { createError, forbidden, notFound, unauthorized } from "../error.ts"
 import { createHead, type Head } from "../head.ts"
 import type { Navigator } from "./index.ts"
 import { siteConfigOf } from "../app.ts"
+import { CHUNK_RETRY_DELAY } from "../chunk.ts"
 import { syncSiteHead } from "../head-defaults.ts"
 import { setBuildId, setPrerenderedData } from "../data.ts"
 import type { LazyRoute } from "../routes.ts"
@@ -36,7 +37,12 @@ afterEach(() => {
 
 describe("route boundaries", () => {
   const boundary = async () => ({ default: "DashError" })
-  function boundarySetup(child: Partial<LazyRoute>, answer: () => Response, app = testApp()) {
+  function boundarySetup(
+    child: Partial<LazyRoute>,
+    answer: () => Response,
+    app = testApp(),
+    above: LazyRoute["error"] = boundary,
+  ) {
     const updates: Array<{
       route: string
       ids: string[]
@@ -49,7 +55,7 @@ describe("route boundaries", () => {
     app.hooks!.hook("page:error", (error) => void errors.push(error))
     const dash: LazyRoute = {
       ...page("dash", "/dash", true),
-      error: boundary,
+      error: above,
       children: [{ ...page("dash-broken", "/dash/broken", true), error: boundary, ...child }],
     }
     navigator = makeNavigator({
@@ -110,6 +116,84 @@ describe("route boundaries", () => {
       expect(updates.at(-1)!.ids).toEqual(["index"])
       expect(updates.at(-1)!.boundary).toBeUndefined()
     }))
+
+  const failingChunk = (calls: string[], name: string) => async () => {
+    calls.push(name)
+    throw new TypeError(`Failed to fetch dynamically imported module: /${name}.js`)
+  }
+  const logged = async (run: () => Promise<void>) => {
+    const lines: string[] = []
+    const original = console.error
+    console.error = (value: unknown) => void lines.push(String(value))
+    try {
+      await run()
+    } finally {
+      console.error = original
+    }
+    return lines
+  }
+  const healthy = () => jsonResponse({ routes: { dash: { nav: "n" }, "dash-broken": { ok: true } } })
+  const broken = () =>
+    jsonResponse({
+      routes: { dash: { nav: "n" }, "dash-broken": { error: createError({ status: 500, message: "broken" }) } },
+    })
+
+  test("a page is painted while the chunk of its boundary is on its way, and its failure waits for it", async () => {
+    let arrive = (_: { default: string }) => {}
+    const chunk = new Promise<{ default: string }>((resolve) => (arrive = resolve))
+    let answer = healthy
+    const { updates, navigator } = boundarySetup({ error: () => chunk }, () => answer())
+    await navigator.navigate("/dash/broken")
+    expect(updates.map(({ ids }) => ids)).toEqual([["dash", "dash-broken"]])
+    await navigator.navigate("/")
+    answer = broken
+    await quiet(async () => {
+      const failing = navigator.navigate("/dash/broken")
+      await Bun.sleep(20)
+      expect(updates).toHaveLength(2)
+      arrive({ default: "BrokenError" })
+      await failing
+    })
+    expect(updates.at(-1)!.ids).toEqual(["dash", "dash-broken:error"])
+  })
+
+  test("a page whose boundary chunk failed is painted, the failure is logged once and nothing reloads", async () => {
+    const calls: string[] = []
+    const { updates, navigator } = boundarySetup({ error: failingChunk(calls, "logged-once") }, healthy)
+    const lines = await logged(async () => {
+      await navigator.navigate("/dash/broken")
+      await navigator.navigate("/")
+      await navigator.navigate("/dash/broken")
+      await Bun.sleep(CHUNK_RETRY_DELAY + 50)
+    })
+    expect(updates.map(({ ids }) => ids)).toEqual([["dash", "dash-broken"], ["index"], ["dash", "dash-broken"]])
+    expect(calls.length).toBeGreaterThan(1)
+    expect(lines.filter((line) => line.includes("logged-once"))).toHaveLength(1)
+    expect(assigned).toEqual([])
+  })
+
+  test("a failing load whose boundary chunk failed shows the boundary above with the load's error", async () => {
+    const { updates, navigator } = boundarySetup({ error: failingChunk([], "child") }, broken)
+    await logged(() => navigator.navigate("/dash/broken"))
+    expect(updates).toHaveLength(1)
+    expect(updates[0]).toMatchObject({
+      ids: ["dash:error"],
+      data: {},
+      status: 500,
+      boundary: { id: "dash:error" },
+      error: { status: 500, message: "broken" },
+    })
+    expect(assigned).toEqual([])
+  })
+
+  test("a failing load with no boundary chunk that loads shows the app error page with the load's error", async () => {
+    const failing = failingChunk([], "all")
+    const { updates, app, navigator } = boundarySetup({ error: failing }, broken, testApp(), failing)
+    await logged(() => navigator.navigate("/dash/broken"))
+    expect(updates.map(({ ids }) => ids)).toEqual([["error"]])
+    expect(app.error!.get()).toMatchObject({ status: 500, message: "broken" })
+    expect(assigned).toEqual([])
+  })
 
   test("a boundary writes no canonical or og:url, and the next page writes them again", () =>
     quiet(async () => {

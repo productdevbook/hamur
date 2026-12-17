@@ -36,7 +36,7 @@ export function createShallow(host: NavigatorHost): Shallow {
     loadLayout,
     loadAppRoot,
     appRootOf,
-    loadBoundaries,
+    startBoundaries,
     loadTemplates,
     loadSlots,
     featuresFor,
@@ -76,9 +76,9 @@ export function createShallow(host: NavigatorHost): Shallow {
       const [layout, rootComponent, boundaries, templates, slots] = await Promise.all([
         loadLayout(route.meta, layouts),
         loadAppRoot(appRootOf(appRoot, route.meta)),
-        loadBoundaries(match.chain),
+        startBoundaries(match.chain),
         loadTemplates(match.chain),
-        loadSlots(match),
+        loadSlots(match, true, startBoundaries),
         direction ? featuresFor(route, undefined) : undefined,
       ])
       extras = [layout, rootComponent, boundaries, templates, slots]

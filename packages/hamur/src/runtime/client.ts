@@ -111,7 +111,8 @@ import {
   errorTree,
   failureId,
   layoutName,
-  loadBoundaries,
+  startBoundaries,
+  settleBoundary,
   loadNotFound,
   loadTemplates,
   matchedRouteName,
@@ -876,6 +877,8 @@ async function startApp(
     navigatorOptions.keepAlive ??= feature.createKeepAlive(KEEP_ALIVE_BASE, keepalive, () => app.asyncData.retain())
   }
 
+  /** The document's boundary is not the one to show, as its chunk failed: what the server wrote is replaced, not hydrated. */
+  let replaced = false
   /** `later`: the tree of a data-only page, painted with `update` once `tree` hydrated, unless the navigator painted first. */
   const render = async (
     route: ResolvedRoute,
@@ -884,7 +887,9 @@ async function startApp(
     boundary = false,
     later?: RenderTree,
   ) => {
-    const takeover = hydrating && adapter.hydrationCanBeAborted === true ? replacingAdapter(adapter) : undefined
+    const hydrates = hydrating && !replaced
+    if (replaced) setRootHTML("")
+    const takeover = hydrates && adapter.hydrationCanBeAborted === true ? replacingAdapter(adapter) : undefined
     const driven = takeover?.adapter ?? adapter
     let navigatorPainted = false
     const watched: AdapterClientEntry = later
@@ -902,7 +907,7 @@ async function startApp(
       route,
       error,
       boundary,
-      hydrated: hydrating,
+      hydrated: hydrates,
       popped,
     })
     if (!history) removeEventListener("popstate", onPop)
@@ -934,10 +939,10 @@ async function startApp(
       const painting = timed(
         "navigation",
         route.path,
-        () => (hydrating ? adapter.hydrate(context) : adapter.mount(context)),
-        { phase: hydrating ? "hydrate" : "mount" },
+        () => (hydrates ? adapter.hydrate(context) : adapter.mount(context)),
+        { phase: hydrates ? "hydrate" : "mount" },
       )
-      handOverClicks(navigator, clicks, takeover !== undefined || !hydrating || resumed)
+      handOverClicks(navigator, clicks, takeover !== undefined || !hydrates || resumed)
       await (takeover ? hydratedOrReplaced(painting, takeover) : painting)
       heldHead?.release()
       if (later && !navigatorPainted) {
@@ -1042,6 +1047,7 @@ async function startApp(
         )
   if (served && servedAt === -1)
     return errorPage === undefined && !(resumed && loadErrorPage) ? undefined : renderError(served.error)
+  const boundaries = resumed ? [] : startBoundaries(match.chain)
   let modules
   try {
     modules = resumed ? [] : await loadModules(match.chain)
@@ -1256,13 +1262,20 @@ async function startApp(
       if (!(await slotData(slotsLoading))) return
       if (lost && !caught.failure) caught.failure = { index: chain.length, error: createError({ status: 404 }) }
       if (caught.failure) {
+        const failing = caught.failure
+        const shownAt =
+          failing.index < chain.length ? await settleBoundary(boundaries, failing.index, failing.error) : failing.index
+        if (shownAt === undefined) throw failing.error
+        caught.failure = { index: shownAt, error: failing.error }
+      }
+      if (caught.failure) {
         shownTo = caught.failure.index
         logShownError(caught.failure.error)
         const error = toPageError(caught.failure.error)
         callAppError(app, error, "navigation")
         await app.hooks.callHook("page:error", error).catch(logError)
         boundary = {
-          id: failureId(chain, shownTo, error.status),
+          id: failureId(chain, shownTo, error.status, boundaries[shownTo]),
           error: {
             ...error.toJSON(),
             url: stripBase(url.pathname, baseURL) ?? url.pathname,
@@ -1298,14 +1311,20 @@ async function startApp(
     }
     if (resumed) tree = { components: [] }
     else {
-      const [layout, rootComponent, boundaries, templates, slots] = await Promise.all([
+      const [layout, rootComponent, templates, slots] = await Promise.all([
         loadLayout(route.meta, layouts),
         loadAppRoot(appRootOf(appRoot, route.meta)),
-        loadBoundaries(match.chain),
         loadTemplates(match.chain),
-        loadSlots(match),
+        loadSlots(match, true, startBoundaries),
         keepAliveFor(route.meta),
       ])
+      if (hydrating && served && servedAt < chain.length) {
+        const shownAt = await settleBoundary(boundaries, servedAt, toHamurError(served.error))
+        replaced =
+          shownAt !== servedAt || failureId(chain, servedAt, served.error.status, boundaries[servedAt]) !== served.id
+        if (shownAt === undefined) return renderError(served.error)
+        shownTo = shownAt
+      }
       const shown = boundary
       if (lost && shown && shown.id === outletId)
         tree = notFoundTree(

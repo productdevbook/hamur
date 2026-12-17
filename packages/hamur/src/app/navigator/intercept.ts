@@ -43,7 +43,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     isRewrite,
     assertSameOrigin,
     resolveRedirect,
-    loadBoundaries,
+    startBoundaries,
     loadTemplates,
     localData,
     appTarget,
@@ -106,7 +106,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       if (redirect === false) return void settle(record, { failure: { type: "cancelled" } })
       if (isRewrite(redirect)) return leave()
       if (redirect) return follow(assertSameOrigin(resolveRedirect(redirect, named, baseURL), base).to)
-      const [boundaries, templates] = await Promise.all([loadBoundaries(match.chain), loadTemplates(match.chain)])
+      const [boundaries, templates] = await Promise.all([startBoundaries(match.chain), loadTemplates(match.chain)])
       const data = await localData(match.chain, url, route, new Set(), () => undefined, current.signal, context)
       if (data.type === "redirect") return stale() ? undefined : follow(appTarget(data.to, true))
       if (data.type !== "data") return leave(data.type === "error" ? data.error : undefined)

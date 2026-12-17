@@ -20,7 +20,8 @@ import { toRecord } from "../shared/entries.ts"
 import { customSearchCodec, defaultSearchCodec, searchOf } from "./search-codec.ts"
 import { stripBase } from "../shared/url.ts"
 import type { LoaderModule } from "./loader.ts"
-import { loadChunk } from "./chunk.ts"
+import { loadChunk, peekChunk } from "./chunk.ts"
+import { logClient } from "./client-log.ts"
 import { locationHref, type RouteLocation } from "./location.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { withoutFormKey } from "./form.ts"
@@ -730,6 +731,55 @@ export function loadBoundaries(chain: LazyRoute[], retry = true): Promise<(Cover
   )
 }
 
+const loggedCovering = new Set<string>()
+
+/**
+ * `loadBoundaries` for the browser, which waits for no chunk: a component whose chunk is on its way is the promise of it, then the
+ * component itself. One whose chunk failed is taken out, so the next boundary above shows the error; its failure is logged once.
+ */
+export function startBoundaries(chain: LazyRoute[]): (Covering | undefined)[] {
+  return chain.map((route) => {
+    if (!route.error && !route.notFound) return undefined
+    const covering: Covering = {}
+    const start = (key: "error" | "notFound", load: (() => Promise<LayoutModule>) | undefined, kind: string) => {
+      if (!load) return
+      const held = peekChunk(load)
+      covering[key] =
+        held?.default ??
+        loadCovering(route, load, kind, true).then(
+          (component) => (covering[key] = component),
+          (error: unknown) => {
+            delete covering[key]
+            const line = String(error)
+            if (loggedCovering.has(line)) return
+            loggedCovering.add(line)
+            logClient("error", error)
+          },
+        )
+    }
+    start("error", route.error, "route boundary")
+    start("notFound", route.notFound, "not-found component")
+    return covering
+  })
+}
+
+/** The index of the route at or above `index` whose component shows `error`, once its chunk loaded; `undefined` when none does. */
+export async function settleBoundary(
+  boundaries: (Covering | undefined)[],
+  index: number,
+  error: unknown,
+): Promise<number | undefined> {
+  for (let at = index; at >= 0; at--) {
+    const covering = boundaries[at]
+    for (let kind = boundaryKind(covering, error); kind; kind = boundaryKind(covering, error)) {
+      const component = kind === "error" ? covering!.error : covering!.notFound
+      if (!(component instanceof Promise)) return at
+      await component
+    }
+  }
+  return undefined
+}
+
 /** The id of the route boundary or not-found entry in the failing route's place; route names hold no `:`. */
 export function boundaryId(route: Pick<LazyRoute, "name">, kind: BoundaryKind): string {
   return `${route.name}:${kind}`
@@ -826,7 +876,14 @@ export interface LoadedSlot {
   fallback?: unknown
 }
 
-export function loadSlots(match: TableMatch, retry = true): Promise<LoadedSlot[]> {
+export function loadSlots(
+  match: TableMatch,
+  retry = true,
+  boundariesOf: (
+    chain: LazyRoute[],
+    retry: boolean,
+  ) => LoadedSlot["boundaries"] | Promise<LoadedSlot["boundaries"]> = loadBoundaries,
+): Promise<LoadedSlot[]> {
   return Promise.all(
     (match.slots ?? []).map(async (slot): Promise<LoadedSlot> => {
       if (!slot.match) {
@@ -842,7 +899,7 @@ export function loadSlots(match: TableMatch, retry = true): Promise<LoadedSlot[]
       const { chain } = slot.match
       const [modules, boundaries, templates] = await Promise.all([
         loadModules(chain, retry),
-        loadBoundaries(chain, retry),
+        boundariesOf(chain, retry),
         loadTemplates(chain, retry),
       ])
       return { slot, modules, boundaries, templates }
@@ -1006,10 +1063,10 @@ export function outletNotFoundId(chain: Pick<LazyRoute, "name">[]): string {
   return parent ? `${parent.name}:outlet-not-found` : ROOT_NOT_FOUND_ID
 }
 
-/** The id of the entry a failure at `index` of `chain` renders; `index` is `chain.length` for a URL no page matches. */
-export function failureId(chain: LazyRoute[], index: number, status: number): string {
+/** The id of the entry a failure at `index` of `chain` renders, with the components of `covering` when some did not load; `index` is `chain.length` for a URL no page matches. */
+export function failureId(chain: LazyRoute[], index: number, status: number, covering?: Covering): string {
   const failing = chain[index]
-  return failing ? boundaryId(failing, shownKind(failing, status)) : outletNotFoundId(chain)
+  return failing ? boundaryId(failing, shownKind(covering ?? failing, status)) : outletNotFoundId(chain)
 }
 
 /**

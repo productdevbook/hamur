@@ -171,6 +171,7 @@ function boundaryView(ctx: Source, entry: RenderEntry, error: unknown): ReactNod
   if (typeof error === "object" && error !== null && rethrown.has(error)) throw error
   const caught = routeBoundary(ctx as RenderContext | ClientContext, entry, error)
   if (!caught) throw error
+  if (caught.component instanceof Promise) return caught.component
   const clearError = (options?: ClearErrorOptions) => ctx.app.error?.clear(options) ?? Promise.resolve()
   const type = caught.component as ComponentType<Record<string, unknown>>
   return createElement(

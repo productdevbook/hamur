@@ -212,7 +212,8 @@ export function createNavigate(context: NavigateState) {
     loadLayout,
     loadAppRoot,
     appRootOf,
-    loadBoundaries,
+    startBoundaries,
+    settleBoundary,
     loadTemplates,
     loadSlots,
     slotLoads,
@@ -625,6 +626,7 @@ export function createNavigate(context: NavigateState) {
     const chunkStart = now()
     void readPayloadList()
     preloadRender(match.chain)
+    const started = startBoundaries(match.chain)
     try {
       ;[modules] = await Promise.all([loadModules(match.chain), resumeShown(record)])
     } catch (error) {
@@ -818,9 +820,9 @@ export function createNavigate(context: NavigateState) {
     const layoutLoad = Promise.all([
       loadLayout(route.meta, layouts),
       loadAppRoot(appRootOf(appRoot, route.meta)),
-      loadBoundaries(match.chain),
+      started,
       loadTemplates(match.chain),
-      loadSlots(match),
+      loadSlots(match, true, startBoundaries),
       featuresFor(route, options.viewTransition),
       cssTargets,
     ]).then(
@@ -968,6 +970,16 @@ export function createNavigate(context: NavigateState) {
       if (!lost.length) break
       for (const name of lost) fromCache.delete(name)
       fetchStale()
+    }
+    if (caught.failure) {
+      const { index, error } = caught.failure
+      const shownAt = await settleBoundary(boundaries, index, error)
+      if (stale()) return dropStyles(id, await cssLoad)
+      if (shownAt === undefined) {
+        dropStyles(id, await cssLoad)
+        return failToErrorPage(error)
+      }
+      caught.failure = { index: shownAt, error }
     }
 
     const held = (state.shownPayload.data ?? {}) as Record<string, unknown>

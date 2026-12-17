@@ -188,9 +188,10 @@ const PageLevel = defineComponent({
   },
 })
 
-function boundaryView(ctx: Source, painting: Painting, entry: RenderEntry, error: unknown): VNode {
+function boundaryView(ctx: Source, painting: Painting, entry: RenderEntry, error: unknown): VNode | Promise<unknown> {
   const caught = routeBoundary(ctx as RenderContext | ClientContext, entry, error)
   if (!caught) throw error
+  if (caught.component instanceof Promise) return caught.component
   const clearError = (options?: ClearErrorOptions) => ctx.app.error?.clear(options) ?? Promise.resolve()
   const { id } = caught
   const view = h(PageLevel, {

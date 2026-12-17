@@ -35,6 +35,8 @@ export const HAMUR_ROUTE: InjectionToken<Signal<RouteValue>> = new InjectionToke
 export const HAMUR_PAYLOAD: InjectionToken<Signal<Payload>> = new InjectionToken("hamur payload")
 /** What a level does with a throw of the entry it creates: recorded for `render` on the server, the error page in the browser. */
 export const HAMUR_FAIL = new InjectionToken<(error: unknown) => void>("hamur fail")
+/** Hands an error to the level above, for one that reaches it outside a check of Angular's. */
+export const HAMUR_RAISE = new InjectionToken<(error: unknown) => void>("hamur raise")
 /** The page's render or client context as `routeBoundary` reads it, built from the latest tree the state was given. */
 export const HAMUR_CONTEXT = new InjectionToken<() => RenderContext | ClientContext>("hamur context")
 /** The error a route boundary or not-found component shows: set on the injector of an entry the core marks `caught`. */

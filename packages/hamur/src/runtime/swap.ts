@@ -203,7 +203,8 @@ interface SwapRequest {
 /** The swap module `#hamur/swap`: takes clicks on links inside a server-written `data-hamur-swap` element and back and forward between the entries it made. */
 export default function startSwaps(host: SwapHost): void {
   const { marked, baseURL } = host
-  if (movedAway(new URL(location.href), baseURL, host.path) && reserveChunkReload(location.href)) return location.reload()
+  if (movedAway(new URL(location.href), baseURL, host.path) && reserveChunkReload(location.href))
+    return location.reload()
   const trusted = (element: Element) => marked.has(element)
   const stateOf = (state: unknown): SwapEntry | undefined => (state as Record<string, SwapEntry> | null)?.[SWAP_STATE]
   let index = stateOf(history.state)?.index ?? 0
