@@ -1254,6 +1254,10 @@ async function finish(
     return publishDirs
   }
   const added = [...written, ...(notes ? [join(root, "CHANGELOG.md")] : [])]
+  if (notes)
+    console.log(
+      `Say what is new in a sentence or two under "## ${version}" in CHANGELOG.md: the GitHub release shows it.`,
+    )
   console.log("Next, if names and license are confirmed (#97):")
   console.log(`  git add ${added.map((file) => relativePath(root, file)).join(" ")}`)
   console.log(`  git commit -m "chore: release v${version}"`)
