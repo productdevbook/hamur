@@ -1,5 +1,5 @@
 /**
- * The divergences of Tree, TreeSelect, Cascader and JsonTreeView (BN-707, the trees lane), by the
+ * The divergences of Tree, TreeSelect, Cascader, JsonTreeView and Treegrid (BN-707, the trees lane), by the
  * reasons of `divergences.ts`. A name is a fragment of the full test name.
  */
 
@@ -359,6 +359,9 @@ const noControlledMode = [
   '<TreeSelect /> > selection > keeps a controlled value until the prop changes',
 ]
 
+/** An element's children are markup (`noChildrenFunction`): every Treegrid fixture renders its Body rows through a children function `(row, index) => <Treegrid.Row row={row} …>`, so no row is rendered and every test fails. The web Treegrid has the Body's `renderRow` property instead, tested in `packages/ui-web/test/treegrid.test.ts`, and its server markup in the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
+const treegridNoChildrenFunction = ['<Treegrid /> > ']
+
 /** `selectable={false}` reads as unset (`falseIsAbsent`), so the item stays selectable. */
 const falseIsAbsent = [
   '<Tree /> > roles and ARIA > every selectable item has aria-selected="false" or "true", and an item with selectable={false} has neither',
@@ -376,6 +379,7 @@ const partWaitsForRoot = ['<Cascader /> > development warnings > warns for a par
 export const treesDivergences = [
   ...serverRendering,
   ...noChildrenFunction,
+  ...treegridNoChildrenFunction,
   ...customElementRef,
   ...absentPartKeepsElement,
   ...noRender,

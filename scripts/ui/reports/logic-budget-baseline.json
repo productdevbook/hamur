@@ -5655,7 +5655,7 @@
         "eventKey": 0
       },
       "web": {
-        "lines": 0,
+        "lines": 539,
         "addEventListener": 0,
         "setTimeout": 0,
         "requestAnimationFrame": 0,

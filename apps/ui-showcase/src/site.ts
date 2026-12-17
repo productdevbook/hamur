@@ -5620,6 +5620,33 @@ const unsorted: ComponentInfo[] = [
       ['Page Up Page Down', 'Moves by ten rows'],
     ],
   },
+  {
+    id: 'treegrid',
+    label: 'Treegrid',
+    group: 'Display',
+    blurb: 'A file list with Name, Size and Modified columns whose folders open and close.',
+    more: 'A table whose rows are a tree: the app renders the visible rows, a folder loads its children when it first opens, and a checked folder checks what is inside it.',
+    parts: [
+      'Root',
+      'Caption',
+      'Header',
+      'Body',
+      'Row',
+      'ColumnHeader',
+      'SelectAllCheckbox',
+      'CheckboxIndicator',
+      'RowHeader',
+      'RowToggle',
+      'RowCheckbox',
+      'Cell',
+    ],
+    keys: [
+      ['↑ ↓', 'Moves to the previous or next visible row'],
+      ['→ ←', 'Opens a folder or moves to its first cell; closes it or moves to its parent'],
+      ['Space', 'Selects the focused row'],
+      ['*', 'Opens every sibling of the focused row'],
+    ],
+  },
 ]
 /** By name, as the sidebar and the compare select list them. */
 export const components = [...unsorted].sort((a, b) => a.label.localeCompare(b.label, 'en'))
@@ -5629,6 +5656,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'treegrid',
   'phone-input',
   'image-compare',
   'prompt-input',
@@ -5638,7 +5666,6 @@ export const newComponents = new Set([
   'time-picker',
   'emoji-picker',
   'agent-avatar',
-  'spotlight',
 ])
 
 /** `0` -> `01` */

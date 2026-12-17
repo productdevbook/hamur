@@ -1,0 +1,673 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/treegrid/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-treegrid",
+          "attributes": [
+            {
+              "name": "expand-on-press",
+              "fieldName": "expandOnPress",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a press on a parent row outside its controls toggles it."
+            },
+            {
+              "name": "selectable",
+              "fieldName": "selectable",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether rows can be selected at all."
+            },
+            {
+              "name": "multiple",
+              "fieldName": "multiple",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether several rows can be selected."
+            },
+            {
+              "name": "select-on-press",
+              "fieldName": "selectOnPress",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a press on a selectable row outside its controls selects it."
+            },
+            {
+              "name": "disallow-empty-selection",
+              "fieldName": "disallowEmptySelection",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the gesture that would clear the last selected row is refused."
+            },
+            {
+              "name": "cascade",
+              "fieldName": "cascade",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "With `multiple`: whether checking a parent checks its descendants, and a parent shows mixed when some are checked."
+            },
+            {
+              "name": "cascade-value",
+              "fieldName": "cascadeValue",
+              "type": {
+                "text": "\"all\" | \"parents\" | \"leaves\""
+              },
+              "default": "\"all\"",
+              "description": "With `cascade`: which checked items the value holds."
+            },
+            {
+              "name": "virtualized",
+              "fieldName": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the app renders only some visible rows (a virtualizer), each with its `index`."
+            },
+            {
+              "name": "column-count",
+              "fieldName": "columnCount",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of columns the treegrid has, rendered or not."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "items",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The top-level items of the tree."
+            },
+            {
+              "kind": "field",
+              "name": "getItemChildren",
+              "type": {
+                "text": "Function"
+              },
+              "description": "The children of an item: an array, `null` when they are not loaded yet, or `undefined` for a leaf."
+            },
+            {
+              "kind": "field",
+              "name": "itemToStringLabel",
+              "type": {
+                "text": "Function"
+              },
+              "description": "The name of an item, for typeahead and the announcements when its row has no row header text."
+            },
+            {
+              "kind": "field",
+              "name": "itemToStringValue",
+              "type": {
+                "text": "Function"
+              },
+              "description": "The string form of an item, which keys the rows the body renders."
+            },
+            {
+              "kind": "field",
+              "name": "isItemEqualToValue",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Custom comparison logic used to determine if an item matches a selected or expanded value."
+            },
+            {
+              "kind": "field",
+              "name": "isItemDisabled",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether an item is disabled; its descendants are too."
+            },
+            {
+              "kind": "field",
+              "name": "isItemSelectable",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Whether an item can be selected, in a treegrid that is `selectable`."
+            },
+            {
+              "kind": "field",
+              "name": "expanded",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `expandedchange` event. The expanded items. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "expandOnPress",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether a press on a parent row outside its controls toggles it.",
+              "attribute": "expand-on-press",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "loadChildren",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Loads the children of an item whose `getItemChildren` is `null`, when it is first expanded."
+            },
+            {
+              "kind": "field",
+              "name": "onLoadChildrenError",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Called when `loadChildren` fails."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `valuechange` event. The selected items. Use when controlled.\nAn array when `multiple` is `true`."
+            },
+            {
+              "kind": "field",
+              "name": "selectable",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether rows can be selected at all.",
+              "attribute": "selectable",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "multiple",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether several rows can be selected.",
+              "attribute": "multiple",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "selectOnPress",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether a press on a selectable row outside its controls selects it.",
+              "attribute": "select-on-press",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disallowEmptySelection",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the gesture that would clear the last selected row is refused.",
+              "attribute": "disallow-empty-selection",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "cascade",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "With `multiple`: whether checking a parent checks its descendants, and a parent shows mixed when some are checked.",
+              "attribute": "cascade",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "cascadeValue",
+              "type": {
+                "text": "\"all\" | \"parents\" | \"leaves\""
+              },
+              "default": "\"all\"",
+              "description": "With `cascade`: which checked items the value holds.",
+              "attribute": "cascade-value",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "sort",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The current value; a write changes it with no `sortchange` event. The current sort: a column and its direction, or `null`. Use when controlled."
+            },
+            {
+              "kind": "field",
+              "name": "virtualized",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the app renders only some visible rows (a virtualizer), each with its `index`.",
+              "attribute": "virtualized",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "onRowHighlighted",
+              "type": {
+                "text": "Function"
+              },
+              "description": "Virtualized only: called when a key targets a row that is not rendered."
+            },
+            {
+              "kind": "field",
+              "name": "columnCount",
+              "type": {
+                "text": "number"
+              },
+              "description": "The number of columns the treegrid has, rendered or not.",
+              "attribute": "column-count",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The texts of the status region and the checkboxes."
+            }
+          ],
+          "events": [
+            {
+              "name": "expandedchange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `expanded` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `value` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            },
+            {
+              "name": "sortchange",
+              "type": {
+                "text": "CustomEvent<{ value: unknown; details: ChangeDetails }>"
+              },
+              "description": "Dispatched before `sort` changes, not bubbling and composed: `event.detail.details.cancel()` keeps the value."
+            }
+          ]
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "RowToggle",
+          "tagName": "hamur-treegrid-row-toggle",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to render the toggle on leaf rows too, for alignment."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to render the toggle on leaf rows too, for alignment.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SortTrigger",
+          "tagName": "hamur-treegrid-sort-trigger",
+          "attributes": [
+            {
+              "name": "first-direction",
+              "fieldName": "firstDirection",
+              "type": {
+                "text": "\"ascending\" | \"descending\""
+              },
+              "default": "\"ascending\"",
+              "description": "The direction of the first press on an unsorted column."
+            },
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "firstDirection",
+              "type": {
+                "text": "\"ascending\" | \"descending\""
+              },
+              "default": "\"ascending\"",
+              "description": "The direction of the first press on an unsorted column.",
+              "attribute": "first-direction",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SortIndicator",
+          "tagName": "hamur-treegrid-sort-indicator",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "RowCheckbox",
+          "tagName": "hamur-treegrid-row-checkbox",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SelectAllCheckbox",
+          "tagName": "hamur-treegrid-select-all-checkbox",
+          "attributes": [
+            {
+              "name": "disabled",
+              "fieldName": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction."
+            },
+            {
+              "name": "native-button",
+              "fieldName": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component should ignore user interaction.",
+              "attribute": "disabled",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "nativeButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the component renders a native `<button>` element when replacing it via the `render` prop.",
+              "attribute": "native-button",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "CheckboxIndicator",
+          "tagName": "hamur-treegrid-checkbox-indicator",
+          "attributes": [
+            {
+              "name": "keep-mounted",
+              "fieldName": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM while the checkbox is unchecked."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "keepMounted",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether to keep the element in the DOM while the checkbox is unchecked.",
+              "attribute": "keep-mounted",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Status",
+          "tagName": "hamur-treegrid-status",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-treegrid",
+          "declaration": {
+            "name": "Root",
+            "module": "src/treegrid/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-treegrid-row-toggle",
+          "declaration": {
+            "name": "RowToggle",
+            "module": "src/treegrid/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-treegrid-sort-trigger",
+          "declaration": {
+            "name": "SortTrigger",
+            "module": "src/treegrid/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-treegrid-sort-indicator",
+          "declaration": {
+            "name": "SortIndicator",
+            "module": "src/treegrid/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-treegrid-row-checkbox",
+          "declaration": {
+            "name": "RowCheckbox",
+            "module": "src/treegrid/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-treegrid-select-all-checkbox",
+          "declaration": {
+            "name": "SelectAllCheckbox",
+            "module": "src/treegrid/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-treegrid-checkbox-indicator",
+          "declaration": {
+            "name": "CheckboxIndicator",
+            "module": "src/treegrid/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-treegrid-status",
+          "declaration": {
+            "name": "Status",
+            "module": "src/treegrid/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

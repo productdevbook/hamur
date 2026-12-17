@@ -31,7 +31,7 @@ the calendars `calendar`, `range-calendar`, `month-calendar`, `month-range-calen
 `year-calendar`, `year-range-calendar` and `week-calendar`, and the pickers `week-picker`,
 `date-picker`, `date-range-picker`, `month-picker`, `month-range-picker`, `year-picker`,
 `year-range-picker`, `time-picker` and `time-range-picker`, and `scheduler`; `sidebar`; `lightbox`; `calendar-heatmap`; `prompt-input`; `image-compare`; and of wave 5 (BN-707), the lists `virtualizer`,
-`infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list` and `data-table`, each an entry
+`infinite-scroll`, `sortable-list`, `grid-list`, `transfer-list`, `data-table` and `treegrid`, each an entry
 `@hamur/ui-web/<id>`. The
 other components arrive in the waves (BN-555 to BN-558).
 
@@ -774,6 +774,18 @@ what the input would.
   SelectAllCheckbox and CheckboxIndicator are elements inside the cells. The status region follows
   the table. `sortchange` and `valuechange` report the sort and the selection; the page orders its
   rows.
+- **Treegrid.** `<hamur-treegrid>` goes around your `<table>`, with the same native parts as
+  DataTable marked `data-slot="treegrid-…"` (`treegrid-header`, `treegrid-body`, `treegrid-row`,
+  `treegrid-column-header`, `treegrid-row-header`, `treegrid-cell`). `items`, `getItemChildren`
+  and `loadChildren` are properties of the Root, as are `expanded` and `value`. The body's rows are
+  the tree's visible rows, which the page draws: set `renderRow(row, index)` on the
+  `<tbody data-slot="treegrid-body">` to return a `<tr>` for a row (clone a `<template>`), and
+  Treegrid keeps one element per visible row, marks it as the row and sets its `row` property.
+  A `<tr data-slot="treegrid-row" value="src">` written on the server is matched by its `value`
+  (the item's string value). RowToggle and RowCheckbox are elements inside the row header; they
+  and SortTrigger, SortIndicator, SelectAllCheckbox and CheckboxIndicator follow DataTable. The
+  indentation comes from `--treegrid-row-level` on the row header. `expandedchange`, `sortchange`
+  and `valuechange` report the state. Every visible row is a DOM row: there is no windowing.
 
 ## Trees
 

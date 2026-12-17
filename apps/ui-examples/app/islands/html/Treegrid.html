@@ -1,0 +1,124 @@
+<div class="stack">
+  <hamur-treegrid class="treegrid" id="files" selectable multiple cascade>
+    <table>
+      <caption data-slot="treegrid-caption" class="treegrid-caption">
+        Project files
+      </caption>
+      <thead data-slot="treegrid-header">
+        <tr data-slot="treegrid-row">
+          <th data-slot="treegrid-column-header" class="treegrid-head">
+            <span class="treegrid-name">
+              <hamur-treegrid-select-all-checkbox class="treegrid-checkbox">
+                <hamur-treegrid-checkbox-indicator class="treegrid-check"
+                  ><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                    <path class="treegrid-check-mark" d="M3 8.5l3.5 3.5 6.5-8" />
+                    <path class="treegrid-check-dash" d="M4 8h8" /></svg
+                ></hamur-treegrid-checkbox-indicator>
+              </hamur-treegrid-select-all-checkbox>
+              Name
+            </span>
+          </th>
+          <th data-slot="treegrid-column-header" class="treegrid-head treegrid-number">Size</th>
+          <th data-slot="treegrid-column-header" class="treegrid-head">Modified</th>
+        </tr>
+      </thead>
+      <tbody data-slot="treegrid-body"></tbody>
+    </table>
+    <template id="file-row">
+      <tr data-slot="treegrid-row" class="treegrid-row">
+        <th data-slot="treegrid-row-header" class="treegrid-cell">
+          <span class="treegrid-name">
+            <hamur-treegrid-row-toggle keep-mounted class="treegrid-toggle"
+              ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path d="M6 4l4 4-4 4" /></svg
+            ></hamur-treegrid-row-toggle>
+            <hamur-treegrid-row-checkbox class="treegrid-checkbox">
+              <hamur-treegrid-checkbox-indicator class="treegrid-check"
+                ><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                  <path class="treegrid-check-mark" d="M3 8.5l3.5 3.5 6.5-8" />
+                  <path class="treegrid-check-dash" d="M4 8h8" /></svg
+              ></hamur-treegrid-checkbox-indicator>
+            </hamur-treegrid-row-checkbox>
+            <span data-name></span>
+          </span>
+        </th>
+        <td data-slot="treegrid-cell" class="treegrid-cell treegrid-number" data-size></td>
+        <td data-slot="treegrid-cell" class="treegrid-cell" data-modified></td>
+      </tr>
+    </template>
+  </hamur-treegrid>
+  <p class="muted" id="selected">Selected: button</p>
+</div>
+
+<style>
+  hamur-treegrid {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/treegrid'
+
+  const entries = {
+    src: { name: 'src', size: '--', modified: 'Nov 28', children: ['components', 'index'] },
+    components: {
+      name: 'components',
+      size: '--',
+      modified: 'Nov 24',
+      children: ['button', 'dialog'],
+    },
+    button: { name: 'Button.tsx', size: '4.2 KB', modified: 'Nov 24' },
+    dialog: { name: 'Dialog.tsx', size: '9.8 KB', modified: 'Nov 21' },
+    index: { name: 'index.ts', size: '1.1 KB', modified: 'Nov 28' },
+    public: { name: 'public', size: '--', modified: 'Nov 12', children: ['favicon'] },
+    favicon: { name: 'favicon.svg', size: '1.9 KB', modified: 'Nov 12' },
+    docs: { name: 'docs', size: '--', modified: 'Nov 30', children: null },
+    guide: { name: 'guide.md', size: '12 KB', modified: 'Nov 30' },
+    api: { name: 'api.md', size: '31 KB', modified: 'Nov 29' },
+    package: { name: 'package.json', size: '1.4 KB', modified: 'Nov 27' },
+    readme: { name: 'README.md', size: '3.6 KB', modified: 'Nov 2' },
+  }
+
+  // What the server holds: Docs is not loaded until it opens.
+  const server = { docs: ['guide', 'api'] }
+  const fetchChildren = (item, signal) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => resolve(server[item]), 600)
+      signal.addEventListener('abort', () => {
+        clearTimeout(timer)
+        reject(signal.reason)
+      })
+    })
+
+  const grid = document.querySelector('#files')
+  const template = document.querySelector('#file-row')
+  const loaded = {}
+  const childrenOf = () => (item) => loaded[item] ?? entries[item].children
+
+  // The items are any values, so the tree is given as properties.
+  grid.items = ['src', 'public', 'docs', 'package', 'readme']
+  grid.getItemChildren = childrenOf()
+  grid.itemToStringLabel = (item) => entries[item].name
+  grid.loadChildren = async (item, { signal }) => {
+    loaded[item] = await fetchChildren(item, signal)
+    grid.getItemChildren = childrenOf()
+    return loaded[item]
+  }
+  grid.expanded = ['src', 'components']
+  grid.value = ['button']
+
+  // The Body asks for the row element of each visible row, and keeps it while the row stays visible.
+  grid.querySelector('tbody').renderRow = (row) => {
+    const file = entries[row.value]
+    const element = template.content.firstElementChild.cloneNode(true)
+    element.querySelector('[data-name]').textContent = file.name
+    element.querySelector('[data-size]').textContent = file.size
+    element.querySelector('[data-modified]').textContent = file.modified
+    return element
+  }
+
+  grid.addEventListener('valuechange', (event) => {
+    document.querySelector('#selected').textContent =
+      `Selected: ${event.detail.value.join(', ') || 'none'}`
+  })
+</script>

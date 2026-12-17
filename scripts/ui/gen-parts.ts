@@ -626,6 +626,7 @@ const WEB_COMPONENTS: readonly string[] = [
   'transfer-list',
   'transfer-list-list',
   'data-table',
+  'treegrid',
   // BN-707, the lists and trees: the trees lane.
   'tree',
   'tree-group',
@@ -699,6 +700,17 @@ const WEB_HIDDEN: Record<string, readonly string[]> = {
 const WEB_NATIVE: Record<string, readonly string[]> = {
   virtualizer: ['padding'],
   'data-table': [
+    'caption',
+    'header',
+    'body',
+    'footer',
+    'row',
+    'columnHeader',
+    'rowHeader',
+    'cell',
+    'empty',
+  ],
+  treegrid: [
     'caption',
     'header',
     'body',
@@ -9936,7 +9948,7 @@ const SHARED_MODULES: Record<
   combobox: { module: 'combobox-primitive' },
   calendar: { module: 'calendar-primitive' },
   scheduler: { module: 'scheduler-primitive' },
-  treegrid: { module: 'treegrid-primitive', frameworks: ['svelte', 'angular'] },
+  treegrid: { module: 'treegrid-primitive', frameworks: ['svelte', 'angular', 'web'] },
   'transfer-list': { module: 'transfer-list-primitive' },
   'transfer-list-list': {
     module: 'transfer-list-primitive',

@@ -192,7 +192,7 @@ const SUITES: {
         'date-field,date-time-field,time-field,month-field,year-field',
         'calendar,range-calendar,month-calendar,month-range-calendar,year-calendar,year-range-calendar,week-calendar',
         'date-picker,date-range-picker,month-picker,month-range-picker,year-picker,year-range-picker,time-picker,time-range-picker,week-picker,scheduler',
-        'virtualizer,infinite-scroll,sortable-list,grid-list,emoji-picker,transfer-list,data-table',
+        'virtualizer,infinite-scroll,sortable-list,grid-list,emoji-picker,transfer-list,data-table,treegrid',
         'tree,json-tree-view,tree-select,cascader',
       ].join(','),
     },

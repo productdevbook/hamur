@@ -1,0 +1,175 @@
+/*
+ * Treegrid. A table whose first column is a tree: the row header indents by `--treegrid-row-level`
+ * (1 at the top) and holds the toggle, the checkbox and the name. The focus sits on the row, then
+ * on its cells, and the ring is drawn inside so the table's edge does not clip it.
+ */
+.treegrid {
+  box-sizing: border-box;
+  width: 520px;
+  max-width: 100%;
+  border-collapse: collapse;
+  color: var(--demo-text);
+  font-size: 14px;
+}
+.treegrid-caption {
+  padding-bottom: 8px;
+  font-weight: 500;
+  text-align: left;
+}
+.treegrid-head {
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--demo-border-strong);
+  color: var(--demo-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+.treegrid-head:first-child {
+  padding-inline-start: 14px;
+}
+.treegrid-row {
+  border-bottom: 1px solid var(--demo-border);
+  outline: 0;
+}
+.treegrid-row:hover:not([data-disabled]),
+.treegrid-row[data-highlighted] {
+  background: var(--demo-hover);
+}
+.treegrid-row[data-selected] {
+  background: var(--demo-surface);
+}
+.treegrid-row[data-disabled] {
+  color: var(--demo-muted);
+}
+.treegrid-row[data-loading] {
+  cursor: progress;
+}
+.treegrid-row[data-load-error] {
+  color: var(--demo-error);
+}
+.treegrid-cell {
+  height: 36px;
+  padding: 0 10px;
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+  outline: 0;
+}
+th.treegrid-cell {
+  padding-inline-start: calc((var(--treegrid-row-level, 1) - 1) * 20px + 4px);
+}
+.treegrid-row:focus-visible,
+.treegrid-cell:focus-visible,
+.treegrid-head:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.treegrid-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.treegrid-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.treegrid-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--demo-muted);
+  cursor: pointer;
+}
+.treegrid-toggle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s;
+}
+.treegrid-toggle[data-expanded] svg {
+  transform: rotate(90deg);
+}
+.treegrid-toggle[data-leaf] {
+  visibility: hidden;
+}
+.treegrid-toggle[data-loading] svg {
+  animation: treegrid-pulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes treegrid-pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+[dir='rtl'] .treegrid-toggle svg {
+  transform: scaleX(-1);
+}
+[dir='rtl'] .treegrid-toggle[data-expanded] svg {
+  transform: scaleX(-1) rotate(90deg);
+}
+/* A 16px box with a 24px target, the 24px of WCAG 2.5.8. */
+.treegrid-checkbox {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--demo-border-strong);
+  background: var(--demo-surface);
+  color: var(--demo-on-accent);
+  vertical-align: middle;
+  outline: 0;
+  cursor: pointer;
+}
+.treegrid-checkbox::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.treegrid-checkbox[data-checked],
+.treegrid-checkbox[data-indeterminate] {
+  border-color: var(--demo-accent);
+  background: var(--demo-accent);
+}
+.treegrid-checkbox[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.treegrid-checkbox:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: 2px;
+}
+.treegrid-check {
+  display: inline-flex;
+}
+.treegrid-check svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.treegrid-check-dash,
+.treegrid-check[data-indeterminate] .treegrid-check-mark {
+  display: none;
+}
+.treegrid-check[data-indeterminate] .treegrid-check-dash {
+  display: inline;
+}
+@media (prefers-reduced-motion: reduce) {
+  .treegrid-toggle svg {
+    transition: none;
+  }
+  .treegrid-toggle[data-loading] svg {
+    animation: none;
+  }
+}

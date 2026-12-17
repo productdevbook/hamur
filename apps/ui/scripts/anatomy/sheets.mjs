@@ -6475,6 +6475,101 @@ export function dataTableCover() {
   ])
 }
 
+// ── Treegrid: Root (table, role treegrid), Header with the ColumnHeaders, Body Rows (aria-level,
+// aria-posinset, aria-setsize; aria-expanded on parents) whose RowHeader indents by
+// --treegrid-row-level and holds the RowToggle and the RowCheckbox, then Cells ─────────────────────
+const TREEGRID_ROWS = [
+  [1, 'open', 40, 30, true],
+  [2, 'closed', 52, 22, true],
+  [2, 'leaf', 44, 34, false],
+  [1, 'closed', 36, 26, false],
+  [1, 'leaf', 48, 30, false],
+]
+function treeGrid({ x0, x1, top, hh, rh, size, bar: bh, indent }) {
+  const out = []
+  const k = size / 14
+  const sx = x0 + 0.76 * (x1 - x0)
+  const hy = top + hh / 2
+  out.push(line(x0, top + hh, x1, top + hh, 'thin'))
+  out.push(bar(x0 + 12, hy, 34 * k, bh, 'bar dk'))
+  out.push(bar(sx, hy, 22 * k, bh, 'bar dk'))
+  TREEGRID_ROWS.forEach(([level, state, name, num, checked], i) => {
+    const y = top + hh + rh * i + rh / 2
+    const tx = x0 + 12 + (level - 1) * indent
+    if (checked) out.push(box(x0 + 2, y, x1 - x0 - 4, rh - 2, 2, 'tint'))
+    if (i) out.push(line(x0, y - rh / 2, x1, y - rh / 2, 'thin'))
+    if (state !== 'leaf')
+      out.push(icon(state === 'open' ? CHEVRON : CHEVRON_RIGHT, tx, y, size * 0.9, 'tick ink'))
+    const bx = tx + size * 0.9 + 4
+    out.push(rect(bx - size / 2, y - size / 2, size, size, 2, 'part'))
+    if (checked) out.push(icon(CHECK, bx, y, size * 0.8, 'tick'))
+    out.push(bar(bx + size / 2 + 6, y, name * k, bh, level === 1 ? 'bar dk' : 'bar'))
+    out.push(bar(sx, y, num * k, bh))
+  })
+  return {
+    out,
+    sx,
+    hy,
+    y: (i) => top + hh + rh * i + rh / 2,
+    bottom: top + hh + rh * TREEGRID_ROWS.length,
+  }
+}
+export function treegridDrawing() {
+  const x0 = 60,
+    x1 = 330,
+    top = 50,
+    hh = 32,
+    rh = 40,
+    indent = 22,
+    { out, sx, hy, y, bottom } = treeGrid({ x0, x1, top, hh, rh, size: 14, bar: 5, indent })
+  return frame({
+    name: 'Treegrid',
+    total: 16,
+    scale: 1,
+    rowH: 20.5,
+    parts: [
+      ['Root', 'table · role treegrid'],
+      ['Header', 'thead'],
+      ['ColumnHeader', 'th · aria-sort'],
+      ['Row', 'tr · aria-level'],
+      ['RowHeader', '--treegrid-row-level'],
+      ['RowToggle', 'aria-hidden'],
+      ['RowCheckbox', 'mixed under cascade'],
+      ['Cell', 'td · gridcell'],
+    ],
+    body: [
+      vline(x0, 24, 310, 'axis'),
+      vline(x1, 24, 310, 'axis'),
+      rect(x0, top, x1 - x0, bottom - top, 5, 'part'),
+      rect(x0 + 3, top + 3, x1 - x0 - 6, hh - 6, 3, 'thin dashed'),
+      rect(sx - 8, top + 6, 46, hh - 12, 3, 'ring fwline'),
+      ...out,
+      rect(x0 + 4, y(1) - 15, 150, 30, 3, 'thin dashed'),
+      dimH(x0 + 12, x0 + 12 + indent, bottom + 18, bottom + 10, '22'),
+    ],
+    bals: [
+      [1, x1, bottom - 4, 30],
+      [2, x1 - 3, top + 6, 58],
+      [3, sx + 40, hy - 2, 86],
+      [4, x1 - 2, y(2) + rh / 2 - 2, 114],
+      [5, x0 + 100, y(1) - 12, 142],
+      [6, x0 + 31, y(1) - 3, 170],
+      [7, x0 + 47, y(1) + 3, 198],
+      [8, sx + 20, y(3) - 4, 226],
+    ],
+  })
+}
+export function treegridCover() {
+  const x0 = 62,
+    x1 = 218,
+    { out } = treeGrid({ x0, x1, top: 6, hh: 14, rh: 17, size: 7, bar: 3, indent: 11 })
+  return cover('Treegrid', [
+    `<g class="trace">${vline(x0, 2, 98, 'axis')}${vline(x1, 2, 98, 'axis')}</g>`,
+    rect(x0, 6, x1 - x0, 14 + 17 * TREEGRID_ROWS.length, 4, 'part'),
+    ...out,
+  ])
+}
+
 // ── Stepper: Root, List (ol) of Items (li, aria-current="step"), each a Trigger with an
 // Indicator and a Title, Separators between them; the current step's Panel, Previous and Next ──
 const STEPS = ['done', 'current', 'next', 'next']
