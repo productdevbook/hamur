@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.2 (2026-12-17)
+
+A patch release with no breaking changes. `hamur generate` writes a script-free page that has module scripts of its own, an island page follows a handler's redirect, and `output` in `app/reroute.ts` sees the visitor's origin on the server, so links and form actions are right on a mapped host. The modules treat every static preset, `cloudflare-pages-static` included, as they treat `static`, and fonts are preloaded on Vercel with skew protection on.
+
+### 🚀 Features
+
+- Add changelog pages to both sites and the handbook to hamur.dev - in [#560](https://github.com/productdevbook/hamur/pull/560) ([58d32ce](https://github.com/productdevbook/hamur/commit/58d32cecadbac1a7aaf03599bc40456c321260b4))
+
+### 🐞 Bug Fixes
+
+- Write GitHub release notes from the changelog - in [#557](https://github.com/productdevbook/hamur/pull/557) ([bb17ee5](https://github.com/productdevbook/hamur/commit/bb17ee5c19afcce65ce8b45dc20930f8e26c0527))
+- **hamur**:
+  - Follow a handler's redirect on an island page - in [#561](https://github.com/productdevbook/hamur/pull/561) ([b1d7241](https://github.com/productdevbook/hamur/commit/b1d72417be660a6235a6c207bda9ba6852c77616))
+  - Give the reroute file's output the request's origin on the server - in [#559](https://github.com/productdevbook/hamur/pull/559) ([198a1e1](https://github.com/productdevbook/hamur/commit/198a1e1aa8dcaa9088f543c2ac04259df90e544c))
+  - Write a script-free page that has module scripts of its own - in [#558](https://github.com/productdevbook/hamur/pull/558) ([2fd4ffb](https://github.com/productdevbook/hamur/commit/2fd4ffb33198fc515f4dc95a6a8a385b5e0dccd0))
+- **@hamur/content**: Detect a static build by the preset's runtime, not its name - in [#562](https://github.com/productdevbook/hamur/pull/562) ([c05b184](https://github.com/productdevbook/hamur/commit/c05b1841a311c64ee6ef231e6e50e9c84ff7e42d))
+- **@hamur/fonts**: Preload fonts when Vercel pins the stylesheet URL - in [#563](https://github.com/productdevbook/hamur/pull/563) ([587ed59](https://github.com/productdevbook/hamur/commit/587ed5960a1821d8e870cc1be5eb00ebe730f594))
+
+##### [View changes on GitHub](https://github.com/productdevbook/hamur/compare/v0.3.1...v0.3.2)
+
 ## 0.3.1 (2026-12-17)
 
 A patch release with no new features. `@hamur/fonts` now writes fallback faces for a font family your app declares itself, so text no longer shifts when the font arrives, and `hamur.config` files load synchronously in the config-file plugin.
