@@ -3768,6 +3768,12 @@ describe("renderComponent", () => {
     )
   })
 
+  test("a Link inside an island takes the href its context gives for a path", async () => {
+    const Island = { setup: () => () => h(Link, { to: "/a" }, () => "A") }
+    const ctx = { ...islandContext(), href: (path: string) => `/shown${path}` }
+    expect((await renderComponent(Island, {}, ctx)).html).toContain('href="/shown/a"')
+  })
+
   test("a plugin's errorHandler hears an island's error, and app.adapter is the page's app again after the island", async () => {
     const ctx = islandContext()
     const page = createSSRApp({ render: () => null })

@@ -391,11 +391,18 @@ function slotted(component: unknown, uid: string, html: string): FunctionalCompo
 export function createIslandRoot(
   component: unknown,
   props: Record<string, unknown>,
-  ctx: { app: AppContext; route: ResolvedRoute; baseURL: string; idPrefix: string; slots?: { default?: string } },
+  ctx: {
+    app: AppContext
+    route: ResolvedRoute
+    baseURL: string
+    href?(path: string): string
+    idPrefix: string
+    slots?: { default?: string }
+  },
 ): HamurRoot & { setProps(props: Record<string, unknown>): Promise<void> } {
   const href = (to: string | RouteLocation) => {
     if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4105, { name: to.name })
-    return withBase(to, ctx.baseURL)
+    return ctx.href ? ctx.href(to) : withBase(to, ctx.baseURL)
   }
   const slot = ctx.slots?.default
   const entry = slot === undefined ? component : slotted(component, `s${ctx.idPrefix}`, slot)

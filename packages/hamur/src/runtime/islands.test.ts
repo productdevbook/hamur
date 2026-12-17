@@ -11,6 +11,7 @@ import { importChunk, installPreload, type ChunkGraph } from "./preload.ts"
 import type { AdapterIslandEntry, IslandContext } from "../adapter/types.ts"
 import { can, mergeDecisions, noteCall } from "../app/authz.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { setReroute } from "../shared/reroute.ts"
 import { stringify } from "../shared/serialize.ts"
 import { createAppContext, type AppContext } from "../app/app.ts"
 import { createHead } from "../app/head.ts"
@@ -72,6 +73,18 @@ test("the islands share one app context and the frozen route the server rendered
   expect(shared.app.config.public).toEqual({ site: "x" })
   expect(shared.app.config.runtimeApp?.baseURL).toBe("/docs/")
   expect(shared.baseURL).toBe("/docs/")
+})
+
+test("the islands' href applies output of app/reroute.ts and the trailing slash under baseURL", () => {
+  setReroute({
+    output: (url) => (url.pathname.startsWith("/craft/") ? url.pathname.slice("/craft".length) : undefined),
+  })
+  try {
+    expect(islandContext(null, {}).href!("/craft/post")).toBe("/post")
+    expect(islandContext(null, { baseURL: "/docs", trailingSlash: "always" }).href!("/craft/post")).toBe("/docs/post/")
+  } finally {
+    setReroute(undefined)
+  }
 })
 
 test("a swap whose page was asked for before a logout does not bring the decisions back", () => {

@@ -2046,6 +2046,12 @@ describe("renderComponent", () => {
     )
   })
 
+  test("a Link inside an island takes the href its context gives for a path", async () => {
+    const { islandState } = await import("./context.ts")
+    const ctx = { ...islandContext(), href: (path: string) => `/shown${path}` }
+    expect(islandState(NamedLink, {}, ctx).href("/a")).toBe("/shown/a")
+  })
+
   test("a Portal whose children wait for data on the server is HAMUR_E4304", async () => {
     const outcome = await Promise.resolve()
       .then(() => render(context([{ id: "p", component: PortalWaits }])))

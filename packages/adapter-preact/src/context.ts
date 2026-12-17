@@ -375,11 +375,18 @@ function slotElement(uid: string, html: string): VNode {
 export function islandElement(
   component: unknown,
   props: Record<string, unknown>,
-  ctx: { app: AppContext; route: ResolvedRoute; baseURL: string; idPrefix: string; slots?: { default?: string } },
+  ctx: {
+    app: AppContext
+    route: ResolvedRoute
+    baseURL: string
+    href?(path: string): string
+    idPrefix: string
+    slots?: { default?: string }
+  },
 ): VNode {
   const href = (to: string | RouteLocation) => {
     if (typeof to !== "string") throw new DiagnosticError(HAMUR_E4402, { name: to.name })
-    return withBase(to, ctx.baseURL)
+    return ctx.href ? ctx.href(to) : withBase(to, ctx.baseURL)
   }
   const slot = ctx.slots?.default
   const entryProps = slot === undefined ? props : { ...props, children: slotElement(`s${ctx.idPrefix}`, slot) }

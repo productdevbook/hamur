@@ -358,6 +358,7 @@ export function createDevVirtual(
       `appLibraries: ${q(islandAppLibraries(hamur))}`,
       "baseURL: app.baseURL",
       "buildAssetsDir: app.buildAssetsDir",
+      "trailingSlash: app.trailingSlash",
       ...serverIslandsOption(hamur),
       "viewTransition: app.viewTransition",
       "plugins",

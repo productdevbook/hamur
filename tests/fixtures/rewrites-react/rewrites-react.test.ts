@@ -74,6 +74,14 @@ test("Link to /tenants/acme/a renders href=/a, and /a renders the tenant page wi
   expect(html).toContain("Mask /a")
 })
 
+test("a Link and a Form inside an island are written with output, as on the page", async () => {
+  const html = await fixture.html("/note")
+  expect(html).toContain('href="/a"')
+  expect(html).toContain('action="/note"')
+  expect(html).not.toContain('href="/tenants/')
+  expect(html).not.toContain('action="/tenants/')
+})
+
 test("/tenants/acme/a asked for directly has no mask", async () => {
   expect(await fixture.html("/tenants/acme/a")).toContain("Mask none")
 })

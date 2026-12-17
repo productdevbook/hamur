@@ -105,6 +105,25 @@ browserDescribe("the reroute file maps URLs on both sides", () => {
   )
 
   browserTest(
+    "an island keeps the shown URLs of its Link and Form once it hydrated, and a Link it renders then has one",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/note")
+      await page.waitFor(
+        () => page.evaluate<string | null>(`document.getElementById("live")?.getAttribute("href") ?? null`),
+        (href) => href === "/note",
+        "the Link the island renders in the browser",
+      )
+      expect(
+        await page.evaluate<string[]>(
+          `[document.querySelector("section a").getAttribute("href"), document.querySelector("section form").getAttribute("action")]`,
+        ),
+      ).toEqual(["/a", "/note"])
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest(
     "a click to /post/x, which input maps under a conditional redirect rule, renders in place; the address bar keeps /post/x",
     target,
     async (page) => {

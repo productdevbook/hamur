@@ -732,6 +732,7 @@ interface ComponentRenderContext {
   url: URL
   route: ResolvedRoute
   baseURL: string
+  href?(path: string): string
   idPrefix: string
   nonce?: string
   slots?: { default?: string }
@@ -741,6 +742,7 @@ interface IslandContext {
   app: AppContext
   route: ResolvedRoute
   baseURL: string
+  href?(path: string): string
   idPrefix: string
   slots: { default?: string }
 }
@@ -759,6 +761,8 @@ interface AdapterIslandEntry {
 ```
 
 `AdapterServerEntry.renderComponent(component, props, ctx: ComponentRenderContext)` renders one component as a root of its own, read to the end, to `{ html, head? }`; `head` is added to the document head. Every adapter exports it with its `islandEntry`; html renders a function that returns a string or an object with a `render` function, which is what `defineIsland` returns.
+
+`ctx.href(path)` of both contexts is the URL to write for an app path: under `app.baseURL`, with `output` of `app/reroute.ts` and `app.trailingSlash` applied, as `RenderContext.href` gives it for the page. It is absent for a component rendered outside a page, such as a mail template, and in the browser for an adapter with `islandApp: false`; an adapter then uses `withBase(path, ctx.baseURL)`.
 
 ### `islandReference`, `isIslandReference`, `islandReferenceKey`, `islandAttributes`, `connectIslands`, `IslandComponent`, `IslandLibraryName`
 

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { setReroute } from "../shared/reroute.ts"
 import { setLinkProtocols } from "../shared/url.ts"
-import { createHref, locationHref, withBase, withoutBase } from "./location.ts"
+import { createHref, createPathHref, locationHref, withBase, withoutBase } from "./location.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 
 const routes = [
@@ -180,6 +180,18 @@ test("createHref hands output the origin it was given", () => {
   try {
     expect(createHref([], "/", undefined, false, "https://craft.example.com")("/a")).toBe("/at/craft.example.com/a")
     expect(createHref([], "/")("/a")).toBe("/at/localhost/a")
+  } finally {
+    setReroute(undefined)
+  }
+})
+
+test("createPathHref writes a path as createHref does", () => {
+  setReroute({ output: (url) => (url.pathname === "/tenants/acme/a" ? "/a" : undefined) })
+  try {
+    for (const [baseURL, trailingSlash] of [["/"], ["/app/"], ["/", "always"]] as [string, string?][])
+      for (const path of ["/tenants/acme/a?x=1#h", "/blog", "https://example.com/tenants/acme/a"])
+        expect(createPathHref(baseURL, trailingSlash)(path)).toBe(createHref([], baseURL, trailingSlash)(path))
+    expect(createPathHref("/app/", "always")("/tenants/acme/a")).toBe("/app/a/")
   } finally {
     setReroute(undefined)
   }

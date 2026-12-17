@@ -7,6 +7,7 @@ import { setFetchBaseURL } from "../app/fetch.ts"
 import { createHead, takePageScripts, type Head, type HeadDocument } from "../app/head.ts"
 import { pageScriptHost } from "../app/page-script-host.ts"
 import { dependsOnOf, pluginNameOf, pluginsRan, runAppPlugins, type AppPluginRecord } from "../app/plugin.ts"
+import { createPathHref } from "../app/location.ts"
 import { setRouteBase } from "../app/route-paths.ts"
 import { createState } from "../app/state.ts"
 import { logClient } from "../app/client-log.ts"
@@ -24,11 +25,13 @@ export function islandContext(
   {
     baseURL = "/",
     buildAssetsDir,
+    trailingSlash,
     document,
     sent,
   }: {
     baseURL?: string
     buildAssetsDir?: string | undefined
+    trailingSlash?: string | undefined
     document?: HeadDocument
     sent?: number | undefined
   },
@@ -53,7 +56,8 @@ export function islandContext(
     linkWatch.set(app, (to) => warnUnresolvedLink(app, to))
     noteLinksWith(noteUnresolvedLink)
   }
-  return { app, route: islandRoute(payload), baseURL: `${baseURL.replace(/\/+$/, "")}/` }
+  const base = `${baseURL.replace(/\/+$/, "")}/`
+  return { app, route: islandRoute(payload), baseURL: base, href: createPathHref(base, trailingSlash) }
 }
 
 /** Starts the page scripts the islands name; a swap starts those of the islands it kept again. */
