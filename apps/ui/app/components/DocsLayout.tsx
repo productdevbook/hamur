@@ -119,6 +119,7 @@ const UI_NAV: NavEntry[] = !(typeof __UI_PREVIEW__ !== 'undefined' && __UI_PREVI
       { label: 'Dark mode', href: '/ui/dark-mode' },
       { label: 'CLI', href: '/ui/cli' },
       { label: 'Themes', href: '/ui/themes' },
+      { label: 'Create', href: '/ui/create' },
       { label: 'Components', href: '/ui/components' },
     ]
 

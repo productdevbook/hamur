@@ -21,6 +21,7 @@ import { uiOrigin } from './ui-gate.ts'
 import { uiSearchEntries } from './ui-search.server.ts'
 import {
   baseTokens,
+  createData,
   installApps,
   itemVersions,
   noticeText,
@@ -84,6 +85,7 @@ const GUIDES: Record<string, (origin: string) => unknown> = {
     versions: itemVersions('dialog', origin),
   }),
   themes: (origin) => ({ presets: themePresets(origin), origin, tools: proofTools() }),
+  create: createData,
 }
 
 /** The source of one `virtual:ui/…` module; an empty section has no item, no guide and no search entry. */

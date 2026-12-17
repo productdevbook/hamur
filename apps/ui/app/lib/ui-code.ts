@@ -4,6 +4,7 @@
  */
 import type { App } from '../../../../packages/ui/docs/installation.ts'
 import type { Framework } from '../../../../packages/ui/registry.ts'
+import type { CreateData } from './ui-create.ts'
 
 /** A component of the index: a `registry:ui` item and the frameworks it is ready in. */
 export interface UiItem {
@@ -158,4 +159,5 @@ export interface UiGuides {
     versions: Partial<Record<Framework, { version: string; versions: string | null }>>
   }
   themes: { presets: ThemePreset[]; origin: string; tools: ProofTools }
+  create: CreateData
 }
