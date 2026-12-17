@@ -172,10 +172,8 @@ export function createRouteAnnouncer(app: AppContext): RouteAnnouncerStore {
   }
 
   function ensureOwn(): void {
-    if (mounted > 0 || disposed || !enabled || server || !hasDocument()) return
-    if (!own) own = createRegion(ROUTE_ANNOUNCER_ID, state)
-    // A swap of an island page replaces the body the region was in.
-    else if (own.isConnected === false) document.body.append(own)
+    if (own || mounted > 0 || disposed || !enabled || server || !hasDocument()) return
+    own = createRegion(ROUTE_ANNOUNCER_ID, state)
   }
 
   function announce(message: string | (() => string), politeness: RouteAnnouncerPoliteness): void {

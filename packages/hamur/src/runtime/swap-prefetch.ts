@@ -1,7 +1,7 @@
 import { linkHref, linkOf, linkOption, type LinkElement } from "../app/anchor.ts"
 import { noteCall } from "../app/authz.ts"
 import { DATA_PREFETCH_TTL, canAutoPrefetch, prefetchDelayOf, prefetchMode } from "../app/prefetch.ts"
-import { withoutHash } from "./without-hash.ts"
+import { withoutHash } from "../app/reload.ts"
 
 /** The answer to a prefetch; `sent` is the number its request was sent with (`noteCall`). */
 export interface HeldDocument<T> {

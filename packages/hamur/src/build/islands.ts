@@ -507,7 +507,7 @@ export function islandPluginTable(
 export function islandConfigLines(hamur: HamurContext): { imports: string[]; calls: string[] } {
   const { dev, devServer } = hamur.options
   const app = hamur.options.app as Partial<ResolvedConfig["app"]> | undefined
-  const { routeAnnouncer, trailingSlash, linkProtocols = DEFAULT_LINK_PROTOCOLS } = app ?? {}
+  const { routeAnnouncer, linkProtocols = DEFAULT_LINK_PROTOCOLS } = app ?? {}
   const protocols = new Set(linkProtocols.map((protocol) => protocol.toLowerCase()))
   const ownProtocols =
     protocols.size !== DEFAULT_LINK_PROTOCOLS.length ||
@@ -516,7 +516,6 @@ export function islandConfigLines(hamur: HamurContext): { imports: string[]; cal
     ...(routeAnnouncer === false || (routeAnnouncer && routeAnnouncer.politeness !== "polite")
       ? ["routeAnnouncer: app.routeAnnouncer"]
       : []),
-    ...(trailingSlash === "always" ? ["trailingSlash: app.trailingSlash"] : []),
     ...(dev && devServer?.prefetch !== true ? ["prefetch: false"] : []),
   ]
   return {

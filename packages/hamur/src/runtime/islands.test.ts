@@ -1194,7 +1194,7 @@ test("an island page marks itself, so the redirect of a handler's answer loads a
       { libraries: ["react"] },
       withEntry({ hydrateIsland: () => {}, mountIsland: () => {}, unmountIsland: () => {} }),
     )
-    expect((globalThis as Record<string, unknown>)[appGlobal("_islands")]).toBe("/")
+    expect((globalThis as Record<string, unknown>)[appGlobal("_islands")]).toBeFunction()
   }))
 
 test("a plugin that waits on app:mounted holds the islands no longer than the wait, and app:mounted fires once", () =>

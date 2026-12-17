@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test"
 import type { ResolvedRoute } from "../adapter/types.ts"
 import { createHref } from "./location.ts"
+import { nameNavigateTo } from "./island-navigate.ts"
+import { setIslandNavigateError } from "./redirect.ts"
 import { createRouterApi } from "./router-api.ts"
 
 const routes = [
@@ -70,12 +72,7 @@ test("on the server the guard registrations do nothing and return a remover, go 
 })
 
 test("in an island navigate, push and replace throw with the call that works there", () => {
-  const saved = Object.getOwnPropertyDescriptor(globalThis, "customElements")
-  Object.defineProperty(globalThis, "customElements", {
-    value: { get: (name: string) => (name === "hamur-island" ? class {} : undefined) },
-    configurable: true,
-    writable: true,
-  })
+  nameNavigateTo()
   try {
     const router = createRouterApi({ baseURL: "/", route, unavailable: () => new Error("custom") })
     const message = "navigate() is not available in an island; call navigateTo(to) of hamur/app"
@@ -84,8 +81,7 @@ test("in an island navigate, push and replace throw with the call that works the
     expect(() => router.replace("/x")).toThrow(message)
     expect(() => router.back()).toThrow("custom")
   } finally {
-    if (saved) Object.defineProperty(globalThis, "customElements", saved)
-    else delete (globalThis as { customElements?: unknown }).customElements
+    setIslandNavigateError(undefined)
   }
 })
 

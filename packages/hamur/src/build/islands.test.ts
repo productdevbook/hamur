@@ -329,13 +329,11 @@ test("#hamur/islands sets the config swaps and navigateTo read only when it is n
   expect(
     entry({
       routeAnnouncer: { politeness: "polite" },
-      trailingSlash: "redirect",
       linkProtocols: ["https", "HTTP", "mailto", "tel", "sms"],
     }),
   ).toBe(entry())
   expect(entry({ routeAnnouncer: false })).toContain("setIslandPageConfig({ routeAnnouncer: app.routeAnnouncer });")
   expect(entry({ routeAnnouncer: { politeness: "assertive" } })).toContain("setIslandPageConfig(")
-  expect(entry({ trailingSlash: "always" })).toContain("setIslandPageConfig({ trailingSlash: app.trailingSlash });")
   expect(entry({ linkProtocols: ["https"] })).toContain("setLinkProtocols(app.linkProtocols);")
 })
 

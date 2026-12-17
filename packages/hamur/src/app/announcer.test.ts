@@ -171,20 +171,6 @@ test("the navigator's region is created on the first announcement with aria-live
   expect(body.children).toHaveLength(1)
 })
 
-test("a region whose body a swap replaced goes into the new body, empty, before its next text", () => {
-  const store = createRouteAnnouncer(app())
-  store.set("Old")
-  jest.advanceTimersByTime(50)
-  const region = regionOf("__hamur_announcer")!
-  Object.assign(region, { isConnected: false })
-  body.children.splice(0)
-  store.set("New")
-  expect(body.children).toEqual([region])
-  expect(region.textContent).toBe("")
-  jest.advanceTimersByTime(50)
-  expect(region.textContent).toBe("New")
-})
-
 test("assertive gives role alert and off gives no role", () => {
   const loud = createRouteAnnouncer(app({ politeness: "assertive" }))
   loud.set("x")

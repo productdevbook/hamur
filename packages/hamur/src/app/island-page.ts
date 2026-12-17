@@ -7,8 +7,6 @@ export interface IslandPageConfig {
   routeAnnouncer?: AppConfigs["routeAnnouncer"]
   /** `false` (`hamur dev` without `devServer.prefetch`): no link fetches its document before the click. */
   prefetch?: false
-  /** Config `app.trailingSlash`. */
-  trailingSlash?: string
 }
 
 export let islandPageConfig: IslandPageConfig = {}

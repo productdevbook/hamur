@@ -1,4 +1,4 @@
-import { pageAnnouncement } from "../app/announcer.ts"
+import { pageAnnouncement, ROUTE_ANNOUNCER_ID } from "../app/announcer.ts"
 import { carrierOf, linkFlag, linkHref, linkOf, linkOption, navigationOptions, submitOption } from "../app/anchor.ts"
 import { noteCall } from "../app/authz.ts"
 import { reserveChunkReload } from "../app/chunk.ts"
@@ -31,7 +31,7 @@ import { appGlobal, payloadId } from "../shared/app-id.ts"
 import { movedAway } from "../shared/moved-away.ts"
 import { serverMarked, type SwapHost } from "./islands.ts"
 import { createHeldDocuments, watchSwapLinks } from "./swap-prefetch.ts"
-import { withoutHash } from "./without-hash.ts"
+import { withoutHash } from "../app/reload.ts"
 
 export { swapHost } from "./swap-host.ts"
 
@@ -66,6 +66,13 @@ interface Marked {
 function swaps(element: AnchorLike, marked: Marked): boolean {
   const carrier = carrierOf(element, SWAP_ATTRIBUTE)
   return carrier !== null && carrier.getAttribute(SWAP_ATTRIBUTE) !== "false" && marked.has(carrier)
+}
+
+/** Puts the route announcer's own region, emptied, into the body that replaced the one it was in. */
+export function keepAnnouncer(region: Element): void {
+  if (region.isConnected || document.getElementById(ROUTE_ANNOUNCER_ID)) return
+  region.textContent = ""
+  document.body.append(region)
 }
 
 /** Whether a swap may show `url`: not another origin, outside `baseURL` or a hash of the page on screen. */
@@ -421,6 +428,8 @@ export default function startSwaps(host: SwapHost): void {
       placeholder.replaceWith(marker)
       moves.push([old, marker])
     }
+    const region = document.getElementById(ROUTE_ANNOUNCER_ID)
+    const own = region?.parentNode === document.body ? region : undefined
     for (const element of serverMarked(next)) marked.add(element)
     host.adopt(next.getElementById(payloadId())?.textContent, sent)
     oldParts.forEach((old, i) => old.parentNode!.insertBefore(newParts[i]!, old))
@@ -429,6 +438,7 @@ export default function startSwaps(host: SwapHost): void {
       marker.remove()
     }
     for (const old of oldParts) old.remove()
+    if (own) keepAnnouncer(own)
     for (const [old, props] of renewed) {
       if (props === null) old.removeAttribute("props")
       else old.setAttribute("props", props)

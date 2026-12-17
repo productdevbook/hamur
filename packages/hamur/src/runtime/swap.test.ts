@@ -11,6 +11,7 @@ import startSwaps, {
   executesScript,
   fetchDocument,
   hashEntry,
+  keepAnnouncer,
   persistedOf,
   regionPlan,
   restoreReturned,
@@ -599,6 +600,9 @@ describe("the announcement of a swap", () => {
     style = { cssText: "" }
     textContent = ""
     attributes = new Map<string, string>()
+    get isConnected() {
+      return regions.includes(this)
+    }
     setAttribute(name: string, value: string) {
       this.attributes.set(name, value)
     }
@@ -617,6 +621,7 @@ describe("the announcement of a swap", () => {
       value: {
         body: { append: (region: Region) => void regions.push(region) },
         createElement: () => new Region(),
+        getElementById: (id: string) => regions.find((region) => region.id === id) ?? null,
       },
       configurable: true,
       writable: true,
@@ -672,6 +677,33 @@ describe("the announcement of a swap", () => {
     await settled()
     expect(regions.map(({ textContent }) => textContent)).toEqual(["3 results"])
     expect(regions[0]!.attributes.get("aria-live")).toBe("assertive")
+  })
+
+  test("a region whose body a swap replaced goes into the new body, empty, before its next text", () => {
+    const store = createRouteAnnouncer(islandContext(null, {}).app)
+    store.set("Old")
+    jest.advanceTimersByTime(50)
+    const region = regions[0]!
+    regions.length = 0
+    keepAnnouncer(region as unknown as Element)
+    expect([regions, region.textContent]).toEqual([[region], ""])
+    store.set("New")
+    expect(region.textContent).toBe("")
+    jest.advanceTimersByTime(50)
+    expect([regions.length, region.textContent]).toEqual([1, "New"])
+  })
+
+  test("a region in a kept body, or one the new body brings, stays the only one", () => {
+    createRouteAnnouncer(islandContext(null, {}).app).set("Old")
+    const region = regions[0]!
+    region.textContent = "Old"
+    keepAnnouncer(region as unknown as Element)
+    expect([regions.length, region.textContent]).toEqual([1, "Old"])
+    const brought = new Region()
+    brought.id = region.id
+    regions.splice(0, 1, brought)
+    keepAnnouncer(region as unknown as Element)
+    expect(regions).toEqual([brought])
   })
 
   test("app.routeAnnouncer: false announces nothing", () => {
