@@ -523,43 +523,44 @@ export function createNavigator({
   state.loadedPage = state.rendered
   /** The entries a shallow update painted, with the `loadedPage` they show. */
   const shallowEntries = new Map<string, string>()
-  const { writeEntry, withEntry, pageURL, writeShallow, showEntryState, watchHistory } = createHistory({
-    app,
-    entries,
-    baseURL,
-    scoped,
-    browser,
-    dom,
-    discovery,
-    cleanups,
-    first,
-    loadType,
-    rewrittenEntries,
-    shallowEntries,
-    linkMarks,
-    state,
-    get scrolls() {
-      return scrolls
-    },
-    get scrollSlot() {
-      return scrollSlot
-    },
-    get saveScroll() {
-      return saveScroll
-    },
-    get scrollFor() {
-      return scrollFor
-    },
-    appLocation,
-    pageOf,
-    checkedTarget,
-    matchPath,
-    onScreen,
-    go,
-    shallow,
-    cancelPending,
-    repaint,
-  })
+  const { writeEntry, withEntry, pageURL, writeShallow, showEntryState, watchHistory, scrollRestoration } =
+    createHistory({
+      app,
+      entries,
+      baseURL,
+      scoped,
+      browser,
+      dom,
+      discovery,
+      cleanups,
+      first,
+      loadType,
+      rewrittenEntries,
+      shallowEntries,
+      linkMarks,
+      state,
+      get scrolls() {
+        return scrolls
+      },
+      get scrollSlot() {
+        return scrollSlot
+      },
+      get saveScroll() {
+        return saveScroll
+      },
+      get scrollFor() {
+        return scrollFor
+      },
+      appLocation,
+      pageOf,
+      checkedTarget,
+      matchPath,
+      onScreen,
+      go,
+      shallow,
+      cancelPending,
+      repaint,
+    })
   state.currentRoute = initialRoute && withEntry(initialRoute)
   let markReady: () => void = () => {}
   const ready = new Promise<void>((resolve) => (markReady = resolve))
@@ -1475,9 +1476,10 @@ export function createNavigator({
 
   watchHistory()
 
-  const { onBeforeUnload, unloadLetGo } = createUnload({
+  const { onBeforeUnload, onPageHide, onPageShow, unloadLetGo } = createUnload({
     entries,
     scrollSnapshot,
+    scrollRestoration,
     submitUnload,
     openAttempt,
     beforeNavigate,
@@ -1486,6 +1488,10 @@ export function createNavigator({
   if (dom) {
     addEventListener("beforeunload", onBeforeUnload)
     cleanups.push(() => removeEventListener("beforeunload", onBeforeUnload))
+    addEventListener("pagehide", onPageHide)
+    cleanups.push(() => removeEventListener("pagehide", onPageHide))
+    addEventListener("pageshow", onPageShow)
+    cleanups.push(() => removeEventListener("pageshow", onPageShow))
   }
 
   if (dom) {

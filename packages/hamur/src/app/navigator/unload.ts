@@ -10,19 +10,35 @@ export interface UnloadState {
   readonly entries: SessionHistory
   readonly state: NavigatorState
   scrollSnapshot(): ScrollPosition
+  scrollRestoration(mode: ScrollRestoration): void
   submitUnload(): boolean
   openAttempt(type: NavigationType, pop: EntryState | undefined, parent: Attempt | undefined): Attempt
   beforeNavigate(record: Attempt): boolean
 }
 
 export function createUnload(context: UnloadState) {
-  const { entries, scrollSnapshot, submitUnload, openAttempt, beforeNavigate, state } = context
+  const { entries, scrollSnapshot, scrollRestoration, submitUnload, openAttempt, beforeNavigate, state } = context
   /** The unload that runs is one the navigator let go, or a form submission's. */
   let unloadLetGo = false
+  let scrollLeft = false
 
-  // Not pagehide: Chrome drops a replaceState made there on reload.
-  const onBeforeUnload = (event: Event) => {
+  function leaveScroll(): void {
     entries.replace(entries.location, { ...(entries.state as object), hamurScroll: scrollSnapshot() })
+    scrollRestoration("auto")
+    scrollLeft = true
+  }
+
+  // Safari on iOS fires no beforeunload. After one, a history write here would keep the page out of Chrome's back/forward cache.
+  const onPageHide = () => {
+    if (!scrollLeft) leaveScroll()
+    scrollLeft = false
+  }
+  const onPageShow = (event: PageTransitionEvent) => {
+    if (event.persisted) scrollRestoration("manual")
+  }
+
+  const onBeforeUnload = (event: Event) => {
+    leaveScroll()
     const submits = submitUnload()
     unloadLetGo = state.unloading || submits
     if (state.unloading) return void (state.unloading = false)
@@ -37,5 +53,5 @@ export function createUnload(context: UnloadState) {
     beforeNavigate(record)
   }
 
-  return { onBeforeUnload, unloadLetGo: () => unloadLetGo }
+  return { onBeforeUnload, onPageHide, onPageShow, unloadLetGo: () => unloadLetGo }
 }

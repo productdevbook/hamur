@@ -148,6 +148,42 @@ test("back and forward between entries of one page scroll to the saved position,
   expect(updates.every((u) => u.route === "plain" && u.path === "/plain")).toBe(true)
 })
 
+test("the browser restores the scroll of the next document, and the navigator takes it back when the page stays", async () => {
+  setup(async () => routesAnswer({}))
+  const unload = () => {
+    for (const fn of windowListeners.get("beforeunload") ?? []) fn({} as never)
+  }
+  expect(history.scrollRestoration).toBe("manual")
+  unload()
+  expect(history.scrollRestoration).toBe("auto")
+  await navigator!.navigate("/plain")
+  expect(history.scrollRestoration).toBe("manual")
+  unload()
+  pop("/", { hamurKey: "first", hamurIndex: 0 })
+  expect(history.scrollRestoration).toBe("manual")
+
+  const hide = () => {
+    for (const fn of windowListeners.get("pagehide") ?? []) fn({} as never)
+  }
+  const saved = () => (history.state as { hamurScroll: unknown }).hamurScroll
+  const page = globalThis as { scrollY: number }
+  page.scrollY = 500
+  unload()
+  page.scrollY = 700
+  hide()
+  expect(saved()).toEqual({ x: 0, y: 500 })
+  hide()
+  expect(saved()).toEqual({ x: 0, y: 700 })
+  expect(history.scrollRestoration).toBe("auto")
+  const show = (persisted: boolean) => {
+    for (const fn of windowListeners.get("pageshow") ?? []) fn({ persisted } as never)
+  }
+  show(false)
+  expect(history.scrollRestoration).toBe("auto")
+  show(true)
+  expect(history.scrollRestoration).toBe("manual")
+})
+
 test("beforeunload writes the scroll position into the entry, and a reload scrolls back to it once the app is mounted", async () => {
   ;(globalThis as { scrollY: number }).scrollY = 1500
   setup(async () => routesAnswer({}))

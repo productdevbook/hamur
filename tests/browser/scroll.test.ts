@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { join } from "node:path"
-import { browserDescribe, browserTest, previewChanged, SERVER_TIMEOUT } from "./runner.ts"
+import { browserDescribe, browserTest, previewChanged, previewFixture, SERVER_TIMEOUT } from "./runner.ts"
 
 const routerOptions = `import { defineRouterOptions } from "hamur/app";
 
@@ -91,5 +91,83 @@ browserDescribe("scrollBehavior container", () => {
       expect(calls).toEqual([{ top: 0, left: 0, behavior: "smooth" }])
       expect(page.problems()).toEqual([])
     })
+  })
+})
+
+const tallPage = `export default function Tall() {
+  return '<h1>Tall</h1><div style="height: 3000px"></div>'
+}
+`
+
+browserDescribe("the scroll position of a reload", () => {
+  let server: Awaited<ReturnType<typeof previewChanged>>
+  beforeAll(async () => {
+    server = await previewChanged("html", "scroll-reload", (root) =>
+      Bun.write(join(root, "app/pages/tall.ts"), tallPage).then(() => undefined),
+    )
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "scroll-reload-html", origin: () => server.origin, output: () => server?.output() ?? "" }
+
+  browserTest("is restored before any script of the page runs", target, async (page) => {
+    await page.viewport(1000, 400)
+    await page.goto("/tall")
+    await page.waitFor(() => page.evaluate<boolean>(`Boolean(history.state?.hamurKey)`), Boolean, "the navigator")
+    await page.evaluate(`scrollTo(0, 300)`)
+    await page.waitFor(
+      () => page.scrollY(),
+      (y) => y === 300,
+      "scrollY 300",
+    )
+    const entry = await page.evaluate<string>(
+      `new URL(document.querySelector('script[type="module"][src]').src).pathname`,
+    )
+    const { failed } = await page.failRequests(entry)
+    await page.evaluate("window.beforeReload = true")
+    await page.session.send("Page.reload", { ignoreCache: true })
+    await page.waitFor(
+      () => page.evaluate<boolean>(`!window.beforeReload && document.readyState === "complete"`),
+      Boolean,
+      "the reloaded document",
+    )
+    expect(failed()).toBeGreaterThan(0)
+    expect(await page.scrollY()).toBe(300)
+  })
+})
+
+browserDescribe("the scroll position of a reload after a swap", () => {
+  let server: Awaited<ReturnType<typeof previewFixture>> | undefined
+  beforeAll(async () => {
+    server = await previewFixture("islands-react", "scroll-reload-swap")
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "scroll-reload-swap", origin: () => server!.origin, output: () => server?.output() ?? "" }
+
+  browserTest("is restored by the browser", target, async (page) => {
+    await page.viewport(1000, 60)
+    await page.gotoScriptFree("/swap-a")
+    const swapped = await page.waitFor(
+      () =>
+        page.evaluate<string>(
+          `(() => { if (location.pathname === "/swap-a") document.querySelector('[data-hamur-swap] a[href="/swap-b"], a[data-hamur-swap][href="/swap-b"]')?.click(); return location.pathname })()`,
+        ),
+      (path) => path === "/swap-b",
+      "the swap to /swap-b",
+    )
+    expect(swapped).toBe("/swap-b")
+    expect(page.documents).toHaveLength(1)
+    await page.waitFor(
+      async () => (await page.evaluate(`scrollTo(0, 30)`), page.scrollY()),
+      (y) => y === 30,
+      "scrollY 30",
+    )
+    await page.evaluate("window.beforeReload = true")
+    await page.session.send("Page.reload", { ignoreCache: true })
+    await page.waitFor(
+      () => page.evaluate<boolean>(`!window.beforeReload && document.readyState === "complete"`),
+      Boolean,
+      "the reloaded document",
+    )
+    expect(await page.scrollY()).toBe(30)
   })
 })

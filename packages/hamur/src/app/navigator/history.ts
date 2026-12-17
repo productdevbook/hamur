@@ -150,7 +150,11 @@ export function createHistory(context: HistoryContext) {
     state,
   } = context
 
-  if (dom && !scoped) history.scrollRestoration = "manual"
+  /** The app restores scroll positions while it runs; `"auto"` as the document unloads, so the next one is painted where this one was. */
+  function scrollRestoration(mode: ScrollRestoration): void {
+    if (dom && !scoped) history.scrollRestoration = mode
+  }
+  scrollRestoration("manual")
   entries.replace(entries.location, { ...(entries.state as object), hamurKey: state.key, hamurIndex: state.index })
 
   function writeEntry(
@@ -159,6 +163,8 @@ export function createHistory(context: HistoryContext) {
     data?: Record<string, unknown>,
     extra?: EntryState,
   ): void {
+    // An unload that was cancelled left the entry with "auto", which a push would copy.
+    scrollRestoration("manual")
     const nextKey = newKey()
     const nextIndex = replace ? state.at : state.at + 1
     ;(replace ? entries.replace : entries.push)(href, {
@@ -230,6 +236,7 @@ export function createHistory(context: HistoryContext) {
   }
 
   const onPop = (data: unknown) => {
+    scrollRestoration("manual")
     let popped = entryState(data)
     const expected = state.restoring
     state.restoring = undefined
@@ -399,5 +406,5 @@ export function createHistory(context: HistoryContext) {
     }
   }
 
-  return { writeEntry, withEntry, pageURL, writeShallow, showEntryState, watchHistory }
+  return { writeEntry, withEntry, pageURL, writeShallow, showEntryState, watchHistory, scrollRestoration }
 }
