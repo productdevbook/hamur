@@ -351,10 +351,9 @@ export function startIslands(
   load: LoadIsland = loadIslandChunk,
 ): void {
   chunkGraph = graph
-  if (graph) {
-    const globals = globalThis as Record<string, unknown>
-    globals[appGlobal("_import")] ??= loadIslandChunk
-  }
+  const globals = globalThis as Record<string, unknown>
+  globals[appGlobal("_islands")] = true
+  if (graph) globals[appGlobal("_import")] ??= loadIslandChunk
   const loadIslandApp = () => load(ISLAND_APP_SPECIFIER) as Promise<unknown> as Promise<IslandAppModule>
   let text: string | null | undefined = document.getElementById(payloadId())?.textContent
   let payload = adoptIslandChunks(text)

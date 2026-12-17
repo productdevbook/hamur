@@ -290,11 +290,14 @@ export function refreshData(key?: string | readonly string[]): Promise<void> {
   return key === undefined ? navigator.refresh() : navigator.refresh(key)
 }
 
+interface HrefOptions {
+  replace?: boolean
+  external?: boolean
+  document?: true
+}
+
 /** Follows the redirect of a server answer, whose `to` already carries the base: as `navigateTo`, without adding the base again. */
-export function navigateToHref(
-  to: string,
-  options: { replace?: boolean; external?: boolean; document?: true } = {},
-): Promise<void> {
+export function navigateToHref(to: string, options: HrefOptions = {}): Promise<void> {
   const { replace = false, external = false, document } = options
   const starting = triggeredStart()
   if (starting) return starting.then(() => afterStart(() => navigateToHref(to, options)))
@@ -303,4 +306,20 @@ export function navigateToHref(
   if (!external && isExternal(appTarget(to, false), origin)) throw externalTargetError(to)
   const flags = document ? { external, document } : { external }
   return replace ? navigator.replace(to, flags) : navigator.navigate(to, flags)
+}
+
+/** `startIslands` sets it: an island page starts no navigator. */
+const onIslandPage = (): boolean => (globalThis as Record<string, unknown>)[appGlobal("_islands")] === true
+
+/**
+ * `navigateToHref` for the redirect of a server function's answer. On an island page, outside a route middleware, it loads the
+ * target as a document, under the origin rule of a navigation.
+ */
+export function followHref(to: string, options: HrefOptions = {}): Promise<void> {
+  if (navigateTarget || middlewareRuns > 0 || !onIslandPage()) return navigateToHref(to, options)
+  const { replace = false, external = false } = options
+  if (!external && isExternal(appTarget(to, false), location.href)) throw externalTargetError(to)
+  if (replace) location.replace(to)
+  else location.assign(to)
+  return Promise.resolve()
 }

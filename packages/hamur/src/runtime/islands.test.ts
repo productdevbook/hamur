@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setClientApp } from "../app/client-app.ts"
 import { navigateToHref } from "../app/redirect.ts"
+import { appGlobal } from "../shared/app-id.ts"
 import { resolveLinkTarget } from "../app/link.ts"
 import { setLinkPlugins } from "../app/island-link.ts"
 import { importChunk, installPreload, type ChunkGraph } from "./preload.ts"
@@ -891,6 +892,7 @@ function islandDocument(payload: Record<string, unknown>): void {
 const realFetch = globalThis.fetch
 afterEach(() => {
   globalThis.fetch = realFetch
+  delete (globalThis as Record<string, unknown>)[appGlobal("_islands")]
 })
 
 /** Answers every `fetch` with `graph` and records each URL asked. */
@@ -1169,6 +1171,16 @@ test("a client plugin that throws on an island page is one plugin report, and th
     expect(calls).toEqual(["hydrate #hamur-chunk/islands/Counter", "hydrate #hamur-chunk/islands/Other"])
     expect(reports.infos).toEqual([{ source: "plugin" }])
     expect(reports.logged).toEqual([])
+  }))
+
+test("an island page marks itself, so the redirect of a handler's answer loads a document where no navigator exists", () =>
+  onIslandPage(async () => {
+    islandDocument({ islands: true })
+    startIslands(
+      { libraries: ["react"] },
+      withEntry({ hydrateIsland: () => {}, mountIsland: () => {}, unmountIsland: () => {} }),
+    )
+    expect((globalThis as Record<string, unknown>)[appGlobal("_islands")]).toBe(true)
   }))
 
 test("a plugin that waits on app:mounted holds the islands no longer than the wait, and app:mounted fires once", () =>

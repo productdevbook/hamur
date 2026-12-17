@@ -8,6 +8,7 @@ import { getBuildId, isPrerenderedData } from "./data.ts"
 import { fail } from "./action.ts"
 import { answeredError, createError, toHamurError } from "./error.ts"
 import { loadChunk } from "./chunk.ts"
+import { logClient } from "./client-log.ts"
 import {
   dropPrimedReads,
   getFunctionPage,
@@ -17,7 +18,7 @@ import {
   takePrimedRead,
 } from "./function-page.ts"
 import { isSkewAnswer, reloadForSkew } from "./reload.ts"
-import { hrefRedirect, madeByPage, navigateToHref, type RedirectFlags } from "./redirect.ts"
+import { followHref, hrefRedirect, isRedirect, madeByPage, type RedirectFlags } from "./redirect.ts"
 import {
   BATCH_HEADER,
   BRAND,
@@ -82,6 +83,19 @@ function abortable(pending: Promise<never>, signal: AbortSignal | undefined): Pr
   })
 }
 
+const reportNavigation = (error: unknown): void => {
+  if (!isRedirect(error)) logClient("error", error)
+}
+
+/** Follows a redirect of an answer. Where nothing navigates `followHref` throws the redirect, which the caller gets from the call; any other failure is logged. */
+function follow(to: string, options: { replace: boolean; document?: true }): void {
+  try {
+    void followHref(to, options).catch(reportNavigation)
+  } catch (error) {
+    reportNavigation(error)
+  }
+}
+
 /** Reads the answer by its `x-hamur-fn` header. */
 type RedirectHold = ((to: string) => boolean) | undefined
 type StatusNote = ((status: number) => void) | undefined
@@ -131,13 +145,8 @@ async function answer(
   if (kind === "redirect") {
     const { redirect: to, ...flags } = parse(await response.text()) as { redirect: string } & RedirectFlags
     const target = hrefRedirect(to, flags)
-    try {
-      if (!hold?.(to))
-        void navigateToHref(to, {
-          replace: replace || target.replace === true,
-          ...(target.document ? { document: true } : {}),
-        }).catch(() => {})
-    } catch {}
+    if (!hold?.(to))
+      follow(to, { replace: replace || target.replace === true, ...(target.document ? { document: true } : {}) })
     throw target
   }
   throw createError({ status: 500, message: `Unsupported server function answer "${kind}"` })
@@ -351,12 +360,10 @@ async function sendBatch(queued: Queued[], init: Headers, options: StubOptions):
       if (typeof result.redirect === "string") {
         if (!call.hold?.(result.redirect) && !navigated) {
           navigated = true
-          try {
-            void navigateToHref(result.redirect, {
-              replace: call.replace || result.replace === true,
-              ...(result.document ? { document: true } : {}),
-            }).catch(() => {})
-          } catch {}
+          follow(result.redirect, {
+            replace: call.replace || result.replace === true,
+            ...(result.document ? { document: true } : {}),
+          })
         }
         return call.reject(hrefRedirect(result.redirect, result))
       }
