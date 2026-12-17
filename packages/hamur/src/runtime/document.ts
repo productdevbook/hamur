@@ -407,9 +407,12 @@ export function embeddedPayload<P extends Record<string, unknown>>(
   return embedded as P
 }
 
+/** The start of the tag `entryScript` writes for `entry`. */
+export const entryScriptOpen = (entry: string): string => `<script type="module" src="${escapeHtml(entry)}"`
+
 export function entryScript(entry: string, nonce?: string, subresources: Subresources = {}): string {
   return entry
-    ? `<script type="module" src="${escapeHtml(entry)}"${attributes(undefined, entry, nonce, subresources)}${LOW_PRIORITY}></script>`
+    ? `${entryScriptOpen(entry)}${attributes(undefined, entry, nonce, subresources)}${LOW_PRIORITY}></script>`
     : ""
 }
 

@@ -1057,6 +1057,42 @@ test("a page whose payload script a render:html hook removed fails with the payl
   )
 })
 
+const OWN_SCRIPTS = '<script type="module">document.title = "own"</script><script type="module" src="/own.js"></script>'
+
+test.each([
+  ["app.scripts: false", "{ app: { scripts: false } }", ""],
+  ["meta.scripts: false", "{}", "export const meta = { scripts: false };\n"],
+  ["a scripts: false rule", '{ routeRules: { "/": { scripts: false } } }', ""],
+])("a script-free page with module scripts of its own is written, not refused: %s", async (_, options, meta) => {
+  const { root } = await linked(
+    {
+      "app/copy.ts": `document.title = "copied";\n`,
+      "app/pages/index.ts": `import copy from "../copy.ts?script";\n${meta}export default () => \`<h1>home</h1><script type="module" src="\${copy.src}" data-hamur-script></script>${OWN_SCRIPTS}\`;\n`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ...${options} }));`,
+  )
+  await quietBuild(root)
+  const html = await outFile(root, "public/index.html").text()
+  expect(html).toMatch(/<script type="module" src="\/_hamur\/copy-[0-9a-f]{16}\.js" data-hamur-script>/)
+  expect(html).toContain(OWN_SCRIPTS)
+  expect(html).not.toContain("__hamur_payload")
+  expect(await outFile(root, "public/_payload.json").exists()).toBe(false)
+})
+
+test("a page that ships scripts and has module scripts of its own still fails when its payload script is gone", async () => {
+  const { root } = await linked(
+    {
+      "app/pages/index.ts": `export default () => '<h1>home</h1>${OWN_SCRIPTS}';`,
+      "plugin strip": `export default ({ hooks }) => { hooks.hook("render:html", (parts) => { parts.bodyAppend = parts.bodyAppend.filter((part) => !part.includes("__hamur_payload")); }); };`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
+  )
+  await expect(quietBuild(root)).rejects.toThrow(
+    "Prerender failed for 1 route:\n  /: " +
+      diagnostic("HAMUR_E1415", "the prerendered page has no __hamur_payload script"),
+  )
+})
+
 test("a prerendered path whose answer carries a CSP nonce fails with the CSP nonce message; the others are written", async () => {
   const { root } = await linked(
     {

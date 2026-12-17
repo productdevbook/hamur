@@ -21,7 +21,13 @@ import { deferredIds } from "../shared/deferred.ts"
 import { stripBase } from "../shared/url.ts"
 import { DEFAULT_APP_ID, payloadId } from "../shared/app-id.ts"
 import { wasSet } from "../config/explicit.ts"
-import { AUTO_SERIALIZATION_LIMIT, DEFAULT_ROOT, rootOpen, type RootElement } from "../runtime/document.ts"
+import {
+  AUTO_SERIALIZATION_LIMIT,
+  DEFAULT_ROOT,
+  entryScriptOpen,
+  rootOpen,
+  type RootElement,
+} from "../runtime/document.ts"
 import { ConfigError } from "../config/errors.ts"
 import type { EnvError } from "../runtime/env.ts"
 import { show } from "../config/checks.ts"
@@ -419,6 +425,11 @@ function payloadText(html: string, appId: string): string | undefined {
   if (start === -1) return undefined
   const end = html.indexOf("</script>", start + open.length)
   return end === -1 ? undefined : html.slice(start + open.length, end)
+}
+
+/** Whether `html` loads the client entry of the app or of its islands, which a page that ships scripts does beside its payload; a page's own module scripts are not it. */
+function loadsEntry(html: string, manifest: HamurContext["manifest"]): boolean {
+  return [manifest.entry, manifest.islands?.runtime].some((entry) => entry && html.includes(entryScriptOpen(entry)))
 }
 
 /** The routes a page's inline payload lists in `omitted`. */
@@ -1253,9 +1264,7 @@ async function prerenderRoutes(
     const asked = query ? `${path}?${query}` : path
     const text = payloadText(html, options.appId)
     if (text === undefined) {
-      const registration = hamur.manifest.registerSW
-      const scripted = registration ? html.replace(`<script type="module" src="${registration}"`, "") : html
-      if (!everything || !scripted.includes('<script type="module"')) return
+      if (!everything || !loadsEntry(html, hamur.manifest)) return
       throw new DiagnosticError("HAMUR_E1415", diagnostic("HAMUR_E1415", { id: payloadId(options.appId) }))
     }
     const {
