@@ -1,8 +1,10 @@
 import { createComponent, createEffect, createRenderEffect, omit, untrack } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type {
+  ActionDetails,
   ChangeEventDetails as CoreChangeEventDetails,
   FieldRootState,
+  RatingActionState,
   RatingChangeReason,
   RatingLabels,
   RatingPreviewChangeReason,
@@ -122,7 +124,7 @@ export function RatingRoot(props: RatingRootProps): JSX.Element {
   return createComponent(parts.Root, props as never)
 }
 
-export interface RatingRootState extends FieldRootState {
+export interface RatingRootState extends FieldRootState, RatingActionState {
   /**
    * Whether the user should be unable to change the rating.
    */
@@ -166,6 +168,19 @@ export interface RatingRootProps
   onValueChange?:
     | ((value: number | null, eventDetails: RatingRootChangeEventDetails) => void)
     | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the rating shows the new value and has `data-pending`;
+   * when it rejects, the rating shows the last confirmed value again.
+   */
+  valueChangeAction?:
+    | ((value: number | null, eventDetails: ActionDetails<RatingRootChangeEventDetails>) => unknown)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?: ((error: unknown, eventDetails: RatingRootChangeEventDetails) => void) | undefined
   /**
    * Event handler called when the hover preview changes: the value under a mouse or pen pointer,
    * or `null` when the preview ends.

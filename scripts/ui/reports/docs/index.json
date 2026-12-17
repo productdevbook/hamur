@@ -1382,7 +1382,7 @@
       "id": "rating",
       "component": "Rating",
       "parts": 4,
-      "props": 37,
+      "props": 39,
       "ported": [
         "vue",
         "svelte",

@@ -243,6 +243,10 @@
           "description": "Present when there is no rating to clear, or the rating is disabled or read-only."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -544,6 +548,10 @@
           "description": "Present while a hover preview is shown."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -762,6 +770,71 @@
             "web": {
               "name": "valuechange",
               "via": "event"
+            }
+          }
+        },
+        {
+          "name": "valueChangeAction",
+          "type": "((value: number | null, eventDetails: ActionDetails<RatingRootChangeEventDetails>) => unknown)",
+          "default": null,
+          "required": false,
+          "description": "An async function run after `onValueChange` with the new value and its details, which carry a\n`signal`. While its promise is pending, the rating shows the new value and has `data-pending`;\nwhen it rejects, the rating shows the last confirmed value again.\nIt runs inside `startTransition`.",
+          "kind": "prop",
+          "frameworks": {
+            "react": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "valueChangeAction",
+              "via": "input"
+            },
+            "solid": {
+              "name": "valueChangeAction",
+              "via": "prop"
+            },
+            "web": {
+              "name": "valueChangeAction",
+              "via": "property"
+            }
+          }
+        },
+        {
+          "name": "onActionError",
+          "type": "((error: unknown, eventDetails: RatingRootChangeEventDetails) => void)",
+          "default": null,
+          "required": false,
+          "description": "Called with the reason when `valueChangeAction` fails.\nWithout it, the error is reported with `reportError`.",
+          "kind": "event",
+          "frameworks": {
+            "react": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "angular": null,
+            "solid": {
+              "name": "onActionError",
+              "via": "prop"
+            },
+            "web": {
+              "name": "onActionError",
+              "via": "property"
             }
           }
         },
@@ -1334,6 +1407,10 @@
         ],
         "angular": [
           {
+            "name": "onActionError",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
             "name": "id",
             "reason": "inherited from @types/react, undocumented upstream"
           }
@@ -1398,6 +1475,10 @@
         {
           "name": "data-focused",
           "description": "Present when a star is focused (when wrapped in Field.Root)."
+        },
+        {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
         },
         {
           "name": "data-slot",
@@ -1583,6 +1664,10 @@
           "description": "Present while a hover preview is shown."
         },
         {
+          "name": "data-pending",
+          "description": "Present while a `valueChangeAction` run is pending or waiting."
+        },
+        {
           "name": "data-slot",
           "description": "Names the part for styling: the component's id on its root (`switch`), `<component>-<part>` on the others (`popover-popup`). A value you set on the part wins."
         }
@@ -1592,6 +1677,12 @@
   ],
   "otherExports": [],
   "parity": [
+    {
+      "id": "angular:Root:onActionError:missing",
+      "message": "angular Root lacks `onActionError` (expected `actionError`)",
+      "allowed": "`onActionError` is a function input in Angular, not an `actionError` output: an output is always subscribed, so whether the app gave one could not decide between it and `reportError` (decision 210).",
+      "tracked": null
+    },
     {
       "id": "web:Root:inputRef:missing",
       "message": "web Root lacks `inputRef`",

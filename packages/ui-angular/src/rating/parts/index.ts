@@ -20,6 +20,7 @@ import type { ClassNameInput, StyleInput } from '../../internals/hostProps'
 import type { RefInput } from '../../internals/refs'
 import { injectPart, providePrimitive } from '../../internals/primitive'
 import { injectFormControl } from '../../internals/primitiveForm'
+import { actionTransform } from '../../internals/actionTransform'
 import {
   injectRatingRoot,
   toNullableNumber,
@@ -58,6 +59,7 @@ export type RatingRootState = SlotStateOf<typeof PRIMITIVE, 'root'>
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
     '[attr.data-previewing]': "part.attr('data-previewing')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.id]': 'part.id()',
   },
 })
@@ -69,6 +71,15 @@ export class RatingRoot implements AfterContentInit {
   readonly defaultValue = input<number | null | undefined, unknown>(undefined, {
     transform: toNullableNumber,
   })
+  /** An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the rating shows the new value and has `data-pending`; when it rejects, the rating shows the last confirmed value again. */
+  readonly valueChangeAction = input<
+    NonNullable<Options['valueChangeAction']> | undefined,
+    NonNullable<Options['valueChangeAction']> | undefined
+  >(undefined, {
+    transform: actionTransform<NonNullable<Options['valueChangeAction']> | undefined>(),
+  })
+  /** Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`. */
+  readonly onActionError = input<NonNullable<Options['onActionError']> | undefined>(undefined)
   /** The number of stars. */
   readonly max = input<number, unknown>(5, { transform: numberAttribute })
   /** The precision of a rating. */
@@ -151,6 +162,7 @@ export type RatingItemState = SlotStateOf<typeof PRIMITIVE, 'item'>
     '[attr.data-readonly]': "part.attr('data-readonly')",
     '[attr.data-required]': "part.attr('data-required')",
     '[attr.data-previewing]': "part.attr('data-previewing')",
+    '[attr.data-pending]': "part.attr('data-pending')",
     '[attr.data-fill]': "part.attr('data-fill')",
   },
 })
@@ -181,6 +193,7 @@ export type RatingClearState = SlotStateOf<typeof PRIMITIVE, 'clear'>
     '[attr.aria-disabled]': "part.attr('aria-disabled')",
     '[attr.aria-label]': "part.attr('aria-label')",
     '[attr.data-disabled]': "part.attr('data-disabled')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class RatingClear {
@@ -203,6 +216,7 @@ export type RatingValueState = SlotStateOf<typeof PRIMITIVE, 'value'>
     '[attr.data-slot]': "part.attr('data-slot')",
     '[attr.aria-hidden]': "part.attr('aria-hidden')",
     '[attr.data-previewing]': "part.attr('data-previewing')",
+    '[attr.data-pending]': "part.attr('data-pending')",
   },
 })
 export class RatingValue {

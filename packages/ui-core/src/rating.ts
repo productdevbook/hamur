@@ -474,6 +474,14 @@ export function getRatingModel(input: RatingInput): RatingModel {
   }
 }
 
+/** The state `valueChangeAction` adds (decision 210). */
+export interface RatingActionState {
+  /** Whether a `valueChangeAction` run is pending or waiting. */
+  pending: boolean
+  /** The reason the last `valueChangeAction` run failed, until the next change starts. */
+  actionError: unknown
+}
+
 export interface RatingItemState {
   /** The star, 1-based. */
   index: number

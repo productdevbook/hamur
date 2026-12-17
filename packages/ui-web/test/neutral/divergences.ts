@@ -756,6 +756,7 @@ export const noStateCallback = [
   '<RadioGroup /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
   '<Tabs.Root /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
   '<SegmentGroup.Root /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
+  '<Rating.Root /> prop: valueChangeAction > keeps actionError in the render state until the next change starts',
 ]
 
 /**
@@ -786,6 +787,7 @@ export const noControlledMode = [
   '<RadioGroup /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Tabs.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<SegmentGroup.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
+  '<Rating.Root /> prop: valueChangeAction > shows the old controlled value after it settles when the action did not update the prop',
   '<Collapsible.Root /> > open state > does not change controlled open state without an external update',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses the panel when the open state never arrives',
   '<Collapsible.Panel /> > prop: hiddenUntilFound > re-collapses a keyframe panel when the open state never arrives',

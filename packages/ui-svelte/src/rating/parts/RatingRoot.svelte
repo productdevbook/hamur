@@ -8,10 +8,10 @@
   import type { RatingRootProps } from '../types'
   import { ratingPrimitive as primitive } from '@hamur/ui-dom/rating'
 
-  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, onPreviewValueChange, max, step, min, disabled, readOnly, required, allowClear, previewOnHover, loopFocus, orientation, labels, locale, name, form, ref = $bindable(null), ...rest }: RatingRootProps = $props()
+  let { value = $bindable(), value: valueProp, defaultValue, onValueChange, valueChangeAction, onActionError, onPreviewValueChange, max, step, min, disabled, readOnly, required, allowClear, previewOnHover, loopFocus, orientation, labels, locale, name, form, ref = $bindable(null), ...rest }: RatingRootProps = $props()
   const uid = $props.id()
-  const internal = useRatingRootOptions(uid, () => ({ value, onValueChange, onPreviewValueChange, max, step, min, disabled, readOnly, required, allowClear, previewOnHover, loopFocus, orientation, labels, locale, name, form }))
-  const options = () => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next; instance.update(options()) }, onPreviewValueChange, max, step, min, disabled, readOnly, required, allowClear, previewOnHover, loopFocus, orientation, labels, name, form, ...internal() })
+  const internal = useRatingRootOptions(uid, () => ({ value, onValueChange, valueChangeAction, onActionError, onPreviewValueChange, max, step, min, disabled, readOnly, required, allowClear, previewOnHover, loopFocus, orientation, labels, locale, name, form }))
+  const options = () => ({ value: valueProp, defaultValue, onValueChange: (next: any, details: any) => { onValueChange?.(next, details); if (!details.isCanceled) value = next; instance.update(options()) }, valueChangeAction: valueChangeAction as any, onActionError, onPreviewValueChange, max, step, min, disabled, readOnly, required, allowClear, previewOnHover, loopFocus, orientation, labels, name, form, ...internal() })
   const instance = usePrimitive(primitive, options, uid)
   provideInstance(instance)
   const hooked = useRatingRoot(instance, uid, options, () => rest)

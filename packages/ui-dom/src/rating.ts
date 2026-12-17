@@ -15,6 +15,7 @@ import {
   toNativeEvent,
 } from '@hamur/ui-core'
 import type {
+  ChangeAction,
   ChangeEventDetails,
   Props,
   RatingChangeReason,
@@ -551,11 +552,20 @@ export function checkRatingProps(model: RatingModel) {
 // The primitive
 // ---------------------------------------------------------------------------------------------
 const ratingOptions = /* @__PURE__ */ defineOptions({
-  value: /* @__PURE__ */ opt.value<number | null, RatingChangeReason>({
-    controlled: true,
-    default: null,
-    reasons: [REASONS.itemPress, REASONS.keyboard, REASONS.clearPress, REASONS.none],
-    doc: 'The rating, a multiple of `step` from `min` to `max`, or `null` for no rating.',
+  value: /* @__PURE__ */ opt.action(
+    /* @__PURE__ */ opt.value<number | null, RatingChangeReason>({
+      controlled: true,
+      default: null,
+      reasons: [REASONS.itemPress, REASONS.keyboard, REASONS.clearPress, REASONS.none],
+      doc: 'The rating, a multiple of `step` from `min` to `max`, or `null` for no rating.',
+    }),
+  ),
+  valueChangeAction: /* @__PURE__ */ opt.value<ChangeAction<number | null, RatingChangeDetails>>({
+    action: true,
+    doc: 'An async function run after `onValueChange` with the new value and its details, which carry a `signal`. While its promise is pending, the rating shows the new value and has `data-pending`; when it rejects, the rating shows the last confirmed value again.',
+  }),
+  onActionError: /* @__PURE__ */ opt.value<(error: unknown, details: RatingChangeDetails) => void>({
+    doc: 'Called with the reason when `valueChangeAction` fails. Without it, the error is reported with `reportError`.',
   }),
   onPreviewValueChange: /* @__PURE__ */ opt.callback<
     (value: number | null, details: RatingPreviewChangeDetails) => void
@@ -614,6 +624,8 @@ export interface RatingRuntime {
 
 export interface RatingView {
   readonly value: number | null
+  readonly pending?: boolean
+  readonly actionError?: unknown
   readonly previewValue: number | null
   readonly disabledItems: readonly number[]
   readonly field: FieldState
@@ -748,11 +760,17 @@ interface ItemProps {
 const itemOf = (state: RatingView, options: RatingFlags, props: ItemProps) =>
   getRatingItemState(ratingModel(state, options), props.value as number)
 
+const actionState = (state: RatingView) => ({
+  pending: state.pending === true,
+  actionError: state.actionError,
+})
+
 const rootState = (state: RatingView, options: RatingFlags) => ({
   disabled: isRatingDisabled(state, options),
   readOnly: options.readOnly,
   required: options.required,
   previewing: ratingModel(state, options).previewValue != null,
+  ...actionState(state),
 })
 
 const rootAttrs = {
@@ -762,6 +780,7 @@ const rootAttrs = {
   'data-required': (_: RatingView, options: RatingFlags) => flag(options.required),
   'data-previewing': (state: RatingView, options: RatingFlags) =>
     flag(ratingModel(state, options).previewValue != null),
+  'data-pending': (state: RatingView) => flag(state.pending === true),
 }
 
 /** A handler of star `index`'s props from the controller, run with the event. */
@@ -902,6 +921,7 @@ export const ratingPrimitive = /* @__PURE__ */ definePrimitive({
         'data-readonly': (_, options) => flag(options.readOnly),
         'data-required': (_, options) => flag(options.required),
         'data-previewing': rootAttrs['data-previewing'],
+        'data-pending': rootAttrs['data-pending'],
         'data-fill': (state, options, props) => itemOf(state, options, props).fill,
       },
       on: {
@@ -951,9 +971,11 @@ export const ratingPrimitive = /* @__PURE__ */ definePrimitive({
       attrs: {
         'aria-hidden': 'true',
         'data-previewing': rootAttrs['data-previewing'],
+        'data-pending': rootAttrs['data-pending'],
       },
       state: (state, options) => ({
         previewing: ratingModel(state, options).previewValue != null,
+        ...actionState(state as RatingView),
       }),
     }),
     clear: slot({
@@ -973,6 +995,7 @@ export const ratingPrimitive = /* @__PURE__ */ definePrimitive({
         'aria-label': (state, options, props) =>
           props.named ? undefined : ratingModel(state, options).labels.clear,
         'data-disabled': (state, options) => flag(isClearDisabled(state, options)),
+        'data-pending': rootAttrs['data-pending'],
       },
       press: ({ api, state, options }, event) => {
         const { commit } = api as RatingApi
@@ -982,7 +1005,10 @@ export const ratingPrimitive = /* @__PURE__ */ definePrimitive({
           commit,
         }).props.onClick(event)
       },
-      state: (state, options) => ({ disabled: isClearDisabled(state, options) }),
+      state: (state, options) => ({
+        disabled: isClearDisabled(state, options),
+        ...actionState(state as RatingView),
+      }),
     }),
     input: slot({
       attrs: {

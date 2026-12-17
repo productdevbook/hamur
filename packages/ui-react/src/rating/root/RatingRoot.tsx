@@ -1,6 +1,8 @@
 'use client'
 import * as React from 'react'
 import type { RatingChangeReason, RatingLabels, RatingPreviewChangeReason } from '@hamur/ui-core'
+import { setActionScope } from '@hamur/ui-core/action'
+import type { ActionDetails } from '@hamur/ui-core/action'
 import type { AnyInstance } from '@hamur/ui-core/primitive/index'
 import { RatingFieldLink, ratingPrimitive, ratingTags } from '@hamur/ui-dom/rating'
 import { useMergedRefs } from '@hamur/ui-utils/useMergedRefs'
@@ -24,6 +26,9 @@ import { getHiddenInputType } from '../../internals/getHiddenInputType'
 import { NOOP } from '../../internals/noop'
 import { useFormatLocale } from '../../utils/useFormatLocale'
 import type { FieldRootState } from '../../field/root/FieldRoot'
+
+// An action prop runs in a Transition, as React's `*Action` props do (decision 210, row 18).
+setActionScope(React.startTransition)
 
 const linkOf = memo((instance: AnyInstance) => new RatingFieldLink(instance))
 const selectValue = (state: { value: unknown }) => state.value
@@ -106,6 +111,14 @@ export interface RatingRootState extends FieldRootState {
    * Whether a hover preview is shown.
    */
   previewing: boolean
+  /**
+   * Whether a `valueChangeAction` run is pending or waiting.
+   */
+  pending: boolean
+  /**
+   * The reason the last `valueChangeAction` run failed, until the next change starts.
+   */
+  actionError: unknown
 }
 
 export interface RatingRootProps extends Omit<
@@ -127,6 +140,25 @@ export interface RatingRootProps extends Omit<
    */
   onValueChange?:
     | ((value: number | null, eventDetails: RatingRoot.ChangeEventDetails) => void)
+    | undefined
+  /**
+   * An async function run after `onValueChange` with the new value and its details, which carry a
+   * `signal`. While its promise is pending, the rating shows the new value and has `data-pending`;
+   * when it rejects, the rating shows the last confirmed value again.
+   * It runs inside `startTransition`.
+   */
+  valueChangeAction?:
+    | ((
+        value: number | null,
+        eventDetails: ActionDetails<RatingRoot.ChangeEventDetails>,
+      ) => unknown | Promise<unknown>)
+    | undefined
+  /**
+   * Called with the reason when `valueChangeAction` fails.
+   * Without it, the error is reported with `reportError`.
+   */
+  onActionError?:
+    | ((error: unknown, eventDetails: RatingRoot.ChangeEventDetails) => void)
     | undefined
   /**
    * Event handler called when the hover preview changes: the value under a mouse or pen pointer,
