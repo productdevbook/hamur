@@ -63,7 +63,7 @@ export function rerouteOutput(href: string, baseURL: string, origin: string): st
   return `${baseURL.replace(/\/+$/, "")}${rewriteTarget(path)}${hash}`
 }
 
-/** The origin `output` sees: the page's on the client, a stand-in elsewhere. */
+/** The origin `output` sees when its caller names none: the page's on the client, a stand-in elsewhere. A server render names its request's. */
 export function rerouteOrigin(): string {
   const origin = (globalThis as { location?: { origin?: string } }).location?.origin
   return origin && origin !== "null" ? origin : "http://localhost"

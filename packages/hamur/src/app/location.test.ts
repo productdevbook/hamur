@@ -174,3 +174,13 @@ test("createHref applies output of app/reroute.ts to app paths and named routes 
     setReroute(undefined)
   }
 })
+
+test("createHref hands output the origin it was given", () => {
+  setReroute({ output: (url) => `/at/${url.host}${url.pathname}` })
+  try {
+    expect(createHref([], "/", undefined, false, "https://craft.example.com")("/a")).toBe("/at/craft.example.com/a")
+    expect(createHref([], "/")("/a")).toBe("/at/localhost/a")
+  } finally {
+    setReroute(undefined)
+  }
+})

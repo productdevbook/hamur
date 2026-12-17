@@ -76,7 +76,7 @@ export interface StandaloneContext {
   /** In dev, warns of a private runtime config value in `text`. */
   checkSecrets: (event: HamurEvent, url: URL, text: string) => void
   renderBase: string
-  href: RenderContext["href"]
+  hrefOf: (event: HamurEvent) => RenderContext["href"]
   configsOf: (event: HamurEvent) => { config: AppConfigs }
   buildIdField: () => Promise<{ buildId?: string }>
   routesField: (url: URL) => { routes?: unknown[] }
@@ -129,7 +129,7 @@ export async function renderIsolated(
   module: ServerComponentModule,
   props: Record<string, unknown>,
 ) {
-  const { apps, setupApp, adapter, configsOf, renderBase, href, ignoredWrite } = context
+  const { apps, setupApp, adapter, configsOf, renderBase, hrefOf, ignoredWrite } = context
   const url = new URL(event.request.url)
   const route = errorRoute(url)
   route.meta.scripts = false
@@ -146,7 +146,7 @@ export async function renderIsolated(
     app,
     stream: false,
     baseURL: renderBase,
-    href,
+    href: hrefOf(event),
   })
   await app.cookies?.flush?.()
   sealResponse(app, ignoredWrite(url))
@@ -194,7 +194,7 @@ export async function standaloneResponse(
     islandDirectives,
     checkSecrets,
     renderBase,
-    href,
+    hrefOf,
     configsOf,
     buildIdField,
     routesField,
@@ -279,7 +279,7 @@ export async function standaloneResponse(
     app,
     stream: false,
     baseURL: renderBase,
-    href,
+    href: hrefOf(event),
     ...(nonce ? { nonce } : {}),
     ...(scriptHashes ? { scriptHashes } : {}),
   })
