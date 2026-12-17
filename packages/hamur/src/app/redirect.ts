@@ -10,7 +10,7 @@ import {
   type QueryLocation,
   type RouteLocation,
 } from "./location.ts"
-import type { Navigator } from "./navigator/index.ts"
+import type { NavigateOptions, Navigator } from "./navigator/index.ts"
 import type { NavigationFailure } from "./router-api.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { HAMUR_W3013 } from "../shared/diagnostics/client/HAMUR_W3013.ts"

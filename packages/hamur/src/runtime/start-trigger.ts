@@ -52,7 +52,10 @@ export function startTrigger(
   let held: Held | undefined
   let started: Promise<void> | undefined
   const hrefOf = (event: Event): string | undefined => {
-    const anchor = (event.composedPath() as Element[]).find((node) => node.matches?.("a[href],area[href]"))
+    // `window`, the last of the path, has a property for each element id, `matches` too.
+    const anchor = (event.composedPath() as Element[]).find(
+      (node) => typeof node.matches === "function" && node.matches("a[href],area[href]"),
+    )
     if (!anchor) return undefined
     if (rootId != null && !document.getElementById(rootId)?.contains(anchor)) return undefined
     const target = anchor.getAttribute("target")

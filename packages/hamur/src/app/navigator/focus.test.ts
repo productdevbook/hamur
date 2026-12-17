@@ -355,11 +355,14 @@ describe("navigation focus", () => {
     expect(history.length).toBe(length)
     expect(await click(link("#b", { "data-hamur-scroll": "false" }))).toBe(true)
     expect(new URL(location.href).hash).toBe("#b")
+    expect(trees).toHaveLength(1)
     const stated = link("#c")
     setLinkState(stated, { from: "list" })
     expect(await click(stated)).toBe(true)
     expect(new URL(location.href).hash).toBe("#c")
     expect(navigator.currentRoute.state).toMatchObject({ from: "list" })
+    // The page on screen reads the state, so it renders once more.
+    expect(trees).toHaveLength(2)
     const stopped = link("#d")
     const asked: unknown[] = []
     navigator.onBeforeNavigate(() => asked.push("hook"))
@@ -370,7 +373,7 @@ describe("navigation focus", () => {
     expect(await click(stopped)).toBe(true)
     expect(asked).toEqual(["#d"])
     expect(new URL(location.href).hash).toBe("#c")
-    expect(trees).toHaveLength(1)
+    expect(trees).toHaveLength(2)
   })
 
   test("a link's onBeforeNavigate runs after the hooks and nav.cancel() stops its click", async () => {

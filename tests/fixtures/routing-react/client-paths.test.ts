@@ -54,7 +54,7 @@ test("the client path list holds the GET server route, the public file and the r
 })
 
 test("a redirect pattern still lets the navigator intercept the link, a proxy pattern leaves it to the browser", () => {
-  expect(decide("/old/x")).toMatchObject({ intercept: true, to: "/old/x" })
+  expect(decide("/old/x")).toMatchObject({ intercept: true, to: "http://localhost/old/x" })
   expect(decide("/remote/x")).toEqual({ intercept: false, reason: "proxy" })
 })
 
@@ -69,8 +69,8 @@ test("with a root [...slug] page the navigator leaves the server route, the publ
 })
 
 test("pages, and unknown URLs the catch-all renders, are still intercepted", () => {
-  expect(decide("/admin")).toMatchObject({ intercept: true, to: "/admin" })
-  expect(decide("/no/such/page")).toMatchObject({ intercept: true, to: "/no/such/page" })
+  expect(decide("/admin")).toMatchObject({ intercept: true, to: "http://localhost/admin" })
+  expect(decide("/no/such/page")).toMatchObject({ intercept: true, to: "http://localhost/no/such/page" })
 })
 
 test("the server answers the three links itself, and the built client carries the list but no handler", async () => {

@@ -361,7 +361,7 @@ test("enhance with call leaves a submit whose submitter has formaction or formme
   expect(fire({ hasAttribute: (name: string) => name === "formaction" })).toBe(false)
   expect(fire({ hasAttribute: (name: string) => name === "formmethod" })).toBe(false)
   expect(calls).toHaveLength(0)
-  expect(fire({ hasAttribute: () => false })).toBe(true)
+  expect(fire({ hasAttribute: () => false, getAttribute: () => null })).toBe(true)
   await settle()
   expect(calls).toHaveLength(1)
   expect(calls[0]![1]).toBeInstanceOf(FormData)

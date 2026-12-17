@@ -223,6 +223,18 @@ test("a hover or focus of an app link imports the entry once; every call returns
   await first
 })
 
+test("a page with an element whose id is matches, which window has as a property, starts on a link and ignores the rest", async () => {
+  const { url, settle } = entry()
+  startTrigger(NAME, url, "/docs/")
+  const link = anchor("/docs/guide")
+  const page = { matches: {} }
+  fire("pointerover", link, { composedPath: () => [{}, page] as never })
+  await Bun.sleep(20)
+  expect(loads()).toBe(0)
+  fire("pointerover", link, { composedPath: () => [link, page] as never })
+  await finish(settle, startOf())
+})
+
 test("a plain click on an app link is prevented, held and handed over; the start is called", async () => {
   const { url, settle } = entry()
   startTrigger(NAME, url, "/docs/")

@@ -39,7 +39,8 @@ export function carrierOf<T extends LinkOptionCarrier>(element: T, name: string)
   while (typeof at?.closest === "function") {
     const found = at.closest(`[${name}]`)
     if (found) return found as T
-    const host = (at.getRootNode?.() as { host?: unknown } | undefined)?.host
+    const root = at.getRootNode?.() as { host?: unknown } | undefined
+    const host: unknown = root?.host
     // A detached `a` is its own root node, and its `host` is a string.
     at = typeof host === "object" && host !== null ? (host as LinkOptionCarrier) : undefined
   }

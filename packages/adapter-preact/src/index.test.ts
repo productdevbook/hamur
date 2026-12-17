@@ -333,7 +333,7 @@ describe("Link", () => {
 
   test("prefetchedClass and scroll={false} render their attributes and nothing otherwise", async () => {
     expect(await html(h(Link, { to: "/a", prefetchedClass: "ready", scroll: false, keepFocus: true }, "A"))).toBe(
-      '<a href="/a" data-hamur-prefetch="hover visible tap" data-hamur-prefetched-class="ready" data-hamur-scroll="false" data-hamur-keepfocus="">A</a>',
+      '<a href="/a" data-hamur-prefetch="hover visible tap" data-hamur-prefetched-class="ready" data-hamur-scroll="false" data-hamur-keepfocus>A</a>',
     )
     expect(await html(h(Link, { to: "/a", scroll: true }, "A"))).toBe(
       '<a href="/a" data-hamur-prefetch="hover visible tap">A</a>',
