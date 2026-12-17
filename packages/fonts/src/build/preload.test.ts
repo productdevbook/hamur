@@ -57,6 +57,21 @@ describe("insertFontPreloads", () => {
     expect(head).toHaveLength(7)
   })
 
+  test("finds the fonts of a stylesheet pinned to a Vercel deployment, whose own font URLs are not pinned", () => {
+    for (const sheet of [
+      '<link rel="stylesheet" href="/_hamur/a.css?dpl=dpl_1">',
+      '<style data-hamur-href="/_hamur/a.css?dpl=dpl_1">a{}</style>',
+    ]) {
+      const head = [sheet]
+      insertFontPreloads(head, table)
+      expect(head).toEqual([
+        '<link rel="preload" as="font" type="font/woff2" href="/_hamur/x.woff2" crossorigin>',
+        '<link rel="preload" as="font" type="font/woff2" href="/_hamur/y.woff2" crossorigin>',
+        sheet,
+      ])
+    }
+  })
+
   test("writes nothing for a data: URL, an unknown type, a stylesheet outside the table or a head with no stylesheet", () => {
     const head = [
       '<link rel="stylesheet" href="/_hamur/c.css">',

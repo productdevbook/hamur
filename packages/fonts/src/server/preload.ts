@@ -26,6 +26,9 @@ function stylesheetURLs(entry: string): string[] {
   return urls
 }
 
+/** `url` without the `dpl` parameter a build for Vercel with skew protection ends it with; the table's keys have none. */
+const unpinned = (url: string): string => url.replace(/[?&]dpl=[^&#]*$/, "")
+
 function fontType(url: string): string | undefined {
   return TYPES[/\.([a-z0-9]+)$/i.exec(url.split(/[?#]/)[0]!)?.[1]?.toLowerCase() ?? ""]
 }
@@ -38,7 +41,7 @@ export function insertFontPreloads(head: string[], table: Record<string, string[
   head.forEach((entry, index) => {
     for (const sheet of stylesheetURLs(entry)) {
       if (first < 0) first = index
-      for (const font of table[sheet] ?? []) {
+      for (const font of table[unpinned(sheet)] ?? []) {
         const type = fontType(font)
         if (!type || seen.has(font)) continue
         seen.add(font)
