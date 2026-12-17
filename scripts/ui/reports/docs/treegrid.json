@@ -12,7 +12,8 @@
       "status": "notPorted"
     },
     "svelte": {
-      "status": "notPorted"
+      "status": "ported",
+      "source": "packages/ui-svelte/src/treegrid/index.ts"
     },
     "angular": {
       "status": "notPorted"
@@ -41,6 +42,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -53,6 +58,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -69,6 +78,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -83,11 +96,26 @@
             "react": {
               "name": "children",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "children",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -113,6 +141,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -125,6 +157,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -141,11 +177,34 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -171,6 +230,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -183,6 +246,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -199,6 +266,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -213,11 +284,38 @@
             "react": {
               "name": "columnIndex",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "columnIndex",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "colSpan",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "rowSpan",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -255,6 +353,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -267,6 +369,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -283,6 +389,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -297,11 +407,30 @@
             "react": {
               "name": "keepMounted",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -327,6 +456,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -339,6 +472,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -355,6 +492,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -367,6 +508,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "column",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "column",
               "via": "prop"
             }
@@ -383,6 +528,10 @@
             "react": {
               "name": "label",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "label",
+              "via": "prop"
             }
           }
         },
@@ -397,11 +546,38 @@
             "react": {
               "name": "columnIndex",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "columnIndex",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "colSpan",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "rowSpan",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -439,6 +615,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -451,6 +631,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -467,11 +651,30 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -497,6 +700,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -509,6 +716,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -525,11 +736,30 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -555,6 +785,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -567,6 +801,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -583,11 +821,30 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -613,6 +870,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -625,6 +886,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -641,6 +906,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -653,6 +922,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "items",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "items",
               "via": "prop"
             }
@@ -669,6 +942,10 @@
             "react": {
               "name": "getItemChildren",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "getItemChildren",
+              "via": "prop"
             }
           }
         },
@@ -681,6 +958,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "itemToStringLabel",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "itemToStringLabel",
               "via": "prop"
             }
@@ -697,6 +978,10 @@
             "react": {
               "name": "itemToStringValue",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "itemToStringValue",
+              "via": "prop"
             }
           }
         },
@@ -709,6 +994,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "isItemEqualToValue",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "isItemEqualToValue",
               "via": "prop"
             }
@@ -725,6 +1014,10 @@
             "react": {
               "name": "isItemDisabled",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "isItemDisabled",
+              "via": "prop"
             }
           }
         },
@@ -737,6 +1030,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "isItemSelectable",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "isItemSelectable",
               "via": "prop"
             }
@@ -753,6 +1050,10 @@
             "react": {
               "name": "expanded",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "expanded",
+              "via": "prop"
             }
           }
         },
@@ -765,6 +1066,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "defaultExpanded",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "defaultExpanded",
               "via": "prop"
             }
@@ -781,6 +1086,10 @@
             "react": {
               "name": "onExpandedChange",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "onExpandedChange",
+              "via": "prop"
             }
           }
         },
@@ -793,6 +1102,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "expandOnPress",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "expandOnPress",
               "via": "prop"
             }
@@ -809,6 +1122,10 @@
             "react": {
               "name": "loadChildren",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "loadChildren",
+              "via": "prop"
             }
           }
         },
@@ -821,6 +1138,10 @@
           "kind": "event",
           "frameworks": {
             "react": {
+              "name": "onLoadChildrenError",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "onLoadChildrenError",
               "via": "prop"
             }
@@ -837,6 +1158,10 @@
             "react": {
               "name": "value",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "value",
+              "via": "prop"
             }
           }
         },
@@ -849,6 +1174,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "defaultValue",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "defaultValue",
               "via": "prop"
             }
@@ -865,6 +1194,10 @@
             "react": {
               "name": "onValueChange",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "onValueChange",
+              "via": "prop"
             }
           }
         },
@@ -877,6 +1210,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "selectable",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "selectable",
               "via": "prop"
             }
@@ -893,6 +1230,10 @@
             "react": {
               "name": "multiple",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "multiple",
+              "via": "prop"
             }
           }
         },
@@ -905,6 +1246,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "selectOnPress",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "selectOnPress",
               "via": "prop"
             }
@@ -921,6 +1266,10 @@
             "react": {
               "name": "disallowEmptySelection",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "disallowEmptySelection",
+              "via": "prop"
             }
           }
         },
@@ -933,6 +1282,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "cascade",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "cascade",
               "via": "prop"
             }
@@ -949,6 +1302,10 @@
             "react": {
               "name": "cascadeValue",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "cascadeValue",
+              "via": "prop"
             }
           }
         },
@@ -961,6 +1318,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "sort",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "sort",
               "via": "prop"
             }
@@ -977,6 +1338,10 @@
             "react": {
               "name": "defaultSort",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "defaultSort",
+              "via": "prop"
             }
           }
         },
@@ -989,6 +1354,10 @@
           "kind": "event",
           "frameworks": {
             "react": {
+              "name": "onSortChange",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "onSortChange",
               "via": "prop"
             }
@@ -1005,6 +1374,10 @@
             "react": {
               "name": "virtualized",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "virtualized",
+              "via": "prop"
             }
           }
         },
@@ -1017,6 +1390,10 @@
           "kind": "event",
           "frameworks": {
             "react": {
+              "name": "onRowHighlighted",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "onRowHighlighted",
               "via": "prop"
             }
@@ -1033,6 +1410,10 @@
             "react": {
               "name": "columnCount",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "columnCount",
+              "via": "prop"
             }
           }
         },
@@ -1045,6 +1426,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "disabled",
               "via": "prop"
             }
@@ -1061,11 +1446,30 @@
             "react": {
               "name": "labels",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "labels",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1111,6 +1515,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -1123,6 +1531,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -1139,6 +1551,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -1151,6 +1567,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "children",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "children",
               "via": "prop"
             }
@@ -1167,6 +1587,10 @@
             "react": {
               "name": "row",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "row",
+              "via": "prop"
             }
           }
         },
@@ -1179,6 +1603,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "label",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "label",
               "via": "prop"
             }
@@ -1195,6 +1623,10 @@
             "react": {
               "name": "onAction",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "onAction",
+              "via": "prop"
             }
           }
         },
@@ -1209,11 +1641,26 @@
             "react": {
               "name": "index",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "index",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1271,6 +1718,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -1283,6 +1734,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -1299,6 +1754,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -1311,6 +1770,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "disabled",
               "via": "prop"
             }
@@ -1327,11 +1790,34 @@
             "react": {
               "name": "nativeButton",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1357,6 +1843,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -1369,6 +1859,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -1385,6 +1879,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -1399,11 +1897,42 @@
             "react": {
               "name": "columnIndex",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "columnIndex",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "colSpan",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "rowSpan",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "id",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1429,6 +1958,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -1441,6 +1974,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -1457,6 +1994,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -1471,11 +2012,30 @@
             "react": {
               "name": "keepMounted",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "keepMounted",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1501,6 +2061,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -1513,6 +2077,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -1529,6 +2097,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -1541,6 +2113,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "disabled",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "disabled",
               "via": "prop"
             }
@@ -1557,11 +2133,30 @@
             "react": {
               "name": "nativeButton",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "nativeButton",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1587,6 +2182,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -1599,6 +2198,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -1615,11 +2218,30 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {
@@ -1645,6 +2267,10 @@
             "react": {
               "name": "className",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
             }
           }
         },
@@ -1657,6 +2283,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "render",
               "via": "prop"
             }
@@ -1673,6 +2303,10 @@
             "react": {
               "name": "style",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
             }
           }
         },
@@ -1685,6 +2319,10 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "nativeButton",
+              "via": "prop"
+            },
+            "svelte": {
               "name": "nativeButton",
               "via": "prop"
             }
@@ -1701,6 +2339,10 @@
             "react": {
               "name": "firstDirection",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "firstDirection",
+              "via": "prop"
             }
           }
         },
@@ -1715,11 +2357,30 @@
             "react": {
               "name": "disabled",
               "via": "prop"
+            },
+            "svelte": {
+              "name": "disabled",
+              "via": "prop"
             }
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          },
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          }
+        ]
+      },
       "element": null,
       "dataAttributes": [
         {

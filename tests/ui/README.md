@@ -74,7 +74,7 @@ click and read the hidden input) and its cases in `src/phone-input/PhoneInput.te
 are not loaded, a Name column whose RowHeader holds the RowToggle and an optional RowCheckbox, a
 Size column, an optional Actions column with two buttons, and a virtualized grid of a hundred files
 whose window follows `onRowHighlighted`) and its cases in `src/treegrid/Treegrid.test.tsx`; it runs
-on the React package only until the other adapters have the component.
+on React and Svelte.
 
 `menu` also has `src/menu/MenuFilterReorder.test.tsx` (BN-618): a reorder of the items under an empty filter
 query clears the highlight, the case of dom's `bindList` observer.
