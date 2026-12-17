@@ -56,9 +56,9 @@ export function installDevtoolsHook<A extends AdapterClientEntry>(adapter: A): A
         const state = shown?.navigator.peek()
         return state?.state === "loading" || state?.revalidation === "loading"
       },
-      navigate(path) {
+      async navigate(path) {
         const ctx = screen()
-        return ctx.navigator.navigate(ctx.href(path))
+        await ctx.navigator.navigate(ctx.href(path))
       },
     },
     payload(): DevtoolsPayload {

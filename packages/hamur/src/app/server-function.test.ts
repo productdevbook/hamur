@@ -70,7 +70,7 @@ describe("the redirect of an answer", () => {
     restores.push(() => fetched.mockRestore())
     const noted =
       (name: string) =>
-      async (...args: unknown[]): Promise<void> =>
+      async (...args: unknown[]): Promise<undefined> =>
         void calls.push([name, ...args])
     setNavigateTarget({
       navigator: { navigate: noted("navigate"), replace: noted("replace") },

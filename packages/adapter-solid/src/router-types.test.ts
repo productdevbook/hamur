@@ -42,6 +42,19 @@ test("router calls are awaitable", () => {
   expect(typeof typed).toBe("function")
 })
 
+test("navigate, push, replace and LinkSlot.navigate resolve to a NavigationFailure or undefined; navigate takes block", () => {
+  type Router = ReturnType<typeof useRouter>
+  type Result = Promise<Shared.NavigationFailure | undefined>
+  const same: [
+    Equal<ReturnType<Router["navigate"]>, Result>,
+    Equal<ReturnType<Router["push"]>, Result>,
+    Equal<ReturnType<Router["replace"]>, Result>,
+    Equal<ReturnType<Shared.LinkSlot["navigate"]>, Result>,
+  ] = [true, true, true, true]
+  const typed = (router: Router) => router.navigate("/x", { block: false })
+  expect([same, typeof typed]).toEqual([[true, true, true, true], "function"])
+})
+
 test("ErrorValue and NavigationValue are no longer exported", () => {
   // @ts-expect-error renamed to ErrorPageProps of hamur/app
   type Gone = import("./index.ts").ErrorValue

@@ -117,7 +117,7 @@ export interface HistoryContext {
   checkedTarget(to: string, external?: boolean): string
   matchPath(pathname: string): TableMatch | undefined
   onScreen(url: URL): TableMatch | undefined
-  go(to: string, options: GoOptions, popstate: boolean, pop?: EntryState, hops?: number): Promise<void>
+  go(to: string, options: GoOptions, popstate: boolean, pop?: EntryState, hops?: number): Promise<unknown>
   shallow(...args: Parameters<Shallow>): Promise<void>
   cancelPending(): void
   repaint(stale: () => boolean, next: Payload, committed?: () => void): Promise<boolean>

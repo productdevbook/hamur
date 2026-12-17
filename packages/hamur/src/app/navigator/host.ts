@@ -264,7 +264,7 @@ export interface NavigatorHost extends BaseFunctions {
   pageShown(page?: string): void
   repaint(stale: () => boolean, next: Payload, committed?: () => void): Promise<boolean>
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
-  go(to: string, options: GoOptions, popstate: boolean): Promise<void>
+  go(to: string, options: GoOptions, popstate: boolean): Promise<unknown>
   localData(
     loaders: LazyRoute[],
     url: URL,

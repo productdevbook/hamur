@@ -50,7 +50,7 @@ export interface ClicksState {
   checkedState<T extends Record<string, unknown> | undefined>(state: T): T
   checkedTarget(to: string, external?: boolean): string
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
-  go(to: string, options: GoOptions, popstate: boolean): Promise<void>
+  go(to: string, options: GoOptions, popstate: boolean): Promise<unknown>
   trimmedTarget(to: string): Promise<string>
   dropSharedPrefetches(page: string): void
   matchPath(pathname: string): TableMatch | undefined

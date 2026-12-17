@@ -1,6 +1,6 @@
 import { Link, useRoute, useRouter } from "@hamur/adapter-react"
 import { type Framework, FrameworkProvider } from "fumadocs-core/framework"
-import type { ReactNode } from "react"
+import { useMemo, type ReactNode } from "react"
 
 const framework: Framework = {
   usePathname() {
@@ -9,7 +9,13 @@ const framework: Framework = {
   useParams() {
     return useRoute().params
   },
-  useRouter,
+  useRouter() {
+    const router = useRouter()
+    return useMemo(
+      () => ({ push: async (url: string) => void (await router.push(url)), refresh: () => router.refresh() }),
+      [router],
+    )
+  },
   Link({ href, ...props }) {
     return <Link to={href!} {...props} />
   },

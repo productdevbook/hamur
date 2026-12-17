@@ -121,7 +121,7 @@ export interface NavigateState extends BaseFunctions {
   onScreen(url: URL): TableMatch | undefined
   shallow(...args: Parameters<Shallow>): Promise<void>
   writeEntry(href: string, replace: boolean | undefined, state?: Record<string, unknown>, extra?: EntryState): void
-  go(to: string, options: GoOptions, popstate: boolean, pop?: EntryState, hops?: number): Promise<void>
+  go(to: string, options: GoOptions, popstate: boolean, pop?: EntryState, hops?: number): Promise<unknown>
   navigationError(raw: unknown, source: AppErrorSource, to: ResolvedRoute | undefined): void
   loadDocument(href: string, how?: "assign" | "replace" | "reload"): void
   showErrorPage(raw: unknown, url: URL): boolean

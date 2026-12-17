@@ -66,7 +66,13 @@ import {
   rewriteAppPath,
   rewriteLoopError,
 } from "../redirect.ts"
-import { createRouteLookup, type AfterEachHook, type NavigationGuard, type RouterErrorHandler } from "../router-api.ts"
+import {
+  createRouteLookup,
+  type AfterEachHook,
+  type NavigationFailure,
+  type NavigationGuard,
+  type RouterErrorHandler,
+} from "../router-api.ts"
 import { MalformedPathError } from "../../router/index.ts"
 import { appTarget, externalTargetError, isExternal, rewriteTarget, slashForm, stripBase } from "../../shared/url.ts"
 import {
@@ -905,7 +911,13 @@ export function createNavigator({
     }
   }
 
-  async function go(to: string, options: GoOptions, popstate: boolean, pop?: EntryState, hops = 0): Promise<void> {
+  async function go(
+    to: string,
+    options: GoOptions,
+    popstate: boolean,
+    pop?: EntryState,
+    hops = 0,
+  ): Promise<NavigationFailure | undefined> {
     state.navigations++
     const id = nextId()
     skipView()
@@ -915,6 +927,7 @@ export function createNavigator({
       ended: new AbortController(),
     }
     if (options.linkBefore) run.attempt.linkBefore = options.linkBefore
+    if (options.block === false) run.attempt.unblocked = true
     state.attempt = run.attempt
     try {
       let parts = engineOf()
@@ -922,12 +935,12 @@ export function createNavigator({
         try {
           parts = await parts
         } catch (error) {
-          if (id !== state.counter) return
+          if (id !== state.counter) return run.attempt.failure
           logClient("error", error)
           state.unloading = true
-          if (popstate) return loadDocument(entries.location, "reload")
+          if (popstate) return void loadDocument(entries.location, "reload")
           const url = new URL(to, appLocation())
-          return loadDocument(options.rewrite ? options.mask! : url.href, options.replace ? "replace" : "assign")
+          return void loadDocument(options.rewrite ? options.mask! : url.href, options.replace ? "replace" : "assign")
         }
       await parts.navigate(id, to, options, popstate, pop, hops, run)
     } finally {
@@ -940,6 +953,7 @@ export function createNavigator({
       engine?.stopWatching(id)
       if (id === state.counter) observeAgain(dropped.splice(0))
     }
+    return run.attempt.failure
   }
 
   function endHydration(id: number | object): void {
@@ -1538,7 +1552,7 @@ export function createNavigator({
     to: string | RouteLocation,
     options: NavigateOptions,
     type: NavigationType,
-  ): Promise<void> {
+  ): Promise<NavigationFailure | undefined> {
     checkedState(options.state)
     checkedViewTransition(options.viewTransition)
     return go(

@@ -1688,7 +1688,7 @@ test("a navigation that starts while a data-only page hydrates and never paints 
   })
   const calls: unknown[] = []
   let navigator: Navigator | undefined
-  let started: Promise<void> | undefined
+  let started: Promise<unknown> | undefined
   try {
     await start({
       routes: pages,

@@ -1525,7 +1525,7 @@ function createLinkSlot(input: LinkSlotInput): LinkSlot
 
 ### `LinkSlot`
 
-What a custom-rendered `Link` is given (a children function in React, Preact and Solid and html, a scoped default slot with `custom` in Vue, the `children` snippet with `custom` in Svelte): `href` is the based href with `app.trailingSlash`'s form; `attrs` the attributes to spread on an `<a>`; `active`, `exact` and `pending` are the `linkState` and `linkPending` answers; `navigate(event?)` calls `preventDefault` on the event and then the navigator with the link's `replace`, `state`, `mask`, `viewTransition` and `scroll`; `prefetch()` prefetches the target.
+What a custom-rendered `Link` is given (a children function in React, Preact and Solid and html, a scoped default slot with `custom` in Vue, the `children` snippet with `custom` in Svelte): `href` is the based href with `app.trailingSlash`'s form; `attrs` the attributes to spread on an `<a>`; `active`, `exact` and `pending` are the `linkState` and `linkPending` answers; `navigate(event?)` calls `preventDefault` on the event and then the navigator with the link's `replace`, `state`, `mask`, `viewTransition` and `scroll`, and resolves to what the navigator's `navigate` resolves to; `prefetch()` prefetches the target.
 
 ```ts
 interface LinkSlot {
@@ -1534,7 +1534,7 @@ interface LinkSlot {
   active: boolean
   exact: boolean
   pending: boolean
-  navigate(event?: Event): Promise<void>
+  navigate(event?: Event): Promise<NavigationFailure | undefined>
   prefetch(): Promise<PrefetchResult>
 }
 ```
@@ -1920,6 +1920,7 @@ interface NavigateOptions {
   mask?: string
   unmaskOnReload?: boolean
   viewTransition?: boolean | { types: readonly string[] }
+  block?: boolean
 }
 
 type RouterApi = Pick<
@@ -1977,7 +1978,7 @@ interface ErrorBoundaryFallbackProps {
 }
 ```
 
-`RouterApi` has the signatures of the navigator: `navigate(to, options?)`, its alias `push`, `replace(to, options?)`, `refresh()` and `isReady()` return `Promise<void>`, `prefetch(to, options?)` returns `Promise<PrefetchResult>`, and `back()`, `forward()` and `go(delta)` return `void`; `resolve(to)` returns a `ResolvedLocation` (below); `beforeEach`, `afterEach` and `onError` return their remover; `getRoutes()` returns `RouteListEntry[]` and `hasRoute(name)` a boolean; `revalidation` and `currentRoute` are read when you access them. `RouteValue` is the fields of `ResolvedRoute`; once `hamur typegen` wrote `HamurRoutes` and `HamurSearch`, `name` is the union of the route names and `params` and `search` are the route's types for a narrowed `name` (`if (route.name === "blog-slug") route.params.slug`), `string` and the record of `ResolvedRoute` before. `RouteLoaderData<T>` is the loader data when `T` is a key of `HamurLoaders`, else `T`; `UseDataArgs<T>` is `[]`, except that after typegen a string that is no loader name makes `useData<"nope">()` a type error. The wrappers a library needs, such as `Accessor<…>` or `Ref<…>`, stay in the adapter.
+`RouterApi` has the signatures of the navigator: `navigate(to, options?)`, its alias `push`, and `replace(to, options?)` return `Promise<NavigationFailure | undefined>`, `refresh()` and `isReady()` return `Promise<void>`, `prefetch(to, options?)` returns `Promise<PrefetchResult>`, and `back()`, `forward()` and `go(delta)` return `void`; `resolve(to)` returns a `ResolvedLocation` (below); `beforeEach`, `afterEach` and `onError` return their remover; `getRoutes()` returns `RouteListEntry[]` and `hasRoute(name)` a boolean; `revalidation` and `currentRoute` are read when you access them. `RouteValue` is the fields of `ResolvedRoute`; once `hamur typegen` wrote `HamurRoutes` and `HamurSearch`, `name` is the union of the route names and `params` and `search` are the route's types for a narrowed `name` (`if (route.name === "blog-slug") route.params.slug`), `string` and the record of `ResolvedRoute` before. `RouteLoaderData<T>` is the loader data when `T` is a key of `HamurLoaders`, else `T`; `UseDataArgs<T>` is `[]`, except that after typegen a string that is no loader name makes `useData<"nope">()` a type error. The wrappers a library needs, such as `Accessor<…>` or `Ref<…>`, stay in the adapter.
 
 ### `Navigation`, `NavigationType`, `BeforeNavigateHook`, `NavigateHook`, `AfterNavigateHook`
 

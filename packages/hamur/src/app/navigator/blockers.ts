@@ -14,14 +14,14 @@ export function createBlockers(context: BlockersState) {
   const { setState, register, state } = context
   const blockers: Array<{ fn: NavigationBlocker }> = []
 
-  /** Asks each blocker in turn (none for a form's navigation); true when one blocked or the navigation went stale. A pop is undone before a blocker's promise is awaited and repeated once all let it go. */
+  /** Asks each blocker in turn (none for a form's navigation or one with `block: false`); true when one blocked or the navigation went stale. A pop is undone before a blocker's promise is awaited and repeated once all let it go. */
   async function blocked(
     record: Attempt,
     stale: () => boolean,
     pop: PopControl | undefined,
     gate?: PendingGate,
   ): Promise<boolean> {
-    if (record.nav.type === "form" || record.parent || !blockers.length) return false
+    if (record.nav.type === "form" || record.parent || record.unblocked || !blockers.length) return false
     const args: BlockerArgs = { from: record.from, to: record.nav.to, type: record.nav.type }
     setBlockedNavigation(args, record.nav.complete)
     let waited = false

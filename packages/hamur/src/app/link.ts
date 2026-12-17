@@ -6,6 +6,7 @@ import type { AppContext } from "./app.ts"
 import { prefetchAttribute, type PrefetchOn, type PrefetchProps, type PrefetchResult } from "./prefetch.ts"
 import { viewTransitionAttribute, type ViewTransitionCall } from "./view-transition-option.ts"
 import type { NavigateOptions } from "./navigator/index.ts"
+import type { NavigationFailure } from "./router-api.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { HAMUR_W3010 } from "../shared/diagnostics/client/HAMUR_W3010.ts"
 import { warnOnce } from "../shared/deprecate.ts"
@@ -275,7 +276,7 @@ export interface LinkSlot {
   exact: boolean
   pending: boolean
   /** Calls `preventDefault` on the event, then the navigator; an `external` link loads the document. */
-  navigate(event?: { preventDefault(): void }): Promise<void>
+  navigate(event?: { preventDefault(): void }): Promise<NavigationFailure | undefined>
   prefetch(): Promise<PrefetchResult>
 }
 
@@ -289,7 +290,7 @@ export interface LinkSlotInput {
   external?: boolean
   options: { [K in keyof NavigateOptions]: NavigateOptions[K] | undefined }
   router: {
-    navigate(to: string | RouteLocation, options?: NavigateOptions): Promise<void>
+    navigate(to: string | RouteLocation, options?: NavigateOptions): Promise<NavigationFailure | undefined>
     prefetch(to: string | RouteLocation): Promise<PrefetchResult>
   } | null
 }
@@ -316,7 +317,10 @@ export function createLinkSlot({
     async navigate(event) {
       event?.preventDefault()
       if (external) return void globalThis.location?.assign(href)
-      await router?.navigate(to, Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)))
+      return router?.navigate(
+        to,
+        Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)),
+      )
     },
     prefetch: async () => (router ? router.prefetch(to) : { type: "skipped" }),
   }

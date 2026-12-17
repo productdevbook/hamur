@@ -3,6 +3,7 @@ import { appTarget, assertLinkProtocol, externalTargetError, isExternal, rewrite
 import { createError, type HamurError } from "./error.ts"
 import { locationHref, withBase, type CheckedTarget, type RouteLocation } from "./location.ts"
 import type { Navigator } from "./navigator/index.ts"
+import type { NavigationFailure } from "./router-api.ts"
 import { diagnostic } from "../shared/diagnostic-link.ts"
 import { HAMUR_W3013 } from "../shared/diagnostics/client/HAMUR_W3013.ts"
 import { appGlobal } from "../shared/app-id.ts"
@@ -201,6 +202,8 @@ export interface NavigateToOptions {
   external?: boolean
   /** Load the target as a document (`location.assign`) instead of navigating inside the app. Client only. */
   document?: true
+  /** `false` asks no navigation blocker. Client only. */
+  block?: boolean
   /** Status of the redirect thrown on the server or in a route middleware. Default 302. */
   redirectCode?: number
   /** In the browser, `window.open` the target instead of navigating; ignored on the server. */
@@ -231,8 +234,8 @@ function triggeredStart(): Promise<void> | undefined {
 }
 
 /** `next` once the start made a navigator; a start that made none leaves the navigation undone. */
-function afterStart(next: () => Promise<void>): Promise<void> {
-  return navigateTarget ? next() : Promise.resolve()
+function afterStart(next: () => Promise<NavigationFailure | undefined>): Promise<NavigationFailure | undefined> {
+  return navigateTarget ? next() : Promise.resolve(undefined)
 }
 
 /** Runs one route middleware step: `navigateTo` called while it runs throws a redirect, which the middleware runner returns. */
@@ -263,7 +266,7 @@ function openWindow(
   { target, windowFeatures = {} }: NonNullable<NavigateToOptions["open"]>,
   external: boolean,
   { href, origin }: NavigateTarget,
-): Promise<void> {
+): Promise<undefined> {
   if (typeof to === "string") assertLinkProtocol(to)
   const url = href(to)
   if (!external && isExternal(appTarget(url, false), origin)) throw externalTargetError(url)
@@ -276,7 +279,7 @@ function openWindow(
     ),
   ]
   globalThis.open(url, target, features.join(","))
-  return Promise.resolve()
+  return Promise.resolve(undefined)
 }
 
 /**
@@ -287,9 +290,12 @@ function openWindow(
 export function navigateTo<T extends string = string, E extends boolean = false>(
   to: CheckedTarget<T, E> | RouteLocation,
   options?: Omit<NavigateToOptions, "external"> & { external?: E },
-): Promise<void>
-export function navigateTo(to: string | RouteLocation, options: NavigateToOptions = {}): Promise<void> {
-  const { replace = false, external = false, document, redirectCode = 302, open } = options
+): Promise<NavigationFailure | undefined>
+export function navigateTo(
+  to: string | RouteLocation,
+  options: NavigateToOptions = {},
+): Promise<NavigationFailure | undefined> {
+  const { replace = false, external = false, document, redirectCode = 302, open, block } = options
   if (open && navigateTarget) return openWindow(to, open, external, navigateTarget)
   if (open && (import.meta as { dev?: boolean }).dev) logClient("warn", `[hamur] ${diagnostic(HAMUR_W3013, {})}`)
   const starting = triggeredStart()
@@ -299,7 +305,7 @@ export function navigateTo(to: string | RouteLocation, options: NavigateToOption
   if (typeof to === "string") assertLinkProtocol(to)
   const target = href(to)
   if (!external && isExternal(appTarget(target, false), origin)) throw externalTargetError(target)
-  const flags = document ? { external, document } : { external }
+  const flags = { external, ...(document ? { document } : {}), ...(block === undefined ? {} : { block }) }
   return replace ? navigator.replace(target, flags) : navigator.navigate(target, flags)
 }
 
@@ -323,10 +329,10 @@ interface HrefOptions {
 }
 
 /** Follows the redirect of a server answer, whose `to` already carries the base: as `navigateTo`, without adding the base again. */
-export function navigateToHref(to: string, options: HrefOptions = {}): Promise<void> {
+export function navigateToHref(to: string, options: HrefOptions = {}): Promise<unknown> {
   const { replace = false, external = false, document, written } = options
   const starting = triggeredStart()
-  if (starting) return starting.then(() => afterStart(() => navigateToHref(to, options)))
+  if (starting) return starting.then(() => (navigateTarget ? navigateToHref(to, options) : undefined))
   if (middlewareRuns > 0 || !navigateTarget) throw hrefRedirect(to, { document, ...(replace ? { replace: true } : {}) })
   const { navigator, origin } = navigateTarget
   if (!external && isExternal(appTarget(to, false), origin)) throw externalTargetError(to)
@@ -343,7 +349,7 @@ const onIslandPage = (): boolean => (globalThis as Record<string, unknown>)[appG
  * `navigateToHref` for the redirect of a server function's answer. On an island page, outside a route middleware, it loads the
  * target as a document, under the origin rule of a navigation.
  */
-export function followHref(to: string, options: HrefOptions = {}): Promise<void> {
+export function followHref(to: string, options: HrefOptions = {}): Promise<unknown> {
   if (navigateTarget || middlewareRuns > 0 || !onIslandPage()) return navigateToHref(to, options)
   const { replace = false, external = false } = options
   if (!external && isExternal(appTarget(to, false), location.href)) throw externalTargetError(to)

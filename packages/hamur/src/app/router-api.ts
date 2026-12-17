@@ -134,10 +134,12 @@ type NavigatorLike = Partial<Omit<RouterApi, "revalidation" | "currentRoute">> &
   readonly currentRoute?: ResolvedRoute
 }
 
-type Go = (to: string | RouteLocation, options?: NavigateOptions) => Promise<void>
+type Go = (to: string | RouteLocation, options?: NavigateOptions) => Promise<NavigationFailure | undefined>
 
 const SERVER_ORIGIN = "http://localhost"
 const noop = () => {}
+/** A search update that a later one or another navigation overtook before it started. */
+const SUPERSEDED: NavigationFailure = { type: "superseded" }
 
 /**
  * The `RouterApi` every adapter's `useRouter()` returns: app paths get `app.baseURL` before they reach the
@@ -215,7 +217,7 @@ export function createRouterApi({ navigator, baseURL = "/", href, route, url, un
       rejectBlockedTarget(to) ??
       (isUpdate(to)
         ? target(to)
-            .then((resolved) => (resolved === undefined ? undefined : navigate(at(resolved), options)))
+            .then((resolved) => (resolved === undefined ? SUPERSEDED : navigate(at(resolved), options)))
             .finally(settled())
         : navigate(retained(to as string | RouteLocation), options))
     )
@@ -231,7 +233,7 @@ export function createRouterApi({ navigator, baseURL = "/", href, route, url, un
           ? target(to)
               .then((resolved) =>
                 resolved === undefined
-                  ? undefined
+                  ? SUPERSEDED
                   : replace
                     ? replace(at(resolved), options)
                     : navigate(at(resolved), { ...options, replace: true }),

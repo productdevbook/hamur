@@ -19,20 +19,23 @@ A key under `app` in `hamur.config.ts` is known at build time. A key in a page's
 
 [`useRouter()`](/api-reference/adapters#userouter) documents each function and option. On the server `resolve`, `getRoutes`, `hasRoute` and `currentRoute` work, and `navigate` throws `only available in the browser`.
 
-| To                                | Call                                                                                                        |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| go to a page                      | `navigate(to, options)`, also named `push`, or `replace(to, options)`                                       |
-| move in the history               | `back()`, `forward()`, `go(delta)`, `canGoBack()`                                                           |
-| get the URL of a route            | `resolve(to)`                                                                                               |
-| run code around every navigation  | `beforeEach(guard)`, `afterEach(hook)`, `onError(handler)`                                                  |
-| run every `load` again on the way | `navigate(to, { refreshAll: true })`, or `refresh: ["posts:list"]` for [some keys](/data#refreshing-by-key) |
-| load the target as a document     | `navigate(to, { document: true })`                                                                          |
-| know the routes                   | `getRoutes()`, `hasRoute(name)`, `currentRoute`                                                             |
+| To                                   | Call                                                                                                        |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| go to a page                         | `navigate(to, options)`, also named `push`, or `replace(to, options)`                                       |
+| move in the history                  | `back()`, `forward()`, `go(delta)`, `canGoBack()`                                                           |
+| get the URL of a route               | `resolve(to)`                                                                                               |
+| run code around every navigation     | `beforeEach(guard)`, `afterEach(hook)`, `onError(handler)`                                                  |
+| run every `load` again on the way    | `navigate(to, { refreshAll: true })`, or `refresh: ["posts:list"]` for [some keys](/data#refreshing-by-key) |
+| load the target as a document        | `navigate(to, { document: true })`                                                                          |
+| know whether it arrived              | `await navigate(to)`: `undefined`, or `{ type: "cancelled" }` or `{ type: "superseded" }`                   |
+| leave without the blocker's question | `navigate(to, { block: false })`                                                                            |
+| know the routes                      | `getRoutes()`, `hasRoute(name)`, `currentRoute`                                                             |
 
 @include samples/react/router-api.tsx
 
 - `to` is an app path: Hamur adds `app.baseURL` to a path that starts with `/`. [`withBase`](/api-reference/app#withbase-withoutbase) builds such an `href` yourself.
 - A target on another origin rejects with a `TypeError` unless you pass `external: true`. `clearError({ redirect })` takes no `external`.
+- `navigate`, `push`, `replace`, [`navigateTo`](/api-reference/app#navigateto-navigatetooptions) and the `navigate` of a [`LinkSlot`](/api-reference/adapter#linkslot) resolve to `undefined` once the page is on screen, the error page included. They resolve to `{ type: "cancelled" }` when a hook, a guard, a route middleware or a blocker stopped the navigation, and to `{ type: "superseded" }` when another navigation took over. A redirect gives the result of its target.
 - `shallow: true` to another route runs a full navigation. `history.pushState` and `replaceState` to a URL of the same route act as a shallow navigation.
 - [`navigateTo`](/api-reference/app#navigateto-navigatetooptions) does the same outside components, and [`redirect`](/api-reference/app#redirect-isredirect-hamurredirect) with `{ document: true }` from a `load` or middleware makes the browser load the target as a document.
 - [`onBeforeNavigate`, `onNavigate` and `onAfterNavigate`](/api-reference/adapters#onbeforenavigate-onnavigate-onafternavigate) run in a component, [`onEnter`, `onStay` and `onLeave`](/api-reference/app#page-exports-onenter-onstay-onleave) are exports of a page.
@@ -299,6 +302,7 @@ The other router settings are config keys, which the server and the build read t
 
 @include samples/react/leave-guards.tsx
 
+To leave on purpose, after "discard" or a save, navigate with `block: false`: no blocker is asked, and the browser shows no dialog when the target loads as a document. Guards still run.
 Every guard must let a navigation go; the first that blocks ends the list. A form's own navigation is never blocked, and a hash-only navigation runs none of these. They guard no data: that check is in the handler.
 
 ## History state and snapshots

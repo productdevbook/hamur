@@ -234,7 +234,7 @@ export function createNavigate(context: NavigateState) {
     pop: EntryState | undefined,
     hops: number,
     run: Run,
-  ): Promise<void> {
+  ): Promise<unknown> {
     const url = new URL(to, appLocation())
     const record = run.attempt
     let { from } = record
@@ -296,6 +296,7 @@ export function createNavigate(context: NavigateState) {
     const same = options.shallow && !popstate && options.mask === undefined ? onScreen(url) : undefined
     if (same) {
       state.controller?.abort()
+      let redirecting: Promise<unknown> | undefined
       await shallow(
         id,
         url,
@@ -319,7 +320,13 @@ export function createNavigate(context: NavigateState) {
             if (loop) throw loop
             record.done = true
             if (state.attempt === record) state.attempt = undefined
-            void go(next, { ...options, shallow: false, type: "goto", parent: record }, false, undefined, hops + 1)
+            redirecting = go(
+              next,
+              { ...options, shallow: false, type: "goto", parent: record },
+              false,
+              undefined,
+              hops + 1,
+            )
           } catch (error) {
             if (stale()) return true
             record.error = toPageError(error)
@@ -341,7 +348,7 @@ export function createNavigate(context: NavigateState) {
         undefined,
         record,
       ).catch((error) => void (record.error = toPageError(error)))
-      return
+      return redirecting
     }
     state.controller?.abort()
     const current = (state.controller = new AbortController())

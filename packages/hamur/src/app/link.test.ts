@@ -254,12 +254,13 @@ describe("createLinkSlot", () => {
       pending: false,
       options: { replace: true },
       router: {
-        navigate: async (to, options) => void calls.push([to, options]),
+        navigate: async (to, options) => (calls.push([to, options]), { type: "cancelled" }),
         prefetch: async () => ({ type: "chunks" }),
       },
     })
     let prevented = false
-    await slot.navigate({ preventDefault: () => (prevented = true) } as unknown as Event)
+    const result = await slot.navigate({ preventDefault: () => (prevented = true) } as unknown as Event)
+    expect(result).toEqual({ type: "cancelled" })
     expect(prevented).toBe(true)
     expect(calls).toEqual([["/b", { replace: true }]])
     expect(slot.attrs).toEqual({ href: "/b", "data-hamur-prefetch": "hover" })

@@ -7,6 +7,7 @@ import type { PrefetchOptions, PrefetchResult } from "../app/prefetch.ts"
 import type { LoaderData, HamurErrors, HamurLoaders, HamurSearch } from "../app/registry.ts"
 import type { Serialized } from "../app/serialized.ts"
 import type { ErrorPageProps } from "../app/error.ts"
+import type { NavigationFailure } from "../app/router-api.ts"
 import type { ResolvedRoute, RouteMatch } from "./types.ts"
 
 export type { NavigateOptions, NavigationState } from "../app/navigator/index.ts"
@@ -147,7 +148,7 @@ export type RouterApi = Pick<
 type NavigateCall<O extends { external?: boolean }> = <T extends string = string, E extends boolean = false>(
   to: CheckedTarget<T, E> | RouteLocation | SearchUpdate,
   options?: Omit<O, "external"> & { external?: E },
-) => Promise<void>
+) => Promise<NavigationFailure | undefined>
 
 /** The page on screen with the search `query` makes from the validated one; `hash` replaces the hash when given. */
 export interface SearchUpdate {
@@ -180,4 +181,4 @@ export interface ErrorBoundaryFallbackProps {
 export type SetSearch = (
   next: RouteValue["search"] | ((prev: RouteValue["search"]) => RouteValue["search"]),
   options?: { replace?: boolean },
-) => Promise<void>
+) => Promise<NavigationFailure | undefined>
