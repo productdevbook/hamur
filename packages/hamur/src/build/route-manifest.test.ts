@@ -67,6 +67,13 @@ test("a page whose alias has another first segment is in both route manifests, a
   expect(shape(segments.get("people")!)).toEqual([leaf("team")])
 })
 
+test("a page with an optional param before a static segment is in the entry and in the route manifest of that segment", () => {
+  const { entry, segments } = partitionRoutes([record("lang-about", "/:lang?/about")])
+  expect(shape(entry)).toEqual([leaf("lang-about")])
+  expect([...segments.keys()]).toEqual(["about"])
+  expect(shape(segments.get("about")!)).toEqual([leaf("lang-about")])
+})
+
 test("a slot travels with its page: its pages and intercepting routes are in the page's route manifest", () => {
   const slot = {
     routes: [record("dash@team-members", "/dash/members")],

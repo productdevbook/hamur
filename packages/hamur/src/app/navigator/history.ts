@@ -101,6 +101,8 @@ export interface HistoryContext {
   readonly discovery: NavigatorOptions["discovery"]
   readonly cleanups: Array<() => void>
   readonly first: EntryState
+  /** The entry on screen is not the one the app started at: a back or forward came before the navigator listened. */
+  readonly moved: boolean
   readonly loadType: PerformanceNavigationTiming["type"] | undefined
   readonly rewrittenEntries: Set<string>
   readonly shallowEntries: Map<string, string>
@@ -134,6 +136,7 @@ export function createHistory(context: HistoryContext) {
     discovery,
     cleanups,
     first,
+    moved,
     loadType,
     rewrittenEntries,
     shallowEntries,
@@ -155,7 +158,8 @@ export function createHistory(context: HistoryContext) {
     if (dom && !scoped) history.scrollRestoration = mode
   }
   scrollRestoration("manual")
-  entries.replace(entries.location, { ...(entries.state as object), hamurKey: state.key, hamurIndex: state.index })
+  if (!moved)
+    entries.replace(entries.location, { ...(entries.state as object), hamurKey: state.key, hamurIndex: state.index })
 
   function writeEntry(
     href: string,
@@ -367,8 +371,14 @@ export function createHistory(context: HistoryContext) {
     state.entryType = "push"
   }
 
-  function watchHistory(): void {
+  function watchHistory(ready: Promise<void>): void {
     cleanups.push(entries.listen(onPop))
+    if (moved) {
+      const id = state.counter
+      void ready.then(() => {
+        if (!state.destroyed && state.counter === id) onPop(entries.state)
+      })
+    }
     // The navigator's own writes go through `entries`, which kept the originals; the wrappers only see calls from the app.
     if (browser) {
       wrapHistory("pushState", history.pushState)

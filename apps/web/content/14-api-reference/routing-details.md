@@ -4,17 +4,18 @@ The rules, options and build errors behind the [Routing](/routing) guide. `.tsx`
 
 ## Files and routes
 
-| File in `app/pages/`       | Path                  | What it matches                                                                   |
-| -------------------------- | --------------------- | --------------------------------------------------------------------------------- |
-| `index.tsx`                | `/`                   |                                                                                   |
-| `blog/[slug].tsx`          | `/blog/:slug`         | a required param                                                                  |
-| `users/[[id]].tsx`         | `/users/:id?`         | an optional param                                                                 |
-| `docs/[...path].tsx`       | `/docs/**:path`       | a catch-all, one or more segments                                                 |
-| `files/[[...path]].tsx`    | `/files/**:path?`     | an optional catch-all, zero or more segments                                      |
-| `shop/[category]-[id].tsx` | `/shop/:category-:id` | several params in one segment                                                     |
-| `items/[id=integer].tsx`   | `/items/:id`          | a param that passes a [matcher](#param-matchers)                                  |
-| `(marketing)/pricing.tsx`  | `/pricing`            | a `(group)` folder adds nothing to the path                                       |
-| `[...slug].tsx`            | every unmatched path  | your own 404 page; it answers 200 unless it throws `createError({ status: 404 })` |
+| File in `app/pages/`        | Path                  | What it matches                                                                   |
+| --------------------------- | --------------------- | --------------------------------------------------------------------------------- |
+| `index.tsx`                 | `/`                   |                                                                                   |
+| `blog/[slug].tsx`           | `/blog/:slug`         | a required param                                                                  |
+| `users/[[id]].tsx`          | `/users/:id?`         | an optional param                                                                 |
+| `[[lang=locale]]/about.tsx` | `/:lang?/about`       | `/about` and `/tr/about`: one optional param before other segments                |
+| `docs/[...path].tsx`        | `/docs/**:path`       | a catch-all, one or more segments                                                 |
+| `files/[[...path]].tsx`     | `/files/**:path?`     | an optional catch-all, zero or more segments                                      |
+| `shop/[category]-[id].tsx`  | `/shop/:category-:id` | several params in one segment                                                     |
+| `items/[id=integer].tsx`    | `/items/:id`          | a param that passes a [matcher](#param-matchers)                                  |
+| `(marketing)/pricing.tsx`   | `/pricing`            | a `(group)` folder adds nothing to the path                                       |
+| `[...slug].tsx`             | every unmatched path  | your own 404 page; it answers 200 unless it throws `createError({ status: 404 })` |
 
 | Rule               | What happens                                                                                                                         |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -25,6 +26,24 @@ The rules, options and build errors behind the [Routing](/routing) guide. `.tsx`
 | not HTML           | a request whose `Accept` puts another type before HTML (`application/json`, `image/webp,*/*`) and matches no page gets a JSON 404    |
 
 @include samples/react/docs-page.tsx
+
+### An optional param before other segments
+
+`[[lang=locale]]/about.tsx` is one page, named `lang-about`, with two paths: `/:lang/about` and `/about`. On `/about` the param is absent from `params`. `{ name: "lang-about" }` links to `/about`, and with `params: { lang: "tr" }` to `/tr/about`. `meta.path`, `meta.alias` and `app/routes.ts` take the same form, `/:lang?/about`.
+
+Give the param a [matcher](#param-matchers). Without one, `[[lang]]/about.tsx` also answers `/shop/about`, as the language `shop`:
+
+```ts
+// app/params/locale.ts
+export function match(param: string): boolean {
+  return ["en", "tr"].includes(param)
+}
+```
+
+- A path takes one such param. A second one is a build error ([HAMUR_E1486](/errors/HAMUR_E1486)).
+- `about.tsx` beside `[[lang=locale]]/about.tsx` is the build error for two pages with one URL.
+- A catch-all is always the last segment ([HAMUR_E1011](/errors/HAMUR_E1011)).
+- A server route and a `routeRules` pattern take an optional param in their last segment only.
 
 ### Trailing slashes and case
 
@@ -155,8 +174,15 @@ When the URL has no page in the slot, `default.tsx` renders:
 
 @include samples/routing/dash/@team/default.tsx
 
+When the `load` of a slot page fails, its [route boundary or not-found component](#route-boundaries-and-not-found-components) shows in the outlet and the rest of the page works:
+
+@include samples/routing/dash/@team/_error.tsx
+
+- The page keeps its status. The `error` and `page:error` hooks get the error. No cache keeps such an answer, and a prerender of the page fails.
+- A slot page without a boundary shows the error page. A redirect from its `load` redirects.
 - Each slot is matched against the same URL as the main page: `dash/@team/settings.tsx` renders at `/dash/settings`. The route names are `dash@team` and `dash@team-settings`.
 - A slot page's `load` runs beside the main one. `useData()` in the slot reads its own data; `useRoute()` is the main route.
+- A click does not wait for a slot page with a [pending component](#pending-components): the page shows with that component in the outlet, at once and not after `pendingMs`, and the slot's page takes its place when its `load` is done. A slot page without one is waited for.
 - A slot with no page and no `default` renders nothing and logs [HAMUR_W2014](/errors/HAMUR_W2014) in `hamur dev`. After a client navigation it keeps its last page while the page that owns it stays on screen.
 - The name matches `/^@[a-z][a-z0-9-]*$/`. Any other `@` folder, such as `@[user]`, is a path segment.
 
@@ -212,8 +238,9 @@ app/pages/blog/
 - A parent that renders no `Outlet` hides its children: `/parent/child` shows the parent's own page. The build warns ([HAMUR_W1238](/errors/HAMUR_W1238)) when the parent and the files it imports never mention an `Outlet`. A page that is the folder's own page, not its layout, is `parent/index.tsx`.
 - The `load` files of all matched routes start together. One that awaits `parent()` waits for it first, which can [cost a round trip](/data#a-chain-of-loads-costs-round-trips).
 - `meta = { parents: false }` on `admin/print.tsx` still serves `/admin/print`, but without `admin.tsx` and group layouts. A layout it names with `meta.layout` still wraps it, and the error, not-found and pending files cover it.
+- `meta = { parents: "dash" }` on `dash/a/print.tsx` keeps `dash.tsx` and leaves out `dash/a.tsx`: the parents from the outermost down to the route of that name stay, with their `load` files and middleware, and those below it are dropped as `false` drops all. A group layout is named as its route is, such as `"dash-(shell)"`. A name that is none of the page's parents fails the build ([HAMUR_E1487](/errors/HAMUR_E1487)).
 
-> **Warning.** The parents' `load` files and middleware do not run for a page with `parents: false`. Put a guard on the page itself or in the folder's `_meta.ts`, which keeps covering it.
+> **Warning.** The `load` files and middleware of a dropped parent do not run, so with `parents: false` none does. Put a guard on the page itself or in the folder's `_meta.ts`, which keeps covering it.
 
 ## Root component
 
@@ -260,7 +287,7 @@ Route middleware can choose the layout:
 
 @include samples/routing/guest-layout.ts
 
-A layout can read where it is. [`useLayoutSegment` and `useLayoutSegments`](/api-reference/adapters#uselayoutsegment-uselayoutsegments) give the path segments below it, a group as `(group)`. [`useOutletContext`](/api-reference/adapters#useoutletcontext) reads the `context` of the `Outlet` above, [`useResolvedPath`](/api-reference/adapters#useresolvedpath) resolves `..`, and [`useLayout`](/api-reference/adapters#uselayout-setpagelayout) returns the layout's name and props.
+A layout can read where it is. [`useLayoutSegment` and `useLayoutSegments`](/api-reference/adapters#uselayoutsegment-uselayoutsegments) give the path segments below it, a group as `(group)`; with the name of a [slot](#slots) they give those of the path that slot shows. [`useOutletContext`](/api-reference/adapters#useoutletcontext) reads the `context` of the `Outlet` above, [`useResolvedPath`](/api-reference/adapters#useresolvedpath) resolves `..`, and [`useLayout`](/api-reference/adapters#uselayout-setpagelayout) returns the layout's name and props.
 
 @include samples/routing/layout-segments.tsx
 
@@ -292,7 +319,7 @@ A page exports `meta` to configure itself. `satisfies PageMeta` (from `hamur/app
 | `path`                               | `string`                                         | the file's pattern            | build    | replaces the path the file gives                                                                                                                    |
 | `alias`                              | `string \| string[]`                             | none                          | build    | more paths that serve this page, with its name and params                                                                                           |
 | `redirect`                           | `string \| { to; status? }`                      | none                          | build    | answers the page's path with a redirect, 307 unless `status` is 301, 302, 303 or 308                                                                |
-| `parents`                            | `boolean`                                        | `true`                        | build    | `false` leaves out the parent pages and group layouts ([Nested routes](#nested-routes))                                                             |
+| `parents`                            | `boolean \| string`                              | `true`                        | build    | `false` leaves out the parent pages and group layouts, the name of a parent those below it ([Nested routes](#nested-routes))                        |
 | `rules`                              | `RouteRule`                                      | none                          | build    | a route rule for the page's path ([Configuration](/configuration))                                                                                  |
 | `serverOnly`                         | `true`                                           | none                          | build    | the page's code stays out of the client build                                                                                                       |
 | `hydrate`                            | `"full" \| "islands"`                            | the page above, `app.hydrate` | build    | `"islands"` makes an [island page](/islands-and-streaming#islands); not in a slot or an intercepting folder                                         |
@@ -310,7 +337,7 @@ The scanner reads `path`, `alias`, `redirect`, `parents` and `rules` from the so
 | `path`, `alias`         | patterns with the page's own params ([HAMUR_E1024](/errors/HAMUR_E1024)). A page with child routes keeps its file path ([HAMUR_E1022](/errors/HAMUR_E1022)). The route has one name whichever path matched |
 | `redirect`              | a route rule under the path and each alias; a config or module rule on the same pattern wins. The static presets write it to `_redirects`. Other statuses are [HAMUR_E1054](/errors/HAMUR_E1054)           |
 | `redirect` with `rules` | a segment that mixes text and a param cannot be a rule ([HAMUR_E1066](/errors/HAMUR_E1066)), and only one of `meta.redirect` and `meta.rules.redirect` may be set ([HAMUR_E1061](/errors/HAMUR_E1061))     |
-| `parents`               | the literal `true` or `false` ([HAMUR_E1049](/errors/HAMUR_E1049))                                                                                                                                         |
+| `parents`               | the literal `true`, `false` or the name of a parent ([HAMUR_E1049](/errors/HAMUR_E1049), [HAMUR_E1487](/errors/HAMUR_E1487))                                                                               |
 
 `export const meta = base`, `export { meta }` and a key set through a spread give the build nothing. `hamur dev` fails the page when the two values differ: `meta.path of app/pages/x.tsx is "/p/:id" at run time but the build read none; write it as a literal in export const meta = { … }`.
 

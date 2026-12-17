@@ -2,7 +2,7 @@ import { mkdir, readdir, rm } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path"
 import { kitState, type KitState, type TypeContext } from "../kit/context.ts"
 import { runtimeName } from "../presets/index.ts"
-import { fillMixed, parsePattern, type Segment } from "../router/pattern.ts"
+import { expandOptional, fillMixed, parsePattern, type Segment } from "../router/pattern.ts"
 import { pluginName } from "../scan/plugins.ts"
 import type { FieldNode, SelectionSetNode } from "../server/graphql/ast.ts"
 import {
@@ -141,7 +141,7 @@ async function routePathsDts(hamur: HamurContext): Promise<string[]> {
     .filter((route) => !route.pathless)
     .map(
       (route) =>
-        `    ${q(route.name)}: ${union([route.path, ...(route.aliases ?? [])].flatMap((path) => urlPaths(path)))};`,
+        `    ${q(route.name)}: ${union([route.path, ...(route.aliases ?? [])].flatMap(expandOptional).flatMap((path) => urlPaths(path)))};`,
     )
   const {
     server,

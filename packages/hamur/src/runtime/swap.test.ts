@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { stringify } from "../shared/serialize.ts"
 import { islandContext } from "./island-app.ts"
 import { adoptIslandChunks, hydrateElement } from "./islands.ts"
-import {
+import startSwaps, {
   executesScript,
   fetchDocument,
   hashEntry,
@@ -53,6 +53,29 @@ function fake(tag: string, attributes: Record<string, string> = {}, parent?: Fak
   }
   return element
 }
+
+test("a document reloaded for /b and gone back to /a before the swap module loaded reloads once", () => {
+  const { location, sessionStorage } = globalThis
+  const session = new Map<string, string>()
+  let reloads = 0
+  const entries = spyOn(performance, "getEntriesByType").mockImplementation(
+    () => [{ type: "reload" }] as unknown as PerformanceEntryList,
+  )
+  Object.assign(globalThis, {
+    location: { href: "http://localhost/a", reload: () => void reloads++ },
+    sessionStorage: {
+      getItem: (key: string) => session.get(key) ?? null,
+      setItem: (key: string, value: string) => void session.set(key, value),
+    },
+  })
+  try {
+    startSwaps({ marked: new WeakSet(), baseURL: "/", path: "/b?", adopt() {} })
+    expect(reloads).toBe(1)
+  } finally {
+    Object.assign(globalThis, { location, sessionStorage })
+    entries.mockRestore()
+  }
+})
 
 const click = { defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false }
 const current = new URL("https://example.test/docs/a?x=1")

@@ -2052,6 +2052,35 @@ describe("useLayoutSegment, useLayoutSegments and outlet context", () => {
     expect(await show(entries, "/blog")).toContain("<i>layout=blog:blog</i>")
   })
 
+  test("with a slot name they are those of the path that slot matched, and none for its default or an unknown name", async () => {
+    const slots = {
+      team: {
+        components: [],
+        match: {
+          path: "/blog/hello",
+          params: { slug: "hello" },
+          matched: [
+            { name: "blog", path: "/blog" },
+            { name: "blog@team-slug", path: "/blog/:slug" },
+          ],
+        },
+      },
+      modal: {
+        components: [],
+        route: route({ path: "/photo/7", matched: [{ name: "blog@modal-photo-id", path: "/photo/:id", meta: {} }] }),
+      },
+      fallback: { components: [] },
+    }
+    const of = (slot: string) =>
+      createElement("i", { key: slot }, `${slot}=${useLayoutSegment(slot)}:${useLayoutSegments(slot).join("/")}`)
+    const Slotted = () => createElement("div", null, of("team"), of("modal"), of("fallback"), of("nope"))
+    const body = await show([{ id: "blog", component: Slotted, outlets: slots }], "/blog/other")
+    expect(body).toContain("<i>team=hello:hello</i>")
+    expect(body).toContain("<i>modal=photo:photo/7</i>")
+    expect(body).toContain("<i>fallback=null:</i>")
+    expect(body).toContain("<i>nope=null:</i>")
+  })
+
   test("the context of the nearest Outlet reaches the entries below it", async () => {
     const Leaf = () => createElement("b", null, useOutletContext<{ user: string }>().user)
     const Mid = () => createElement("div", null, createElement(Leaf), createElement(Outlet, { context: "inner" }))

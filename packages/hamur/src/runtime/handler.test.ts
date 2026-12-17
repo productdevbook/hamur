@@ -119,6 +119,35 @@ test("a page whose meta says scripts: false has no entry, import map, preload or
   expect(home).toContain("__hamur_payload")
 })
 
+test("the payload's path is the path and query asked for, the path alone in a stored or prerendered answer, and absent from a fallback and an SPA shell", async () => {
+  const page = (name: string, path: string, meta?: PageModule["meta"]): LazyRoute => ({
+    name,
+    path,
+    children: [],
+    component: async () => ({ default: name, ...(meta ? { meta } : {}) }),
+  })
+  const handler = createAppHandler({
+    routes: [page("list", "/list"), page("kept", "/kept"), page("spa", "/spa", { ssr: false })],
+    notFound: async () => ({ default: "lost" }),
+    routeRules: { "/kept": { swr: 60 } },
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "__hamur",
+    manifest: { entry: "/_hamur/e.js", css: [], routes: {} },
+  })
+  const ask = (path: string) => new Request(`http://localhost${path}`, { headers: { accept: "text/html" } })
+  const pathOf = async (request: Request) => {
+    const html = await (await handler.fetch(request)).text()
+    return (parse(html.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!) as { path?: string }).path
+  }
+  expect(await pathOf(ask("/list?page=2"))).toBe("/list?page=2")
+  expect(await pathOf(ask("/list"))).toBe("/list?")
+  expect(await pathOf(ask("/nothing"))).toBe("/nothing?")
+  expect(await pathOf(ask("/kept?page=2"))).toBe("/kept")
+  expect(await pathOf(markPrerender(ask("/list")))).toBe("/list")
+  expect(await pathOf(markNotFound(ask("/404.html")))).toBeUndefined()
+  expect(await pathOf(ask("/spa"))).toBeUndefined()
+})
+
 describe("RenderContext carries the script-free signal as route.meta.scripts", () => {
   const seen: Array<boolean | undefined> = []
   const adapter = {
@@ -196,6 +225,7 @@ test("/ answers 200 with the document", async () => {
     state: {},
     config: { public: {} },
     serverRendered: true,
+    path: "/?",
     buildId: expect.stringMatching(/^[0-9a-f]{16}$/),
     chunks: expect.any(Object),
   })
@@ -5024,6 +5054,113 @@ describe("route boundaries", () => {
       expect(html).toContain("[error ErrorPage")
       expect(html).not.toContain(":error ")
     }
+  })
+
+  describe("of a slot", () => {
+    type Nested = Entry & { outlets?: Record<string, { components: Nested[] }> }
+    const shown = (entries: Nested[]): string =>
+      entries
+        .map((entry) => {
+          const { error } = entry.props ?? {}
+          const outlets = Object.values(entry.outlets ?? {}).map((outlet) => `{${shown(outlet.components)}}`)
+          return `[${entry.id}${error ? ` ${entry.component} ${error.status} ${error.message}` : ""}]${outlets.join("")}`
+        })
+        .join("")
+    const slotted = (failing: Partial<LazyRoute>): LazyRoute[] => [
+      {
+        ...loaderRoute("dash", "/dash", () => ({ nav: "dash-nav" })),
+        children: [loaderRoute("dash-a", "/dash/a", () => ({ main: "a" }))],
+        slots: {
+          team: {
+            routes: [
+              {
+                ...loaderRoute("dash@team", "/dash", () => ({ team: "top" })),
+                children: [{ ...loaderRoute("dash@team-a", "/dash/a"), ...failing }],
+              },
+            ],
+          },
+        },
+      },
+    ]
+    const slotHandler = (
+      failing: Partial<LazyRoute>,
+      routeRules: Parameters<typeof createAppHandler>[0]["routeRules"] = {},
+    ) =>
+      createAppHandler({
+        routes: slotted(failing),
+        adapter: {
+          render: async (ctx: { tree: { components: Nested[] } }) => ({ body: shown(ctx.tree.components) }),
+        },
+        rootId: "r",
+        errorPage,
+        routeRules,
+      })
+    const down = () => createError({ status: 503, message: "team down" })
+
+    test("a failing load renders the boundary in that outlet below the slot's entries above it; the page keeps its status and data", async () => {
+      const handler = slotHandler({ ...throwing(down), error: boundary })
+      const seen: string[] = []
+      handler.hooks.hook("error", (error) => void seen.push(`error ${(error as Error).message}`))
+      handler.hooks.hook("page:error", (error) => void seen.push(`page:error ${(error as Error).message}`))
+      const response = await get(handler, "/dash/a")
+      const html = await response.text()
+      expect(response.status).toBe(200)
+      expect(html).toContain("[dash]{[dash@team][dash@team-a:error DashError 503 team down]}[dash-a]</div>")
+      const payload = payloadOf(html) as unknown as Record<string, unknown>
+      expect(payload.data).toEqual({ dash: { nav: "dash-nav" }, "dash-a": { main: "a" }, "dash@team": { team: "top" } })
+      expect(payload.slotErrors).toEqual({
+        "dash@team": {
+          id: "dash@team-a:error",
+          error: { status: 503, message: "team down", route: "dash@team-a", url: "/dash/a" },
+        },
+      })
+      expect(payload.status).toBeUndefined()
+      expect(payload.boundary).toBeUndefined()
+      expect(seen).toEqual(["error team down", "page:error team down"])
+    })
+
+    test("its error is masked, and a 404 takes the not-found component first", async () => {
+      const masked = await get(slotHandler({ ...throwing(() => new Error("db password")), error: boundary }), "/dash/a")
+      const html = await masked.text()
+      expect(html).toContain("[dash@team-a:error DashError 500 Internal Server Error]")
+      expect(html).not.toContain("db password")
+      const missing = { ...throwing(() => createError({ status: 404, message: "No team" })), error: boundary }
+      const response = await get(
+        slotHandler({ ...missing, notFound: async () => ({ default: "TeamMissing" }) }),
+        "/dash/a",
+      )
+      expect(response.status).toBe(200)
+      expect(await response.text()).toContain("[dash@team-a:not-found TeamMissing 404 No team]")
+    })
+
+    test("a failure nothing covers answers the app error page, and a redirect redirects", async () => {
+      const uncovered = await get(slotHandler(throwing(down)), "/dash/a")
+      expect(uncovered.status).toBe(503)
+      expect(await uncovered.text()).toContain("[error ErrorPage 503 team down]")
+      const redirected = await get(slotHandler({ ...throwing(() => redirect("/login")), error: boundary }), "/dash/a")
+      expect(redirected.status).toBe(302)
+      expect(redirected.headers.get("location")).toBe("/login")
+    })
+
+    test("no cache keeps the page with a failed slot, and a prerender of it fails", async () => {
+      let failing = true
+      const load = () => {
+        if (failing) throw down()
+        return { team: "up" }
+      }
+      const child = { loader: async () => ({ load }), error: boundary }
+      const handler = slotHandler(child, { "/dash/a": { isr: 60 } })
+      const first = await get(handler, "/dash/a")
+      expect(first.status).toBe(200)
+      expect(first.headers.get("cache-control")).toBe("private, no-store")
+      expect(await first.text()).toContain("[dash@team-a:error")
+      failing = false
+      expect(await (await get(handler, "/dash/a")).text()).toContain("{[dash@team][dash@team-a]}")
+      failing = true
+      const asked = markPrerender(new Request("http://localhost/dash/a", { headers: { accept: "text/html" } }))
+      const built = await quietly(() => slotHandler(child).fetch(asked))
+      expect(built.status).toBe(503)
+    })
   })
 })
 

@@ -129,7 +129,7 @@ test('a handler with appId "a" writes __a_payload; the root id is the config\'s'
   expect(html).toContain('<script type="application/json" id="__a_payload">')
   expect(html).not.toContain("__hamur_payload")
   const payload = parse(html.match(/id="__a_payload">(.*?)<\/script>/)![1]!) as { path?: string }
-  expect(payload.path).toBe("/")
+  expect(payload.path).toBe("/?")
   const plain = createAppHandler({
     routes: [page],
     adapter: { render: async () => ({ body: "<p>home</p>" }) },
@@ -139,7 +139,7 @@ test('a handler with appId "a" writes __a_payload; the root id is the config\'s'
   const plainHtml = await (
     await plain.fetch(new Request("http://localhost/?q=1", { headers: { accept: "text/html" } }))
   ).text()
-  expect(parse(plainHtml.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!)).not.toHaveProperty("path")
+  expect(parse(plainHtml.match(/id="__hamur_payload">(.*?)<\/script>/)![1]!)).toHaveProperty("path", "/?q=1")
 })
 
 test("an app starts at the location inside its base, and at the payload's path under its base outside it", () => {
@@ -147,6 +147,7 @@ test("an app starts at the location inside its base, and at the payload's path u
   expect(startLocation(inside, "/b/", "/")).toBe(inside)
   const outside = new URL("http://localhost/a/")
   expect(startLocation(outside, "/b/", "/about?x=1").href).toBe("http://localhost/b/about?x=1")
+  expect(startLocation(outside, "/b/", "/about?").href).toBe("http://localhost/b/about")
   expect(startLocation(outside, "/b/", undefined)).toBe(outside)
   expect(startLocation(outside, "/", "/about")).toBe(outside)
 })

@@ -25,13 +25,14 @@ Put a name in square brackets and the page answers every value there. `app/pages
 
 A param can also be optional, or take the rest of the URL:
 
-| File                 | Answers                           |
-| -------------------- | --------------------------------- |
-| `blog/[slug].tsx`    | `/blog/hello`                     |
-| `users/[[id]].tsx`   | `/users` and `/users/5`           |
-| `docs/[...path].tsx` | `/docs/install` and `/docs/a/b/c` |
+| File                        | Answers                           |
+| --------------------------- | --------------------------------- |
+| `blog/[slug].tsx`           | `/blog/hello`                     |
+| `users/[[id]].tsx`          | `/users` and `/users/5`           |
+| `docs/[...path].tsx`        | `/docs/install` and `/docs/a/b/c` |
+| `[[lang=locale]]/about.tsx` | `/about` and `/tr/about`          |
 
-`params.path` of the last one is a list, such as `["a", "b", "c"]`. A page with the exact name wins over a param: `blog/archive.tsx` answers `/blog/archive`. To let a param match only numbers, use a [param matcher](/api-reference/routing-details#param-matchers).
+`params.path` of the last one is a list, such as `["a", "b", "c"]`. A page with the exact name wins over a param: `blog/archive.tsx` answers `/blog/archive`. To let a param match only numbers, use a [param matcher](/api-reference/routing-details#param-matchers). The `locale` above is one: it accepts the languages of the app, so `/shop/about` is not the language `shop`.
 
 ## Read the query string
 

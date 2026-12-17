@@ -27,6 +27,7 @@ import {
   HAMUR_CAUGHT,
   HAMUR_CONTEXT,
   HAMUR_FAIL,
+  HAMUR_RAISE,
   HAMUR_LEVEL,
   HAMUR_LEVEL_DISPOSE,
   HAMUR_OUTLET_CONTEXT,
@@ -61,6 +62,7 @@ export class Outlet implements OnInit {
   readonly context = input<unknown>()
   private readonly tree = inject(HAMUR_TREE)
   private readonly fail = inject(HAMUR_FAIL)
+  private readonly raiseAbove = inject(HAMUR_RAISE, { optional: true })
   private readonly app = inject(HAMUR_APP)
   private readonly payload = inject(HAMUR_PAYLOAD)
   private readonly route = inject(HAMUR_ROUTE)
@@ -220,6 +222,7 @@ export class Outlet implements OnInit {
       { provide: HAMUR_LEVEL, useValue: this.view().index },
       { provide: HAMUR_LEVEL_DISPOSE, useValue: (dispose: () => void) => disposers.add(dispose) },
       { provide: HAMUR_OUTLET_CONTEXT, useValue: this.value },
+      { provide: HAMUR_RAISE, useValue: (error: unknown) => this.raise(entry, error) },
     ]
     if (entry.caught) providers.push({ provide: HAMUR_CAUGHT, useValue: (entry.props as { error: unknown }).error })
     if (this.view().slot) {
@@ -246,9 +249,33 @@ export class Outlet implements OnInit {
   private failed(entry: RenderEntry, error: unknown): void {
     if (entry.caught) return this.fail(error)
     const caught = entry.boundary ? routeBoundary(this.pageContext(), entry, error) : undefined
+    if (caught?.component instanceof Promise) return void this.wait(entry, error, caught.component)
     if (caught) return this.answer(caught)
     if (this.owner >= 0) throw error
     this.fail(error)
+  }
+
+  /** Nothing in the entry's place until the chunk of its boundary settled; one that failed leaves the error to the level above. */
+  private async wait(entry: RenderEntry, error: unknown, loading: Promise<unknown>): Promise<void> {
+    const count = ++this.shownCount
+    const done = this.tasks.add()
+    try {
+      await Promise.resolve()
+      if (count === this.shownCount) this.dropShown()
+      await loading
+      if (count === this.shownCount) this.raise(entry, error)
+    } finally {
+      done()
+    }
+  }
+
+  private raise(entry: RenderEntry, error: unknown): void {
+    try {
+      this.failed(entry, error)
+    } catch (thrown) {
+      if (this.raiseAbove) this.raiseAbove(thrown)
+      else this.fail(thrown)
+    }
   }
 
   /** The boundary component takes the entry's place once the check that threw is over: Angular is still walking the view. */

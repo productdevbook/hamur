@@ -1,4 +1,5 @@
 import { noteCall } from "../app/authz.ts"
+import { reserveChunkReload } from "../app/chunk.ts"
 import { logClient } from "../app/client-log.ts"
 import { deepActive, focusAfterNavigation, isTextEntry } from "../app/focus.ts"
 import { ISLAND_ELEMENT } from "../app/island.ts"
@@ -18,6 +19,7 @@ import {
 import { cspNonce } from "../shared/csp.ts"
 import { parse } from "../shared/serialize.ts"
 import { appGlobal, payloadId } from "../shared/app-id.ts"
+import { movedAway } from "../shared/moved-away.ts"
 import { serverMarked, type SwapHost } from "./islands.ts"
 
 export { swapHost } from "./swap-host.ts"
@@ -202,6 +204,8 @@ interface SwapRequest {
 /** The swap module `#hamur/swap`: takes clicks on links inside a server-written `data-hamur-swap` element and back and forward between the entries it made. */
 export default function startSwaps(host: SwapHost): void {
   const { marked, baseURL } = host
+  if (movedAway(new URL(location.href), baseURL, host.path) && reserveChunkReload(location.href))
+    return location.reload()
   const trusted = (element: Element) => marked.has(element)
   const stateOf = (state: unknown): SwapEntry | undefined => (state as Record<string, SwapEntry> | null)?.[SWAP_STATE]
   let index = stateOf(history.state)?.index ?? 0

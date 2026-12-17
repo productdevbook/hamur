@@ -207,6 +207,8 @@ export interface NavigatorOptions {
   appId?: string
   /** The URL the app starts at, `startLocation` of the location; an `appId` app outside its base starts at the path the server rendered. */
   start?: URL
+  /** The history moved after the app read `start`: the navigator handles the entry on screen as that `popstate`. */
+  popped?: boolean
   /** `scrollBehavior` of `app/router.options.ts`. */
   scrollBehavior?: RouterOptions["scrollBehavior"]
   /** The CSS URL of `root`, `layout/<name>` or `route/<name>`, once the chunk graph that names it loaded; without it a navigation leaves stylesheets alone. */

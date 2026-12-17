@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import { parsePattern } from "../router/index.ts"
+import { expandOptional, parsePattern } from "../router/index.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
@@ -37,7 +37,9 @@ export function partitionRoutes(routes: RouteRecord[], caseSensitive = true): Ro
     const keys = new Set(
       route.pathless
         ? []
-        : [route.path, ...(route.aliases ?? [])].map((pattern) => patternSegment(pattern, caseSensitive)),
+        : [route.path, ...(route.aliases ?? [])]
+            .flatMap(expandOptional)
+            .map((pattern) => patternSegment(pattern, caseSensitive)),
     )
     for (const child of route.children) for (const key of visit(child)) keys.add(key)
     below.set(route, keys)

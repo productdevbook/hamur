@@ -1,4 +1,4 @@
-import { parsePattern } from "../router/index.ts"
+import { parsePagePath } from "../router/index.ts"
 import type { MatchedRoute } from "./api.ts"
 import type { ResolvedRoute } from "./types.ts"
 
@@ -7,7 +7,7 @@ const paramNames = new Map<string, string[]>()
 function paramsIn(path: string): string[] {
   let names = paramNames.get(path)
   if (!names) {
-    names = parsePattern(path).flatMap((segment) =>
+    names = parsePagePath(path).flatMap((segment) =>
       segment.kind === "static"
         ? []
         : segment.kind === "mixed"

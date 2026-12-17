@@ -1135,16 +1135,20 @@ export function useOutletContext<T = unknown>(): Accessor<T> {
   return () => value?.() as T
 }
 
-export function useLayoutSegments(): Accessor<string[]> {
+export function useLayoutSegments(slot?: string): Accessor<string[]> {
   const state = useAppState("useLayoutSegments")
   const level = useContext(LevelContext)
-  return createMemo(() => layoutSegments(state().route, level ? level.state().components[level.index]?.id : null), {
-    equals: (a, b) => a.length === b.length && a.every((segment, index) => segment === b[index]),
-  })
+  return createMemo(
+    () => {
+      const entry = level?.state().components[level.index]
+      return layoutSegments(state().route, entry?.id, slot, entry?.outlets)
+    },
+    { equals: (a, b) => a.length === b.length && a.every((segment, index) => segment === b[index]) },
+  )
 }
 
-export function useLayoutSegment(): Accessor<string | null> {
-  const segments = useLayoutSegments()
+export function useLayoutSegment(slot?: string): Accessor<string | null> {
+  const segments = useLayoutSegments(slot)
   return () => segments()[0] ?? null
 }
 

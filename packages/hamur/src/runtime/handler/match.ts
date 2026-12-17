@@ -4,7 +4,7 @@ import type { ServerRouter } from "../../server/routes.ts"
 import type { getCallContext, ServerFunctionEntry } from "../function.ts"
 import { createError } from "../../app/error.ts"
 import { FORM_KEY } from "../../app/form.ts"
-import { MalformedPathError } from "../../router/index.ts"
+import { expandOptional, MalformedPathError } from "../../router/index.ts"
 import { acceptsHtml, acceptsPage, prefersHtml } from "../../server/handler.ts"
 import { sameShape } from "../../server/routes.ts"
 import { redirectTarget, slashForm, stripBase } from "../../shared/url.ts"
@@ -38,7 +38,7 @@ export function serverPrefixesOf(serverPaths: Iterable<string>, pages: readonly 
   }
   const visit = (routes: readonly LazyRoute[]) => {
     for (const page of routes) {
-      for (const path of [page.path, ...(page.aliases ?? [])]) {
+      for (const path of [page.path, ...(page.aliases ?? [])].flatMap(expandOptional)) {
         const first = firstSegment(path)
         if (first) prefixes.delete(first)
       }
@@ -233,7 +233,10 @@ export function withoutTrailingSlash(context: MatchContext, url: URL): string | 
 function pageHasPath(context: MatchContext, url: URL, path: string): boolean {
   const { table } = context
   const page = table.match(url.pathname)
-  return page !== undefined && sameShape(page.chain[page.chain.length - 1]!.path, path)
+  return (
+    page !== undefined &&
+    expandOptional(page.chain[page.chain.length - 1]!.path).some((pattern) => sameShape(pattern, path))
+  )
 }
 
 /** The matched server route pattern or page route path, for the request log only. */

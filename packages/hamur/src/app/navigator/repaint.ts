@@ -19,7 +19,7 @@ export interface RepaintContext extends Pick<
   | "createRouteContextValues"
   | "appRootOf"
   | "loadAppRoot"
-  | "loadBoundaries"
+  | "startBoundaries"
   | "loadLayout"
   | "loadSlots"
   | "loadTemplates"
@@ -88,7 +88,7 @@ export function createRepaint(parent: RepaintContext) {
     createRouteContextValues,
     appRootOf,
     loadAppRoot,
-    loadBoundaries,
+    startBoundaries,
     loadLayout,
     loadSlots,
     loadTemplates,
@@ -158,9 +158,9 @@ export function createRepaint(parent: RepaintContext) {
       extras = await Promise.all([
         loadLayout(route.meta, layouts),
         loadAppRoot(appRootOf(appRoot, route.meta)),
-        loadBoundaries(match.chain),
+        startBoundaries(match.chain),
         loadTemplates(match.chain),
-        loadSlots(match),
+        loadSlots(match, true, startBoundaries),
       ])
       loadHeads = await screenHeads(match, route, url, (next.data ?? {}) as Record<string, unknown>)
     } catch (error) {

@@ -38,8 +38,8 @@ export interface RouteRecord {
   pathless?: true
   /** The group folders of the page file, without parentheses, outermost first. */
   groups?: string[]
-  /** `meta.parents: false` on the page; the record sits among the roots, without its parent pages and group layouts. */
-  parents?: false
+  /** `meta.parents` of the page: `false`, and the record sits among the roots, without its parent pages and group layouts, or the name of the last parent kept, under which it sits. */
+  parents?: false | string
   /** Param name → matcher name, for `[id=integer]`; the pattern stays `/items/:id`. */
   matchers?: Record<string, string>
   /** `meta.alias`, extra paths that serve this record under its one name. */

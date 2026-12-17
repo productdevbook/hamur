@@ -25,7 +25,7 @@ import type { AppPluginRecord } from "../../app/plugin.ts"
 import type { RequestStore } from "../../server/context.ts"
 import type { HamurEvent, RuntimeInfo, RequestIPOptions } from "../../server/event.ts"
 import { getRequestURL } from "../../server/utils.ts"
-import { DEFAULT_APP_ID, graphSpecifier, scopedApp } from "../../shared/app-id.ts"
+import { DEFAULT_APP_ID, graphSpecifier } from "../../shared/app-id.ts"
 import { getReroute } from "../../shared/reroute.ts"
 import { stringEnv } from "../config.ts"
 import type { WebAppManifest } from "../../shared/manifest.ts"
@@ -757,9 +757,6 @@ export function derivedOptions(options: HandlerOptions) {
   const buildId = builtId === undefined ? buildIdOf(builtManifest) : Promise.resolve(builtId)
   const buildIdField = async (): Promise<{ buildId?: string }> => (dev ? {} : { buildId: await buildId })
   const deploymentField = deploymentId ? { deploymentId } : {}
-  /** Under an `appId` other than `"hamur"`, the app path the server rendered, where the client starts when the page's address is outside `app.baseURL`. */
-  const appPathField = (url: URL): { path?: string } =>
-    scopedApp(appId) ? { path: `${stripBase(url.pathname, baseURL) ?? url.pathname}${url.search}` } : {}
   /** Under `app.routeDiscovery: "lazy"`, the route manifest records of the URL's first segment. */
   const routesField = (url: URL): { routes?: unknown[] } => {
     const table = manifest.routeManifest
@@ -813,7 +810,6 @@ export function derivedOptions(options: HandlerOptions) {
     buildId,
     buildIdField,
     deploymentField,
-    appPathField,
     routesField,
   }
 }

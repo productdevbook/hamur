@@ -254,13 +254,26 @@ test("a modified or target=_blank click, a download, a data-hamur-reload link an
   expect(startOf().clicks.stop()).toBeUndefined()
 })
 
+test("a back or forward to another path or query starts the app; one to a hash of the page does not", async () => {
+  const { url, settle } = entry()
+  startTrigger(NAME, url, "/docs/")
+  location.href = "http://localhost/docs/#section"
+  fire("popstate", anchor("/docs/"))
+  await Bun.sleep(20)
+  expect(loads()).toBe(0)
+  location.href = "http://localhost/docs/guide"
+  fire("popstate", anchor("/docs/"))
+  await finish(settle, startOf())
+  expect(loads()).toBe(1)
+})
+
 test("the listeners are gone once the start settled", async () => {
   const { url, settle } = entry()
   startTrigger(NAME, url, "/docs/")
-  expect(listeners.map((entry) => entry.type).toSorted()).toEqual(["click", "focusin", "pointerover"])
+  expect(listeners.map((entry) => entry.type).toSorted()).toEqual(["click", "focusin", "pointerover", "popstate"])
   const started = startOf()()
   await Bun.sleep(20)
-  expect(listeners).toHaveLength(3)
+  expect(listeners).toHaveLength(4)
   settle()
   await started
   expect(listeners).toEqual([])

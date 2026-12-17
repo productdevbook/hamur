@@ -92,6 +92,18 @@ test("a sibling without meta.parents keeps the parent page, its load and its mid
   expect(await adminLoads()).toBe(before + 1)
 })
 
+test("meta.parents with the name of a parent keeps that one, its load and its middleware, and drops the one below it", async () => {
+  expect((await document("/admin/tools/print", HTML)).status).toBe(302)
+  const before = await adminLoads()
+  const response = await document("/admin/tools/print", SIGNED_IN)
+  const html = await response.text()
+  expect(response.status).toBe(200)
+  expect(html).toContain("Admin wrapper")
+  expect(html).toContain("<h1>Tools print</h1>")
+  expect(html).not.toContain("Tools wrapper")
+  expect(await adminLoads()).toBe(before + 1)
+})
+
 test("the parent page's middleware does not guard a page with meta.parents: false", async () => {
   expect((await document("/admin/print", HTML)).status).toBe(200)
 })

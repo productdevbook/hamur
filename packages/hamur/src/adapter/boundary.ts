@@ -103,7 +103,8 @@ function reportCaught(
 /**
  * What the page level `entry` renders after its own render or a level below threw: its not-found component for a
  * 404, else its route boundary, with the `id` and `caught` of the entry in that place; `undefined` when none covers it or the error
- * is a redirect or `fatal`, and the adapter rethrows. On the server it sets the answer's status and `payload.boundary` while
+ * is a redirect or `fatal`, and the adapter rethrows. A `component` that is a promise is one whose chunk is loading: the adapter renders
+ * nothing there and calls this again once it settled. On the server it sets the answer's status and `payload.boundary` while
  * the body is still a string, `render: true` marking it caught by a render.
  */
 export function routeBoundary(

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.ts"
 import type { LazyRoute } from "../routes.ts"
+import { createError } from "../error.ts"
 import type { LoaderContext } from "../loader.ts"
 import { createRouterApi } from "../router-api.ts"
 import { routeStateOf } from "../../adapter/route-state.ts"
@@ -275,6 +276,38 @@ describe("intercepting routes and route masks", () => {
       expect(pathname()).toBe("/photo/1")
     } finally {
       delete (globalThis as Record<string, unknown>).HTMLAnchorElement
+    }
+  })
+
+  test("a failing load of the intercepting route shows its boundary in the slot and keeps the page", async () => {
+    const broken: LazyRoute = {
+      ...modal,
+      sharedLoader: async () => ({ load: () => Promise.reject(createError({ status: 503, message: "no photo" })) }),
+    }
+    const opened = (covering: Partial<LazyRoute>) => {
+      const slot = { routes: [], intercepts: [{ ...broken, ...covering }] }
+      return open("/feed", at("feed", "/feed"), [{ ...feed, slots: { modal: slot } }, photo])
+    }
+    const original = console.error
+    console.error = () => {}
+    try {
+      const { updates, navigator } = opened({ error: async () => ({ default: "PhotoError" }) })
+      await navigator.navigate("/photo/1")
+      expect(updates.at(-1)!.route).toBe("feed")
+      expect(updates.at(-1)!.outlet!.components).toMatchObject([
+        {
+          id: "feed@modal-photo-id:error",
+          component: "PhotoError",
+          props: { error: { status: 503, url: "/photo/1" } },
+        },
+      ])
+      expect(assigned).toEqual([])
+      navigator.destroy()
+      const uncovered = opened({})
+      await uncovered.navigator.navigate("/photo/1")
+      expect(assigned).toEqual(["http://localhost/photo/1"])
+    } finally {
+      console.error = original
     }
   })
 

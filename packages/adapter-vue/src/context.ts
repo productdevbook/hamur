@@ -89,6 +89,7 @@ export const NavigationKey: InjectionKey<ShallowRef<NavigationState>> = Symbol("
 export const OutletValueKey: InjectionKey<() => unknown> = Symbol("hamur-outlet-value")
 export const OutletKey: InjectionKey<ShallowRef<Slot | undefined>> = Symbol("hamur-outlet")
 export const SlotsKey: InjectionKey<() => Record<string, () => VNode | undefined> | null> = Symbol("hamur-slots")
+export const SlotTreesKey: InjectionKey<() => RenderEntry["outlets"]> = Symbol("hamur-slot-trees")
 export const LayoutKey: InjectionKey<ComputedRef<ReturnType<typeof layoutOf>>> = Symbol("hamur-layout")
 export const MarkdownPageKey: InjectionKey<ComputedRef<RenderEntry["markdownPage"]>> = Symbol("hamur-markdown-page")
 
@@ -131,12 +132,14 @@ const Entry = defineComponent({
     entryProps: { type: null, default: null },
     dataKey: { type: String, required: true },
     outlets: { type: Object as PropType<Record<string, () => VNode | undefined> | null>, default: null },
+    slotTrees: { type: Object as PropType<RenderEntry["outlets"]>, default: undefined },
     caught: { type: Boolean, default: false },
     route: { type: Object as PropType<RouteValue | null>, default: null },
   },
   setup(props, { slots }) {
     provide(EntryKey, () => props.dataKey)
     provide(SlotsKey, () => props.outlets)
+    provide(SlotTreesKey, () => props.slotTrees)
     if (props.route) {
       const own = shallowReactive({ ...props.route })
       provide(RouteKey, own)
@@ -188,9 +191,10 @@ const PageLevel = defineComponent({
   },
 })
 
-function boundaryView(ctx: Source, painting: Painting, entry: RenderEntry, error: unknown): VNode {
+function boundaryView(ctx: Source, painting: Painting, entry: RenderEntry, error: unknown): VNode | Promise<unknown> {
   const caught = routeBoundary(ctx as RenderContext | ClientContext, entry, error)
   if (!caught) throw error
+  if (caught.component instanceof Promise) return caught.component
   const clearError = (options?: ClearErrorOptions) => ctx.app.error?.clear(options) ?? Promise.resolve()
   const { id } = caught
   const view = h(PageLevel, {
@@ -264,6 +268,7 @@ function level(tree: RenderTree, index: number, painting: Painting, source: () =
       entryProps: props ?? null,
       dataKey: id,
       outlets,
+      slotTrees: item.outlets,
       caught: caught !== undefined,
       route: index === 0 && tree.route ? interceptedRoute(tree, source()) : null,
     },

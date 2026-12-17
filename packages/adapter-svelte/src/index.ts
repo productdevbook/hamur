@@ -323,18 +323,18 @@ export function useOutletContext<T = unknown>(): { readonly value: T } {
   }
 }
 
-export function useLayoutSegments(): { readonly value: string[] } {
+export function useLayoutSegments(slot?: string): { readonly value: string[] } {
   const read = useAppState("useLayoutSegments")
   const level = getContext<Level | undefined>(LEVEL_KEY)
   return {
     get value() {
-      return layoutSegments(read().route, level?.id)
+      return layoutSegments(read().route, level?.id, slot, level?.components[level.index]?.outlets)
     },
   }
 }
 
-export function useLayoutSegment(): { readonly value: string | null } {
-  const segments = useLayoutSegments()
+export function useLayoutSegment(slot?: string): { readonly value: string | null } {
+  const segments = useLayoutSegments(slot)
   return {
     get value() {
       return segments.value[0] ?? null

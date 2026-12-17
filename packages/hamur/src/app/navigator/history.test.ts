@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import type { Navigator, NavigatorOptions } from "./index.ts"
+import { navigatorReady, type Navigator, type NavigatorOptions } from "./index.ts"
 import { createActionRunner } from "../action-runner.ts"
 import type { Handler } from "../server-function.ts"
 import {
@@ -94,6 +94,21 @@ test("a middleware returning false on back/forward restores the URL with history
   pop("/", { hamurKey: "i", hamurIndex: 0 })
   await until(() => updates.length === 2)
   expect(updates).toEqual(["/plain", "/"])
+})
+
+test("a back or forward before the navigator listened is handled as that popstate", async () => {
+  history.replaceState({ hamurKey: "earlier", hamurIndex: 0 }, "", "/fast")
+  const { updates, navigator } = setup(async () => routesAnswer({ fast: "F" }), {
+    start: new URL("http://localhost/plain"),
+    popped: true,
+  })
+  expect(entry().hamurKey).toBe("earlier")
+  navigatorReady(navigator)
+  await until(() => updates.length === 1)
+  expect(updates).toEqual([{ route: "fast", data: { fast: "F" }, path: "/fast" }])
+  expect(location.href).toBe("http://localhost/fast")
+  expect(entry()).toEqual({ hamurKey: "earlier", hamurIndex: 0 })
+  expect(navigator.get()).toEqual({ state: "idle", pending: false })
 })
 
 test("history keys: the first entry is index 0, a push adds one, a replace keeps it", async () => {

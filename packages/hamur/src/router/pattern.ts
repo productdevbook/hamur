@@ -26,6 +26,22 @@ export function splitPath(path: string): string[] {
   return path.slice(start, end).split("/")
 }
 
+const OPTIONAL_SEGMENT = /^:[A-Za-z_][A-Za-z0-9_]*\?$/
+
+/** Where an optional param stands before other segments, -1 for none. */
+const innerOptional = (segments: string[]) =>
+  segments.findIndex((text, index) => index < segments.length - 1 && OPTIONAL_SEGMENT.test(text))
+
+/** The router patterns of a page path: an optional param before other segments gives two, with the segment and without it. */
+export function expandOptional(path: string): string[] {
+  const segments = splitPath(path)
+  const at = innerOptional(segments)
+  if (at === -1) return [path]
+  const pattern = (...param: string[]) =>
+    `${path.startsWith("/") ? "/" : ""}${[...segments.slice(0, at), ...param, ...segments.slice(at + 1)].join("/")}`
+  return [pattern(segments[at]!.slice(0, -1)), pattern()]
+}
+
 const SEPARATORS = "-_.~"
 
 /** The optional param at `index` of a mixed segment drops with the run of `-_.~` beside it, after it unless it ends the segment. */
@@ -151,4 +167,12 @@ export function parsePattern(pattern: string, { escapes = true }: PatternOptions
     }
   })
   return segments
+}
+
+/** The segments of a page path, in which one optional param may stand before others. */
+export function parsePagePath(path: string): Segment[] {
+  const at = innerOptional(splitPath(path))
+  return parsePattern(expandOptional(path)[0]!).map((segment, index) =>
+    index === at && segment.kind === "param" ? { kind: "optional", name: segment.name } : segment,
+  )
 }

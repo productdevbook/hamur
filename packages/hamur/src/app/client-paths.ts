@@ -1,4 +1,4 @@
-import { createRouter, MalformedPathError, parsePattern, type Router } from "../router/index.ts"
+import { createRouter, expandOptional, MalformedPathError, parsePagePath, type Router } from "../router/index.ts"
 import {
   decodeSegment,
   fillRewrite,
@@ -153,13 +153,17 @@ export function createPageProbe(table: RouteTable, paths: ClientPaths, baseURL: 
     }
     const leaf = page?.chain[page.chain.length - 1]?.path
     if (leaf === undefined) return undefined
-    return { pattern: leaf, sameShapeAsServer: route !== undefined && shapeOf(leaf) === shapeOf(route.data) }
+    return {
+      pattern: leaf,
+      sameShapeAsServer:
+        route !== undefined && expandOptional(leaf).some((pattern) => shapeOf(pattern) === shapeOf(route.data)),
+    }
   }
 }
 
 /** True when the page's last pattern segment is text that ends in `extension` (`sitemap.xml.tsx`). */
 function pageClaims(pattern: string, extension: string): boolean {
-  const last = parsePattern(pattern).at(-1)
+  const last = parsePagePath(pattern).at(-1)
   if (last?.kind === "static") return last.text.endsWith(extension)
   if (last?.kind === "mixed") {
     const tail = last.parts.at(-1)

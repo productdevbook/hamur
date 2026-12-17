@@ -7,7 +7,7 @@ import { createRouteTable, hasIndexChild, type LazyRoute } from "../app/routes.t
 import { buildLogger } from "../log/index.ts"
 import { runtimeName, type Preset } from "../presets/index.ts"
 import { locationHref, type RouteLocation } from "../app/location.ts"
-import { createRouter } from "../router/index.ts"
+import { createRouter, expandOptional } from "../router/index.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { inputTextHash } from "../shared/function-hash.ts"
@@ -369,7 +369,7 @@ function prerenderConflicts(hamur: HamurContext, entries: Iterable<string>): { p
     .filter((route) => !isCatchAll(route))
     .map((route) => {
       const router = createRouter<true>()
-      router.insert(route.path, true, { matchers: matchersOf(route.matchers) })
+      for (const path of expandOptional(route.path)) router.insert(path, true, { matchers: matchersOf(route.matchers) })
       return { route, router }
     })
   const table = createRouteTable(lazyRoutes(hamur.routes))
@@ -1069,7 +1069,8 @@ async function prerenderRoutes(
     try {
       const route = getRoutes.match(path)?.data.route
       const page = table.match(path)?.chain.at(-1)
-      if (!route?.fn.authorize || (page && sameShape(page.path, route.path))) return undefined
+      if (!route?.fn.authorize || (page && expandOptional(page.path).some((pattern) => sameShape(pattern, route.path))))
+        return undefined
       return `${relative(options.rootDir, route.fn.file).split(sep).join("/")}#${route.fn.export}`
     } catch {
       return undefined

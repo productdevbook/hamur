@@ -42,7 +42,7 @@ export const globalReference = (name: string): string =>
 
 export function startLocation(location: URL, baseURL: string, rendered: unknown): URL {
   if (typeof rendered !== "string" || stripBase(location.pathname, baseURL) !== undefined) return location
-  return new URL(baseURL.replace(/\/+$/, "") + rendered, location)
+  return new URL(baseURL.replace(/\/+$/, "") + rendered.replace(/\?$/, ""), location)
 }
 
 const APP_ROOTS = Symbol.for("hamur.appRoots")

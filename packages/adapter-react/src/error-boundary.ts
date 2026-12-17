@@ -104,14 +104,15 @@ function ServerBoundary({
 }
 
 /**
- * Hydrates the fallback the server rendered for a boundary that failed there, with the server's error; otherwise the
+ * Hydrates the fallback the server rendered for a boundary that failed there, with the server's error, once the chunk of a route boundary's component loaded; otherwise the
  * children the server sent, then the fallback for an error the server streamed after the shell.
  */
 function ClientBoundary({
   show,
   fallback,
+  route,
   children,
-}: { show: (state: BoundaryState) => void } & ErrorBoundaryProps): ReactNode {
+}: { show: (state: BoundaryState) => void; route?: RenderEntry } & ErrorBoundaryProps): ReactNode {
   const id = useId()
   const failed = failedStates.get(id)
   useLayoutEffect(() => {
@@ -125,7 +126,11 @@ function ClientBoundary({
     shownDigests.add(boundaryDigest(id))
     show(state)
   }, [])
-  if (failed) return fallback({ error: stateError(failed), reset: noop })
+  if (failed) {
+    const view = fallback({ error: stateError(failed), reset: noop })
+    if (route && view instanceof Promise) throw view
+    return view
+  }
   return createElement(
     BoundaryIdContext.Provider,
     { value: id },
@@ -144,7 +149,7 @@ export interface Held {
   resetOn: unknown
 }
 
-/** A route boundary shows its fallback until the entry it wraps is another object, which every navigation and update builds. */
+/** A route boundary shows its fallback, nothing while that is a promise, until the entry it wraps is another object, which every navigation and update builds. */
 export class RouteBoundaryBase extends Component<ResettingProps, Held> {
   static contextType = BoundaryRegistryContext
   declare context: BoundaryRegistry | null
@@ -164,7 +169,12 @@ export class RouteBoundaryBase extends Component<ResettingProps, Held> {
   show = (state: BoundaryState) => this.setState({ failed: true, error: stateError(state) })
 
   render(): ReactNode {
-    if (this.state.failed) return this.props.fallback({ error: this.state.error, reset: this.reset })
+    if (this.state.failed) {
+      const view = this.props.fallback({ error: this.state.error, reset: this.reset })
+      if (!this.props.route || !(view instanceof Promise)) return view
+      void view.then(() => this.forceUpdate())
+      return null
+    }
     if (this.context)
       return createElement(ServerBoundary, {
         registry: this.context,
@@ -175,6 +185,7 @@ export class RouteBoundaryBase extends Component<ResettingProps, Held> {
     return createElement(ClientBoundary, {
       show: this.show,
       fallback: this.props.fallback,
+      route: this.props.route,
       children: this.props.children,
     })
   }

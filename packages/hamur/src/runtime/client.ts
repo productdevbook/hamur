@@ -80,6 +80,7 @@ import { runtimeConfigOf, siteConfigOf } from "../app/app.ts"
 import { syncSiteHead } from "../app/head-defaults.ts"
 import { siteFromPayload } from "../shared/site.ts"
 import { appGlobal, modulesId, payloadId, scopedApp, startLocation } from "../shared/app-id.ts"
+import { movedAway } from "../shared/moved-away.ts"
 import { fetchDependency } from "../app/fetch-dependency.ts"
 import { setFunctionPage } from "../app/function-page.ts"
 import { startRewrite, type ClientPaths } from "../app/client-paths.ts"
@@ -102,7 +103,7 @@ import { setRouteBase } from "../app/route-paths.ts"
 import type { RouterOptions } from "../app/router-options.ts"
 import {
   boundaryCatch,
-  boundaryId,
+  boundaryIndex,
   boundaryTree,
   createNotFoundTable,
   createRouteTable,
@@ -111,7 +112,8 @@ import {
   errorTree,
   failureId,
   layoutName,
-  loadBoundaries,
+  startBoundaries,
+  settleBoundary,
   loadNotFound,
   loadTemplates,
   matchedRouteName,
@@ -132,13 +134,17 @@ import {
   resolveSearch,
   refuseUnlisted,
   loadSlots,
+  slotFailure,
   slotInput,
+  slotKey,
   slotLoads,
   withOutlets,
   type AppRootLoader,
   type LayoutMap,
   type LayoutModule,
   type LazyRoute,
+  type SlotErrors,
+  type SlotLoad,
 } from "../app/routes.ts"
 import { createAsyncData, type CreateAsyncDataOptions } from "../app/async-data.ts"
 import { createFixedSource } from "../app/fixed-params.ts"
@@ -603,6 +609,17 @@ async function startApp(
   const loadErrorPage = resumes ? (errorPage as (() => Promise<PageModule>) | undefined) : undefined
   if (resumes) errorPage = undefined
   if (typeof payload.baseURL === "string") baseURL = payload.baseURL
+  if (
+    !history &&
+    payload.serverRendered === true &&
+    movedAway(new URL(location.href), baseURL, payload.path) &&
+    reloadApp()
+  )
+    return void clicks?.stop()
+  /** A back or forward from here until the navigator listens, which then handles it. */
+  let popped = false
+  const onPop = () => void (popped = true)
+  if (!history) addEventListener("popstate", onPop)
   setPublicOrigin(typeof payload.origin === "string" ? payload.origin : undefined)
   setRouteBase(baseURL)
   if (history) setHistoryBase(history, baseURL)
@@ -865,6 +882,8 @@ async function startApp(
     navigatorOptions.keepAlive ??= feature.createKeepAlive(KEEP_ALIVE_BASE, keepalive, () => app.asyncData.retain())
   }
 
+  /** The document's boundary is not the one to show, as its chunk failed: what the server wrote is replaced, not hydrated. */
+  let replaced = false
   /** `later`: the tree of a data-only page, painted with `update` once `tree` hydrated, unless the navigator painted first. */
   const render = async (
     route: ResolvedRoute,
@@ -873,7 +892,9 @@ async function startApp(
     boundary = false,
     later?: RenderTree,
   ) => {
-    const takeover = hydrating && adapter.hydrationCanBeAborted === true ? replacingAdapter(adapter) : undefined
+    const hydrates = hydrating && !replaced
+    if (replaced) setRootHTML("")
+    const takeover = hydrates && adapter.hydrationCanBeAborted === true ? replacingAdapter(adapter) : undefined
     const driven = takeover?.adapter ?? adapter
     let navigatorPainted = false
     const watched: AdapterClientEntry = later
@@ -891,8 +912,10 @@ async function startApp(
       route,
       error,
       boundary,
-      hydrated: hydrating,
+      hydrated: hydrates,
+      popped,
     })
+    if (!history) removeEventListener("popstate", onPop)
     onNavigator?.(navigator)
     setNavigateTarget({ navigator, href: createHref(named, baseURL, trailingSlash), origin: url.href })
     setIslandHost({ route: () => navigator.currentRoute })
@@ -921,10 +944,10 @@ async function startApp(
       const painting = timed(
         "navigation",
         route.path,
-        () => (hydrating ? adapter.hydrate(context) : adapter.mount(context)),
-        { phase: hydrating ? "hydrate" : "mount" },
+        () => (hydrates ? adapter.hydrate(context) : adapter.mount(context)),
+        { phase: hydrates ? "hydrate" : "mount" },
       )
-      handOverClicks(navigator, clicks, takeover !== undefined || !hydrating || resumed)
+      handOverClicks(navigator, clicks, takeover !== undefined || !hydrates || resumed)
       await (takeover ? hydratedOrReplaced(painting, takeover) : painting)
       heldHead?.release()
       if (later && !navigatorPainted) {
@@ -1020,15 +1043,10 @@ async function startApp(
   if (!match || (lost && hydrating && !served)) return
   const { chain } = match
   const outletId = lost ? outletNotFoundId(chain) : undefined
-  const servedAt = !served
-    ? -1
-    : served.id === outletId
-      ? chain.length
-      : chain.findIndex(
-          (entry) => boundaryId(entry, "error") === served.id || boundaryId(entry, "not-found") === served.id,
-        )
+  const servedAt = !served ? -1 : served.id === outletId ? chain.length : boundaryIndex(chain, served.id)
   if (served && servedAt === -1)
     return errorPage === undefined && !(resumed && loadErrorPage) ? undefined : renderError(served.error)
+  const boundaries = resumed ? [] : startBoundaries(match.chain)
   let modules
   try {
     modules = resumed ? [] : await loadModules(match.chain)
@@ -1125,20 +1143,21 @@ async function startApp(
               only ? slot.match.chain.map((record) => record.name).filter((name) => !only.includes(name)) : [],
             )
             return {
-              owner: slot.owner,
+              slot,
               result: await runChain(slot.match.chain, kept, held, context, await slotInput(url, slot.match)),
             }
           }),
       )
+    const failedSlots: Array<{ slot: SlotLoad; route: string | undefined; error: unknown }> = []
     /** False when the page was left for a redirect or a reload; a slot whose owner is at or after a caught failure is not shown, so its result is dropped. */
     const slotData = async (pending: ReturnType<typeof loadSlotData>): Promise<boolean> => {
-      for (const { owner, result } of await pending) {
-        if (caught.failure && owner >= caught.failure.index) continue
-        if (result.type === "error") throw result.error
+      for (const { slot, result } of await pending) {
+        if (caught.failure && slot.owner >= caught.failure.index) continue
+        if (result.type === "error") failedSlots.push({ slot, route: result.route, error: result.error })
         if (result.type === "redirect") replaceDocument(assertNotSelf({ to: appTarget(result.to, true) }, url).to)
         if (result.type === "rewrite") refuseRewrite(result.to)
         if (result.type === "reload") reloadApp()
-        if (result.type !== "data") return false
+        if (result.type !== "data" && result.type !== "error") return false
         payload.data = { ...(payload.data as Record<string, unknown> | undefined), ...result.data }
       }
       return true
@@ -1243,13 +1262,20 @@ async function startApp(
       if (!(await slotData(slotsLoading))) return
       if (lost && !caught.failure) caught.failure = { index: chain.length, error: createError({ status: 404 }) }
       if (caught.failure) {
+        const failing = caught.failure
+        const shownAt =
+          failing.index < chain.length ? await settleBoundary(boundaries, failing.index, failing.error) : failing.index
+        if (shownAt === undefined) throw failing.error
+        caught.failure = { index: shownAt, error: failing.error }
+      }
+      if (caught.failure) {
         shownTo = caught.failure.index
         logShownError(caught.failure.error)
         const error = toPageError(caught.failure.error)
         callAppError(app, error, "navigation")
         await app.hooks.callHook("page:error", error).catch(logError)
         boundary = {
-          id: failureId(chain, shownTo, error.status),
+          id: failureId(chain, shownTo, error.status, boundaries[shownTo]),
           error: {
             ...error.toJSON(),
             url: stripBase(url.pathname, baseURL) ?? url.pathname,
@@ -1285,14 +1311,49 @@ async function startApp(
     }
     if (resumed) tree = { components: [] }
     else {
-      const [layout, rootComponent, boundaries, templates, slots] = await Promise.all([
+      const [layout, rootComponent, templates, slots] = await Promise.all([
         loadLayout(route.meta, layouts),
         loadAppRoot(appRootOf(appRoot, route.meta)),
-        loadBoundaries(match.chain),
         loadTemplates(match.chain),
-        loadSlots(match),
+        loadSlots(match, true, startBoundaries),
         keepAliveFor(route.meta),
       ])
+      if (hydrating && served && servedAt < chain.length) {
+        const shownAt = await settleBoundary(boundaries, servedAt, toHamurError(served.error))
+        replaced =
+          shownAt !== servedAt || failureId(chain, servedAt, served.error.status, boundaries[servedAt]) !== served.id
+        if (shownAt === undefined) return renderError(served.error)
+        shownTo = shownAt
+      }
+      const slotErrors = { ...(payload.slotErrors as SlotErrors | undefined) }
+      for (const loaded of slots) {
+        const { slot } = loaded
+        const key = slotKey(match, slot)
+        const sent = slotErrors[key]
+        const failed = failedSlots.find((entry) => entry.slot === slot)
+        if (!slot.match || (!sent && !failed)) continue
+        const routes = slot.match.chain
+        const shown = await slotFailure(
+          loaded,
+          failed ? routes.findIndex((entry) => entry.name === failed.route) : boundaryIndex(routes, sent!.id),
+          failed ? failed.error : toHamurError(sent!.error),
+          stripBase(url.pathname, baseURL) ?? url.pathname,
+        )
+        if (shown && shown.id === sent?.id && !failed) continue
+        replaced = hydrating
+        if (!shown) {
+          if (failed) throw failed.error
+          return renderError(sent!.error)
+        }
+        slotErrors[key] = failed ? shown : { id: shown.id, error: sent!.error }
+        if (!failed) continue
+        logShownError(failed.error)
+        const error = toPageError(failed.error)
+        callAppError(app, error, "navigation")
+        await app.hooks.callHook("page:error", error).catch(logError)
+      }
+      if (Object.keys(slotErrors).length) payload.slotErrors = slotErrors
+      const states = { errors: slotErrors, clearError }
       const shown = boundary
       if (lost && shown && shown.id === outletId)
         tree = notFoundTree(
@@ -1309,7 +1370,7 @@ async function startApp(
         tree = shown
           ? boundaryTree(match, modules, layout, rootComponent, boundaries, shownTo, shown.error, clearError)
           : renderTree(match, modules, layout, rootComponent, boundaries, templates, route)
-      tree = withOutlets(tree, match, slots, route)
+      tree = withOutlets(tree, match, slots, route, undefined, states)
       const dataOnlyAt =
         hydrating && typeof payload.dataOnly === "string"
           ? chain.findIndex((entry) => entry.name === payload.dataOnly)
@@ -1331,6 +1392,8 @@ async function startApp(
           match,
           slots,
           route,
+          undefined,
+          states,
         )
       }
     }

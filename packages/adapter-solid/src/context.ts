@@ -4,6 +4,7 @@ import {
   createContext,
   createEffect,
   createMemo,
+  createSignal,
   mapArray,
   merge,
   onCleanup,
@@ -278,13 +279,20 @@ function Body(
   })
 }
 
-function Caught(props: Props, entry: EntryOf, error: unknown) {
+function Caught(props: Props, entry: EntryOf, error: unknown): JSX.Element {
   if (isRethrown(error)) throw error
   const redirect = redirectOf(error)
   if (redirect) throw redirect
   const state = untrack(props.state)
   const caught = routeBoundary(state.context, entry()!, originalOf(error))
   if (!caught) throw error
+  if (caught.component instanceof Promise) {
+    const [loaded, load] = createSignal(false)
+    void caught.component.then(() => load(true))
+    return createMemo(() =>
+      loaded() ? untrack(() => Caught(props, entry, error)) : undefined,
+    ) as unknown as JSX.Element
+  }
   const clearError = (options?: ClearErrorOptions) => state.app.error?.clear(options) ?? Promise.resolve()
   return Body(props, caught.component as Component<Record<string, unknown>>, caught.error, {
     error: caught.error,

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
-import { writeFile } from "node:fs/promises"
+import { readdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { Glob } from "bun"
 import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type ConsoleEntry } from "./runner.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
@@ -11,6 +12,23 @@ const MISMATCH = /mismatch|hydrat/i
 const failedRequest = (entry: ConsoleEntry) =>
   entry.text.includes("Failed to load resource") || entry.text.startsWith("HamurError: load broke")
 
+/** The dash boundary as the app's error page, under another text. */
+async function addErrorPage(root: string): Promise<void> {
+  const [file] = (await readdir(join(root, "app/pages"))).filter((name) => name.startsWith("dash.error."))
+  const source = await Bun.file(join(root, "app/pages", file!)).text()
+  await writeFile(join(root, "app", file!.replace("dash.", "")), source.replace("Dash boundary", "App error"))
+}
+
+/** The path of the client chunk that holds `text`. */
+async function chunkWith(root: string, text: string): Promise<string> {
+  const assets = join(root, ".output/public")
+  const found: string[] = []
+  for await (const file of new Glob("**/*.js").scan(assets))
+    if ((await Bun.file(join(assets, file)).text()).includes(text)) found.push(`/${file}`)
+  expect(found).toHaveLength(1)
+  return found[0]!
+}
+
 browserDescribe("route boundaries in the adapters", () => {
   for (const library of LIBRARIES) {
     describe(`boundaries-${library}`, () => {
@@ -19,10 +37,44 @@ browserDescribe("route boundaries in the adapters", () => {
       const post = (path: string) => fetch(new URL(path, server!.origin), { method: "POST" })
 
       beforeAll(async () => {
-        server = await previewFixture(`boundaries-${library}`, "c500")
+        server = await previewFixture(`boundaries-${library}`, "c500", addErrorPage)
         await post("/api/break")
       }, SERVER_TIMEOUT)
       afterAll(() => void server?.stop())
+
+      browserTest(
+        "a render error shows the page above while the boundary's chunk is on its way, then the boundary",
+        target,
+        async (page) => {
+          const chunk = await chunkWith(server!.root, "Dash boundary")
+          await page.goto("/")
+          const held: string[] = []
+          page.session.on("Fetch.requestPaused", (params) => void held.push(params.requestId))
+          await page.session.send("Fetch.enable", { patterns: [{ urlPattern: `*${chunk}*` }] })
+          await page.click("Dash render-broken")
+          await page.waitForLines(["Dash nav"], ["Dash boundary 500", "Home"])
+          await Bun.sleep(300)
+          expect((await page.text()).split("\n")).toEqual(["Dash nav"])
+          await page.session.send("Fetch.disable")
+          await page.waitForLines(["Dash nav", "Dash boundary 500", "Retry"])
+          expect(held.length).toBeGreaterThan(0)
+          expect(page.documents).toHaveLength(1)
+          expect(page.problems(failedRequest)).toEqual([])
+        },
+      )
+
+      browserTest(
+        "a render error whose boundary's chunk failed shows the app error page with that error",
+        target,
+        async (page) => {
+          const chunk = await chunkWith(server!.root, "Dash boundary")
+          await page.goto("/")
+          await page.failRequests(chunk)
+          await page.click("Dash render-broken")
+          await page.waitForLines(["App error 500"], ["Dash nav"])
+          expect(page.documents).toHaveLength(1)
+        },
+      )
 
       for (const path of PATHS) {
         browserTest(

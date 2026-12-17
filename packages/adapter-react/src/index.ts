@@ -747,9 +747,9 @@ export function Outlet({ context, name }: { context?: unknown; name?: string }):
   let child = next
   if (isDev && name === undefined) noteOutlet(owner)
   if (name !== undefined) {
-    child = slots?.[name] ?? null
+    child = slots?.nodes[name] ?? null
     const key = `${owner}:${name}`
-    if (isDev && !(slots && name in slots) && !warnedSlots.has(key)) {
+    if (isDev && !(slots && name in slots.nodes) && !warnedSlots.has(key)) {
       warnedSlots.add(key)
       console.warn(`Outlet name "${name}" has no slot in ${owner}`)
     }
@@ -761,15 +761,16 @@ export function useOutletContext<T = unknown>(): T {
   return useContext(OutletValueContext) as T
 }
 
-export function useLayoutSegments(): string[] {
+export function useLayoutSegments(slot?: string): string[] {
   const route = useContext(RouteContext)
   const entry = useContext(EntryContext)
+  const trees = useContext(SlotsContext)?.trees
   if (!route) requireApp("useLayoutSegments", HAMUR_E4001)
-  return useMemo(() => layoutSegments(route, entry), [route, entry])
+  return useMemo(() => layoutSegments(route, entry, slot, trees), [route, entry, slot, trees])
 }
 
-export function useLayoutSegment(): string | null {
-  return useLayoutSegments()[0] ?? null
+export function useLayoutSegment(slot?: string): string | null {
+  return useLayoutSegments(slot)[0] ?? null
 }
 
 export function useLayout(): { name: string | false; props: Record<string, unknown> } {

@@ -3,6 +3,7 @@ import type { TraceArgs } from "./trace.ts"
 import { join, relative } from "node:path"
 import { redirectEntries } from "../config/redirects.ts"
 import { createRouter } from "../router/router.ts"
+import { expandOptional } from "../router/pattern.ts"
 import { cachesAnswers, createRouteRules, finiteRouteRule, isrSeconds, type RouteRule } from "../shared/route-rules.ts"
 import { clientOutDir } from "./client.ts"
 import type { HamurContext } from "./context.ts"
@@ -245,7 +246,7 @@ export function createReport(
     let hit = false
     if (dynamic) {
       const router = createRouter<true>({ caseSensitive: options.app.caseSensitive, escapes: true })
-      router.insert(route.path, true)
+      for (const path of expandOptional(route.path)) router.insert(path, true)
       hit = prerendered.some((path) => router.match(path) !== undefined)
     } else hit = prerendered.includes(pageUrl(route.path))
     const mode = routeMode(options, rule, hit)

@@ -2,6 +2,7 @@ import { mkdir, readdir, rm } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, relative } from "node:path"
 import { layoutName, type LayoutMap } from "../app/routes.ts"
 import { layerName } from "../config/layers.ts"
+import { expandOptional } from "../router/pattern.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { appRules, matchAppRule, split, type AppRule } from "../shared/route-rules.ts"
 import type { HamurContext } from "./context.ts"
@@ -170,7 +171,7 @@ function mayOverlap(rule: string[], page: string[]): boolean {
 /** The `appLayout` values a page may get: the exact one of a static path, else every overlapping rule's and none. */
 function ruleLayouts(rules: Record<string, AppRule>, page: RouteRecord): Array<string | false | undefined> {
   const found = new Set<string | false | undefined>()
-  for (const path of [page.path, ...(page.aliases ?? [])]) {
+  for (const path of [page.path, ...(page.aliases ?? [])].flatMap(expandOptional)) {
     if (!path.includes(":")) {
       found.add(matchAppRule(rules, path).appLayout)
       continue

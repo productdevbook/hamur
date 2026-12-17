@@ -90,7 +90,10 @@ export const ErrorContext = createContext<ErrorSource>({})
 export const HeadContext = createContext<Head | null>(null)
 export const StateContext = createContext<State | null>(null)
 export const OutletContext = createContext<ComponentChildren>(null)
-export const SlotsContext = createContext<Record<string, ComponentChildren> | null>(null)
+export const SlotsContext = createContext<{
+  trees: NonNullable<RenderEntry["outlets"]>
+  nodes: Record<string, ComponentChildren>
+} | null>(null)
 export const OutletValueContext = createContext<unknown>(undefined)
 export const LayoutContext = createContext<ReturnType<typeof layoutOf> | null>(null)
 /** `null` outside an app; `undefined` inside one when the page on screen is not a Markdown or MDX page. */
@@ -151,10 +154,11 @@ export function routeValue(
   } as RouteValue
 }
 
-function boundaryView(ctx: Source, entry: RenderEntry, error: unknown): VNode {
+function boundaryView(ctx: Source, entry: RenderEntry, error: unknown): VNode | Promise<unknown> {
   if (typeof error === "object" && error !== null && rethrown.has(error)) throw error
   const caught = routeBoundary(ctx as RenderContext | ClientContext, entry, error)
   if (!caught) throw error
+  if (caught.component instanceof Promise) return caught.component
   const clearError = (options?: ClearErrorOptions) => ctx.app.error?.clear(options) ?? Promise.resolve()
   return createElement(
     Guard as never,
@@ -229,9 +233,12 @@ function nest(tree: RenderTree, ctx: Source): ComponentChildren | undefined {
         createElement(ErrorContext.Provider as never, { value: { initial: props?.error as ErrorPageProps } }, element),
       ) as VNode
     const slots = entry.outlets
-      ? Object.fromEntries(
-          Object.entries(entry.outlets).map(([name, slot]) => [name, intercepted(slot, ctx, nest(slot, ctx))]),
-        )
+      ? {
+          trees: entry.outlets,
+          nodes: Object.fromEntries(
+            Object.entries(entry.outlets).map(([name, slot]) => [name, intercepted(slot, ctx, nest(slot, ctx))]),
+          ),
+        }
       : null
     child = createElement(
       EntryContext.Provider as never,

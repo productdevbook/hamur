@@ -4,7 +4,7 @@ import type { RouteRecord, RouteSlot } from "./types.ts"
 import { isLoadFile, LOAD_EXTENSIONS, loadFields, loadFileOf, oldFileError, orphanError } from "./page-modules.ts"
 import { checkFolderConfig } from "./folder-config.ts"
 import { metaLiteralsOf, parentsOf, serverPageOf, setReadLiterals, type MetaLiterals } from "./page-meta.ts"
-import { InvalidPatternError, parsePattern, type Segment } from "../router/pattern.ts"
+import { expandOptional, InvalidPatternError, parsePagePath, type Segment } from "../router/pattern.ts"
 import { scanParams } from "./params.ts"
 import { isReservedName, NO_IGNORE, type Ignore } from "./ignore.ts"
 import { MARKDOWN_EXTENSION, MDX_EXTENSION, mdxExportNames } from "./markdown-pages.ts"
@@ -231,6 +231,11 @@ function convertSegment(segment: string, file: string): Converted {
   }
 }
 
+function checkOptional(path: string, file: string, at?: string): void {
+  if (expandOptional(path).some((pattern) => expandOptional(pattern).length > 1))
+    throw new ScanError("HAMUR_E1486", diagnostic("HAMUR_E1486", { file }), { at })
+}
+
 export function buildPage(rel: string, extension: string, pagesDir: string, loader: string | undefined): Page {
   const file = join(pagesDir, rel)
   const key = rel.slice(0, -extension.length)
@@ -243,7 +248,7 @@ export function buildPage(rel: string, extension: string, pagesDir: string, load
   const groups: string[] = []
   const pathless = GROUP_SEGMENT.test(raw.at(-1)!)
   const pathlessName: string[] = []
-  let closed: string | undefined
+  let closed = false
   const slotIndex = raw.findIndex((segment, index) => index < raw.length - 1 && SLOT_SEGMENT.test(segment))
   const interceptIndex =
     slotIndex === -1 ? -1 : raw.findIndex((segment, index) => index > slotIndex && INTERCEPT_SEGMENT.test(segment))
@@ -273,10 +278,9 @@ export function buildPage(rel: string, extension: string, pagesDir: string, load
       return
     }
     if (index === raw.length - 1 && segment === "index") return
-    if (closed) throw new ScanError("HAMUR_E1011", diagnostic("HAMUR_E1011", { closed, file }))
+    if (closed) throw new ScanError("HAMUR_E1011", diagnostic("HAMUR_E1011", { file }))
     const converted = convertSegment(segment, file)
-    if (converted.kind === "catchAll" || converted.kind === "optionalCatchAll") closed = "A catch-all"
-    else if (converted.kind === "optional") closed = "An optional"
+    closed = converted.kind === "catchAll" || converted.kind === "optionalCatchAll"
     for (const param of converted.params) {
       if (seen.has(param)) throw new ScanError("HAMUR_E1012", diagnostic("HAMUR_E1012", { param, file }))
       seen.add(param)
@@ -289,12 +293,14 @@ export function buildPage(rel: string, extension: string, pagesDir: string, load
     shapeParts.push(converted.shape)
   })
 
+  const path = `/${pathParts.join("/")}`
+  checkOptional(path, file)
   return {
     key,
     file,
     loader,
     segments: raw,
-    path: `/${pathParts.join("/")}`,
+    path,
     name: pathless ? pathlessName.join("-") : nameParts.join("-") || "index",
     shape: `/${shapeParts.join("/")}`,
     ...(pathless ? { pathless: true as const } : {}),
@@ -444,8 +450,9 @@ async function readPageLiterals(pages: Page[], rootDir: string | undefined): Pro
     )
       continue
     const parse = (key: "path" | "alias", pattern: string) => {
+      checkOptional(pattern, shown)
       try {
-        return paramsOfSegments(parsePattern(pattern))
+        return paramsOfSegments(parsePagePath(pattern))
       } catch (error) {
         if (error instanceof InvalidPatternError)
           throw new ScanError("HAMUR_E1019", diagnostic("HAMUR_E1019", { key, pattern, shown, reason: error.message }))
@@ -468,7 +475,7 @@ async function readPageLiterals(pages: Page[], rootDir: string | undefined): Pro
       page.path = literals.path
       page.shape = shapeOf(literals.path, page.matchers)
     }
-    const own = paramsOfSegments(parsePattern(page.path))
+    const own = paramsOfSegments(parsePagePath(page.path))
     for (const alias of literals.alias ?? []) {
       const params = parse("alias", alias)
       if (params.length !== own.length || !params.every((param) => own.includes(param)))
@@ -983,11 +990,12 @@ export function checkRouteTable(
   const all: RouteRecord[] = []
   const walk = (records: RouteRecord[], ancestors: RouteRecord[] | undefined) => {
     for (const record of records) {
-      const patterns = [record.path, ...(record.aliases ?? [])]
+      const paths = [record.path, ...(record.aliases ?? [])]
       if (counts(record)) {
-        for (const pattern of patterns) {
+        for (const path of paths) {
+          checkOptional(path, record.file, label)
           try {
-            parsePattern(pattern)
+            parsePagePath(path)
           } catch (error) {
             if (error instanceof InvalidPatternError)
               throw new ScanError(
@@ -1003,14 +1011,16 @@ export function checkRouteTable(
       }
       all.push(record)
       if (ancestors && !record.pathless)
-        patterns.forEach((path, index) =>
-          entries.push({
-            record,
-            path,
-            shape: shapeOf(path, record.matchers),
-            ...(index ? { from: "meta.alias" } : {}),
-            ancestors,
-          }),
+        paths.forEach((written, index) =>
+          expandOptional(written).forEach((path) =>
+            entries.push({
+              record,
+              path,
+              shape: shapeOf(path, record.matchers),
+              ...(index ? { from: "meta.alias" } : {}),
+              ancestors,
+            }),
+          ),
         )
       walk(record.children, ancestors && [...ancestors, record])
       for (const slot of Object.values(record.slots ?? {})) {
@@ -1149,11 +1159,16 @@ export async function scanPages({
     page.pathless
       ? []
       : [
-          { page, path: page.path, shape: page.shape, from: undefined as string | undefined },
-          ...(page.literals?.alias ?? []).map((alias) => ({
+          ...expandOptional(page.path).map((path) => ({
             page,
-            path: alias,
-            shape: shapeOf(alias, page.matchers),
+            path,
+            shape: path === page.path ? page.shape : shapeOf(path, page.matchers),
+            from: undefined as string | undefined,
+          })),
+          ...(page.literals?.alias ?? []).flatMap(expandOptional).map((path) => ({
+            page,
+            path,
+            shape: shapeOf(path, page.matchers),
             from: "meta.alias",
           })),
         ],
@@ -1204,7 +1219,8 @@ export async function scanPages({
   const records = new Map<Page, RouteRecord>()
   const parentOf = new Map<Page, Page>()
   const named = new Map<string, Page>()
-  const breakouts = new Set<Page>()
+  const names = new Map<Page, string>()
+  const leaves = new Map<Page, false | string>()
   for (const page of pages) {
     let parent: Page | undefined
     for (const candidate of pages) {
@@ -1214,6 +1230,7 @@ export async function scanPages({
     }
     if (parent) parentOf.set(page, parent)
   }
+  const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
   for (const page of pages) {
     let name = page.name
     if (!page.pathless && page.key.endsWith("/index")) {
@@ -1225,25 +1242,51 @@ export async function scanPages({
     if (clash)
       throw new ScanError("HAMUR_E1046", diagnostic("HAMUR_E1046", { name, first: clash.file, second: page.file }))
     named.set(name, page)
+    names.set(page, name)
+    const parents = parentsOf(page.file, await Bun.file(page.file).text(), shown(page.file))
+    if (parents === false || typeof parents === "string") leaves.set(page, parents)
+  }
+  /** The parent page the record of `page` sits under, once `meta.parents` of it and of its parents is followed. */
+  const keptParent = (page: Page): Page | undefined => {
+    const value = leaves.get(page)
+    const parent = value === false ? undefined : parentOf.get(page)
+    if (value === undefined || value === false) return parent
+    const above: Page[] = []
+    for (let at = parent; at; at = keptParent(at)) above.unshift(at)
+    const found = above.find((candidate) => names.get(candidate) === value)
+    if (found) return found
+    throw new ScanError(
+      "HAMUR_E1487",
+      diagnostic("HAMUR_E1487", {
+        value: JSON.stringify(value),
+        shown: shown(page.file),
+        parents: above.map((candidate) => JSON.stringify(names.get(candidate))).join(", ") || "it has no parents",
+      }),
+    )
+  }
+  for (const page of pages) {
+    const name = names.get(page)!
     const error = coveringBoundary(page.key, boundaries.error)
     const notFound = coveringBoundary(page.key, boundaries["not-found"])
     const pending = coveringBoundary(page.key, boundaries.pending)
     const template = boundaries.template.get(dirOf(page.key))
-    const shownFile = slashPath(rootDir ? relative(rootDir, page.file) : page.file)
-    const breaksOut = parentsOf(page.file, await Bun.file(page.file).text(), shownFile) === false
-    if (breaksOut) {
-      for (let ancestor = parentOf.get(page); ancestor; ancestor = parentOf.get(ancestor)) {
-        if (!ancestor.pathless && indexOf(ancestor, page)) {
-          const shown = (file: string) => slashPath(rootDir ? relative(rootDir, file) : file)
+    const parents = leaves.get(page)
+    const kept = keptParent(page)
+    if (parents !== undefined) {
+      for (let ancestor = parentOf.get(page); ancestor && ancestor !== kept; ancestor = parentOf.get(ancestor)) {
+        if (!ancestor.pathless && indexOf(ancestor, page))
           throw new ScanError(
             "HAMUR_E1047",
-            diagnostic("HAMUR_E1047", { file: shownFile, ancestor: shown(ancestor.file), path: page.path }),
+            diagnostic("HAMUR_E1047", {
+              file: shown(page.file),
+              value: JSON.stringify(parents),
+              ancestor: shown(ancestor.file),
+              path: page.path,
+            }),
           )
-        }
       }
-      breakouts.add(page)
     }
-    const folderConfig = foldersBelow(page.key, breaksOut ? undefined : parentOf.get(page)?.key)
+    const folderConfig = foldersBelow(page.key, kept?.key)
       .flatMap((dir) => boundaries.meta.get(dir) ?? [])
       .map((rel) => join(pagesDir, rel))
     const fields: Awaited<ReturnType<typeof loadFields>> = page.loader ? await loadFields(page.loader, rootDir) : {}
@@ -1256,7 +1299,7 @@ export async function scanPages({
         }),
       )
     const keyedParam = fields.entries
-      ? fields.searchKeys?.find((key) => paramsOfSegments(parsePattern(page.path)).includes(key))
+      ? fields.searchKeys?.find((key) => paramsOfSegments(parsePagePath(page.path)).includes(key))
       : undefined
     if (keyedParam !== undefined)
       throw new ScanError(
@@ -1280,7 +1323,7 @@ export async function scanPages({
       ...(folderConfig.length ? { folderConfig } : {}),
       ...(page.pathless ? { pathless: true as const } : {}),
       ...(page.groups.length ? { groups: page.groups } : {}),
-      ...(breaksOut ? { parents: false as const } : {}),
+      ...(parents === undefined ? {} : { parents }),
       ...(page.matchers ? { matchers: page.matchers } : {}),
       ...(page.intercept ? { intercept: page.intercept.kind } : {}),
       ...(page.literals?.alias?.length ? { aliases: page.literals.alias } : {}),
@@ -1291,7 +1334,7 @@ export async function scanPages({
       ...(page.literals?.title !== undefined ? { title: page.literals.title } : {}),
       children: [],
     }
-    setReadLiterals(record, { ...page.literals, ...(breaksOut ? { parents: false as const } : {}) })
+    setReadLiterals(record, { ...page.literals, ...(parents === undefined ? {} : { parents }) })
     records.set(page, record)
   }
   for (const parent of new Set(parentOf.values())) {
@@ -1305,7 +1348,7 @@ export async function scanPages({
   }
   const roots: RouteRecord[] = []
   for (const page of pages) {
-    const parent = breakouts.has(page) ? undefined : parentOf.get(page)
+    const parent = keptParent(page)
     const slot = page.slot && slotOf(page.slot.owner, page.slot.name)
     ;(parent ? records.get(parent)!.children : slot ? (page.intercept ? slot.intercepts : slot.routes) : roots).push(
       records.get(page)!,

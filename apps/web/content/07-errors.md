@@ -44,7 +44,7 @@ A route boundary shows the error inside the page, so the menu and the layout sta
 
 @include samples/routing/dash.error.tsx
 
-It also covers the pages in `dash/`. Some errors [always get the error page](/api-reference/errors-details#errors-that-skip-a-boundary).
+It also covers the pages in `dash/`. Its code loads beside the page's and the page does not wait for it; when it cannot be loaded, the boundary above shows the error, or the error page does. Some errors [always get the error page](/api-reference/errors-details#errors-that-skip-a-boundary).
 
 ## A URL no page matches
 

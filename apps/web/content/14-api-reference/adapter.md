@@ -345,6 +345,15 @@ Given to `plugins` and `transforms`. `target` is `"client"` or `"server"`, `dev`
 
 @include samples/api/adapter-server.ts
 
+Of `payload`, what the document carries of the render and the browser hands back as `ClientContext.payload`, an adapter passes every key on as it is. These say which page it belongs to:
+
+| Key              | Holds                                                                                                                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `serverRendered` | `true` when the server rendered the page, `false` for an SPA shell                                                                                                                                                                                                                                                 |
+| `prerendered`    | `true` when the build rendered it                                                                                                                                                                                                                                                                                  |
+| `path`           | the app path and query the browser asked for, with a `?` at the end when it had no query (`/list?page=2`, `/list?`); the path alone in a prerendered answer or one a route rule caches; absent from `404.html`, `200.html` and an SPA shell. After a reload the app compares it with the location before it starts |
+| `slotErrors`     | by `<owner>@<slot>`, the `{ id, error }` of each slot whose `load` failed: the id of the entry its outlet shows in the failing route's place and the error that entry gets                                                                                                                                         |
+
 ### `APP_ROOT_ID`
 
 `"app:root"`, the `id` of the `app/app.<ext>` entry of `RenderTree.components`. The entry is first and only present when the app has that file; render it like a layout, with the rest of the tree as its child.
@@ -355,7 +364,7 @@ const APP_ROOT_ID: "app:root"
 
 ### `RenderEntry`, `routeBoundary`
 
-One level of `RenderTree.components`: `id`, `component`, `props`, `key`, `boundary`, `caught` and `pending`. `boundary` is set on a page entry that a route boundary (`<page>.error.<ext>` or `_error.<ext>`) or a not-found component (`<page>.not-found.<ext>` or `_not-found.<ext>`) covers, with their components as `boundary.error` and `boundary.notFound`. `caught` is set on an entry that shows a caught error: when a page's load, route middleware or search schema fails, the tree already ends with it in the failing route's place, `{ id: "<route>:not-found", caught: "not-found", component, props: { error, clearError } }` for a 404 under a not-found component, else `{ id: "<route>:error", caught: "error", … }`, below the layout and the pages above it. A URL no page matches ends the tree with `{ id: ":not-found", caught: "not-found", … }` (`app/pages/_not-found.<ext>`, below the layout), or with `app.notFoundMode: "fuzzy"` with `{ id: "<parent>:outlet-not-found", … }` below the parent page whose `Outlet` holds it. Render such an entry as any entry, with `useError()` below it returning `props.error`.
+One level of `RenderTree.components`: `id`, `component`, `props`, `key`, `boundary`, `caught` and `pending`. `boundary` is set on a page entry that a route boundary (`<page>.error.<ext>` or `_error.<ext>`) or a not-found component (`<page>.not-found.<ext>` or `_not-found.<ext>`) covers, with their components as `boundary.error` and `boundary.notFound`, or in the browser a promise of one while its chunk loads: the component takes the promise's place when it has loaded, and the key goes away when its chunk failed. `caught` is set on an entry that shows a caught error: when a page's load, route middleware or search schema fails, the tree already ends with it in the failing route's place, `{ id: "<route>:not-found", caught: "not-found", component, props: { error, clearError } }` for a 404 under a not-found component, else `{ id: "<route>:error", caught: "error", … }`, below the layout and the pages above it. A URL no page matches ends the tree with `{ id: ":not-found", caught: "not-found", … }` (`app/pages/_not-found.<ext>`, below the layout), or with `app.notFoundMode: "fuzzy"` with `{ id: "<parent>:outlet-not-found", … }` below the parent page whose `Outlet` holds it. Render such an entry as any entry, with `useError()` below it returning `props.error`.
 
 `key` is set on a page entry whose `meta.key` is set and on a route template entry (`id: "template:<folder>"`, rendered with `Outlet` as its child). Key the level's element by it, so the level mounts again, with its state reset, when `key` changes, and keeps its state when it does not: React and Preact `key`, Vue `:key`, Svelte `{#key}`, Solid a memo that reads it. An html component is rendered again on every update, so it ignores `key`.
 
@@ -363,9 +372,9 @@ One level of `RenderTree.components`: `id`, `component`, `props`, `key`, `bounda
 
 `pending` is set on the last entry of the tree a client navigation sends through `update` while it is still loading after 1000 ms: `{ id: "<route>:pending", component, pending: true }`, the pending component (`<page>.pending.<ext>` or `_pending.<ext>`) of the first page that is not on screen, in that page's place, below the entries on screen above it. `ctx.route` and `ctx.payload` are still those of the page on screen. Render it in that place, with no `Outlet` content and `useData()` as `null`, keep the levels above it mounted, and replace it with the page on the next `update`. The server and the first render never send one.
 
-`outlets` is set on the entry of a page with slots (`app/pages/dash/@team/`): the tree of each slot by name, matched against the same URL as the page. `Outlet name="team"` renders `entry.outlets.team.components` in the entry it sits in, as the unnamed `Outlet` renders the next level; each slot entry's id is its route name (`dash@team`, `dash@team-settings`), so `useData()` in it reads that route's data. A slot with no page for the URL holds its `default.<ext>` as `{ id: "<owner>@<slot>:default" }`, or no entry; after a client navigation it keeps the tree it showed. After a client navigation that an intercepting route of the slot took (`app/pages/feed/@modal/(..)photo/[id].<ext>`), the slot holds that route's chain and its tree has `route`, the route of the URL as that chain resolves it: `useRoute()` inside the outlet is that route, and elsewhere the page on screen's. A tree without `route` renders under `ctx.route`.
+`outlets` is set on the entry of a page with slots (`app/pages/dash/@team/`): the tree of each slot by name, matched against the same URL as the page. `Outlet name="team"` renders `entry.outlets.team.components` in the entry it sits in, as the unnamed `Outlet` renders the next level; each slot entry's id is its route name (`dash@team`, `dash@team-settings`), so `useData()` in it reads that route's data. A slot with no page for the URL holds its `default.<ext>` as `{ id: "<owner>@<slot>:default" }`, or no entry; after a client navigation it keeps the tree it showed. After a client navigation that an intercepting route of the slot took (`app/pages/feed/@modal/(..)photo/[id].<ext>`), the slot holds that route's chain and its tree has `route`, the route of the URL as that chain resolves it: `useRoute()` inside the outlet is that route, and elsewhere the page on screen's. A tree without `route` renders under `ctx.route`. The tree of a slot with a page for the URL has `match`, the `{ path, params, matched }` of that page, which `layoutSegments` reads; a tree that stays after a navigation keeps the `match` it had.
 
-Wrap each entry that has `boundary` in the library's error boundary. When it catches, call `routeBoundary(ctx, entry, error)`: it returns the component to render in that place (the not-found component for a 404, else the route boundary), the masked error, which `useError()` below it returns, and the `id` and `caught` of the entry in that place; or `undefined` when nothing covers the entry for that error or the error is a redirect or `fatal`, and then rethrow. On the server it also sets the answer's status and `payload.boundary` (`{ id, error, render: true }`), until the response has started streaming.
+Wrap each entry that has `boundary` in the library's error boundary. When it catches, call `routeBoundary(ctx, entry, error)`: it returns the component to render in that place (the not-found component for a 404, else the route boundary), the masked error, which `useError()` below it returns, and the `id` and `caught` of the entry in that place; or `undefined` when nothing covers the entry for that error or the error is a redirect or `fatal`, and then rethrow. In the browser the component may be a promise: render nothing in that place until it settles, then call `routeBoundary` again, which returns the component, another one, or `undefined` when the chunk failed. On the server it also sets the answer's status and `payload.boundary` (`{ id, error, render: true }`), until the response has started streaming.
 
 ```ts
 interface RenderEntry {
@@ -1279,10 +1288,24 @@ interface MatchedRoute extends RouteMatch {
 
 ### `layoutSegments`
 
-What `useLayoutSegment()` and `useLayoutSegments()` of every adapter are built on. `layoutSegments(route, entryId)` is the segments of `route.path` below the level of the render entry `entryId`: the app root, a layout and an unmatched entry see every segment, a `template:<folder>` entry those below its folder, and a page (or its `<route>:error` entry) those below its own pattern in `route.matched`. A pathless group among the matches below the level is listed as `(group)` where it sits. `null` or `undefined` for `entryId` gives `[]`.
+What `useLayoutSegment()` and `useLayoutSegments()` of every adapter are built on. `layoutSegments(route, entryId)` is the segments of `route.path` below the level of the render entry `entryId`: the app root, a layout and an unmatched entry see every segment, a `template:<folder>` entry those below its folder, and a page (or its `<route>:error` entry) those below its own pattern in `route.matched`. A pathless group among the matches below the level is listed as `(group)` where it sits. `null` or `undefined` for `entryId` gives `[]`. An optional param before other segments counts as a segment of a pattern only when `route.params` has it.
+
+With `slot`, the argument of `useLayoutSegments(slot)`, and `outlets`, the `outlets` of the entry `entryId`, it is the same for what that slot shows: the `match` of its tree below the entry, or the whole path of its `route` when an intercepting route took it. A slot without either, and a name with no slot, gives `[]`; `dev` (on in `hamur dev`) warns about the second once for each entry and name.
 
 ```ts
-function layoutSegments(route: Pick<ResolvedRoute, "path" | "matched">, entryId: string | null | undefined): string[]
+function layoutSegments(
+  route: MatchedPath,
+  entryId: string | null | undefined,
+  slot?: string,
+  outlets?: Readonly<Record<string, { route?: MatchedPath; match?: MatchedPath }>> | null,
+  dev?: boolean,
+): string[]
+
+interface MatchedPath {
+  path: string
+  params?: Record<string, string | string[]>
+  matched: ReadonlyArray<{ name: string; path: string }>
+}
 ```
 
 ### `layoutOf`

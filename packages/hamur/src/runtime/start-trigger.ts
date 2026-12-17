@@ -27,7 +27,7 @@ export interface StartFunction {
  * The inline script of a resumed document with no client entry on load: defines `globalThis[name]()`, which imports `entry` once
  * and settles with its `started`, and calls it on the first hover, focus or plain click of a link the navigator would take
  * (`decideIntercept` without the page probe), with `rootId` only inside that root. A click is decided at `window` in the
- * bubble phase, after the app's handlers on the document and on `window` ran. After `load`, once the browser is idle and no resource
+ * bubble phase, after the app's handlers on the document and on `window` ran. A back or forward to another path or query calls it too. After `load`, once the browser is idle and no resource
  * of the page finished in the last 500 ms, it adds a `modulepreload` for each of `prefetch` the document does not link yet, with
  * `crossOrigin`, its `integrity` and the script's nonce, and for a file `as: "fetch"` a `preload` with `crossorigin` always set, as the
  * `fetch` that reads it, and no `integrity`, which Chromium ignores on it with a console warning, unless the start began or the reader
@@ -74,8 +74,14 @@ export function startTrigger(
     if (anchor.getAttribute("rel")?.toLowerCase().split(/\s+/).includes("external")) return undefined
     return url.href
   }
+  const pageOf = () => location.href.split("#")[0]
+  const shown = pageOf()
+  const onPop = () => {
+    if (pageOf() !== shown) void start().catch(() => {})
+  }
   const stop = () => {
     for (const type of types) window.removeEventListener(type, listen)
+    window.removeEventListener("popstate", onPop)
   }
   const start = (() =>
     (started ??= import(entry)
@@ -127,6 +133,7 @@ export function startTrigger(
   }
   ;(globalThis as unknown as Record<string, StartFunction>)[name] = start
   for (const type of types) window.addEventListener(type, listen)
+  window.addEventListener("popstate", onPop)
   const connection = (
     globalThis.navigator as { connection?: { saveData?: boolean; effectiveType?: string } } | undefined
   )?.connection

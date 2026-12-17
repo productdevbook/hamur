@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact"
 
 interface Props {
   resetOn: unknown
-  fallback: (error: unknown) => ComponentChildren
+  fallback: (error: unknown) => ComponentChildren | Promise<unknown>
   children?: ComponentChildren
 }
 
@@ -12,7 +12,7 @@ interface Held {
   error: unknown
 }
 
-/** Shows its fallback for an error below it until `resetOn` is another object, which every navigation and update builds. */
+/** Shows its fallback, nothing while that is a promise, for an error below it until `resetOn` is another object, which every navigation and update builds. */
 export class RouteBoundary extends Component<Props, Held> {
   state: Held = { failed: false, error: undefined }
   private failedFor: unknown
@@ -24,7 +24,12 @@ export class RouteBoundary extends Component<Props, Held> {
   render() {
     if (this.state.failed) {
       this.failedFor ??= this.props.resetOn
-      if (this.failedFor === this.props.resetOn) return this.props.fallback(this.state.error)
+      if (this.failedFor === this.props.resetOn) {
+        const view = this.props.fallback(this.state.error)
+        if (!(view instanceof Promise)) return view
+        void view.then(() => this.forceUpdate())
+        return null
+      }
       this.failedFor = undefined
       this.state = { failed: false, error: undefined }
     }

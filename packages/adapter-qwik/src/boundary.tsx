@@ -15,6 +15,7 @@ import {
   useContext,
   useContextProvider,
   useServerData,
+  useSignal,
   useStore,
   useTask$,
 } from "@qwik.dev/core"
@@ -155,6 +156,8 @@ export const RouteBoundary = component$((props: RouteBoundaryProps) => {
   const app = useContext(HAMUR_QWIK)
   const scope = useStore<{ value?: ErrorPageProps }>({}, { deep: false })
   useContextProvider(HAMUR_ERROR, scope)
+  const loaded = useSignal(0)
+  void loaded.value
   const entry = treeAt(app, props.path)?.components[props.index]
   const error = thrownOf(props.error)
   const caught = entry && routeBoundary(ctx as RenderContext | ClientContext, entry as RenderEntry, error)
@@ -165,6 +168,10 @@ export const RouteBoundary = component$((props: RouteBoundaryProps) => {
   useTask$(({ track }) => {
     if (track(() => app.tree) !== failed) void reset?.()
   })
+  if (caught.component instanceof Promise) {
+    void caught.component.then(() => loaded.value++)
+    return null
+  }
   const Boundary = caught.component as Component<Record<string, unknown>>
   return <Boundary error={caught.error} clearError={clearError} />
 })

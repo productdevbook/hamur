@@ -1,4 +1,4 @@
-import { fillMixed, parsePattern } from "../router/pattern.ts"
+import { fillMixed, parsePagePath } from "../router/pattern.ts"
 import { blockedScheme, slashForm, stripBase } from "../shared/url.ts"
 import { rerouteOrigin, rerouteOutput } from "../shared/reroute.ts"
 import { logClient } from "./client-log.ts"
@@ -218,7 +218,7 @@ export function locationHref(routes: NamedRoute[], to: RouteLocation, baseURL = 
   const literal = (text: string) => text.replace(/[%?#]/g, encodeURIComponent)
   const text = (value: string | string[]) => encodeURIComponent(Array.isArray(value) ? value.join("/") : value)
   const missing = (name: string) => new Error(`Route "${to.name}" needs the param "${name}"`)
-  const segments = parsePattern(route.path.startsWith("/") ? route.path : `/${route.path}`).flatMap((segment) => {
+  const segments = parsePagePath(route.path.startsWith("/") ? route.path : `/${route.path}`).flatMap((segment) => {
     switch (segment.kind) {
       case "static":
         return [literal(segment.text)]

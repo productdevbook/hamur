@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { buildPage, scanPages, scanRootNotFound } from "./pages.ts"
+import { buildPage, checkRouteTable, scanPages, scanRootNotFound } from "./pages.ts"
 import type { RouteRecord } from "./types.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -48,6 +48,9 @@ const table: Array<[file: string, path: string, name: string, groups?: string[]]
   ["[[lang]]-docs.tsx", "/:lang?-docs", "lang-docs"],
   ["v[[n]].tsx", "/v:n?", "vn"],
   ["docs-[[lang]]/index.tsx", "/docs-:lang?", "docs-lang"],
+  ["[[lang]]/about.tsx", "/:lang?/about", "lang-about"],
+  ["[[lang]]/blog/[[id]].tsx", "/:lang?/blog/:id?", "lang-blog-id"],
+  ["[[lang]]/docs/[...path].tsx", "/:lang?/docs/**:path", "lang-docs-path"],
 ]
 
 describe("file to route table", () => {
@@ -135,7 +138,8 @@ describe("errors", () => {
   })
 
   test("a catch-all must be last", async () => {
-    await expect(pages(["[...rest]/x.tsx"])).rejects.toThrow("last segment")
+    await expect(pages(["[...rest]/x.tsx"])).rejects.toThrow("A catch-all param must be the last segment of the path: ")
+    await expect(pages(["[[...rest]]/x.tsx"])).rejects.toThrow("A catch-all param must be the last segment")
   })
 
   test("a param used twice", async () => {
@@ -156,10 +160,42 @@ describe("errors", () => {
     await expect(pages(["a.tsx", "a/index.tsx", "a-index.tsx"])).rejects.toThrow('Duplicate route name "a-index"')
   })
 
-  test("an optional param must be the last segment", async () => {
-    await expect(pages(["users/[[id]]/edit.tsx"])).rejects.toThrow("last segment")
-    await expect(pages(["users/[[id]].tsx", "users/[[id]]/x.tsx"])).rejects.toThrow("last segment")
+  test("one optional param may stand before other segments, two may not", async () => {
+    await expect(pages(["users/[[id]].tsx", "users/[[id]]/x.tsx"])).resolves.toBeDefined()
     await expect(pages(["users/[[id]]/index.tsx"])).resolves.toBeDefined()
+    await expect(pages(["[[a]]/[[b]].tsx"])).resolves.toBeDefined()
+    await expect(pages(["[[a]]/[[b]]/x.tsx"])).rejects.toThrow(
+      /Only one optional param may stand before other segments: .*\[\[a\]\]\/\[\[b\]\]\/x\.tsx; see /,
+    )
+  })
+
+  test("the path without the optional param is a duplicate of a page written for it", async () => {
+    const error = await pages(["[[lang]]/about.tsx", "about.tsx"]).catch((e: Error) => e)
+    expect((error as Error).message).toMatch(
+      /Duplicate route \/about: \S+\/\[\[lang\]\]\/about\.tsx and \S+\/(?!\[)about\.tsx; see /,
+    )
+    await expect(pages(["[[lang]]/about.tsx", "[lang]/about.tsx"])).rejects.toThrow("Duplicate route /:lang/about")
+  })
+
+  test("meta.path, meta.alias and a table put together later take one such param, and refuse two", async () => {
+    const scan = async (source: string) => {
+      const dir = await mkdtemp(join(tmpdir(), "hamur-scan-"))
+      dirs.push(dir)
+      await writeFile(join(dir, "about.tsx"), source)
+      return scanPages({ pagesDir: dir, extensions: [".tsx"] })
+    }
+    const [page] = await scan(
+      `export const meta = { path: "/:lang?/about", alias: ["/x/:lang?/about"] }; export default () => "x"`,
+    )
+    expect(page).toMatchObject({ path: "/:lang?/about", aliases: ["/x/:lang?/about"] })
+    const two = "Only one optional param may stand before other segments: "
+    await expect(scan(`export const meta = { path: "/:a?/:b?/x" }; export default () => "x"`)).rejects.toThrow(two)
+    const record = (path: string, file: string): RouteRecord => ({ name: file, path, file, children: [] })
+    expect(() => checkRouteTable([record("/:lang?/about", "a.tsx")])).not.toThrow()
+    expect(() => checkRouteTable([record("/:a?/:b?/x", "a.tsx")])).toThrow(`${two}a.tsx`)
+    expect(() => checkRouteTable([record("/:lang?/about", "a.tsx"), record("/about", "b.tsx")])).toThrow(
+      "Duplicate route /about: a.tsx and b.tsx",
+    )
   })
 
   test("router syntax in a file name is a build error, not a param, read from the name with no file on disk", () => {
@@ -1412,18 +1448,101 @@ describe("meta.parents", () => {
     expect(routes.map((route) => route.name).sort()).toEqual(["a", "a-b"])
   })
 
-  test("anything but the literal true or false fails the build", async () => {
-    for (const value of ["off", "0", "!off", '"false"', "off ? true : false", "parents()"]) {
+  test("anything but the literal true, false or a string fails the build", async () => {
+    for (const value of ["off", "0", "null", "!off", '["admin"]', "off ? true : false", "parents()"]) {
       await expect(
         scan({
           "app/pages/admin.tsx": "",
           "app/pages/admin/print.tsx": `import { off } from "./flags.ts"; export const meta = { parents: ${value} };`,
         }),
-      ).rejects.toThrow("meta.parents in app/pages/admin/print.tsx must be the literal true or false")
+      ).rejects.toThrow(
+        "meta.parents in app/pages/admin/print.tsx must be true, false or the name of a parent, as a literal",
+      )
     }
     await expect(
       scan({ "app/pages/admin/print.tsx": 'import { parents } from "./flags.ts"; export const meta = { parents };' }),
-    ).rejects.toThrow("meta.parents in app/pages/admin/print.tsx must be the literal true or false")
+    ).rejects.toThrow(
+      "meta.parents in app/pages/admin/print.tsx must be true, false or the name of a parent, as a literal",
+    )
+  })
+
+  const at = (name: string) => `export const meta = { parents: "${name}" };`
+  const under = (routes: RouteRecord[], name: string, above: string[] = []): string[] | undefined => {
+    for (const route of routes) {
+      if (route.name === name) return above
+      const found = under(route.children, name, [...above, route.name])
+      if (found) return found
+    }
+    return undefined
+  }
+
+  test("the name of a parent keeps the parents down to that one and drops those below it", async () => {
+    const routes = await scan({
+      "app/pages/dash.tsx": "",
+      "app/pages/dash/(shell).tsx": "",
+      "app/pages/dash/(shell)/a.tsx": "",
+      "app/pages/dash/(shell)/a/print.tsx": at("dash"),
+      "app/pages/dash/(shell)/a/print/pages.tsx": "",
+      "app/pages/dash/(shell)/a/inside.tsx": at("dash-(shell)"),
+      "app/pages/dash/(shell)/a/last.tsx": at("dash-a"),
+      "app/pages/dash/(shell)/a/stay.tsx": "",
+      "app/pages/dash/(shell)/a/_error.tsx": "",
+      "app/pages/dash/(shell)/a/_meta.ts": 'export const meta = { middleware: "auth" };',
+      "app/pages/_meta.ts": 'export const meta = { layout: "x" };',
+    })
+    expect(under(routes, "dash-a-print")).toEqual(["dash"])
+    expect(under(routes, "dash-a-print-pages")).toEqual(["dash", "dash-a-print"])
+    expect(under(routes, "dash-a-inside")).toEqual(["dash", "dash-(shell)"])
+    expect(under(routes, "dash-a-last")).toEqual(["dash", "dash-(shell)", "dash-a"])
+    expect(under(routes, "dash-a-stay")).toEqual(["dash", "dash-(shell)", "dash-a"])
+    const print = routes.find((route) => route.name === "dash")!.children.find(({ name }) => name === "dash-a-print")!
+    expect(print).toMatchObject({ path: "/dash/a/print", parents: "dash" })
+    expect(posix(print.error)).toMatch(/a\/_error\.tsx$/)
+    expect(print.folderConfig?.map((file) => posix(file.slice(file.indexOf(join("app/pages")))))).toEqual([
+      "app/pages/dash/(shell)/a/_meta.ts",
+    ])
+  })
+
+  test("a name that is none of the page's parents fails the build and lists them, outermost first", async () => {
+    const files = {
+      "app/pages/dash.tsx": "",
+      "app/pages/dash/a.tsx": "",
+      "app/pages/other.tsx": "",
+      "app/pages/dash/a/print.tsx": at("dsh"),
+    }
+    await expect(scan(files)).rejects.toThrow(
+      'meta.parents: "dsh" in app/pages/dash/a/print.tsx names none of its parents: "dash", "dash-a"',
+    )
+    await expect(scan({ ...files, "app/pages/dash/a/print.tsx": at("other") })).rejects.toThrow(
+      'names none of its parents: "dash", "dash-a"',
+    )
+    await expect(scan({ ...files, "app/pages/dash/a/print.tsx": at("dash-a-print") })).rejects.toThrow(
+      'names none of its parents: "dash", "dash-a"',
+    )
+    await expect(scan({ "app/pages/print.tsx": at("dash") })).rejects.toThrow(
+      'meta.parents: "dash" in app/pages/print.tsx names none of its parents: it has no parents',
+    )
+  })
+
+  test("a parent that left its own parents is the outermost one of the pages below it", async () => {
+    const files = { "app/pages/dash.tsx": "", "app/pages/dash/a.tsx": OFF, "app/pages/dash/a/b.tsx": "" }
+    expect(under(await scan({ ...files, "app/pages/dash/a/b/print.tsx": at("dash-a") }), "dash-a-b-print")).toEqual([
+      "dash-a",
+    ])
+    await expect(scan({ ...files, "app/pages/dash/a/b/print.tsx": at("dash") })).rejects.toThrow(
+      'names none of its parents: "dash-a", "dash-a-b"',
+    )
+  })
+
+  test("an index page may keep the page it is the index of and may not drop it by a name above it", async () => {
+    const files = { "app/pages/dash.tsx": "", "app/pages/dash/a.tsx": "" }
+    expect(under(await scan({ ...files, "app/pages/dash/a/index.tsx": at("dash-a") }), "dash-a-index")).toEqual([
+      "dash",
+      "dash-a",
+    ])
+    await expect(scan({ ...files, "app/pages/dash/a/index.tsx": at("dash") })).rejects.toThrow(
+      'app/pages/dash/a/index.tsx sets meta.parents: "dash", but it is the index of app/pages/dash/a.tsx',
+    )
   })
 
   test("an index page cannot break out of the page it is the index of, directly or through a group", async () => {

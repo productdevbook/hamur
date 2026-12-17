@@ -16,9 +16,9 @@ export function createRefresh(host: NavigatorHost): Refresh {
   const {
     app,
     marks,
-    waiters,
     dataCache,
     settled,
+    untilSettled,
     pageURL,
     matchPath,
     loaderChain,
@@ -89,19 +89,6 @@ export function createRefresh(host: NavigatorHost): Refresh {
     if (!store) return
     const keys = typeof target === "function" ? asyncDataKeys(store, target, input) : [target].flat()
     await Promise.all(keys.map((key) => (store.refreshHook(key) ?? (() => store.refresh(key)))()))
-  }
-
-  /** Resolves once no navigation or refresh runs. */
-  function untilSettled(): Promise<void> {
-    return new Promise((resolve) => {
-      const check = () => {
-        if (!settled() && !state.destroyed) return
-        waiters.delete(check)
-        resolve()
-      }
-      waiters.add(check)
-      check()
-    })
   }
 
   /**

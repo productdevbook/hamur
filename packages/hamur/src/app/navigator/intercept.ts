@@ -1,4 +1,5 @@
 import type { RenderTree } from "../../adapter/types.ts"
+import type { ShownFailure } from "../routes.ts"
 import type { Attempt, EntryState, GoOptions, Intercepted, NavigatorHost } from "./host.ts"
 
 /**
@@ -43,11 +44,15 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     isRewrite,
     assertSameOrigin,
     resolveRedirect,
-    loadBoundaries,
+    startBoundaries,
     loadTemplates,
     localData,
     appTarget,
-    renderTree,
+    slotFailure,
+    slotTree,
+    appPathname,
+    errorStore,
+    logClient,
     addStyles,
     targetCss,
     writeEntry,
@@ -85,6 +90,7 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
     })
     let tree: RenderTree
     let loaded: Record<string, unknown>
+    let failure: { error: unknown } | undefined
     try {
       const modules = await loadModules(match.chain)
       const route = (record.to = record.nav.to = await resolveSearch(toResolvedRoute(url, match, modules), modules))
@@ -106,17 +112,32 @@ export function createIntercept(host: NavigatorHost): ShowIntercept {
       if (redirect === false) return void settle(record, { failure: { type: "cancelled" } })
       if (isRewrite(redirect)) return leave()
       if (redirect) return follow(assertSameOrigin(resolveRedirect(redirect, named, baseURL), base).to)
-      const [boundaries, templates] = await Promise.all([loadBoundaries(match.chain), loadTemplates(match.chain)])
+      const [boundaries, templates] = await Promise.all([startBoundaries(match.chain), loadTemplates(match.chain)])
       const data = await localData(match.chain, url, route, new Set(), () => undefined, current.signal, context)
       if (data.type === "redirect") return stale() ? undefined : follow(appTarget(data.to, true))
-      if (data.type !== "data") return leave(data.type === "error" ? data.error : undefined)
-      loaded = data.data
-      tree = { ...renderTree(match, modules, undefined, undefined, boundaries, templates, route), route }
+      if (data.type !== "data" && data.type !== "error") return leave()
+      const page = { slot: { owner: 0, name: target.slot, match }, modules, boundaries, templates }
+      let shown: ShownFailure | undefined
+      if (data.type === "error") {
+        const index = match.chain.findIndex((entry) => entry.name === data.route)
+        shown = await slotFailure(page, index, data.error, appPathname(url))
+        if (!shown) return leave(data.error)
+        failure = { error: data.error }
+      }
+      loaded = data.data ?? {}
+      tree = { ...slotTree(match, page, route, shown, errorStore.clear), route }
       await addStyles(id, await targetCss(match.chain, undefined))
     } catch (error) {
       return leave(error)
     }
     if (stale()) return
+    if (failure) {
+      navigationError(failure.error, "navigation", record.to)
+      logShownError(failure.error)
+      void app.hooks
+        ?.callHook("page:error", toPageError(failure.error))
+        .catch((hookError) => logClient("error", hookError))
+    }
     state.navigated = true
     if (pop) {
       state.key = pop.hamurKey ?? state.key

@@ -1,4 +1,4 @@
-import { createRouter, MalformedPathError, type Router } from "../router/index.ts"
+import { createRouter, expandOptional, MalformedPathError, type Router } from "../router/index.ts"
 import { stripBase } from "../shared/url.ts"
 import { inMatcherOrder, matchersOf } from "./params.ts"
 import { locationHref, type NamedRoute, type RouteLocation, type HamurRoutes } from "./location.ts"
@@ -65,7 +65,8 @@ function matchable(): Router<string> {
   router = createRouter<string>()
   for (const route of inMatcherOrder(paths, (entry) => entry.matchers))
     if (byPath.get(trimSlash(route.path)) === route.name)
-      router.insert(route.path, route.name, { matchers: matchersOf(route.matchers) })
+      for (const path of expandOptional(route.path))
+        router.insert(path, route.name, { matchers: matchersOf(route.matchers) })
   return router
 }
 

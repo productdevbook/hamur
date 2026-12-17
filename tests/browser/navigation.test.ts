@@ -19,8 +19,92 @@ import {
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../packages/hamur/src/config/use.ts"))
 
+/** Holds every script request from now on, until the returned function lets them all go on. */
+async function holdScripts(page: Page): Promise<() => void> {
+  const held: string[] = []
+  let holding = true
+  const go = (requestId: string) => void page.session.send("Fetch.continueRequest", { requestId }).catch(() => {})
+  page.session.on("Fetch.requestPaused", (params) => (holding ? held.push(params.requestId) : go(params.requestId)))
+  await page.session.send("Fetch.enable", { patterns: [{ urlPattern: "*.js*" }] })
+  return () => {
+    holding = false
+    held.splice(0).forEach(go)
+  }
+}
+
+const locationPath = (page: Page) => page.evaluate<string>("location.pathname + location.search")
+
+/** Reloads the page on screen, goes back while its scripts are held, then lets them go on. */
+async function backBeforeStart(page: Page, at: string, to: string): Promise<void> {
+  const release = await holdScripts(page)
+  const documents = page.documents.length
+  await page.session.send("Page.reload")
+  await page.waitFor(
+    async () => [
+      page.documents.length,
+      await page.evaluate<boolean>("history.state !== null && !!document.querySelector('h1')"),
+    ],
+    ([count, shown]) => count === documents + 1 && shown === true,
+    `the reload of ${at}`,
+  )
+  await Bun.sleep(300)
+  await page.back()
+  await page.waitFor(
+    () => locationPath(page),
+    (path) => path === to,
+    `the URL ${to}`,
+  )
+  release()
+}
+
 browserDescribe("navigation", () => {
   eachPreview((library, target) => {
+    browserTest(
+      "back after a reload, before the app started, loads the document of the URL once",
+      target,
+      async (page) => {
+        await page.goto("/")
+        await page.click("About")
+        await page.waitForPage("About", "/about")
+        await backBeforeStart(page, "/about", "/")
+        await page.waitForPage("Home", "/")
+        await page.settle()
+        expect([await page.heading(), await page.path()]).toEqual(["Home", "/"])
+        expect(page.documents).toHaveLength(3)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
+    browserTest(
+      "back after a reload, before the app started, to another query of the page loads the document of the URL once",
+      target,
+      async (page) => {
+        await page.goto("/")
+        await page.click("View a")
+        await page.waitFor(
+          () => locationPath(page),
+          (path) => path === "/?view=a",
+          "/?view=a",
+        )
+        await page.click("View b")
+        await page.waitFor(
+          () => locationPath(page),
+          (path) => path === "/?view=b",
+          "/?view=b",
+        )
+        await backBeforeStart(page, "/?view=b", "/?view=a")
+        await page.waitFor(
+          async () => page.documents.length,
+          (count) => count === 3,
+          "the document of /?view=a",
+        )
+        await page.settle()
+        expect(page.documents.at(-1)).toEndWith("/?view=a")
+        expect(page.documents).toHaveLength(3)
+        expect(page.problems()).toEqual([])
+      },
+    )
+
     browserTest(
       "K13 · Link navigation changes the page and the title without a document request",
       target,
@@ -188,6 +272,35 @@ browserDescribe("navigation", () => {
         expect(page.problems()).toEqual([])
       },
     )
+  })
+})
+
+browserDescribe("back before the app started on prerendered pages", () => {
+  let server: Awaited<ReturnType<typeof previewChanged>>
+  beforeAll(async () => {
+    server = await previewChanged("react", "back-start", (root) =>
+      editFile(root, "hamur.config.ts", (source) =>
+        source.replace("routeRules: {", 'routeRules: { "/": { prerender: true }, "/about": { prerender: true },'),
+      ),
+    )
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = {
+    label: "back-start",
+    origin: () => server.origin,
+    output: () => server?.output() ?? "",
+  }
+
+  browserTest("the document of the URL loads once", target, async (page) => {
+    await page.goto("/")
+    await page.click("About")
+    await page.waitForPage("About", "/about")
+    await backBeforeStart(page, "/about", "/")
+    await page.waitForPage("Home", "/")
+    await page.settle()
+    expect(await Bun.file(join(server.root, ".output/public/about/index.html")).exists()).toBe(true)
+    expect(page.documents).toHaveLength(3)
+    expect(page.problems()).toEqual([])
   })
 })
 

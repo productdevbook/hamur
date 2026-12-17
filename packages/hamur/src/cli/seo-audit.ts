@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import type { RoutesManifest } from "../build/routes-manifest.ts"
-import { createRouter } from "../router/index.ts"
+import { createRouter, expandOptional } from "../router/index.ts"
 import { diagnostic, type DiagnosticCode } from "../shared/diagnostics/index.ts"
 
 export interface AuditFinding {
@@ -146,7 +146,7 @@ async function pageSources(root: string): Promise<(path: string) => string | und
   const router = createRouter<string>()
   for (const { path, file } of manifest.pages) {
     try {
-      router.insert(path, file)
+      for (const pattern of expandOptional(path)) router.insert(pattern, file)
     } catch {}
   }
   return (path) => router.match(path)?.data

@@ -731,6 +731,38 @@ describe("the routing inject functions", () => {
     expect(state.router.currentRoute.path).toBe("/blog/hello")
   })
 
+  test("with a slot name they are those of the path that slot matched, and none for its default or an unknown name", () => {
+    const slots = {
+      team: {
+        components: [],
+        match: {
+          path: "/blog/hello",
+          params: { slug: "hello" },
+          matched: [
+            { name: "blog", path: "/blog" },
+            { name: "blog@team-slug", path: "/blog/:slug" },
+          ],
+        },
+      },
+      modal: {
+        components: [],
+        route: route({ path: "/photo/7", matched: [{ name: "blog@modal-photo-id", path: "/photo/:id", meta: {} }] }),
+      },
+      fallback: { components: [] },
+    }
+    const { run } = setup({ path: "/blog/other", matched: [{ name: "blog", path: "/blog", meta: {} }] }, undefined, 0, [
+      { id: "blog", component: Home, outlets: slots },
+    ])
+    const of = (slot: string) => [
+      run(() => routing.injectLayoutSegment(slot))(),
+      run(() => routing.injectLayoutSegments(slot))(),
+    ]
+    expect(of("team")).toEqual(["hello", ["hello"]])
+    expect(of("modal")).toEqual(["photo", ["photo", "7"]])
+    expect(of("fallback")).toEqual([null, []])
+    expect(of("nope")).toEqual([null, []])
+  })
+
   test("injectMarkdownPage is the markdownPage of the page entry, undefined for a page that is not Markdown", () => {
     const markdownPage = {
       frontmatter: { title: "Intro" },

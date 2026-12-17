@@ -80,7 +80,8 @@ export interface StandaloneContext {
   configsOf: (event: HamurEvent) => { config: AppConfigs }
   buildIdField: () => Promise<{ buildId?: string }>
   routesField: (url: URL) => { routes?: unknown[] }
-  appPathField: (url: URL) => { path?: string }
+  /** `payload.path`; `stored`: one answer serves several queries. */
+  pathField: (event: HamurEvent, stored?: boolean) => { path?: string }
   originField: () => { origin?: string }
   siteOf: (event: HamurEvent) => SiteConfig | undefined
   createRequestHead: (
@@ -198,7 +199,7 @@ export async function standaloneResponse(
     configsOf,
     buildIdField,
     routesField,
-    appPathField,
+    pathField,
     originField,
     siteOf,
     createRequestHead,
@@ -233,7 +234,7 @@ export async function standaloneResponse(
     ...(await buildIdField()),
     ...deploymentField,
     ...routesField(url),
-    ...appPathField(url),
+    ...pathField(event),
     ...baseField,
     ...originField(),
   }
@@ -359,6 +360,7 @@ export async function standaloneResponse(
               state: payload.state,
               config: payload.config,
               islands: true,
+              ...pathField(event),
               ...(islandChunks ? { chunks: islandChunks } : {}),
               ...(page.props ? { error: page.props } : {}),
               ...(islandPlugins?.length ? { plugins: islandPlugins } : {}),

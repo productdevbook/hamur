@@ -146,12 +146,13 @@ test("routes.d.ts gives each page, GET server route, public file and proxy or re
   expect(untyped).not.toContain("HamurLinkProtocols")
 })
 
-test("an escaped page name gives a literal URL type, an optional param with text gives its two URLs, and no name or param type holds the escape", async () => {
+test("an escaped page name gives a literal URL type, an optional param with text or before a segment gives its two URLs, and no name or param type holds the escape", async () => {
   const page = `export default () => "x";`
   const app = await typegenApp(
     {
       "app/pages/smileys/[x+3a]-[x+29].ts": page,
       "app/pages/[[lang]]-docs.ts": page,
+      "app/pages/[[lang]]/about.ts": page,
       "app/pages/t/[x+3a][name].ts": page,
     },
     "",
@@ -159,11 +160,13 @@ test("an escaped page name gives a literal URL type, an optional param with text
   const routes = await Bun.file(join(app.root, ".hamur/types/routes.d.ts")).text()
   expect(routes).toContain('    "smileys-x+3a-x+29": `/smileys/:-)`;')
   expect(routes).toContain('    "lang-docs": `/docs` | `/${string}-docs`;')
+  expect(routes).toContain('    "lang-about": `/${string}/about` | `/about`;')
   expect(routes).toContain('    "t-x+3aname": `/t/:${string}`;')
   await createContext({ rootDir: app.root, overrides: { typescript: { typedPaths: false } } })
   const untyped = await Bun.file(join(app.root, ".hamur/types/routes.d.ts")).text()
   expect(untyped).toContain('"smileys-x+3a-x+29": {};')
   expect(untyped).toContain('"lang-docs": { lang?: string };')
+  expect(untyped).toContain('"lang-about": { lang?: string };')
   expect(untyped).toContain('"t-x+3aname": { name: string };')
 })
 

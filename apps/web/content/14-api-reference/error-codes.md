@@ -287,7 +287,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1008](/errors/HAMUR_E1008) | A page file name has unbalanced brackets |  |
 | [HAMUR_E1009](/errors/HAMUR_E1009) | A catch-all param shares its segment |  |
 | [HAMUR_E1010](/errors/HAMUR_E1010) | An optional param shares its segment |  |
-| [HAMUR_E1011](/errors/HAMUR_E1011) | A catch-all or optional param is not the last segment |  |
+| [HAMUR_E1011](/errors/HAMUR_E1011) | A catch-all param is not the last segment |  |
 | [HAMUR_E1012](/errors/HAMUR_E1012) | A param is used twice in one path |  |
 | [HAMUR_E1013](/errors/HAMUR_E1013) | A slot holds a slot |  |
 | [HAMUR_E1014](/errors/HAMUR_E1014) | A slot at the root has no page |  |
@@ -323,9 +323,9 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1044](/errors/HAMUR_E1044) | An intercepting page intercepts a URL no page serves |  |
 | [HAMUR_E1045](/errors/HAMUR_E1045) | A slot page serves a URL no page serves |  |
 | [HAMUR_E1046](/errors/HAMUR_E1046) | Two routes have one name |  |
-| [HAMUR_E1047](/errors/HAMUR_E1047) | An index page sets meta.parents: false |  |
+| [HAMUR_E1047](/errors/HAMUR_E1047) | An index page leaves its parent page with meta.parents |  |
 | [HAMUR_E1048](/errors/HAMUR_E1048) | A load file exports entries for a path without params |  |
-| [HAMUR_E1049](/errors/HAMUR_E1049) | meta.parents is not a literal boolean |  |
+| [HAMUR_E1049](/errors/HAMUR_E1049) | meta.parents is not a literal |  |
 | [HAMUR_E1050](/errors/HAMUR_E1050) | meta.rules is not a literal |  |
 | [HAMUR_E1051](/errors/HAMUR_E1051) | A route rule is set as a page meta key |  |
 | [HAMUR_E1052](/errors/HAMUR_E1052) | meta.path is not a literal string |  |
@@ -762,6 +762,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1483](/errors/HAMUR_E1483) | A slot page sets meta.hydrate |  |
 | [HAMUR_W1484](/errors/HAMUR_W1484) | An island page exports tools |  |
 | [HAMUR_E1485](/errors/HAMUR_E1485) | installModule is given a module, not a use of one |  |
+| [HAMUR_E1486](/errors/HAMUR_E1486) | Two optional params stand before other segments |  |
+| [HAMUR_E1487](/errors/HAMUR_E1487) | meta.parents names no parent of the page |  |
 
 ## Server (2001 – 2999)
 

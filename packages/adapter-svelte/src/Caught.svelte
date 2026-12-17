@@ -15,27 +15,37 @@
   const read = useAppState("Boundary")
   const first = untrack(() => entry)
   const clearError = (options?: ClearErrorOptions) => read().app.error?.clear(options) ?? Promise.resolve()
-  const caught = untrack(() => {
+  let loaded = $state(0)
+  const resolve = () => {
     if (thrown)
       return { component: entry.component, error: entry.props?.error as ErrorPageProps, props: entry.props ?? {} }
     const revived = reviveError(error)
     if (isFailure(revived) || isRedirect(revived)) throw revived
     const result = routeBoundary(read().context, entry, originalOf(error) ?? revived)
     if (!result) throw revived
+    if (result.component instanceof Promise) void result.component.then(() => loaded++)
     return { component: result.component, error: result.error, props: { error: result.error, clearError } }
+  }
+  const caught = $derived.by(() => {
+    void loaded
+    return untrack(resolve)
   })
-  const Boundary = caught.component as SvelteComponent<any>
+  const Boundary = $derived(
+    caught.component instanceof Promise ? undefined : (caught.component as SvelteComponent<any>),
+  )
 
   $effect(() => {
     if (entry !== first) untrack(reset)
   })
 </script>
 
-<svelte:boundary>
-  <Scoped error={caught.error}>
-    <Boundary {...caught.props} />
-  </Scoped>
-  {#snippet failed(thrown)}
-    <Rethrow error={thrown} />
-  {/snippet}
-</svelte:boundary>
+{#if Boundary}
+  <svelte:boundary>
+    <Scoped error={caught.error}>
+      <Boundary {...caught.props} />
+    </Scoped>
+    {#snippet failed(thrown)}
+      <Rethrow error={thrown} />
+    {/snippet}
+  </svelte:boundary>
+{/if}

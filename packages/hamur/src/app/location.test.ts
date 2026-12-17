@@ -49,6 +49,12 @@ test("an optional param with literal text leaves its separator out with it", () 
   expect(locationHref(optional, { name: "v", params: { n: "2" } })).toBe("/v2")
 })
 
+test("an optional param before other segments leaves its segment out", () => {
+  const optional = [{ name: "lang-about", path: "/:lang?/about", children: [] }]
+  expect(locationHref(optional, { name: "lang-about" })).toBe("/about")
+  expect(locationHref(optional, { name: "lang-about", params: { lang: "tr" } })).toBe("/tr/about")
+})
+
 test("query, hash and baseURL", () => {
   expect(
     locationHref(

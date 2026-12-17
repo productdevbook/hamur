@@ -5,7 +5,7 @@ import {
   type ResolvedRoute,
   type RouteMatch,
 } from "../adapter/types.ts"
-import { createRouter } from "../router/index.ts"
+import { createRouter, expandOptional } from "../router/index.ts"
 import { inMatcherOrder, matchersOf } from "./params.ts"
 import {
   createError,
@@ -20,7 +20,8 @@ import { toRecord } from "../shared/entries.ts"
 import { customSearchCodec, defaultSearchCodec, searchOf } from "./search-codec.ts"
 import { stripBase } from "../shared/url.ts"
 import type { LoaderModule } from "./loader.ts"
-import { loadChunk } from "./chunk.ts"
+import { loadChunk, peekChunk } from "./chunk.ts"
+import { logClient } from "./client-log.ts"
 import { locationHref, type RouteLocation } from "./location.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { withoutFormKey } from "./form.ts"
@@ -73,8 +74,8 @@ export interface LazyRoute {
   pathless?: true
   /** The group folders of the page file, without parentheses. */
   groups?: readonly string[]
-  /** The page's `meta.parents: false` as the scanner read it; `loadModules` fails when the module's `meta` says otherwise. */
-  parents?: false
+  /** The page's `meta.parents`, `false` or the name of the last parent kept, as the scanner read it; `loadModules` fails when the module's `meta` says otherwise. */
+  parents?: false | string
   /** Param name → matcher name, as `#hamur/params` registers them. */
   matchers?: Readonly<Record<string, string>>
   /** The page's `meta.alias`, more patterns that match this route. */
@@ -260,7 +261,9 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
   const chains: LazyRoute[][] = []
   collect(routes, [], (chain) => chains.push(chain))
   const entries = chains.flatMap((chain) =>
-    [chain[chain.length - 1]!.path, ...(chain[chain.length - 1]!.aliases ?? [])].map((path) => ({ path, chain })),
+    [chain[chain.length - 1]!.path, ...(chain[chain.length - 1]!.aliases ?? [])]
+      .flatMap(expandOptional)
+      .map((path) => ({ path, chain })),
   )
   for (const { path, chain } of inMatcherOrder(entries, (entry) => entry.chain[entry.chain.length - 1]!.matchers)) {
     router.insert(path, chain, { matchers: matchersOf(chain[chain.length - 1]!.matchers) })
@@ -370,7 +373,8 @@ export function loadModules(chain: LazyRoute[], retry = true): Promise<PageModul
       const module = await loadChunk(route.component, retry, (loaded) => {
         if (loaded.default === FILE_ONLY) return
         if (loaded.default === undefined) throw new DiagnosticError(HAMUR_E3060, { module: `page ${pageName(route)}` })
-        if ((loaded.meta?.parents === false) !== (route.parents === false)) {
+        const parents = loaded.meta?.parents
+        if ((parents === true ? undefined : parents) !== route.parents) {
           throw createError({
             status: 500,
             message: `The page ${pageName(route)} sets meta.parents in a form the build cannot read; write parents as a literal key of export const meta = { … }`,
@@ -730,9 +734,94 @@ export function loadBoundaries(chain: LazyRoute[], retry = true): Promise<(Cover
   )
 }
 
+const loggedCovering = new Set<string>()
+
+/**
+ * `loadBoundaries` for the browser, which waits for no chunk: a component whose chunk is on its way is the promise of it, then the
+ * component itself. One whose chunk failed is taken out, so the next boundary above shows the error; its failure is logged once.
+ */
+export function startBoundaries(chain: LazyRoute[]): (Covering | undefined)[] {
+  return chain.map((route) => {
+    if (!route.error && !route.notFound) return undefined
+    const covering: Covering = {}
+    const start = (key: "error" | "notFound", load: (() => Promise<LayoutModule>) | undefined, kind: string) => {
+      if (!load) return
+      const held = peekChunk(load)
+      covering[key] =
+        held?.default ??
+        loadCovering(route, load, kind, true).then(
+          (component) => (covering[key] = component),
+          (error: unknown) => {
+            delete covering[key]
+            const line = String(error)
+            if (loggedCovering.has(line)) return
+            loggedCovering.add(line)
+            logClient("error", error)
+          },
+        )
+    }
+    start("error", route.error, "route boundary")
+    start("notFound", route.notFound, "not-found component")
+    return covering
+  })
+}
+
+/** The index of the route at or above `index` whose component shows `error`, once its chunk loaded; `undefined` when none does. */
+export async function settleBoundary(
+  boundaries: (Covering | undefined)[],
+  index: number,
+  error: unknown,
+): Promise<number | undefined> {
+  for (let at = index; at >= 0; at--) {
+    const covering = boundaries[at]
+    for (let kind = boundaryKind(covering, error); kind; kind = boundaryKind(covering, error)) {
+      const component = kind === "error" ? covering!.error : covering!.notFound
+      if (!(component instanceof Promise)) return at
+      await component
+    }
+  }
+  return undefined
+}
+
 /** The id of the route boundary or not-found entry in the failing route's place; route names hold no `:`. */
 export function boundaryId(route: Pick<LazyRoute, "name">, kind: BoundaryKind): string {
   return `${route.name}:${kind}`
+}
+
+/** The index of the route of `chain` whose boundary or not-found entry has `id`, -1 for none. */
+export function boundaryIndex(chain: LazyRoute[], id: string): number {
+  return chain.findIndex((route) => boundaryId(route, "error") === id || boundaryId(route, "not-found") === id)
+}
+
+/** The component that shows a failure in its route's place, by its entry id, and the error it gets. */
+export interface ShownFailure {
+  id: string
+  error: ErrorPageProps
+}
+
+/** `payload.slotErrors`: what the outlet of each slot whose `load` failed shows, by `<owner>@<slot>`. */
+export type SlotErrors = Record<string, ShownFailure>
+
+/** The key of a slot of `match` in `payload.slotErrors`. */
+export function slotKey(match: TableMatch, { owner, name }: Pick<SlotMatch, "owner" | "name">): string {
+  return `${match.chain[owner]!.name}@${name}`
+}
+
+/** What shows the failure `raw` of the route at `index` of a slot's chain in the browser, once its chunk loaded; `undefined` when nothing does. */
+export async function slotFailure(
+  { slot, boundaries }: LoadedSlot,
+  index: number,
+  raw: unknown,
+  url: string,
+): Promise<ShownFailure | undefined> {
+  const { chain } = slot.match!
+  const at = await settleBoundary(boundaries, index, raw)
+  if (at === undefined) return undefined
+  const error = toPageError(raw)
+  return {
+    id: failureId(chain, at, error.status, boundaries[at]),
+    error: { ...error.toJSON(), url, route: chain.at(-1)!.name },
+  }
 }
 
 /** The route templates of the chain, `undefined` where a level has none. */
@@ -826,7 +915,14 @@ export interface LoadedSlot {
   fallback?: unknown
 }
 
-export function loadSlots(match: TableMatch, retry = true): Promise<LoadedSlot[]> {
+export function loadSlots(
+  match: TableMatch,
+  retry = true,
+  boundariesOf: (
+    chain: LazyRoute[],
+    retry: boolean,
+  ) => LoadedSlot["boundaries"] | Promise<LoadedSlot["boundaries"]> = loadBoundaries,
+): Promise<LoadedSlot[]> {
   return Promise.all(
     (match.slots ?? []).map(async (slot): Promise<LoadedSlot> => {
       if (!slot.match) {
@@ -842,7 +938,7 @@ export function loadSlots(match: TableMatch, retry = true): Promise<LoadedSlot[]
       const { chain } = slot.match
       const [modules, boundaries, templates] = await Promise.all([
         loadModules(chain, retry),
-        loadBoundaries(chain, retry),
+        boundariesOf(chain, retry),
         loadTemplates(chain, retry),
       ])
       return { slot, modules, boundaries, templates }
@@ -892,6 +988,39 @@ export function emptySlots(match: TableMatch): string[] {
   })
 }
 
+/** The pending component of a slot whose data is on its way, in the place of its route at `at`. */
+export interface SlotWait {
+  at: number
+  component: unknown
+}
+
+/** What stands in an outlet in the place of a slot's page, by `<owner>@<slot>`. */
+export interface SlotStates {
+  errors?: SlotErrors | undefined
+  clearError?: (options?: ClearErrorOptions) => Promise<void>
+  waits?: ReadonlyMap<string, SlotWait>
+}
+
+/** The tree of a slot's page: its chain, or the chain above a failed or waiting route with the component that stands in its place. */
+export function slotTree(
+  match: TableMatch,
+  { modules, boundaries, templates }: Pick<LoadedSlot, "modules" | "boundaries" | "templates">,
+  route: ResolvedRoute | undefined,
+  failure?: ShownFailure,
+  clearError: SlotStates["clearError"] = async () => {},
+  wait?: SlotWait,
+): RenderTree {
+  const failing = failure ? boundaryIndex(match.chain, failure.id) : -1
+  if (failing !== -1) {
+    const { id, error } = failure!
+    const kind = id === boundaryId(match.chain[failing]!, "not-found") ? "not-found" : "error"
+    return boundaryTree(match, modules, undefined, undefined, boundaries, failing, error, clearError, kind)
+  }
+  if (wait && route)
+    return pendingTree(match, modules, undefined, undefined, boundaries, templates, route, wait.at, wait.component)
+  return renderTree(match, modules, undefined, undefined, boundaries, templates, route)
+}
+
 /**
  * Puts each slot's tree in `outlets[<slot>]` of its owner's entry: the slot's chain, else its `default.<ext>` as
  * `<owner>@<slot>:default`, else nothing; `kept` gives what a slot with no page shows instead (a client navigation keeps its last chain).
@@ -903,13 +1032,26 @@ export function withOutlets(
   slots: LoadedSlot[],
   route?: ResolvedRoute,
   kept?: (owner: string, name: string) => RenderTree | undefined,
+  { errors, clearError, waits }: SlotStates = {},
 ): RenderTree {
-  for (const { slot, modules, boundaries, templates, fallback } of slots) {
+  for (const loaded of slots) {
+    const { slot, fallback } = loaded
     const owner = match.chain[slot.owner]!
     const entry = tree.components.find((item) => item.id === owner.name)
     if (!entry) continue
+    const key = slotKey(match, slot)
     const outlet = slot.match
-      ? renderTree(slot.match, modules, undefined, undefined, boundaries, templates, route)
+      ? {
+          ...slotTree(slot.match, loaded, route, errors?.[key], clearError, waits?.get(key)),
+          match: {
+            path: slot.match.path,
+            params: slot.match.params,
+            matched: [...match.chain.slice(0, slot.owner + 1), ...slot.match.chain].map(({ name, path }) => ({
+              name,
+              path,
+            })),
+          },
+        }
       : (kept?.(owner.name, slot.name) ?? {
           components: fallback === undefined ? [] : [{ id: slotDefaultId(owner, slot.name), component: fallback }],
         })
@@ -987,10 +1129,10 @@ export function boundaryTree(
   failing: number,
   error: ErrorPageProps,
   clearError: (options?: ClearErrorOptions) => Promise<void>,
+  kind: BoundaryKind = shownKind(boundaries[failing], error.status),
 ): RenderTree {
   const tree = renderTree({ ...match, chain: match.chain.slice(0, failing) }, modules, layout, root, boundaries)
   const covering = boundaries[failing]
-  const kind = shownKind(covering, error.status)
   tree.components.push({
     id: boundaryId(match.chain[failing]!, kind),
     caught: kind,
@@ -1006,10 +1148,10 @@ export function outletNotFoundId(chain: Pick<LazyRoute, "name">[]): string {
   return parent ? `${parent.name}:outlet-not-found` : ROOT_NOT_FOUND_ID
 }
 
-/** The id of the entry a failure at `index` of `chain` renders; `index` is `chain.length` for a URL no page matches. */
-export function failureId(chain: LazyRoute[], index: number, status: number): string {
+/** The id of the entry a failure at `index` of `chain` renders, with the components of `covering` when some did not load; `index` is `chain.length` for a URL no page matches. */
+export function failureId(chain: LazyRoute[], index: number, status: number, covering?: Covering): string {
   const failing = chain[index]
-  return failing ? boundaryId(failing, shownKind(failing, status)) : outletNotFoundId(chain)
+  return failing ? boundaryId(failing, shownKind(covering ?? failing, status)) : outletNotFoundId(chain)
 }
 
 /**
@@ -1062,9 +1204,8 @@ export function createNotFoundTable(
       for (const route of list) {
         const chain = [...parents, route]
         if (!route.pathless && route.outletNotFound && route.children.length)
-          router.insert(`${trimSlash(route.path) === "/" ? "" : trimSlash(route.path)}/**:${REST}`, chain, {
-            matchers: matchersOf(route.matchers),
-          })
+          for (const path of expandOptional(`${trimSlash(route.path) === "/" ? "" : trimSlash(route.path)}/**:${REST}`))
+            router.insert(path, chain, { matchers: matchersOf(route.matchers) })
         visit(route.children, chain)
       }
     }

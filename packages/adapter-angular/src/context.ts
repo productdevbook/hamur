@@ -1,7 +1,15 @@
 import { InjectionToken, PLATFORM_ID, inject, signal } from "@angular/core"
 import type { EnvironmentInjector, EnvironmentProviders, Provider, Signal, WritableSignal } from "@angular/core"
 import { DiagnosticError, createRouterApi, routeStateOf, requireApp } from "hamur/adapter"
-import type { ClientContext, NavigationState, RenderContext, RenderTree, RouteValue, RouterApi } from "hamur/adapter"
+import type {
+  ClientContext,
+  NavigationState,
+  RenderContext,
+  RenderEntry,
+  RenderTree,
+  RouteValue,
+  RouterApi,
+} from "hamur/adapter"
 import { withBase } from "hamur/app"
 import type { AppContext, ErrorPageProps, RouteLocation } from "hamur/app"
 import { HAMUR_E4610 } from "./diagnostics/HAMUR_E4610.ts"
@@ -35,6 +43,8 @@ export const HAMUR_ROUTE: InjectionToken<Signal<RouteValue>> = new InjectionToke
 export const HAMUR_PAYLOAD: InjectionToken<Signal<Payload>> = new InjectionToken("hamur payload")
 /** What a level does with a throw of the entry it creates: recorded for `render` on the server, the error page in the browser. */
 export const HAMUR_FAIL = new InjectionToken<(error: unknown) => void>("hamur fail")
+/** Hands an error to the level above, for one that reaches it outside a check of Angular's. */
+export const HAMUR_RAISE = new InjectionToken<(error: unknown) => void>("hamur raise")
 /** The page's render or client context as `routeBoundary` reads it, built from the latest tree the state was given. */
 export const HAMUR_CONTEXT = new InjectionToken<() => RenderContext | ClientContext>("hamur context")
 /** The error a route boundary or not-found component shows: set on the injector of an entry the core marks `caught`. */
@@ -61,10 +71,16 @@ export function required<T>(token: InjectionToken<T>, name: string): T {
 
 /** The id of the tree entry whose component calls the inject function, read when asked: the entry's data and its guards are its own. */
 export function entryOf(name: string): () => string | undefined {
+  const entry = levelEntryOf(name)
+  return () => entry()?.id
+}
+
+/** The tree entry itself of `entryOf`. */
+export function levelEntryOf(name: string): () => RenderEntry | undefined {
   const tree = required(HAMUR_TREE, name)
   const level = inject(HAMUR_LEVEL, { optional: true })
   if (level === null) requireApp(name, HAMUR_E4610)
-  return () => tree().components[level]?.id
+  return () => tree().components[level]
 }
 
 export const dataOf = (payload: Signal<{ data?: unknown }>) =>

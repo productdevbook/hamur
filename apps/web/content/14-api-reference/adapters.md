@@ -982,9 +982,11 @@ function Page() {
 
 The path segments below the calling entry. `useLayoutSegments()` returns every one, outermost first, and `useLayoutSegment()` the first, or `null` when there is none: from the root layout at `/blog/hello` they are `["blog", "hello"]` and `"blog"`, from the `blog` page `["hello"]` and `"hello"`, from the `blog/[slug]` page `[]` and `null`. A pathless group between the entry and the page is reported as `(group)`. They follow client navigations.
 
+With the name of a [slot](/api-reference/routing-details#slots) of the calling page they are the segments of the path that slot matched, below the page: on `dash.tsx` at `/dash/settings`, with a slot `team` that still shows `/dash/a`, `useLayoutSegments("team")` is `["a"]`. A slot that shows an intercepted page gives the whole path of that page (`["photo", "7"]`), and one that shows its `default` or nothing gives `[]` and `null`. So does a name with no slot, for which `hamur dev` warns `Outlet name "x" has no slot in <entry>`.
+
 ```ts
-function useLayoutSegment(): string | null
-function useLayoutSegments(): string[]
+function useLayoutSegment(slot?: string): string | null
+function useLayoutSegments(slot?: string): string[]
 ```
 
 |                             | React            | Preact           | Vue                           | Solid                      | Svelte                               | html             |

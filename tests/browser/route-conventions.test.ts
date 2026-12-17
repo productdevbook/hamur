@@ -241,6 +241,23 @@ browserDescribe("K63 · param matchers, meta.validate and meta.params", () => {
     )
 
     browserTest(
+      "K63 · /handbook → /tr/handbook → /handbook · a link goes to the page with its optional param and back without it",
+      target,
+      async (page) => {
+        await page.goto("/handbook")
+        await page.waitForText("Language: none")
+        await page.click("Handbook tr")
+        await page.waitForText("Language: tr")
+        expect(await page.path()).toBe("/tr/handbook")
+        await page.click("Handbook plain")
+        await page.waitForText("Language: none")
+        expect(await page.path()).toBe("/handbook")
+        expect(page.documents).toHaveLength(1)
+        expect(page.problems(expected)).toEqual([])
+      },
+    )
+
+    browserTest(
       "K63 · /k63-nav → /k63-validate/12, /k63-params/12 · accepted params reach the page, meta.params coerced to a number",
       target,
       async (page) => {
