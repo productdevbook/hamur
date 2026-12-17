@@ -281,16 +281,17 @@ export function withBase(path: string, baseURL: string): string {
   return UNBASED.test(path) ? path : `${baseURL.replace(/\/+$/, "")}/${path.replace(/^\//, "")}`
 }
 
-/** `RenderContext.href` / `ClientContext.href`: a string gets `withBase`, a named route `locationHref`; both under `baseURL`. With `hash` an app path is written `#/<path>`. */
+/** `RenderContext.href` / `ClientContext.href`: a string gets `withBase`, a named route `locationHref`; both under `baseURL`. With `hash` an app path is written `#/<path>`. `origin` is the one `output` of `app/reroute.ts` sees, the page's without it. */
 export function createHref(
   routes: NamedRoute[],
   baseURL: string,
   trailingSlash?: string,
   hash?: boolean,
+  origin?: string,
 ): (to: string | RouteLocation) => string {
   const plain = (to: string | RouteLocation) =>
     typeof to === "string" ? withBase(to, baseURL) : locationHref(routes, to, baseURL)
-  const base = (to: string | RouteLocation) => rerouteOutput(plain(to), baseURL, rerouteOrigin())
+  const base = (to: string | RouteLocation) => rerouteOutput(plain(to), baseURL, origin ?? rerouteOrigin())
   const formed = trailingSlash === "always" ? (to: string | RouteLocation) => slashed(base(to), baseURL) : base
   const href = hash ? (to: string | RouteLocation) => hashed(formed(to), baseURL) : formed
   hrefTables.set(href, routes)

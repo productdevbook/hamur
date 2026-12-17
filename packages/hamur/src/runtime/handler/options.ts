@@ -1,4 +1,4 @@
-import type { AdapterServerEntry } from "../../adapter/types.ts"
+import type { AdapterServerEntry, RenderContext } from "../../adapter/types.ts"
 import type { KeepAliveOption } from "../../app/keepalive-key.ts"
 import type { Manifest } from "../../build/context.ts"
 import type { HeadInput, SpeculationRules, PubsubConfig, ResolvedCsp } from "../../config/types.ts"
@@ -24,7 +24,9 @@ import type { MiddlewareRecord } from "../../app/middleware.ts"
 import type { AppPluginRecord } from "../../app/plugin.ts"
 import type { RequestStore } from "../../server/context.ts"
 import type { HamurEvent, RuntimeInfo, RequestIPOptions } from "../../server/event.ts"
+import { getRequestURL } from "../../server/utils.ts"
 import { DEFAULT_APP_ID, graphSpecifier, scopedApp } from "../../shared/app-id.ts"
+import { getReroute } from "../../shared/reroute.ts"
 import { stringEnv } from "../config.ts"
 import type { WebAppManifest } from "../../shared/manifest.ts"
 import { siteBase, type SiteBase } from "../../shared/site.ts"
@@ -666,7 +668,10 @@ export function derivedOptions(options: HandlerOptions) {
   const table = createRouteTable(routes, baseURL, appRule)
   const notFoundTable = createNotFoundTable(routes, baseURL, rootNotFound, notFoundMode, appRule)
   const renderBase = `${baseURL.replace(/\/+$/, "")}/`
-  const href = createHref(routes, baseURL, trailingSlash)
+  const sharedHref = createHref(routes, baseURL, trailingSlash)
+  /** The `href` of one request's render: `output` of `app/reroute.ts` gets the origin of `getRequestURL`, whose host is in the key of every cached render. */
+  const hrefOf = (event: HamurEvent): RenderContext["href"] =>
+    getReroute()?.output ? createHref(routes, baseURL, trailingSlash, false, getRequestURL(event).origin) : sharedHref
   const subresources = {
     ...(manifest.integrity ? { integrity: manifest.integrity } : {}),
     ...(manifest.inline ? { inline: manifest.inline } : {}),
@@ -782,7 +787,7 @@ export function derivedOptions(options: HandlerOptions) {
     table,
     notFoundTable,
     renderBase,
-    href,
+    hrefOf,
     subresources,
     importMapSource,
     importMap,

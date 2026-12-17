@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
+import type { RenderContext } from "../adapter/types.ts"
 import { createActionRunner, restoredResult } from "../app/action-runner.ts"
 import { fail, isActionFailure, type ActionFailure } from "../app/action.ts"
 import { createError } from "../app/error.ts"
@@ -6,6 +7,7 @@ import { redirect } from "../app/redirect.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
 import { functionFormAction, type Handler } from "../app/server-function.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
+import { setReroute } from "../shared/reroute.ts"
 import { parse, stringify } from "../shared/serialize.ts"
 import { defineHandler, getCallContext, nameServerFunction } from "./function.ts"
 import { createAppHandler, type LazyRoute } from "./handler.ts"
@@ -278,6 +280,47 @@ test("fail(422) is a 422 page with handlerState.failure and the typed values of 
   expect(state).toEqual({ id: ADD, failure: { status: 422, data: { message: "taken", values: { title: "typed" } } } })
   expect(restoredResult(state, ADD)?.failure?.status).toBe(422)
   expect(html).toContain(`${page(ADD, '<input name="title" value="typed">')}${page(`${ADD}:row`)}${page(OTHER)}`)
+})
+
+test("a form on a page the reroute file maps by host posts to the address the visitor sees: the handler runs and the typed values come back", async () => {
+  setReroute({
+    input: (url) => (url.hostname === "craft.example.com" ? `/craft${url.pathname}` : undefined),
+    output: (url) =>
+      url.hostname === "craft.example.com" && url.pathname.startsWith("/craft/")
+        ? url.pathname.slice("/craft".length) + url.search
+        : undefined,
+  })
+  restores.push(() => setReroute(undefined))
+  const ran: unknown[] = []
+  const add = defineHandler({
+    handler: (input: { title: string }) => (ran.push(input), fail(422, { values: { title: input.title } })),
+  })
+  nameServerFunction(add, { id: ADD, label: "todo.ts#add", url: `/_hamur/fn/${ADD}` })
+  const form = (action: string, input: string) =>
+    `<form method="post" action="${action}" data-hamur-form="">${input}</form>`
+  const { handler } = app(
+    { [ADD]: add },
+    {
+      routes: [
+        { name: "craft-post", path: "/craft/post/:slug", children: [], component: async () => ({ default: "post" }) },
+      ],
+      adapter: {
+        render: async ({ route, href }: RenderContext) => ({
+          body: form(functionFormAction(add, href(route.fullPath)), '<input name="title">'),
+        }),
+      } as never,
+    },
+  )
+  const action = `/post/x?_fn=${ADD}`
+  const shown = await handler.fetch(new Request("http://craft.example.com/post/x"))
+  expect(await shown.text()).toContain(form(action, '<input name="title">'))
+  const posted = await handler.fetch(
+    new Request(`http://craft.example.com${action}`, { method: "POST", body: "title=typed", headers: URLENCODED }),
+  )
+  expect([posted.status, ran]).toEqual([422, [{ title: "typed" }]])
+  expect(await posted.text()).toContain(form(action, '<input name="title" value="typed">'))
+  const internal = await handler.fetch(new Request("http://www.example.com/craft/post/x"))
+  expect(await internal.text()).toContain(form(`/craft${action}`, '<input name="title">'))
 })
 
 test("a validation failure is a 400 page with data { issues, values }; values hold no _field and no file; only the posted form is restored", async () => {

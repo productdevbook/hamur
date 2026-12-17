@@ -32,6 +32,9 @@ function setup(
     baseURL?: string
     trailingSlash?: "redirect" | "always"
     caseSensitive?: boolean
+    origin?: string
+    trustProxy?: boolean
+    body?: (ctx: RenderContext) => string
   } = {},
 ) {
   const renders: RenderContext[] = []
@@ -46,7 +49,7 @@ function setup(
     adapter: {
       render: async (ctx) => (
         renders.push(ctx),
-        { body: `<p>${ctx.route.name} ${ctx.url.pathname}${ctx.url.search}</p>` }
+        { body: options.body?.(ctx) ?? `<p>${ctx.route.name} ${ctx.url.pathname}${ctx.url.search}</p>` }
       ),
     },
     rootId: "r",
@@ -56,11 +59,13 @@ function setup(
     ...(options.baseURL ? { baseURL: options.baseURL } : {}),
     ...(options.trailingSlash ? { trailingSlash: options.trailingSlash } : {}),
     ...(options.caseSensitive !== undefined ? { caseSensitive: options.caseSensitive } : {}),
+    ...(options.origin ? { origin: options.origin } : {}),
+    ...(options.trustProxy ? { server: { trustProxy: true } } : {}),
     writeLine: (_level, line) => void lines.push(line),
   })
   const prefix = (options.baseURL ?? "/").replace(/\/+$/, "")
   const get = (path: string, init?: RequestInit) => handler.fetch(new Request(`http://localhost${prefix}${path}`, init))
-  return { get, renders, lines }
+  return { handler, get, renders, lines }
 }
 
 const html = { headers: { accept: "text/html" } }
@@ -324,6 +329,51 @@ test("an input that returns a URL on another origin or outside baseURL, or throw
     const inside = await get("/inside", html)
     expect(inside.status).toBe(200)
     expect(await inside.text()).toContain("<p>about /docs/about?y=2</p>")
+  } finally {
+    setReroute(undefined)
+  }
+})
+
+const craftOutput = (url: URL) =>
+  url.hostname === "craft.example.com" && url.pathname.startsWith("/craft/")
+    ? url.pathname.slice("/craft".length) + url.search
+    : undefined
+
+test("output gets the origin of getRequestURL in a server render: the request's host, the forwarded one only under trustProxy, app.origin over both", async () => {
+  setReroute({ output: craftOutput })
+  try {
+    const hrefAt = async (url: string, options: Parameters<typeof setup>[0] = {}, headers: HeadersInit = {}) => {
+      const { handler, renders } = setup(options)
+      expect((await handler.fetch(new Request(url, { headers }))).status).toBe(200)
+      return renders.at(-1)!.href("/craft/post/x?y=1")
+    }
+    const forwarded = { "x-forwarded-host": "craft.example.com" }
+    expect(await hrefAt("http://craft.example.com/about")).toBe("/post/x?y=1")
+    expect(await hrefAt("http://www.example.com/about")).toBe("/craft/post/x?y=1")
+    expect(await hrefAt("http://127.0.0.1/about", {}, forwarded)).toBe("/craft/post/x?y=1")
+    expect(await hrefAt("http://127.0.0.1/about", { trustProxy: true }, forwarded)).toBe("/post/x?y=1")
+    expect(await hrefAt("http://127.0.0.1/about", { origin: "https://craft.example.com" })).toBe("/post/x?y=1")
+    expect(await hrefAt("http://craft.example.com/about", { origin: "https://www.example.com" })).toBe(
+      "/craft/post/x?y=1",
+    )
+  } finally {
+    setReroute(undefined)
+  }
+})
+
+test("a cached page keeps the links output wrote for its host and never answers another host with them", async () => {
+  setReroute({ output: craftOutput })
+  try {
+    const { handler, renders } = setup({
+      routeRules: { "/about": { swr: 60 } },
+      body: (ctx) => `<a href="${ctx.href("/craft/post/x")}">x</a>`,
+    })
+    const at = async (host: string) => (await handler.fetch(new Request(`http://${host}/about`))).text()
+    for (let round = 0; round < 2; round++) {
+      expect(await at("craft.example.com")).toContain('<a href="/post/x">')
+      expect(await at("www.example.com")).toContain('<a href="/craft/post/x">')
+    }
+    expect(renders).toHaveLength(2)
   } finally {
     setReroute(undefined)
   }

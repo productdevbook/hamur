@@ -239,7 +239,7 @@ export interface PageRenderContext {
   manifest: Manifest
   baseURL: string
   renderBase: string
-  href: RenderContext["href"]
+  hrefOf: (event: HamurEvent) => RenderContext["href"]
   importMap: string
   subresources: Subresources
   fixedSource: FixedSource | undefined
@@ -493,7 +493,7 @@ export async function pageResponse(
     appRoot,
     keepalive,
     renderBase,
-    href,
+    hrefOf,
     adapterName,
     adapter,
     islandDirectives,
@@ -526,6 +526,7 @@ export async function pageResponse(
     noPage,
   } = pageContext
   const url = withoutFormKey(new URL(event.request.url))
+  const href = hrefOf(event)
   const page = marked || lostOnly ? undefined : formPost ? matchRoute(url) : findRoute(url)
   const lost = page ? undefined : notFoundMatch(pageContext, url, marked)
   if (!page && !lost) throw noPage()
@@ -999,7 +1000,13 @@ export async function pageResponse(
         const shellRedirect = app.asyncData.redirected() !== undefined
         sealResponse(app, ignoredWrite(url))
         if (restorable && typeof result.body === "string")
-          result = { ...result, body: restoreFormValues(result.body, restorable, { url, fn: formPost!.called }) }
+          result = {
+            ...result,
+            body: restoreFormValues(result.body, restorable, {
+              url: new URL(href(route.fullPath), url),
+              fn: formPost!.called,
+            }),
+          }
         await app.hooks.callHook("page:finish", route)
         await app.asyncData.settled()
         const redirected = app.asyncData.redirected()
