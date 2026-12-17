@@ -132,7 +132,7 @@ describe("meta.scrollToTop, scrollKey and scroll containers", () => {
     })
   }
 
-  test("containers are saved with the entry and restored on back, and written into the history state on beforeunload", async () => {
+  test("containers are saved with the entry and restored on back, and written to sessionStorage on pagehide", async () => {
     const nav = { getAttribute: () => "nav", scrollTop: 0, scrollLeft: 0 }
     ;(document as unknown as { querySelectorAll: unknown }).querySelectorAll = () => [nav]
     const navigator = open(routes)
@@ -145,10 +145,10 @@ describe("meta.scrollToTop, scrollKey and scroll containers", () => {
     await until(() => nav.scrollTop === 400 && navigator.get().state === "idle")
     expect(nav.scrollTop).toBe(400)
     nav.scrollTop = 123
-    for (const fn of windowListeners.get("beforeunload") ?? []) fn({} as never)
-    expect({ ...(history.state as { hamurScroll: { containers: object } }).hamurScroll.containers }).toEqual({
-      nav: { x: 0, y: 123 },
-    })
+    for (const fn of windowListeners.get("pagehide") ?? []) fn({} as never)
+    const stored = JSON.parse(sessionStorage.getItem("hamur:scroll")!) as Array<[string, { containers: object }]>
+    expect(stored.find(([slot]) => slot === entry().hamurKey)![1].containers).toEqual({ nav: { x: 0, y: 123 } })
+    expect(history.state).not.toHaveProperty("hamurScroll")
   })
 
   test("a reload restores the containers once the app is mounted, and a container that is gone is skipped", async () => {
@@ -156,7 +156,7 @@ describe("meta.scrollToTop, scrollKey and scroll containers", () => {
     ;(document as unknown as { querySelectorAll: unknown }).querySelectorAll = () => [nav]
     open(routes)
     nav.scrollTop = 250
-    for (const fn of windowListeners.get("beforeunload") ?? []) fn({} as never)
+    for (const fn of windowListeners.get("pagehide") ?? []) fn({} as never)
     navigator!.destroy()
     nav.scrollTop = 0
     const original = performance.getEntriesByType

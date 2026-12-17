@@ -282,6 +282,7 @@ A navigation scrolls by the first rule that fits:
 
 - `scrollToTop: (to, from) => boolean` also works in a [folder config](/api-reference/routing-details#folder-config), for a whole section.
 - `data-hamur-scroll-restore="<id>"` saves the position of an element that scrolls, such as a sidebar, and restores it on back, forward and reload. At most 16 per history entry.
+- The positions of the last 100 history entries live as long as the tab does. They are written to the `sessionStorage` item `hamur:scroll` (`<appId>:scroll` under an `appId`) every time the page is hidden, beside `hamur:snapshot` and `hamur:reload`, and read when the app starts, so Back lands in place after a reload, a return from another site or a link that loads the document. A storage that is not there leaves them in memory.
 - `data-hamur-scroll="false"` on a link or around it is `scroll={false}`.
 - `app.navigation.scrollKey: "path"` saves positions per path, so a link to a page you left scrolled restores it, unless the link has a `#hash` or `scroll: false`.
 - On a page the server rendered, a reload or a return to a history entry scrolls the window to its saved position as the first act of the client entry, before the plugins, the chunks and the hydration. The start of the app then moves nothing the visitor has moved since: the window only if it is still where that scroll left it, a container only if it is still at its start.

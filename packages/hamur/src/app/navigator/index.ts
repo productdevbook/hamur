@@ -122,7 +122,7 @@ import { searchCodecFor } from "../search-codec.ts"
 import { queryTarget, trimSearch, trimSearchSync } from "../search-query.ts"
 import type { StandardSchemaV1 } from "../../server/standard-schema.ts"
 import { createRouteAnnouncer, disposeAnnouncers, pageAnnouncement } from "../announcer.ts"
-import { appHistory, isHashHistory } from "../history.ts"
+import { appHistory, isHashHistory, newKey } from "../history.ts"
 import { appGlobal, appRoots, bundleAppId, chunkPrefix, nearestRoot, scopedApp } from "../../shared/app-id.ts"
 import { cspNonce, linkTakesNonce } from "../../shared/csp.ts"
 import { asyncDataKeys, type HandlerReference } from "../async-data.ts"
@@ -148,15 +148,7 @@ import { createPayload, everyParam, loadedFor, ownParams, underRuns } from "./pa
 import { EMPTY_PAYLOAD } from "./payload-list.ts"
 import { createErrors } from "./errors.ts"
 import { createClicks } from "./clicks.ts"
-import {
-  browserHistory,
-  checkedState,
-  createHistory,
-  entryState,
-  newKey,
-  sameState,
-  type EntryState,
-} from "./history.ts"
+import { browserHistory, checkedState, createHistory, entryState, sameState, type EntryState } from "./history.ts"
 import { createSwap, sameParams } from "./swap.ts"
 import { createAssets, PREFETCHED_MARK } from "./assets.ts"
 import { setLayoutTarget } from "../page-layout.ts"
@@ -794,7 +786,7 @@ export function createNavigator({
     state,
   })
 
-  const { scrolls, pathKeyed, scrollSlot, scrollSnapshot, saveScroll, focusSkipped, moveFocus, scrollFor, onScroll } =
+  const { scrolls, pathKeyed, scrollSlot, saveScroll, persistScroll, focusSkipped, moveFocus, scrollFor, onScroll } =
     createScrollFocus({
       dom,
       root,
@@ -1530,7 +1522,7 @@ export function createNavigator({
 
   const { onBeforeUnload, onPageHide, onPageShow, unloadLetGo } = createUnload({
     entries,
-    scrollSnapshot,
+    persistScroll,
     scrollRestoration,
     submitUnload,
     openAttempt,

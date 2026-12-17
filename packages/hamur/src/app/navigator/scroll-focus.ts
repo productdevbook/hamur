@@ -5,6 +5,8 @@ import type { GoOptions, NavigatorOptions } from "./index.ts"
 import {
   containerElement,
   createScrollStore,
+  loadScroll,
+  persistScroll as writeScroll,
   readContainers,
   restoredPosition,
   restoreContainers,
@@ -31,6 +33,7 @@ export interface ScrollFocusState {
 export function createScrollFocus(context: ScrollFocusState) {
   const { dom, root, navigation, focusMode, scrollBehavior, swapLevel, devWarn, state } = context
   const scrolls = createScrollStore()
+  if (dom) loadScroll(scrolls)
   const pathKeyed = navigation?.scrollKey === "path"
 
   /** Where a position is kept: the history entry, or the page's pathname under `scrollKey: "path"`. */
@@ -44,6 +47,13 @@ export function createScrollFocus(context: ScrollFocusState) {
 
   function saveScroll(): void {
     if (dom) scrolls.save(scrollSlot(state.rendered.split("?")[0]!), scrollSnapshot())
+  }
+
+  /** Keeps the position on screen and writes the store for the next document of the tab. */
+  function persistScroll(): void {
+    if (!dom) return
+    if (!state.unpainted) saveScroll()
+    writeScroll(scrolls)
   }
 
   /** The navigations that move no focus: the options that say so, a shallow or refreshing one, and one that keeps the page on screen. */
@@ -122,5 +132,5 @@ export function createScrollFocus(context: ScrollFocusState) {
     })
   }
 
-  return { scrolls, pathKeyed, scrollSlot, scrollSnapshot, saveScroll, focusSkipped, moveFocus, scrollFor, onScroll }
+  return { scrolls, pathKeyed, scrollSlot, saveScroll, persistScroll, focusSkipped, moveFocus, scrollFor, onScroll }
 }

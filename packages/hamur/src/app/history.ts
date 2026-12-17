@@ -2,6 +2,9 @@ import { stripBase } from "../shared/url.ts"
 import { withBase } from "./location.ts"
 import { bundleAppId, DEFAULT_APP_ID, historyField, scopedApp } from "../shared/app-id.ts"
 
+/** A random key for a history entry. */
+export const newKey = () => Math.random().toString(36).slice(2)
+
 /** The session history the navigator reads and writes; the browser's by default. */
 export interface History {
   /** The absolute URL of the entry on screen. */
@@ -101,7 +104,7 @@ export function memoryHistory(initial: string): History {
   }
 }
 
-const ENTRY_FIELDS = ["Key", "Index", "Scroll", "State", "Shallow", "Page", "Mask", "Background"]
+const ENTRY_FIELDS = ["Key", "Index", "State", "Shallow", "Page", "Mask", "Background"]
 // Spreads of the state carry it, so a write puts the default app's fields back.
 const DEFAULT_FIELDS = Symbol("default app fields")
 

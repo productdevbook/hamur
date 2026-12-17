@@ -262,3 +262,92 @@ browserDescribe("a reload while the app starts", () => {
     expect(await page.scrollY()).toBe(300)
   })
 })
+const keepPage = (name: string, to: string) => `export default function Keep${name.toUpperCase()}() {
+  return '<h1>Keep ${name.toUpperCase()}</h1><a href="/keep-${to}">To ${to.toUpperCase()}</a> <a href="/keep-${to}" data-hamur-reload>Load ${to.toUpperCase()}</a><div id="pane" data-hamur-scroll-restore="pane" style="height: 100px; overflow: auto"><div style="height: 2000px"></div></div><div style="height: 3000px"></div>'
+}
+`
+
+browserDescribe("the scroll position of an entry outlives the document", () => {
+  let server: Awaited<ReturnType<typeof previewChanged>>
+  beforeAll(async () => {
+    server = await previewChanged("html", "scroll-entries", async (root) => {
+      await Bun.write(join(root, "app/pages/keep-a.ts"), keepPage("a", "b"))
+      await Bun.write(join(root, "app/pages/keep-b.ts"), keepPage("b", "a"))
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+  const target = { label: "scroll-entries", origin: () => server.origin, output: () => server?.output() ?? "" }
+
+  const scrollInto = async (page: Page, y: number, pane?: number) => {
+    await page.evaluate(
+      `(() => { if (${pane ?? "null"} !== null) document.getElementById("pane").scrollTop = ${pane ?? 0}; scrollTo(0, ${y}) })()`,
+    )
+    await page.waitFor(
+      () => page.evaluate<number[]>(`[scrollY, document.getElementById("pane").scrollTop]`),
+      ([top, inner]) => top === y && inner === (pane ?? 0),
+      `scrollY ${y}`,
+    )
+  }
+  const follow = (page: Page, selector: string) =>
+    page.evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`)
+  const reloaded = async (page: Page) => {
+    await page.evaluate("window.beforeReload = true")
+    await page.session.send("Page.reload", { ignoreCache: true })
+    await page.waitFor(
+      () => page.evaluate<boolean>(`!window.beforeReload && Boolean(history.state?.hamurKey)`),
+      Boolean,
+      "the reloaded app",
+    )
+  }
+  const backTo = async (page: Page, heading: string, path: string) => {
+    await page.back()
+    await page.waitForPage(heading, path)
+    await page.waitFor(() => page.evaluate<boolean>("Boolean(history.state?.hamurKey)"), Boolean, "the app")
+  }
+
+  browserTest("Back after a reload lands where the entry was left", target, async (page) => {
+    await page.viewport(1000, 400)
+    await page.goto("/keep-a")
+    await scrollInto(page, 400)
+    await follow(page, 'a[href="/keep-b"]:not([data-hamur-reload])')
+    await page.waitForPage("Keep B", "/keep-b")
+    await reloaded(page)
+    await backTo(page, "Keep A", "/keep-a")
+    await page.waitFor(
+      () => page.scrollY(),
+      (y) => y === 400,
+      "scrollY 400",
+    )
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest("a container of the entry is back too", target, async (page) => {
+    await page.viewport(1000, 400)
+    await page.goto("/keep-a")
+    await scrollInto(page, 400, 300)
+    await follow(page, 'a[href="/keep-b"]:not([data-hamur-reload])')
+    await page.waitForPage("Keep B", "/keep-b")
+    await reloaded(page)
+    await backTo(page, "Keep A", "/keep-a")
+    await page.waitFor(
+      () => page.evaluate<number[]>(`[scrollY, document.getElementById("pane").scrollTop]`),
+      ([top, inner]) => top === 400 && inner === 300,
+      "the window at 400 and the pane at 300",
+    )
+  })
+
+  browserTest("Back after a link that loads the document lands where the entry was left", target, async (page) => {
+    await page.viewport(1000, 400)
+    await page.goto("/keep-a")
+    await scrollInto(page, 400)
+    await follow(page, "a[data-hamur-reload]")
+    await page.waitForPage("Keep B", "/keep-b")
+    await page.waitFor(() => page.evaluate<boolean>("Boolean(history.state?.hamurKey)"), Boolean, "the app")
+    await backTo(page, "Keep A", "/keep-a")
+    await page.waitFor(
+      () => page.scrollY(),
+      (y) => y === 400,
+      "scrollY 400",
+    )
+  })
+})

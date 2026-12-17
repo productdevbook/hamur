@@ -301,7 +301,7 @@ test("a script runs without a type, with a JavaScript MIME type or as a module, 
 test("a hash entry of the page on screen keeps the index stamped in it, else takes the next one and is stamped", () => {
   expect(hashEntry(null, 2)).toEqual({ index: 3, write: true })
   expect(hashEntry({ other: 1 }, 0)).toEqual({ index: 1, write: true })
-  expect(hashEntry({ [SWAP_STATE]: { index: 1, x: 0, y: 40 } }, 4)).toEqual({ index: 1, write: false })
+  expect(hashEntry({ [SWAP_STATE]: { index: 1, key: "k" } }, 4)).toEqual({ index: 1, write: false })
 })
 
 test("a redirect, an error status, an answer that is not HTML or one from another origin is not swapped", async () => {

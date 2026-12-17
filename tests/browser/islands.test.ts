@@ -1017,6 +1017,40 @@ browserDescribe("swaps between island pages · react", () => {
     },
   )
 
+  browserTest("Back after a reload lands where the swapped-from entry was left", target, async (page) => {
+    await page.viewport(1000, 60)
+    await page.gotoScriptFree("/swap-a")
+    await page.waitFor(
+      async () => (await page.evaluate(`scrollTo(0, 30)`), page.scrollY()),
+      (y) => y === 30,
+      "scrollY 30",
+    )
+    await page.evaluate(`document.querySelector('a[href="/swap-b"]').click()`)
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap B",
+      "the swap to show Swap B",
+    )
+    await page.evaluate("window.beforeReload = true")
+    await page.session.send("Page.reload", { ignoreCache: true })
+    await page.waitFor(
+      () => page.evaluate<boolean>(`!window.beforeReload && document.readyState === "complete"`),
+      Boolean,
+      "the reloaded document",
+    )
+    await page.back()
+    await page.waitFor(
+      () => heading(page),
+      (text) => text === "Swap A",
+      "Swap A",
+    )
+    await page.waitFor(
+      () => page.scrollY(),
+      (y) => y === 30,
+      "scrollY 30",
+    )
+  })
+
   const playButton = (page: Page) =>
     page.evaluate<string | null>(`document.getElementById("play")?.textContent ?? null`)
   const startedPlayer = async (page: Page) => {

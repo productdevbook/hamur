@@ -1,5 +1,5 @@
 import type { ResolvedRoute } from "../adapter/types.ts"
-import { historyField, scopedApp } from "../shared/app-id.ts"
+import { historyField, scopedApp, sessionKey } from "../shared/app-id.ts"
 import { spaLoaderId } from "../shared/spa-loader.ts"
 
 export interface ScrollPosition {
@@ -10,14 +10,18 @@ export interface ScrollPosition {
 }
 
 export const SCROLL_RESTORE_ATTRIBUTE = "data-hamur-scroll-restore"
-/** Containers kept per entry; the history state that carries them across a reload stays small. */
+/** Containers kept per entry; the stored item stays small. */
 export const MAX_SCROLL_CONTAINERS = 16
 
 export interface ScrollStore {
   save(key: string, position: ScrollPosition): void
   get(key: string): ScrollPosition | undefined
+  entries(): Array<[string, ScrollPosition]>
   readonly size: number
 }
+
+/** The `sessionStorage` item that carries the store from one document of the tab to the next. */
+export const SCROLL_STORAGE_KEY = sessionKey("scroll")
 
 /** Positions per history entry; the least recently saved entries drop once `limit` is reached. */
 export function createScrollStore(limit = 100): ScrollStore {
@@ -29,6 +33,7 @@ export function createScrollStore(limit = 100): ScrollStore {
       if (positions.size > limit) positions.delete(positions.keys().next().value!)
     },
     get: (key) => positions.get(key),
+    entries: () => [...positions],
     get size() {
       return positions.size
     },
@@ -39,7 +44,7 @@ function copyPosition({ x, y, containers }: ScrollPosition): ScrollPosition {
   return { x, y, containers: containersOf(containers) }
 }
 
-/** A copy of `value` holding at most `MAX_SCROLL_CONTAINERS` entries with finite numbers; `undefined` when none is left. Reads history state, so it trusts nothing. */
+/** A copy of `value` holding at most `MAX_SCROLL_CONTAINERS` entries with finite numbers; `undefined` when none is left. Reads storage, so it trusts nothing. */
 export function containersOf(value: unknown): ScrollPosition["containers"] {
   const kept: NonNullable<ScrollPosition["containers"]> = Object.create(null)
   let count = 0
@@ -96,6 +101,34 @@ export function containerElement(root: ContainerRoot, id: string): Element | und
   return containerElements(root).get(id)
 }
 
+/** The slots and positions the previous document of the tab wrote, oldest first; an item that is broken or has storage that throws gives none, and a position that is not two finite numbers is dropped. */
+export function readStoredScroll(): Array<[string, ScrollPosition]> {
+  const stored: Array<[string, ScrollPosition]> = []
+  try {
+    const parsed: unknown = JSON.parse(sessionStorage.getItem(SCROLL_STORAGE_KEY) ?? "[]")
+    for (const item of Array.isArray(parsed) ? parsed : []) {
+      const [slot, at] = Array.isArray(item)
+        ? (item as [unknown, { x?: unknown; y?: unknown; containers?: unknown }?])
+        : []
+      if (typeof slot !== "string" || !at || !Number.isFinite(at.x) || !Number.isFinite(at.y)) continue
+      stored.push([slot, { x: at.x as number, y: at.y as number, containers: containersOf(at.containers) }])
+    }
+  } catch {}
+  return stored
+}
+
+/** Puts what the previous document wrote into `store`. */
+export function loadScroll(store: ScrollStore): void {
+  for (const [slot, position] of readStoredScroll()) store.save(slot, position)
+}
+
+/** Writes `store` for the next document of the tab, which may be a reload or a return from another site. */
+export function persistScroll(store: ScrollStore): void {
+  try {
+    sessionStorage.setItem(SCROLL_STORAGE_KEY, JSON.stringify(store.entries()))
+  } catch {}
+}
+
 /** What `restoreScrollEarly` did: the position it scrolled to and the one the window was at afterwards. */
 export interface EarlyScroll {
   x: number
@@ -107,7 +140,13 @@ export interface EarlyScroll {
 let early: EarlyScroll | undefined
 
 /** The first act of a client entry: scrolls the window to the saved position of a reload or back/forward load of a server-rendered page; WebKit restores only after `load`, when the navigator has taken scroll restoration over. */
-export function restoreScrollEarly({ rootId }: { rootId: string }): void {
+export function restoreScrollEarly({
+  rootId,
+  navigation,
+}: {
+  rootId: string
+  navigation?: { scrollKey?: "entry" | "path" }
+}): void {
   early = undefined
   if (scopedApp() || typeof document === "undefined") return
   const type = (globalThis.performance?.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined)
@@ -115,9 +154,12 @@ export function restoreScrollEarly({ rootId }: { rootId: string }): void {
   if (type !== "reload" && type !== "back_forward") return
   const root = document.getElementById(rootId)
   if (!root?.hasChildNodes() || document.getElementById(spaLoaderId())) return
-  const saved = (history.state as Record<string, unknown> | null)?.[historyField("Scroll")]
-  const { x, y } = (saved ?? {}) as { x?: unknown; y?: unknown }
-  if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return
+  const key = (history.state as Record<string, unknown> | null)?.[historyField("Key")]
+  if (key === undefined && location.hash) return
+  const slot = navigation?.scrollKey === "path" ? location.pathname : key
+  const saved = readStoredScroll().findLast(([stored]) => stored === slot)
+  if (!saved) return
+  const { x, y } = saved[1]
   scrollTo({ left: x, top: y, behavior: "instant" })
   early = { x, y, reached: Math.abs(scrollX - x) < 1 && Math.abs(scrollY - y) < 1, at: { x: scrollX, y: scrollY } }
 }

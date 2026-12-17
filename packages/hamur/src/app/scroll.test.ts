@@ -5,6 +5,9 @@ import { join } from "node:path"
 import type { ResolvedRoute } from "../adapter/types.ts"
 import {
   containersOf,
+  loadScroll,
+  persistScroll,
+  readStoredScroll,
   createScrollStore,
   MAX_SCROLL_CONTAINERS,
   readContainers,
@@ -231,6 +234,80 @@ describe("scroll containers", () => {
     })
   })
 })
+describe("the scroll item of sessionStorage", () => {
+  beforeEach(install)
+  afterEach(() => uninstall())
+
+  test("a store written by one document is the store of the next, newest last", () => {
+    const first = createScrollStore()
+    first.save("a", { x: 1, y: 2, containers: { nav: { x: 0, y: 9 } } })
+    first.save("b", { x: 3, y: 4 })
+    first.save("a", { x: 5, y: 6 })
+    persistScroll(first)
+    const next = createScrollStore()
+    loadScroll(next)
+    expect(next.entries().map(([slot]) => slot)).toEqual(["b", "a"])
+    expect(next.get("a")).toEqual({ x: 5, y: 6, containers: undefined })
+    first.save("c", { x: 0, y: 1, containers: { nav: { x: 2, y: 3 } } })
+    persistScroll(first)
+    const again = createScrollStore()
+    loadScroll(again)
+    expect({ ...again.get("c")!.containers }).toEqual({ nav: { x: 2, y: 3 } })
+  })
+
+  test("at most 100 slots come back, the newest, and 16 containers each", () => {
+    const many = Array.from({ length: 130 }, (_, n) => [
+      `s${n}`,
+      {
+        x: 0,
+        y: n,
+        containers: Object.fromEntries(Array.from({ length: 20 }, (_, id) => [`c${id}`, { x: 0, y: id }])),
+      },
+    ])
+    sessionStorage.setItem("hamur:scroll", JSON.stringify(many))
+    const store = createScrollStore()
+    loadScroll(store)
+    expect(store.size).toBe(100)
+    expect(store.entries()[0]![0]).toBe("s30")
+    expect(Object.keys(store.get("s129")!.containers!)).toHaveLength(MAX_SCROLL_CONTAINERS)
+  })
+
+  test("an item that is broken, or has a slot or position that is not what it writes, gives what is sound", () => {
+    for (const text of ["{", "null", '{"a":1}', '[1, null, ["a"], [2, {}]]']) {
+      sessionStorage.setItem("hamur:scroll", text)
+      expect(readStoredScroll()).toEqual([])
+    }
+    sessionStorage.setItem(
+      "hamur:scroll",
+      JSON.stringify([
+        ["a", { x: "1", y: 2 }],
+        ["b", { x: 0, y: null }],
+        ["c", { x: 0, y: 5, containers: { nav: { x: 0, y: 1 }, bad: { x: "1", y: 2 } } }],
+      ]),
+    )
+    const read = readStoredScroll()
+    expect(read.map(([slot]) => slot)).toEqual(["c"])
+    expect({ ...read[0]![1].containers }).toEqual({ nav: { x: 0, y: 1 } })
+  })
+
+  test("a storage that throws on read or write leaves the store as it is, silently", () => {
+    const store = createScrollStore()
+    store.save("a", { x: 0, y: 7 })
+    const throwing = {
+      getItem: () => {
+        throw new DOMException("denied", "SecurityError")
+      },
+      setItem: () => {
+        throw new DOMException("full", "QuotaExceededError")
+      },
+    }
+    Object.defineProperty(globalThis, "sessionStorage", { value: throwing, configurable: true, writable: true })
+    expect(() => persistScroll(store)).not.toThrow()
+    expect(() => loadScroll(store)).not.toThrow()
+    expect(store.get("a")).toEqual({ x: 0, y: 7, containers: undefined })
+  })
+})
+
 describe("restoreScrollEarly", () => {
   const g = globalThis as unknown as {
     scrollX: number
@@ -241,6 +318,7 @@ describe("restoreScrollEarly", () => {
   let rendered: boolean
   let loaded: string
   let loader: boolean
+  const store = (entries: unknown) => sessionStorage.setItem("hamur:scroll", JSON.stringify(entries))
 
   beforeEach(() => {
     install()
@@ -251,7 +329,8 @@ describe("restoreScrollEarly", () => {
       name === "navigation" ? [{ type: loaded }] : []) as unknown as typeof performance.getEntriesByType
     g.document.getElementById = (id: string) =>
       id === "app-root" ? { hasChildNodes: () => rendered } : id.endsWith("_loader") && loader ? {} : null
-    history.replaceState({ hamurKey: "k", hamurScroll: { x: 0, y: 300 } }, "")
+    history.replaceState({ hamurKey: "k" }, "")
+    store([["k", { x: 0, y: 300 }]])
     takeEarlyScroll()
   })
   afterEach(() => {
@@ -266,6 +345,16 @@ describe("restoreScrollEarly", () => {
     expect(scrollBehaviors).toEqual(["instant"])
     expect(takeEarlyScroll()).toEqual({ x: 0, y: 300, reached: true, at: { x: 0, y: 300 } })
     expect(takeEarlyScroll()).toBeUndefined()
+  })
+
+  test("the slot of scrollKey path is the pathname", () => {
+    store([["/tall", { x: 4, y: 250 }]])
+    g.scrollY = 250
+    restoreScrollEarly({ rootId: "app-root", navigation: { scrollKey: "path" } })
+    expect(scrolled).toEqual([])
+    ;(globalThis as unknown as { location: { pathname: string } }).location.pathname = "/tall"
+    restoreScrollEarly({ rootId: "app-root", navigation: { scrollKey: "path" } })
+    expect(scrolled).toEqual([[4, 250]])
   })
 
   test("a page too short to reach the position is reported as not reached", () => {
@@ -291,11 +380,13 @@ describe("restoreScrollEarly", () => {
     loader = true
     quiet()
     loader = false
-    history.replaceState({ hamurKey: "k" }, "")
+    history.replaceState({ hamurKey: "other" }, "")
     quiet()
-    history.replaceState({ hamurScroll: { x: 0, y: "300" } }, "")
+    store([["k", { x: 0, y: "300" }]])
     quiet()
-    history.replaceState({ hamurScroll: { x: Number.NaN, y: 1 } }, "")
+    store([["k", { x: Number.NaN, y: 1 }]])
+    quiet()
+    sessionStorage.setItem("hamur:scroll", "{")
     quiet()
     history.replaceState(null, "")
     quiet()
