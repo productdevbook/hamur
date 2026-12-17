@@ -1,110 +1,143 @@
-import { Component } from '@angular/core'
+import { Component, computed, signal } from '@angular/core'
 import type { Type } from '@angular/core'
-import { flexRenderComponent } from '@tanstack/angular-table'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  DataTable,
-  DataTableColumnHeader,
-  DataTablePagination,
-  DataTableRowCheckbox,
-  DataTableSelectAllCheckbox,
-  DataTableViewOptions,
-  createDataTableColumnHelper,
-  useDataTable,
-} from '../../angular/data-table/data-table.ts'
-import { Input } from '../../angular/input/input.ts'
+import { afterEach, describe, expect, it } from 'vitest'
+import { DataTableParts } from '../../angular/data-table/data-table.ts'
 import { checkboxClassName } from '../../styles/checkbox.ts'
 import * as styles from '../../styles/data-table.ts'
-import { tableCellClassName, tableRowClassName } from '../../styles/table.ts'
+import {
+  tableBodyClassName,
+  tableCellClassName,
+  tableClassName,
+  tableFooterClassName,
+  tableHeadClassName,
+  tableHeaderClassName,
+  tableRowClassName,
+} from '../../styles/table.ts'
 import { cn } from '../../styles/utils.ts'
+import { columns, payments, view, type PaymentSort } from '../data-table-fixture.ts'
 import { classes, classesOf } from './classes.ts'
 import { slot } from './parts.ts'
 import { flush, render, unmountAll } from './render.ts'
 
 afterEach(unmountAll)
 
-// shadcn's data-table example ("payments"), over the item's parts, as test/react/data-table.test.tsx.
-interface Payment {
-  id: string
-  amount: number
-  status: 'pending' | 'processing' | 'success' | 'failed'
-  email: string
-}
-
-const data: Payment[] = [
-  { id: 'm5gr84i9', amount: 316, status: 'success', email: 'ken99@example.com' },
-  { id: '3u1reuv4', amount: 242, status: 'success', email: 'Abe45@example.com' },
-  { id: 'derv1ws0', amount: 837, status: 'processing', email: 'Monserrat44@example.com' },
-  { id: '5kma53ae', amount: 874, status: 'success', email: 'Silas22@example.com' },
-  { id: 'bhqecj4p', amount: 721, status: 'failed', email: 'carmella@example.com' },
-]
-
-const helper = createDataTableColumnHelper<Payment>()
-
-const columns = helper.columns([
-  helper.display({
-    id: 'select',
-    header: () => flexRenderComponent(DataTableSelectAllCheckbox),
-    cell: () => flexRenderComponent(DataTableRowCheckbox),
-    enableSorting: false,
-    enableHiding: false,
-  }),
-  helper.accessor('status', { header: 'Status' }),
-  helper.accessor('email', {
-    header: ({ column }) =>
-      flexRenderComponent(DataTableColumnHeader, { inputs: { column, title: 'Email' } }),
-  }),
-  helper.accessor('amount', {
-    header: ({ column }) =>
-      flexRenderComponent(DataTableColumnHeader, { inputs: { column, title: 'Amount' } }),
-  }),
-])
-
 const template = `
-  <div>
-    <input
-      uiInput
-      placeholder="Filter emails..."
-      [value]="$any(table.getColumn('email')?.getFilterValue()) ?? ''"
-      (input)="table.getColumn('email')?.setFilterValue($any($event.target).value)"
-    />
-    <div uiDataTableViewOptions [table]="table"></div>
-    <div uiDataTable [table]="table" rowHeader="email" aria-label="Payments"></div>
-    <div uiDataTablePagination [table]="table"></div>
+  <input data-slot="filter" [value]="query()" (input)="filter($event)" />
+  <div
+    uiDataTableViewOptions
+    [columns]="columns"
+    [visible]="visible()"
+    (visibleChange)="visible.set($event)"
+  ></div>
+  <div uiDataTableContainer>
+    <table
+      uiDataTable
+      aria-label="Payments"
+      selectable
+      multiple
+      [value]="selected()"
+      [sort]="sort()"
+      (valueChange)="selected.set($event.value)"
+      (sortChange)="sort.set($event.value)"
+    >
+      <caption uiDataTableCaption>Payments</caption>
+      <thead uiDataTableHeader>
+        <tr uiDataTableRow>
+          <th uiDataTableColumnHeader><button uiDataTableSelectAllCheckbox></button></th>
+          @if (visible().includes('status')) {
+            <th uiDataTableColumnHeader>Status</th>
+          }
+          @if (visible().includes('email')) {
+            <th uiDataTableColumnHeader column="email">
+              <button uiDataTableSortTrigger>Email</button>
+            </th>
+          }
+          @if (visible().includes('amount')) {
+            <th uiDataTableColumnHeader column="amount">
+              <button uiDataTableSortTrigger>Amount</button>
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody uiDataTableBody>
+        @for (payment of current().rows; track payment.id) {
+          <tr uiDataTableRow [value]="payment.id">
+            <td uiDataTableCell><button uiDataTableRowCheckbox></button></td>
+            @if (visible().includes('status')) {
+              <td uiDataTableCell>{{ payment.status }}</td>
+            }
+            @if (visible().includes('email')) {
+              <th uiDataTableRowHeader>{{ payment.email }}</th>
+            }
+            @if (visible().includes('amount')) {
+              <td uiDataTableCell>{{ payment.amount }}</td>
+            }
+          </tr>
+        }
+        <tr uiDataTableEmpty [colSpan]="visible().length + 1">No results.</tr>
+      </tbody>
+      <tfoot uiDataTableFooter>
+        <tr uiDataTableRow>
+          <td uiDataTableCell [colSpan]="visible().length + 1">Total {{ total }}</td>
+        </tr>
+      </tfoot>
+    </table>
   </div>
+  <nav
+    uiDataTablePagination
+    [itemCount]="current().filtered.length"
+    [pageSize]="pageSize()"
+    [pageSizeOptions]="[2, 10]"
+    [value]="page()"
+    (valueChange)="page.set($event.value)"
+    (pageSizeChange)="changePageSize($event.pageSize)"
+  >
+    <span selection>{{ selected().length }} of {{ current().filtered.length }} row(s) selected.</span>
+  </nav>
 `
-
-const imports = [Input, DataTable, DataTablePagination, DataTableViewOptions]
 
 let hosts = 0
 
 /** The payments page with `pageSize` rows per page, as React's `<Payments pageSize={…} />`. */
-function payments(pageSize = 10): Type<object> {
+function paymentsPage(pageSize = 10): Type<object> {
   hosts += 1
-  return Component({ selector: `ui-payments-${hosts}`, imports, template })(
+  return Component({
+    selector: `ui-payments-${hosts}`,
+    imports: [...DataTableParts],
+    template,
+  })(
     class {
-      readonly table = useDataTable(() => ({
-        columns,
-        data,
-        getRowId: (row: Payment) => row.id,
-        initialState: { pagination: { pageIndex: 0, pageSize } },
-      }))
+      readonly columns = columns
+      readonly total = payments.length
+      readonly query = signal('')
+      readonly sort = signal<PaymentSort>(null)
+      readonly visible = signal(columns.map((column) => column.value))
+      readonly selected = signal<string[]>([])
+      readonly page = signal(1)
+      readonly pageSize = signal(pageSize)
+      readonly current = computed(() =>
+        view(this.query(), this.sort(), this.page(), this.pageSize()),
+      )
+
+      filter(event: Event) {
+        this.query.set((event.target as HTMLInputElement).value)
+        this.page.set(1)
+      }
+
+      changePageSize(size: number) {
+        this.pageSize.set(size)
+        this.page.set(1)
+      }
     },
   ) as Type<object>
 }
 
-function rows() {
-  return [...document.querySelectorAll<HTMLTableRowElement>('tbody tr')]
-}
+const rows = () => [...document.querySelectorAll<HTMLTableRowElement>('tbody tr')]
 
 /** The text of one column (1-based, the select column is 1) in each body row. */
-function cellTexts(index: number) {
-  return rows().map((row) => row.cells[index - 1]?.textContent?.trim())
-}
+const cellTexts = (index: number) => rows().map((row) => row.cells[index - 1]?.textContent?.trim())
 
-function headers() {
-  return [...document.querySelectorAll('thead th')].map((th) => th.textContent?.trim())
-}
+const headerCells = () => [...document.querySelectorAll<HTMLTableCellElement>('thead th')]
 
 function byText(selector: string, text: string) {
   return [...document.querySelectorAll<HTMLElement>(selector)].find(
@@ -112,11 +145,12 @@ function byText(selector: string, text: string) {
   )!
 }
 
-function button(label: string) {
-  return byText('button', label)
-}
+const button = (label: string) => byText('button', label)
+const trigger = (title: string) => byText('[data-slot="data-table-sort-trigger"]', title)
+const selectAll = () => document.querySelector<HTMLElement>('[aria-label="Select all"]')!
+const pagination = () => slot('data-table-pagination')!
 
-/** Runs `action`, then lets Angular, TanStack's microtasks and the popups settle. */
+/** Runs `action`, then lets Angular and the popups settle. */
 async function interact(action: () => void) {
   action()
   for (let i = 0; i < 3; i += 1) {
@@ -125,312 +159,216 @@ async function interact(action: () => void) {
   }
 }
 
-async function type(input: HTMLInputElement, value: string) {
+async function change(element: HTMLInputElement | HTMLSelectElement, value: string) {
   await interact(() => {
-    input.value = value
-    input.dispatchEvent(new Event('input', { bubbles: true }))
+    element.value = value
+    element.dispatchEvent(
+      new Event(element instanceof HTMLInputElement ? 'input' : 'change', { bubbles: true }),
+    )
   })
 }
 
-/** The element `selector` names with `text`, once a portal has rendered it. */
-async function waitForText(selector: string, text: string) {
-  return vi.waitFor(async () => {
-    await flush()
-    const element = byText(selector, text)
-    expect(element).toBeDefined()
-    return element
-  })
-}
+const page = () =>
+  [...pagination().querySelectorAll('*')]
+    .find(
+      (element) =>
+        /^Page \d+ of \d+$/.test(element.textContent?.trim() ?? '') &&
+        element.children.length === 0,
+    )!
+    .textContent!.trim()
 
-function emailTrigger() {
-  return byText('[data-slot="data-table-column-header"]', 'Email').querySelector('button')!
-}
-
-/** "Page n of m". */
-function page() {
-  return [...document.querySelectorAll('div')].find((div) =>
-    /^Page \d+ of \d+$/.test(div.textContent?.trim() ?? ''),
-  )!
-}
-
-async function openHeaderMenu(title: string) {
-  const header = byText('[data-slot="data-table-column-header"]', title)
-  await interact(() => header.querySelector('button')!.click())
-}
-
-async function sortBy(title: string, direction: 'Asc' | 'Desc') {
-  await openHeaderMenu(title)
-  const item = await waitForText('[data-slot="dropdown-menu-item"]', direction)
-  await interact(() => item.click())
-}
-
-const headerCells = () => [...document.querySelectorAll('thead th')]
-const selectAllBox = () => document.querySelector<HTMLElement>('[aria-label="Select all"]')!
+const merged: Type<object> = Component({
+  selector: 'ui-payments-merged',
+  imports: [...DataTableParts],
+  template: `
+    <table uiDataTable aria-label="Merged" class="mt-7">
+      <tbody uiDataTableBody class="mt-8">
+        <tr uiDataTableRow class="mt-9">
+          <td uiDataTableCell class="mt-10">x</td>
+        </tr>
+      </tbody>
+    </table>
+  `,
+})(class {}) as Type<object>
 
 describe('DataTable', () => {
-  it('renders the bordered table, a header per column and a row per payment', async () => {
-    await render(payments())
+  it('renders the table in its bordered scrolling container, with every part styled', async () => {
+    await render(paymentsPage())
+    const container = slot('data-table-container')!
+    expect(classes(container)).toEqual(classesOf(styles.dataTableClassName))
     const table = slot('data-table')!
-    expect(classes(table)).toEqual(classesOf(cn(styles.dataTableClassName)))
-    expect(table.querySelector('[data-slot="table"]')).not.toBe(null)
-    expect(headers()).toEqual(['', 'Status', 'Email', 'Amount'])
-    expect(cellTexts(3)).toEqual(data.map((payment) => payment.email))
-    expect(classes(rows()[0])).toEqual(classesOf(cn(tableRowClassName)))
+    expect(table.tagName).toBe('TABLE')
+    expect(table.parentElement).toBe(container)
+    expect(classes(table)).toEqual(classesOf(tableClassName))
+    expect(table.getAttribute('aria-label')).toBe('Payments')
+    expect(classes(slot('data-table-caption')!)).toEqual(
+      classesOf(styles.dataTableCaptionClassName),
+    )
+    expect(classes(slot('data-table-header')!)).toEqual(classesOf(tableHeaderClassName))
+    expect(classes(slot('data-table-body')!)).toEqual(classesOf(tableBodyClassName))
+    expect(classes(slot('data-table-footer')!)).toEqual(classesOf(tableFooterClassName))
+    expect(classes(rows()[0])).toEqual(
+      classesOf(cn(tableRowClassName, styles.dataTableRowClassName)),
+    )
+    expect(classes(headerCells()[1])).toEqual(classesOf(tableHeadClassName))
+    expect(classes(rows()[0].cells[1])).toEqual(classesOf(tableCellClassName))
+    expect(classes(rows()[0].cells[2])).toEqual(
+      classesOf(cn(tableCellClassName, styles.dataTableRowHeaderClassName)),
+    )
+    expect(cellTexts(3)).toEqual(payments.map((payment) => payment.email))
   })
 
-  it('sorts a column from its header menu, descending and then ascending', async () => {
-    await render(payments())
-    expect(cellTexts(4)).toEqual(['316', '242', '837', '874', '721'])
-    await sortBy('Amount', 'Desc')
-    expect(cellTexts(4)).toEqual(['874', '837', '721', '316', '242'])
-    await sortBy('Amount', 'Asc')
+  it('merges class after the classes of the table and its parts', async () => {
+    await render(merged)
+    expect(classes(slot('data-table')!)).toEqual(classesOf(cn(tableClassName, 'mt-7')))
+    expect(classes(slot('data-table-body')!)).toEqual(classesOf(cn(tableBodyClassName, 'mt-8')))
+    expect(classes(slot('data-table-cell')!)).toEqual(classesOf(cn(tableCellClassName, 'mt-10')))
+  })
+
+  it('sorts a column from its trigger: ascending, descending, then unsorted', async () => {
+    await render(paymentsPage())
+    expect(classes(trigger('Amount'))).toContain('-ms-3')
+    expect(headerCells().some((th) => th.hasAttribute('aria-sort'))).toBe(false)
+    await interact(() => trigger('Amount').click())
     expect(cellTexts(4)).toEqual(['242', '316', '721', '837', '874'])
+    expect(headerCells()[3].getAttribute('aria-sort')).toBe('ascending')
+    expect(trigger('Amount').getAttribute('data-sort-direction')).toBe('ascending')
+    await interact(() => trigger('Amount').click())
+    expect(cellTexts(4)).toEqual(['874', '837', '721', '316', '242'])
+    expect(headerCells()[3].getAttribute('aria-sort')).toBe('descending')
+    await interact(() => trigger('Amount').click())
+    expect(cellTexts(4)).toEqual(['316', '242', '837', '874', '721'])
+    expect(headerCells().some((th) => th.hasAttribute('aria-sort'))).toBe(false)
   })
 
-  it('shows the sort direction on the header trigger', async () => {
-    await render(payments())
-    expect(emailTrigger().classList).toContain('-ml-3')
-    const before = emailTrigger().querySelector('svg')!.innerHTML
-    await sortBy('Email', 'Desc')
-    expect(emailTrigger().querySelector('svg')!.innerHTML).not.toBe(before)
-    expect(cellTexts(3)[0]).toBe('Silas22@example.com')
-  })
-
-  it('hides a column from its header menu', async () => {
-    await render(payments())
-    await sortBy('Email', 'Desc')
-    await openHeaderMenu('Email')
-    const hide = await waitForText('[data-slot="dropdown-menu-item"]', 'Hide')
-    await interact(() => hide.click())
-    expect(headers()).toEqual(['', 'Status', 'Amount'])
-  })
-
-  it('renders the title alone for a column that cannot sort', async () => {
-    const helper2 = createDataTableColumnHelper<Payment>()
-    const fixed = helper2.columns([
-      helper2.accessor('email', {
-        enableSorting: false,
-        header: ({ column }) =>
-          flexRenderComponent(DataTableColumnHeader, { inputs: { column, title: 'Email' } }),
-      }),
+  it('shows one arrow in the indicator: the sorted direction, or the double chevron', async () => {
+    await render(paymentsPage())
+    const icons = [...trigger('Email').querySelectorAll('svg')].map((svg) =>
+      svg.getAttribute('class'),
+    )
+    expect(icons).toEqual([
+      styles.dataTableSortUnsortedClassName,
+      styles.dataTableSortAscendingClassName,
+      styles.dataTableSortDescendingClassName,
     ])
-    @Component({
-      selector: 'ui-fixed',
-      imports: [DataTable],
-      template: `<div uiDataTable [table]="table" aria-label="Payments"></div>`,
-    })
-    class Fixed {
-      readonly table = useDataTable(() => ({ columns: fixed, data, enableRowSelection: false }))
-    }
-    await render(Fixed)
-    const header = slot('data-table-column-header')!
-    expect(header.textContent?.trim()).toBe('Email')
-    expect(header.querySelector('button')).toBe(null)
-    expect(header.getAttribute('class') ?? '').toBe('')
+    const indicator = trigger('Email').querySelector('[data-slot="data-table-sort-indicator"]')!
+    expect(classes(indicator)).toEqual(classesOf(styles.dataTableSortIndicatorClassName))
+    expect(indicator.hasAttribute('data-sort-direction')).toBe(false)
+    await interact(() => trigger('Email').click())
+    expect(indicator.getAttribute('data-sort-direction')).toBe('ascending')
+    expect(
+      trigger('Amount')
+        .querySelector('[data-slot="data-table-sort-indicator"]')!
+        .hasAttribute('data-sort-direction'),
+    ).toBe(false)
   })
 
-  it('filters the rows by the email column and shows "No results." when none match', async () => {
-    await render(payments())
-    const input = document.querySelector<HTMLInputElement>('[data-slot="input"]')!
-    await type(input, 'example.com')
-    expect(rows()).toHaveLength(5)
-    await type(input, 'abe')
+  it('filters the rows by email and shows "No results." when none match', async () => {
+    await render(paymentsPage())
+    const input = slot('filter') as HTMLInputElement
+    await change(input, 'abe')
     expect(cellTexts(3)).toEqual(['Abe45@example.com'])
-    await type(input, 'nobody')
+    await change(input, 'nobody')
     expect(rows()).toHaveLength(1)
     const empty = rows()[0].cells[0]
-    expect(empty.textContent?.trim()).toBe('No results.')
+    expect(empty.textContent).toBe('No results.')
     expect(empty.colSpan).toBe(4)
-    expect(empty.classList).toContain('h-24')
-    expect(empty.classList).toContain('text-center')
+    expect(classes(empty)).toEqual(
+      classesOf(cn(tableCellClassName, styles.dataTableEmptyClassName)),
+    )
+    expect(slot('data-table')!.hasAttribute('data-empty')).toBe(true)
   })
 
-  it('paginates with the next, previous, last and first page buttons', async () => {
-    await render(payments(2))
-    expect(page().textContent?.trim()).toBe('Page 1 of 3')
+  it("pages the app's rows with the first, previous, next and last buttons", async () => {
+    await render(paymentsPage(2))
+    expect(classes(pagination())).toEqual(classesOf(styles.dataTablePaginationClassName))
+    expect(page()).toBe('Page 1 of 3')
     expect(cellTexts(3)).toEqual(['ken99@example.com', 'Abe45@example.com'])
     expect(button('Go to previous page').getAttribute('aria-disabled')).toBe('true')
     await interact(() => button('Go to next page').click())
     expect(cellTexts(3)).toEqual(['Monserrat44@example.com', 'Silas22@example.com'])
-    expect(page().textContent?.trim()).toBe('Page 2 of 3')
-    await interact(() => button('Go to previous page').click())
-    expect(page().textContent?.trim()).toBe('Page 1 of 3')
-    // From the first page, "last" skips a page that "next" would not.
+    expect(page()).toBe('Page 2 of 3')
     await interact(() => button('Go to last page').click())
     expect(cellTexts(3)).toEqual(['carmella@example.com'])
     expect(button('Go to next page').getAttribute('aria-disabled')).toBe('true')
-    await interact(() => button('Go to previous page').click())
-    expect(page().textContent?.trim()).toBe('Page 2 of 3')
-    await interact(() => button('Go to last page').click())
-    // From the last page, "first" skips a page that "previous" would not.
     await interact(() => button('Go to first page').click())
-    expect(page().textContent?.trim()).toBe('Page 1 of 3')
-    expect(cellTexts(3)).toEqual(['ken99@example.com', 'Abe45@example.com'])
+    expect(page()).toBe('Page 1 of 3')
   })
 
   it('keeps focus on Next after pressing it until the last page', async () => {
-    await render(payments(2))
-    const input = document.querySelector<HTMLInputElement>('[data-slot="input"]')!
+    await render(paymentsPage(2))
     const next = button('Go to next page')
-    await interact(() => input.focus())
-    expect(document.activeElement).toBe(input)
     await interact(() => next.focus())
     await interact(() => next.click())
     await interact(() => next.click())
-    expect(page().textContent?.trim()).toBe('Page 3 of 3')
+    expect(page()).toBe('Page 3 of 3')
     expect(next.getAttribute('aria-disabled')).toBe('true')
-    expect(next.hasAttribute('disabled')).toBe(false)
     expect(document.activeElement).toBe(next)
   })
 
-  it('changes the page size from "Rows per page"', async () => {
-    await render(payments(2))
+  it('changes the page size from the native "Rows per page" select', async () => {
+    await render(paymentsPage(2))
+    const select = pagination().querySelector('select')!
+    expect(classes(select)).toEqual(classesOf(styles.dataTablePaginationPageSizeSelectClassName))
+    expect([...select.options].map((option) => option.value)).toEqual(['2', '10'])
     expect(rows()).toHaveLength(2)
-    const trigger = document.querySelector<HTMLElement>('[aria-label="Rows per page"]')!
-    expect(trigger.classList).toContain('w-[70px]')
-    expect(trigger.textContent?.trim()).toBe('2')
-    await interact(() => trigger.click())
-    const ten = await waitForText('[data-slot="select-item"]', '10')
-    await interact(() => ten.click())
+    await change(select, '10')
     expect(rows()).toHaveLength(5)
-    expect(document.body.textContent).toContain('Page 1 of 1')
+    expect(page()).toBe('Page 1 of 1')
   })
 
-  it('selects a row from its checkbox and counts it', async () => {
-    await render(payments())
-    const pagination = slot('data-table-pagination')!
-    expect(pagination.textContent).toContain('0 of 5 row(s) selected.')
+  it('selects rows from their checkboxes and shows the count in the selection slot', async () => {
+    await render(paymentsPage())
+    expect(pagination().textContent).toContain('0 of 5 row(s) selected.')
     const checkbox = rows()[1].querySelector<HTMLElement>('[role="checkbox"]')!
-    expect(rows()[1].hasAttribute('data-state')).toBe(false)
-    await interact(() => checkbox.click())
-    expect(rows()[1].getAttribute('data-state')).toBe('selected')
-    expect(checkbox.getAttribute('aria-checked')).toBe('true')
-    expect(pagination.textContent).toContain('1 of 5 row(s) selected.')
-    const all = document.querySelector<HTMLElement>('[aria-label="Select all"]')!
-    expect(all.getAttribute('aria-checked')).toBe('mixed')
-  })
-
-  it('selects every row of the page from the header checkbox', async () => {
-    await render(payments())
-    const all = document.querySelector<HTMLElement>('[aria-label="Select all"]')!
-    expect(all.getAttribute('aria-checked')).toBe('false')
-    await interact(() => all.click())
-    expect(rows().every((row) => row.getAttribute('data-state') === 'selected')).toBe(true)
-    expect(all.getAttribute('aria-checked')).toBe('true')
-    expect(slot('data-table-pagination')!.textContent).toContain('5 of 5 row(s) selected.')
-  })
-
-  it('hides and shows a column from the view options', async () => {
-    await render(payments())
-    const trigger = button('View')
-    expect(trigger.classList).toContain('ml-auto')
-    await interact(() => trigger.click())
-    await waitForText('[data-slot="dropdown-menu-checkbox-item"]', 'status')
-    const items = [...document.querySelectorAll('[data-slot="dropdown-menu-checkbox-item"]')]
-    // The select column cannot hide, so only the data columns are listed.
-    expect(items.map((item) => item.textContent?.trim())).toEqual(['status', 'email', 'amount'])
-    await interact(() => byText('[data-slot="dropdown-menu-checkbox-item"]', 'status').click())
-    expect(headers()).toEqual(['', 'Email', 'Amount'])
-    await interact(() => byText('[data-slot="dropdown-menu-checkbox-item"]', 'status').click())
-    expect(document.querySelectorAll('thead th')).toHaveLength(4)
-  })
-
-  it('renders the Data Table parts in table mode, the row header a th of the rowHeader column', async () => {
-    await render(payments())
-    const table = slot('table')!
-    expect(table.tagName).toBe('TABLE')
-    expect(table.getAttribute('role')).toBe('table')
-    expect(table.getAttribute('aria-label')).toBe('Payments')
-    expect(slot('data-table')!.hasAttribute('aria-label')).toBe(false)
-    expect(table.parentElement!.getAttribute('data-slot')).toBe('table-container')
-    expect(table.nextElementSibling!.getAttribute('role')).toBe('status')
-    const cells = rows()[0].cells
-    expect([...cells].map((cell) => cell.getAttribute('role'))).toEqual([
-      'cell',
-      'cell',
-      'rowheader',
-      'cell',
-    ])
-    expect(cells[2].tagName).toBe('TH')
-    expect(classes(cells[2])).toEqual(
-      classesOf(cn(tableCellClassName, styles.dataTableRowHeaderClassName)),
-    )
-    expect(table.querySelector('td[tabindex], th[tabindex]')).toBe(null)
-  })
-
-  it('names each row checkbox "Select" and its row header', async () => {
-    await render(payments())
-    const checkbox = rows()[0].querySelector<HTMLElement>('[role="checkbox"]')!
-    expect(checkbox.getAttribute('data-slot')).toBe('data-table-row-checkbox')
     expect(classes(checkbox)).toEqual(
       classesOf(cn(checkboxClassName, styles.dataTableCheckboxClassName)),
     )
+    expect(rows()[1].hasAttribute('data-selected')).toBe(false)
+    await interact(() => checkbox.click())
+    expect(rows()[1].hasAttribute('data-selected')).toBe(true)
+    expect(checkbox.getAttribute('aria-checked')).toBe('true')
+    expect(pagination().textContent).toContain('1 of 5 row(s) selected.')
+    expect(selectAll().getAttribute('aria-checked')).toBe('mixed')
+  })
+
+  it('selects every row of the page from the header checkbox', async () => {
+    await render(paymentsPage())
+    expect(selectAll().getAttribute('aria-checked')).toBe('false')
+    await interact(() => selectAll().click())
+    expect(rows().every((row) => row.hasAttribute('data-selected'))).toBe(true)
+    expect(selectAll().getAttribute('aria-checked')).toBe('true')
+    expect(pagination().textContent).toContain('5 of 5 row(s) selected.')
+  })
+
+  it('names each row checkbox "Select" and its row header', async () => {
+    await render(paymentsPage())
+    const checkbox = rows()[0].querySelector<HTMLElement>('[role="checkbox"]')!
     const names = checkbox
       .getAttribute('aria-labelledby')!
       .split(' ')
       .map((id) => {
         const element = document.getElementById(id)!
-        return element === checkbox
-          ? checkbox.getAttribute('aria-label')
-          : element.textContent?.trim()
+        return element === checkbox ? checkbox.getAttribute('aria-label') : element.textContent
       })
     expect(names).toEqual(['Select', 'ken99@example.com'])
   })
 
-  it('sets aria-sort on the header TanStack sorts by, from its menu', async () => {
-    await render(payments())
-    expect(headerCells().some((th) => th.hasAttribute('aria-sort'))).toBe(false)
-    await sortBy('Amount', 'Desc')
-    expect(headerCells()[3].getAttribute('aria-sort')).toBe('descending')
-    await sortBy('Email', 'Asc')
-    expect(headerCells()[3].hasAttribute('aria-sort')).toBe(false)
-    expect(headerCells()[2].getAttribute('aria-sort')).toBe('ascending')
-    expect(slot('table')!.hasAttribute('data-sorted')).toBe(true)
-  })
-
-  it('selects a range of rows with Shift on a row checkbox', async () => {
-    await render(payments())
-    const box = (index: number) => rows()[index].querySelector<HTMLElement>('[role="checkbox"]')!
-    await interact(() => box(0).click())
-    await interact(() =>
-      box(3).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true })),
-    )
-    expect(rows().map((row) => row.getAttribute('data-state'))).toEqual([
-      'selected',
-      'selected',
-      'selected',
-      'selected',
-      null,
+  it('hides and shows a column from the view options', async () => {
+    await render(paymentsPage())
+    const open = button('View')
+    expect(classes(open)).toContain('ms-auto')
+    await interact(() => open.click())
+    const items = () => [...document.querySelectorAll('[data-slot="dropdown-menu-checkbox-item"]')]
+    expect(items().map((item) => item.textContent?.trim())).toEqual(['Status', 'Email', 'Amount'])
+    expect(items().map((item) => item.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'true',
+      'true',
     ])
-    expect(slot('data-table-pagination')!.textContent).toContain('4 of 5 row(s) selected.')
-  })
-
-  it('selects the page from the select-all checkbox and keeps the rows of other pages', async () => {
-    await render(payments(2))
-    await interact(() => selectAllBox().click())
-    expect(selectAllBox().getAttribute('aria-checked')).toBe('true')
-    await interact(() => button('Go to next page').click())
-    expect(selectAllBox().getAttribute('aria-checked')).toBe('false')
-    await interact(() => rows()[0].querySelector<HTMLElement>('[role="checkbox"]')!.click())
-    expect(selectAllBox().getAttribute('aria-checked')).toBe('mixed')
-    expect(selectAllBox().querySelector('[data-slot="data-table-checkbox-indicator"]')).not.toBe(
-      null,
-    )
-    expect(slot('data-table-pagination')!.textContent).toContain('3 of 5 row(s) selected.')
-    await interact(() => selectAllBox().click())
-    expect(slot('data-table-pagination')!.textContent).toContain('4 of 5 row(s) selected.')
-  })
-
-  it('renders "No results." in the Empty row, which takes no row checkbox', async () => {
-    await render(payments())
-    const input = document.querySelector<HTMLInputElement>('[data-slot="input"]')!
-    await type(input, 'nobody')
-    expect(slot('table')!.hasAttribute('data-empty')).toBe(true)
-    expect(rows()[0].querySelector('[role="checkbox"]')).toBe(null)
-    expect(
-      document
-        .querySelector<HTMLElement>('[aria-label="Select all"]')!
-        .getAttribute('aria-disabled'),
-    ).toBe('true')
+    await interact(() => byText('[data-slot="dropdown-menu-checkbox-item"]', 'Status').click())
+    expect(headerCells().map((th) => th.textContent)).toEqual(['', 'Email', 'Amount'])
+    await interact(() => byText('[data-slot="dropdown-menu-checkbox-item"]', 'Status').click())
+    expect(headerCells()).toHaveLength(4)
   })
 })

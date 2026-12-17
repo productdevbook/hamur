@@ -26,7 +26,7 @@ describe('emitted Angular items in a blank app', () => {
   })
 
   it('places every item and utils at components/ui/<name>/<name>.ts', () => {
-    expect(angularUiItems()).toHaveLength(117)
+    expect(angularUiItems()).toHaveLength(134)
     expect(written.toSorted()).toEqual(
       [
         ...angularUiItems().map((name) => `src/components/ui/${name}/${name}.ts`),
@@ -308,7 +308,7 @@ describe('emitted Angular items in a blank app', () => {
       jit(
         [sidebar.SidebarProvider, sidebar.Sidebar, sidebar.SidebarTrigger],
         `<div uiSidebarProvider>
-          <div uiSidebar collapsible="icon"></div>
+          <div uiSidebar></div>
           <div uiSidebarTrigger></div>
         </div>`,
       ),
@@ -319,10 +319,10 @@ describe('emitted Angular items in a blank app', () => {
         .split(' ')
         .toSorted(),
     )
-    const element = document.querySelector('[data-slot="sidebar"]')!
-    expect(element.getAttribute('data-state')).toBe('expanded')
+    const element = document.querySelector('[data-slot="sidebar-panel"]')!
+    expect(element.hasAttribute('data-collapsed')).toBe(false)
     trigger.click()
     await flush()
-    expect(element.getAttribute('data-collapsible')).toBe('icon')
+    expect(element.getAttribute('data-collapsed')).toBe('rail')
   })
 })

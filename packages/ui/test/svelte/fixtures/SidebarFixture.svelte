@@ -7,6 +7,7 @@
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    SidebarNav,
     SidebarProvider,
     SidebarRail,
     SidebarTrigger,
@@ -15,22 +16,24 @@
   import SidebarState from './SidebarState.svelte'
 
   let {
-    collapsible,
+    variant,
     ...provider
   }: Omit<ComponentProps<typeof SidebarProvider>, 'children'> & {
-    collapsible?: 'offcanvas' | 'icon' | 'none'
+    variant?: 'sidebar' | 'floating' | 'inset'
   } = $props()
 </script>
 
 <TooltipProvider>
   <SidebarProvider {...provider}>
-    <Sidebar {collapsible}>
+    <Sidebar {variant}>
       <SidebarContent>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Home">Home</SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        <SidebarNav aria-label="Main">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="Home" isActive>Home</SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarNav>
       </SidebarContent>
       <SidebarRail />
     </Sidebar>

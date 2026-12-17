@@ -1,49 +1,60 @@
 <script lang="ts">
-  import {
-    Collapsible as CollapsiblePrimitive,
-    type CollapsibleRootProps,
-  } from '@hamur/ui-svelte/collapsible'
-  import { useMediaQuery } from '@hamur/ui-svelte/unstable-use-media-query'
+  import { Sidebar as SidebarPrimitive } from '@hamur/ui-svelte/sidebar'
+  import type { SidebarRootProps } from '@hamur/ui-svelte/sidebar'
   import type { ClassValue } from 'svelte/elements'
   import { sidebarWrapperClassName } from '../../styles/sidebar.ts'
   import { cn } from '../../styles/utils.ts'
-  import SidebarContext, {
-    SIDEBAR_MOBILE_QUERY,
-    SIDEBAR_WIDTH,
-    SIDEBAR_WIDTH_ICON,
-  } from './sidebar-context.svelte'
+  import SidebarContext from './sidebar-context.svelte'
 
   // shadcn's SidebarProvider keeps `open` and `openMobile` in state, writes a cookie, listens for
-  // ⌘B and runs a media query. Here the state lives in the parts the sidebar composes
-  // (10 · As built, BN-324): the desktop open state is a Base UI Collapsible (this is its root,
-  // `SidebarTrigger` and `SidebarRail` its triggers), the mobile sheet's is a Base UI Dialog (the
-  // Sheet item) whose triggers reach it through a handle, and `isMobile` is Base UI's
-  // `useMediaQuery`. The root's `render` snippet hands its `open` to the internal
-  // `SidebarContext`. The cookie and the shortcut are left to the app.
+  // ⌘B and runs a media query. Here the headless Sidebar owns all of it: this is its Root
+  // (`open`, `drawerOpen`, `drawerQuery`, `shortcut`, `storageKey`, `width` and the rest pass
+  // through), `Sidebar` its Panel, `SidebarTrigger` and `SidebarRail` its Triggers. The Root's
+  // `render` snippet hands its state to the internal `SidebarContext`. `side` and `collapsible`
+  // map on the Root's `side` (`left` is `start`) and `collapsedTo` (`icon` is `rail`).
+
+  // `Omit` drops every named prop of a type with an index signature, as Svelte's attributes have.
+  type RootProps = {
+    [K in keyof SidebarRootProps as string extends K
+      ? never
+      : number extends K
+        ? never
+        : K extends 'class' | 'side' | 'collapsedTo' | 'style'
+          ? never
+          : K]: SidebarRootProps[K]
+  }
+
   let {
     ref = $bindable(null),
-    defaultOpen = true,
+    side = 'left',
+    collapsible = 'offcanvas',
+    labels,
     class: className,
     style,
     children,
     ...restProps
-  }: CollapsibleRootProps & { class?: ClassValue; style?: string } = $props()
-
-  const isMobile = useMediaQuery(SIDEBAR_MOBILE_QUERY, {})
+  }: RootProps & {
+    class?: ClassValue
+    style?: string
+    side?: 'left' | 'right' | 'start' | 'end'
+    collapsible?: 'offcanvas' | 'icon'
+  } = $props()
 </script>
 
-<CollapsiblePrimitive.Root
+<SidebarPrimitive.Root
   bind:ref
   data-slot="sidebar-wrapper"
-  {defaultOpen}
-  style={`--sidebar-width: ${SIDEBAR_WIDTH}; --sidebar-width-icon: ${SIDEBAR_WIDTH_ICON};${style ? ` ${style}` : ''}`}
+  side={side === 'right' || side === 'end' ? 'end' : 'start'}
+  collapsedTo={collapsible === 'icon' ? 'rail' : 'hidden'}
+  labels={{ trigger: 'Toggle Sidebar', ...labels }}
+  style={`--sidebar-width-icon: 3rem;${style ? ` ${style}` : ''}`}
   class={cn(sidebarWrapperClassName, className)}
   {...restProps}
 >
-  {#snippet render(props, { open })}
-    <SidebarContext {open} isMobile={isMobile.value}>
+  {#snippet render(props, state)}
+    <SidebarContext open={state.open} drawer={state.drawer}>
       <div {...props}>{@render props.children?.()}</div>
     </SidebarContext>
   {/snippet}
   {@render children?.()}
-</CollapsiblePrimitive.Root>
+</SidebarPrimitive.Root>

@@ -9,9 +9,15 @@
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    SidebarMenuSub,
+    SidebarMenuSubButton,
+    SidebarMenuSubItem,
+    SidebarNav,
     SidebarProvider,
+    SidebarRail,
     SidebarTrigger,
   } from '@hamur/ui/svelte/sidebar/index.js'
+  import { TooltipProvider } from '@hamur/ui/svelte/tooltip/index.js'
 
   const items = [
     { title: 'Home', url: '#' },
@@ -62,32 +68,50 @@
 
 <!-- The sidebar is fixed to the viewport in an app. Here it sits in an inset frame, as shadcn's
 docs show it in a block: `absolute h-full` keeps it inside the provider's box. -->
-<SidebarProvider class="relative h-96 min-h-0 w-[40rem] max-w-full overflow-hidden rounded-lg border">
-  <Sidebar class="absolute h-full">
-    <SidebarContent>
-      <SidebarGroup>
-        <SidebarGroupLabel>Application</SidebarGroupLabel>
-        <SidebarGroupContent>
-          <SidebarMenu>
-            {#each items as item (item.title)}
-              <SidebarMenuItem>
-                <SidebarMenuButton>
-                  {#snippet render(props)}
-                    <a {...props} href={item.url}>{@render props.children?.()}</a>
-                  {/snippet}
-                  {@render icon(item.title)}
-                  <span>{item.title}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            {/each}
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
-    </SidebarContent>
-  </Sidebar>
-  <SidebarInset>
-    <header class="flex h-12 items-center px-2">
-      <SidebarTrigger />
-    </header>
-  </SidebarInset>
-</SidebarProvider>
+<TooltipProvider>
+  <SidebarProvider
+    collapsible="icon"
+    class="relative h-96 min-h-0 w-[40rem] max-w-full overflow-hidden rounded-lg border"
+  >
+    <Sidebar class="absolute h-full">
+      <SidebarContent>
+        <SidebarNav aria-label="Main">
+          <SidebarGroup>
+            <SidebarGroupLabel>Application</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {#each items as item (item.title)}
+                  <SidebarMenuItem>
+                    <SidebarMenuButton isActive={item.title === 'Home'} tooltip={item.title}>
+                      {#snippet render(props)}
+                        <a {...props} href={item.url}>{@render props.children?.()}</a>
+                      {/snippet}
+                      {@render icon(item.title)}
+                      <span>{item.title}</span>
+                    </SidebarMenuButton>
+                    {#if item.title === 'Settings'}
+                      <SidebarMenuSub>
+                        <SidebarMenuSubItem>
+                          <SidebarMenuSubButton href="#"><span>Profile</span></SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                        <SidebarMenuSubItem>
+                          <SidebarMenuSubButton href="#"><span>Billing</span></SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      </SidebarMenuSub>
+                    {/if}
+                  </SidebarMenuItem>
+                {/each}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarNav>
+      </SidebarContent>
+      <SidebarRail />
+    </Sidebar>
+    <SidebarInset>
+      <header class="flex h-12 items-center px-2">
+        <SidebarTrigger />
+      </header>
+    </SidebarInset>
+  </SidebarProvider>
+</TooltipProvider>

@@ -30,7 +30,9 @@
     "@hamur/adapter-svelte": "workspace:*",
     "@hamur/adapter-vue": "workspace:*",
     "@hamur/css": "workspace:*",
+    "@hamur/emoji-data": "workspace:*",
     "@hamur/fonts": "workspace:*",
+    "@hamur/phone-data": "workspace:*",
     "@hamur/ui": "workspace:*",
     "@hamur/ui-angular": "workspace:*",
     "@hamur/ui-core": "workspace:*",
@@ -57,8 +59,6 @@
   },
   "devDependencies": {
     "@angular/compiler-cli": "22.3.2",
-    "@tanstack/angular-table": "9.3.1",
-    "@tanstack/svelte-table": "9.3.1",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

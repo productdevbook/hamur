@@ -1,8 +1,6 @@
-<script lang="ts" generics="TData extends RowData">
-  import type { RowData, Table as TanStackTable } from '@tanstack/svelte-table'
+<script lang="ts">
   import {
     dataTableViewOptionsContentClassName,
-    dataTableViewOptionsItemClassName,
     dataTableViewOptionsTriggerClassName,
   } from '../../styles/data-table.ts'
   import { Button } from '../button'
@@ -15,10 +13,26 @@
     DropdownMenuSeparator,
     DropdownMenuTrigger,
   } from '../dropdown-menu'
-  import type { DataTableFeatures } from '.'
 
-  // A menu that shows or hides each data column that can hide.
-  let { table }: { table: TanStackTable<DataTableFeatures, TData> } = $props()
+  // A menu that shows or hides columns. It holds no state: `visible` lists the values of the shown
+  // columns and `onVisibleChange` gets the next list, in the order of `columns`.
+  let {
+    columns,
+    visible,
+    onVisibleChange,
+  }: {
+    columns: readonly { value: string; label: string }[]
+    visible: readonly string[]
+    onVisibleChange: (visible: string[]) => void
+  } = $props()
+
+  function toggle(value: string, checked: boolean) {
+    onVisibleChange(
+      columns
+        .map((column) => column.value)
+        .filter((entry) => (entry === value ? checked : visible.includes(entry))),
+    )
+  }
 </script>
 
 <DropdownMenu>
@@ -47,15 +61,12 @@
     <DropdownMenuGroup>
       <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
       <DropdownMenuSeparator />
-      {#each table
-        .getAllColumns()
-        .filter((column) => column.accessorFn !== undefined && column.getCanHide()) as column (column.id)}
+      {#each columns as column (column.value)}
         <DropdownMenuCheckboxItem
-          class={dataTableViewOptionsItemClassName}
-          checked={column.getIsVisible()}
-          onCheckedChange={(checked) => column.toggleVisibility(checked)}
+          checked={visible.includes(column.value)}
+          onCheckedChange={(checked) => toggle(column.value, checked)}
         >
-          {column.id}
+          {column.label}
         </DropdownMenuCheckboxItem>
       {/each}
     </DropdownMenuGroup>

@@ -453,7 +453,7 @@ function emitScript(
   const edits: Edit[] = []
   const inlined: StyleModule[] = hosted.map((path) => styleModule(ctx, path))
   const inlinedNames = new Map<string, Set<string> | 'all'>(hosted.map((path) => [path, 'all']))
-  // A dependency may pin its version (`@tanstack/react-table@9.3.1`); the import names the package.
+  // A dependency may pin its version (`@unovis/react@1.7.1`); the import names the package.
   const allowed = new Set([
     ...(ctx.entry.dependencies[ctx.fw] ?? []).map((dependency) =>
       dependency.replace(/(?<=.)@[^/]*$/, ''),

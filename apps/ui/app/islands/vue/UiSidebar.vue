@@ -10,9 +10,15 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  SidebarNav,
   SidebarProvider,
+  SidebarRail,
   SidebarTrigger,
 } from '@hamur/ui/vue/sidebar'
+import { TooltipProvider } from '@hamur/ui/vue/tooltip'
 
 type Shape = [tag: string, attrs: Record<string, string>]
 
@@ -96,28 +102,48 @@ const items = [
 <!-- The sidebar is fixed to the viewport in an app. Here it sits in an inset frame, as shadcn's
 docs show it in a block: `absolute h-full` keeps it inside the provider's box. -->
 <template>
-  <SidebarProvider class="relative h-96 min-h-0 w-full overflow-hidden rounded-lg border">
-    <Sidebar class="absolute h-full">
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Application</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem v-for="item in items" :key="item.title">
-                <SidebarMenuButton :render="h('a', { href: item.url })">
-                  <component :is="item.icon" />
-                  <span>{{ item.title }}</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-    </Sidebar>
-    <SidebarInset>
-      <header class="flex h-12 items-center px-2">
-        <SidebarTrigger />
-      </header>
-    </SidebarInset>
-  </SidebarProvider>
+  <TooltipProvider>
+    <SidebarProvider
+      collapsible="icon"
+      class="relative h-96 min-h-0 w-[40rem] max-w-full overflow-hidden rounded-lg border"
+    >
+      <Sidebar class="absolute h-full">
+        <SidebarContent>
+          <SidebarNav aria-label="Main">
+            <SidebarGroup>
+              <SidebarGroupLabel>Application</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <SidebarMenuItem v-for="item in items" :key="item.title">
+                    <SidebarMenuButton
+                      :render="h('a', { href: item.url })"
+                      :is-active="item.title === 'Home'"
+                      :tooltip="item.title"
+                    >
+                      <component :is="item.icon" />
+                      <span>{{ item.title }}</span>
+                    </SidebarMenuButton>
+                    <SidebarMenuSub v-if="item.title === 'Settings'">
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton href="#"><span>Profile</span></SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton href="#"><span>Billing</span></SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    </SidebarMenuSub>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarNav>
+        </SidebarContent>
+        <SidebarRail />
+      </Sidebar>
+      <SidebarInset>
+        <header class="flex h-12 items-center px-2">
+          <SidebarTrigger />
+        </header>
+      </SidebarInset>
+    </SidebarProvider>
+  </TooltipProvider>
 </template>

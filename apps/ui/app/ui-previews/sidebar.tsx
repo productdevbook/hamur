@@ -9,9 +9,15 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  SidebarNav,
   SidebarProvider,
+  SidebarRail,
   SidebarTrigger,
 } from '@hamur/ui/react/sidebar'
+import { TooltipProvider } from '@hamur/ui/react/tooltip'
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (
@@ -89,31 +95,57 @@ const items = [
 // docs show it in a block: `absolute h-full` keeps it inside the provider's box.
 export default function SidebarDemo() {
   return (
-    <SidebarProvider className="relative h-96 min-h-0 w-[40rem] max-w-full overflow-hidden rounded-lg border">
-      <Sidebar className="absolute h-full">
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>Application</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {items.map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton render={<a href={item.url} />}>
-                      {item.icon}
-                      <span>{item.title}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </SidebarContent>
-      </Sidebar>
-      <SidebarInset>
-        <header className="flex h-12 items-center px-2">
-          <SidebarTrigger />
-        </header>
-      </SidebarInset>
-    </SidebarProvider>
+    <TooltipProvider>
+      <SidebarProvider
+        collapsible="icon"
+        className="relative h-96 min-h-0 w-[40rem] max-w-full overflow-hidden rounded-lg border"
+      >
+        <Sidebar className="absolute h-full">
+          <SidebarContent>
+            <SidebarNav aria-label="Main">
+              <SidebarGroup>
+                <SidebarGroupLabel>Application</SidebarGroupLabel>
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {items.map((item) => (
+                      <SidebarMenuItem key={item.title}>
+                        <SidebarMenuButton
+                          render={<a href={item.url} />}
+                          isActive={item.title === 'Home'}
+                          tooltip={item.title}
+                        >
+                          {item.icon}
+                          <span>{item.title}</span>
+                        </SidebarMenuButton>
+                        {item.title === 'Settings' && (
+                          <SidebarMenuSub>
+                            <SidebarMenuSubItem>
+                              <SidebarMenuSubButton href="#">
+                                <span>Profile</span>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                            <SidebarMenuSubItem>
+                              <SidebarMenuSubButton href="#">
+                                <span>Billing</span>
+                              </SidebarMenuSubButton>
+                            </SidebarMenuSubItem>
+                          </SidebarMenuSub>
+                        )}
+                      </SidebarMenuItem>
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            </SidebarNav>
+          </SidebarContent>
+          <SidebarRail />
+        </Sidebar>
+        <SidebarInset>
+          <header className="flex h-12 items-center px-2">
+            <SidebarTrigger />
+          </header>
+        </SidebarInset>
+      </SidebarProvider>
+    </TooltipProvider>
   )
 }

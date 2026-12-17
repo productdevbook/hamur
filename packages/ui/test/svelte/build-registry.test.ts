@@ -683,9 +683,6 @@ describe('build-registry for the Svelte group 2e items', () => {
     const sidebar = group2eItem('sidebar')
     const context = file(sidebar, '@ui/sidebar/sidebar-context.svelte')
     expect(moduleScript(context)).toContain('export function useSidebar()')
-    expect(moduleScript(context)).toContain(
-      'export const sidebarSheet = SheetPrimitive.createHandle()',
-    )
     expect(context).not.toMatch(/\$state|\$effect/)
     const index = file(sidebar, '@ui/sidebar/index.ts')
     expect(exportedNames(index)).toContain('useSidebar')
@@ -694,7 +691,7 @@ describe('build-registry for the Svelte group 2e items', () => {
       "from './sidebar-context.svelte'",
     )
     expect(sidebar.registryDependencies).toEqual(
-      ['utils', 'button', 'input', 'separator', 'sheet', 'skeleton', 'tooltip'].map(
+      ['utils', 'button', 'input', 'separator', 'skeleton', 'tooltip'].map(
         (name) => `${BASE}/r/svelte/${name}.json`,
       ),
     )

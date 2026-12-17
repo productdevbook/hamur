@@ -438,8 +438,7 @@ Differences from the React items, all from what a directive cannot do:
 
 Form is Base UI's Form and Field (`form`, `field`), with no form library: no `ControlValueAccessor`,
 reactive forms or `ngModel`, as in group 2a. Sidebar is a composition of the Button, Input,
-Separator, Sheet, Skeleton and Tooltip items whose open state lives in a Base UI Collapsible
-(desktop) and the Sheet item's Dialog (mobile), as React's.
+Separator, Skeleton and Tooltip items on hamur's own Sidebar, as React's.
 
 ```html
 <form uiForm [errors]="errors" (formSubmit)="save($event.values)">
@@ -453,7 +452,7 @@ Separator, Sheet, Skeleton and Tooltip items whose open state lives in a Base UI
 </form>
 
 <div uiSidebarProvider>
-  <div uiSidebar collapsible="icon">
+  <div uiSidebar>
     <div uiSidebarContent>
       <div uiSidebarGroup>
         <div uiSidebarGroupLabel>Application</div>
@@ -464,9 +463,9 @@ Separator, Sheet, Skeleton and Tooltip items whose open state lives in a Base UI
         </ul>
       </div>
     </div>
-    <div uiSidebarRail></div>
+    <button uiSidebarRail></button>
   </div>
-  <main uiSidebarInset><div uiSidebarTrigger></div></main>
+  <main uiSidebarInset><button uiSidebarTrigger></button></main>
 </div>
 ```
 
@@ -477,38 +476,21 @@ Separator, Sheet, Skeleton and Tooltip items whose open state lives in a Base UI
   is valid; it shows the `validate` message and the server's error from `Form`'s `errors`.
   `onFormSubmit` is the `(formSubmit)` output (`{ values, details }`). `useFormField` is dropped,
   as in React.
-- `SidebarProvider` is the wrapper and the Base UI Collapsible root, open at first through
-  `provideDefaultInputs` (`defaultOpen` true; `[defaultOpen]="false"` or `open` with
-  `(openChange)` win). The widths are static host styles, so a `style` written on the element
-  replaces them. `useSidebar()` returns `state`, `open` and `isMobile` as signals (call it from an
-  injection context below the provider); `isMobile` is `useMediaQuery` from
-  `@hamur/ui-angular/unstable-use-media-query`. No `setOpen`, `toggleSidebar`, `openMobile`,
-  shortcut or cookie, as in React.
-- `Sidebar` reads `side`, `variant` and `collapsible` as inputs. Below 768px its template renders
-  the Sheet item's root on a module-level `createDialogHandle()`, the overlay and the popup
-  (`data-slot="sidebar"`, `data-mobile`, the Sheet classes then the sidebar's) with the hidden
-  Sheet header, in `hamurDialogPortal`; `SidebarTrigger` and `SidebarRail` open it through the
-  handle. `dir` is an input that reaches only the sheet, as React's.
+- `SidebarProvider` is the wrapper and the Root of `@hamur/ui-angular/sidebar`. A host directive
+  cannot map an input, so it takes the Root's own `side` (`start` or `end`) and `collapsedTo`
+  (`rail`, the default, or `hidden`) where React takes `side` and `collapsible`. `useSidebar()`
+  returns `state`, `open`, `openMobile` and `isMobile` as signals (call it from an injection context
+  below the provider).
+- `Sidebar` is the Panel, which is the modal drawer itself under the Root's drawer query, so its
+  content is never moved. Its template renders the gap, the container (where `class` goes) and the
+  drawer's close button. `collapsible="none"` is the plain column, a second directive.
 - `SidebarInput` extends the `Input` item and `SidebarSeparator` the `Separator` item;
   `SidebarMenuSkeleton` draws Skeleton items, with `--skeleton-width` (70%) for base-vega's random
   width. `isActive` writes `data-active`, `size` writes `data-size`.
 
 Differences from the React items, all from what a directive cannot do:
 
-- `SidebarTrigger` and `SidebarRail` are elements without a box (`display: contents`):
-  `<div uiSidebarTrigger>`. Their template renders the button, a Base UI Collapsible trigger on
-  desktop and a Dialog trigger on the module's handle below the breakpoint, as React swaps them;
-  a host directive cannot change with the media query. `class`, `variant` and `size` reach the
-  trigger's Button; `(click)` on the host sees the click bubble; other attributes stay on the
-  host.
-- `Sidebar`'s host is the `data-slot="sidebar"` element with `collapsible="none"` and on
-  desktop (where `class` goes to the container, as React's `className`; Angular also renders a
-  static `class` on the host, so the host's binding sets those names `false` and they come off).
-  Below the breakpoint the host has no box and no `data-slot`, and the content moves into the
-  sheet. The content is created once and stays its declaration's child, so a `SheetClose` written
-  in it does not find the sheet's Dialog root and throws Base UI's missing-root error; close the
-  mobile sheet with `SidebarTrigger`, Escape or the overlay. The sheet has no close button
-  (React's is in the document but hidden by `[&>button]:hidden`).
+- `SidebarTrigger` and `SidebarRail` are the buttons themselves (`<button uiSidebarTrigger>`).
 - `SidebarMenuButton` is two directives, exported together (`imports: [SidebarMenuButton]`
   imports both) and each on its own (`SidebarMenuButtonElement`, `SidebarMenuButtonWithTooltip`):
   a consumer's `ngc` imports the directives its template matches, and fails with NG3004 for a
@@ -525,88 +507,20 @@ Differences from the React items, all from what a directive cannot do:
 
 ## Group 3, libraries (BN-325 to BN-327)
 
-Data Table, Carousel and Chart follow the same rules, each on the library React's item pins, in
-its Angular form, listed in `registry.ts` with their Angular dependencies.
+Data Table, Carousel and Chart follow the same rules, listed in `registry.ts` with their Angular
+dependencies. Chart is on the library React's item pins, in its Angular form.
 `test/angular/group3-app.test.ts` places the emitted items with an app file each in
 `dist/app/angular-group3` and type-checks them with `ngc`; `registry-app.test.ts` covers their
 files with every other item's.
 
 ### Data Table (BN-325)
 
-TanStack Table on `@tanstack/angular-table@9.3.1`, which is signal-based and works zoneless with
-no change of its own: its store's atoms are Angular signals, so a template that reads the table
-(`table().getRowModel()`) updates when its state changes.
-
-```ts
-import { flexRenderComponent } from '@tanstack/angular-table'
-import {
-  DataTable,
-  DataTableColumnHeader,
-  DataTablePagination,
-  DataTableViewOptions,
-  createDataTableColumnHelper,
-  useDataTable,
-} from '@/components/ui/data-table/data-table'
-
-const helper = createDataTableColumnHelper<Payment>()
-const columns = helper.columns([
-  helper.accessor('status', { header: 'Status' }),
-  helper.accessor('email', {
-    header: ({ column }) =>
-      flexRenderComponent(DataTableColumnHeader, { inputs: { column, title: 'Email' } }),
-  }),
-])
-
-@Component({
-  imports: [DataTable, DataTablePagination, DataTableViewOptions, Input],
-  template: `
-    <input
-      uiInput
-      [value]="$any(table.getColumn('email')?.getFilterValue()) ?? ''"
-      (input)="table.getColumn('email')?.setFilterValue($any($event.target).value)"
-    />
-    <div uiDataTableViewOptions [table]="table"></div>
-    <div uiDataTable [table]="table" rowHeader="email" aria-label="Payments"></div>
-    <div uiDataTablePagination [table]="table"></div>
-  `,
-})
-class Payments {
-  readonly table = useDataTable(() => ({ columns, data }))
-}
-```
-
-- The file calls TanStack's `createTableHook` once at module scope with React's five features and
-  row models; `useDataTable` is its `injectAppTable` and `createDataTableColumnHelper` its
-  `createAppColumnHelper`, under React's names. `useDataTable` takes a function of the options
-  (TanStack re-reads it when a signal it reads changes) and is called in an injection context, a
-  field initializer; React's takes the options object.
-- `DataTable`, `DataTablePagination` and `DataTableViewOptions` take the `table` as an input.
-  `DataTablePagination`'s controls are a `nav hamurPaginationRoot`, its page buttons
-  `button hamurPaginationNext uiButton` (and First, Previous, Last) from
-  `@hamur/ui-angular/pagination`.
-  Headers and cells are TanStack's `FlexRender` (`*flexRenderHeader`, `*flexRenderCell`): a string,
-  or a component from `flexRenderComponent`, React's JSX in a column's `header` or `cell`. A
-  selection column is `flexRenderComponent(DataTableSelectAllCheckbox)` and
-  `flexRenderComponent(DataTableRowCheckbox)`: components over the headless checkboxes, which
-  find their row through the injector `FlexRender` creates them with.
-- `DataTable` (0.1.2) is `table hamurDataTableRoot` in table mode inside its template, `sort` and
-  `value` computed from TanStack's atoms and written back from `(sortChange)` and
-  `(valueChange)`. `rowHeader` names the column of the row headers; `aria-label` and
-  `aria-labelledby` are inputs that reach the table and are removed from the host `div`.
-- `DataTableColumnHeader` is a component (`flexRenderComponent` needs one) with `column` and
-  `title` inputs. `column` is typed as the five methods the header calls: `flexRenderComponent`
-  cannot infer a component's type parameters, and TanStack's `Column` is invariant in its row
-  type, so React's generic `column` prop would reject every typed column.
-- The page-size select is the Select item with number values in `hamurSelectPortal`, its
-  `(valueChange)` calling `table().setPageSize`; the menus are the Dropdown Menu item, each item's
-  `(click)` calling the column's API. No state or listener of the file's own.
-
-Differences from the React item, all from what a directive cannot do:
-
-- `DataTableViewOptions` is an element without a box (`display: contents`):
-  `<div uiDataTableViewOptions [table]="table">`. React's renders no element of its own; the
-  trigger Button and the menu are in the template, so the trigger's `ml-auto` still reaches the
-  toolbar's flex row.
+`data-table` (0.2.0) is `@hamur/ui-angular/data-table`, one directive per part, imported together as
+`DataTableParts`. The bordered box that scrolls is an element of its own:
+`<div uiDataTableContainer><table uiDataTable>`. `DataTablePagination` is a component on
+`@hamur/ui-angular/pagination`, its page buttons named by the headless `labels`, and
+`DataTableViewOptions` is an element without a box (`display: contents`) that takes `columns` and
+`visible` and emits `visibleChange`. The app sorts, filters and pages its rows.
 
 ### Carousel (BN-326)
 

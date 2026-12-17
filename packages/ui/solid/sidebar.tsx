@@ -1,19 +1,35 @@
-import { createContext, Match, merge, omit, Show, Switch, useContext } from 'solid-js'
+import { createContext, merge, omit, Show, useContext } from 'solid-js'
 import type { ComponentProps, JSX } from '@solidjs/web'
-import { Collapsible as CollapsiblePrimitive } from '@hamur/ui-solid/collapsible'
-import type { CollapsibleRootProps, CollapsibleTriggerProps } from '@hamur/ui-solid/collapsible'
-import { Dialog as SheetPrimitive } from '@hamur/ui-solid/dialog'
-import type { DialogTriggerProps } from '@hamur/ui-solid/dialog'
-import { useMediaQuery } from '@hamur/ui-solid/unstable-use-media-query'
-import { useRender } from '@hamur/ui-solid/use-render'
+import { Sidebar as SidebarPrimitive } from '@hamur/ui-solid/sidebar'
+import type {
+  SidebarContentProps,
+  SidebarFooterProps,
+  SidebarGroupActionProps,
+  SidebarGroupContentProps,
+  SidebarGroupLabelProps,
+  SidebarGroupProps,
+  SidebarGroupTriggerProps,
+  SidebarHeaderProps,
+  SidebarMenuActionProps,
+  SidebarMenuBadgeProps,
+  SidebarMenuButtonProps,
+  SidebarMenuItemProps,
+  SidebarMenuProps,
+  SidebarNavProps,
+  SidebarPanelProps,
+  SidebarRootProps,
+  SidebarSubmenuProps,
+  SidebarSubmenuTriggerProps,
+  SidebarTriggerProps,
+} from '@hamur/ui-solid/sidebar'
 import type { VariantProps } from 'class-variance-authority'
 import {
   sidebarClassName,
+  sidebarCloseClassName,
   sidebarContainerClassName,
   sidebarContainerFloatingClassName,
   sidebarContainerSidebarClassName,
   sidebarContentClassName,
-  sidebarDesktopClassName,
   sidebarFooterClassName,
   sidebarGapClassName,
   sidebarGapFloatingClassName,
@@ -22,6 +38,7 @@ import {
   sidebarGroupClassName,
   sidebarGroupContentClassName,
   sidebarGroupLabelClassName,
+  sidebarGroupTriggerClassName,
   sidebarHeaderClassName,
   sidebarInnerClassName,
   sidebarInputClassName,
@@ -38,54 +55,40 @@ import {
   sidebarMenuSubButtonClassName,
   sidebarMenuSubClassName,
   sidebarMenuSubItemClassName,
-  sidebarMobileClassName,
-  sidebarMobileHeaderClassName,
-  sidebarMobileInnerClassName,
+  sidebarNavClassName,
+  sidebarPanelClassName,
   sidebarRailClassName,
   sidebarSeparatorClassName,
+  sidebarSubmenuChevronClassName,
+  sidebarSubmenuClassName,
   sidebarTriggerIconClassName,
-  sidebarTriggerLabelClassName,
   sidebarWrapperClassName,
 } from '../styles/sidebar.ts'
 import { cn } from '../styles/utils.ts'
 import { Button } from './button.tsx'
 import { Input } from './input.tsx'
 import { Separator } from './separator.tsx'
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from './sheet.tsx'
 import { Skeleton } from './skeleton.tsx'
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.tsx'
 
-// shadcn's SidebarProvider keeps `open` and `openMobile` in React state, writes a cookie, listens
-// for ⌘B and runs a media query. Here the state lives in the parts the sidebar composes
-// (10 · As built, BN-324): the desktop sidebar's open state is a Base UI Collapsible (the
-// provider is its root, `SidebarTrigger` and `SidebarRail` its triggers), the mobile sheet's is a
-// Base UI Dialog (the Sheet item) whose triggers reach it through a handle, and `isMobile` is Base
-// UI's `useMediaQuery`. The cookie and the shortcut are left to the app.
+// shadcn's SidebarProvider keeps `open` and `openMobile` in state, writes a cookie, listens for ⌘B
+// and runs a media query. Here the headless Sidebar owns all of it: the provider is its Root
+// (`open`, `drawerOpen`, `drawerQuery`, `shortcut`, `storageKey`, `width` and the rest pass
+// through), `Sidebar` its Panel, `SidebarTrigger` and `SidebarRail` its Triggers, and
+// `useSidebar` reads the Root's state.
 
-const SIDEBAR_WIDTH = '16rem'
-const SIDEBAR_WIDTH_MOBILE = '18rem'
+type SidebarSide = 'left' | 'right' | 'start' | 'end'
+
 const SIDEBAR_WIDTH_ICON = '3rem'
-// shadcn's `use-mobile` breakpoint: below 768px.
-const SIDEBAR_MOBILE_QUERY = '(max-width: 767px)'
-
-// The mobile sheet's Base UI handle, module-level as toast's manager: `SidebarTrigger` and
-// `SidebarRail` open the sheet that `Sidebar` renders below the breakpoint, wherever they are.
-const sidebarSheet = SheetPrimitive.createHandle()
 
 type SidebarContextProps = {
   state: 'expanded' | 'collapsed'
   open: boolean
+  openMobile: boolean
   isMobile: boolean
 }
 
-// shadcn's context, getters over the Collapsible's state and the media query; no state of its own.
+// Getters over the Root's state; no state of its own.
 const SidebarContext = createContext<SidebarContextProps | null>(null)
 
 function useSidebar() {
@@ -93,7 +96,7 @@ function useSidebar() {
   if (!context) {
     throw new Error(
       'Base UI: useSidebar must be used within a SidebarProvider. ' +
-        'The sidebar parts read their open state from it. ' +
+        'The sidebar parts read their state from it. ' +
         'Wrap the sidebar and its trigger in <SidebarProvider>.',
     )
   }
@@ -101,27 +104,28 @@ function useSidebar() {
   return context
 }
 
-// The provider's children are the Collapsible root's function child, so the context reads the
-// root's state; the root's `render` gets its children already created, outside the context.
+// The provider's children are the Root's function child, so the context reads the Root's state.
 function SidebarProvider(
-  props: Omit<CollapsibleRootProps, 'children' | 'class' | 'className' | 'render' | 'style'> & {
+  props: Omit<
+    SidebarRootProps,
+    'children' | 'class' | 'className' | 'collapsedTo' | 'render' | 'side' | 'style'
+  > & {
     children?: JSX.Element
     class?: string
     style?: JSX.CSSProperties
+    side?: SidebarSide
+    collapsible?: 'offcanvas' | 'icon'
   },
 ) {
-  const isMobile = useMediaQuery(SIDEBAR_MOBILE_QUERY)
-  const rest = omit(props, 'children', 'defaultOpen', 'class', 'style')
+  const rest = omit(props, 'children', 'class', 'style', 'side', 'collapsible', 'labels')
 
   return (
-    <CollapsiblePrimitive.Root
+    <SidebarPrimitive.Root
       data-slot="sidebar-wrapper"
-      defaultOpen={props.defaultOpen ?? true}
-      style={{
-        '--sidebar-width': SIDEBAR_WIDTH,
-        '--sidebar-width-icon': SIDEBAR_WIDTH_ICON,
-        ...props.style,
-      }}
+      side={props.side === 'right' || props.side === 'end' ? 'end' : 'start'}
+      collapsedTo={props.collapsible === 'icon' ? 'rail' : 'hidden'}
+      labels={merge({ trigger: 'Toggle Sidebar' }, props.labels)}
+      style={{ '--sidebar-width-icon': SIDEBAR_WIDTH_ICON, ...props.style }}
       class={cn(sidebarWrapperClassName, props.class)}
       {...rest}
     >
@@ -129,102 +133,44 @@ function SidebarProvider(
         <SidebarContext
           value={{
             get state() {
-              return rootState.open ? 'expanded' : 'collapsed'
+              return !rootState.drawer && !rootState.open ? 'collapsed' : 'expanded'
             },
             get open() {
-              return rootState.open
+              return !rootState.drawer && rootState.open
+            },
+            get openMobile() {
+              return rootState.drawer && rootState.open
             },
             get isMobile() {
-              return isMobile()
+              return rootState.drawer
             },
           }}
         >
           {props.children}
         </SidebarContext>
       )}
-    </CollapsiblePrimitive.Root>
+    </SidebarPrimitive.Root>
   )
 }
 
-function Sidebar(
-  props: ComponentProps<'div'> & {
-    side?: 'left' | 'right'
-    variant?: 'sidebar' | 'floating' | 'inset'
-    collapsible?: 'offcanvas' | 'icon' | 'none'
-  },
-) {
-  const sidebar = useSidebar()
-  const rest = omit(props, 'side', 'variant', 'collapsible', 'class', 'children', 'dir')
-  const side = () => props.side ?? 'left'
-  const variant = () => props.variant ?? 'sidebar'
-  const collapsible = () => props.collapsible ?? 'offcanvas'
-  const floating = () => variant() === 'floating' || variant() === 'inset'
-
+function CloseIcon() {
   return (
-    <Switch
-      fallback={
-        <div
-          class={sidebarDesktopClassName}
-          data-state={sidebar.state}
-          data-collapsible={sidebar.state === 'collapsed' ? collapsible() : ''}
-          data-variant={variant()}
-          data-side={side()}
-          data-slot="sidebar"
-        >
-          {/* This is what handles the sidebar gap on desktop */}
-          <div
-            data-slot="sidebar-gap"
-            class={cn(
-              sidebarGapClassName,
-              floating() ? sidebarGapFloatingClassName : sidebarGapSidebarClassName,
-            )}
-          />
-          <div
-            data-slot="sidebar-container"
-            data-side={side()}
-            class={cn(
-              sidebarContainerClassName,
-              floating() ? sidebarContainerFloatingClassName : sidebarContainerSidebarClassName,
-              props.class,
-            )}
-            {...rest}
-          >
-            <div data-sidebar="sidebar" data-slot="sidebar-inner" class={sidebarInnerClassName}>
-              {props.children}
-            </div>
-          </div>
-        </div>
-      }
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
     >
-      <Match when={collapsible() === 'none'}>
-        <div data-slot="sidebar" class={cn(sidebarClassName, props.class)} {...rest}>
-          {props.children}
-        </div>
-      </Match>
-      <Match when={sidebar.isMobile}>
-        <Sheet handle={sidebarSheet}>
-          <SheetContent
-            dir={props.dir}
-            data-sidebar="sidebar"
-            data-slot="sidebar"
-            data-mobile="true"
-            class={sidebarMobileClassName}
-            style={{ '--sidebar-width': SIDEBAR_WIDTH_MOBILE }}
-            side={side()}
-          >
-            <SheetHeader class={sidebarMobileHeaderClassName}>
-              <SheetTitle>Sidebar</SheetTitle>
-              <SheetDescription>Displays the mobile sidebar.</SheetDescription>
-            </SheetHeader>
-            <div class={sidebarMobileInnerClassName}>{props.children}</div>
-          </SheetContent>
-        </Sheet>
-      </Match>
-    </Switch>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
   )
 }
 
-// lucide's `PanelLeft`, inline and hidden from assistive technology (10 · As built, BN-319).
 function PanelLeftIcon(props: { class?: string }) {
   return (
     <svg
@@ -244,21 +190,81 @@ function PanelLeftIcon(props: { class?: string }) {
   )
 }
 
-// The trigger's icon and its screen-reader label.
-function SidebarTriggerLabel() {
+function ChevronRightIcon(props: { class?: string }) {
   return (
-    <>
-      <PanelLeftIcon class={sidebarTriggerIconClassName} />
-      <span class={sidebarTriggerLabelClassName}>Toggle Sidebar</span>
-    </>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      class={props.class}
+    >
+      <path d="m9 18 6-6-6-6" />
+    </svg>
   )
 }
 
-// Toggles the Collapsible on desktop and opens the mobile sheet below the breakpoint. The trigger
-// part takes the attributes (so handlers chain with its own) and renders the Button item, which
-// takes `variant`, `size` and an app's `render`.
+// `collapsible="none"` is the plain column; `side` and `collapsible` (`offcanvas` or `icon`) are the
+// provider's, since the Root decides what a closed sidebar shows.
+function Sidebar(
+  props: Omit<SidebarPanelProps, 'class'> &
+    ComponentProps<'div'> & {
+      variant?: 'sidebar' | 'floating' | 'inset'
+      collapsible?: 'none'
+    },
+) {
+  const rest = omit(props, 'variant', 'collapsible', 'class', 'children')
+  const variant = () => props.variant ?? 'sidebar'
+  const floating = () => variant() === 'floating' || variant() === 'inset'
+
+  return (
+    <Show
+      when={props.collapsible !== 'none'}
+      fallback={
+        <div data-slot="sidebar" class={cn(sidebarClassName, props.class)} {...(rest as object)}>
+          {props.children}
+        </div>
+      }
+    >
+      <SidebarPrimitive.Panel
+        data-slot="sidebar-panel"
+        data-variant={variant()}
+        class={sidebarPanelClassName}
+        {...(rest as SidebarPanelProps)}
+      >
+        {/* This is what handles the sidebar gap on desktop */}
+        <div
+          data-slot="sidebar-gap"
+          class={cn(
+            sidebarGapClassName,
+            floating() ? sidebarGapFloatingClassName : sidebarGapSidebarClassName,
+          )}
+        />
+        <div
+          data-slot="sidebar-container"
+          class={cn(
+            sidebarContainerClassName,
+            floating() ? sidebarContainerFloatingClassName : sidebarContainerSidebarClassName,
+            props.class,
+          )}
+        >
+          <div data-sidebar="sidebar" data-slot="sidebar-inner" class={sidebarInnerClassName}>
+            {props.children}
+          </div>
+          <SidebarPrimitive.Close data-slot="sidebar-close" class={sidebarCloseClassName}>
+            <CloseIcon />
+          </SidebarPrimitive.Close>
+        </div>
+      </SidebarPrimitive.Panel>
+    </Show>
+  )
+}
+
 function SidebarTrigger(props: ComponentProps<typeof Button>) {
-  const sidebar = useSidebar()
   const rest = omit(props, 'class', 'variant', 'size', 'render', 'children')
   const button = (buttonProps: Record<string, any>) => (
     <Button
@@ -270,63 +276,31 @@ function SidebarTrigger(props: ComponentProps<typeof Button>) {
   )
 
   return (
-    <Show
-      when={sidebar.isMobile}
-      fallback={
-        <CollapsiblePrimitive.Trigger
-          data-sidebar="trigger"
-          data-slot="sidebar-trigger"
-          class={cn(props.class)}
-          {...(rest as CollapsibleTriggerProps)}
-          render={button}
-        >
-          <SidebarTriggerLabel />
-        </CollapsiblePrimitive.Trigger>
-      }
+    <SidebarPrimitive.Trigger
+      data-sidebar="trigger"
+      data-slot="sidebar-trigger"
+      class={cn(props.class)}
+      {...(rest as SidebarTriggerProps)}
+      render={button}
     >
-      <SheetTrigger
-        handle={sidebarSheet}
-        data-sidebar="trigger"
-        data-slot="sidebar-trigger"
-        class={cn(props.class)}
-        {...(rest as DialogTriggerProps)}
-        render={button}
-      >
-        <SidebarTriggerLabel />
-      </SheetTrigger>
-    </Show>
+      <PanelLeftIcon class={sidebarTriggerIconClassName} />
+    </SidebarPrimitive.Trigger>
   )
 }
 
+// A second Trigger on the sidebar's edge. In an `offcanvas` sidebar the closed Panel is inert, so
+// the rail can only collapse it; put a `SidebarTrigger` outside to open it again.
 function SidebarRail(props: ComponentProps<'button'>) {
-  const sidebar = useSidebar()
   const rest = omit(props, 'class')
-  const rail = {
-    'data-sidebar': 'rail',
-    'data-slot': 'sidebar-rail',
-    'aria-label': 'Toggle Sidebar',
-    tabIndex: -1,
-    title: 'Toggle Sidebar',
-  }
-
   return (
-    <Show
-      when={sidebar.isMobile}
-      fallback={
-        <CollapsiblePrimitive.Trigger
-          {...rail}
-          class={cn(sidebarRailClassName, props.class)}
-          {...(rest as CollapsibleTriggerProps)}
-        />
-      }
-    >
-      <SheetTrigger
-        handle={sidebarSheet}
-        {...rail}
-        class={cn(sidebarRailClassName, props.class)}
-        {...(rest as DialogTriggerProps)}
-      />
-    </Show>
+    <SidebarPrimitive.Trigger
+      data-sidebar="rail"
+      data-slot="sidebar-rail"
+      tabindex={-1}
+      title="Toggle Sidebar"
+      class={cn(sidebarRailClassName, props.class)}
+      {...(rest as SidebarTriggerProps)}
+    />
   )
 }
 
@@ -347,10 +321,10 @@ function SidebarInput(props: ComponentProps<typeof Input>) {
   )
 }
 
-function SidebarHeader(props: ComponentProps<'div'>) {
+function SidebarHeader(props: SidebarHeaderProps) {
   const rest = omit(props, 'class')
   return (
-    <div
+    <SidebarPrimitive.Header
       data-slot="sidebar-header"
       data-sidebar="header"
       class={cn(sidebarHeaderClassName, props.class)}
@@ -359,10 +333,10 @@ function SidebarHeader(props: ComponentProps<'div'>) {
   )
 }
 
-function SidebarFooter(props: ComponentProps<'div'>) {
+function SidebarFooter(props: SidebarFooterProps) {
   const rest = omit(props, 'class')
   return (
-    <div
+    <SidebarPrimitive.Footer
       data-slot="sidebar-footer"
       data-sidebar="footer"
       class={cn(sidebarFooterClassName, props.class)}
@@ -383,10 +357,10 @@ function SidebarSeparator(props: ComponentProps<typeof Separator>) {
   )
 }
 
-function SidebarContent(props: ComponentProps<'div'>) {
+function SidebarContent(props: SidebarContentProps) {
   const rest = omit(props, 'class')
   return (
-    <div
+    <SidebarPrimitive.Content
       data-slot="sidebar-content"
       data-sidebar="content"
       class={cn(sidebarContentClassName, props.class)}
@@ -395,10 +369,22 @@ function SidebarContent(props: ComponentProps<'div'>) {
   )
 }
 
-function SidebarGroup(props: ComponentProps<'div'>) {
+function SidebarNav(props: SidebarNavProps) {
   const rest = omit(props, 'class')
   return (
-    <div
+    <SidebarPrimitive.Nav
+      data-slot="sidebar-nav"
+      data-sidebar="nav"
+      class={cn(sidebarNavClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function SidebarGroup(props: SidebarGroupProps) {
+  const rest = omit(props, 'class')
+  return (
+    <SidebarPrimitive.Group
       data-slot="sidebar-group"
       data-sidebar="group"
       class={cn(sidebarGroupClassName, props.class)}
@@ -407,57 +393,45 @@ function SidebarGroup(props: ComponentProps<'div'>) {
   )
 }
 
-type PartState = { slot: string; sidebar: string }
-
-/** A `useRender` part's props: the element's attributes, with `render` and `ref` for `useRender`. */
-type RenderPartProps<Tag extends 'a' | 'button' | 'div', State, Element extends HTMLElement> = Omit<
-  ComponentProps<Tag>,
-  'ref'
-> &
-  Pick<useRender.Parameters<State, Element, undefined>, 'ref' | 'render'>
-
-function SidebarGroupLabel(props: RenderPartProps<'div', PartState, HTMLDivElement>) {
-  const rest = omit(props, 'class', 'render', 'ref')
-  return useRender({
-    defaultTagName: 'div',
-    props: merge(rest, {
-      get class() {
-        return cn(sidebarGroupLabelClassName, props.class)
-      },
-    }),
-    get render() {
-      return props.render
-    },
-    get ref() {
-      return props.ref
-    },
-    state: { slot: 'sidebar-group-label', sidebar: 'group-label' },
-  })
-}
-
-function SidebarGroupAction(props: RenderPartProps<'button', PartState, HTMLButtonElement>) {
-  const rest = omit(props, 'class', 'render', 'ref')
-  return useRender({
-    defaultTagName: 'button',
-    props: merge(rest, {
-      get class() {
-        return cn(sidebarGroupActionClassName, props.class)
-      },
-    }),
-    get render() {
-      return props.render
-    },
-    get ref() {
-      return props.ref
-    },
-    state: { slot: 'sidebar-group-action', sidebar: 'group-action' },
-  })
-}
-
-function SidebarGroupContent(props: ComponentProps<'div'>) {
+function SidebarGroupLabel(props: SidebarGroupLabelProps) {
   const rest = omit(props, 'class')
   return (
-    <div
+    <SidebarPrimitive.GroupLabel
+      data-slot="sidebar-group-label"
+      data-sidebar="group-label"
+      class={cn(sidebarGroupLabelClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function SidebarGroupAction(props: SidebarGroupActionProps) {
+  const rest = omit(props, 'class')
+  return (
+    <SidebarPrimitive.GroupAction
+      data-slot="sidebar-group-action"
+      data-sidebar="group-action"
+      class={cn(sidebarGroupActionClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function SidebarGroupTrigger(props: SidebarGroupTriggerProps) {
+  const rest = omit(props, 'class')
+  return (
+    <SidebarPrimitive.GroupTrigger
+      data-sidebar="group-trigger"
+      class={cn(sidebarGroupTriggerClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function SidebarGroupContent(props: SidebarGroupContentProps) {
+  const rest = omit(props, 'class')
+  return (
+    <SidebarPrimitive.GroupContent
       data-slot="sidebar-group-content"
       data-sidebar="group-content"
       class={cn(sidebarGroupContentClassName, props.class)}
@@ -466,10 +440,10 @@ function SidebarGroupContent(props: ComponentProps<'div'>) {
   )
 }
 
-function SidebarMenu(props: ComponentProps<'ul'>) {
+function SidebarMenu(props: SidebarMenuProps) {
   const rest = omit(props, 'class')
   return (
-    <ul
+    <SidebarPrimitive.Menu
       data-slot="sidebar-menu"
       data-sidebar="menu"
       class={cn(sidebarMenuClassName, props.class)}
@@ -478,10 +452,10 @@ function SidebarMenu(props: ComponentProps<'ul'>) {
   )
 }
 
-function SidebarMenuItem(props: ComponentProps<'li'>) {
+function SidebarMenuItem(props: SidebarMenuItemProps) {
   const rest = omit(props, 'class')
   return (
-    <li
+    <SidebarPrimitive.MenuItem
       data-slot="sidebar-menu-item"
       data-sidebar="menu-item"
       class={cn(sidebarMenuItemClassName, props.class)}
@@ -490,53 +464,39 @@ function SidebarMenuItem(props: ComponentProps<'li'>) {
   )
 }
 
+// The part keeps the headless `data-slot` (`sidebar-menu-item-button`): the Nav's arrow keys and
+// the focus moves find the items by it. `data-sidebar="menu-button"` is base-vega's name.
 // With `tooltip`, the button is a Tooltip's trigger whose popup is hidden unless the sidebar is
-// collapsed on desktop, as in base-vega.
-// `render` gets the menu button's state, or the tooltip trigger's with `tooltip`, so its state is
-// typed as an object.
+// collapsed to its rail.
 function SidebarMenuButton(
-  props: RenderPartProps<'button', object, HTMLButtonElement> & {
-    isActive?: boolean
-    tooltip?: string | ComponentProps<typeof TooltipContent>
-  } & VariantProps<typeof sidebarMenuButtonVariants>,
+  props: Omit<SidebarMenuButtonProps, 'active'> &
+    ComponentProps<'button'> & {
+      isActive?: boolean
+      tooltip?: string | ComponentProps<typeof TooltipContent>
+    } & VariantProps<typeof sidebarMenuButtonVariants>,
 ) {
   const sidebar = useSidebar()
   const rest = omit(props, 'class', 'render', 'ref', 'isActive', 'variant', 'size', 'tooltip')
-  // The tooltip's trigger renders the app's `render` (or its button) with the part's props.
   const asTooltipTrigger = (triggerProps: Record<string, any>) => (
-    <TooltipTrigger render={props.render} {...triggerProps} />
+    <TooltipTrigger render={props.render as never} {...triggerProps} />
   )
-  const button = () =>
-    useRender({
-      defaultTagName: 'button',
-      props: merge(rest, {
-        get class() {
-          return cn(
-            sidebarMenuButtonVariants({
-              variant: props.variant ?? 'default',
-              size: props.size ?? 'default',
-            }),
-            props.class,
-          )
-        },
-      }),
-      get render() {
-        return props.tooltip ? asTooltipTrigger : props.render
-      },
-      get ref() {
-        return props.ref
-      },
-      state: {
-        slot: 'sidebar-menu-button',
-        sidebar: 'menu-button',
-        get size() {
-          return props.size ?? 'default'
-        },
-        get active() {
-          return props.isActive ?? false
-        },
-      },
-    })
+  const asButton = (buttonProps: Record<string, any>) => <button type="button" {...buttonProps} />
+  const button = () => (
+    <SidebarPrimitive.MenuButton
+      data-sidebar="menu-button"
+      data-size={props.size ?? 'default'}
+      active={props.isActive ?? false}
+      render={(props.tooltip ? asTooltipTrigger : (props.render ?? asButton)) as never}
+      class={cn(
+        sidebarMenuButtonVariants({
+          variant: props.variant ?? 'default',
+          size: props.size ?? 'default',
+        }),
+        props.class,
+      )}
+      {...(rest as object)}
+    />
+  )
   const content = () =>
     typeof props.tooltip === 'string' ? { children: props.tooltip } : props.tooltip
 
@@ -555,37 +515,25 @@ function SidebarMenuButton(
   )
 }
 
-function SidebarMenuAction(
-  props: RenderPartProps<'button', PartState, HTMLButtonElement> & {
-    showOnHover?: boolean
-  },
-) {
-  const rest = omit(props, 'class', 'render', 'ref', 'showOnHover')
-  return useRender({
-    defaultTagName: 'button',
-    props: merge(rest, {
-      get class() {
-        return cn(
-          sidebarMenuActionClassName,
-          (props.showOnHover ?? false) && sidebarMenuActionHoverClassName,
-          props.class,
-        )
-      },
-    }),
-    get render() {
-      return props.render
-    },
-    get ref() {
-      return props.ref
-    },
-    state: { slot: 'sidebar-menu-action', sidebar: 'menu-action' },
-  })
+function SidebarMenuAction(props: SidebarMenuActionProps & { showOnHover?: boolean }) {
+  const rest = omit(props, 'class', 'showOnHover')
+  return (
+    <SidebarPrimitive.MenuAction
+      data-sidebar="menu-action"
+      class={cn(
+        sidebarMenuActionClassName,
+        (props.showOnHover ?? false) && sidebarMenuActionHoverClassName,
+        props.class,
+      )}
+      {...rest}
+    />
+  )
 }
 
-function SidebarMenuBadge(props: ComponentProps<'div'>) {
+function SidebarMenuBadge(props: SidebarMenuBadgeProps) {
   const rest = omit(props, 'class')
   return (
-    <div
+    <SidebarPrimitive.MenuBadge
       data-slot="sidebar-menu-badge"
       data-sidebar="menu-badge"
       class={cn(sidebarMenuBadgeClassName, props.class)}
@@ -617,10 +565,12 @@ function SidebarMenuSkeleton(
   )
 }
 
-function SidebarMenuSub(props: ComponentProps<'ul'>) {
+// A list nested under an item, always in line. `SidebarSubmenu` is the one that a
+// `SidebarSubmenuTrigger` shows and hides, and that the rail shows as a flyout.
+function SidebarMenuSub(props: SidebarMenuProps) {
   const rest = omit(props, 'class')
   return (
-    <ul
+    <SidebarPrimitive.Menu
       data-slot="sidebar-menu-sub"
       data-sidebar="menu-sub"
       class={cn(sidebarMenuSubClassName, props.class)}
@@ -629,11 +579,10 @@ function SidebarMenuSub(props: ComponentProps<'ul'>) {
   )
 }
 
-function SidebarMenuSubItem(props: ComponentProps<'li'>) {
+function SidebarMenuSubItem(props: SidebarMenuItemProps) {
   const rest = omit(props, 'class')
   return (
-    <li
-      data-slot="sidebar-menu-sub-item"
+    <SidebarPrimitive.MenuItem
       data-sidebar="menu-sub-item"
       class={cn(sidebarMenuSubItemClassName, props.class)}
       {...rest}
@@ -641,39 +590,56 @@ function SidebarMenuSubItem(props: ComponentProps<'li'>) {
   )
 }
 
-type SidebarMenuSubButtonState = PartState & { size: 'sm' | 'md'; active: boolean }
-
 function SidebarMenuSubButton(
-  props: RenderPartProps<'a', SidebarMenuSubButtonState, HTMLAnchorElement> & {
+  props: Omit<SidebarMenuButtonProps, 'active'> & {
     size?: 'sm' | 'md'
     isActive?: boolean
   },
 ) {
-  const rest = omit(props, 'class', 'render', 'ref', 'size', 'isActive')
-  return useRender({
-    defaultTagName: 'a',
-    props: merge(rest, {
-      get class() {
-        return cn(sidebarMenuSubButtonClassName, props.class)
-      },
-    }),
-    get render() {
-      return props.render
-    },
-    get ref() {
-      return props.ref
-    },
-    state: {
-      slot: 'sidebar-menu-sub-button',
-      sidebar: 'menu-sub-button',
-      get size() {
-        return props.size ?? 'md'
-      },
-      get active() {
-        return props.isActive ?? false
-      },
-    },
-  })
+  const rest = omit(props, 'class', 'size', 'isActive')
+  return (
+    <SidebarPrimitive.MenuButton
+      data-sidebar="menu-sub-button"
+      data-size={props.size ?? 'md'}
+      active={props.isActive ?? false}
+      class={cn(sidebarMenuSubButtonClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function SidebarSubmenu(props: SidebarSubmenuProps) {
+  const rest = omit(props, 'class')
+  return (
+    <SidebarPrimitive.Submenu
+      data-sidebar="submenu"
+      class={cn(sidebarSubmenuClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function SidebarSubmenuTrigger(
+  props: SidebarSubmenuTriggerProps & VariantProps<typeof sidebarMenuButtonVariants>,
+) {
+  const rest = omit(props, 'class', 'variant', 'size', 'children')
+  return (
+    <SidebarPrimitive.SubmenuTrigger
+      data-sidebar="submenu-trigger"
+      data-size={props.size ?? 'default'}
+      class={cn(
+        sidebarMenuButtonVariants({
+          variant: props.variant ?? 'default',
+          size: props.size ?? 'default',
+        }),
+        props.class,
+      )}
+      {...rest}
+    >
+      {props.children}
+      <ChevronRightIcon class={sidebarSubmenuChevronClassName} />
+    </SidebarPrimitive.SubmenuTrigger>
+  )
 }
 
 export {
@@ -684,6 +650,7 @@ export {
   SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
+  SidebarGroupTrigger,
   SidebarHeader,
   SidebarInput,
   SidebarInset,
@@ -696,9 +663,12 @@ export {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarNav,
   SidebarProvider,
   SidebarRail,
   SidebarSeparator,
+  SidebarSubmenu,
+  SidebarSubmenuTrigger,
   SidebarTrigger,
   useSidebar,
 }

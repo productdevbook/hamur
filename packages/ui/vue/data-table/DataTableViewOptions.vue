@@ -1,9 +1,7 @@
-<script setup lang="ts" generic="TData extends RowData">
-import type { RowData, Table as TanStackTable } from '@tanstack/vue-table'
+<script setup lang="ts">
 import { h } from 'vue'
 import {
   dataTableViewOptionsContentClassName,
-  dataTableViewOptionsItemClassName,
   dataTableViewOptionsTriggerClassName,
 } from '../../styles/data-table.ts'
 import { Button } from '../button'
@@ -16,18 +14,30 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../dropdown-menu'
-import type { DataTableFeatures } from '.'
 
-// A menu that shows or hides each data column that can hide.
-defineProps<{
-  table: TanStackTable<DataTableFeatures, TData>
+// A menu that shows or hides columns. It holds no state: `visible` lists the values of the shown
+// columns and `visibleChange` gets the next list, in the order of `columns`.
+const props = defineProps<{
+  columns: readonly { value: string; label: string }[]
+  visible: readonly string[]
 }>()
+
+const emit = defineEmits<{ visibleChange: [visible: string[]] }>()
 
 const trigger = h(Button, {
   variant: 'outline',
   size: 'sm',
   class: dataTableViewOptionsTriggerClassName,
 })
+
+function toggle(value: string, checked: boolean) {
+  emit(
+    'visibleChange',
+    props.columns
+      .map((column) => column.value)
+      .filter((entry) => (entry === value ? checked : props.visible.includes(entry))),
+  )
+}
 </script>
 
 <template>
@@ -55,14 +65,11 @@ const trigger = h(Button, {
         <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuCheckboxItem
-          v-for="column in table
-            .getAllColumns()
-            .filter((column) => column.accessorFn !== undefined && column.getCanHide())"
-          :key="column.id"
-          :class="dataTableViewOptionsItemClassName"
-          :checked="column.getIsVisible()"
-          @checked-change="(checked: boolean) => column.toggleVisibility(checked)"
-          >{{ column.id }}</DropdownMenuCheckboxItem
+          v-for="column in columns"
+          :key="column.value"
+          :checked="visible.includes(column.value)"
+          @checked-change="(checked: boolean) => toggle(column.value, checked)"
+          >{{ column.label }}</DropdownMenuCheckboxItem
         >
       </DropdownMenuGroup>
     </DropdownMenuContent>

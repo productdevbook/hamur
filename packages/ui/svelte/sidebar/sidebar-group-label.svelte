@@ -1,33 +1,23 @@
 <script lang="ts">
-  import type { HTMLAttributes } from 'svelte/elements'
-  import { useRender } from '@hamur/ui-svelte/use-render'
+  import { Sidebar as SidebarPrimitive } from '@hamur/ui-svelte/sidebar'
+  import type { SidebarGroupLabelProps } from '@hamur/ui-svelte/sidebar'
   import { sidebarGroupLabelClassName } from '../../styles/sidebar.ts'
   import { cn } from '../../styles/utils.ts'
 
   let {
     ref = $bindable(null),
     class: className,
-    render,
     children,
     ...restProps
-  }: HTMLAttributes<HTMLDivElement> & {
-    ref?: HTMLElement | null
-    render?: useRender.RenderProp<{ slot: string; sidebar: string }>
-  } = $props()
-
-  const element = useRender({
-    defaultTagName: 'div',
-    get props() {
-      return { ...restProps, class: cn(sidebarGroupLabelClassName, className) }
-    },
-    get render() {
-      return render
-    },
-    state: { slot: 'sidebar-group-label', sidebar: 'group-label' },
-    ref: (node: HTMLElement | null) => {
-      ref = node
-    },
-  })
+  }: SidebarGroupLabelProps = $props()
 </script>
 
-<element.component {...element.props} {children} />
+<SidebarPrimitive.GroupLabel
+  bind:ref
+  data-slot="sidebar-group-label"
+  data-sidebar="group-label"
+  class={cn(sidebarGroupLabelClassName, className)}
+  {...restProps}
+>
+  {@render children?.()}
+</SidebarPrimitive.GroupLabel>

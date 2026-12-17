@@ -211,17 +211,17 @@ describe('emitted React items in a blank app', () => {
     const { buttonVariants } = await load('button')
     const { cn } = await lib('utils')
     await render(
-      <SidebarProvider>
-        <Sidebar collapsible="icon" />
+      <SidebarProvider collapsible="icon">
+        <Sidebar />
         <SidebarTrigger />
       </SidebarProvider>,
     )
     const trigger = document.querySelector<HTMLElement>('[data-slot="sidebar-trigger"]')!
     expect(trigger.className).toBe(cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' })))
-    const sidebar = document.querySelector('[data-slot="sidebar"]')!
-    expect(sidebar.getAttribute('data-state')).toBe('expanded')
+    const sidebar = document.querySelector('[data-slot="sidebar-panel"]')!
+    expect(sidebar.hasAttribute('data-collapsed')).toBe(false)
     await act(async () => trigger.click())
-    expect(sidebar.getAttribute('data-collapsible')).toBe('icon')
+    expect(sidebar.getAttribute('data-collapsed')).toBe('rail')
   })
 
   it('Form shows a FormMessage for the server error of its field, with the label item', async () => {

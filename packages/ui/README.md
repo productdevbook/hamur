@@ -9,19 +9,19 @@ registry in shadcn's schema.
 registry JSON that `scripts/build-registry.ts` writes (BN-311). Nothing in core, dom, the mirror or
 the adapters depends on it (`test/boundaries.test.ts`). Design: `docs/design/10-ui.md`.
 
-| Path                           | Holds                                                                                                         |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `tokens/base.css`              | `@custom-variant dark`, the `@theme inline` mapping of shadcn's token names to Tailwind CSS v4, base styles   |
-| `tokens/themes/<color>.css`    | shadcn's base colors (neutral, stone, zinc, gray, slate) in oklch: light on `:root`, dark on `.dark`          |
-| `styles/utils.ts`              | `cn` (`clsx` and `tailwind-merge`)                                                                            |
-| `styles/<name>.ts`             | A component's `cva`s (`<name>[<Part>]Variants`) and class strings (`<name>[<Part>]ClassName`), for all five   |
-| `react/`, `vue/`, `svelte/`, … | Thin markup per framework (a Base UI part, `data-slot`, the classes from `styles/`)                           |
-| `registry.ts`                  | The component list: shadcn slug, version, dependencies, files per framework, ready frameworks                 |
-| `scripts/markup-check.ts`      | Fails when a framework folder holds state, effects, timers or listeners                                       |
-| `scripts/build-registry.ts`    | Writes the shadcn registry to `dist/r/<fw>/`; `--check` validates it and the lock without writing             |
-| `registry-lock.json`           | Version and hash of each item per framework; a changed hash needs a new version in `registry.ts`              |
+| Path                           | Holds                                                                                                           |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `tokens/base.css`              | `@custom-variant dark`, the `@theme inline` mapping of shadcn's token names to Tailwind CSS v4, base styles     |
+| `tokens/themes/<color>.css`    | shadcn's base colors (neutral, stone, zinc, gray, slate) in oklch: light on `:root`, dark on `.dark`            |
+| `styles/utils.ts`              | `cn` (`clsx` and `tailwind-merge`)                                                                              |
+| `styles/<name>.ts`             | A component's `cva`s (`<name>[<Part>]Variants`) and class strings (`<name>[<Part>]ClassName`), for all five     |
+| `react/`, `vue/`, `svelte/`, … | Thin markup per framework (a Base UI part, `data-slot`, the classes from `styles/`)                             |
+| `registry.ts`                  | The component list: shadcn slug, version, dependencies, files per framework, ready frameworks                   |
+| `scripts/markup-check.ts`      | Fails when a framework folder holds state, effects, timers or listeners                                         |
+| `scripts/build-registry.ts`    | Writes the shadcn registry to `dist/r/<fw>/`; `--check` validates it and the lock without writing               |
+| `registry-lock.json`           | Version and hash of each item per framework; a changed hash needs a new version in `registry.ts`                |
 | `test/`                        | Package-wide tests, per-framework tests, and shadcn's `base-vega` items in `./test/fixtures/shadcn/` with dates |
-| `docs/`                        | The hand-written prose of each component's `/ui` page                                                         |
+| `docs/`                        | The hand-written prose of each component's `/ui` page                                                           |
 
 ## Use the tokens
 
@@ -55,16 +55,14 @@ the form controls of group 2a (BN-320: `label`, `checkbox`, `checkbox-group`, `r
 replacements of group 2d (BN-323: `toast`, `drawer`, `input-otp`, `command`, on Toast, Drawer, OTP
 Field and an inline Autocomplete in place of sonner, vaul, input-otp and cmdk, none of which any
 item lists as a dependency) and Form and Sidebar of group 2e (BN-324: `form` on Base UI's Form and
-Field with no form library, and `sidebar`, whose open state is a Collapsible and the Sheet item's
-Dialog) are ready in all five frameworks; `registry.ts` lists which framework has which. Group 3
-(BN-325 to BN-327: `carousel`, `data-table` on TanStack Table 9.3.1 and `chart` on Unovis 1.7.1, each
-library pinned in the item's dependencies, each framework its own binding of it) is ready in all five as well:
-Solid binds TanStack's `table-core` directly, Svelte and Solid Unovis's own `@unovis/ts`. `carousel` is on
-hamur's own Carousel, with no library of its own (decision 15 of `docs/design/log/carousel.md`).
-`data-table` (0.1.2, decision 44 of `docs/design/log/data-table.md`) keeps TanStack and its names and
-renders hamur's Data Table parts in table mode: TanStack's sorting is the table's `sort`, so the
-sorted header carries `aria-sort`, and its row selection the table's value, changed by the new
-`DataTableRowCheckbox` and `DataTableSelectAllCheckbox` (`checkbox`'s box, a dash while mixed).
+Field with no form library, and `sidebar`, since 0.2.0 on hamur's own Sidebar) are ready in all five
+frameworks; `registry.ts` lists which framework has which. Group 3 (BN-325 to BN-327: `carousel`,
+`data-table` and `chart`) is ready in all five as well. `chart` is on Unovis 1.7.1, pinned in the
+item's dependencies, each framework its own binding of it: Svelte and Solid use Unovis's own
+`@unovis/ts`. `carousel` is on hamur's own Carousel, with no library of its own (decision 15 of
+`docs/design/log/carousel.md`). `data-table` (0.2.0) is on hamur's own Data Table and Pagination, with
+no library of its own: one name per part, the app sorts, filters and pages its rows, and
+`DataTablePagination` and `DataTableViewOptions` hold no state.
 `rating` and `rating-display` (hamur's own Rating and RatingDisplay, decision 20 of
 `docs/design/log/rating.md`) are ready in all five: Base UI's component IDs as slugs, one item per
 component, each star lucide's Star with a `primary` copy clipped to `--rating-item-fill`.
@@ -164,6 +162,13 @@ Base UI's component ID as slug) is ready in all five: the Control in `input`'s b
 its border, ring and `aria-invalid` colours; a dashed muted Guide line near its bottom; the ink in
 `currentColor` from the Strokes' `text-foreground`; Undo, Redo and Clear on `buttonVariants`' ghost
 `icon-xs` (24 by 24 CSS pixels) with lucide's Undo 2, Redo 2 and Eraser, wrapped under the Control.
+`agent-avatar`, `autocomplete`, `calendar-heatmap`, `emoji-picker`, `image-compare`,
+`infinite-scroll`, `json-tree-view`, `lightbox`, `overflow-list`, `phone-input`, `popconfirm`,
+`prompt-input`, `skip-nav-link`, `spotlight`, `time-picker`, `time-range-picker` and `treegrid`
+(hamur's own components, their component IDs as slugs, one item per component) are ready in all five,
+with one name per part. `lightbox` adds `LightboxBar` and `LightboxStage`, the rows that place its
+parts. `emoji-picker` and `phone-input` take their data from the app, as `@hamur/emoji-data` and
+`@hamur/phone-data`.
 `focus-trap` (hamur's own Focus Trap, decision 54 of `docs/design/log/focus-trap.md`, Base
 UI's component ID as slug) is ready in all five: one part, the region, with `outline-none` for the
 focus it takes as a fallback and no other look; every prop of the headless Focus Trap passes through.
@@ -333,9 +338,9 @@ each of `--items` (default `dialog`, which pulls `button` and `utils` by URL):
 `--fw` runs the first proven app of a framework; `--app <id,...>` adds an app by its id in
 `docs/installation.ts`, for a second app of one framework: `--app nuxt` (BN-368):
 
-| `--app` | App                                                                                                  | CLI                 | Type check, build                   |
-| ------- | ---------------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------- |
-| `nuxt`  | `create-nuxt@4.1.1 --template minimal` (Nuxt 4), `@/` path in `tsconfig.json`, Tailwind CSS v4 plugin | `npx shadcn@4.23.0` | `nuxt typecheck`, `nuxt build`      |
+| `--app` | App                                                                                                   | CLI                 | Type check, build              |
+| ------- | ----------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------ |
+| `nuxt`  | `create-nuxt@4.1.1 --template minimal` (Nuxt 4), `@/` path in `tsconfig.json`, Tailwind CSS v4 plugin | `npx shadcn@4.23.0` | `nuxt typecheck`, `nuxt build` |
 
 The Nuxt app renders on the server: the proof starts `.output/server/index.mjs` on a free port,
 checks that the HTML it sends has the Dialog trigger, and then runs the Chromium checks with a

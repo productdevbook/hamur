@@ -40,57 +40,73 @@ const tsconfig = {
 
 /** An app file per item, as its docs page uses it. */
 const examples: Record<string, string> = {
-  'data-table': `import { Component } from '@angular/core'
-import { flexRenderComponent } from '@tanstack/angular-table'
-import {
-  DataTable,
-  DataTableColumnHeader,
-  DataTablePagination,
-  DataTableRowCheckbox,
-  DataTableSelectAllCheckbox,
-  DataTableViewOptions,
-  createDataTableColumnHelper,
-  useDataTable,
-} from '@/components/ui/data-table/data-table'
-import { Input } from '@/components/ui/input/input'
+  'data-table': `import { Component, computed, signal } from '@angular/core'
+import { DataTableParts } from '@/components/ui/data-table/data-table'
 
 type Payment = { id: string; amount: number; email: string }
 
-const helper = createDataTableColumnHelper<Payment>()
-
-const columns = helper.columns([
-  helper.display({
-    id: 'select',
-    header: () => flexRenderComponent(DataTableSelectAllCheckbox),
-    cell: () => flexRenderComponent(DataTableRowCheckbox),
-    enableHiding: false,
-  }),
-  helper.accessor('email', {
-    header: ({ column }) =>
-      flexRenderComponent(DataTableColumnHeader, { inputs: { column, title: 'Email' } }),
-  }),
-  helper.accessor('amount', { header: 'Amount' }),
-])
-
 @Component({
   selector: 'app-payments',
-  imports: [DataTable, DataTablePagination, DataTableViewOptions, Input],
+  imports: [...DataTableParts],
   template: \`
-    <input
-      uiInput
-      [value]="$any(table.getColumn('email')?.getFilterValue()) ?? ''"
-      (input)="table.getColumn('email')?.setFilterValue($any($event.target).value)"
-    />
-    <div uiDataTableViewOptions [table]="table"></div>
-    <div uiDataTable [table]="table" rowHeader="email" aria-label="Payments"></div>
-    <div uiDataTablePagination [table]="table"></div>
+    <div uiDataTableViewOptions [columns]="columns" [visible]="visible()" (visibleChange)="visible.set($event)"></div>
+    <div uiDataTableContainer>
+      <table
+        uiDataTable
+        aria-label="Payments"
+        selectable
+        multiple
+        [value]="selected()"
+        [sort]="sort()"
+        (valueChange)="selected.set($event.value)"
+        (sortChange)="sort.set($event.value)"
+      >
+        <thead uiDataTableHeader>
+          <tr uiDataTableRow>
+            <th uiDataTableColumnHeader><button uiDataTableSelectAllCheckbox></button></th>
+            <th uiDataTableColumnHeader column="email">
+              <button uiDataTableSortTrigger>Email</button>
+            </th>
+            <th uiDataTableColumnHeader column="amount">
+              <button uiDataTableSortTrigger>Amount</button>
+            </th>
+          </tr>
+        </thead>
+        <tbody uiDataTableBody>
+          @for (payment of rows(); track payment.id) {
+            <tr uiDataTableRow [value]="payment.id">
+              <td uiDataTableCell><button uiDataTableRowCheckbox></button></td>
+              <th uiDataTableRowHeader>{{ payment.email }}</th>
+              <td uiDataTableCell>{{ payment.amount }}</td>
+            </tr>
+          }
+          <tr uiDataTableEmpty [colSpan]="3">No results.</tr>
+        </tbody>
+      </table>
+    </div>
+    <nav
+      uiDataTablePagination
+      [itemCount]="data.length"
+      [pageSize]="10"
+      [pageSizeOptions]="[10, 20]"
+      [value]="page()"
+      (valueChange)="page.set($event.value)"
+    >
+      <span selection>{{ selected().length }} selected</span>
+    </nav>
   \`,
 })
 export class Payments {
-  readonly table = useDataTable(() => ({
-    columns,
-    data: [{ id: 'm5gr84i9', amount: 316, email: 'ken99@example.com' }] as Payment[],
-  }))
+  readonly data: Payment[] = [{ id: 'm5gr84i9', amount: 316, email: 'ken99@example.com' }]
+  readonly columns = [
+    { value: 'email', label: 'Email' },
+    { value: 'amount', label: 'Amount' },
+  ]
+  readonly visible = signal(['email', 'amount'])
+  readonly selected = signal<string[]>([])
+  readonly sort = signal<{ column: string; direction: 'ascending' | 'descending' } | null>(null)
+  readonly page = signal(1)
+  readonly rows = computed(() => this.data.slice((this.page() - 1) * 10, this.page() * 10))
 }
 `,
   carousel: `import { Component } from '@angular/core'
@@ -267,7 +283,7 @@ function packagesOf(content: string) {
 
 /** The Angular dependencies of each group 3 item, as `registry.ts` lists them. */
 const angularGroup3: Record<string, string[]> = {
-  'data-table': ['@hamur/ui-angular', '@tanstack/angular-table@9.3.1'],
+  'data-table': ['@hamur/ui-angular'],
   carousel: ['@hamur/ui-angular'],
   chart: ['@hamur/ui-angular', '@unovis/angular@1.7.1', '@unovis/ts@1.7.1'],
 }
@@ -298,7 +314,7 @@ describe('the emitted group 3 Angular items in a blank app', () => {
     expect(written.filter((path) => !path.includes('/data-table/')).length).toBeGreaterThan(0)
     expect(written).toEqual(
       expect.arrayContaining(
-        ['button', 'checkbox', 'data-table', 'dropdown-menu', 'input', 'select', 'table'].map(
+        ['button', 'checkbox', 'data-table', 'dropdown-menu', 'table'].map(
           (name) => `src/components/ui/${name}/${name}.ts`,
         ),
       ),

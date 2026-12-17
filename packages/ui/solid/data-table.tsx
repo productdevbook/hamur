@@ -1,46 +1,29 @@
-import { For, Show, merge, omit } from 'solid-js'
-import type { ComponentProps } from '@solidjs/web'
+import { For, Show, omit } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import {
   DataTable as DataTablePrimitive,
+  type DataTableBodyProps,
+  type DataTableCaptionProps,
+  type DataTableCellProps,
+  type DataTableColumnHeaderProps,
+  type DataTableEmptyProps,
+  type DataTableFooterProps,
+  type DataTableHeaderProps,
   type DataTableRootProps,
   type DataTableRowCheckboxProps,
+  type DataTableRowHeaderProps,
+  type DataTableRowProps,
   type DataTableSelectAllCheckboxProps,
-  type DataTableSort,
+  type DataTableSortTriggerProps,
 } from '@hamur/ui-solid/data-table'
-import { Pagination } from '@hamur/ui-solid/pagination'
-import { FlexRender, createTable } from '@hamur/ui-solid/unstable-tanstack-table'
-import {
-  columnFilteringFeature,
-  columnVisibilityFeature,
-  constructTable,
-  createColumnHelper,
-  createFilteredRowModel,
-  createPaginatedRowModel,
-  createSortedRowModel,
-  filterFn_includesString,
-  rowPaginationFeature,
-  rowSelectionFeature,
-  rowSortingFeature,
-  sortFn_alphanumeric,
-  sortFn_basic,
-  sortFn_datetime,
-  sortFn_text,
-  tableFeatures,
-  type CellData,
-  type Column,
-  type RowData,
-  type SortingState,
-  type TableOptions,
-  type Table as TanStackTable,
-} from '@tanstack/table-core'
+import { Pagination, type PaginationRootProps } from '@hamur/ui-solid/pagination'
 import { checkboxClassName, checkboxIndicatorClassName } from '../styles/checkbox.ts'
 import {
+  dataTableCaptionClassName,
   dataTableCheckboxCheckClassName,
   dataTableCheckboxClassName,
   dataTableCheckboxMinusClassName,
   dataTableClassName,
-  dataTableColumnHeaderClassName,
-  dataTableColumnHeaderTriggerClassName,
   dataTableEmptyClassName,
   dataTablePaginationButtonClassName,
   dataTablePaginationButtonsClassName,
@@ -50,18 +33,23 @@ import {
   dataTablePaginationPageClassName,
   dataTablePaginationPageSizeClassName,
   dataTablePaginationPageSizeLabelClassName,
-  dataTablePaginationPageSizeTriggerClassName,
+  dataTablePaginationPageSizeSelectClassName,
   dataTablePaginationSelectionClassName,
+  dataTableRowClassName,
   dataTableRowHeaderClassName,
+  dataTableSortAscendingClassName,
+  dataTableSortDescendingClassName,
+  dataTableSortIndicatorClassName,
+  dataTableSortTriggerClassName,
+  dataTableSortUnsortedClassName,
   dataTableViewOptionsContentClassName,
-  dataTableViewOptionsItemClassName,
   dataTableViewOptionsTriggerClassName,
 } from '../styles/data-table.ts'
 import {
   tableBodyClassName,
   tableCellClassName,
   tableClassName,
-  tableContainerClassName,
+  tableFooterClassName,
   tableHeadClassName,
   tableHeaderClassName,
   tableRowClassName,
@@ -73,59 +61,13 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './dropdown-menu.tsx'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select.tsx'
-
-/**
- * The TanStack Table v9 features of shadcn's data-table example: sorting, column filters,
- * pagination, row selection and column visibility, with their client-side row models. Add a
- * feature here (and its row model) to use it in every data table of the app.
- */
-const dataTableFeatures = tableFeatures({
-  columnFilteringFeature,
-  columnVisibilityFeature,
-  rowPaginationFeature,
-  rowSelectionFeature,
-  rowSortingFeature,
-  filteredRowModel: createFilteredRowModel(),
-  sortedRowModel: createSortedRowModel(),
-  paginatedRowModel: createPaginatedRowModel(),
-  filterFns: { includesString: filterFn_includesString },
-  sortFns: {
-    alphanumeric: sortFn_alphanumeric,
-    basic: sortFn_basic,
-    datetime: sortFn_datetime,
-    text: sortFn_text,
-  },
-})
-
-type DataTableFeatures = typeof dataTableFeatures
-
-/**
- * A table of the features above, in a component: TanStack's `constructTable` on Solid signals
- * (`@hamur/ui-solid/unstable-tanstack-table`), so the table's state lives in the table. Pass
- * `data` or `state` as getters to follow a signal.
- */
-function useDataTable<TData extends RowData>(
-  options: Omit<TableOptions<DataTableFeatures, TData>, 'features'>,
-): TanStackTable<DataTableFeatures, TData> {
-  return createTable(
-    constructTable<DataTableFeatures, TData>,
-    merge(options, { features: dataTableFeatures }) as TableOptions<DataTableFeatures, TData>,
-  )
-}
-
-/** TanStack's column helper, bound to the features above. */
-function createDataTableColumnHelper<TData extends RowData>() {
-  return createColumnHelper<DataTableFeatures, TData>()
-}
 
 // lucide's icons, inline and hidden from assistive technology (10 · As built, BN-309).
-function SvgIcon(props: ComponentProps<'svg'>) {
+function SvgIcon(props: { class?: string; children: JSX.Element }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -136,8 +78,10 @@ function SvgIcon(props: ComponentProps<'svg'>) {
       stroke-linecap="round"
       stroke-linejoin="round"
       aria-hidden="true"
-      {...props}
-    />
+      class={props.class}
+    >
+      {props.children}
+    </svg>
   )
 }
 
@@ -153,44 +97,6 @@ function MinusIcon() {
   return (
     <SvgIcon class={dataTableCheckboxMinusClassName}>
       <path d="M5 12h14" />
-    </SvgIcon>
-  )
-}
-
-function ArrowUpIcon() {
-  return (
-    <SvgIcon>
-      <path d="m5 12 7-7 7 7" />
-      <path d="M12 19V5" />
-    </SvgIcon>
-  )
-}
-
-function ArrowDownIcon() {
-  return (
-    <SvgIcon>
-      <path d="M12 5v14" />
-      <path d="m19 12-7 7-7-7" />
-    </SvgIcon>
-  )
-}
-
-function ChevronsUpDownIcon() {
-  return (
-    <SvgIcon>
-      <path d="m7 15 5 5 5-5" />
-      <path d="m7 9 5-5 5 5" />
-    </SvgIcon>
-  )
-}
-
-function EyeOffIcon() {
-  return (
-    <SvgIcon>
-      <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
-      <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
-      <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
-      <path d="m2 2 20 20" />
     </SvgIcon>
   )
 }
@@ -241,128 +147,165 @@ function Settings2Icon() {
 }
 
 /**
- * The table of a `useDataTable` instance on hamur's Data Table parts in table mode: its
- * header groups, the current page's rows, or "No results.". TanStack's sorting is the table's
- * `sort` (so the sorted header carries `aria-sort`) and its row selection the table's value, which
- * `DataTableRowCheckbox` and `DataTableSelectAllCheckbox` change. `rowHeader` is the id of the
- * column whose cells name their rows, the first data column by default. Other props
- * (`aria-label`) go to the table.
+ * The table, a native `table` in its bordered, horizontally scrolling container. The props are
+ * the headless Root's: the app holds `sort` and the selection, and orders, filters and pages its
+ * own rows.
  */
-function DataTable<TData extends RowData>(
-  props: Omit<DataTableRootProps<string, boolean>, 'class'> & {
-    table: TanStackTable<DataTableFeatures, TData>
-    rowHeader?: string
-    class?: string
-  },
+function DataTable<Value, Multiple extends boolean | undefined = false>(
+  props: Omit<DataTableRootProps<Value, Multiple>, 'class'> & { class?: string },
 ) {
-  const rest = omit(props, 'class', 'table', 'rowHeader')
-  const multiple = () => props.table.options.enableMultiRowSelection !== false
-  const sort = (): DataTableSort => {
-    const first = props.table.atoms.sorting.get()[0]
-    return first ? { column: first.id, direction: first.desc ? 'descending' : 'ascending' } : null
-  }
-  const value = () => {
-    const selection = props.table.atoms.rowSelection.get()
-    const selected = Object.keys(selection).filter((id) => selection[id])
-    return multiple() ? selected : (selected[0] ?? null)
-  }
-  const headerColumn = () =>
-    props.rowHeader ??
-    props.table.getVisibleLeafColumns().find((column) => column.accessorFn !== undefined)?.id
-  const onSortChange = (next: DataTableSort) => {
-    const sorting: SortingState = next
-      ? [{ id: next.column, desc: next.direction === 'descending' }]
-      : []
-    props.table.setSorting(sorting)
-  }
-  const onValueChange = (next: string[] | string | null) => {
-    const ids = Array.isArray(next) ? next : next == null ? [] : [next]
-    props.table.setRowSelection(Object.fromEntries(ids.map((id) => [id, true as const])))
-  }
+  const rest = omit(props, 'class')
   return (
-    <div data-slot="data-table" class={cn(dataTableClassName, props.class)}>
-      <div data-slot="table-container" class={tableContainerClassName}>
-        <DataTablePrimitive.Root
-          data-slot="table"
-          class={tableClassName}
-          sort={sort()}
-          onSortChange={onSortChange}
-          selectable={props.table.options.enableRowSelection !== false}
-          multiple={multiple()}
-          value={value()}
-          onValueChange={onValueChange}
-          {...rest}
-        >
-          <DataTablePrimitive.Header data-slot="table-header" class={tableHeaderClassName}>
-            <For each={props.table.getHeaderGroups()}>
-              {(headerGroup) => (
-                <DataTablePrimitive.Row data-slot="table-row" class={tableRowClassName}>
-                  <For each={headerGroup.headers}>
-                    {(header) => (
-                      <DataTablePrimitive.ColumnHeader
-                        column={header.column.id}
-                        colspan={header.colSpan}
-                        data-slot="table-head"
-                        class={tableHeadClassName}
-                      >
-                        <Show when={!header.isPlaceholder}>
-                          <FlexRender header={header} />
-                        </Show>
-                      </DataTablePrimitive.ColumnHeader>
-                    )}
-                  </For>
-                </DataTablePrimitive.Row>
-              )}
-            </For>
-          </DataTablePrimitive.Header>
-          <DataTablePrimitive.Body data-slot="table-body" class={tableBodyClassName}>
-            <For each={props.table.getRowModel().rows}>
-              {(row) => (
-                <DataTablePrimitive.Row
-                  value={row.id}
-                  selectable={row.getCanSelect()}
-                  data-slot="table-row"
-                  data-state={row.getIsSelected() ? 'selected' : undefined}
-                  class={tableRowClassName}
-                >
-                  <For each={row.getVisibleCells()}>
-                    {(cell) => (
-                      <Show
-                        when={cell.column.id === headerColumn()}
-                        fallback={
-                          <DataTablePrimitive.Cell
-                            data-slot="table-cell"
-                            class={tableCellClassName}
-                          >
-                            <FlexRender cell={cell} />
-                          </DataTablePrimitive.Cell>
-                        }
-                      >
-                        <DataTablePrimitive.RowHeader
-                          data-slot="table-cell"
-                          class={cn(tableCellClassName, dataTableRowHeaderClassName)}
-                        >
-                          <FlexRender cell={cell} />
-                        </DataTablePrimitive.RowHeader>
-                      </Show>
-                    )}
-                  </For>
-                </DataTablePrimitive.Row>
-              )}
-            </For>
-            <DataTablePrimitive.Empty data-slot="table-row" class={tableRowClassName}>
-              <DataTablePrimitive.Cell
-                colspan={props.table.getVisibleLeafColumns().length}
-                data-slot="table-cell"
-                class={cn(tableCellClassName, dataTableEmptyClassName)}
-              >
-                No results.
-              </DataTablePrimitive.Cell>
-            </DataTablePrimitive.Empty>
-          </DataTablePrimitive.Body>
-        </DataTablePrimitive.Root>
-      </div>
+    <div data-slot="data-table-container" class={dataTableClassName}>
+      <DataTablePrimitive.Root
+        data-slot="data-table"
+        class={cn(tableClassName, props.class)}
+        {...(rest as DataTableRootProps<Value, Multiple>)}
+      />
     </div>
+  )
+}
+
+/** The table's title, below the rows; it names the table unless the root has a label. */
+function DataTableCaption(props: DataTableCaptionProps) {
+  const rest = omit(props, 'class')
+  return (
+    <DataTablePrimitive.Caption
+      data-slot="data-table-caption"
+      class={cn(dataTableCaptionClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function DataTableHeader(props: DataTableHeaderProps) {
+  const rest = omit(props, 'class')
+  return (
+    <DataTablePrimitive.Header
+      data-slot="data-table-header"
+      class={cn(tableHeaderClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function DataTableBody(props: DataTableBodyProps) {
+  const rest = omit(props, 'class')
+  return (
+    <DataTablePrimitive.Body
+      data-slot="data-table-body"
+      class={cn(tableBodyClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function DataTableFooter(props: DataTableFooterProps) {
+  const rest = omit(props, 'class')
+  return (
+    <DataTablePrimitive.Footer
+      data-slot="data-table-footer"
+      class={cn(tableFooterClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function DataTableRow(props: DataTableRowProps) {
+  const rest = omit(props, 'class')
+  return (
+    <DataTablePrimitive.Row
+      data-slot="data-table-row"
+      class={cn(tableRowClassName, dataTableRowClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+/** A column's header cell; `column` makes it carry `aria-sort` while the root sorts by it. */
+function DataTableColumnHeader(props: DataTableColumnHeaderProps) {
+  const rest = omit(props, 'class')
+  return (
+    <DataTablePrimitive.ColumnHeader
+      data-slot="data-table-column-header"
+      class={cn(tableHeadClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+/** The button that sorts its column, with the arrow that shows the direction. */
+function DataTableSortTrigger(props: DataTableSortTriggerProps) {
+  const rest = omit(props, 'class', 'children')
+  return (
+    <DataTablePrimitive.SortTrigger
+      data-slot="data-table-sort-trigger"
+      render={(buttonProps) => <Button variant="ghost" size="sm" {...buttonProps} />}
+      class={cn(dataTableSortTriggerClassName, props.class)}
+      {...rest}
+    >
+      {props.children}
+      <DataTablePrimitive.SortIndicator
+        data-slot="data-table-sort-indicator"
+        class={dataTableSortIndicatorClassName}
+      >
+        <SvgIcon class={dataTableSortUnsortedClassName}>
+          <path d="m7 15 5 5 5-5" />
+          <path d="m7 9 5-5 5 5" />
+        </SvgIcon>
+        <SvgIcon class={dataTableSortAscendingClassName}>
+          <path d="m5 12 7-7 7 7" />
+          <path d="M12 19V5" />
+        </SvgIcon>
+        <SvgIcon class={dataTableSortDescendingClassName}>
+          <path d="M12 5v14" />
+          <path d="m19 12-7 7-7-7" />
+        </SvgIcon>
+      </DataTablePrimitive.SortIndicator>
+    </DataTablePrimitive.SortTrigger>
+  )
+}
+
+/** The cell that names its row: the row's checkbox and the announcements read it. */
+function DataTableRowHeader(props: DataTableRowHeaderProps) {
+  const rest = omit(props, 'class')
+  return (
+    <DataTablePrimitive.RowHeader
+      data-slot="data-table-row-header"
+      class={cn(tableCellClassName, dataTableRowHeaderClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+function DataTableCell(props: DataTableCellProps) {
+  const rest = omit(props, 'class')
+  return (
+    <DataTablePrimitive.Cell
+      data-slot="data-table-cell"
+      class={cn(tableCellClassName, props.class)}
+      {...rest}
+    />
+  )
+}
+
+/** The row shown while the body has no rows; `colspan` is the number of columns. */
+function DataTableEmpty(props: DataTableEmptyProps & { colspan?: number }) {
+  const rest = omit(props, 'class', 'colspan', 'children')
+  return (
+    <DataTablePrimitive.Empty
+      data-slot="data-table-empty"
+      class={cn(tableRowClassName, props.class)}
+      {...rest}
+    >
+      <DataTablePrimitive.Cell
+        colspan={props.colspan}
+        data-slot="data-table-cell"
+        class={cn(tableCellClassName, dataTableEmptyClassName)}
+      >
+        {props.children}
+      </DataTablePrimitive.Cell>
+    </DataTablePrimitive.Empty>
   )
 }
 
@@ -405,68 +348,6 @@ function DataTableSelectAllCheckbox(props: DataTableSelectAllCheckboxProps) {
   )
 }
 
-/** A column's header: its title, or a menu that sorts the column or hides it when it can. */
-function DataTableColumnHeader<TData extends RowData, TValue extends CellData>(
-  props: ComponentProps<'div'> & {
-    column: Column<DataTableFeatures, TData, TValue>
-    title: string
-  },
-) {
-  const rest = omit(props, 'class', 'column', 'title')
-  return (
-    <Show
-      when={props.column.getCanSort()}
-      fallback={
-        <div data-slot="data-table-column-header" class={cn(props.class)} {...rest}>
-          {props.title}
-        </div>
-      }
-    >
-      <div
-        data-slot="data-table-column-header"
-        class={cn(dataTableColumnHeaderClassName, props.class)}
-        {...rest}
-      >
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={(triggerProps) => <Button variant="ghost" size="sm" {...triggerProps} />}
-            class={dataTableColumnHeaderTriggerClassName}
-          >
-            <span>{props.title}</span>
-            <Show
-              when={props.column.getIsSorted() === 'desc'}
-              fallback={
-                <Show when={props.column.getIsSorted() === 'asc'} fallback={<ChevronsUpDownIcon />}>
-                  <ArrowUpIcon />
-                </Show>
-              }
-            >
-              <ArrowDownIcon />
-            </Show>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuItem onClick={() => props.column.toggleSorting(false)}>
-              <ArrowUpIcon />
-              Asc
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => props.column.toggleSorting(true)}>
-              <ArrowDownIcon />
-              Desc
-            </DropdownMenuItem>
-            <Show when={props.column.getCanHide()}>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => props.column.toggleVisibility(false)}>
-                <EyeOffIcon />
-                Hide
-              </DropdownMenuItem>
-            </Show>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </Show>
-  )
-}
-
 // shadcn's names of the page buttons, on the headless controls' `aria-label`.
 const dataTablePaginationLabels = {
   first: 'Go to first page',
@@ -475,52 +356,38 @@ const dataTablePaginationLabels = {
   last: 'Go to last page',
 }
 
-/** The selected-row count, the page size, the page number and the page buttons. */
-function DataTablePagination<TData extends RowData>(
-  props: ComponentProps<'div'> & { table: TanStackTable<DataTableFeatures, TData> },
+/**
+ * The page buttons, the page number and, with `pageSizeOptions`, the page size, on the headless
+ * Pagination: its props are the Root's. `selection` is the text before the controls, such as
+ * "2 of 12 row(s) selected."
+ */
+function DataTablePagination(
+  props: Omit<PaginationRootProps, 'class' | 'children'> & {
+    class?: string
+    selection?: JSX.Element
+    pageSizeOptions?: readonly number[]
+  },
 ) {
-  const rest = omit(props, 'class', 'table')
+  const rest = omit(props, 'class', 'labels', 'selection', 'pageSizeOptions')
   return (
-    <div
+    <Pagination.Root
       data-slot="data-table-pagination"
       class={cn(dataTablePaginationClassName, props.class)}
+      labels={{ ...dataTablePaginationLabels, ...props.labels }}
       {...rest}
     >
-      <div class={dataTablePaginationSelectionClassName}>
-        {props.table.getFilteredSelectedRowModel().rows.length} of{' '}
-        {props.table.getFilteredRowModel().rows.length} row(s) selected.
-      </div>
-      <Pagination.Root
-        value={props.table.atoms.pagination.get().pageIndex + 1}
-        totalPages={props.table.getPageCount()}
-        onValueChange={(page) => props.table.setPageIndex(page - 1)}
-        labels={dataTablePaginationLabels}
-        class={dataTablePaginationControlsClassName}
-      >
-        <div class={dataTablePaginationPageSizeClassName}>
-          <p class={dataTablePaginationPageSizeLabelClassName}>Rows per page</p>
-          <Select
-            value={props.table.atoms.pagination.get().pageSize}
-            onValueChange={(value) => props.table.setPageSize(Number(value))}
-          >
-            <SelectTrigger
-              size="sm"
-              aria-label="Rows per page"
-              class={dataTablePaginationPageSizeTriggerClassName}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent side="top">
-              <For each={[10, 20, 25, 30, 40, 50]}>
-                {(size) => <SelectItem value={size}>{size}</SelectItem>}
-              </For>
-            </SelectContent>
-          </Select>
-        </div>
-        <Pagination.Value
-          render={(valueProps) => <div {...valueProps} />}
-          class={dataTablePaginationPageClassName}
-        />
+      <div class={dataTablePaginationSelectionClassName}>{props.selection}</div>
+      <div class={dataTablePaginationControlsClassName}>
+        <Show when={props.pageSizeOptions}>
+          <label class={dataTablePaginationPageSizeClassName}>
+            <span class={dataTablePaginationPageSizeLabelClassName}>Rows per page</span>
+            <Pagination.PageSize
+              options={props.pageSizeOptions}
+              class={dataTablePaginationPageSizeSelectClassName}
+            />
+          </label>
+        </Show>
+        <Pagination.Value class={dataTablePaginationPageClassName} />
         <div class={dataTablePaginationButtonsClassName}>
           <Pagination.First
             render={(buttonProps) => <Button variant="outline" size="icon" {...buttonProps} />}
@@ -551,15 +418,31 @@ function DataTablePagination<TData extends RowData>(
             <ChevronsRightIcon />
           </Pagination.Last>
         </div>
-      </Pagination.Root>
-    </div>
+      </div>
+    </Pagination.Root>
   )
 }
 
-/** A menu that shows or hides each data column that can hide. */
-function DataTableViewOptions<TData extends RowData>(props: {
-  table: TanStackTable<DataTableFeatures, TData>
+interface DataTableViewOptionsColumn {
+  value: string
+  label: string
+}
+
+/**
+ * A menu that shows or hides columns. It holds no state: `visible` lists the values of the shown
+ * columns and `onVisibleChange` gets the next list, in the order of `columns`.
+ */
+function DataTableViewOptions(props: {
+  columns: readonly DataTableViewOptionsColumn[]
+  visible: readonly string[]
+  onVisibleChange: (visible: string[]) => void
 }) {
+  const toggle = (value: string, checked: boolean) =>
+    props.onVisibleChange(
+      props.columns
+        .map((column) => column.value)
+        .filter((entry) => (entry === value ? checked : props.visible.includes(entry))),
+    )
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -573,18 +456,13 @@ function DataTableViewOptions<TData extends RowData>(props: {
         <DropdownMenuGroup>
           <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <For
-            each={props.table
-              .getAllColumns()
-              .filter((column) => column.accessorFn !== undefined && column.getCanHide())}
-          >
+          <For each={props.columns}>
             {(column) => (
               <DropdownMenuCheckboxItem
-                class={dataTableViewOptionsItemClassName}
-                checked={column.getIsVisible()}
-                onCheckedChange={(checked: boolean) => column.toggleVisibility(checked)}
+                checked={props.visible.includes(column.value)}
+                onCheckedChange={(checked: boolean) => toggle(column.value, checked)}
               >
-                {column.id}
+                {column.label}
               </DropdownMenuCheckboxItem>
             )}
           </For>
@@ -596,13 +474,18 @@ function DataTableViewOptions<TData extends RowData>(props: {
 
 export {
   DataTable,
+  DataTableBody,
+  DataTableCaption,
+  DataTableCell,
   DataTableColumnHeader,
+  DataTableEmpty,
+  DataTableFooter,
+  DataTableHeader,
   DataTablePagination,
+  DataTableRow,
   DataTableRowCheckbox,
+  DataTableRowHeader,
   DataTableSelectAllCheckbox,
+  DataTableSortTrigger,
   DataTableViewOptions,
-  createDataTableColumnHelper,
-  dataTableFeatures,
-  useDataTable,
-  type DataTableFeatures,
 }

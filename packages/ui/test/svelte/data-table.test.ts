@@ -1,30 +1,32 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { registry } from '../../registry.ts'
-import { buildRegistry, stripHeader } from '../../scripts/build-registry.ts'
 import { checkboxClassName } from '../../styles/checkbox.ts'
 import * as styles from '../../styles/data-table.ts'
-import { tableCellClassName, tableRowClassName } from '../../styles/table.ts'
+import {
+  tableBodyClassName,
+  tableCellClassName,
+  tableClassName,
+  tableFooterClassName,
+  tableHeadClassName,
+  tableHeaderClassName,
+  tableRowClassName,
+} from '../../styles/table.ts'
 import { cn } from '../../styles/utils.ts'
-import DataTableFixedFixture from './fixtures/DataTableFixedFixture.svelte'
-import DataTablePaymentsFixture, { data } from './fixtures/DataTablePaymentsFixture.svelte'
+import { registry } from '../../registry.ts'
+import { buildRegistry, stripHeader } from '../../scripts/build-registry.ts'
+import { payments } from '../data-table-fixture.ts'
+import MergedFixture from './fixtures/DataTableMergedFixture.svelte'
+import PaymentsFixture from './fixtures/DataTablePaymentsFixture.svelte'
 import { interact, mount, unmountAll } from './mount.ts'
 import { slot } from './parts.ts'
 
 afterEach(unmountAll)
 
-// test/react/data-table.test.tsx over the Svelte item: shadcn's payments example.
-function rows() {
-  return [...document.querySelectorAll<HTMLTableRowElement>('tbody tr')]
-}
+const rows = () => [...document.querySelectorAll<HTMLTableRowElement>('tbody tr')]
 
 /** The text of one column (1-based, the select column is 1) in each body row. */
-function cellTexts(index: number) {
-  return rows().map((row) => row.cells[index - 1]?.textContent?.trim())
-}
+const cellTexts = (index: number) => rows().map((row) => row.cells[index - 1]?.textContent)
 
-function headers() {
-  return [...document.querySelectorAll('thead th')].map((th) => th.textContent?.trim())
-}
+const headerCells = () => [...document.querySelectorAll<HTMLTableCellElement>('thead th')]
 
 function byText(selector: string, text: string) {
   return [...document.querySelectorAll<HTMLElement>(selector)].find(
@@ -32,276 +34,200 @@ function byText(selector: string, text: string) {
   )!
 }
 
-function button(label: string) {
-  return byText('button', label)
-}
+const button = (label: string) => byText('button', label)
+const trigger = (title: string) => byText('[data-slot="data-table-sort-trigger"]', title)
+const selectAll = () => document.querySelector<HTMLElement>('[aria-label="Select all"]')!
+const pagination = () => slot('data-table-pagination')!
 
-async function type(input: HTMLInputElement, value: string) {
+async function change(element: HTMLInputElement | HTMLSelectElement, value: string) {
   await interact(() => {
-    input.value = value
-    input.dispatchEvent(new Event('input', { bubbles: true }))
+    element.value = value
+    element.dispatchEvent(
+      new Event(element instanceof HTMLInputElement ? 'input' : 'change', { bubbles: true }),
+    )
   })
 }
 
-function emailTrigger() {
-  return byText('[data-slot="data-table-column-header"]', 'Email').querySelector('button')!
-}
-
-/** "Page n of m". */
-function page() {
-  return [...document.querySelectorAll('div')].find((div) =>
-    /^Page \d+ of \d+$/.test(div.textContent?.trim() ?? ''),
-  )!
-}
-
-async function sortBy(title: string, direction: 'Asc' | 'Desc') {
-  const header = byText('[data-slot="data-table-column-header"]', title)
-  await interact(() => header.querySelector('button')!.click())
-  await interact(() => byText('[data-slot="dropdown-menu-item"]', direction).click())
-}
-
-const headerCells = () => [...document.querySelectorAll('thead th')]
-const selectAllBox = () => document.querySelector<HTMLElement>('[aria-label="Select all"]')!
+const page = () =>
+  [...pagination().querySelectorAll('*')]
+    .find(
+      (element) =>
+        /^Page \d+ of \d+$/.test(element.textContent?.trim() ?? '') &&
+        element.children.length === 0,
+    )!
+    .textContent!.trim()
 
 describe('DataTable', () => {
-  it('renders the bordered table, a header per column and a row per payment', async () => {
-    await mount(DataTablePaymentsFixture)
+  it('renders the table in its bordered scrolling container, with every part styled', async () => {
+    await mount(PaymentsFixture)
+    const container = slot('data-table-container')!
+    expect(container.className).toBe(styles.dataTableClassName)
     const table = slot('data-table')!
-    expect(table.className).toBe(cn(styles.dataTableClassName))
-    expect(table.querySelector('[data-slot="table"]')).not.toBe(null)
-    expect(headers()).toEqual(['', 'Status', 'Email', 'Amount'])
-    expect(cellTexts(3)).toEqual(data.map((payment) => payment.email))
-    expect(rows()[0].className).toBe(cn(tableRowClassName))
+    expect(table.tagName).toBe('TABLE')
+    expect(table.parentElement).toBe(container)
+    expect(table.className).toBe(tableClassName)
+    expect(table.getAttribute('aria-label')).toBe('Payments')
+    expect(slot('data-table-caption')!.className).toBe(styles.dataTableCaptionClassName)
+    expect(slot('data-table-header')!.className).toBe(tableHeaderClassName)
+    expect(slot('data-table-body')!.className).toBe(tableBodyClassName)
+    expect(slot('data-table-footer')!.className).toBe(tableFooterClassName)
+    expect(rows()[0].className).toBe(cn(tableRowClassName, styles.dataTableRowClassName))
+    expect(headerCells()[1].className).toBe(tableHeadClassName)
+    expect(rows()[0].cells[1].className).toBe(tableCellClassName)
+    expect(rows()[0].cells[2].className).toBe(
+      cn(tableCellClassName, styles.dataTableRowHeaderClassName),
+    )
+    expect(cellTexts(3)).toEqual(payments.map((payment) => payment.email))
   })
 
-  it('sorts a column from its header menu, descending and then ascending', async () => {
-    await mount(DataTablePaymentsFixture)
-    expect(cellTexts(4)).toEqual(['316', '242', '837', '874', '721'])
-    await sortBy('Amount', 'Desc')
-    expect(cellTexts(4)).toEqual(['874', '837', '721', '316', '242'])
-    await sortBy('Amount', 'Asc')
+  it('merges class after the classes of the table and its parts', async () => {
+    await mount(MergedFixture)
+    expect(slot('data-table')!.className).toBe(cn(tableClassName, 'mt-7'))
+    expect(slot('data-table-body')!.className).toBe(cn(tableBodyClassName, 'mt-8'))
+    expect(slot('data-table-cell')!.className).toBe(cn(tableCellClassName, 'mt-10'))
+  })
+
+  it('sorts a column from its trigger: ascending, descending, then unsorted', async () => {
+    await mount(PaymentsFixture)
+    expect(trigger('Amount').className).toContain('-ms-3')
+    expect(headerCells().some((th) => th.hasAttribute('aria-sort'))).toBe(false)
+    await interact(() => trigger('Amount').click())
     expect(cellTexts(4)).toEqual(['242', '316', '721', '837', '874'])
+    expect(headerCells()[3].getAttribute('aria-sort')).toBe('ascending')
+    expect(trigger('Amount').getAttribute('data-sort-direction')).toBe('ascending')
+    await interact(() => trigger('Amount').click())
+    expect(cellTexts(4)).toEqual(['874', '837', '721', '316', '242'])
+    expect(headerCells()[3].getAttribute('aria-sort')).toBe('descending')
+    await interact(() => trigger('Amount').click())
+    expect(cellTexts(4)).toEqual(['316', '242', '837', '874', '721'])
+    expect(headerCells().some((th) => th.hasAttribute('aria-sort'))).toBe(false)
   })
 
-  it('shows the sort direction on the header trigger', async () => {
-    await mount(DataTablePaymentsFixture)
-    expect(emailTrigger().className).toContain('-ml-3')
-    const before = emailTrigger().innerHTML
-    await sortBy('Email', 'Desc')
-    expect(emailTrigger().innerHTML).not.toBe(before)
-    expect(cellTexts(3)[0]).toBe('Silas22@example.com')
+  it('shows one arrow in the indicator: the sorted direction, or the double chevron', async () => {
+    await mount(PaymentsFixture)
+    const icons = [...trigger('Email').querySelectorAll('svg')].map((svg) =>
+      svg.getAttribute('class'),
+    )
+    expect(icons).toEqual([
+      styles.dataTableSortUnsortedClassName,
+      styles.dataTableSortAscendingClassName,
+      styles.dataTableSortDescendingClassName,
+    ])
+    const indicator = trigger('Email').querySelector('[data-slot="data-table-sort-indicator"]')!
+    expect(indicator.className).toBe(styles.dataTableSortIndicatorClassName)
+    expect(indicator.hasAttribute('data-sort-direction')).toBe(false)
+    await interact(() => trigger('Email').click())
+    expect(indicator.getAttribute('data-sort-direction')).toBe('ascending')
+    expect(
+      trigger('Amount')
+        .querySelector('[data-slot="data-table-sort-indicator"]')!
+        .hasAttribute('data-sort-direction'),
+    ).toBe(false)
   })
 
-  it('hides a column from its header menu', async () => {
-    await mount(DataTablePaymentsFixture)
-    await sortBy('Email', 'Desc')
-    const header = byText('[data-slot="data-table-column-header"]', 'Email')
-    await interact(() => header.querySelector('button')!.click())
-    await interact(() => byText('[data-slot="dropdown-menu-item"]', 'Hide').click())
-    expect(headers()).toEqual(['', 'Status', 'Amount'])
-  })
-
-  it('renders the title alone for a column that cannot sort', async () => {
-    await mount(DataTableFixedFixture)
-    const header = slot('data-table-column-header')!
-    expect(header.textContent?.trim()).toBe('Email')
-    expect(header.querySelector('button')).toBe(null)
-  })
-
-  it('filters the rows by the email column and shows "No results." when none match', async () => {
-    await mount(DataTablePaymentsFixture)
-    const input = document.querySelector<HTMLInputElement>('[data-slot="input"]')!
-    await type(input, 'example.com')
-    expect(rows()).toHaveLength(5)
-    await type(input, 'abe')
+  it('filters the rows by email and shows "No results." when none match', async () => {
+    await mount(PaymentsFixture)
+    const input = slot('filter') as HTMLInputElement
+    await change(input, 'abe')
     expect(cellTexts(3)).toEqual(['Abe45@example.com'])
-    await type(input, 'nobody')
+    await change(input, 'nobody')
     expect(rows()).toHaveLength(1)
     const empty = rows()[0].cells[0]
-    expect(empty.textContent?.trim()).toBe('No results.')
+    expect(empty.textContent).toBe('No results.')
     expect(empty.colSpan).toBe(4)
-    expect(empty.className).toContain('h-24 text-center')
+    expect(empty.className).toBe(cn(tableCellClassName, styles.dataTableEmptyClassName))
+    expect(slot('data-table')!.hasAttribute('data-empty')).toBe(true)
   })
 
-  it('paginates with the next, previous, last and first page buttons', async () => {
-    await mount(DataTablePaymentsFixture, { pageSize: 2 })
-    expect(page().textContent?.trim()).toBe('Page 1 of 3')
+  it("pages the app's rows with the first, previous, next and last buttons", async () => {
+    await mount(PaymentsFixture, { pageSize: 2 })
+    expect(pagination().className).toBe(styles.dataTablePaginationClassName)
+    expect(page()).toBe('Page 1 of 3')
     expect(cellTexts(3)).toEqual(['ken99@example.com', 'Abe45@example.com'])
     expect(button('Go to previous page').getAttribute('aria-disabled')).toBe('true')
     await interact(() => button('Go to next page').click())
     expect(cellTexts(3)).toEqual(['Monserrat44@example.com', 'Silas22@example.com'])
-    expect(page().textContent?.trim()).toBe('Page 2 of 3')
-    await interact(() => button('Go to previous page').click())
-    expect(page().textContent?.trim()).toBe('Page 1 of 3')
-    // From the first page, "last" skips a page that "next" would not.
+    expect(page()).toBe('Page 2 of 3')
     await interact(() => button('Go to last page').click())
     expect(cellTexts(3)).toEqual(['carmella@example.com'])
     expect(button('Go to next page').getAttribute('aria-disabled')).toBe('true')
-    await interact(() => button('Go to previous page').click())
-    expect(page().textContent?.trim()).toBe('Page 2 of 3')
-    await interact(() => button('Go to last page').click())
-    // From the last page, "first" skips a page that "previous" would not.
     await interact(() => button('Go to first page').click())
-    expect(page().textContent?.trim()).toBe('Page 1 of 3')
-    expect(cellTexts(3)).toEqual(['ken99@example.com', 'Abe45@example.com'])
+    expect(page()).toBe('Page 1 of 3')
   })
 
   it('keeps focus on Next after pressing it until the last page', async () => {
-    await mount(DataTablePaymentsFixture, { pageSize: 2 })
-    const input = document.querySelector<HTMLInputElement>('[data-slot="input"]')!
+    await mount(PaymentsFixture, { pageSize: 2 })
     const next = button('Go to next page')
-    await interact(() => input.focus())
-    expect(document.activeElement).toBe(input)
     await interact(() => next.focus())
     await interact(() => next.click())
     await interact(() => next.click())
-    expect(page().textContent?.trim()).toBe('Page 3 of 3')
+    expect(page()).toBe('Page 3 of 3')
     expect(next.getAttribute('aria-disabled')).toBe('true')
-    expect(next.hasAttribute('disabled')).toBe(false)
     expect(document.activeElement).toBe(next)
   })
 
-  it('changes the page size from "Rows per page"', async () => {
-    await mount(DataTablePaymentsFixture, { pageSize: 2 })
+  it('changes the page size from the native "Rows per page" select', async () => {
+    await mount(PaymentsFixture, { pageSize: 2 })
+    const select = pagination().querySelector('select')!
+    expect(select.className).toBe(styles.dataTablePaginationPageSizeSelectClassName)
+    expect([...select.options].map((option) => option.value)).toEqual(['2', '10'])
     expect(rows()).toHaveLength(2)
-    const trigger = document.querySelector<HTMLElement>('[aria-label="Rows per page"]')!
-    expect(trigger.className).toContain('w-[70px]')
-    await interact(() => trigger.click())
-    await interact(() => byText('[data-slot="select-item"]', '10').click())
+    await change(select, '10')
     expect(rows()).toHaveLength(5)
-    expect(document.body.textContent).toContain('Page 1 of 1')
+    expect(page()).toBe('Page 1 of 1')
   })
 
-  it('selects a row from its checkbox and counts it', async () => {
-    await mount(DataTablePaymentsFixture)
-    const pagination = slot('data-table-pagination')!
-    expect(pagination.textContent).toContain('0 of 5 row(s) selected.')
+  it('selects rows from their checkboxes and shows the count in the selection slot', async () => {
+    await mount(PaymentsFixture)
+    expect(pagination().textContent).toContain('0 of 5 row(s) selected.')
     const checkbox = rows()[1].querySelector<HTMLElement>('[role="checkbox"]')!
-    expect(rows()[1].hasAttribute('data-state')).toBe(false)
+    expect(checkbox.className).toBe(cn(checkboxClassName, styles.dataTableCheckboxClassName))
+    expect(rows()[1].hasAttribute('data-selected')).toBe(false)
     await interact(() => checkbox.click())
-    expect(rows()[1].getAttribute('data-state')).toBe('selected')
+    expect(rows()[1].hasAttribute('data-selected')).toBe(true)
     expect(checkbox.getAttribute('aria-checked')).toBe('true')
-    expect(pagination.textContent).toContain('1 of 5 row(s) selected.')
-    const all = document.querySelector<HTMLElement>('[aria-label="Select all"]')!
-    expect(all.getAttribute('aria-checked')).toBe('mixed')
+    expect(pagination().textContent).toContain('1 of 5 row(s) selected.')
+    expect(selectAll().getAttribute('aria-checked')).toBe('mixed')
   })
 
   it('selects every row of the page from the header checkbox', async () => {
-    await mount(DataTablePaymentsFixture)
-    const all = document.querySelector<HTMLElement>('[aria-label="Select all"]')!
-    expect(all.getAttribute('aria-checked')).toBe('false')
-    await interact(() => all.click())
-    expect(rows().every((row) => row.getAttribute('data-state') === 'selected')).toBe(true)
-    expect(all.getAttribute('aria-checked')).toBe('true')
-    expect(slot('data-table-pagination')!.textContent).toContain('5 of 5 row(s) selected.')
-  })
-
-  it('hides and shows a column from the view options', async () => {
-    await mount(DataTablePaymentsFixture)
-    const trigger = button('View')
-    expect(trigger.className).toContain('ml-auto')
-    await interact(() => trigger.click())
-    const items = [...document.querySelectorAll('[data-slot="dropdown-menu-checkbox-item"]')]
-    // The select column cannot hide, so only the data columns are listed.
-    expect(items.map((item) => item.textContent?.trim())).toEqual(['status', 'email', 'amount'])
-    await interact(() => byText('[data-slot="dropdown-menu-checkbox-item"]', 'status').click())
-    expect(headers()).toEqual(['', 'Email', 'Amount'])
-    await interact(() => byText('[data-slot="dropdown-menu-checkbox-item"]', 'status').click())
-    expect(document.querySelectorAll('thead th')).toHaveLength(4)
-  })
-
-  it('renders the Data Table parts in table mode, the row header a th of the rowHeader column', async () => {
-    await mount(DataTablePaymentsFixture)
-    const table = slot('table')!
-    expect(table.tagName).toBe('TABLE')
-    expect(table.getAttribute('role')).toBe('table')
-    expect(table.getAttribute('aria-label')).toBe('Payments')
-    expect(table.parentElement!.getAttribute('data-slot')).toBe('table-container')
-    expect(table.nextElementSibling!.getAttribute('role')).toBe('status')
-    const cells = rows()[0].cells
-    expect([...cells].map((cell) => cell.getAttribute('role'))).toEqual([
-      'cell',
-      'cell',
-      'rowheader',
-      'cell',
-    ])
-    expect(cells[2].tagName).toBe('TH')
-    expect(cells[2].className).toBe(cn(tableCellClassName, styles.dataTableRowHeaderClassName))
-    expect(table.querySelector('td[tabindex], th[tabindex]')).toBe(null)
+    await mount(PaymentsFixture)
+    expect(selectAll().getAttribute('aria-checked')).toBe('false')
+    await interact(() => selectAll().click())
+    expect(rows().every((row) => row.hasAttribute('data-selected'))).toBe(true)
+    expect(selectAll().getAttribute('aria-checked')).toBe('true')
+    expect(pagination().textContent).toContain('5 of 5 row(s) selected.')
   })
 
   it('names each row checkbox "Select" and its row header', async () => {
-    await mount(DataTablePaymentsFixture)
+    await mount(PaymentsFixture)
     const checkbox = rows()[0].querySelector<HTMLElement>('[role="checkbox"]')!
-    expect(checkbox.getAttribute('data-slot')).toBe('data-table-row-checkbox')
-    expect(checkbox.className).toBe(cn(checkboxClassName, styles.dataTableCheckboxClassName))
     const names = checkbox
       .getAttribute('aria-labelledby')!
       .split(' ')
       .map((id) => {
         const element = document.getElementById(id)!
-        return element === checkbox
-          ? checkbox.getAttribute('aria-label')
-          : element.textContent?.trim()
+        return element === checkbox ? checkbox.getAttribute('aria-label') : element.textContent
       })
     expect(names).toEqual(['Select', 'ken99@example.com'])
   })
 
-  it('sets aria-sort on the header TanStack sorts by, from its menu', async () => {
-    await mount(DataTablePaymentsFixture)
-    expect(headerCells().some((th) => th.hasAttribute('aria-sort'))).toBe(false)
-    await sortBy('Amount', 'Desc')
-    expect(headerCells()[3].getAttribute('aria-sort')).toBe('descending')
-    await sortBy('Email', 'Asc')
-    expect(headerCells()[3].hasAttribute('aria-sort')).toBe(false)
-    expect(headerCells()[2].getAttribute('aria-sort')).toBe('ascending')
-    expect(slot('table')!.hasAttribute('data-sorted')).toBe(true)
-  })
-
-  it('selects a range of rows with Shift on a row checkbox', async () => {
-    await mount(DataTablePaymentsFixture)
-    const box = (index: number) => rows()[index].querySelector<HTMLElement>('[role="checkbox"]')!
-    await interact(() => box(0).click())
-    await interact(() =>
-      box(3).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true })),
-    )
-    expect(rows().map((row) => row.getAttribute('data-state'))).toEqual([
-      'selected',
-      'selected',
-      'selected',
-      'selected',
-      null,
+  it('hides and shows a column from the view options', async () => {
+    await mount(PaymentsFixture)
+    const open = button('View')
+    expect(open.className).toContain('ms-auto')
+    await interact(() => open.click())
+    const items = () => [...document.querySelectorAll('[data-slot="dropdown-menu-checkbox-item"]')]
+    expect(items().map((item) => item.textContent?.trim())).toEqual(['Status', 'Email', 'Amount'])
+    expect(items().map((item) => item.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'true',
+      'true',
     ])
-    expect(slot('data-table-pagination')!.textContent).toContain('4 of 5 row(s) selected.')
-  })
-
-  it('selects the page from the select-all checkbox and keeps the rows of other pages', async () => {
-    await mount(DataTablePaymentsFixture, { pageSize: 2 })
-    await interact(() => selectAllBox().click())
-    expect(selectAllBox().getAttribute('aria-checked')).toBe('true')
-    await interact(() => button('Go to next page').click())
-    expect(selectAllBox().getAttribute('aria-checked')).toBe('false')
-    await interact(() => rows()[0].querySelector<HTMLElement>('[role="checkbox"]')!.click())
-    expect(selectAllBox().getAttribute('aria-checked')).toBe('mixed')
-    expect(selectAllBox().querySelector('[data-slot="data-table-checkbox-indicator"]')).not.toBe(
-      null,
-    )
-    expect(slot('data-table-pagination')!.textContent).toContain('3 of 5 row(s) selected.')
-    await interact(() => selectAllBox().click())
-    expect(slot('data-table-pagination')!.textContent).toContain('4 of 5 row(s) selected.')
-  })
-
-  it('renders "No results." in the Empty row, which takes no row checkbox', async () => {
-    await mount(DataTablePaymentsFixture)
-    const input = document.querySelector<HTMLInputElement>('[data-slot="input"]')!
-    await type(input, 'nobody')
-    expect(slot('table')!.hasAttribute('data-empty')).toBe(true)
-    expect(rows()[0].querySelector('[role="checkbox"]')).toBe(null)
-    expect(
-      document
-        .querySelector<HTMLElement>('[aria-label="Select all"]')!
-        .getAttribute('aria-disabled'),
-    ).toBe('true')
+    await interact(() => byText('[data-slot="dropdown-menu-checkbox-item"]', 'Status').click())
+    expect(headerCells().map((th) => th.textContent?.trim())).toEqual(['', 'Email', 'Amount'])
+    await interact(() => byText('[data-slot="dropdown-menu-checkbox-item"]', 'Status').click())
+    expect(headerCells()).toHaveLength(4)
   })
 })
 
@@ -310,26 +236,21 @@ describe('the emitted Svelte data-table item', () => {
   const file = (name: string) =>
     stripHeader(item.files!.find((entry) => entry.target === `@ui/data-table/${name}`)!.content)
 
-  it('pins TanStack Table for Svelte, depends on Pagination and the items its parts render', () => {
-    expect(item.dependencies).toEqual(['@hamur/ui-svelte', '@tanstack/svelte-table@9.3.1'])
+  it('pins no package but the headless one and depends on the items its parts render', () => {
+    expect(item.dependencies).toEqual(['@hamur/ui-svelte'])
     expect(item.registryDependencies?.map((url) => url.split('/').pop())).toEqual([
       'utils.json',
       'button.json',
       'checkbox.json',
       'dropdown-menu.json',
-      'input.json',
-      'select.json',
       'table.json',
     ])
   })
 
-  it('keeps the features and the hook in index.ts and imports the sibling items', () => {
-    const index = file('index.ts')
-    expect(index).toContain("from '@tanstack/svelte-table'")
-    expect(index).toContain('createTableHook({ features: dataTableFeatures })')
+  it('imports the sibling items from the app, not the styles', () => {
     const pagination = file('data-table-pagination.svelte')
     expect(pagination).toContain("import { Button } from '@/components/ui/button'")
-    expect(pagination).toContain("from '@/components/ui/select'")
     expect(pagination).not.toContain('../../styles/')
+    expect(file('data-table-view-options.svelte')).toContain("from '@/components/ui/dropdown-menu'")
   })
 })

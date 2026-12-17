@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { HTMLAttributes } from 'svelte/elements'
+  import { Sidebar as SidebarPrimitive } from '@hamur/ui-svelte/sidebar'
+  import type { SidebarMenuBadgeProps } from '@hamur/ui-svelte/sidebar'
   import { sidebarMenuBadgeClassName } from '../../styles/sidebar.ts'
   import { cn } from '../../styles/utils.ts'
 
@@ -8,14 +9,15 @@
     class: className,
     children,
     ...restProps
-  }: HTMLAttributes<HTMLDivElement> & { ref?: HTMLElement | null } = $props()
+  }: SidebarMenuBadgeProps = $props()
 </script>
 
-<div
-  bind:this={ref}
-  data-slot="sidebar-menu-badge" data-sidebar="menu-badge"
+<SidebarPrimitive.MenuBadge
+  bind:ref
+  data-slot="sidebar-menu-badge"
+  data-sidebar="menu-badge"
   class={cn(sidebarMenuBadgeClassName, className)}
   {...restProps}
 >
   {@render children?.()}
-</div>
+</SidebarPrimitive.MenuBadge>

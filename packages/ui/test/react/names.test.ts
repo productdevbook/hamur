@@ -36,8 +36,13 @@ const baseUiOnly = [
   'range-calendar',
   'date-picker',
   'date-range-picker',
+  'time-picker',
+  'time-range-picker',
   'week-calendar',
   'week-picker',
+  'treegrid',
+  'json-tree-view',
+  'calendar-heatmap',
   'sortable-list',
   'month-calendar',
   'month-range-calendar',
@@ -78,7 +83,19 @@ const baseUiOnly = [
   'marquee',
   'media-player',
   'scheduler',
+  'lightbox',
+  'image-compare',
+  'agent-avatar',
+  'emoji-picker',
+  'phone-input',
   'mention-input',
+  'popconfirm',
+  'skip-nav-link',
+  'overflow-list',
+  'infinite-scroll',
+  'autocomplete',
+  'spotlight',
+  'prompt-input',
 ]
 
 // shadcn names an item has no counterpart for (10 · As built, BN-324): base-vega's `form` has no
@@ -88,6 +105,8 @@ const dropped: Record<string, string[]> = { form: ['useFormField'] }
 // Names an item adds to base-vega's: the autoplay control WCAG 2.2.2 asks for (carousel decision 15).
 const added: Record<string, string[]> = {
   carousel: ['CarouselAutoplayControl'],
+  // The headless Sidebar's navigation landmark, group disclosure and submenu.
+  sidebar: ['SidebarGroupTrigger', 'SidebarNav', 'SidebarSubmenu', 'SidebarSubmenuTrigger'],
   // The calendar's header and grids, which the range calendar and the pickers' calendars draw too.
   calendar: [
     'CalendarContent',
@@ -109,6 +128,8 @@ const composed: Record<string, string[]> = {
 
 const ownAdded: Record<string, string[]> = {
   'transfer-list': ['TransferListActions'],
+  popconfirm: ['PopconfirmFooter', 'PopconfirmHeader'],
+  lightbox: ['LightboxBar', 'LightboxStage'],
   'month-calendar': ['MonthCalendarContent'],
   'year-calendar': ['YearCalendarContent'],
   'week-calendar': ['WeekCalendarContent'],
@@ -179,7 +200,10 @@ describe('React names against shadcn base-vega', () => {
               (part) =>
                 /^[A-Z][a-z]/.test(part) &&
                 !part.endsWith('DataAttributes') &&
-                (part !== 'Handle' || component === 'ImageCropper' || component === 'SortableList'),
+                (part !== 'Handle' ||
+                  component === 'ImageCropper' ||
+                  component === 'ImageCompare' ||
+                  component === 'SortableList'),
             )
           : ['Root']
       const theirs = parts.map((part) => (part === 'Root' ? component : `${component}${part}`))

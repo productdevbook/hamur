@@ -1,6 +1,7 @@
 <script lang="ts">
-  import type { HTMLButtonAttributes } from 'svelte/elements'
-  import { useRender } from '@hamur/ui-svelte/use-render'
+  import type { ClassValue } from 'svelte/elements'
+  import { Sidebar as SidebarPrimitive } from '@hamur/ui-svelte/sidebar'
+  import type { SidebarMenuActionProps } from '@hamur/ui-svelte/sidebar'
   import {
     sidebarMenuActionClassName,
     sidebarMenuActionHoverClassName,
@@ -10,36 +11,17 @@
   let {
     ref = $bindable(null),
     class: className,
-    render,
     showOnHover = false,
     children,
     ...restProps
-  }: HTMLButtonAttributes & {
-    ref?: HTMLElement | null
-    render?: useRender.RenderProp<{ slot: string; sidebar: string }>
-    showOnHover?: boolean
-  } = $props()
-
-  const element = useRender({
-    defaultTagName: 'button',
-    get props() {
-      return {
-        ...restProps,
-        class: cn(
-          sidebarMenuActionClassName,
-          showOnHover && sidebarMenuActionHoverClassName,
-          className,
-        ),
-      }
-    },
-    get render() {
-      return render
-    },
-    state: { slot: 'sidebar-menu-action', sidebar: 'menu-action' },
-    ref: (node: HTMLElement | null) => {
-      ref = node
-    },
-  })
+  }: SidebarMenuActionProps & { class?: ClassValue; showOnHover?: boolean } = $props()
 </script>
 
-<element.component {...element.props} {children} />
+<SidebarPrimitive.MenuAction
+  bind:ref
+  data-sidebar="menu-action"
+  class={cn(sidebarMenuActionClassName, showOnHover && sidebarMenuActionHoverClassName, className)}
+  {...restProps}
+>
+  {@render children?.()}
+</SidebarPrimitive.MenuAction>
