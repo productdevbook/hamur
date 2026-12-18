@@ -1,5 +1,5 @@
 import type { Database } from "@hamur/db"
-import { authorize, can, createError, isHamurError, type HamurEvent } from "hamur/server"
+import { authorize, can, createError, isHamurError, type EntityRef, type HamurEvent } from "hamur/server"
 import { canAs } from "hamur/server/internal"
 import type { AdminRole } from "./types.ts"
 
@@ -39,8 +39,10 @@ export type CmsAction =
 export type CmsTarget =
   { collection?: string; id?: undefined; role?: AdminRole } | { collection: string; id: string; role?: undefined }
 
-const resourceOf = (tenant: string, { collection, id }: CmsTarget) =>
-  id === undefined ? { type: "Cms::Tenant", id: tenant } : { type: "Cms::Entry", id: `${collection}/${id}` }
+const siteRef = (tenant: string): EntityRef<"Cms::Tenant"> => ({ type: "Cms::Tenant", id: tenant })
+
+const resourceOf = (tenant: string, { collection, id }: CmsTarget): EntityRef<"Cms::Tenant" | "Cms::Entry"> =>
+  id === undefined ? siteRef(tenant) : { type: "Cms::Entry", id: `${collection}/${id}` }
 
 const optionsOf = ({ collection, id, role }: CmsTarget) => ({
   context: {
@@ -78,7 +80,7 @@ export const allows = (
 
 /** Whether `user`, who makes no request now, may still invite someone to `tenant` as `role`. */
 export const mayInvite = (event: HamurEvent, tenant: string, user: string, role: AdminRole): Promise<boolean> =>
-  canAs(event, { type: "Cms::User", id: user }, "Cms::users", resourceOf(tenant, {}), optionsOf({ role }))
+  canAs(event, { type: "Cms::User", id: user }, "Cms::users", siteRef(tenant), optionsOf({ role }))
 
 /** The `SITE_ACTIONS` the request's user may do. */
 export async function siteActions(event: HamurEvent, tenant: string): Promise<CmsAction[]> {

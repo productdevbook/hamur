@@ -574,7 +574,11 @@ test(
     const read = (path: string) => Bun.file(join(import.meta.dir, path)).text()
     const sample = await read("../../../apps/web/samples/cms/server/policies/posts.cedar")
     const cedar = await read("server/policies/cms.cedar")
-    for (const files of [{ "server/policies/posts.cedar": sample }, { "server/policies/cms.cedar": cedar }]) {
+    const cases: Array<Record<string, string>> = [
+      { "server/policies/posts.cedar": sample },
+      { "server/policies/cms.cedar": cedar },
+    ]
+    for (const files of cases) {
       const app = await appOf(Object.values(CALLS), "cms()", files)
       const [fixed, server] = [
         await createContext({ rootDir: app.root, overrides: { preset: "static" } }),

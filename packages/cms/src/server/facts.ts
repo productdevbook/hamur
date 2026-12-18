@@ -1,5 +1,5 @@
 import type { Database } from "@hamur/db"
-import type { EntityRef, HamurEvent } from "hamur/server"
+import type { EntityData, EntityRef, EntitySource, HamurEvent } from "hamur/server"
 import { createTableSource } from "hamur/server/internal"
 import type { AdminRole } from "./admin/types.ts"
 import type { MixedFiles } from "./mixed-files.ts"
@@ -14,17 +14,23 @@ export interface FactsOptions {
   files?: MixedFiles
 }
 
-type Ids = readonly string[]
-type Context = { event: HamurEvent }
+export interface CmsFacts {
+  principal(event: HamurEvent): Promise<EntityRef | null>
+  /** A user is one on the sites the user is a member of. */
+  users: EntitySource<"Cms::User">
+  /** Loaded from the row or file, and for `authorizedWhere` the columns `readableDrafts` gives its table. */
+  entries: EntitySource<"Cms::Entry">
+  media: EntitySource<"Cms::Media">
+}
 
 const present = async <T>(found: Array<Promise<T | undefined>>) =>
   (await Promise.all(found)).flatMap((item) => (item === undefined ? [] : [item]))
 
 /** What the policies of the CMS read: the principal and the entities of the request's site, from the CMS tables as they are now. */
-export function createFacts({ database, user, tenant, files }: FactsOptions) {
-  const siteOf = (event: HamurEvent): EntityRef => ({ type: "Cms::Tenant", id: tenant(event) })
+export function createFacts({ database, user, tenant, files }: FactsOptions): CmsFacts {
+  const siteOf = (event: HamurEvent): EntityRef<"Cms::Tenant"> => ({ type: "Cms::Tenant", id: tenant(event) })
 
-  async function entry(site: EntityRef, uid: string) {
+  async function entry(site: EntityRef<"Cms::Tenant">, uid: string): Promise<EntityData<"Cms::Entry"> | undefined> {
     const ref = entryRef(uid)
     if (!ref) return undefined
     const { collection, id } = ref
@@ -51,12 +57,11 @@ export function createFacts({ database, user, tenant, files }: FactsOptions) {
   }
 
   return {
-    async principal(event: HamurEvent): Promise<EntityRef | null> {
+    async principal(event) {
       const id = await user(event)
       return id === undefined ? null : { type: "Cms::User", id }
     },
-    /** A user is one on the sites the user is a member of. */
-    users(ids: Ids, { event }: Context) {
+    users(ids, { event }) {
       const site = siteOf(event)
       return present(
         ids.map(async (id) => {
@@ -67,7 +72,6 @@ export function createFacts({ database, user, tenant, files }: FactsOptions) {
         }),
       )
     },
-    /** Loaded from the row or file, and for `authorizedWhere` the columns `readableDrafts` gives its table. */
     entries: createTableSource<"Cms::Entry">(
       {
         table: "cms_entries",
@@ -81,7 +85,7 @@ export function createFacts({ database, user, tenant, files }: FactsOptions) {
         return present(ids.map((uid) => entry(site, uid)))
       },
     ),
-    media(ids: Ids, { event }: Context) {
+    media(ids, { event }) {
       const site = siteOf(event)
       return present(
         ids.map(async (id) => {
