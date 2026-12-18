@@ -35,6 +35,7 @@ import {
   type CreateData,
 } from '../lib/ui-create'
 import { CARDS } from './cards'
+import { Components } from './Components'
 import { CodeWindow, FindWindow, OpenWindow, Segments } from './dialogs'
 import { IconContext, usePreviewIcons } from './icons'
 import { GROUPS, Look, OPTIONS, TITLES, ThemeLook, cap, hueName, type Row } from './options'
@@ -256,7 +257,7 @@ const WIDTHS = [
   ['768px', 'Tablet'],
   ['390px', 'Phone'],
 ] as const
-type Page = 'app' | 'screens' | 'parts'
+type Page = 'app' | 'screens' | 'parts' | 'components'
 
 export function Creator({ data }: { data: CreateData }) {
   const { config, code, canUndo, canRedo, commit, undo, redo } = useConfig()
@@ -648,6 +649,7 @@ export function Creator({ data }: { data: CreateData }) {
                 ['app', 'App'],
                 ['screens', 'Screens'],
                 ['parts', 'Parts'],
+                ['components', 'Components'],
               ]}
               value={only ? null : page}
               onChange={(next: Page) => {
@@ -737,7 +739,7 @@ export function Creator({ data }: { data: CreateData }) {
 
           {only && (
             <p className="uc-filter">
-              Cards with <b>{only}</b>
+              {cards.length ? 'Cards with' : 'Component'} <b>{only}</b>
               <button type="button" className="uc-button" onClick={() => setOnly('')}>
                 <Glyph name="close" />
                 Show all
@@ -755,6 +757,18 @@ export function Creator({ data }: { data: CreateData }) {
               >
                 {page === 'screens' && !only ? (
                   <Screens config={c} data={data} />
+                ) : (page === 'components' && !only) || (only && !cards.length) ? (
+                  <Components
+                    items={
+                      only ? data.components.filter(({ name }) => name === only) : data.components
+                    }
+                    onCopy={(name) =>
+                      void copy(
+                        componentsCommand(config, [name], fw.id, manager, data),
+                        'Command copied',
+                      )
+                    }
+                  />
                 ) : (
                   <div className="uc-wall">
                     {cards.map(({ names, label, Card }) => (
@@ -807,7 +821,12 @@ export function Creator({ data }: { data: CreateData }) {
           setShown(null)
         }}
       />
-      <FindWindow open={shown === 'find'} onClose={() => setShown(null)} onPick={show} />
+      <FindWindow
+        open={shown === 'find'}
+        onClose={() => setShown(null)}
+        onPick={show}
+        items={data.components}
+      />
     </div>
   )
 }
