@@ -10,13 +10,15 @@ import type { Connector } from "../../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../../db/src/runtime/database.ts"
 import { migrate } from "../../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../../db/src/types.ts"
+import type { ContentEntry } from "@hamur/content"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import { createServerI18n, localePathOf } from "../../../../i18n/src/server/context.ts"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { previewOf, readPreviewLink } from "../preview.ts"
 import { bindJson, statement } from "../publish.ts"
+import { createRequestStep } from "../request.ts"
 import { settingsOf } from "../tenants.ts"
-import { ADMIN_ONLY, answerAdminApi, SETTINGS_ADMIN_ONLY } from "./api.ts"
+import { ADMIN_ONLY, answerAdminApi, EDITORS_ONLY, SETTINGS_ADMIN_ONLY } from "./api.ts"
 import { PAGE_SIZE } from "./entries.ts"
 import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
 import { adminShell, answerAdminPage } from "./shell.ts"
@@ -813,6 +815,88 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(message).toMatch(/^posts\/[0-9a-f-]{36}: title: Expected a string$/)
         const free = await api("c/authors", { method: "POST", json: { id: "x", data: { name: 42 } } })
         expect([free.status, await free.json()]).toEqual([201, { id: "x", version: 1 }])
+      })
+    })
+
+    describe("menus and redirects", () => {
+      const json = async (response: Response) => [response.status, await response.json()]
+
+      test("a menu is made, saved at its version and deleted; an entry of a collection the site lacks is 400", async () => {
+        const items = [{ label: "A", entry: "posts/a" }]
+        expect(await json(await api("menus", { method: "POST", json: { name: "main nav", items } }))).toEqual([
+          201,
+          { name: "main nav", version: 1 },
+        ])
+        expect(await json(await api("menus"))).toEqual([200, { items: [{ name: "main nav", version: 1, items }] }])
+        expect(await json(await api("menus/main%20nav", { method: "PATCH", json: { version: 1, items: [] } }))).toEqual(
+          [200, { name: "main nav", version: 2 }],
+        )
+        expect(
+          await json(
+            await api("menus", { method: "POST", json: { name: "x", items: [{ label: "A", entry: "gone/a" }] } }),
+          ),
+        ).toEqual([400, { message: 'entry "gone/a": no collection "gone" on this site' }])
+        expect((await api("menus/main%20nav", { method: "DELETE", json: { version: 1 } })).status).toBe(409)
+        expect((await api("menus/main%20nav", { method: "DELETE", json: { version: 2 } })).status).toBe(200)
+      })
+
+      test("a redirect from a live entry's path is the 409 word for word; another is listed and deleted", async () => {
+        await insert("a", { status: "published", published_at: at(0) })
+        const hidden = await api("redirects", { method: "POST", json: { from: "/a", to: "/b" } })
+        expect([hidden.status, await hidden.text()]).toEqual([
+          409,
+          '{"message":"/a is the path of posts/a; a redirect cannot hide it"}',
+        ])
+        expect((await api("redirects", { method: "POST", json: { from: "/old", to: "/a" } })).status).toBe(201)
+        expect(await (await api("redirects")).json()).toMatchObject({
+          items: [{ from: "/old", to: "/a", status: 301, source: "manual", entry: null, heldBy: null }],
+          nextCursor: null,
+        })
+        const file = { collection: "docs", id: "intro", path: "/intro" } as unknown as ContentEntry
+        const mixed = { ...deps, mixed: { collections: ["docs"], files: async () => [file], maxRows: 5 } }
+        const held = await answerAdminApi(
+          request("/admin/api/redirects", { user: "ada", method: "POST", json: { from: "/intro", to: "/b" } }),
+          mixed,
+        )
+        expect(await json(held)).toEqual([
+          409,
+          { message: "/intro is the path of docs/intro; a redirect cannot hide it" },
+        ])
+        expect((await api("redirects", { method: "DELETE", json: { from: "/old" } })).status).toBe(200)
+        expect((await api("redirects", { method: "DELETE", json: { from: "/old" } })).status).toBe(404)
+      })
+
+      test("a file entry a save moves is redirected from the file's path once its edit is published", async () => {
+        const file = { collection: "posts", id: "intro", path: "/intro", title: "Intro" } as unknown as ContentEntry
+        const mixed: AdminDeps = {
+          ...deps,
+          tenant: () => "base",
+          mixed: { collections: ["posts"], files: async () => [file], maxRows: 5 },
+        }
+        const send = (path: string, method: string, body: unknown) =>
+          answerAdminApi(request(`/admin/api/${path}`, { user: "ada", method, json: body }), mixed)
+        const step = createRequestStep({ database: () => db, baseURL: "/", adminPath: "/admin", files: mixed.mixed! })
+        const visit = async () => (await step(createEvent(new Request(`${SITE}/intro`))))?.headers.get("location")
+        await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('base', 'ada', 'admin', ${new Date()})`
+        expect(await json(await send("c/posts", "POST", { id: "intro", data: { title: "Mine" } }))).toEqual([
+          409,
+          { message: "posts/intro exists already" },
+        ])
+        expect(await json(await send("c/posts/intro", "PATCH", { version: 0, path: "/start/" }))).toEqual([
+          200,
+          { version: 1, state: { state: "file, edited" } },
+        ])
+        expect(await visit()).toBeUndefined()
+        expect((await send("c/posts/intro/publish", "POST", { version: 1 })).status).toBe(200)
+        expect(await visit()).toBe("/start")
+      })
+
+      test("an editor edits both, an author and a contributor neither", async () => {
+        for (const path of ["menus", "redirects"]) {
+          expect((await api(path, { user: "bob" })).status).toBe(200)
+          for (const user of ["cy", "dee"])
+            expect(await json(await api(path, { user }))).toEqual([403, { message: EDITORS_ONLY }])
+        }
       })
     })
   })

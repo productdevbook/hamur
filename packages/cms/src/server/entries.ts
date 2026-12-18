@@ -15,9 +15,11 @@ import { QueryError, toSql, type DbStore, type SqlTable } from "@hamur/content/d
 import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
-import { collectionTag, entryTag } from "./cache-tags.ts"
+import { collectionTag, entryTag, settingsTag } from "./cache-tags.ts"
+import { liveTerms } from "./live.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
 import { previewOf } from "./preview.ts"
+import { isSingleton } from "./singletons.ts"
 
 /** The columns of `cms_entries` a query reads as entry fields; every other field is read from `data`. */
 const COLUMNS = { id: "id", path: "path", locale: "locale", body: "body" } as const
@@ -114,17 +116,8 @@ export function entryGates(
     }
     const column = (name: string) => (dialect === "mysql" ? `\`${name}\`` : `"${name}"`)
     const terms = [`${column("tenant_id")} = ${bound(tenant)}`, `${column("collection")} = ${bound(collection)}`]
-    if (!drafts) {
-      const opened = preview?.collection === collection ? `${column("id")} = ${bound(preview.id)}` : undefined
-      const published = [
-        `${column("status")} IN ('published', 'scheduled')`,
-        `${column("published_at")} <= ${bound(now)}`,
-        `(${column("unpublish_at")} IS NULL OR ${column("unpublish_at")} > ${bound(now)})`,
-      ]
-      terms.push(opened ? `(${opened} OR (${published.join(" AND ")}))` : published.join(" AND "))
-    }
-    if (!hidden) terms.push(`${column("hidden")} = 0`)
-    terms.push(`${column("trashed_at")} IS NULL`)
+    const opened = !drafts && preview?.collection === collection ? `${column("id")} = ${bound(preview.id)}` : undefined
+    terms.push(...liveTerms(column, bound, now, { drafts, hidden, ...(opened ? { opened } : {}) }))
     return { text: terms.join(" AND "), values }
   })
 }
@@ -195,7 +188,7 @@ const isLookup = (query: CollectionQuery): boolean =>
 
 /**
  * The store of the collections with `store: "db"`: each query is `toSql` over `cms_entries` with the request's gates, tagged
- * `cms:<tenant>:<collection>` before it runs and `cms:<tenant>:<collection>:<id>` for the entry a lookup finds. A mixed collection's
+ * `cms:<tenant>:<collection>` before it runs, a singleton's `cms:<tenant>:settings` too, and `cms:<tenant>:<collection>:<id>` for the entry a lookup finds. A mixed collection's
  * published rows are read through a cached function keyed `["<tenant>","<collection>"]`, tagged `cms:<tenant>:<collection>` and
  * fresh until the next of its rows is published or unpublished; the rows a request that reads drafts sees, and those read at build,
  * are read each time.
@@ -247,7 +240,12 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
       }
       const fragment = toSql(query, table)
       const tagged = event !== undefined && isCacheFork(event)
-      if (tagged) await cacheTag(event, collectionTag(tenant, name))
+      if (tagged)
+        await cacheTag(
+          event,
+          collectionTag(tenant, name),
+          ...((await isSingleton(db, tenant, name)) ? [settingsTag(tenant)] : []),
+        )
       const rows = await db.sql<Record<string, unknown>>`${fragment}`
       if (query.count) return Number(rows[0]?.count ?? 0)
       const entries = rows.map((row) => entryOf(db.dialect, row))

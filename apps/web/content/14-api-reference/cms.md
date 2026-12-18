@@ -103,6 +103,19 @@ interface CmsEntry {
 
 An entry as a query returns it. The columns of publishing (status, dates, version) are not fields of it.
 
+### `CmsMenuItem`
+
+```ts
+interface CmsMenuItem {
+  label: string
+  entry?: string // "<collection>/<id>", such as "posts/a"
+  url?: string // a path of the site or a URL
+  children?: CmsMenuItem[]
+}
+```
+
+An item of a menu, as a `cms_menus` row holds it and as `useMenu` returns it. It links to an `entry` or to a `url`, not both; with neither it is a heading.
+
 ### `CmsTenant`
 
 ```ts
@@ -118,7 +131,7 @@ interface CmsTenant {
 
 ### Tables
 
-The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: four files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media` and `0004_site`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0004` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
+The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: seven files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media`, `0004_site`, `0005_redirect_target`, `0006_redirect_rules` and `0007_menu_writes`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0007` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
 
 Every table has `tenant_id`, first in its primary key and in each unique index, so a path, a slug or a media name is unique per tenant. `cms_domains` is keyed by `host`, which belongs to one tenant, and `cms_tenants` by `id`, the tenant id. `cms_entries` is keyed by `tenant_id`, `collection` and `id`, so two collections of one site may each hold an entry `index`.
 
@@ -128,6 +141,7 @@ Every table has `tenant_id`, first in its primary key and in each unique index, 
 | `cms_collections`, `cms_entries`, `cms_revisions`                            | admin collections, entries (one row each) and copies of earlier versions |
 | `cms_media`, `cms_media_usage`, `cms_menus`                                  | files, where an entry uses them, menus                                   |
 | `cms_redirects`, `cms_audit`, `cms_usage`, `cms_submissions`, `cms_comments` | redirects, the audit log, counters, form submissions, comments           |
+| `cms_redirect_sets`, `cms_menu_writes`                                       | the version of a site's redirects; the menu write not announced yet      |
 
 Dates are ISO 8601 text on SQLite and `timestamptz` (postgres) or `datetime(3)` (mysql) elsewhere; JSON columns are text on SQLite and D1, `jsonb` on postgres and `json` on mysql; a flag is a whole number, `0` or `1`. A MySQL table is `utf8mb4_bin`, so a path is case-sensitive as on the other databases, and the one primary domain of a tenant is a unique index over an expression, which needs MySQL 8.0.13.
 
@@ -178,11 +192,35 @@ This entry changed since you opened it (version 7, now 8). Reload to see the cha
 
 A create whose id is taken answers 409 `posts/a exists already`, and one whose path another entry of the collection and locale holds `/a is the path of posts/b`. A move the status refuses is a 409 too (`posts/a is scheduled; publish takes a draft entry`: only `cms:due` publishes a scheduled entry, while a schedule takes a draft or scheduled one), and so is a write to an entry in the trash (`posts/a is in the trash; restore it first`).
 
+### Redirects and slug changes
+
+A row of `cms_redirects` is written by a person (`source` `manual`, with a target in `to_path`) or by a slug change (`source` `slug`, with the `collection` and `entry_id` of the entry it follows). Whether it answers is decided at the request: a row answers only while no entry that visitors read holds its path, and a `slug` row only while its entry is read by visitors, at the path the entry has then. So a publish, an unpublish, a trash, a restore, a `published_at` that comes and an `unpublish_at` that passes take effect on the next request, and none of them deletes a redirect: one you made is inactive while an entry is live at its path and answers again once the entry leaves.
+
+A save that gives an entry another path writes the row from the old path to the entry in the same batch, with status 301, when visitors could read the entry at the old path at that moment. A save that loses, one of an entry they do not read (a draft, an unpublished or a trashed entry, one whose time has not come or is over) and one from a path over 512 characters write none. A redirect you made from the old path stays as it is. The row follows the entry, so after `/a` to `/b` to `/c` both `/a` and `/b` go to `/c`, and after a rename back to `/a`, `/b` goes to `/a`.
+
+A redirect added in the admin is stored over any row of its path, both paths as a browser asks for them: `.` and `..` segments resolved and no slash at the end. A chain of them is followed at the request, at most 10 rows, and answered in one hop: with `/a` to `/b` and `/b` to `/c`, `/a` goes to `/c`, and to `/b` while an entry is live there. The status is the first row's, made temporary when a later row's is (301 becomes 302, 308 becomes 307). One from the path of an entry visitors read is refused with 409, and so is one that leads back to its own path through the redirects you made, the inactive ones too. Two saves at the same moment are checked one after the other; one that other saves beat five times is refused as well:
+
+```
+/a is the path of posts/a; a redirect cannot hide it
+a redirect from /b to /a would loop
+The redirects of this site changed while this one was saved. Save it again.
+```
+
+A path is compared without the slash at its end, and the row of an entry holds none, so `/a/` and `/a` are one path in every check above: a renamed entry redirects from `/old/` and `/old`, and a redirect from `/a/` cannot hide the entry at `/a`. The target is sent in the form `app.trailingSlash` answers with, `/new/` with `"always"`.
+
+In a collection of files and rows, the path of a file entry counts as the path of any other entry. An edit that moves a file entry redirects from the file's path once the edit is published, and the row goes back to the file's path when the edit is unpublished. The files of a collection without rows and the pages of the app are ordinary routes, which a redirect covers.
+
+An [output at run time](#outputs-at-run-time) counts as the path of an entry too: a redirect from the path of a feed, from `/llms.txt` or `/llms-full.txt` when the CMS answers it, or from the `<path>.md` of a published page is inactive while that output answers, and the admin refuses a new one with 409 `/feed.xml is the path of a feed; a redirect cannot hide it`. The sitemap is a route of `@hamur/seo`, which a redirect covers. A valid [preview link](#preview-links) is never redirected.
+
+### Singletons
+
+A collection whose `cms_collections` row has `singleton` set holds one entry with the id `main`: a create without an id makes it, and one with another id answers 409 `header is a singleton; its one entry is header/main`. Its queries and writes carry the tag `cms:<tenant>:settings` beside its own.
+
 Once the batch has committed, never inside it, the write enqueues the task `cms:announce` with `{ tenant, collection, id, version }`. It revalidates `cms:<tenant>:<collection>` and `cms:<tenant>:<collection>:<id>` with `{ mode: "expire" }`, then sets the row's `announced_version` to the version, where it is lower. A delete has no row left to mark: its batch adds a row to `cms_deletes` with the row's `announced_version`, which the announce removes once the tags are revalidated and the events of the writes it had not announced are emitted. Each step is safe to repeat.
 
 Before it marks a version, the announce emits an [app event](/events) for each write after `announced_version` up to the version, in order, decided by the revision of that write's version and the one before it at the moment of that write, so an announce that runs late emits what each write did. `cms.published` with `{ tenant, collection, id, version, path }` when visitors read the entry the write left: a publish, the sweep's move of a scheduled entry, a save or a restore of a published one. `cms.unpublished` with the same payload when the write took from visitors an entry they read: an unpublish, an archive, the trash, and an entry the sweep announces past its `unpublish_at`. In a mixed collection visitors read a file entry wherever they do not read the row over it: the unpublish or archive of a published edit of a file entry, or the sweep's announce of one past its `unpublish_at`, emits `cms.published`, since visitors read the file entry again; the trash of a file entry writes its hidden row, so it emits `cms.unpublished`: the file entry stops being public. A write that leaves what visitors read as it was emits nothing, unless they read its row: a draft saved or trashed, a publish scheduled, a scheduled entry unpublished before its time, a second unpublish, a draft edit of a file entry. A synchronous listener that throws fails the announce with the writes before its own marked, so the retry, or the announce of a later version, emits that write's event again. A queued listener runs later, outside the announce, with a queue's retries where the platform has them: its failure fails no announce, and no announce emits its event again.
 
-The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after the app's own tasks of that expression. Each minute it moves each `scheduled` entry whose `published_at` has come to `published`, through the same batch, so an edit at the same moment wins or loses as a whole; announces each entry whose `unpublish_at` has passed since the last sweep, which stays in its status, hidden by the read gate; then runs `cms:announce` for every entry whose `announced_version` is behind its version and every delete left in `cms_deletes`: a queue run lost after the commit is announced within a minute. A page read after `published_at` shows the entry without waiting for the sweep; a cached one shows it at most one sweep late. `cms:due` runs under `withLock("cms:due")` with a 60-second lease, so of several instances one sweeps at a time; a sweep stops taking steps 10 seconds before the lease ends and the next minute's sweep does the rest. The lock needs the `data` storage mount on a driver with an atomic increment, and the sweep keeps there where its announces of expired entries stopped, the time it last finished or the last entry it announced (entries of one `unpublish_at` in the order of tenant, collection and id), and writes it only while the lease holds. An expired entry whose announce failed holds that point, so the next sweep announces it again. On a preset that runs no scheduled tasks (`runsScheduledTasks` of `hamur/kit`), `cloudflare-pages` and the static presets among them, nothing is scheduled.
+The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after the app's own tasks of that expression. Each minute it moves each `scheduled` entry whose `published_at` has come to `published`, through the same batch, so an edit at the same moment wins or loses as a whole; announces each entry whose `unpublish_at` has passed since the last sweep, which stays in its status, hidden by the read gate; then runs `cms:announce` for every entry whose `announced_version` is behind its version, every delete left in `cms_deletes` and every menu write left in `cms_menu_writes`: a queue run lost after the commit is announced within a minute. A page read after `published_at` shows the entry without waiting for the sweep; a cached one shows it at most one sweep late. `cms:due` runs under `withLock("cms:due")` with a 60-second lease, so of several instances one sweeps at a time; a sweep stops taking steps 10 seconds before the lease ends and the next minute's sweep does the rest. The lock needs the `data` storage mount on a driver with an atomic increment, and the sweep keeps there where its announces of expired entries stopped, the time it last finished or the last entry it announced (entries of one `unpublish_at` in the order of tenant, collection and id), and writes it only while the lease holds. An expired entry whose announce failed holds that point, so the next sweep announces it again. On a preset that runs no scheduled tasks (`runsScheduledTasks` of `hamur/kit`), `cloudflare-pages` and the static presets among them, nothing is scheduled.
 
 ### Preview links
 
@@ -202,7 +240,7 @@ On `netlify` the CDN answers a page under an `isr` rule before the server runs, 
 
 ### Outputs at run time
 
-On a server preset the build writes no file of a collection with `store: "db"`, mixed or not. The module's request step answers those outputs per site, after its redirects, for `GET` and `HEAD` below `app.baseURL`; any other request passes on:
+On a server preset the build writes no file of a collection with `store: "db"`, mixed or not. The module's request step answers those outputs per site, after its redirects, none of which hides one, for `GET` and `HEAD` below `app.baseURL`; any other request passes on:
 
 - **`<path>.md`**, with `content.raw` on: `/index.md` is `/`, and a published entry with that path in a page collection with `store: "db"` answers `text/markdown; charset=utf-8` with `stringifyMarkdown(entry.body)`, for a file entry of a mixed collection too. A path no such entry has passes on to the app.
 - **`/llms.txt` and `/llms-full.txt`**, when a section of `content.llms` reads a collection with `store: "db"`; the build then writes neither file. The sections keep their order: one over a collection without `store` lists the pages the build read, one over a db collection runs its query, `where` included, for the site. The links use the site's own origin. The heading and quote are `content.llms.title` and `description` on the base site, and a tenant's `site.name` and `site.description` where it has them. `content-type: text/plain; charset=utf-8`.
@@ -224,6 +262,8 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | the dashboard: entries edited last, scheduled, waiting review | `/`                     |
 | the entries of a collection                                   | `/c/<collection>`       |
 | an entry                                                      | `/c/<collection>/<id>`  |
+| the menus, each a tree of items                               | `/menus`                |
+| the redirects                                                 | `/redirects`            |
 | the settings: the site's feeds                                | `/settings`             |
 
 A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
@@ -258,11 +298,18 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                               |
 | `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                                 |
 | `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed, page }` |
-| `PATCH c/<collection>/<id>`          | `{ version, data?, body?, path? }`                         | `{ version }`                                                         |
+| `PATCH c/<collection>/<id>`          | `{ version, data?, body?, path? }`                         | `{ version }`, with `state` in a collection of files and rows         |
 | `POST c/<collection>/<id>/publish`   | `{ version, at?, until? }`                                 | `{ version, status }`                                                 |
 | `POST c/<collection>/<id>/unpublish` | `{ version }`                                              | `{ version, status }`                                                 |
 | `POST c/<collection>/<id>/preview`   | `{ path? }`                                                | `{ url }`, a [preview link](#preview-links) of 24 hours               |
 | `DELETE c/<collection>/<id>`         | `{ version }`                                              | `{ version }`, to the trash                                           |
+| `GET menus`                          | —                                                          | `{ items }`, each `{ name, version, items }`                          |
+| `POST menus`                         | `{ name, items }`                                          | 201 `{ name, version }`                                               |
+| `PATCH menus/<name>`                 | `{ version, items }`                                       | `{ name, version }`                                                   |
+| `DELETE menus/<name>`                | `{ version }`                                              | `{ name }`                                                            |
+| `GET redirects`                      | — (`cursor`)                                               | `{ items, nextCursor }`, 50 a page by `from`, described below         |
+| `POST redirects`                     | `{ from, to, status? }`                                    | 201 `{ from, to, status }`                                            |
+| `DELETE redirects`                   | `{ from }`                                                 | `{ from }`                                                            |
 
 Every write (`POST`, `PATCH`, `DELETE`) is checked before its body is read: one from another origin, another site's host included, answers 403 `{"message":"Cross-origin request blocked"}` (the `Sec-Fetch-Site` header, else `Origin` against the site's origin: with `app.origin` the site's own origin, scheme and port included, a tenant's `url` for a tenant; without it the request's host; `Origin: null` never passes), and one whose `content-type` is not `application/json` answers 415 `{"message":"CMS writes take application/json"}`, so no HTML form can send one. A change of an entry carries the `version` the editor opened, and is the write batch above, whose 409 answers as it is. An unknown collection answers 404 `{"message":"no collection \"x\" on this site"}`, an unknown entry `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
 
@@ -278,13 +325,19 @@ The `path` of a preview link is the path and query of a page of the site as the 
 | 400    | `{"message":"\"/x\" is not below \"/docs\", where this app answers"}`, with an `app.baseURL`                                      |
 | 409    | `{"message":"posts/a is in the trash; restore it first"}`                                                                         |
 
+An item of `GET redirects` is `{ from, to, status, source, entry, heldBy, createdAt }`: `to` is the target as stored, or for a `slug` row the path its entry is live at, `null` while it is not; `entry` is the entry a `slug` row follows (`posts/a`), else `null`; `heldBy` is the live entry at `from`, or the output there (`a feed`), that makes the row inactive, else `null`. The admin says so beside the row: `inactive while posts/b is live at this path`, or `inactive: posts/a is not live`.
+
+In a collection of files and rows, a `PATCH` or a `DELETE` with `version` 0 is the first save or the trash of a file entry. The lists and `GET c/<collection>/<id>` show rows only, so a file entry without one is not in them.
+
+The items of a menu are `CmsMenuItem`s; a wrong one answers 400 with its place (`items[0].children[1].url must be a path that starts with "/", or an http, https, mailto or tel URL (got "javascript:alert(1)")`). A menu saved at an old version answers 409 `This menu changed since you opened it (version 1, now 2). Reload to see the changes.`, and a name that is taken 409 `the menu "main" exists already`.
+
 The `data` of a create or a save is validated against the collection's schema in `content.config.ts` before the write; data it refuses answers 422 with the first issue in `message` and every issue in `issues`, and nothing is written. The row keeps `data` as it was sent:
 
 ```json
 { "message": "posts/a: title: Expected a string", "issues": [{ "message": "Expected a string", "path": ["title"] }] }
 ```
 
-Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries, save drafts and share a preview only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`. A save of the settings by such a member answers 403 `{"message":"Only an admin of this site can change its settings"}`; a site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save keeps every other key of `settings` and writes an audit row with the action `settings`.
+Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries, save drafts and share a preview only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`. A save of the settings by such a member answers 403 `{"message":"Only an admin of this site can change its settings"}`; a site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save keeps every other key of `settings` and writes an audit row with the action `settings`. Menus and redirects are read and written by an `admin` or an `editor`; another member gets 403 `{"message":"Only an admin or editor of this site can edit menus and redirects"}`.
 
 ### Tenants
 
@@ -295,7 +348,7 @@ With `cms.tenancy`, the source's `gate` answers every request but a prerender's 
 - 404 `No site answers at this address.` (`text/plain`) on a host that is neither a tenant's nor the base site's (the hosts of `site.url` and `app.origin`), so the base site's content, its prerendered pages too, is never served on a host nobody owns; not under `hamur dev`, whose host is the dev server's. A platform that serves prerendered files from its CDN before the server runs serves them on any host it routes to the deployment.
 - 503 `This site is suspended.` (`text/plain`, `Retry-After: 3600`) on a `suspended` tenant's site; its admin, `cms.admin.path` and below, stays reachable. An instance keeps every suspended status its source answered, however many tenants it serves.
 
-Before any cache, on every request but a prerender's, the module's request step answers a `GET` or `HEAD` of a path that a `cms_redirects` row of the site holds, with the row's status (301, 302, 307 or 308) to its `to_path` below `app.baseURL` and the request's query (before a `#` fragment, and only when `to_path` has no query of its own), with `cache-control: no-store`. The table refuses a row whose `to_path` is not a path on the site: it starts with one `/`, never `//`, `/\` or a scheme. A row stored before that rule, or one with another status, is skipped and logged once per instance: `cms: the cms_redirects row of <tenant> from "<path>" is skipped: <why>`.
+Before any cache, on every request but a prerender's, the module's request step answers a `GET` or `HEAD` of a path that a `cms_redirects` row of the site holds (the path as it is sent, or percent-decoded) and no live entry or output does, with the row's status (301, 302, 307 or 308) to its target (see [Redirects and slug changes](#redirects-and-slug-changes)) below `app.baseURL` and the request's query (before a `#` fragment, and only when no target on the way has a query of its own), with `cache-control: no-store`. The table refuses a row whose `to_path` is not a path on the site: it starts with one `/`, never `//`, `/\` or a scheme. A row stored before that rule, or one with another status, is skipped and logged once per instance: `cms: the cms_redirects row of <tenant> from "<path>" is skipped: <why>`.
 
 Rate limits count per site: the core keys `rateLimit` and the route rule's `rateLimit` by tenant.
 
@@ -303,7 +356,27 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 
 ## `@hamur/cms/server`
 
-Server code of the app. Nothing is exported yet.
+Server code of the app.
+
+@include samples/cms/site.ts
+
+### `useMenu`
+
+```ts
+function useMenu(event: HamurEvent, name: string): Promise<CmsMenuItem[]>
+```
+
+The items of the menu `name` of the request's site, `[]` without such a menu. An item with an `entry` has that entry's current path as its `url`, so a slug change keeps the menu right. An item whose entry the request cannot read (a draft, one in the trash, one of a collection the app no longer has) is left out, or keeps its label alone when it has children that can be read.
+
+In a cached answer it adds the tag `cms:<tenant>:menus`, which every menu write revalidates through `cms:announce` as an entry's write does, and the tag of each collection its items name. The entries are read with `queryCollection`, so a prerender of a page whose menu names an entry of a collection with `store: "db"` fails as that query does.
+
+### `useTenant`
+
+```ts
+function useTenant(event: HamurEvent): Promise<Pick<CmsTenant, "id" | "plan" | "status" | "settings"> | undefined>
+```
+
+The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`.
 
 ## `@hamur/cms/client`
 

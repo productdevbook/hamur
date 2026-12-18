@@ -83,6 +83,16 @@ export interface CmsEntry {
   body: unknown
 }
 
+/** An item of a menu, as it is stored and as `useMenu` returns it. */
+export interface CmsMenuItem {
+  label: string
+  /** The entry the item links to, `"<collection>/<id>"`. */
+  entry?: string
+  /** A path of the site or a URL; `useMenu` sets it to the current path of `entry`. */
+  url?: string
+  children?: CmsMenuItem[]
+}
+
 export interface CmsTenant {
   id: string
   slug: string

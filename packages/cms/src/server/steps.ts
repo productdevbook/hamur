@@ -1,13 +1,21 @@
 /// <reference path="../env.d.ts" />
 import { connection } from "#hamur/cms/publish"
-import { admin, adminPath, baseURL } from "#hamur/cms/tenancy"
+import { admin, adminPath, baseURL, trailingSlash } from "#hamur/cms/tenancy"
 import { useDatabase } from "@hamur/db/server"
 import { defineMiddleware, definePlugin } from "hamur/server"
+import { appFiles } from "./app-files.ts"
 import { answerHandoff } from "./handoff.ts"
 import { createPreviewHook, createRequestStep } from "./request.ts"
 import { outputs } from "./site-outputs.ts"
 
-const options = { database: () => useDatabase(connection), baseURL, adminPath }
+const options = {
+  database: () => useDatabase(connection),
+  baseURL,
+  adminPath,
+  trailingSlash,
+  files: appFiles,
+  outputAt: outputs.at,
+}
 const step = createRequestStep(options)
 
 /** The CMS's request step, first in the module's request list: its redirects, then its outputs at run time. */

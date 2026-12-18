@@ -14,6 +14,10 @@ declare module "#hamur/cms/publish" {
 declare module "#hamur/cms/outputs" {
   /** The page collections with `store: "db"`, mixed ones too, in the order of `content.config.ts`. */
   export const pages: string[]
+  /** `#hamur/content/llms`, under a name of its own: the published types of `@hamur/content` do not declare its module. */
+  export const llms: import("./server/outputs.ts").LlmsTemplate
+  /** `#hamur/content/llms-full`. */
+  export const llmsFull: Readonly<Record<string, string>>
 }
 
 declare module "#hamur/cms/admin" {
@@ -23,15 +27,27 @@ declare module "#hamur/cms/admin" {
   export const connection: string
   /** `auth.redirect.login`: the app path of the app's sign-in page. */
   export const login: string
+  /** `cms.mixed.maxRows`: the rows one tenant may hold in a collection of files and rows. */
+  export const maxRows: number
   /** `localePath` of `@hamur/i18n/server` for a locale of `i18n.locales`; `undefined` without the module. */
   export const localePath: import("./server/admin/types.ts").AdminDeps["localePath"]
   /** The Standard Schema of each collection the admin edits that has one. */
   export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
 }
 
+declare module "#hamur/cms/files" {
+  /** The store of `content.config.ts`, under a name of its own: the published types of `@hamur/content` do not declare its module. */
+  export const store: {
+    readonly collections: Readonly<Record<string, { mixed?: true }>>
+    entries(name: string): Promise<import("@hamur/content").ContentEntry[]>
+  }
+}
+
 declare module "#hamur/cms/tenancy" {
   /** `app.baseURL`. */
   export const baseURL: string
+  /** `app.trailingSlash`. */
+  export const trailingSlash: string
   /** `cms.admin.path`. */
   export const adminPath: string
   /** The admin's path with `app.baseURL` before it. */
