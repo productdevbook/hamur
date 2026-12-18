@@ -7,5 +7,10 @@ export default defineTenantSource({
     const found = domains.get(host)
     return found && { id: found.id, hosts: [host], url: `https://${host}`, name: found.name }
   },
+  async byId(id) {
+    for (const [host, found] of domains)
+      if (found.id === id) return { id, hosts: [host], url: `https://${host}`, name: found.name }
+    return undefined
+  },
   maxAge: 60,
 })

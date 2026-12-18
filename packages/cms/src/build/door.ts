@@ -9,11 +9,24 @@ export interface EntriesPlugin {
   maxValues?: number
 }
 
-/** `.hamur/cms/server/door.ts`: the tag index warning and, with `entries`, the plugin that sets the store of the collections with `store: "db"`. */
-export function cmsDoor(paths: { tagIndex: string; install: string }, entries?: EntriesPlugin): string {
+/** What the door's request list holds: the CMS's step and, with `cms.tenancy`, the handoff at `<handoff>`, a path below `app.baseURL`. */
+export interface DoorSteps {
+  handoff?: string
+}
+
+/**
+ * `.hamur/cms/server/door.ts`: the tag index warning, with `entries` the plugin that sets the store of the collections with
+ * `store: "db"`, and the request list: the CMS's request step and the handoff.
+ */
+export function cmsDoor(
+  paths: { tagIndex: string; install: string; steps: string },
+  entries?: EntriesPlugin,
+  steps: DoorSteps = {},
+): string {
   const imports = [
     `import { defineServer } from "hamur/server";`,
     `import { warnTagIndex } from ${JSON.stringify(paths.tagIndex)};`,
+    `import { ${steps.handoff === undefined ? "cmsStep" : "cmsStep, handoffStep"} } from ${JSON.stringify(paths.steps)};`,
   ]
   const plugins = ["warnTagIndex"]
   if (entries) {
@@ -24,11 +37,24 @@ export function cmsDoor(paths: { tagIndex: string; install: string }, entries?: 
     imports.push(`import { installEntries } from ${JSON.stringify(paths.install)};`)
     plugins.push(`installEntries(${args.join(", ")})`)
   }
-  return [...imports, "", `export default defineServer({ plugins: [${plugins.join(", ")}] });`, ""].join("\n")
+  const middleware = [
+    "cmsStep",
+    ...(steps.handoff === undefined ? [] : [`{ route: ${JSON.stringify(steps.handoff)}, handler: handoffStep }`]),
+  ]
+  return [
+    ...imports,
+    "",
+    `export default defineServer({ plugins: [${plugins.join(", ")}], middleware: [${middleware.join(", ")}] });`,
+    "",
+  ].join("\n")
 }
 
 /** Writes and registers the module's one door; `entries` is read when the door is written. */
-export function setupDoor(hamur: HamurContext, entries: (() => EntriesPlugin | undefined) | undefined): void {
+export function setupDoor(
+  hamur: HamurContext,
+  entries: (() => EntriesPlugin | undefined) | undefined,
+  steps: DoorSteps = {},
+): void {
   const door = join(hamur.options.buildDir, FILE)
   const { resolve } = createResolver(import.meta.url)
   addTemplate({
@@ -39,8 +65,10 @@ export function setupDoor(hamur: HamurContext, entries: (() => EntriesPlugin | u
         {
           tagIndex: importPath(door, resolve("../server/tag-index.ts")),
           install: importPath(door, resolve("../server/install.ts")),
+          steps: importPath(door, resolve("../server/steps.ts")),
         },
         entries?.(),
+        steps,
       ),
   })
   addServer(door)

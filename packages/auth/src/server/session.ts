@@ -4,11 +4,12 @@ import {
   createError,
   isSocketEvent,
   useSession,
+  useSiteConfig,
   type Session,
   type SessionOptions,
   type HamurEvent,
 } from "hamur/server"
-import { readSecret, DiagnosticError } from "hamur/server/internal"
+import { readSecret, servesTenants, DiagnosticError } from "hamur/server/internal"
 import { HAMUR_E5118 } from "../diagnostics/HAMUR_E5118.ts"
 import { HAMUR_E5119 } from "../diagnostics/HAMUR_E5119.ts"
 import type { User, UserSessionData } from "../index.ts"
@@ -17,6 +18,9 @@ import { isTokenRequest } from "./token-requests.ts"
 import { HAMUR_E5133 } from "../diagnostics/HAMUR_E5133.ts"
 
 type Data = UserSessionData & Record<string, unknown>
+
+/** The key that holds the tenant a session was written on; no reader of the session sees it. */
+const TENANT = "hamur:tenant"
 
 const isPlain = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" &&
@@ -47,8 +51,30 @@ function deepMerge(target: Record<string, unknown>, patch: Record<string, unknow
   return result
 }
 
-const visible = (data: Record<string, unknown>): Data =>
+const stored = (data: Record<string, unknown>): Data =>
   Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)) as Data
+
+const visible = (data: Record<string, unknown>): Data => {
+  const { [TENANT]: _tenant, ...rest } = stored(data)
+  return rest as Data
+}
+
+/** The tenant a session written now holds, in an app with tenants. */
+const tenantOf = (event: HamurEvent): string | undefined => (servesTenants() ? useSiteConfig(event).tenant : undefined)
+
+/**
+ * The request's session. In an app with tenants one written on another tenant is refused with 401 and its cookie cleared: cookies
+ * are per host, so it reaches another tenant only when copied.
+ */
+async function ownSession(event: HamurEvent): Promise<Session<Data>> {
+  const session = await sessionOf(event)
+  const tenant = tenantOf(event)
+  const data = session.data as Record<string, unknown>
+  if (tenant === undefined || isTokenRequest(event) || !Object.keys(data).length || data[TENANT] === tenant)
+    return session
+  if (!isSocketEvent(event)) await session.clear()
+  throw createError({ status: 401, message: "This session is not valid for this site" })
+}
 
 /** Structural equality as the session stores data: key order does not count, and an absent key equals one holding `undefined`. */
 function same(a: unknown, b: unknown): boolean {
@@ -80,12 +106,13 @@ function serial<R>(session: Session<Data>, task: () => Promise<R>): Promise<R> {
 function write(
   session: Session<Data>,
   next: (data: Record<string, unknown>) => Record<string, unknown>,
+  tenant: string | undefined,
 ): Promise<UserSessionData> {
   return serial(session, async () => {
     const before = session.data as Record<string, unknown>
-    const after = next(before)
+    const after = tenant === undefined ? next(before) : { ...next(before), [TENANT]: tenant }
     if (!same(before.user, after.user)) {
-      await session.regenerate({ data: visible(after) })
+      await session.regenerate({ data: stored(after) })
     } else {
       const dropped = Object.fromEntries(
         Object.keys(before)
@@ -110,7 +137,7 @@ function checkData(name: string, data: unknown): asserts data is Record<string, 
 
 /** The user session of the request, with its id; without data for a request with an access token. */
 export async function getUserSession(event: HamurEvent): Promise<UserSessionData & { id: string }> {
-  const session = await sessionOf(event)
+  const session = await ownSession(event)
   return { ...visible(isTokenRequest(event) ? {} : session.data), id: session.id }
 }
 
@@ -118,18 +145,18 @@ export async function getUserSession(event: HamurEvent): Promise<UserSessionData
 export async function setUserSession(event: HamurEvent, data: Partial<UserSessionData>): Promise<UserSessionData> {
   checkData("setUserSession", data)
   assertWritable(event)
-  const session = await sessionOf(event)
+  const session = await ownSession(event)
   const patch = deepMerge({}, data)
-  return write(session, (before) => deepMerge(before, patch))
+  return write(session, (before) => deepMerge(before, patch), tenantOf(event))
 }
 
 /** Writes `data` as the whole session; a changed `user` gives the session a new id in the same write. */
 export async function replaceUserSession(event: HamurEvent, data: UserSessionData): Promise<UserSessionData> {
   checkData("replaceUserSession", data)
   assertWritable(event)
-  const session = await sessionOf(event)
+  const session = await ownSession(event)
   const whole = deepMerge({}, data)
-  return write(session, () => whole)
+  return write(session, () => whole, tenantOf(event))
 }
 
 /** Calls the `auth:session:clear` hook, then clears the session and deletes its cookie. */

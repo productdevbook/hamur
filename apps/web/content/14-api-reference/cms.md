@@ -24,7 +24,7 @@ A publish drops the cached pages that read the collection through the tag index,
 A route rule with `isr` fails the build where `@hamur/cms` cannot purge it:
 
 - `vercel` keeps `isr` pages in its CDN by path and `cache.allowQuery`, ignores `Vary` and reads no tag: `routeRules["/blog/**"] sets isr, which the vercel preset keeps in its CDN by path and @hamur/cms cannot purge; use swr or cache`.
-- `netlify` answers `isr` with the tags, so a rule is allowed without tenants. With `site.tenants` or `cms.tenancy` it fails: `routeRules["/blog/**"] sets isr; with site.tenants the netlify preset's durable cache is not known to key on the host; use swr or cache`.
+- `netlify` answers `isr` with the tags, so a rule is allowed without tenants. With tenants, from `site.tenants` or a tenant source such as the one `cms.tenancy` adds, it fails: `routeRules["/blog/**"] sets isr; with site.tenants the netlify preset's durable cache is not known to key on the host; use swr or cache`.
 
 The checks run in a build, not in `hamur dev`. A message names the first rule that sets `isr`.
 
@@ -181,6 +181,18 @@ A create whose id is taken answers 409 `posts/a exists already`, and one whose p
 Once the batch has committed, never inside it, the write enqueues the task `cms:announce` with `{ tenant, collection, id, version }`. It revalidates `cms:<tenant>:<collection>` and `cms:<tenant>:<collection>:<id>` with `{ mode: "expire" }`, then sets the row's `announced_version` to the version, where it is lower. A delete has no row left to mark: its batch adds a row to `cms_deletes`, which the announce removes once the tags are revalidated. Each step is safe to repeat.
 
 The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after the app's own tasks of that expression. Each minute it moves each `scheduled` entry whose `published_at` has come to `published`, through the same batch, so an edit at the same moment wins or loses as a whole; announces each entry whose `unpublish_at` has passed since the last sweep, which stays in its status, hidden by the read gate; then runs `cms:announce` for every entry whose `announced_version` is behind its version and every delete left in `cms_deletes`: a queue run lost after the commit is announced within a minute. A page read after `published_at` shows the entry without waiting for the sweep; a cached one shows it at most one sweep late. `cms:due` runs under `withLock("cms:due")` with a 60-second lease, so of several instances one sweeps at a time; a sweep stops taking steps 10 seconds before the lease ends and the next minute's sweep does the rest. The lock needs the `data` storage mount on a driver with an atomic increment, and the sweep keeps there where its announces of expired entries stopped, the time it last finished or the last entry it announced (entries of one `unpublish_at` in the order of tenant, collection and id), and writes it only while the lease holds. An expired entry whose announce failed holds that point, so the next sweep announces it again. On a preset that runs no scheduled tasks (`runsScheduledTasks` of `hamur/kit`), `cloudflare-pages` and the static presets among them, nothing is scheduled.
+
+### Tenants
+
+With `cms.tenancy` the module adds a tenant source (`addTenantSource` of `hamur/kit`), so the sites made at run time are tenants as `site.tenants` entries are: their head, canonical, robots, sitemap, payload site, cache keys and access tokens follow them. A host the config list does not hold is answered from `cms_domains` joined to `cms_tenants`: a verified domain of a tenant whose status is `active` or `suspended` is `{ id, hosts: [host], url: "https://<primary host>", name, indexable }`, with `indexable` from the tenant's `settings.indexable` (default `true`). A tenant that is `provisioning` or `deleting`, and a domain not verified, answer nothing. `siteOfTenant(id)` finds a tenant by its primary verified domain in any instance, in a task or a queued mail too. Each instance keeps an answer 30 seconds, so a change of status or domain takes effect within that time.
+
+Before any cache, on every request but a prerender's, the module's request step answers:
+
+- with `cms.tenancy`, 404 `No site answers at this address.` (`text/plain`) on a host that is neither a tenant's nor the base site's (the hosts of `site.url` and `app.origin`), so the base site's content is never served on a host nobody owns; not under `hamur dev`, whose host is the dev server's;
+- 503 `This site is suspended.` (`text/plain`, `Retry-After: 3600`) on a `suspended` tenant's site; its admin, `cms.admin.path` and below, stays reachable;
+- a `GET` or `HEAD` of a path that a `cms_redirects` row of the site holds, with the row's status (301, 302, 307 or 308) to its `to_path` and the request's query, with `cache-control: no-store`.
+
+A session holds the tenant it was written on, and `@hamur/auth` refuses it on another tenant's host with 401 `This session is not valid for this site`, deleting the cookie. A user signed in on the base host reaches a site's admin through a handoff: a one-time token of 60 seconds (`createAuthToken` with purpose `cms-handoff` and the tenant and user as data) on `https://<tenant host><admin.path>/handoff?token=…`, which spends it, writes that site's session for the user and sends the browser to the admin. A token that is used, expired, of another purpose or made for another site answers 400 `This sign-in link is used or expired. Open the site's admin again from your account.`
 
 ## `@hamur/cms/server`
 

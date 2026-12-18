@@ -130,6 +130,8 @@ function getUserSession(event: HamurEvent): Promise<UserSessionData & { id: stri
 
 The session's data and its id; `{ id }` alone when there is none.
 
+In an app with tenants (`site.tenants` or a tenant source) a session holds the tenant it was written on. `getUserSession`, `setUserSession` and `replaceUserSession` refuse it on another tenant's request with 401 `This session is not valid for this site` and delete its cookie. Cookies are per host, so only a copied cookie, or one shared through a parent `domain`, reaches another tenant. A session written before the app had tenants holds none and is refused the same way, once.
+
 ### `setUserSession`
 
 ```ts
