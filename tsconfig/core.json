@@ -51,6 +51,7 @@
       "@hamur/cms": ["../packages/cms/src/index.ts"],
       "@hamur/cms/server": ["../packages/cms/src/server/index.ts"],
       "@hamur/cms/client": ["../packages/cms/src/client/index.ts"],
+      "@hamur/ui-web/*": ["../packages/cms/admin/elements.d.ts"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"]
     }
   },
@@ -58,6 +59,7 @@
     "../packages/mail/src",
     "../packages/notifications/src",
     "../packages/cms/src",
+    "../packages/cms/admin",
     "../packages/og-image/src",
     "../packages/content/src",
     "../packages/fonts/src",
@@ -111,6 +113,7 @@
   ],
   "exclude": [
     "../scripts/ui",
+    "../packages/cms/admin/*.test.ts",
     "../apps/web/samples/app-setup/vue.ts",
     "../packages/og-image/src/adapters",
     "../packages/auth/src/adapters",

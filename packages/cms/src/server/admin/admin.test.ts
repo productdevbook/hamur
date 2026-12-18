@@ -1,0 +1,540 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
+import { readdir } from "node:fs/promises"
+import { join } from "node:path"
+import { createEvent } from "../../../../hamur/src/server/event.ts"
+import openBunSql from "../../../../db/src/connectors/bun-sql.ts"
+import openBunSqlite from "../../../../db/src/connectors/bun-sqlite.ts"
+import type { Connector } from "../../../../db/src/runtime/connector.ts"
+import { createDatabase } from "../../../../db/src/runtime/database.ts"
+import { migrate } from "../../../../db/src/runtime/migrate.ts"
+import type { Database, Dialect } from "../../../../db/src/types.ts"
+import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
+import { MIGRATIONS_DIR } from "../../build/migrations.ts"
+import { statement } from "../publish.ts"
+import { ADMIN_ONLY, answerAdminApi } from "./api.ts"
+import { PAGE_SIZE } from "./entries.ts"
+import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
+import { adminShell, answerAdminPage } from "./shell.ts"
+import type { AdminConfig, AdminDeps } from "./types.ts"
+import { refuseWrite } from "./write.ts"
+
+let db: Database
+const SITE = "https://a.test"
+const CHANGED = (from: number, now: number) =>
+  `This entry changed since you opened it (version ${from}, now ${now}). Reload to see the changes.`
+
+const admin: AdminConfig = {
+  path: "/admin",
+  baseURL: "/",
+  assets: { script: "/_hamur/cms/admin/main.abc123.js", styles: ["/_hamur/cms/admin/main.def456.css"] },
+  collections: [
+    { name: "posts", type: "page", schema: { type: "object", properties: { title: { type: "string" } } } },
+    { name: "authors", type: "data", schema: { type: "object", properties: { name: { type: "string" } } } },
+  ],
+}
+
+/** A title that must be a string, as a schema library's would be. */
+const titled: StandardSchemaV1 = {
+  "~standard": {
+    version: 1,
+    vendor: "test",
+    validate: (value) =>
+      typeof (value as { title?: unknown }).title === "string"
+        ? { value }
+        : { issues: [{ message: "Expected a string", path: [{ key: "title" }] }] },
+  },
+}
+
+let sessionReads = 0
+const deps: AdminDeps = {
+  admin,
+  schemas: { posts: titled },
+  db: () => db,
+  user: async (event) => {
+    sessionReads++
+    return event.request.headers.get("x-user") ?? undefined
+  },
+  tenant: (event) => event.request.headers.get("x-tenant") ?? "a",
+  login: "/login",
+  announce: async () => {},
+}
+
+/** A request to the admin of `a.test` from its own pages, as `user`. */
+function request(path: string, init: RequestInit & { user?: string; json?: unknown } = {}): HamurEvent {
+  const { user, json, ...rest } = init
+  const headers = new Headers(rest.headers)
+  if (user !== undefined) headers.set("x-user", user)
+  if (json !== undefined) {
+    headers.set("content-type", "application/json")
+    if (!headers.has("sec-fetch-site")) headers.set("sec-fetch-site", "same-origin")
+  }
+  return createEvent(
+    new Request(`${SITE}${path}`, { ...rest, headers, ...(json === undefined ? {} : { body: JSON.stringify(json) }) }),
+  )
+}
+
+const api = (path: string, init: Parameters<typeof request>[1] = {}) =>
+  answerAdminApi(request(`/admin/api/${path}`, { user: "ada", ...init }), deps)
+
+const DAY = 86_400_000
+const at = (days: number) => new Date(Date.UTC(2026, 0, 1) + days * DAY)
+
+async function insert(id: string, fields: Record<string, string | Date | null> = {}, tenant = "a") {
+  const row = {
+    collection: "posts",
+    status: "draft",
+    locale: "",
+    author: "ada",
+    title: id,
+    updated_at: at(0),
+    published_at: null,
+    created_at: at(0),
+    trashed_at: null,
+    ...fields,
+  }
+  const values = [tenant, id, row.collection, row.locale, `/${id}`, row.status]
+  const dates = [row.author, row.published_at, row.trashed_at, row.created_at, row.updated_at]
+  await db.run`${statement((bind, dialect) => {
+    const head = values.map(bind).join(", ")
+    const data = bind(JSON.stringify({ title: row.title }))
+    const json =
+      dialect === "postgres"
+        ? `CAST(CAST(${data} AS text) AS jsonb)`
+        : dialect === "mysql"
+          ? `CAST(${data} AS JSON)`
+          : data
+    return `insert into cms_entries (tenant_id, id, collection, locale, path, status, data, author, published_at, trashed_at, created_at, updated_at)
+      values (${head}, ${json}, ${dates.map(bind).join(", ")})`
+  })}`
+}
+
+async function migrationsOf(dialect: Dialect) {
+  const dir = join(MIGRATIONS_DIR, dialect)
+  return Promise.all(
+    (await readdir(dir)).sort().map(async (file) => {
+      const [, id, name] = /^(\d+)_(\w+)\.sql$/.exec(file)!
+      return { id: id!, name: name!, file, sql: await Bun.file(join(dir, file)).text(), checksum: file }
+    }),
+  )
+}
+
+function suite(name: string, dialect: Dialect, open: () => Connector | Promise<Connector>, skip?: string) {
+  describe.skipIf(skip !== undefined)(skip ? `${name} (skipped: ${skip})` : name, () => {
+    const drop = async () => {
+      const tables = (await migrationsOf(dialect)).flatMap(({ sql }) =>
+        [...sql.matchAll(/^create table (\w+)/gm)].map((m) => m[1]!),
+      )
+      for (const table of [...tables, "_hamur_migrations"]) await db.exec(`drop table if exists ${table}`)
+    }
+
+    beforeAll(async () => {
+      db = createDatabase("default", dialect, open)
+      if (dialect !== "sqlite") await drop()
+      await migrate(db, await migrationsOf(dialect))
+      const now = new Date()
+      await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${now}), ('a', 'bob', 'editor', ${now}), ('a', 'cy', 'author', ${now}), ('a', 'dee', 'contributor', ${now}), ('b', 'grace', 'admin', ${now})`
+    })
+
+    afterAll(async () => {
+      if (dialect !== "sqlite") await drop()
+      await db.close()
+    })
+
+    beforeEach(async () => {
+      sessionReads = 0
+      await db.run`delete from cms_entries`
+      await db.run`delete from cms_revisions`
+      await db.run`delete from cms_audit`
+    })
+
+    describe("the write rules", () => {
+      test("a JSON POST from another origin is 403, and so is one from another site's host or a sandboxed frame", async () => {
+        const refused: Array<Record<string, string>> = [
+          { origin: "https://evil.test" },
+          { origin: "https://b.test" },
+          { origin: "null" },
+          { "sec-fetch-site": "cross-site", origin: "https://evil.test" },
+          { "sec-fetch-site": "same-site", origin: "https://b.a.test" },
+        ]
+        for (const headers of refused) {
+          const response = await api("c/posts", {
+            method: "POST",
+            headers: { "content-type": "application/json", ...headers },
+            body: JSON.stringify({ data: {} }),
+          })
+          expect([headers, response.status, await response.json()]).toEqual([
+            headers,
+            403,
+            { message: "Cross-origin request blocked" },
+          ])
+        }
+        expect(sessionReads).toBe(0)
+      })
+
+      test("a write that is not application/json is 415 word for word, a form post and a body without a type among them", async () => {
+        for (const [method, type] of [
+          ["POST", "application/x-www-form-urlencoded"],
+          ["POST", "multipart/form-data; boundary=x"],
+          ["POST", "text/plain"],
+          ["PATCH", null],
+          ["DELETE", "application/vnd.api+json"],
+        ] as const) {
+          const headers: Record<string, string> = { origin: SITE }
+          if (type) headers["content-type"] = type
+          const response = await api("c/posts/a", { method, headers, body: "version=1" })
+          expect([method, type, response.status, await response.text()]).toEqual([
+            method,
+            type,
+            415,
+            '{"message":"CMS writes take application/json"}',
+          ])
+        }
+        expect(sessionReads).toBe(0)
+      })
+
+      test("a same-origin JSON write passes, by Sec-Fetch-Site or by the Origin header's host; a read is never refused", () => {
+        const json = { "content-type": "application/json; charset=utf-8" }
+        expect(
+          refuseWrite(request("/admin/api/c/posts", { method: "POST", headers: { ...json, origin: SITE } })),
+        ).toBeUndefined()
+        expect(
+          refuseWrite(
+            request("/admin/api/c/posts", { method: "POST", headers: { ...json, "sec-fetch-site": "same-origin" } }),
+          ),
+        ).toBeUndefined()
+        expect(refuseWrite(request("/admin/api/c/posts", { method: "POST", headers: json }))).toBeUndefined()
+        expect(refuseWrite(request("/admin/api/c/posts", { headers: { origin: "https://evil.test" } }))).toBeUndefined()
+      })
+
+      test("under app.origin the Origin header must be the site's origin, scheme and port included", () => {
+        const write = (origin: string) =>
+          refuseWrite(
+            createEvent(
+              new Request("http://a.test/admin/api/c/posts", {
+                method: "POST",
+                headers: { "content-type": "application/json", origin },
+              }),
+              { origin: SITE },
+            ),
+          )?.status
+        expect(write(SITE)).toBeUndefined()
+        expect([write("http://a.test"), write("https://a.test:8443"), write("null")]).toEqual([403, 403, 403])
+      })
+
+      test("a change carries the version the editor opened", async () => {
+        await insert("a")
+        const response = await api("c/posts/a", { method: "PATCH", json: { data: { title: "B" } } })
+        expect(response.status).toBe(400)
+        expect(await response.json()).toEqual({
+          message: "version must be the version of the entry you opened, an integer (got undefined)",
+        })
+        expect((await api("c/posts/a/publish", { method: "POST", json: { version: "1" } })).status).toBe(400)
+        expect((await api("c/posts/a", { method: "DELETE", json: {} })).status).toBe(400)
+      })
+    })
+
+    describe("who may use it", () => {
+      test("without a session the API is 401; a user who is no member of the request's site is 403", async () => {
+        expect((await answerAdminApi(request("/admin/api/dashboard"), deps)).status).toBe(401)
+        const outsider = await api("dashboard", { user: "grace" })
+        expect(outsider.status).toBe(403)
+        expect(await outsider.json()).toEqual({ message: "You are not a member of this site." })
+        const other = await answerAdminApi(
+          request("/admin/api/dashboard", { user: "grace", headers: { "x-tenant": "b" } }),
+          deps,
+        )
+        expect(other.status).toBe(200)
+      })
+
+      test("a page without a session redirects to the sign-in, which sends to the app's sign-in page and back", async () => {
+        const page = await answerAdminPage(request("/admin/c/posts?status=draft"), deps)
+        expect(page.status).toBe(302)
+        expect(page.headers.get("location")).toBe("/admin/sign-in?redirect=%2Fadmin%2Fc%2Fposts%3Fstatus%3Ddraft")
+        const signIn = await answerAdminPage(request("/admin/sign-in?redirect=%2Fadmin%2Fc%2Fposts"), deps)
+        expect(signIn.headers.get("location")).toBe("/login?redirect=%2Fadmin%2Fc%2Fposts")
+        const away = await answerAdminPage(request("/admin/sign-in?redirect=https%3A%2F%2Fevil.test%2F"), deps)
+        expect(away.headers.get("location")).toBe("/login?redirect=%2Fadmin")
+        const back = await answerAdminPage(
+          request("/admin/sign-in?redirect=%2Fadmin%2Fc%2Fposts", { user: "ada" }),
+          deps,
+        )
+        expect(back.headers.get("location")).toBe("/admin/c/posts")
+      })
+
+      test("below app.baseURL every location carries it", async () => {
+        const based: AdminDeps = { ...deps, admin: { ...admin, baseURL: "/site/" } }
+        const page = await answerAdminPage(request("/site/admin"), based)
+        expect(page.headers.get("location")).toBe("/site/admin/sign-in?redirect=%2Fadmin")
+        const signIn = await answerAdminPage(request("/site/admin/sign-in?redirect=%2Fadmin"), based)
+        expect(signIn.headers.get("location")).toBe("/site/login?redirect=%2Fadmin")
+      })
+
+      test("a signed-in user who is no member sees 403 You are not a member of this site.", async () => {
+        const page = await answerAdminPage(request("/admin", { user: "grace" }), deps)
+        expect(page.status).toBe(403)
+        expect(await page.text()).toBe("You are not a member of this site.")
+        expect(page.headers.get("cache-control")).toBe("private, no-store")
+      })
+
+      test("a member gets the shell: the prebuilt script with the request's nonce, its styles and its state", async () => {
+        const event = request("/admin/c/posts", { user: "ada" })
+        event.context.nonce = "bm9uY2Utbm9uY2Utbm9uY2Utbm9uY2U="
+        const page = await answerAdminPage(event, deps)
+        expect(page.status).toBe(200)
+        expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8")
+        expect(page.headers.get("cache-control")).toBe("private, no-store")
+        const html = await page.text()
+        expect(html).toContain(
+          '<script type="module" src="/_hamur/cms/admin/main.abc123.js" nonce="bm9uY2Utbm9uY2Utbm9uY2Utbm9uY2U="></script>',
+        )
+        expect(html).toContain('<link rel="stylesheet" href="/_hamur/cms/admin/main.def456.css">')
+        const state = JSON.parse(
+          html.match(/<script type="application\/json" id="hamur-cms-admin">(.*?)<\/script>/s)![1]!,
+        )
+        expect(state).toEqual({ base: "/admin", user: "ada", role: "admin", collections: admin.collections })
+      })
+
+      test("the shell's state cannot close its script, and without admin-dist it has no script", () => {
+        const html = adminShell(
+          { ...admin, assets: { styles: [] } },
+          { base: "/admin", user: "</script><script>alert(1)</script>", role: "admin", collections: [] },
+        )
+        expect(html).not.toContain("</script><script>alert(1)")
+        expect(html).toContain("\\u003c/script>")
+        expect(html).not.toContain('type="module"')
+      })
+    })
+
+    describe("lists", () => {
+      test("a list pages 50 entries, newest first, with a cursor to the next page", async () => {
+        for (let i = 0; i < PAGE_SIZE + 5; i++)
+          await insert(`p${String(i).padStart(2, "0")}`, { updated_at: at(i % 7) })
+        const first = await api("c/posts")
+        const page = (await first.json()) as { items: Array<{ id: string; updatedAt: string }>; nextCursor: string }
+        expect(page.items).toHaveLength(PAGE_SIZE)
+        expect(page.nextCursor).toMatch(/^[A-Za-z0-9_-]+$/)
+        const order = page.items.map(({ updatedAt, id }) => `${updatedAt} ${id}`)
+        expect(order).toEqual([...order].sort().reverse())
+        const rest = (await (await api(`c/posts?cursor=${page.nextCursor}`)).json()) as typeof page
+        expect(rest.items).toHaveLength(5)
+        expect(rest.nextCursor).toBeNull()
+        expect(new Set([...page.items, ...rest.items].map(({ id }) => id)).size).toBe(PAGE_SIZE + 5)
+      })
+
+      test("filters by status, the trash, author, locale and title, in any case, and sorts by published date", async () => {
+        await insert("a", { status: "published", published_at: at(3), title: "Hello World" })
+        await insert("b", { status: "published", published_at: at(5), author: "grace", title: "50% off" })
+        await insert("c", { status: "draft", locale: "tr", title: "Merhaba", created_at: at(4) })
+        await insert("d", { trashed_at: at(1) })
+        await insert("e", {}, "b")
+        const ids = async (query: string) =>
+          ((await (await api(`c/posts${query}`)).json()) as { items: Array<{ id: string }> }).items.map(({ id }) => id)
+        expect(await ids("?status=published")).toEqual(["b", "a"])
+        expect(await ids("?status=trash")).toEqual(["d"])
+        expect(await ids("?author=grace")).toEqual(["b"])
+        expect(await ids("?locale=tr")).toEqual(["c"])
+        expect(await ids("?text=WORLD")).toEqual(["a"])
+        expect(await ids("?text=%25")).toEqual(["b"])
+        expect(await ids("?sort=published")).toEqual(["b", "c", "a"])
+        const refused = await api("c/posts?status=gone")
+        expect(refused.status).toBe(400)
+        expect(await refused.json()).toEqual({
+          message: 'status must be one of draft, scheduled, published, archived or trash (got "gone")',
+        })
+        expect(await (await api("c/posts?cursor=nope!")).json()).toEqual({
+          message: "cursor must be a cursor this API returned",
+        })
+      })
+
+      test("a collection the site does not have is 404, and so is an entry it does not hold", async () => {
+        expect(await (await api("c/pages")).json()).toEqual({ message: 'no collection "pages" on this site' })
+        expect(await (await api("c/posts/zz")).json()).toEqual({
+          message: 'no entry "zz" in collection "posts" on this site',
+        })
+      })
+
+      test("the dashboard holds the entries edited last, those scheduled and those waiting for review, of this site only", async () => {
+        await insert("a", { updated_at: at(1) })
+        await insert("b", { status: "scheduled", published_at: at(9), updated_at: at(2) })
+        await insert("c", { updated_at: at(3) })
+        await db.run`update cms_entries set review = 'requested' where id = 'c'`
+        await insert("x", { updated_at: at(4) }, "b")
+        const board = (await (await api("dashboard")).json()) as Record<string, Array<{ id: string }>>
+        expect(board.recent!.map(({ id }) => id)).toEqual(["c", "b", "a"])
+        expect(board.scheduled!.map(({ id }) => id)).toEqual(["b"])
+        expect(board.review!.map(({ id }) => id)).toEqual(["c"])
+        expect(board.searchIndex).toEqual([])
+      })
+    })
+
+    describe("writes", () => {
+      test("create, open, save, publish and trash an entry; a save with the version opened before answers 409", async () => {
+        const created = await api("c/posts", {
+          method: "POST",
+          json: { id: "hello", path: "/hello", data: { title: "Hi" } },
+        })
+        expect(created.status).toBe(201)
+        expect(await created.json()).toEqual({ id: "hello", version: 1 })
+        const opened = (await (await api("c/posts/hello")).json()) as { version: number; status: string }
+        expect(opened).toMatchObject({ version: 1, status: "draft", entry: { data: { title: "Hi" }, path: "/hello" } })
+        expect(
+          await (await api("c/posts/hello", { method: "PATCH", json: { version: 1, data: { title: "Hey" } } })).json(),
+        ).toEqual({
+          version: 2,
+        })
+        const stale = await api("c/posts/hello", { method: "PATCH", json: { version: 1, data: { title: "Lost" } } })
+        expect(stale.status).toBe(409)
+        expect(await stale.json()).toEqual({ message: CHANGED(1, 2) })
+        expect(await (await api("c/posts/hello/publish", { method: "POST", json: { version: 2 } })).json()).toEqual({
+          version: 3,
+          status: "published",
+        })
+        expect(await (await api("c/posts/hello/unpublish", { method: "POST", json: { version: 3 } })).json()).toEqual({
+          version: 4,
+          status: "draft",
+        })
+        const scheduled = await api("c/posts/hello/publish", {
+          method: "POST",
+          json: { version: 4, at: new Date(Date.now() + DAY).toISOString() },
+        })
+        expect(await scheduled.json()).toEqual({ version: 5, status: "scheduled" })
+        expect(await (await api("c/posts/hello", { method: "DELETE", json: { version: 5 } })).json()).toEqual({
+          version: 6,
+        })
+        expect(await (await api("c/posts/hello")).json()).toMatchObject({ trashed: true, version: 6 })
+        const taken = await api("c/posts", { method: "POST", json: { id: "hello", data: { title: "Again" } } })
+        expect([taken.status, await taken.json()]).toEqual([409, { message: "posts/hello exists already" }])
+      })
+
+      test("a bulk change is one write per entry, and the entry another write moved answers its own 409", async () => {
+        await insert("a")
+        await insert("b")
+        await db.run`update cms_entries set version = 2 where id = 'b'`
+        const answers = await Promise.all(
+          ["a", "b"].map((id) => api(`c/posts/${id}/publish`, { method: "POST", json: { version: 1 } })),
+        )
+        expect(await Promise.all(answers.map(async (one) => [one.status, await one.json()]))).toEqual([
+          [200, { version: 2, status: "published" }],
+          [409, { message: CHANGED(1, 2) }],
+        ])
+      })
+
+      test("a write never reaches another site's entry: it is not found there", async () => {
+        await insert("theirs", {}, "b")
+        const response = await api("c/posts/theirs", { method: "PATCH", json: { version: 1, data: { title: "Mine" } } })
+        expect([response.status, await response.json()]).toEqual([404, { message: "posts/theirs does not exist" }])
+        expect(await (await api("c/posts/theirs")).json()).toEqual({
+          message: 'no entry "theirs" in collection "posts" on this site',
+        })
+      })
+    })
+
+    describe("who may publish", () => {
+      test.each(["bob", "cy", "dee"])(
+        "%s, a member who is not an admin, creates and saves drafts; publishing, unpublishing, scheduling, trashing and saving a published entry are an admin's",
+        async (user) => {
+          const as = (path: string, init: Parameters<typeof request>[1] = {}) => api(path, { user, ...init })
+          const refusal = async (response: Response) => [response.status, await response.json()]
+          expect(
+            await refusal(await as("c/posts", { method: "POST", json: { id: "d", data: { title: "D" } } })),
+          ).toEqual([201, { id: "d", version: 1 }])
+          expect(
+            await refusal(await as("c/posts/d", { method: "PATCH", json: { version: 1, data: { title: "E" } } })),
+          ).toEqual([200, { version: 2 }])
+          const later = new Date(Date.now() + DAY).toISOString()
+          for (const [path, method, json] of [
+            ["c/posts/d/publish", "POST", { version: 2 }],
+            ["c/posts/d/publish", "POST", { version: 2, at: later }],
+            ["c/posts/d/unpublish", "POST", { version: 2 }],
+            ["c/posts/d", "DELETE", { version: 2 }],
+          ] as const)
+            expect([path, method, ...(await refusal(await as(path, { method, json })))]).toEqual([
+              path,
+              method,
+              403,
+              { message: ADMIN_ONLY },
+            ])
+          expect(await refusal(await api("c/posts/d/publish", { method: "POST", json: { version: 2 } }))).toEqual([
+            200,
+            { version: 3, status: "published" },
+          ])
+          expect(
+            await refusal(await as("c/posts/d", { method: "PATCH", json: { version: 3, data: { title: "F" } } })),
+          ).toEqual([403, { message: "posts/d is published; only an admin of this site can save it" }])
+          expect(await (await api("c/posts/d")).json()).toMatchObject({ version: 3, entry: { data: { title: "E" } } })
+        },
+      )
+    })
+
+    describe("the collection's schema", () => {
+      test("a create or a save whose data the schema refuses is 422 with every issue, and writes nothing", async () => {
+        const issue = {
+          message: "posts/a: title: Expected a string",
+          issues: [{ message: "Expected a string", path: ["title"] }],
+        }
+        const created = await api("c/posts", { method: "POST", json: { id: "a", data: { title: 42 } } })
+        expect([created.status, await created.json()]).toEqual([422, issue])
+        expect(created.headers.get("cache-control")).toBe("private, no-store")
+        expect((await api("c/posts/a")).status).toBe(404)
+        await insert("a")
+        const saved = await api("c/posts/a", { method: "PATCH", json: { version: 1, data: { title: 42 } } })
+        expect([saved.status, await saved.json()]).toEqual([422, issue])
+        expect(await (await api("c/posts/a")).json()).toMatchObject({ version: 1, entry: { data: { title: "a" } } })
+        expect((await api("c/posts/a", { method: "PATCH", json: { version: 1, path: "/b" } })).status).toBe(200)
+      })
+
+      test("a create without an id names the id it was given, and a collection without a schema takes any data", async () => {
+        const created = await api("c/posts", { method: "POST", json: { data: {} } })
+        const { message } = (await created.json()) as { message: string }
+        expect(created.status).toBe(422)
+        expect(message).toMatch(/^posts\/[0-9a-f-]{36}: title: Expected a string$/)
+        const free = await api("c/authors", { method: "POST", json: { id: "x", data: { name: 42 } } })
+        expect([free.status, await free.json()]).toEqual([201, { id: "x", version: 1 }])
+      })
+    })
+  })
+}
+
+describe("the admin's policy", () => {
+  const event = (path: string) => createEvent(new Request(`${SITE}${path}`))
+  test("joins the policy an answer below admin.path already carries as a policy of its own, and leaves other paths alone", () => {
+    for (const path of ["/admin", "/admin/c/posts", "/admin/api/dashboard"]) {
+      const response = new Response("", { headers: { "content-security-policy": "default-src 'self'" } })
+      withAdminPolicy(admin, event(path), response)
+      expect([path, response.headers.get("content-security-policy")]).toEqual([
+        path,
+        `default-src 'self', ${ADMIN_POLICY}`,
+      ])
+    }
+    const bare = new Response("")
+    withAdminPolicy(admin, event("/admin/c"), bare)
+    expect(bare.headers.get("content-security-policy")).toBe("frame-ancestors 'none'")
+    for (const path of ["/", "/administrator", "/blog/admin"]) {
+      const other = new Response("")
+      withAdminPolicy(admin, event(path), other)
+      expect([path, other.headers.has("content-security-policy")]).toEqual([path, false])
+    }
+  })
+
+  test("below app.baseURL it reads the path under it", () => {
+    const response = new Response("")
+    withAdminPolicy({ path: "/admin", baseURL: "/site/" }, event("/site/admin/c/posts"), response)
+    expect(response.headers.get("content-security-policy")).toBe(ADMIN_POLICY)
+  })
+})
+
+suite("bun-sqlite", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
+const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+suite(
+  "bun-sql (postgres)",
+  "postgres",
+  () => openBunSql({ name: "default", dialect: "postgres", url: postgres }),
+  postgres ? undefined : "HAMUR_TEST_POSTGRES_URL is not set",
+)
+const mysql = process.env.HAMUR_TEST_MYSQL_URL
+suite(
+  "bun-sql (mysql)",
+  "mysql",
+  () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  mysql ? undefined : "HAMUR_TEST_MYSQL_URL is not set",
+)

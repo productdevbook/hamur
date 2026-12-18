@@ -1,7 +1,16 @@
 import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 import { jsxOf, mask } from "../packages/hamur/src/build/source-scan.ts"
-import { lineOf, lineOfKey, packageDirs, packageSourceFiles, readPackageJson, relativePath } from "./lib/source.ts"
+import {
+  lineOf,
+  lineOfKey,
+  packageDirs,
+  packageSourceFiles,
+  readPackageJson,
+  relativePath,
+  sourceFiles,
+} from "./lib/source.ts"
 
 export interface Violation {
   file: string
@@ -72,6 +81,35 @@ export function importedSpecifiers(text: string, jsx: boolean): { specifier: str
   return found.sort((a, b) => a.line - b.line)
 }
 
+/** The keys of a manifest's `field`. */
+const namesOf = (manifest: Record<string, unknown> | undefined, field: string): Set<string> =>
+  new Set(Object.keys((manifest?.[field] as Record<string, string> | undefined) ?? {}))
+
+/**
+ * A package's `admin/`, which its release bundles into the package (`scripts/build-admin.ts`): it may import the package's peers
+ * and devDependencies, and its tests the repository's devDependencies too.
+ */
+function bundledViolations(
+  root: string,
+  dir: string,
+  manifest: Record<string, unknown>,
+  peers: ReadonlySet<string>,
+): Violation[] {
+  const violations: Violation[] = []
+  const devs = namesOf(manifest, "devDependencies")
+  const repoDevs = namesOf(readPackageJson(root), "devDependencies")
+  for (const file of sourceFiles(join(dir, "admin"))) {
+    const isTest = file.endsWith(".test.ts")
+    for (const { specifier, line } of importedSpecifiers(readFileSync(file, "utf8"), jsxOf(file))) {
+      const name = packageName(specifier)
+      if (isAlwaysAllowed(specifier) || name === manifest.name || peers.has(name) || devs.has(name)) continue
+      if (isTest && repoDevs.has(name)) continue
+      violations.push({ file: relativePath(root, file), line, detail: specifier })
+    }
+  }
+  return violations
+}
+
 export function checkDeps(root: string): Violation[] {
   const violations: Violation[] = []
   for (const dir of packageDirs(root)) {
@@ -136,6 +174,7 @@ export function checkDeps(root: string): Violation[] {
         violations.push({ file: relativePath(root, file), line, detail: specifier })
       }
     }
+    violations.push(...bundledViolations(root, dir, manifest, peers))
   }
   for (const fixture of fixtureDirs(root)) {
     const manifest = readPackageJson(fixture)
