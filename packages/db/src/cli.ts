@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { DiagnosticError, slashPath, useLogger, type HamurContext } from "hamur/kit"
-import { openDatabases } from "./build/databases.ts"
+import { asBun, openDatabases } from "./build/databases.ts"
 import { loadMigrations } from "./build/migrations.ts"
 import { queueOptions } from "./build/queue.ts"
 import { resolvedOptions } from "./module.ts"
@@ -20,6 +20,16 @@ export { tableProblem } from "./build/tables.ts"
 
 /** The connections `db()` resolved for `hamur`, with their dialects; `undefined` when `db()` is not in use. */
 export const connectionsOf = (hamur: HamurContext) => resolvedOptions.get(hamur)?.connections
+
+/** The connections as the build's prerender opens them, each one's `dev` when it has one, on Bun; `undefined` without `db()`. */
+export function prerenderDatabases(hamur: HamurContext): ReturnType<typeof openDatabases> | undefined {
+  const options = resolvedOptions.get(hamur)
+  if (!options) return undefined
+  const connections = Object.fromEntries(
+    Object.entries(options.connections).map(([name, connection]) => [name, asBun(connection.dev ?? connection)]),
+  )
+  return openDatabases(hamur, { ...options, connections })
+}
 
 export interface DbCommand {
   command: "migrate" | "status" | "new"

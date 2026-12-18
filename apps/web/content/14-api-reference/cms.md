@@ -105,6 +105,18 @@ Dates are ISO 8601 text on SQLite and `timestamptz` (postgres) or `datetime(3)` 
 
 An entry is one row: a save whose row would pass 1,900,000 bytes (the byte length of its text and JSON columns as written) is refused on every connector, whatever the database holds, with status 413 and `This entry is 2.1 MB; an entry holds at most 1.9 MB of text and blocks. Move images to the media library or split the page.`
 
+### Collections read from rows
+
+A collection of `content.config.ts` with `store: "db"` is rows of `cms_entries` on `cms.connection`: `id`, `path`, `locale` and `body` are their own columns, every other field is read from `data`. `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run its queries as one SQL statement, with three conditions taken from the request and never from the query:
+
+1. the request's tenant (`useSiteConfig(event).tenant`, `"base"` without tenants);
+2. `status` published, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and `can(event, "cms:readDrafts", { type: "Tenant", id })` allows it;
+3. not hidden and not in the trash.
+
+`status`, `published_at`, `unpublish_at`, `hidden`, `version`, `write_id`, `tenant_id`, `trashed_at`, `announced_version`, `review` and `translation_of` are not fields: a `where`, `order` or `select` that names one is refused with `queryCollection("posts"): "status" is not a field of the collection` (400 from the door and REST). A query binds at most 100 values, the most D1 takes in one statement, on every connector: `queryCollection("posts"): the query binds 105 values, over the 100 a collection with store: "db" takes; use fewer conditions`.
+
+In a cached answer the query first awaits `cacheTag(event, "cms:<tenant>:<collection>")`, and a lookup of one entry (`first()`, `path()`, a `where` on `id` or `path` with `=`) adds `cms:<tenant>:<collection>:<id>` for the entry it finds. A prerender that reads one fails: `/docs/a was prerendered and read collection "docs", which has store: "db"; a prerendered file never shows a publish; remove prerender from its route rule or use swr`. On the static preset the build reads the base site's published rows through the connection as the prerender opens it, and `@hamur/content` writes them as it writes files.
+
 ## `@hamur/cms/server`
 
 Server code of the app. Nothing is exported yet.

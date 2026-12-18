@@ -1453,6 +1453,13 @@
 /errors/HAMUR_E5388
 /errors/HAMUR_E5389
 /errors/HAMUR_E5390
+/errors/HAMUR_E5391
+/errors/HAMUR_E5392
+/errors/HAMUR_E5393
+/errors/HAMUR_E5394
+/errors/HAMUR_E5395
+/errors/HAMUR_E5396
+/errors/HAMUR_E5397
 /errors/HAMUR_E5401
 /errors/HAMUR_E5402
 /errors/HAMUR_E5403

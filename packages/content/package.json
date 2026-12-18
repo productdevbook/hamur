@@ -11,6 +11,7 @@
     "./render": "./src/render.ts",
     "./query": "./src/query.ts",
     "./server": "./src/server/index.ts",
+    "./db": "./src/db.ts",
     "./react": "./src/adapters/react.ts",
     "./vue": "./src/adapters/vue.ts",
     "./preact": "./src/adapters/preact.ts",

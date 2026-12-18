@@ -325,6 +325,14 @@ function connectionsOf(hamur: HamurContext): Record<string, { dialect: "sqlite" 
 
 For a module that needs a connection's dialect in the build (`@hamur/cms` picks its migrations by it): the connections `db()` resolved, each with its `dialect`, or `undefined` when `db()` is not in use.
 
+### `prerenderDatabases`
+
+```ts
+function prerenderDatabases(hamur: HamurContext): { use(name?: string): Database; close(): Promise<void> } | undefined
+```
+
+For a module that reads a connection in the build as the prerender does (`@hamur/cms` reads the rows of its collections on the static preset): each connection's `dev` when it has one, else the connection, on Bun, opened at its first query; `undefined` when `db()` is not in use. Close it when the build is done.
+
 ### `tableProblem`
 
 ```ts

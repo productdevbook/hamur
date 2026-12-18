@@ -1,3 +1,6 @@
+import type { HamurEvent } from "hamur/server"
+import type { ContentEntry } from "../types.ts"
+import type { CollectionQuery } from "./query.ts"
 import type { ContentStore } from "./store.ts"
 
 let current: ContentStore | undefined
@@ -9,4 +12,24 @@ export function setServerStore(store: ContentStore): void {
 
 export function serverStore(): ContentStore | undefined {
   return current
+}
+
+/** What answers the queries of the collections with `store: "db"`. */
+export interface DbStore {
+  /**
+   * The entries `query` finds, in its order, or their number with `query.count`; `select` is applied by the caller.
+   * `event` is the request a query from a handler names; without it the query runs for the request in context, or at build.
+   */
+  query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number>
+}
+
+let db: DbStore | undefined
+
+/** Sets the store of the collections with `store: "db"`; `@hamur/cms` sets it at start and, on the static preset, at build. */
+export function setDbStore(store: DbStore): void {
+  db = store
+}
+
+export function dbStore(): DbStore | undefined {
+  return db
 }

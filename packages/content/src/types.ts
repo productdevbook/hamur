@@ -111,10 +111,16 @@ interface CollectionBase {
   expose?: boolean
   /** The collection's default order; default the source order. */
   order?: [field: string, direction: "ASC" | "DESC"]
+  /** `"db"`: the entries are rows the store of `@hamur/cms` holds, read and written at run time. */
+  store?: "db"
 }
 
 export type CollectionDefinition = CollectionBase &
-  ({ source: CollectionSource; loader?: never } | { loader: ContentLoader; source?: never })
+  (
+    | { source: CollectionSource; loader?: never }
+    | { loader: ContentLoader; source?: never }
+    | { store: "db"; source?: never; loader?: never }
+  )
 
 /** How long a live result may be reused, and what it depends on. */
 export interface CacheHint {

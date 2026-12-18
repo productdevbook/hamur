@@ -14,6 +14,7 @@ import { ContentError } from "../error.ts"
 import { DEFAULT_CSV, resolveCsv, type CsvOptions } from "../loaders/data.ts"
 import { sourceLoader } from "../loaders/glob.ts"
 import { dataModule } from "./data-module.ts"
+import { buildsRows, rowsAtBuild, rowsOnly } from "./db.ts"
 import { entryImages, setupImages, withImages, type ImageOutput } from "./image.ts"
 import type {
   CollectionDefinition,
@@ -80,6 +81,8 @@ export interface IndexContext {
   files?: Map<string, string>
   /** Filled with each entry's loader body, by `<collection>\0<id>`, for `content.raw: "body"`. */
   bodies?: Map<string, string>
+  /** Reads the rows of a collection with `store: "db"` and no `source`; without it such a collection is not in the index. */
+  rows?: (name: string, collection: CollectionDefinition) => Promise<ContentEntry[]>
   /** The `content:file:*` hooks. */
   hooks?: {
     beforeParse(file: ContentFile, collection: string): Promise<void>
@@ -386,8 +389,10 @@ export async function collectionEntries(
 /** Every collection's entries, built once per build context. */
 export async function buildIndex(config: ContentConfig, ctx: IndexContext): Promise<Record<string, ContentEntry[]>> {
   const index: Record<string, ContentEntry[]> = {}
-  for (const [name, collection] of Object.entries(config.collections))
-    index[name] = await collectionEntries(name, collection, ctx)
+  for (const [name, collection] of Object.entries(config.collections)) {
+    if (!rowsOnly(collection)) index[name] = await collectionEntries(name, collection, ctx)
+    else if (ctx.rows) index[name] = await ctx.rows(name, collection)
+  }
   return index
 }
 
@@ -503,6 +508,7 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
         markdown,
         ...(site?.url === undefined ? {} : { siteUrl: site.url }),
         dev,
+        ...(buildsRows(hamur) ? { rows: rowsAtBuild } : {}),
         log: (message: string) => logger.info(message),
         logger,
         parseMarkdown: parse,
@@ -526,7 +532,15 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
     await read()
   })
   if (dev) read().catch(() => {})
+  const rowNames = new Set(
+    buildsRows(hamur)
+      ? []
+      : Object.entries(config.collections)
+          .filter(([, collection]) => rowsOnly(collection))
+          .map(([name]) => name),
+  )
   for (const name of Object.keys(config.collections)) {
+    if (rowNames.has(name)) continue
     addTemplate({
       filename: `content/chunks/${name}.json`,
       getContents: async () => JSON.stringify((await read())[name]),
@@ -550,9 +564,9 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
   addTemplate({
     filename: "content/store",
     getContents: async (_hamur, module) => {
-      if (!dev) return storeModule(config, module.importPath(store), undefined, ranges)
+      if (!dev) return storeModule(config, module.importPath(store), undefined, ranges, rowNames)
       await read()
-      return storeModule(config, store, { module: devStore, buildDir })
+      return storeModule(config, store, { module: devStore, buildDir }, undefined, rowNames)
     },
   })
   return {
@@ -564,14 +578,17 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
   }
 }
 
-/** `#hamur/content/store`; in `hamur dev` each collection is read from its dev file on every query. */
+/** `#hamur/content/store`; in `hamur dev` each collection is read from its dev file on every query. A collection of `rows` has no chunk: its queries go to the db store. */
 export function storeModule(
   config: ContentConfig,
   store: string,
   dev?: { module: string; buildDir: string },
   chunks?: Record<string, ChunkRange[]>,
+  rows: ReadonlySet<string> = new Set(),
 ): string {
   const collections = Object.entries(config.collections).map(([name, { type, expose = true, order }]) => {
+    if (rows.has(name))
+      return `  ${JSON.stringify(name)}: ${JSON.stringify({ type, expose, ...(order ? { order } : {}), store: "db" })},`
     const meta = JSON.stringify({ type, expose, ...(order ? { order } : {}) }).slice(0, -1)
     const ranges = chunks?.[name]
     if (ranges) {

@@ -2,6 +2,7 @@ import { defineModule, type HamurContext } from "hamur/kit"
 import { requireModules } from "./build/modules.ts"
 import { checkSearchCollections } from "./build/search.ts"
 import { setupMigrations } from "./build/migrations.ts"
+import { setupEntries } from "./build/entries.ts"
 import { resolveOptions } from "./options.ts"
 import type { CmsOptions, ResolvedCmsOptions } from "./types.ts"
 
@@ -14,6 +15,7 @@ export default defineModule<CmsOptions>({
     const options = resolveOptions(input)
     requireModules()
     setupMigrations(options, hamur)
+    setupEntries(options, hamur)
     hamur.hooks.hook("modules:done", () => checkSearchCollections(hamur.options.rootDir, options.search.collections))
     resolvedOptions.set(hamur, options)
   },

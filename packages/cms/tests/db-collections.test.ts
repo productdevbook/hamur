@@ -1,0 +1,178 @@
+import { afterEach, expect, test } from "bun:test"
+import { Database } from "bun:sqlite"
+import { mkdir, readdir, readFile, symlink } from "node:fs/promises"
+import { join, relative } from "node:path"
+import { diagnostic } from "hamur/kit"
+import { build } from "../../hamur/src/build/build.ts"
+import { createContext } from "../../hamur/src/build/context.ts"
+import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
+import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
+
+const PACKAGES = join(import.meta.dir, "../..")
+const FIXTURE = join(import.meta.dir, "fixtures/db-collections")
+const TIMEOUT = 120_000
+const apps: FakeApp[] = []
+
+afterEach(async () => {
+  for (const app of apps.splice(0)) await app.cleanup()
+})
+
+async function fixtureFiles(dir = FIXTURE): Promise<Record<string, string>> {
+  const files: Record<string, string> = {}
+  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true }))
+    if (entry.isFile()) {
+      const path = join(entry.parentPath, entry.name)
+      files[relative(FIXTURE, path).split("\\").join("/")] = await readFile(path, "utf8")
+    }
+  return files
+}
+
+interface Setup {
+  content?: string
+  cms?: boolean
+  config?: string
+  files?: Record<string, string>
+}
+
+/** The fixture on the html adapter, with `content(<content>)`, a sqlite `db()`, `auth()`, `blob()` and `cms()`, and `config` beside `use`. */
+async function appOf({ content = "", cms = true, config = "", files = {} }: Setup): Promise<FakeApp> {
+  const imports = ["content", "db", "auth", "blob", "cms"]
+    .map((name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`)
+    .join("\n")
+  const use = [
+    `content(${content})`,
+    'db({ connections: { default: { connector: "bun-sqlite", path: DATABASE } } })',
+    "auth()",
+    "blob()",
+    ...(cms ? ["cms()"] : []),
+  ]
+  const app = await createApp({ ...(await fixtureFiles()), ...files })
+  apps.push(app)
+  await app.write(
+    "hamur.config.ts",
+    `${imports}
+import { defineConfig } from ${JSON.stringify(join(PACKAGES, "hamur/src/config/use.ts"))}
+const DATABASE = ${JSON.stringify(join(app.root, ".data/site.sqlite"))}
+export default defineConfig(() => ({ framework: "html", ${config} use: [${use.join(", ")}] }))`,
+  )
+  await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
+  await symlink(join(PACKAGES, "adapter-html"), join(app.root, "node_modules/@hamur/adapter-html"))
+  return app
+}
+
+const failure = (promise: Promise<unknown>) =>
+  promise.then(
+    () => "",
+    (error: Error) => error.message,
+  )
+
+const LLMS = '{ llms: { title: "Site", sections: [{ title: "Docs", collection: "docs" }] } }'
+const SITE = 'site: { url: "https://a.test" },'
+
+const REFUSALS: Array<[string, Setup, string, string]> = [
+  [
+    "without cms()",
+    { cms: false },
+    "HAMUR_E5392",
+    'collection "docs" has store: "db", which @hamur/cms provides; add cms() to use',
+  ],
+  [
+    'clientQuery "local"',
+    { content: '{ clientQuery: "local" }' },
+    "HAMUR_E5393",
+    'content.clientQuery "local" cannot serve collection "docs", which has store: "db"; its rows are read at run time',
+  ],
+  [
+    "search",
+    { content: '{ search: { collections: ["docs"] } }' },
+    "HAMUR_E5394",
+    'content.search.collections[0] "docs" has store: "db"; @hamur/cms builds its search index at run time',
+  ],
+  [
+    "raw",
+    { content: "{ raw: true }" },
+    "HAMUR_E5395",
+    'content.raw cannot write the Markdown of collection "docs", which has store: "db"; @hamur/cms serves <path>.md at run time',
+  ],
+  [
+    "llms",
+    { content: LLMS, config: SITE },
+    "HAMUR_E5396",
+    'content.llms section "Docs" reads collection "docs", which has store: "db"; @hamur/cms serves /llms.txt at run time',
+  ],
+  [
+    "prerender",
+    { content: "{ prerender: true }" },
+    "HAMUR_E5397",
+    'content.prerender cannot prerender collection "docs", which has store: "db"; a prerendered file never shows a publish',
+  ],
+]
+
+test.each(REFUSALS)(
+  "on a server preset, %s fails the build",
+  async (_, setup, code, message) => {
+    const app = await appOf(setup)
+    expect(await failure(createContext({ rootDir: app.root }))).toBe(diagnostic({ code, message }, {}))
+  },
+  TIMEOUT,
+)
+
+test(
+  "on a server preset a route prerendered through routeRules that reads a db collection fails the prerender",
+  async () => {
+    const server = JSON.stringify(join(PACKAGES, "content/src/server/index.ts"))
+    const app = await appOf({
+      config: 'routeRules: { "/api/docs": { prerender: true } },',
+      files: {
+        "GET /api/docs": `import { queryCollection } from ${server};\nexport default (event) => queryCollection(event, "docs").all();`,
+      },
+    })
+    const hamur = await createContext({ rootDir: app.root })
+    expect(await failure(build(hamur))).toContain("/api/docs: 500")
+  },
+  TIMEOUT,
+)
+
+/** The CMS tables with a published page, a draft and a page of another tenant. */
+async function seed(root: string): Promise<void> {
+  await mkdir(join(root, ".data"), { recursive: true })
+  const db = new Database(join(root, ".data/site.sqlite"))
+  const dir = join(MIGRATIONS_DIR, "sqlite")
+  for (const file of (await readdir(dir)).sort()) db.exec(await Bun.file(join(dir, file)).text())
+  const now = new Date().toISOString()
+  const body = JSON.stringify(["root", {}, ["p", {}, "Written in the admin."]])
+  const insert = db.prepare(
+    "insert into cms_entries (tenant_id, id, collection, path, status, data, body, published_at, created_at, updated_at) values (?, ?, 'docs', ?, ?, ?, ?, ?, ?, ?)",
+  )
+  for (const [tenant, id, status] of [
+    ["base", "a", "published"],
+    ["base", "b", "draft"],
+    ["other", "c", "published"],
+  ] as const) {
+    const path = `/docs/${id}`
+    const data = JSON.stringify({ collection: "docs", id, stem: id, extension: "", path, title: `Doc ${id}` })
+    insert.run(tenant, id, path, status, data, body, status === "published" ? now : null, now, now)
+  }
+  db.close()
+}
+
+test(
+  "on the static preset nothing is refused, and the build writes the base site's published rows as files",
+  async () => {
+    const app = await appOf({
+      content: `{ raw: true, prerender: false, search: { collections: ["docs"] }, ${LLMS.slice(1, -1)} }`,
+      config: `preset: "static", ${SITE}`,
+    })
+    await seed(app.root)
+    const hamur = await createContext({ rootDir: app.root })
+    await build(hamur)
+    const output = join(app.root, ".output/public")
+    const llms = await Bun.file(join(output, "llms.txt")).text()
+    expect(llms).toContain("[Doc a](https://a.test/docs/a)")
+    expect(llms).not.toContain("/docs/b")
+    expect(llms).not.toContain("/docs/c")
+    expect(await Bun.file(join(output, "docs/a.md")).text()).toBe("Written in the admin.\n")
+    expect(await Bun.file(join(output, "docs/b.md")).exists()).toBe(false)
+  },
+  TIMEOUT,
+)

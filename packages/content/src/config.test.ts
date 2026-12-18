@@ -37,6 +37,16 @@ test("a collection sets exactly one of source and loader, and a type", () => {
   )
 })
 
+test('a collection with store: "db" needs no source; any other store is refused', () => {
+  expect(checkConfig({ collections: { posts: { type: "page", store: "db" } } }).collections.posts).toEqual({
+    type: "page",
+    store: "db",
+  })
+  expect(() => checkConfig({ collections: { posts: { type: "page", store: "sql" } } })).toThrow(
+    'collection "posts": store must be "db" (got "sql")',
+  )
+})
+
 test("a loader is { name, load }", () => {
   const loader = { name: "cms", load: async () => {} }
   expect(checkConfig({ collections: { blog: { type: "data", loader } } }).collections.blog).toEqual({

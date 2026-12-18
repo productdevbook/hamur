@@ -343,6 +343,15 @@ test("the SQL text holds no backslash, so no sql_mode or string setting reads it
     }
 })
 
+test("on sqlite and postgres a value written again in one statement is bound once", async () => {
+  for (const dialect of ["sqlite", "postgres"] as const)
+    for (const [, call] of CALLS) {
+      const table: SqlTable = { name: TABLE, dialect, columns: COLUMNS, data: "data", conditions: [] }
+      const { values } = toSql(await capture(call), table)[sqlFragment](dialect, 1)
+      expect(new Set(values.map((value) => `${typeof value} ${value}`)).size).toBe(values.length)
+    }
+})
+
 test("a field named like SQL is refused by checkQuery before any SQL is written", () => {
   expect(() =>
     checkQuery({ where: [{ join: "AND", field: "x' OR 1=1 --", operator: "=", value: 1 }] }, FIELDS, "things"),

@@ -9,7 +9,7 @@ export const contentQuery = defineHandler({
   method: "POST",
   async handler(input: unknown, { event }) {
     try {
-      return await answerQuery(store, input, accessFor(event))
+      return await answerQuery(store, input, accessFor(event), event)
     } catch (error) {
       if (error instanceof QueryError) throw createError({ status: 400, message: error.message })
       throw error

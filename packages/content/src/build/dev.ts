@@ -79,7 +79,7 @@ export function collectionsOf(config: ContentConfig, rootDir: string, file: stri
   return Object.entries(config.collections)
     .filter(([, collection]) =>
       collection.source === undefined
-        ? isInside(file, content)
+        ? collection.loader !== undefined && isInside(file, content)
         : sourcesOf(collection.source).some((source) => matchOf(source, rootDir, file)),
     )
     .map(([name]) => name)

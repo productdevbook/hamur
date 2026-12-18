@@ -68,9 +68,12 @@ class Writer {
     return this.table.dialect
   }
 
-  /** A bound value; postgres gets the type the expression needs, since a placeholder alone has none, and reuses its number. */
+  /**
+   * A bound value; postgres gets the type the expression needs, since a placeholder alone has none. On postgres and sqlite a
+   * value written again reuses its number (`?NNN` on sqlite), since D1 binds at most 100 values in one statement.
+   */
   param(value: string | number, type: "text" | "double precision" | "bigint"): string {
-    if (this.dialect !== "postgres") {
+    if (this.dialect === "mysql") {
       this.values.push(value)
       return "?"
     }
@@ -78,7 +81,8 @@ class Writer {
     let placeholder = this.#bound.get(key)
     if (placeholder === undefined) {
       this.values.push(value)
-      placeholder = `CAST($${this.firstIndex + this.values.length - 1} AS ${type})`
+      const index = this.firstIndex + this.values.length - 1
+      placeholder = this.dialect === "postgres" ? `CAST($${index} AS ${type})` : `?${index}`
       this.#bound.set(key, placeholder)
     }
     return placeholder

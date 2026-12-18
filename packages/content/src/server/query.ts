@@ -13,8 +13,8 @@ export function queryCollection<N extends CollectionName>(
   name: N,
 ): CollectionQueryBuilder<CollectionItem<N>, never, CollectionField<N>>
 export function queryCollection<T = ContentEntry>(event: HamurEvent, name: CollectionName): CollectionQueryBuilder<T>
-export function queryCollection(_event: HamurEvent, name: string): CollectionQueryBuilder<any, never, any> {
-  return createQuery((query) => queryStore(store, name, query))
+export function queryCollection(event: HamurEvent, name: string): CollectionQueryBuilder<any, never, any> {
+  return createQuery((query) => queryStore(store, name, query, event))
 }
 
 /** The navigation tree from a handler, over any collection. */

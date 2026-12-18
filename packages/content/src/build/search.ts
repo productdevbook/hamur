@@ -17,12 +17,18 @@ import { HAMUR_E5323 } from "../diagnostics/HAMUR_E5323.ts"
 import { HAMUR_E5324 } from "../diagnostics/HAMUR_E5324.ts"
 import { HAMUR_E5325 } from "../diagnostics/HAMUR_E5325.ts"
 import { HAMUR_E5326 } from "../diagnostics/HAMUR_E5326.ts"
+import { HAMUR_E5394 } from "../diagnostics/HAMUR_E5394.ts"
+import { buildsRows } from "./db.ts"
 
 /** Code blocks are not indexed: they are a large share of a docs site and mostly noise as search text. */
 const INDEXED = resolveSectionOptions({ ignoredTags: ["pre"] })
 
-/** `content.search.collections`, each an exposed page collection of `content.config.ts`. */
-export function resolveSearch(value: ContentOptions["search"] | undefined, config: ContentConfig): string[] {
+/** `content.search.collections`, each an exposed page collection of `content.config.ts`; with `atRunTime` none with `store: "db"`. */
+export function resolveSearch(
+  value: ContentOptions["search"] | undefined,
+  config: ContentConfig,
+  atRunTime = false,
+): string[] {
   if (value === undefined || value === false) return []
   const { collections } = (value ?? {}) as { collections?: unknown }
   if (!Array.isArray(collections) || !collections.every((name) => typeof name === "string"))
@@ -31,6 +37,7 @@ export function resolveSearch(value: ContentOptions["search"] | undefined, confi
     const at = `content.search.collections[${index}] ${JSON.stringify(name)}`
     const collection = Object.hasOwn(config.collections, name) ? config.collections[name] : undefined
     if (!collection) throw new DiagnosticError(HAMUR_E5324, { at })
+    if (atRunTime && collection.store === "db") throw new DiagnosticError(HAMUR_E5394, { index, name })
     if (collection.expose === false) throw new DiagnosticError(HAMUR_E5325, { at })
     if (collection.type !== "page") throw new DiagnosticError(HAMUR_E5326, { at })
   })
@@ -76,7 +83,7 @@ export function setupSearch(
   entries: () => Promise<Record<string, ContentEntry[]>>,
   hamur: HamurContext,
 ): string[] {
-  const names = resolveSearch(options.search, config)
+  const names = resolveSearch(options.search, config, !buildsRows(hamur))
   const resolver = createResolver(import.meta.url)
   const devLoad = hamur.options.dev ? resolver.resolve("../runtime/dev-client.ts") : undefined
   for (const name of names) {

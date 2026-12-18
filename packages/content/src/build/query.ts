@@ -15,6 +15,8 @@ import { setupGraphQL } from "./graphql.ts"
 import { resolveRaw } from "./raw.ts"
 import { HAMUR_E5332 } from "../diagnostics/HAMUR_E5332.ts"
 import { HAMUR_E5333 } from "../diagnostics/HAMUR_E5333.ts"
+import { HAMUR_E5393 } from "../diagnostics/HAMUR_E5393.ts"
+import { buildsRows, dbCollections } from "./db.ts"
 
 const SERVER = "@hamur/content/server"
 
@@ -82,6 +84,9 @@ export function setupQuery(
 ): void {
   const { preset } = hamur.options
   const mode = resolveClientQuery(options.clientQuery, preset)
+  const served = mode === "local" && !buildsRows(hamur)
+  const [local] = served ? dbCollections(config).filter(([, { expose = true }]) => expose) : []
+  if (local) throw new DiagnosticError(HAMUR_E5393, { name: local[0] })
   const client = (hamur.options.build.importProtection.client ??= {})
   ;(client.deny ??= []).push(SERVER)
   const api = resolveApi(options.api, preset, hamur.options.server.graphql !== false)

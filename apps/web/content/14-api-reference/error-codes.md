@@ -1600,6 +1600,13 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5388](/errors/HAMUR_E5388) | A CSV file has a character after a closing quote |  |
 | [HAMUR_E5389](/errors/HAMUR_E5389) | A CSV file has a quote in an unquoted field |  |
 | [HAMUR_E5390](/errors/HAMUR_E5390) | useSearchCollection searches on the server |  |
+| [HAMUR_E5391](/errors/HAMUR_E5391) | A collection's store is not db |  |
+| [HAMUR_E5392](/errors/HAMUR_E5392) | A collection with store db without @hamur/cms |  |
+| [HAMUR_E5393](/errors/HAMUR_E5393) | content.clientQuery local with a collection of store db |  |
+| [HAMUR_E5394](/errors/HAMUR_E5394) | content.search lists a collection of store db |  |
+| [HAMUR_E5395](/errors/HAMUR_E5395) | content.raw with a page collection of store db |  |
+| [HAMUR_E5396](/errors/HAMUR_E5396) | content.llms reads a collection of store db |  |
+| [HAMUR_E5397](/errors/HAMUR_E5397) | content.prerender with a page collection of store db |  |
 
 ## @hamur/css (5401 – 5500)
 
