@@ -337,15 +337,18 @@ async function replaces(out: Output): Promise<number> {
     .text()
     .catch(() => undefined)
   if (source === undefined) throw new CliError("HAMUR_E0270", diagnostic("HAMUR_E0270", { root }))
-  let manifest: Record<string, unknown>
+  let parsed: unknown
   try {
-    manifest = JSON.parse(source) as Record<string, unknown>
+    parsed = JSON.parse(source)
   } catch (error) {
     throw new CliError(
       "HAMUR_E0127",
       diagnostic("HAMUR_E0127", { file, error: error instanceof Error ? error.message : String(error) }),
     )
   }
+  if (!isPlainObject(parsed))
+    throw new CliError("HAMUR_E0127", diagnostic("HAMUR_E0127", { file, error: "the top level is not an object" }))
+  const manifest: Record<string, unknown> = parsed
   const sections = (["dependencies", "devDependencies"] as const).map((field) => {
     const value = manifest[field]
     return { field, ranges: isPlainObject(value) ? value : {} }

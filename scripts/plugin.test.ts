@@ -8,8 +8,8 @@ import { findCommand } from "../packages/hamur/src/cli/registry.ts"
 const ROOT = join(import.meta.dir, "..")
 const PLUGIN = join(ROOT, "plugins/hamur")
 const SKILLS = ["ask", "improve", "migrate", "report"]
-/** What `runCommand` of the CLI adds to a command's own options. */
-const COMMON = ["help", "debug"]
+/** What the CLI adds to a command's own options. */
+const COMMON = ["help", "debug", "format"]
 const CONFIG = ["config", "set", "log-level"]
 
 const json = (path: string) => JSON.parse(readFileSync(join(ROOT, path), "utf8"))
@@ -96,6 +96,13 @@ test("improve has its five kinds in order", () => {
 test.each(["improve", "migrate"])("%s names hamur module replaces, a subcommand of module", (name) => {
   expect(skill(name)).toContain("hamur module replaces")
   expect(findCommand("module")!.subcommands).toContain("replaces")
+})
+
+test("migrate reads the notes of hamur module replaces from its json output, which is the only one that prints them", () => {
+  const sentences = skill("migrate").split(/(?<=\.)\s+/)
+  const reading = sentences.filter((text) => text.includes("hamur module replaces") && /\bnotes?\b/.test(text))
+  expect(reading).not.toBeEmpty()
+  for (const text of reading) expect(text).toContain("--format json")
 })
 
 test.each(SKILLS)("%s names no package of the replacement list", (name) => {

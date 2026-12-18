@@ -13,7 +13,8 @@ export interface ModuleReplacement {
 
 const AUTH =
   "`@hamur/auth` has sessions, OAuth, passwords, passkeys, emailed links and two-factor sign-in; check that its page covers each feature the app uses"
-const PWA = "`@hamur/pwa` writes the manifest and the precache worker"
+const PWA =
+  '`@hamur/pwa` writes the manifest and the install and update prompts; precaching is `serviceWorker: { generate: "precache" }`'
 const I18N =
   "`@hamur/i18n` routes and translates with an ICU MessageFormat subset, one message file per locale and none per component"
 const MAIL = "Resend, Postmark, SendGrid and Mailgun are transports of `@hamur/mail`"
