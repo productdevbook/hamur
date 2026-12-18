@@ -53,6 +53,12 @@ export async function mixedAtBuild(name: string, files: readonly ContentEntry[])
   return store.merge(name, files)
 }
 
+/** The ids of the merged entries of a mixed collection a row added or changed; every other one is its file entry as built. */
+export function rowEntryIds(files: readonly ContentEntry[], merged: readonly ContentEntry[]): Set<string> {
+  const built = new Map(files.map((entry) => [entry.id, JSON.stringify(entry)]))
+  return new Set(merged.filter((entry) => built.get(entry.id) !== JSON.stringify(entry)).map(({ id }) => id))
+}
+
 /** Fails the build when a collection has `store: "db"` and `@hamur/cms` is not in `use`. */
 export function setupDb(config: ContentConfig, hamur: HamurContext): void {
   const [first] = dbCollections(config)

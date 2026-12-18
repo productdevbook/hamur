@@ -120,7 +120,7 @@ interface CmsTenant {
 
 The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: four files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media` and `0004_site`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0004` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
 
-Every table has `tenant_id`, first in its primary key and in each unique index, so a path, a slug or a media name is unique per tenant. `cms_domains` is keyed by `host`, which belongs to one tenant, and `cms_tenants` by `id`, the tenant id.
+Every table has `tenant_id`, first in its primary key and in each unique index, so a path, a slug or a media name is unique per tenant. `cms_domains` is keyed by `host`, which belongs to one tenant, and `cms_tenants` by `id`, the tenant id. `cms_entries` is keyed by `tenant_id`, `collection` and `id`, so two collections of one site may each hold an entry `index`.
 
 | Table                                                                        | Holds                                                                    |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -149,7 +149,7 @@ In a cached answer the query first awaits `cacheTag(event, "cms:<tenant>:<collec
 
 A collection with `source` and `store: "db"` keeps its files as the base, shared by every site, and each site changes it in its own rows of `cms_entries`. A row with the `id` of a file entry holds under `data` only the fields it changes, and `body` when the body changed: a query sees the file entry with those fields replaced, `body` whole. A hidden row removes the file entry from every query, and the file is never touched; once the row is gone the file entry is back. A row whose `id` no file has is an entry of its own, after the files.
 
-Each query reads the site's rows of the collection, merges them over the file entries and runs the in-memory engine, so `where`, `order`, `skip` and `limit` see the merged entries. The published rows are read through a cached function keyed `<tenant>:<collection>` and tagged `cms:<tenant>:<collection>`, so a revalidation of that tag reaches them; a request that reads drafts reads them each time. In a cached answer the query awaits `cacheTag(event, "cms:<tenant>:<collection>")`, and a prerender that reads one fails as above.
+Each query reads the site's rows of the collection, merges them over the file entries and runs the in-memory engine, so `where`, `order`, `skip` and `limit` see the merged entries. The published rows are read through a cached function keyed `["<tenant>","<collection>"]` and tagged `cms:<tenant>:<collection>`, so a revalidation of that tag reaches them, and they expire when the next published row of the collection reaches its `published_at` or `unpublish_at`, so a scheduled edit shows on time; a request that reads drafts reads them each time. In a cached answer the query awaits `cacheTag(event, "cms:<tenant>:<collection>")`, and a prerender that reads one fails as above.
 
 ## `@hamur/cms/server`
 

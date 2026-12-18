@@ -71,15 +71,22 @@ const neighbour = requestOf({ tenant: "b", drafts: false })
 const stranger = requestOf({ tenant: "c", drafts: false })
 
 /** Writes the row of `id` as the write path does, then drops the cached rows of the tenant's collection as a publish does. */
-async function save(tenant: string, id: string, row: MixedWrite, status = "published") {
-  await db.run`delete from cms_entries where tenant_id = ${tenant} and id = ${id}`
-  await db.run`insert into cms_entries (tenant_id, id, collection, locale, path, status, data, body, published_at, hidden, created_at, updated_at)
-    values (${tenant}, ${id}, ${"docs"}, ${row.locale ?? ""}, ${row.path ?? null}, ${status}, ${JSON.stringify(row.data)}, ${row.body === undefined ? null : JSON.stringify(row.body)}, ${status === "published" ? at(-DAY) : null}, ${row.hidden ? 1 : 0}, ${at(0)}, ${at(0)})`
-  await revalidateTag(`cms:${tenant}:docs`)
+async function save(
+  tenant: string,
+  id: string,
+  row: MixedWrite,
+  status = "published",
+  collection = "docs",
+  schedule: { publish?: string; unpublish?: string } = {},
+) {
+  await db.run`delete from cms_entries where tenant_id = ${tenant} and collection = ${collection} and id = ${id}`
+  await db.run`insert into cms_entries (tenant_id, id, collection, locale, path, status, data, body, published_at, unpublish_at, hidden, created_at, updated_at)
+    values (${tenant}, ${id}, ${collection}, ${row.locale ?? ""}, ${row.path ?? null}, ${status}, ${JSON.stringify(row.data)}, ${row.body === undefined ? null : JSON.stringify(row.body)}, ${status === "published" ? (schedule.publish ?? at(-DAY)) : null}, ${schedule.unpublish ?? null}, ${row.hidden ? 1 : 0}, ${at(0)}, ${at(0)})`
+  await revalidateTag(`cms:${tenant}:${collection}`)
 }
 
 async function drop(tenant: string, id: string) {
-  await db.run`delete from cms_entries where tenant_id = ${tenant} and id = ${id}`
+  await db.run`delete from cms_entries where tenant_id = ${tenant} and collection = ${"docs"} and id = ${id}`
   await revalidateTag(`cms:${tenant}:docs`)
 }
 
@@ -210,18 +217,29 @@ test("a write that would add a row past cms.mixed.maxRows answers 403, per tenan
       insert into cms_entries (tenant_id, id, collection, path, status, data, published_at, created_at, updated_at)
       select ${"a"}, 'row-' || i, ${"docs"}, '/row-' || i, 'published', '{}', ${at(-DAY)}, ${at(0)}, ${at(0)} from n`
   await fill(maxRows - 1)
-  await checkMixedRows(db, "a", "docs", maxRows)
+  await checkMixedRows(db, "a", "docs", "intro", maxRows)
   await save("a", "intro", await edit(intro, { title: "The last one" }))
-  const refused = await checkMixedRows(db, "a", "docs", maxRows).catch((error: { status: number; message: string }) => [
-    error.status,
-    error.message,
-  ])
+  const refused = await checkMixedRows(db, "a", "docs", "setup", maxRows).catch(
+    (error: { status: number; message: string }) => [error.status, error.message],
+  )
   expect(refused).toEqual([
     403,
     "docs holds at most 5000 edited entries; drop some edits or move the collection to the database",
   ])
-  await checkMixedRows(db, "b", "docs", maxRows)
-  await checkMixedRows(db, "a", "notes", maxRows)
+  await checkMixedRows(db, "b", "docs", "setup", maxRows)
+  await checkMixedRows(db, "a", "notes", "setup", maxRows)
+})
+
+test("at cms.mixed.maxRows an edit of an entry that already has a row is allowed, since it adds none", async () => {
+  const maxRows = 3
+  await save("a", "intro", await edit(intro, { title: "One" }))
+  await save("a", "setup", await edit(setup, { title: "Two" }))
+  await save("a", "usage", await hiddenRow(usage))
+  await checkMixedRows(db, "a", "docs", "intro", maxRows)
+  await checkMixedRows(db, "a", "docs", "usage", maxRows)
+  await expect(checkMixedRows(db, "a", "docs", "faq", maxRows)).rejects.toThrow("docs holds at most 3 edited entries")
+  await db.run`update cms_entries set trashed_at = ${at(0)} where tenant_id = ${"a"} and collection = ${"docs"} and id = ${"intro"}`
+  await checkMixedRows(db, "a", "docs", "faq", maxRows)
 })
 
 test("an edit keeps the hash of the file it was written over; a file changed since shows it", async () => {
@@ -256,7 +274,7 @@ test("two tenants' overrides of one file entry do not see each other", async () 
 test("the published rows are read once per tenant and collection until cms:<tenant>:<collection> is revalidated; a request that reads drafts reads them each time", async () => {
   await save("a", "intro", await edit(intro, { title: "Published" }))
   expect((await byId(visitor, "intro"))?.title).toBe("Published")
-  await db.run`update cms_entries set data = ${JSON.stringify({ title: "Unannounced" })} where tenant_id = ${"a"} and id = ${"intro"}`
+  await db.run`update cms_entries set data = ${JSON.stringify({ title: "Unannounced" })} where tenant_id = ${"a"} and collection = ${"docs"} and id = ${"intro"}`
   expect((await byId(visitor, "intro"))?.title).toBe("Published")
   expect((await byId(editor, "intro"))?.title).toBe("Unannounced")
   await revalidateTag("cms:a:docs")
@@ -264,6 +282,51 @@ test("the published rows are read once per tenant and collection until cms:<tena
   await save("a", "setup", await edit(setup, { title: "Draft" }), "draft")
   expect((await byId(visitor, "setup"))?.title).toBe("Setup")
   expect((await byId(editor, "setup"))?.title).toBe("Draft")
+})
+
+test("a scheduled publish or unpublish shows once it comes due, with no revalidation", async () => {
+  await save("a", "intro", await edit(intro, { title: "Scheduled" }), "published", "docs", { publish: at(600) })
+  await save("a", "setup", await edit(setup, { title: "Until soon" }), "published", "docs", { unpublish: at(600) })
+  expect((await byId(visitor, "intro"))?.title).toBe("Intro")
+  expect((await byId(visitor, "setup"))?.title).toBe("Until soon")
+  await Bun.sleep(800)
+  expect((await byId(visitor, "intro"))?.title).toBe("Scheduled")
+  expect((await byId(visitor, "setup"))?.title).toBe("Setup")
+})
+
+test("one tenant keeps a row of the same id in two collections", async () => {
+  const blogIndex = { ...page("index", "Blog", 1, "Posts"), collection: "blog" } as ContentEntry
+  const docsIndex = page("index", "Docs", 1, "Pages")
+  const two = createStore({
+    docs: { type: "page", expose: true, mixed: true, load: async () => ({ default: [docsIndex] }) },
+    blog: { type: "page", expose: true, mixed: true, load: async () => ({ default: [blogIndex] }) },
+  })
+  await save("a", "index", await edit(docsIndex, { title: "Docs home" }))
+  await save("a", "index", await hiddenRow(blogIndex), "published", "blog")
+  expect(await queryStore(two, "docs", {}, visitor)).toEqual([{ ...docsIndex, title: "Docs home" }] as never)
+  expect(await queryStore(two, "blog", {}, visitor)).toEqual([])
+  await save("a", "index", await edit(blogIndex, { title: "Blog home" }), "published", "blog")
+  expect(await queryStore(two, "docs", {}, visitor)).toEqual([{ ...docsIndex, title: "Docs home" }] as never)
+  expect(await queryStore(two, "blog", {}, visitor)).toEqual([{ ...blogIndex, title: "Blog home" }] as never)
+})
+
+test("the cached rows of a tenant and a collection whose names hold a colon do not answer another pair", async () => {
+  const pair = createStore({
+    docs: { type: "page", expose: true, mixed: true, load: async () => ({ default: FILES }) },
+    "x:docs": { type: "page", expose: true, mixed: true, load: async () => ({ default: FILES }) },
+  })
+  const first = createEvent(new Request("http://t.test/"))
+  asked.set(first, { tenant: "t:x", drafts: false })
+  const second = createEvent(new Request("http://t.test/"))
+  asked.set(second, { tenant: "t", drafts: false })
+  await save("t:x", "intro", await edit(intro, { title: "Edited" }))
+  const title = async (name: string, event: HamurEvent) =>
+    ((await queryStore(pair, name, {}, event)) as Array<{ id: string; title: string }>).find(({ id }) => id === "intro")
+      ?.title
+  expect(await title("docs", first)).toBe("Edited")
+  expect(await title("x:docs", second)).toBe("Intro")
+  await db.run`delete from cms_entries`
+  await revalidateTag(["cms:t:x:docs"])
 })
 
 test("a cached answer that read a mixed collection carries cms:<tenant>:<collection>", async () => {

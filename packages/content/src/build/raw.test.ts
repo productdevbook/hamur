@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test"
-import type { ContentConfig, ContentEntry, LlmsOptions } from "../types.ts"
-import { llmsFullText, llmsSections, llmsText, rawPath, resolveLlms, resolveRaw } from "./raw.ts"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import type { ContentConfig, ContentEntry, LlmsOptions, PageEntry } from "../types.ts"
+import { rowEntryIds } from "./db.ts"
+import { llmsFullText, llmsSections, llmsText, rawPath, rawSource, resolveLlms, resolveRaw } from "./raw.ts"
 
 const config: ContentConfig = {
   collections: {
@@ -97,4 +101,37 @@ test("app.baseURL sits between the origin and the path, and a section's where na
 
 test("llms-full.txt joins the sources with a rule", () => {
   expect(llmsFullText(["# A", "# B"])).toBe("# A\n\n---\n\n# B\n")
+})
+
+test("a static build of a mixed collection writes an unedited file entry's file and a row's entry as its body", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hamur-raw-"))
+  try {
+    const source = "---\ntitle: Introduction\n---\n\n# Welcome\n"
+    await Bun.write(join(dir, "intro.md"), source)
+    await Bun.write(join(dir, "deep.md"), "---\ntitle: Deep\n---\n\nOld text.\n")
+    const body = (text: string) => ["root", {}, ["p", {}, text]]
+    const intro = entry("intro", { title: "Introduction", body: body("Welcome") })
+    const deep = entry("deep", { title: "Deep", body: body("Old text.") })
+    const edited = { ...deep, body: body("Edited text.") } as ContentEntry
+    const added = entry("faq", { title: "FAQ", body: body("Asked.") })
+    const files = [intro, deep]
+    const fromRow = rowEntryIds(files, [intro, edited, added])
+    expect([...fromRow].sort()).toEqual(["deep", "faq"])
+    const index = {
+      file: (_: string, id: string) => (id === "faq" ? undefined : join(dir, `${id}.md`)),
+      body: (_: string, id: string) => (id === "intro" ? source : undefined),
+      fromRow: (_: string, id: string) => fromRow.has(id),
+    }
+    const mixed = { type: "page" as const, source: "docs/*.md", store: "db" as const }
+    const text = (found: ContentEntry, raw: boolean | "body") => rawSource(found as PageEntry, mixed, raw, index)
+    expect(await text(intro, true)).toBe(source)
+    expect(await text(intro, "body")).toBe(source)
+    expect(await text(edited, true)).toBe("Edited text.\n")
+    expect(await text(added, true)).toBe("Asked.\n")
+    expect(
+      await rawSource(added as PageEntry, { type: "page", store: "db" }, true, { ...index, fromRow: () => false }),
+    ).toBe("Asked.\n")
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

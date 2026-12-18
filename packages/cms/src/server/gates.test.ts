@@ -334,15 +334,15 @@ test("a cached answer that read the collection carries cms:<tenant>:<collection>
     expect(await answer(list, "/posts")).toEqual({ text: "pub", tags: ["cms:a:posts", "path:/posts"] })
     expect(await answer(page, "/pub")).toEqual({ text: "pub", tags: ["cms:a:posts", "cms:a:posts:pub", "path:/pub"] })
     await insert("a", "written")
-    await db.run`update cms_entries set data = ${JSON.stringify({ collection: "posts", id: "pub", path: "/pub", title: "edited" })} where tenant_id = ${"a"} and id = ${"pub"}`
+    await db.run`update cms_entries set data = ${JSON.stringify({ collection: "posts", id: "pub", path: "/pub", title: "edited" })} where tenant_id = ${"a"} and collection = ${"posts"} and id = ${"pub"}`
     expect((await answer(list, "/posts")).text).toBe("pub")
     expect((await answer(page, "/pub")).text).toBe("pub")
     await revalidateTag(["cms:a:posts", "cms:a:posts:pub"])
     expect((await answer(list, "/posts")).text).toBe("pub,written")
     expect((await answer(page, "/pub")).text).toBe("edited")
   } finally {
-    await db.run`delete from cms_entries where tenant_id = ${"a"} and id = ${"written"}`
-    await db.run`update cms_entries set data = ${JSON.stringify({ collection: "posts", id: "pub", path: "/pub", title: "pub" })} where tenant_id = ${"a"} and id = ${"pub"}`
+    await db.run`delete from cms_entries where tenant_id = ${"a"} and collection = ${"posts"} and id = ${"written"}`
+    await db.run`update cms_entries set data = ${JSON.stringify({ collection: "posts", id: "pub", path: "/pub", title: "pub" })} where tenant_id = ${"a"} and collection = ${"posts"} and id = ${"pub"}`
     setDbStore(byRequest)
   }
 })

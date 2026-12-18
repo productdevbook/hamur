@@ -119,17 +119,22 @@ export async function mixedState(
     : { state: "file, edited", note: FILE_CHANGED }
 }
 
-/** Refuses with 403 a write that adds a row to `collection` of `tenant` once it holds `maxRows` (`cms.mixed.maxRows`). */
+/**
+ * Refuses with 403 a write of the row `id` that adds a row to `collection` of `tenant` once it holds `maxRows`
+ * (`cms.mixed.maxRows`); a write over a row it holds adds none.
+ */
 export async function checkMixedRows(
   database: Database,
   tenant: string,
   collection: string,
+  id: string,
   maxRows: number,
 ): Promise<void> {
   const [found] = await database.sql<{
     count: number | string | bigint
-  }>`select count(*) as count from cms_entries where tenant_id = ${tenant} and collection = ${collection} and trashed_at is null`
-  if (Number(found?.count ?? 0) >= maxRows)
+    own: number | string | bigint | null
+  }>`select count(*) as count, sum(case when id = ${id} then 1 else 0 end) as own from cms_entries where tenant_id = ${tenant} and collection = ${collection} and trashed_at is null`
+  if (Number(found?.own ?? 0) === 0 && Number(found?.count ?? 0) >= maxRows)
     throw createError({
       status: 403,
       message: `${collection} holds at most ${maxRows} edited entries; drop some edits or move the collection to the database`,

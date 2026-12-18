@@ -14,7 +14,7 @@ import { ContentError } from "../error.ts"
 import { DEFAULT_CSV, resolveCsv, type CsvOptions } from "../loaders/data.ts"
 import { sourceLoader } from "../loaders/glob.ts"
 import { dataModule } from "./data-module.ts"
-import { isMixed, mixedAtBuild, rowsAtBuild, rowsOnly, runTimeMixed, runTimeRows } from "./db.ts"
+import { isMixed, mixedAtBuild, rowEntryIds, rowsAtBuild, rowsOnly, runTimeMixed, runTimeRows } from "./db.ts"
 import { entryImages, setupImages, withImages, type ImageOutput } from "./image.ts"
 import type {
   CollectionDefinition,
@@ -399,6 +399,8 @@ export interface ContentIndex {
   file(collection: string, id: string): string | undefined
   /** The Markdown the entry's loader gave as `body`, frontmatter included. */
   body(collection: string, id: string): string | undefined
+  /** The entry of a mixed collection that a static build merged is a row's, or a file entry a row changed. */
+  fromRow(collection: string, id: string): boolean
   /** `hamur dev`: runs the collection's loader again, parses the entries whose digest changed and keeps the result. */
   rebuild(name: string): Promise<ContentEntry[]>
   /** `hamur dev`: forgets a failed `read`, so the next one starts again. */
@@ -520,12 +522,18 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
       return entries
     })())
   let withRows: Promise<Record<string, ContentEntry[]>> | undefined
+  const changed = new Set<string>()
   const read = () =>
     (withRows ??= (async () => {
       const entries = { ...(await readFiles()) }
-      for (const [name, collection] of Object.entries(config.collections))
+      for (const [name, collection] of Object.entries(config.collections)) {
         if (rowsOnly(collection) && !rowNames.has(name)) entries[name] = await rowsAtBuild(name, collection)
-        else if (mergedAtBuild(name)) entries[name] = await mixedAtBuild(name, entries[name]!)
+        else if (mergedAtBuild(name)) {
+          const merged = await mixedAtBuild(name, entries[name]!)
+          for (const id of rowEntryIds(entries[name]!, merged)) changed.add(fileKey(name, id))
+          entries[name] = merged
+        }
+      }
       return entries
     })())
   const rebuild = async (name: string): Promise<ContentEntry[]> => {
@@ -575,6 +583,7 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
     rebuild,
     file: (collection, id) => files.get(fileKey(collection, id)),
     body: (collection, id) => bodies.get(fileKey(collection, id)),
+    fromRow: (collection, id) => changed.has(fileKey(collection, id)),
     reset: () => void (index = withRows = undefined),
   }
 }

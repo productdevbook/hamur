@@ -132,6 +132,27 @@ async function mixedRows(db: Database, collection: string, asked: EntryRequest):
   }))
 }
 
+const epoch = (value: unknown): number | undefined =>
+  value instanceof Date ? value.getTime() : typeof value === "string" ? Date.parse(value) : undefined
+
+/** When the next published row of the collection is published or unpublished, in ms since the epoch. */
+async function nextDue(db: Database, collection: string, tenant: string, now: Date): Promise<number | undefined> {
+  const rows = await db.sql<{
+    published_at: unknown
+    unpublish_at: unknown
+  }>`select published_at, unpublish_at from cms_entries where tenant_id = ${tenant} and collection = ${collection} and status = 'published' and trashed_at is null and (published_at > ${now} or unpublish_at > ${now})`
+  const times = rows
+    .flatMap((row) => [epoch(row.published_at), epoch(row.unpublish_at)])
+    .filter((at): at is number => at !== undefined && at > now.getTime())
+  return times.length ? Math.min(...times) : undefined
+}
+
+/** The published rows of a mixed collection, and when the next of them comes due, which ends the cached read. */
+interface PublishedRows {
+  rows: MixedRow[]
+  due?: number
+}
+
 /** A query of `event` run in a prerender, whose file would never show a publish, is refused. */
 function refusePrerender(name: string, { event, prerender }: EntryRequest): void {
   if (event && prerender)
@@ -151,18 +172,27 @@ const isLookup = (query: CollectionQuery): boolean =>
 /**
  * The store of the collections with `store: "db"`: each query is `toSql` over `cms_entries` with the request's gates, tagged
  * `cms:<tenant>:<collection>` before it runs and `cms:<tenant>:<collection>:<id>` for the entry a lookup finds. A mixed collection's
- * published rows are read through a cached function keyed `<tenant>:<collection>` and tagged `cms:<tenant>:<collection>`; the rows a
- * request that reads drafts sees, and those read at build, are read each time.
+ * published rows are read through a cached function keyed `["<tenant>","<collection>"]`, tagged `cms:<tenant>:<collection>` and
+ * fresh until the next of its rows is published or unpublished; the rows a request that reads drafts sees, and those read at build,
+ * are read each time.
  */
 export function createEntryStore({ database, request = fromRequest, maxValues }: EntryStoreOptions): DbStore {
   const published = defineCachedFunction(
-    function cmsMixedRows(tenant: string, collection: string) {
-      return mixedRows(database(), collection, { tenant, drafts: false, now: new Date() })
+    async function cmsMixedRows(tenant: string, collection: string): Promise<PublishedRows> {
+      const db = database()
+      const now = new Date()
+      const [rows, due] = await Promise.all([
+        mixedRows(db, collection, { tenant, drafts: false, now }),
+        nextDue(db, collection, tenant, now),
+      ])
+      return due === undefined ? { rows } : { rows, due }
     },
     {
       profile: "max",
-      getKey: (tenant, collection) => `${tenant}:${collection}`,
+      swr: false,
+      getKey: (tenant, collection) => JSON.stringify([tenant, collection]),
       tags: (tenant, collection) => [`cms:${tenant}:${collection}`],
+      getMaxAge: ({ value }) => (value.due === undefined ? 0 : Math.max((value.due - Date.now()) / 1000, 0.001)),
     },
   )
   return {
@@ -171,7 +201,8 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
       const { tenant, event } = asked
       refusePrerender(name, asked)
       if (event && isCacheFork(event)) await cacheTag(event, `cms:${tenant}:${name}`)
-      const rows = event && !asked.drafts ? await published(tenant, name) : await mixedRows(database(), name, asked)
+      const rows =
+        event && !asked.drafts ? (await published(tenant, name)).rows : await mixedRows(database(), name, asked)
       return mergeRows(files, rows)
     },
     async query(name, query, given) {
