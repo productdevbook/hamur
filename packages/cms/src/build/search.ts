@@ -5,7 +5,9 @@ import { HAMUR_E7110 } from "../diagnostics/HAMUR_E7110.ts"
 
 /** The names of the collections of the app's `content.config.ts` that are read from rows, `store: "db"`. */
 export async function dbCollections(rootDir: string): Promise<Set<string>> {
-  const config = (await import(pathToFileURL(join(rootDir, "content.config.ts")).href)) as {
+  const path = join(rootDir, "content.config.ts")
+  if (!(await Bun.file(path).exists())) return new Set()
+  const config = (await import(pathToFileURL(path).href)) as {
     default?: { collections?: Record<string, { store?: unknown }> }
   }
   const found = Object.entries(config.default?.collections ?? {}).filter(([, collection]) => collection.store === "db")

@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdir, symlink } from "node:fs/promises"
+import { mkdir, rm, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { diagnostic } from "hamur/kit"
 import { createContext } from "../../hamur/src/build/context.ts"
@@ -177,6 +177,21 @@ test(
     expect(await failure(createContext({ rootDir: app.root }))).toBe(
       diagnostic(
         { code: "HAMUR_E7110", message: 'cms.search.collections[0] "blog" is not a collection with store: "db"' },
+        {},
+      ),
+    )
+  },
+  TIMEOUT,
+)
+
+test(
+  "a search collection without a content.config.ts fails the build with the collection error",
+  async () => {
+    const app = await appOf(Object.values(CALLS), 'cms({ search: { collections: ["posts"] } })')
+    await rm(join(app.root, "content.config.ts"))
+    expect(await failure(createContext({ rootDir: app.root }))).toBe(
+      diagnostic(
+        { code: "HAMUR_E7110", message: 'cms.search.collections[0] "posts" is not a collection with store: "db"' },
         {},
       ),
     )
