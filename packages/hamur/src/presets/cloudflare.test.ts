@@ -2074,6 +2074,19 @@ describe("failures around the HamurWebSocket object are reported, never left sil
     expect(ws.closes[0]).toEqual([1011, "WebSocket route not found"])
   })
 
+  test("a 503 from socketRoute, a failing tenant source, answers 503 at accept and is not reported again", async () => {
+    let status = 0
+    const accepted = await logged(async () => {
+      status = (
+        await objectOf(() => Promise.reject(new HamurError({ status: 503 }))).fetch(
+          new Request("http://x/_ws/lobby", { headers: FORWARDED({ room: "lobby" }) }),
+        )
+      ).status
+    })
+    expect(status).toBe(503)
+    expect(accepted).toBe("")
+  })
+
   test("the worker forwards the upgrade's remoteAddress, the object keeps it in the attachment, and a woken peer has it and is among its route's peers", async () => {
     const event = createEvent(new Request("http://x/_ws/lobby", { headers: { upgrade: "websocket" } }), {
       params: { room: "lobby" },

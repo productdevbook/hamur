@@ -10,7 +10,7 @@ export interface SiteConfig {
   readonly indexable: boolean
   readonly canonicalQuery: readonly string[]
   readonly headDefaults: boolean
-  /** The id of the request's tenant, `"base"` for the base site. */
+  /** The id of the request's tenant, `"base"` for the base site, `""` when the tenant source failed. */
   readonly tenant: string
 }
 

@@ -1,4 +1,4 @@
-import { createError } from "../app/error.ts"
+import { createError, HamurError } from "../app/error.ts"
 import type { CdnPurgeConfig } from "../config/types.ts"
 import { hasHook, type Hooks } from "../hooks/index.ts"
 import { setCdnPurge, type CdnPurge } from "../server/cache.ts"
@@ -608,6 +608,7 @@ export function socketObject(
           this.#platform(),
         )
       } catch (error) {
+        if (error instanceof HamurError && error.status === 503) return errorJson(error)
         await reportError(undefined, error, "websocket", { handled: false })
         return errorJson(createError({ status: 500 }))
       }

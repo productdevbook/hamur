@@ -1054,6 +1054,9 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     get resolvedConfig() {
       return setupContext.resolvedConfig
     },
+    get tenants() {
+      return setupContext.tenants
+    },
     synced,
     serverRoutes,
     serverFunctionContext,

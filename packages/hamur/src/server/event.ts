@@ -164,6 +164,8 @@ export interface EventInternals {
   memo?: RequestMemo
   /** The tenant the app handler resolved for the request, shared with its cache forks; `null` for the base site. */
   tenant?: SiteConfig | null
+  /** An `x-forwarded-host` `server.allowedHosts` does not list, which the tenant source answered with a tenant. */
+  admittedHost?: string
 }
 
 /** `route`: the matched server route pattern or page path, noted only while metrics are on. */

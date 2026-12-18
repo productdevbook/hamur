@@ -9,8 +9,11 @@ import * as kit from "../kit/index.ts"
 import { checkPreset } from "../presets/check.ts"
 import { getPreset } from "../presets/index.ts"
 import { createAppHandler } from "../runtime/handler.ts"
-import { siteBase, type SiteTenant } from "../shared/site.ts"
-import { defineTenantSource, siteOfTenant, type TenantSource } from "./tenant-source.ts"
+import { defineHandler } from "../runtime/function.ts"
+import { resolveSite, siteBase, type SiteTenant } from "../shared/site.ts"
+import { rawRoutes } from "../../../../tests/utils/route.ts"
+import { useSiteConfig } from "./config.ts"
+import { createTenantResolver, defineTenantSource, siteOfTenant, type TenantSource } from "./tenant-source.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -44,7 +47,14 @@ function sourceOf(table: Record<string, Answer | Error>, more: Partial<TenantSou
   return { source, asked }
 }
 
-function serve(source: TenantSource, options: { origin?: string; routeRules?: Record<string, unknown> } = {}) {
+function serve(
+  source: TenantSource,
+  options: {
+    origin?: string
+    routeRules?: Record<string, unknown>
+    server?: { trustProxy?: boolean; allowedHosts?: string[] }
+  } = {},
+) {
   const renders: RenderContext[] = []
   const messages: string[] = []
   let count = 0
@@ -66,9 +76,9 @@ function serve(source: TenantSource, options: { origin?: string; routeRules?: Re
     logSink: { factory: () => ({ write: (record: LogRecord) => void messages.push(record.msg) }), src: "test" },
     ...options,
   } as Parameters<typeof createAppHandler>[0])
-  const get = async (url: string) => {
+  const get = async (url: string, headers: Record<string, string> = {}) => {
     const before = renders.length
-    const response = await handler.fetch(new Request(url, { headers: { accept: "text/html" } }))
+    const response = await handler.fetch(new Request(url, { headers: { accept: "text/html", ...headers } }))
     const text = await response.text()
     const ctx = renders.length > before ? renders.at(-1) : undefined
     return {
@@ -197,6 +207,57 @@ describe("a tenant source", () => {
     expect(asked).toEqual(["c.com", "c.com"])
   })
 
+  test("under trustProxy an X-Forwarded-Host a server.allowedHosts list does not name is taken only when the source answers it", async () => {
+    const D: Answer = { id: "d", hosts: ["d.com"], url: "https://d.com", name: "D" }
+    const { source, asked } = sourceOf({ "d.com": D })
+    const { get } = serve(source, { server: { trustProxy: true, allowedHosts: ["example.com"] } })
+    const d = await get("http://internal/", { "x-forwarded-host": "D.com:443" })
+    expect(d.payload!.config.site).toMatchObject({ url: "https://d.com", name: "D", tenant: "d" })
+    const other = await get("http://internal/", { "x-forwarded-host": "evil.test" })
+    expect(other.html).toContain('<link rel="canonical" href="https://example.com/" data-hamur-head>')
+    expect(asked).toEqual(["d.com", "evil.test", "internal"])
+  })
+
+  test("a failing lookup's error page carries none of the base site's name or url, and its site has tenant \"\"", async () => {
+    const { source } = sourceOf({ "c.com": new Error("database is down") })
+    const handler = createAppHandler({
+      routes: [route("index", "/")],
+      adapter: { render: async () => ({ body: "<p>render</p>" }) },
+      rootId: "r",
+      errorPage: "E",
+      runtime: { name: "bun" },
+      site: siteBase({ url: "https://example.com", name: "Example", indexable: true }, "production"),
+      siteEnv: {},
+      tenantSource: source,
+      server: { logLevel: "silent" },
+    } as unknown as Parameters<typeof createAppHandler>[0])
+    const response = await handler.fetch(new Request("http://c.com/", { headers: { accept: "text/html" } }))
+    const text = await response.text()
+    expect(response.status).toBe(503)
+    expect(text).toContain("<title>503 Service Unavailable</title>")
+    expect(text).not.toContain("Example")
+    expect(text).not.toContain("example.com")
+    expect(text).toContain('"site":{"indexable":false,"headDefaults":false,"tenant":""}')
+  })
+
+  test("the base site's own hosts are never asked of the source, and an answer that claims one is dropped", async () => {
+    const { source, asked } = sourceOf({
+      "c.com": { id: "c", hosts: ["c.com", "public.test"], url: "https://c.com" },
+      "example.com": { id: "x", hosts: ["example.com"], url: "https://example.com", name: "Claimed" },
+      "public.test": new Error("never asked"),
+    })
+    const { get, logged } = serve(source, { origin: "https://public.test" })
+    expect((await get("http://example.com/")).status).toBe(200)
+    expect((await get("http://public.test/")).status).toBe(200)
+    expect(asked).toEqual([])
+    const c = await get("http://c.com/")
+    expect(c.payload!.config.site).toEqual({ url: "https://example.com", name: "Example" })
+    expect(asked).toEqual(["c.com"])
+    expect(
+      logged('site.tenants: the tenant source answered "c.com" with host "public.test", which is the base site\'s'),
+    ).toBe(1)
+  })
+
   test("siteOfTenant gives a tenant's site outside a request: the config list's, then the source's", async () => {
     const { source } = sourceOf({ "c.com": C })
     const { get } = serve(source)
@@ -209,17 +270,76 @@ describe("a tenant source", () => {
   })
 
   test("under app.origin a source tenant's request has its url's origin and cache entries of its own host", async () => {
-    const { source } = sourceOf({ "c.com": C })
-    const { get } = serve(source, { origin: "https://example.com", routeRules: { "/": { cache: { maxAge: 60 } } } })
-    const base = await get("http://example.com/")
+    const { source } = sourceOf({ "kept.test": { id: "kept", hosts: ["kept.test"], url: "https://kept.test" } })
+    const { get } = serve(source, { origin: "https://origin.test", routeRules: { "/": { cache: { maxAge: 60 } } } })
+    const base = await get("http://origin.test/")
     expect(base.text).toContain("render 1")
-    expect(base.payload!.origin).toBe("https://example.com")
-    const c = await get("http://c.com/")
-    expect(c.text).toContain("render 2")
-    expect(c.payload!.origin).toBe("https://c.com")
-    expect(c.payload!.config.site).toMatchObject({ tenant: "c" })
-    expect((await get("http://c.com/")).text).toContain("render 2")
+    expect(base.payload!.origin).toBe("https://origin.test")
+    const kept = await get("http://kept.test/")
+    expect(kept.text).toContain("render 2")
+    expect(kept.payload!.origin).toBe("https://kept.test")
+    expect(kept.payload!.config.site).toMatchObject({ tenant: "kept" })
+    expect((await get("http://kept.test/")).text).toContain("render 2")
     expect((await get("http://evil.test/")).text).toContain("render 1")
+  })
+})
+
+describe("the kept answers", () => {
+  test("misses are kept apart, so any number of unknown hosts never pushes a tenant out", async () => {
+    const asked: string[] = []
+    const site = resolveSite(siteBase({ url: "https://example.com" }, "production"), {}, "bun")
+    const resolver = createTenantResolver({
+      site,
+      tenants: new Map(),
+      source: defineTenantSource({
+        async lookup(host) {
+          asked.push(host)
+          return host === "c.com" ? C : undefined
+        },
+      }),
+      baseHosts: () => ["example.com"],
+      warn() {},
+      error() {},
+    })
+    expect(await resolver.resolve("c.com")).toMatchObject({ tenant: "c" })
+    for (let index = 0; index < 10_001; index++) await resolver.resolve(`r${index}.test`)
+    expect(await resolver.resolve("c.com")).toMatchObject({ tenant: "c" })
+    expect(asked.filter((host) => host === "c.com")).toHaveLength(1)
+  })
+})
+
+describe("a socket route on cloudflare", () => {
+  function sockets(table: Record<string, Answer | Error>) {
+    const { source } = sourceOf(table)
+    return createAppHandler({
+      routes: [],
+      adapter: { render: async () => ({ body: "" }) },
+      rootId: "r",
+      runtime: { name: "cloudflare" },
+      site: siteBase({ url: "https://example.com", name: "Example" }, "production"),
+      siteEnv: {},
+      tenantSource: source,
+      server: { logLevel: "silent" },
+      serverRoutes: rawRoutes([
+        {
+          name: "ws",
+          path: "/ws",
+          websocket: true,
+          handler: async () => ({ default: defineHandler({ route: "/ws", websocket: {} }) }),
+        },
+      ]),
+    } as unknown as Parameters<typeof createAppHandler>[0])
+  }
+
+  test("resolves the source's tenant as an HTTP route does, and a failing source rejects with 503", async () => {
+    const handler = sockets({ "c.com": C, "d.com": new Error("database is down") })
+    const binding = await handler.socketRoute("/ws", new Request("http://c.com/ws"), {}, {}, { env: {} })
+    expect(useSiteConfig(binding!.event)).toMatchObject({ url: "https://c.com", name: "C", tenant: "c" })
+    await expect(handler.socketRoute("/ws", new Request("http://d.com/ws"), {}, {}, { env: {} })).rejects.toMatchObject(
+      {
+        status: 503,
+      },
+    )
   })
 })
 

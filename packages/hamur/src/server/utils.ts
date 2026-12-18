@@ -137,7 +137,16 @@ export function listedRequestHost(event: HamurEvent, host: string): boolean {
   return Array.isArray(allowed) && listedHost(host, allowed)
 }
 
-/** The URL as the request sent it, whatever the public origin: `x-forwarded-proto` and a `server.allowedHosts` `x-forwarded-host` apply only when `server.trustProxy` is set. */
+/** Under `server.trustProxy`, the `x-forwarded-host` that a `server.allowedHosts` list does not name, with its host name as a tenant is matched; none when the list names it or there is no list. */
+export function unlistedForwardedHost(event: HamurEvent): { host: string; name: string } | undefined {
+  const { trustProxy, allowedHosts } = eventInternals(event)
+  if (!trustProxy || !Array.isArray(allowedHosts)) return undefined
+  const host = firstEntry(requestHeaders(event.request).get("x-forwarded-host"))
+  if (!host || !HOST.test(host) || listedHost(host, allowedHosts)) return undefined
+  return { host, name: new URL(`http://${host}`).hostname.replace(/\.$/, "") }
+}
+
+/** The URL as the request sent it, whatever the public origin: `x-forwarded-proto`, and an `x-forwarded-host` that `server.allowedHosts` admits or the tenant source answered, apply only when `server.trustProxy` is set. */
 export function ownRequestURL(event: HamurEvent): URL {
   const url = new URL(event.url)
   const state = eventInternals(event)
@@ -145,7 +154,7 @@ export function ownRequestURL(event: HamurEvent): URL {
   const proto = firstEntry(requestHeaders(event.request).get("x-forwarded-proto"))?.toLowerCase()
   if (proto === "http" || proto === "https") url.protocol = `${proto}:`
   const host = firstEntry(requestHeaders(event.request).get("x-forwarded-host"))
-  if (host && HOST.test(host) && listedHost(host, state.allowedHosts)) {
+  if (host && HOST.test(host) && (host === state.admittedHost || listedHost(host, state.allowedHosts))) {
     url.host = host
     if (!/:\d+$/.test(host)) url.port = ""
   }

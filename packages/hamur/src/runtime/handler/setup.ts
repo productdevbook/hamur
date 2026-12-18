@@ -261,11 +261,16 @@ function resolveSiteFrom(context: SetupContext, source: Record<string, string | 
     site,
     tenants,
     ...(tenantSource ? { source: tenantSource } : {}),
+    baseHosts: () => baseHosts(site.url, context.publicOrigin),
     warn: (message) => log.hamur.warn(message),
     error: (message) => log.hamur.error(message),
   })
   setTenantResolver(context.tenants)
 }
+
+/** The host names of `site.url` and the public origin, which belong to the base site whatever a tenant source answers. */
+const baseHosts = (...origins: Array<string | undefined>): string[] =>
+  origins.flatMap((origin) => (origin ? [new URL(origin).hostname.replace(/\.$/, "")] : []))
 
 /** `HAMUR_KEY` is read at start; on cloudflare from the first request's env, as the runtime config is. */
 function readAppKey(context: SetupContext, env?: unknown): void {
