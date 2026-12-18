@@ -9,6 +9,8 @@ export interface CollectionsContext {
   doc: Document
   api: AdminApi
   role: AdminRole
+  /** Called with the collections the site has, once they are read. */
+  listed?(collections: readonly ListedCollection[]): void
   /** Called with a collection once it is saved, for the navigation and the pages that list them. */
   saved?(collection: ListedCollection): void
   /** Called with the name of a collection once it is deleted. */
@@ -39,14 +41,22 @@ const KINDS: ReadonlyArray<[kind: string, label: string, schema: JsonSchema]> = 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
-const texts = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((item) => typeof item === "string")
+/** Whether `value` is an `enum` the lines of a text area keep: trimmed strings of one line, none of them empty. */
+const isLines = (value: unknown): value is string[] =>
+  Array.isArray(value) &&
+  value.every((item) => typeof item === "string" && item !== "" && item === item.trim() && !/[\r\n]/.test(item))
+
+/** The trimmed text of `input`, which shows `stored`, or `stored` as it is while nobody changed it. */
+const textOf = (input: HTMLInputElement, stored: string): (() => string) => {
+  const untouched = input.value
+  return () => (input.value === untouched ? stored : input.value.trim())
+}
 
 /** The kind `schema` is edited as; one its form has no control for is edited as JSON. */
 function kindOf(schema: JsonSchema): string {
   const { type, format } = schema
   const cms = schema["x-hamur-cms"]
-  if (schema.enum !== undefined) return texts(schema.enum) && type === undefined ? "select" : "json"
+  if (schema.enum !== undefined) return isLines(schema.enum) && type === undefined ? "select" : "json"
   if (isRecord(cms)) return type === "string" && typeof cms.reference === "string" ? "reference" : "json"
   if (cms === "markdown") return type === "object" ? "markdown" : "json"
   if (cms !== undefined) return type === "string" && (cms === "textarea" || cms === "media") ? cms : "json"
@@ -54,7 +64,7 @@ function kindOf(schema: JsonSchema): string {
   if (type === "number" || type === "integer" || type === "boolean") return type
   if (type === "object") return isRecord(schema.properties) ? "group" : "json"
   if (type !== "array" || !isRecord(schema.items)) return "json"
-  if (schema.items.enum !== undefined) return texts(schema.items.enum) ? "multiselect" : "json"
+  if (schema.items.enum !== undefined) return isLines(schema.items.enum) ? "multiselect" : "json"
   return schema.items.type === "object" && isRecord(schema.items.properties) ? "repeater" : "json"
 }
 
@@ -68,7 +78,7 @@ interface FieldsEditor {
 function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
   type Line = {
     element: HTMLElement
-    name: HTMLInputElement
+    name(): string
     required(): boolean
     value(): JsonSchema | { problem: string }
   }
@@ -80,7 +90,10 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
     const input = (label: string, value: string) =>
       el(doc, "input", { type: "text", "aria-label": label, placeholder: label, value }) as HTMLInputElement
     const name = input("Field name", field)
-    const label = input("Label", typeof given.title === "string" ? given.title : "")
+    const nameOf = textOf(name, field)
+    const title = typeof given.title === "string" ? given.title : ""
+    const label = input("Label", title)
+    const labelOf = textOf(label, title)
     const kind = el(doc, "select", { "aria-label": "Kind" }) as HTMLSelectElement
     for (const [value, text] of KINDS) kind.append(el(doc, "option", { value }, [text]))
     let base = given
@@ -98,7 +111,7 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
       const area = (text: string, value: string) =>
         el(doc, "textarea", { "aria-label": text, placeholder: text }, [value]) as HTMLTextAreaElement
       const optionsOf = (holder: JsonSchema) => {
-        const options = area("Options, one per line", texts(holder.enum) ? holder.enum.join("\n") : "")
+        const options = area("Options, one per line", isLines(holder.enum) ? holder.enum.join("\n") : "")
         more.replaceChildren(options)
         return () => ({
           ...holder,
@@ -127,9 +140,11 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
       else if (kind.value === "group") own = objectOf(base)
       else if (kind.value === "repeater") own = itemsOf(objectOf(base.items as JsonSchema))
       else if (kind.value === "reference") {
-        const target = input("Collection", String((base["x-hamur-cms"] as { reference: string }).reference))
+        const { reference } = base["x-hamur-cms"] as { reference: string }
+        const target = input("Collection", reference)
+        const targetOf = textOf(target, reference)
         more.replaceChildren(el(doc, "hamur-input", {}, [target]))
-        own = () => ({ ...base, "x-hamur-cms": { reference: target.value.trim() } })
+        own = () => ({ ...base, "x-hamur-cms": { reference: targetOf() } })
       } else if (kind.value === "json") {
         const code = area("JSON Schema", JSON.stringify(base, null, 2))
         more.replaceChildren(code)
@@ -150,13 +165,13 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
     detail()
 
     const line: Line = {
-      name,
+      name: nameOf,
       required: () => required,
       value: () => {
         const value = own()
         if (typeof value.problem === "string") return value as { problem: string }
         const { title: _, ...rest } = value as JsonSchema
-        return label.value === "" ? rest : { ...rest, title: label.value }
+        return labelOf() === "" ? rest : { ...rest, title: labelOf() }
       },
       element: el(doc, "li", {}, [
         el(doc, "div", { class: "cms-actions" }, [
@@ -188,7 +203,7 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
     value() {
       const properties: Record<string, unknown> = {}
       for (const line of lines) {
-        const name = line.name.value.trim()
+        const name = line.name()
         if (name === "") return { problem: "Every field needs a name" }
         if (Object.hasOwn(properties, name)) return { problem: `Two fields are named ${JSON.stringify(name)}` }
         const value = line.value()
@@ -197,7 +212,7 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
       }
       return {
         properties,
-        required: lines.filter((line) => line.required()).map((line) => line.name.value.trim()),
+        required: lines.filter((line) => line.required()).map((line) => line.name()),
       }
     },
   }
@@ -221,6 +236,7 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
       placeholder: name,
       value: typeof schema.title === "string" ? schema.title : "",
     }) as HTMLInputElement
+    let titleOf = textOf(labelInput, typeof schema.title === "string" ? schema.title : "")
     let version = collection.version ?? 0
     const type = el(doc, "select", { "aria-label": "Type" }) as HTMLSelectElement
     type.append(el(doc, "option", { value: "page" }, ["Pages"]), el(doc, "option", { value: "data" }, ["Data"]))
@@ -243,7 +259,7 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
         return
       }
       const { title: _, ...rest } = schema
-      const given = labelInput.value.trim()
+      const given = titleOf()
       const changed = {
         type: type.value as ListedCollection["type"],
         singleton,
@@ -257,6 +273,7 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
       if (!answer.ok) return
       version = answer.data.version
       schema = changed.schema
+      titleOf = textOf(labelInput, given)
       label = collectionLabel({ name, schema })
       title.textContent = label
       ctx.saved?.({ name, app: false, version, ...changed })
@@ -313,6 +330,7 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
   ])
   create.addEventListener("submit", async (event) => {
     event.preventDefault()
+    await loaded
     const made = {
       type: "page" as const,
       singleton: false,
@@ -331,8 +349,9 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
   })
 
   const loaded = api.get<{ items: ListedCollection[] }>("collections").then((answer) => {
-    if (answer.ok) answer.data.items.forEach(show)
-    else notice.textContent = answer.message
+    if (!answer.ok) return void (notice.textContent = answer.message)
+    answer.data.items.forEach(show)
+    ctx.listed?.(answer.data.items)
   })
   return {
     element: el(doc, "section", { class: "cms-page" }, [

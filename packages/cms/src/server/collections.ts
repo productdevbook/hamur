@@ -1,4 +1,4 @@
-import type { Database } from "@hamur/db"
+import type { Database, Dialect } from "@hamur/db"
 import { createError, defineCachedFunction, revalidateTag, useLogger } from "hamur/server"
 import { collectionTag, menusTag, settingsTag } from "./cache-tags.ts"
 import { DRAFT, schemaProblem, type JsonSchema } from "./json-schema.ts"
@@ -102,12 +102,19 @@ export interface CollectionWriter {
   now?: Date
 }
 
-/** The audit row of the write that left the collection at `version`; none when it changed no row. */
-const audited = ({ db, tenant, user }: CollectionWriter, name: string, action: string, version: number, now: Date) =>
-  db.run`${statement(
+/** The audit row of a write, from the row of the collection that `where` finds; none when it finds none. */
+const audited = (
+  { tenant, user }: CollectionWriter,
+  id: string,
+  action: string,
+  version: string,
+  now: Date,
+  where: (bind: Bind) => string,
+) =>
+  statement(
     (bind, dialect) =>
-      `INSERT INTO cms_audit (tenant_id, at, id, user_id, action, collection, version) SELECT tenant_id, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, action, "text")}, name, version FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(name)} AND version = ${bind(version)} AND updated_at = ${bind(now)}`,
-  )}`
+      `INSERT INTO cms_audit (tenant_id, at, id, user_id, action, collection, version) SELECT tenant_id, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, id, "text")}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, action, "text")}, name, ${version} FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND ${where(bind)}`,
+  )
 
 async function announced({ tenant }: CollectionWriter, name: string, deleted = false): Promise<void> {
   try {
@@ -135,7 +142,10 @@ async function refuseOthers({ db, tenant }: CollectionWriter, name: string): Pro
     })
 }
 
-/** A new collection of the site at version 1; 409 for a name of the app or one the site has. */
+/**
+ * A new collection of the site at version 1, or after the last version of one deleted under its name, so an editor still open on that one
+ * never writes this one; 409 for a name of the app or one the site has.
+ */
 export async function createCollection(
   writer: CollectionWriter,
   name: unknown,
@@ -149,16 +159,23 @@ export async function createCollection(
   if (singleton) await refuseOthers(writer, name)
   const insert = statement(
     (bind, dialect) =>
-      `INSERT INTO cms_collections (tenant_id, name, type, singleton, ${SCHEMA[dialect]}, version, created_at, updated_at) VALUES (${bind(tenant)}, ${bind(name)}, ${bind(type)}, ${singleton ? 1 : 0}, ${bindJson(bind, dialect, schema)}, 1, ${bind(now)}, ${bind(now)})`,
+      `INSERT INTO cms_collections (tenant_id, name, type, singleton, ${SCHEMA[dialect]}, version, created_at, updated_at) VALUES (${bind(tenant)}, ${bind(name)}, ${bind(type)}, ${singleton ? 1 : 0}, ${bindJson(bind, dialect, schema)}, (SELECT COALESCE(MAX(version), 0) + 1 FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)} AND entry_id IS NULL), ${bind(now)}, ${bind(now)})`,
   )
+  const id = crypto.randomUUID()
   try {
-    await db.batch([db.run`${insert}`, audited(writer, name, "create", 1, now)])
+    await db.batch([
+      db.run`${insert}`,
+      db.run`${audited(writer, id, "create", "version", now, (bind) => `name = ${bind(name)}`)}`,
+    ])
   } catch (error) {
     const taken = await db.first`SELECT name FROM cms_collections WHERE tenant_id = ${tenant} AND name = ${name}`
     throw taken ? createError({ status: 409, message: `the collection ${shown(name)} exists already` }) : error
   }
+  const made = await db.first<{
+    version: number | string
+  }>`SELECT version FROM cms_audit WHERE tenant_id = ${tenant} AND id = ${id}`
   await announced(writer, name)
-  return { name, version: 1 }
+  return { name, version: Number(made!.version) }
 }
 
 async function storedVersion({ db, tenant }: CollectionWriter, name: string): Promise<number | undefined> {
@@ -189,52 +206,82 @@ async function holdsEntries({ db, tenant }: CollectionWriter, name: string) {
   })
 }
 
+/**
+ * One change of the collection `name` at `version`, where `allowed` holds, with its audit row at `to`; whether it was made. The batch locks
+ * the collection's row before it reads the entries, which the insert of an entry locks too, so a create at the same moment is seen here or
+ * sees this change, and a second write at `version` finds the row moved on before it writes its audit row.
+ */
+async function changeCollection(
+  writer: CollectionWriter,
+  name: string,
+  version: number,
+  change: {
+    action: string
+    to: string
+    allowed(bind: Bind): string
+    write(bind: Bind, dialect: Dialect, now: Date): string
+  },
+): Promise<boolean> {
+  const { db, tenant, now = new Date() } = writer
+  const at = (bind: Bind) => `name = ${bind(name)} AND version = ${bind(version)}`
+  const where = (bind: Bind) => `${at(bind)} AND ${change.allowed(bind)}`
+  const lock = statement(
+    (bind) => `UPDATE cms_collections SET version = version WHERE tenant_id = ${bind(tenant)} AND ${at(bind)}`,
+  )
+  const write = statement(
+    (bind, dialect) => `${change.write(bind, dialect, now)} WHERE tenant_id = ${bind(tenant)} AND ${where(bind)}`,
+  )
+  const [, , written] = await db.batch([
+    db.run`${lock}`,
+    db.run`${audited(writer, crypto.randomUUID(), change.action, change.to, now, where)}`,
+    db.run`${write}`,
+  ])
+  return written.changes > 0
+}
+
 /** A save of a collection at the version the editor opened. Its entries stay as they are: the next save of each is checked by the new schema. */
 export async function updateCollection(
   writer: CollectionWriter,
-  current: SiteCollection,
+  { name }: SiteCollection,
   version: number,
   { type, singleton, schema }: CollectionInput,
 ): Promise<{ name: string; version: number }> {
-  const { db, tenant, now = new Date() } = writer
-  const { name } = current
-  if (singleton && !current.singleton) await refuseOthers(writer, name)
-  const update = statement(
-    (bind, dialect) =>
-      `UPDATE cms_collections SET type = ${bind(type)}, singleton = ${singleton ? 1 : 0}, ${SCHEMA[dialect]} = ${bindJson(bind, dialect, schema)}, version = version + 1, updated_at = ${bind(now)} WHERE tenant_id = ${bind(tenant)} AND name = ${bind(name)} AND version = ${bind(version)}`,
-  )
-  const [written] = await db.batch([db.run`${update}`, audited(writer, name, "update", version + 1, now)])
-  if (written.changes === 0) {
-    const now = await storedVersion(writer, name)
-    throw now === undefined ? noCollection(name) : changed(version, now)
+  const { tenant } = writer
+  const saved = await changeCollection(writer, name, version, {
+    action: "update",
+    to: "version + 1",
+    allowed: (bind) =>
+      singleton
+        ? `(singleton = 1 OR NOT EXISTS (SELECT 1 FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)} AND id <> ${bind(SINGLETON_ID)}))`
+        : "1 = 1",
+    write: (bind, dialect, now) =>
+      `UPDATE cms_collections SET type = ${bind(type)}, singleton = ${singleton ? 1 : 0}, ${SCHEMA[dialect]} = ${bindJson(bind, dialect, schema)}, version = version + 1, updated_at = ${bind(now)}`,
+  })
+  if (!saved) {
+    const stored = await storedVersion(writer, name)
+    if (stored === undefined) throw noCollection(name)
+    if (stored === version) await refuseOthers(writer, name)
+    throw changed(version, stored)
   }
   await announced(writer, name)
   return { name, version: version + 1 }
 }
 
-/**
- * Deletes a collection of the site that has no entry, the trash included, at the version the editor opened; 409 with their count for one
- * that has. The batch locks the collection's row before it looks for entries, which the insert of an entry locks too, so a create at the
- * same moment is counted here or finds no collection.
- */
+/** Deletes a collection of the site that has no entry, the trash included, at the version the editor opened; 409 with their count for one that has. */
 export async function deleteCollection(
   writer: CollectionWriter,
   name: string,
   version: number,
 ): Promise<{ name: string }> {
-  const { db, tenant, user, now = new Date() } = writer
-  const at = (bind: Bind) => `tenant_id = ${bind(tenant)} AND name = ${bind(name)} AND version = ${bind(version)}`
-  const empty = (bind: Bind) =>
-    `NOT EXISTS (SELECT 1 FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)})`
-  const [, , deleted] = await db.batch([
-    db.run`${statement((bind) => `UPDATE cms_collections SET version = version WHERE ${at(bind)}`)}`,
-    db.run`${statement(
-      (bind, dialect) =>
-        `INSERT INTO cms_audit (tenant_id, at, id, user_id, action, collection, version) SELECT tenant_id, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, user, "text")}, 'delete', name, version FROM cms_collections WHERE ${at(bind)} AND ${empty(bind)}`,
-    )}`,
-    db.run`${statement((bind) => `DELETE FROM cms_collections WHERE ${at(bind)} AND ${empty(bind)}`)}`,
-  ])
-  if (deleted.changes === 0) {
+  const { tenant } = writer
+  const deleted = await changeCollection(writer, name, version, {
+    action: "delete",
+    to: "version",
+    allowed: (bind) =>
+      `NOT EXISTS (SELECT 1 FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)})`,
+    write: () => "DELETE FROM cms_collections",
+  })
+  if (!deleted) {
     const stored = await storedVersion(writer, name)
     throw stored === undefined
       ? noCollection(name)

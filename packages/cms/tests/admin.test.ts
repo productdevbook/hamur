@@ -105,8 +105,8 @@ export default () => "home " + useSearchCollection("posts").status;`,
     "app/pages/[...slug].ts": 'export default () => "app page";',
     "content.config.ts": CONTENT_CONFIG,
     "server/index.ts":
-      'export { login } from "./login.ts";\nexport { site } from "./site.ts";\nexport { events } from "./events.ts";\n',
-    "server/events.ts": EVENTS_ROUTE,
+      'export { login } from "./login.ts";\nexport { site } from "./site.ts";\nexport { events } from "./shows.ts";\n',
+    "server/shows.ts": EVENTS_ROUTE,
     "server/site.ts": SITE_ROUTE,
     "server/login.ts": LOGIN,
   })

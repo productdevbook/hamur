@@ -71,6 +71,26 @@ test("a collection is linked by its label, and leaves the navigation when it is 
   expect(links()).not.toContain("Shows on")
 })
 
+test("the navigation follows the list of the collections page, which another admin may have changed", async () => {
+  const made = (name: string) => ({ name, type: "page" as const, singleton: false, schema: { type: "object" } })
+  const { doc } = await mount(
+    "/admin/collections",
+    (call) => [
+      200,
+      call.url.endsWith("/collections")
+        ? { items: [{ ...made("fresh"), app: false, version: 2 }] }
+        : { items: [], nextCursor: null },
+    ],
+    "admin",
+    [made("gone")],
+  )
+  const links = () => [...doc.querySelectorAll<HTMLAnchorElement>("nav a")].map((link) => link.textContent)
+  expect(links()).toEqual(["Dashboard", "fresh", "Collections", "Menus", "Redirects", "Settings"])
+  doc.querySelectorAll<HTMLAnchorElement>("nav a")[1]!.click()
+  await settle()
+  expect(doc.querySelector("main")!.textContent).not.toContain("No page of the admin is here.")
+})
+
 test("a menu is edited as a tree and saved at its version; a refusal is shown", async () => {
   let saves = 0
   const { doc, calls, click, field } = await mount("/admin/menus", (call) => {

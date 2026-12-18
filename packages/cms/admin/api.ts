@@ -1,4 +1,4 @@
-/** An answer of the admin's API: its JSON, or the `message` of a refusal. */
+/** An answer of the admin's API: its JSON, or the `message` of a refusal, with status 0 for a request that got no answer. */
 export type Answer<T> = { ok: true; status: number; data: T } | { ok: false; status: number; message: string }
 
 /** `fetch`, as the admin calls it. */
@@ -16,8 +16,14 @@ export const segment = (value: string) => encodeURIComponent(value)
 /** The API at `<base>/api/`, through `fetcher`. */
 export function createApi(base: string, fetcher: Fetcher): AdminApi {
   const call = async <T>(path: string, init: RequestInit): Promise<Answer<T>> => {
-    const response = await fetcher(`${base}/api/${path}`, { credentials: "same-origin", ...init })
-    const text = await response.text()
+    let response: Response
+    let text: string
+    try {
+      response = await fetcher(`${base}/api/${path}`, { credentials: "same-origin", ...init })
+      text = await response.text()
+    } catch {
+      return { ok: false, status: 0, message: "The server did not answer; check the connection and try again" }
+    }
     let data: unknown
     try {
       data = text === "" ? undefined : JSON.parse(text)

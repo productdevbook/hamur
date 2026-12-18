@@ -75,6 +75,9 @@ const labelled = <T extends HTMLElement = HTMLInputElement>(within: ParentNode, 
   ...within.querySelectorAll<T>(`[aria-label="${label}"]`),
 ]
 
+const submit = () =>
+  doc.body.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }) as unknown as Event)
+
 test("/collections is a page of the admin", () => {
   expect(pageOf("/admin", "/admin/collections")).toEqual({ name: "collections" })
   expect(pageOf("/admin", "/admin/collections/x")).toEqual({ name: "missing" })
@@ -91,6 +94,74 @@ test("a save of an unchanged form sends every kind of field as it is stored, wit
   expect(saved).toEqual([{ ...events, version: 4 }])
   await press(section("events"), "Save")
   expect(writes[1]!.body.version).toBe(4)
+})
+
+test("names, labels and options with spaces or lines are saved as they are stored until they are edited", async () => {
+  const schema = {
+    type: "object",
+    title: " Shows ",
+    properties: {
+      " title ": { type: "string", title: " Title " },
+      kind: { enum: ["a ", "", "b\nc"] },
+      tags: { type: "array", items: { enum: [" x"] } },
+      size: { enum: ["s", "m"] },
+      author: { type: "string", "x-hamur-cms": { reference: " authors" } },
+    },
+    required: [" title "],
+  }
+  const { writes } = await mount([{ ...events, schema }])
+  await press(section("events"), "Save")
+  expect(writes[0]!.body.schema).toEqual(schema)
+  labelled(section("events"), "Field name")[0]!.value = " name "
+  await press(section("events"), "Save")
+  const sent = writes[1]!.body.schema as { properties: object; required: string[] }
+  expect([Object.keys(sent.properties)[0], sent.required]).toEqual(["name", ["name"]])
+})
+
+test("a request that fails is said where it was made, and the page goes on", async () => {
+  let down = true
+  const api = createApi("/admin", async (_url, init = {}) => {
+    if (init.method && down) throw new TypeError("Failed to fetch")
+    return Response.json(init.method ? { name: "events", version: 4 } : { items: [events] })
+  })
+  const page = collectionsPage({ doc, api, role: "admin", confirm: () => true })
+  doc.body.replaceChildren(page.element)
+  await page.loaded
+  const message = "The server did not answer; check the connection and try again"
+  for (const label of ["Save", "Delete"]) {
+    await press(section("events"), label)
+    expect([label, section("events").querySelector(":scope > [role=status]")!.textContent]).toEqual([label, message])
+  }
+  submit()
+  await settle()
+  expect(doc.body.querySelector(".cms-page > [role=status]")!.textContent).toBe(message)
+  down = false
+  await press(section("events"), "Save")
+  expect(section("events").textContent).toContain("Saved")
+  const list = collectionsPage({ doc, api: createApi("/admin", () => Promise.reject(new TypeError())), role: "admin" })
+  await list.loaded
+  expect(list.element.textContent).toContain(message)
+})
+
+test("a collection made while the list loads is shown once", async () => {
+  const stored: ListedCollection[] = []
+  const answer = Promise.withResolvers<void>()
+  const api = createApi("/admin", async (_url, init = {}) => {
+    if (init.method) {
+      stored.push({ ...events, version: 1 })
+      return Response.json({ name: "events", version: 1 })
+    }
+    await answer.promise
+    return Response.json({ items: stored })
+  })
+  const page = collectionsPage({ doc, api, role: "admin" })
+  doc.body.replaceChildren(page.element)
+  submit()
+  await settle()
+  answer.resolve()
+  await page.loaded
+  await settle()
+  expect(doc.body.querySelectorAll('[data-collection="events"]')).toHaveLength(1)
 })
 
 test("a field is added, given a kind and required; the schema a new field of each kind starts from is one the CMS stores", async () => {
@@ -178,7 +249,7 @@ test("Delete asks first, sends the version and takes the section away; a refusal
 test("New collection makes one and opens its form", async () => {
   const { writes, saved } = await mount([])
   labelled(doc.body, "Collection name")[0]!.value = "events"
-  doc.body.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }) as unknown as Event)
+  submit()
   await settle()
   expect(writes[0]).toMatchObject({
     method: "POST",

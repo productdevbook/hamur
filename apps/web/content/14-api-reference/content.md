@@ -354,7 +354,7 @@ With it filled, `queryCollection`, `queryCollectionNavigation`, `queryCollection
 
 ### `HamurRunTimeCollections`
 
-An empty interface a module fills with the item types of the collections made while the app runs, which `content.config.ts` does not name. `hamur cms pull` of `@hamur/cms` adds each one the base site made, with its fields; with `cms.tenancy` every other name is a [`CmsEntry`](/api-reference/cms#cmsentry). `queryCollection(event, name)` of `@hamur/content/server` takes these names beside `CollectionName`; nothing else does.
+An empty interface a module fills with the item types of the collections made while the app runs, which `content.config.ts` does not name. `hamur cms pull` of `@hamur/cms` adds each one the base site made, with its fields; until a pull, and with `cms.tenancy`, every other name is a [`CmsEntry`](/api-reference/cms#cmsentry). `queryCollection(event, name)` of `@hamur/content/server` takes these names beside those of `HamurContentCollections`, and any `string` only while both are empty; nothing else takes them.
 
 ### Editor schemas
 

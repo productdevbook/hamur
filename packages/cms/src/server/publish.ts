@@ -366,7 +366,7 @@ async function insertRow(
       dialect === "mysql" ? "ON DUPLICATE KEY UPDATE cms_entries.id = cms_entries.id" : "ON CONFLICT DO NOTHING"
     const lock = { sqlite: "", postgres: " FOR SHARE", mysql: " LOCK IN SHARE MODE" }[dialect]
     const rows = madeBySite(writer, collection)
-      ? `SELECT ${values.join(", ")} WHERE EXISTS (SELECT 1 FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(collection)}${lock})`
+      ? `SELECT ${values.join(", ")} WHERE EXISTS (SELECT 1 FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(collection)}${row.id === SINGLETON_ID ? "" : " AND singleton = 0"}${lock})`
       : `VALUES (${values.join(", ")})`
     return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, published_at, hidden, announced_version, created_at, updated_at) ${rows} ${conflict}`
   })
@@ -427,11 +427,12 @@ export async function createEntry(
   const { db, tenant } = writer
   const singleton = await isSingleton(db, tenant, collection, writer.app)
   const id = entry.id ?? (singleton ? SINGLETON_ID : crypto.randomUUID())
-  if (singleton && id !== SINGLETON_ID)
-    throw createError({
+  const oneEntry = () =>
+    createError({
       status: 409,
       message: `${collection} is a singleton; its one entry is ${label(collection, SINGLETON_ID)}`,
     })
+  if (singleton && id !== SINGLETON_ID) throw oneEntry()
   const locale = entry.locale ?? ""
   const path = storedPath(entry.path) ?? null
   const mixed = await mixedOf(writer, collection, id)
@@ -451,9 +452,10 @@ export async function createEntry(
     if (taken) throw exists
     const other = path === null ? undefined : await pathTaken(db, tenant, collection, locale, path, id)
     if (other) throw other
-    throw madeBySite(writer, collection)
-      ? createError({ status: 404, message: `no collection ${JSON.stringify(collection)} on this site` })
-      : exists
+    if (!madeBySite(writer, collection)) throw exists
+    throw (await isSingleton(db, tenant, collection, writer.app))
+      ? oneEntry()
+      : createError({ status: 404, message: `no collection ${JSON.stringify(collection)} on this site` })
   }
   await announced(writer, { tenant, collection, id, version })
   return { id, version }

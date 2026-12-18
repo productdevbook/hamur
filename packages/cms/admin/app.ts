@@ -65,6 +65,10 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
     state.collections.splice(at === -1 ? state.collections.length : at, at === -1 ? 0 : 1, collection)
     nav.replaceChildren(links())
   }
+  const listed = (items: readonly ListedCollection[]) => {
+    state.collections = items.map(({ app: _, version: __, ...collection }) => collection)
+    nav.replaceChildren(links())
+  }
   const removed = (gone: string) => {
     const at = state.collections.findIndex(({ name }) => name === gone)
     if (at !== -1) state.collections.splice(at, 1)
@@ -85,7 +89,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       page.name === "dashboard"
         ? dashboardPage(context).element
         : page.name === "collections"
-          ? collectionsPage({ doc, api, role: state.role, saved, removed }).element
+          ? collectionsPage({ doc, api, role: state.role, listed, saved, removed }).element
           : page.name === "menus"
             ? menusPage(context).element
             : page.name === "redirects"

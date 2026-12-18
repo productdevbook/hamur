@@ -15,6 +15,7 @@ import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import { createServerI18n, localePathOf } from "../../../../i18n/src/server/context.ts"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { previewOf, readPreviewLink } from "../preview.ts"
+import { jsonSchema } from "../json-schema.ts"
 import { bindJson, statement } from "../publish.ts"
 import { createRequestStep } from "../request.ts"
 import { settingsOf } from "../tenants.ts"
@@ -346,6 +347,20 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect((await api("c/posts", { method: "POST", json: { id: "two", data: { title: "Two" } } })).status).toBe(201)
       })
 
+      test("a save without data checks the data the entry keeps against the schema of now", async () => {
+        await create({ ...events, schema: { ...schema, required: [] } })
+        expect((await api("c/events", { method: "POST", json: { id: "fair", data: {} } })).status).toBe(201)
+        expect((await api("collections/events", { method: "PATCH", json: { version: 1, schema } })).status).toBe(200)
+        const save = async (body: unknown) => json(await api("c/events/fair", { method: "PATCH", json: body }))
+        expect(await save({ version: 1, path: "/fair" })).toEqual([
+          422,
+          { message: "events/fair: title: Required", issues: [{ message: "Required", path: ["title"] }] },
+        ])
+        expect((await save({ version: 1, path: "/fair", data: { title: "Fair" } }))[0]).toBe(200)
+        expect((await save({ version: 2, path: "/the-fair" }))[0]).toBe(200)
+        expect((await save({ version: 9, path: "/the-fair" }))[0]).toBe(409)
+      })
+
       test("a feed may list a page collection made in the admin, not a data one or one the site does not have", async () => {
         await db.run`insert into cms_tenants (id, slug, name, status, settings, created_at) values ('a', 'a', 'A', 'active', '{}', ${new Date()})`
         await create(events)
@@ -401,6 +416,30 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           ["mine", "admin"],
           ["next", "file"],
         ])
+      })
+
+      test("a closed schema passes the page fields the file gives as they are, and refuses one sent otherwise", async () => {
+        const schema = { type: "object", properties: { title: { type: "string" } }, additionalProperties: false }
+        const closed: AdminDeps = {
+          ...mixed,
+          schemas: { posts: jsonSchema(schema) },
+          admin: {
+            ...mixed.admin,
+            collections: [{ ...mixed.admin.collections[0]!, schema }],
+          },
+        }
+        const save = async (method: string, path: string, body: unknown) =>
+          (await answerAdminApi(request(`/admin/api/${path}`, { user: "ada", method, json: body }), closed)).status
+        expect(await save("PATCH", "c/posts/intro", { version: 0, data: { title: "Hi", description: "Old" } })).toBe(
+          200,
+        )
+        expect(await save("PATCH", "c/posts/intro", { version: 1, data: { title: "Hi", description: "New" } })).toBe(
+          422,
+        )
+        expect(await save("PATCH", "c/posts/intro", { version: 1, data: { title: "Hi", seo: { title: "x" } } })).toBe(
+          422,
+        )
+        expect(await save("POST", "c/posts", { id: "own", data: { title: "Hi", seo: {} } })).toBe(422)
       })
 
       test("an emptied field of a file entry stays empty when it opens again, and the form saves as it opened", async () => {

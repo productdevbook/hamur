@@ -36,7 +36,7 @@ const isServed = (path: string, adminPath: string): boolean =>
 /** Whether the app answers a path in `feedPath` form itself: a page, a route or a file of `public/`. */
 export type Answered = (path: string) => boolean
 
-/** Whether `files`, the decoded paths of `public/` with a large directory as `/<dir>/**`, hold `path`, in `feedPath` form. */
+/** Whether the server answers `path`, in `feedPath` form, with one of `files`, the decoded paths of the public files: itself, or `<path>/index.html` and `<path>.html` when its last segment has no extension. */
 export function isPublicFile(files: readonly string[], path: string): boolean {
   let decoded: string
   try {
@@ -44,7 +44,9 @@ export function isPublicFile(files: readonly string[], path: string): boolean {
   } catch {
     return false
   }
-  return files.some((file) => (file.endsWith("/**") ? decoded.startsWith(file.slice(0, -2)) : file === decoded))
+  const bare = decoded.replace(/\/$/, "")
+  const names = /\.[^/]*$/.test(decoded) ? [decoded] : [decoded, `${bare}/index.html`, `${bare}.html`]
+  return names.some((name) => files.includes(name))
 }
 
 function problemOf(
@@ -103,13 +105,23 @@ export function checkFeeds(
   return (value as Feed[]).map(asAsked)
 }
 
-/** The feeds of a stored `settings.feeds` a save would pass, whichever collections the site still has; one at a path the app has come to answer is left out. */
-export function readFeeds(value: unknown, adminPath: string, answered: Answered = () => false): Feed[] {
+/**
+ * The feeds of a stored `settings.feeds` a save would pass, whichever collections the site still has; `refused` is told why each other
+ * one is left out, such as one at a path the app has come to answer.
+ */
+export function readFeeds(
+  value: unknown,
+  adminPath: string,
+  answered: Answered = () => false,
+  refused: (problem: string) => void = () => {},
+): Feed[] {
   if (!Array.isArray(value)) return []
-  const passing = value.filter((feed): feed is Feed => {
+  const passing = value.filter((feed, index): feed is Feed => {
     const listed: unknown[] = isRecord(feed) && Array.isArray(feed.collections) ? feed.collections : []
     const names = listed.filter((name): name is string => typeof name === "string")
-    return problemOf([feed], names, adminPath, answered) === undefined
+    const problem = problemOf([feed], names, adminPath, answered)
+    if (problem !== undefined) refused(problem.replace("settings.feeds[0]", `settings.feeds[${index}]`))
+    return problem === undefined
   })
   return passing.map(asAsked)
 }

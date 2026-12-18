@@ -1,5 +1,5 @@
-import { join } from "node:path"
-import { addTypeTemplate, DiagnosticError, type HamurContext } from "hamur/kit"
+import { join, relative } from "node:path"
+import { addTypeTemplate, DiagnosticError, slashPath, type HamurContext } from "hamur/kit"
 import { HAMUR_E7124 } from "../diagnostics/HAMUR_E7124.ts"
 import { listCollections, type SiteCollection } from "../server/collections.ts"
 import { typeOfSchema } from "../server/json-schema.ts"
@@ -15,9 +15,12 @@ type CommandDatabases = (
 
 const typesFile = (hamur: HamurContext) => join(hamur.options.buildDir, "types", FILE)
 
-/** `.hamur/types/cms.d.ts`: the item of each of `collections`, which `queryCollection(event, name)` gives its query. */
+/** The first line of a file `hamur cms pull` wrote. */
+const PULLED = "// Written by hamur cms pull"
+
+/** `.hamur/types/cms.d.ts` as a pull writes it: the item of each of `collections`, which `queryCollection(event, name)` gives its query. */
 export function collectionTypes(collections: readonly SiteCollection[]): string {
-  const head = ['import type {} from "@hamur/cms"', 'import type {} from "@hamur/content"', ""]
+  const head = [PULLED, 'import type {} from "@hamur/cms"', 'import type {} from "@hamur/content"', ""]
   if (!collections.length) return [...head, "export {}", ""].join("\n")
   return [
     ...head,
@@ -25,7 +28,7 @@ export function collectionTypes(collections: readonly SiteCollection[]): string 
     "  interface HamurRunTimeCollections {",
     ...collections.map(
       ({ name, schema }) =>
-        `    ${name}: { id: string; path?: string; locale?: string; body?: unknown } & ${typeOfSchema(schema)}`,
+        `    ${name}: { id: string; path?: string; locale?: string; body?: unknown } & (${typeOfSchema(schema)})`,
     ),
     "  }",
     "}",
@@ -33,7 +36,7 @@ export function collectionTypes(collections: readonly SiteCollection[]): string 
   ].join("\n")
 }
 
-/** With tenants, where each site makes collections of its own, every name `content.config.ts` does not hold is read as `CmsEntry`. */
+/** Every name `content.config.ts` does not hold is a `CmsEntry`: with tenants, whose sites each make collections of their own, and until a pull names those of the site. */
 const OPEN_TYPES = `import type { CmsEntry } from "@hamur/cms"
 import type {} from "@hamur/content"
 
@@ -44,14 +47,14 @@ declare module "@hamur/content" {
 }
 `
 
-/** With tenants `OPEN_TYPES`, else the file `hamur cms pull` wrote, kept as it is: a name it does not hold is a type error. */
+/** The file `hamur cms pull` wrote, kept as it is, so a name it does not hold is a type error; `OPEN_TYPES` without one and with tenants. */
 export function setupTypes({ tenancy }: ResolvedCmsOptions, hamur: HamurContext): void {
   addTypeTemplate({
     filename: FILE,
     getContents: async () => {
-      if (tenancy !== false) return OPEN_TYPES
       const file = Bun.file(typesFile(hamur))
-      return (await file.exists()) ? file.text() : collectionTypes([])
+      const written = tenancy === false && (await file.exists()) ? await file.text() : ""
+      return written.startsWith(PULLED) ? written : OPEN_TYPES
     },
   })
 }
@@ -69,10 +72,11 @@ export async function pullTypes(
     const app = Object.keys(await contentCollections(hamur.options.rootDir))
     const collections = await listCollections(databases.use(connection), "base", app)
     await Bun.write(typesFile(hamur), collectionTypes(collections))
+    const shown = slashPath(relative(hamur.options.rootDir, typesFile(hamur)))
     out(
       collections.length
-        ? `Wrote .hamur/types/${FILE}: ${collections.map(({ name }) => name).join(", ")}`
-        : `Wrote .hamur/types/${FILE}; the site has no collection made in the admin`,
+        ? `Wrote ${shown}: ${collections.map(({ name }) => name).join(", ")}`
+        : `Wrote ${shown}; the site has no collection made in the admin`,
     )
     return 0
   } finally {

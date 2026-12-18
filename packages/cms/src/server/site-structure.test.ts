@@ -30,7 +30,7 @@ import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
 import { saveFeeds } from "./admin/settings.ts"
 import { settingsTag } from "./cache-tags.ts"
-import { createCollection, deleteCollection } from "./collections.ts"
+import { createCollection, deleteCollection, updateCollection } from "./collections.ts"
 import { createEntryStore } from "./entries.ts"
 import {
   announceMenus,
@@ -808,9 +808,9 @@ function suite(
           await db.exec("delete from cms_entries")
           await db.exec("delete from cms_revisions")
           await db.exec("delete from cms_collections")
-          await createCollection(editor(), "events", page)
+          const { version } = await createCollection(editor(), "events", page)
           const create = () => failure(createEntry({ ...writer(), app }, "events", { id: "fair", data: {} }))
-          const remove = () => failure(deleteCollection(editor(), "events", 1))
+          const remove = () => failure(deleteCollection(editor(), "events", version))
           const [made, gone] =
             round % 2 ? await Promise.all([create(), remove()]) : (await Promise.all([remove(), create()])).toReversed()
           const left = await db.sql`select id from cms_entries where collection = 'events'`
@@ -827,6 +827,96 @@ function suite(
             expect(left).toHaveLength(1)
           }
         }
+      })
+
+      test("a collection becoming a singleton and a create of an entry beside main never both win", async () => {
+        for (let round = 0; round < 20; round++) {
+          await db.exec("delete from cms_entries")
+          await db.exec("delete from cms_revisions")
+          await db.exec("delete from cms_collections")
+          const { version } = await createCollection(editor(), "events", page)
+          const current = { name: "events", version, ...page }
+          const create = () => failure(createEntry({ ...writer(), app }, "events", { id: "fair", data: {} }))
+          const close = () => failure(updateCollection(editor(), current, version, { ...page, singleton: true }))
+          const [made, closed] =
+            round % 2 ? await Promise.all([create(), close()]) : (await Promise.all([close(), create()])).toReversed()
+          const outcome = [made?.message, closed?.message]
+          if (closed === undefined)
+            expect(outcome).toEqual(["events is a singleton; its one entry is events/main", undefined])
+          else
+            expect(outcome).toEqual([
+              undefined,
+              "events holds the entry events/fair; a singleton holds events/main alone",
+            ])
+        }
+      })
+
+      test("a singleton set after an entry was let in is refused by the write itself", async () => {
+        const { version } = await createCollection(editor(), "events", page)
+        const current = { name: "events", version, ...page }
+        const late: Database = {
+          ...db,
+          batch: async (runs) => {
+            await createEntry({ ...writer(), app }, "events", { id: "fair", data: {} })
+            return db.batch(runs)
+          },
+        }
+        expect(
+          await failure(updateCollection({ ...editor(), db: late }, current, version, { ...page, singleton: true })),
+        ).toEqual({
+          status: 409,
+          message: "events holds the entry events/fair; a singleton holds events/main alone",
+        })
+        const early: Database = {
+          ...db,
+          batch: async (runs) => {
+            await db.exec("update cms_collections set singleton = 1")
+            return db.batch(runs)
+          },
+        }
+        expect(await failure(createEntry({ ...writer(), db: early, app }, "events", { id: "more", data: {} }))).toEqual(
+          {
+            status: 409,
+            message: "events is a singleton; its one entry is events/main",
+          },
+        )
+        expect(await createEntry({ ...writer(), db: early, app }, "events", { data: {}, id: "main" })).toMatchObject({
+          id: "main",
+        })
+      })
+
+      test("a collection made again goes on from the last version, so an editor of the old one is refused", async () => {
+        expect(await createCollection(editor(), "events", page)).toEqual({ name: "events", version: 1 })
+        const old = { name: "events", version: 1, ...page }
+        await deleteCollection(editor(), "events", 1)
+        expect(await createCollection(editor(), "events", page)).toEqual({ name: "events", version: 2 })
+        const changed = {
+          status: 409,
+          message: "This collection changed since you opened it (version 1, now 2). Reload to see the changes.",
+        }
+        expect(await failure(updateCollection(editor(), old, 1, page))).toEqual(changed)
+        expect(await failure(deleteCollection(editor(), "events", 1))).toEqual(changed)
+        expect(await updateCollection(editor(), { ...old, version: 2 }, 2, page)).toMatchObject({ version: 3 })
+        expect(await createCollection({ ...editor(), tenant: "other" }, "events", page)).toMatchObject({ version: 1 })
+        expect(await createCollection(editor(), "shows", page)).toMatchObject({ version: 1 })
+      })
+
+      test("of two saves at one version in the same millisecond the audit names the one that won", async () => {
+        const now = new Date()
+        await createCollection({ ...editor(), now }, "events", page)
+        const current = { name: "events", version: 1, ...page }
+        const save = (user: string) => failure(updateCollection({ ...editor(), user, now }, current, 1, page))
+        expect(await save("ada")).toBeUndefined()
+        expect((await save("bob"))?.status).toBe(409)
+        const audit = await db.sql<{
+          user_id: string
+          action: string
+          version: number | string
+        }>`select user_id, action, version from cms_audit where collection = 'events' order by version`
+        expect(audit.map(({ user_id, action, version }) => [user_id, action, Number(version)])).toEqual([
+          ["ada", "create", 1],
+          ["ada", "update", 2],
+        ])
       })
 
       test("an entry of a site's collection is made with a path and a taken one refused; one of a collection that is gone is 404", async () => {
@@ -854,7 +944,7 @@ function suite(
         await createCollection(editor(), "events", page)
         const down = () => Promise.reject(new Error("the cache is down"))
         mountStorage("cache", { ...memoryDriver(), getItem: down, setItem: down, getKeys: down, removeItem: down })
-        expect(await deleteCollection(editor(), "events", 1)).toEqual({ name: "events" })
+        expect(await deleteCollection(editor(), "events", 2)).toEqual({ name: "events" })
         expect(await db.sql`select name from cms_collections`).toEqual([])
       })
     })

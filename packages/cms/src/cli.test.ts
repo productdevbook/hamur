@@ -4,6 +4,7 @@ import { mkdir, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { loadRows } from "../../hamur/src/cli/diagnostic.ts"
 import { failureText } from "../../hamur/src/cli/output.ts"
+import { collectionTypes } from "./build/types.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 
 const PACKAGES = join(import.meta.dir, "../..")
@@ -90,14 +91,14 @@ test(
 
 const REPO = join(PACKAGES, "..")
 
-/** What tsc says of the app's `server/events.ts` and of the pulled types. */
+/** What tsc says of the app's `server/titles.ts` and of the pulled types. */
 async function typecheck(root: string): Promise<string[]> {
   await Bun.write(
     join(root, "tsconfig.check.json"),
     JSON.stringify({
       extends: join(REPO, "tsconfig/core.json"),
       compilerOptions: { tsBuildInfoFile: null, typeRoots: [join(REPO, "node_modules/@types")] },
-      include: ["server/events.ts", ".hamur/types/cms.d.ts", ".hamur/types/content.d.ts"],
+      include: ["server/titles.ts", ".hamur/types/cms.d.ts", ".hamur/types/content.d.ts"],
       exclude: [],
     }),
   )
@@ -144,21 +145,83 @@ test(
     const types = await Bun.file(join(app.root, ".hamur/types/cms.d.ts")).text()
     expect(types).toContain('title: string; kind?: "talk" | "party"; seats?: number')
     expect(types).not.toMatch(/blog|theirs/)
-    await app.write("server/events.ts", serverFile("const title: string = events[0]!.title; return title"))
+    await app.write("server/titles.ts", serverFile("const title: string = events[0]!.title; return title"))
     expect(await typecheck(app.root)).toEqual([])
     expect(await Bun.file(join(app.root, ".hamur/types/content.d.ts")).text()).toContain("blog")
-    await app.write("server/events.ts", serverFile("const seats: string = events[0]!.kind; return seats"))
-    expect((await typecheck(app.root)).join("\n")).toContain("server/events.ts(")
+    await app.write("server/titles.ts", serverFile("const seats: string = events[0]!.kind; return seats"))
+    expect((await typecheck(app.root)).join("\n")).toContain("server/titles.ts(")
     for (const [name, known] of [
       ["blog", true],
       ["blgo", false],
       ["evnts", false],
     ] as const) {
-      await app.write("server/events.ts", serverFile("return events.length", name))
+      await app.write("server/titles.ts", serverFile("return events.length", name))
       const errors = await typecheck(app.root)
       expect([name, errors.length === 0]).toEqual([name, known])
       if (!known) expect(errors.join("\n")).toContain("No overload matches this call")
     }
+    await app.write("content.config.ts", "export default { collections: {} }")
+    expect((await hamur("typegen", app.root)).code).toBe(0)
+    for (const [name, errors] of [
+      ["events", 0],
+      ["evnts", 1],
+    ] as const) {
+      await app.write("server/titles.ts", serverFile("return events.length", name))
+      expect([name, (await typecheck(app.root)).length]).toEqual([name, errors])
+    }
+  },
+  TIMEOUT,
+)
+
+test(
+  "until a pull every other name is a CmsEntry, also once tenancy is off again; after it a name it did not write is an error",
+  async () => {
+    const app = await appOf(
+      ["content", "db", "auth", "blob", "cms"],
+      true,
+      "html",
+      "process.env.CMS_TENANTS ? { tenancy: { baseDomain: 'example.com' } } : {}",
+    )
+    const typed = async (name: string) => {
+      await app.write("server/titles.ts", serverFile("return events.length", name))
+      return (await typecheck(app.root)).length === 0
+    }
+    expect((await hamur("typegen", app.root)).code).toBe(0)
+    expect([await typed("events"), await typed("blog")]).toEqual([true, true])
+    process.env.CMS_TENANTS = "1"
+    try {
+      expect((await hamur("typegen", app.root)).code).toBe(0)
+    } finally {
+      delete process.env.CMS_TENANTS
+    }
+    expect((await hamur("cms", "migrate", app.root)).code).toBe(0)
+    expect((await hamur("cms", "pull", app.root)).out).toBe(
+      "Wrote .hamur/types/cms.d.ts; the site has no collection made in the admin",
+    )
+    for (let round = 0; round < 2; round++) {
+      expect([await typed("events"), await typed("blog")]).toEqual([false, true])
+      expect((await hamur("typegen", app.root)).code).toBe(0)
+    }
+  },
+  TIMEOUT,
+)
+
+test("the type of an item keeps its id when the schema is a union", () => {
+  const schema = { type: "object", enum: [{ kind: "talk" }, { kind: "party" }] }
+  expect(collectionTypes([{ name: "events", type: "page", singleton: false, version: 1, schema }])).toContain(
+    'body?: unknown } & ({ kind: "talk" } | { kind: "party" })\n',
+  )
+})
+
+test(
+  "hamur cms pull names the file it wrote below build.dir",
+  async () => {
+    const app = await appOf(["content", "db", "auth", "blob", "cms"], true, "html", "", DB, 'buildDir: "gen", ')
+    expect((await hamur("cms", "migrate", app.root)).code).toBe(0)
+    expect((await hamur("cms", "pull", app.root)).out).toBe(
+      "Wrote gen/types/cms.d.ts; the site has no collection made in the admin",
+    )
+    expect(await Bun.file(join(app.root, "gen/types/cms.d.ts")).exists()).toBe(true)
   },
   TIMEOUT,
 )
@@ -265,7 +328,7 @@ test(
       "hamur cms pull needs cms.tenancy: false; with tenants the collections made in the admin belong to each site",
     )
     expect((await hamur("typegen", app.root)).code).toBe(0)
-    await app.write("server/events.ts", serverFile("const title: unknown = events[0]!.data; return title"))
+    await app.write("server/titles.ts", serverFile("const title: unknown = events[0]!.data; return title"))
     expect(await typecheck(app.root)).toEqual([])
   },
   TIMEOUT,

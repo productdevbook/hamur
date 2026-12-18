@@ -1,4 +1,5 @@
 import type { StandardSchemaV1 } from "hamur/server"
+import { assertEntryFits } from "./entry-size.ts"
 
 export type JsonSchema = Record<string, unknown>
 
@@ -13,6 +14,10 @@ const NAME_MAX = 100
 const BYTES_MAX = 65_536
 const ENUM_MAX = 500
 const ENUM_VALUE_MAX = 200
+/** How deep the JSON of a schema, and that of one field of an entry, nests. */
+const VALUE_DEPTH_MAX = 100
+/** The strings, numbers, booleans, `null`s, arrays and objects the data of an entry holds in all: what one save checks. */
+const VALUES_MAX = 50_000
 /** The values of an `enum` an issue names. */
 const ENUM_SHOWN = 10
 
@@ -57,6 +62,16 @@ const shown = (value: unknown): string => JSON.stringify(value) ?? String(value)
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
+
+/** Whether arrays and objects nest more than `left` deep in `value`, or `count`, the values before it, passes `VALUES_MAX`; it reads no further than that. */
+function outgrows(value: unknown, left: number, count: { values: number }): boolean {
+  if (++count.values > VALUES_MAX) return true
+  if (typeof value !== "object" || value === null) return false
+  if (left === 0) return true
+  for (const item of Array.isArray(value) ? value : Object.values(value))
+    if (outgrows(item, left - 1, count)) return true
+  return false
+}
 
 function nameProblem(at: string, name: string, root: boolean): string | undefined {
   if (name === "" || name.length > NAME_MAX || /[.[\]$\x00-\x1f\x7f]/.test(name) || PROTOTYPE.has(name))
@@ -128,11 +143,22 @@ function problemAt(value: unknown, at: string, depth: number, count: { fields: n
  * keywords `jsonSchema` checks and no other, so no keyword is stored that a save would pass over.
  */
 export function schemaProblem(value: unknown): string | undefined {
+  const count = { values: 0 }
+  if (outgrows(value, VALUE_DEPTH_MAX, count))
+    return count.values > VALUES_MAX
+      ? `schema holds more than ${VALUES_MAX} values`
+      : `schema nests more than ${VALUE_DEPTH_MAX} deep`
   if (!isRecord(value) || value.type !== "object")
     return `schema must be a JSON Schema of type "object" (got ${shown(value)})`
-  const bytes = new TextEncoder().encode(JSON.stringify(value)).length
-  if (bytes > BYTES_MAX) return `schema is ${bytes} bytes of JSON; it takes at most ${BYTES_MAX}`
   const { $schema, ...schema } = value
+  let finite = true
+  const text = JSON.stringify(schema, (_, item: unknown) => {
+    if (typeof item === "number" && !Number.isFinite(item)) finite = false
+    return item
+  })
+  if (!finite) return "schema holds a number that is out of range"
+  const bytes = new TextEncoder().encode(text).length
+  if (bytes > BYTES_MAX) return `schema is ${bytes} bytes of JSON; it takes at most ${BYTES_MAX}`
   if ($schema !== undefined && $schema !== DRAFT)
     return `schema.$schema must be ${shown(DRAFT)} (got ${shown($schema)})`
   return problemAt(schema, "schema", 0, { fields: 0 })
@@ -143,23 +169,49 @@ type Issue = { message: string; path: Array<string | number> }
 /** The issues one answer lists. */
 const ISSUES_MAX = 100
 
-/** The text of a JSON value with its keys sorted, so equal values have one text. */
-function textOf(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(textOf).join(",")}]`
-  if (!isRecord(value)) return JSON.stringify(value) ?? "null"
-  return `{${Object.keys(value)
-    .toSorted()
-    .map((name) => `${JSON.stringify(name)}:${textOf(value[name])}`)
-    .join(",")}}`
+/** Stands for every array or object of one content, so that of their parent names it by its number and copies no text. */
+interface Content {
+  id: number
 }
 
-const enumTexts = new WeakMap<readonly unknown[], ReadonlySet<string>>()
+/** Compares the JSON values of one validation by content. Each array and object is read once, whoever asks for it and however often. */
+class Contents {
+  readonly #byKey = new Map<string, Content>()
+  readonly #byValue = new Map<object, Content>()
+  readonly #enums = new Map<readonly unknown[], ReadonlySet<unknown>>()
 
-/** Whether `values`, an `enum`, holds `value`; the texts of its values are made once. */
-function listed(values: readonly unknown[], value: unknown): boolean {
-  let texts = enumTexts.get(values)
-  if (!texts) enumTexts.set(values, (texts = new Set(values.map(textOf))))
-  return texts.has(textOf(value))
+  /** One and the same for equal values, for `Set` and `Map`: a string, number, boolean or `null` itself, else its `Content`. */
+  of(value: unknown): unknown {
+    if (typeof value !== "object" || value === null) return value
+    let content = this.#byValue.get(value)
+    if (content) return content
+    const key = Array.isArray(value)
+      ? `[${value.map((item) => this.#named(item)).join()}]`
+      : `{${Object.entries(value)
+          .map(([name, item]) => `${JSON.stringify(name)}:${this.#named(item)}`)
+          .sort()
+          .join()}}`
+    content = this.#byKey.get(key)
+    if (!content) this.#byKey.set(key, (content = { id: this.#byKey.size }))
+    this.#byValue.set(value, content)
+    return content
+  }
+
+  #named(value: unknown): string {
+    const content = this.of(value)
+    return typeof content === "object" && content !== null ? `#${(content as Content).id}` : JSON.stringify(content)
+  }
+
+  /** Whether `values`, an `enum`, holds `value`. */
+  listed(values: readonly unknown[], value: unknown): boolean {
+    let contents = this.#enums.get(values)
+    if (!contents) this.#enums.set(values, (contents = new Set(values.map((one) => this.of(one)))))
+    return contents.has(this.of(value))
+  }
+
+  isUnique(items: readonly unknown[]): boolean {
+    return new Set(items.map((item) => this.of(item))).size === items.length
+  }
 }
 
 /** The first values of an `enum`, with how many more it has. */
@@ -179,6 +231,7 @@ function isDate(text: string): boolean {
 
 const isMultiple = (value: number, of: number): boolean => {
   const times = value / of
+  if (value !== 0 && Math.abs(times) < 0.5) return false
   return Math.abs(times - Math.round(times)) <= Number.EPSILON * Math.max(1, Math.abs(times))
 }
 
@@ -200,16 +253,21 @@ const isOf = (type: unknown, value: unknown): boolean => {
 }
 
 /** Characters as JSON Schema counts them, code points. */
-const lengthOf = (text: string): number => Array.from(text).length
+function lengthOf(text: string): number {
+  let length = 0
+  for (const _ of text) length++
+  return length
+}
 
-function check(schema: JsonSchema, value: unknown, path: Issue["path"], issues: Issue[]): void {
+function check(schema: JsonSchema, value: unknown, path: Issue["path"], issues: Issue[], contents: Contents): void {
   if (issues.length >= ISSUES_MAX) return
   const fail = (message: string, ...name: string[]) => {
     if (issues.length < ISSUES_MAX) issues.push({ message, path: [...path, ...name] })
   }
   const { type } = schema
   if (type !== undefined && !isOf(type, value)) return fail(`Expected ${NAMES[type as string]}`)
-  if (Array.isArray(schema.enum) && !listed(schema.enum, value)) return fail(`Expected one of ${choices(schema.enum)}`)
+  if (Array.isArray(schema.enum) && !contents.listed(schema.enum, value))
+    return fail(`Expected one of ${choices(schema.enum)}`)
   const limit = (key: string): number | undefined => schema[key] as number | undefined
   if (typeof value === "string" && type === "string") {
     const length = lengthOf(value)
@@ -228,29 +286,39 @@ function check(schema: JsonSchema, value: unknown, path: Issue["path"], issues: 
   } else if (Array.isArray(value) && type === "array") {
     if (value.length < (limit("minItems") ?? 0)) fail(`Must have at least ${limit("minItems")} items`)
     if (value.length > (limit("maxItems") ?? Infinity)) return fail(`Must have at most ${limit("maxItems")} items`)
-    if (schema.uniqueItems === true && new Set(value.map(textOf)).size < value.length)
-      fail("Must not hold an item twice")
+    if (schema.uniqueItems === true && !contents.isUnique(value)) fail("Must not hold an item twice")
     if (isRecord(schema.items))
-      for (const [at, item] of value.entries()) check(schema.items, item, [...path, at], issues)
+      for (const [at, item] of value.entries()) check(schema.items, item, [...path, at], issues, contents)
   } else if (isRecord(value) && type === "object") {
     const properties = (schema.properties ?? {}) as Record<string, JsonSchema>
     for (const name of (schema.required ?? []) as string[]) if (!Object.hasOwn(value, name)) fail("Required", name)
     for (const [name, item] of Object.entries(value)) {
       const own = Object.hasOwn(properties, name) ? properties[name]! : schema.additionalProperties
       if (own === false) fail("Unknown field", name)
-      else if (isRecord(own)) check(own, item, [...path, name], issues)
+      else if (isRecord(own)) check(own, item, [...path, name], issues, contents)
     }
   }
 }
 
-/** A stored schema as the Standard Schema a save's `data` must pass; it changes no value. */
+/**
+ * A stored schema as the Standard Schema a save's `data` must pass; it changes no value. Data that nests or holds more than `VALUE_DEPTH_MAX` and
+ * `VALUES_MAX` allow is an issue, and data no entry can hold throws the 413 of `assertEntryFits`, both before anything is checked against the schema.
+ */
 export const jsonSchema = (schema: JsonSchema): StandardSchemaV1 => ({
   "~standard": {
     version: 1,
     vendor: "hamur-cms",
     validate(value) {
+      if (!isRecord(value)) return { issues: [{ message: `Expected ${NAMES.object}`, path: [] }] }
+      const count = { values: 0 }
+      const over = Object.keys(value).find((name) => outgrows(value[name], VALUE_DEPTH_MAX, count))
+      if (over !== undefined)
+        return count.values > VALUES_MAX
+          ? { issues: [{ message: `Must not hold more than ${VALUES_MAX} values in all`, path: [] }] }
+          : { issues: [{ message: `Must not nest more than ${VALUE_DEPTH_MAX} deep`, path: [over] }] }
+      assertEntryFits({ data: value })
       const issues: Issue[] = []
-      check(schema, value, [], issues)
+      check(schema, value, [], issues, new Contents())
       return issues.length ? { issues } : { value }
     },
   },

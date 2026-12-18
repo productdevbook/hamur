@@ -347,6 +347,14 @@ export function createOutputs({
     { ...CACHE, getKey: (tenant) => tenant, tags: (tenant) => [settingsTag(tenant)] },
   )
 
+  const warned = new Set<string>()
+  const warnOnce = (event: HamurEvent, message: string) => {
+    if (warned.has(message)) return
+    if (warned.size >= WARNED_MAX) warned.delete(warned.values().next().value!)
+    warned.add(message)
+    event.log.child({ name: "cms" }).warn(message)
+  }
+
   const kept = new Map<string, { until: number; feeds: Promise<Feed[]> }>()
 
   /** The feeds of the site as this instance last read them, `FEEDS_KEPT` at most. */
@@ -356,7 +364,11 @@ export function createOutputs({
     if (found && found.until > now) return found.feeds
     const read = {
       until: now + FEEDS_KEPT,
-      feeds: feedList(tenant, fork).then((stored) => readFeeds(stored, adminPath, answered)),
+      feeds: feedList(tenant, fork).then((stored) =>
+        readFeeds(stored, adminPath, answered, (problem) =>
+          warnOnce(fork, `cms: a stored feed of site ${tenant} is not served: ${problem}`),
+        ),
+      ),
     }
     kept.delete(tenant)
     if (kept.size >= FEEDS_SITES) kept.delete(kept.keys().next().value!)
@@ -365,19 +377,6 @@ export function createOutputs({
       if (kept.get(tenant) === read) kept.delete(tenant)
     })
     return read.feeds
-  }
-
-  const warned = new Set<string>()
-  const warnMissing = (event: HamurEvent, tenant: string, path: string, collection: string) => {
-    const key = JSON.stringify([tenant, path, collection])
-    if (warned.has(key)) return
-    if (warned.size >= WARNED_MAX) warned.delete(warned.values().next().value!)
-    warned.add(key)
-    event.log
-      .child({ name: "cms" })
-      .warn(
-        `cms: feed ${path} of site ${tenant} lists collection ${JSON.stringify(collection)}, which this site does not have`,
-      )
   }
 
   const base = baseURL.replace(/\/+$/, "")
@@ -389,7 +388,10 @@ export function createOutputs({
       const has = await pagesOf(tenant)
       const collections = settings.collections.filter((collection) => {
         if (has.includes(collection)) return true
-        warnMissing(event, tenant, settings.path, collection)
+        warnOnce(
+          event,
+          `cms: feed ${settings.path} of site ${tenant} lists collection ${JSON.stringify(collection)}, which this site does not have`,
+        )
         return false
       })
       await cacheTag(event, ...collections.map((collection) => collectionTag(tenant, collection)))

@@ -33,7 +33,7 @@ import {
 } from "../src/server/collections.ts"
 import { createEntryStore } from "../src/server/entries.ts"
 import { answerAdminApi } from "../src/server/admin/api.ts"
-import { checkFeeds } from "../src/server/feeds.ts"
+import { checkFeeds, isPublicFile } from "../src/server/feeds.ts"
 import { settingsTag } from "../src/server/cache-tags.ts"
 import { createOutputs, type LlmsTemplate } from "../src/server/outputs.ts"
 import { previewLink } from "../src/server/preview.ts"
@@ -938,6 +938,26 @@ action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
         expect((await get("http://a.com/atom.xml")).status).toBe(200)
       })
 
+      test("a stored feed that is not served is logged once, with the reason", async () => {
+        await site("a", {
+          feeds: [
+            { path: "/atom.xml", collections: ["posts"] },
+            { path: "/feed.xml", collections: ["posts"] },
+          ],
+        })
+        const { get, lines, forgetFeeds } = serve(LLMS, LOCKED, { answered: (path) => path === "/feed.xml" })
+        for (let round = 0; round < 3; round++) {
+          await get("http://a.com/feed.xml")
+          await get("http://a.com/about")
+          forgetFeeds("a")
+        }
+        const logged = lines.filter((line) => line.includes("is not served"))
+        expect(logged).toHaveLength(1)
+        expect((JSON.parse(logged[0]!) as { msg: string }).msg).toBe(
+          'cms: a stored feed of site a is not served: settings.feeds[1].path "/feed.xml" is answered by the app; choose another',
+        )
+      })
+
       test("a request of no output reads neither the cache nor the database once its instance holds the site's feeds", async () => {
         await entries()
         let reads = 0
@@ -983,6 +1003,26 @@ action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
         } finally {
           setSystemTime()
         }
+      })
+
+      test("a file of public/ answers its own path, and an HTML one each path the server serves it at", () => {
+        const files = ["/feed.xml", "/index.html", "/updates.html", "/news/index.html", "/a b/c", "/v1.0.html"]
+        for (const [path, answered] of [
+          ["/feed.xml", true],
+          ["/feed.atom", false],
+          ["/", true],
+          ["/updates.html", true],
+          ["/updates", true],
+          ["/updates/", true],
+          ["/news", true],
+          ["/news/", true],
+          ["/news/all", false],
+          ["/a%20b/c", true],
+          ["/a%20b", false],
+          ["/v1.0", false],
+          ["/%", false],
+        ] as const)
+          expect([path, isPublicFile(files, path)]).toEqual([path, answered])
       })
 
       test("checkFeeds passes a valid list", () => {

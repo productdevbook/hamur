@@ -23,6 +23,7 @@ import { jsonSchema } from "../json-schema.ts"
 import { createMenu, deleteMenu, entryRef, listMenus, menuItems, updateMenu, type MenuWriter } from "../menus.ts"
 import { deleteRedirect, listRedirects, saveRedirect, type RedirectSite } from "../redirects.ts"
 import type { CmsMenuItem } from "../../types.ts"
+import { same } from "../mixed.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
@@ -143,12 +144,13 @@ const keyOf = (segment: PropertyKey | StandardSchemaV1.PathSegment) => {
   return typeof key === "symbol" ? String(key) : key
 }
 
-/** A collection the request writes to, what its `data` must pass and whether files are under its rows. */
+/** A collection the request writes to, what its `data` must pass, whether files are under its rows and whether the site made it. */
 interface Edited {
   name: string
   schema: StandardSchemaV1 | undefined
   form: AdminCollection["schema"]
   mixed: boolean
+  made: boolean
 }
 
 /** The collection `name` of the request's site, one of `content.config.ts` first. */
@@ -160,18 +162,28 @@ function editedOf(deps: AdminDeps, made: readonly SiteCollection[], name: string
       schema: deps.schemas[name],
       form: own.schema,
       mixed: deps.mixed?.collections.includes(name) ?? false,
+      made: false,
     }
   const found = made.find((collection) => collection.name === name)
-  return found && { name, schema: jsonSchema(found.schema), form: found.schema, mixed: false }
+  return found && { name, schema: jsonSchema(found.schema), form: found.schema, mixed: false, made: true }
 }
 
-/** The `data` a schema checks: the editor of a merged entry sends the page fields too, which a closed schema need not name. */
-function checkedData({ form, mixed }: Edited, data: Record<string, unknown>): Record<string, unknown> {
+/**
+ * The `data` of a save its schema checks: what is sent, or what the entry keeps when none is, against the schema a site has changed since.
+ * The editor of a merged entry sends the page fields of the file back as they are, which a closed schema need not name.
+ */
+async function savedData(
+  { form, mixed, made }: Edited,
+  data: Record<string, unknown> | undefined,
+  read: () => Promise<Pick<AdminEntry, "entry"> | undefined>,
+): Promise<Record<string, unknown> | undefined> {
+  if (data === undefined) return made ? (await read())?.entry.data : undefined
   if (!mixed || form.additionalProperties !== false) return data
   const named = isObject(form.properties) ? form.properties : {}
-  return Object.fromEntries(
-    Object.entries(data).filter(([field]) => !PAGE_FIELDS.includes(field) || Object.hasOwn(named, field)),
-  )
+  const kept = (await read())?.entry.data ?? {}
+  const isKept = (field: string) =>
+    PAGE_FIELDS.includes(field) && !Object.hasOwn(named, field) && same(data[field], kept[field])
+  return Object.fromEntries(Object.entries(data).filter(([field]) => !isKept(field)))
 }
 
 /** The 422 of `data` the collection's schema refuses, with every issue; `undefined` when it passes or the collection has none. */
@@ -182,7 +194,7 @@ async function refuseData(
 ): Promise<Response | undefined> {
   const { schema, name: collection } = edited
   if (data === undefined || !schema) return undefined
-  const result = await schema["~standard"].validate(checkedData(edited, data))
+  const result = await schema["~standard"].validate(data)
   if (!result.issues) return undefined
   const issues = result.issues.map(({ message, path }) => ({ message, path: (path ?? []).map(keyOf) }))
   const first = issues[0]
@@ -462,7 +474,10 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
         if (status !== undefined && status !== "draft")
           return answerMessage(403, `${collection}/${id} is ${status}; only an admin of this site can save it`)
       }
-      return (await refuseData(edited, id, edit.data)) ?? answer(await updateEntry(writer, collection, id, edit))
+      const data = await savedData(edited, edit.data, async () =>
+        readEntry(db, tenant, collection, id, await filesOf(deps, collection)),
+      )
+      return (await refuseData(edited, id, data)) ?? answer(await updateEntry(writer, collection, id, edit))
     }
     if (method === "DELETE") {
       if (!publisher) return answerMessage(403, ADMIN_ONLY)
