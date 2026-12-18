@@ -33,7 +33,7 @@ import { isDraftRequest } from "../../server/draft.ts"
 import { isHtmlString } from "../../server/html.ts"
 import { eventHandler, markSerializedJson, toResponse, type EventHandler } from "../../server/handler.ts"
 import { armDeadline, clearDeadline, isDeadlineError, withinDeadline } from "../../server/deadline.ts"
-import { getRequestURL } from "../../server/utils.ts"
+import { cacheHost } from "../../server/utils.ts"
 import { fromOtherBuild } from "../skew.ts"
 import { checkHandlerRoute, type LazyServerRoute } from "../../server/routes.ts"
 import { adoptSessionHeaderUse, sessionHeaderUse } from "../../server/session.ts"
@@ -597,7 +597,7 @@ async function cachedFunction(
   const inputKey = options.getKey ? await options.getKey(input, keyFork) : stringify(input, "input")
   const tags = [...(await cache.tags([input, keyFork])), ...implicitTags(appPath(event))]
   const key = [
-    `${route ? "route:" : ""}${getRequestURL(event).host}\n${byBuild ? `${await buildId}:` : ""}${id}:${inputKey}`,
+    `${route ? "route:" : ""}${cacheHost(event)}\n${byBuild ? `${await buildId}:` : ""}${id}:${inputKey}`,
     varies.map((name) => `\n${name}: ${request.headers.get(name) ?? ""}`).join("") +
       (allow?.cookies ? `\ncookie: ${keyFork.request.headers.get("cookie") ?? ""}` : "") +
       variantKey(event.context),

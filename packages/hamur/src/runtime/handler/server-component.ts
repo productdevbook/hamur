@@ -3,7 +3,7 @@ import { createError } from "../../app/error.ts"
 import { eventInternals, type HamurEvent } from "../../server/event.ts"
 import { cachedHandler, sha256 } from "../../server/cache.ts"
 import { runHandler } from "../../server/handler.ts"
-import { getRequestURL } from "../../server/utils.ts"
+import { cacheHost } from "../../server/utils.ts"
 import { HAMUR_E3069 } from "../../shared/diagnostics/client/HAMUR_E3069.ts"
 import { fill } from "../../shared/diagnostics/row.ts"
 import { isPrerender } from "../../shared/prerender.ts"
@@ -149,7 +149,7 @@ export async function serverIslandRoute(
         {
           ...options,
           getKey: async (fork) =>
-            `island:${await buildId}:${getRequestURL(fork).host}:${name}:${await sha256(await serverIslandCacheText(fork, name, await buildId))}`,
+            `island:${await buildId}:${cacheHost(fork)}:${name}:${await sha256(await serverIslandCacheText(fork, name, await buildId))}`,
         },
         undefined,
         undefined,

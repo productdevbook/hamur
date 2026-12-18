@@ -52,7 +52,7 @@ import type { TaskEndpoint } from "../../server/task-endpoint.ts"
 import { peekRequestId } from "../../server/telemetry/request-id.ts"
 import { startServerTiming, addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { startTrace, isStreamBody, inSpan, type TraceState } from "../../server/telemetry/trace.ts"
-import { getRequestURL } from "../../server/utils.ts"
+import { ownRequestURL } from "../../server/utils.ts"
 import { upgradeSocket, type WebSocketHooks, type WebSocketOptions } from "../../server/websocket.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2111 } from "../../shared/diagnostics/server/HAMUR_E2111.ts"
@@ -384,7 +384,7 @@ async function serve(
       ? { rule: {}, matches: [] }
       : rules.match(
           path,
-          ruleRequest(request, requestURL, () => getRequestURL(event).hostname),
+          ruleRequest(request, requestURL, () => ownRequestURL(event).hostname),
         )
   eventInternals(event).routeRule = matched.rule
   if (dev && cachesAnswers(matched.rule))
@@ -610,7 +610,7 @@ async function handle(
     if (status !== undefined) event.response.status = status
     const ruled = rules.match(
       stripBase(target.pathname, baseURL) ?? target.pathname,
-      ruleRequest(next, target, () => getRequestURL(event).hostname),
+      ruleRequest(next, target, () => ownRequestURL(event).hostname),
     )
     Object.assign(eventInternals(event), { routeRule: ruled.rule, frozenRouteRule: undefined })
     targetRules.set(event, ruled.rule)
@@ -637,7 +637,7 @@ async function handle(
       if (answer) return answer
     }
     const below = stripBase(url.pathname, baseURL)
-    const asked = ruleRequest(request, url, () => getRequestURL(event).hostname)
+    const asked = ruleRequest(request, url, () => ownRequestURL(event).hostname)
     const access = accessStep(accessContext, request, event, rule, below, asked, (value) => {
       api = value
     })

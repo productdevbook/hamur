@@ -19,6 +19,8 @@ function files(): Record<string, string> {
     "app/pages/index.ts": `export default () => "home";\n`,
     "POST /submit": `export default () => new Response("submitted");\n`,
     "GET /url": `import { getRequestURL } from "hamur/server";\nexport default (event) => new Response(getRequestURL(event).href);\n`,
+    "GET /site": `import { getRequestURL, useSiteConfig } from "hamur/server";\nexport default (event) => Response.json({ site: useSiteConfig(event).url ?? null, origin: getRequestURL(event).origin });\n`,
+    "GET /stamp": `let n = 0;\nexport default () => new Response("stamp " + ++n);\n`,
     "GET /go": `import { sendRedirect } from "hamur/server";\nexport default (event) => sendRedirect(event, "https://example.com/x");\n`,
     "plugin failStart": `if (process.env.FAIL_LOAD) throw ((globalThis.__pad = "${"x".repeat(100_000)}"), new Error("a plugin failed at load"));\nexport default () => { if (process.env.FAIL_START) throw ((globalThis.__pad = "${"x".repeat(100_000)}"), new Error("a plugin failed at start")); };\n`,
   }
@@ -31,7 +33,7 @@ async function built(preset: "bun" | "node"): Promise<FakeApp> {
       DEFINE_CONFIG +
       '\nexport default defineConfig(() => ({ framework: "fake", preset: "' +
       preset +
-      '", server: { trustProxy: true } }));',
+      '", server: { trustProxy: true }, site: { url: "https://example.com", tenants: [{ hosts: ["a.com"], url: "https://a.com" }, { hosts: ["b.com"], url: "https://b.com" }] }, routeRules: { "/stamp": { cache: { maxAge: 60 } } } }));',
   )
   cleanups.push(app.cleanup)
   await linkPackages(app.root)
@@ -67,6 +69,52 @@ for (const runtime of ["bun", "node"] as const) {
         expect(forwarded).toBe(ORIGIN + "/url")
         const redirect = await fetch(served.origin + "/go", { redirect: "manual" })
         expect([redirect.status, redirect.headers.get("location")]).toEqual([302, ORIGIN + "/x"])
+      } finally {
+        await served.stop()
+      }
+    }, 60_000)
+
+    test("under HAMUR_ORIGIN a tenant's host reads its own site and origin, and another host keeps the public origin", async () => {
+      const served = await serveOutput(app.root, runtime, { HAMUR_ORIGIN: ORIGIN })
+      try {
+        const at = async (host: string) =>
+          (await fetch(served.origin + "/site", { headers: { host } })).json() as Promise<{
+            site: string | null
+            origin: string
+          }>
+        expect(await at("a.com")).toEqual({ site: "https://a.com", origin: "https://a.com" })
+        expect(await at("b.com")).toEqual({ site: "https://b.com", origin: "https://b.com" })
+        expect(await at("c.com")).toEqual({ site: ORIGIN, origin: ORIGIN })
+        const forwarded = await fetch(served.origin + "/site", { headers: { "x-forwarded-host": "b.com" } })
+        expect(await forwarded.json()).toEqual({ site: "https://b.com", origin: "https://b.com" })
+      } finally {
+        await served.stop()
+      }
+    }, 60_000)
+
+    test("under HAMUR_ORIGIN a tenant's POST passes the origin check from its own origin and is refused from the public one", async () => {
+      const served = await serveOutput(app.root, runtime, { HAMUR_ORIGIN: ORIGIN })
+      try {
+        const post = (host: string, origin: string) =>
+          fetch(served.origin + "/submit", { method: "POST", body: "a=1", headers: { ...FORM, host, origin } })
+        expect((await post("a.com", "https://a.com")).status).toBe(200)
+        expect((await post("a.com", ORIGIN)).status).toBe(403)
+        expect((await post("a.com", "https://b.com")).status).toBe(403)
+        expect((await post("c.com", ORIGIN)).status).toBe(200)
+      } finally {
+        await served.stop()
+      }
+    }, 60_000)
+
+    test("under HAMUR_ORIGIN each tenant has its own cache entry for the same path", async () => {
+      const served = await serveOutput(app.root, runtime, { HAMUR_ORIGIN: ORIGIN })
+      try {
+        const stamp = async (host: string) => (await fetch(served.origin + "/stamp", { headers: { host } })).text()
+        expect(await stamp("a.com")).toBe("stamp 1")
+        expect(await stamp("b.com")).toBe("stamp 2")
+        expect(await stamp("a.com")).toBe("stamp 1")
+        expect(await stamp("b.com")).toBe("stamp 2")
+        expect(await stamp("c.com")).toBe("stamp 3")
       } finally {
         await served.stop()
       }
