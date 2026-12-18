@@ -169,6 +169,8 @@ export type { ErrorHandler, RenderHandler, RoutedMiddleware, ServerDefinition } 
 export type { HamurServer, ServerHooks, ServerPlugin } from "./plugin.ts"
 export type { ErrorContext, ErrorPhase } from "./error-context.ts"
 export { useRuntimeConfig, useSiteConfig } from "./config.ts"
+export { defineTenantSource, siteOfTenant } from "./tenant-source.ts"
+export type { TenantSource } from "./tenant-source.ts"
 export { useRuntimeEnv } from "./runtime-env.ts"
 export { useSession } from "./session.ts"
 export type { Session, SessionData, SessionOptions } from "./session.ts"

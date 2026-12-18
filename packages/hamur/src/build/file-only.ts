@@ -20,6 +20,7 @@ import { HAMUR_E2485 } from "../shared/diagnostics/server/HAMUR_E2485.ts"
 import { staticCandidates } from "../shared/static.ts"
 import type { HamurContext } from "./context.ts"
 import { doorTable } from "./functions.ts"
+import { servesTenants } from "../kit/context.ts"
 import { payloadOpen } from "./payload-files.ts"
 import { formActions, isDynamicPage, linkPath, ORIGIN, pageUrl, type PrerenderResult } from "./prerender.ts"
 
@@ -148,7 +149,7 @@ export async function fileOnlyRecords(
   if (getPreset(options.preset).prerender) return { records, kept }
   const appWide = !servesPageFiles(hamur)
     ? `preset ${options.preset} cannot answer a page's file`
-    : options.site.tenants?.length
+    : servesTenants(hamur)
       ? "site.tenants"
       : options.experimental.runtimeBaseURL
         ? "experimental.runtimeBaseURL"

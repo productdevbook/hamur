@@ -96,6 +96,8 @@ export interface KitState {
   }>
   /** The `setLogSink` call; `src` is as written, `shown` its path from `rootDir`, `applied` once the build logger switched to it. */
   logSink?: { src: string; by: string; shown: string; applied: boolean }
+  /** The `addTenantSource` call: `file` is absolute, `by` the adding module's `meta.name` or entry. */
+  tenantSource?: { file: string; by: string }
   /** `addAdapter` calls; `from` is an absolute path or a package specifier, `by` the adding module's `meta.name`, `base` its file's directory. */
   adapters: Array<{ name: string; from: string; by: string; base?: string }>
   /** `addTransform` calls in call order. */
@@ -131,6 +133,10 @@ interface Active {
 const scoped = new AsyncLocalStorage<Active>()
 const current = (): Active | undefined => scoped.getStore()
 const states = new WeakMap<HamurContext, KitState>()
+
+/** Whether the app has tenants to serve: `site.tenants` lists one or a module added a tenant source. */
+export const servesTenants = (hamur: HamurContext): boolean =>
+  Boolean(hamur.options.site.tenants?.length || kitState(hamur).tenantSource)
 
 /** From `build:before` on, pages, server routes and templates have been read, so a kit call that adds to them would be lost. */
 const AFTER_READ = new Set<keyof HamurHooks>([

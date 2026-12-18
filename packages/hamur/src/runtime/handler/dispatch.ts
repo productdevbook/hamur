@@ -53,6 +53,7 @@ import { peekRequestId } from "../../server/telemetry/request-id.ts"
 import { startServerTiming, addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { startTrace, isStreamBody, inSpan, type TraceState } from "../../server/telemetry/trace.ts"
 import { ownRequestURL } from "../../server/utils.ts"
+import { resolveRequestTenant } from "../../server/tenant-source.ts"
 import { upgradeSocket, type WebSocketHooks, type WebSocketOptions } from "../../server/websocket.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2111 } from "../../shared/diagnostics/server/HAMUR_E2111.ts"
@@ -621,6 +622,7 @@ async function handle(
   try {
     at(event, "request")
     await ready(setupContext)
+    if (!pass) await resolveRequestTenant(setupContext.tenants, event)
     if (!pass && !isPrerender(request)) await readDraftMode(event, { buildId: await buildId, dev, path: baseURL })
     const input: StepInput = {
       request,

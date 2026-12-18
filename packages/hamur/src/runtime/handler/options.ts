@@ -42,6 +42,7 @@ import { cspHeaderName, headerOnlyPolicy, reportingEndpoints } from "../csp.ts"
 import type { FetchLogOptions } from "../../server/fetch-log.ts"
 import type { ServerHooks } from "../../server/plugin.ts"
 import type { TaskEntry, TaskQueueOptions } from "../../server/task.ts"
+import type { TenantSource } from "../../server/tenant-source.ts"
 import type { CronEndpointOptions } from "../../server/cron-endpoint.ts"
 import type { TaskEndpointOptions } from "../../server/task-endpoint.ts"
 import type { RevalidateOptions } from "../../server/revalidate-endpoint.ts"
@@ -265,6 +266,8 @@ export interface AppHandlerOptions {
   writeLine?: WriteLine
   /** The factory `setLogSink` named and its `src` for the error; its sink replaces the default one. */
   logSink?: { factory: LogSinkFactory; src: string }
+  /** The default export of the file `addTenantSource` names: the tenants `site.tenants` does not list. */
+  tenantSource?: TenantSource
   /** The preset's async context factory, called once, when `server.asyncContext` or tracing is on. */
   asyncContext?: () => AsyncContext<RequestStore> | undefined
   /** The adapter's library id, the `hamur.adapter` attribute of a render span. */
@@ -445,6 +448,7 @@ export function handlerOptions({
   graphql: graphqlOption,
   writeLine,
   logSink,
+  tenantSource,
   asyncContext,
   adapterName,
   resumes = false,
@@ -560,6 +564,7 @@ export function handlerOptions({
     graphqlOption,
     writeLine,
     logSink,
+    tenantSource,
     asyncContext,
     adapterName,
     resumes,

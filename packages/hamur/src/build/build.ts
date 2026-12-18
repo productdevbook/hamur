@@ -68,6 +68,7 @@ import { addPageScriptSizes, createReport, clientSizes, type BuildReport, type C
 import { vercelDeploymentId } from "./skew-protection.ts"
 import { STATIC_HINT, staticWouldDo } from "./static-hint.ts"
 import { cachedPaths } from "./warm.ts"
+import { servesTenants } from "../kit/context.ts"
 import { diagnostic as link } from "../shared/diagnostic-link.ts"
 import { HAMUR_W1238 } from "../shared/diagnostics/build/HAMUR_W1238.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
@@ -440,7 +441,7 @@ async function runSteps(
     await checkRedirectFiles(hamur, prerendered.pages)
     if (preset.prerender === undefined && staticWouldDo(hamur, prerendered.routes)) log.info(STATIC_HINT)
     const servedFiles = new Set([...prerendered.routes, ...prerendered.isr]).size
-    if (preset.prerender === undefined && options.site.tenants?.length && servedFiles)
+    if (preset.prerender === undefined && servesTenants(hamur) && servedFiles)
       log.warn(
         diagnostic(
           "HAMUR_W1199",

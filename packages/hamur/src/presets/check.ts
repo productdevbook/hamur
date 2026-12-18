@@ -14,6 +14,7 @@ import { nodeHandlerProblems } from "./node-handler-routes.ts"
 import { logIgnoredSocketOptions, logUnreadSockets, socketRoutes, type SocketRoute } from "./socket-routes.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { dbQueue, platformQueue } from "../build/tasks.ts"
+import { kitState } from "../kit/context.ts"
 import { moduleInstalled } from "../kit/module.ts"
 import { builtInName, driverLabel, isStorageMount, mountLayers } from "../storage/built-in.ts"
 import {
@@ -324,6 +325,10 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
   }
   problems.push(...(checks.buildProblems?.(hamur, preset) ?? []))
   const maintenance = hamur.options.server?.maintenance
+  if (kitState(hamur).tenantSource && preset.runtime === "static")
+    problems.push(
+      "site.tenants: a tenant source needs a server preset; the static preset serves every host with site.url",
+    )
   if (maintenance && preset.runtime === "static")
     problems.push("server.maintenance needs a server; the static preset serves files only")
   else if (maintenance && SHARED_STORAGE_RUNTIMES.includes(preset.runtime)) {

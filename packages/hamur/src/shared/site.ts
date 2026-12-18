@@ -10,6 +10,8 @@ export interface SiteConfig {
   readonly indexable: boolean
   readonly canonicalQuery: readonly string[]
   readonly headDefaults: boolean
+  /** The id of the request's tenant, `"base"` for the base site, `""` when the tenant source failed. */
+  readonly tenant: string
 }
 
 /** `site` of the config: `ResolvedConfig.site` holds it with `url` normalised and `env` set to the mode when the config has none. */
@@ -22,12 +24,13 @@ export interface SiteBase {
   indexable?: boolean
   canonicalQuery: string[]
   headDefaults: boolean
-  /** Only when the config lists tenants; `hosts` in their URL form, `url` normalised. */
+  /** Only when the config lists tenants; `hosts` in their URL form, `url` normalised, `id` filled. */
   tenants?: SiteTenant[]
 }
 
 /** One entry of `site.tenants`. */
 export interface SiteTenant {
+  id?: string
   hosts: string[]
   url: string
   name?: string
@@ -77,6 +80,26 @@ export function tenantHost(value: unknown): string | undefined {
   }
 }
 
+/** The id of the base site, which no tenant may take. */
+export const BASE_TENANT = "base"
+
+export const TENANT_ID = /^[a-z0-9][a-z0-9-]{0,62}$/
+
+/** The id of a tenant that sets none: its first host with every character outside `[a-z0-9-]` turned into `-`. */
+export const defaultTenantId = (host: string): string => host.replace(/[^a-z0-9-]/g, "-")
+
+/** A checked tenant entry with `hosts` in their URL form, `url` normalised and `id` filled. */
+export function normalTenant(tenant: SiteTenant): SiteTenant & { id: string } {
+  const hosts = tenant.hosts.map((host) => tenantHost(host) ?? host)
+  return {
+    id: tenant.id ?? defaultTenantId(hosts[0]!),
+    hosts,
+    url: siteOrigin(tenant.url) ?? tenant.url,
+    ...(tenant.name === undefined ? {} : { name: tenant.name }),
+    ...(tenant.indexable === undefined ? {} : { indexable: tenant.indexable }),
+  }
+}
+
 /** `site` after validation: defaults filled, `url` normalised. */
 export function siteBase(input: SiteInput | undefined, mode: string): SiteBase {
   const url = siteOrigin(input?.url)
@@ -88,16 +111,7 @@ export function siteBase(input: SiteInput | undefined, mode: string): SiteBase {
     ...(input?.indexable === undefined ? {} : { indexable: input.indexable }),
     canonicalQuery: [...(input?.canonicalQuery ?? [])],
     headDefaults: input?.headDefaults ?? true,
-    ...(input?.tenants?.length
-      ? {
-          tenants: input.tenants.map((tenant) => ({
-            hosts: tenant.hosts.map((host) => tenantHost(host) ?? host),
-            url: siteOrigin(tenant.url) ?? tenant.url,
-            ...(tenant.name === undefined ? {} : { name: tenant.name }),
-            ...(tenant.indexable === undefined ? {} : { indexable: tenant.indexable }),
-          })),
-        }
-      : {}),
+    ...(input?.tenants?.length ? { tenants: input.tenants.map(normalTenant) } : {}),
   }
 }
 
@@ -130,20 +144,27 @@ export function resolveSite(base: SiteBase, env: Env, preset: string): SiteConfi
     indexable: base.indexable ?? siteEnv === "production",
     canonicalQuery: Object.freeze([...base.canonicalQuery]),
     headDefaults: base.headDefaults,
+    tenant: BASE_TENANT,
   }
   return Object.freeze(site)
 }
 
-/** Each tenant host to `site` with that tenant's `url`, `name` and `indexable` over it, frozen, one object per tenant. */
+/** `site` with the tenant's `id`, `url`, `name` and `indexable` over it, frozen. */
+export function tenantSite(site: SiteConfig, tenant: SiteTenant): SiteConfig {
+  return Object.freeze({
+    ...site,
+    url: tenant.url,
+    name: tenant.name ?? site.name,
+    indexable: tenant.indexable ?? site.indexable,
+    tenant: tenant.id ?? defaultTenantId(tenant.hosts[0]!),
+  })
+}
+
+/** Each tenant host to `site` with that tenant over it (`tenantSite`), one object per tenant. */
 export function tenantSites(site: SiteConfig, tenants: readonly SiteTenant[] = []): ReadonlyMap<string, SiteConfig> {
   const hosts = new Map<string, SiteConfig>()
   for (const tenant of tenants) {
-    const own = Object.freeze({
-      ...site,
-      url: tenant.url,
-      name: tenant.name ?? site.name,
-      indexable: tenant.indexable ?? site.indexable,
-    })
+    const own = tenantSite(site, tenant)
     for (const host of tenant.hosts) if (!hosts.has(host)) hosts.set(host, own)
   }
   return hosts
@@ -159,6 +180,7 @@ export function payloadSite(site: SiteConfig): Record<string, unknown> | undefin
   if (site.indexable !== (site.env === "production")) out.indexable = site.indexable
   if (site.canonicalQuery.length) out.canonicalQuery = [...site.canonicalQuery]
   if (!site.headDefaults) out.headDefaults = false
+  if (site.tenant !== BASE_TENANT) out.tenant = site.tenant
   return Object.keys(out).length ? out : undefined
 }
 
@@ -200,6 +222,7 @@ export function siteFromPayload(value: unknown): SiteConfig {
         : [],
     ),
     headDefaults: raw.headDefaults !== false,
+    tenant: text(raw.tenant) ?? BASE_TENANT,
   }
   return Object.freeze(site)
 }

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { addBuildLogSink, type LogRecord } from "../../../packages/hamur/src/log/index.ts"
 import { buildFixture, type Fixture, type FixtureOptions } from "../../utils/app.ts"
 import { diagnostic } from "../../../packages/hamur/src/shared/diagnostics/index.ts"
+import { parse } from "../../../packages/hamur/src/shared/serialize.ts"
 
 const html = { accept: "text/html" }
 
@@ -16,6 +17,13 @@ async function build(options: FixtureOptions = {}): Promise<{ fixture: Fixture; 
     remove()
   }
 }
+
+const payloadSite = (page: string) =>
+  (
+    parse(page.match(/<script[^>]*id="__hamur_payload"[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? "{}") as {
+      config?: { site?: Record<string, unknown> }
+    }
+  ).config?.site
 
 const canonical = (page: string) => /<link rel="canonical" href="([^"]*)"/.exec(page)?.[1]
 const ogImage = (page: string) => /property="og:image" content="([^"]*)"/.exec(page)?.[1]
@@ -99,6 +107,27 @@ describe("tenants on a server preset", () => {
     )
   })
 
+  test("a tenant the tenant source answers reads its own site: canonical, payload site, robots, sitemap and /llms.txt", async () => {
+    const page = await (await fixture.fetch("//d.com/about", { headers: html })).text()
+    expect(canonical(page)).toBe("https://d.com/about")
+    expect(page).toContain('<meta property="og:site_name" content="D"')
+    expect(payloadSite(page)).toMatchObject({ url: "https://d.com", name: "D", tenant: "d" })
+    expect(canonical(await (await fixture.fetch("//WWW.D.COM:8080/", { headers: html })).text())).toBe("https://d.com/")
+    expect(payloadSite(await (await fixture.fetch("//b.com/", { headers: html })).text())).toMatchObject({
+      tenant: "b-com",
+    })
+    expect(
+      (await (await fixture.fetch("//d.com/robots.txt")).text()).endsWith("\nSitemap: https://d.com/sitemap.xml\n"),
+    ).toBe(true)
+    const sitemap = await (await fixture.fetch("//d.com/sitemap.xml")).text()
+    expect(sitemap).toContain("<loc>https://d.com/about</loc>")
+    expect(sitemap).not.toContain("example.com")
+    const llms = await (await fixture.fetch("//d.com/llms.txt")).text()
+    expect(llms.startsWith("# D\n\n> An example site.\n")).toBe(true)
+    expect(llms).toMatch(/^- \[About[^\]]*\]\(https:\/\/d\.com\/about\)/m)
+    expect(llms).not.toContain("example.com")
+  })
+
   test("an unlisted Host gets the base site and is never written into a URL", async () => {
     for (const path of ["//evil.test/", "//a.com.evil.test/", "//xn--bcher-kva.test/"]) {
       const page = await (await fixture.fetch(path, { headers: html })).text()
@@ -169,6 +198,9 @@ describe("prerendered and isr routes on a server preset", () => {
 
   test("a prerendered route answers the base host from its file and renders for a tenant host", async () => {
     expect(canonical(await (await fixture.fetch("/about", { headers: html })).text())).toBe("https://example.com/about")
+    expect(canonical(await (await fixture.fetch("//d.com/about", { headers: html })).text())).toBe(
+      "https://d.com/about",
+    )
     const b = await (await fixture.fetch("//b.com/about", { headers: html })).text()
     expect(canonical(b)).toBe("https://b.com/about")
     expect(b).not.toContain("https://example.com")

@@ -20,15 +20,10 @@ import {
   type RuntimeInfo,
   type EventTelemetry,
 } from "../../server/event.ts"
-import {
-  freezeRuntimeConfig,
-  tenantRequestHost,
-  useRuntimeConfig,
-  type ServerRuntimeConfig,
-} from "../../server/config.ts"
+import { freezeRuntimeConfig, useRuntimeConfig, type ServerRuntimeConfig } from "../../server/config.ts"
 import { createPayloadSecretCheck } from "../../shared/payload-secrets.ts"
 import { siteHeadInput } from "../../app/head-defaults.ts"
-import { payloadSite, siteOfConfig, type SiteConfig } from "../../shared/site.ts"
+import { payloadSite, type SiteConfig } from "../../shared/site.ts"
 import type { ErrorPhase } from "../../server/error-context.ts"
 import { DEFAULT_REQUEST_ID_HEADER, callerOf } from "../../server/telemetry/request-id.ts"
 import type { ClientReports } from "../../server/telemetry/client-reports.ts"
@@ -40,7 +35,7 @@ import { setMaintenanceStorage } from "../../server/maintenance.ts"
 import { createCronEndpoint } from "../../server/cron-endpoint.ts"
 import { createTaskEndpoint } from "../../server/task-endpoint.ts"
 import { createRevalidateEndpoint } from "../../server/revalidate-endpoint.ts"
-import { getRequestURL } from "../../server/utils.ts"
+import { getRequestURL, requestTenant } from "../../server/utils.ts"
 import { sealServerIslandProps } from "../server-islands.ts"
 import { skewAnswer } from "../skew.ts"
 import { beginServerIslands } from "../../app/server-island.ts"
@@ -195,6 +190,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     graphqlOption,
     writeLine,
     logSink,
+    tenantSource,
     asyncContext,
     adapterName,
     resumes,
@@ -287,6 +283,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     config,
     siteDefaults,
     siteEnv,
+    tenantSource,
     configOrigin,
     runtimeDefaults,
     asyncContext,
@@ -333,6 +330,7 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
         ? undefined
         : (freezeRuntimeConfig(runtimeConfig) as ServerRuntimeConfig),
     resolvedSite: undefined,
+    tenants: undefined,
     appKeyRead: false,
     publicOrigin: undefined,
     originRead: false,
@@ -348,9 +346,9 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     pluginsDone: false,
   }
   startSetup(setupContext)
-  /** The request's site, the tenant its host names or the base. */
+  /** The request's site, its tenant or the base. */
   const siteOf = (event: HamurEvent): SiteConfig | undefined =>
-    setupContext.resolvedSite && siteOfConfig(setupContext.resolvedConfig!, () => tenantRequestHost(event))
+    setupContext.resolvedSite && (requestTenant(event, setupContext.resolvedConfig) ?? setupContext.resolvedSite)
   /** A tenant's request never takes a prerendered file, payload or `isr` seed, which the build rendered with the base site. */
   const forTenant = (event: HamurEvent): boolean => siteOf(event) !== setupContext.resolvedSite
   /** The payload carries the public origin, a tenant's own for its request, so `useRequestURL()` in the browser agrees with the server. */
@@ -1055,6 +1053,9 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     },
     get resolvedConfig() {
       return setupContext.resolvedConfig
+    },
+    get tenants() {
+      return setupContext.tenants
     },
     synced,
     serverRoutes,

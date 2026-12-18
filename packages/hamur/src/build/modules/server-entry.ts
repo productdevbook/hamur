@@ -297,6 +297,7 @@ export function serverEntryOptions(hamur: HamurContext): { imports: string[]; op
       ...(server.logOtlp ? [`import { createOtlpLogSink } from ${q(LOG_OTLP)};`] : []),
       ...(reports ? [`import { createClientReports } from ${q(CLIENT_REPORTS_SERVER)};`] : []),
       ...(metadata.length ? [`import { createMcpMetadata } from ${q(MCP_METADATA)};`] : []),
+      ...(kitState(hamur).tenantSource ? [`import tenantSource from "#hamur/tenant-source";`] : []),
     ],
     options: [
       "serverComponents",
@@ -310,6 +311,7 @@ export function serverEntryOptions(hamur: HamurContext): { imports: string[]; op
       ...(server.logOtlp ? ["createLogOtlp: createOtlpLogSink"] : []),
       ...(reports ? ["createClientReports"] : []),
       ...(metadata.length ? [`mcpMetadata: createMcpMetadata(${q(metadata)})`] : []),
+      ...(kitState(hamur).tenantSource ? ["tenantSource"] : []),
     ],
   }
 }

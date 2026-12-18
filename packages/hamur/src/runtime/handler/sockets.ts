@@ -17,6 +17,7 @@ import {
 } from "../../server/websocket.ts"
 import { functionInternals, isServerFunction, setFunctionFailure } from "../function.ts"
 import { failInProcess, type ServerFunctionContext } from "./server-function.ts"
+import { resolveRequestTenant, type TenantResolver } from "../../server/tenant-source.ts"
 
 /**
  * What a socket route outside a request reads: the event options, the socket routes, the synced state route and the
@@ -29,6 +30,7 @@ export interface SocketsContext {
   server: Pick<CreateEventOptions, "trustProxy" | "requestIP" | "allowedHosts" | "maxBodySize">
   readonly publicOrigin: string | undefined
   readonly resolvedConfig: ServerRuntimeConfig | undefined
+  readonly tenants: TenantResolver | undefined
   synced: { path: string } | undefined
   serverRoutes: LazyServerRoute[]
   serverFunctionContext: ServerFunctionContext
@@ -37,7 +39,7 @@ export interface SocketsContext {
   ready: () => Promise<void>
 }
 
-/** The hooks of the socket route `path` with an event of `request`, `params` and `context`, for the cloudflare socket object, which runs no request step. */
+/** The hooks of the socket route `path` with an event of `request`, `params` and `context`, for the cloudflare socket object, which runs no request step but the tenant's; a failing tenant source rejects with a 503. */
 export async function socketRoute(
   sockets: SocketsContext,
   path: string,
@@ -64,6 +66,7 @@ export async function socketRoute(
     baseURL,
     waitUntil: platform.waitUntil,
   })
+  await resolveRequestTenant(sockets.tenants, event)
   Object.assign(event.context, context)
   setFunctionFailure(event, failInProcess(serverFunctionContext, event))
   eventStage(event).route = path

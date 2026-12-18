@@ -197,7 +197,7 @@ Default: `"overlay"`.
 
 Default: `true`.
 
-The hosts whose `x-forwarded-host` header `getRequestURL` trusts when `server.trustProxy` is on. Entries match as in `devServer.allowedHosts`. `true` trusts any host; without `trustProxy` the key does nothing.
+The hosts whose `x-forwarded-host` header `getRequestURL` trusts when `server.trustProxy` is on. Entries match as in `devServer.allowedHosts`. `true` trusts any host; without `trustProxy` the key does nothing. With a tenant source, a forwarded host the list does not name is trusted only when the source answers it with a tenant ([`defineTenantSource`](/api-reference/server)); any other forwarded host is ignored, as before.
 
 ### `app.origin`
 

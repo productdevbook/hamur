@@ -22,6 +22,12 @@ import { revalidateToken } from "../../server/revalidate-endpoint.ts"
 import { resolveRuntimeConfig, stringEnv } from "../config.ts"
 import { rereadEnv } from "../env.ts"
 import { bindSite, payloadSite, resolveSite, tenantSites, type SiteBase, type SiteConfig } from "../../shared/site.ts"
+import {
+  createTenantResolver,
+  setTenantResolver,
+  type TenantResolver,
+  type TenantSource,
+} from "../../server/tenant-source.ts"
 import { createSinkSwitch } from "../../log/sink.ts"
 import {
   createConsoleSink,
@@ -174,6 +180,7 @@ export interface SetupContext {
   config: AppConfigs
   siteDefaults: SiteBase
   siteEnv: Record<string, string | undefined> | undefined
+  tenantSource: TenantSource | undefined
   configOrigin: string | undefined
   runtimeDefaults: Record<string, unknown> | undefined
   asyncContext: AppHandlerOptions["asyncContext"]
@@ -207,6 +214,8 @@ export interface SetupContext {
   runtimeConfig: Record<string, unknown>
   resolvedConfig: ServerRuntimeConfig | undefined
   resolvedSite: SiteConfig | undefined
+  /** Resolves a request's tenant; made with the site. */
+  tenants: TenantResolver | undefined
   appKeyRead: boolean
   publicOrigin: string | undefined
   originRead: boolean
@@ -242,12 +251,26 @@ export function startSetup(context: SetupContext): void {
   }
 }
 
-/** The site resolved with the run-time env, tied to `resolvedConfig` so `useSiteConfig(event)` finds it. */
+/** The site resolved with the run-time env, tied to `resolvedConfig` so `useSiteConfig(event)` finds it, and the tenants `siteOfTenant` reads. */
 function resolveSiteFrom(context: SetupContext, source: Record<string, string | undefined>): void {
-  const { siteDefaults, runtime } = context
-  context.resolvedSite = resolveSite(siteDefaults, source, runtime.name)
-  bindSite(context.resolvedConfig!, context.resolvedSite, tenantSites(context.resolvedSite, siteDefaults.tenants))
+  const { siteDefaults, runtime, tenantSource, log } = context
+  const site = (context.resolvedSite = resolveSite(siteDefaults, source, runtime.name))
+  const tenants = tenantSites(site, siteDefaults.tenants)
+  bindSite(context.resolvedConfig!, site, tenants)
+  context.tenants = createTenantResolver({
+    site,
+    tenants,
+    ...(tenantSource ? { source: tenantSource } : {}),
+    baseHosts: () => baseHosts(site.url, context.publicOrigin),
+    warn: (message) => log.hamur.warn(message),
+    error: (message) => log.hamur.error(message),
+  })
+  setTenantResolver(context.tenants)
 }
+
+/** The host names of `site.url` and the public origin, which belong to the base site whatever a tenant source answers. */
+const baseHosts = (...origins: Array<string | undefined>): string[] =>
+  origins.flatMap((origin) => (origin ? [new URL(origin).hostname.replace(/\.$/, "")] : []))
 
 /** `HAMUR_KEY` is read at start; on cloudflare from the first request's env, as the runtime config is. */
 function readAppKey(context: SetupContext, env?: unknown): void {

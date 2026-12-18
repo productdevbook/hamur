@@ -6,7 +6,7 @@ import { checkedStatus } from "../shared/status.ts"
 import { appTarget, isExternal, locationHeaders } from "../shared/url.ts"
 import { isPrerender } from "../shared/prerender.ts"
 import { withOrigin } from "../shared/public-url.ts"
-import { tenantOfConfig } from "../shared/site.ts"
+import { tenantOfConfig, type SiteConfig } from "../shared/site.ts"
 import { validated, type Validate, type ValueCheck } from "./body.ts"
 import { eventInternals, type RequestIPOptions, type HamurEvent } from "./event.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
@@ -137,7 +137,16 @@ export function listedRequestHost(event: HamurEvent, host: string): boolean {
   return Array.isArray(allowed) && listedHost(host, allowed)
 }
 
-/** The URL as the request sent it, whatever the public origin: `x-forwarded-proto` and a `server.allowedHosts` `x-forwarded-host` apply only when `server.trustProxy` is set. */
+/** Under `server.trustProxy`, the `x-forwarded-host` that a `server.allowedHosts` list does not name, with its host name as a tenant is matched; none when the list names it or there is no list. */
+export function unlistedForwardedHost(event: HamurEvent): { host: string; name: string } | undefined {
+  const { trustProxy, allowedHosts } = eventInternals(event)
+  if (!trustProxy || !Array.isArray(allowedHosts)) return undefined
+  const host = firstEntry(requestHeaders(event.request).get("x-forwarded-host"))
+  if (!host || !HOST.test(host) || listedHost(host, allowedHosts)) return undefined
+  return { host, name: new URL(`http://${host}`).hostname.replace(/\.$/, "") }
+}
+
+/** The URL as the request sent it, whatever the public origin: `x-forwarded-proto`, and an `x-forwarded-host` that `server.allowedHosts` admits or the tenant source answered, apply only when `server.trustProxy` is set. */
 export function ownRequestURL(event: HamurEvent): URL {
   const url = new URL(event.url)
   const state = eventInternals(event)
@@ -145,7 +154,7 @@ export function ownRequestURL(event: HamurEvent): URL {
   const proto = firstEntry(requestHeaders(event.request).get("x-forwarded-proto"))?.toLowerCase()
   if (proto === "http" || proto === "https") url.protocol = `${proto}:`
   const host = firstEntry(requestHeaders(event.request).get("x-forwarded-host"))
-  if (host && HOST.test(host) && listedHost(host, state.allowedHosts)) {
+  if (host && HOST.test(host) && (host === state.admittedHost || listedHost(host, state.allowedHosts))) {
     url.host = host
     if (!/:\d+$/.test(host)) url.port = ""
   }
@@ -162,19 +171,28 @@ export function getRequestURL(event: HamurEvent): URL {
   return pinned ? withOrigin(own, pinned) : own
 }
 
-/** The host a cache key carries: a `site.tenants` host as the request sent it (bounded by the config) under a public origin, else the host of `getRequestURL`, so a client-sent `Host` never makes a key of its own. */
+/** The request's tenant: the one the app handler resolved for it (a tenant source's too), else the `site.tenants` entry of its own host; none for the base site and a prerender request. */
+export function requestTenant(
+  event: HamurEvent,
+  config = eventInternals(event).runtimeConfig,
+  own?: URL,
+): SiteConfig | undefined {
+  const { tenant } = eventInternals(event)
+  if (tenant !== undefined) return tenant ?? undefined
+  if (!config || isPrerender(event.request)) return undefined
+  return tenantOfConfig(config, () => (own ?? ownRequestURL(event)).hostname.replace(/\.$/, ""))
+}
+
+/** The host a cache key carries: a tenant's host as the request sent it (bounded by the config or the tenant source) under a public origin, else the host of `getRequestURL`, so a client-sent `Host` never makes a key of its own. */
 export function cacheHost(event: HamurEvent): string {
-  const { origin, runtimeConfig } = eventInternals(event)
-  if (origin && runtimeConfig && !isPrerender(event.request)) {
-    const host = ownRequestURL(event).hostname.replace(/\.$/, "")
-    if (tenantOfConfig(runtimeConfig, () => host)) return host
-  }
+  const { origin } = eventInternals(event)
+  if (origin && requestTenant(event)) return ownRequestURL(event).hostname.replace(/\.$/, "")
   return getRequestURL(event).host
 }
 
 /** The origin `getRequestURL` takes whatever the request sent: none without a public origin, else the tenant's for a tenant's request, else the public origin. */
 export function pinnedOrigin(event: HamurEvent, own = ownRequestURL(event)): string | undefined {
-  const { origin, runtimeConfig } = eventInternals(event)
-  if (!origin || !runtimeConfig || isPrerender(event.request)) return origin
-  return tenantOfConfig(runtimeConfig, () => own.hostname.replace(/\.$/, ""))?.url ?? origin
+  const { origin } = eventInternals(event)
+  if (!origin) return origin
+  return requestTenant(event, undefined, own)?.url ?? origin
 }

@@ -27,7 +27,8 @@ import {
   targetParams,
   type RouteRuleCache,
 } from "../shared/route-rules.ts"
-import { siteOrigin, tenantHost, type SiteBase, type SiteInput } from "../shared/site.ts"
+import { defaultTenantId, siteOrigin, tenantHost, type SiteBase, type SiteInput } from "../shared/site.ts"
+import { tenantEntryProblems, tenantIdProblems } from "../shared/tenant-check.ts"
 import { TRAILING_SLASH } from "../shared/url.ts"
 import {
   allowedHostsProblems,
@@ -2342,52 +2343,32 @@ export const DIR_CONFIG = {
   middleware: /* @__PURE__ */ folderKey("middleware"),
 } as const
 
-const TENANT_KEYS = ["hosts", "url", "name", "indexable"]
-
-/** The origin a tenant `url` such as `b.com` was meant to be, for the example in its message. */
-function exampleOrigin(value: unknown): string {
-  if (typeof value !== "string") return "https://example.com"
-  try {
-    return new URL(`https://${value.replace(/^[a-z][a-z\d+.-]*:\/\//i, "")}`).origin
-  } catch {
-    return "https://example.com"
-  }
-}
-
 /** The problems of `site.tenants`. */
 function tenantProblems(tenants: unknown): string[] {
   if (!Array.isArray(tenants)) return [`site.tenants must be an array (got ${showJson(tenants)})`]
   const problems: string[] = []
-  const seen = new Set<string>()
-  const twice = new Set<string>()
+  const hostsSeen = new Set<string>()
+  const hostsTwice = new Set<string>()
+  const idsSeen = new Set<string>()
+  const idsTwice = new Set<string>()
   tenants.forEach((tenant: unknown, index) => {
     const at = `site.tenants[${index}]`
-    if (!isObject(tenant) || tenant.hosts === undefined || tenant.url === undefined) {
-      problems.push(`${at} must be an object with hosts and url (got ${showJson(tenant)})`)
-      return
-    }
-    for (const key of Object.keys(tenant))
-      if (!TENANT_KEYS.includes(key)) problems.push(`${at}.${key} is not an option`)
-    const { hosts } = tenant
-    if (!Array.isArray(hosts) || hosts.length === 0)
-      problems.push(`${at}.hosts must be a non-empty array of host names (got ${showJson(hosts)})`)
-    else
-      hosts.forEach((host: unknown, position) => {
-        const name = tenantHost(host)
-        if (name === undefined)
-          problems.push(
-            `${at}.hosts[${position}] ${show(host)} must be a host name in lower case, without a port or wildcard`,
-          )
-        else if (seen.has(name)) twice.add(name)
-        else seen.add(name)
-      })
-    if (siteOrigin(tenant.url) === undefined)
-      problems.push(`${at}.url ${show(tenant.url)} must be an origin such as "${exampleOrigin(tenant.url)}"`)
-    if (tenant.name !== undefined && !(typeof tenant.name === "string" && tenant.name !== ""))
-      problems.push(`${at}.name must be a non-empty string (got ${show(tenant.name)})`)
-    checkBoolean(`${at}.indexable`, tenant.indexable, problems)
+    problems.push(...tenantEntryProblems(tenant, at))
+    if (!isObject(tenant) || tenant.url === undefined || !Array.isArray(tenant.hosts)) return
+    const hosts = tenant.hosts.map(tenantHost)
+    for (const name of hosts)
+      if (name === undefined) continue
+      else if (hostsSeen.has(name)) hostsTwice.add(name)
+      else hostsSeen.add(name)
+    const first = hosts[0]
+    const id = tenant.id ?? (first === undefined ? undefined : defaultTenantId(first))
+    if (tenant.id === undefined && id !== undefined) problems.push(...tenantIdProblems(id, at))
+    if (typeof id !== "string") return
+    if (idsSeen.has(id)) idsTwice.add(id)
+    else idsSeen.add(id)
   })
-  for (const host of twice) problems.push(`site.tenants: host "${host}" is listed twice`)
+  for (const host of hostsTwice) problems.push(`site.tenants: host "${host}" is listed twice`)
+  for (const id of idsTwice) problems.push(`site.tenants: id "${id}" is used twice`)
   return problems
 }
 

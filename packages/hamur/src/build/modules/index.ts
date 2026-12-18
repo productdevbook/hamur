@@ -46,6 +46,7 @@ import serverRoot from "./server-root.ts"
 import serverRoutes from "./server-routes.ts"
 import shells from "./shells.ts"
 import tasks from "./tasks.ts"
+import tenantSource from "./tenant-source.ts"
 import transport from "./transport.ts"
 import webmcp from "./webmcp.ts"
 
@@ -97,6 +98,7 @@ export const VIRTUAL_MODULES: readonly VirtualModuleSpec[] = [
   serverRoutes,
   shells,
   tasks,
+  tenantSource,
   transport,
   webmcp,
 ]
