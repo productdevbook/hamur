@@ -7,16 +7,20 @@
   },
   "frameworks": {
     "vue": {
-      "status": "notPorted"
+      "status": "ported",
+      "source": "packages/ui-vue/src/bottom-navigation/index.ts"
     },
     "svelte": {
-      "status": "notPorted"
+      "status": "ported",
+      "source": "packages/ui-svelte/src/bottom-navigation/index.ts"
     },
     "angular": {
-      "status": "notPorted"
+      "status": "ported",
+      "source": "packages/ui-angular/src/bottom-navigation/index.ts"
     },
     "solid": {
-      "status": "notPorted"
+      "status": "ported",
+      "source": "packages/ui-solid/src/bottom-navigation/index.ts"
     },
     "web": {
       "status": "ported",
@@ -41,6 +45,22 @@
               "name": "collapseOnScroll",
               "via": "prop"
             },
+            "vue": {
+              "name": "collapseOnScroll",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "collapseOnScroll",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "collapseOnScroll",
+              "via": "input"
+            },
+            "solid": {
+              "name": "collapseOnScroll",
+              "via": "prop"
+            },
             "web": {
               "name": "collapse-on-scroll",
               "via": "attribute"
@@ -56,6 +76,22 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "scrollContainer",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "scrollContainer",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "scrollContainer",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "scrollContainer",
+              "via": "input"
+            },
+            "solid": {
               "name": "scrollContainer",
               "via": "prop"
             },
@@ -77,6 +113,22 @@
               "name": "navigationKeys",
               "via": "prop"
             },
+            "vue": {
+              "name": "navigationKeys",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "navigationKeys",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "navigationKeys",
+              "via": "input"
+            },
+            "solid": {
+              "name": "navigationKeys",
+              "via": "prop"
+            },
             "web": {
               "name": "navigation-keys",
               "via": "attribute"
@@ -92,6 +144,22 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
               "name": "className",
               "via": "prop"
             },
@@ -113,6 +181,22 @@
               "name": "style",
               "via": "prop"
             },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
             "web": {
               "name": "style",
               "via": "attribute"
@@ -131,6 +215,22 @@
               "name": "render",
               "via": "prop"
             },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
             "web": {
               "name": "host element",
               "via": "host"
@@ -138,7 +238,36 @@
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": "hamur-bottom-navigation",
       "dataAttributes": [
         {
@@ -179,6 +308,22 @@
               "name": "className",
               "via": "prop"
             },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
             "web": {
               "name": "class",
               "via": "attribute"
@@ -194,6 +339,22 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
               "name": "style",
               "via": "prop"
             },
@@ -215,6 +376,22 @@
               "name": "render",
               "via": "prop"
             },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
             "web": {
               "name": "host element",
               "via": "host"
@@ -222,7 +399,36 @@
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": "hamur-bottom-navigation-list",
       "dataAttributes": [
         {
@@ -249,6 +455,22 @@
               "name": "className",
               "via": "prop"
             },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
             "web": {
               "name": "class",
               "via": "attribute"
@@ -264,6 +486,22 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
               "name": "style",
               "via": "prop"
             },
@@ -285,6 +523,22 @@
               "name": "render",
               "via": "prop"
             },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
             "web": {
               "name": "host element",
               "via": "host"
@@ -292,7 +546,36 @@
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": "hamur-bottom-navigation-item",
       "dataAttributes": [
         {
@@ -323,6 +606,22 @@
               "name": "active",
               "via": "prop"
             },
+            "vue": {
+              "name": "active",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "active",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "active",
+              "via": "input"
+            },
+            "solid": {
+              "name": "active",
+              "via": "prop"
+            },
             "web": {
               "name": "active",
               "via": "attribute"
@@ -338,6 +637,22 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "className",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
               "name": "className",
               "via": "prop"
             },
@@ -359,6 +674,22 @@
               "name": "style",
               "via": "prop"
             },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
+              "name": "style",
+              "via": "prop"
+            },
             "web": {
               "name": "style",
               "via": "attribute"
@@ -377,6 +708,22 @@
               "name": "render",
               "via": "prop"
             },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
             "web": {
               "name": "host element",
               "via": "host"
@@ -384,7 +731,36 @@
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": "hamur-bottom-navigation-link",
       "dataAttributes": [
         {
@@ -415,6 +791,22 @@
               "name": "className",
               "via": "prop"
             },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
             "web": {
               "name": "class",
               "via": "attribute"
@@ -430,6 +822,22 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
               "name": "style",
               "via": "prop"
             },
@@ -451,6 +859,22 @@
               "name": "render",
               "via": "prop"
             },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
             "web": {
               "name": "host element",
               "via": "host"
@@ -458,7 +882,36 @@
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": "hamur-bottom-navigation-icon",
       "dataAttributes": [
         {
@@ -489,6 +942,22 @@
               "name": "className",
               "via": "prop"
             },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
             "web": {
               "name": "class",
               "via": "attribute"
@@ -504,6 +973,22 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
               "name": "style",
               "via": "prop"
             },
@@ -525,6 +1010,22 @@
               "name": "render",
               "via": "prop"
             },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
             "web": {
               "name": "host element",
               "via": "host"
@@ -532,7 +1033,36 @@
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": "hamur-bottom-navigation-label",
       "dataAttributes": [
         {
@@ -563,6 +1093,22 @@
               "name": "className",
               "via": "prop"
             },
+            "vue": {
+              "name": "className",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "class",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "className",
+              "via": "input"
+            },
+            "solid": {
+              "name": "className",
+              "via": "prop"
+            },
             "web": {
               "name": "class",
               "via": "attribute"
@@ -578,6 +1124,22 @@
           "kind": "prop",
           "frameworks": {
             "react": {
+              "name": "style",
+              "via": "prop"
+            },
+            "vue": {
+              "name": "style",
+              "via": "attribute"
+            },
+            "svelte": {
+              "name": "style",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "styleFn",
+              "via": "input"
+            },
+            "solid": {
               "name": "style",
               "via": "prop"
             },
@@ -599,6 +1161,22 @@
               "name": "render",
               "via": "prop"
             },
+            "vue": {
+              "name": "render",
+              "via": "prop"
+            },
+            "svelte": {
+              "name": "render",
+              "via": "prop"
+            },
+            "angular": {
+              "name": "host element",
+              "via": "host"
+            },
+            "solid": {
+              "name": "render",
+              "via": "prop"
+            },
             "web": {
               "name": "host element",
               "via": "host"
@@ -606,7 +1184,36 @@
           }
         }
       ],
-      "frameworkOnly": {},
+      "frameworkOnly": {
+        "svelte": [
+          {
+            "name": "ref",
+            "reason": "bindable element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          },
+          {
+            "name": "aria-description",
+            "reason": "ARIA 1.3's attribute, which Svelte's element types do not list yet and React takes from @types/react"
+          }
+        ],
+        "solid": [
+          {
+            "name": "class",
+            "reason": "class attribute, beside `className`"
+          },
+          {
+            "name": "ref",
+            "reason": "element ref"
+          },
+          {
+            "name": "children",
+            "reason": "inherited from @types/react, undocumented upstream"
+          }
+        ]
+      },
       "element": "hamur-bottom-navigation-badge",
       "dataAttributes": [
         {
@@ -622,6 +1229,19 @@
     }
   ],
   "otherExports": [],
-  "parity": [],
+  "parity": [
+    {
+      "id": "angular:Label:id:extra",
+      "message": "angular Label declares `id`, which React does not",
+      "allowed": "The Label is a target of the Link's `aria-labelledby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+      "tracked": null
+    },
+    {
+      "id": "angular:Badge:id:extra",
+      "message": "angular Badge declares `id`, which React does not",
+      "allowed": "The Badge is a target of the Link's `aria-describedby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+      "tracked": null
+    }
+  ],
   "upstream": []
 }

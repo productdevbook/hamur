@@ -24,6 +24,10 @@
       "min": 40596,
       "gzip": 13582
     },
+    "bottom-navigation": {
+      "min": 46725,
+      "gzip": 15771
+    },
     "breadcrumb": {
       "min": 37090,
       "gzip": 12730
@@ -542,6 +546,10 @@
       "min": 40501,
       "gzip": 13677
     },
+    "bottom-navigation": {
+      "min": 48191,
+      "gzip": 16300
+    },
     "breadcrumb": {
       "min": 37814,
       "gzip": 13074
@@ -1056,6 +1064,10 @@
       "min": 45134,
       "gzip": 14452
     },
+    "bottom-navigation": {
+      "min": 52861,
+      "gzip": 16627
+    },
     "breadcrumb": {
       "min": 44450,
       "gzip": 13927
@@ -1563,12 +1575,16 @@
       "gzip": 30554
     },
     "autocomplete": {
-      "min": 370550,
-      "gzip": 98892
+      "min": 370575,
+      "gzip": 98905
     },
     "avatar": {
       "min": 49736,
       "gzip": 15883
+    },
+    "bottom-navigation": {
+      "min": 58725,
+      "gzip": 18222
     },
     "breadcrumb": {
       "min": 52149,
@@ -1623,8 +1639,8 @@
       "gzip": 35589
     },
     "combobox": {
-      "min": 368585,
-      "gzip": 98817
+      "min": 368610,
+      "gzip": 98829
     },
     "composite": {
       "min": 83920,
@@ -1759,8 +1775,8 @@
       "gzip": 53062
     },
     "mention-input": {
-      "min": 394720,
-      "gzip": 105663
+      "min": 394745,
+      "gzip": 105675
     },
     "menu": {
       "min": 370684,
@@ -1823,8 +1839,8 @@
       "gzip": 24041
     },
     "phone-input": {
-      "min": 446209,
-      "gzip": 119702
+      "min": 446234,
+      "gzip": 119715
     },
     "popconfirm": {
       "min": 235424,
@@ -1927,8 +1943,8 @@
       "gzip": 24713
     },
     "spotlight": {
-      "min": 379478,
-      "gzip": 105000
+      "min": 379503,
+      "gzip": 105018
     },
     "stepper": {
       "min": 136859,
@@ -2087,6 +2103,10 @@
     "avatar": {
       "min": 42834,
       "gzip": 14160
+    },
+    "bottom-navigation": {
+      "min": 49212,
+      "gzip": 16351
     },
     "breadcrumb": {
       "min": 39381,
@@ -2605,6 +2625,10 @@
     "avatar": {
       "min": 47583,
       "gzip": 15189
+    },
+    "bottom-navigation": {
+      "min": 54458,
+      "gzip": 17607
     },
     "breadcrumb": {
       "min": 42628,

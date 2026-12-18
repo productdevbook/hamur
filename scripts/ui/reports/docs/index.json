@@ -108,13 +108,13 @@
       "component": "BottomNavigation",
       "parts": 7,
       "props": 25,
-      "ported": [],
-      "notPorted": [
+      "ported": [
         "vue",
         "svelte",
         "angular",
         "solid"
       ],
+      "notPorted": [],
       "web": true,
       "openParity": 0,
       "openUpstream": 0,
