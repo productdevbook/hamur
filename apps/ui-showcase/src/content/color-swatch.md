@@ -38,7 +38,7 @@ Color Swatch takes no focus and has no keys of its own.
 | Example  | How                                                                                                                                  |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `hero`   | Three swatches: `#6699cc` named "blue", a red at 50% named "red, 50% transparent", and `null` named "No color".                      |
-| `labels` | `labels` words the names: `colorBlue` as "sky", a `transparentColorName` template ("red, 50% see-through") and "Not set" for `null`. |
+| `labels` | `labels` words the names: blue as "sky", a template for a see-through color ("red, 50% see-through") and "Not set" for `null`. |
 
 ## Animation
 
