@@ -251,7 +251,7 @@ for (const origin of [undefined, "https://example.com"])
       }
     }
 
-    test("one config tenant, two source tenants and the base site keep their own entry, canonical and payload site, and the cached load reads its tenant", async () => {
+    test("one config tenant, two source tenants and the base site keep their own entry, canonical and payload site, and the cached page reads its tenant", async () => {
       const first = {
         a: await cached("a.com"),
         d: await cached("d.com"),

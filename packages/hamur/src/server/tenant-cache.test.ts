@@ -108,12 +108,12 @@ function serve(options: { origin?: string; tenants?: boolean } = {}) {
   }
   const stamp = cachedHandler(
     eventHandler(() => `stamp ${++stamps}`),
-    { maxAge: 60 },
+    { maxAge: 60, swr: false },
   )
   const handler = createAppHandler({
     routes: [home],
     adapter: {
-      render: async ({ payload }) => {
+      render: async ({ payload }: { payload: { data: unknown; config?: unknown } }) => {
         const data = Object.values(payload.data as Record<string, unknown>)[0]
         const site = (payload.config as { site?: { tenant?: string } } | undefined)?.site
         return { body: `<p>${String(data)} ${site?.tenant ?? "base"} ${++renders}</p>` }
@@ -250,7 +250,7 @@ describe("a cache's invalidate, expire and resolveKeys use the tenants of the ap
     let calls = 0
     const handler = cachedHandler(
       eventHandler(() => `v${++calls}`),
-      { maxAge: 60 },
+      { maxAge: 60, swr: false },
     )
     const run = async () => (await runHandler(handler, createEvent(new Request("http://c.com/x")))).text()
     expect(await run()).toBe("v1")
