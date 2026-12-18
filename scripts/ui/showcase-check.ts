@@ -285,6 +285,8 @@ const components = [
   'Popconfirm',
   'PopconfirmAsync',
   'Spotlight',
+  'SpotlightActions',
+  'SpotlightAsync',
   'JsonTreeView',
   'JsonTreeViewToolbar',
   'JsonTreeViewSearch',
@@ -384,6 +386,7 @@ const components = [
   'DataTablePagination',
   'DataTableVirtualized',
   'Treegrid',
+  'TreegridControlled',
   'Stepper',
   'StepperTabs',
   'StepperForm',
@@ -4858,6 +4861,140 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     // 14
     await attributeIs(trigger, 'aria-keyshortcuts', attribute, 'after the last close')
     return `${attribute} opens and closes the palette (defaultPrevented), the first command is highlighted, "go" lists 3 and the count settles to "3 results", Enter, a click, Escape and Close each close it`
+  },
+  async SpotlightActions(page) {
+    const trigger = page.getByRole('button', { name: 'Open actions', exact: true })
+    const dialog = page.getByRole('dialog', { name: 'Actions' })
+    const input = dialog.getByRole('combobox', { name: 'Search actions' })
+    const options = dialog.getByRole('option')
+    await trigger.waitFor({ timeout: 3000 })
+    await readoutShows(page, 'Font size: 16 px', 'on mount')
+    await readoutShows(page, 'Last command: none', 'on mount')
+    const stillOpen = async (step: string) => {
+      await page.waitForTimeout(400)
+      if ((await dialog.count()) !== 1) throw new Error(`${step}: the palette closed`)
+    }
+    const closed = (step: string) =>
+      dialog.waitFor({ state: 'detached', timeout: 3000 }).catch(() => {
+        throw new Error(`${step}: the palette is still open`)
+      })
+
+    await trigger.click()
+    await dialog.waitFor({ timeout: 3000 })
+    await until(
+      page,
+      () => options.allTextContents().then((texts) => texts.map((text) => text.trim())),
+      ['Increase font size', 'Decrease font size', 'Reset font size', 'Copy link'],
+      (got) => `the actions are ${got.join()}`,
+    )
+    await dialog.getByRole('option', { name: 'Increase font size' }).click()
+    await readoutShows(page, 'Font size: 18 px', 'a press on Increase font size')
+    await readoutShows(page, 'Last command: Increase font size', 'a press on Increase font size')
+    await stillOpen('after a press on Increase font size')
+    await dialog.getByRole('option', { name: 'Increase font size' }).click()
+    await readoutShows(page, 'Font size: 20 px', 'a second press on Increase font size')
+    await dialog.getByRole('option', { name: 'Decrease font size' }).click()
+    await readoutShows(page, 'Font size: 18 px', 'a press on Decrease font size')
+    await stillOpen('after a press on Decrease font size')
+
+    await dialog.getByRole('option', { name: 'Reset font size' }).click()
+    await closed('after a press on Reset font size')
+    await readoutShows(page, 'Font size: 16 px', 'a press on Reset font size')
+    await readoutShows(page, 'Last command: Reset font size', 'a press on Reset font size')
+    await until(
+      page,
+      () => trigger.evaluate((el) => el === document.activeElement),
+      true,
+      () => 'focus is not on the Trigger after Reset font size',
+    )
+
+    await page.keyboard.press('Enter')
+    await dialog.waitFor({ timeout: 3000 })
+    await input.pressSequentially('decrease', { delay: 30 })
+    await until(page, () => options.count(), 1, (got) => `${got} actions match "decrease", expected 1`)
+    await page.keyboard.press('Enter')
+    await readoutShows(page, 'Font size: 14 px', 'Enter on Decrease font size')
+    await stillOpen('after Enter on Decrease font size')
+    await page.keyboard.press('Escape')
+    await closed('after Escape')
+
+    await trigger.click()
+    await dialog.waitFor({ timeout: 3000 })
+    await input.pressSequentially('copy', { delay: 30 })
+    await until(page, () => options.count(), 1, (got) => `${got} actions match "copy", expected 1`)
+    await page.keyboard.press('Enter')
+    await closed('after Enter on Copy link')
+    await readoutShows(page, 'Last command: Copy link', 'Enter on Copy link')
+    await readoutShows(page, 'Font size: 14 px', 'Enter on Copy link')
+    return 'Increase and Decrease font size run on a press and on Enter and leave the palette open; Reset font size and Copy link run and close it, returning focus to the Trigger'
+  },
+  async SpotlightAsync(page) {
+    const trigger = page.getByRole('button', { name: 'Search pages', exact: true })
+    const dialog = page.getByRole('dialog', { name: 'Search pages' })
+    const input = dialog.getByRole('combobox', { name: 'Search pages' })
+    const options = dialog.getByRole('option')
+    const searching = dialog.locator('.spotlight-searching')
+    const texts = async () => (await options.allTextContents()).map((text) => text.trim())
+    await trigger.waitFor({ timeout: 3000 })
+    await readoutShows(page, 'Opened: none', 'on mount')
+
+    await trigger.click()
+    await dialog.waitFor({ timeout: 3000 })
+    await until(page, () => options.count(), 8, (got) => `${got} pages on open, expected 8`)
+    await until(page, () => searching.textContent(), '', (got) => `on open the line reads "${got}"`)
+
+    await input.pressSequentially('dia', { delay: 30 })
+    await until(
+      page,
+      () => searching.textContent(),
+      'Searching…',
+      (got) => `after typing the line reads "${got}", expected Searching…`,
+    )
+    if ((await options.count()) !== 8)
+      throw new Error(`${await options.count()} pages while searching, the list should wait for the server`)
+    await until(page, texts, ['Dialog'], (got) => `the results for "dia" are ${got.join()}`)
+    await until(page, () => searching.textContent(), '', (got) => `the line reads "${got}" after the results`)
+    await dialog
+      .locator('.combobox-status', { hasText: '1 result' })
+      .waitFor({ timeout: 3000 })
+      .catch(() => {
+        throw new Error('the Status does not read "1 result"')
+      })
+
+    await input.fill('')
+    await until(page, () => options.count(), 8, (got) => `${got} pages after clearing, expected 8`)
+    await input.pressSequentially('access', { delay: 60 })
+    await until(
+      page,
+      texts,
+      ['Accessibility'],
+      (got) => `the results for "access" are ${got.join()}, an earlier search answered late`,
+    )
+
+    await input.fill('')
+    await input.pressSequentially('zzz', { delay: 30 })
+    await until(page, () => options.count(), 0, (got) => `${got} pages for "zzz", expected 0`)
+    await dialog
+      .locator('.combobox-empty', { hasText: 'No pages match your search.' })
+      .waitFor({ timeout: 3000 })
+      .catch(() => {
+        throw new Error('the Empty does not read: No pages match your search.')
+      })
+
+    await input.fill('')
+    await input.pressSequentially('pop', { delay: 30 })
+    await until(page, texts, ['Popover'], (got) => `the results for "pop" are ${got.join()}`)
+    await page.keyboard.press('Enter')
+    await dialog.waitFor({ state: 'detached', timeout: 3000 }).catch(() => {
+      throw new Error('Enter on Popover did not close the palette')
+    })
+    await readoutShows(page, 'Opened: Popover', 'Enter on Popover')
+
+    await trigger.click()
+    await dialog.waitFor({ timeout: 3000 })
+    await until(page, () => input.inputValue(), '', (got) => `the Input reads "${got}" after reopening`)
+    await until(page, () => options.count(), 8, (got) => `${got} pages after reopening, expected 8`)
+    return 'typing shows Searching… while the old list waits for the server, then the matching pages, an Empty and a Status; a keystroke aborts the earlier search; Enter opens the page and closes; reopening starts from every page'
   },
   async PopoverOpenOnHover(page) {
     const trigger = page.locator('.host button.button', { hasText: 'Notifications' })
@@ -13921,6 +14058,51 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       'a press on the public checkbox',
     )
     return 'nine rows with level, position and size, Button.tsx indented past components; Left closes src and Right opens it; docs loads guide.md and api.md when it first opens; the public checkbox checks'
+  },
+  async TreegridControlled(page) {
+    const grid = page.locator('.host [role=treegrid]')
+    await grid.waitFor({ timeout: 3000 })
+    if ((await page.getByRole('treegrid', { name: 'Source files' }).count()) !== 1)
+      throw new Error('the treegrid is not named by its caption')
+    const row = (name: string) => grid.locator('tbody tr', { hasText: name })
+    const names = () =>
+      grid
+        .locator('tbody tr')
+        .evaluateAll((rows) =>
+          rows.map((el) => (el.querySelector('[role=rowheader]')?.textContent ?? '').trim()),
+        )
+    const rowsAre = (want: string[], step: string) =>
+      until(page, names, want, (got) => `${step}: the rows are ${got.join()}`)
+    await rowsAre(['app', 'routes', 'layout.tsx', 'content', 'README.md'], 'on mount')
+    await readoutShows(page, 'Open folders: 1 of 3', 'on mount')
+
+    await page.getByRole('button', { name: 'Expand all', exact: true }).click()
+    await rowsAre(
+      ['app', 'routes', 'home.tsx', 'about.tsx', 'layout.tsx', 'content', 'intro.md', 'README.md'],
+      'a press on Expand all',
+    )
+    await readoutShows(page, 'Open folders: 3 of 3', 'a press on Expand all')
+    await treeAttributeIs(row('routes'), 'aria-expanded', 'true', 'a press on Expand all')
+
+    await page.getByRole('button', { name: 'Collapse all', exact: true }).click()
+    await rowsAre(['app', 'content', 'README.md'], 'a press on Collapse all')
+    await readoutShows(page, 'Open folders: 0 of 3', 'a press on Collapse all')
+    await treeAttributeIs(row('app'), 'aria-expanded', 'false', 'a press on Collapse all')
+
+    await row('content').focus()
+    await page.keyboard.press('ArrowRight')
+    await treeAttributeIs(row('content'), 'aria-expanded', 'true', 'ArrowRight on content')
+    await rowsAre(['app', 'content', 'intro.md', 'README.md'], 'ArrowRight on content')
+    await readoutShows(page, 'Open folders: 1 of 3', 'ArrowRight on content')
+
+    await row('app').locator('.treegrid-toggle').click()
+    await treeAttributeIs(row('app'), 'aria-expanded', 'true', 'a press on the app toggle')
+    await rowsAre(
+      ['app', 'routes', 'layout.tsx', 'content', 'intro.md', 'README.md'],
+      'a press on the app toggle',
+    )
+    await readoutShows(page, 'Open folders: 2 of 3', 'a press on the app toggle')
+    return 'only app is open on mount; Expand all opens the three folders and Collapse all closes them, each with the readout counting them; ArrowRight and a toggle press open a folder and the readout follows'
   },
   async DataTableSelection(page) {
     const table = page.getByRole('table', { name: 'Recipients' })

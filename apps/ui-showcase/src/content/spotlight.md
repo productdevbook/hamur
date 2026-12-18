@@ -61,9 +61,11 @@ When the palette opens, focus moves to the `Input`; set the Popup's `initialFocu
 
 ## Examples
 
-| Example | How                                                                                                                                                       |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hero`  | Two groups of commands under `Mod+K`: typing filters them, `Enter` runs one and the page shows the last command; `Empty` and `Status` report the matches. |
+| Example   | How                                                                                                                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`    | Two groups of commands under `Mod+K`: typing filters them, `Enter` runs one and the page shows the last command; `Empty` and `Status` report the matches.                                 |
+| `actions` | A flat list of actions: an Item with `closeOnClick` set to `false` runs and keeps the palette open, so Increase font size can be pressed again and again.                                 |
+| `async`   | `filteredItems` with `filter` set to `null`: the results come from a search that answers after a pause and is aborted by the next keystroke, with a Searching line, `Empty` and `Status`. |
 
 ## Animation
 

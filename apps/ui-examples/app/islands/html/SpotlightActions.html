@@ -1,0 +1,80 @@
+<hamur-spotlight id="palette">
+  <div class="stack">
+    <div class="row">
+      <hamur-spotlight-trigger>
+        <button type="button" class="button">Open actions</button>
+      </hamur-spotlight-trigger>
+    </div>
+    <p class="muted" id="size">Font size: 16 px</p>
+    <p class="muted" id="last">Last command: none</p>
+  </div>
+  <hamur-spotlight-portal>
+    <hamur-spotlight-backdrop class="backdrop"></hamur-spotlight-backdrop>
+    <hamur-spotlight-popup class="dialog">
+      <hamur-spotlight-title class="dialog-title">Actions</hamur-spotlight-title>
+      <hamur-spotlight-description class="muted">
+        Increase and Decrease keep the palette open; the other actions close it.
+      </hamur-spotlight-description>
+      <label class="field">
+        <span class="select-label">Search actions</span>
+        <hamur-spotlight-input>
+          <input class="input" placeholder="Type an action" />
+        </hamur-spotlight-input>
+      </label>
+      <hamur-spotlight-list class="select-list">
+        <hamur-spotlight-item
+          class="select-item plain"
+          value="Increase font size"
+          close-on-click="false"
+          >Increase font size</hamur-spotlight-item
+        >
+        <hamur-spotlight-item
+          class="select-item plain"
+          value="Decrease font size"
+          close-on-click="false"
+          >Decrease font size</hamur-spotlight-item
+        >
+        <hamur-spotlight-item class="select-item plain" value="Reset font size"
+          >Reset font size</hamur-spotlight-item
+        >
+        <hamur-spotlight-item class="select-item plain" value="Copy link"
+          >Copy link</hamur-spotlight-item
+        >
+      </hamur-spotlight-list>
+      <div class="actions">
+        <hamur-spotlight-close>
+          <button type="button" class="button">Close</button>
+        </hamur-spotlight-close>
+      </div>
+    </hamur-spotlight-popup>
+  </hamur-spotlight-portal>
+</hamur-spotlight>
+
+<style>
+  hamur-spotlight-popup,
+  hamur-spotlight-title,
+  hamur-spotlight-description,
+  hamur-spotlight-list,
+  hamur-spotlight-item {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/spotlight'
+
+  const commands = ['Increase font size', 'Decrease font size', 'Reset font size', 'Copy link']
+  document.querySelector('#palette').items = commands
+
+  let size = 16
+  document.addEventListener('click', (event) => {
+    const item = event.target.closest('hamur-spotlight-item')
+    if (!item) return
+    const label = item.textContent.trim()
+    if (label === 'Increase font size') size = Math.min(24, size + 2)
+    if (label === 'Decrease font size') size = Math.max(12, size - 2)
+    if (label === 'Reset font size') size = 16
+    document.querySelector('#size').textContent = 'Font size: ' + size + ' px'
+    document.querySelector('#last').textContent = 'Last command: ' + label
+  })
+</script>

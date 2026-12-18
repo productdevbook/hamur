@@ -137,3 +137,11 @@
 .la-dialog .actions {
   margin-top: 16px;
 }
+.spotlight-searching {
+  padding: 10px 12px;
+  color: var(--demo-muted);
+  font-size: 14px;
+}
+.spotlight-searching:empty {
+  display: none;
+}
