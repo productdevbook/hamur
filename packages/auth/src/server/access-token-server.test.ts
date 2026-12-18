@@ -116,12 +116,28 @@ export const report = defineHandler({ route: "/report", method: "GET", raw: true
 `,
 }
 
+const TENANT_MODULES = {
+  "modules/tenant-source.ts": `import { defineTenantSource } from "hamur/server";
+export default defineTenantSource({ async lookup() { return undefined; } });
+`,
+  "modules/tenants.ts": `import { addTenantSource, createResolver, defineModule } from "hamur/kit";
+export default defineModule({
+  meta: { name: "tenants" },
+  setup() { addTenantSource(createResolver(import.meta.url).resolve("tenant-source.ts")); },
+});
+`,
+}
+
 async function appOf(files: Record<string, string>, modules = "auth, db", site?: string): Promise<FakeApp> {
   const app = await createApp(
-    { "app/pages/index.ts": `export default () => "home";`, ...files },
+    {
+      "app/pages/index.ts": `export default () => "home";`,
+      ...(modules.includes("tenants") ? TENANT_MODULES : {}),
+      ...files,
+    },
     `import auth from "@hamur/auth";
 import db from "@hamur/db";
-import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", ${site ? `site: ${site}, ` : ""}routeRules: { "/ruled": { swr: 60 } }, use: [${modules
+${modules.includes("tenants") ? 'import tenants from "./modules/tenants.ts";\n' : ""}import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", ${site ? `site: ${site}, ` : ""}routeRules: { "/ruled": { swr: 60 } }, use: [${modules
       .split(", ")
       .map((name) =>
         name === "auth"
@@ -544,11 +560,30 @@ export const list = defineHandler({ method: "GET", route: "/list", middleware: [
         diagnostic(
           {
             code: "HAMUR_E5136",
-            message: '@hamur/auth: table "access_tokens" has no column "tenant_id"; an app with site.tenants needs it',
+            message: '@hamur/auth: table "access_tokens" has no column "tenant_id"; an app with tenants needs it',
           },
           {},
         ),
       )
+    },
+    TIMEOUT,
+  )
+
+  test(
+    "a tenant source needs tenant_id as site.tenants does",
+    async () => {
+      const files = { ...USER, [MIGRATION_FILE]: MIGRATION }
+      expect(await buildError(files, "auth, db, tenants")).toBe(
+        diagnostic(
+          {
+            code: "HAMUR_E5136",
+            message: '@hamur/auth: table "access_tokens" has no column "tenant_id"; an app with tenants needs it',
+          },
+          {},
+        ),
+      )
+      const withColumn = MIGRATION.replace("created_at text not null", "created_at text not null, tenant_id text")
+      expect(await buildError({ ...files, [MIGRATION_FILE]: withColumn }, "auth, db, tenants")).toBe("")
     },
     TIMEOUT,
   )

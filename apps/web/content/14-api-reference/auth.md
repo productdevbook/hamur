@@ -285,7 +285,7 @@ create table access_tokens (
 );
 ```
 
-The table is in the `default` connection. The build reads its columns from the migrations and fails when one is missing: `@hamur/auth: table "access_tokens" has no column "user_id"`. On mysql, write `varchar(36)` for the key. A list of the user's tokens is a query on the table. When the config lists `site.tenants`, the table also needs `tenant_id text`, else the build fails with `@hamur/auth: table "access_tokens" has no column "tenant_id"; an app with site.tenants needs it`.
+The table is in the `default` connection. The build reads its columns from the migrations and fails when one is missing: `@hamur/auth: table "access_tokens" has no column "user_id"`. On mysql, write `varchar(36)` for the key. A list of the user's tokens is a query on the table. When the app has tenants (`site.tenants` or a tenant source), the table also needs `tenant_id text`, else the build fails with `@hamur/auth: table "access_tokens" has no column "tenant_id"; an app with tenants needs it`.
 
 - **`createAccessToken`** makes a token for the user of the session, whose `id` must be a string or a number. Without a session it throws 401. `expiresIn` is in seconds; without it the token works until it is revoked. The token is returned once: the table keeps only the SHA-256 of its secret part, so show it to the user right away.
 - **`revokeAccessToken`** deletes a token of the session's user. Another user's token stays.

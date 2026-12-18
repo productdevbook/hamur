@@ -741,6 +741,14 @@ Adds the app's tenant source: `path` is an absolute `.ts`, `.js` or `.mjs` serve
 function addTenantSource(path: string): void
 ```
 
+### `servesTenants`
+
+True when the app has tenants to serve: `site.tenants` lists one, or a module added a tenant source with `addTenantSource`. A module that needs a tenant column in its tables checks it with this at `build:before` or later, when the config is final, and not with `site.tenants` alone. `@hamur/auth` checks the `tenant_id` column of its access token table with it.
+
+```ts
+function servesTenants(hamur: HamurContext): boolean
+```
+
 ### `addAdapter`
 
 Registers the adapter of framework id `name`: the default export of `from`, an absolute path or a package specifier, so an app with `framework: "lit"` builds without an `@hamur/adapter-lit` package. A package `from` resolves from the directory of the calling module's file first, then from the app root, and its package name is where the build looks for the adapter's keyed composables (`useState`, `useAsyncData`, `useLazyAsyncData`) and `useServerHead` calls; an adapter given by path has no package, so its composables need an explicit key. The core loads it after the last module's `setup`, before `modules:done`, with the checks of a first-party adapter: its `contract` equals `ADAPTER_CONTRACT` (see [`hamur/adapter`](/api-reference/adapter#adaptercontract)), its `name` equals `framework`, and its `peers` are installed. An app on such an adapter sets `framework` itself, since detection runs before modules and counts only `@hamur/adapter-<library>` packages. During `setup` only: later it throws `hamur/kit: addAdapter() needs the config unfrozen; call it in setup`. A first-party name throws `hamur/kit: addAdapter name "react" is a first-party adapter; install @hamur/adapter-react`, except `qwik` while `@hamur/adapter-qwik` is not published; a name two modules add, or one module adds twice, `hamur/kit: addAdapter "lit" is already registered by module "a"`, and a relative `from` `hamur/kit: addAdapter from "./lit.ts" must be an absolute path or a package specifier`.
