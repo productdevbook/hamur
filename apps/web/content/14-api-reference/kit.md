@@ -467,6 +467,14 @@ hamur.hooks.hook("build:before", () => {
 })
 ```
 
+### `driverLabel`
+
+What a message calls the driver of a storage mount: the built-in name of a mount made by `hamur/storage` (`redis`), else the `driver` as the config wrote it, a path from the app root (`./server/drivers/mine.ts`, `../shared/driver.ts` outside it) or a package specifier. `rootDir` is the app's root, `hamur.options.rootDir`.
+
+```ts
+function driverLabel(mount: { driver: string; builtIn?: string }, rootDir: string): string
+```
+
 ### `getLayerDirectories`, `LayerDirectories`
 
 The directories of the app and of each layer in the tree of `use`, highest priority first, the app first. Every path is absolute and ends in `/`. `name` is the layer's name and is absent for the app. `appPages` holds one path for each entry of `dir.pages`; `app` is the `srcDir`, and a layer's own `srcDir` changes `app` and the four `app*` entries. `shared` is `<root>/shared/`. It works anywhere a module runs.
@@ -739,6 +747,14 @@ Adds the app's tenant source: `path` is an absolute `.ts`, `.js` or `.mjs` serve
 
 ```ts
 function addTenantSource(path: string): void
+```
+
+### `servesTenants`
+
+True when the app has tenants to serve: `site.tenants` lists one, or a module added a tenant source with `addTenantSource`. A module that needs a tenant column in its tables checks it with this at `build:before` or later, when the config is final, and not with `site.tenants` alone. `@hamur/auth` checks the `tenant_id` column of its access token table with it.
+
+```ts
+function servesTenants(hamur: HamurContext): boolean
 ```
 
 ### `addAdapter`

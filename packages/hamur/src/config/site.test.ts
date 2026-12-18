@@ -10,6 +10,7 @@ import type { LazyRoute } from "../app/routes.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import { createEvent } from "../server/event.ts"
 import { useSiteConfig } from "../server/config.ts"
+import { setTenantResolver } from "../server/tenant-source.ts"
 import { originCheck } from "../server/origin.ts"
 import { getRequestURL, sendRedirect } from "../server/utils.ts"
 import { siteKey } from "../runtime/handler/cache.ts"
@@ -28,6 +29,7 @@ import { validateConfig } from "./validate.ts"
 
 const dirs: string[] = []
 afterEach(async () => {
+  setTenantResolver(undefined)
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
 

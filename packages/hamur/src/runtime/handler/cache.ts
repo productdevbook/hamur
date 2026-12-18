@@ -16,7 +16,8 @@ import {
   type CacheSeed,
 } from "../../server/cache.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
-import { cacheHost } from "../../server/utils.ts"
+import { cacheSite } from "../../server/utils.ts"
+import type { TenantResolver } from "../../server/tenant-source.ts"
 import { isrSeconds, ruleCache, type RouteRules } from "../../shared/route-rules.ts"
 import { stripBase } from "../../shared/url.ts"
 import { cacheTagsOf, isPrerender } from "../../shared/prerender.ts"
@@ -47,7 +48,7 @@ export interface CacheContext {
   render: (event: HamurEvent, rule: RouteRule, cached: boolean) => Promise<Response>
 }
 
-export const siteKey = (event: HamurEvent) => `${cacheHost(event)}${event.url.pathname}${event.url.search}`
+export const siteKey = (event: HamurEvent) => `${cacheSite(event)}${event.url.pathname}${event.url.search}`
 
 export function cacheOptions(rule: RouteRule, request: Request) {
   const cache = ruleCache(rule)
@@ -214,6 +215,8 @@ export async function answersPerCaller(route: LazyServerRoute): Promise<boolean>
 
 export interface InvalidateContext {
   baseURL: string
+  /** The app's tenants, once it resolved its site. */
+  readonly tenants: TenantResolver | undefined
   serverRouter: ServerRouter
   rules: RouteRules
   cacheContext: CacheContext
@@ -222,7 +225,7 @@ export interface InvalidateContext {
 
 /** The page and server-route entries the route rules cached for `url`; true when one is in a `memory` mount, and `remote` clears only those. */
 export async function invalidateRoutes(context: InvalidateContext, url: URL, remote: boolean): Promise<boolean> {
-  const { baseURL, serverRouter, rules, cacheContext, serverFunctionContext } = context
+  const { baseURL, serverRouter, rules, cacheContext, serverFunctionContext, tenants } = context
   const path = stripBase(url.pathname, baseURL)
   if (path === undefined) return false
   const request = new Request(url)
@@ -247,5 +250,7 @@ export async function invalidateRoutes(context: InvalidateContext, url: URL, rem
     )
     if ("invalidate" in cached) caches.add(cached as CachedHandler)
   }
-  return (await Promise.all([...caches].map((cache) => invalidateCachedHandler(cache, url.href, remote)))).some(Boolean)
+  return (
+    await Promise.all([...caches].map((cache) => invalidateCachedHandler(cache, url.href, remote, tenants)))
+  ).some(Boolean)
 }

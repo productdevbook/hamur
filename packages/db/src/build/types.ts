@@ -1,7 +1,7 @@
-import { readdir } from "node:fs/promises"
-import { join, relative } from "node:path"
+import { relative } from "node:path"
 import { addTypeTemplate, diagnostic, useLogger, type HamurContext } from "hamur/kit"
 import type { Dialect, ResolvedDbOptions } from "../types.ts"
+import { typescriptFiles } from "./app-sql.ts"
 import { loadMigrations } from "./migrations.ts"
 import { queriesCheckFile, readQueries, type QueryCheck } from "./queries.ts"
 import { isOptionalOnInsert, readSchema, typeOfColumn, warningsOf } from "./schema.ts"
@@ -47,15 +47,6 @@ export function setupTypes(
       return `declare module "@hamur/db" {\n  interface HamurDatabases {\n${entries.join("\n")}\n  }\n}\nexport {};\n`
     },
   })
-}
-
-async function typescriptFiles(dir: string): Promise<string[]> {
-  const entries = await readdir(dir, { withFileTypes: true, recursive: true }).catch(() => [])
-  return entries
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts"))
-    .map((entry) => join(entry.parentPath, entry.name))
-    .filter((path) => !relative(dir, path).split(/[\\/]/).includes("node_modules"))
-    .sort()
 }
 
 /** .hamur/types/queries.check.ts: the rows of the queries under the server folders, which hamur typecheck holds to the types they name. */

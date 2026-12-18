@@ -325,6 +325,20 @@ function connectionsOf(hamur: HamurContext): Record<string, { dialect: "sqlite" 
 
 For a module that needs a connection's dialect in the build (`@hamur/cms` picks its migrations by it): the connections `db()` resolved, each with its `dialect`, or `undefined` when `db()` is not in use.
 
+### `readAppSqlTables`
+
+```ts
+function readAppSqlTables(hamur: HamurContext): Promise<AppSqlTable[]>
+interface AppSqlTable {
+  path: string // absolute
+  file: string // from the app's root, with `/`
+  line: number
+  table: string // as written
+}
+```
+
+For a module that guards the tables it owns: the tables that the tagged templates `.sql`, `.first` and `.run` name, in the `.ts` files under `serverDir` and the server folder of each layer. A table is read after `from`, `join`, `into`, `update`, `table`, `using` or `truncate`, or in the comma list after `from`, whatever the dialect. A `${value}` is a bound parameter and names nothing, and a template the build cannot read is skipped. `@hamur/cms` refuses a `cms_` table with it.
+
 ### `tableProblem`
 
 ```ts
