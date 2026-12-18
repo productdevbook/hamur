@@ -986,7 +986,7 @@ describe("dev: data prefetch off unless devServer.prefetch", () => {
     const { requests, hover, showAll, runIdle, cleanup, stats } = prefetchSetup(undefined, { dataPrefetch: true })
     try {
       hover()
-      await settle()
+      await until(() => requests.length > 0)
       expect(requests).toHaveLength(1)
       const chunksBefore = stats().chunkLoads
       showAll()
