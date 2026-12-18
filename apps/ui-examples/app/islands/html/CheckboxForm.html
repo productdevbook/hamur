@@ -1,0 +1,49 @@
+<form class="stack" id="topics">
+  <div class="checkbox-tree" role="group" aria-label="Email me about">
+    <label class="row">
+      <hamur-checkbox
+        aria-label="Product releases"
+        class="checkbox"
+        name="topics"
+        value="releases"
+        checked
+      >
+        <hamur-checkbox-indicator class="checkbox-indicator">✓</hamur-checkbox-indicator>
+      </hamur-checkbox>
+      Product releases
+    </label>
+    <label class="row">
+      <hamur-checkbox
+        aria-label="Security advisories"
+        class="checkbox"
+        name="topics"
+        value="security"
+        checked
+      >
+        <hamur-checkbox-indicator class="checkbox-indicator">✓</hamur-checkbox-indicator>
+      </hamur-checkbox>
+      Security advisories
+    </label>
+    <label class="row">
+      <hamur-checkbox aria-label="Community events" class="checkbox" name="topics" value="events">
+        <hamur-checkbox-indicator class="checkbox-indicator">✓</hamur-checkbox-indicator>
+      </hamur-checkbox>
+      Community events
+    </label>
+  </div>
+  <button class="button" type="submit">Subscribe</button>
+  <pre class="output" id="output" hidden></pre>
+</form>
+
+<script type="module">
+  import '@hamur/ui-web/checkbox'
+
+  const form = document.querySelector('#topics')
+  const output = document.querySelector('#output')
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    output.textContent =
+      [...new FormData(form)].map(([key, value]) => `${key}=${value}`).join('&') || 'no topics'
+    output.hidden = false
+  })
+</script>

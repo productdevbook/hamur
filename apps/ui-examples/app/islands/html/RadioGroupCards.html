@@ -1,0 +1,41 @@
+<div class="stack">
+  <hamur-radio-group class="stack" id="delivery" aria-label="Delivery speed" value="standard">
+    <label class="radio-card">
+      <hamur-radio class="radio" value="standard" aria-label="Standard">
+        <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
+      </hamur-radio>
+      <span class="radio-card-text">
+        <span class="radio-card-title">Standard</span>
+        <span class="muted">5 to 7 days · Free</span>
+      </span>
+    </label>
+    <label class="radio-card">
+      <hamur-radio class="radio" value="express" aria-label="Express">
+        <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
+      </hamur-radio>
+      <span class="radio-card-text">
+        <span class="radio-card-title">Express</span>
+        <span class="muted">2 days · $9</span>
+      </span>
+    </label>
+    <label class="radio-card">
+      <hamur-radio class="radio" value="overnight" aria-label="Overnight">
+        <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
+      </hamur-radio>
+      <span class="radio-card-text">
+        <span class="radio-card-title">Overnight</span>
+        <span class="muted">Next morning · $24</span>
+      </span>
+    </label>
+  </hamur-radio-group>
+  <p class="muted">Delivery: <span id="state">standard</span></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/radio'
+  import '@hamur/ui-web/radio-group'
+
+  document.querySelector('#delivery').addEventListener('valuechange', (event) => {
+    document.querySelector('#state').textContent = event.detail.value
+  })
+</script>

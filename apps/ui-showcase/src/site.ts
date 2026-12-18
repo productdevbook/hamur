@@ -47,6 +47,30 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'switch-form',
+    label: 'Switch Form',
+    group: 'Inputs',
+    blurb: 'Switches that submit with a form.',
+    more: 'name and value send the on state; uncheckedValue sends a value when the switch is off.',
+    parts: ['Root', 'Thumb'],
+    keys: [
+      ['Space', 'Toggles the switch'],
+      ['Tab', 'Moves to the next switch or the Save button'],
+    ],
+  },
+  {
+    id: 'switch-action',
+    label: 'Switch Action',
+    group: 'Inputs',
+    blurb: 'Switches that save to a server as you flip them.',
+    more: 'While the save is pending the switch shows the new value; a failed save puts the old one back.',
+    parts: ['Root', 'Thumb'],
+    keys: [
+      ['Space', 'Toggles the switch and starts the save'],
+      ['Enter', 'Toggles the switch and starts the save'],
+    ],
+  },
+  {
     id: 'field',
     label: 'Field',
     group: 'Forms',
@@ -879,6 +903,30 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'toggle-controlled',
+    label: 'Toggle Controlled',
+    group: 'Inputs',
+    blurb: 'A toggle whose pressed state lives in your code.',
+    more: 'A Mute toggle and an Unmute button change the same state.',
+    parts: ['Toggle'],
+    keys: [
+      ['Space', 'Toggles it'],
+      ['Enter', 'Toggles it'],
+    ],
+  },
+  {
+    id: 'toggle-action',
+    label: 'Toggle Action',
+    group: 'Inputs',
+    blurb: 'A toggle that saves to a server when pressed.',
+    more: 'The toggle shows the new state while saving and goes back when the save fails.',
+    parts: ['Toggle'],
+    keys: [
+      ['Space', 'Presses it and starts the save'],
+      ['Enter', 'Presses it and starts the save'],
+    ],
+  },
+  {
     id: 'checkbox',
     label: 'Checkbox',
     group: 'Inputs',
@@ -886,6 +934,28 @@ const unsorted: ComponentInfo[] = [
     more: 'Its label ticks it too; disabled ones ignore input.',
     parts: ['Root', 'Indicator'],
     keys: [['Space', 'Ticks or unticks it']],
+  },
+  {
+    id: 'checkbox-indeterminate',
+    label: 'Checkbox Indeterminate',
+    group: 'Inputs',
+    blurb: 'A Select all checkbox that is mixed while some files are ticked.',
+    more: 'indeterminate and checked come from your state; pressing it ticks all or none.',
+    parts: ['Root', 'Indicator'],
+    keys: [
+      ['Space', 'Ticks or unticks the focused checkbox'],
+    ],
+  },
+  {
+    id: 'checkbox-form',
+    label: 'Checkbox Form',
+    group: 'Inputs',
+    blurb: 'Checkboxes that share a name and submit one value each.',
+    more: 'Every ticked box adds name=value to the form; unticked ones add nothing.',
+    parts: ['Root', 'Indicator'],
+    keys: [
+      ['Space', 'Ticks or unticks the focused checkbox'],
+    ],
   },
   {
     id: 'checkbox-group',
@@ -936,6 +1006,30 @@ const unsorted: ComponentInfo[] = [
     keys: [
       ['↑ ↓', 'Moves the choice'],
       ['Tab', 'Leaves the group'],
+    ],
+  },
+  {
+    id: 'radio-group-cards',
+    label: 'Radio Group Cards',
+    group: 'Inputs',
+    blurb: 'Radios laid out as cards with a title and a detail line.',
+    more: 'The whole card is the label; the checked card gets a stronger border.',
+    parts: ['RadioGroup', 'Radio.Root', 'Radio.Indicator'],
+    keys: [
+      ['↑ ↓', 'Moves the choice'],
+      ['Space', 'Checks the focused radio'],
+    ],
+  },
+  {
+    id: 'radio-group-form',
+    label: 'Radio Group Form',
+    group: 'Inputs',
+    blurb: 'A radio group that submits its value with a form.',
+    more: 'The group name goes to the form once; a disabled radio cannot be picked or reached by the arrow keys.',
+    parts: ['RadioGroup', 'Radio.Root', 'Radio.Indicator'],
+    keys: [
+      ['↑ ↓', 'Moves the choice, skipping the disabled radio'],
+      ['Enter', 'Submits the form'],
     ],
   },
   {

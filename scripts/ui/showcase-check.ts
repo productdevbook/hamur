@@ -73,6 +73,8 @@ const frameworks = [
 ] as const
 const components = [
   'Switch',
+  'SwitchForm',
+  'SwitchAction',
   'Field',
   'Form',
   'FormAction',
@@ -122,6 +124,8 @@ const components = [
   'ClipboardGenerated',
   'Input',
   'Toggle',
+  'ToggleControlled',
+  'ToggleAction',
   'Avatar',
   'QRCode',
   'QRCodeLogo',
@@ -152,11 +156,15 @@ const components = [
   'ProgressGroupIndeterminate',
   'Collapsible',
   'Checkbox',
+  'CheckboxIndeterminate',
+  'CheckboxForm',
   'CheckboxGroup',
   'CheckboxGroupParent',
   'CheckboxGroupNested',
   'Radio',
   'RadioGroup',
+  'RadioGroupCards',
+  'RadioGroupForm',
   'ToggleGroup',
   'ToggleGroupMultiple',
   'SegmentGroup',
@@ -4005,6 +4013,69 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     return `aria-checked ${before} -> ${await root.getAttribute('aria-checked')}`
   },
+  async SwitchForm(page) {
+    const switches = page.locator('.host [role=switch]')
+    if ((await switches.count()) !== 2)
+      throw new Error(`${await switches.count()} switches, expected 2`)
+    const [alerts, digest] = [switches.nth(0), switches.nth(1)]
+    const output = page.locator('.host .output')
+    const save = page.locator('.host button[type=submit]')
+    await attributeIs(alerts, 'aria-checked', 'true', 'on mount')
+    await attributeIs(digest, 'aria-checked', 'false', 'on mount')
+    await save.click()
+    await textIs(output, 'alerts=on', 'Save with the defaults')
+    await alerts.click()
+    await digest.click()
+    await save.click()
+    await textIs(output, 'alerts=off&digest=weekly', 'Save with both flipped')
+    await digest.focus()
+    await page.keyboard.press('Space')
+    await attributeIs(digest, 'aria-checked', 'false', 'Space on the digest')
+    await save.click()
+    await textIs(output, 'alerts=off', 'Save with the digest off')
+    return 'on sends alerts=on, off sends alerts=off, the digest sends weekly only when on, Space flips it'
+  },
+  async SwitchAction(page) {
+    const switches = page.locator('.host [role=switch]')
+    if ((await switches.count()) !== 2)
+      throw new Error(`${await switches.count()} switches, expected 2`)
+    const [email, sms] = [switches.nth(0), switches.nth(1)]
+    const status = page.locator('.host [role=status]')
+    const error = page.locator('.host [role=alert]:visible')
+    const pending = (el: Scope) => el.evaluate((node) => node.hasAttribute('data-pending'))
+    await attributeIs(email, 'aria-checked', 'true', 'on mount')
+    await attributeIs(sms, 'aria-checked', 'false', 'on mount')
+    await email.click()
+    await attributeIs(email, 'aria-checked', 'false', 'Email pressed, saving')
+    await until(page, () => pending(email), true, () => 'Email pressed: no data-pending while saving')
+    await until(
+      page,
+      () => pending(email.locator('.thumb')),
+      true,
+      () => 'Email pressed: the thumb has no data-pending while saving',
+    )
+    await textIs(status, 'Saving Email alerts…', 'Email pressed')
+    await textIs(status, 'Email alerts saved', 'Email saved')
+    await until(page, () => pending(email), false, () => 'Email saved: data-pending stayed')
+    await attributeIs(email, 'aria-checked', 'false', 'Email saved')
+    await sms.click()
+    await attributeIs(sms, 'aria-checked', 'true', 'SMS pressed, saving')
+    await until(page, () => pending(sms), true, () => 'SMS pressed: no data-pending while saving')
+    await textIs(status, 'SMS alerts not saved', 'SMS failed')
+    await attributeIs(sms, 'aria-checked', 'false', 'SMS failed: the switch did not go back')
+    await until(page, () => pending(sms), false, () => 'SMS failed: data-pending stayed')
+    await textIs(
+      error,
+      'Could not save SMS alerts. The switch is back to its last saved value.',
+      'SMS failed',
+    )
+    await email.focus()
+    await page.keyboard.press('Space')
+    await attributeIs(email, 'aria-checked', 'true', 'Space on Email')
+    await textIs(status, 'Email alerts saved', 'Email saved by keyboard')
+    await until(page, () => error.count(), 0, () => 'a new save left the error showing')
+    return 'a switch shows its new value with data-pending while saving, keeps it when saved, goes back with an alert when the save fails'
+  },
   async Field(page) {
     const input = page.locator('.host input[type=email]')
     await input.fill('not an email')
@@ -5167,6 +5238,60 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       throw new Error('the disabled toggle was pressed')
     return `aria-pressed ${before} -> true by click, false by Space, true by Enter; disabled ignored`
   },
+  async ToggleControlled(page) {
+    const host = page.locator('.host')
+    const mute = host.getByRole('button', { name: 'Mute', exact: true })
+    const unmute = host.getByRole('button', { name: 'Unmute', exact: true })
+    const notifications = (want: string) =>
+      host.filter({ hasText: `Notifications are ${want}` }).waitFor({ timeout: 3000 })
+    await attributeIs(mute, 'aria-pressed', 'false', 'on mount')
+    await notifications('on')
+    await mute.click()
+    await attributeIs(mute, 'aria-pressed', 'true', 'Mute pressed')
+    await notifications('muted')
+    await unmute.click()
+    await attributeIs(mute, 'aria-pressed', 'false', 'Unmute pressed')
+    await notifications('on')
+    await mute.focus()
+    await page.keyboard.press('Space')
+    await attributeIs(mute, 'aria-pressed', 'true', 'Space on Mute')
+    await notifications('muted')
+    await page.keyboard.press('Enter')
+    await attributeIs(mute, 'aria-pressed', 'false', 'Enter on Mute')
+    await notifications('on')
+    return 'Mute presses and releases by pointer and keyboard, and the Unmute button releases the controlled toggle'
+  },
+  async ToggleAction(page) {
+    const follow = page.locator('.host').getByRole('button', { name: 'Follow', exact: true })
+    const status = page.locator('.host [role=status]')
+    const error = page.locator('.host [role=alert]:visible')
+    const pending = () => follow.evaluate((node) => node.hasAttribute('data-pending'))
+    await attributeIs(follow, 'aria-pressed', 'false', 'on mount')
+    await follow.click()
+    await attributeIs(follow, 'aria-pressed', 'true', 'first press, saving')
+    await until(page, pending, true, () => 'first press: no data-pending while saving')
+    await textIs(status, 'Saving…', 'first press')
+    await textIs(status, 'Saved', 'first save')
+    await until(page, pending, false, () => 'first save: data-pending stayed')
+    await attributeIs(follow, 'aria-pressed', 'true', 'first save')
+    await follow.click()
+    await attributeIs(follow, 'aria-pressed', 'false', 'second press, saving')
+    await until(page, pending, true, () => 'second press: no data-pending while saving')
+    await textIs(status, 'Not saved', 'second save')
+    await attributeIs(follow, 'aria-pressed', 'true', 'second save: the toggle did not go back')
+    await until(page, pending, false, () => 'second save: data-pending stayed')
+    await textIs(
+      error,
+      'Could not save. The toggle is back to its last saved state.',
+      'second save',
+    )
+    await follow.focus()
+    await page.keyboard.press('Space')
+    await attributeIs(follow, 'aria-pressed', 'false', 'Space on Follow')
+    await textIs(status, 'Saved', 'third save')
+    await until(page, () => error.count(), 0, () => 'a new save left the error showing')
+    return 'pressed with data-pending while saving, kept when saved, back to pressed with an alert when the save fails'
+  },
   async Avatar(page) {
     const avatars = page.locator('.host .profile')
     const count = await avatars.count()
@@ -6248,6 +6373,69 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       throw new Error('the disabled checkbox was ticked or has no data-disabled')
     return 'ticked and unticked by click, label ticks, three quick clicks, disabled ignored'
   },
+  async CheckboxIndeterminate(page) {
+    const boxes = page.locator('.host [role=checkbox]')
+    if ((await boxes.count()) !== 4)
+      throw new Error(`${await boxes.count()} checkboxes, expected 4`)
+    const [all, report, budget, notes] = [0, 1, 2, 3].map((i) => boxes.nth(i))
+    const states = (want: string, step: string) =>
+      until(
+        page,
+        () => boxes.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')).join(' ')),
+        want,
+        (got) => `${step}: aria-checked reads "${got}", expected "${want}"`,
+      )
+    const selected = (want: string, step: string) =>
+      textIs(page.locator('.host .muted'), `${want} of 3 selected`, step)
+    await states('mixed false true false', 'on mount')
+    await selected('1', 'on mount')
+    await report.click()
+    await states('mixed true true false', 'report ticked')
+    await selected('2', 'report ticked')
+    await notes.click()
+    await states('true true true true', 'notes ticked')
+    await selected('3', 'notes ticked')
+    await all.click()
+    await states('false false false false', 'Select all unticked')
+    await selected('0', 'Select all unticked')
+    await budget.click()
+    await states('mixed false true false', 'budget ticked')
+    await all.click()
+    await states('true true true true', 'Select all pressed while mixed')
+    await selected('3', 'Select all pressed while mixed')
+    await budget.focus()
+    await page.keyboard.press('Space')
+    await states('mixed true false true', 'Space on budget')
+    await selected('2', 'Space on budget')
+    return 'Select all is mixed while some are ticked, ticks all from mixed, clears all from ticked, and follows each file'
+  },
+  async CheckboxForm(page) {
+    const boxes = page.locator('.host [role=checkbox]')
+    if ((await boxes.count()) !== 3)
+      throw new Error(`${await boxes.count()} checkboxes, expected 3`)
+    const [releases, security, events] = [boxes.nth(0), boxes.nth(1), boxes.nth(2)]
+    const output = page.locator('.host .output')
+    const save = page.locator('.host button[type=submit]')
+    await attributeIs(releases, 'aria-checked', 'true', 'on mount')
+    await attributeIs(security, 'aria-checked', 'true', 'on mount')
+    await attributeIs(events, 'aria-checked', 'false', 'on mount')
+    await save.click()
+    await textIs(output, 'topics=releases&topics=security', 'Subscribe with the defaults')
+    await security.click()
+    await events.click()
+    await save.click()
+    await textIs(output, 'topics=releases&topics=events', 'Subscribe after swapping two')
+    await releases.click()
+    await events.click()
+    await save.click()
+    await textIs(output, 'no topics', 'Subscribe with none ticked')
+    await releases.focus()
+    await page.keyboard.press('Space')
+    await attributeIs(releases, 'aria-checked', 'true', 'Space on releases')
+    await save.click()
+    await textIs(output, 'topics=releases', 'Subscribe with releases only')
+    return 'each ticked box sends topics=value, unticked ones send nothing, Space ticks'
+  },
   async CheckboxGroup(page) {
     const boxes = page.locator('.host [role=checkbox]')
     if ((await boxes.count()) !== 4)
@@ -6423,6 +6611,75 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await free.click()
     await page.locator('.host', { hasText: 'Plan: free' }).waitFor({ timeout: 3000 })
     return 'click changes the value, named inputs, read-only keeps it, quick clicks end on the last'
+  },
+  async RadioGroupCards(page) {
+    const radios = page.locator('.host [role=radio]')
+    if ((await radios.count()) !== 3) throw new Error(`${await radios.count()} radios, expected 3`)
+    const cards = page.locator('.host .radio-card')
+    const states = (want: string, step: string) =>
+      until(
+        page,
+        () => radios.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')).join(' ')),
+        want,
+        (got) => `${step}: aria-checked reads "${got}", expected "${want}"`,
+      )
+    const borders = () =>
+      cards.evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).borderTopColor))
+    const marked = async (index: number, step: string) => {
+      const colors = await borders()
+      const others = colors.filter((_, i) => i !== index)
+      if (others.some((color) => color === colors[index]) || new Set(others).size !== 1)
+        throw new Error(
+          `${step}: the card borders read ${JSON.stringify(colors)}, card ${index} should stand out`,
+        )
+    }
+    await textIs(page.locator('.host .muted').last(), 'Delivery: standard', 'on mount')
+    await states('true false false', 'on mount')
+    await marked(0, 'on mount')
+    await page.locator('.host').getByText('Express', { exact: true }).click()
+    await textIs(page.locator('.host .muted').last(), 'Delivery: express', 'Express card pressed')
+    await states('false true false', 'Express card pressed')
+    await marked(1, 'Express card pressed')
+    await radios.nth(1).focus()
+    await page.keyboard.press('ArrowDown')
+    await textIs(page.locator('.host .muted').last(), 'Delivery: overnight', 'ArrowDown')
+    await states('false false true', 'ArrowDown')
+    await marked(2, 'ArrowDown')
+    await page.keyboard.press('ArrowUp')
+    await states('false true false', 'ArrowUp')
+    return 'the whole card checks its radio, the checked card has its own border, the arrow keys move the choice'
+  },
+  async RadioGroupForm(page) {
+    const radios = page.locator('.host [role=radio]')
+    if ((await radios.count()) !== 4) throw new Error(`${await radios.count()} radios, expected 4`)
+    const [large, extra] = [radios.nth(2), radios.nth(3)]
+    const states = (want: string, step: string) =>
+      until(
+        page,
+        () => radios.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')).join(' ')),
+        want,
+        (got) => `${step}: aria-checked reads "${got}", expected "${want}"`,
+      )
+    const output = page.locator('.host .output')
+    const order = page.locator('.host button[type=submit]')
+    await states('false true false false', 'on mount')
+    await order.click()
+    await textIs(output, 'size=m', 'Order with the default')
+    await large.click()
+    await states('false false true false', 'Large pressed')
+    await order.click()
+    await textIs(output, 'size=l', 'Order with Large')
+    await extra.click({ force: true })
+    await page.waitForTimeout(150)
+    await states('false false true false', 'the sold out size pressed')
+    if ((await extra.getAttribute('data-disabled')) === null)
+      throw new Error('the sold out radio has no data-disabled')
+    await large.focus()
+    await page.keyboard.press('ArrowDown')
+    await states('true false false false', 'ArrowDown past the disabled radio')
+    await order.click()
+    await textIs(output, 'size=s', 'Order with Small')
+    return 'the group submits size=value, the disabled radio is ignored by click and by the arrow keys'
   },
   // Upstream's Toggle Group demo.
   async ToggleGroupMultiple(page) {
