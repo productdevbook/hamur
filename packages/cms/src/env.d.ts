@@ -6,6 +6,11 @@ declare module "#hamur/cms/tag-index" {
   }
 }
 
+declare module "#hamur/cms/publish" {
+  /** `cms.connection`: the connection `cms:announce` and `cms:due` write to. */
+  export const connection: string
+}
+
 interface ImportMeta {
   /** `true` in the server bundle while the build prerenders. */
   readonly prerender?: boolean

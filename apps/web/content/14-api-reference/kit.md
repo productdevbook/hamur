@@ -542,6 +542,18 @@ function runtimeName(preset: string): string
 function runsOn(presets: string[], preset: string): boolean
 ```
 
+### `runsScheduledTasks`
+
+True when the preset `name` runs `scheduledTasks`: `bun`, `bun-compile`, `node` and its host aliases, `vercel`, `netlify` and `cloudflare`. On any other preset, `cloudflare-pages` and every static one among them, `hamur build` fails when `scheduledTasks` has an entry (`scheduledTasks is not supported on the "cloudflare-pages" preset: Pages has no cron triggers; use the cloudflare preset`), so a module that schedules a task of its own asks first; pass `hamur.options.preset`. A name no preset has is false. It works anywhere, in `setup` or a hook.
+
+```ts
+function runsScheduledTasks(name: string): boolean
+```
+
+```ts
+if (runsScheduledTasks(hamur.options.preset)) hamur.options.scheduledTasks["@hourly"] = "digest:send"
+```
+
 ### `definePreset`, `Preset`, `PresetContext`
 
 Writes a preset of your own: the default export of a file or package that `preset` in the config, or `--preset`, names (`"./presets/my-host.ts"`, resolved from the project root, or a package name). It returns the preset with `publicDir` defaulting to `"public"` and `serveStatic` to `false`, and throws when a field is missing or wrong: `Preset "my-host" has no entry`, `Preset "my-host" lifetime must be "process" or "request" (got "forever")`. Loaded through `preset`, the error names the path or package instead (`Preset "./presets/my-host.ts" has no entry`), a file that does not load fails with `Preset "./presets/my-host.ts" failed to load: <reason>`, and a preset named like a built-in one is refused. A name that is no preset, path or package keeps the build's `Unknown preset "x"` error. A preset of your own is never chosen from the environment, so `detect` is refused. The built-in presets go through `definePreset` too.

@@ -1,0 +1,941 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
+import { readdir } from "node:fs/promises"
+import { join } from "node:path"
+import { cachedHandler } from "../../../hamur/src/server/cache.ts"
+import { createEvent } from "../../../hamur/src/server/event.ts"
+import { runHandler } from "../../../hamur/src/server/handler.ts"
+import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
+import { mountStorage, useStorage } from "../../../hamur/src/server/storage/index.ts"
+import openBunSql from "../../../db/src/connectors/bun-sql.ts"
+import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
+import openD1 from "../../../db/src/connectors/d1.ts"
+import { fakeD1 } from "../../../db/src/connectors/d1-fake.ts"
+import type { Connector } from "../../../db/src/runtime/connector.ts"
+import { createDatabase } from "../../../db/src/runtime/database.ts"
+import { migrate, type Migration } from "../../../db/src/runtime/migrate.ts"
+import { setDbStore } from "../../../content/src/runtime/server-store.ts"
+import { createStore } from "../../../content/src/runtime/store.ts"
+import { queryStore } from "../../../content/src/runtime/query.ts"
+import type { Database, Dialect } from "../../../db/src/types.ts"
+import type { ContentEntry } from "@hamur/content"
+import type { HamurEvent } from "hamur/server"
+import { MIGRATIONS_DIR } from "../build/migrations.ts"
+import { createEntryStore } from "./entries.ts"
+import { FILE_CHANGED, FILE_HASH, fileHash, mixedState } from "./mixed.ts"
+import {
+  announceEntry,
+  archiveEntry,
+  createEntry,
+  deleteEntry,
+  publishEntry,
+  restoreEntry,
+  runDue,
+  sweepDue,
+  trashEntry,
+  unpublishEntry,
+  updateEntry,
+  type Announcement,
+  type Writer,
+} from "./publish.ts"
+
+const HOUR = 3_600_000
+const CHANGED = (from: number, now: number) =>
+  `This entry changed since you opened it (version ${from}, now ${now}). Reload to see the changes.`
+
+const doc = (id: string, title: string, text: string) =>
+  ({
+    collection: "docs",
+    id,
+    stem: id,
+    extension: "md",
+    path: `/${id}`,
+    title,
+    body: { type: "root", children: [{ type: "paragraph", children: [{ type: "text", value: text }] }] },
+  }) as unknown as ContentEntry
+let docFiles: ContentEntry[] = []
+
+const store = createStore(
+  {
+    posts: { type: "page", expose: true, store: "db" },
+    docs: { type: "page", expose: true, mixed: true, load: async () => ({ default: docFiles }) },
+  },
+  { cache: false },
+)
+
+const failure = (promise: Promise<unknown>) =>
+  promise.then(
+    () => undefined,
+    (error: { status?: number; message: string }) => ({ status: error.status, message: error.message }),
+  )
+
+async function migrationsOf(dialect: Dialect): Promise<Migration[]> {
+  const dir = join(MIGRATIONS_DIR, dialect)
+  return Promise.all(
+    (await readdir(dir)).sort().map(async (file) => {
+      const [, id, name] = /^(\d+)_(\w+)\.sql$/.exec(file)!
+      return { id: id!, name: name!, file, sql: await Bun.file(join(dir, file)).text(), checksum: file }
+    }),
+  )
+}
+
+function suite(
+  name: string,
+  dialect: Dialect,
+  open: () => Connector | Promise<Connector>,
+  options: { skip?: string; batches?: number[]; exec?: boolean } = {},
+) {
+  describe.skipIf(options.skip !== undefined)(options.skip ? `${name} (skipped: ${options.skip})` : name, () => {
+    let db: Database
+    const announced: Announcement[] = []
+    let tenant = ""
+    let seq = 0
+    const writer = (now = new Date(), announce?: Writer["announce"]): Writer => ({
+      db,
+      tenant,
+      user: "ada",
+      now,
+      announce: announce ?? (async (announcement) => void announced.push(announcement)),
+    })
+    const allTables = async () =>
+      (await migrationsOf(dialect)).flatMap(({ sql }) => [...sql.matchAll(/^create table (\w+)/gm)].map((m) => m[1]!))
+    const drop = async () => {
+      for (const table of [...(await allTables()), "_hamur_migrations"]) await db.exec(`drop table if exists ${table}`)
+    }
+
+    beforeAll(async () => {
+      db = createDatabase("default", dialect, open)
+      if (dialect !== "sqlite") await drop()
+      const files = await migrationsOf(dialect)
+      if (options.exec) for (const file of files) await db.exec(file.sql)
+      else await migrate(db, files)
+      mountStorage("cache", memoryDriver())
+      mountStorage("data", memoryDriver())
+      mountStorage("publish-answers", memoryDriver())
+    })
+
+    afterAll(async () => {
+      if (dialect !== "sqlite") await drop()
+      await db.close()
+    })
+
+    beforeEach(() => {
+      tenant = `t${++seq}`
+      announced.length = 0
+      docFiles = [doc("intro", "Intro", "Welcome"), doc("setup", "Setup", "Install")]
+    })
+
+    const row = (id: string) =>
+      db.first<{
+        status: string
+        version: number | string
+        announced_version: number | string
+        trashed_at: unknown
+      }>`select status, version, announced_version, trashed_at from cms_entries where tenant_id = ${tenant} and id = ${id}`
+    const revisions = async (id: string) =>
+      (
+        await db.sql<{
+          version: number | string
+          entry: unknown
+        }>`select version, entry from cms_revisions where tenant_id = ${tenant} and entry_id = ${id} order by version`
+      ).map(({ version, entry }) => ({
+        version: Number(version),
+        entry: (typeof entry === "string" ? JSON.parse(entry) : entry) as Record<string, unknown>,
+      }))
+    const audit = async (id: string) =>
+      (
+        await db.sql<{
+          action: string
+          version: number | string
+          user_id: string | null
+        }>`select action, version, user_id from cms_audit where tenant_id = ${tenant} and entry_id = ${id} order by version, at`
+      ).map(({ action, version, user_id }) => [action, Number(version), user_id])
+    const post = (id: string, title = id) => ({ id, path: `/${id}`, data: { title }, body: ["root", {}] })
+    /** The ids of posts a fresh render of the tenant reads at `now`. */
+    const visible = async (now = new Date()) => {
+      setDbStore(createEntryStore({ database: () => db, request: async () => ({ tenant, drafts: false, now }) }))
+      const found = (await queryStore(store, "posts", { order: [["id", "ASC"]] })) as Array<{ id: string }>
+      return found.map(({ id }) => id)
+    }
+    const mixedWriter = (maxRows = 5000): Writer => ({
+      ...writer(),
+      mixed: { maxRows, files: async (collection) => (collection === "docs" ? docFiles : undefined) },
+    })
+    /** The entries of docs a fresh render of the tenant reads, files and rows merged. */
+    const docs = async (drafts = false) => {
+      setDbStore(createEntryStore({ database: () => db, request: async () => ({ tenant, drafts, now: new Date() }) }))
+      return (await queryStore(store, "docs", { order: [["id", "ASC"]] })) as Array<Record<string, unknown>>
+    }
+    const docRow = async (id: string) => {
+      const found = await db.first<{
+        data: unknown
+        body: unknown
+        hidden: number | string
+        status: string
+        version: number | string
+      }>`select data, body, hidden, status, version from cms_entries where tenant_id = ${tenant} and collection = 'docs' and id = ${id}`
+      if (!found) return undefined
+      const json = (value: unknown) => (dialect === "sqlite" && typeof value === "string" ? JSON.parse(value) : value)
+      return {
+        data: json(found.data) as Record<string, unknown>,
+        body: json(found.body),
+        hidden: Number(found.hidden),
+        status: found.status,
+        version: Number(found.version),
+      }
+    }
+
+    test("a save of a file entry in a mixed collection stores only what it changes and the file's hash, its first save at version 0", async () => {
+      const [intro] = docFiles as [ContentEntry]
+      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 0, data: { title: "Start here" } })).toEqual({
+        version: 1,
+        state: { state: "file, edited" },
+      })
+      expect(await docRow("intro")).toMatchObject({
+        data: { title: "Start here", [FILE_HASH]: await fileHash(intro) },
+        body: null,
+        hidden: 0,
+        status: "draft",
+      })
+      expect(
+        await failure(updateEntry(mixedWriter(), "docs", "intro", { version: 0, data: { title: "Lost" } })),
+      ).toEqual({ status: 409, message: CHANGED(0, 1) })
+      const body = { type: "root", children: [] }
+      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 1, body })).toEqual({
+        version: 2,
+        state: { state: "file, edited" },
+      })
+      expect(await docRow("intro")).toMatchObject({ data: { title: "Start here" }, body })
+      expect(await docs(true)).toEqual([
+        expect.objectContaining({ id: "intro", title: "Start here", body }),
+        expect.objectContaining({ id: "setup", title: "Setup" }),
+      ])
+      expect((await docs()).map(({ title }) => title)).toEqual(["Intro", "Setup"])
+      await publishEntry(writer(), "docs", "intro", { version: 2 })
+      expect((await docs()).map(({ title }) => title)).toEqual(["Start here", "Setup"])
+      expect(await failure(createEntry(mixedWriter(), "docs", { id: "setup", data: {} }))).toEqual({
+        status: 409,
+        message: "docs/setup exists already",
+      })
+    })
+
+    test("a save over a file that changed under the edit writes the file's hash again, so the note goes", async () => {
+      await updateEntry(mixedWriter(), "docs", "intro", { version: 0, data: { title: "Start here" } })
+      docFiles = [doc("intro", "Introduction", "Welcome"), doc("setup", "Setup", "Install")]
+      const [intro] = docFiles as [ContentEntry]
+      const stored = (await docRow("intro"))!
+      expect(await mixedState(intro, { id: "intro", data: stored.data, hidden: false })).toEqual({
+        state: "file, edited",
+        note: FILE_CHANGED,
+      })
+      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 1, data: { order: 1 } })).toEqual({
+        version: 2,
+        state: { state: "file, edited" },
+      })
+      expect((await docRow("intro"))!.data).toEqual({
+        title: "Start here",
+        order: 1,
+        [FILE_HASH]: await fileHash(intro),
+      })
+    })
+
+    test("a file entry of a mixed collection whose body is a string saves again and reads back as that string", async () => {
+      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 0, body: "Plain text" })).toEqual({
+        version: 1,
+        state: { state: "file, edited" },
+      })
+      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 1, data: { title: "Start here" } })).toEqual({
+        version: 2,
+        state: { state: "file, edited" },
+      })
+      expect(await docRow("intro")).toMatchObject({ data: { title: "Start here" }, body: "Plain text" })
+      expect(await docs(true)).toEqual([
+        expect.objectContaining({ id: "intro", title: "Start here", body: "Plain text" }),
+        expect.objectContaining({ id: "setup", title: "Setup" }),
+      ])
+      await createEntry(writer(), "posts", { id: "note", path: "/note", data: { title: "Note" }, body: "Plain text" })
+      await publishEntry(writer(), "posts", "note", { version: 1 })
+      expect(await queryStore(store, "posts", {})).toEqual([
+        expect.objectContaining({ id: "note", body: "Plain text" }),
+      ])
+    })
+
+    test("a delete of a file entry in a mixed collection writes its hidden row, gone at once; the file stays", async () => {
+      const [intro] = docFiles as [ContentEntry]
+      expect(await trashEntry(mixedWriter(), "docs", "intro", { version: 0 })).toEqual({ version: 1 })
+      expect(await docRow("intro")).toMatchObject({
+        data: { [FILE_HASH]: await fileHash(intro) },
+        body: null,
+        hidden: 1,
+        status: "published",
+      })
+      expect((await docs()).map(({ id }) => id)).toEqual(["setup"])
+      expect(docFiles.map(({ id }) => id)).toEqual(["intro", "setup"])
+      expect((await audit("intro")).map(([action]) => action)).toEqual(["hide"])
+      expect(
+        await failure(updateEntry(mixedWriter(), "docs", "intro", { version: 1, data: { title: "Back" } })),
+      ).toEqual({ status: 404, message: "docs/intro does not exist" })
+      await updateEntry(mixedWriter(), "docs", "setup", { version: 0, data: { title: "Install it" } })
+      expect(await trashEntry(mixedWriter(), "docs", "setup", { version: 1 })).toEqual({ version: 2 })
+      expect(await docRow("setup")).toMatchObject({ data: { [FILE_HASH]: expect.any(String) }, hidden: 1 })
+      expect(await docs()).toEqual([])
+    })
+
+    test("a write that adds a row to a mixed collection past cms.mixed.maxRows is 403; one over a row it holds is not", async () => {
+      const full = "docs holds at most 2 edited entries; drop some edits or move the collection to the database"
+      await createEntry(mixedWriter(2), "docs", { id: "own", path: "/own", data: { title: "Own" } })
+      await updateEntry(mixedWriter(2), "docs", "intro", { version: 0, data: { title: "Start here" } })
+      expect(await failure(updateEntry(mixedWriter(2), "docs", "setup", { version: 0, data: {} }))).toEqual({
+        status: 403,
+        message: full,
+      })
+      expect(await failure(trashEntry(mixedWriter(2), "docs", "setup", { version: 0 }))).toEqual({
+        status: 403,
+        message: full,
+      })
+      expect(await failure(createEntry(mixedWriter(2), "docs", { id: "more", data: {} }))).toEqual({
+        status: 403,
+        message: full,
+      })
+      expect(await updateEntry(mixedWriter(2), "docs", "intro", { version: 1, data: { title: "Again" } })).toEqual({
+        version: 2,
+        state: { state: "file, edited" },
+      })
+      expect(await updateEntry(mixedWriter(2), "docs", "own", { version: 1, data: { title: "Mine" } })).toEqual({
+        version: 2,
+        state: { state: "admin" },
+      })
+      expect(await docRow("setup")).toBeUndefined()
+      expect(await docRow("more")).toBeUndefined()
+    })
+
+    test("a create is a draft at version 1 with its revision and audit row; a taken id or path is 409", async () => {
+      expect(await createEntry(writer(), "posts", post("a"))).toEqual({ id: "a", version: 1 })
+      expect(await row("a")).toMatchObject({ status: "draft", trashed_at: null })
+      expect(Number((await row("a"))!.version)).toBe(1)
+      const [first] = await revisions("a")
+      expect(first).toMatchObject({
+        version: 1,
+        entry: { id: "a", collection: "posts", status: "draft", data: { title: "a" } },
+      })
+      expect(await audit("a")).toEqual([["create", 1, "ada"]])
+      expect(announced).toEqual([{ tenant, collection: "posts", id: "a", version: 1 }])
+      expect(await failure(createEntry(writer(), "posts", post("a", "again")))).toEqual({
+        status: 409,
+        message: "posts/a exists already",
+      })
+      expect(await failure(createEntry(writer(), "posts", { ...post("b"), path: "/a" }))).toEqual({
+        status: 409,
+        message: "/a is the path of posts/a",
+      })
+      expect(await revisions("a")).toHaveLength(1)
+      expect(await row("b")).toBeUndefined()
+    })
+
+    test("two saves with one version: one lands, the other is the 409 with the version now, and one revision is written", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      const saves = await Promise.all(
+        ["first", "second"].map((title) =>
+          failure(updateEntry(writer(), "posts", "a", { version: 1, data: { title } })),
+        ),
+      )
+      expect(saves.filter((outcome) => outcome === undefined)).toHaveLength(1)
+      expect(saves.filter((outcome) => outcome !== undefined)).toEqual([{ status: 409, message: CHANGED(1, 2) }])
+      expect((await revisions("a")).map(({ version }) => version)).toEqual([1, 2])
+      expect(await audit("a")).toEqual([
+        ["create", 1, "ada"],
+        ["update", 2, "ada"],
+      ])
+      expect(await failure(updateEntry(writer(), "posts", "missing", { version: 1, data: {} }))).toEqual({
+        status: 404,
+        message: "posts/missing does not exist",
+      })
+    })
+
+    test("a save that moves the path onto another entry's is 409 and writes nothing", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      await createEntry(writer(), "posts", post("b"))
+      expect(await failure(updateEntry(writer(), "posts", "b", { version: 1, path: "/a" }))).toEqual({
+        status: 409,
+        message: "/a is the path of posts/a",
+      })
+      expect(await revisions("b")).toHaveLength(1)
+      expect(await updateEntry(writer(), "posts", "b", { version: 1, path: "/c" })).toEqual({ version: 2 })
+    })
+
+    test("the statuses move as the table says, and a move the status refuses is a 409", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      expect(await failure(archiveEntry(writer(), "posts", "a", { version: 1 }))).toEqual({
+        status: 409,
+        message: "posts/a is draft; archive takes a published entry",
+      })
+      expect(await publishEntry(writer(), "posts", "a", { version: 1 })).toEqual({ version: 2, status: "published" })
+      expect(await failure(publishEntry(writer(), "posts", "a", { version: 2 }))).toEqual({
+        status: 409,
+        message: "posts/a is published; publish takes a draft entry",
+      })
+      expect(await archiveEntry(writer(), "posts", "a", { version: 2 })).toEqual({ version: 3, status: "archived" })
+      expect(await failure(publishEntry(writer(), "posts", "a", { version: 3 }))).toEqual({
+        status: 409,
+        message: "posts/a is archived; publish takes a draft entry",
+      })
+      expect(await unpublishEntry(writer(), "posts", "a", { version: 3 })).toEqual({ version: 4, status: "draft" })
+      expect(await failure(unpublishEntry(writer(), "posts", "a", { version: 4 }))).toEqual({
+        status: 409,
+        message: "posts/a is draft; unpublish takes a published, scheduled or archived entry",
+      })
+      expect(await publishEntry(writer(), "posts", "a", { version: 4, at: new Date(Date.now() + HOUR) })).toEqual({
+        version: 5,
+        status: "scheduled",
+      })
+      expect(await failure(publishEntry(writer(), "posts", "a", { version: 5 }))).toEqual({
+        status: 409,
+        message: "posts/a is scheduled; publish takes a draft entry",
+      })
+      expect(await publishEntry(writer(), "posts", "a", { version: 5, at: new Date(Date.now() + 2 * HOUR) })).toEqual({
+        version: 6,
+        status: "scheduled",
+      })
+      expect(
+        await failure(publishEntry(writer(), "posts", "a", { version: 6, at: new Date(Date.now() - HOUR) })),
+      ).toEqual({
+        status: 409,
+        message: "posts/a is scheduled; publish takes a draft entry",
+      })
+      expect(await unpublishEntry(writer(), "posts", "a", { version: 6 })).toEqual({ version: 7, status: "draft" })
+      expect((await audit("a")).map(([action]) => action)).toEqual([
+        "create",
+        "publish",
+        "archive",
+        "unpublish",
+        "schedule",
+        "schedule",
+        "unpublish",
+      ])
+      expect((await revisions("a")).map(({ entry }) => entry.status)).toEqual([
+        "draft",
+        "published",
+        "archived",
+        "draft",
+        "scheduled",
+        "scheduled",
+        "draft",
+      ])
+      expect(announced.map(({ version }) => version)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    })
+
+    test("trash hides an entry in every status, restore brings it back as it was, and a delete from the trash keeps its revisions", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      await publishEntry(writer(), "posts", "a", { version: 1 })
+      expect(await visible()).toEqual(["a"])
+      expect(await trashEntry(writer(), "posts", "a", { version: 2 })).toEqual({ version: 3 })
+      expect(await visible()).toEqual([])
+      expect(await row("a")).toMatchObject({ status: "published" })
+      expect(await failure(updateEntry(writer(), "posts", "a", { version: 3, data: {} }))).toEqual({
+        status: 409,
+        message: "posts/a is in the trash; restore it first",
+      })
+      expect(await failure(unpublishEntry(writer(), "posts", "a", { version: 3 }))).toEqual({
+        status: 409,
+        message: "posts/a is in the trash; restore it first",
+      })
+      expect(await failure(trashEntry(writer(), "posts", "a", { version: 3 }))).toEqual({
+        status: 409,
+        message: "posts/a is in the trash already",
+      })
+      expect(await restoreEntry(writer(), "posts", "a", { version: 3 })).toEqual({ version: 4 })
+      expect(await visible()).toEqual(["a"])
+      expect(await failure(restoreEntry(writer(), "posts", "a", { version: 4 }))).toEqual({
+        status: 409,
+        message: "posts/a is not in the trash",
+      })
+      expect(await failure(deleteEntry(writer(), "posts", "a", { version: 4 }))).toEqual({
+        status: 409,
+        message: "posts/a is not in the trash; trash it first",
+      })
+      await trashEntry(writer(), "posts", "a", { version: 4 })
+      expect(await failure(deleteEntry(writer(), "posts", "a", { version: 4 }))).toEqual({
+        status: 409,
+        message: CHANGED(4, 5),
+      })
+      await deleteEntry(writer(), "posts", "a", { version: 5 })
+      expect(await row("a")).toBeUndefined()
+      expect((await revisions("a")).map(({ version }) => version)).toEqual([1, 2, 3, 4, 5])
+      expect(await audit("a")).toContainEqual(["delete", 5, "ada"])
+      expect(announced.at(-1)).toEqual({ tenant, collection: "posts", id: "a", version: 5 })
+    })
+
+    test("an id deleted from the trash can be created again: its versions go on after the revisions kept of it", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      await trashEntry(writer(), "posts", "a", { version: 1 })
+      await deleteEntry(writer(), "posts", "a", { version: 2 })
+      expect(await createEntry(writer(), "posts", post("a", "again"))).toEqual({ id: "a", version: 3 })
+      expect(await row("a")).toMatchObject({ status: "draft", trashed_at: null })
+      expect(Number((await row("a"))!.version)).toBe(3)
+      const kept = await revisions("a")
+      expect(kept.map(({ version }) => version)).toEqual([1, 2, 3])
+      expect(kept[2]!.entry).toMatchObject({ status: "draft", data: { title: "again" } })
+      expect((await audit("a")).at(-1)).toEqual(["create", 3, "ada"])
+      expect(announced.at(-1)).toEqual({ tenant, collection: "posts", id: "a", version: 3 })
+      expect(await updateEntry(writer(), "posts", "a", { version: 3, data: { title: "on" } })).toEqual({ version: 4 })
+      const [stored] = await db.sql<{
+        collection: string
+      }>`select collection from cms_revisions where tenant_id = ${tenant} and entry_id = 'a' and version = 4`
+      expect(stored).toEqual({ collection: "posts" })
+    })
+
+    test("a scheduled entry is absent before its time and present after it in a fresh render, without a sweep", async () => {
+      const now = new Date()
+      await createEntry(writer(now), "posts", post("a"))
+      const at = new Date(now.getTime() + HOUR)
+      expect(await publishEntry(writer(now), "posts", "a", { version: 1, at })).toEqual({
+        version: 2,
+        status: "scheduled",
+      })
+      expect(await visible(now)).toEqual([])
+      expect(await visible(new Date(at.getTime() - 1))).toEqual([])
+      expect(await visible(at)).toEqual(["a"])
+      expect(await row("a")).toMatchObject({ status: "scheduled" })
+    })
+
+    test("the sweep publishes what is due, announces what expired without moving it, and leaves announced_version equal to version", async () => {
+      const now = new Date()
+      await createEntry(writer(now), "posts", post("due"))
+      await createEntry(writer(now), "posts", post("later"))
+      await createEntry(writer(now), "posts", post("ends"))
+      await publishEntry(writer(now), "posts", "due", { version: 1, at: new Date(now.getTime() + HOUR) })
+      await publishEntry(writer(now), "posts", "later", { version: 1, at: new Date(now.getTime() + 3 * HOUR) })
+      await publishEntry(writer(now), "posts", "ends", { version: 1, until: new Date(now.getTime() + HOUR) })
+      const sweepAt = new Date(now.getTime() + 2 * HOUR)
+      expect(await visible(sweepAt)).toEqual(["due"])
+      const calls: Array<[string, boolean]> = []
+      const announce = async (announcement: Announcement, expired: boolean) => {
+        if (announcement.tenant === tenant) calls.push([announcement.id, expired])
+        await announceEntry(db, announcement, { expired })
+      }
+      const since = await sweepDue(db, { now: sweepAt, announce })
+      expect(since).toEqual({ at: sweepAt })
+      expect(calls).toContainEqual(["ends", true])
+      expect(await row("due")).toMatchObject({ status: "published" })
+      expect(await row("later")).toMatchObject({ status: "scheduled" })
+      expect(await row("ends")).toMatchObject({ status: "published" })
+      expect(Number((await row("ends"))!.version)).toBe(2)
+      for (const id of ["due", "later", "ends"]) {
+        const { version, announced_version } = (await row(id))!
+        expect(Number(announced_version), id).toBe(Number(version))
+      }
+      expect((await audit("due")).at(-1)).toEqual(["publish", 3, null])
+      expect(await audit("ends")).toEqual([
+        ["create", 1, "ada"],
+        ["publish", 2, "ada"],
+      ])
+      expect(await visible(sweepAt)).toEqual(["due"])
+      calls.length = 0
+      await sweepDue(db, { now: new Date(sweepAt.getTime() + 60_000), since, announce })
+      expect(calls).toEqual([])
+    })
+
+    test("when a scheduled publish or unpublish time passes, cms:due drops the cached answers that read the collection or the entry", async () => {
+      const start = new Date()
+      let clock = start
+      const cached = (where: Record<string, unknown>) =>
+        cachedHandler(
+          async (event: HamurEvent) => {
+            setDbStore(
+              createEntryStore({
+                database: () => db,
+                request: async () => ({ tenant, drafts: false, now: clock, event }),
+              }),
+            )
+            const found = (await queryStore(store, "posts", { ...where, order: [["id", "ASC"]] }, event)) as Array<{
+              id: string
+            }>
+            return found.map(({ id }) => id).join(",")
+          },
+          { maxAge: 86_400, base: "publish-answers" },
+        )
+      const list = cached({})
+      const page = cached({ where: [{ join: "AND", field: "path", operator: "=", value: "/ends" }] })
+      const answer = async (handler: typeof list, path: string) =>
+        (await runHandler(handler, createEvent(new Request(`http://${tenant}.test${path}`)))).text()
+      await createEntry(writer(start), "posts", post("soon"))
+      await createEntry(writer(start), "posts", post("ends"))
+      await publishEntry(writer(start), "posts", "soon", { version: 1, at: new Date(start.getTime() + HOUR) })
+      await publishEntry(writer(start), "posts", "ends", { version: 1, until: new Date(start.getTime() + HOUR) })
+      await sweepDue(db, { now: start })
+      expect(await answer(list, "/posts")).toBe("ends")
+      expect(await answer(page, "/ends")).toBe("ends")
+      clock = new Date(start.getTime() + 2 * HOUR)
+      expect(await answer(list, "/posts")).toBe("ends")
+      expect(await answer(page, "/ends")).toBe("ends")
+      await sweepDue(db, { now: clock })
+      expect(await answer(list, "/posts")).toBe("soon")
+      expect(await answer(page, "/ends")).toBe("")
+    })
+
+    test("an unpublish and a sweep at once: one wins, the other changes nothing", async () => {
+      const now = new Date()
+      await createEntry(writer(now), "posts", post("a"))
+      await publishEntry(writer(now), "posts", "a", { version: 1, at: new Date(now.getTime() + HOUR) })
+      const later = new Date(now.getTime() + 2 * HOUR)
+      const [unpublished] = await Promise.all([
+        failure(unpublishEntry(writer(later), "posts", "a", { version: 2 })),
+        sweepDue(db, { now: later, announce: async () => {} }),
+      ])
+      const { status, version } = (await row("a"))!
+      expect(Number(version)).toBe(3)
+      if (unpublished === undefined) expect(status).toBe("draft")
+      else {
+        expect(unpublished).toEqual({ status: 409, message: CHANGED(2, 3) })
+        expect(status).toBe("published")
+      }
+      expect((await revisions("a")).map(({ version }) => version)).toEqual([1, 2, 3])
+      expect((await audit("a")).map(([action]) => action)).toEqual([
+        "create",
+        "schedule",
+        unpublished === undefined ? "unpublish" : "publish",
+      ])
+    })
+
+    test("a queue run that throws after the commit is announced by the next sweep, and the announce drops the cached answers", async () => {
+      const list = cachedHandler(
+        async (event: HamurEvent) => {
+          setDbStore(
+            createEntryStore({
+              database: () => db,
+              request: async () => ({ tenant, drafts: false, now: new Date(), event }),
+            }),
+          )
+          return ((await queryStore(store, "posts", {}, event)) as Array<{ title: string }>)
+            .map(({ title }) => title)
+            .join(",")
+        },
+        { maxAge: 600, base: "publish-answers" },
+      )
+      const answer = async () =>
+        (await runHandler(list, createEvent(new Request(`http://${tenant}.test/posts`)))).text()
+      await createEntry(writer(), "posts", post("a", "one"))
+      await publishEntry(writer(), "posts", "a", { version: 1 })
+      expect(await answer()).toBe("one")
+      let runs = 0
+      const queue = async (announcement: Announcement) => {
+        if (++runs === 1) throw new Error("the queue run failed")
+        await announceEntry(db, announcement)
+      }
+      const logged: string[] = []
+      const log = { error: (_error: unknown, message: string) => void logged.push(message) }
+      expect(
+        await updateEntry(writer(new Date(), queue), "posts", "a", { version: 2, data: { title: "two" } }),
+      ).toEqual({
+        version: 3,
+      })
+      expect(runs).toBe(1)
+      const { version, announced_version } = (await row("a"))!
+      expect([Number(version), Number(announced_version)]).toEqual([3, 0])
+      expect(await answer()).toBe("one")
+      await sweepDue(db, { log })
+      expect(logged).toEqual([])
+      expect(Number((await row("a"))!.announced_version)).toBe(3)
+      expect(await answer()).toBe("two")
+      await announceEntry(db, { tenant, collection: "posts", id: "a", version: 3 })
+      expect(Number((await row("a"))!.announced_version)).toBe(3)
+    })
+
+    test("a sweep whose lease ends stops before its next step, and the next sweep does the rest", async () => {
+      const now = new Date()
+      for (const id of ["a", "b"]) {
+        await createEntry(writer(now), "posts", post(id))
+        await publishEntry(writer(now), "posts", id, { version: 1, at: new Date(now.getTime() + HOUR) })
+      }
+      const sweepAt = new Date(now.getTime() + 2 * HOUR)
+      let steps = 0
+      expect(await sweepDue(db, { now: sweepAt, holds: () => steps++ < 2 })).toBeUndefined()
+      const statuses = async () => [(await row("a"))!.status, (await row("b"))!.status].sort()
+      expect(await statuses()).toEqual(["published", "scheduled"])
+      await sweepDue(db, { now: sweepAt })
+      expect(await statuses()).toEqual(["published", "published"])
+    })
+
+    test("a sweep stopped among the expired entries resumes at the first one it did not announce", async () => {
+      const now = new Date()
+      for (const [id, hours] of [
+        ["x", 10],
+        ["y", 11],
+      ] as const) {
+        await createEntry(writer(now), "posts", post(id))
+        await publishEntry(writer(now), "posts", id, { version: 1, until: new Date(now.getTime() + hours * HOUR) })
+      }
+      const sweepAt = new Date(now.getTime() + 12 * HOUR)
+      await sweepDue(db, { now: sweepAt, since: { at: sweepAt }, announce: async () => {} })
+      const expired: string[] = []
+      const announce = async (announcement: Announcement, isExpired: boolean) => {
+        if (isExpired && announcement.tenant === tenant) expired.push(announcement.id)
+      }
+      const first = await sweepDue(db, {
+        now: sweepAt,
+        since: { at: new Date(now.getTime() + 9 * HOUR) },
+        announce,
+        holds: () => expired.length < 1,
+      })
+      expect(expired).toEqual(["x"])
+      expect(first).toEqual({
+        at: new Date(now.getTime() + 10 * HOUR),
+        entry: { tenant, collection: "posts", id: "x" },
+      })
+      const second = await sweepDue(db, { now: sweepAt, since: first, announce })
+      expect(expired).toEqual(["x", "y"])
+      expect(second).toEqual({ at: sweepAt })
+      await sweepDue(db, { now: new Date(sweepAt.getTime() + 60_000), since: second, announce })
+      expect(expired).toEqual(["x", "y"])
+    })
+
+    test("cms:due holds the lock: of two runs at once one sweeps, and a run that ends keeps where its next one starts", async () => {
+      await useStorage("data").removeItem("cms:due:since")
+      expect((await Promise.all([runDue(db), runDue(db)])).sort()).toEqual([false, true])
+      const since = await useStorage("data").getItem<{ at: string }>("cms:due:since")
+      expect(typeof since?.at).toBe("string")
+      expect(await runDue(db)).toBe(true)
+    })
+
+    test("the size counts data and body as the JSON they are written as, an unchanged body of a partial save too", async () => {
+      const quotes = '"'.repeat(1_000_000)
+      expect((await failure(createEntry(writer(), "posts", { ...post("q"), body: quotes })))?.status).toBe(413)
+      await createEntry(writer(), "posts", post("a"))
+      expect((await failure(updateEntry(writer(), "posts", "a", { version: 1, body: quotes })))?.status).toBe(413)
+      expect(await updateEntry(writer(), "posts", "a", { version: 1, body: '"'.repeat(900_000) })).toEqual({
+        version: 2,
+      })
+      expect(
+        (await failure(updateEntry(writer(), "posts", "a", { version: 2, data: { title: "x".repeat(150_000) } })))
+          ?.status,
+      ).toBe(413)
+    })
+
+    if (dialect !== "sqlite")
+      test("a delete that a restore beats writes no delete audit and answers 409", async () => {
+        await createEntry(writer(), "posts", post("a"))
+        await trashEntry(writer(), "posts", "a", { version: 1 })
+        const other = createDatabase("restore", dialect, open)
+        let release!: () => void
+        let updated!: () => void
+        const held = new Promise<void>((resolve) => (updated = resolve))
+        const restore = other.transaction(async (tx) => {
+          await tx.run`update cms_entries set trashed_at = null, version = version + 1 where tenant_id = ${tenant} and collection = 'posts' and id = 'a'`
+          updated()
+          await new Promise<void>((resolve) => (release = resolve))
+        })
+        await held
+        const deleted = failure(deleteEntry(writer(), "posts", "a", { version: 2 }))
+        await Bun.sleep(300)
+        release()
+        await restore
+        await other.close()
+        expect(await deleted).toEqual({ status: 409, message: CHANGED(2, 3) })
+        expect((await audit("a")).map(([action]) => action)).toEqual(["create", "trash"])
+        expect(await row("a")).toMatchObject({ trashed_at: null })
+      })
+
+    test("a delete whose announce failed is announced by the next sweep after its row is gone", async () => {
+      const list = cachedHandler(
+        async (event: HamurEvent) => {
+          setDbStore(
+            createEntryStore({
+              database: () => db,
+              request: async () => ({ tenant, drafts: false, now: new Date(), event }),
+            }),
+          )
+          return ((await queryStore(store, "posts", {}, event)) as Array<{ title: string }>)
+            .map(({ title }) => title)
+            .join(",")
+        },
+        { maxAge: 600, base: "publish-answers" },
+      )
+      const answer = async () =>
+        (await runHandler(list, createEvent(new Request(`http://${tenant}.test/posts`)))).text()
+      await createEntry(writer(), "posts", post("a", "one"))
+      await publishEntry(writer(), "posts", "a", { version: 1 })
+      expect(await answer()).toBe("one")
+      const down = async () => {
+        throw new Error("the queue is down")
+      }
+      await trashEntry(writer(new Date(), down), "posts", "a", { version: 2 })
+      await deleteEntry(writer(new Date(), down), "posts", "a", { version: 3 })
+      expect(await answer()).toBe("one")
+      const swept: Announcement[] = []
+      const announce = async (announcement: Announcement, expired: boolean) => {
+        if (announcement.tenant === tenant) swept.push(announcement)
+        await announceEntry(db, announcement, { expired })
+      }
+      await sweepDue(db, { announce })
+      expect(swept).toEqual([{ tenant, collection: "posts", id: "a", version: 3 }])
+      expect(await answer()).toBe("")
+      swept.length = 0
+      await sweepDue(db, { announce })
+      expect(swept).toEqual([])
+    })
+
+    test("an id that is no cache tag as written, with a space or past the length of a tag, is read and announced under one tag", async () => {
+      const page = cachedHandler(
+        async (event: HamurEvent) => {
+          setDbStore(
+            createEntryStore({
+              database: () => db,
+              request: async () => ({ tenant, drafts: false, now: new Date(), event }),
+            }),
+          )
+          const path = new URL(event.request.url).pathname
+          const found = (await queryStore(
+            store,
+            "posts",
+            { where: [{ join: "AND", field: "path", operator: "=", value: path }] },
+            event,
+          )) as Array<{ title: string }>
+          return found.map(({ title }) => title).join(",")
+        },
+        { maxAge: 600, base: "publish-answers" },
+      )
+      const answer = async (path: string) =>
+        (await runHandler(page, createEvent(new Request(`http://${tenant}.test${path}`)))).text()
+      const announce: Writer["announce"] = (announcement) => announceEntry(db, announcement)
+      for (const [id, path] of [
+        ["post one", "/one"],
+        ["é".repeat(60), "/long"],
+      ] as const) {
+        await createEntry(writer(new Date(), announce), "posts", { id, path, data: { title: "first" } })
+        await publishEntry(writer(new Date(), announce), "posts", id, { version: 1 })
+        expect(await answer(path)).toBe("first")
+        await updateEntry(writer(new Date(), announce), "posts", id, { version: 2, data: { title: "second" } })
+        expect(await answer(path)).toBe("second")
+      }
+    })
+
+    test("a sweep past its cutoff starts no query and keeps the cursor it was given", async () => {
+      let queries = 0
+      const counted = new Proxy(db, {
+        get: (target, key) => {
+          const value = Reflect.get(target, key)
+          return typeof value === "function"
+            ? (...args: unknown[]) => {
+                queries++
+                return value.apply(target, args)
+              }
+            : value
+        },
+      })
+      const since = { at: new Date() }
+      expect(await sweepDue(counted, { since, holds: () => false })).toBe(since)
+      expect(queries).toBe(0)
+    })
+
+    test("cms:due writes no cursor once its lease has ended", async () => {
+      const data = useStorage("data")
+      await data.removeItem("lock:cms:due")
+      const kept = { at: new Date(0).toISOString() }
+      await data.setItem("cms:due:since", kept)
+      const late = new Proxy(db, {
+        get: (target, key) => {
+          const value = Reflect.get(target, key)
+          return key === "sql"
+            ? (...args: unknown[]) => {
+                setSystemTime(new Date(Date.now() + 120_000))
+                return value.apply(target, args)
+              }
+            : value
+        },
+      })
+      try {
+        expect(await runDue(late)).toBe(true)
+      } finally {
+        setSystemTime()
+      }
+      expect(await data.getItem("cms:due:since")).toEqual(kept)
+      await data.removeItem("lock:cms:due")
+    })
+
+    test("a sweep stopped within entries of one unpublish time resumes after the last one it announced", async () => {
+      const now = new Date()
+      const until = new Date(now.getTime() + 100 * HOUR)
+      for (const id of ["x", "y"]) {
+        await createEntry(writer(now), "posts", post(id))
+        await publishEntry(writer(now), "posts", id, { version: 1, until })
+      }
+      const sweepAt = new Date(until.getTime() + HOUR)
+      const expired: string[] = []
+      const announce = async (announcement: Announcement, isExpired: boolean) => {
+        if (isExpired && announcement.tenant === tenant) expired.push(announcement.id)
+      }
+      const since = { at: new Date(until.getTime() - HOUR) }
+      const first = await sweepDue(db, { now: sweepAt, since, announce, holds: () => expired.length < 1 })
+      expect(expired).toEqual(["x"])
+      expect(first).toEqual({ at: until, entry: { tenant, collection: "posts", id: "x" } })
+      await sweepDue(db, { now: sweepAt, since: first, announce, holds: () => expired.length < 2 })
+      expect(expired).toEqual(["x", "y"])
+    })
+
+    test("an expired entry whose announce failed is announced again by the next sweep", async () => {
+      const now = new Date()
+      const until = new Date(now.getTime() + 200 * HOUR)
+      await createEntry(writer(now), "posts", post("x"))
+      await publishEntry(writer(now), "posts", "x", { version: 1, until })
+      const sweepAt = new Date(until.getTime() + HOUR)
+      const since = { at: new Date(until.getTime() - HOUR) }
+      let down = true
+      const expired: string[] = []
+      const announce = async (announcement: Announcement, isExpired: boolean) => {
+        if (!isExpired || announcement.tenant !== tenant) return
+        if (down) {
+          down = false
+          throw new Error("the tag storage is down")
+        }
+        expired.push(announcement.id)
+      }
+      const log = { error: () => {} }
+      const first = await sweepDue(db, { now: sweepAt, since, announce, log })
+      expect(first).toEqual(since)
+      await sweepDue(db, { now: sweepAt, since: first, announce, log })
+      expect(expired).toEqual(["x"])
+    })
+
+    if (options.batches)
+      test("every write is one batch of three statements, a delete too", async () => {
+        options.batches!.length = 0
+        await createEntry(writer(), "posts", post("a"))
+        await updateEntry(writer(), "posts", "a", { version: 1, data: { title: "b" } })
+        await failure(updateEntry(writer(), "posts", "a", { version: 1, data: { title: "c" } }))
+        await trashEntry(writer(), "posts", "a", { version: 2 })
+        await deleteEntry(writer(), "posts", "a", { version: 3 })
+        expect(options.batches).toEqual([3, 3, 3, 3, 3])
+      })
+  })
+}
+
+suite("bun-sqlite", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
+const batches: number[] = []
+suite(
+  "d1 (fake env.DB over bun:sqlite)",
+  "sqlite",
+  () =>
+    openD1({ name: "default", dialect: "sqlite", binding: "DB" }, async () => {
+      const DB = fakeD1()
+      const batch = DB.batch
+      DB.batch = (statements) => {
+        batches.push(statements.length)
+        return batch(statements)
+      }
+      return { DB }
+    }),
+  { batches, exec: true },
+)
+const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+suite(
+  "bun-sql (postgres)",
+  "postgres",
+  () => openBunSql({ name: "default", dialect: "postgres", url: postgres }),
+  postgres ? {} : { skip: "HAMUR_TEST_POSTGRES_URL is not set" },
+)
+const mysql = process.env.HAMUR_TEST_MYSQL_URL
+suite(
+  "bun-sql (mysql)",
+  "mysql",
+  () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  mysql ? {} : { skip: "HAMUR_TEST_MYSQL_URL is not set" },
+)

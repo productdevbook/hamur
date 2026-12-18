@@ -465,6 +465,13 @@ test("runtimeName and runsOn read a preset's runtime, so every static preset cou
   expect(kit.runsOn(["bun", "static"], "vercel")).toBe(false)
 })
 
+test("runsScheduledTasks is true where the preset check lets scheduledTasks through", () => {
+  const presets = ["bun", "bun-compile", "node", "render", "vercel", "netlify", "cloudflare"]
+  expect(presets.filter((name) => !kit.runsScheduledTasks(name))).toEqual([])
+  const refused = ["cloudflare-pages", "static", "cloudflare-static", "node-middleware", "unlisted"]
+  expect(refused.filter((name) => kit.runsScheduledTasks(name))).toEqual([])
+})
+
 test("createResolver takes a file URL, a file or a directory", () => {
   const file = join(import.meta.dir, "kit.ts")
   expect(kit.createResolver(pathToFileURL(file).href).resolve("./x", "y.ts")).toBe(join(import.meta.dir, "x/y.ts"))

@@ -70,6 +70,52 @@ test("the module is named cms", () => {
 })
 
 test(
+  "the module adds cms:announce and cms:due and runs cms:due every minute, after the app's own tasks of that expression",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", {
+      "server/tasks/ping.ts":
+        'import { defineTask } from "hamur/server"\nexport default defineTask({ run: () => "pong" })\n',
+    })
+    const plain = await createContext({ rootDir: app.root })
+    expect(plain.tasks.map(({ name }) => name).filter((name) => name.startsWith("cms:"))).toEqual([
+      "cms:announce",
+      "cms:due",
+    ])
+    expect(plain.options.scheduledTasks).toEqual({ "* * * * *": ["cms:due"] })
+    const shared = await createContext({
+      rootDir: app.root,
+      overrides: { scheduledTasks: { "* * * * *": "ping", "@daily": "ping" } },
+    })
+    expect(shared.options.scheduledTasks).toEqual({ "* * * * *": ["ping", "cms:due"], "@daily": "ping" })
+  },
+  TIMEOUT,
+)
+
+test(
+  "on cloudflare-pages, which has no cron triggers, nothing is scheduled; on bun cms:due runs every minute",
+  async () => {
+    const app = await appOf(Object.values(CALLS))
+    const pages = await createContext({ rootDir: app.root, overrides: { preset: "cloudflare-pages" } })
+    expect(pages.options.scheduledTasks).toEqual({})
+    expect(pages.tasks.map(({ name }) => name)).toContain("cms:due")
+    const bun = await createContext({ rootDir: app.root, overrides: { preset: "bun" } })
+    expect(bun.options.scheduledTasks).toEqual({ "* * * * *": ["cms:due"] })
+  },
+  TIMEOUT,
+)
+
+test(
+  "on the static preset nothing is scheduled: the admin deployment's server sweeps",
+  async () => {
+    const app = await appOf(Object.values(CALLS))
+    const hamur = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
+    expect(hamur.options.scheduledTasks).toEqual({})
+    expect(hamur.tasks.map(({ name }) => name)).toContain("cms:due")
+  },
+  TIMEOUT,
+)
+
+test(
   "its migrations join the folders of db for the connection, by the connection's dialect",
   async () => {
     const app = await appOf(Object.values(CALLS))

@@ -24,11 +24,12 @@ create unique index cms_media_name on cms_media (tenant_id, folder, name);
 create table cms_media_usage (
   tenant_id text not null,
   media_id text not null,
+  collection text not null,
   entry_id text not null,
-  primary key (tenant_id, media_id, entry_id)
+  primary key (tenant_id, media_id, collection, entry_id)
 );
 
-create index cms_media_usage_entry on cms_media_usage (tenant_id, entry_id);
+create index cms_media_usage_entry on cms_media_usage (tenant_id, collection, entry_id);
 
 create table cms_menus (
   tenant_id text not null,

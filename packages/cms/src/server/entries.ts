@@ -15,6 +15,7 @@ import { QueryError, toSql, type DbStore, type SqlTable } from "@hamur/content/d
 import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
+import { collectionTag, entryTag } from "./cache-tags.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
 
 /** The columns of `cms_entries` a query reads as entry fields; every other field is read from `data`. */
@@ -82,8 +83,8 @@ function refuseInternal(name: string, query: CollectionQuery): void {
 }
 
 /**
- * The three gates of the request: its tenant, the published rows at its clock unless it reads drafts, no hidden or trashed row.
- * With `hidden` the hidden rows pass too: in a mixed collection they hide file entries.
+ * The three gates of the request: its tenant, the published and scheduled rows read at its clock unless it reads drafts, no hidden
+ * or trashed row. With `hidden` the hidden rows pass too: in a mixed collection they hide file entries.
  */
 export function entryGates(collection: string, { tenant, drafts, now }: EntryRequest, hidden = false): SqlFragment {
   return createSqlFragment((dialect, first) => {
@@ -97,7 +98,7 @@ export function entryGates(collection: string, { tenant, drafts, now }: EntryReq
     const terms = [`${column("tenant_id")} = ${bound(tenant)}`, `${column("collection")} = ${bound(collection)}`]
     if (!drafts)
       terms.push(
-        `${column("status")} = 'published'`,
+        `${column("status")} IN ('published', 'scheduled')`,
         `${column("published_at")} <= ${bound(now)}`,
         `(${column("unpublish_at")} IS NULL OR ${column("unpublish_at")} > ${bound(now)})`,
       )
@@ -107,13 +108,15 @@ export function entryGates(collection: string, { tenant, drafts, now }: EntryReq
   })
 }
 
-const json = (value: unknown): unknown => (typeof value === "string" ? JSON.parse(value) : value)
+/** A JSON column as read back: its text on SQLite, the value itself elsewhere, a string among them. */
+const json = (dialect: Database["dialect"], value: unknown): unknown =>
+  dialect === "sqlite" && typeof value === "string" ? JSON.parse(value) : value
 
-function entryOf(row: Record<string, unknown>): ContentEntry {
-  const entry = { ...(json(row.data) as Record<string, unknown>), id: row.id } as Record<string, unknown>
+function entryOf(dialect: Database["dialect"], row: Record<string, unknown>): ContentEntry {
+  const entry = { ...(json(dialect, row.data) as Record<string, unknown>), id: row.id } as Record<string, unknown>
   for (const field of ["path", "locale"] as const)
     if (row[field] !== null && row[field] !== undefined) entry[field] = row[field]
-  if (row.body !== null && row.body !== undefined) entry.body = json(row.body)
+  if (row.body !== null && row.body !== undefined) entry.body = json(dialect, row.body)
   return entry as unknown as ContentEntry
 }
 
@@ -126,8 +129,8 @@ async function mixedRows(db: Database, collection: string, asked: EntryRequest):
     id: String(row.id),
     ...(typeof row.path === "string" ? { path: row.path } : {}),
     ...(typeof row.locale === "string" && row.locale !== "" ? { locale: row.locale } : {}),
-    data: json(row.data) as Record<string, unknown>,
-    ...(row.body === null || row.body === undefined ? {} : { body: json(row.body) }),
+    data: json(db.dialect, row.data) as Record<string, unknown>,
+    ...(row.body === null || row.body === undefined ? {} : { body: json(db.dialect, row.body) }),
     hidden: Number(row.hidden) === 1,
   }))
 }
@@ -191,7 +194,7 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
       profile: "max",
       swr: false,
       getKey: (tenant, collection) => JSON.stringify([tenant, collection]),
-      tags: (tenant, collection) => [`cms:${tenant}:${collection}`],
+      tags: (tenant, collection) => [collectionTag(tenant, collection)],
       getMaxAge: ({ value }) => (value.due === undefined ? 0 : Math.max((value.due - Date.now()) / 1000, 0.001)),
     },
   )
@@ -200,7 +203,7 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
       const asked = await request(given)
       const { tenant, event } = asked
       refusePrerender(name, asked)
-      if (event && isCacheFork(event)) await cacheTag(event, `cms:${tenant}:${name}`)
+      if (event && isCacheFork(event)) await cacheTag(event, collectionTag(tenant, name))
       const rows =
         event && !asked.drafts ? (await published(tenant, name)).rows : await mixedRows(database(), name, asked)
       return mergeRows(files, rows)
@@ -221,13 +224,12 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
       }
       const fragment = toSql(query, table)
       const tagged = event !== undefined && isCacheFork(event)
-      const tag = `cms:${tenant}:${name}`
-      if (tagged) await cacheTag(event, tag)
+      if (tagged) await cacheTag(event, collectionTag(tenant, name))
       const rows = await db.sql<Record<string, unknown>>`${fragment}`
       if (query.count) return Number(rows[0]?.count ?? 0)
-      const entries = rows.map(entryOf)
+      const entries = rows.map((row) => entryOf(db.dialect, row))
       if (tagged && isLookup(query) && entries.length)
-        await cacheTag(event, ...entries.map((entry) => `${tag}:${entry.id}`))
+        await cacheTag(event, ...entries.flatMap((entry) => entryTag(tenant, name, entry.id) ?? []))
       return entries
     },
   }

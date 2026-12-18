@@ -14,6 +14,7 @@ create table cms_audit (
   at datetime(3) not null,
   user_id varchar(191),
   action varchar(64) not null,
+  collection varchar(128),
   entry_id varchar(191),
   version bigint,
   detail json,
@@ -44,6 +45,7 @@ create index cms_submissions_form on cms_submissions (tenant_id, form, created_a
 create table cms_comments (
   tenant_id varchar(64) not null,
   id varchar(64) not null,
+  collection varchar(128) not null,
   entry_id varchar(191) not null,
   parent_id varchar(64),
   author_name text not null,
@@ -54,4 +56,4 @@ create table cms_comments (
   primary key (tenant_id, id)
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;
 
-create index cms_comments_entry on cms_comments (tenant_id, entry_id, status);
+create index cms_comments_entry on cms_comments (tenant_id, collection, entry_id, status);

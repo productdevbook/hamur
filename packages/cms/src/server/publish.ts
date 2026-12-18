@@ -1,0 +1,876 @@
+import {
+  createError,
+  enqueue,
+  revalidateTag,
+  useLogger,
+  useStorage,
+  withLock,
+  type SqlFragment,
+  type TaskName,
+} from "hamur/server"
+import { createSqlFragment } from "hamur/server/internal"
+import type { ContentEntry } from "@hamur/content"
+import type { Database } from "@hamur/db"
+import { entryTags } from "./cache-tags.ts"
+import { assertEntryFits } from "./entry-size.ts"
+import {
+  checkMixedRows,
+  editedRow,
+  hiddenRow,
+  mergeRows,
+  mixedState,
+  type MixedRow,
+  type MixedState,
+  type MixedWrite,
+} from "./mixed.ts"
+
+export type EntryStatus = "draft" | "scheduled" | "published" | "archived"
+
+/** The payload of `cms:announce`: the write that moved an entry to `version`. */
+export interface Announcement {
+  tenant: string
+  collection: string
+  id: string
+  version: number
+}
+
+/** Who writes, where, and how the write is announced once it committed. */
+export interface Writer {
+  db: Database
+  tenant: string
+  /** The user who writes: the author of a new entry, and the user of its revision and audit row. */
+  user?: string | null
+  now?: Date
+  /** Default `enqueue("cms:announce", announcement)`. */
+  announce?(announcement: Announcement): Promise<void>
+  /** The collections with `source` and `store: "db"`, whose rows are written over their file entries. */
+  mixed?: MixedCollections
+}
+
+/** What a write needs of the mixed collections of the app. */
+export interface MixedCollections {
+  /** `cms.mixed.maxRows`: the rows one tenant may hold in one of them. */
+  maxRows: number
+  /** The file entries of `collection` when it is mixed, `undefined` for any other collection. */
+  files(collection: string): Promise<readonly ContentEntry[] | undefined>
+}
+
+type Dialect = Database["dialect"]
+type Value = string | number | boolean | null | Date
+type Bind = (value: Value) => string
+type Row = { version: number | string; status: EntryStatus; locale: string; trashed_at: unknown }
+
+/** A statement written for the connection's dialect, every value bound. */
+const statement = (write: (bind: Bind, dialect: Dialect) => string): SqlFragment =>
+  createSqlFragment((dialect, first) => {
+    const values: Value[] = []
+    const bind: Bind = (value) => {
+      values.push(value)
+      const index = first + values.length - 1
+      return dialect === "postgres" ? `$${index}` : dialect === "sqlite" ? `?${index}` : "?"
+    }
+    return { text: write(bind, dialect), values }
+  })
+
+/** A JSON column's value as the write binds it. */
+const jsonText = (value: unknown): string | null =>
+  value === undefined || value === null ? null : JSON.stringify(value)
+
+const bindJson = (bind: Bind, dialect: Dialect, value: unknown): string => {
+  const text = jsonText(value)
+  if (text === null || dialect === "sqlite") return bind(text)
+  return dialect === "postgres" ? `CAST(CAST(${bind(text)} AS text) AS jsonb)` : `CAST(${bind(text)} AS JSON)`
+}
+
+const ROW_COLUMNS = [
+  "tenant_id",
+  "id",
+  "collection",
+  "locale",
+  "path",
+  "status",
+  "data",
+  "body",
+  "author",
+  "version",
+  "write_id",
+  "published_at",
+  "unpublish_at",
+  "announced_version",
+  "hidden",
+  "trashed_at",
+  "translation_of",
+  "review",
+  "created_at",
+  "updated_at",
+]
+
+/** A value in a select list, which postgres types only when it is cast. */
+const bindAs = (bind: Bind, dialect: Dialect, value: Value, type: "text" | "timestamptz"): string =>
+  dialect === "postgres" ? `CAST(${bind(value)} AS ${type})` : bind(value)
+
+/** The whole row of `cms_entries` as one JSON value, the `entry` of its revision. */
+function rowJson(dialect: Dialect): string {
+  const pairs = ROW_COLUMNS.map((column) =>
+    dialect === "sqlite" && (column === "data" || column === "body")
+      ? `'${column}', json(${column})`
+      : `'${column}', ${column}`,
+  )
+  const fn = dialect === "postgres" ? "jsonb_build_object" : dialect === "mysql" ? "JSON_OBJECT" : "json_object"
+  return `${fn}(${pairs.join(", ")})`
+}
+
+/** Statements 2 and 3 of a write: the revision and the audit row `auditId` of the row `writeId` wrote, selected from it. */
+function records(
+  tenant: string,
+  collection: string,
+  id: string,
+  writeId: string,
+  action: string,
+  user: string | null,
+  now: Date,
+  auditId: string = crypto.randomUUID(),
+) {
+  return [
+    statement(
+      (bind, dialect) =>
+        `INSERT INTO cms_revisions (tenant_id, collection, entry_id, version, entry, author, created_at) SELECT tenant_id, collection, id, version, ${rowJson(dialect)}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, now, "timestamptz")} FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND write_id = ${bind(writeId)}`,
+    ),
+    statement(
+      (bind, dialect) =>
+        `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, collection, entry_id, version) SELECT tenant_id, ${bindAs(bind, dialect, auditId, "text")}, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, action, "text")}, collection, id, version FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND write_id = ${bind(writeId)}`,
+    ),
+  ]
+}
+
+const label = (collection: string, id: string) => `${collection}/${id}`
+
+const versionOf = (value: number | string): number => Number(value)
+
+/** What one write changes, what it requires of the row beside its version, and the refusal when the row does not meet it. */
+interface Change {
+  action: string
+  set(bind: Bind, dialect: Dialect): string
+  where?: string
+  refused(row: Row, name: string): string
+}
+
+async function readRow(db: Database, tenant: string, collection: string, id: string): Promise<Row | undefined> {
+  return db.first<Row>`SELECT version, status, locale, trashed_at FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+}
+
+const changed = (from: number, now: number) =>
+  createError({
+    status: 409,
+    message: `This entry changed since you opened it (version ${from}, now ${now}). Reload to see the changes.`,
+  })
+
+/** The refusal of a write that changed no row: the row is gone, another write moved its version, or its state refuses the change. */
+async function refusal(
+  db: Database,
+  tenant: string,
+  collection: string,
+  id: string,
+  version: number,
+  refused: (row: Row, name: string) => string,
+) {
+  const row = await readRow(db, tenant, collection, id)
+  const name = label(collection, id)
+  if (!row) return createError({ status: 404, message: `${name} does not exist` })
+  const now = versionOf(row.version)
+  if (now !== version) return changed(version, now)
+  return createError({ status: 409, message: refused(row, name) })
+}
+
+/** The 409 of a path another entry of the collection and locale holds, or `undefined`. */
+async function pathTaken(db: Database, tenant: string, collection: string, locale: string, path: string, id: string) {
+  const other = await db.first<{
+    id: string
+  }>`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND locale = ${locale} AND path = ${path} AND id <> ${id}`
+  return other
+    ? createError({ status: 409, message: `${path} is the path of ${label(collection, other.id)}` })
+    : undefined
+}
+
+const inTrash = (row: Row) => row.trashed_at !== null && row.trashed_at !== undefined
+
+const trashed = (name: string) => `${name} is in the trash; restore it first`
+
+/** `a draft or scheduled`, `a published, scheduled or archived`. */
+function listOf(statuses: readonly EntryStatus[]): string {
+  const words = statuses.length > 1 ? `${statuses.slice(0, -1).join(", ")} or ${statuses.at(-1)}` : statuses[0]!
+  return `${/^[aeiou]/.test(words) ? "an" : "a"} ${words}`
+}
+
+/** The rule of a change that needs the entry out of the trash and in one of `statuses`. */
+function statusRule(verb: string, statuses: readonly EntryStatus[]): Pick<Change, "where" | "refused"> {
+  return {
+    where: `trashed_at IS NULL AND status IN (${statuses.map((status) => `'${status}'`).join(", ")})`,
+    refused: (row, name) =>
+      inTrash(row) ? trashed(name) : `${name} is ${row.status}; ${verb} takes ${listOf(statuses)} entry`,
+  }
+}
+
+/**
+ * One write of an entry as one `db.batch`: the guarded `UPDATE` (its version and `write_id`), then the revision and the audit row
+ * selected by `write_id`, so a write another one beat writes neither. Resolves the new version; refuses with the 409 or 404 of
+ * `refusal`.
+ */
+async function commit(
+  db: Database,
+  tenant: string,
+  collection: string,
+  id: string,
+  version: number,
+  change: Change,
+  user: string | null,
+  now: Date,
+): Promise<number> {
+  const writeId = crypto.randomUUID()
+  const update = statement(
+    (bind, dialect) =>
+      `UPDATE cms_entries SET ${change.set(bind, dialect)}, updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)}${change.where ? ` AND ${change.where}` : ""}`,
+  )
+  const [revision, audit] = records(tenant, collection, id, writeId, change.action, user, now)
+  const [, written] = await db.batch([db.run`${update}`, db.run`${revision!}`, db.run`${audit!}`])
+  if (written.changes === 0) throw await refusal(db, tenant, collection, id, version, change.refused)
+  return version + 1
+}
+
+/** Hands the committed write to `cms:announce`; a queue that refuses it is logged, and the sweep of `cms:due` announces it. */
+async function announced(writer: Writer, announcement: Announcement): Promise<void> {
+  const announce = writer.announce ?? ((payload) => enqueue("cms:announce" as TaskName, payload as never))
+  try {
+    await announce(announcement)
+  } catch (error) {
+    useLogger()
+      .child({ name: "cms" })
+      .error(
+        error,
+        `cms: entry ${announcement.id} of ${announcement.tenant} was written but not announced; the next sweep announces it`,
+      )
+  }
+}
+
+async function write(writer: Writer, collection: string, id: string, version: number, change: Change): Promise<number> {
+  const next = await commit(
+    writer.db,
+    writer.tenant,
+    collection,
+    id,
+    version,
+    change,
+    writer.user ?? null,
+    writer.now ?? new Date(),
+  )
+  await announced(writer, { tenant: writer.tenant, collection, id, version: next })
+  return next
+}
+
+export interface NewEntry {
+  id?: string
+  path?: string | null
+  locale?: string
+  data: Record<string, unknown>
+  body?: unknown
+}
+
+/** A row `insertRow` adds: a new entry's, or the first of a file entry in a mixed collection. */
+interface NewRow {
+  id: string
+  locale: string
+  path: string | null
+  data: Record<string, unknown>
+  body?: unknown
+  /** A hidden row is `published` from now, so the file entry it removes is gone at once, as a trashed entry is. */
+  hidden?: boolean
+}
+
+/**
+ * The batch of an insert: an `INSERT` that does nothing on a taken id or path, then its revision and audit row. Its version is 1,
+ * or for the id of an entry deleted from the trash the one after the revisions kept of it, which stay until `cms:purge`. Resolves
+ * the version, or `undefined` when the insert changed nothing.
+ */
+async function insertRow(writer: Writer, collection: string, row: NewRow, action: string): Promise<number | undefined> {
+  const { db, tenant } = writer
+  const user = writer.user ?? null
+  const now = writer.now ?? new Date()
+  const writeId = crypto.randomUUID()
+  const insert = statement((bind, dialect) => {
+    const values = [
+      bind(tenant),
+      bind(row.id),
+      bind(collection),
+      bind(row.locale),
+      bind(row.path),
+      row.hidden ? "'published'" : "'draft'",
+      bindJson(bind, dialect, row.data),
+      bindJson(bind, dialect, row.body),
+      bind(user),
+      `COALESCE((SELECT MAX(version) FROM cms_revisions WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(row.id)}), 0) + 1`,
+      bind(writeId),
+      row.hidden ? bind(now) : "NULL",
+      row.hidden ? "1" : "0",
+      bind(now),
+      bind(now),
+    ]
+    const conflict = dialect === "mysql" ? "ON DUPLICATE KEY UPDATE id = id" : "ON CONFLICT DO NOTHING"
+    return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, published_at, hidden, created_at, updated_at) VALUES (${values.join(", ")}) ${conflict}`
+  })
+  const auditId = crypto.randomUUID()
+  const [revision, audit] = records(tenant, collection, row.id, writeId, action, user, now, auditId)
+  const [, written] = await db.batch([db.run`${insert}`, db.run`${revision!}`, db.run`${audit!}`])
+  if (written.changes === 0) return undefined
+  const created = await db.first<{
+    version: number | string
+  }>`SELECT version FROM cms_audit WHERE tenant_id = ${tenant} AND id = ${auditId}`
+  return versionOf(created!.version)
+}
+
+/** `collection` when it is mixed: the file entry of `id`, when it has one, and the bound of its rows. */
+async function mixedOf(
+  writer: Writer,
+  collection: string,
+  id: string,
+): Promise<{ file?: ContentEntry; maxRows: number } | undefined> {
+  const files = writer.mixed ? await writer.mixed.files(collection) : undefined
+  if (!files) return undefined
+  const file = files.find((entry) => entry.id === id)
+  return { ...(file ? { file } : {}), maxRows: writer.mixed!.maxRows }
+}
+
+/** The 409 of a first row of a file entry that was not inserted: another write added it first, or its path is taken. */
+async function firstRowLost(
+  db: Database,
+  tenant: string,
+  collection: string,
+  id: string,
+  locale: string,
+  path: string | null,
+) {
+  const row = await readRow(db, tenant, collection, id)
+  if (row) return changed(0, versionOf(row.version))
+  return (
+    (path === null ? undefined : await pathTaken(db, tenant, collection, locale, path, id)) ??
+    createError({ status: 409, message: `${label(collection, id)} exists already` })
+  )
+}
+
+/**
+ * A new `draft`: `insertRow`, refused with 409 for a taken id or path. In a mixed collection the id of a file entry is taken, and a
+ * row past `cms.mixed.maxRows` is refused with 403.
+ */
+export async function createEntry(
+  writer: Writer,
+  collection: string,
+  entry: NewEntry,
+): Promise<{ id: string; version: number }> {
+  const { db, tenant } = writer
+  const id = entry.id ?? crypto.randomUUID()
+  const locale = entry.locale ?? ""
+  const path = entry.path ?? null
+  const mixed = await mixedOf(writer, collection, id)
+  if (mixed?.file) throw createError({ status: 409, message: `${label(collection, id)} exists already` })
+  assertEntryFits({ id, collection, locale, path, data: jsonText(entry.data), body: jsonText(entry.body) })
+  if (mixed) await checkMixedRows(db, tenant, collection, id, mixed.maxRows)
+  const version = await insertRow(
+    writer,
+    collection,
+    { id, locale, path, data: entry.data, body: entry.body },
+    "create",
+  )
+  if (version === undefined) {
+    const taken =
+      await db.first`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+    if (taken || path === null) throw createError({ status: 409, message: `${label(collection, id)} exists already` })
+    throw (
+      (await pathTaken(db, tenant, collection, locale, path, id)) ??
+      createError({ status: 409, message: `${label(collection, id)} exists already` })
+    )
+  }
+  await announced(writer, { tenant, collection, id, version })
+  return { id, version }
+}
+
+export interface EntryEdit {
+  version: number
+  data?: Record<string, unknown>
+  body?: unknown
+  path?: string | null
+}
+
+type StoredRow = {
+  version: number | string
+  data: unknown
+  body: unknown
+  path: string | null
+  locale: string
+  hidden: number | string | boolean
+}
+
+const parsed = (value: unknown) => (typeof value === "string" ? JSON.parse(value) : value)
+
+/** A JSON column as read back: its text on SQLite, the value itself elsewhere, a string among them. */
+const readJson = (dialect: Dialect, value: unknown) => (dialect === "sqlite" ? parsed(value) : value)
+
+function mixedRowOf(dialect: Dialect, id: string, stored: StoredRow): MixedRow {
+  return {
+    id,
+    ...(typeof stored.path === "string" ? { path: stored.path } : {}),
+    ...(stored.locale ? { locale: stored.locale } : {}),
+    data: readJson(dialect, stored.data) as Record<string, unknown>,
+    ...(stored.body === null || stored.body === undefined ? {} : { body: readJson(dialect, stored.body) }),
+    hidden: Number(stored.hidden) === 1,
+  }
+}
+
+/**
+ * A save of a file entry of a mixed collection: its row holds what the edit changes from the file, and the file's hash, so the
+ * state it answers carries no note. `edit.data` sets fields over the entry as it reads now. Until its first save inserts the row
+ * the entry is at version 0; a deleted one is a 404.
+ */
+async function editFileEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  edit: EntryEdit,
+  file: ContentEntry,
+  maxRows: number,
+): Promise<{ version: number; state: MixedState }> {
+  const { db, tenant } = writer
+  const stored =
+    await db.first<StoredRow>`SELECT version, data, body, path, locale, hidden FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  const current = stored ? mixedRowOf(db.dialect, id, stored) : undefined
+  if (current?.hidden) throw createError({ status: 404, message: `${label(collection, id)} does not exist` })
+  const edited = {
+    ...(current ? mergeRows([file], [current])[0] : file),
+    ...edit.data,
+    ...(edit.body === undefined ? {} : { body: edit.body }),
+    ...(typeof edit.path === "string" ? { path: edit.path } : {}),
+  } as ContentEntry
+  const row: MixedWrite = await editedRow(file, edited)
+  const locale = stored?.locale ?? row.locale ?? ""
+  const path = row.path ?? null
+  assertEntryFits({ id, collection, locale, path, data: jsonText(row.data), body: jsonText(row.body) })
+  const state = async () => (await mixedState(file, { id, ...row }))!
+  if (!stored) {
+    if (edit.version !== 0) throw changed(edit.version, 0)
+    await checkMixedRows(db, tenant, collection, id, maxRows)
+    const version = await insertRow(writer, collection, { id, locale, path, data: row.data, body: row.body }, "update")
+    if (version === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path)
+    await announced(writer, { tenant, collection, id, version })
+    return { version, state: await state() }
+  }
+  const change: Change = {
+    action: "update",
+    set: (bind, dialect) =>
+      `data = ${bindJson(bind, dialect, row.data)}, body = ${bindJson(bind, dialect, row.body)}, path = ${bind(path)}, hidden = 0`,
+    where: "trashed_at IS NULL",
+    refused: (_row, name) => trashed(name),
+  }
+  try {
+    return { version: await write(writer, collection, id, edit.version, change), state: await state() }
+  } catch (error) {
+    if (path === null || (error as { status?: number }).status !== undefined) throw error
+    throw (await pathTaken(db, tenant, collection, locale, path, id)) ?? error
+  }
+}
+
+/**
+ * A save: the given `data`, `body` and `path` of an entry out of the trash, in any status. In a mixed collection a file entry's is
+ * `editFileEntry`, and the answer carries the entry's state in the admin.
+ */
+export async function updateEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  edit: EntryEdit,
+): Promise<{ version: number; state?: MixedState }> {
+  const { db, tenant } = writer
+  const mixed = await mixedOf(writer, collection, id)
+  if (mixed?.file) return editFileEntry(writer, collection, id, edit, mixed.file, mixed.maxRows)
+  const stored = await db.first<{
+    data: unknown
+    body: unknown
+    path: string | null
+    locale: string
+  }>`SELECT data, body, path, locale FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  if (stored) {
+    assertEntryFits({
+      id,
+      collection,
+      locale: stored.locale,
+      path: edit.path === undefined ? stored.path : edit.path,
+      data: jsonText(edit.data ?? readJson(db.dialect, stored.data)),
+      body: jsonText(edit.body === undefined ? readJson(db.dialect, stored.body) : edit.body),
+    })
+  }
+  const change: Change = {
+    action: "update",
+    set: (bind, dialect) =>
+      [
+        ...(edit.data === undefined ? [] : [`data = ${bindJson(bind, dialect, edit.data)}`]),
+        ...(edit.body === undefined ? [] : [`body = ${bindJson(bind, dialect, edit.body)}`]),
+        ...(edit.path === undefined ? [] : [`path = ${bind(edit.path)}`]),
+      ].join(", ") || "status = status",
+    where: "trashed_at IS NULL",
+    refused: (_row, name) => trashed(name),
+  }
+  try {
+    const version = await write(writer, collection, id, edit.version, change)
+    if (!mixed) return { version }
+    return { version, state: (await mixedState(undefined, { id, data: {}, hidden: false }))! }
+  } catch (error) {
+    if (!stored || typeof edit.path !== "string" || (error as { status?: number }).status !== undefined) throw error
+    throw (await pathTaken(db, tenant, collection, stored.locale, edit.path, id)) ?? error
+  }
+}
+
+export interface EntryPublish {
+  version: number
+  /** A time after `now` schedules the entry: `scheduled` until `cms:due` moves it. */
+  at?: Date
+  /** When it stops being read: its `unpublish_at`. */
+  until?: Date | null
+}
+
+/**
+ * A `draft` entry to `published` from `at` (default now), or a `draft` or `scheduled` one to `scheduled` when `at` is later than
+ * now; only `cms:due` moves a `scheduled` entry to `published`.
+ */
+export async function publishEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version, at, until }: EntryPublish,
+): Promise<{ version: number; status: EntryStatus }> {
+  const now = writer.now ?? new Date()
+  const from = at ?? now
+  const status: EntryStatus = from.getTime() > now.getTime() ? "scheduled" : "published"
+  const change: Change = {
+    action: status === "scheduled" ? "schedule" : "publish",
+    set: (bind) => `status = '${status}', published_at = ${bind(from)}, unpublish_at = ${bind(until ?? null)}`,
+    ...(status === "scheduled" ? statusRule("schedule", ["draft", "scheduled"]) : statusRule("publish", ["draft"])),
+  }
+  return { version: await write({ ...writer, now }, collection, id, version, change), status }
+}
+
+/** A `published`, `scheduled` or `archived` entry back to `draft`. */
+export async function unpublishEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version }: { version: number },
+): Promise<{ version: number; status: EntryStatus }> {
+  const change: Change = {
+    action: "unpublish",
+    set: () => "status = 'draft'",
+    ...statusRule("unpublish", ["published", "scheduled", "archived"]),
+  }
+  return { version: await write(writer, collection, id, version, change), status: "draft" }
+}
+
+/** A `published` entry to `archived`. */
+export async function archiveEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version }: { version: number },
+): Promise<{ version: number; status: EntryStatus }> {
+  const change: Change = {
+    action: "archive",
+    set: () => "status = 'archived'",
+    ...statusRule("archive", ["published"]),
+  }
+  return { version: await write(writer, collection, id, version, change), status: "archived" }
+}
+
+/**
+ * The delete of a file entry of a mixed collection: its hidden row, `published` from now so the entry is gone at once, as a trashed
+ * one is; the file is never touched. Until its first write inserts the row the entry is at version 0.
+ */
+async function hideFileEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  version: number,
+  file: ContentEntry,
+  maxRows: number,
+): Promise<{ version: number }> {
+  const { db, tenant } = writer
+  const now = writer.now ?? new Date()
+  const row = await hiddenRow(file)
+  const locale = row.locale ?? ""
+  const path = row.path ?? null
+  const stored = await readRow(db, tenant, collection, id)
+  if (!stored) {
+    if (version !== 0) throw changed(version, 0)
+    await checkMixedRows(db, tenant, collection, id, maxRows)
+    const next = await insertRow(
+      { ...writer, now },
+      collection,
+      { id, locale, path, data: row.data, hidden: true },
+      "hide",
+    )
+    if (next === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path)
+    await announced(writer, { tenant, collection, id, version: next })
+    return { version: next }
+  }
+  const change: Change = {
+    action: "hide",
+    set: (bind, dialect) =>
+      `data = ${bindJson(bind, dialect, row.data)}, body = NULL, path = ${bind(path)}, hidden = 1, status = 'published', published_at = ${bind(now)}, unpublish_at = NULL`,
+    where: "trashed_at IS NULL",
+    refused: (_row, name) => trashed(name),
+  }
+  return { version: await write({ ...writer, now }, collection, id, version, change) }
+}
+
+/** An entry to the trash, in any status: `trashed_at` hides it everywhere. A file entry of a mixed collection is `hideFileEntry`. */
+export async function trashEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version }: { version: number },
+): Promise<{ version: number }> {
+  const mixed = await mixedOf(writer, collection, id)
+  if (mixed?.file) return hideFileEntry(writer, collection, id, version, mixed.file, mixed.maxRows)
+  const now = writer.now ?? new Date()
+  const change: Change = {
+    action: "trash",
+    set: (bind) => `trashed_at = ${bind(now)}`,
+    where: "trashed_at IS NULL",
+    refused: (_row, name) => `${name} is in the trash already`,
+  }
+  return { version: await write({ ...writer, now }, collection, id, version, change) }
+}
+
+/** An entry out of the trash, in the status it had. */
+export async function restoreEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version }: { version: number },
+): Promise<{ version: number }> {
+  const change: Change = {
+    action: "restore",
+    set: () => "trashed_at = NULL",
+    where: "trashed_at IS NOT NULL",
+    refused: (_row, name) => `${name} is not in the trash`,
+  }
+  return { version: await write(writer, collection, id, version, change) }
+}
+
+/**
+ * Deletes an entry from the trash: its audit row and its row in `cms_deletes`, which keeps the delete for the sweep until it is
+ * announced, then the row; its revisions stay.
+ */
+export async function deleteEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version }: { version: number },
+): Promise<void> {
+  const { db, tenant } = writer
+  const user = writer.user ?? null
+  const now = writer.now ?? new Date()
+  const guard = (bind: Bind) =>
+    `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)} AND trashed_at IS NOT NULL`
+  // Postgres reads an INSERT ... SELECT from the snapshot its statement started with: unlocked, a restore that commits before the DELETE leaves a delete audited and the entry live.
+  const lock = statement((bind) => `SELECT id FROM cms_entries WHERE ${guard(bind)} FOR UPDATE`)
+  const audit = statement(
+    (bind, dialect) =>
+      `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, collection, entry_id, version) SELECT tenant_id, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, user, "text")}, 'delete', collection, id, version FROM cms_entries WHERE ${guard(bind)}`,
+  )
+  const pending = statement(
+    (bind) =>
+      `INSERT INTO cms_deletes (tenant_id, collection, entry_id, version) SELECT tenant_id, collection, id, version FROM cms_entries WHERE ${guard(bind)}`,
+  )
+  const remove = statement((bind) => `DELETE FROM cms_entries WHERE ${guard(bind)}`)
+  const steps = [db.run`${audit}`, db.run`${pending}`, db.run`${remove}`]
+  const written = await db.batch(db.dialect === "sqlite" ? steps : [db.run`${lock}`, ...steps])
+  if (written.at(-1)!.changes === 0)
+    throw await refusal(
+      db,
+      tenant,
+      collection,
+      id,
+      version,
+      (_row, name) => `${name} is not in the trash; trash it first`,
+    )
+  await announced(writer, { tenant, collection, id, version })
+}
+
+/**
+ * The body of `cms:announce`: revalidates the entry's tags, then sets `announced_version` where it is lower, so a repeat costs a
+ * counter and nothing else. A deleted entry has no row to mark: its row in `cms_deletes` goes, as does one an announce of a later
+ * version covers. `expired`, for an entry whose `unpublish_at` has passed, announces it even when its version is announced.
+ */
+export async function announceEntry(
+  db: Database,
+  { tenant, collection, id, version }: Announcement,
+  { expired = false }: { expired?: boolean } = {},
+): Promise<void> {
+  const row = await db.first<{
+    announced_version: number | string
+  }>`SELECT announced_version FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  const covered = !expired && row !== undefined && versionOf(row.announced_version) >= version
+  if (!covered) {
+    await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
+    if (row)
+      await db.run`UPDATE cms_entries SET announced_version = ${version} WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND announced_version < ${version}`
+  }
+  if (!row || covered)
+    await db.run`DELETE FROM cms_deletes WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version <= ${version}`
+}
+
+/**
+ * Where the announces of expired entries resume: after every entry whose `unpublish_at` is before `at`, and of those at `at`, after
+ * `entry` in the order of tenant, collection and id, or after all of them without `entry`.
+ */
+export interface SweepCursor {
+  at: Date
+  entry?: { tenant: string; collection: string; id: string }
+}
+
+export interface Sweep {
+  now?: Date
+  /** Where the last sweep left the announces of expired entries. Default: every entry past its `unpublish_at`. */
+  since?: SweepCursor
+  /** Whether the lock's lease still holds; the sweep stops before the first step after it does not. */
+  holds?(): boolean
+  /** Default `announceEntry` on `db`. */
+  announce?(announcement: Announcement, expired: boolean): Promise<void>
+  log?: { error(error: unknown, message: string): void }
+}
+
+type Due = { tenant_id: string; id: string; collection: string; version: number | string }
+
+/** The entries past their `unpublish_at` at `now` and after `since`, in the order of the cursor. */
+const pastUnpublish = (now: Date, since: SweepCursor | undefined) =>
+  statement((bind) => {
+    const until = bind(now)
+    const after =
+      since === undefined
+        ? ""
+        : since.entry === undefined
+          ? ` AND unpublish_at > ${bind(since.at)}`
+          : ` AND (unpublish_at > ${bind(since.at)} OR (unpublish_at = ${bind(since.at)} AND (tenant_id, collection, id) > (${bind(since.entry.tenant)}, ${bind(since.entry.collection)}, ${bind(since.entry.id)})))`
+    return `SELECT tenant_id, id, collection, version, unpublish_at FROM cms_entries WHERE status IN ('published', 'scheduled') AND trashed_at IS NULL AND unpublish_at <= ${until}${after} ORDER BY unpublish_at, tenant_id, collection, id`
+  })
+
+/**
+ * The body of `cms:due`, over every tenant: each `scheduled` entry whose `published_at` has come to `published` through the write
+ * batch, so an edit at the same time wins or loses as a whole; an announce of each entry whose `unpublish_at` passed after `since`,
+ * which the read gate already hides; then `cms:announce` for every entry whose `announced_version` is behind its `version`, and for
+ * every delete in `cms_deletes`. Each query and each step waits for `holds`. Resolves the `since` of the next sweep: `{ at: now }`
+ * once every expired entry is announced, else the last one announced before the first that failed or the cutoff.
+ */
+export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCursor | undefined> {
+  const now = sweep.now ?? new Date()
+  const holds = sweep.holds ?? (() => true)
+  const announce =
+    sweep.announce ?? ((announcement: Announcement, expired: boolean) => announceEntry(db, announcement, { expired }))
+  const log = sweep.log ?? useLogger().child({ name: "cms" })
+  const announcementOf = (row: Due): Announcement => ({
+    tenant: row.tenant_id,
+    collection: row.collection,
+    id: row.id,
+    version: versionOf(row.version),
+  })
+  const publish: Change = {
+    action: "publish",
+    set: () => "status = 'published'",
+    where: "status = 'scheduled' AND trashed_at IS NULL",
+    refused: () => "",
+  }
+  if (!holds()) return sweep.since
+  const due =
+    await db.sql<Due>`SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'scheduled' AND published_at <= ${now} AND trashed_at IS NULL`
+  for (const row of due) {
+    if (!holds()) return sweep.since
+    try {
+      await commit(db, row.tenant_id, row.collection, row.id, versionOf(row.version), publish, null, now)
+    } catch (error) {
+      if ((error as { status?: number }).status !== 409 && (error as { status?: number }).status !== 404)
+        log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be published by the sweep`)
+    }
+  }
+  if (!holds()) return sweep.since
+  const expired = await db.sql<Due & { unpublish_at: string | Date }>`${pastUnpublish(now, sweep.since)}`
+  let cursor = sweep.since
+  let failed = false
+  for (const row of expired) {
+    if (!holds()) return cursor
+    try {
+      await announce(announcementOf(row), true)
+      if (!failed)
+        cursor = {
+          at: new Date(row.unpublish_at),
+          entry: { tenant: row.tenant_id, collection: row.collection, id: row.id },
+        }
+    } catch (error) {
+      failed = true
+      log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be announced`)
+    }
+  }
+  const next = failed ? cursor : { at: now }
+  const unannounced = [
+    () => db.sql<Due>`SELECT tenant_id, collection, id, version FROM cms_entries WHERE announced_version < version`,
+    () => db.sql<Due>`SELECT tenant_id, collection, entry_id AS id, version FROM cms_deletes`,
+  ]
+  for (const query of unannounced) {
+    if (!holds()) return next
+    for (const row of await query()) {
+      if (!holds()) return next
+      try {
+        await announce(announcementOf(row), false)
+      } catch (error) {
+        log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be announced`)
+      }
+    }
+  }
+  return next
+}
+
+/** The lease of `cms:due` in seconds, one schedule apart: the sweep stops taking steps `SWEEP_MARGIN` ms before it ends. */
+const LEASE = 60
+const SWEEP_MARGIN = 10_000
+const SINCE_KEY = "cms:due:since"
+
+type StoredCursor = { at?: unknown; entry?: { tenant?: unknown; collection?: unknown; id?: unknown } }
+
+function cursorOf(stored: StoredCursor | null | undefined): SweepCursor | undefined {
+  if (typeof stored?.at !== "string") return undefined
+  const at = new Date(stored.at)
+  if (Number.isNaN(at.getTime())) return undefined
+  const entry = stored.entry
+  return typeof entry?.tenant === "string" && typeof entry.collection === "string" && typeof entry.id === "string"
+    ? { at, entry: { tenant: entry.tenant, collection: entry.collection, id: entry.id } }
+    : { at }
+}
+
+/**
+ * `cms:due`: the sweep under `withLock("cms:due")`, so one instance sweeps at a time, and within the lock's lease, so the next
+ * minute's run finds it released; what is left is swept then. Its cursor is written only inside the lease, where no other run has
+ * taken the lock. A run that finds the lock held does nothing and resolves `false`.
+ */
+export async function runDue(db: Database, log?: Sweep["log"]): Promise<boolean> {
+  const stop = Date.now() + LEASE * 1000 - SWEEP_MARGIN
+  const outcome = await withLock(
+    "cms:due",
+    async () => {
+      const storage = useStorage("data")
+      const since = cursorOf(await storage.getItem<StoredCursor>(SINCE_KEY))
+      const next = await sweepDue(db, {
+        holds: () => Date.now() < stop,
+        ...(since ? { since } : {}),
+        ...(log ? { log } : {}),
+      })
+      if (next && Date.now() < stop)
+        await storage.setItem(SINCE_KEY, { at: next.at.toISOString(), ...(next.entry ? { entry: next.entry } : {}) })
+    },
+    { ttl: LEASE },
+  )
+  return outcome.ran
+}

@@ -16,7 +16,14 @@ import { pageRules } from "../scan/page-meta.ts"
 import { hasServiceWorker } from "../scan/service-worker.ts"
 import { badTaskSegment } from "../scan/tasks.ts"
 import { buildLogger, type Logger } from "../log/index.ts"
-import { getPreset, resolveFeatures, type PresetFeatures } from "../presets/index.ts"
+import {
+  findPreset,
+  getPreset,
+  resolveFeatures,
+  runsOn,
+  SCHEDULE_PRESETS,
+  type PresetFeatures,
+} from "../presets/index.ts"
 import { BUILTIN_CACHE_PROFILES } from "../server/cache-profile.ts"
 import { show } from "../config/checks.ts"
 import {
@@ -818,6 +825,11 @@ export function hasStorageMount(name: string): boolean {
 /** The `features` of preset `name`, as `getPreset` finds it (an unknown name throws `Unknown preset`), evaluated for the running build's config. */
 export function presetFeatures(name: string): PresetFeatures {
   return { ...resolveFeatures(getPreset(name), activeHamur()?.options) }
+}
+
+/** Whether preset `name` runs `scheduledTasks`, as the build's preset check judges it: elsewhere a schedule fails the build. */
+export function runsScheduledTasks(name: string): boolean {
+  return runsOn(SCHEDULE_PRESETS, findPreset(name)?.name ?? name)
 }
 
 const DIRECTIVE_NAME = /^[a-z][a-z0-9-]*$/

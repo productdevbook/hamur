@@ -71,7 +71,8 @@ test(
     sqlite.close()
     expect(tables).toContain("cms_entries")
     expect(tables).toContain("cms_tenants")
-    expect(tables).toHaveLength(15)
+    expect(tables).toContain("cms_deletes")
+    expect(tables).toHaveLength(16)
   },
   TIMEOUT,
 )
