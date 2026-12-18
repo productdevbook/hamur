@@ -14,6 +14,15 @@ export interface LicensePackage {
 
 const LICENSE_FILE = /^(?:licen[sc]e|copying)/i
 
+/** Where the repository's harness keeps the workspace packages compiled as published; they are the workspace's own files, not third-party. */
+const PUBLISHED_CACHE = ["node_modules", ".cache", "hamur-published"]
+
+function isThirdParty(real: string): boolean {
+  const parts = real.split(/[\\/]/)
+  if (!parts.includes("node_modules")) return false
+  return !parts.some((_, at) => PUBLISHED_CACHE.every((part, offset) => parts[at + offset] === part))
+}
+
 async function packageJson(file: string): Promise<{ dir: string; json: Record<string, unknown> } | undefined> {
   let dir = dirname(file)
   while (basename(dir) !== "node_modules" && dirname(dir) !== dir) {
@@ -59,7 +68,7 @@ export async function collectLicenses(rootDir: string, inputs: Iterable<string>)
     // Bun writes metafile inputs relative to the process's cwd, not to the build root.
     for (const dir of new Set([dirname(resolve(input)), dirname(resolve(rootDir, input))])) {
       const real = await realpath(dir).catch(() => undefined)
-      if (real?.split(/[\\/]/).includes("node_modules")) {
+      if (real && isThirdParty(real)) {
         dirs.add(real)
         break
       }
