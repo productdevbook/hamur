@@ -22,7 +22,7 @@ const present = async <T>(found: Array<Promise<T | undefined>>) =>
 
 /** What the policies of the CMS read: the principal and the entities of the request's site, from the CMS tables as they are now. */
 export function createFacts({ database, user, tenant, files }: FactsOptions) {
-  const siteOf = (event: HamurEvent): EntityRef => ({ type: "Tenant", id: tenant(event) })
+  const siteOf = (event: HamurEvent): EntityRef => ({ type: "Cms::Tenant", id: tenant(event) })
 
   async function entry(site: EntityRef, uid: string) {
     const ref = entryRef(uid)
@@ -44,7 +44,7 @@ export function createFacts({ database, user, tenant, files }: FactsOptions) {
         collection,
         id,
         status: row?.status ?? "published",
-        ...(author === undefined ? {} : { author: { type: "User", id: author } }),
+        ...(author === undefined ? {} : { author: { type: "Cms::User", id: author } }),
       },
       parents: [site],
     }
@@ -53,7 +53,7 @@ export function createFacts({ database, user, tenant, files }: FactsOptions) {
   return {
     async principal(event: HamurEvent): Promise<EntityRef | null> {
       const id = await user(event)
-      return id === undefined ? null : { type: "User", id }
+      return id === undefined ? null : { type: "Cms::User", id }
     },
     /** A user is one on the sites the user is a member of. */
     users(ids: Ids, { event }: Context) {
@@ -68,12 +68,12 @@ export function createFacts({ database, user, tenant, files }: FactsOptions) {
       )
     },
     /** Loaded from the row or file, and for `authorizedWhere` the columns `readableDrafts` gives its table. */
-    entries: createTableSource<"Entry">(
+    entries: createTableSource<"Cms::Entry">(
       {
         table: "cms_entries",
         id: "uid",
         attributes: { tenant: "tenant_id", collection: "collection", id: "id", author: "author", status: "status" },
-        parents: { tenant_id: "Tenant" },
+        parents: { tenant_id: "Cms::Tenant" },
       },
       database,
       (ids, { event }) => {

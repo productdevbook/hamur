@@ -771,6 +771,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1488](/errors/HAMUR_E1488) | A second tenant source is added |  |
 | [HAMUR_E1489](/errors/HAMUR_E1489) | addAppEvents names a file that does not exist |  |
 | [HAMUR_E1490](/errors/HAMUR_E1490) | A module's app event is declared again |  |
+| [HAMUR_E1491](/errors/HAMUR_E1491) | A policy file holds what belongs to another owner |  |
 
 ## Server (2001 – 2999)
 
@@ -2152,3 +2153,4 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7118](/errors/HAMUR_E7118) | An isr rule on vercel with @hamur/cms |  |
 | [HAMUR_E7119](/errors/HAMUR_E7119) | An isr rule on netlify with tenants and @hamur/cms |  |
 | [HAMUR_W7120](/errors/HAMUR_W7120) | The admin of @hamur/cms is not built |  |
+| [HAMUR_E7121](/errors/HAMUR_E7121) | The file of cms.users is missing |  |

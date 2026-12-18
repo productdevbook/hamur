@@ -13,8 +13,8 @@ const facts = createFacts({
   files: appFiles,
 })
 
-/** The facts of the shipped policies, for an app and layers without a `server/policies/entities.ts`. */
+/** Who a check of an action of the CMS acts as, and the facts of its types. */
 export default defineEntities({
   principal: facts.principal,
-  sources: { User: facts.users, Entry: facts.entries, Media: facts.media },
+  sources: { "Cms::User": facts.users, "Cms::Entry": facts.entries, "Cms::Media": facts.media },
 })

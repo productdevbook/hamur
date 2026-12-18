@@ -1,5 +1,6 @@
 import type { Database } from "@hamur/db"
 import { authorize, can, createError, isHamurError, type HamurEvent } from "hamur/server"
+import { canAs } from "hamur/server/internal"
 import type { AdminRole } from "./types.ts"
 
 export type AdminAccess =
@@ -15,37 +16,35 @@ export async function adminAccess(db: Database, tenant: string, user: string | u
 }
 
 /** The actions asked on the site as a whole, which the shell's navigation follows. */
-export const SITE_ACTIONS = ["cms:menus", "cms:redirects", "cms:collections", "cms:users", "cms:settings"] as const
+export const SITE_ACTIONS = ["Cms::menus", "Cms::redirects", "Cms::collections", "Cms::users", "Cms::settings"] as const
+
+type SiteAction = (typeof SITE_ACTIONS)[number] | "Cms::read" | "Cms::create"
 
 /** The actions of `cms.cedarschema`. */
 export type CmsAction =
-  | (typeof SITE_ACTIONS)[number]
-  | "cms:read"
-  | "cms:readDrafts"
-  | "cms:create"
-  | "cms:update"
-  | "cms:publish"
-  | "cms:unpublish"
-  | "cms:schedule"
-  | "cms:trash"
-  | "cms:restore"
-  | "cms:delete"
+  | SiteAction
+  | "Cms::readDrafts"
+  | "Cms::update"
+  | "Cms::publish"
+  | "Cms::unpublish"
+  | "Cms::schedule"
+  | "Cms::trash"
+  | "Cms::restore"
+  | "Cms::delete"
 
 /**
- * What an action is asked on: an entry with `collection` and `id`, a collection of the site with `collection`, else the site;
- * `role` is the role `cms:users` gives.
+ * What an action is asked on: an entry with `collection` and `id`, else the site; `collection` alone is the one `Cms::create` adds to,
+ * and `role` the role `Cms::users` gives or takes.
  */
 export type CmsTarget =
   { collection?: string; id?: undefined; role?: AdminRole } | { collection: string; id: string; role?: undefined }
 
-const IN_COLLECTION = new Set<CmsAction>(["cms:read", "cms:readDrafts", "cms:create"])
-
 const resourceOf = (tenant: string, { collection, id }: CmsTarget) =>
-  id === undefined ? { type: "Tenant", id: tenant } : { type: "Entry", id: `${collection}/${id}` }
+  id === undefined ? { type: "Cms::Tenant", id: tenant } : { type: "Cms::Entry", id: `${collection}/${id}` }
 
-const optionsOf = (action: CmsAction, { collection, role }: CmsTarget) => ({
+const optionsOf = ({ collection, id, role }: CmsTarget) => ({
   context: {
-    ...(collection !== undefined && IN_COLLECTION.has(action) ? { collection } : {}),
+    ...(collection !== undefined && id === undefined ? { collection } : {}),
     ...(role === undefined ? {} : { role }),
   },
 })
@@ -61,7 +60,7 @@ export async function allow(
   target: CmsTarget = {},
 ): Promise<void> {
   try {
-    await authorize(event, action, resourceOf(tenant, target), optionsOf(action, target))
+    await authorize(event, action, resourceOf(tenant, target), optionsOf(target))
   } catch (error) {
     if (target.id !== undefined && isHamurError(error) && error.status === 404)
       throw createError({ status: 404, message: `${target.collection}/${target.id} does not exist` })
@@ -75,7 +74,11 @@ export const allows = (
   tenant: string,
   action: CmsAction,
   target: CmsTarget = {},
-): Promise<boolean> => can(event, action, resourceOf(tenant, target), optionsOf(action, target))
+): Promise<boolean> => can(event, action, resourceOf(tenant, target), optionsOf(target))
+
+/** Whether `user`, who makes no request now, may still invite someone to `tenant` as `role`. */
+export const mayInvite = (event: HamurEvent, tenant: string, user: string, role: AdminRole): Promise<boolean> =>
+  canAs(event, { type: "Cms::User", id: user }, "Cms::users", resourceOf(tenant, {}), optionsOf({ role }))
 
 /** The `SITE_ACTIONS` the request's user may do. */
 export async function siteActions(event: HamurEvent, tenant: string): Promise<CmsAction[]> {

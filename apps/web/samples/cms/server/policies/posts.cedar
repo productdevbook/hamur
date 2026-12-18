@@ -1,3 +1,3 @@
 @id("posts-need-an-editor")
-forbid (principal is User, action in [Action::"cms:publish", Action::"cms:schedule"], resource is Entry)
+forbid (principal is Cms::User, action in [Cms::Action::"publish", Cms::Action::"schedule"], resource is Cms::Entry)
 when { principal.role == "author" && resource.collection == "posts" };

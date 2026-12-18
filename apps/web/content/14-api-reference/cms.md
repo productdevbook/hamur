@@ -34,6 +34,7 @@ The checks run in a build, not in `hamur dev`. A message names the first rule th
 interface CmsOptions {
   connection?: string // default "default": the db connection that holds the CMS tables
   admin?: { path?: string; deployment?: "same" | "separate" } // "/admin", "same"
+  users?: string // the file that gives each user's email, "server/cms-users.ts"; without it nobody can be invited
   rebuildHook?: string | EnvRef // an https URL; only with admin.deployment "separate"
   tenancy?:
     | false // default: one site, the base site, id "base"
@@ -152,7 +153,7 @@ An entry is one row: a save whose row would pass 1,900,000 bytes (the byte lengt
 A collection of `content.config.ts` with `store: "db"` is rows of `cms_entries` on `cms.connection`: `id`, `path`, `locale` and `body` are their own columns, every other field is read from `data`. `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run its queries as one SQL statement, with three conditions taken from the request and never from the query:
 
 1. the request's tenant (`useSiteConfig(event).tenant`, `"base"` without tenants);
-2. `status` published or scheduled, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and `can(event, "cms:readDrafts", { type: "Tenant", id }, { context: { collection } })` allows it, which the [shipped policies](#roles-and-policies) do for every member of the site, and then for each row the policies allow `cms:readDrafts` on as an `Entry`, the other rows read as a visitor reads them;
+2. `status` published or scheduled, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and the policies allow its user `Cms::readDrafts` on the row as a `Cms::Entry`, which the [shipped policies](#roles-and-policies) do for every member of the site; every other row is read as a visitor reads it;
 3. not hidden and not in the trash.
 
 `status`, `published_at`, `unpublish_at`, `hidden`, `version`, `write_id`, `tenant_id`, `trashed_at`, `announced_version`, `review` and `translation_of` are not fields: a `where`, `order` or `select` that names one is refused with `queryCollection("posts"): "status" is not a field of the collection` (400 from the door and REST). On a `d1` connection a query binds at most 100 values, the most D1 takes in one statement, and one that would bind more is refused before it runs: `queryCollection("posts"): this query is too large for D1 (140 bound values, at most 100); use fewer conditions` (400 from the door and REST). The other connectors take every query `queryCollection` accepts.
@@ -296,8 +297,10 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                          |
 | `GET settings`                       | —                                                          | `{ feeds }`                                                           |
 | `PATCH settings`                     | `{ feeds }`, the whole list                                | `{ feeds }`                                                           |
-| `GET invites`                        | —                                                          | `{ items }`, each `{ email, role, invitedBy, expiresAt }`             |
-| `POST invites`                       | `{ email, role }`                                          | 201 `{ email, role, invitedBy, expiresAt }`, the link mailed          |
+| `GET invites`                        | —                                                          | `{ items }`, each `{ id, email, role, invitedBy, expiresAt }`         |
+| `POST invites`                       | `{ email, role }`                                          | 201 `{ id, email, role, invitedBy, expiresAt }`, the link mailed      |
+| `DELETE invites/<id>`                | `{}`                                                       | `{ id }`                                                              |
+| `POST invites/accept`                | `{ token }`, from a signed-in user, a member or not        | `{ role }`, the role the user now has                                 |
 | `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                               |
 | `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                                 |
 | `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed, page }` |
@@ -346,40 +349,73 @@ A site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"messa
 
 A member of a site has a role in `cms_memberships`: `admin`, `editor`, `author` or `contributor`. What a role may do is written as [Cedar policies](/authorization), which the module ships and every route of the admin's API asks:
 
-| Action                                          | admin | editor | author      | contributor |
-| ----------------------------------------------- | ----- | ------ | ----------- | ----------- |
-| `cms:read`, `cms:readDrafts`, `cms:create`      | yes   | yes    | yes         | yes         |
-| `cms:update`                                    | yes   | yes    | own entries | own drafts  |
-| `cms:publish`, `cms:unpublish`, `cms:schedule`  | yes   | yes    | own entries | no          |
-| `cms:trash`, `cms:restore`                      | yes   | yes    | own entries | own drafts  |
-| `cms:delete`                                    | yes   | yes    | no          | no          |
-| `cms:media`                                     | yes   | yes    | yes         | upload only |
-| `cms:menus`, `cms:redirects`, `cms:collections` | yes   | yes    | no          | no          |
-| `cms:users`, `cms:settings`                     | yes   | no     | no          | no          |
+| Action                                             | admin | editor | author      | contributor |
+| -------------------------------------------------- | ----- | ------ | ----------- | ----------- |
+| `Cms::read`, `Cms::readDrafts`, `Cms::create`      | yes   | yes    | yes         | yes         |
+| `Cms::update`                                      | yes   | yes    | own entries | own drafts  |
+| `Cms::publish`, `Cms::unpublish`, `Cms::schedule`  | yes   | yes    | own entries | no          |
+| `Cms::trash`, `Cms::restore`                       | yes   | yes    | own entries | own drafts  |
+| `Cms::delete`                                      | yes   | yes    | no          | no          |
+| `Cms::media`                                       | yes   | yes    | yes         | upload only |
+| `Cms::menus`, `Cms::redirects`, `Cms::collections` | yes   | yes    | no          | no          |
+| `Cms::users`, `Cms::settings`                      | yes   | no     | no          | no          |
 
-Every policy says `resource in principal.tenant`, so a role counts on its own site only. An own entry is one whose author is the user who created it; an entry of a file that no one edited has no author and counts as published. A denied request answers 403 `{"message":"Forbidden"}`, and an entry that does not exist 404 `{"message":"posts/a does not exist"}`. A publish with an `at` later than now asks `cms:schedule`, any other `cms:publish`; a preview link asks `cms:readDrafts` on its entry; `GET settings` asks `cms:read`. The navigation of the admin shows the menus, the redirects and the users to those who may edit them.
+Every policy says `resource in principal.tenant`, so a role counts on its own site only. An own entry is one whose author is the user who created it; an entry of a file that no one edited has no author and counts as published. A denied request answers 403 `{"message":"Forbidden"}`, and an entry that does not exist 404 `{"message":"posts/a does not exist"}`. A publish with an `at` later than now asks `Cms::schedule`, any other `Cms::publish`; a preview link asks `Cms::readDrafts` on its entry; `GET settings` asks `Cms::read`. The navigation of the admin shows the menus, the redirects and the users to those who may edit them.
 
-The schema has four entity types: `Tenant` (the site), `User` (`tenant`, `role`), `Entry` (`tenant`, `collection`, `id`, `author?`, `status`; its entity id is `<collection>/<id>`) and `Media` (`tenant`). `cms:read`, `cms:readDrafts` and `cms:create` carry the collection as `context.collection`, and `cms:users` the role an invite gives as `context.role`.
+The schema declares everything in the namespace `Cms`, so an app may have a `User`, a `Tenant` or a `publish` of its own beside it. A policy writes the full name, `Cms::User` and `Cms::Action::"publish"`, and code the name `Cms::publish`:
 
-Rights of one collection or one entry are policies on `resource.collection` and `resource.id` of an `Entry`. A policy of `cms:readDrafts` there decides the lists, the dashboard and draft mode as it decides opening the entry: a row it forbids is left out, and a page of a list is still full. `cms:create` has no entry yet, so its policy reads `context.collection`. The lists ask with [`authorizedWhere`](/api-reference/server#authorizedwhere), so such a policy must have an SQL form; one without fails them with an error that names the policy.
+| Entity type   | Attributes                                                                              |
+| ------------- | --------------------------------------------------------------------------------------- |
+| `Cms::Tenant` | none: the site                                                                          |
+| `Cms::User`   | `tenant`, `role`: a member, with the role on the request's site                         |
+| `Cms::Entry`  | `tenant`, `collection`, `id`, `author?`, `status`; its entity id is `<collection>/<id>` |
+| `Cms::Media`  | `tenant`: a file of the library                                                         |
+
+An action on one entry is asked on its `Cms::Entry`, every other on the `Cms::Tenant`. `Cms::create` has no entry yet, so it carries the collection as `context.collection`. `Cms::users` carries the role an invite gives as `context.role`, and leaves it out where the question is whether the users page opens at all: a policy tests `context has role` first.
 
 A write is decided once its body is read, on the version of the entry it changes: a version the entry does not have yet answers the 409.
 
-To change the rights, add a policy to `server/policies/`. It joins the shipped ones, and a `forbid` wins over any of them:
+To change the rights, add a policy to `server/policies/`. It joins the shipped ones, and a `forbid` wins over any of them. Here an author's post waits for an editor:
 
 @include samples/cms/server/policies/posts.cedar
 
-To change the table itself, run `hamur cms init`: it copies `cms.cedar` and `cms.cedarschema` to `server/policies/`, and from then on the app's copy is read in place of the shipped file of that name.
+A collection that only admins see takes two policies, one on its entries and one on adding to it:
 
-The facts about users, entries and files come from the module. An app with a `server/policies/entities.ts` of its own replaces that file whole, and a second `User` entity type cannot be declared beside the CMS's, so an app with policies of its own for its own signed-in type does not build with `cms()` yet: it fails with `HAMUR_E1256` or `HAMUR_E1262`, which name the type.
+@include samples/cms/server/policies/hr.cedar
+
+`Cms::readDrafts` is asked on each entry wherever a row that is not live can show: the entry's page, the lists, the dashboard, and draft mode on the site, in `queryCollection`, the query door, REST and GraphQL. A row a policy forbids is left out of a list of the admin, a live one too, and a page of the list is still full; draft mode shows its live version, as a visitor sees it. A member who may read none gets an empty list. The lists ask with [`authorizedWhere`](/api-reference/server#authorizedwhere), so a policy that applies to `Cms::readDrafts` needs an SQL form, and the build refuses one without ([HAMUR_E1264](/errors/HAMUR_E1264)).
+
+A `permit` adds a right. With this one an editor invites authors and contributors, and sees and cancels their invites only:
+
+@include samples/cms/server/policies/invites.cedar
+
+To change the table itself, run `hamur cms init`: it copies `cms.cedar` to `server/policies/`, and from then on the app's copy is read in place of the shipped file. The schema and the facts about users, entries and files stay the module's, and the app declares nothing in `Cms`. How its policies, its own types and its `entities.ts` stand beside the module's is in [Policies of a module](/authorization#policies-of-a-module).
 
 ### Invites
 
-A user who may do `cms:users` invites an email address with a role, on the users page or with `POST invites`. The invite is mailed with `@hamur/mail`, from the site's `settings.mailFrom` when it has one, and holds a link to `https://<site host><admin.path>/invite?token=…`. `cms_invites` keeps only the SHA-256 of the token.
+A user who may do `Cms::users` invites an email address with a role, on the users page or with `POST invites`. The invite is mailed with `@hamur/mail`, from the site's `settings.mailFrom` when it has one, and holds a link to `https://<site host><admin.path>/invite?token=…`, valid for 7 days. `cms_invites` keeps only the SHA-256 of the token, which is the `id` of the invite.
 
-The link works once, for 7 days. A signed-out visitor goes to the app's sign-in page (`auth.redirect.login`) and comes back to the link, after a sign-in or a sign-up; a signed-in user becomes a member with the role of the invite and lands in the admin. Whoever holds the link joins, whatever the address of the account. A user who is a member already keeps the role. A link that is used, expired or unknown answers 400 `This invite is used or expired. Ask for a new one.`
+An invite is for one verified email, and only the app knows its users' emails, so `cms.users` names a file that gives them:
 
-A new invite of an address replaces its older one. `POST invites` answers 400 for an `email` that is not one bare address or another `role`, 501 `{"message":"An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts"}` without the mail module, and 502 `{"message":"The invite could not be mailed; try again"}` when the mail fails, which leaves no invite. An invite writes an audit row with the action `invite`, its acceptance one with `join`.
+@include samples/cms/server/cms-users.ts
+
+`ids` are user ids of `@hamur/auth` sessions. Set `emailVerified` to `true` only when the app has made sure that the email is the user's: by a mailed link or code, or by a provider that says so. An id the file leaves out has no email. It is asked when an invite is opened and when it is accepted, never read from the session. A missing file fails the build with `Cannot find cms.users "server/cms-users.ts"`.
+
+Opening the link changes nothing, since mail scanners and link previews open links too. A signed-out visitor goes to the app's sign-in page (`auth.redirect.login`) and comes back, after a sign-in or a sign-up. The user the invite is for sees the page "Join <site> as <role>", whose button posts `invites/accept`: that makes every check again, writes the membership and deletes the invite, so of two at once one joins. A user who is a member already keeps the role. The address is compared without case.
+
+| When                                                                                         | Status | Message                                                                                                                          |
+| -------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| the invite is used, cancelled, expired or unknown, or its sender may not invite the role now | 400    | `This invite is used, cancelled or expired. Ask for a new one.`                                                                  |
+| the user has another address, or none                                                        | 403    | `This invite is for ada@example.com. Sign in with the account of that address, then open the link again.`                        |
+| the same address, not verified                                                               | 403    | `Confirm ada@example.com in your account first, then open this link again.`                                                      |
+| `POST invites` without `cms.users`                                                           | 501    | `An invite is for one verified email: set cms.users in hamur.config.ts to a file that gives each user's email and emailVerified` |
+| `POST invites` without `mail()`                                                              | 501    | `An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts`                                                       |
+| `POST invites` whose mail fails; no invite is left                                           | 502    | `The invite could not be mailed; try again`                                                                                      |
+| `DELETE invites/<id>` of an invite that no longer stands                                     | 404    | `This invite is used, cancelled or expired already`                                                                              |
+
+The page answers them as text, the API as `{ "message" }`, and the users page shows a 501's sentence in place of its form.
+
+An invite is as good as its sender's right: while the sender is no member, has another role or may not invite the role by a policy, the invite is closed and on no list, and it is open again when the right comes back within the 7 days. The users page lists the open invites whose role the member may invite, each with a Cancel button. A new invite to an address replaces the older ones to it whose role its sender may invite. An `email` that is not one bare address or another `role` is a 400. An invite writes an audit row with the action `invite`, its acceptance one with `join`, and a cancel one with `uninvite`.
 
 ### Tenants
 
@@ -420,6 +456,21 @@ function useTenant(event: HamurEvent): Promise<Pick<CmsTenant, "id" | "plan" | "
 
 The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`.
 
+### `CmsUser`, `CmsUsers`
+
+```ts
+interface CmsUser {
+  id: string
+  name?: string
+  email?: string
+  emailVerified?: boolean // the app has made sure that the email is the user's
+  platform?: boolean // the platform role; nothing reads it yet
+}
+type CmsUsers = (ids: readonly string[]) => Promise<Iterable<CmsUser>> | Iterable<CmsUser>
+```
+
+The default export of the file `cms.users` names: it gives the users of the ids it gets, and one it leaves out has no email. [Invites](#invites) shows one.
+
 ## `@hamur/cms/client`
 
 Browser code of the live preview. Nothing is exported yet.
@@ -435,7 +486,7 @@ function runCmsCommand(
 ): Promise<number>
 ```
 
-The body of `hamur cms`: the core CLI makes the context and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies and their schema](#roles-and-policies) to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
+The body of `hamur cms`: the core CLI makes the context and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
 
 ## `@hamur/cms/diagnostics`
 

@@ -2,27 +2,27 @@
 
 @id("cms-members")
 permit (
-  principal is User,
-  action in [Action::"cms:read", Action::"cms:readDrafts", Action::"cms:create"],
+  principal is Cms::User,
+  action in [Cms::Action::"read", Cms::Action::"readDrafts", Cms::Action::"create"],
   resource
 )
 when { resource in principal.tenant && ["admin", "editor", "author", "contributor"].contains(principal.role) };
 
 @id("cms-editors")
 permit (
-  principal is User,
+  principal is Cms::User,
   action in [
-    Action::"cms:update",
-    Action::"cms:publish",
-    Action::"cms:unpublish",
-    Action::"cms:schedule",
-    Action::"cms:trash",
-    Action::"cms:restore",
-    Action::"cms:delete",
-    Action::"cms:media",
-    Action::"cms:menus",
-    Action::"cms:redirects",
-    Action::"cms:collections"
+    Cms::Action::"update",
+    Cms::Action::"publish",
+    Cms::Action::"unpublish",
+    Cms::Action::"schedule",
+    Cms::Action::"trash",
+    Cms::Action::"restore",
+    Cms::Action::"delete",
+    Cms::Action::"media",
+    Cms::Action::"menus",
+    Cms::Action::"redirects",
+    Cms::Action::"collections"
   ],
   resource
 )
@@ -30,24 +30,24 @@ when { resource in principal.tenant && ["admin", "editor"].contains(principal.ro
 
 @id("cms-admins")
 permit (
-  principal is User,
-  action in [Action::"cms:users", Action::"cms:settings"],
-  resource is Tenant
+  principal is Cms::User,
+  action in [Cms::Action::"users", Cms::Action::"settings"],
+  resource is Cms::Tenant
 )
 when { resource in principal.tenant && principal.role == "admin" };
 
 @id("cms-authors-own-entries")
 permit (
-  principal is User,
+  principal is Cms::User,
   action in [
-    Action::"cms:update",
-    Action::"cms:publish",
-    Action::"cms:unpublish",
-    Action::"cms:schedule",
-    Action::"cms:trash",
-    Action::"cms:restore"
+    Cms::Action::"update",
+    Cms::Action::"publish",
+    Cms::Action::"unpublish",
+    Cms::Action::"schedule",
+    Cms::Action::"trash",
+    Cms::Action::"restore"
   ],
-  resource is Entry
+  resource is Cms::Entry
 )
 when {
   resource in principal.tenant &&
@@ -58,9 +58,9 @@ when {
 
 @id("cms-contributors-own-drafts")
 permit (
-  principal is User,
-  action in [Action::"cms:update", Action::"cms:trash", Action::"cms:restore"],
-  resource is Entry
+  principal is Cms::User,
+  action in [Cms::Action::"update", Cms::Action::"trash", Cms::Action::"restore"],
+  resource is Cms::Entry
 )
 when {
   resource in principal.tenant &&
@@ -71,9 +71,9 @@ when {
 };
 
 @id("cms-authors-media")
-permit (principal is User, action == Action::"cms:media", resource)
+permit (principal is Cms::User, action == Cms::Action::"media", resource)
 when { resource in principal.tenant && principal.role == "author" };
 
 @id("cms-contributors-upload")
-permit (principal is User, action == Action::"cms:media", resource is Tenant)
+permit (principal is Cms::User, action == Cms::Action::"media", resource is Cms::Tenant)
 when { resource in principal.tenant && principal.role == "contributor" };

@@ -1,7 +1,7 @@
 import { html, unsafeHTML, type HamurEvent } from "hamur/server"
 import { NOT_A_MEMBER, adminAccess, siteActions, type CmsAction } from "./access.ts"
-import { USED_INVITE, acceptInvite, inviteIsOpen } from "./invites.ts"
-import type { AdminCollection, AdminConfig, AdminDeps } from "./types.ts"
+import { inviteFor, noInvites, openInvite } from "./invites.ts"
+import type { AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
 
 /** What the prebuilt admin reads from its shell: where it is, who uses it and what it edits. */
 export interface AdminState {
@@ -11,6 +11,14 @@ export interface AdminState {
   /** The site-wide actions the policies let the user do; the API asks them again. */
   can: CmsAction[]
   collections: AdminCollection[]
+  /** Why no one can be invited, shown in place of the form. */
+  noInvites?: string
+}
+
+/** What the prebuilt script reads on the page of an invite: its button posts the token of the page's URL. */
+export interface InviteState {
+  base: string
+  invite: { site: string; role: AdminRole }
 }
 
 const PRIVATE = { "cache-control": "private, no-store" }
@@ -32,7 +40,8 @@ function backTo(admin: AdminConfig, redirect: string | null): string {
 }
 
 /** The one HTML page every admin path answers; the prebuilt script reads `state` and renders the page of the URL. */
-export function adminShell(admin: AdminConfig, state: AdminState, nonce?: string): string {
+export function adminShell(admin: AdminConfig, state: AdminState | InviteState, nonce?: string): string {
+  const title = "invite" in state ? `Join ${state.invite.site} as ${state.invite.role}` : "Admin"
   const json = JSON.stringify(state).replace(/</g, "\\u003c")
   return html`<!doctype html>
 <html lang="en">
@@ -40,7 +49,7 @@ export function adminShell(admin: AdminConfig, state: AdminState, nonce?: string
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Admin</title>
+<title>${title}</title>
 ${admin.assets.styles.map((href) => html`<link rel="stylesheet" href="${href}">`)}
 <script type="application/json" id="hamur-cms-admin">${unsafeHTML(json)}</script>
 ${admin.assets.script === undefined ? "" : html`<script type="module" src="${admin.assets.script}"${nonce === undefined ? "" : html` nonce="${nonce}"`}></script>`}
@@ -57,8 +66,8 @@ const refused = (status: number, message: string) =>
 
 /**
  * An admin page: without a session, a 302 to `<admin.path>/sign-in`, which sends to the app's sign-in page and back; a user who is
- * no member of the request's tenant, 403; a member, the shell. `<admin.path>/invite` makes the user a member first, by the token
- * of its link, or answers 400.
+ * no member of the request's tenant, 403; a member, the shell. `<admin.path>/invite` answers the user its link was mailed to the page
+ * whose button accepts, and anyone else a refusal; it writes nothing, since mail scanners open links too.
  */
 export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const { admin } = deps
@@ -74,26 +83,33 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     )
   }
   const token = path === `${admin.path}/invite` ? (url.searchParams.get("token") ?? "") : undefined
-  if (token !== undefined && !(await inviteIsOpen(deps.db(), deps.tenant(event), token)))
-    return refused(400, USED_INVITE)
+  if (token !== undefined) {
+    const open = await openInvite(event, deps, token)
+    if (!("invite" in open)) return refused(open.status, open.message)
+  }
   if (user === undefined)
     return found(
       `${urlOf(admin.baseURL, `${admin.path}/sign-in`)}?redirect=${encodeURIComponent(`${path}${url.search}`)}`,
     )
-  if (token !== undefined)
-    return (await acceptInvite(deps.db(), deps.tenant(event), token, user))
-      ? found(urlOf(admin.baseURL, admin.path))
-      : refused(400, USED_INVITE)
+  const nonce = typeof event.context.nonce === "string" ? event.context.nonce : undefined
+  const shell = (state: AdminState | InviteState) =>
+    new Response(adminShell(admin, state, nonce), {
+      headers: { "content-type": "text/html; charset=utf-8", ...PRIVATE },
+    })
+  const base = urlOf(admin.baseURL, admin.path)
+  if (token !== undefined) {
+    const checked = await inviteFor(event, deps, token, user)
+    if (!("invite" in checked)) return refused(checked.status, checked.message)
+    return shell({ base, invite: { site: deps.site(event).name, role: checked.invite.role } })
+  }
   const access = await adminAccess(deps.db(), deps.tenant(event), user)
   if (access.state !== "member") return refused(403, NOT_A_MEMBER)
-  const nonce = typeof event.context.nonce === "string" ? event.context.nonce : undefined
-  const state: AdminState = {
-    base: urlOf(admin.baseURL, admin.path),
+  const missing = noInvites(deps)
+  return shell({
+    base,
     user: access.user,
     can: await siteActions(event, deps.tenant(event)),
     collections: admin.collections,
-  }
-  return new Response(adminShell(admin, state, nonce), {
-    headers: { "content-type": "text/html; charset=utf-8", ...PRIVATE },
+    ...(missing === undefined ? {} : { noInvites: missing }),
   })
 }

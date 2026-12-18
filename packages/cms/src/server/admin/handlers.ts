@@ -1,5 +1,5 @@
 /// <reference path="../../env.d.ts" />
-import { admin, connection, loadMail, localePath, login, maxRows, schemas } from "#hamur/cms/admin"
+import { admin, connection, loadMail, loadUsers, localePath, login, maxRows, schemas } from "#hamur/cms/admin"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
 import { appFiles } from "../app-files.ts"
@@ -22,6 +22,7 @@ const deps: AdminDeps = {
     return { origin, name: name ?? host }
   },
   ...(loadMail ? { mail: async (message) => (await loadMail!()).sendMail(message) } : {}),
+  ...(loadUsers ? { users: async (ids) => (await loadUsers!()).default(ids) } : {}),
   login,
   mixed: { ...appFiles, maxRows },
   outputAt: outputs.at,

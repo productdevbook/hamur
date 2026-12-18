@@ -21,15 +21,17 @@ import { settingsOf } from "../tenants.ts"
 import { SITE_ACTIONS, allows, type CmsAction, type CmsTarget } from "./access.ts"
 import { answerAdminApi } from "./api.ts"
 import { PAGE_SIZE } from "./entries.ts"
+import type { AdminInvite } from "./invites.ts"
 import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
 import { adminShell, answerAdminPage } from "./shell.ts"
 import type { AdminConfig, AdminDeps } from "./types.ts"
 import { refuseWrite } from "./write.ts"
 import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../../../tests/utils/own-database.ts"
-import { setAuthz } from "../../../../hamur/src/server/authz/define.ts"
+import { defineEntities, setAuthz } from "../../../../hamur/src/server/authz/define.ts"
 import type { MixedFiles } from "../mixed-files.ts"
 import { POLICIES_DIR } from "../../build/admin.ts"
+import type { CmsUser } from "../../types.ts"
 
 let db: Database
 const SITE = "https://a.test"
@@ -80,7 +82,7 @@ const deps: AdminDeps = {
 
 let appFiles: MixedFiles = { collections: [], files: async () => [] }
 /** The shipped policies, with `files` of the app's `server/policies/` over them. */
-const policies = (files?: Record<string, string>) =>
+const policies = (files?: Record<string, string>, own?: Parameters<typeof useCmsPolicies>[2]) =>
   useCmsPolicies(
     {
       database: () => db,
@@ -94,11 +96,16 @@ const policies = (files?: Record<string, string>) =>
       },
     },
     files,
+    own,
   )
 beforeAll(() => policies())
 afterAll(() => setAuthz(undefined))
 
 const FORBIDDEN = { message: "Forbidden" }
+
+/** A policy file of the docs, as an app takes it over. */
+const sample = (name: string) =>
+  Bun.file(join(import.meta.dir, "../../../../../apps/web/samples/cms/server/policies", name)).text()
 
 /** A request to the admin of `a.test` from its own pages, as `user`. */
 function request(path: string, init: RequestInit & { user?: string; json?: unknown } = {}): HamurEvent {
@@ -402,7 +409,13 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         const state = JSON.parse(
           html.match(/<script type="application\/json" id="hamur-cms-admin">(.*?)<\/script>/s)![1]!,
         )
-        expect(state).toEqual({ base: "/admin", user: "ada", can: [...SITE_ACTIONS], collections: admin.collections })
+        expect(state).toEqual({
+          base: "/admin",
+          user: "ada",
+          can: [...SITE_ACTIONS],
+          collections: admin.collections,
+          noInvites: expect.stringContaining("set cms.users in hamur.config.ts"),
+        })
       })
 
       test("the shell's state cannot close its script, and without admin-dist it has no script", () => {
@@ -919,12 +932,12 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       })
     })
 
-    describe("a forbid of cms:readDrafts on an entry", () => {
+    describe("a forbid of Cms::readDrafts on an entry", () => {
       type Page = { items: Array<{ id: string }>; nextCursor: string | null }
       const list = async (path: string, user: string) => (await (await api(path, { user })).json()) as Page
       const ids = (rows: Array<{ id: string }>) => rows.map(({ id }) => id)
       const withRule = async (when: string, run: () => Promise<void>) => {
-        const rule = `@id("closed") forbid (principal is User, action == Action::"cms:readDrafts", resource is Entry)
+        const rule = `@id("closed") forbid (principal is Cms::User, action == Cms::Action::"readDrafts", resource is Cms::Entry)
 when { principal.role == "contributor" && ${when} };`
         try {
           await policies({ "closed.cedar": rule })
@@ -955,8 +968,8 @@ when { principal.role == "contributor" && ${when} };`
 
       test.each([
         ["its id", 'resource.id == "p1"'],
-        ["its entity", 'resource == Entry::"posts/p1"'],
-        ["the context", 'context has collection && context.collection == "posts" && resource.id == "p1"'],
+        ["its entity", 'resource == Cms::Entry::"posts/p1"'],
+        ["a list of collections", '["authors", "posts"].contains(resource.collection) && resource.id == "p1"'],
       ])("on %s leaves that entry out of a full page", async (_name, when) => {
         for (let index = 0; index < PAGE_SIZE + 2; index++) await insert(`p${index}`, { updated_at: at(index) })
         await withRule(when, async () => {
@@ -1012,19 +1025,23 @@ when { principal.role == "contributor" && ${when} };`
         ["trashes an own draft", all, route("DELETE", "c/posts/<user>-draft", { version: 1 })],
         ["trashes an own published entry", "ada bob cy", route("DELETE", "c/posts/<user>-live", { version: 1 })],
         ["trashes another's draft", "ada bob", route("DELETE", "c/posts/other-draft", { version: 1 })],
-        ["restores an own draft", all, may("cms:restore", (user) => ({ collection: "posts", id: `${user}-draft` }))],
-        ["restores another's draft", "ada bob", may("cms:restore", () => ({ collection: "posts", id: "other-draft" }))],
-        ["deletes for good", "ada bob", may("cms:delete", (user) => ({ collection: "posts", id: `${user}-draft` }))],
+        ["restores an own draft", all, may("Cms::restore", (user) => ({ collection: "posts", id: `${user}-draft` }))],
+        [
+          "restores another's draft",
+          "ada bob",
+          may("Cms::restore", () => ({ collection: "posts", id: "other-draft" })),
+        ],
+        ["deletes for good", "ada bob", may("Cms::delete", (user) => ({ collection: "posts", id: `${user}-draft` }))],
         ["edits the menus", "ada bob", route("GET", "menus")],
         ["edits the redirects", "ada bob", route("GET", "redirects")],
-        ["edits the collections", "ada bob", may("cms:collections")],
+        ["edits the collections", "ada bob", may("Cms::collections")],
         ["invites and reads the invites", "ada", route("GET", "invites")],
         ["saves the settings", "ada", route("PATCH", "settings", { feeds: [] })],
-        ["uploads", all, (user) => can(request("/admin", { user }), "cms:media", { type: "Tenant", id: "a" })],
+        ["uploads", all, (user) => can(request("/admin", { user }), "Cms::media", { type: "Cms::Tenant", id: "a" })],
         [
           "edits a file",
           "ada bob cy",
-          (user) => can(request("/admin", { user }), "cms:media", { type: "Media", id: "m" }),
+          (user) => can(request("/admin", { user }), "Cms::media", { type: "Cms::Media", id: "m" }),
         ],
       ]
 
@@ -1046,9 +1063,10 @@ when { principal.role == "contributor" && ${when} };`
         })
 
       test("a member of another site, and a role asked on another site, may do nothing", async () => {
-        for (const action of ["cms:read", "cms:create", "cms:menus", "cms:settings"] as const) {
-          expect(await allows(request("/admin", { user: "grace" }), "a", action)).toBe(false)
-          expect(await allows(request("/admin", { user: "ada" }), "b", action)).toBe(false)
+        for (const action of ["Cms::read", "Cms::create", "Cms::menus", "Cms::settings"] as const) {
+          const target = action === "Cms::create" ? { collection: "posts" } : {}
+          expect(await allows(request("/admin", { user: "grace" }), "a", action, target)).toBe(false)
+          expect(await allows(request("/admin", { user: "ada" }), "b", action, target)).toBe(false)
         }
       })
 
@@ -1060,28 +1078,21 @@ when { principal.role == "contributor" && ${when} };`
           await policies({
             "cms.cedar": `${shipped}
 @id("posts-open")
-permit (principal is User, action == Action::"cms:publish", resource is Entry)
+permit (principal is Cms::User, action == Cms::Action::"publish", resource is Cms::Entry)
 when { resource in principal.tenant && resource.collection == "posts" };
-
-@id("authors-closed")
-forbid (principal is User, action == Action::"cms:readDrafts", resource)
-when { principal.role == "author" && context has collection && context.collection == "authors" };
 `,
           })
           expect((await publish()).status).toBe(200)
-          expect((await api("c/authors", { user: "cy" })).status).toBe(403)
-          expect((await api("c/posts", { user: "cy" })).status).toBe(200)
         } finally {
           await policies()
         }
       })
 
       test("the docs' policy joins the shipped ones: an author's post waits for an editor", async () => {
-        const sample = join(import.meta.dir, "../../../../../apps/web/samples/cms/server/policies/posts.cedar")
         const publish = (user: string) =>
           api("c/posts/cy-draft/publish", { user, method: "POST", json: { version: 1 } })
         try {
-          await policies({ "posts.cedar": await Bun.file(sample).text() })
+          await policies({ "posts.cedar": await sample("posts.cedar") })
           expect((await publish("cy")).status).toBe(403)
           expect((await publish("bob")).status).toBe(200)
         } finally {
@@ -1094,126 +1105,364 @@ when { principal.role == "author" && context has collection && context.collectio
           const page = await (await answerAdminPage(request("/admin", { user }), deps)).text()
           return (JSON.parse(/id="hamur-cms-admin">(.*?)<\/script>/s.exec(page)![1]!) as { can: string[] }).can
         }
-        expect(await can("ada")).toEqual(["cms:menus", "cms:redirects", "cms:collections", "cms:users", "cms:settings"])
-        expect(await can("bob")).toEqual(["cms:menus", "cms:redirects", "cms:collections"])
+        expect(await can("ada")).toEqual([
+          "Cms::menus",
+          "Cms::redirects",
+          "Cms::collections",
+          "Cms::users",
+          "Cms::settings",
+        ])
+        expect(await can("bob")).toEqual(["Cms::menus", "Cms::redirects", "Cms::collections"])
         expect(await can("dee")).toEqual([])
+      })
+    })
+
+    describe("a collection only admins see", () => {
+      const hr: AdminDeps = {
+        ...deps,
+        admin: { ...admin, collections: [...admin.collections, { name: "hr", type: "data", schema: {} }] },
+      }
+      const ask = (user: string, path: string, init: Parameters<typeof request>[1] = {}) =>
+        answerAdminApi(request(`/admin/api/${path}`, { user, ...init }), hr)
+      beforeAll(async () => policies({ "hr.cedar": await sample("hr.cedar") }))
+      afterAll(() => policies())
+
+      test("nobody else opens, shares, changes or adds one, and their lists leave it out, a live one too", async () => {
+        await insert("pay", { collection: "hr", status: "scheduled", published_at: at(400) })
+        await insert("live", { collection: "hr", status: "published", published_at: at(0), author: "cy" })
+        const answers = async (user: string) => {
+          const { items } = (await (await ask(user, "c/hr")).json()) as { items: Array<{ id: string }> }
+          const { recent } = (await (await ask(user, "dashboard")).json()) as { recent: Array<{ id: string }> }
+          return [
+            items.map(({ id }) => id).sort(),
+            recent.map(({ id }) => id).sort(),
+            (await ask(user, "c/hr/pay")).status,
+            (await ask(user, "c/hr/live/preview", { method: "POST", json: { path: "/x" } })).status,
+            (await ask(user, "c/hr/live", { method: "PATCH", json: { version: 1 } })).status,
+            (await ask(user, "c/hr", { method: "POST", json: { data: {} } })).status,
+          ]
+        }
+        for (const user of ["bob", "cy", "dee"]) expect(await answers(user)).toEqual([[], [], 403, 403, 403, 403])
+        expect(await answers("ada")).toEqual([["live", "pay"], ["live", "pay"], 200, 200, 200, 201])
+      })
+    })
+
+    describe("an app with policies of its own", () => {
+      test("its User, entities.ts and principal stand beside the CMS's, and each question acts as the user of its action", async () => {
+        const sources = {
+          User: (ids: readonly string[]) => ids.map((id) => ({ id, attrs: { plan: id === "ada" ? "pro" : "free" } })),
+          Report: (ids: readonly string[]) => ids.map((id) => ({ id, attrs: { plan: "pro" } })),
+        }
+        const principal = (event: HamurEvent) => {
+          const id = event.request.headers.get("x-user")
+          return id === null ? null : { type: "User", id }
+        }
+        try {
+          await policies(
+            {
+              "reports.cedarschema": `entity User { plan: String };
+entity Report { plan: String };
+action readReport appliesTo { principal: [User], resource: [Report] };`,
+              "reports.cedar": `@id("reports") permit (principal is User, action == Action::"readReport", resource is Report)
+when { principal.plan == resource.plan };
+@id("no-publish") forbid (principal is Cms::User, action == Cms::Action::"publish", resource is Cms::Entry)
+when { principal.role == "author" };`,
+            },
+            defineEntities({ principal, sources }),
+          )
+          await insert("d", { author: "cy" })
+          const read = (user: string) => can(request("/", { user }), "readReport", { type: "Report", id: "r" })
+          expect([await read("ada"), await read("cy")]).toEqual([true, false])
+          const publish = (user: string) =>
+            api("c/posts/d/publish", { user, method: "POST", json: { version: 1 } }).then(({ status }) => status)
+          expect([await publish("cy"), await publish("bob")]).toEqual([403, 200])
+          expect((await (await api("c/posts", { user: "dee" })).json()) as unknown).toMatchObject({
+            items: [{ id: "d" }],
+          })
+        } finally {
+          await policies()
+        }
       })
     })
 
     describe("the invites", () => {
       type Sent = Parameters<NonNullable<AdminDeps["mail"]>>[0]
       const sent: Sent[] = []
-      const mailing: AdminDeps = { ...deps, mail: async (message) => void sent.push(message) }
+      const NEW = "new@example.com"
+      /** What `cms.users` gives; `new` is the one most invites are for. */
+      const accounts: Record<string, Omit<CmsUser, "id">> = {
+        new: { email: NEW, emailVerified: true },
+        second: { email: NEW, emailVerified: true },
+        shouting: { email: "NEW@Example.COM", emailVerified: true },
+        late: { email: "late@example.com", emailVerified: true },
+        hasty: { email: NEW, emailVerified: false },
+        silent: { email: NEW },
+        nameless: { emailVerified: true },
+        bob: { email: "bob@example.com", emailVerified: true },
+      }
+      const mailing: AdminDeps = {
+        ...deps,
+        mail: async (message) => void sent.push(message),
+        users: (ids) => ids.flatMap((id) => (accounts[id] ? [{ id, ...accounts[id] }] : [])),
+      }
+      const ask = (path: string, init: Parameters<typeof request>[1] = {}, as: AdminDeps = mailing) =>
+        answerAdminApi(request(`/admin/api/${path}`, { user: "ada", ...init }), as)
       const invite = (json: unknown, as: AdminDeps = mailing, user = "ada") =>
-        answerAdminApi(request("/admin/api/invites", { user, method: "POST", json }), as)
+        ask("invites", { user, method: "POST", json }, as)
+      const listed = async (user = "ada") => {
+        const { items } = (await (await ask("invites", { user })).json()) as { items: AdminInvite[] }
+        return items.map(({ email, role }) => `${email} ${role}`)
+      }
       const linkOf = ({ html }: Sent) => new URL(/href="([^"]+)"/.exec(html)![1]!)
+      const tokenOf = (mail: Sent) => linkOf(mail).searchParams.get("token")!
       const visit = (url: URL, user?: string) =>
         answerAdminPage(request(`${url.pathname}${url.search}`, user === undefined ? {} : { user }), mailing)
+      const accept = (token: unknown, user: string | undefined, headers: Record<string, string> = {}) => {
+        const init = { method: "POST", json: { token }, headers }
+        return answerAdminApi(
+          request("/admin/api/invites/accept", user === undefined ? init : { ...init, user }),
+          mailing,
+        )
+      }
       const roleOf = async (user: string) =>
         (await db.first<{ role: string }>`select role from cms_memberships where tenant_id = 'a' and user_id = ${user}`)
           ?.role
-      const USED = "This invite is used or expired. Ask for a new one."
-      const answerOf = async (response: Response) => [response.status, await response.text()]
+      const audited = async () => {
+        const rows = await db.sql<{ user_id: string; action: string }>`select user_id, action from cms_audit`
+        return rows.map(({ user_id, action }) => `${user_id} ${action}`).sort()
+      }
+      const CLOSED = "This invite is used, cancelled or expired. Ask for a new one."
+      const OTHER = `This invite is for ${NEW}. Sign in with the account of that address, then open the link again.`
+      const UNVERIFIED = `Confirm ${NEW} in your account first, then open this link again.`
+      const NO_USERS =
+        "An invite is for one verified email: set cms.users in hamur.config.ts to a file that gives each user's email and emailVerified"
+      const NO_MAIL = "An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts"
+      const answered = async (response: Response) => [response.status, await response.json()]
+      /** The page and the accept of `token` as `user`, which both answer `status` and `message`, neither kept by a cache. */
+      const refused = async (token: string, user: string, status: number, message: string) => {
+        const page = await visit(new URL(`/admin/invite?token=${token}`, SITE), user)
+        expect([page.status, page.headers.get("content-type"), page.headers.get("cache-control")]).toEqual([
+          status,
+          "text/plain; charset=utf-8",
+          "private, no-store",
+        ])
+        expect(await page.text()).toBe(message)
+        const posted = await accept(token, user)
+        expect(posted.headers.get("cache-control")).toBe("private, no-store")
+        expect(await answered(posted)).toEqual([status, { message }])
+      }
       beforeEach(async () => {
         sent.length = 0
-        await db.run`delete from cms_memberships where user_id in ('new', 'late')`
+        await db.run`delete from cms_memberships where user_id in ('new', 'second', 'shouting', 'late', 'hasty', 'silent', 'nameless')`
       })
 
-      test("an admin's invite mails a link of the site, stores only the SHA-256 of its token and is listed", async () => {
-        const response = await invite({ email: "new@example.com", role: "editor" })
-        const body = (await response.json()) as { expiresAt: string }
+      test("an admin's invite mails a link of the site, stores only the SHA-256 of its token and is listed by it", async () => {
+        const response = await invite({ email: NEW, role: "editor" })
+        const body = (await response.json()) as AdminInvite
+        const url = linkOf(sent[0]!)
+        const token = tokenOf(sent[0]!)
+        const id = new Bun.CryptoHasher("sha256").update(token).digest("hex")
         expect([response.status, body]).toEqual([
           201,
-          { email: "new@example.com", role: "editor", invitedBy: "ada", expiresAt: expect.any(String) },
+          { id, email: NEW, role: "editor", invitedBy: "ada", expiresAt: expect.any(String) },
         ])
         const days = (new Date(body.expiresAt).getTime() - Date.now()) / DAY
         expect(days > 6.99 && days <= 7).toBe(true)
-        expect(sent[0]).toMatchObject({ to: { address: "new@example.com" }, subject: "You are invited to edit Site A" })
-        const url = linkOf(sent[0]!)
+        expect(sent[0]).toMatchObject({ to: { address: NEW }, subject: "You are invited to edit Site A" })
         expect(`${url.origin}${url.pathname}`).toBe(`${SITE}/admin/invite`)
-        const token = url.searchParams.get("token")!
         expect(token).toMatch(/^[\w-]{43}$/)
-        const stored = await db.sql<{ token_hash: string }>`select token_hash from cms_invites`
-        expect(stored.map((row) => row.token_hash)).toEqual([
-          new Bun.CryptoHasher("sha256").update(token).digest("hex"),
-        ])
-        const listed = await (await answerAdminApi(request("/admin/api/invites", { user: "ada" }), mailing)).text()
-        expect(JSON.parse(listed)).toEqual({ items: [body] })
+        expect(await db.sql`select token_hash from cms_invites`).toMatchObject([{ token_hash: id }])
+        expect(await (await ask("invites")).json()).toEqual({ items: [body] })
       })
 
-      test("the link sends a signed-out visitor to sign in and back, then makes the user a member once", async () => {
-        await invite({ email: "new@example.com", role: "author" })
+      test("the link sends a signed-out visitor to sign in and back, shows the invited user a page with a button and writes nothing", async () => {
+        await invite({ email: NEW, role: "author" })
         const url = linkOf(sent[0]!)
         const out = await visit(url)
         expect([out.status, out.headers.get("location")]).toEqual([
           302,
           `/admin/sign-in?redirect=${encodeURIComponent(`${url.pathname}${url.search}`)}`,
         ])
-        const joined = await visit(url, "new")
-        expect([joined.status, joined.headers.get("location"), await roleOf("new")]).toEqual([302, "/admin", "author"])
-        for (const user of ["late", undefined]) expect(await answerOf(await visit(url, user))).toEqual([400, USED])
-        expect(await roleOf("late")).toBeUndefined()
-        const audit = await db.sql<{ user_id: string; action: string }>`select user_id, action from cms_audit`
-        expect(audit.map(({ user_id, action }) => `${user_id} ${action}`).sort()).toEqual(["ada invite", "new join"])
-      })
-
-      test("two users who open one link at once: one joins", async () => {
-        await invite({ email: "new@example.com", role: "author" })
-        const url = linkOf(sent[0]!)
-        const answers = await Promise.all(["new", "late"].map((user) => visit(url, user)))
-        expect(answers.map(({ status }) => status).sort()).toEqual([302, 400])
-        expect([await roleOf("new"), await roleOf("late")].filter(Boolean)).toEqual(["author"])
-      })
-
-      test("an expired link, one of another site, a wrong token and none are the 400 word for word", async () => {
-        await invite({ email: "new@example.com", role: "author" })
-        const url = linkOf(sent[0]!)
-        const elsewhere = request(`${url.pathname}${url.search}`, { user: "new", headers: { "x-tenant": "b" } })
-        expect(await answerOf(await answerAdminPage(elsewhere, mailing))).toEqual([400, USED])
-        for (const query of ["?token=x", ""])
-          expect(await answerOf(await visit(new URL(`/admin/invite${query}`, SITE), "new"))).toEqual([400, USED])
-        await db.run`update cms_invites set expires_at = ${new Date(Date.now() - 1000)}`
-        expect(await answerOf(await visit(url, "new"))).toEqual([400, USED])
+        for (let opened = 0; opened < 2; opened++) {
+          const page = await visit(url, "new")
+          const text = await page.text()
+          expect([page.status, page.headers.get("cache-control")]).toEqual([200, "private, no-store"])
+          expect(text).toContain("<title>Join Site A as author</title>")
+          expect(JSON.parse(/id="hamur-cms-admin">(.*?)<\/script>/s.exec(text)![1]!)).toEqual({
+            base: "/admin",
+            invite: { site: "Site A", role: "author" },
+          })
+        }
         expect(await roleOf("new")).toBeUndefined()
-        expect(await (await answerAdminApi(request("/admin/api/invites", { user: "ada" }), mailing)).json()).toEqual({
-          items: [],
-        })
+        expect(await audited()).toEqual(["ada invite"])
+        expect(await listed()).toEqual([`${NEW} author`])
       })
 
-      test("a member who opens a link keeps the role; a second invite of an address replaces the first", async () => {
+      test("the invited user joins once with the role, whatever the case of the address", async () => {
+        for (const user of ["new", "shouting"]) {
+          await invite({ email: NEW, role: "author" })
+          const token = tokenOf(sent.at(-1)!)
+          expect(await answered(await accept(token, user))).toEqual([200, { role: "author" }])
+          expect(await roleOf(user)).toBe("author")
+          await refused(token, user, 400, CLOSED)
+        }
+        expect(await audited()).toEqual(["ada invite", "ada invite", "new join", "shouting join"])
+        expect(await listed()).toEqual([])
+      })
+
+      test("another address, none and one that is not verified are refused word for word, and the invite stays", async () => {
+        await invite({ email: NEW, role: "admin" })
+        const token = tokenOf(sent[0]!)
+        for (const user of ["late", "nameless", "unknown", "bob"]) await refused(token, user, 403, OTHER)
+        for (const user of ["hasty", "silent"]) await refused(token, user, 403, UNVERIFIED)
+        for (const user of ["late", "nameless", "unknown", "hasty", "silent"])
+          expect(await roleOf(user)).toBeUndefined()
+        expect(await roleOf("bob")).toBe("editor")
+        expect(await audited()).toEqual(["ada invite"])
+        expect((await accept(token, "new")).status).toBe(200)
+      })
+
+      test("two accounts of the address that accept at once: one joins, the other gets the 400", async () => {
+        await invite({ email: NEW, role: "author" })
+        const token = tokenOf(sent[0]!)
+        const answers = await Promise.all(["new", "second"].map(async (user) => answered(await accept(token, user))))
+        expect(answers.toSorted(([one], [two]) => Number(one) - Number(two))).toEqual([
+          [200, { role: "author" }],
+          [400, { message: CLOSED }],
+        ])
+        expect([await roleOf("new"), await roleOf("second")].filter(Boolean)).toEqual(["author"])
+      })
+
+      test("an accept asks for a session and follows the write rules", async () => {
+        await invite({ email: NEW, role: "author" })
+        const token = tokenOf(sent[0]!)
+        expect(await answered(await accept(token, undefined))).toEqual([401, { message: "Unauthorized" }])
+        expect((await accept(token, "new", { "sec-fetch-site": "cross-site" })).status).toBe(403)
+        const form = { user: "new", method: "POST", headers: { origin: SITE }, body: `token=${token}` }
+        expect((await ask("invites/accept", form)).status).toBe(415)
+        expect(await roleOf("new")).toBeUndefined()
+      })
+
+      test("an expired, a cancelled and an unknown token and one of another site are the 400 word for word", async () => {
+        await invite({ email: NEW, role: "author" })
+        const token = tokenOf(sent[0]!)
+        const elsewhere = { user: "new", headers: { "x-tenant": "b" } }
+        const page = await answerAdminPage(request(`/admin/invite?token=${token}`, elsewhere), mailing)
+        expect([page.status, await page.text()]).toEqual([400, CLOSED])
+        for (const unknown of ["x", ""]) await refused(unknown, "new", 400, CLOSED)
+        for (const value of [undefined, 1, [token]])
+          expect(await answered(await accept(value, "new"))).toEqual([400, { message: CLOSED }])
+        await db.run`update cms_invites set expires_at = ${new Date(Date.now() - 1000)}`
+        await refused(token, "new", 400, CLOSED)
+        expect(await listed()).toEqual([])
+        await invite({ email: NEW, role: "author" })
+        const { items } = (await (await ask("invites")).json()) as { items: AdminInvite[] }
+        const cancelled = await ask(`invites/${items[0]!.id}`, { method: "DELETE", json: {} })
+        expect(await answered(cancelled)).toEqual([200, { id: items[0]!.id }])
+        await refused(tokenOf(sent[1]!), "new", 400, CLOSED)
+        expect(await listed()).toEqual([])
+        expect(await audited()).toEqual(["ada invite", "ada invite", "ada uninvite"])
+        const again = await ask(`invites/${items[0]!.id}`, { method: "DELETE", json: {} })
+        expect(await answered(again)).toEqual([404, { message: "This invite is used, cancelled or expired already" }])
+        expect(await roleOf("new")).toBeUndefined()
+      })
+
+      test("a member who accepts keeps the role; a second invite of an address replaces the first", async () => {
         await invite({ email: "Bob@example.com", role: "contributor" })
         await invite({ email: "bob@example.com", role: "author" })
-        expect(await answerOf(await visit(linkOf(sent[0]!), "new"))).toEqual([400, USED])
-        expect((await visit(linkOf(sent[1]!), "bob")).status).toBe(302)
+        await refused(tokenOf(sent[0]!), "bob", 400, CLOSED)
+        expect(await listed()).toEqual(["bob@example.com author"])
+        expect(await answered(await accept(tokenOf(sent[1]!), "bob"))).toEqual([200, { role: "editor" }])
         expect(await roleOf("bob")).toBe("editor")
       })
 
-      test("a policy of cms:users reads the role an invite gives, so an editor may invite no admin", async () => {
+      test("an invite closes while its sender may not invite the role, and opens again when the right is back", async () => {
+        await invite({ email: NEW, role: "author" })
+        const token = tokenOf(sent[0]!)
+        const setRole = (role: string) =>
+          db.run`update cms_memberships set role = ${role} where tenant_id = 'a' and user_id = 'ada'`
+        const keeper = "keeper"
+        await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', ${keeper}, 'admin', ${new Date()})`
         try {
+          const closed = async () => {
+            await refused(token, "new", 400, CLOSED)
+            expect(await listed(keeper)).toEqual([])
+          }
+          const open = async () => {
+            expect((await visit(linkOf(sent[0]!), "new")).status).toBe(200)
+            expect(await listed(keeper)).toEqual([`${NEW} author`])
+          }
+          await open()
+          await setRole("author")
+          await closed()
+          await setRole("admin")
+          await open()
+          await db.run`delete from cms_memberships where tenant_id = 'a' and user_id = 'ada'`
+          await closed()
+          await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()})`
           await policies({
-            "invites.cedar": `@id("editors-invite") permit (principal is User, action == Action::"cms:users", resource is Tenant)
-when { resource in principal.tenant && principal.role == "editor" && context has role && ["author", "contributor"].contains(context.role) };`,
+            "ada.cedar": `@id("not-ada") forbid (principal == Cms::User::"ada", action == Cms::Action::"users", resource)
+when { context has role && context.role == "author" };`,
           })
-          expect((await invite({ email: "new@example.com", role: "author" }, mailing, "bob")).status).toBe(201)
+          await closed()
+          await policies()
+          await open()
+          expect(await answered(await accept(token, "new"))).toEqual([200, { role: "author" }])
+        } finally {
+          await policies()
+          await db.run`delete from cms_memberships where user_id = ${keeper}`
+          await setRole("admin")
+        }
+      })
+
+      test("an editor the policies let invite authors invites one, is refused an admin, and neither lists, cancels nor replaces an admin's invite", async () => {
+        try {
+          await policies({ "invites.cedar": await sample("invites.cedar") })
+          expect((await invite({ email: "boss@example.com", role: "admin" })).status).toBe(201)
+          expect((await invite({ email: NEW, role: "author" }, mailing, "bob")).status).toBe(201)
           for (const role of ["editor", "admin"])
-            expect((await invite({ email: "new@example.com", role }, mailing, "bob")).status).toBe(403)
-          expect(sent).toHaveLength(1)
+            expect(await answered(await invite({ email: NEW, role }, mailing, "bob"))).toEqual([403, FORBIDDEN])
+          expect((await invite({ email: "boss@example.com", role: "author" }, mailing, "bob")).status).toBe(201)
+          expect(await listed("bob")).toEqual(["boss@example.com author", `${NEW} author`])
+          expect((await listed()).sort()).toEqual([
+            "boss@example.com admin",
+            "boss@example.com author",
+            `${NEW} author`,
+          ])
+          const { items } = (await (await ask("invites")).json()) as { items: AdminInvite[] }
+          const cancel = (role: string, user: string) =>
+            ask(`invites/${items.find((item) => item.role === role)!.id}`, { user, method: "DELETE", json: {} })
+          expect(await answered(await cancel("admin", "bob"))).toEqual([403, FORBIDDEN])
+          expect((await cancel("author", "bob")).status).toBe(200)
+          expect((await cancel("admin", "ada")).status).toBe(200)
+          expect((await ask("invites", { user: "cy" })).status).toBe(403)
         } finally {
           await policies()
         }
       })
 
-      test("a bad address or role is 400, an app without mail() 501, and a mail that fails 502; none leaves an invite", async () => {
-        const answered = async (response: Response) => [response.status, await response.json()]
+      test("a bad address or role is 400, an app without cms.users or mail() 501, and a mail that fails 502; none leaves an invite", async () => {
         for (const email of ["", "a b@c.test", "Ada <ada@c.test>", "a@b.test,c@d.test", 1])
           expect((await answered(await invite({ email, role: "author" })))[0]).toBe(400)
         expect(await answered(await invite({ email: "a@b.test", role: "owner" }))).toEqual([
           400,
           { message: 'role must be "admin", "editor", "author" or "contributor" (got "owner")' },
         ])
-        expect((await answered(await invite({ email: "a@b.test", role: "author" }, deps)))[0]).toBe(501)
+        const { users: _users, ...mailOnly } = mailing
+        const { mail: _mail, ...usersOnly } = mailing
+        for (const [as, message] of [
+          [deps, NO_USERS],
+          [mailOnly, NO_USERS],
+          [usersOnly, NO_MAIL],
+        ] as const) {
+          expect(await answered(await invite({ email: "a@b.test", role: "author" }, as))).toEqual([501, { message }])
+          const page = await (await answerAdminPage(request("/admin/users", { user: "ada" }), as)).text()
+          expect(JSON.parse(/id="hamur-cms-admin">(.*?)<\/script>/s.exec(page)![1]!)).toMatchObject({
+            noInvites: message,
+          })
+        }
         const failing: AdminDeps = {
-          ...deps,
+          ...mailing,
           mail: async () => {
             throw new Error("550 refused")
           },

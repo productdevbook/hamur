@@ -33,6 +33,7 @@ test("every key resolves", () => {
     resolveOptions({
       connection: "cms",
       admin: { path: "/studio", deployment: "separate" },
+      users: "server/cms-users.ts",
       rebuildHook: "https://ci.example.com/hook",
       tenancy: {
         baseDomain: "sites.example.com",
@@ -55,6 +56,7 @@ test("every key resolves", () => {
   ).toEqual({
     connection: "cms",
     admin: { path: "/studio", deployment: "separate" },
+    users: "server/cms-users.ts",
     rebuildHook: "https://ci.example.com/hook",
     tenancy: {
       baseDomain: "sites.example.com",
@@ -116,6 +118,12 @@ test("admin.deployment is same or separate", () => {
   expect(fails({ admin: { deployment: "x" } })).toBe(
     text("HAMUR_E7104", 'cms.admin.deployment must be "same" or "separate" (got "x")'),
   )
+})
+
+test("users is the path of a file", () => {
+  const message = (shown: string) => text("HAMUR_E7112", `cms.users must be a path (got ${shown})`)
+  expect(fails({ users: "" })).toBe(message('""'))
+  expect(fails({ users: () => [] })).toBe(message("a function"))
 })
 
 test("rebuildHook is an https URL of the admin deployment", () => {

@@ -8,7 +8,7 @@ import type { JsonSchema } from "./schema.ts"
 export interface SettingsContext {
   doc: Document
   api: AdminApi
-  /** Whether the user may save: `cms:settings`. */
+  /** Whether the user may save: `Cms::settings`. */
   editable: boolean
   collections: AdminCollection[]
 }

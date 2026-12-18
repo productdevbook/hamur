@@ -50,9 +50,9 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
     el(doc, "ul", {}, [
       link("Dashboard", ""),
       ...state.collections.map(({ name }) => link(name, `/c/${encodeURIComponent(name)}`)),
-      ...(state.can.includes("cms:menus") ? [link("Menus", "/menus")] : []),
-      ...(state.can.includes("cms:redirects") ? [link("Redirects", "/redirects")] : []),
-      ...(state.can.includes("cms:users") ? [link("Users", "/users")] : []),
+      ...(state.can.includes("Cms::menus") ? [link("Menus", "/menus")] : []),
+      ...(state.can.includes("Cms::redirects") ? [link("Redirects", "/redirects")] : []),
+      ...(state.can.includes("Cms::users") ? [link("Users", "/users")] : []),
       link("Settings", "/settings"),
     ]),
   ])
@@ -75,12 +75,12 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
           : page.name === "redirects"
             ? redirectsPage(context).element
             : page.name === "users"
-              ? usersPage(context).element
+              ? usersPage({ ...context, noInvites: state.noInvites }).element
               : page.name === "settings"
                 ? settingsPage({
                     doc,
                     api,
-                    editable: state.can.includes("cms:settings"),
+                    editable: state.can.includes("Cms::settings"),
                     collections: state.collections,
                   }).element
                 : collection && page.name === "list"

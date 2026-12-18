@@ -1,64 +1,63 @@
 // The actions of the CMS: an admin route asks one of them before it reads or writes. To change the rights, run
-// `hamur cms init`, which copies this file and cms.cedar to server/policies/, and edit the copies.
+// `hamur cms init`, which copies cms.cedar to server/policies/, and edit the copy. This file stays the module's: your own policies and
+// the schema of your own actions may name its types, such as Cms::Entry.
 
-/// A site.
-entity Tenant;
+namespace Cms {
+  /// A site.
+  entity Tenant;
 
-/// A member of the request's site, with the role of its membership.
-entity User {
-  tenant: Tenant,
-  /// "admin", "editor", "author" or "contributor".
-  role: String,
-};
+  /// A member of the request's site, with the role of its membership.
+  entity User {
+    tenant: Tenant,
+    /// "admin", "editor", "author" or "contributor".
+    role: String,
+  };
 
-/// An entry of a collection. An entry of a file that no one edited has no author and is "published".
-entity Entry in [Tenant] {
-  tenant: Tenant,
-  collection: String,
-  /// The id in its collection; the id of the entity is "<collection>/<id>".
-  id: String,
-  author?: User,
-  /// "draft", "scheduled", "published" or "archived".
-  status: String,
-};
+  /// An entry of a collection. An entry of a file that no one edited has no author and is "published".
+  entity Entry in [Tenant] {
+    tenant: Tenant,
+    collection: String,
+    /// The id in its collection; the id of the entity is "<collection>/<id>".
+    id: String,
+    author?: User,
+    /// "draft", "scheduled", "published" or "archived".
+    status: String,
+  };
 
-/// A file of the media library.
-entity Media in [Tenant] {
-  tenant: Tenant,
-};
+  /// A file of the media library.
+  entity Media in [Tenant] {
+    tenant: Tenant,
+  };
 
-// `context.collection` names the collection that is listed, queried or added to, and that of the entry.
-action "cms:read", "cms:readDrafts" appliesTo {
-  principal: [User],
-  resource: [Tenant, Entry],
-  context: { collection?: String },
-};
+  action read, menus, redirects, collections, settings appliesTo {
+    principal: [User],
+    resource: [Tenant],
+  };
 
-action "cms:create" appliesTo {
-  principal: [User],
-  resource: [Tenant],
-  context: { collection?: String },
-};
+  // `context.role` is the role given or taken: that of an invite, or of a membership. It is left out where the question is whether
+  // the users page opens at all, so a policy tests `context has role` first.
+  action users appliesTo {
+    principal: [User],
+    resource: [Tenant],
+    context: { role?: String },
+  };
 
-action "cms:update", "cms:publish", "cms:unpublish", "cms:schedule", "cms:trash", "cms:restore", "cms:delete" appliesTo {
-  principal: [User],
-  resource: [Entry],
-};
+  // The entry does not exist yet: `context.collection` names the collection it is added to.
+  action create appliesTo {
+    principal: [User],
+    resource: [Tenant],
+    context: { collection: String },
+  };
 
-// An upload asks it on the site, any other change of a file on the file.
-action "cms:media" appliesTo {
-  principal: [User],
-  resource: [Tenant, Media],
-};
+  // readDrafts decides every place a row that is not live can show, lists and draft mode too, so its policies need an SQL form.
+  action readDrafts, update, publish, unpublish, schedule, trash, restore, delete appliesTo {
+    principal: [User],
+    resource: [Entry],
+  };
 
-action "cms:menus", "cms:redirects", "cms:collections", "cms:settings" appliesTo {
-  principal: [User],
-  resource: [Tenant],
-};
-
-// `context.role` is the role an invite gives.
-action "cms:users" appliesTo {
-  principal: [User],
-  resource: [Tenant],
-  context: { role?: String },
-};
+  // An upload asks it on the site, any other change of a file on the file.
+  action media appliesTo {
+    principal: [User],
+    resource: [Tenant, Media],
+  };
+}

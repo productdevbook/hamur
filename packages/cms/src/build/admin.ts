@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import {
   addPolicies,
   addPublicAssets,
   addTemplate,
   diagnostic,
+  DiagnosticError,
   hasModule,
   runtimeName,
   useInstalledModules,
@@ -13,13 +14,14 @@ import {
   type HamurContext,
 } from "hamur/kit"
 import type { StandardJSONSchemaV1 } from "hamur/server"
+import { HAMUR_E7121 } from "../diagnostics/HAMUR_E7121.ts"
 import { HAMUR_W7120 } from "../diagnostics/HAMUR_W7120.ts"
 import type { AdminCollection, AdminConfig } from "../server/admin/types.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
 
 /** The prebuilt admin `scripts/build-admin.ts` writes, which the release ships. */
 export const ADMIN_DIST = fileURLToPath(new URL("../../admin-dist", import.meta.url))
-/** The policies of the roles, their schema and facts, which a file of the app at the same path replaces; `hamur cms init` copies the first two. */
+/** The policies of the roles, their schema and facts; `hamur cms init` copies `cms.cedar`, which the app's copy replaces. */
 export const POLICIES_DIR = fileURLToPath(new URL("../server/policies", import.meta.url))
 /** Where the admin's chunks are served, below `app.baseURL`. */
 export const ADMIN_ASSETS = "/_hamur/cms/admin/"
@@ -74,13 +76,13 @@ export function adminAssets(baseURL: string, manifest: AdminManifest | undefined
 /**
  * `#hamur/cms/admin`: `config`, the connection, `cms.mixed.maxRows`, `auth.redirect.login` and the Standard Schema of each collection
  * that has one, read from `content.config.ts` itself; `localePath` through `i18n`, the `@hamur/i18n/server`, and `loadMail` of `mail`,
- * the `@hamur/mail/server`, of an app that has the module.
+ * the `@hamur/mail/server`, of an app that has the module; `loadUsers` of `users`, the file of `cms.users`.
  */
 export function adminModule(
   config: AdminConfig,
   { connection, mixed }: Pick<ResolvedCmsOptions, "connection" | "mixed">,
   contentConfig: string,
-  { i18n, mail }: { i18n?: string | undefined; mail?: string | undefined } = {},
+  { i18n, mail, users }: { i18n?: string | undefined; mail?: string | undefined; users?: string | undefined } = {},
 ): string {
   const names = JSON.stringify(config.collections.map(({ name }) => name))
   return [
@@ -103,6 +105,9 @@ export function adminModule(
     mail === undefined
       ? "export const loadMail = undefined;"
       : `export const loadMail = () => import(${JSON.stringify(mail)});`,
+    users === undefined
+      ? "export const loadUsers = undefined;"
+      : `export const loadUsers = () => import(${JSON.stringify(users)});`,
     config.collections.length
       ? `export const schemas = Object.fromEntries(${names}.map((name) => [name, contentConfig.collections[name].schema]).filter(([, schema]) => schema));`
       : "export const schemas = {};",
@@ -117,11 +122,15 @@ export function adminModule(
  * door's handlers answer, or `undefined`.
  */
 export function setupAdmin(
-  { admin, connection, mixed }: ResolvedCmsOptions,
+  { admin, connection, mixed, users }: ResolvedCmsOptions,
   hamur: HamurContext,
   manifest: AdminManifest | undefined = readAdminManifest(),
 ): string | undefined {
-  addPolicies(POLICIES_DIR)
+  addPolicies(POLICIES_DIR, { lists: [{ action: "Cms::readDrafts", type: "Cms::Entry" }] })
+  const { rootDir } = hamur.options
+  const usersFile = users === undefined ? undefined : resolve(rootDir, users)
+  if (usersFile !== undefined && !existsSync(usersFile))
+    throw new DiagnosticError(HAMUR_E7121, { file: JSON.stringify(users) })
   if (runtimeName(hamur.options.preset) === "static" && !hamur.options.dev) return undefined
   const { baseURL, trailingSlash } = hamur.options.app
   if (manifest) addPublicAssets({ dir: ADMIN_DIST, baseURL: ADMIN_ASSETS, maxAge: 31536000 })
@@ -130,7 +139,6 @@ export function setupAdmin(
     hamur.hooks.hook("build:before", warn)
     hamur.hooks.hook("dev:ready", warn)
   }
-  const { rootDir } = hamur.options
   let i18n: string | undefined
   let mail: string | undefined
   const serverOf = (name: string) => {
@@ -156,6 +164,7 @@ export function setupAdmin(
       return adminModule(config, { connection, mixed }, module.importPath(join(rootDir, "content.config.ts")), {
         i18n: i18n && module.importPath(i18n),
         mail: mail && module.importPath(mail),
+        users: usersFile && module.importPath(usersFile),
       })
     },
   })

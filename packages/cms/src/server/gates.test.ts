@@ -239,7 +239,7 @@ const policiesOf = (files?: Record<string, string>) =>
     files,
   )
 
-/** A policy set whose schema does not declare `cms:readDrafts`. */
+/** A policy set whose schema does not declare `Cms::readDrafts`. */
 const undeclared = () =>
   setAuthz({
     engine: () => import("../../../hamur/src/server/authz/check.ts"),
@@ -277,10 +277,10 @@ test("in draft mode the request's own check decides: a member of the site reads 
   }
 })
 
-test("a forbid of cms:readDrafts on an entry or its collection leaves draft mode the rows a visitor reads", async () => {
+test("a forbid of Cms::readDrafts on an entry or its collection leaves draft mode the rows a visitor reads", async () => {
   setDbStore(createEntryStore({ database: () => db }))
   const forbid = (when: string) => ({
-    "closed.cedar": `@id("closed") forbid (principal is User, action == Action::"cms:readDrafts", resource is Entry) when { ${when} };`,
+    "closed.cedar": `@id("closed") forbid (principal is Cms::User, action == Cms::Action::"readDrafts", resource is Cms::Entry) when { ${when} };`,
   })
   try {
     await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'editor', 'editor', ${new Date()})`

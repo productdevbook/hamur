@@ -19,14 +19,11 @@ type RunDbCommand = (
 /** Copies the policies of the roles and their schema to the app's `server/policies/`, where they replace the module's; a file that is there stays. */
 async function copyPolicies({ out }: CmsCommand, hamur: HamurContext): Promise<number> {
   const { rootDir, serverDir } = hamur.options
-  for (const name of ["cms.cedarschema", "cms.cedar"]) {
-    const file = join(serverDir, "policies", name)
-    const shown = relative(rootDir, file).replaceAll("\\", "/")
-    if (existsSync(file)) {
-      out(`Kept ${shown}: it exists already`)
-      continue
-    }
-    await Bun.write(file, Bun.file(join(POLICIES_DIR, name)))
+  const file = join(serverDir, "policies", "cms.cedar")
+  const shown = relative(rootDir, file).replaceAll("\\", "/")
+  if (existsSync(file)) out(`Kept ${shown}: it exists already`)
+  else {
+    await Bun.write(file, Bun.file(join(POLICIES_DIR, "cms.cedar")))
     out(`Created ${shown}`)
   }
   return 0

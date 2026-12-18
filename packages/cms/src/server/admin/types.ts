@@ -3,6 +3,7 @@ import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import type { MenuAnnouncement } from "../menus.ts"
 import type { MixedFiles } from "../mixed-files.ts"
 import type { Announcement } from "../publish.ts"
+import type { CmsUsers } from "../../types.ts"
 
 /** A collection the admin edits, and the JSON Schema its form is built from. */
 export interface AdminCollection {
@@ -37,6 +38,8 @@ export interface AdminDeps {
   site(event: HamurEvent): { origin: string; name: string }
   /** `sendMail` of `@hamur/mail`; unset without the module, when no one can be invited. */
   mail?(message: { to: { address: string }; from?: string; subject: string; html: string }): Promise<unknown>
+  /** The file of `cms.users`; unset without the option, when no one can be invited. */
+  users?: CmsUsers
   /** `auth.redirect.login`, the app path of the app's sign-in page. */
   login: string
   /** `path`, an app path, in the locale `code` through `@hamur/i18n`; unset without the module, `undefined` for a code it does not list. */

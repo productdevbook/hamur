@@ -1,13 +1,19 @@
 import type { Database } from "@hamur/db"
-import { createError, useLogger, type HamurEvent } from "hamur/server"
+import { createError, useLogger, type HamurEvent, type SqlFragment } from "hamur/server"
 import { escapeXml, sha256Hex, toBase64Url } from "hamur/server/internal"
 import { tenantMailFrom } from "../keys.ts"
 import { bindAs, bindJson, iso, statement, type Bind } from "../publish.ts"
+import { allows, mayInvite } from "./access.ts"
 import { urlOf } from "./shell.ts"
 import type { AdminDeps, AdminRole } from "./types.ts"
 
-/** The refusal of a link that was used, that is past its 7 days or that no invite has. */
-export const USED_INVITE = "This invite is used or expired. Ask for a new one."
+/** The refusal of a link whose invite is not open, which does not say why. */
+const CLOSED_INVITE = "This invite is used, cancelled or expired. Ask for a new one."
+/** The 404 of the cancel of an invite that no longer stands. */
+export const GONE_INVITE = "This invite is used, cancelled or expired already"
+const NO_USERS =
+  "An invite is for one verified email: set cms.users in hamur.config.ts to a file that gives each user's email and emailVerified"
+const NO_MAIL = "An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts"
 export const ROLES: readonly AdminRole[] = ["admin", "editor", "author", "contributor"]
 
 const DAYS = 7
@@ -18,6 +24,8 @@ const ADDRESS = /^[^\s@"'<>&\\\x00-\x1f\x7f]+@[^\s@"'<>&\\\x00-\x1f\x7f]+$/
 
 /** An invite that can still be accepted. */
 export interface AdminInvite {
+  /** The SHA-256 of its token in hex. */
+  id: string
   email: string
   role: AdminRole
   /** The id of the user who sent it. */
@@ -37,19 +45,39 @@ export function inviteOf({ email, role }: Record<string, unknown>): { email: str
   return { email, role: role as AdminRole }
 }
 
-export async function listInvites(db: Database, tenant: string): Promise<AdminInvite[]> {
-  const rows = await db.sql<{
-    email: string
-    role: AdminRole
-    invited_by: string
-    expires_at: unknown
-  }>`SELECT email, role, invited_by, expires_at FROM cms_invites WHERE tenant_id = ${tenant} AND expires_at > ${new Date()} ORDER BY email, token_hash`
-  return rows.map((row) => ({
-    email: row.email,
-    role: row.role,
-    invitedBy: row.invited_by,
-    expiresAt: iso(row.expires_at)!,
-  }))
+/** Why no one can be invited to any site of the app, if so. */
+export const noInvites = ({ users, mail }: AdminDeps): string | undefined =>
+  users ? (mail ? undefined : NO_MAIL) : NO_USERS
+
+type InviteRow = { token_hash: string; email: string; role: AdminRole; invited_by: string; expires_at: unknown }
+
+const inviteOfRow = (row: InviteRow): AdminInvite => ({
+  id: row.token_hash,
+  email: row.email,
+  role: row.role,
+  invitedBy: row.invited_by,
+  expiresAt: iso(row.expires_at)!,
+})
+
+/** The invites of the request's site that are open and whose role its user may invite. */
+export async function listInvites(event: HamurEvent, deps: AdminDeps): Promise<AdminInvite[]> {
+  const tenant = deps.tenant(event)
+  const rows = await deps.db()
+    .sql<InviteRow>`SELECT token_hash, email, role, invited_by, expires_at FROM cms_invites WHERE tenant_id = ${tenant} AND expires_at > ${new Date()} ORDER BY email, token_hash`
+  const shown = await Promise.all(
+    rows.map(
+      async ({ role, invited_by }) =>
+        (await allows(event, tenant, "Cms::users", { role })) && (await mayInvite(event, tenant, invited_by, role)),
+    ),
+  )
+  return rows.filter((_, index) => shown[index]).map(inviteOfRow)
+}
+
+/** The invite `id` of `tenant` that is neither used, cancelled nor expired, whatever its sender may do now. */
+export async function standingInvite(db: Database, tenant: string, id: string): Promise<AdminInvite | undefined> {
+  const row =
+    await db.first<InviteRow>`SELECT token_hash, email, role, invited_by, expires_at FROM cms_invites WHERE tenant_id = ${tenant} AND token_hash = ${id} AND expires_at > ${new Date()}`
+  return row ? inviteOfRow(row) : undefined
 }
 
 function mailBody(site: string, url: string, expiresAt: Date): string {
@@ -59,7 +87,7 @@ function mailBody(site: string, url: string, expiresAt: Date): string {
 
 /**
  * Invites `email` to the request's site: a row with the SHA-256 of a token, its audit row, and the mail that alone holds the token.
- * The invite replaces an older one of the same address; a mail that could not be sent leaves no invite.
+ * It replaces the older ones to the address whose role `user` may invite; a mail that could not be sent leaves no invite.
  */
 export async function sendInvite(
   event: HamurEvent,
@@ -67,11 +95,8 @@ export async function sendInvite(
   user: string,
   { email, role }: { email: string; role: AdminRole },
 ): Promise<AdminInvite> {
-  if (!deps.mail)
-    throw createError({
-      status: 501,
-      message: "An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts",
-    })
+  const missing = noInvites(deps)
+  if (missing !== undefined) throw createError({ status: 501, message: missing })
   const db = deps.db()
   const tenant = deps.tenant(event)
   const site = deps.site(event)
@@ -91,7 +116,7 @@ export async function sendInvite(
   const url = `${site.origin}${urlOf(deps.admin.baseURL, deps.admin.path)}/invite?token=${token}`
   try {
     const from = await tenantMailFrom(db, tenant)
-    await deps.mail({
+    await deps.mail!({
       to: { address: email },
       ...(from === undefined ? {} : { from }),
       subject: `You are invited to edit ${site.name}`,
@@ -108,43 +133,118 @@ export async function sendInvite(
     useLogger().child({ name: "cms" }).error(`cms: an invite to ${tenant} was not mailed: ${reason}`)
     throw createError({ status: 502, message: "The invite could not be mailed; try again" })
   }
-  await db.run`DELETE FROM cms_invites WHERE tenant_id = ${tenant} AND token_hash <> ${hash} AND (LOWER(email) = ${email.toLowerCase()} OR expires_at <= ${now})`
-  return { email, role, invitedBy: user, expiresAt: expiresAt.toISOString() }
+  const older = await db.sql<{
+    token_hash: string
+    role: AdminRole
+  }>`SELECT token_hash, role FROM cms_invites WHERE tenant_id = ${tenant} AND token_hash <> ${hash} AND LOWER(email) = ${email.toLowerCase()}`
+  for (const { token_hash, role } of older)
+    if (await allows(event, tenant, "Cms::users", { role }))
+      await db.run`DELETE FROM cms_invites WHERE tenant_id = ${tenant} AND token_hash = ${token_hash}`
+  await db.run`DELETE FROM cms_invites WHERE tenant_id = ${tenant} AND expires_at <= ${now}`
+  return { id: hash, email, role, invitedBy: user, expiresAt: expiresAt.toISOString() }
 }
 
-/** Whether `token` can still be accepted on `tenant`. */
-export async function inviteIsOpen(db: Database, tenant: string, token: string): Promise<boolean> {
-  const hash = await sha256Hex(token)
-  const row =
-    await db.first`SELECT role FROM cms_invites WHERE tenant_id = ${tenant} AND token_hash = ${hash} AND expires_at > ${new Date()}`
-  return row !== undefined && row !== null
+/** An invite the request's user may accept, or the refusal. */
+export type InviteCheck = { invite: AdminInvite } | { status: 400 | 403; message: string }
+
+/** The invite of `token` while it is open: its row stands, its days last and its sender may still invite its role. */
+export async function openInvite(event: HamurEvent, deps: AdminDeps, token: string): Promise<InviteCheck> {
+  const tenant = deps.tenant(event)
+  const invite = await standingInvite(deps.db(), tenant, await sha256Hex(token))
+  if (!invite || !(await mayInvite(event, tenant, invite.invitedBy, invite.role)))
+    return { status: 400, message: CLOSED_INVITE }
+  return { invite }
+}
+
+/** `openInvite` for `user`, whose verified email, as `cms.users` says now, must be the one invited. */
+export async function inviteFor(event: HamurEvent, deps: AdminDeps, token: string, user: string): Promise<InviteCheck> {
+  const open = await openInvite(event, deps, token)
+  if (!("invite" in open)) return open
+  const { email } = open.invite
+  const known = [...((await deps.users?.([user])) ?? [])].find(({ id }) => id === user)
+  if (known?.email?.toLowerCase() !== email.toLowerCase())
+    return {
+      status: 403,
+      message: `This invite is for ${email}. Sign in with the account of that address, then open the link again.`,
+    }
+  if (known.emailVerified !== true)
+    return { status: 403, message: `Confirm ${email} in your account first, then open this link again.` }
+  return open
+}
+
+/** The condition of an invite that still stands, and the statement that makes two batches on it wait for each other. */
+function standing(tenant: string, id: string, now: Date) {
+  const open = (bind: Bind) => `tenant_id = ${bind(tenant)} AND token_hash = ${bind(id)} AND expires_at > ${bind(now)}`
+  return { open, lock: statement((bind) => `UPDATE cms_invites SET expires_at = expires_at WHERE ${open(bind)}`) }
+}
+
+/** Runs `steps` and the delete of the invite as one `db.batch`; whether it was there to delete, of two at once for one of them. */
+async function useUp(
+  db: Database,
+  { open, lock }: ReturnType<typeof standing>,
+  steps: SqlFragment[],
+): Promise<boolean> {
+  const used = statement((bind) => `DELETE FROM cms_invites WHERE ${open(bind)}`)
+  const all = db.dialect === "sqlite" ? [...steps, used] : [lock, ...steps, used]
+  const written = await db.batch(all.map((step) => db.run`${step}`))
+  return (written.at(-1) as { changes: number }).changes > 0
 }
 
 /**
- * Makes `user` a member of `tenant` with the role of the invite and deletes the invite, as one `db.batch`; a user who is one already
- * keeps the role. `false` when the invite is used or expired, of two requests at once for the later one.
+ * Makes `user` a member of the request's site with the role of the invite and deletes the invite; a user who is one already keeps the
+ * role. Every check of `inviteFor` is made again. The role the user has then.
  */
-export async function acceptInvite(db: Database, tenant: string, token: string, user: string): Promise<boolean> {
-  const hash = await sha256Hex(token)
+export async function acceptInvite(
+  event: HamurEvent,
+  deps: AdminDeps,
+  token: string,
+  user: string,
+): Promise<{ role: AdminRole }> {
+  const checked = await inviteFor(event, deps, token, user)
+  if (!("invite" in checked)) throw createError(checked)
+  const db = deps.db()
+  const tenant = deps.tenant(event)
   const now = new Date()
-  const open = (bind: Bind) =>
-    `tenant_id = ${bind(tenant)} AND token_hash = ${bind(hash)} AND expires_at > ${bind(now)}`
-  const lock = statement((bind) => `UPDATE cms_invites SET expires_at = expires_at WHERE ${open(bind)}`)
+  const invite = standing(tenant, checked.invite.id, now)
   const member = statement((bind, dialect) => {
     const columns = `tenant_id, ${bindAs(bind, dialect, user, "text")}, role, ${bindAs(bind, dialect, now, "timestamptz")}`
     const kept =
       dialect === "mysql"
         ? "ON DUPLICATE KEY UPDATE role = cms_memberships.role"
         : "ON CONFLICT (tenant_id, user_id) DO NOTHING"
-    return `INSERT INTO cms_memberships (tenant_id, user_id, role, created_at) SELECT ${columns} FROM cms_invites WHERE ${open(bind)} ${kept}`
+    return `INSERT INTO cms_memberships (tenant_id, user_id, role, created_at) SELECT ${columns} FROM cms_invites WHERE ${invite.open(bind)} ${kept}`
   })
   const audit = statement((bind, dialect) => {
     const id = bindAs(bind, dialect, crypto.randomUUID(), "text")
     const at = bindAs(bind, dialect, now, "timestamptz")
-    return `INSERT INTO cms_audit (tenant_id, id, at, user_id, action) SELECT tenant_id, ${id}, ${at}, ${bindAs(bind, dialect, user, "text")}, 'join' FROM cms_invites WHERE ${open(bind)}`
+    return `INSERT INTO cms_audit (tenant_id, id, at, user_id, action) SELECT tenant_id, ${id}, ${at}, ${bindAs(bind, dialect, user, "text")}, 'join' FROM cms_invites WHERE ${invite.open(bind)}`
   })
-  const used = statement((bind) => `DELETE FROM cms_invites WHERE ${open(bind)}`)
-  const steps = [db.run`${member}`, db.run`${audit}`, db.run`${used}`]
-  const written = await db.batch(db.dialect === "sqlite" ? steps : [db.run`${lock}`, ...steps])
-  return (written.at(-1) as { changes: number }).changes > 0
+  if (!(await useUp(db, invite, [member, audit]))) throw bad(CLOSED_INVITE)
+  const row = await db.first<{
+    role: AdminRole
+  }>`SELECT role FROM cms_memberships WHERE tenant_id = ${tenant} AND user_id = ${user}`
+  return { role: row?.role ?? checked.invite.role }
+}
+
+/** Deletes the invite with its audit row; `false` when it no longer stands. */
+export async function cancelInvite(
+  db: Database,
+  tenant: string,
+  user: string,
+  { id, email, role }: AdminInvite,
+): Promise<boolean> {
+  const now = new Date()
+  const invite = standing(tenant, id, now)
+  const audit = statement((bind, dialect) => {
+    const columns = [
+      "tenant_id",
+      bindAs(bind, dialect, crypto.randomUUID(), "text"),
+      bindAs(bind, dialect, now, "timestamptz"),
+      bindAs(bind, dialect, user, "text"),
+      "'uninvite'",
+      bindJson(bind, dialect, { email, role }),
+    ]
+    return `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, detail) SELECT ${columns.join(", ")} FROM cms_invites WHERE ${invite.open(bind)}`
+  })
+  return useUp(db, invite, [audit])
 }

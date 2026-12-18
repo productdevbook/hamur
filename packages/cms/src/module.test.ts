@@ -552,11 +552,14 @@ test(
     const app = await appOf(Object.values(CALLS))
     const shipped = (await createContext({ rootDir: app.root })).authz!
     expect(shipped.files.map(({ path }) => path)).toEqual(["cms.cedar", "cms.cedarschema"])
-    expect(shipped.entities).toBe(join(import.meta.dir, "server/policies/entities.ts"))
+    expect(shipped.entities).toBeUndefined()
+    expect(shipped.modules).toEqual([
+      { namespace: "Cms", module: "@hamur/cms", file: join(import.meta.dir, "server/policies/entities.ts") },
+    ])
     expect([...new Set(shipped.policies.map(({ id }) => id))]).toContain("cms-contributors-own-drafts")
     await app.write(
       "server/policies/cms.cedar",
-      '@id("mine") permit (principal, action == Action::"cms:read", resource);',
+      '@id("mine") permit (principal, action == Cms::Action::"read", resource);',
     )
     const own = (await createContext({ rootDir: app.root })).authz!
     expect(own.policies.map(({ id }) => id)).toEqual(["mine"])
@@ -566,27 +569,78 @@ test(
 )
 
 test(
-  "a static build compiles an app's CMS policies as its server build does, a policy beside the shipped ones and the files hamur cms init writes",
+  "a static build compiles an app's CMS policies as its server build does, a policy beside the shipped ones and the file hamur cms init writes",
   async () => {
     const read = (path: string) => Bun.file(join(import.meta.dir, path)).text()
     const sample = await read("../../../apps/web/samples/cms/server/policies/posts.cedar")
-    const [cedar, schema] = await Promise.all(
-      ["cms.cedar", "cms.cedarschema"].map((name) => read(`server/policies/${name}`)),
-    )
-    for (const files of [
-      { "server/policies/posts.cedar": sample },
-      { "server/policies/cms.cedar": cedar!, "server/policies/cms.cedarschema": schema! },
-    ]) {
+    const cedar = await read("server/policies/cms.cedar")
+    for (const files of [{ "server/policies/posts.cedar": sample }, { "server/policies/cms.cedar": cedar }]) {
       const app = await appOf(Object.values(CALLS), "cms()", files)
       const [fixed, server] = [
         await createContext({ rootDir: app.root, overrides: { preset: "static" } }),
         await createContext({ rootDir: app.root }),
       ]
       expect(fixed.authz!.policies.map(({ id }) => id)).toEqual(server.authz!.policies.map(({ id }) => id))
-      expect(fixed.authz!.entities).toBe(join(import.meta.dir, "server/policies/entities.ts"))
+      expect(fixed.authz!.modules.map(({ file }) => file)).toEqual([
+        join(import.meta.dir, "server/policies/entities.ts"),
+      ])
       for (const module of ["#hamur/cms/publish", "#hamur/cms/files"])
         expect(await fixed.vfs.source(module, "server")).toContain("export")
     }
+  },
+  TIMEOUT,
+)
+
+test(
+  "an app with its own User, schema and entities.ts builds with cms(); what it writes in the module's namespace names @hamur/cms",
+  async () => {
+    const own = {
+      "server/policies/reports.cedarschema":
+        "entity User { plan: String };\nentity Report { plan: String };\naction readReport appliesTo { principal: [User], resource: [Report] };\n",
+      "server/policies/reports.cedar":
+        '@id("reports") permit (principal, action == Action::"readReport", resource) when { principal.plan == resource.plan };\n@id("not-hr") forbid (principal, action, resource is Cms::Entry) when { ["hr"].contains(resource.collection) };\n',
+      "server/policies/entities.ts":
+        'import { defineEntities } from "hamur/server"\nexport default defineEntities({ principal: () => null, sources: { User: () => [], Report: () => [] } })\n',
+    }
+    const app = await appOf(Object.values(CALLS), "cms()", own)
+    const authz = (await createContext({ rootDir: app.root })).authz!
+    expect(authz.entities).toBe(join(app.root, "server/policies/entities.ts"))
+    expect(authz.modules.map(({ namespace }) => namespace)).toEqual(["Cms"])
+    expect(authz.policies.map(({ id }) => id)).toContain("not-hr")
+    await app.write("server/policies/more.cedarschema", "namespace Cms { entity Page; }\n")
+    expect(await failure(createContext({ rootDir: app.root }))).toContain("@hamur/cms")
+  },
+  TIMEOUT,
+)
+
+test(
+  "a policy that cannot be a list's condition fails the build for Cms::readDrafts alone",
+  async () => {
+    const rule = (action: string) =>
+      `@id("like") forbid (principal, action == Cms::Action::"${action}", resource) when { resource has author && resource.author.role == "author" };\n`
+    const app = await appOf(Object.values(CALLS), "cms()", { "server/policies/like.cedar": rule("update") })
+    expect((await createContext({ rootDir: app.root })).authz!.policies.map(({ id }) => id)).toContain("like")
+    await app.write("server/policies/like.cedar", rule("readDrafts"))
+    const message = await failure(createContext({ rootDir: app.root }))
+    expect(message).toContain("server/policies/like.cedar")
+    expect(message).toContain("Cms::readDrafts")
+  },
+  TIMEOUT,
+)
+
+test(
+  "cms.users is a file the admin imports at the first question; a missing one fails the build",
+  async () => {
+    const users = 'export default (ids) => ids.map((id) => ({ id, email: "a@a.test", emailVerified: true }))\n'
+    const app = await appOf(Object.values(CALLS), 'cms({ users: "server/cms-users.ts" })', {
+      "server/cms-users.ts": users,
+    })
+    const source = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/cms/admin", "server")
+    expect(source).toMatch(/^export const loadUsers = \(\) => import\(".*server\/cms-users\.ts"\);$/m)
+    await rm(join(app.root, "server/cms-users.ts"))
+    expect(await failure(createContext({ rootDir: app.root }))).toContain(
+      'HAMUR_E7121 Cannot find cms.users "server/cms-users.ts"',
+    )
   },
   TIMEOUT,
 )
@@ -599,7 +653,9 @@ test(
     const source = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/cms/admin", "server")
     expect(source).toMatch(/^export const loadMail = \(\) => import\(".*mail\/src\/server\/index\.ts"\);$/m)
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
-    expect(await plain.vfs.source("#hamur/cms/admin", "server")).toContain("export const loadMail = undefined;")
+    const without = await plain.vfs.source("#hamur/cms/admin", "server")
+    expect(without).toContain("export const loadMail = undefined;")
+    expect(without).toContain("export const loadUsers = undefined;")
   },
   TIMEOUT,
 )

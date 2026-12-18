@@ -36,6 +36,10 @@ export const login = defineHandler({ route: "/test/login", method: "POST", raw: 
 } });
 `
 
+const USERS = `import type { CmsUsers } from "@hamur/cms/server";
+export default ((ids) => ids.map((id) => ({ id, email: id + "@a.test", emailVerified: true }))) satisfies CmsUsers;
+`
+
 const SITE_ROUTE = `import { useMenu, useTenant } from "@hamur/cms/server";
 import { defineHandler } from "hamur/server";
 export const site = defineHandler({ route: "/test/site", method: "GET", handler: async (_, { event }) => ({
@@ -99,6 +103,7 @@ beforeAll(async () => {
     "server/index.ts": 'export { login } from "./login.ts";\nexport { site } from "./site.ts";\n',
     "server/site.ts": SITE_ROUTE,
     "server/login.ts": LOGIN,
+    "server/cms-users.ts": USERS,
   })
   database = join(app.root, ".data/site.sqlite")
   await app.write(
@@ -111,7 +116,7 @@ export default defineConfig(() => ({
   app: { origin: "https://base.test" },
   site: ${TENANTS},
   routeRules: { "/**": { headers: { "content-security-policy": ${JSON.stringify(APP_POLICY)} } } },
-  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms()],
+  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms({ users: "server/cms-users.ts" })],
 }))`,
   )
   await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
@@ -254,13 +259,16 @@ describe("the admin as served", () => {
     expect(await write("DELETE", "c/posts/nav", { version: 3 })).toBe(200)
   })
 
-  test("an invite's link makes the signed-in user a member once; without mail() no one is invited", async () => {
+  test("an invite's button makes the user whose verified email was invited a member once; without mail() no one is invited", async () => {
     const invited = await call("a.test", "/admin/api/invites", {
       method: "POST",
       user: "ada",
       json: { email: "grace@b.test", role: "editor" },
     })
-    expect(invited.status).toBe(501)
+    expect(await answer(invited)).toEqual([
+      501,
+      { message: "An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts" },
+    ])
     const token = "t".repeat(43)
     const sqlite = new Database(database)
     sqlite
@@ -271,11 +279,25 @@ describe("the admin as served", () => {
     sqlite.close()
     await signIn("new", "a.test")
     const link = `/admin/invite?token=${token}`
-    const accepted = await call("a.test", link, { user: "new" })
-    expect([accepted.status, accepted.headers.get("location")]).toEqual([302, "/admin"])
+    const page = await call("a.test", link, { user: "new" })
+    expect([page.status, page.headers.get("cache-control")]).toEqual([200, "private, no-store"])
+    expect(await page.text()).toContain(" as editor</title>")
+    const accept = (user: string) =>
+      call("a.test", "/admin/api/invites/accept", { method: "POST", user, json: { token } }).then(answer)
+    expect(await accept("grace")).toEqual([
+      403,
+      {
+        message: "This invite is for new@a.test. Sign in with the account of that address, then open the link again.",
+      },
+    ])
+    expect((await call("a.test", "/admin/api/menus", { user: "new" })).status).toBe(403)
+    expect(await accept("new")).toEqual([200, { role: "editor" }])
     expect((await call("a.test", "/admin/api/menus", { user: "new" })).status).toBe(200)
     const again = await call("a.test", link, { user: "new" })
-    expect([again.status, await again.text()]).toEqual([400, "This invite is used or expired. Ask for a new one."])
+    expect([again.status, await again.text()]).toEqual([
+      400,
+      "This invite is used, cancelled or expired. Ask for a new one.",
+    ])
   })
 
   test("a write from another origin, the site's own host on another scheme among them, is 403; one that is not JSON is 415", async () => {

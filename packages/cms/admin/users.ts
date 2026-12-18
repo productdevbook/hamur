@@ -1,9 +1,15 @@
 import type { AdminInvite } from "../src/server/admin/invites.ts"
 import type { DashboardContext } from "./dashboard.ts"
-import { el } from "./dom.ts"
+import { segment } from "./api.ts"
+import { button, el } from "./dom.ts"
 
-/** The invites of the site that wait for an answer, and the form that mails one. */
-export function usersPage({ doc, api }: DashboardContext): { element: HTMLElement; loaded: Promise<void> } {
+export interface UsersContext extends DashboardContext {
+  /** Why no one can be invited, shown in place of the form. */
+  noInvites?: string | undefined
+}
+
+/** The invites of the site that wait for an answer, each with its Cancel button, and the form that mails one. */
+export function usersPage({ doc, api, noInvites }: UsersContext): { element: HTMLElement; loaded: Promise<void> } {
   const email = el(doc, "input", {
     name: "email",
     type: "email",
@@ -33,16 +39,23 @@ export function usersPage({ doc, api }: DashboardContext): { element: HTMLElemen
     }
     body.replaceChildren(
       ...answer.data.items.map((invite) =>
-        el(
-          doc,
-          "tr",
-          {},
-          [invite.email, invite.role, new Date(invite.expiresAt).toLocaleString()].map((text) =>
+        el(doc, "tr", {}, [
+          ...[invite.email, invite.role, new Date(invite.expiresAt).toLocaleString()].map((text) =>
             el(doc, "td", {}, [text]),
           ),
-        ),
+          el(doc, "td", {}, [
+            button(doc, "Cancel", () => void cancel(invite), { "aria-label": `Cancel the invite of ${invite.email}` })
+              .element,
+          ]),
+        ]),
       ),
     )
+  }
+
+  async function cancel({ id, email }: AdminInvite): Promise<void> {
+    const answer = await api.send<{ id: string }>("DELETE", `invites/${segment(id)}`, {})
+    await load()
+    notice.textContent = answer.ok ? `Cancelled the invite of ${email}` : answer.message
   }
 
   form.addEventListener("submit", async (event) => {
@@ -57,7 +70,7 @@ export function usersPage({ doc, api }: DashboardContext): { element: HTMLElemen
 
   const element = el(doc, "section", { class: "cms-page" }, [
     el(doc, "h1", {}, ["Users"]),
-    form,
+    noInvites === undefined ? form : el(doc, "p", { class: "cms-notice" }, [noInvites]),
     notice,
     el(doc, "h2", {}, ["Pending invites"]),
     el(doc, "table", { class: "cms-list" }, [
@@ -66,7 +79,7 @@ export function usersPage({ doc, api }: DashboardContext): { element: HTMLElemen
           doc,
           "tr",
           {},
-          ["Email", "Role", "Expires"].map((name) => el(doc, "th", { scope: "col" }, [name])),
+          ["Email", "Role", "Expires", ""].map((name) => el(doc, "th", { scope: "col" }, [name])),
         ),
       ]),
       body,

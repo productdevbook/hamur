@@ -34,6 +34,8 @@ declare module "#hamur/cms/admin" {
   /** `@hamur/mail/server`; `undefined` without the module. */
   export const loadMail:
     (() => Promise<{ sendMail: NonNullable<import("./server/admin/types.ts").AdminDeps["mail"]> }>) | undefined
+  /** The file of `cms.users`; `undefined` without the option. */
+  export const loadUsers: (() => Promise<{ default: import("./types.ts").CmsUsers }>) | undefined
   /** The Standard Schema of each collection the admin edits that has one. */
   export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
 }

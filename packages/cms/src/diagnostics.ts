@@ -133,4 +133,10 @@ export const DIAGNOSTICS = {
       "`@hamur/cms` runs from its repository, where `admin-dist/` is not committed, and `scripts/build-admin.ts` has not run. A released `@hamur/cms` always holds it.",
     fix: "Run `bun scripts/build-admin.ts` in the repository, then build or start the app again.",
   },
+  HAMUR_E7121: {
+    title: "The file of cms.users is missing",
+    message: "Cannot find cms.users {file}",
+    cause: "`cms.users` names a file that does not exist under the app's root.",
+    fix: 'Set `cms.users` to the path of the file that default-exports `CmsUsers`, such as `"server/cms-users.ts"`.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

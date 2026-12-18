@@ -1,7 +1,6 @@
 /// <reference path="../env.d.ts" />
 import {
   cacheTag,
-  can,
   createError,
   defineCachedFunction,
   useDraftMode,
@@ -62,11 +61,9 @@ export interface EntryStoreOptions {
   maxValues?: number
 }
 
-/** An app without policies, or whose schema does not declare `cms:readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
+/** An app without policies, or whose set does not declare `Cms::readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
 async function readsDrafts(event: HamurEvent, tenant: string, collection: string): Promise<false | SqlFragment> {
-  if (isCacheFork(event) || !useDraftMode(event).enabled || !(await declaresAction("cms:readDrafts"))) return false
-  const site = { type: "Tenant", id: tenant }
-  if (!(await can(event, "cms:readDrafts", site, { context: { collection } }))) return false
+  if (isCacheFork(event) || !useDraftMode(event).enabled || !(await declaresAction("Cms::readDrafts"))) return false
   return readableDrafts(event, tenant, [collection])
 }
 
